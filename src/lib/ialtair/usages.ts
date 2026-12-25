@@ -545,6 +545,41 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
+    si: [
+      mots(
+        "alcools?|vins?|bieres?|pintes?|cocktails?|aperitifs?|aperos?|mojitos?|spritz|champagnes?|kirs?|whiskys?|vodkas?|rhums?|pastis|digestifs?|shots?|cidres?",
+      ),
+      mots(
+        "(?:clients?|clientes?|dames?|hommes?|femmes?|monsieur|jeunes?|filles?|garcons?|quelqu un) (?:\\w+ ){0,3}(?:1[89]|[2-9]\\d) ans",
+      ),
+    ],
+    sauf: mots("combien|vendus?|salariee?s?|apprentie?s?|serveu\\w+|embauch\\w*|sans alcool|ivres?|saoule?s?|soule?s?"),
+    dit: {
+      titre: "Alcool et client majeur",
+      texte:
+        "Oui, dès 18 ans. Si vous avez un doute sur son âge, demandez une pièce d'identité. Ne servez pas une personne déjà ivre. Source : Service-Public.",
+      source: {
+        label: "Service-Public, réglementation dans un bar ou un restaurant",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34287",
+      },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|table"),
+      mots("oubliee?s?|laissee?s?|perdue?s?"),
+      mots(
+        "manteaux?|sacs?|telephones?|portefeuilles?|parapluies?|lunettes?|cles?|vestes?|echarpes?|affaires?|bijoux?|bagues?|doudous?|objets?",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un objet oublié",
+      texte:
+        "Mettez-le à l'abri avec une étiquette : la date, l'heure et la table. Si la réservation donne un numéro, appelez le client. Ne le rendez qu'à une personne qui sait le décrire. Sans nouvelles, demandez au service des objets trouvés de votre mairie.",
+    },
+  },
+  {
     // Le client mineur passe devant le salarié mineur : « à un mineur » désigne celui qu'on sert.
     si: [
       mots(
@@ -643,7 +678,66 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
-    si: [mots("etudiante?s?"), mots("combien|max\\w*|limite|droit|peut|peuvent|heures?")],
+    si: [
+      // « Un salarié veut un acompte » mène aux étapes de l'Aide ; ici, ce qu'on doit accepter ou non.
+      mots(
+        "avances?|(?:refuser|oblige\\w*|accepter|droit|regles?|peux|dois) (?:\\w+ ){0,5}acomptes?|acomptes? (?:\\w+ ){0,5}(?:refuser|obligatoires?|oblige\\w*|droit|maximum|max)",
+      ),
+      mots("salaires?|salariee?s?|employee?s?|paies?|payes?|serveu\\w+|cuisini\\w+|equipe|commis|plongeu\\w+|extra"),
+      mots("demand\\w*|veut|refuser|accepter|oblige\\w*|dois|doit|droit|peut|peux|regles?|combien max\\w*"),
+    ],
+    sauf: mots("fournisseurs?|factures?|reservations?|total|liste|quels?|verses?|en cours|impots?|clients?"),
+    dit: {
+      titre: "Acompte ou avance sur salaire",
+      texte:
+        "Un acompte paie un travail déjà fait : à partir du 15 du mois, vous ne pouvez pas le refuser, jusqu'à la moitié du salaire net du mois. Une avance paie un travail pas encore fait : vous êtes libre de refuser. Elle se rembourse sur les paies suivantes, 10 % du salaire net au plus à chaque fois. Faites signer un papier dans les deux cas. Source : Code du travail numérique.",
+      source: {
+        label: "Code du travail numérique, acompte et avance sur salaire",
+        url: "https://code.travail.gouv.fr/information/demande-dacompte-ou-davance-sur-salaire-les-regles-a-savoir",
+      },
+    },
+  },
+  {
+    si: [
+      mots("cheques?"),
+      mots(
+        "combien de temps|encaisser|valable|validite|delais?|perime\\w*|date|refuser|refuse|accepter|oblige\\w*|droit",
+      ),
+    ],
+    sauf: mots(
+      "cheques? (?:vacances|cadeaux?|resto\\w*|restaurants?|dejeuner)|combien de cheques?|total|encaisses|recus?|mois|semaine|hier",
+    ),
+    dit: {
+      titre: "Paiement par chèque",
+      texte:
+        "Un chèque s'encaisse pendant 1 an et 8 jours. Vous pouvez refuser les chèques si vous prévenez les clients, par une affiche par exemple. Si vous les acceptez, vous pouvez demander une pièce d'identité. Si vous adhérez à un centre de gestion agréé, vous devez accepter la carte ou le chèque. Source : Service-Public.",
+      source: {
+        label: "Service-Public, paiement par chèque",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2402",
+      },
+    },
+  },
+  {
+    si: [
+      mots("fum(?:er|e|ent|eurs?)|cigarettes?|tabac"),
+      mots("terrasses?|salle|restaurant|clients?|interdit|permis|droit|autorise\\w*|legal"),
+    ],
+    sauf: mots("salariee?s?|equipe|serveu\\w+|pauses?|combien|vend\\w*|poissons?|saumons?|hotte|four"),
+    dit: {
+      titre: "Fumer au restaurant",
+      texte:
+        "C'est interdit dans un lieu fermé et couvert, donc en salle. Affichez l'interdiction : sans affiche, ou si vous laissez faire, vous risquez jusqu'à 750 € d'amende. Pour une terrasse, tout dépend si elle est couverte et fermée sur les côtés : je ne peux pas trancher pour la vôtre. Source : Service-Public.",
+      source: {
+        label: "Service-Public, interdiction de fumer",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F160",
+      },
+    },
+  },
+  {
+    si: [
+      mots("etudiante?s?"),
+      mots("embauch\\w*|recrut\\w*|prendre|combien|max\\w*|limite|droit|peut|peuvent|heures?"),
+    ],
     sauf: mots("repas|menus?|reduction|tarifs?|clients?|ventes?"),
     dit: {
       titre: "Heures d'un étudiant",

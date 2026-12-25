@@ -740,6 +740,20 @@ function relireQuotidien(texte: string): string | null {
       ? `quels plats contiennent ${allergene}`
       : `quels plats sans ${allergene}`;
 
+  // « Yanis a bossé combien de temps la semaine dernière ? » : la même question, le verbe devant.
+  const tempsDe =
+    /^(?!(?:je|on|nous|vous|ils?|elles?|ca|tu|les?|la|un|une|mon|mes|qui)(?= ))([a-z]{3,}(?: [a-z]{2,}){0,2}) (?:a|ont) (?:travaille|bosse) combien(?: de temps| d heures)?( .+)?$/.exec(
+      texte,
+    );
+  if (tempsDe) return `combien d heures a fait ${tempsDe[1]}${tempsDe[2] ?? ""}`;
+
+  // « Combien ai-je de contrats en CDD ? » : les personnes, et non les documents à vérifier.
+  const contrats =
+    /^combien (?:ai je |on a |j ai |y a t il |avons nous )?de contrats? (?:en |de )?(cdd|cdi|extras?|apprentis?|apprentissage)(?: (?:ai je|on a|j ai|avons nous))?$/.exec(
+      texte,
+    );
+  if (contrats) return `combien de salaries en ${contrats[1]}`;
+
   // « Est-ce que Lou peut travailler dimanche ? » : ce qui est prévu pour Lou ce jour-là.
   const dispo =
     /^(?:est ce que )?(?!(?:je|on|nous|tu|il|elle|un|une|mineur|apprenti|stagiaire|salarie|quelqu|qui)(?= ))([a-z]{3,}) (?:peut|pourrait)(?: il| elle)? (?:venir )?travailler ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|ce soir|aujourd hui)(?: (?:midi|soir|matin))?)$/.exec(

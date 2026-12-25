@@ -689,6 +689,19 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/rh/controle", label: "Ouvrir le contrôle RH" },
   },
   {
+    mots: /(?<= |^)fours? (?:\w+ ){0,3}(?:a )?\d{2,3} ?(?:°c?|degres?)(?= |$)|(?<= |^)(?:temperature|degres?|regler|thermostat) (?:\w+ ){0,4}fours?(?= |$)/,
+    titre: "Réglage du four",
+    texte:
+      "Je ne sais pas à combien régler un four : cela dépend de la recette et de l'appareil. Notez la température et la durée dans la fiche technique du plat, pour que toute l'équipe fasse pareil.",
+    lien: { href: "/menus", label: "Voir les fiches" },
+  },
+  {
+    mots: /(?<= |^)(?:paie|paye|payons|achete) (?:\w+ )?trop cher (?:mon |ma |mes |chez |le |la |les )?(?:boucher|boulanger|poissonnier|primeur|fournisseurs?|brasseur|grossiste|maraicher|caviste)s?(?= |$)/,
+    titre: "Comparer un fournisseur",
+    texte:
+      "Je ne connais pas les prix du marché : je ne peux pas dire si ce fournisseur est trop cher. Je sais suivre ses prix : demandez « Quels prix ont augmenté ? ».",
+  },
+  {
     mots: /(?<= |^)(?:cui(?:t|re|s|sent|sson)|cuite?s?)(?= ).*(?<= )(?:a combien|temperatures?|degres?)(?= |$)|(?<= |^)temperatures? (?:\w+ ){0,3}(?:de cuisson|a coeur|(?:pour )?cuire|(?:je |on )?cui[st])(?= |$)/,
     titre: "Température de cuisson",
     texte:

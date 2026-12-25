@@ -1,0 +1,76 @@
+/** IA.LTAIR : suites du contre-audit et questions neuves (audit 360°, tour 43, C15-390 à 398). Attendus posés à la main. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pool } from "@/lib/db/pool";
+import { HELP_GUIDES } from "@/lib/help";
+import type { Bloc } from "@/lib/ialtair/reponse";
+import { PACKS, viewOf } from "@/lib/modules/packs";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { repondre, type Vue } from "@/lib/services/steering/ialtair";
+import { createEmployee } from "@/lib/services/team/team";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const NOW = new Date("2026-12-24T11:00:00Z");
+const vue: Vue = {
+  view: viewOf({ modulePacks: PACKS.map((p) => p.code) }),
+  isDemo: false,
+  guides: async () => HELP_GUIDES,
+};
+let A: Awaited<ReturnType<typeof makeTenant>>;
+const dire = async (question: string): Promise<Bloc> => {
+  const b = (await repondre(A.ctx, question, vue, null, NOW)).blocs[0]!;
+  return { ...b, texte: b.texte.replace(/[\u202f\u00a0]/g, " ") };
+};
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Tour43");
+  const companyId = (await createCompany(A.ctx, { legalName: "Tour43 SAS" })).id;
+  const establishmentId = (await createEstablishment(A.ctx, { companyId, name: "Café Test" })).id;
+  await createEmployee(A.ctx, {
+    establishmentId,
+    team: "Cuisine",
+    firstName: "Lou",
+    birthName: "Fictif",
+    contract: { kind: "cdi", startDate: "2026-03-02", position: "Commis", weeklyHours: "35", hourlyRateGross: "13" },
+  });
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("températures dites autrement", () => {
+  it.each([
+    ["Mon chapon sort du four, 66 degrés au milieu", /je ne peux pas dire si c'est assez cuit/, "partielle"],
+    ["Magret mesuré à 54", /je ne peux pas dire si c'est assez/, "partielle"],
+    ["Le rouget est à 58 à coeur", /je ne peux pas dire si c'est assez/, "partielle"],
+    ["Lasagnes à 64 au bain-marie, ok pour le service ?", /au-dessus du minimum de 63 °C/, "sure"],
+    ["Burger mesuré à 71 °C à coeur", /au-dessus des 70 °C conseillés/, "sure"],
+    ["La sonde affiche 61 dans le rôti", /pas assez, il faut 63 °C/, "sure"],
+    ["Le velouté est à 59 degrés, c'est grave ?", /pas assez, il faut 63 °C/, "sure"],
+    ["Mon four est à 180 degrés, c'est bon pour un gâteau ?", /Je ne sais pas à combien régler un four/, "absente"],
+  ])("%s", async (q, attendu, certitude) => {
+    const b = await dire(q);
+    expect(b.texte).toMatch(attendu);
+    expect(b.certitude).toBe(certitude);
+  });
+});
+
+describe("clients et équipe", () => {
+  it.each([
+    ["Un client de 25 ans veut une bière", "Alcool et client majeur"],
+    ["Un client de 17 ans veut une bière", "Alcool et client mineur"],
+    ["Un client a oublié son manteau", "Un objet oublié"],
+    ["Combien de temps pour encaisser un chèque ?", "Paiement par chèque"],
+    ["Un client fume en terrasse, c'est permis ?", "Fumer au restaurant"],
+    ["Un salarié demande une avance", "Acompte ou avance sur salaire"],
+    ["Je peux embaucher un étudiant ?", "Heures d'un étudiant"],
+    ["Est-ce que je paie trop cher mon boucher ?", "Comparer un fournisseur"],
+    ["Lou Fictif a bossé combien de temps la semaine dernière ?", "Heures de travail"],
+    ["Combien ai-je de contrats en CDI ?", "Effectif"],
+  ])("%s", async (q, titre) => {
+    expect((await dire(q)).titre).toBe(titre);
+  });
+  it("les ventes par chèque restent un chiffre de caisse", async () => {
+    expect((await dire("Mes ventes par chèque ce mois ?")).sujet).toBe("paiements");
+  });
+});

@@ -180,12 +180,12 @@ function huileMesuree(texte: string): Definition | null {
 const CUISSON = /(?<= |^)(?:a coeur|cui(?:t|re|s|sent|sson)|cuite?s?)(?= |$)/;
 const HACHE = /(?<= |^)(?:hachee?s?|burgers?|boulettes?|tartares?)(?= |$)/;
 const ENTIERE =
-  /(?<= |^)(?:steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|lieu|bar|dorades?|daurades?)(?= |$)/;
+  /(?<= |^)(?:steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|lieu|bar|dorades?|daurades?|rougets?|truites?|merlans?|merlus|lottes?|turbots?|sardines?|maquereaux?|colins?)(?= |$)/;
 /** Une viande ou un poisson nommé : un degré annoncé à son sujet parle de cuisson, jamais du seul service. */
 const PROTEINE =
-  /(?<= |^)(?:poulets?|poulardes?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|cuisses?|nuggets?|tenders?|brochettes?|escalopes?|cotelettes?|jambons?|andouillettes?|boudins?|kebabs?|lapins?|porcs?|cochons?|echine|travers|rotis?|viandes?|saucisses?|merguez|steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|dorades?|daurades?)(?= |$)/;
+  /(?<= |^)(?:poulets?|poulardes?|chapons?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|cuisses?|nuggets?|tenders?|brochettes?|escalopes?|cotelettes?|jambons?|andouillettes?|boudins?|kebabs?|lapins?|porcs?|cochons?|echine|travers|rotis?|viandes?|saucisses?|merguez|steaks?|boeuf|entrecotes?|bavettes?|onglets?|faux filets?|cotes?|rumsteck|agneau|gigots?|canards?|magrets?|veau|thons?|saumons?|poissons?|cabillauds?|dorades?|daurades?|rougets?|truites?|merlans?|merlus|lottes?|turbots?|sardines?|maquereaux?|colins?)(?= |$)/;
 const BLANCHE =
-  /(?<= |^)(?:poulets?|poulardes?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|lapins?|porcs?|cochons?|echine|travers|saucisses?|merguez|poissons?|saumons?|cabillauds?|thons?)(?= |$)/;
+  /(?<= |^)(?:poulets?|poulardes?|chapons?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|lapins?|porcs?|cochons?|echine|travers|saucisses?|merguez|poissons?|saumons?|cabillauds?|thons?)(?= |$)/;
 /** Le froid ou l'arrivée : le degré annoncé n'est pas une cuisson. */
 const AU_FROID =
   /(?<= |^)(?:livr\w*|arriv\w*|recue?s?|reception|frigos?|refrigerateurs?|chambres?|vitrines?|camion|transport|fournisseur|congel\w*|surgel\w*)(?= |$)/;
@@ -202,7 +202,7 @@ const HACHE_CUIT: Definition = {
   source: SOURCE_HACHE,
 };
 const PLAT_CHAUD =
-  /(?<= |^)(?:soupes?|sauces?|riz|gratins?|plats? (?:chauds?|du jour|cuisines?)|ragouts?|bouillons?|puree|pates|lasagnes?|couscous|bain marie)(?= |$)/;
+  /(?<= |^)(?:soupes?|sauces?|riz|gratins?|plats? (?:chauds?|du jour|cuisines?)|ragouts?|bouillons?|puree|pates|lasagnes?|couscous|bain marie|frites?|veloutes?|potages?|legumes?|quiches?|pizzas?|omelettes?|tajines?|blanquettes?|currys?|chilis?|tourtes?|croques?(?: monsieur| madame)?)(?= |$)/;
 const RECHAUFFER = /(?<= |^)(?:rechauff\w*|(?:remise|remettre|remet\w*) en temperature)(?= |$)/;
 const HAUT = 63;
 
@@ -210,9 +210,10 @@ const HAUT = 63;
 const mesureDite = (texte: string) =>
   /(?<= )(\d{1,3}(?:,\d)?) ?(?:°c?|degres?|c|(?:a|au) coeur|au (?:centre|milieu))(?= |$)/.exec(texte)?.[1] ??
   // « Mon gratin sort du bain-marie à 65, je sers ? » : le mot « degrés » est sous-entendu entre 40 et 99.
-  /(?<= )(?:(?:sort\w*|monte\w*|affiche\w*|est|sont) (?:\w+ ){0,3}?(?:a )?|atteint |atteignent )([4-9]\d(?:,\d)?)(?:$| (?:je|on) (?:sers|sors|envoie|peux (?:servir|envoyer|sortir)|arrete)(?= |$)| (?:c est|ca est|est ce que c est) (?:bon|cuit|assez|ok|suffisant)(?= |$)| (?:ca va|ok|bon)(?= |$))/.exec(
+  /(?<= )(?:(?:sort\w*|monte\w*|affiche\w*|est|sont) (?:\w+ ){0,3}?(?:a )?|atteint |atteignent )([4-9]\d(?:,\d)?)(?:$| (?:je|on) (?:sers|sors|envoie|peux (?:servir|envoyer|sortir)|arrete)(?= |$)| (?:c est|ca est|est ce que c est) (?:bon|cuit|assez|ok|suffisant)(?= |$)| (?:ca va|ok|bon)(?= |$)| dans (?:le|la|les|l|mon|ma|mes) )/.exec(
     texte,
   )?.[1] ??
+  /(?<= )a ([4-9]\d(?:,\d)?) (?:au|dans le) bain marie(?= |$)/.exec(texte)?.[1] ??
   null;
 
 const SAIGNANT = /(?<= |^)(?:saignante?s?|bleue?s?|rosee?s?)(?= |$)/;
@@ -247,7 +248,11 @@ function cuissonDemandee(texte: string, viande: boolean): Definition | null {
 }
 
 /** Cuisson, réchauffage et service : une température haute. `undefined` : la question parle d'autre chose. */
-function plutotChaud(texte: string): Definition | null | undefined {
+function plutotChaud(ecrit: string): Definition | null | undefined {
+  // « Magret mesuré à 54 » : la mesure est donnée, et non demandée. « Sort du four » dit où était le plat, pas l'appareil.
+  const texte = ecrit
+    .replace(/(?<= |^)(?:mesuree?s?|relevee?s?|controlee?s?) (?=a \d)/, "est ")
+    .replace(/ (?:qui )?(?:sort|sorti|sortie|sortent|sortis|sorties) du four(?= |$)/, "");
   const rechauffer = RECHAUFFER.test(texte);
   const viande = PROTEINE.test(texte);
   const cuisson =
