@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { chainToday, contractChains, isActiveOn, mask, normalizeIban, normalizeNir, versionToday } from "@/lib/team/hr";
+import {
+  chainToday,
+  contractChains,
+  contractToShow,
+  isActiveOn,
+  mask,
+  normalizeIban,
+  normalizeNir,
+  versionToday,
+} from "@/lib/team/hr";
 
 describe("référentiels RH", () => {
   it("NIR : clé de contrôle, Corse, format", () => {
@@ -49,5 +58,21 @@ describe("référentiels RH", () => {
     const versions = [c("v1", null, "2026-01-01"), c("v2", "v1", "2027-01-01")];
     expect(versionToday(versions, "2026-12-23").id).toBe("v1");
     expect(versionToday(versions, "2027-01-01").id).toBe("v2");
+  });
+  it("en-tête de fiche : dernier contrat d'un salarié sorti, avec le début de son embauche (CA02-90)", () => {
+    const c = (id: string, amendsId: string | null, startDate: string, endDate: string | null) => ({
+      id,
+      amendsId,
+      startDate,
+      endDate,
+    });
+    const v1 = c("v1", null, "2025-03-01", "2026-03-31");
+    const v2 = c("v2", "v1", "2026-04-01", "2026-06-30");
+    const gone = contractChains([v1, v2]);
+    expect(contractToShow(gone, null, "2026-12-23")).toEqual({ version: v2, since: "2025-03-01" });
+    expect(contractToShow(gone, v2, "2026-05-01")).toEqual({ version: v2, since: "2025-03-01" });
+    const next = c("futur", null, "2027-01-01", null);
+    expect(contractToShow(contractChains([next]), null, "2026-12-23").since).toBe("2027-01-01");
+    expect(contractToShow([], null, "2026-12-23")).toEqual({ version: null, since: null });
   });
 });

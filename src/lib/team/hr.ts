@@ -185,3 +185,14 @@ export function versionToday<V extends { startDate: string; endDate: string | nu
   const started = versions.filter((v) => v.startDate <= today);
   return started[started.length - 1] ?? versions[0]!;
 }
+
+/** Contrat à montrer en tête de fiche : celui en cours, sinon le dernier, sinon le prochain, et le début de l'embauche. */
+export function contractToShow<C extends { id: string; startDate: string; endDate: string | null }>(
+  chains: { root: C; versions: C[] }[],
+  current: C | null,
+  today: string,
+): { version: C | null; since: string | null } {
+  const chain = current ? chains.find((ch) => ch.versions.some((v) => v.id === current.id)) : chainToday(chains, today);
+  const version = current ?? (chain ? versionToday(chain.versions, today) : null);
+  return { version, since: chain?.root.startDate ?? version?.startDate ?? null };
+}
