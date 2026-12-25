@@ -7,7 +7,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { requireAllEstablishments } from "@/lib/services/core/scope";
+import { coversAllEstablishments, requireAllEstablishments } from "@/lib/services/core/scope";
 import { D } from "@/lib/finance";
 import {
   readCatalogueFiles,
@@ -15,30 +15,32 @@ import {
   type CatalogueFile,
   type SupplierCandidate,
 } from "@/lib/imports/supplier-file";
-import { PURCHASE_UNITS, createSupplier, orderMailboxes } from "@/lib/services/purchasing/purchases";
+import {
+  PURCHASE_UNITS,
+  createSupplier,
+  orderMailboxes,
+  setSupplierArchived,
+} from "@/lib/services/purchasing/purchases";
 import { applyPriceList, createItemsFromPriceList } from "@/lib/services/purchasing/price-import";
 import { replaceSupplierOffers } from "@/lib/services/purchasing/supplier-offers";
 import { LOGO_MAX_BYTES, saveSupplierLogo, sniffImage } from "@/lib/services/purchasing/supplier-directory";
 import { fetchSiteLogo, siteDomainFromEmails, type Fetcher } from "@/lib/purchasing/supplier-logo-fetch";
 import { writeAudit } from "@/lib/services/core/audit";
+import { cleNom } from "@/lib/format/sans-accent";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
 
 export class SupplierImportError extends DomainError {}
 
-const key = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+const key = cleNom;
 
 export interface CataloguePreviewRow {
   key: string;
   name: string;
   family: string | null;
   existingId: string | null;
+  /** Fiche archivée : l'import la réactive, sinon ses prix seraient enregistrés sans apparaître nulle part. */
+  archived: boolean;
   orderEmails: string[];
   minOrderHt: string | null;
   deliveryFeeHt: string | null;
@@ -61,12 +63,21 @@ export function readCatalogue(files: { name: string; bytes: Uint8Array }[]): Cat
   return out;
 }
 
+/** Réactiver un fournisseur vaut pour tous les établissements : sans cet accès, il est laissé de côté et nommé. */
+export const ARCHIVED_SKIP = "archivé, à restaurer par un responsable de tous les établissements";
+
 async function existingByName(ctx: AccessContext, dbx: DB) {
   const rows = await dbx
-    .select({ id: schema.suppliers.id, name: schema.suppliers.name })
+    .select({ id: schema.suppliers.id, name: schema.suppliers.name, archivedAt: schema.suppliers.archivedAt })
     .from(schema.suppliers)
-    .where(eq(schema.suppliers.organizationId, ctx.organizationId));
-  return new Map(rows.map((r) => [key(r.name), r.id]));
+    .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.deletedAt)));
+  // Une fiche active et une archivée du même nom : l'active l'emporte.
+  const found = new Map<string, { id: string; archived: boolean }>();
+  for (const r of rows) {
+    const k = key(r.name);
+    if (!found.has(k) || !r.archivedAt) found.set(k, { id: r.id, archived: r.archivedAt !== null });
+  }
+  return found;
 }
 
 export async function previewCatalogue(
@@ -83,7 +94,8 @@ export async function previewCatalogue(
       key: s.key,
       name: s.name,
       family: s.family,
-      existingId: known.get(key(s.name)) ?? null,
+      existingId: known.get(key(s.name))?.id ?? null,
+      archived: known.get(key(s.name))?.archived ?? false,
       orderEmails: s.orderEmails,
       minOrderHt: s.minOrderHt,
       deliveryFeeHt: s.deliveryFeeHt,
@@ -139,6 +151,7 @@ function supplierInput(s: SupplierCandidate) {
 export interface CatalogueImportResult {
   suppliersCreated: number;
   suppliersCompleted: number;
+  suppliersRestored: number;
   productsCreated: number;
   productsRepaired: number;
   offers: number;
@@ -163,6 +176,7 @@ export async function importCatalogue(
   const out: CatalogueImportResult = {
     suppliersCreated: 0,
     suppliersCompleted: 0,
+    suppliersRestored: 0,
     productsCreated: 0,
     productsRepaired: 0,
     offers: 0,
@@ -170,18 +184,28 @@ export async function importCatalogue(
     supplierIds: [],
     skipped: [],
   };
+  const canRestore = await coversAllEstablishments(ctx, dbx);
   for (const s of file.suppliers) {
     if (keep && !keep.has(s.key)) continue;
     const existing = known.get(key(s.name));
     if (existing) {
-      ids.set(s.key, existing);
-      if (await completeSupplier(ctx, existing, s, dbx)) out.suppliersCompleted++;
+      if (existing.archived) {
+        if (!canRestore) {
+          out.skipped.push(`${s.name} (${ARCHIVED_SKIP})`);
+          continue;
+        }
+        await setSupplierArchived(ctx, existing.id, false, dbx);
+        existing.archived = false;
+        out.suppliersRestored++;
+      }
+      ids.set(s.key, existing.id);
+      if (await completeSupplier(ctx, existing.id, s, dbx)) out.suppliersCompleted++;
       continue;
     }
     try {
       const row = await createSupplier(ctx, supplierInput(s), dbx);
       ids.set(s.key, row.id);
-      known.set(key(s.name), row.id);
+      known.set(key(s.name), { id: row.id, archived: false });
       out.suppliersCreated++;
     } catch (e) {
       console.error("[import fournisseurs]", s.name, e);
@@ -246,6 +270,7 @@ export async function importCatalogue(
       fileName: opts.fileName,
       suppliersCreated: out.suppliersCreated,
       suppliersCompleted: out.suppliersCompleted,
+      suppliersRestored: out.suppliersRestored,
       productsCreated: out.productsCreated,
       productsRepaired: out.productsRepaired,
       offers: out.offers,

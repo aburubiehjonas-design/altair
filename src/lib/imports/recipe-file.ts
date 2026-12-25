@@ -8,6 +8,7 @@
 import { euroCents } from "@/lib/format/nombre-saisi";
 import { MEASURE_UNITS } from "@/lib/finance/stock";
 import { D } from "@/lib/finance";
+import { cleNom } from "@/lib/format/sans-accent";
 import { PriceListError, normalizeLabel, readTable, scientificCell } from "./price-list";
 import { valeurDe } from "@/lib/format/dictionnaire";
 
@@ -166,8 +167,8 @@ export function extractRecipes(table: string[][]): {
     const name = cell(r, "recipe");
     const ingredient = cell(r, "ingredient");
     if (!name && !ingredient) continue;
-    if (name && (!cur || normalizeLabel(name) !== normalizeLabel(cur.name))) {
-      const existing = recipes.find((x) => normalizeLabel(x.name) === normalizeLabel(name));
+    if (name && (!cur || cleNom(name) !== cleNom(cur.name))) {
+      const existing = recipes.find((x) => cleNom(x.name) === cleNom(name));
       cur = existing ?? {
         name: name.slice(0, 120),
         portions: null,
