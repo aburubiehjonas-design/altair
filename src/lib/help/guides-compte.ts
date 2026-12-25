@@ -211,7 +211,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     title: "Mettre la signature et le tampon du restaurant",
     steps: [
       "À côté du restaurant, touchez « Signature ».",
-      "Le gérant trace sa signature au doigt, puis touche « Enregistrer la signature ».",
+      "Le gérant trace sa signature au doigt, puis touche « Enregistrer la signature » (« Remplacer la signature » s'il y en a déjà une).",
       "Prenez le tampon en photo, puis touchez « Enregistrer le tampon ».",
     ],
     tip: "Le gérant a changé ? Le nouveau doit tracer sa signature : celle de l'ancien n'est plus mise sur les documents.",

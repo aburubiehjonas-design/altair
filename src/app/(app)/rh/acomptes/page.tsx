@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { fmtAmount, listAdvances, type AdvanceFilter } from "@/lib/services/team/payroll-deductions";
+import { pluriel } from "@/lib/format/pluriel";
 import { frShort } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -39,6 +40,17 @@ export default async function RhAdvancesPage({
   const filter = FILTERS.some((f) => f.key === sp.filtre) ? (sp.filtre as AdvanceFilter) : "tous";
   const month = typeof sp.mois === "string" && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : null;
   const { rows } = await listAdvances(s.ctx, est.id, { filter, month });
+  // Aide, tour 38 : la page s'ouvre sur un seul restaurant. « Aucun acompte » cachait la demande d'un salarié d'un autre.
+  const elsewhere = (
+    await Promise.all(
+      scope.establishments
+        .filter((e) => e.id !== est.id)
+        .map(async (e) => ({
+          e,
+          n: (await listAdvances(s.ctx, e.id, { filter: "a_traiter", month: null })).rows.length,
+        })),
+    )
+  ).filter((x) => x.n > 0);
   const today = todayParis();
   const qs = (f: string, m: string | null) => `/rh/acomptes?e=${est.id}&filtre=${f}${m ? `&mois=${m}` : ""}`;
   return (
@@ -84,6 +96,20 @@ export default async function RhAdvancesPage({
           )}
         </form>
       </div>
+      {elsewhere.length > 0 && (
+        <ul className="mb-4 space-y-1 text-sm" data-advances-elsewhere>
+          {elsewhere.map(({ e, n }) => (
+            <li key={e.id}>
+              <Link
+                href={`/rh/acomptes?e=${e.id}&filtre=a_traiter`}
+                className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2"
+              >
+                {pluriel(n, "demande")} à traiter à {e.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       <Card>
         {!rows.length ? (
           <p className="text-sm text-muted">Aucun acompte{filter !== "tous" ? " pour ce filtre" : ""}.</p>
