@@ -28,10 +28,11 @@ import { csvCell, csvTable } from "@/lib/web/csv";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { todayParis } from "@/lib/web/scope";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
+import { safetyArchiveFiles } from "@/lib/services/account/export-securite";
 import { writeAudit } from "@/lib/services/core/audit";
 import { columnLabel } from "@/lib/compliance/journal-fields";
 import { tableLabel } from "@/lib/services/account/establishment-deletion";
-import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
+import { assertCanDeleteStructure, fullScope } from "@/lib/services/account/structure-deletion-rights";
 import { NotFoundError } from "@/lib/errors";
 
 /** Tables jamais exportées : connexions, invitations et abonnements techniques. */
@@ -193,10 +194,11 @@ async function tableEntries(
 
 async function* entries(
   dbx: DB,
-  orgId: string,
+  ctx: AccessContext,
   intro: ZipEntry[],
   onComplete: () => Promise<void>,
 ): AsyncGenerator<ZipEntry> {
+  const orgId = ctx.organizationId;
   for (const e of intro) yield e;
   const unreadable: string[] = [];
   const used = new Set<string>(intro.map((e) => e.name.toLowerCase()));
@@ -225,6 +227,16 @@ async function* entries(
       yield { name: f.path, bytes: new Uint8Array(plain.buffer, plain.byteOffset, plain.byteLength) };
     }
   }
+  // Droit vérifié plus haut (assertCanDeleteStructure) : l'archive est celle du propriétaire, tous établissements.
+  for (const f of await safetyArchiveFiles({ ...fullScope(ctx), role: "owner" }, dbx)) {
+    const name = safeZipName(f.path, used);
+    try {
+      yield { name, bytes: await f.pdf() };
+    } catch (e) {
+      console.error("[export complet] registre non produit", name, e);
+      unreadable.push(name);
+    }
+  }
   if (unreadable.length)
     yield {
       name: "FICHIERS-ILLISIBLES.txt",
@@ -240,12 +252,15 @@ const README = (org: string, date: string) => `Export complet ALTAIR, compte « 
 
 - Un fichier CSV par sorte de donnée, rangé par thème (séparateur « ; », UTF-8, s'ouvre dans Excel ou LibreOffice).
 - Le dossier « Fichiers » contient les photos, PDF et signatures ; la colonne du CSV indique le chemin de chacun.
+- Le dossier « Registres de sécurité » contient, en PDF, chaque version publiée du document unique, le registre de sécurité
+  et celui des accidents bénins.
 - Les titres de colonnes courants sont en français, suivis du nom d'origine entre parenthèses (utile pour reprendre les
   données ailleurs). Les colonnes plus techniques gardent seulement leur nom d'origine.
 - Les dates sont en temps universel (UTC). Les montants gardent tous leurs chiffres, avec une virgule.
 - Mots de passe, jetons et codes de connexion ne sont jamais exportés.
 
-Gardez cette archive : registre du personnel, paie et HACCP ont des durées de conservation légales.
+Gardez cette archive : registre du personnel, paie, HACCP, document unique et registre des accidents ont des durées de
+conservation légales.
 `;
 
 /**
@@ -339,5 +354,5 @@ export async function exportOrganizationData(
       href: "/profil",
     });
   });
-  return { fileName, entries: entries(dbx, org.id, intro, taken) };
+  return { fileName, entries: entries(dbx, ctx, intro, taken) };
 }
