@@ -50,6 +50,7 @@ import {
   sendNativePush,
 } from "@/lib/notify/native-push";
 import { ADDRESS_REFUSED } from "@/lib/mail/refus";
+import { privatePushBody, privatePushTitle } from "@/lib/notify/private-push";
 import { cutText } from "@/lib/format/couper";
 import {
   BODY_MAX,
@@ -948,9 +949,11 @@ async function deliverOnePush(
     .innerJoin(O, eq(O.id, S.organizationId))
     .where(eq(S.endpoint, s.endpoint));
   const many = !!n && n.n > 1;
+  // Écrit ici, pas à la mise en file : la file se règle en comparant le texte complet, et l'étiquette en dépend.
+  const body = privatePushBody(d.payload.kind, d.payload.body);
   const message = {
-    title: d.title,
-    body: many ? `${n.name}${d.payload.body ? ` · ${d.payload.body}` : ""}` : d.payload.body,
+    title: privatePushTitle(d.payload.kind, d.title),
+    body: many ? `${n.name}${body ? ` · ${body}` : ""}` : body,
     href: many ? companyHref(s.organizationId, d.payload.href) : d.payload.href,
     tag: pushTag(
       d.category,
@@ -1047,7 +1050,7 @@ async function groupPush(dbx: DB, now: Date, mode: "night" | "grouped") {
       if (list.length <= (day ? GROUP_OVER : NIGHT_SUMMARY_OVER)) continue;
       if (!list.some((d) => d.nextAttemptAt! <= now)) continue;
       const s = nightSummary(
-        list.map((d) => ({ title: d.title, href: d.payload?.href ?? null })),
+        list.map((d) => ({ title: privatePushTitle(d.payload?.kind, d.title), href: d.payload?.href ?? null })),
         day ? "rappels à voir" : undefined,
       );
       // La ligne gardée porte le sujet le plus important : un résumé où tout est « discret » reste sans bruit.
