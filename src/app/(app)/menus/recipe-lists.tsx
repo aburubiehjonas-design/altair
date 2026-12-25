@@ -11,6 +11,7 @@ import { Img } from "@/components/ui/img";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { Badge, tableClass } from "@/components/ui/primitives";
 import { useStaged } from "@/components/ui/use-staged";
+import "./fiches.css";
 
 export interface RecipeView {
   id: string;
@@ -134,6 +135,7 @@ export function RecipeTable({ groups, children }: { groups: readonly RecipeGroup
   );
 }
 
+/** Tablette : grandes cartes. Téléphone (`fiches.css`) : une ligne par fiche ; 107 fiches faisaient 25 écrans à faire défiler. */
 export function RecipeCards({ groups }: { groups: readonly RecipeGroupView[] }) {
   const n = useStaged(total(groups), 24, 60);
   return firstOf(groups, n).map(({ g, rows }) => (
@@ -143,7 +145,7 @@ export function RecipeCards({ groups }: { groups: readonly RecipeGroupView[] }) 
         {g.name}
         <span className="num text-sm font-medium text-muted">{g.rows.length}</span>
       </h2>
-      <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <ul className="fiches grid grid-cols-2 gap-3 md:grid-cols-3">
         {rows.map((r) => (
           <li key={r.id}>
             <Link
@@ -152,7 +154,7 @@ export function RecipeCards({ groups }: { groups: readonly RecipeGroupView[] }) 
               className="flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-xs touch-manipulation"
               data-recipe-card={r.name}
             >
-              <span className="relative block aspect-square bg-surface-2">
+              <span className="fiche-photo relative block aspect-square bg-surface-2">
                 {r.photo ? (
                   <Img src={`/media/${r.photo}`} alt="" className="h-full w-full object-cover" loading="lazy" />
                 ) : (
@@ -168,17 +170,23 @@ export function RecipeCards({ groups }: { groups: readonly RecipeGroupView[] }) 
                   />
                 )}
                 {r.missingPrices > 0 && (
-                  <span className="absolute left-3 top-3 rounded-lg bg-warning/15 px-2 py-1 text-xs font-bold text-warning">
+                  <span className="absolute left-3 top-3 hidden rounded-lg bg-warning/15 px-2 py-1 text-xs font-bold text-warning md:block">
                     {missingText(r.missingPrices)}
                   </span>
                 )}
               </span>
-              <span className="flex flex-1 flex-col p-4">
-                <span className="text-lead font-bold leading-snug">{r.name}</span>
+              <span className="fiche-texte flex flex-1 flex-col p-4">
+                <span className="text-lead font-bold leading-snug break-words">{r.name}</span>
                 <span className="mt-1 text-meta text-muted">
                   {r.ingredients} ingrédient{r.ingredients > 1 ? "s" : ""}
                 </span>
-                <span className="mt-auto block border-t border-border pt-3">
+                {r.missingPrices > 0 && (
+                  <span className="text-meta font-semibold text-warning md:hidden">{missingText(r.missingPrices)}</span>
+                )}
+                <span
+                  className="fiche-cout mt-auto block border-t border-border pt-3"
+                  data-absent={!r.cost || undefined}
+                >
                   <span className="block text-meta text-muted">Coût par portion</span>
                   <span className="num text-xl font-bold">{r.cost ?? "Donnée manquante"}</span>
                   {r.cost && <span className="text-meta text-muted"> HT</span>}
