@@ -39,15 +39,47 @@ export type DbSpeed = {
   statements: { byTotal: SlowQuery[]; byMean: SlowQuery[] } | null;
 };
 
-type RawQuery = { query: string; calls: string; total: string; mean: string; max: string; rows: string };
-const toQuery = (r: RawQuery): SlowQuery => ({
-  query: r.query.replace(/\s+/g, " ").trim().slice(0, QUERY_CHARS),
-  calls: Number(r.calls),
-  totalMs: Math.round(Number(r.total)),
-  meanMs: Math.round(Number(r.mean) * 10) / 10,
-  maxMs: Math.round(Number(r.max)),
-  rows: Number(r.rows),
-});
+type RawQuery = { k: string; query: string; calls: string; total: string; max: string; rows: string };
+
+/**
+ * Texte lisible d'une requête : la longue liste de colonnes d'un SELECT ou d'un INSERT est repliée en « … », sinon la
+ * coupure à 400 caractères tombait avant le nom de la table (C14-153).
+ */
+export function shortQuery(query: string): string {
+  return query
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(select(?: distinct)?) "\w+"(?:\."\w+")?(?:, "\w+"(?:\."\w+")?){3,} from /i, "$1 … from ")
+    .replace(/^(insert into "\w+") \("\w+"(?:, "\w+"){3,}\) values \([^()]*\)(?:, \([^()]*\))*/i, "$1 (…) values (…)")
+    .slice(0, QUERY_CHARS);
+}
+
+/** Réunit les mesures d'une même requête faite sous plusieurs rôles, puis garde les plus coûteuses et les plus lentes. */
+export function rankQueries(raw: readonly RawQuery[], keep = 10): { byTotal: SlowQuery[]; byMean: SlowQuery[] } {
+  const byKey = new Map<string, { query: string; calls: number; total: number; max: number; rows: number }>();
+  for (const r of raw) {
+    const q = byKey.get(r.k) ?? { query: r.query, calls: 0, total: 0, max: 0, rows: 0 };
+    q.calls += Number(r.calls);
+    q.total += Number(r.total);
+    q.max = Math.max(q.max, Number(r.max));
+    q.rows += Number(r.rows);
+    byKey.set(r.k, q);
+  }
+  const all = [...byKey.values()].map((q) => ({ ...q, mean: q.calls ? q.total / q.calls : 0 }));
+  const top = (by: "total" | "mean") =>
+    [...all]
+      .sort((a, b) => b[by] - a[by])
+      .slice(0, keep)
+      .map((q) => ({
+        query: shortQuery(q.query),
+        calls: q.calls,
+        totalMs: Math.round(q.total),
+        meanMs: Math.round(q.mean * 10) / 10,
+        maxMs: Math.round(q.max),
+        rows: q.rows,
+      }));
+  return { byTotal: top("total"), byMean: top("mean") };
+}
 
 export async function dbSpeed(userId: string, dbx: DB = defaultDb): Promise<DbSpeed> {
   await assertDbAdmin(userId, dbx);
@@ -85,21 +117,28 @@ export async function dbSpeed(userId: string, dbx: DB = defaultDb): Promise<DbSp
     );
     let statements: DbSpeed["statements"] = null;
     if (ext?.on) {
-      // Requêtes de cette base seulement ; celles d'un autre compte (migrations) restent masquées par PostgreSQL.
-      const pick = (c: Conn, order: SQL) =>
+      // Requêtes de cette base et du rôle courant : PostgreSQL masque le texte de celles des autres rôles. Les contrôles
+      // qu'ALTAIR fait sur sa propre base (catalogue de PostgreSQL) sont écartés : ils cachaient les requêtes des restaurants.
+      const measured = (c: Conn) =>
         rows<RawQuery>(
           c,
-          sql`SELECT query, calls, total_exec_time AS total, mean_exec_time AS mean, max_exec_time AS max, rows
+          sql`SELECT md5(query) AS k, left(query, 3000) AS query, sum(calls) AS calls, sum(total_exec_time) AS total,
+            max(max_exec_time) AS max, sum(rows) AS rows
           FROM pg_stat_statements WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
-            AND query NOT ILIKE '%pg_stat_statements%' AND query <> '<insufficient privilege>'
-          ORDER BY ${order} DESC LIMIT 10`,
+            AND userid = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+            AND query !~* ${String.raw`\m(information_schema|pg_(?!advisory)[a-z_]+)\M`}
+            AND query !~* '^(set|reset) '
+          GROUP BY query`,
         );
       try {
         // Point de reprise : une extension créée mais pas chargée au démarrage fait échouer la lecture sans annuler le reste.
         statements = await tx.transaction(async (sp) => {
-          const byTotal = await pick(sp, sql`total_exec_time`);
-          const byMean = await pick(sp, sql`mean_exec_time`);
-          return { byTotal: byTotal.map(toQuery), byMean: byMean.map(toQuery) };
+          const platform = await measured(sp);
+          // Pages des restaurants : elles tournent sous le rôle d'isolation, seul à pouvoir relire le texte de ses requêtes.
+          await sp.execute(sql`SET LOCAL ROLE altair_tenant`);
+          const restaurants = await measured(sp);
+          await sp.execute(sql`SET LOCAL ROLE NONE`);
+          return rankQueries([...platform, ...restaurants]);
         });
       } catch {
         statements = null;

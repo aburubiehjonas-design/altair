@@ -2,16 +2,19 @@
  * AltairPDF : briques communes aux outils (écriture, contrôle, images, lecture OCR). Serveur seulement.
  */
 import { randomBytes } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFRef } from "pdf-lib";
 import { openPdf } from "./open-pdf";
 import { cleanJpeg, cleanPhotos } from "./photo-metadata";
+import { logged } from "@/lib/fallback";
 import { completePng, loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { tooManyAnnots } from "./stream-bytes";
 import { PdfEngineError, runEngine } from "./exec";
 import { ensureSize, jpegOrientation } from "./geometry";
 import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
+import { bent, flattenFile, type Bend } from "./flatten";
 import { evenLight, strokesOnly } from "./ocr-light";
 import { straighten, tiltOfImage } from "./skew";
 import { embedPixels, pixelsOf, renderPage, writeWorkPng } from "./page-raster";
@@ -204,14 +207,58 @@ export function parseTesseractTsv(tsv: string, page: number): { text: string; wo
   return { text: order.map((k) => lines.get(k)!.join(" ")).join("\n"), words };
 }
 
-/** `mode` : découpage de Tesseract, 3 = page entière par paragraphes, 11 = mots isolés où qu'ils soient. */
-export async function ocrImageFile(dir: string, img: string, lang: string, page: number, mode: "3" | "11" = "3") {
+/** Cadre lu sur la page remise à plat → cadre dans l'image d'origine. Règle pure. */
+export function unbend(box: OcrWord["box"], bend: Bend, width: number, height: number): OcrWord["box"] {
+  const at = (x: number, y: number) => bent(bend, x / width, y / height) * height;
+  const [l, r, t, b] = [box.x, box.x + box.w, box.y, box.y + box.h];
+  const [top, low] = [Math.min(at(l, t), at(r, t)), Math.max(at(l, b), at(r, b))];
+  const y = Math.max(0, Math.floor(top));
+  return { x: box.x, y, w: box.w, h: Math.min(height, Math.ceil(low)) - y };
+}
+
+/** De deux lectures, la meilleure : chaque mot sûr compte pour, chaque mot douteux contre (une ligne coupée se lit deux fois). */
+export const merit = (words: OcrWord[]) =>
+  words.reduce((n, w) => n + (/[\p{L}\d]{2}/u.test(w.text) ? w.conf - 70 : 0), 0);
+
+/** Lecture d'une image telle quelle. `mode` : découpage de Tesseract, 3 = page entière par paragraphes, 11 = mots isolés. */
+async function readAsIs(dir: string, img: string, lang: string, page: number, mode: "3" | "11" = "3") {
   const r = await runEngine("tesseract", [img, "stdout", "-l", lang, "--psm", mode, "tsv"], {
     cwd: dir,
     maxOutputBytes: 32 * 1024 * 1024,
   });
   if (r.code !== 0) throw new PdfEngineError("La lecture (OCR) a échoué sur cette image.");
   return parseTesseractTsv(r.stdout.toString("utf8"), page);
+}
+
+export interface OcrRead {
+  text: string;
+  /** Mots, aux places de l'image reçue. */
+  words: OcrWord[];
+  /** Page déformée : mêmes mots, aux places de la page remise à plat. */
+  level?: OcrWord[];
+  /** Page déformée : mots de la lecture écartée, aux places de l'image reçue. */
+  other?: OcrWord[];
+}
+
+/** Texte et mots d'une image. Une page déformée est lue aussi à plat, et la meilleure des deux lectures est rendue. */
+export async function ocrImageFile(
+  dir: string,
+  img: string,
+  lang: string,
+  page: number,
+  mode: "3" | "11" = "3",
+): Promise<OcrRead> {
+  const plain = await readAsIs(dir, img, lang, page, mode);
+  const file = join(dir, `plat-${randomUUID()}.png`);
+  const bend = await flattenFile(img, file).catch(logged("altair-pdf-plat", null));
+  if (!bend) return plain;
+  const flat = await readAsIs(dir, file, lang, page, mode);
+  await rm(file, { force: true });
+  const { width, height } = readImageHeader(await readFile(img))!;
+  const back = flat.words.map((w) => ({ ...w, box: unbend(w.box, bend, width, height) }));
+  return merit(flat.words) > merit(plain.words)
+    ? { text: flat.text, words: back, level: flat.words, other: plain.words }
+    : { ...plain, other: back };
 }
 
 /**
@@ -341,7 +388,7 @@ export function parseOsd(out: string): 0 | 90 | 180 | 270 {
 
 /** Mots lus sans hésitation : départage deux lectures de la même page. */
 async function sureWords(dir: string, path: string): Promise<number> {
-  const { words } = await ocrImageFile(dir, path, "fra+eng", 1);
+  const { words } = await readAsIs(dir, path, "fra+eng", 1);
   return words.filter((w) => w.conf >= 70 && /[\p{L}\d]{2}/u.test(w.text)).length;
 }
 

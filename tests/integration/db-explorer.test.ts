@@ -95,6 +95,21 @@ describe("Admin ALTAIR › Base de données", () => {
     expect(h.personal).toBeGreaterThan(100);
   });
 
+  it("santé : les vues d'une extension ne comptent pas comme des tables d'ALTAIR (C14-152)", async () => {
+    const before = await dbHealth(admin.userId);
+    await pool.query(
+      `CREATE VIEW vue_extension_essai AS SELECT 1.5::double precision AS total_time, 2::numeric AS total_cost,
+        now()::timestamp AS vu_le, 'x'::text AS email`,
+    );
+    try {
+      const h = await dbHealth(admin.userId);
+      expect(h.rules.filter((r) => r.examples.some((x) => x.startsWith("vue_extension_essai")))).toEqual([]);
+      expect(h.personal).toBe(before.personal);
+    } finally {
+      await pool.query("DROP VIEW vue_extension_essai");
+    }
+  });
+
   it("sources et qui a fait quoi : lecture de toutes les organisations, filtre par organisation", async () => {
     const s = await dbSources(admin.userId);
     expect(Array.isArray(s.connectors)).toBe(true);

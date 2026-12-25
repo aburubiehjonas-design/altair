@@ -1,4 +1,5 @@
 "use client";
+import { ponctuation } from "@/lib/format/ponctuation";
 import { useRef, useSyncExternalStore, type FormEvent, type MouseEvent } from "react";
 import { TriangleAlert } from "lucide-react";
 import { buttonClass } from "@/components/ui/button-class";
@@ -15,9 +16,6 @@ export interface ConfirmOptions {
   danger?: boolean;
 }
 
-/** « Retirer « Tablette » ? » : le guillemet ou le point d'interrogation ne passe jamais seul à la ligne. */
-const glue = (s: string) => s.replace(/« /g, "«\u00a0").replace(/ (?=[»?!:;])/g, "\u00a0");
-
 /**
  * « Supprimer cette prime ? Elle ne compte plus… » : la question en titre, la conséquence dessous. Une question qui commence par
  * « Annuler » ne propose pas un second bouton « Annuler » : on ne saurait plus lequel arrête quoi.
@@ -26,8 +24,8 @@ export function confirmTexts(o: ConfirmOptions): { title: string; message: strin
   const [, question, rest] = /^([^?]{3,90}\?)\s+(\S[\s\S]*)$/.exec(o.message) ?? [];
   const title = o.title ?? question ?? "Confirmer";
   return {
-    title: glue(title),
-    message: glue(!o.title && rest ? rest : o.message),
+    title: ponctuation(title),
+    message: ponctuation(!o.title && rest ? rest : o.message),
     dismiss: /^(Annuler|Continuer)\b/.test(o.title ?? o.message) ? "Revenir" : "Annuler",
   };
 }

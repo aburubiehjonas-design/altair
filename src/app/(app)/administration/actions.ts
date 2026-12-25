@@ -13,9 +13,10 @@ import {
   deleteHolding,
   updateEstablishment,
   sameSiretName,
+  siretOtherCompany,
 } from "@/lib/services/account/structure";
 import { saveCalendarSettings } from "@/lib/services/finance/admin-calendar";
-import { parseIdccChoice } from "@/lib/structure/identifiers";
+import { parseIdccChoice, vatHorsSiren } from "@/lib/structure/identifiers";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { logged } from "@/lib/fallback";
@@ -58,7 +59,10 @@ export async function createCompanyAction(_p: AdminState, f: FormData): Promise<
   f = asForm(f);
   const s = await requirePage("structure.manage");
   return uneSeuleFois(f, s.ctx.userId, () =>
-    run(() => createCompany(s.ctx, { ...companyFields(f), isHolding: f.get("isHolding") === "on" }), "Société créée."),
+    run(
+      () => createCompany(s.ctx, { ...companyFields(f), isHolding: f.get("isHolding") === "on" }),
+      (c) => `Société créée.${vatNote(c)}`,
+    ),
   );
 }
 
@@ -78,7 +82,7 @@ export async function updateCompanyAction(_p: AdminState, f: FormData): Promise<
         undefined,
         champsInchanges(f),
       ),
-    "Fiche de la société enregistrée.",
+    (c) => `Fiche de la société enregistrée.${vatNote(c)}`,
   );
 }
 
@@ -103,10 +107,20 @@ export async function saveCompanyFiscalAction(_p: AdminState, f: FormData): Prom
   );
 }
 
-/** « Établissement créé. » et, si un autre restaurant du compte porte le même SIRET, un avertissement (rien n'est refusé). */
-const siretTwin = async (ctx: AccessContext, e: { id: string; siret: string | null }) =>
-  sameSiretName(ctx, e).catch(logged("administration/siret", null));
-const siretNote = (twin: string | null) => (twin ? ` Attention : « ${twin} » porte déjà ce SIRET.` : "");
+/** Avertissements après l'enregistrement (rien n'est refusé) : SIRET d'un autre restaurant, ou d'une autre société. */
+async function siretNote(ctx: AccessContext, e: { id: string; companyId: string; siret: string | null }) {
+  const [twin, other] = await Promise.all([
+    sameSiretName(ctx, e).catch(logged("administration/siret", null)),
+    siretOtherCompany(ctx, e).catch(logged("administration/siret", null)),
+  ]);
+  return (
+    (twin ? ` Attention : « ${twin} » porte déjà ce SIRET.` : "") +
+    (other ? ` Attention : ce SIRET n'est pas celui de « ${other.legalName} » (SIREN ${other.siren}).` : "")
+  );
+}
+/** Numéro de TVA d'une autre entreprise (C07-108) : signalé, jamais refusé (groupe de TVA). */
+const vatNote = (c: { vatNumber: string | null; siren: string | null }) =>
+  vatHorsSiren(c.vatNumber, c.siren) ? " Attention : le numéro de TVA ne contient pas le SIREN de cette société." : "";
 
 /** Champs communs à la création et à la modification d'un établissement (IDCC : liste courte ou « autre » + numéro). */
 function establishmentFields(f: FormData) {
@@ -138,11 +152,11 @@ export async function createEstablishmentAction(_p: AdminState, f: FormData): Pr
   return uneSeuleFois(f, s.ctx.userId, () =>
     run(
       async () =>
-        siretTwin(
+        siretNote(
           s.ctx,
           await createEstablishment(s.ctx, { companyId: String(f.get("companyId") ?? ""), ...establishmentFields(f) }),
         ),
-      (twin) => `Établissement créé.${siretNote(twin)}`,
+      (note) => `Établissement créé.${note}`,
     ),
   );
 }
@@ -152,7 +166,7 @@ export async function updateEstablishmentAction(_p: AdminState, f: FormData): Pr
   const s = await requirePage("structure.manage");
   return run(
     async () =>
-      siretTwin(
+      siretNote(
         s.ctx,
         await updateEstablishment(
           s.ctx,
@@ -162,7 +176,7 @@ export async function updateEstablishmentAction(_p: AdminState, f: FormData): Pr
           establishmentUntouched(f),
         ),
       ),
-    (twin) => `Fiche de l'établissement enregistrée.${siretNote(twin)}`,
+    (note) => `Fiche de l'établissement enregistrée.${note}`,
   );
 }
 export async function createHoldingAction(_p: AdminState, f: FormData): Promise<AdminState> {
