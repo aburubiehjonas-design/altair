@@ -219,6 +219,29 @@ describe("audit RH 21/12 · visite médicale (RH-01)", () => {
     expect(late.find((i) => i.key === "visites")).toBeUndefined();
     expect(late.find((i) => i.key === "visites-retard")).toMatchObject({ severity: "rouge" });
   });
+  it("première visite : avant l'embauche pour un mineur, 2 mois pour un apprenti, 3 mois sinon (C02-150)", () => {
+    const key = (hiredOn: string, kind: string, birthDate: string | null) =>
+      watchItems(
+        [
+          emp({
+            hiredOn,
+            birthDate,
+            medicalVisitDate: null,
+            medicalVisitNextDue: null,
+            contract: { kind, startDate: hiredOn, endDate: null, trialEndDate: null },
+          }),
+        ],
+        "2026-12-21",
+        opts,
+      ).find((i) => i.key.startsWith("visites"))?.key;
+    expect(key("2026-10-21", "apprentissage", "2005-01-01")).toBe("visites");
+    expect(key("2026-10-20", "apprentissage", "2005-01-01")).toBe("visites-retard");
+    expect(key("2026-10-20", "cdi", "2005-01-01")).toBe("visites");
+    expect(key("2026-10-20", "cdi", null)).toBe("visites");
+    // 17 ans au premier jour : en retard dès l'arrivée, même s'il a 18 ans depuis.
+    expect(key("2026-12-21", "cdd", "2009-06-01")).toBe("visites-retard");
+    expect(key("2026-10-20", "cdd", "2008-11-01")).toBe("visites-retard");
+  });
   it("prochaine visite dépassée : en retard ; visite faite : rien", () => {
     const past = watchItems(
       [emp({ medicalVisitDate: "2021-01-01", medicalVisitNextDue: "2026-12-01" })],
