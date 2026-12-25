@@ -684,7 +684,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Inscrivez vos extincteurs, alarmes, trousse de secours et défibrillateur avec « Ajouter un moyen de secours ».",
       "Une petite blessure sans arrêt de travail se note dans « Noter un accident bénin ».",
     ],
-    tip: "Un accident avec arrêt de travail ou soins se déclare sous 48 heures sur net-entreprises.fr, pas dans ALTAIR.",
+    tip: "Un accident avec arrêt de travail ou soins se déclare sous 48 heures sur net-entreprises.fr, pas dans ALTAIR. Dès que l'arrêt est noté dans les absences, ALTAIR vous le rappelle.",
     href: "/administratif/securite",
     open: "Registre de sécurité",
     needs: ["compliance.view", "compliance.manage"],
