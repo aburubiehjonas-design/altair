@@ -5,6 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { savePlanItem } from "@/lib/services/finance/bank";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { repondre } from "@/lib/services/steering/ialtair";
@@ -534,5 +535,74 @@ describe("produits qui bougent, coûts par couvert et parts (C15-216 à C15-222)
     const a = await repondre(A.ctx, "CA du premier semestre", vue, null, NOW);
     const b = await repondre(A.ctx, "et du second ?", vue, a.contexte, NOW);
     expect(b.blocs[0]!.portee).toContain("1er juillet");
+  });
+});
+
+describe("argent qui va sortir, part des clients, suites (C15-223 à C15-230)", () => {
+  beforeAll(async () => {
+    const [e] = await db
+      .select({ id: schema.establishments.id })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.organizationId, A.ctx.organizationId));
+    const base = { establishmentId: e!.id, recurrence: "once" as const };
+    await savePlanItem(A.ctx, null, {
+      ...base,
+      label: "Salaires",
+      category: "salaires",
+      direction: "out",
+      amount: "5000",
+      startDate: "2026-12-28",
+    });
+    await savePlanItem(A.ctx, null, {
+      ...base,
+      label: "Loyer",
+      category: "loyer",
+      direction: "out",
+      amount: "1500",
+      startDate: "2027-01-05",
+    });
+    await savePlanItem(A.ctx, null, {
+      ...base,
+      label: "Traiteur",
+      category: "ventes_autres",
+      direction: "in",
+      amount: "900",
+      startDate: "2026-12-29",
+    });
+  });
+  it("ne compte que ce qui sort, dans la période demandée", async () => {
+    const b = await un("combien d'argent sort la semaine prochaine");
+    expect(b.titre).toBe("Sorties d'argent prévues");
+    expect(b.texte).toBe("Environ 5 000,00 € à sortir, en 1 paiement.");
+    const suite = await repondre(
+      A.ctx,
+      "et la semaine d'après",
+      vue,
+      (await repondre(A.ctx, "combien d'argent sort la semaine prochaine", vue, null, NOW)).contexte,
+      NOW,
+    );
+    expect(plat(suite.blocs[0]!.texte)).toBe("Environ 1 500,00 € à sortir, en 1 paiement.");
+    // « En janvier » : le mois à venir, et non janvier passé.
+    expect((await un("dépenses prévues en janvier")).texte).toBe("Environ 1 500,00 € à sortir, en 1 paiement.");
+    expect((await un("dépenses prévues dans 6 mois")).certitude).toBe("absente");
+  });
+  it("rapporte les desserts aux couverts", async () => {
+    // 29 jours x 5 parts de tarte, pour 29 jours x 20 couverts.
+    expect((await un("combien de desserts pour 100 clients en novembre")).texte).toBe(
+      "Environ 25 pour 100 couverts : 145 vendus pour 580 couverts.",
+    );
+    expect((await un("quelle part des clients prend un digestif en novembre")).certitude).toBe("absente");
+  });
+  it("les factures d'une enseigne inconnue ne sont pas celles des autres", async () => {
+    expect((await un("factures de Metro")).texte).toContain("Je ne trouve pas de fournisseur « metro »");
+  });
+  it("après les ventes, « il reste combien » donne le résultat", async () => {
+    const a = await repondre(A.ctx, "CA de novembre", vue, null, NOW);
+    const b = await repondre(A.ctx, "et il reste combien ?", vue, a.contexte, NOW);
+    expect(b.blocs[0]!.sujet).toBe("resultat");
+    expect(b.blocs[0]!.portee).toContain("novembre 2026");
+  });
+  it("« pannes en cours » n'est pas le CA de la période en cours", async () => {
+    expect((await un("pannes en cours")).sujet).toBe("pannes");
   });
 });

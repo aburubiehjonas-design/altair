@@ -56,7 +56,9 @@ const AUTRES: readonly {
     mots: /^(?:(?:mais )?pourquoi )?(?:et )?(?:(?:il|elle|ils|elles) (?:est|sont|a ete|etait) (?:si |aussi |bien )?(?:plus|moins|mieux|pire)(?: \w+)? (?:que|qu)|par rapport (?:a|au|aux)|compare a|contre|versus|vs|(?:c est|on est|est ce) (?:plus ou moins|plus|moins|mieux|pire|moins bien)(?: eleve| haut| bas| cher)? (?:que|qu)) /,
   },
   {
-    mots: toute("(?:dans |de )?(?:quel|quelle|chaque|par) (?:restaurant|etablissement|site|adresse)"),
+    mots: toute(
+      "(?:dans |de )?(?:quel|quelle|chaque|par) (?:restaurant|etablissement|site|adresse)(?: (?:est|a|fait) (?:le |la )?(?:pire|meilleure?|mieux|moins bien|moins bon|plus mauvais|plus (?:haut|bas|eleve|cher)))?",
+    ),
     apres: ["ca", "couverts", "resultat", "personnel", "achats"],
     question: "par restaurant",
   },
@@ -120,8 +122,8 @@ const AUTRES: readonly {
       "(?:qu est ce qui|quoi|ce qui) (?:va |doit )?(?:sortir|partir|etre preleve|sort|part)|(?:les |mes )?prochaines? (?:sorties?|depenses?)",
     ),
     apres: ["tresorerie"],
-    question: "factures a payer",
-    sujets: ["a_payer"],
+    question: "l argent qui sortira",
+    sujets: ["tresorerie"],
   },
   { mots: toute("(?:le |la )?(?:pire|plus mauvais)"), apres: ["avis"], question: "pire avis", sujets: ["avis"] },
   {
@@ -206,6 +208,15 @@ const AUTRES: readonly {
     apres: ["equipe_jour", "absences", "personnel"],
     question: "alertes du planning",
     sujets: ["equipe_jour"],
+  },
+  // « CA de samedi », « et le personnel », puis « il reste combien ? » : le résultat des mêmes jours.
+  {
+    mots: toute(
+      "(?:donc |alors )?(?:(?:il |ca )(?:me |nous )?(?:reste|laisse) (?:combien|quoi)|(?:combien |qu est ce qu )(?:il |ca )?(?:me |nous )?(?:reste|laisse))(?: (?:a la fin|au final|apres tout ca))?",
+    ),
+    apres: ["ca", "personnel", "matiere", "prime_cost", "charges", "marge"],
+    question: "resultat",
+    sujets: ["resultat"],
   },
   {
     mots: toute("(?:le |la |les )?(?:moins|plus) rentables?"),

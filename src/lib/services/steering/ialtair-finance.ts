@@ -60,6 +60,7 @@ import { withSideRatios } from "@/lib/services/team/my-money";
 import { moinsVendus } from "@/lib/services/steering/ialtair-produits";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import {
+  avecSite,
   avecNomsProches,
   ACHATS_INCOMPLETS,
   TROP_BEAU,
@@ -1760,7 +1761,75 @@ async function autonomie(d: Demande, soldes: readonly { id: string; nom: string;
   );
 }
 
+/** « Combien d'argent va sortir la semaine prochaine ? » : ce que la page Trésorerie prévoit de payer, jour par jour. */
+export const SORTIES_PREVUES =
+  /(?<= |^)(?:(?:argent|sous) (?:\w+ ){0,3}(?:sort|sorte|sortir|partir|sortira|partira)|(?:sorties?|depenses?) (?:d argent |de tresorerie |bancaires? )?(?:prevues?|a venir)|sorties? d argent|prochaines? sorties?|(?:sort|sortir|sortira|partir) (?:d argent|de la banque|du compte))(?= |$)/;
+async function sortiesPrevues(d: Demande): Promise<Bloc | null> {
+  // Une période passée se lit dans les mouvements de la banque.
+  // « Ce qui sortira en janvier » : le mois à venir, et non le dernier passé.
+  const lue = /(?<= |^)sortira(?= |$)/.test(d.texte) ? (lirePeriode(d.texte, d.today, true) ?? d.periode) : d.periode;
+  if (lue && lue.entiere.to < d.today) return null;
+  const bornes = lue?.entiere ?? { from: d.today, to: addDaysIso(d.today, 29) };
+  const from = bornes.from < d.today ? d.today : bornes.from;
+  const horizon = CASH_HORIZONS.find((h) => addDaysIso(d.today, h - 1) >= bornes.to);
+  if (!horizon)
+    return blocChiffres("tresorerie", d, null, {
+      titre: "Sorties d'argent prévues",
+      texte: `Je ne prévois pas les sorties au-delà de 90 jours : pas de chiffre pour le ${frDate(bornes.to)}.`,
+      chiffres: [],
+      certitude: "absente",
+      liens: [lienSite(d, "/banque/previsions", "Voir la prévision")],
+    });
+  const lus = await Promise.all(
+    d.sites.map(async (s) => ({ s, t: await cashPosition(d.ctx, s.id, d.today, horizon) })),
+  );
+  const sorties = lus.flatMap(({ s, t }) =>
+    t.due.filter((x) => Money.of(x.amount).isNegative()).map((x) => ({ s, x, montant: Money.of(x.amount).negate() })),
+  );
+  const dedans = sorties
+    .filter(({ x }) => !x.overdue && x.date >= from && x.date <= bornes.to)
+    .sort((a, b) => a.x.date.localeCompare(b.x.date) || b.montant.compare(a.montant));
+  const retard = sorties.filter(({ x }) => x.overdue);
+  const manques = [...new Set(lus.flatMap(({ t }) => t.missingOutflows))];
+  return blocChiffres("tresorerie", d, null, {
+    titre: "Sorties d'argent prévues",
+    portee: `${periodeTexte({ from, to: bornes.to })} · ${d.sites.length > 1 ? "tous les établissements" : d.sites[0]!.name}`,
+    texte: dedans.length
+      ? `Environ ${formatEUR(Money.sum(dedans.map((x) => x.montant)))} à sortir, en ${pluriel(dedans.length, "paiement")}.`
+      : "Je ne connais aucun paiement à venir sur ces jours.",
+    points: retard.length
+      ? [
+          `En plus, ${formatEUR(Money.sum(retard.map((x) => x.montant)))} déjà en retard, en ${pluriel(retard.length, "facture")}.`,
+        ]
+      : [],
+    chiffres: [],
+    certitude: dedans.length ? "partielle" : "absente",
+    sources: ["Banque › prévisions"],
+    ...(dedans.length
+      ? {
+          tableau: {
+            colonnes: ["Date", "Paiement", "Montant"],
+            nombres: [2],
+            lignes: dedans
+              .slice(0, LIGNES_MAX)
+              .map(({ s, x, montant }) => [frDate(x.date), avecSite(d, s.name, x.label), formatEUR(montant)]),
+            ...(dedans.length > LIGNES_MAX ? { reste: `${dedans.length - LIGNES_MAX} autres paiements.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "C'est une prévision : factures fournisseurs à leur échéance, mouvements prévus, TVA estimée et sorties habituelles.",
+      ...(manques.length ? [`Sans montant connu, donc non compté : ${manques.join(", ")}.`] : []),
+    ],
+    liens: [lienSite(d, "/banque/previsions", "Voir la prévision")],
+  });
+}
+
 export const tresorerie: Reponseur = async (d) => {
+  if (SORTIES_PREVUES.test(d.texte)) {
+    const b = await sortiesPrevues(d);
+    if (b) return b;
+  }
   if (MOUVEMENTS.test(d.texte) && !(d.periode && d.periode.entiere.from > d.today)) return mouvements(d);
   // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
   // « À la fin du mois » : le solde prévu ce jour-là, en plus de la prévision de la page.
@@ -1895,7 +1964,7 @@ export const aPayer: Reponseur = async (d) => {
       ? `${formatEUR(t.total)} TTC à payer en ${pluriel(aRegler.length, "facture")}${t.lateCount ? `, dont ${formatEUR(t.late)} en retard` : ", aucune en retard"}.`
       : inconnu
         ? `Aucune facture à payer au nom de « ${inconnu} » n'est connue.`
-        : "Aucune facture à payer n'est connue.",
+        : "Pennylane ne me donne aucune facture à payer.",
     chiffres: aRegler.length
       ? [
           { figure: f("total", "Total à payer TTC", t.total, "Somme des restes à payer TTC des factures à régler") },
