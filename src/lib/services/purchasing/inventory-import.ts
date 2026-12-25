@@ -14,7 +14,7 @@ import { labelMatcher, labelSimilarity, normalizeLabel, MATCH_THRESHOLD } from "
 import type { InventoryFileRow } from "@/lib/imports/inventory-file";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { importedStock } from "@/lib/purchasing/imported-stock";
+import { importedStock, newProductFromCount } from "@/lib/purchasing/imported-stock";
 import { createInventory, saveInventoryCounts } from "@/lib/services/purchasing/stock";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "@/lib/services/purchasing/purchases";
@@ -214,20 +214,22 @@ function rowMatcher(items: readonly Item[]): (r: InventoryFileRow) => ImportPrev
       };
     if (!it) {
       const unit = stockUnitOf(r.unit);
-      const create =
-        unit && r.name && r.name.length >= 2
-          ? { unit, category: guessCategory(r.category, r.name), priceHt: r.price }
-          : null;
+      const made = unit && r.name && r.name.length >= 2 ? newProductFromCount(r.quantity, unit, r.price) : null;
+      const create = made && {
+        unit: made.unit,
+        category: guessCategory(r.category, r.name!),
+        priceHt: made.price,
+      };
       return {
         ...base,
         itemId: null,
         itemName: null,
         itemUnit: null,
-        quantity: r.quantity,
+        quantity: made?.quantity ?? r.quantity,
         status: create ? ("a_creer" as const) : ("non_reconnu" as const),
         create,
-        note: create
-          ? null
+        note: made
+          ? made.note
           : "Choisissez le produit, ou indiquez une unité (kg, L, pièce…) dans le fichier pour le créer.",
       };
     }

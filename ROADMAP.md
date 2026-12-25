@@ -12,6 +12,8 @@
 
 - v0.2156.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 48. Date limite de déclaration, « C’est déclaré », effacement des accidents de plus de 5 ans (C06-159 à C06-161).
 - v0.2520.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
+**25/12/2026 (v0.2162)** : Achats (audit 360°, tour 35) : TVA mise toute seule à l'import des mercuriales, conditionnements mieux lus.
+
 **25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.
 
 **25/12/2026 (v0.2113)** : Google (audit 360°, chantier 21, tour 37) : un avis dans une autre langue reçoit sa réponse dans cette langue, sans relecture, sauf fait grave.

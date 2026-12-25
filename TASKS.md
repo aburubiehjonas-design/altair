@@ -226,6 +226,7 @@
 - [x] Audit 360°, chantier 13, tour 8 (v0.1104) : limites par connexion tenues sous une rafale, tables communes en lecture seule pour les restaurants (C13-035, C13-036).
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
+- [x] Audit 360°, chantier 03, tour 35 (v0.2162) : TVA à l'import des mercuriales, conditionnements, produit créé depuis un inventaire (C03-228 à C03-232).
 - [x] Audit 360°, chantier 03, tour 34 (v0.2124) : unité des mercuriales importées, comparatif sans « 0 € » trompeur, treize pages plus courtes (C03-216 à C03-218, C03-220 à C03-227).
 - [x] Audit 360°, chantier 03, tour 33 (v0.2082) : imports d'inventaire et de fiches, bon de commande en PDF (C03-210 à C03-215).
 - [x] Audit 360°, chantier 03, tours 31 et 32 (v0.2045, migration 0319) : bons de plusieurs pages, écarts de facture après « traités », avoirs, demandes de prix (C03-203 à C03-209).

@@ -231,6 +231,7 @@ export async function importCatalogue(
         packLabel: a.packLabel,
         category: cat === "other" ? null : cat,
         family: a.family ?? null,
+        ...(a.vat ? { vatRate: a.vat } : {}),
       }));
     if (!rows.length) continue;
     const created = await createItemsFromPriceList(ctx, supplierId, rows, dbx, touched);
@@ -243,6 +244,7 @@ export async function importCatalogue(
         itemId: l.itemId,
         priceHt: l.priceHt,
         ref: l.ref,
+        vatRate: l.vatRate,
         offerPriceHt: src?.packPriceHt ?? null,
         offerPackSize: src?.packSize ?? null,
         offerPackLabel: src?.packLabel ?? null,
