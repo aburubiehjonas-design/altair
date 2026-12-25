@@ -1,3 +1,4 @@
+import { uneLigne } from "@/lib/platform/texte";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, Plus, Store, UserRound } from "lucide-react";
@@ -34,7 +35,7 @@ export default async function GroupsPage({
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const all = await listEstablishmentGroups(s.user.id);
   const sp = await searchParams;
-  const q = param(sp.q).trim().slice(0, 100);
+  const q = uneLigne(param(sp.q)).slice(0, 100);
   const found = q ? all.filter((g) => groupMatches(g, q)) : all;
   const pages = Math.max(1, Math.ceil(found.length / PER_PAGE));
   const page = Math.min(pages, pageParam(sp.page));
