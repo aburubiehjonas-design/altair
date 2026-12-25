@@ -3,9 +3,11 @@ import { sitePageMeta } from "@/lib/site/social";
 import { ArrowRight } from "lucide-react";
 import { SiteLink as Link } from "@/components/site/link";
 import { JsonLd } from "@/components/site/json-ld";
+import { SiteIcon } from "@/components/site/icons";
 import { FinalCta, PageHero } from "@/components/site/parts";
 import { moduleBySlug } from "@/lib/site/catalog";
-import { CONSEIL_THEMES, CONSEILS, CONSEILS_HOME, conseilPath } from "@/lib/site/conseils";
+import { CONSEIL_THEMES, CONSEILS, CONSEILS_HOME, conseilPath, dayFr } from "@/lib/site/conseils";
+import { frShown } from "@/lib/site/typo";
 import { breadcrumb } from "@/lib/site/schema";
 import { siteSignupOpen } from "@/lib/site/signup";
 
@@ -48,15 +50,24 @@ export default async function ConseilsPage() {
                       href={conseilPath(c.slug)}
                       className="group flex h-full flex-col rounded-2xl border border-border bg-surface p-6 shadow-xs hover:shadow-pop"
                     >
-                      <span className="flex items-start justify-between gap-3 font-display text-lg font-bold leading-snug text-fg">
-                        {c.label}
+                      <span className="flex items-center gap-3 font-display text-lg font-bold leading-snug text-fg">
+                        <span
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl"
+                          style={{ background: moduleBySlug(c.module)!.soft, color: moduleBySlug(c.module)!.color }}
+                        >
+                          <SiteIcon name={moduleBySlug(c.module)!.icon} className="h-4 w-4" />
+                        </span>
+                        <span className="flex-1">{frShown(c.label)}</span>
                         <ArrowRight
-                          className="mt-1 h-4 w-4 shrink-0 transition-transform group-hover:translate-x-1"
+                          className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-1"
                           style={{ color: moduleBySlug(c.module)!.color }}
                           aria-hidden
                         />
                       </span>
-                      <span className="mt-2 text-body leading-relaxed text-muted">{c.metaDescription}</span>
+                      <span className="mt-3 text-body leading-relaxed text-muted">{frShown(c.metaDescription)}</span>
+                      <span className="mt-auto pt-4 text-xs font-medium text-muted">
+                        Sources relues le {dayFr(c.checkedOn)}
+                      </span>
                     </Link>
                   </li>
                 ))}

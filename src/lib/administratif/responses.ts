@@ -1,3 +1,5 @@
+import { nomSur } from "@/lib/files/nom-fichier";
+
 /** Réponses « fichier » du module Administratif : jamais en cache, type imposé, nom d'origine gardé (accents compris). */
 export const textResponse = (body: string, status: number) =>
   new Response(body, {
@@ -11,10 +13,11 @@ export const textResponse = (body: string, status: number) =>
 
 export function fileResponse(
   body: Uint8Array | ReadableStream<Uint8Array>,
-  fileName: string,
+  givenName: string,
   mime: string,
   disposition: "inline" | "attachment" = "inline",
 ) {
+  const fileName = nomSur(givenName, mime);
   const ascii = fileName
     .normalize("NFD")
     .replace(/[^\x20-\x7e]/g, "")

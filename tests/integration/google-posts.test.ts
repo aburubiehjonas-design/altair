@@ -615,6 +615,48 @@ describe("validation et publication", () => {
     await setGooglePostAutopublish(A.ctx, est1, false, null, day);
     expect(await postOf(p!.id)).toMatchObject({ status: "brouillon", nextAttemptAt: null });
     await setGooglePostAutopublish(A.ctx, est1, true, "PUBLIER AUTOMATIQUEMENT", day);
+    // Annonce d'une fermeture retirée du calendrier depuis : retenue avec sa raison, jamais envoyée seule (C04-211).
+    await db
+      .update(G)
+      .set({
+        status: "planifie",
+        nextAttemptAt: day,
+        source: "horaires",
+        sourceKey: "00000000-0000-4000-8000-000000000211",
+        facts: { source: "horaires", day: "2026-12-10", until: null },
+      })
+      .where(eq(G.id, p!.id));
+    expect((await publishDueGooglePosts(later(1, day), null, db, throwing)).published).toBe(0);
+    expect(await postOf(p!.id)).toMatchObject({
+      status: "brouillon",
+      lastError: expect.stringMatching(/n'est plus dans le calendrier/),
+    });
+    // Photo retirée de la photothèque depuis : retenue aussi (C04-216).
+    const [gone] = await db
+      .insert(schema.mediaAssets)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est1,
+        title: "Photo retirée",
+        source: "upload",
+        mime: "image/jpeg",
+        data: Buffer.from("x"),
+        size: 1,
+        sha256: "c04-216",
+        archivedAt: day,
+      })
+      .returning({ id: schema.mediaAssets.id });
+    const kept = { source: p!.source, sourceKey: p!.sourceKey, facts: p!.facts };
+    await db
+      .update(G)
+      .set({ ...kept, status: "planifie", nextAttemptAt: day, photoMediaId: gone!.id })
+      .where(eq(G.id, p!.id));
+    expect((await publishDueGooglePosts(later(1, day), null, db, throwing)).published).toBe(0);
+    expect(await postOf(p!.id)).toMatchObject({
+      status: "brouillon",
+      lastError: expect.stringMatching(/photo a été retirée/),
+    });
+    await db.update(G).set({ photoMediaId: null }).where(eq(G.id, p!.id));
     await publishGooglePostNow(A.ctx, p!.id, day);
     const pub = await publishDueGooglePosts(later(1, day), null, db, fake);
     expect(pub.published).toBe(1);

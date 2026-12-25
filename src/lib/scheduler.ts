@@ -44,6 +44,7 @@ import { runRecallWatch } from "@/lib/services/haccp/product-recalls";
 import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
+import { entretenirDossierPreuves } from "@/lib/services/team/preuves-pointage";
 import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
 import { runObjectiveSendings } from "@/lib/services/administratif/administratif-objectifs-envois";
 import { indexDocumentContents } from "@/lib/services/administratif/administratif-contenu";
@@ -479,6 +480,17 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await purgeExpiredPunchProofs();
         if (n) info(`preuves de pointage : ${n} photo(s) ou signature(s) de plus de 31 jours effacée(s)`);
+      },
+    },
+    // Dossier des preuves (C12-010) : déplacement et ménage, une fois par nuit, après la sauvegarde de 3 h.
+    {
+      name: "dossier des preuves de pointage",
+      quotidienne: true,
+      run: async () => {
+        const r = await entretenirDossierPreuves(now, { hour: parisHour(now) });
+        if (r?.deplaces) info(`preuves de pointage : ${r.deplaces} fichier(s) déplacé(s) entre la base et le dossier`);
+        if (r?.effaces) info(`preuves de pointage : ${r.effaces} fichier(s) sans pointage effacé(s) du dossier`);
+        return r !== null;
       },
     },
     // QCM des étapes de vente : notes effacées après 12 mois, comme l'annonce la note d'information (v0.804).

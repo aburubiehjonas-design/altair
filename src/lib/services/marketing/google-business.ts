@@ -10,7 +10,7 @@
 import { and, count, desc, eq, inArray, isNotNull, isNull, like, lt, max, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { reputationPolicyFor, reviewRecipients } from "@/lib/services/marketing/reputation-policy";
-import { ALERT_ROLES } from "@/lib/services/marketing/review-autopublish";
+import { ALERT_ROLES } from "@/lib/services/marketing/avis-auto-commun";
 import {
   PermissionDeniedError,
   assertPermission,
@@ -37,12 +37,12 @@ import { notify } from "@/lib/services/core/feedback";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automations";
 import { applyReviewRules } from "@/lib/services/marketing/reputation";
+import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
 import {
-  publishDueReplies,
   releaseLanguageHolds,
   scheduleAutoReplies,
   type NewGoogleReview,
-} from "@/lib/services/marketing/review-autopublish";
+} from "@/lib/services/marketing/avis-auto-programmation";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import {

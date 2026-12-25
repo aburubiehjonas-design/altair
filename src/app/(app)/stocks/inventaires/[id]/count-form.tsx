@@ -18,6 +18,7 @@ import { INVENTORY_GROUPS } from "@/lib/stock/inventory-groups";
 import { compareZones, zoneOf } from "@/lib/stock/storage-zones";
 import {
   pendingCountDraft,
+  queuedCounts,
   readCountDraft,
   sameEntry,
   writeCountDraft,
@@ -28,6 +29,7 @@ import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
+import { garderPage } from "@/lib/pwa/garder-page";
 
 export type CountRow = {
   itemId: string;
@@ -137,6 +139,19 @@ export function CountForm({
     lastSent.current = now;
     setSent(now);
   };
+  // Tour 83 : écran rouvert sans réseau avec un envoi en attente. Ses quantités reviennent à l'écran : sinon un second
+  // enregistrement ne contenait que les nouvelles et remplaçait le premier dans l'envoi.
+  const [resumed, setResumed] = useState<CountEntries | null>(null);
+  if (!resumed && backup && !touched.size && offline.fields && !offline.other) {
+    const queued = queuedCounts(backup, offline.fields, new Map(rows.map((r) => [r.itemId, r.packSize])));
+    setResumed(queued);
+    setSent(queued);
+    setEntries((v) => ({ ...v, ...backup }));
+    setTouched(new Set(Object.keys(backup)));
+  }
+  useEffect(() => {
+    if (resumed) lastSent.current = resumed;
+  }, [resumed]);
   const stateChanged = useChanged(s);
   const queueChanged = useChanged(offline.sent);
   if ((stateChanged && s.status === "success") || (queueChanged && offline.sent?.status === "success"))
@@ -146,6 +161,14 @@ export function CountForm({
     const done = lastSent.current;
     keepOnDevice(id, (kept) => Object.fromEntries(Object.entries(kept).filter(([i, e]) => !sameEntry(e, done[i]))));
   }, [s, offline.sent, id]);
+  // Tour 83 : le service worker ne garde que les pages ouvertes par une adresse. « Nouvel inventaire » arrive ici sans
+  // recharger : la page est donc gardée à l'ouverture, puis après chaque enregistrement (copie avec les bonnes quantités).
+  const saved = s.status === "success" ? s : null;
+  const sentLater = offline.sent?.status === "success" ? offline.sent : null;
+  useEffect(() => {
+    const t = setTimeout(() => void garderPage(`/stocks/inventaires/${id}`), 1500);
+    return () => clearTimeout(t);
+  }, [id, saved, sentLater]);
 
   // Fonction stable : une ligne mémorisée (CountLine) ne se redessine que si SA saisie change. Avec 1 000 produits,
   // redessiner toute la liste à chaque chiffre tapé prenait jusqu'à 0,9 s par touche sur un téléphone moyen (audit 23/12).
@@ -472,11 +495,19 @@ export function CountForm({
             />
           </div>
         )}
+        {/* Tour 83 : « Brouillon enregistré » restait affiché après une nouvelle saisie, pas encore enregistrée. */}
+        {s.status === "success" && touched.size > 0 && !p && (
+          <p className="mt-2 text-xs text-muted" data-count-unsaved>
+            {touched.size} produit{touched.size > 1 ? "s" : ""} à enregistrer.
+          </p>
+        )}
         {!invalid && !counted && (
           <p className="mt-2 text-xs text-muted">Comptez au moins un produit pour pouvoir valider.</p>
         )}
         <div aria-live="polite" className="empty:hidden mt-2">
-          {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+          {s.message && (s.status !== "success" || !touched.size) && (
+            <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />
+          )}
         </div>
       </div>
     </form>

@@ -4,20 +4,21 @@ import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { GoogleError, setEstablishmentLocation, syncGoogleReviews } from "@/lib/services/marketing/google-business";
+import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
+import { saveAutopublish } from "@/lib/services/marketing/review-autopublish";
 import {
-  AUTOPUBLISH_CONFIRMATION,
   AUTO_REPLY_DELAY_MINUTES,
   AutopublishError,
   LEVEL_KEYS,
   NEVER_AUTO_LEVELS,
+} from "@/lib/services/marketing/avis-auto-commun";
+import {
   cancelScheduledReply,
-  correctPublishedReplies,
   editScheduledReply,
   publishNow,
   publishReply,
-  replyToOldReviews,
-  saveAutopublish,
-} from "@/lib/services/marketing/review-autopublish";
+} from "@/lib/services/marketing/avis-auto-actions";
+import { correctPublishedReplies, replyToOldReviews } from "@/lib/services/marketing/avis-auto-anciens";
 import { ReputationPolicyError, saveReplyTexts } from "@/lib/services/marketing/reputation-policy";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";

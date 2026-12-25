@@ -1,14 +1,33 @@
 import type { AccessContext } from "@/lib/auth/permissions";
 import { Money, evolutionText, formatEUR, profitDelta, type Figure, type MoneyCard, type Period } from "@/lib/finance";
 import { establishmentsMoney } from "@/lib/services/team/my-money";
+import { purchasesGap } from "@/lib/finance/purchases-check";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 const card = (cards: MoneyCard[], key: MoneyCard["key"]) => cards.find((c) => c.key === key);
+/** Achats bien plus bas que l'an dernier dans ce restaurant : sa hausse de bénéfice ne s'affiche pas en vert (C19-232). */
+const purchasesMissing = (r: { current: MoneyCard[]; previous: MoneyCard[] }) => {
+  const side = (cards: MoneyCard[]) => ({
+    purchasesHt: card(cards, "purchases")?.amount.value ?? null,
+    revenueHt: card(cards, "revenue")?.amount.value ?? null,
+  });
+  return purchasesGap(side(r.current), side(r.previous)) !== null;
+};
 const missing = <span className="whitespace-nowrap text-xs text-muted">Donnée manquante</span>;
 
-function Evolution({ cur, prev, label }: { cur?: Figure; prev?: Figure; label: string }) {
+function Evolution({
+  cur,
+  prev,
+  label,
+  incomplete,
+}: {
+  cur?: Figure;
+  prev?: Figure;
+  label: string;
+  incomplete?: boolean;
+}) {
   const d = cur && prev ? profitDelta(cur, prev) : null;
   if (!d) return null;
   const down = d.amount.startsWith("-");
@@ -16,7 +35,7 @@ function Evolution({ cur, prev, label }: { cur?: Figure; prev?: Figure; label: s
   const usable = d.pct !== null && prev!.value !== null && !Money.of(prev!.value).isNegative();
   return (
     <span
-      className={`block text-xs font-normal ${Money.of(d.amount).isZero() ? "text-muted" : down ? "text-danger" : "text-success"}`}
+      className={`block text-xs font-normal ${Money.of(d.amount).isZero() ? "text-muted" : down ? "text-danger" : incomplete ? "text-muted" : "text-success"}`}
     >
       {usable ? evolutionText(d.pct!) : `${down ? "" : "+"}${formatEUR(Money.of(d.amount))}`} / {label}
     </span>
@@ -102,6 +121,7 @@ export async function EstablishmentComparison({
                     cur={card(r.current, "profit")?.amount}
                     prev={card(r.previous, "profit")?.amount}
                     label={previousLabel}
+                    incomplete={purchasesMissing(r)}
                   />
                 </td>
                 <td className="num text-right">

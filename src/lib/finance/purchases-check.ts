@@ -15,6 +15,19 @@ export interface PurchasesGap {
   missingHt: string;
 }
 
+/** Même contrôle entre deux lignes de bénéfice (période affichée, période comparée). */
+export function linesPurchasesGap(
+  cur: { costOfGoods: { value: string | null }; revenueHt: { value: string | null } },
+  usual: { costOfGoods: { value: string | null }; revenueHt: { value: string | null } } | null | undefined,
+): PurchasesGap | null {
+  if (!usual) return null;
+  const goods = (v: string | null) => v?.replace(/^-/, "") ?? null;
+  return purchasesGap(
+    { purchasesHt: goods(cur.costOfGoods.value), revenueHt: cur.revenueHt.value },
+    { purchasesHt: goods(usual.costOfGoods.value), revenueHt: usual.revenueHt.value },
+  );
+}
+
 /** Part de référence en dessous de laquelle on ne conclut rien (restaurant sans achats de marchandises). */
 const MIN_USUAL_PCT = new D(10);
 

@@ -3,6 +3,7 @@
  * du téléchargement (HACCP scellé, RH, affiches, DUERP, documents déposés). Rien n'est recopié ni gardé.
  * Droits de l'auteur du lien ou de l'utilisateur ; chaque dossier est audité et chaque fichier sensible tracé avant l'envoi.
  */
+import { extensionSure } from "@/lib/files/nom-fichier";
 import "@/lib/documents/pdf-rapide";
 import { embedPngSafe } from "@/lib/images/safe-image";
 import { decodeImage, uprightCanvas } from "@/lib/pdf-engine/helpers";
@@ -251,19 +252,12 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
       }
       for (const f of p.payslips)
         plan.push({
-          path: safeZipName(
-            [
-              folderOf(p.code),
-              f.period,
-              `${f.employee}${/\.[a-z0-9]{1,5}$/i.exec(f.fileName)?.[0].toLowerCase() ?? ""}`,
-            ],
-            used,
-          ),
+          path: safeZipName([folderOf(p.code), f.period, `${f.employee}${extensionSure(f.fileName)}`], used),
           load: () => readPayslip(ctx, f.id, dbx),
         });
       for (const d of p.docs) {
         if (!d.fileName) continue;
-        const ext = /\.[a-z0-9]{1,5}$/i.exec(d.fileName)?.[0].toLowerCase() ?? "";
+        const ext = extensionSure(d.fileName);
         const B = schema.businessDocuments;
         plan.push({
           path: safeZipName([folderOf(p.code), `${d.title} ${d.issuedOn ?? d.createdOn}${ext}`], used),
