@@ -222,7 +222,7 @@ const SUITES: readonly Suite[] = [
   // « Qui était en salle samedi soir ? », puis « et en cuisine ? ».
   {
     mots: seule("(?:en |au |a la )(salle|cuisine|bar|plonge)"),
-    apres: ["equipe_jour"],
+    apres: ["equipe_jour", "personnel"],
     dite: /(?<= |^)(?:en (?:salle|cuisine)|au bar)(?= |$)/,
     question: (a, m) =>
       a.question.replace(/(?<= |^)(?:en (?:salle|cuisine)|au bar)(?= |$)/, m[1] === "bar" ? "au bar" : `en ${m[1]}`),

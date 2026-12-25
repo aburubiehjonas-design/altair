@@ -136,6 +136,7 @@ import { toDecimal } from "@/lib/finance";
 import { demandeUnCompte, gardeSonChiffre, gesteDemande, guidesPour } from "@/lib/ialtair/gestes";
 import type { HelpGuide } from "@/lib/help";
 import { embaucheDemandee } from "@/lib/ialtair/embauche";
+import { calendrierDemande } from "@/lib/ialtair/calendrier";
 import { FILET_URGENCE, urgenceDemandee } from "@/lib/ialtair/urgences";
 import { usageDemande } from "@/lib/ialtair/usages";
 import { phraseLue, remplacer } from "@/lib/ialtair/noms";
@@ -2392,6 +2393,8 @@ export async function repondre(
   // Une urgence passe avant tout, même quand la phrase nomme une personne ; lue aussi sans correction d'orthographe.
   const urgence = urgenceDemandee(ditBrut) ?? urgenceDemandee(l.texte);
   if (urgence) return fin([blocDefinition(urgence, vue.view)], []);
+  const calendrier = calendrierDemande(ditBrut, today);
+  if (calendrier) return fin([blocDefinition(calendrier, vue.view)], []);
   const repete = avant?.refus ? relance(ditBrut, ["ca"]) : null;
   const corrige = /^(?:(?:et|non|pardon|plutot|je voulais dire) )+(.+)$/.exec(ditBrut)?.[1];
   if (

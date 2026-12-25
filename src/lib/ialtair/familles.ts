@@ -703,6 +703,32 @@ function relireQuotidien(texte: string): string | null {
     );
   if (coute) return `plus grosses charges${coute[1]}`;
 
+  // « Quels sont mes points faibles ? », « les mois les plus calmes », « combien de personnes pour le réveillon ? ».
+  if (
+    /^(?:quels? (?:est|sont) )?(?:mes|nos|les|mon|le) (?:points? (?:faibles?|negatifs?|noirs?)|faiblesses?|defauts?)(?: du restaurant| du resto)?$/.test(
+      texte,
+    )
+  )
+    return "points a surveiller";
+  if (
+    /^(?:quels? (?:est |sont )?)?(?:mon |mes |le |les )?mois (?:est |sont |ou je suis |ou on est )?(?:le |les )(?:plus |moins )(?:calmes?|creux|faibles?|forts?|charges?|bons?)$|^quel est le (?:meilleur|bon) moment pour (?:prendre (?:des |mes )?(?:vacances|conges)|fermer(?: pour les vacances)?)$/.test(
+      texte,
+    )
+  )
+    return "ventes mois par mois";
+  if (
+    /^combien (?:de |d )(?:personnes|clients|couverts|monde|gens) (?:(?:sont |est )?(?:prevue?s?|attendue?s?|reservee?s?) )?pour (?:le |la )?(?:soir du )?(?:reveillon|31|31 decembre|nouvel an|saint sylvestre)$/.test(
+      texte,
+    )
+  )
+    return "combien de reservations le 31 decembre";
+  if (
+    /^(?:quelle? est |c est quoi )?(?:la |les )?(?:dates? (?:de peremption|limites?)|dlc) (?:du |de la |des |de l |de )(?!(?:documents?|contrats?|assurances?|extincteurs?)(?= |$))[a-z]{3,}(?: (?!(?:est|sont|a|depass\w*|je|on|passee?)(?= |$))[a-z]+){0,2}$/.test(
+      texte,
+    )
+  )
+    return "quels produits periment bientot";
+
   // « Dates limites dans le frigo » : ce qui va périmer, et non la température.
   if (/^(?:les |mes |quelles )?(?:dates? limites?|dlc|ddm)(?: (?:dans|du|de|au|des|a) .*)?$/.test(texte))
     return "quels produits periment bientot";

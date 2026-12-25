@@ -111,7 +111,7 @@ const USAGES: readonly RegleDite[] = [
   {
     // « Le chauffage est en panne » : quoi faire, et non la liste des pannes signalées.
     si: [
-      /^(?:le |mon |notre |la |ma )?(?:chauffage|chaudiere)(?: de la salle| du resto| du restaurant)? (?:est |ne |n )?(?:(?:tombee? )?en panne|marche (?:pas|plus)|a lache|s est (?:arretee?|coupee?)|casse|coupee?)(?= |$)/,
+      /^(?:le |mon |notre |la |ma )?(?:chauffage|chaudiere)(?: de la salle| du resto| du restaurant)? (?:est |ne |n )?(?:(?:tomb\w+ )?en panne|marche (?:pas|plus)|a lache|s est (?:arretee?|coupee?)|casse|coupee?)(?= |$)/,
     ],
     sauf: mots("combien|signaler|noter|facture|reparat\\w*"),
     dit: SANS_CHAUFFAGE,
@@ -705,6 +705,159 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Juste avant que vos clients choisissent où manger : en fin de matinée pour le midi, en fin d'après-midi pour le soir. Deux ou trois publications régulières par semaine valent mieux que sept d'un coup. C'est un usage, pas une règle : regardez vos statistiques et gardez l'heure qui marche chez vous.",
       page: { href: "/marketing", label: "Ouvrir Marketing" },
+    },
+  },
+  {
+    si: [mots("affich\\w*|obliges?|obligatoires?|obligation|dois|doit|ecrire|ecrits?|faut"), mots("allergenes?")],
+    sauf: mots("quels? (?:plats?|allergenes?)|contien\\w*|sans|manqu\\w*|imprim\\w*|oubli\\w*|combien"),
+    dit: {
+      titre: "Informer sur les allergènes",
+      texte:
+        "Oui, pour les repas pris sur place : tous les allergènes de vos plats doivent être écrits et faciles à lire pour le client, sans qu'il ait à demander. Une ardoise, un cahier ou la carte conviennent. Source : Service-Public.",
+      source: {
+        label: "Service-Public, allergènes",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32192?lang=fr",
+      },
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+    },
+  },
+  {
+    si: [
+      mots("terminal|tpe|lecteur de cartes?|machine a carte|appareil a carte|carte bancaire|cb"),
+      mots("en panne|(?:marche|fonctionne|passe)(?:nt)? (?:plus|pas)|bloquee?|a lache|connecte plus"),
+    ],
+    sauf: mots("combien|hier|encaiss\\w*"),
+    dit: {
+      titre: "Le terminal de paiement est en panne",
+      texte:
+        "Redémarrez-le, vérifiez la prise, le réseau et le papier, puis essayez en partage de connexion avec un téléphone. S'il ne repart pas, appelez l'assistance écrite sur l'appareil ou votre banque. En attendant, prévenez les clients avant la commande et prenez les autres moyens de paiement. Ne notez jamais un numéro de carte sur un papier.",
+    },
+  },
+  {
+    si: [
+      mots("cles?|trousseau|badge"),
+      mots("perdu\\w*|vole\\w*|disparu\\w*|retrouve (?:plus|pas)|oublie\\w*"),
+      mots("restaurant|resto|clefs?|cles?|local|locaux|porte|reserve|bureau"),
+    ],
+    sauf: mots("clients?|clientes?|combien|bouteille|cle usb"),
+    dit: {
+      titre: "Clés perdues ou volées",
+      texte:
+        "Notez qui avait les clés et depuis quand. Si on peut savoir à quelle porte elles servent, faites changer la serrure sans attendre, et le code de l'alarme aussi. En cas de vol, portez plainte et prévenez votre assurance. Prévenez aussi le bailleur si l'immeuble est partagé.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|commis|plongeu\\w+|equipe"),
+      mots("refuse\\w*|veut pas|veulent pas|oublie\\w*|porte pas|portent pas"),
+      mots("tenues?|uniformes?|tabliers?|charlottes?|coiffes?|toques?|chaussures?|gants?"),
+    ],
+    dit: {
+      titre: "Un salarié ne porte pas sa tenue",
+      texte:
+        "Demandez-lui d'abord pourquoi : taille, usure, gêne ou allergie. En cuisine, une tenue propre et adaptée est une règle d'hygiène, et les chaussures de sécurité protègent des accidents : il ne prend pas son poste sans. En salle, regardez ce que disent son contrat et le règlement intérieur. S'il continue, écrivez-lui et prenez conseil avant toute sanction.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("combien de temps|quelle duree|duree"), mots("arrets? (?:maladie|de travail)")],
+    sauf: mots("mois|semaine|annee|hier|mon|ma|mes|paye\\w*|carence"),
+    dit: {
+      titre: "Durée d'un arrêt maladie",
+      texte:
+        "C'est le médecin qui fixe la durée et écrit les dates sur l'arrêt. Il peut le prolonger. Notez les dates dans les absences dès que vous recevez le document, pour prévoir un remplaçant.",
+      page: { href: "/rh/absences", label: "Ouvrir les absences" },
+    },
+  },
+  {
+    si: [
+      mots("concurrents?|voisins?|restaurant d en face|resto d en face|restaurant d a cote"),
+      mots("baisse\\w*|moins chers?|casse les prix|ouvre\\w*|ouvert|promos?|vole\\w*"),
+      mots("je fais quoi|que faire|quoi faire|comment reagir|je reagis|on fait quoi|dois je|je dois"),
+    ],
+    dit: {
+      titre: "Un concurrent bouge",
+      texte:
+        "Ne baissez pas tous vos prix par réflexe : la baisse vient de votre marge. Regardez d'abord si vos couverts reculent vraiment, sur les mêmes jours. Si oui, gardez vos plats qui marchent, ajoutez une formule simple au bon coût, et mettez en avant ce que vous faites mieux. C'est un usage du métier, pas une règle.",
+      page: { href: "/ventes/analyse", label: "Voir mes ventes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:quel )?message|quoi (?:ecrire|repondre|dire)|que (?:repondre|dire|ecrire)|comment repondre"),
+      mots("mecontente?s?|fachee?s?|enervee?s?|decue?s?"),
+    ],
+    sauf: mots("avis"),
+    dit: {
+      titre: "Répondre à un client mécontent",
+      texte:
+        "Restez court et calme : « Bonjour, merci de nous l'avoir dit. Nous sommes désolés pour votre repas du [date]. Ce n'est pas le service que nous voulons offrir. Nous en avons parlé avec l'équipe. Appelez-nous au [numéro] : nous voulons arranger cela. » Répondez vite, sans vous justifier longuement, et sans rien publier de personnel sur le client.",
+      page: { href: "/reputation", label: "Voir les avis" },
+    },
+  },
+  {
+    // « Je peux servir de l'alcool à un client ivre ? » : l'interdiction, et non les couverts.
+    si: [
+      mots("ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|trop bu"),
+      mots("servir|sert|sers|resservir|donner|vendre|encore|alcools?|verres?|bieres?|vins?|clients?|clientes?|table"),
+    ],
+    sauf: mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|combien"),
+    dit: {
+      titre: "Un client ivre",
+      texte:
+        "Ne lui servez plus d'alcool : la loi interdit de donner à boire à une personne manifestement ivre. Proposez de l'eau et de quoi manger, ne la laissez pas conduire et appelez un taxi ou un proche. Si elle devient violente, appelez le 17. Si elle va mal ou ne se réveille pas, appelez le 15 ou le 112. Source : Service-Public.",
+      source: {
+        label: "Service-Public, règles d'un bar ou d'un restaurant",
+        url: "https://www.service-public.gouv.fr/particuliers/actualites/A15510",
+      },
+    },
+  },
+  {
+    si: [
+      mots("(?:tickets?|titres?|cheques?|cartes?) (?:resto\\w*|restaurants?|dejeuner)"),
+      mots("alcools?|vins?|bieres?|aperitifs?|champagnes?|cigarettes?|tabac"),
+    ],
+    dit: {
+      titre: "Titres-restaurant et alcool",
+      texte:
+        "Un titre-restaurant paie de la nourriture : le ministère de l'Économie parle d'aliments à manger tout de suite ou qui servent à préparer le repas. Je n'ai pas lu de règle officielle sur un verre pris avec le repas. Pour un achat d'alcool seul, refusez le titre, et demandez à votre émetteur en cas de doute.",
+      source: {
+        label: "Ministère de l'Économie, titres-restaurant",
+        url: "https://www.economie.gouv.fr/particuliers/titres-restaurant-salarie",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("huiles?|graisses?"),
+      mots("usagees?|usees?|vieilles?|jeter|jette|evier|recycl\\w*|collect\\w*|debarrass\\w*|poubelle"),
+    ],
+    sauf: mots("combien|moteur|quand|changer?|controle\\w*"),
+    dit: {
+      titre: "Huiles de friture usagées",
+      texte:
+        "Jamais à l'évier ni à la poubelle : c'est interdit. Laissez l'huile refroidir, versez-la dans un bidon fermé et faites-la enlever par un collecteur spécialisé, souvent gratuitement. Gardez les bordereaux d'enlèvement : ils prouvent que vous êtes en règle. Source : Ville de Paris.",
+      source: {
+        label: "Ville de Paris, guide du restaurateur (PDF)",
+        url: "https://cdn.paris.fr/paris/2025/10/21/plaquette-restaurateur-p4Lv.pdf",
+      },
+    },
+  },
+  {
+    si: [
+      mots("promos?|promotions?|happy hour|remises?|reductions?|offres?"),
+      mots("bonne idee|utile|vaut le coup|rentable|interessante?|conseille\\w*|je devrais|ca marche|ca vaut"),
+    ],
+    sauf: mots("\\d+(?:,\\d+)? ?%|combien|quels? jours?|hier|dernier|derniere|fournisseurs?"),
+    dit: {
+      titre: "Faire une promotion",
+      texte:
+        "Utile seulement si le service est calme et si le plat garde une bonne marge. Regardez d'abord vos ventes par jour, choisissez un jour creux et un plat peu coûteux à faire, puis essayez quatre semaines. Comparez ensuite avec les mêmes jours d'avant. Préférez un plat ou une boisson offerts à une baisse de prix : le client garde le vrai prix en tête. C'est un usage du métier, pas une règle. Pour le calcul, demandez-moi « Avec 10 % de remise, il me faut combien de clients en plus ? ».",
+      page: { href: "/ventes/analyse", label: "Voir les ventes par jour" },
+      certitude: "partielle",
     },
   },
   {

@@ -127,6 +127,9 @@ function horsLimite(ecrit: string): Definition | null {
 /** « Que faire si la livraison arrive chaude ? » : la règle à l'arrivée, sans degré donné dans la question. */
 const LIVRAISON_CHAUDE =
   /(?<= |^)(?:livraisons?|marchandises?|produits?|camion|livreur)(?= ).*(?<= )(?:chaude?s?|tiedes?|pas (?:assez )?froide?s?|decongelee?s?|mauvaise temperature)(?= |$)/;
+/** « Le poisson est arrivé tiède », « le livreur a apporté de la viande chaude » : un aliment reçu trop chaud. */
+const RECU_CHAUD =
+  /^(?!.*(?<= |^)(?:clients?|assiettes?|table|salle|combien)(?= |$))(?=.*(?<= |^)(?:livr\w*|apport\w*|recue?s?|recoit|arrivee?s?|camion)(?= |$)).*(?<= |^)(?:poissons?|viandes?|poulets?|volailles?|steaks?|saumons?|fruits de mer|crevettes?|surgeles?|glaces?|yaourts?|lait|creme|fromages?|beurre|charcuterie|produits? (?:frais|laitiers?))(?= ).*(?<= )(?:chaude?s?|tiedes?|pas (?:assez )?froide?s?|decongelee?s?|fondue?s?)(?= |$)/;
 const limiteDe = (code: string) => {
   const c = RECEPTION_CATEGORIES.find((x) => x.code === code);
   return c?.max ? formatTemperature(c.max) : "";
@@ -371,6 +374,7 @@ export function temperatureConseillee(texte: string): Definition | null {
     return DECONGELER;
   const chaud = plutotChaud(texte);
   if (chaud !== undefined) return chaud;
+  if (RECU_CHAUD.test(texte) && !DEGRES.test(texte)) return RECEPTION_CHAUDE;
   if (LIVRAISON_CHAUDE.test(texte) && /(?<= |^)(?:que|quoi|comment|si)(?= )/.test(texte) && !DEGRES.test(texte))
     return RECEPTION_CHAUDE;
   const alerte = horsLimite(texte);
