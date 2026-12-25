@@ -7,8 +7,11 @@ const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 const FROID = mot("frigos?|refrigerateurs?|congelateurs?|chambres? froides?|chaine du froid|(?:de |du )froid");
 /** Un autre sujet qui cite un frigo : la panne, l'achat, le ménage, la règle, un contrôle à faire. */
 const PAS_LES_DEGRES = mot(
-  "releves?|controles?|nettoy\\w*|lave\\w*|laver|degivr\\w*|oubli\\w*|manqu\\w*|pannes?|marche(?:nt)? (?:pas|plus)|casse\\w*|repar\\w*|entretien|revision|maintenance|prix|coute\\w*|achet\\w*|combien de temps|garder|conserver|stocker|ranger|legale?|doit|dois|obligatoire|dehors|repas|plats?|que faire|quoi faire|temperatures?|menage|vide\\w*|reste\\w*",
+  "releves?|controles?|nettoy\\w*|lave\\w*|laver|degivr\\w*|combien|degres?|oubli\\w*|manqu\\w*|pannes?|marche(?:nt)? (?:pas|plus)|casse\\w*|repar\\w*|entretien|revision|maintenance|prix|coute\\w*|achet\\w*|garder|conserver|stocker|ranger|legale?|doit|dois|obligatoire|dehors|repas|plats?|que faire|quoi faire|temperatures?|menage|vide\\w*|reste\\w*",
 );
+
+/** « Combien de fois un frigo a dépassé la limite » : encore les degrés relevés. */
+const HORS_LIMITES = mot("(?:depasse\\w*|hors|au dessus) (?:de )?(?:la |les |des |du |le )?(?:limites?|normes?|seuil)");
 
 const PRODUIT =
   "(?:cafes?|vins?|bieres?|cocktails?|desserts?|entrees?|formules?(?: midi| soir)?|menus?|boissons?|pizzas?|burgers?|plats?(?: du (?:jour|soir|midi))?|tiramisus?|softs?|glaces?|salades?|entrecotes?)";
@@ -36,7 +39,7 @@ const jours = (texte: string) =>
 const FAIBLE = mot("moins|pire|mal|plus (?:calme|faible)");
 
 export function relireFamille(texte: string): string {
-  if (FROID.test(texte) && !PAS_LES_DEGRES.test(texte))
+  if (FROID.test(texte) && (!PAS_LES_DEGRES.test(texte) || HORS_LIMITES.test(texte)))
     return `${appareil(texte)} ${jours(texte) || quand(texte) || (mot("problemes?|soucis?|alertes?").test(texte) ? "des 7 derniers jours" : "")}`.trim();
 
   // « Le vin se vend mieux quel jour ? », « quel jour de la semaine marche le mieux pour les formules ? »

@@ -1065,6 +1065,8 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
 
 /** « CA de novembre par rapport à octobre » : la période, et celle à laquelle la comparer. */
 export function separerComparaison(texte: string): { principal: string; contre: string | null } {
+  // « A dépassé 4 degrés en novembre » : une limite, et non deux choses comparées.
+  if (/(?<= |^)depasse\w* (?:les )?\d+(?:,\d+)? ?degres?(?= |$)/.test(texte)) return { principal: texte, contre: null };
   const m =
     /^(.*?) (?:par rapport (?:a|au|aux)|compare(?:e?s|e)? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(
       texte,

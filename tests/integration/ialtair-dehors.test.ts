@@ -323,6 +323,16 @@ describe("registres d'hygiène", () => {
       "Aucun plan de nettoyage n'est créé dans ALTAIR.",
     );
   });
+  it("une limite en degrés garde la période et l'appareil demandés", async () => {
+    for (const q of [
+      "combien de fois le frigo a dépassé 4 degrés en novembre",
+      "combien de fois le frigo a dépassé 4,5 degrés en novembre 2026",
+    ]) {
+      const b = await un(q);
+      expect(b.portee, q).toContain("novembre 2026");
+      expect(b.titre, q).toBe("Températures : frigo");
+    }
+  });
   it("les températures relevées, un écart en premier", async () => {
     const b = await un("température des frigos ce matin");
     expect(plat(b.texte)).toBe("2 appareils relevés aujourd'hui sur 2. Derniers relevés : 1 hors limites.");

@@ -29,8 +29,10 @@ const degres = (t: string) => `${toDecimal(t).toFixed(1).replace(".", ",")} °C`
 /** Les mots qui nomment le poste ou l'appareil, sans ceux de la question elle-même. */
 const APPAREIL = /^(?:frigo|chambres?|congelateurs?|vitrines?|bacs?|plonge|cuisine|bar)$/;
 const objet = (phrase: string) => {
-  // « Trop chauds » décrit l'appareil, il ne le nomme pas.
+  // « Trop chauds » décrit l'appareil, il ne le nomme pas ; « 4,5 degrés » est la limite et « 2026 » la période.
   const texte = phrase
+    .replace(/(?<= |^)\d+(?:,\d+)? ?(?:degres?|c)(?= |$)|(?<= |^)\d+,\d+(?= |$)|(?<= |^)20\d\d(?= |$)/g, "")
+    .replace(/(?<=(?:depasse\w*|au dessus de|plus de) )\d+(?= |$)/g, "")
     .replace(
       /(?<= |^)(?:(?:trop|assez) (?:chaude?s?|froide?s?)|(?:bien )?(?:bons?|bonnes?|ok|corrects?|dans les normes)|anorma(?:les?|l|ux)|normales?)(?= |$)/g,
       "",
