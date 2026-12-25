@@ -15,6 +15,7 @@ import {
 } from "@/lib/services/finance/cash-position";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders";
+import { homeTodo } from "@/lib/services/steering/home-todo";
 import { setPayDecision } from "@/lib/services/finance/payables";
 import { and, eq, isNull } from "drizzle-orm";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -348,9 +349,26 @@ describe("trésorerie automatique depuis Pennylane", () => {
       body: "1 facture fournisseur en retard de paiement · 1 facture client à relancer",
       href: `/banque?e=${est}`,
     });
+    // L'accueil dit la même chose dans « À faire » : la relance, puis le passage sous le seuil (C08-170).
+    const home = async (day: string, ctx = A.ctx) =>
+      (await homeTodo(ctx, ["finance"], new Date(`${day}T09:00:00Z`))).tasks.filter((t) => t.module === "finance");
+    const now = await home(TODAY);
+    expect(now.find((t) => t.key.startsWith("finance-client"))).toMatchObject({
+      title: "1 facture client à relancer",
+      level: "semaine",
+      href: `/banque?e=${est}#echeancier`,
+    });
+    expect(now.filter((t) => /fournisseur|Facture en retard/.test(t.title)).length).toBeLessThanOrEqual(1);
+    expect(await home(TODAY, { ...A.ctx, role: "staff" })).toEqual([]);
     // Mêmes factures une semaine plus tard : silence. La TVA proche est nouvelle, le message redit le reste.
     expect(await run("2026-12-07")).toBe(1);
     expect((await bell()).map((x) => x.body).join()).toMatch(/^Trésorerie prévue sous votre seuil le \d\d\/12 · /);
+    expect((await home("2026-12-07")).find((t) => t.key.startsWith("finance-seuil"))).toMatchObject({
+      level: "urgent",
+      title: expect.stringMatching(/^Trésorerie bientôt/),
+    });
+    // Pennylane pas relu depuis plus de trois jours : l'accueil ne l'affirme plus.
+    expect((await home("2026-12-15")).some((t) => t.key.startsWith("finance-seuil"))).toBe(false);
     expect(await run("2026-12-08")).toBe(0);
     await db.update(C).set({ lastSyncAt: saved!.at }).where(eq(C.organizationId, A.ctx.organizationId));
   });
