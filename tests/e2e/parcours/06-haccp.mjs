@@ -204,7 +204,7 @@ export default async function parcours({ browser, step, shot, owner }) {
       await p.getByText("Sonde « Sonde e2e » ajoutée.").waitFor();
       assert.match(await p.getByLabel("Lien à copier").inputValue(), /^alts_/);
       await p.reload();
-      const row = p.locator("tr", { hasText: "Sonde e2e" });
+      const row = p.locator("[data-sondes] li", { hasText: "Sonde e2e" });
       await row.getByLabel("Température de démonstration").fill("9");
       await row.locator("button:has-text('Envoyer une mesure de démonstration')").click();
       await row.getByText("Mesure hors plage enregistrée : action corrective ouverte au registre.").waitFor();

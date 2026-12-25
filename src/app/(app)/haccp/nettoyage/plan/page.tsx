@@ -60,7 +60,7 @@ function Controls({
     );
   }
   return (
-    <span className="inline-flex items-center gap-0.5 max-sm:ml-auto" data-plan-controls={name}>
+    <span className="inline-flex items-center gap-0.5 max-sm:-ml-2" data-plan-controls={name}>
       <form action={moveCleaningAction}>
         <FormPending />
         <input type="hidden" name="kind" value={kind} />

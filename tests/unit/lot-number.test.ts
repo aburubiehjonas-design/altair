@@ -57,6 +57,10 @@ describe("n° de lot écrits de plusieurs façons (C01-215, C01-218)", () => {
     const jour = new RegExp(lotPattern("12/03/2026")!);
     expect(["12032026", "LOTDU12032026", "BATCH12032026"].every((v) => jour.test(v))).toBe(true);
     expect(jour.test("13032026")).toBe(false);
+    // C01-230 : plusieurs lots tapés d'un coup.
+    const deux = new RegExp(lotPattern("L2345, L2346 et L-2350")!);
+    expect(["L2345", "2346", "LOT2350"].every((v) => deux.test(v))).toBe(true);
+    expect(["L2347", "92345"].some((v) => deux.test(v))).toBe(false);
     expect(lotPattern("Crème fraîche")).toBeNull();
     expect(lotPattern("L-1")).toBeNull();
   });

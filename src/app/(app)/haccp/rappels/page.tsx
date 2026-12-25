@@ -137,15 +137,6 @@ function RecallCard({ r, canRecord, canManage }: { r: RecallRow; canRecord: bool
           </p>
         ) : (
           <div className="mt-3 space-y-3">
-            <div
-              className={`rounded-xl p-3 text-sm text-fg ${strength === "a_verifier" ? "bg-warning/[0.10]" : "bg-danger/[0.07]"}`}
-            >
-              <ol className="list-decimal space-y-0.5 pl-5 font-medium">
-                <li>Chercher le produit et le lot.</li>
-                <li>Trouvé&nbsp;: à part, ne pas servir.</li>
-                <li>Toucher ce que vous avez fait.</li>
-              </ol>
-            </div>
             {/* C01-135 : la réponse de l'équipe ne se voyait nulle part ici, chacun la redonnait. */}
             {waiting && (
               <div className="rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg" data-recall-waiting>
@@ -172,7 +163,7 @@ function RecallCard({ r, canRecord, canManage }: { r: RecallRow; canRecord: bool
             )}
             {canRecord && (!waiting || canManage) && (
               <>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                   {QUICK_ANSWERS.map((a) => (
                     <ActionForm
                       key={a.label}
@@ -285,6 +276,18 @@ export default async function RecallsPage({
               </EmptyState>
             ) : (
               <>
+                {/* C01-240 : la même consigne était recopiée sur chaque rappel ; une fois, au-dessus de la liste. */}
+                {open.length > 0 && (
+                  <ol
+                    className="grid list-inside list-decimal gap-x-6 gap-y-1 rounded-xl bg-danger/[0.07] p-3 text-sm font-medium text-fg sm:grid-cols-3"
+                    aria-label="À faire pour chaque rappel"
+                    data-recall-steps
+                  >
+                    <li>Chercher le produit et le lot.</li>
+                    <li>Trouvé&nbsp;: à part, ne pas servir.</li>
+                    <li>Toucher ce que vous avez fait.</li>
+                  </ol>
+                )}
                 <ul className="space-y-4">
                   {open.slice(todo.debut, todo.debut + MINE_PER_PAGE).map((r) => (
                     <li key={r.id}>
@@ -399,7 +402,9 @@ export default async function RecallsPage({
                   Effacer la recherche
                 </Link>
               )}
-              <p className="mt-2 text-xs text-muted">Recherche dans les rappels de 30&nbsp;jours lus par ALTAIR.</p>
+              <p className="mt-2 text-xs text-muted">
+                Recherche dans les rappels des 12&nbsp;derniers mois lus par ALTAIR.
+              </p>
             </Card>
           </div>
         </div>
