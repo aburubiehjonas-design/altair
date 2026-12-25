@@ -26,7 +26,8 @@ import {
   Select,
 } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { markListingAction, saveSeoAction } from "./actions";
+import { markListingAction, saveSeoAction, setPublicPageAction } from "./actions";
+import { publicRestaurantPage, publicRestaurantUrl } from "@/lib/services/marketing/visibility";
 import { GoogleSections } from "./google-sections";
 import { getMetaStatus } from "@/lib/services/marketing/social";
 import { publicOrigin } from "@/lib/http/public-origin";
@@ -121,6 +122,8 @@ export default async function SeoPage({
   // Horaires saisis une fois (v0.635, MKX-12) : la page Facebook reliée reçoit les mêmes horaires que Google.
   const meta = gf ? await getMetaStatus(s.ctx, est.id) : null;
   const fbLinked = meta?.state === "connected" && !!meta.pageId;
+  // Société de test ou de démonstration : la page est notée en ligne mais personne ne la voit.
+  const pageSeen = p?.publicEnabled && p.publicSlug ? !!(await publicRestaurantPage(p.publicSlug)) : false;
   const keywords = p?.keywords.length ? p.keywords : g.suggestions.keywords;
   const todo = g.checks.filter((c) => !c.ok);
   const cat = isCategory(one(sp.cat)) ? one(sp.cat) : "";
@@ -633,6 +636,45 @@ export default async function SeoPage({
           </Card>
         </PhoneFold>
       </div>
+
+      {p?.publicSlug && (
+        <Card className="mt-6" data-public-page={p.publicEnabled ? "en-ligne" : "retiree"}>
+          <CardTitle>Page publique du restaurant</CardTitle>
+          <p className="mb-3 text-sm text-muted">
+            {p.publicEnabled ? (
+              <>
+                {pageSeen
+                  ? "En ligne, visible de tous et de Google :"
+                  : "Mise en ligne, mais cachée : une société de test n'est jamais montrée au public."}{" "}
+                <a
+                  href={publicRestaurantUrl(p.publicSlug)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="break-all text-accent underline underline-offset-2"
+                >
+                  {publicRestaurantUrl(p.publicSlug)}
+                </a>
+                . Adresse, horaires et contact suivent cette fiche.
+              </>
+            ) : (
+              "Retirée d'internet. Remise en ligne, elle garde la même adresse."
+            )}
+          </p>
+          {manage && (
+            <ActionForm
+              action={setPublicPageAction}
+              hidden={{ establishmentId: est.id, enabled: p.publicEnabled ? "0" : "1" }}
+              submit={p.publicEnabled ? "Retirer la page" : "Remettre en ligne"}
+              confirm={
+                p.publicEnabled
+                  ? "Retirer la page d'internet ? Les liens déjà partagés ne marcheront plus tant qu'elle est retirée."
+                  : undefined
+              }
+              buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
+            />
+          )}
+        </Card>
+      )}
     </Fragment>
   );
 }

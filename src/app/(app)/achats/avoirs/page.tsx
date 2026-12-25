@@ -1,5 +1,5 @@
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
+import { CreditTable, type CreditView } from "./credit-table";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -13,7 +13,7 @@ import {
 } from "@/lib/services/finance/credit-requests";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { Money, formatEUR } from "@/lib/finance";
-import { Badge, Card, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Card, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { creditTone } from "./ui";
 import { param } from "@/lib/web/params";
@@ -42,6 +42,23 @@ export default async function CreditRequestsPage({
   const canManage = hasPermission(s.ctx, "purchases.manage");
   const pending = pendingTotal(all);
   const toSend = all.filter((r) => r.req.status === "open").length;
+  const views: CreditView[] = rows.map(({ req: r, supplierName, establishmentName, orderNumber, waitingDays }) => {
+    const left = remainingOf(r);
+    return {
+      id: r.id,
+      number: r.number,
+      establishment: scope.establishments.length > 1 ? establishmentName : null,
+      date: day(r.requestDate),
+      supplier: supplierName,
+      order: orderNumber ?? "",
+      asked: formatEUR(Money.of(r.totalHt)),
+      received: r.creditedHt ? formatEUR(Money.of(r.creditedHt)) : "",
+      remaining: left.isZero() ? "" : formatEUR(left),
+      tone: creditTone[r.status as CreditStatus],
+      status: CREDIT_STATUS_LABELS[r.status as CreditStatus],
+      waiting: waitingDays !== null && waitingDays >= 7 ? `sans réponse depuis ${waitingDays} jours` : null,
+    };
+  });
   return (
     <>
       <PageHeader
@@ -121,7 +138,7 @@ export default async function CreditRequestsPage({
         ) : (
           <div className="overflow-x-auto">
             {/* Tour 17 (v0.881) : au téléphone, une carte par demande (montants et statut étaient hors de l'écran, à droite). */}
-            <table className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
+            <CreditTable rows={views}>
               <thead>
                 <tr>
                   <th>N°</th>
@@ -134,50 +151,7 @@ export default async function CreditRequestsPage({
                   <th>Statut</th>
                 </tr>
               </thead>
-              <tbody>
-                {rows.map(({ req: r, supplierName, establishmentName, orderNumber, waitingDays }) => (
-                  <tr key={r.id}>
-                    <td>
-                      {/* Audit Achats 21/12 (4 tours) : numéros sur une ligne (« DA- / 2026- / 0001 » sur tablette). */}
-                      <Link
-                        href={`/achats/avoirs/${r.id}`}
-                        className="whitespace-nowrap font-medium text-accent hover:underline"
-                      >
-                        {r.number}
-                      </Link>
-                      {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
-                    </td>
-                    <td className="num" data-label="Date">
-                      {day(r.requestDate)}
-                    </td>
-                    {/* Tour 13 (v0.865) : nom de fournisseur très long sur 2 lignes au plus (9 lignes et hors de l'écran avant). */}
-                    <td title={supplierName} data-label="Fournisseur">
-                      <span className="line-clamp-2 min-w-32 break-words max-md:text-right">{supplierName}</span>
-                    </td>
-                    <td className="whitespace-nowrap text-muted" data-label="Commande">
-                      {orderNumber ?? ""}
-                    </td>
-                    <td className="num text-right" data-label="Demandé HT">
-                      {formatEUR(Money.of(r.totalHt))}
-                    </td>
-                    <td className="num text-right" data-label="Reçu HT">
-                      {r.creditedHt ? formatEUR(Money.of(r.creditedHt)) : ""}
-                    </td>
-                    <td className="num text-right" data-label="Reste HT">
-                      {remainingOf(r).isZero() ? "" : formatEUR(remainingOf(r))}
-                    </td>
-                    <td data-label="Statut" className="max-md:flex-wrap">
-                      <Badge tone={creditTone[r.status as CreditStatus]}>
-                        {CREDIT_STATUS_LABELS[r.status as CreditStatus]}
-                      </Badge>
-                      {waitingDays !== null && waitingDays >= 7 && (
-                        <p className="mt-0.5 text-xs text-warning">sans réponse depuis {waitingDays} jours</p>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            </CreditTable>
           </div>
         )}
       </Card>

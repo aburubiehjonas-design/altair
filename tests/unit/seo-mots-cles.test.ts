@@ -47,7 +47,7 @@ describe("plan de mots-clés local (v0.677)", () => {
   it("propose quartier, cuisine, catégorie Google, plats et thèmes cités dans les avis", () => {
     expect(plan.place).toBe("Paris 11e");
     expect(find("restaurant paris 11e")?.sources).toContain("quartier");
-    expect(find("restaurant italienne paris 11e")?.sources).toContain("cuisine");
+    expect(find("cuisine italienne paris")?.sources).toContain("cuisine");
     expect(find("restaurant italien paris 11e")?.sources).toEqual(expect.arrayContaining(["categorie", "google"]));
     expect(find("tiramisu paris 11e")?.sources).toEqual(["plat"]);
     expect(find("terrasse paris 11e")?.sources).toEqual(["avis"]);

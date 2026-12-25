@@ -2290,6 +2290,8 @@ export interface PendingPriceLine {
   rawPrice: string;
   itemId: string | null;
   itemName: string | null;
+  /** Unité de la fiche à la lecture ; absente sur les mercuriales reçues avant le tour 68. */
+  unit?: string | null;
   newPrice: string | null;
   oldPrice: string | null;
   variation: string | null;

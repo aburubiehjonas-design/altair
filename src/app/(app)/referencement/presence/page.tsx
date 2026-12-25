@@ -130,14 +130,24 @@ export default async function PresencePage({
                   <b>{x.label}</b> <Badge tone={TONE[x.kind]}>{ISSUE_LABELS[x.kind]}</Badge>
                   <span className="block text-muted">{x.advice}</span>
                   {x.external ? (
-                    <a
-                      href={x.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-6 items-center gap-1 text-accent underline underline-offset-2"
-                    >
-                      Ouvrir le site <ExternalLink className="h-3 w-3" aria-hidden />
-                    </a>
+                    <>
+                      <a
+                        href={x.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-6 items-center gap-1 text-accent underline underline-offset-2"
+                      >
+                        Ouvrir le site <ExternalLink className="h-3 w-3" aria-hidden />
+                      </a>
+                      {manage && (
+                        <Link
+                          href={`/referencement?e=${est.id}#sites`}
+                          className="ml-4 inline-flex min-h-6 items-center text-accent underline underline-offset-2"
+                        >
+                          Noter comme vérifié
+                        </Link>
+                      )}
+                    </>
                   ) : (
                     <Link href={x.href} className="text-accent underline underline-offset-2">
                       Corriger

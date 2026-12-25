@@ -30,6 +30,7 @@ const DISCRET = new Set([
 ]);
 /** Dans un sujet urgent, ce qui peut attendre quelques heures. */
 const NOT_URGENT = new Set([
+  "formation_hygiene",
   "thermometre_a_verifier",
   "sonde_muette",
   "releve_saisi_en_retard",
@@ -48,6 +49,7 @@ const NOT_URGENT = new Set([
   "acces_conserve",
   "journal_altere",
   "resume_nuit",
+  "resume_rappels",
 ]);
 
 export function pushLevel(category: string | undefined, kind?: string | null): PushLevel {
@@ -117,6 +119,7 @@ const TEAM_WORK = new Set([
   "papiers",
   "echeances_rh",
   "tresorerie",
+  "hausses_prix",
   "courrier",
   "connexions",
   "automatisations",
@@ -168,13 +171,34 @@ export const NIGHT_SUMMARY_OVER = 3;
 /** Cloche et e-mail ; le téléphone a sa limite à lui (`TEMPLATE_LIMITS`). */
 export const BODY_MAX = 2000;
 
+/**
+ * Rappels que le planificateur envoie dans la même passe du matin, jamais pressés à dix minutes près (C16-120) : le téléphone
+ * les attend dix minutes pour sonner une fois au lieu d'une fois par sujet et par restaurant. La cloche et l'e-mail n'attendent pas.
+ */
+export const GROUPED: ReadonlySet<string> = new Set([
+  "document_echeance",
+  "echeance_rh",
+  "tresorerie_alerte",
+  "hausse_prix",
+  "formation_hygiene",
+  "securite_a_jour",
+  "entretien_a_suivre",
+  "thermometre_a_verifier",
+  "publicite_budget",
+]);
+export const GROUP_WAIT_MS = 10 * 60_000;
+export const GROUP_OVER = 2;
+
 /** Texte du matin, et la page à ouvrir : celle des notifications si elles ne parlent pas toutes de la même. */
-export function nightSummary(list: readonly { title: string; href: string | null }[]) {
+export function nightSummary(
+  list: readonly { title: string; href: string | null }[],
+  what = "notifications de la nuit",
+) {
   const titles = [...new Set(list.map((x) => x.title))];
   const rest = titles.length - 3;
   const href = list[0]?.href ?? null;
   return {
-    title: `${list.length} notifications de la nuit`,
+    title: `${list.length} ${what}`,
     body: `${titles.slice(0, 3).join(" · ")}${rest > 0 ? ` et ${pluriel(rest, "autre")}` : ""}`,
     href: href && list.every((x) => x.href === href) ? href : "/notifications",
   };

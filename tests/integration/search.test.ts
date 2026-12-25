@@ -77,6 +77,22 @@ afterAll(async () => {
 });
 
 describe("recherche globale", () => {
+  it("un de ses restaurants : son accueil, jamais un restaurant hors de son accès", async () => {
+    const found = async (ctx: typeof A.ctx, q: string) =>
+      (await globalSearch(ctx, q, TODAY)).groups
+        .filter((g) => g.key === "restaurants")
+        .flatMap((g) => g.items.map((i) => [i.title, i.href]));
+    expect(await found(A.ctx, "phare")).toEqual([["Le Phare", `/?e=${est}`]]);
+    expect(await found(A.ctx, "ailleurs")).toEqual([]);
+    // Milieu d'un mot, ou deux lettres : trop vague.
+    expect([await found(A.ctx, "hare"), await found(A.ctx, "le")]).toEqual([[], []]);
+    // Un seul restaurant : l'accueil le montre déjà, sa fiche est plus utile, à qui peut la modifier.
+    const only = { ...A.ctx, establishmentIds: [est2] };
+    expect(await found(only, "phare")).toEqual([]);
+    expect(await found(only, "annexe")).toEqual([["L'Annexe", `/administration/etablissements/${est2}`]]);
+    expect(await found({ ...only, role: "manager" }, "annexe")).toEqual([]);
+  });
+
   it("un caractère invisible collé dans la recherche ne casse rien", async () => {
     const r = await globalSearch(A.ctx, "\u0000Mari\u0007nier\u0000", TODAY);
     expect(r).toMatchObject({ q: "Mari nier", incomplete: false });

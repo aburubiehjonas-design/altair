@@ -1,4 +1,5 @@
 "use client";
+import { ChampsLus } from "@/components/ui/champs-lus";
 import { copyText } from "@/components/ui/copy-text";
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "./primitives";
@@ -28,6 +29,7 @@ export function ActionForm({
   hidden,
   confirm,
   uneFois,
+  lus,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   children?: ReactNode;
@@ -41,6 +43,8 @@ export function ActionForm({
   confirm?: string | ConfirmOptions;
   /** Création ou envoi : un renvoi après coupure ou un double toucher n'exécute l'action qu'une fois (`uneSeuleFois`). */
   uneFois?: boolean;
+  /** Fiche existante : ce que les cases affichaient à l'ouverture (`champsInchanges` côté serveur). */
+  lus?: Record<string, string>;
 }) {
   // Accusé de réception pas encore affiché : si le formulaire disparaît avec sa ligne (« Annuler » une demande), le message
   // partait avec lui et la personne ne savait pas si son geste avait compté.
@@ -84,6 +88,7 @@ export function ActionForm({
       className={cn(!/(^|\s)space-y-/.test(className ?? "") && "space-y-3", className)}
     >
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      {lus && <ChampsLus valeurs={lus} reponse={s} />}
       {children}
       {submit !== null && (
         <button

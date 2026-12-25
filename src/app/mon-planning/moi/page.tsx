@@ -1,3 +1,4 @@
+import { shownContact } from "@/lib/team/contact-shown";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import Link from "next/link";
@@ -252,7 +253,18 @@ export default async function MyProfilePage() {
             <summary className="-my-3 cursor-pointer py-3 text-sm font-semibold text-accent">
               Modifier mes coordonnées
             </summary>
-            <ActionForm action={updateMyContactAction} submit="Enregistrer" className="mt-3 space-y-3">
+            <ActionForm
+              action={updateMyContactAction}
+              hidden={{
+                avant: shownContact({
+                  ...e,
+                  phone: formatPhone(e.phone),
+                  emergencyPhone: formatPhone(e.emergencyPhone),
+                }),
+              }}
+              submit="Enregistrer"
+              className="mt-3 space-y-3"
+            >
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <Label htmlFor="me-phone">Téléphone</Label>

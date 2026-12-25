@@ -2,6 +2,7 @@
 /** Formulaires interactifs de la fiche salarié (v0.211) : disponibilités, mutuelle, document à générer. */
 import { MonthInput } from "@/components/ui/month-input";
 import { trouve } from "@/lib/format/sans-accent";
+import { shownAvailability } from "@/lib/team/availability";
 import { openAppFile } from "@/components/shell/store-app-files";
 import { PenLine } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -55,10 +56,21 @@ export function AvailabilityForm({
   note?: string;
 }) {
   const [st, setSt] = useState<Record<number, string>>(Object.fromEntries(days.map((d) => [d.weekday, d.status])));
+  // Page relue (enregistrement, retour dans l'appli) : un jour pas touché à l'écran prend la valeur enregistrée entre-temps.
+  const [seen, setSeen] = useState(days);
+  if (shownAvailability(seen) !== shownAvailability(days)) {
+    const was = new Map(seen.map((d) => [d.weekday, d.status]));
+    setSeen(days);
+    setSt(
+      Object.fromEntries(
+        days.map((d) => [d.weekday, st[d.weekday] === was.get(d.weekday) ? d.status : (st[d.weekday] ?? d.status)]),
+      ),
+    );
+  }
   return (
     <ActionForm
       action={action}
-      hidden={employeeId ? { employeeId } : undefined}
+      hidden={{ ...(employeeId ? { employeeId } : {}), avant: shownAvailability(days) }}
       submit="Enregistrer les disponibilités"
       buttonClass={primary}
       className="space-y-4"

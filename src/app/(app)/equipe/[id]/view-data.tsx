@@ -12,7 +12,7 @@ import { PART_HOME } from "@/lib/team/access-parts";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { contractChains } from "@/lib/team/hr";
 import { employeeHierarchy, managerCandidates } from "@/lib/services/team/employee-file";
-import { belowSmic } from "@/lib/team/minimum-wage";
+import { belowMinimum } from "@/lib/team/minimum-wage";
 import { contractWarnings } from "@/lib/team/contract-checks";
 import { transferTargets } from "@/lib/services/team/employee-transfer";
 import { logged } from "@/lib/fallback";
@@ -49,7 +49,7 @@ export async function loadEmployeeView(
   const blockers = hasPermission(s.ctx, "team.manage") ? await employeeDeletionBlockers(s.ctx, e.id) : [];
   const smic =
     current && !e.archivedAt
-      ? belowSmic(current, e.birthDate, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }))
+      ? belowMinimum(current, e.birthDate, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }))
       : null;
   // RHP-08 (v0.597) : erreurs classiques du contrat en cours, signalées sans bloquer.
   const contractAlerts = current && !e.archivedAt ? contractWarnings(current) : [];

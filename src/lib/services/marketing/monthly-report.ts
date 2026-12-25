@@ -66,6 +66,7 @@ export async function marketingMonthlyReport(
     establishmentConnection(ctx.organizationId, est.id, dbx),
   ]);
   const googleOk = isConnected(oc) && !!locationOf(ec);
+  const googleLost = !googleOk && oc?.status === "error" && !!locationOf(ec);
   const cfg = (ec?.publicConfig ?? {}) as GoogleEstConfig;
 
   let reviews: MonthlyReport["reviews"] = null;
@@ -180,6 +181,7 @@ export async function marketingMonthlyReport(
     bookings: att ? { bySource: att.bySource, total: att.total, clicks: att.clicks } : null,
     reviews,
     fiche,
+    googleLost,
     ficheMissing: googleOk && !perf,
     ficheTooOld: googleOk && !perf && !!cfg.insights?.months[0] && month < cfg.insights.months[0].month,
     social: socialPart,
@@ -306,7 +308,10 @@ export async function runMonthlyMarketingReports(
     const ctx = await loadAccessContext(d.by!, d.organizationId, dbx);
     const cfg = await activeMailConfig(d.organizationId, dbx);
     const [user] = await dbx.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, d.by!));
-    if (!ctx || !cfg || !user?.email || !hasPermission(ctx, "marketing.view")) {
+    // Personne partie, droit retiré ou restaurant qui n'est plus le sien : rien à envoyer, et ce n'est pas une panne à
+    // signaler à chaque passage du planificateur.
+    const stillTheirs = !!ctx && (ctx.establishmentIds === null || ctx.establishmentIds.includes(d.establishmentId));
+    if (!stillTheirs || !cfg || !user?.email || !hasPermission(ctx, "marketing.view")) {
       skipped++;
       continue;
     }

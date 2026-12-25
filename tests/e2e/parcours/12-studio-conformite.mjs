@@ -64,6 +64,28 @@ export default async function parcours({ step, shot, loginAs }) {
     },
   );
 
+  await step("Administratif : la pièce choisie tient après la lecture du fichier, Entrée envoie l'e-mail", async () => {
+    const g = await loginAs("demo.direction@altair.local");
+    await g.page.waitForURL(BASE + "/");
+    await g.page.goto(BASE + "/administratif/documents?piece=assur", { waitUntil: "networkidle" });
+    const file = {
+      name: "bail commercial.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from(`%PDF-1.4\n% ${Date.now()}\n`),
+    };
+    await g.page.locator("#deposer input[name=file]").setInputFiles(file);
+    await g.page.locator("[data-deposit-confirm]").waitFor();
+    assert.equal(await g.page.locator("#d-piece").inputValue(), "assur", "C05-076 : la pièce demandée est gardée");
+    await g.page.goto(BASE + "/administratif/controles/hygiene", { waitUntil: "networkidle" });
+    await g.page.locator("#give-mail").fill("controle@exemple.test");
+    await g.page.locator("#give-mail").press("Enter");
+    // Avec ou sans boîte d'envoi, la réponse parle de l'e-mail (C05-077) : avant, un QR code se créait sans rien dire.
+    await g.page
+      .locator("[data-give]")
+      .getByText(/Lien envoyé à|Aucune boîte d'envoi/)
+      .waitFor();
+    await g.ctx.close();
+  });
   await step("registre de sécurité : une liste modifiée garde son nouveau choix après l'enregistrement", async () => {
     const g = await loginAs("demo.direction@altair.local");
     await g.page.waitForURL(BASE + "/");

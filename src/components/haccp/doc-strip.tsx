@@ -48,7 +48,7 @@ export function DocStrip({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [r, remove, removing] = useActionState(removeAction, idle);
+  const [r, remove, removing] = useActionState(sansCoupure(removeAction), idle);
   const input = useRef<HTMLInputElement>(null);
   const send = async (files: FileList | null) => {
     const list = Array.from(files ?? []);

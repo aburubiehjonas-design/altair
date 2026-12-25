@@ -9,6 +9,8 @@ import { failedPosts } from "@/lib/services/marketing/social-suivi";
 import { marketingToday } from "@/lib/services/marketing/today";
 import { listReviews } from "@/lib/services/marketing/reputation";
 import { applyClubGroups } from "@/lib/services/marketing/group-bookings";
+import { marketingMonthlyReport } from "@/lib/services/marketing/monthly-report";
+import { reportMailText } from "@/lib/marketing/monthly-report";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string;
@@ -238,5 +240,37 @@ describe("Marketing › Aujourd'hui", () => {
       text: "2 actualités Google non parties : corriger ou relancer.",
       href: `/reputation/actualites?e=${est}#en-echec`,
     });
+  });
+
+  it("accès Google coupé : une panne à réparer, pas une fiche jamais reliée (tour 31)", async () => {
+    const IC = schema.integrationConnections;
+    const rows = await db
+      .insert(IC)
+      .values([
+        {
+          organizationId: A.ctx.organizationId,
+          provider: "google_account",
+          status: "error",
+          secretEnc: "x",
+          publicConfig: {},
+        },
+        {
+          organizationId: A.ctx.organizationId,
+          establishmentId: est,
+          provider: "google_business",
+          status: "connected",
+          publicConfig: { locationName: "locations/1" },
+        },
+      ])
+      .returning({ id: IC.id });
+    const texts = (await marketingToday(A.ctx, est, TODAY, NOW)).alerts.map((a) => `${a.tone} ${a.text}`);
+    expect(texts.filter((t) => t.startsWith("danger Google : connexion coupée"))).toHaveLength(1);
+    expect(texts.some((t) => t.includes("Fiche Google non reliée"))).toBe(false);
+    const r = await marketingMonthlyReport(A.ctx, est, "2026-11");
+    expect(r.googleLost).toBe(true);
+    const mail = reportMailText(r, null, "Le Jour").text;
+    expect(mail).toContain("connexion Google coupée");
+    expect(mail).not.toContain("non reliée");
+    for (const { id } of rows) await db.delete(IC).where(eq(IC.id, id));
   });
 });

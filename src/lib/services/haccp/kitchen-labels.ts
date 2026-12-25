@@ -259,7 +259,7 @@ export async function freePreparations(
 
 /**
  * Préparateurs proposés sur l'écran d'impression : salariés actifs de l'établissement, ceux qui travaillent aujourd'hui
- * (planning) en premier. Prénom + initiale du nom seulement (lisible sur l'étiquette, rien de plus n'est exposé).
+ * (planning de cet établissement) en premier. Prénom + initiale du nom seulement (lisible sur l'étiquette, rien de plus n'est exposé).
  */
 export async function labelPreparers(ctx: AccessContext, establishmentId: string, day: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.record");
@@ -271,7 +271,7 @@ export async function labelPreparers(ctx: AccessContext, establishmentId: string
       firstName: E.firstName,
       lastName: E.lastName,
       team: E.team,
-      today: sql<boolean>`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.date = ${day}::date AND s.organization_id = ${ctx.organizationId})`,
+      today: sql<boolean>`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.establishment_id = ${establishmentId} AND s.date = ${day}::date AND s.organization_id = ${ctx.organizationId})`,
     })
     .from(E)
     .where(
@@ -554,6 +554,8 @@ export async function printKitchenLabel(
         copies: data.copies,
         format: data.format,
         remembered: remember,
+        // Durée mémorisée jusque-là, remplacée par celle de cette étiquette (C01-217).
+        ...(remember ? { previousDays: savedDays } : {}),
         free: data.kind === "production" && !recipe,
         preparedBy: data.preparedBy,
       },
@@ -792,7 +794,15 @@ export async function saveShelfLife(ctx: AccessContext, input: z.input<typeof sh
   if (d.target === "thaw" && d.days !== null && d.days > THAWED_MAX_DAYS)
     throw new HaccpError(`Après décongélation : ${THAWED_MAX_DAYS} jours au plus.`);
   return dbx.transaction(async (tx) => {
+    // Durée remplacée gardée au journal : elle décide des dates limites imprimées (C01-217).
+    let before: { days: number | null; storageNote?: string | null } | null = null;
     if (d.target === "recipe") {
+      const R = schema.recipes;
+      [before = null] = await tx
+        .select({ days: R.shelfLifeDays, storageNote: R.storageNote })
+        .from(R)
+        .where(and(eq(R.id, d.id), eq(R.organizationId, ctx.organizationId)))
+        .for("update");
       const [r] = await tx
         .update(schema.recipes)
         .set({ shelfLifeDays: d.days, storageNote: d.storageNote })
@@ -800,6 +810,12 @@ export async function saveShelfLife(ctx: AccessContext, input: z.input<typeof sh
         .returning({ id: schema.recipes.id, name: schema.recipes.name });
       if (!r) throw new HaccpError("Fiche technique introuvable.", { code: "introuvable" });
     } else {
+      const I = schema.purchaseItems;
+      [before = null] = await tx
+        .select({ days: d.target === "thaw" ? I.thawedShelfLifeDays : I.openedShelfLifeDays })
+        .from(I)
+        .where(and(eq(I.id, d.id), eq(I.organizationId, ctx.organizationId)))
+        .for("update");
       const [r] = await tx
         .update(schema.purchaseItems)
         .set(d.target === "thaw" ? { thawedShelfLifeDays: d.days } : { openedShelfLifeDays: d.days })
@@ -813,7 +829,8 @@ export async function saveShelfLife(ctx: AccessContext, input: z.input<typeof sh
       action: "kitchen_label.shelf_life",
       entityType: d.target === "recipe" ? "recipe" : "purchase_item",
       entityId: d.id,
-      after: { days: d.days, storageNote: d.storageNote },
+      before,
+      after: { target: d.target, days: d.days, ...(d.target === "recipe" ? { storageNote: d.storageNote } : {}) },
     });
   });
 }

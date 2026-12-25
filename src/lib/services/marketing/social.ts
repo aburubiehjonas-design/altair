@@ -89,6 +89,7 @@ import { renderVisualPng } from "@/lib/social/render";
 import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionPublication } from "@/lib/marketing/version-vue";
 import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { loadImageSafe } from "@/lib/images/safe-image";
@@ -242,6 +243,7 @@ export async function saveSocialSettings(
   const v = settingsSchema.parse(input);
   const values = { ...v, updatedBy: ctx.userId, updatedAt: new Date() };
   await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `reseaux-reglages:${e.id}`);
     await tx
       .insert(S)
       .values({ establishmentId: e.id, organizationId: ctx.organizationId, ...values })
@@ -258,6 +260,27 @@ export async function saveSocialSettings(
 }
 
 /**
+ * Change une partie des réglages, relus sous verrou : les autres gardent la valeur enregistrée entre-temps, comme
+ * « Publier seulement après accord » coché par un collègue au même instant (C07-086). `null` : rien à changer.
+ */
+export async function changeSocialSettings(
+  ctx: AccessContext,
+  establishmentId: string,
+  change: (cur: Awaited<ReturnType<typeof getSocialSettings>>) => Partial<SocialSettingsInput> | null,
+  dbx: DB = defaultDb,
+): Promise<void> {
+  assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  await dbx.transaction(async (t) => {
+    const tx = t as unknown as DB;
+    await unSeulGeste(t, `reseaux-reglages:${establishmentId}`);
+    const cur = await getSocialSettings(ctx, establishmentId, tx);
+    const part = change(cur);
+    if (part) await saveSocialSettings(ctx, establishmentId, { ...cur, ...part }, tx);
+  });
+}
+
+/**
  * Réseaux et hashtags choisis en programmant une photo ou une vidéo, gardés pour la prochaine fois (Jonas, 18/12).
  * `hashtags` null : le champ n'était pas à l'écran, rien n'est changé. La publication est déjà programmée : un échec ici
  * est journalisé et n'est jamais annoncé comme un échec de la publication (qui serait alors programmée deux fois).
@@ -269,14 +292,18 @@ export async function rememberSocialChoices(
   hashtags: string[] | null,
   dbx: DB = defaultDb,
 ): Promise<void> {
-  const save = async () => {
-    const cur = await getSocialSettings(ctx, establishmentId, dbx);
-    const tags = hashtags ? hashtags.join(" ") || null : cur.hashtags;
-    const key = (xs: readonly string[]) => [...new Set(xs)].sort().join();
-    if (!networks.length || (key(networks) === key(cur.networks) && tags === (cur.hashtags ?? null))) return;
-    await saveSocialSettings(ctx, establishmentId, { ...cur, networks, hashtags: tags }, dbx);
-  };
-  await save().catch(logged("réseaux sociaux, choix gardés", undefined));
+  const key = (xs: readonly string[]) => [...new Set(xs)].sort().join();
+  const save = changeSocialSettings(
+    ctx,
+    establishmentId,
+    (cur) => {
+      const tags = hashtags ? hashtags.join(" ") || null : cur.hashtags;
+      if (!networks.length || (key(networks) === key(cur.networks) && tags === (cur.hashtags ?? null))) return null;
+      return { networks, hashtags: tags };
+    },
+    dbx,
+  );
+  await save.catch(logged("réseaux sociaux, choix gardés", undefined));
 }
 
 /* ──────────────── Connexion Meta ──────────────── */

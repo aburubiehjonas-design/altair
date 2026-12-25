@@ -1,4 +1,5 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { CustomerRefError, setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
@@ -235,9 +236,12 @@ export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promis
   f = asForm(f);
   const s = await requirePage("purchases.manage");
   const supplierId = String(f.get("supplierId") ?? "");
+  // Un collègue peut remplir un numéro au même moment : une case non touchée n'est pas renvoyée (tour 66).
+  const inchanges = champsInchanges(f);
   const refs = f
     .getAll("establishmentId")
     .map(String)
+    .filter((id) => !inchanges.has(`ref-${id}`))
     .map((establishmentId) => ({ establishmentId, customerRef: String(f.get(`ref-${establishmentId}`) ?? "") }));
   try {
     const r = await setSupplierCustomerRefs(s.ctx, supplierId, refs, { ip: (await requestMeta()).ip });

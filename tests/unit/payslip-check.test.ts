@@ -203,6 +203,14 @@ describe("contrôle des bulletins", () => {
     expect(missing.items.find((i) => i.key === "transport")!.status).toBe("absent");
   });
 
+  it("taux horaire écrit avant les heures (CA02-17)", () => {
+    const lu = (ligne: string) => readPayslip(`${BULLETIN.replace(/^.*[Hh]eures.*$/gm, "")}\n${ligne}`).found;
+    expect(lu("Heures supplémentaires 10 % 13,3430 17,33 231,23").heuresSup?.total).toBe("17.33");
+    expect(lu("Heures supplémentaires 10 % 17,33 13,3430 231,23").heuresSup?.total).toBe("17.33");
+    expect(lu("Heures supplémentaires 10 % 17,3300 13,3430 231,23").heuresSup?.total).toBe("17.33");
+    expect(lu("Heures complémentaires 10 % 13,3430 4,50 60,04").heuresComp?.total).toBe("4.50");
+  });
+
   it("bulletin scanné : illisible, rien n'est deviné", () => {
     expect(comparePayslip(readPayslip("   \n "), SENT)).toEqual({ verdict: "illisible", items: [] });
   });

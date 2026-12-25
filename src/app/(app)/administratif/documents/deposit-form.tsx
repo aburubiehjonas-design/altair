@@ -32,6 +32,8 @@ export function DepositForm({
 }) {
   const pieces = families.flatMap((f) => f.pieces);
   const wanted = pieces.some((p) => p.code === initial) ? initial : "";
+  // Venue par « Ajouter » ou « Renouveler » d'une pièce : son choix tient jusqu'au premier dépôt, la lecture ne le change pas.
+  const fixed = useRef(!!wanted);
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<string | null>(null);
   const [piece, setPiece] = useState(wanted);
@@ -54,7 +56,7 @@ export function DepositForm({
   const turn = useRef(0);
   const reading = lit && !skipped;
   const chosen = pieces.find((p) => p.code === piece);
-  const pick = (first = true) =>
+  const pick = () =>
     startReading(async () => {
       const el = input.current;
       const mine = ++turn.current;
@@ -81,9 +83,9 @@ export function DepositForm({
                 : `Ce fichier est déjà dans ALTAIR : « ${g.duplicate.title} ». Inutile de le déposer à nouveau.`),
       );
       const known = g?.piece && pieces.some((p) => p.code === g.piece) ? g.piece : null;
-      if (known && (!wanted || !first)) setPiece(known);
+      if (known && !fixed.current) setPiece(known);
       setDates({ issuedOn: g?.issuedOn ?? "", expiresOn: g?.expiresOn ?? "" });
-      setFound(!!(known || g?.issuedOn || g?.expiresOn));
+      setFound(!!((known && !fixed.current) || g?.issuedOn || g?.expiresOn));
     });
   /** Met un seul fichier dans le champ (l'envoi en porte un à la fois) puis le lit. */
   function put(f: File, from: File[] = isPhoto(f) ? [f] : []) {
@@ -97,7 +99,7 @@ export function DepositForm({
     if (from.length > 1 && pages.length > 0) {
       setWarn(null);
       setFile(f.name);
-    } else pick(false);
+    } else pick();
   }
   /** Réunit les photos en un seul document ; en cas d'échec, rien ne change et la raison s'affiche. */
   const join = async (photos: File[]) => {
@@ -145,6 +147,7 @@ export function DepositForm({
       setFile(null);
       setPages([]);
       setPiece("");
+      fixed.current = false;
       setDates(EMPTY);
       setWarn(null);
     }
@@ -258,7 +261,11 @@ export function DepositForm({
       {file && !reading && (
         <div className="mt-3 rounded-[var(--radius-card)] border border-border bg-surface p-4" data-deposit-confirm>
           <p className="mb-3 text-sm text-muted">
-            {found ? "Proposé d'après le document : vérifiez avant d'enregistrer." : "Dites quel est ce document."}
+            {found
+              ? "Proposé d'après le document : vérifiez avant d'enregistrer."
+              : piece
+                ? "Vérifiez avant d'enregistrer."
+                : "Dites quel est ce document."}
             {left > 0 && ` Encore ${left} fichier${left > 1 ? "s" : ""} après celui-ci.`}
           </p>
           {warn && (
