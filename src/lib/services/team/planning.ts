@@ -90,6 +90,7 @@ import { DomainError, seulementRefus } from "@/lib/errors";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
 import { rankReplacements, type ReplacementCandidate } from "@/lib/team/replacement";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class PlanningError extends DomainError {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -934,7 +935,10 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
         ),
     () =>
       dbx
-        .select()
+        .select({
+          ...sansFichiers(schema.planningWeeks),
+          hasPdf: sql<boolean>`${schema.planningWeeks.publishedPdf} is not null`,
+        })
         .from(schema.planningWeeks)
         .where(
           and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)),
@@ -1234,7 +1238,7 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
     idleShifts,
     /** null = toutes les équipes (ou rien de publié) ; sinon les équipes publiées. */
     publishedTeams: week?.publishedAt ? (week.publishedTeams ?? null) : null,
-    hasPublishedPdf: !!week?.publishedAt && !!week.publishedPdf,
+    hasPublishedPdf: !!week?.publishedAt && week.hasPdf,
     notes: Object.fromEntries(noteRows.map((n) => [n.date, n.text])) as Record<string, string>,
     budget: {
       salesForecastHt: week?.salesForecastHt ? new D(week.salesForecastHt) : null,

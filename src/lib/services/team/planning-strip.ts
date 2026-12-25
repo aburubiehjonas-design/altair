@@ -40,6 +40,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { mapLimit } from "@/lib/db/concurrency";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 const isoDate = z
   .string()
@@ -246,7 +247,7 @@ async function loadStripBase(ctx: AccessContext, establishmentId: string, anyDat
         ),
       ),
     dbx
-      .select()
+      .select(sansFichiers(schema.planningWeeks))
       .from(schema.planningWeeks)
       .where(
         and(
