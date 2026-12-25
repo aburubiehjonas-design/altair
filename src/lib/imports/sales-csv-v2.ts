@@ -30,6 +30,7 @@ import {
   type ParsedSaleRow,
 } from "./sales-csv";
 import { parisDate, parisHHMM } from "@/lib/team/clock";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const SALES_CHANNELS = ["sur_place", "emporter", "livraison", "click_collect", "autre"] as const;
 export type SalesChannel = (typeof SALES_CHANNELS)[number];
@@ -296,7 +297,7 @@ const CHANNEL_ALIASES: Record<string, SalesChannel> = {
 };
 
 export function parseChannel(raw: string): SalesChannel {
-  const c = CHANNEL_ALIASES[normalizeLabelKey(raw)];
+  const c = valeurDe(CHANNEL_ALIASES, normalizeLabelKey(raw));
   if (!c)
     throw new FinancialInputError(
       `canal inconnu « ${raw} » (valeurs acceptées : sur place, à emporter, livraison, click and collect, autre)`,
@@ -344,7 +345,7 @@ export function canonicalHeaders(content: string): string[] {
   const parsed = Papa.parse<string[]>(firstLine, { delimitersToGuess: [";", ",", "\t"] });
   return (parsed.data[0] ?? [])
     .slice(0, MAX_IMPORT_COLUMNS)
-    .map((h) => V2_HEADERS[normalizeHeader(h)] ?? normalizeHeader(h));
+    .map((h) => valeurDe(V2_HEADERS, normalizeHeader(h)) ?? normalizeHeader(h));
 }
 
 const LIMITS: Partial<Record<V2Column, number>> = {
@@ -404,7 +405,7 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
   }
   const parsed = parseCsvRecords(text, errors, {
     delimitersToGuess: [";", ",", "\t"],
-    transformHeader: (h) => V2_HEADERS[normalizeHeader(h)] ?? `__unknown__${normalizeHeader(h)}`,
+    transformHeader: (h) => valeurDe(V2_HEADERS, normalizeHeader(h)) ?? `__unknown__${normalizeHeader(h)}`,
   });
   if (!parsed) return empty();
   const delimiter = parsed.meta.delimiter || ";";

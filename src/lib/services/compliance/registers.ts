@@ -470,6 +470,23 @@ export async function syncControlsFromDocuments(
   today = todayParis(),
 ): Promise<number> {
   assertPermission(ctx, "compliance.manage");
+  return syncControls(ctx, establishmentId, dbx, today);
+}
+
+/**
+ * Rapport déposé ou redaté : sa ligne s'écrit tout de suite, sans attendre l'ouverture du registre. Sinon l'accueil et la
+ * cloche annonçaient encore « à refaire » un contrôle dont le nouveau rapport venait d'être rangé (C06-136).
+ */
+export async function noteDepositedControls(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<number> {
+  assertPermission(ctx, "documents.manage");
+  return syncControls(ctx, establishmentId, dbx, todayParis());
+}
+
+async function syncControls(ctx: AccessContext, establishmentId: string, dbx: DB, today: string): Promise<number> {
   await requireEstablishment(ctx, establishmentId, dbx);
   const bd = schema.businessDocuments;
   const docs = await dbx
@@ -650,6 +667,31 @@ export async function syncControlsFromDocuments(
       });
     return created + fixed.length + joined.length;
   });
+}
+
+/**
+ * Un document archivé laisse sa ligne au registre : le contrôle a bien eu lieu. Rangé par erreur, il y resterait « À jour »
+ * sans que personne le sache : l'archivage le dit (C06-137).
+ */
+export async function hasRegisterLine(ctx: AccessContext, documentId: string, dbx: DB = defaultDb): Promise<boolean> {
+  assertPermission(ctx, "documents.manage");
+  if (!isUuid(documentId)) return false;
+  const r = schema.registerEntries;
+  const [line] = await dbx
+    .select({ establishmentId: r.establishmentId })
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        eq(r.documentId, documentId),
+        eq(r.kind, "controle"),
+        isNull(r.cancelledAt),
+      ),
+    )
+    .limit(1);
+  if (!line) return false;
+  await requireEstablishment(ctx, line.establishmentId, dbx);
+  return true;
 }
 
 const creator = alias(schema.users, "creator");

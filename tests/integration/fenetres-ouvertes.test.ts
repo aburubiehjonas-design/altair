@@ -210,6 +210,9 @@ describe("réponse prévue sur Google", () => {
     });
     const texte = async () => (await db.select().from(P).where(eq(P.reviewId, v!.id)))[0]!.text;
     const vue = versionTexte("Merci beaucoup !");
+    await expect(editScheduledReply(A.ctx, v!.id, "é".repeat(2100), NOW, undefined, vue)).rejects.toThrow(
+      /enlevez environ 104 caractères/,
+    );
     await editScheduledReply(A.ctx, v!.id, "Merci, à bientôt au restaurant.", NOW, undefined, vue);
     await expect(editScheduledReply(A.ctx, v!.id, "Merci pour tout.", NOW, undefined, vue)).rejects.toThrow(
       /modifié par quelqu'un d'autre/,

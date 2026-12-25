@@ -224,7 +224,9 @@ export default async function StockPage({
             <Select id="s-f" name="famille" defaultValue={fam} className="h-9 text-meta">
               <option value="">Toutes</option>
               {vocab.families.map((f) => (
-                <option key={f}>{f}</option>
+                <option key={f} value={f}>
+                  {f}
+                </option>
               ))}
             </Select>
           </div>
@@ -235,7 +237,9 @@ export default async function StockPage({
             <Select id="s-z" name="zone" defaultValue={zone} className="h-9 text-meta">
               <option value="">Toutes</option>
               {vocab.zones.map((z) => (
-                <option key={z}>{z}</option>
+                <option key={z} value={z}>
+                  {z}
+                </option>
               ))}
             </Select>
           </div>

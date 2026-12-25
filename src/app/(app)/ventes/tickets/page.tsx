@@ -10,6 +10,7 @@ import { loadScope } from "../../scope-data";
 import { DetailFilterForm, detailQuery, parseDetailFilters } from "../detail-filters";
 import { pluriel } from "@/lib/format/pluriel";
 import { PhoneMore } from "@/components/ui/phone-more";
+import { connu } from "@/lib/format/dictionnaire";
 
 export const metadata: Metadata = { title: "Tickets de caisse" };
 
@@ -34,7 +35,7 @@ export default async function TicketsPage({
   const filters = parseDetailFilters(sp);
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   const search = one(sp.q).slice(0, 80);
-  const sort = (one(sp.tri) in SORTS ? one(sp.tri) : "recent") as TicketSort;
+  const sort = (connu(SORTS, one(sp.tri)) ? one(sp.tri) : "recent") as TicketSort;
   const flag = (FLAGS as string[]).includes(one(sp.signal)) ? (one(sp.signal) as TicketFlag) : null;
   const page = Math.max(1, Number.parseInt(one(sp.page) || "1", 10) || 1);
   const loaded = await listTickets(s.ctx, scope.establishmentIds, scope.period, {

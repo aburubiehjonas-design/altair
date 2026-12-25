@@ -1,0 +1,113 @@
+/** Audit 360°, chantier 16, C16-113 : une demande sans réponse est rappelée une fois. Données fictives uniquement. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { decideAbsenceRequest } from "@/lib/services/team/employee-space";
+import { decideAdvance } from "@/lib/services/team/payroll-deductions";
+import { runRequestReminders } from "@/lib/services/team/request-reminders";
+import { addDays } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, emp: string;
+const now = new Date(),
+  today = todayParis(now);
+const N = schema.notifications;
+const bell = (unread = true) =>
+  db
+    .select()
+    .from(N)
+    .where(and(eq(N.organizationId, A.ctx.organizationId), unread ? isNull(N.readAt) : undefined))
+    .orderBy(desc(N.createdAt));
+const ask = async (hoursAgo: number, startIn: number) =>
+  (
+    await db
+      .insert(schema.absenceRequests)
+      .values({
+        organizationId: A.ctx.organizationId,
+        employeeId: emp,
+        kind: "conge_paye",
+        startDate: addDays(today, startIn),
+        endDate: addDays(today, startIn + 1),
+        createdBy: A.ctx.userId,
+        createdAt: new Date(now.getTime() - hoursAgo * 3_600_000),
+      })
+      .returning({ id: schema.absenceRequests.id })
+  )[0]!.id;
+const run = () => runRequestReminders(now);
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("SansReponse");
+  const co = await createCompany(A.ctx, { legalName: "Sans réponse SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Attente" })).id;
+  emp = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Paul",
+      birthName: "Fictif",
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    })
+  ).id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("demandes sans réponse", () => {
+  it("absence : un rappel après trois jours, une seule fois, réglé par la réponse", async () => {
+    const id = await ask(73, 20);
+    await ask(48, 40);
+    expect(await runRequestReminders(now, { hour: 5 })).toBe(0);
+    expect(await run()).toBe(1);
+    expect(await run()).toBe(0);
+    const [n, ...others] = await bell();
+    expect(others).toHaveLength(0);
+    expect(n).toMatchObject({
+      kind: "absence_demande",
+      title: "Demande d'absence : Paul Fictif",
+      href: "/equipe/demandes",
+    });
+    expect(n!.body).toMatch(/^Sans réponse depuis 3 jours · Congé/);
+    await decideAbsenceRequest(A.ctx, id, false);
+    expect(await bell()).toHaveLength(0);
+  });
+
+  it("absence toute proche : dès le lendemain ; passée, trop ancienne ou déjà traitée : rien", async () => {
+    await ask(10, 1);
+    await ask(100, -5);
+    await ask(24 * 20, 30);
+    expect(await run()).toBe(0);
+    await ask(14, 2);
+    const both = await Promise.all([run(), run()]);
+    expect(both[0] + both[1]).toBe(1);
+    expect((await bell())[0]!.body).toMatch(/^Sans réponse depuis hier · /);
+  });
+
+  it("acompte : le rappel remplace la demande non lue", async () => {
+    const [r] = await db
+      .insert(schema.payrollDeductions)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        employeeId: emp,
+        kind: "acompte",
+        monthFrom: today.slice(0, 7),
+        monthTo: today.slice(0, 7),
+        amount: "150.00",
+        requestedByEmployee: true,
+        createdAt: new Date(now.getTime() - 80 * 3_600_000),
+      })
+      .returning({ id: schema.payrollDeductions.id });
+    expect(await run()).toBe(1);
+    const mine = (await bell()).filter((n) => n.kind === "acompte_demande");
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.body).toMatch(/^Sans réponse depuis 3 jours · 150/);
+    await decideAdvance(A.ctx, r!.id, false);
+    expect((await bell()).filter((n) => n.kind === "acompte_demande")).toHaveLength(0);
+  });
+});

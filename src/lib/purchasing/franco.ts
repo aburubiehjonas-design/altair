@@ -11,6 +11,7 @@
  */
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { MinimumProgress } from "./order-progress";
+import { connu } from "@/lib/format/dictionnaire";
 
 export const FRANCO_UNITS = ["eur", "bouteille", "L"] as const;
 export type FrancoUnit = (typeof FRANCO_UNITS)[number];
@@ -50,7 +51,8 @@ export const BOTTLE_MAX_LITRES = "1.5";
 /** Quantité d'une ligne dans l'unité du franco (bouteilles ou litres) ; null si le produit ne s'y compte pas. */
 export function lineFrancoQuantity(unit: Exclude<FrancoUnit, "eur">, item: FrancoItem, stockQty: string | D): D | null {
   const q = new D(stockQty);
-  const liquid = !!item.netQuantity && !!item.netUnit && item.netUnit in LITRES_PER && new D(item.netQuantity).gt(0);
+  const liquid =
+    !!item.netQuantity && !!item.netUnit && connu(LITRES_PER, item.netUnit) && new D(item.netQuantity).gt(0);
   if (unit === "bouteille") {
     // AC-17 (audit Achats du 18/12/2026, règle validée) : une « bouteille » du franco fait 1,5 L au plus. Un fût, un BIB ou
     // un jerrican n'est pas une bouteille ; une bouteille, canette ou pièce de liquide jusqu'à 1,5 L compte pour une. Un
@@ -62,7 +64,7 @@ export function lineFrancoQuantity(unit: Exclude<FrancoUnit, "eur">, item: Franc
     return null;
   }
   // Produit compté en L, cl ou ml (le ml était oublié : il ne comptait pas au franco « en litres »).
-  if (item.unit in LITRES_PER) return q.times(LITRES_PER[item.unit]!);
+  if (connu(LITRES_PER, item.unit)) return q.times(LITRES_PER[item.unit]!);
   if (liquid) return q.times(item.netQuantity!).times(LITRES_PER[item.netUnit!]!);
   return null;
 }

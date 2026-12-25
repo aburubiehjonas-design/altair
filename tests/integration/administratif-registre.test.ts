@@ -30,9 +30,12 @@ import {
   addRegisterEntry,
   cancelRegisterEntry,
   correctRegisterEntry,
+  noteDepositedControls,
+  hasRegisterLine,
   restoreRegisterEntry,
 } from "@/lib/services/compliance/registers";
 import { getDuerp, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { exportEmployeeData } from "@/lib/services/compliance/privacy";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
@@ -168,6 +171,34 @@ describe("registre de sécurité", () => {
       .from(schema.notifications)
       .where(eq(schema.notifications.kind, "securite_a_jour"));
     expect(bells.map((b) => b.body).join()).toContain("Exercice d'évacuation : à refaire");
+  });
+
+  it("nouveau rapport déposé : le rappel « à refaire » tombe sans ouvrir le registre (C06-136)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Dépôt SAS" });
+    const ici = (await createEstablishment(A.ctx, { companyId: co.id, name: "Dépôt" })).id;
+    const old = `${Number(T.slice(0, 4)) - 2}-01-10`;
+    const said = { establishmentId: ici, kind: "controle" as const, topic: "extincteurs", performedOn: old };
+    await addRegisterEntry(A.ctx, said, T);
+    const todo = async () =>
+      (await safetyTodos(A.ctx, { id: ici, name: "Dépôt" }, { rh: false, multi: false, today: T })).map((t) => t.title);
+    expect(await todo()).toEqual([expect.stringMatching(/extincteurs : à refaire$/)]);
+    const { id } = await depositPiece(
+      A.ctx,
+      { establishmentId: ici, piece: "ext" },
+      { fileName: "ext.pdf", bytes: new TextEncoder().encode("%PDF-1.4\n% extincteurs dépôt\n") },
+    );
+    const lines = () =>
+      db
+        .select({ on: schema.registerEntries.performedOn })
+        .from(schema.registerEntries)
+        .where(eq(schema.registerEntries.documentId, id));
+    // Sans date, rien n'est supposé ; la date ajoutée ensuite suffit.
+    expect(await lines()).toEqual([]);
+    expect(await todo()).toHaveLength(1);
+    await setDocumentDates(A.ctx, id, { issuedOn: T });
+    expect(await lines()).toEqual([{ on: T }]);
+    expect(await todo()).toEqual([]);
+    await expect(noteDepositedControls(B.ctx, ici)).rejects.toThrow();
   });
 
   it("un registre déposé en PDF l'emporte sur celui d'ALTAIR", async () => {
@@ -469,11 +500,7 @@ describe("registre de sécurité, tour 13", () => {
     await expect(drop(day(1))).rejects.toThrow(/dans le futur/);
     const { id } = await drop(lastYear);
     await expect(setDocumentDates(A.ctx, id, { issuedOn: day(1) })).rejects.toThrow(/dans le futur/);
-    const { id: old } = await depositPiece(
-      A.ctx,
-      { establishmentId: e, piece: "elec", issuedOn: lastYear },
-      file("elec.pdf"),
-    );
+    const { id: old } = await depositPiece(A.ctx, { establishmentId: e, piece: "elec" }, file("elec.pdf"));
     // Date future enregistrée avant cette règle.
     await db
       .update(schema.businessDocuments)
@@ -482,6 +509,24 @@ describe("registre de sécurité, tour 13", () => {
     const topics = (await lines()).map((x) => x.topic);
     expect(topics).toContain("gaz");
     expect(topics).not.toContain("electricite");
+  });
+
+  it("C06-137 : archiver un rapport garde son contrôle au registre, et le dit tant que la ligne n'est pas annulée", async () => {
+    const { id } = await depositPiece(
+      A.ctx,
+      { establishmentId: e, piece: "alarme", issuedOn: lastYear },
+      file("alarme-par-erreur.pdf"),
+    );
+    await safetyRegister(A.ctx, e, T);
+    await setDocumentArchived(A.ctx, id, true);
+    expect(await hasRegisterLine(A.ctx, id)).toBe(true);
+    expect(await hasRegisterLine(B.ctx, id)).toBe(false);
+    const line = (await safetyRegister(A.ctx, e, T)).entries.find((x) => x.documentId === id)!;
+    await cancelRegisterEntry(A.ctx, line.id, "Rapport rangé par erreur");
+    expect(await hasRegisterLine(A.ctx, id)).toBe(false);
+    // L'ouverture suivante du registre ne remet pas la ligne annulée.
+    const after = (await safetyRegister(A.ctx, e, T)).entries.filter((x) => x.documentId === id);
+    expect(after.map((x) => !!x.cancelledAt)).toEqual([true]);
   });
 
   it("C06-074 : un nom écrit sous un autre choix est signalé, jamais perdu", async () => {

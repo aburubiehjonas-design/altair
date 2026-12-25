@@ -1,3 +1,4 @@
+import { lineHeight, lineSize } from "@/lib/pdf-engine/text-edit";
 import { describe, expect, it } from "vitest";
 import { withoutLine } from "@/lib/pdf-engine/qc";
 import { onlyLinesGone } from "@/lib/pdf-engine/text-remove";
@@ -8,6 +9,8 @@ import {
   mul,
   scanPlacements,
   scanShows,
+  showWithout,
+  stringBytes,
   toShownPoint,
   type Matrix,
 } from "@/lib/pdf-engine/page-objects";
@@ -80,6 +83,19 @@ describe("ajouts envoyés par le navigateur", () => {
   });
 });
 
+describe("taille d'une ligne corrigée", () => {
+  it("hauteur absente ou nulle : les valeurs de Poppler, comme pour le cadre de la ligne", () => {
+    expect(lineHeight("BAAAAA+LiberationSerif", 0, 0)).toEqual({ ascent: 0.95, descent: 0.35 });
+    expect(lineHeight("BAAAAA+LiberationSerif", 891, -216)).toEqual({ ascent: 0.891, descent: 0.216 });
+    expect(lineHeight("Helvetica-Bold", null, null)).toEqual({ ascent: 0.718, descent: 0.207 });
+  });
+  it("une hauteur trompeuse ne change pas la taille lue", () => {
+    expect(lineSize(14.3, 1.3, 11)).toBe(11);
+    expect(lineSize(13.65, 1.3, 10.7)).toBe(10.5);
+    expect(lineSize(14.3, 1, 11)).toBe(11);
+  });
+});
+
 describe("retirer une ligne", () => {
   it("départ de chaque texte : Td, TD, T*, Tm, apostrophe et repère de la page", () => {
     const s =
@@ -100,12 +116,57 @@ describe("retirer une ligne", () => {
   it("retrait accepté seulement si tous les autres mots sont restés à leur place", () => {
     const w = (text: string, x0: number, y0 = 0) => ({ text, x0, y0, x1: x0 + 5, y1: y0 + 5 });
     const before = [w("a", 0), w("b", 10), w("c", 0, 20)];
-    const gone = (x: { y0: number }) => x.y0 === 20;
+    const all = (is: (x: { y0: number }) => boolean) => (x: { y0: number }) => ({
+      share: is(x) ? 1 : 0,
+      from: "debut" as const,
+    });
+    const gone = all((x) => x.y0 === 20);
     expect(onlyLinesGone(before, [w("b", 10), w("a", 0)], gone)).toBe(true);
     expect(onlyLinesGone(before, [w("a", 0), w("b", 12)], gone)).toBe(false);
     expect(onlyLinesGone(before, [w("a", 0)], gone)).toBe(false);
     expect(onlyLinesGone(before, before, gone)).toBe(false);
-    expect(onlyLinesGone(before, before, () => false)).toBe(false);
+    expect(
+      onlyLinesGone(
+        before,
+        before,
+        all(() => false),
+      ),
+    ).toBe(false);
+  });
+  it("mot à cheval sur la ligne : juste ce qui dépasse doit rester", () => {
+    const w = (text: string, x0: number, x1: number) => ({ text, x0, x1, y0: 0, y1: 10 });
+    const before = [w("Maison", 0, 30), w("Modèle,", 34, 74), w("au", 80, 90)];
+    const bold = (x: { x0: number }) => ({ share: x.x0 < 34 ? 1 : x.x0 < 80 ? 0.93 : 0, from: "debut" as const });
+    expect(onlyLinesGone(before, [w(",", 71, 74), w("au", 80, 90)], bold)).toBe(true);
+    expect(onlyLinesGone(before, [w("au", 80, 90)], bold)).toBe(false);
+    expect(onlyLinesGone(before, [w("e,", 66, 74), w("x", 60, 62), w("au", 80, 90)], bold)).toBe(false);
+  });
+  it("une lettre retirée laisse exactement sa place, quels que soient l'écriture et l'espacement", () => {
+    const fonts = () => ({
+      bytes: 1 as const,
+      map: new Map([
+        [65, 500],
+        [66, 600],
+        [32, 250],
+      ]),
+      dflt: 1000,
+    });
+    const s = "BT /F 10 Tf 1 Tc 2 Tw 100 200 Td [(A\\102 ) -100 <4142>] TJ (A) Tj ET";
+    const [one, two] = scanShows(bytes(s), fonts);
+    // A : 5 + 1 ; B : 6 + 1 ; espace : 2,5 + 1 + 2 ; écart : 1 ; puis A et B.
+    expect(two!.x).toBeCloseTo(100 + 6 + 7 + 5.5 + 1 + 6 + 7, 6);
+    const glyphs = one!.parts!.filter((p) => "hex" in p);
+    expect(glyphs.map((g) => g.hex)).toEqual(["41", "42", "20", "41", "42"]);
+    const text = `BT /F 10 Tf 1 Tc 2 Tw 100 200 Td ${showWithout(one!.parts!, new Set([glyphs[1], glyphs[3]]))} (A) Tj ET`;
+    expect(text).toContain("[<41> -700 <20> -700 <42>] TJ");
+    expect(scanShows(bytes(text), fonts)[1]!.x).toBeCloseTo(two!.x, 6);
+  });
+  it("textes d'un contenu : parenthèses, codes octaux, retours à la ligne, hexadécimal impair", () => {
+    const read = (t: string) => String.fromCharCode(...stringBytes(bytes(t), 0));
+    expect(read("(a(b)c\\)d)z")).toBe("a(b)c)d");
+    expect(read("(\\101\\7x\\n)")).toBe("A\u0007x\n");
+    expect(read("(a\\\r\nb)")).toBe("ab");
+    expect(read("<41 4>")).toBe("A@");
   });
   it("contrôle qualité : la ligne retirée exprès n'est pas une perte, une seule fois", () => {
     expect(withoutLine("Riz 4,00\nRiz  4,00\nPain 1,00", "Riz 4,00").match(/4,00/g)).toHaveLength(1);

@@ -1,5 +1,5 @@
 import "../globals.css";
-import { Suspense, type ReactNode } from "react";
+import { Fragment, Suspense, type ReactNode } from "react";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { CircleHelp, LogOut } from "lucide-react";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
@@ -186,7 +186,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
               signer vos plannings et documents. Moi › Mot de passe.
             </Link>
           ) : null}
-          {children}
+          {/* Une page par société : l'écran de refus de l'une restait affiché après le passage à l'autre (tour 42). */}
+          <Fragment key={`page-${ctx?.organizationId ?? ""}`}>{children}</Fragment>
         </main>
       </div>
       <MyAppTabs variant="bar" toSign={toSign} otherTools={other} showPointer={showPointer} />

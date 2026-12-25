@@ -2,6 +2,7 @@
  * Type de restaurant (v0.270), choisi par l'administration ALTAIR sur la fiche du client : sert au ton des actualités
  * Google préparées. Déplacé d'Affichage en v0.523 (module retiré). Règles pures, sans base.
  */
+import { connu } from "@/lib/format/dictionnaire";
 export const RESTAURANT_STYLES = {
   gastronomique: "Gastronomique",
   bistronomique: "Bistronomique",
@@ -14,6 +15,6 @@ export const RESTAURANT_STYLES = {
   autre: "Autre",
 } as const;
 const isRestaurantStyle = (v: unknown): v is keyof typeof RESTAURANT_STYLES =>
-  typeof v === "string" && v in RESTAURANT_STYLES;
+  typeof v === "string" && connu(RESTAURANT_STYLES, v);
 export const validRestaurantStyle = (v: string): string | null | false =>
   !v ? null : isRestaurantStyle(v) ? v : false;

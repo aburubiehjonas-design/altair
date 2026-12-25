@@ -71,6 +71,40 @@ export const anciennete: Reponseur = async (d) => {
   });
 };
 
+/** « Mes salariés ont tous un contrat ? » : les fiches ouvertes auxquelles il manque. */
+export async function sansContrat(d: Demande): Promise<Bloc> {
+  const tous = await fiches(d);
+  const xs = tous.filter((x) => !x.contract);
+  return blocChiffres("equipe_jour", d, null, {
+    titre: "Salariés sans contrat",
+    texte: !tous.length
+      ? "Aucune fiche de salarié n'est ouverte."
+      : xs.length
+        ? `${pluriel(xs.length, "personne")} sur ${tous.length} sans contrat enregistré dans ALTAIR.`
+        : tous.length === 1
+          ? "La seule fiche ouverte a un contrat enregistré."
+          : `Chacune des ${tous.length} fiches ouvertes a un contrat enregistré.`,
+    chiffres: [],
+    certitude: tous.length ? "sure" : "absente",
+    aSavoir: tous.length
+      ? [
+          "Je lis les contrats enregistrés dans les fiches, sans vérifier leur signature. Un contrat sur papier non saisi n'y est pas.",
+        ]
+      : [],
+    sources: ["Équipe › fiches ouvertes"],
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Équipe"],
+            lignes: xs.slice(0, LIGNES).map((x) => [nomDe(x.employee), x.employee.team ?? "Donnée manquante"]),
+            ...(xs.length > LIGNES ? { reste: `${xs.length - LIGNES} autres personnes.` } : {}),
+          },
+        }
+      : {}),
+    liens: [lienSite(d, "/equipe", "Voir l'équipe")],
+  });
+}
+
 /** « Combien de salariés j'ai ? » : les fiches ouvertes, par type de contrat. */
 export const effectif: Reponseur = async (d) => {
   // « Combien d'apprentis » : ce type de contrat seulement.
