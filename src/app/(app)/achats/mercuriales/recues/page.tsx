@@ -200,7 +200,7 @@ export default async function ReceivedPriceListsPage() {
                           {r.subject ? ` · ${r.subject}` : ""}
                         </p>
                       </div>
-                      <div className="text-right text-sm">
+                      <div className="text-sm sm:text-right">
                         <p>{pluriel(r.applied, "prix mis à jour", "prix mis à jour")}</p>
                         {r.increases > 0 && (
                           <Link href="/achats/prix/hausses" className="text-xs text-accent hover:underline">
