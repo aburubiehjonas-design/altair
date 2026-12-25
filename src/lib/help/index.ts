@@ -198,6 +198,7 @@ type Indexed = {
   phrases: string[];
   groups: string[][];
   /** Chaque façon de le dire, en familles de mots. */ ways: string[][];
+  /** Tous les mots de `ways`. */ kin: Set<string>;
   /** Mots des phrases de tous les jours : ils comptent moins que les mots choisis pour le guide. */
   said: string[];
 };
@@ -268,8 +269,11 @@ const explained = (text: string) => {
   return more.length ? `${text} ${[...new Set(more)].join(" ")}` : text;
 };
 const guideIndex = (g: HelpGuide) => indexed(g.title, g.words, g.steps.join(" "), phrasesOf(g.slug));
-const indexed = (title: string, words: readonly string[], body = "", said: readonly string[] = []): Indexed => ({
-  ways: [title, ...words, ...said].map((x) => family(usefulWords(searchKey(x)))).filter((w) => w.length),
+const indexed = (title: string, words: readonly string[], body = "", said: readonly string[] = []): Indexed => {
+  const ways = [title, ...words, ...said].map((x) => family(usefulWords(searchKey(x)))).filter((w) => w.length);
+  return { ways, kin: new Set(ways.flat()), ...rest(title, words, body, said) };
+};
+const rest = (title: string, words: readonly string[], body: string, said: readonly string[]) => ({
   title: searchKey(title).split(" "),
   said: said.map(searchKey).join(" ").split(" "),
   words: words.map(searchKey).join(" ").split(" "),
@@ -536,14 +540,17 @@ export function searchHelp(
     });
     // La question ressemble-t-elle à une phrase connue d'un guide ? Un mot présent partout compte peu.
     const heard = family(useful);
-    const rare = new Map(
-      heard.map((w) => [w, 1 / Math.sqrt(1 + docs.filter((d) => d.ways.some((p) => p.includes(w))).length)]),
-    );
+    const rare = new Map(heard.map((w) => [w, 1 / Math.sqrt(1 + docs.filter((d) => d.kin.has(w)).length)]));
+    const said = heard.reduce((n, w) => n + rare.get(w)!, 0);
     const near = (way: readonly string[]) => {
-      const both = way.filter((w) => rare.has(w));
-      if (!both.length) return 0;
-      const sum = (l: readonly string[]) => l.reduce((n, w) => n + (rare.get(w) ?? 0.2), 0);
-      return (2 * sum(both)) / (sum(heard) + sum(way));
+      let both = 0;
+      let sum = 0;
+      for (const w of way) {
+        const r = rare.get(w);
+        if (r !== undefined) both += r;
+        sum += r ?? 0.2;
+      }
+      return both && (2 * both) / (said + sum);
     };
     const total = scores.reduce((n, w) => n + w.weight, 0);
     const hits = items
@@ -554,7 +561,7 @@ export function searchHelp(
           points += s[i]! * weight;
           if (s[i]! >= 5) found += weight;
         }
-        const like = Math.max(0, ...docs[i]!.ways.map(near));
+        const like = heard.some((w) => docs[i]!.kin.has(w)) ? Math.max(0, ...docs[i]!.ways.map(near)) : 0;
         points += like * 4;
         const share = like >= 0.5 ? 1 : found / total;
         for (const v of verbs) points += wordScore(v, docs[i]!) * 0.15;
