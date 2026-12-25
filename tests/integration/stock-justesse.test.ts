@@ -3,14 +3,9 @@ import { D, addDays } from "@/lib/finance";
 import { parisDate } from "@/lib/team/clock";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
-import {
-  createOrder,
-  getOrder,
-  receiveOrder,
-  receptionCountedOn,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder, receptionCountedOn } from "@/lib/services/purchasing/orders-reception";
 import { cancelLoss, countCovering, createProduct, recordLoss, stockLevels } from "@/lib/services/purchasing/products";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { cancelTransfer, createTransfer } from "@/lib/services/purchasing/stock-transfers";

@@ -196,7 +196,7 @@ export function SupplierSelectList({
                           data-supplier-check={x.name}
                           className={cn(
                             "absolute inset-0 rounded-xl border-2 text-left touch-manipulation",
-                            on ? "border-accent bg-accent/5" : "border-transparent hover:bg-fg/[0.02]",
+                            on ? "border-accent bg-accent/5" : "border-transparent hover:bg-fg/2",
                           )}
                         >
                           <span

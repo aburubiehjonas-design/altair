@@ -2,13 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  createEmployee,
-  deleteEmployee,
-  employeeDeletionBlockers,
-  setEmployeePlanningHidden,
-} from "@/lib/services/team/team";
-import { createShift, getWeek } from "@/lib/services/team/planning";
+import { createEmployee } from "@/lib/services/team/team";
+import { deleteEmployee, employeeDeletionBlockers, setEmployeePlanningHidden } from "@/lib/services/team/team-depart";
+import { createShift } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

@@ -3,13 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import {
-  createShift,
-  getWeek,
-  publishedPlanningPdf,
-  saveDayNote,
-  setWeekPublished,
-} from "@/lib/services/team/planning";
+import { createShift, saveDayNote, setWeekPublished } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
+import { publishedPlanningPdf } from "@/lib/services/team/planning-impression";
 import { publishedWeek } from "@/lib/services/team/employee-space";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

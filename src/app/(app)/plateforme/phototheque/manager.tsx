@@ -79,6 +79,9 @@ function FolderOptions({ folders, except }: { folders: ManagedFolder[]; except?:
   );
 }
 
+/** Photos montrées par catégorie avant « Voir les autres » : une rangée sur ordinateur, trois au téléphone. */
+const FIRST = 8;
+
 type Open =
   | { kind: "photo"; photo: ManagedPhoto }
   | { kind: "add"; name?: string; folder?: string }
@@ -109,6 +112,15 @@ export function LibraryManager({
   const searching = search.trim() !== "";
   const shown = searching ? photos.filter((p) => photoMatchesSearch(p, search)) : photos;
   const [open, setOpen] = useState<Open>(null);
+  // Catégories dépliées. Avec des centaines de photos, tout montrer d'un coup faisait près de vingt écrans au téléphone.
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  const unfold = (folder: string, on: boolean) =>
+    setUnfolded((s) => {
+      const n = new Set(s);
+      if (on) n.add(folder);
+      else n.delete(folder);
+      return n;
+    });
   const [msg, setMsg] = useState<LibraryManageState | null>(null);
   const [pending, start] = useTransition();
   const allFolders = folders.some((f) => f.folder === "")
@@ -223,6 +235,9 @@ export function LibraryManager({
           .map((f) => {
             const list = shown.filter((p) => p.folder === f.folder);
             const allOn = list.length > 0 && list.every((p) => selected.has(p.id));
+            const full = searching || unfolded.has(f.folder);
+            // Une photo cochée reste toujours visible, même catégorie repliée.
+            const visible = full ? list : list.filter((p, i) => i < FIRST || selected.has(p.id));
             return (
               <Card key={f.folder} className="mb-4" data-library-folder={f.folder}>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -230,12 +245,14 @@ export function LibraryManager({
                     <input
                       type="checkbox"
                       checked={allOn}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        // On voit tout ce qu'on coche.
+                        if (e.target.checked) unfold(f.folder, true);
                         toggle(
                           list.map((p) => p.id),
                           e.target.checked,
-                        )
-                      }
+                        );
+                      }}
                       aria-label={`Tout cocher : ${f.label}`}
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
@@ -278,7 +295,7 @@ export function LibraryManager({
                   </p>
                 ) : (
                   <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8">
-                    {list.map((p) => (
+                    {visible.map((p) => (
                       <li key={p.id} className="relative" data-library-photo={p.name}>
                         <button
                           type="button"
@@ -318,6 +335,22 @@ export function LibraryManager({
                       </li>
                     ))}
                   </ul>
+                )}
+                {!searching && list.length > FIRST && (visible.length < list.length || full) && (
+                  <button
+                    type="button"
+                    aria-expanded={full}
+                    onClick={() => unfold(f.folder, !full)}
+                    className="mt-2 flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
+                    data-library-more={f.folder}
+                  >
+                    {full
+                      ? "Réduire"
+                      : list.length - visible.length === 1
+                        ? "Voir la dernière"
+                        : `Voir les ${list.length - visible.length} autres`}
+                    <span className="sr-only"> : {f.label}</span>
+                  </button>
                 )}
               </Card>
             );

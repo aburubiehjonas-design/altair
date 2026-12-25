@@ -165,7 +165,7 @@ export default async function HaccpHoursPage({
                   {WEEKDAYS.map((d, i) => (
                     <label
                       key={d}
-                      className="flex min-h-11 items-center gap-2 rounded-full border border-border px-3 text-sm has-[:checked]:border-danger/50 has-[:checked]:bg-danger/[0.06]"
+                      className="flex min-h-11 items-center gap-2 rounded-full border border-border px-3 text-sm has-[:checked]:border-danger/50 has-[:checked]:bg-danger/6"
                     >
                       <input
                         type="checkbox"

@@ -499,7 +499,7 @@ export const connectMailbox = (
       kind: "boite_envoi_changee",
       title: "Boîte d'envoi changée",
       body: `Les e-mails du restaurant partent maintenant de ${address}, qui en garde une copie. Si personne chez vous ne l'a demandé, déliez cette boîte dans Connexions, puis changez votre mot de passe.`,
-      href: "/connect",
+      href: "/administration/connexions",
     }),
   );
 

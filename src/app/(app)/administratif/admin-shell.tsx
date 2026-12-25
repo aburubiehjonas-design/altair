@@ -150,7 +150,10 @@ export async function AdminShell({
         actions={
           <>
             <EstablishmentPicker action={path} establishments={ests} selected={est.id} />
-            {actions}
+            {/* Au téléphone, les actions se partagent la largeur au lieu de s'empiler une par ligne. */}
+            {actions && (
+              <div className="contents max-sm:flex max-sm:w-full max-sm:flex-wrap gap-2 max-sm:*:grow">{actions}</div>
+            )}
           </>
         }
       />

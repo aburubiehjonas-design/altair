@@ -99,23 +99,6 @@ describe("renvoi des e-mails en échec", () => {
     expect(audit).toHaveLength(1);
   });
 
-  it("code de signature refusé par Gmail : effacé de la base, jamais montré au directeur", async () => {
-    await enqueueMail(db, A.org.id, {
-      kind: "signature_code",
-      to: "noe@refus-definitif.invalid",
-      subject: "Votre code de signature : 654321",
-      text: "Votre code : 654321",
-    });
-    const id = (await lastOf("noe@refus-definitif.invalid")).id;
-    const seen = async () => JSON.stringify(await recentMails(A.ctx));
-    expect(await seen()).not.toContain("654321");
-    await deliverOutbox(A.org.id);
-    const r = await row(id);
-    expect(r.status).toBe("echec");
-    expect(`${r.subject} ${r.text}`).not.toContain("654321");
-    expect(await seen()).not.toContain("654321");
-  });
-
   it("une alerte passe devant la newsletter ; son nouvel essai a une heure (C16-139, C16-140)", async () => {
     const E = schema.emailOutbox;
     const mails = Array.from({ length: 60 }, (_, i) => ({
@@ -147,6 +130,23 @@ describe("renvoi des e-mails en échec", () => {
     // Le reste de la newsletter part au paquet suivant ; rien n'est gardé pour les tests d'après.
     expect(await deliverOutbox(B.org.id)).toEqual({ sent: 12, failed: 0 });
     await disconnectMail(B.ctx);
+  });
+
+  it("code de signature refusé par Gmail : effacé de la base, jamais montré au directeur", async () => {
+    await enqueueMail(db, A.org.id, {
+      kind: "signature_code",
+      to: "noe@refus-definitif.invalid",
+      subject: "Votre code de signature : 654321",
+      text: "Votre code : 654321",
+    });
+    const id = (await lastOf("noe@refus-definitif.invalid")).id;
+    const seen = async () => JSON.stringify(await recentMails(A.ctx));
+    expect(await seen()).not.toContain("654321");
+    await deliverOutbox(A.org.id);
+    const r = await row(id);
+    expect(r.status).toBe("echec");
+    expect(`${r.subject} ${r.text}`).not.toContain("654321");
+    expect(await seen()).not.toContain("654321");
   });
 
   it("codes de signature et e-mails de plus de 7 jours ne sont pas renvoyés ; boîte coupée : refusé", async () => {
@@ -334,7 +334,9 @@ describe("refus de Gmail et e-mails trop anciens (audit du 23/12/2026)", () => {
     expect((await row(id)).lastError).toMatch(/trop ancien/);
   });
   it("lien de carte de fidélité effacé après envoi : jamais renvoyé à la main", () => {
-    expect(canResend({ status: "echec", kind: "carte_fidelite_lien", createdAt: new Date() })).toBe(false);
+    expect(canResend({ status: "echec", kind: "carte_fidelite_lien", createdAt: new Date(), sentAt: null })).toBe(
+      false,
+    );
   });
 });
 

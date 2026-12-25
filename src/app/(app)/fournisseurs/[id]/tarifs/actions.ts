@@ -16,8 +16,10 @@ import {
   createItemsFromPriceList,
   previewPriceList,
   priceListThreshold,
+  type PreviewLine,
   type PreviewStatus,
 } from "@/lib/services/purchasing/price-import";
+import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
 import { fmtThreshold } from "@/lib/finance";
 import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform/platform";
@@ -61,6 +63,8 @@ export type PreviewRow = {
   variation: string | null;
   status: PreviewStatus;
   proposal: { name: string; family: string | null; category: string; unit: string; priceHt: string } | null;
+  /** TVA après l'import, d'où elle vient et celle de la fiche (« » : à choisir). */
+  vat: { rate: string; before: string; from: NonNullable<PreviewLine["vat"]>["from"] } | null;
 };
 export type PriceImportState =
   | { status: "idle" }
@@ -79,6 +83,8 @@ export type PriceImportState =
       /** Photo ou PDF à plusieurs prix par ligne (OPS-18) : colonnes vues et colonne lue. */
       priceColumns: { count: number; chosen: number } | null;
       rows: PreviewRow[];
+      /** Taux proposés dans la colonne TVA. */
+      vatOptions: { value: string; label: string }[];
     };
 export type ApplyState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -180,6 +186,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
       columns: list.columns,
       headerLine: list.headerLine,
       priceColumns: list.priceColumns ?? null,
+      vatOptions: PRODUCT_VAT_OPTIONS,
       rows: lines.map((l) => ({
         line: l.line,
         ref: l.ref,
@@ -197,6 +204,9 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
         variation: l.variation?.toString() ?? null,
         status: l.status,
         proposal: l.proposal,
+        vat: l.vat
+          ? { rate: vatOptionValue(l.vat.rate), before: vatOptionValue(l.vat.before), from: l.vat.from }
+          : null,
       })),
     };
   } catch (e) {
@@ -216,6 +226,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
       unit?: string | null;
       packSize?: string | null;
       offerPriceHt?: string | null;
+      vatRate?: string | null;
     }[];
     const basis = f.get("basis") === "pack" ? "pack" : "unit";
     // Produits absents d'ALTAIR cochés à l'aperçu : créés d'abord, puis leurs prix appliqués avec les autres (v0.206).
@@ -224,6 +235,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
       unit: string;
       ref: string | null;
       priceHt: string;
+      vatRate?: string | null;
     }[];
     const baseId = String(f.get("baseSupplierId") ?? "");
     if (baseId) {
@@ -267,7 +279,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
     revalidatePath("/", "layout");
     return {
       status: "success",
-      message: `${made.restored ? `${pluriel(made.restored, "produit archivé réactivé", "produits archivés réactivés")} · ` : ""}${made.created ? `${made.created} produit${made.created > 1 ? "s" : ""} créé${made.created > 1 ? "s" : ""} · ` : ""}${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${pluriel(r.strongIncreases, "hausse")} de plus de ${threshold} %` : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.`,
+      message: `${made.restored ? `${pluriel(made.restored, "produit archivé réactivé", "produits archivés réactivés")} · ` : ""}${made.created ? `${made.created} produit${made.created > 1 ? "s" : ""} créé${made.created > 1 ? "s" : ""} · ` : ""}${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${pluriel(r.strongIncreases, "hausse")} de plus de ${threshold} %` : ""}${r.vatSet + made.created ? ", TVA mise à jour" : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.`,
     };
   } catch (e) {
     return { status: "error", message: e instanceof SyntaxError ? "Sélection invalide." : fail(e, "tarifs") };

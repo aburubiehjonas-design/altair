@@ -2,7 +2,7 @@ import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { orderPdf } from "@/lib/services/purchasing/orders";
+import { orderPdf } from "@/lib/services/purchasing/orders-envoi";
 import { contentDisposition } from "@/lib/purchasing/order-pdf-link";
 
 /** Bon de commande en PDF (v0.216), le même que celui joint à l'e-mail du fournisseur ; « ?dl=1 » : téléchargé sous « BC-…-Fournisseur-date.pdf » (v0.441). */

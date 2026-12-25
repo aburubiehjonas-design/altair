@@ -3,16 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import {
-  createShift,
-  deleteShift,
-  deleteShiftsById,
-  moveShift,
-  restoreShifts,
-  shiftStates,
-  updateShift,
-  validateShift,
-} from "@/lib/services/team/planning";
+import { createShift, deleteShift, updateShift } from "@/lib/services/team/planning";
+import { deleteShiftsById, moveShift } from "@/lib/services/team/planning-rapide";
+import { restoreShifts, shiftStates } from "@/lib/services/team/planning-retablir";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";

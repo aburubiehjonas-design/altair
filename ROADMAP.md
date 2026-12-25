@@ -1,6 +1,7 @@
 # Feuille de route
 
 **25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
+**25/12/2026 (v0.2159)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
 
 **25/12/2026 (v0.2143)** : HACCP, audit 360°, tours 30 à 32 : plusieurs lots dans un même rappel, reprise visuelle des pages archives, contrôle des plats, lot, alerte, sondes, refroidissement (C01-230 à C01-247).
 - v0.2145.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
@@ -8,6 +9,18 @@
 **25/12/2026 (v0.2150)** : Marketing : publications automatiques sur Instagram et Facebook comme sur Google ; Xiaohongshu prête sans validation, avec sonnerie.
 
 **25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
+
+- v0.2156.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 48. Date limite de déclaration, « C’est déclaré », effacement des accidents de plus de 5 ans (C06-159 à C06-161).
+- v0.2520.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
+**25/12/2026 (v0.2162)** : Achats (audit 360°, tour 35) : TVA mise toute seule à l'import des mercuriales, conditionnements mieux lus.
+**25/12/2026 (v0.2163.0)** : audit 360°, chantier 13 (cybersécurité), tour 56 : recherche automatique des lectures de texte trop lentes dans tout le code.
+
+**25/12/2026 (v0.2164)** : Google (audit 360°, chantier 21, tour 38) : pages Mots-clés, compte Google et rythme des actualités plus claires, faits graves courts en langue étrangère retenus.
+**25/12/2026 (v0.2167.0)** : audit 360°, chantier 13 (cybersécurité), tour 55 : bulletins de paie d'un salarié parti gardés 50 ans, photos et documents oubliés par l'appareil à la déconnexion.
+
+**25/12/2026 (v0.2169)** : Aide, tour 45 : la recherche connaît les mots du métier, et un responsable trouve aussi ses propres gestes de salarié.
+**25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.
+**25/12/2026 (v0.2171.0)** : audit 360°, chantier 13 (cybersécurité), tour 57 : un export complet part seulement d'un bouton d'ALTAIR ; un fichier illisible ne coupe plus une archive.
 
 **25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.
 

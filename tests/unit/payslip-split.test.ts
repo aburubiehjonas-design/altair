@@ -61,6 +61,19 @@ describe("matchPages", () => {
     ]);
     expect(r[0]!.excerpt.length).toBeLessThanOrEqual(160);
   });
+  it("C02-168 : le bulletin entier d'un inconnu n'est jamais proposé au collègue de la page d'avant", () => {
+    const slip = (name: string) =>
+      `BULLETIN DE PAIE ${name} Salaire de base 169,00 12,51 2114,19 Total cotisations 433,99 Net à payer 1680,20`;
+    const of = (texts: string[]) => matchPages(texts, C).map((p) => [p.employeeId, p.reason]);
+    const known = `${C[0]!.firstName} ${C[0]!.lastName}`;
+    expect(of([slip(known), slip("INCONNU Paul")])[1]).toEqual([null, "aucun"]);
+    // Une vraie deuxième page (titre répété, net à payer seulement à la fin) reste proposée comme suite.
+    const first = `BULLETIN DE PAIE ${known} Salaire de base 169,00 12,51 2114,19 Total brut`;
+    const second = "BULLETIN DE PAIE page 2 Total cotisations 433,99 Net à payer 1680,20";
+    expect(of([first, second])[1]).toEqual([C[0]!.id, "suite"]);
+    // Puis le bulletin entier d'un inconnu, comparé à toutes les pages du bulletin d'avant.
+    expect(of([first, second, slip("INCONNU Paul")])[2]).toEqual([null, "aucun"]);
+  });
   it("une page qui nomme quelqu'un d'inconnu n'est pas une suite", () => {
     const r = matchPages(
       [`${pad} M. Lou FICTIF`, `${pad} Mme C. EXEMPL. serveuse`, `${pad} N SS 1 88 07 75 111 222 33`],

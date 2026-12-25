@@ -140,6 +140,29 @@ export function avecDelai<R>(envoi: Promise<R>, ms: number): Promise<R> {
   });
 }
 
+/** Un navigateur finit par abandonner une requête sans réponse (1 à 5 minutes) : au-delà, on n'attend plus la précédente. */
+const ABANDON_MS = 6 * 60_000;
+let fond: Promise<void> | null = null;
+const rien = () => {};
+/**
+ * Envoi répété tout seul (panier partagé, saisies gardées hors ligne). Next fait partir les actions une par une : sur un Wi-Fi
+ * sans internet, chaque essai s'ajoutait à la file. Au retour du réseau, plus de cent appels partaient à la suite et le geste
+ * de la personne attendait derrière. Ici, un nouvel essai ne part jamais tant que le précédent n'a pas de réponse : il attend
+ * jusqu'à `ms`, puis compte comme une coupure.
+ */
+export async function enFond<R>(envoi: () => Promise<R>, ms: number): Promise<R> {
+  const limite = Date.now() + ms;
+  while (fond) await avecDelai(fond, Math.max(0, limite - Date.now()));
+  const p = envoi();
+  const fini: Promise<void> = avecDelai(p, ABANDON_MS)
+    .then(rien, rien)
+    .then(() => {
+      if (fond === fini) fond = null;
+    });
+  fond = fini;
+  return avecDelai(p, ms);
+}
+
 /** Même garde pour un geste sans formulaire (glisser un shift, valider des heures) : rien n'a changé, il suffit de refaire. */
 export const GESTE_COUPURE = "Pas de connexion : rien n'a été changé. Vérifiez le réseau, puis recommencez.";
 export const GESTE_MUET = versionMuette(GESTE_COUPURE);

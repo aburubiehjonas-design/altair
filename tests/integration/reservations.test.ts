@@ -5,19 +5,18 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createRoom, saveLayout } from "@/lib/services/reservations/floor-plan";
 import {
   addException,
-  availability,
   createDefaultServices,
-  createReservation,
-  dayAgenda,
-  findCustomers,
-  freeTables,
-  getReservation,
   listServices,
   saveService,
+} from "@/lib/services/reservations/reservations-services";
+import { availability, dayAgenda, freeTables, weekAgenda } from "@/lib/services/reservations/reservations-agenda";
+import {
+  createReservation,
+  findCustomers,
+  getReservation,
   searchReservations,
   setReservationStatus,
   updateReservation,
-  weekAgenda,
 } from "@/lib/services/reservations/reservations";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
