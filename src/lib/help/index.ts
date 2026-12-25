@@ -213,6 +213,15 @@ const OFF_LIMIT = 0.25;
 /** Avec un mot dont aucun guide ne parle (« éléphant »), on demande plus. */
 const OFF_LIMIT_UNKNOWN = 0.4;
 const OFF_SENSES = OFF_TOPIC.map((l) => l.map((x) => sayingWords(searchKey(x))));
+/** « IDCC », « vacances scolaires » : un mot du lexique ou d'un guide, tapé tel quel, n'est jamais hors sujet. */
+let exactly: Set<string> | undefined;
+const knownExactly = (q: string) => {
+  exactly ??= new Set([
+    ...HELP_GUIDES.flatMap((g) => [g.title, ...g.words]).map(searchKey),
+    ...GLOSSARY.flatMap((t) => [t.term, ...searchKey(t.term).split(" "), ...t.words]).map(searchKey),
+  ]);
+  return exactly.has(q);
+};
 /** « invetnaire » : ni un mot du dictionnaire, ni un mot des guides. On prend le mot de guide le plus proche. */
 let guideWords: Set<string> | undefined;
 const spelled = (w: string) => {
@@ -278,7 +287,10 @@ export type HelpHits = {
   terms: GlossaryTerm[];
   /** Ce qu'ALTAIR ne fait pas, dit franchement. */ missing: string | null;
   /** Mots de la question dont aucun guide ne parle (« hôtel ») : dits à la personne quand les réponses n'en tiennent pas compte. */ unknown: string[];
+  /** La question n'a rien à voir avec un restaurant (« prix du bitcoin ») : ni guide, ni page, ni mot à proposer. */ offTopic?: true;
 };
+
+const NOTHING: HelpHits = { guides: [], terms: [], missing: null, unknown: [] };
 
 /** Demandes fréquentes qu'ALTAIR ne couvre pas : on le dit, au lieu de laisser chercher (contre-audit CA17-04). */
 type Answer = {
@@ -441,7 +453,7 @@ export function searchHelp(
     .map((x) => ASKING.find((w) => x !== w && x.length > 5 && nearWord(x, w)) ?? x);
   const useful = [...new Set(all.filter((x) => !EMPTY.has(x)))].slice(0, 20);
   // « ? » ou « de » : rien à chercher. « j'ai besoin de quelqu'un samedi » n'a que des petits mots, mais se comprend.
-  if (useful.join("").length < 2 && all.length < 2) return { guides: [], terms: [], missing: null, unknown: [] };
+  if (useful.join("").length < 2 && all.length < 2) return NOTHING;
   const solid = useful.filter((x) => !isWeak(x));
   const main = solid.length ? solid : useful;
   const verbs = solid.length ? useful.filter((x) => isWeak(x)) : [];
@@ -518,19 +530,20 @@ export function searchHelp(
   const place = new Map(
     byWords.map((r, i) => [r.x, 0.5 * Math.max(0, 1 - 0.12 * i) + (i ? 0 : lead) + (r.share >= 0.99 ? 0.15 : 0)]),
   );
-  const voices = heard ? guides.map(heard.of) : [];
+  const voices = guides.map((g) => heard?.of(g) ?? 0);
   const loudest = Math.max(...voices);
   // « prix du bitcoin » ressemble plus à une question sans rapport qu'à un guide : mieux vaut ne rien proposer.
   const off =
     (sense ? Math.max(...sense) - Math.max(...(senseOf(question, OFF_SENSES) ?? [0])) : 0) +
     (heard ? 0.04 * Math.max(-10, Math.min(8, loudest - heard.off)) : 0) +
     0.1 * (place.get(byWords[0]?.x as HelpGuide) ?? 0);
-  if (!heard || off < OFF_LIMIT) return { guides: [], terms, missing, unknown: [] };
+  const exact = knownExactly(all.join(" ")) || knownExactly(useful.join(" "));
+  if (!exact && (!heard || off < OFF_LIMIT)) return { ...NOTHING, offTopic: true };
   const found = guides
     .map((g, i) => ({
       g,
       points: (sense?.[i] ?? 0) + (place.get(g) ?? 0) + 0.1 * (voices[i]! - loudest),
-      keep: place.has(g) || (sense?.[i] ?? 0) >= 0.45 || loudest - voices[i]! < 1,
+      keep: place.has(g) || (sense?.[i] ?? 0) >= 0.45 || (!!heard && loudest - voices[i]! < 1),
     }))
     .filter((r) => r.keep)
     .sort((p, q) => q.points - p.points)
@@ -557,7 +570,7 @@ export function searchHelp(
             ),
         )
       : [];
-  if (lost.length && off < OFF_LIMIT_UNKNOWN) return { guides: [], terms, missing, unknown: [] };
+  if (!exact && lost.length && off < OFF_LIMIT_UNKNOWN) return { ...NOTHING, offTopic: true };
   return {
     guides: found.slice(0, limit),
     terms,
