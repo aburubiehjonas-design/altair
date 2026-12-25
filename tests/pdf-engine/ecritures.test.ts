@@ -24,31 +24,48 @@ describe("autres écritures dans les PDF, avec les polices du serveur (C06-156)"
 
   it("écrit les noms dans les titres, les tableaux et le pied de page, chaque lettre bien dessinée", async () => {
     const chinois = "食品安全管理体系要求餐厅对所有冷藏设备进行每日两次温度记录并保存至少五年以备检查";
+    const coreen = "김민준 박서연 고추장";
     const pdf = await renderPdf(
       [
         { kind: "title", text: "Registre 安全登记" },
         { kind: "para", text: "Prénom : محمد et Иван, 王小明" },
         { kind: "para", text: chinois },
+        { kind: "para", text: `Chef ${coreen} et สมชาย` },
+        { kind: "para", text: "ผู้จัดการ ที่ร้าน" },
         { kind: "table", columns: [{ label: "Produit", width: 1 }], rows: [["酱油 500 ml"]] },
       ],
       { title: "Essai", author: "ALTAIR", footer: "餐厅 Démo" },
     );
     const { text } = await extractText(await getDocumentProxy(new Uint8Array(pdf)), { mergePages: true });
-    for (const t of ["安全登记", "Иван", "王小明", chinois, "酱油", "餐厅"]) expect(text).toContain(t);
+    for (const t of ["安全登记", "Иван", "王小明", "สมชาย", coreen, chinois, "酱油", "餐厅"]) expect(text).toContain(t);
     expect(text).not.toContain("?");
 
     // Le texte se copiait déjà bien alors qu'une lettre sur deux s'affichait vide : le dessin de chacune est vérifié.
     const doc = await PDFDocument.load(pdf);
-    let fonts = 0;
+    let fonts = 0,
+      glyphs = 0;
     for (const [, o] of doc.context.enumerateIndirectObjects()) {
       const ref = o instanceof PDFDict ? o.get(PDFName.of("FontFile2")) : undefined;
       const file = ref && doc.context.lookup(ref);
       if (!(file instanceof PDFRawStream)) continue;
       fonts++;
       const font = fontkit.create(decodePDFRawStream(file).decode()) as unknown as Drawn;
+      glyphs += font.numGlyphs;
       for (let i = 1; i < font.numGlyphs; i++) expect(font.getGlyph(i).path.commands.length).toBeGreaterThan(0);
     }
-    expect(fonts).toBeGreaterThanOrEqual(2);
+    expect(fonts).toBeGreaterThanOrEqual(4);
+    expect(glyphs).toBeGreaterThan(60);
+  });
+
+  it("les tons thaïs sont dessinés, une écriture d'Inde reste « ? » sans arrêter le document (C06-165)", async () => {
+    const doc = await PDFDocument.create();
+    const reg = await doc.embedFont(StandardFonts.Helvetica);
+    const pen = await pdfPen(doc, ["ที่ 김 किशोर"], reg, await doc.embedFont(StandardFonts.HelveticaBold));
+    expect([..."ที่김"].every((c) => pen.knows(c))).toBe(true);
+    expect(pen.knows("क")).toBe(false);
+    const pdf = await renderPdf([{ kind: "para", text: "Nom : किशोर" }], { title: "Essai", author: "ALTAIR" });
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array(pdf)), { mergePages: true });
+    expect(text).toMatch(/Nom : \?+/);
   });
 
   const n = "王小明 Иван";
