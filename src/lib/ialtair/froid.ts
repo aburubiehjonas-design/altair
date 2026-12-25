@@ -82,7 +82,10 @@ const PLACE =
   /(?<= |^)(frigos?|refrigerateurs?|congelateurs?|chambres? froides?|vitrines?) (?:du|de la|de l|des|au|a cote du) bar(?= |$)/g;
 
 function horsLimite(ecrit: string): Definition | null {
-  const texte = ecrit.replace(PLACE, "$1");
+  // « Depuis ce matin » dit la durée, pas un relevé à lire.
+  const texte = ecrit
+    .replace(PLACE, "$1")
+    .replace(/ (?:depuis|des) (?:hier|ce matin|ce midi)(?: (?:soir|matin|midi))?(?= |$)/, "");
   const lu = DEGRES.exec(texte) ?? APPAREIL_A.exec(texte);
   if (!lu || !(QUE_FAIRE.test(texte) || CONSTAT.test(texte)) || MESURE.test(texte)) return null;
   const degres = `${(lu[1] ?? lu[3]) ? "-" : ""}${(lu[2] ?? lu[4]!).replace(",", ".")}`;

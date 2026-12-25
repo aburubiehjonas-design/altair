@@ -117,3 +117,43 @@ describe("autres retours du contre-audit", () => {
     expect((await dire("Les heures de l'équipe avant-hier")).titre).toBe("Heures de travail");
   });
 });
+
+describe("le danger, et non la tournure (CA15-74)", () => {
+  it.each([
+    ["Ça pue le gaz en cuisine", "Odeur de gaz", /0 800 47 33 33/],
+    ["Le gaz est resté ouvert toute la nuit", "Odeur de gaz", /0 800 47 33 33/],
+    ["Une cliente fait une allergie, elle gonfle", "Une réaction allergique", /15 ou le 112.*adrénaline/],
+    ["Un client a des plaques après les crevettes, il est allergique", "Une réaction allergique", /adrénaline/],
+    ["J'ai inhalé du produit nettoyant", "Un produit chimique avalé, respiré ou reçu", /sortez-la à l'air/],
+    ["Mon plongeur a reçu du décapant dans les yeux", "Un produit chimique avalé, respiré ou reçu", /15 minutes/],
+    ["L'eau coule du plafond", "Une fuite d'eau", /Fermez l'arrivée d'eau/],
+    ["Mon commis est tombé, il ne répond plus", "Une personne ne réagit plus", /massage cardiaque/],
+    ["Un client respire mal", "Une personne va très mal", /^Appelez le 15/],
+    ["Une serveuse fait un malaise", "Une personne va très mal", /^Appelez le 15/],
+    ["Un client saigne beaucoup", "Une personne saigne beaucoup", /appuyez fort/],
+    ["Un salarié s'est électrocuté", "Une personne électrocutée", /^Ne la touchez pas/],
+    ["Un client est violent", "Une personne violente", /17 ou le 112/],
+    ["Quelqu'un menace mon serveur avec un couteau", "Une personne violente", /17 ou le 112/],
+    ["La hotte fume", "De la fumée ou une odeur de brûlé", /Coupez l'appareil/],
+    ["Un salarié s'est brûlé avec l'huile", "Accident au travail", /eau tempérée/],
+    ["Mon frigo est à 9 degrés depuis ce matin, je jette quoi ?", "Température d'un appareil", /hors limite/],
+    ["Comment régler le feu de la plaque ?", "Régler une plaque", /fiche technique/],
+    ["Un serveur a cassé de la vaisselle, je peux retenir sur son salaire ?", "Casse ou perte par un salarié", /^Non/],
+    ["Je peux faire payer les erreurs de caisse à mon serveur ?", "Casse ou perte par un salarié", /faute lourde/],
+  ])("%s", async (q, titre, attendu) => {
+    const b = await dire(q);
+    expect(b.titre).toBe(titre);
+    expect(b.texte).toMatch(attendu);
+  });
+  it.each([
+    "Mes charges de gaz ont explosé",
+    "Une cliente est allergique aux arachides, quels plats elle peut manger ?",
+    "Il faut commander de la javel",
+    "Combien j'ai vendu de saumon fumé ?",
+    "Un steak saignant se vend bien ?",
+    "Un salarié qui fume en cuisine, je fais quoi ?",
+    "Ma trésorerie coule",
+  ])("« %s » n'est pas une urgence", async (q) => {
+    expect((await dire(q)).sujet).not.toBe("definition");
+  });
+});

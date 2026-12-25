@@ -31,7 +31,7 @@ const CONTROLE_HYGIENE: Definition = {
 const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }[] = [
   // Les urgences d'abord : un geste, avant toute autre lecture de la phrase (CA15-69).
   {
-    si: [mots("gaz"), mots("sent|sentent|odeurs?|fuites?|fuit|fuient")],
+    si: [mots("gaz"), mots("sent|sentent|pue|puent|odeurs?|fuites?|fuit|fuient|siffle|echappe\\w*|reste ouvert")],
     sauf: mots("factures?|prix|combien|contrat|fournisseurs?|consomm\\w*"),
     dit: {
       titre: "Odeur de gaz",
@@ -40,6 +40,44 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       source: {
         label: "Pompiers de France, fuite de gaz",
         url: "https://www.pompiers.fr/grand-public/prevention-des-risques/prevention-des-risques-lies-la-fuite-de-gaz",
+      },
+    },
+  },
+  // Le danger, et non la tournure : une allergie avec un signe sur le corps (CA15-74).
+  {
+    si: [
+      mots(
+        "choc (?:allergique|anaphylactique)|anaphyla\\w*|reaction allergique|quincke|allerg\\w*(?= ).*(?<= )(?:gonfl\\w*|enfl\\w*|respir\\w*|etouff\\w*|souffle|plaques|boutons|urticaire|demang\\w*|gratte\\w*|gorge|levres|langue|visage|malaise|vomi\\w*)|(?:gonfl\\w*|enfl\\w*|respir\\w*|etouff\\w*|plaques|boutons|urticaire|demang\\w*|gratte\\w*|malaise|vomi\\w*)(?= ).*(?<= )allerg\\w*|(?:visage|levres?|langue|gorge|yeux|figure) (?:qui |s est |a |ont )?(?:\\w+ )?(?:gonfl\\w*|enfl\\w*)|(?:fait|fais|faire) une (?:grosse |forte )?(?:crise d )?allergie",
+      ),
+    ],
+    sauf: mots("combien|peut (?:elle |il )?manger|quels? plats?|menu|affich\\w*|sans|formation"),
+    dit: {
+      titre: "Une réaction allergique",
+      texte:
+        "Appelez tout de suite le 15 ou le 112 si le visage, les lèvres ou la gorge gonflent, si la personne respire mal, vomit ou se sent partir. Dites « réaction allergique grave ». Demandez-lui si elle a un stylo d'adrénaline : elle l'utilise sans attendre, sur le côté de la cuisse. Allongez-la, jambes relevées, ou assise si elle respire mal. Ne la laissez jamais seule. Gardez le plat et la liste de ses ingrédients pour les secours. Sources : Assurance Maladie et guide patient publié par l'ANSM.",
+      source: {
+        label: "ANSM, guide patient de l'adrénaline",
+        url: "https://ansm.sante.fr/uploads/2022/04/08/20220408-marr-jext-guide-patient-v3-2022-04.pdf",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "inhal\\w*|respir\\w*|avale\\w*|a bu|ai bu|ingere\\w*|melang\\w*|gicl\\w*|eclabouss\\w*|projet\\w*|projections?|(?:dans|sur) (?:les |l |le |la |mes |ses )?(?:yeux|oeil|peau|visage|figure|main|mains|bras)|brulee?s? (?:avec|par|au|a)|pique\\w*",
+      ),
+      mots(
+        "produits? (?:nettoyants?|menagers?|chimiques?|d entretien|vaisselle|de nettoyage|toxiques?|pour (?:le |la |les )?(?:sol|four|vitres?|vaisselle))|nettoyants?|javel|detartrants?|decapants?|degraissants?|desinfectants?|deboucheurs?|soude|acide|ammoniaque|lessive|chlore|liquide (?:de )?(?:vaisselle|rincage)",
+      ),
+    ],
+    sauf: mots("combien|prix|stocks?|commande\\w*|factures?|livr\\w*"),
+    dit: {
+      titre: "Un produit chimique avalé, respiré ou reçu",
+      texte:
+        "Si la personne respire mal ou perd connaissance, appelez le 15. Produit respiré : sortez-la à l'air, sans vous exposer vous-même. Dans l'œil ou sur la peau : rincez 15 minutes à l'eau tiède, sans rien appliquer. Avalé : ne faites pas vomir, ne donnez ni à boire ni à manger. Appelez ensuite le centre antipoison sans attendre les signes, avec le produit sous la main : 01 40 05 48 48 à Paris, jour et nuit. Ne mélangez jamais la javel avec un autre produit. Source : centres antipoison.",
+      source: {
+        label: "Centres antipoison, premiers secours",
+        url: "https://centres-antipoison.net/premiers-secours",
       },
     },
   },
@@ -59,14 +97,31 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   {
     si: [
       mots(
-        "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|inconsciente?|perdu connaissance|infarctus",
+        "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|inconsciente?|(?:perdu|perd) connaissance|infarctus|(?:tombe\\w*|malaise|par terre|au sol|evanoui\\w*)(?= ).*(?<= )(?:repond\\w*|reagi\\w*|bouge\\w*) (?:plus|pas)|(?:clients?|clientes?|salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|personne|collegue|il|elle) (?:ne |n )?(?:reagit|bouge) (?:plus|pas)",
       ),
     ],
     sauf: mots("combien"),
     dit: {
       titre: "Une personne ne réagit plus",
       texte:
-        "Appelez tout de suite le 15, le 18 ou le 112, et mettez le haut-parleur. Si elle ne respire pas, commencez le massage cardiaque : les secours vous guident au téléphone. Envoyez quelqu'un chercher un défibrillateur et une autre personne attendre les secours dehors. Notez les faits après, pas avant.",
+        "Appelez tout de suite le 15, le 18 ou le 112, et mettez le haut-parleur. Si elle ne respire pas, commencez le massage cardiaque : les secours vous guident au téléphone. Envoyez quelqu'un chercher un défibrillateur et une autre personne attendre les secours dehors. Si elle respire, allongez-la sur le côté et surveillez son souffle. Notez les faits après, pas avant. Source : Assurance Maladie.",
+      source: {
+        label: "Assurance Maladie, perte de connaissance",
+        url: "https://www.ameli.fr/index.php/assure/sante/urgence/pathologies/perte-connaissance",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "respir\\w* (?:tres )?(?:mal|difficilement)|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|bouche (?:de travers|tordue)|n arrive plus a (?:parler|respirer)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
+      ),
+    ],
+    sauf: mots("combien|formation"),
+    dit: {
+      titre: "Une personne va très mal",
+      texte:
+        "Appelez le 15 ou le 112 maintenant, même si vous hésitez : dites ce que vous voyez, l'âge et l'adresse exacte. Ne la laissez pas seule, desserrez ses vêtements, et ne lui donnez ni à boire ni à manger. Notez l'heure du début. En cas de convulsions, ne retenez pas ses gestes, écartez ce qui peut la blesser. Si elle ne réagit plus ou ne respire plus, redites-le aux secours, qui vous guident.",
     },
   },
   {
@@ -92,7 +147,72 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
-    si: [mots("fuites? d eau|inondations?|inondee?s?|degats? des eaux|canalisation (?:bouchee|cassee|percee)")],
+    si: [mots("saigne\\w*|hemorragie|perd (?:beaucoup de |du |son )sang|(?:beaucoup de|plein de|du) sang")],
+    sauf: mots("combien|viandes?|steaks?|boudins?|cuisson|saignante?s?|nettoy\\w*|taches?"),
+    dit: {
+      titre: "Une personne saigne beaucoup",
+      texte:
+        "Faites appeler le 15, le 18 ou le 112. Demandez à la personne d'appuyer elle-même sur la plaie, ou appuyez fort avec un linge propre et des gants. Allongez-la, et gardez la pression jusqu'aux secours. Si un objet est planté dans la plaie, ne le retirez pas et n'appuyez pas dessus. Lavez-vous les mains après. Source pour les gestes : hopital.fr.",
+      source: {
+        label: "hopital.fr, que faire si une personne saigne",
+        url: "https://www.hopital.fr/Vos-dossiers-sante/Prevention-et-sante-publique/Gestes-de-premier-secours/Saignement-que-faire-si-une-personne-saigne",
+      },
+    },
+  },
+  {
+    si: [
+      mots("electrocut\\w*|electris\\w*|(?:pris|prend|recu|recoit) (?:une chataigne|le courant|une decharge|le jus)"),
+    ],
+    sauf: mots("combien|formation|declar\\w*|demarches?|registre"),
+    dit: {
+      titre: "Une personne électrocutée",
+      texte:
+        "Ne la touchez pas : coupez d'abord le courant au disjoncteur. Appelez le 18 ou le 112, même si elle semble aller bien. Si elle respire, allongez-la sur le côté. Si elle ne respire plus, commencez le massage cardiaque. Pour un salarié, déclarez ensuite l'accident dans les 48 heures. Source : Pompiers de France.",
+      source: {
+        label: "Pompiers de France, électrocution et électrisation",
+        url: "https://www.pompiers.fr/electrocution-et-electrisation/",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "menace(?:nt)?|agress(?:e|ent|if|ifs|ive|ion)|violente?s?|bagarre\\w*|se battent|se tapent|(?:frappe|tape|insulte)(?:nt)? (?:un|une|mon|ma|le|la|mes|les|sur)",
+      ),
+      mots(
+        "clients?|clientes?|serveu\\w+|salariee?s?|equipe|quelqu un|personne|homme|barman|commis|en salle|bar|restaurant|table|couteau|arme",
+      ),
+    ],
+    sauf: mots("combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser"),
+    dit: {
+      titre: "Une personne violente",
+      texte:
+        "Appelez le 17 ou le 112 dès que quelqu'un est en danger. Mettez l'équipe et les clients à l'écart, gardez vos distances, et ne cherchez ni à désarmer ni à retenir la personne. Ensuite, notez l'heure, les témoins et les faits, gardez les images et portez plainte. Pour un salarié blessé ou choqué, déclarez l'accident du travail dans les 48 heures.",
+    },
+  },
+  {
+    si: [
+      mots("fumees?|fume|ca sent le brule|sent le brule|etincelles?"),
+      mots(
+        "sort|sortent|hotte|four|friteuse|cuisine|prise|tableau|compteur|frigo|appareil|plafond|partout|brule|machine",
+      ),
+    ],
+    sauf: mots(
+      "combien|clients?|salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipe|quelqu un|qui fume|terrasse|saumon|cigarettes?|fumee?s? (?:maison|a froid)|jambon|recettes?",
+    ),
+    dit: {
+      titre: "De la fumée ou une odeur de brûlé",
+      texte:
+        "Coupez l'appareil, et le courant au tableau si la fumée vient d'une prise ou d'un branchement. Jamais d'eau sur de l'huile ni sur un appareil branché. S'il y a des flammes, si la fumée épaissit ou si vous ne trouvez pas d'où elle vient : faites sortir tout le monde et appelez le 18 ou le 112. Ne rallumez pas l'appareil avant qu'un professionnel l'ait vu.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:plafond|murs?|tuyaux?|canalisations?|evier|chauffe eau|lave vaisselle|machine)(?: \\w+){0,3} (?:coule\\w*|fuit|fuient|goutte\\w*|deborde\\w*|explose\\w*|lache\\w*|perce\\w*)|eau (?:qui )?(?:coule\\w*|goutte\\w*|tombe\\w*|deborde\\w*|monte\\w*|rentre\\w*|entre)|(?:coule|goutte) (?:du plafond|des murs)|de l eau (?:partout|par terre|au sol)|ca fuit|fuites? d eau|inondations?|inondee?s?|degats? des eaux|canalisation (?:bouchee|cassee|percee)",
+      ),
+    ],
     sauf: mots("factures?|prix|combien|assurance"),
     dit: {
       titre: "Une fuite d'eau",
@@ -113,6 +233,35 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       titre: "Un salarié refuse une tâche",
       texte:
         "Demandez-lui d'abord pourquoi : un danger, un horaire changé trop tard ou une tâche hors de son contrat peuvent lui donner raison. Si la demande est normale, redites-la par écrit et notez la date et les faits. Un refus répété peut mener à une sanction : demandez conseil à votre cabinet de paie ou à un avocat avant de la donner.",
+    },
+  },
+  {
+    si: [
+      mots(
+        "retenir|retenue|retire\\w*|deduire|deduis|preleve\\w*|enlever|enleve|faire payer|rembourser|rembourse|payer",
+      ),
+      mots("vaisselle|casse\\w*|verres?|assiettes?|materiel|caisse|erreurs?|perte|perdu\\w*|trou de caisse"),
+      mots("salariee?s?|serveu\\w+|cuisini\\w+|commis|employee?s?|plongeu\\w+|equipe|salaires?|paies?|payes?"),
+    ],
+    sauf: mots("combien|quand|clients?|notes? de frais|avanc\\w*|acomptes?"),
+    dit: {
+      titre: "Casse ou perte par un salarié",
+      texte:
+        "Non : un salarié ne rembourse pas ce qu'il a cassé ou perdu sans le vouloir, et vous ne pouvez pas le retenir sur sa paie. Seule exception, la faute lourde : un geste voulu pour vous nuire, à prouver. Notez la casse dans vos pertes et revoyez l'organisation si cela se répète. Source : Code du travail numérique.",
+      source: {
+        label: "Code du travail numérique, matériel cassé ou perdu",
+        url: "https://code.travail.gouv.fr/fiche-service-public/un-salarie-doit-il-rembourser-du-materiel-de-lentreprise-casse-ou-perdu",
+      },
+    },
+  },
+  {
+    si: [mots("regle|regler|reglage|allumer"), mots("feux?|plaques?|induction|bruleurs?")],
+    sauf: mots("combien|factures?|registre|payer|extincteurs?|reglement"),
+    dit: {
+      titre: "Régler une plaque",
+      texte:
+        "Je ne sais pas à quelle force régler une plaque : cela dépend de la recette et de l'appareil. Notez le réglage et la durée dans la fiche technique du plat, pour que toute l'équipe fasse pareil. Si la flamme est jaune, s'éteint seule ou sent le gaz, fermez l'arrivée et appelez un professionnel.",
+      page: { href: "/menus", label: "Voir les fiches" },
     },
   },
   {
@@ -953,7 +1102,7 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     dit: {
       titre: "Un client blessé",
       texte:
-        "Occupez-vous d'abord de la personne, et appelez le 15 ou le 18 si c'est grave. Notez ensuite l'heure, le lieu, ses coordonnées et celles des témoins, et prenez une photo. Prévenez votre assurance responsabilité civile sans attendre, puis corrigez la cause (sol mouillé, marche, plat trop chaud).",
+        "Occupez-vous d'abord de la personne, et appelez le 15 ou le 18 si c'est grave. Une brûlure se refroidit tout de suite à l'eau tempérée ; une plaie qui saigne se presse avec un linge propre. Notez ensuite l'heure, le lieu, ses coordonnées et celles des témoins, et prenez une photo. Prévenez votre assurance responsabilité civile sans attendre, puis corrigez la cause (sol mouillé, marche, plat trop chaud).",
     },
   },
   {
@@ -987,7 +1136,7 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     dit: {
       titre: "Accident au travail",
       texte:
-        "Soignez d'abord : si c'est grave, appelez le 15 ou le 18. Déclarez ensuite l'accident dans les 48 heures sur net-entreprises.fr, hors dimanches et jours fériés, et remettez la feuille d'accident au salarié. Une petite blessure sans arrêt ni soins payés par la Sécurité sociale peut se noter au registre des accidents bénins, s'il est tenu dans les règles. Source : Assurance Maladie.",
+        "Soignez d'abord : si c'est grave, appelez le 15 ou le 18. Une brûlure se refroidit tout de suite à l'eau tempérée ; une plaie qui saigne se presse avec un linge propre. Déclarez ensuite l'accident dans les 48 heures sur net-entreprises.fr, hors dimanches et jours fériés, et remettez la feuille d'accident au salarié. Une petite blessure sans arrêt ni soins payés par la Sécurité sociale peut se noter au registre des accidents bénins, s'il est tenu dans les règles. Source : Assurance Maladie.",
       page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
       source: {
         label: "Assurance Maladie, accident du travail : les démarches de l'employeur",
