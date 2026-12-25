@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1455)** : Factures de réparation (audit 360°, chantier 06, tour 28) : acomptes, plusieurs TVA, colonnes et avoirs bien lus dans les PDF.
+**25/12/2026 (v0.1414)** : Factures de réparation (audit 360°, chantier 06, tour 28) : acomptes, plusieurs TVA, colonnes et avoirs bien lus dans les PDF.
 
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 
