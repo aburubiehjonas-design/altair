@@ -3,6 +3,7 @@
  * chaque shift coloré comme à l'écran. Sert à l'impression (affichage en cuisine ou en salle) et à l'archive de publication.
  * Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
+import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 
