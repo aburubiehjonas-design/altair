@@ -16,6 +16,7 @@ import { AI_PROVIDER, aiMonthSpend } from "@/lib/services/steering/ai-budget";
 import { seal } from "@/lib/auth/secret-box";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
 import {
+  MAX_NOTE_PAGES,
   SupplierControlError,
   acknowledgeSupplierGaps,
   deliveryNoteControl,
@@ -297,6 +298,33 @@ describe("Bon de livraison photographié", () => {
     expect((await labels()).sort()).toEqual([...start, "Menthe", "Aneth", "Cerfeuil"].sort());
     for (const s of [...both, a]) await removeDeliveryNoteScan(A.ctx, po, s.scanId);
     expect(await labels()).toEqual(start);
+  });
+
+  it("15 pages au plus pour un même bon (C13-129)", async () => {
+    const page = (nom: string) =>
+      scanDeliveryNote(
+        A.ctx,
+        po,
+        note({
+          ...BL,
+          lignes: [{ libelle: nom, quantite: "2", unite: "kg", prix_unitaire_ht: "3,00", montant_ht: "6,00" }],
+        }),
+        undefined,
+        undefined,
+        false,
+        true,
+      );
+    const first = (await deliveryNoteControl(A.ctx, po)).scan!;
+    await page("Poireaux");
+    const S = schema.deliveryNoteScans;
+    const deux = (await deliveryNoteControl(A.ctx, po)).scan!;
+    await db
+      .update(S)
+      .set({ extracted: { ...deux.extracted!, pages: Array.from({ length: MAX_NOTE_PAGES - 1 }, () => first.id) } })
+      .where(eq(S.id, deux.id));
+    await expect(page("Radis")).rejects.toThrow("15 pages au plus");
+    await removeDeliveryNoteScan(A.ctx, po, deux.id);
+    expect((await deliveryNoteControl(A.ctx, po)).scan!.id).toBe(first.id);
   });
 
   it("page suivante sans première page : refusée", async () => {

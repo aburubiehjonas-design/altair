@@ -35,6 +35,7 @@ import { resolveItemContent } from "@/lib/finance/stock";
 import { mergeReadings, parseDeliveryNoteText, readQuality, withoutLostComma } from "@/lib/ocr/delivery-note-text";
 import { referenceKey, referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-space";
@@ -57,6 +58,10 @@ export class PhotoTurnedError extends SupplierControlError {
 }
 /** Photo réduite dans le navigateur avant envoi (limite des formulaires : 5 Mo). */
 export const MAX_NOTE_BYTES = 4_500_000;
+/** Pages d'un même bon : au-delà, la liste des lignes et la pièce jointe à la réclamation grossiraient sans fin (C13-129). */
+export const MAX_NOTE_PAGES = 15;
+const TOO_MANY_PAGES = `Un bon de livraison se lit en ${MAX_NOTE_PAGES} pages au plus. Les pages déjà lues sont gardées.`;
+const tooManyPages = (note: { pages?: string[] }) => (note.pages?.length ?? 0) + 1 >= MAX_NOTE_PAGES;
 /** Fenêtre des alertes « écart fournisseur » (jours). */
 export const SUPPLIER_ALERT_DAYS = 30;
 /** Une facture Pennylane est cherchée de 7 jours avant à 45 jours après la livraison. */
@@ -271,6 +276,7 @@ export async function scanDeliveryNote(
   const previous = nextPage ? await latestScan(ctx, o.id, dbx) : null;
   if (nextPage && (previous?.status !== "lu" || !previous.extracted))
     throw new SupplierControlError("Photographiez d'abord la première page du bon.");
+  if (previous?.extracted && tooManyPages(previous.extracted)) throw new SupplierControlError(TOO_MANY_PAGES);
   const [org] = await dbx
     .select({ isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
@@ -341,12 +347,13 @@ export async function scanDeliveryNote(
   if (nextPage && (status === "echec" || !extracted))
     throw new SupplierControlError(`${error} Les pages déjà lues sont gardées.`);
   const scan = await dbx.transaction(async (tx) => {
+    // Deux téléphones photographient chacun une page : l'une après l'autre, sinon la seconde effaçait la première (C13-129).
+    await unSeulGeste(tx, `bon-livraison:${o.id}`);
     if (nextPage && extracted) {
-      // Deux téléphones photographient chacun une page : l'une après l'autre, sinon la seconde effaçait la première.
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`bon-livraison:${o.id}`}))`);
       const before = await latestScan(ctx, o.id, tx as unknown as DB);
       if (before?.status !== "lu" || !before.extracted)
         throw new SupplierControlError("Photographiez d'abord la première page du bon.");
+      if (tooManyPages(before.extracted)) throw new SupplierControlError(TOO_MANY_PAGES);
       extracted = addNotePage(before.id, before.extracted, extracted);
     }
     const [row] = await tx
