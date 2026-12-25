@@ -17,7 +17,8 @@ import {
 } from "@/lib/reputation/rules";
 import { reviewAssignees } from "@/lib/services/marketing/reputation-policy";
 import { ReviewError, getReview } from "@/lib/services/marketing/reputation";
-import { REPLY_CHANGED, canPublishReply, publicationsFor } from "@/lib/services/marketing/review-autopublish";
+import { REPLY_CHANGED } from "@/lib/services/marketing/avis-auto-publication";
+import { canPublishReply, publicationsFor } from "@/lib/services/marketing/avis-auto-actions";
 import { cancelScheduledAction, editScheduledAction, publishNowAction, publishReplyAction } from "../google-actions";
 import { splitTranslation } from "@/lib/google/moderation";
 import { ActionForm } from "@/components/ui/action-form";

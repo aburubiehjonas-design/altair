@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { oldReviewsPreview } from "@/lib/services/marketing/review-autopublish";
+import { oldReviewsPreview } from "@/lib/services/marketing/avis-auto-anciens";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";

@@ -91,7 +91,7 @@ async function findStops(
       and(
         eq(G.organizationId, organizationId),
         gte(G.createdAt, new Date(`${oldest}T00:00:00Z`)),
-        eq(G.entityType, "accident_record"),
+        eq(G.entityType, "accident_stop"),
         inArray(G.entityId, [...new Set(stops.map(personKey))]),
         inArray(G.action, ["accident.declare", "accident.undeclare"]),
       ),
@@ -155,7 +155,7 @@ export async function markDeclared(
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: declared ? "accident.declare" : "accident.undeclare",
-      entityType: "accident_record",
+      entityType: "accident_stop",
       entityId: mine.person,
       after: { declared, from: mine.on, to: mine.to },
     });
