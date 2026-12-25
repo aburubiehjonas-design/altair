@@ -386,6 +386,7 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Chantier appli Planning, tours 46 à 51 (v0.2053) : liste des collègues, confirmation du mot de passe, aide selon l'accès, retour des textes juridiques, page à jour après une signature, trois ans d'historique.
 - [x] Chantier appli Planning, tours 52 et 53 (v0.2088) : pointage au téléphone quand le GPS ne répond pas, service en cours affiché après minuit.
+- [x] Chantier appli Planning, tours 54 à 56 (v0.2420) : pointage gardé sans réseau envoyé depuis toutes les pages et vers la bonne société, liens des anciennes alertes, QCM sans question.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
 - [x] Chantier appli Planning, tours 7 et 8 (v0.988) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées, retrait d'une demande confirmé.
