@@ -8,7 +8,7 @@ import { mfaAvailableFor } from "@/lib/auth/permissions";
  * et est inscrite au journal d'audit.
  */
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { open, seal } from "@/lib/auth/secret-box";
@@ -208,7 +208,13 @@ async function changeLoginUnscoped(
   dbx: DB = defaultDb,
   /** Champs non touchés : ils gardent la valeur enregistrée entre-temps depuis un autre onglet ou appareil (C07-080). */
   inchanges: ReadonlySet<string> = new Set(),
-): Promise<{ emailChanged: boolean; usernameChanged: boolean; mailOrganizationId: string | null }> {
+): Promise<{
+  emailChanged: boolean;
+  usernameChanged: boolean;
+  mailOrganizationId: string | null;
+  /** La fiche salarié garde une autre adresse : les documents à signer y partent encore (C18-051). */
+  ficheAutreAdresse: boolean;
+}> {
   const u = await loadUser(userId, dbx);
   await requireCurrentPassword(u, input.current, dbx);
   const saisie = fusionner({ email: input.email, username: input.username }, u, inchanges);
@@ -265,7 +271,18 @@ async function changeLoginUnscoped(
     });
     return box;
   });
-  return { emailChanged, usernameChanged, mailOrganizationId };
+  const fiches = emailChanged
+    ? await dbx
+        .select({ email: schema.employees.email })
+        .from(schema.employees)
+        .where(and(eq(schema.employees.userId, userId), isNotNull(schema.employees.email)))
+    : [];
+  return {
+    emailChanged,
+    usernameChanged,
+    mailOrganizationId,
+    ficheAutreAdresse: fiches.some((x) => x.email!.trim().toLowerCase() !== email),
+  };
 }
 
 /** Étape 1 : génère un secret (non actif tant qu'un code n'a pas été confirmé). */

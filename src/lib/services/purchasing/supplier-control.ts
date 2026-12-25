@@ -655,6 +655,25 @@ async function latestScan(ctx: AccessContext, orderId: string, dbx: DB) {
   return s ?? null;
 }
 
+/** Pages du bon de livraison affiché, dans l'ordre, pour les montrer dans la commande : photo ou PDF. */
+export async function deliveryNotePages(
+  ctx: AccessContext,
+  scan: Pick<Scan, "id" | "extracted" | "orderId">,
+  dbx: DB = defaultDb,
+): Promise<{ id: string; pdf: boolean }[]> {
+  assertPermission(ctx, "purchases.view");
+  const ids = [...(scan.extracted?.pages ?? []), scan.id];
+  const S = schema.deliveryNoteScans;
+  const rows = await dbx
+    .select({ id: S.id, mime: S.mime })
+    .from(S)
+    .where(and(eq(S.organizationId, ctx.organizationId), eq(S.orderId, scan.orderId), inArray(S.id, ids)));
+  return ids.flatMap((id) => {
+    const r = rows.find((x) => x.id === id);
+    return r ? [{ id, pdf: r.mime === "application/pdf" }] : [];
+  });
+}
+
 /** Dernier bon de livraison de chaque commande, en une requête (tableaux de contrôle). */
 export async function prefetchLatestScans(
   ctx: AccessContext,

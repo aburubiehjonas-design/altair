@@ -1,4 +1,5 @@
 import { AskForm } from "@/components/ui/ask-form";
+import { PhotoViewer } from "@/components/ui/photo-viewer";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
@@ -146,6 +147,7 @@ export function SupplierControlCard({
   canManage,
   canScan,
   bl,
+  notePages,
   pl,
   order,
   connectLink = true,
@@ -157,6 +159,8 @@ export function SupplierControlCard({
   canScan: boolean;
   order: { supplierGapsAckAt: Date | null; supplierGapsAckInvoice: string | null };
   bl: Awaited<ReturnType<typeof deliveryNoteControl>>;
+  /** Photos ou PDF du bon affiché, dans l'ordre des pages. */
+  notePages: { id: string; pdf: boolean }[];
   pl: Awaited<ReturnType<typeof pennylaneInvoiceControl>> | null;
 }) {
   const noteGap = bl.match?.status === "ecart",
@@ -170,7 +174,7 @@ export function SupplierControlCard({
       : null;
   const pages = bl.scan ? [...(bl.scan.extracted?.pages ?? []), bl.scan.id] : [];
   return (
-    <section className="space-y-6" data-supplier-control>
+    <section id="bon-de-livraison" className="scroll-mt-24 space-y-6" data-supplier-control>
       <div className="space-y-3">
         <CardTitle
           hint="Lu automatiquement, comparé à la commande au détail près"
@@ -188,21 +192,25 @@ export function SupplierControlCard({
             })}
             {bl.scan.extracted?.number ? ` · BL n° ${bl.scan.extracted.number}` : ""}
             {bl.scan.extracted?.date ? ` du ${day(bl.scan.extracted.date)}` : ""}
-            {bl.scan.extracted?.engine === "ia" ? " · lu par l'IA" : " · lu sur le serveur ALTAIR (gratuit)"} ·{" "}
-            {pages.map((scan, i) => (
-              <span key={scan}>
-                {i > 0 && ", "}
-                <a
-                  href={`/achats/commandes/${orderId}/bon-de-livraison?scan=${scan}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-accent underline"
-                >
-                  {pages.length > 1 ? `voir la page ${i + 1}` : "voir le document"}
-                </a>
-              </span>
-            ))}
+            {bl.scan.extracted?.engine === "ia" ? " · lu par l'IA" : " · lu sur le serveur ALTAIR (gratuit)"}
           </p>
+        )}
+        {notePages.length > 0 && (
+          <div data-note-photos>
+            <p className="mb-2 text-meta font-medium">
+              {notePages.length > 1 ? "Touchez une page pour la voir en grand" : "Touchez le bon pour le voir en grand"}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <PhotoViewer
+                docs={notePages.map((x, i) => ({
+                  src: `/achats/commandes/${orderId}/bon-de-livraison?scan=${x.id}`,
+                  label: notePages.length > 1 ? `Bon de livraison, page ${i + 1}` : "Bon de livraison",
+                  pdf: x.pdf,
+                }))}
+                thumbClass="h-32 w-24"
+              />
+            </div>
+          </div>
         )}
         {bl.scan?.extracted?.learned?.length ? (
           <p className="text-xs text-muted" data-learned-refs>

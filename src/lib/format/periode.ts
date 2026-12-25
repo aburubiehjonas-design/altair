@@ -13,22 +13,31 @@ export interface PeriodChip {
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const utc = (s: string) => new Date(`${s}T00:00:00Z`);
 
-export function periodChips(today: string): PeriodChip[] {
+/**
+ * `closedDays` : écrans qui comparent des périodes (C19-236). Les pastilles s'arrêtent à hier : une journée pas finie face à la
+ * même journée complète l'an dernier annonçait une baisse fausse. Le premier jour du mois ou de l'année, il ne reste que lui.
+ */
+export function periodChips(today: string, closedDays = false): PeriodChip[] {
   const t = utc(today);
+  const hier = new Date(t);
+  hier.setUTCDate(hier.getUTCDate() - 1);
+  /** Dernier jour d'une période qui commence à `from`. */
+  const fin = (from: string) => (closedDays && iso(hier) >= from ? iso(hier) : today);
   const y = t.getUTCFullYear(),
     m = t.getUTCMonth();
+  const month = iso(new Date(Date.UTC(y, m, 1)));
   const minus29 = new Date(t);
-  minus29.setUTCDate(minus29.getUTCDate() - 29);
+  minus29.setUTCDate(minus29.getUTCDate() - (closedDays ? 30 : 29));
   return [
-    { code: "mois", label: "Ce mois", from: iso(new Date(Date.UTC(y, m, 1))), to: today },
+    { code: "mois", label: "Ce mois", from: month, to: fin(month) },
     {
       code: "mois-dernier",
       label: "Mois dernier",
       from: iso(new Date(Date.UTC(y, m - 1, 1))),
       to: iso(new Date(Date.UTC(y, m, 0))),
     },
-    { code: "30-jours", label: "30 jours", from: iso(minus29), to: today },
-    { code: "annee", label: "Cette année", from: `${y}-01-01`, to: today },
+    { code: "30-jours", label: "30 jours", from: iso(minus29), to: fin(iso(minus29)) },
+    { code: "annee", label: "Cette année", from: `${y}-01-01`, to: fin(`${y}-01-01`) },
   ];
 }
 

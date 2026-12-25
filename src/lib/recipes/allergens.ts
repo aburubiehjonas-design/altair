@@ -41,3 +41,19 @@ export function mergeAllergens(sources: readonly { contains: readonly string[]; 
   const traces = normalizeAllergens(sources.flatMap((s) => s.traces)).filter((c) => !inContains.has(c));
   return { contains, traces };
 }
+
+/**
+ * Une ligne de la matrice en toutes lettres, pour le téléphone (tour 90). `cells` : une lettre par allergène, dans l'ordre
+ * d'`ALLERGENS` (« c » contient, « t » traces). Tant qu'un produit n'est pas vérifié, la phrase ne dit jamais « aucun ».
+ */
+export function allergensInWords(cells: string, unchecked: boolean): string {
+  const names = (letter: string) =>
+    ALLERGENS.filter((_, k) => cells[k] === letter)
+      .map((a) => a.label.toLocaleLowerCase("fr"))
+      .join(", ");
+  const contains = names("c");
+  const traces = names("t");
+  const known = [contains && `Contient : ${contains}.`, traces && `Traces possibles : ${traces}.`].filter(Boolean);
+  if (unchecked) known.push(known.length ? "Liste incomplète." : "Allergènes pas encore vérifiés.");
+  return known.length ? known.join(" ") : "Aucun des 14 allergènes déclaré.";
+}

@@ -15,7 +15,7 @@
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
-import { Money, formatEUR } from "./money";
+import { Money, formatEUR, formatEURRond } from "./money";
 import { allocate } from "./allocation";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
 import { daysInPeriod, eachDay } from "./period";
@@ -416,7 +416,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
       reliability: taxAmount ? taxRel(rel) : "none",
       formula: tax.notSubject
         ? "Société non soumise à l'impôt sur les sociétés : aucun impôt estimé"
-        : `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, soit ${(tax.annualisedProfit ?? "Donnée manquante").replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
+        : `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, ${tax.annualisedProfit === null ? "pas encore connu" : `soit ${formatEUR(Money.of(tax.annualisedProfit))}`} : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${formatEURRond(Money.of(tax.settings.reducedThreshold))} puis ` : ""}${tax.settings.normalRatePct} %)`,
       sources: [tax.settings.sourceNote ?? "Paramètres d'impôt de la société (Finance › Bénéfice)"],
       warnings: taxWarnings,
     }),

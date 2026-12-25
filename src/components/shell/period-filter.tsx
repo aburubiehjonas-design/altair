@@ -19,6 +19,7 @@ export function ScopeFilter({
   hidden,
   compare,
   today = todayParis(),
+  closedDays = false,
 }: {
   establishments: { id: string; name: string }[];
   selected: string;
@@ -32,6 +33,8 @@ export function ScopeFilter({
   compare?: { name: string; value: string; options: { code: string; label: string }[] };
   /** Jour de référence des pastilles : la journée HACCP va jusqu'à 4 h, « Ce mois » était vide la nuit du 1er (C01-196). */
   today?: string;
+  /** Écran qui compare des périodes : les pastilles s'arrêtent à hier (même réglage que `loadScope`). */
+  closedDays?: boolean;
 }) {
   const chipHref = (f: string, t: string) => {
     const q = new URLSearchParams({
@@ -98,7 +101,7 @@ export function ScopeFilter({
         Appliquer
       </button>
       <div className="col-span-2 flex basis-full flex-wrap items-center gap-1.5" data-period-chips>
-        {periodChips(today).map((c) => {
+        {periodChips(today, closedDays).map((c) => {
           const on = c.from === from && c.to === to;
           return (
             <Link

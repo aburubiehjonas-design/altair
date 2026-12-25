@@ -5,6 +5,8 @@ import { useActionState, useMemo, useState } from "react";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { IDLE } from "@/components/ui/action-form";
+import { DraftFound, clearingDraft, useKeptDraft } from "@/components/ui/kept-draft";
+import { parseTemplateDraft } from "@/lib/purchasing/form-drafts";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
@@ -29,6 +31,7 @@ export function TemplateForm({
   suppliers,
   items,
   initial,
+  draftKey,
 }: {
   id: string | null;
   establishments: { id: string; name: string }[];
@@ -41,8 +44,11 @@ export function TemplateForm({
     weekdays: number[];
     lines: { itemId: string; amount: string; name?: string; archived?: boolean }[];
   };
+  /** Saisie gardée sur l'appareil sous cette clé jusqu'à l'enregistrement. */
+  draftKey: string;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(saveTemplateAction, { uneFois: true }), IDLE);
+  const send = useMemo(() => clearingDraft(draftKey, saveTemplateAction), [draftKey]);
+  const [s, a, p] = useActionState(sansCoupure(send, { uneFois: true }), IDLE);
   const aSubmit = useKeptSubmit(s, a);
   const [head, setHead] = useState({
     establishmentId: initial.establishmentId,
@@ -51,6 +57,7 @@ export function TemplateForm({
   });
   const [days, setDays] = useState<number[]>(initial.weekdays);
   const [lines, setLines] = useState(initial.lines.map((l) => ({ itemId: l.itemId, amount: frNum(l.amount) })));
+  const draft = useKeptDraft(draftKey, JSON.stringify(initial), { head, days, lines }, parseTemplateDraft);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   /** Produits du modèle archivés depuis : ils gardent leur nom, sans être proposés à nouveau. */
   const archived = useMemo(
@@ -77,7 +84,18 @@ export function TemplateForm({
       }),
   });
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-5">
+    <form data-brouillon="" action={a} onSubmit={aSubmit} className="space-y-5">
+      {draft.found && (
+        <DraftFound
+          title="Une commande récurrente commencée a été retrouvée sur cet appareil"
+          onTake={() => {
+            setHead(draft.found!.head);
+            setDays(draft.found!.days);
+            setLines(draft.found!.lines);
+          }}
+          onDrop={draft.drop}
+        />
+      )}
       {id && <input type="hidden" name="id" value={id} />}
       {id && <OpenedSince />}
       <input type="hidden" name="payload" value={payload} />
