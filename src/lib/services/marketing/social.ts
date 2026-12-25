@@ -87,6 +87,7 @@ import { photoSubject } from "@/lib/google-posts/rules";
 import { DAYS, DAY_LABELS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
 import { renderVisualPng } from "@/lib/social/render";
 import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionPublication } from "@/lib/marketing/version-vue";
+import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -1092,38 +1093,61 @@ export type ScheduleInput = {
   kind?: string;
 };
 
-/** Programme la publication d'un visuel du Studio (planifiée directement : la personne qui programme valide). */
 /**
- * Double clic ou deux onglets (tour 6 Marketing) : une publication identique (même texte, mêmes réseaux) prévue depuis
- * moins de 10 minutes partirait deux fois sur Instagram ou Facebook. Verrou par établissement puis refus. Un texte vide
- * (story) n'est pas comparé.
+ * Double clic, deux onglets (tour 6 Marketing) ou nouvel essai après une réponse perdue par le réseau (appli MARKETING,
+ * tour 28) : la même publication, enregistrée depuis moins de 10 minutes, partirait deux fois sur Instagram ou Facebook.
+ * Verrou par établissement puis refus, même si la première est déjà en ligne. Sans texte (story), ce sont la photo, la vidéo
+ * ou le visuel qui sont comparés.
  */
 async function refuseTwinPost(
   tx: Tx,
   ctx: AccessContext,
   establishmentId: string,
-  caption: string,
-  networks: string[],
+  post: {
+    kind: PostKind;
+    caption: string;
+    networks: string[];
+    mediaIds?: string[];
+    videoId?: string;
+    visualId?: string;
+  },
 ) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`social_post:${establishmentId}`}))`);
-  if (!caption.trim()) return;
-  const [twin] = await tx
-    .select({ id: P.id, networks: P.networks })
+  const recent = await tx
+    .select({
+      networks: P.networks,
+      status: P.status,
+      kind: P.kind,
+      mediaIds: P.mediaIds,
+      videoId: P.videoId,
+      visualId: P.visualId,
+    })
     .from(P)
     .where(
       and(
         eq(P.organizationId, ctx.organizationId),
         eq(P.establishmentId, establishmentId),
-        eq(P.caption, caption),
-        inArray(P.status, ["planifie", "a_valider"]),
+        eq(P.caption, post.caption),
+        inArray(P.status, ["planifie", "a_valider", "publie", "partiel"]),
         gte(P.createdAt, sql`now() - interval '10 minutes'`),
       ),
-    )
-    .limit(1);
-  if (twin && [...twin.networks].sort().join() === [...networks].sort().join())
-    throw new SocialError("Cette publication est déjà prévue (enregistrée à l'instant) : rien n'est ajouté.");
+    );
+  const twin = recent.find(
+    (r) =>
+      [...r.networks].sort().join() === [...post.networks].sort().join() &&
+      (post.caption.trim() !== "" ||
+        (r.kind === post.kind &&
+          (r.mediaIds ?? []).join() === (post.mediaIds ?? []).join() &&
+          r.videoId === (post.videoId ?? null) &&
+          r.visualId === (post.visualId ?? null))),
+  );
+  if (twin)
+    throw new SocialError(
+      `Cette publication est déjà ${twin.status === "publie" || twin.status === "partiel" ? "partie" : "prévue"} (enregistrée à l'instant) : rien n'est ajouté.`,
+    );
 }
 
+/** Programme la publication d'un visuel du Studio (planifiée directement : la personne qui programme valide). */
 export async function schedulePost(
   ctx: AccessContext,
   input: ScheduleInput,
@@ -1158,7 +1182,7 @@ export async function schedulePost(
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
   const id = await dbx.transaction(async (tx) => {
-    await refuseTwinPost(tx, ctx, v.establishmentId, caption, networks);
+    await refuseTwinPost(tx, ctx, v.establishmentId, { kind, caption, networks, visualId: v.id });
     const [r] = await tx
       .insert(P)
       .values({
@@ -1236,7 +1260,7 @@ export async function schedulePhotoPost(
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
   return dbx.transaction(async (tx) => {
-    await refuseTwinPost(tx, ctx, e.id, caption, networks);
+    await refuseTwinPost(tx, ctx, e.id, { kind, caption, networks, mediaIds: ids });
     const [r] = await tx
       .insert(P)
       .values({
@@ -1348,7 +1372,7 @@ export async function scheduleVideoPost(
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
   return dbx.transaction(async (tx) => {
-    await refuseTwinPost(tx, ctx, e.id, caption, networks);
+    await refuseTwinPost(tx, ctx, e.id, { kind: "reel", caption, networks, videoId: video.id });
     const [r] = await tx
       .insert(P)
       .values({
@@ -1452,8 +1476,7 @@ async function setStatus(
 ) {
   assertPermission(ctx, "marketing.manage");
   const before = await getPostRow(ctx, id, dbx);
-  if (!from.includes(before.status as SocialStatus))
-    throw new SocialError("Action impossible dans l'état actuel de la publication.");
+  if (!from.includes(before.status as SocialStatus)) throw new SocialError(dejaFait("publication", before.status));
   if (vue && vue !== versionPublication(before)) throw new SocialError(CHANGE_AVANT_ENVOI);
   await dbx.transaction(async (tx) => {
     const done = await tx

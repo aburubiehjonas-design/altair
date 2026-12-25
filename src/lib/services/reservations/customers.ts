@@ -533,18 +533,107 @@ export async function setConsent(
       entityType: "customer",
       entityId: id,
       before: {
-        email: before.consentEmail,
-        sms: before.consentSms,
-        whatsapp: before.consentWhatsapp,
-        tracking: before.consentEmailTracking,
+        // « email » serait masqué comme une adresse : le journal ne disait plus si l'accord était donné ou retiré (C04-179).
+        consentEmail: before.consentEmail,
+        consentSms: before.consentSms,
+        consentWhatsapp: before.consentWhatsapp,
+        consentEmailTracking: before.consentEmailTracking,
       },
-      after: { email: d.email, sms: d.sms, whatsapp, tracking, source: any ? d.source : "retrait" },
+      after: {
+        consentEmail: d.email,
+        consentSms: d.sms,
+        consentWhatsapp: whatsapp,
+        consentEmailTracking: tracking,
+        source: any ? d.source : "retrait",
+      },
     });
+    await withdrawElsewhere(
+      tx,
+      ctx,
+      before,
+      {
+        email: before.consentEmail && !d.email,
+        sms: before.consentSms && !d.sms,
+        whatsapp: before.consentWhatsapp && !whatsapp,
+      },
+      now,
+    );
     return row!;
   });
 }
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * Condition d'envoi : aucune autre fiche à la même adresse (ou au même numéro) ne porte un refus plus récent que cet accord.
+ * Couvre les retraits faits avant qu'ils soient portés sur toutes les fiches, et une fiche ajoutée après coup (C04-176).
+ * Tables nommées en toutes lettres : dans une sélection sans jointure, Drizzle écrirait la colonne seule.
+ */
+export function notRefusedElsewhere(channel: "email" | "sms" | "whatsapp") {
+  // La base garde une seule écriture par adresse et par numéro (déclencheur altair_normalize_contacts).
+  const contact = channel === "email" ? "email" : "phone";
+  const at = `consent_${channel}_at`;
+  return sql.raw(`not exists (
+  select 1 from "customers" "refus"
+  where "refus"."organization_id" = "customers"."organization_id" and "refus"."id" <> "customers"."id"
+    and "refus"."anonymized_at" is null and "refus"."${contact}" = "customers"."${contact}"
+    and not "refus"."consent_${channel}" and "refus"."consent_${channel}_source" in ('retrait', 'desabonnement')
+    and "refus"."${at}" >= coalesce("customers"."${at}", "customers"."consent_at", '-infinity'::timestamptz))`);
+}
+
+/**
+ * Accord retiré : la même personne peut avoir une deuxième fiche à la même adresse ou au même numéro. Sans ce retrait, elle
+ * continuait de recevoir les messages par l'autre fiche (C04-171). Le lien de désabonnement faisait déjà ainsi.
+ */
+async function withdrawElsewhere(
+  tx: Tx,
+  ctx: AccessContext,
+  from: { id: string; email: string | null; phone: string | null },
+  gone: { email: boolean; sms: boolean; whatsapp: boolean },
+  now: Date,
+) {
+  const c = schema.customers;
+  const all = { consentAt: now, consentSource: "retrait" as const, updatedAt: now };
+  const withdraw = async (flag: string, same: SQL, on: SQL | undefined, set: Partial<typeof c.$inferInsert>) => {
+    const rows = await tx
+      .update(c)
+      .set({ ...set, ...all })
+      .where(
+        and(eq(c.organizationId, ctx.organizationId), sql`${c.id} <> ${from.id}`, isNull(c.anonymizedAt), on, same),
+      )
+      .returning({ id: c.id });
+    for (const r of rows)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "customer.consent",
+        entityType: "customer",
+        entityId: r.id,
+        before: { [flag]: true },
+        after: { [flag]: false, source: "retrait" },
+      });
+  };
+  if (gone.email && from.email)
+    await withdraw("consentEmail", eq(c.email, from.email), eq(c.consentEmail, true), {
+      consentEmail: false,
+      consentEmailTracking: false,
+      consentTrackingAt: now,
+      consentEmailAt: now,
+      consentEmailSource: "retrait",
+    });
+  if (gone.sms && from.phone)
+    await withdraw("consentSms", eq(c.phone, from.phone), eq(c.consentSms, true), {
+      consentSms: false,
+      consentSmsAt: now,
+      consentSmsSource: "retrait",
+    });
+  if (gone.whatsapp && from.phone)
+    await withdraw("consentWhatsapp", eq(c.phone, from.phone), eq(c.consentWhatsapp, true), {
+      consentWhatsapp: false,
+      consentWhatsappAt: now,
+      consentWhatsappSource: "retrait",
+    });
+}
 
 /**
  * Alertes de l'équipe (cloche, historique d'envoi, e-mail) : elles gardent le jour et les couverts, sans le nom du client effacé.

@@ -10,11 +10,14 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 export function LazyDetails({
   summary,
   summaryClassName,
+  summaryLabel,
   children,
   ...props
 }: Omit<ComponentProps<"details">, "children" | "ref" | "onToggle"> & {
   summary: ReactNode;
   summaryClassName?: string;
+  /** Nom complet pour le lecteur d'écran quand le même bouton se répète dans une liste. */
+  summaryLabel?: string;
   children: () => ReactNode;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
@@ -25,7 +28,9 @@ export function LazyDetails({
   }, []);
   return (
     <details {...props} ref={ref} onToggle={(e) => e.currentTarget.open && setOpened(true)}>
-      <summary className={summaryClassName}>{summary}</summary>
+      <summary className={summaryClassName} aria-label={summaryLabel}>
+        {summary}
+      </summary>
       {opened && children()}
     </details>
   );

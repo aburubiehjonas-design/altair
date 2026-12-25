@@ -15,6 +15,9 @@ import {
 } from "@/lib/services/haccp/haccp-routines";
 import { addCoolingPoint, finishCooling, startCooling } from "@/lib/services/haccp/haccp-cooling";
 import { closeCorrectiveAction, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { saveContract } from "@/lib/services/haccp/pest-control";
+import { recordLabVisit, saveLabContract, setLabResult } from "@/lib/services/haccp/lab-sampling";
+import { addThermometer, recordThermometerCheck } from "@/lib/services/haccp/haccp-thermometers";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Appli HACCP, tour 15 : deux tablettes dans la même cuisine, le même geste au même instant. Données fictives. */
@@ -104,5 +107,50 @@ describe("deux tablettes au même instant", () => {
     await closeCorrectiveAction(lea, id, { immediateAction: null, actionTaken: "Vitrine refermée, deux plats jetés" });
     expect((await closeCorrectiveAction(A.ctx, id, "Vu sur place, joint à changer")).closed).toBe(true);
     await expect(closeCorrectiveAction(tom, id, "Joint de la vitrine nettoyé")).rejects.toThrow(/déjà close/);
+  });
+
+  it("C01-198 : résultat du laboratoire rendu deux fois en même temps, le premier n'est jamais effacé", async () => {
+    for (let i = 0; i < 4; i++) {
+      const v = await recordLabVisit(lea, { establishmentId: est, visitOn: "2026-12-01" });
+      const r = await Promise.allSettled([
+        setLabResult(lea, v.id, { result: "non_conforme", resultNote: "Listeria" }),
+        setLabResult(tom, v.id, { result: "conforme" }),
+      ]);
+      expect(reussis(r)).toBe(1);
+      const refus = r.find((x) => x.status === "rejected") as PromiseRejectedResult;
+      expect(String(refus.reason)).toMatch(/collègue vient de modifier|seul un responsable/);
+      const [row] = await db.select().from(schema.labVisits).where(eq(schema.labVisits.id, v.id));
+      expect(row!.result).toBe(r[0]!.status === "fulfilled" ? "non_conforme" : "conforme");
+    }
+  });
+
+  it("C01-199 : thermomètre remplacé sur deux tablettes à la fois, un seul neuf", async () => {
+    const H = schema.haccpThermometers;
+    for (let i = 0; i < 4; i++) {
+      const t = await addThermometer(A.ctx, { establishmentId: est, name: `Sonde ${i}` });
+      const input = { thermometerId: t.id, measured: "4", action: "remplace" as const };
+      const r = await Promise.allSettled([recordThermometerCheck(lea, input), recordThermometerCheck(tom, input)]);
+      expect(reussis(r)).toBe(1);
+      const actifs = await db
+        .select()
+        .from(H)
+        .where(and(eq(H.name, `Sonde ${i}`), isNull(H.archivedAt)));
+      expect(actifs).toHaveLength(1);
+    }
+  });
+
+  it("C01-200 : deux nouveaux contrats au même instant, un seul reste actif", async () => {
+    const contrat = (name: string) => ({ establishmentId: est, providerName: name, visitsPerYear: "4" });
+    for (let i = 0; i < 4; i++) {
+      await Promise.all([saveContract(A.ctx, null, contrat("Un")), saveContract(A.ctx, null, contrat("Deux"))]);
+      await Promise.all([saveLabContract(A.ctx, null, contrat("Un")), saveLabContract(A.ctx, null, contrat("Deux"))]);
+    }
+    for (const C of [schema.pestControlContracts, schema.labContracts])
+      expect(
+        await db
+          .select({ id: C.id })
+          .from(C)
+          .where(and(eq(C.establishmentId, est), isNull(C.archivedAt))),
+      ).toHaveLength(1);
   });
 });

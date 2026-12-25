@@ -527,6 +527,25 @@ export async function countTicketsByAmount(
   return { total: n?.total ?? 0, gardes: n?.gardes ?? 0, premiers };
 }
 
+/** Dernier jour de ventes reçu avant cette date, par établissement. Aucun montant. */
+export async function lastSalesDays(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+): Promise<Map<string, string>> {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return new Map();
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const rows = await dbx
+    .select({ id: e.establishmentId, day: sql<string>`max(${e.businessDate})::text` })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.establishmentId);
+  return new Map(rows.map((r) => [r.id, r.day]));
+}
+
 /**
  * Ventes HT et couverts de chaque jour, par service. L'heure n'est rendue que sans service écrit : elle permet de le
  * déduire des horaires réglés. `covers` est null si une ligne n'a pas de couverts.

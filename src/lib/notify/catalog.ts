@@ -252,9 +252,10 @@ export const CATEGORIES: readonly Category[] = [
     code: "hygiene",
     label: "Hygiène : températures, tâches en retard, rappels de produits et nuisibles",
     description:
-      "Température hors plage, tâche HACCP du jour en retard, produit rappelé, suspicion d'intoxication, nuisibles, thermomètre à vérifier, contrôle non conforme, relevé saisi en retard, écart ouvert ou à valider. Les rappels de retard : un e-mail par jour au plus.",
+      "Température hors plage, sonde qui n'envoie plus de mesure, tâche HACCP du jour en retard, produit rappelé, suspicion d'intoxication, nuisibles, thermomètre à vérifier, contrôle non conforme, relevé saisi en retard, écart ouvert ou à valider. Les rappels de retard : un e-mail par jour au plus.",
     kinds: [
       "temperature_hors_plage",
+      "sonde_muette",
       "haccp_en_retard",
       "rappel_produit",
       "nuisibles_activite",

@@ -3,8 +3,16 @@ import { and, eq } from "drizzle-orm";
 import { unzipSync, strFromU8 } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { cubeCatalog, domainOfEntity, exportCube, formatMeasure, runCube } from "@/lib/services/platform/db-cube";
+import {
+  CUBE_CHANNEL,
+  cubeCatalog,
+  domainOfEntity,
+  exportCube,
+  formatMeasure,
+  runCube,
+} from "@/lib/services/platform/db-cube";
 import { writeAudit } from "@/lib/services/core/audit";
+import { CHANNEL } from "@/app/(app)/plateforme/base-de-donnees/format";
 import { DbExplorerError } from "@/lib/services/platform/db-explorer";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -26,6 +34,12 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await pool.end();
+});
+
+describe("canaux du journal", () => {
+  it("le cube nomme tous les canaux que les autres pages nomment (C14-110)", () => {
+    expect(Object.keys(CUBE_CHANNEL).sort()).toEqual(Object.keys(CHANNEL).sort());
+  });
 });
 
 describe("cube de données", () => {

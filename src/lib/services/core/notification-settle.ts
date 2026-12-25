@@ -25,6 +25,7 @@ const mine = (t: SQL) => sql`${t}.organization_id = ${N}.organization_id and ${t
 /** Alertes HACCP qui ouvrent un écart au registre : réglées quand plus aucun écart de cette origine n'est ouvert. */
 const FROM_CORRECTIVE: readonly (readonly [kind: string, ...sources: CorrectiveSource[]])[] = [
   ["temperature_hors_plage", "releve_hors_plage", "sonde_hors_plage"],
+  ["sonde_muette", "sonde_muette"],
   ["huile_non_conforme", "huile"],
   ["temperature_produit_non_conforme", "temperature_produit"],
   ["refroidissement_non_conforme", "refroidissement"],

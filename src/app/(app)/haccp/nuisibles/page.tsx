@@ -28,6 +28,7 @@ import { fmtDateTime } from "@/lib/format/date-heure";
 import { cancelVisitAction, recordVisitAction, renewSignLinkAction, saveContractAction } from "./actions";
 import { PestDocs } from "./pest-docs";
 import { formatPhone } from "@/lib/contact";
+import { conseilContrat } from "@/lib/haccp/hors-pack";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Nuisibles" };
@@ -76,8 +77,7 @@ export default async function PestPage({
           <div className="space-y-4">
             {!c && (
               <Alert tone="warning" title="Aucun contrat enregistré">
-                Ajoutez le contrat de votre prestataire dans «&nbsp;Contrat du prestataire&nbsp;» pour suivre les
-                passages prévus.
+                {conseilContrat("absent", "prestataire", canManage)}
               </Alert>
             )}
             {o.late && (
@@ -87,12 +87,12 @@ export default async function PestPage({
             )}
             {o.contractEndsSoon && (
               <Alert tone="warning" title={`Contrat à renouveler avant le ${fr(c?.endsOn ?? null)}`}>
-                Appelez votre prestataire, puis enregistrez la nouvelle date de fin.
+                {conseilContrat("bientot", "prestataire", canManage)}
               </Alert>
             )}
             {o.contractExpired && (
               <Alert tone="danger" title={`Contrat échu le ${fr(c?.endsOn ?? null)}`}>
-                Renouvelez-le ou enregistrez le nouveau contrat.
+                {conseilContrat("echu", "prestataire", canManage)}
               </Alert>
             )}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -233,7 +233,7 @@ export default async function PestPage({
                         {/* C01-046 : à droite, le motif d'annulation s'ouvre vers la gauche ; à gauche, il sortait de l'écran du téléphone. */}
                         {canManage && (
                           <div className="ml-auto">
-                            <CancelForm id={v.id} action={cancelVisitAction} />
+                            <CancelForm id={v.id} action={cancelVisitAction} quoi={`passage du ${fr(v.visitOn)}`} />
                           </div>
                         )}
                       </div>

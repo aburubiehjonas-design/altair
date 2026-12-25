@@ -20,6 +20,7 @@ import { useKeptSubmit, useShownMessage } from "@/components/ui/kept-submit";
 import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
 import { CONTENT_UNITS, contentFromName, contentLabel, isMeasureUnit } from "@/lib/finance/stock";
 import { unitChangeWarning } from "@/lib/purchasing/count-units";
+import { compteOuvert } from "@/lib/web/compte-ouvert";
 import { CLE_ENVOI, MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
 import { LOSS_QUEUE_KEY, addLoss } from "@/lib/purchasing/loss-queue";
 import { readStored, writeStored } from "@/lib/react/use-stored";
@@ -404,6 +405,7 @@ function keepLoss(prev: ProductState, f: FormData, label: string, tried: boolean
     key: typeof kept === "string" ? kept : crypto.randomUUID(),
     label,
     fields: [...f.entries()].filter((x): x is [string, string] => typeof x[1] === "string"),
+    account: compteOuvert() ?? undefined,
     ...(tried ? { triedAt: Date.now() } : {}),
   });
   if (next) writeStored(LOSS_QUEUE_KEY, next);

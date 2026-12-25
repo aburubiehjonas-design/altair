@@ -509,6 +509,24 @@ export async function saveXhsPost(ctx: AccessContext, input: XhsPostInput, now =
         .returning({ id: P.id });
       if (!done.length) throw new XiaohongshuError("Cette publication ne peut plus être modifiée.");
     } else {
+      // Réponse perdue par le réseau puis nouvel essai, ou double appui (appli MARKETING, tour 28) : même texte et mêmes
+      // photos enregistrés depuis moins de 10 minutes, rien n'est ajouté (deux sonneries pour une publication).
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`xhs_post:${e.id}`}))`);
+      const recent = await tx
+        .select({ mediaIds: P.mediaIds })
+        .from(P)
+        .where(
+          and(
+            eq(P.organizationId, ctx.organizationId),
+            eq(P.establishmentId, e.id),
+            eq(P.title, title),
+            eq(P.body, body),
+            inArray(P.status, ["prete", "programmee", "publiee"]),
+            gte(P.createdAt, sql`now() - interval '10 minutes'`),
+          ),
+        );
+      if (recent.some((r) => r.mediaIds.join() === ids.join()))
+        throw new XiaohongshuError("Cette publication est déjà prévue (enregistrée à l'instant) : rien n'est ajouté.");
       const [r] = await tx
         .insert(P)
         .values({ ...values, organizationId: ctx.organizationId, establishmentId: e.id, createdBy: ctx.userId })

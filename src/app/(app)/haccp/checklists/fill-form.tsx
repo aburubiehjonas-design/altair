@@ -1,6 +1,6 @@
 "use client";
 import { LABEL_PHOTO, shrinkInputPhoto } from "@/lib/web/shrink-photo";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { submitChecklistAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
@@ -13,12 +13,14 @@ import {
   readChecklistDraft,
   type ChecklistDraft,
 } from "@/lib/haccp/checklist-draft";
+import { usePret } from "@/lib/react/use-pret";
 import { readStored, writeStored } from "@/lib/react/use-stored";
 import { heureParis } from "@/lib/format/heure-paris";
 import { pluriel } from "@/lib/format/pluriel";
 import { checklistFromForm } from "@/lib/haccp/offline-actions";
 import { TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
-import { MESSAGE_COUPURE, avecDelai, estCoupureReseau, isRedirect, sansCoupure } from "@/lib/web/coupure-reseau";
+import { MESSAGE_COUPURE, avecDelai, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
+import { isRedirect } from "@/lib/web/envoi-reussi";
 
 const idle: FormState = { status: "idle", message: null };
 type A = "oui" | "non" | "na";
@@ -35,15 +37,10 @@ type Props = {
   establishmentId?: string;
   name?: string;
 };
-const never = () => () => {};
 
 /** Lit sur l'appareil une liste interrompue (tour 11), puis affiche le formulaire. */
 export function ChecklistFillForm(p: Props) {
-  const ready = useSyncExternalStore(
-    never,
-    () => true,
-    () => false,
-  );
+  const ready = usePret();
   // Liste modifiée par le responsable pendant la saisie : l'écran repart du brouillon, où chaque réponse suit son point. Sans
   // cela, un point ajouté en tête décalait toutes les réponses déjà cochées (tour 24).
   // Champs actifs une fois la page prête, comme à la réception : un texte tapé avant était effacé (tour 40).

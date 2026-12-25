@@ -535,6 +535,19 @@ async function enregistrerReservation(
       .where(
         and(eq(schema.customers.id, reservation.customerId), eq(schema.customers.organizationId, p.s.organizationId)),
       );
+    await writeAudit(dbx, {
+      organizationId: p.s.organizationId,
+      userId: null,
+      action: "customer.consent",
+      entityType: "customer",
+      entityId: reservation.customerId,
+      after: {
+        ...(email ? { consentEmail: true } : {}),
+        ...(whatsapp ? { consentWhatsapp: true } : {}),
+        ...(tracking ? { consentEmailTracking: true } : {}),
+        source: "reservation_en_ligne",
+      },
+    });
   }
   // Accusé de réception au client quand la réservation attend la confirmation de l'équipe.
   if (status === "en_attente" && d.email) {

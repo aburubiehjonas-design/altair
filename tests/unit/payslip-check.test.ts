@@ -54,6 +54,33 @@ describe("contrôle des bulletins", () => {
     expect(r.found.heuresComp?.total).toBe("2.50");
   });
 
+  it("reprise des repas en bas de bulletin et lignes d'exonération : pas des quantités (C02-124)", () => {
+    // Libellés d'un modèle de bulletin HCR publié par L'Hôtellerie Restauration et de l'arrêté du 31/01/2023 ; montants fictifs.
+    const suite = [
+      "Réductions salariales sur heures supplémentaires 58,22 11,31 6,58",
+      "Montant net des heures compl/suppl. exonérées 289,45",
+      "Montant net des HC/HS/RTT exonérées 289,45",
+      "Cumul heures supplémentaires 120,00",
+    ];
+    for (const reprise of [
+      "Avantages nourriture - 96,58",
+      "Avantages nourriture 96,58",
+      "Avantages nourriture 96,00",
+    ]) {
+      const r = readPayslip([BULLETIN, reprise, ...suite].join("\n"));
+      expect(r.found.repas?.total, reprise).toBe("22.00");
+      expect(r.found.heuresSup?.total).toBe("21.33");
+      expect(r.found.heuresComp?.total).toBe("2.50");
+      expect(comparePayslip(r, SENT).verdict).toBe("conforme");
+    }
+    // Deux lignes de repas avec leur quantité restent additionnées.
+    const deux = BULLETIN.replace(
+      "nourriture du 01/11 au 30/11 22 4,39 96,58",
+      "nourriture midi 12 4,39 52,68\nAvantage repas soir 10 4,39 43,90",
+    );
+    expect(readPayslip(deux).found.repas?.total).toBe("22.00");
+  });
+
   it("valeurs attendues d'après la ligne envoyée", () => {
     expect(expectedFrom(SENT)).toEqual({
       repas: "22.00",

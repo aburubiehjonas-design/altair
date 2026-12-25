@@ -4,11 +4,12 @@ import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { COST_CENTER_LABELS, isCostCenter } from "@/lib/purchasing/cost-centers";
 import { ORDER_STATUS_LABELS, listOrders, orderCounts, type OrderStatus } from "@/lib/services/purchasing/orders";
 import { listOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
-import { Money, formatEUR } from "@/lib/finance";
+import { formatEUR } from "@/lib/finance";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
@@ -236,10 +237,7 @@ export default async function OrdersPage({
                   },
                   invoiceMissing: st === "received" && !invoiceId,
                   // Bon vide (ouvert sans produit) : « Vide » plutôt qu'un 0,00 € qui ressemble à un montant (ACH100-04).
-                  amount:
-                    lineCount === 0 && st === "draft"
-                      ? "Vide"
-                      : formatEUR(Money.of(st === "received" && o.receivedHt ? o.receivedHt : o.totalHt)),
+                  amount: lineCount === 0 && st === "draft" ? "Vide" : formatEUR(orderAmountHt(o)),
                   phoneStatus: late ? "En retard" : STATUS_LABEL[st],
                 };
               }),

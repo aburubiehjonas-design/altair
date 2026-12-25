@@ -13,6 +13,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { waNumber } from "@/lib/whatsapp/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { notRefusedElsewhere } from "@/lib/services/reservations/customers";
 import { DomainError } from "@/lib/errors";
 
 export class WhatsappError extends DomainError {}
@@ -38,6 +39,7 @@ async function audienceRows(ctx: AccessContext, establishmentId: string, dbx: DB
         eq(c.consentWhatsapp, true),
         isNull(c.anonymizedAt),
         sql`coalesce(${c.phone}, '') <> ''`,
+        notRefusedElsewhere("whatsapp"),
         ctx.establishmentIds === null ? sql`(${booked} or ${card} or (${nowhere}))` : sql`(${booked} or ${card})`,
       ),
     )

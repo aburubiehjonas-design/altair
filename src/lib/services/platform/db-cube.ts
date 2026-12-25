@@ -42,11 +42,13 @@ const month = (v: string) => {
   const [y, m] = v.split("-");
   return MONTHS[Number(m) - 1] ? `${MONTHS[Number(m) - 1]} ${y}` : v;
 };
-const CHANNEL: Record<string, string> = {
+export const CUBE_CHANNEL: Record<string, string> = {
   web: "Site",
   systeme: "Automatique",
   assistance: "Assistance ALTAIR",
   tablette: "Tablette",
+  api: "API",
+  import: "Import",
 };
 const VERB: Record<string, string> = {
   create: "Création",
@@ -122,7 +124,12 @@ function subjects(entityDomain: SQL): Subject[] {
           display: (v) => VERB[v] ?? v,
         },
         { key: "type", label: "Type de fiche", expr: sql`l.entity_type` },
-        { key: "canal", label: "Canal", expr: sql`coalesce(l.source, 'non précisé')`, display: (v) => CHANNEL[v] ?? v },
+        {
+          key: "canal",
+          label: "Canal",
+          expr: sql`coalesce(l.source, 'non précisé')`,
+          display: (v) => CUBE_CHANNEL[v] ?? v,
+        },
         {
           key: "role",
           label: "Rôle",
