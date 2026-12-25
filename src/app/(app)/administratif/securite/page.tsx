@@ -33,6 +33,8 @@ import {
   addAccidentAction,
   addDeviceAction,
   addEntryAction,
+  declareAccidentAction,
+  eraseAccidentsAction,
   cancelTrainingAction,
   restoreAccidentAction,
   restoreDeviceAction,
@@ -197,23 +199,41 @@ function DevicesCard({
 }
 
 /** Un délai de 48 heures court : le rappel passe avant tout le registre, pas en bas de page au téléphone. */
-function DeclareAlert({ from }: { from: string }) {
+function DeclareAlert({ stop }: { stop: SafetyRegister["toDeclare"][number] }) {
+  if (stop.declared)
+    return (
+      <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted" data-accident-declared>
+        <p>Accident avec arrêt à partir du {fr(stop.on)} : noté comme déclaré.</p>
+        <ActionForm
+          action={declareAccidentAction}
+          hidden={{ id: stop.id, declared: "non" }}
+          submit="Remettre le rappel"
+          buttonClass={small}
+        />
+      </div>
+    );
   return (
     <div className="mb-5" data-accident-declare>
-      <Alert tone="warning" title="Accident avec arrêt : à déclarer sous 48 heures">
+      <Alert
+        tone={stop.late ? "danger" : "warning"}
+        title={
+          stop.late
+            ? `Accident avec arrêt : le délai s'est terminé le ${fr(stop.by.date)} à ${stop.by.time}`
+            : `Accident avec arrêt : à déclarer avant le ${fr(stop.by.date)} à ${stop.by.time}`
+        }
+      >
         <p>
-          Un arrêt pour accident du travail ou de trajet, à partir du {fr(from)}, vient d&apos;être noté dans les
-          absences. ALTAIR ne fait pas la déclaration. Dimanches et jours fériés ne comptent pas dans les 48 heures.
-          Déjà déclaré ? Ce rappel s&apos;éteint seul en quelques jours.
+          Un arrêt pour accident du travail ou de trajet, à partir du {fr(stop.on)}, est noté dans les absences.{" "}
+          {stop.late ? "Déclarez-le sans attendre. " : ""}Les 48 heures partent du moment où il a été noté ici, sans les
+          dimanches ni les jours fériés : si vous l&apos;avez su plus tôt, le délai finit plus tôt. ALTAIR ne fait pas
+          la déclaration.
         </p>
-        <a
-          href="https://www.net-entreprises.fr/"
-          target="_blank"
-          rel="noopener"
-          className={linkButton("secondary", "mt-2")}
-        >
-          Ouvrir net-entreprises.fr
-        </a>
+        <div className="mt-2 flex flex-wrap items-start gap-2">
+          <a href="https://www.net-entreprises.fr/" target="_blank" rel="noopener" className={linkButton("secondary")}>
+            Ouvrir net-entreprises.fr
+          </a>
+          <ActionForm action={declareAccidentAction} hidden={{ id: stop.id }} submit="C'est déclaré" />
+        </div>
       </Alert>
     </div>
   );
@@ -265,11 +285,13 @@ function AccidentRow({ a, today }: { a: Accident; today: string }) {
 
 function AccidentsCard({
   accidents,
+  toErase,
   duerpBefore,
   est,
   today,
 }: {
   accidents: NonNullable<SafetyRegister["accidents"]>;
+  toErase: number;
   duerpBefore: string | null;
   est: string;
   today: string;
@@ -311,6 +333,24 @@ function AccidentsCard({
             Imprimer et faire signer
           </a>
         </>
+      )}
+      {toErase > 0 && (
+        <div className="mt-3" data-accident-erase>
+          <Alert
+            tone="info"
+            title={`${pluriel(toErase, "accident")} à effacer : les 5 ans de conservation sont passés`}
+          >
+            <p>Le nom, le lieu, le récit et la blessure s&apos;effacent. Le numéro et la date restent.</p>
+            <ActionForm
+              action={eraseAccidentsAction}
+              hidden={{ establishmentId: est }}
+              submit="Effacer ces accidents"
+              buttonClass={small}
+              className="mt-2"
+              confirm={`Effacer ${pluriel(toErase, "accident")} pour toujours ? Imprimez d'abord le registre si vous voulez en garder une copie. Cela ne se défait pas.`}
+            />
+          </Alert>
+        </div>
       )}
       <div className="mt-3">
         <AddFold label="Noter un accident bénin">
@@ -520,7 +560,9 @@ export default async function SafetyPage({
         </a>
       }
     >
-      {r.accidents && r.toDeclare && <DeclareAlert from={r.toDeclare} />}
+      {r.toDeclare.map((stop) => (
+        <DeclareAlert key={stop.id} stop={stop} />
+      ))}
       <div className="grid items-start gap-x-5 lg:grid-cols-2">
         <div className="min-w-0">
           <DueCard due={r.due}>
@@ -546,7 +588,13 @@ export default async function SafetyPage({
         <div className="min-w-0">
           {r.accidents && (
             <PeopleProvider people={names}>
-              <AccidentsCard accidents={r.accidents} duerpBefore={r.duerpBefore} est={est.id} today={today} />
+              <AccidentsCard
+                accidents={r.accidents}
+                toErase={r.accidentsToErase}
+                duerpBefore={r.duerpBefore}
+                est={est.id}
+                today={today}
+              />
             </PeopleProvider>
           )}
           {(names.length > 0 || trainings.length > 0) && (
