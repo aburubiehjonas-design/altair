@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3360)** : Achats (audit 360°, tour 38) : mercuriales mieux lues, écrans plus courts sur tablette.
+**25/12/2026 (v0.3380)** : Achats (audit 360°, tour 38) : mercuriales mieux lues, écrans plus courts sur tablette.
 
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
