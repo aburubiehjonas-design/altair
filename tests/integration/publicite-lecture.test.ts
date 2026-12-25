@@ -4,7 +4,7 @@
  * Google Ads affiché « non relié », droits et isolation. Faux Meta injecté : aucune requête réseau.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -162,6 +162,37 @@ describe("publicité en lecture", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "ads.budget")));
     expect(audit.length).toBe(4);
+  });
+
+  it("budget prévu : une notification à 80 %, une au dépassement, réglée si le budget est relevé (C16-116)", async () => {
+    const N = schema.notifications;
+    const bell = () =>
+      db
+        .select()
+        .from(N)
+        .where(and(eq(N.kind, "publicite_budget"), isNull(N.readAt)));
+    let h = 0;
+    const read = () => syncAdSpend(TODAY, new Date(NOW.getTime() + (h += 7) * 3_600_000), undefined, fake);
+    await db.update(schema.organizations).set({ modulePacks: ["haccp", "marketing"] });
+    await setAdBudget(A.ctx, est, "meta", "900");
+    await read();
+    await read();
+    const [n, ...others] = await bell();
+    expect(others).toHaveLength(0);
+    expect(n).toMatchObject({
+      title: "Publicité Meta : 80 % du budget dépensés",
+      href: `/marketing-aujourdhui/publicite?e=${est}`,
+      organizationId: A.org.id,
+    });
+    await setAdBudget(A.ctx, est, "meta", "700");
+    await read();
+    await read();
+    expect((await bell()).map((x) => x.title)).toEqual(["Publicité Meta : budget du mois dépassé"]);
+    await setAdBudget(A.ctx, est, "meta", "2000");
+    await read();
+    expect(await bell()).toHaveLength(0);
+    expect(await db.$count(N, eq(N.kind, "publicite_budget"))).toBe(2);
+    await setAdBudget(A.ctx, est, "meta", "");
   });
 
   it("autre compte choisi : ses jours remplacent ceux de l'ancien ; un mois sans publicité est un vrai zéro", async () => {
