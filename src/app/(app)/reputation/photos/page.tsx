@@ -143,8 +143,8 @@ export default async function GooglePhotosPage({
                   )}
                   {p.rank && <Badge tone="info">Prochaine n° {p.rank}</Badge>}
                   {p.unusable ? (
-                    <Badge tone="danger" title="Google demande au moins 250 × 250 pixels.">
-                      Trop petite pour Google
+                    <Badge tone="danger" title="Google demande une photo entière, d’au moins 250 × 250 pixels.">
+                      Trop petite ou incomplète
                     </Badge>
                   ) : (
                     !p.subject && (
