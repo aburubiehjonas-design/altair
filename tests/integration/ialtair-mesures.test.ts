@@ -2,6 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
+import type { Contexte } from "@/lib/ialtair/reponse";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -538,6 +539,72 @@ describe("produits qui bougent, coûts par couvert et parts (C15-216 à C15-222)
   });
 });
 
+describe("une question courte après une réponse, et ce qu'un poste change (C15-231 à C15-239)", () => {
+  const suite = async (...qs: string[]) => {
+    let avant: Contexte | null = null;
+    for (const q of qs.slice(0, -1)) avant = (await repondre(A.ctx, q, vue, avant, NOW)).contexte;
+    const b = (await repondre(A.ctx, qs.at(-1)!, vue, avant, NOW)).blocs[0]!;
+    return { ...b, texte: plat(b.texte), titre: plat(b.titre), portee: plat(b.portee ?? "") };
+  };
+  it("le résultat sans un poste : 4 490 € de résultat, plus la charge remise", async () => {
+    // 11 700 € de ventes moins 5 000 de paie, 2 000 de marchandises, 160 d'énergie et 50 d'assurance.
+    const b = await un("résultat de novembre sans les salaires");
+    expect(b.titre).toBe("Résultat hors salaires");
+    expect(b.texte).toContain("9 490,00 € sans compter ce poste");
+    expect((await un("résultat de novembre sans le loyer")).texte).toContain("Aucune charge « loyer » n'est connue");
+    expect((await suite("résultat de novembre", "et si j'enlève l'assurance")).texte).toContain("4 540,00 € sans");
+  });
+  it("les charges sans un autre poste que les salaires", async () => {
+    expect((await un("charges de novembre hors assurance")).texte).toContain("7 160,00 € HT de charges hors assurance");
+    expect((await un("charges de novembre hors salaires")).texte).toContain("2 210,00 € HT de charges hors salaires");
+  });
+  it("le résultat sans les impôts est le bénéfice, et non l'impôt (CA15-24)", async () => {
+    for (const q of ["résultat de novembre sans les impôts", "résultat de novembre avant impôts"]) {
+      const b = await un(q);
+      expect(b.titre, q).toBe("Bénéfice avant impôt estimé");
+      expect(b.texte, q).toContain("Environ 4 490,00 € avant impôt");
+    }
+  });
+  it.each([
+    [
+      "si je baisse mes charges de 10 % en novembre",
+      "721,00 € HT de moins à payer",
+      "vos charges ont coûté 7 210,00 €",
+    ],
+    ["si on coupe 10 % des dépenses en novembre", "721,00 € HT de moins à payer", "7 210,00 €"],
+    ["si je réduis mes achats de 5 % je gagne combien", "300,00 € HT de moins à payer", "6 000,00 €"],
+    ["bénéfice si je réduis le personnel de 10 %", "1 500,00 € HT de moins à payer", "15 000,00 €"],
+  ])("« %s »", async (q, attendu, base) => {
+    const b = await un(q);
+    expect(b.texte).toContain(attendu);
+    expect(b.texte).toContain(base);
+  });
+  it("garde la période et le sujet de la réponse d'avant", async () => {
+    expect((await suite("meilleur jour de novembre", "et le pire")).titre).toBe("Journées les plus faibles");
+    const marge = await suite("CA de novembre", "marge");
+    expect([marge.sujet, marge.portee]).toEqual(["marge", expect.stringContaining("novembre 2026")]);
+    expect((await suite("CA de novembre", "et par jour")).texte).toContain("403,45 € HT en moyenne par jour de vente");
+    expect((await suite("combien de tartes vendues en novembre", "ça fait combien d'euros")).texte).toContain(
+      "2 900,00 €",
+    );
+    expect((await suite("masse salariale de novembre", "si on baisse de 10 %")).texte).toContain(
+      "500,00 € HT de moins",
+    );
+    expect((await suite("seuil de rentabilité en novembre", "en couverts")).texte).toContain("couverts, à");
+  });
+  it("classe les jours à venir d'après la prévision", async () => {
+    const b = await un("quel jour sera le plus fort la semaine prochaine");
+    expect(b.sujet).toBe("prevision_ca");
+    expect((await suite("prévision de la semaine prochaine", "quel jour sera le plus fort")).texte).toBe(b.texte);
+  });
+  it("les vacances d'une saison", async () => {
+    expect((await un("vacances scolaires de février")).texte).toMatch(/^Vacances d'hiver : /);
+    expect((await un("vacances scolaires de février")).texte).not.toContain("printemps");
+    // Après le CA, « et les vacances de Noël ? » demande les ventes de ces jours.
+    expect((await suite("CA de novembre", "et pendant les vacances de la toussaint")).sujet).toBe("ca");
+  });
+});
+
 describe("argent qui va sortir, part des clients, suites (C15-223 à C15-230)", () => {
   beforeAll(async () => {
     const [e] = await db
@@ -585,6 +652,16 @@ describe("argent qui va sortir, part des clients, suites (C15-223 à C15-230)", 
     // « En janvier » : le mois à venir, et non janvier passé.
     expect((await un("dépenses prévues en janvier")).texte).toBe("Environ 1 500,00 € à sortir, en 1 paiement.");
     expect((await un("dépenses prévues dans 6 mois")).certitude).toBe("absente");
+  });
+  it("ce qui rentre, sans le confondre avec ce qui sort (C15-236)", async () => {
+    const b = await un("qu'est-ce qui va rentrer en banque la semaine prochaine");
+    expect(b.titre).toBe("Rentrées d'argent prévues");
+    expect(b.texte).toBe("Environ 900,00 € à recevoir.");
+    const sorties = (await repondre(A.ctx, "combien d'argent sort la semaine prochaine", vue, null, NOW)).contexte;
+    const suite = async (q: string) => plat((await repondre(A.ctx, q, vue, sorties, NOW)).blocs[0]!.texte);
+    expect(await suite("et qu'est-ce qui rentre")).toBe("Environ 900,00 € à recevoir.");
+    expect(await suite("il me restera combien")).toContain("Solde prévu le 03/01/2027");
+    expect((await un("rentrées d'argent prévues dans 6 mois")).certitude).toBe("absente");
   });
   it("rapporte les desserts aux couverts", async () => {
     // 29 jours x 5 parts de tarte, pour 29 jours x 20 couverts.

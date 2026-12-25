@@ -102,6 +102,7 @@ import {
   nonCompris,
   nonPrisEnCompte,
   paiementDemande,
+  produitVendu,
   produitsVendus,
   quantiteVendue,
   salaireDUnePersonne,
@@ -131,6 +132,7 @@ import {
   type Lien,
   type Reponse,
 } from "@/lib/ialtair/reponse";
+import { relireSuite, type Avant } from "@/lib/ialtair/suites";
 import { classerSites } from "@/lib/ialtair/classement-sites";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
@@ -1425,7 +1427,8 @@ const precise = (texte: string): boolean =>
 const FACETTES = [
   (t: string) => priseDemandee(t) !== null || produitsQuiBougentDans(t) !== null,
   // « Ce qui va sortir la semaine prochaine », puis « et la semaine d'après ? ».
-  (t: string) => finance.SORTIES_PREVUES.test(t),
+  (t: string) => finance.SORTIES_PREVUES.test(t) || finance.RENTREES_PREVUES.test(t),
+  (t: string) => finance.QUEL_JOUR_SERA.test(t),
   demandeAlertesPlanning,
   demandeCongesEnAttente,
   demandeHuile,
@@ -1504,12 +1507,16 @@ function suiteDe(ecrit: string, avant: Contexte, today: string): Relance | null 
   const a = (...ids: IntentionId[]) => ids.some((i) => avant.sujets.includes(i));
   if (
     avant.periodeAvant &&
-    a("ca", "resultat", "couverts") &&
+    a("ca", "resultat", "couverts", "compte_rendu") &&
     /^(?:et )?(?:(?:c est )?(?:lequel|laquelle|quel mois|quelle semaine|quel jour)(?: des deux)? (?:est |etait )?(?:le |la )?(?:meilleure?|mieux|(?:plus|moins) (?:fort|haut|gros|bas|basse|faible|bon|bonne|mauvais|mauvaise)e?|pire)|(?:le |la )(?:meilleure?|pire|moins bonne?|plus mauvaise?)|la difference|quelle (?:est la )?difference|(?:compare|ca fait quoi) (?:les deux|la difference))$/.test(
       ecrit,
     )
   )
-    return { genre: "autre", question: `et par rapport a ${avant.periodeAvant}`, sujets: [] };
+    return {
+      genre: "autre",
+      question: `et par rapport a ${avant.periodeAvant}`,
+      sujets: a("compte_rendu") ? ["ca"] : [],
+    };
   const dit = avant.precision ?? avant.question ?? "";
   // « Comment s'est passé hier ? », puis « et le midi ? » : les ventes du service, et non le compte rendu entier.
   const service = /^et (?:le |ce |au )?(midi|soir)$/.exec(ecrit)?.[1];
@@ -1657,6 +1664,20 @@ function avecEt(t: string, avant: Contexte, sites: readonly { name: string }[]):
   return produit && !relance(t, avant.sujets) && !/^le \w+di$/.test(t) ? `et ${t}` : null;
 }
 
+/** La question d'avant, avec la période de sa réponse, telle que `relireSuite` la reprend. */
+function avantLu(avant: Contexte, today: string): Avant {
+  const dit = avant.precision ?? avant.question ?? "";
+  const date = /^\d{2}\/\d{2}\/\d{4}$/.test(avant.periode ?? "");
+  const quand = date ? `le ${avant.periode}` : motsDePeriode(avant.periode ?? "", today);
+  const sien = motsDePeriode(dit, today);
+  return {
+    sujets: avant.sujets,
+    quand,
+    question: !quand || sien === quand ? dit : sien ? dit.replace(sien, quand) : `${dit} ${quand}`.trim(),
+    produit: avant.sujets[0] === "stock" ? stockDemande(dit) : produitVendu(dit),
+  };
+}
+
 const COUTE =
   /^(?:et )?(?:combien (?:ca |il |elle )(?:me |nous )?coute|(?:ca |il |elle )(?:me |nous )?coute combien|ca coute)$/;
 
@@ -1730,6 +1751,9 @@ export async function repondre(
     )
   )
     brut = `${/argent|rentable|gagne|perd/.test(normaliser(brut)) ? "resultat" : "ca"} par restaurant ${motsDePeriode(avant.periode ?? "", today)}`;
+  // « Charges du café », puis « sans les salaires ? » : réécrite, la question reste sur la même adresse.
+  const suiteLue = avant?.sujets.length ? relireSuite(normaliser(brut), avantLu(avant, today)) : null;
+  if (suiteLue) brut = suiteLue;
   if (avant?.sujets.length) brut = avecEt(normaliser(brut), avant, tousSites) ?? brut;
   const site = trouverSite(normaliser(brut), tousSites, avant !== null);
   // « Pourquoi ? », « c'est trop ? », « montre-les » : la question ne se comprend qu'avec la réponse d'avant.
@@ -1752,6 +1776,22 @@ export async function repondre(
   // « Quel mois j'ai eu le plus de charges ? » : les charges, et non les ventes de chaque mois.
   const classe = moisAClasser(l.texte);
   if (classe) l = { ...l, intentions: [classe.sujet], autres: [], devine: false };
+  // « Résultat de novembre sans le loyer » : le résultat, ce poste remis, et non le loyer.
+  if (finance.resultatSansPoste(l.texte)) l = { ...l, intentions: ["resultat"], autres: [], devine: false };
+  else if (
+    /^(?:(?:mes|les|total des|quelles sont mes) )?(?:charges|depenses|frais) (?!fixes|variables)/.test(l.texte) &&
+    finance.posteRetire(l.texte)
+  )
+    l = { ...l, intentions: ["charges"], autres: [], devine: false };
+  // « Quel jour sera le plus fort la semaine prochaine ? » : la prévision de chaque jour.
+  if (
+    finance.QUEL_JOUR_SERA.test(l.texte) &&
+    (/(?<= |^)(?:sera|seront|va etre|vont etre)(?= |$)/.test(l.texte) ||
+      (lirePeriode(l.texte, today)?.entiere.from ?? "") > today)
+  )
+    l = { ...l, intentions: ["prevision_ca"], autres: [], devine: false };
+  // « Rentrées d'argent prévues » : la banque, et non les ventes.
+  if (finance.RENTREES_PREVUES.test(l.texte)) l = { ...l, intentions: ["tresorerie"], autres: [], devine: false };
   // « Quel plat est en baisse ? » : ses ventes comparées à celles d'avant, et non sa marge.
   const bougent = produitsQuiBougentDans(l.texte) ?? priseDemandee(l.texte);
   if (bougent) l = { ...l, intentions: ["meilleures_ventes"], autres: [], devine: false };
@@ -2297,7 +2337,8 @@ export async function repondre(
   const suiteAVenir = !!dAvant && (lirePeriode(dAvant, today)?.period.from ?? today) > today;
   const garde = reprend && !l.intentions.length && !precise(l.texte) ? (avant!.precision ?? null) : null;
   const choisi =
-    site.id ?? (site.tous ? null : reprend || (avant && !avant.sujets.length) ? avant!.etablissement : null);
+    site.id ??
+    (site.tous ? null : reprend || suiteLue || (avant && !avant.sujets.length) ? avant!.etablissement : null);
   const nommes = site.plusieurs;
   const sites = nommes
     ? tousSites.filter((s) => nommes.includes(s.id))

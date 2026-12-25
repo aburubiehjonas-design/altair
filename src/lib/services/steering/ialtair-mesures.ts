@@ -1,8 +1,9 @@
 /** Réponses d'IA.LTAIR qui rapportent un chiffre à un autre : heures, série de jours, couverts, prix d'achat, trésorerie. Lecture seule. */
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
+import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { ligneCorrespond } from "@/lib/ialtair/filtres";
-import { desSalaires, tousLesAchats, type Mesure } from "@/lib/ialtair/mesures";
+import { desSalaires, tousLesAchats, toutesLesCharges, type Mesure } from "@/lib/ialtair/mesures";
 import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { normaliser } from "@/lib/ialtair/texte";
 import { correspond } from "@/lib/ialtair/precision";
@@ -165,6 +166,8 @@ export async function parCouvert(d: Demande, c: De<"par_couvert">): Promise<Bloc
 }
 
 const SALAIRES = [/salaires?/, /salaires/, "salaires et cotisations"] as const;
+const TOUTES = [/charges?/, /./, "vos charges"] as const;
+const MARCHANDISES = [/achats?/, /^achats|marchandises/, "vos achats"] as const;
 /** « Si l'électricité augmente de 20 % » : la charge connue sur la période, au nouveau prix. */
 async function prixCharge(
   d: Demande,
@@ -177,10 +180,12 @@ async function prixCharge(
   const total = Money.sum(siennes.map((x) => Money.of(x.amountHt)));
   const connu = total.amount.gt(0);
   const paie = desSalaires(c.quoi);
-  return blocChiffres(paie ? "personnel" : "charges", d, p, {
+  const plusieurs = libelle === TOUTES[1] || libelle === MARCHANDISES[1];
+  const ecart = total.mul(toDecimal(c.pct).div(100)).round();
+  return blocChiffres(paie ? "personnel" : libelle === MARCHANDISES[1] ? "achats" : "charges", d, p, {
     titre: `${nom.charAt(0).toUpperCase()}${nom.slice(1)} : ${c.sens > 0 ? "+" : "−"}${nombreFr(c.pct)} %`,
     texte: connu
-      ? `${formatEUR(total.mul(toDecimal(c.pct).div(100)).round())} HT de ${c.sens > 0 ? "plus" : "moins"} à payer sur la même durée : cette charge a coûté ${formatEUR(total)} HT.`
+      ? `${formatEUR(ecart)} HT de ${c.sens > 0 ? "plus" : "moins"} à payer sur la même durée : ${plusieurs ? `${nom} ont coûté` : "cette charge a coûté"} ${formatEUR(total)} HT.`
       : `Aucune charge « ${nom} » n'est connue sur cette période.`,
     chiffres: [],
     certitude: connu ? "partielle" : "absente",
@@ -204,8 +209,19 @@ async function prixCharge(
 /** « Si le saumon augmente de 10 %, je perds combien ? » : ce que coûteraient les mêmes achats au nouveau prix. */
 export async function prixAchat(d: Demande, c: De<"prix_achat">): Promise<Bloc> {
   const p = d.periode && nbJours(d.periode.period) >= 28 ? d.periode : douzeMois(d);
-  const charge = desSalaires(c.quoi) ? SALAIRES : chargeDite(c.quoi);
-  if (charge) return prixCharge(d, c, p, charge);
+  const charge = desSalaires(c.quoi)
+    ? SALAIRES
+    : toutesLesCharges(c.quoi)
+      ? TOUTES
+      : tousLesAchats(c.quoi)
+        ? hasPermission(d.ctx, "finance.view")
+          ? MARCHANDISES
+          : null
+        : chargeDite(c.quoi);
+  if (charge) {
+    const b = await prixCharge(d, c, p, charge);
+    if (charge !== MARCHANDISES || b.certitude !== "absente") return b;
+  }
   const lignes = await purchaseLinesOf(d.ctx, d.ids, p.period);
   const siennes = tousLesAchats(c.quoi)
     ? lignes

@@ -343,6 +343,34 @@ export function calculDemande(
 /** « CA desserts novembre », comme on l'écrit au téléphone : « CA des desserts ». Sans le « des », le total répondrait. */
 export const relireRaccourci = (texte: string): string =>
   texte
+    // « Si je réduis mes achats de 10 % je gagne combien » : la même question que « si mes achats baissent de 10 % ».
+    .replace(
+      /^(?:(?:mon |le )?(?:benefice|resultat|gain) |(?:combien )?(?:j |je |on )?(?:economis\w*|gagn\w*)(?: combien)? )?si (?:je |on |nous )(baiss\w*|redui\w*|diminu\w*|coup\w*|augment\w*) (?:(?:de )?(\d{1,2}(?:,\d+)? ?%) )?((?:les |la |le |l |mes |ma |mon |des |du |de la |d |de mes )?(?:masse salariale|charges?|depenses?|frais|achats?|marchandises?|personnel|salaires?|loyer|energie|electricite|gaz|nourriture))(?: (?:de )?(\d{1,2}(?:,\d+)? ?%))?( .*)?$/,
+      (tout, verbe: string, avant: string | undefined, quoi: string, apres: string | undefined, fin = "") => {
+        const pct = avant ?? apres;
+        return pct
+          ? `si ${quoi
+              .replace(/(?:de )?(?:la|ma) masse salariale/, "le personnel")
+              .replace(/^(?:des|d|de mes) /, "mes ")
+              .replace(/^du /, "le ")
+              .replace(
+                /^de la /,
+                "la ",
+              )} ${verbe.startsWith("augment") ? "augmente" : "baisse"} de ${pct}${/combien|gagn|economis|quoi/.test(fin) ? "" : fin}`
+          : tout;
+      },
+    )
+    // « Heures prévues samedi » : celles du planning, et non le coût du personnel.
+    .replace(
+      /^(?:combien d |les |nombre d )?heures? (?:prevues?|planifiees?)(?: au planning)? (?=\w)/,
+      "combien d heures au planning ",
+    )
+    .replace(/^(combien d heures au planning (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))$/, "$1 prochain")
+    // « Combien de tomates commander » : ce qu'il en reste, avec son minimum.
+    .replace(
+      /^(?:combien|quelle quantite) (?:de |d )([a-z]{4,}(?: [a-z]{4,})?) (?:je dois |il faut |faut il |dois je |a )?(?:commander|racheter|recommander)$/,
+      "il me reste combien de $1",
+    )
     .replace(
       /^((?:le |la |les |mon |mes )?(?:ca|ventes?|chiffres?(?: d affaires)?)) (?=(?:pizzas?|desserts?|entrees?|plats?|burgers?|cocktails?|vins?|bieres?|cuisine|menus?|salades?|pates|glaces?|softs?|sodas?|viandes?|poissons?|terrasse|salle|comptoir|bar|etage|jardin|patio|rooftop)(?= |$))/,
       "$1 des ",
