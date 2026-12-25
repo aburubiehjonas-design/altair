@@ -818,4 +818,27 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     ],
     pages: ["/stocks/inventaires"],
   },
+  {
+    slug: "archiver-un-fournisseur",
+    area: "achats",
+    title: "Ne plus voir un fournisseur",
+    steps: [
+      "Touchez le fournisseur dans la liste.",
+      "En bas de sa fiche, touchez « Archiver ce fournisseur ».",
+      "Encore utilisé ? Le message cite ses commandes attendues et les produits que lui seul propose.",
+      "Une erreur ? Rouvrez sa fiche et touchez « Réactiver ce fournisseur ».",
+    ],
+    tip: "Ses anciennes factures restent. Le bouton n'apparaît que pour les comptes qui voient tous les restaurants.",
+    href: "/fournisseurs",
+    open: "Fournisseurs",
+    needs: ["purchases.view", "purchases.manage"],
+    words: [
+      "archiver un fournisseur",
+      "supprimer un fournisseur",
+      "enlever un fournisseur",
+      "ancien fournisseur",
+      "fournisseur archivé",
+    ],
+    pages: ["/fournisseurs/*"],
+  },
 ];

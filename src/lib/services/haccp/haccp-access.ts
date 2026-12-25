@@ -6,6 +6,7 @@
  * La table `haccp_access_codes` (code d'établissement, v0.193) a été supprimée en v0.461 (migration 0238).
  * v0.462 : la création du compte technique et son changement de nom sont inscrits au journal d'audit (« qui a fait quoi »).
  */
+import { tabletDeviceEmail } from "@/lib/services/account/tablet-people";
 import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { insertUser } from "@/lib/services/core/auth";
@@ -39,7 +40,7 @@ export async function ensureDeviceUser(
     return device.serviceUserId;
   }
   const u = await insertUser(dbx, {
-    email: `appareil-${device.id}@tablettes.altair.invalid`,
+    email: tabletDeviceEmail(device.id),
     displayName,
     disabled: true,
     createdByOrganizationId: device.organizationId,

@@ -22,6 +22,8 @@ import {
   runAccountClosures,
 } from "@/lib/services/account/account-closure";
 import { removeMember } from "@/lib/services/account/members";
+import { insertUser } from "@/lib/services/core/auth";
+import { tabletPersonEmail } from "@/lib/services/account/tablet-people";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const PDF = new TextEncoder().encode("%PDF-1.4\n% document de test\n");
@@ -250,6 +252,15 @@ describe("Archive avant suppression (REG-013)", () => {
 });
 
 describe("Fermer mon compte (AUTONOMIE-004)", () => {
+  const tabletAccount = async (organizationId: string) =>
+    (
+      await insertUser(db, {
+        email: tabletPersonEmail(crypto.randomUUID(), crypto.randomUUID()),
+        displayName: "Tom F. · Tablette HACCP Cuisine",
+        disabled: true,
+        createdByOrganizationId: organizationId,
+      })
+    ).id;
   it("le propriétaire est prévenu : demande, rappel une semaine avant (une fois), annulation, restaurant supprimé (C07-055)", async () => {
     const R = await makeTenant("Rappelee");
     const est = await setup(R, "Rappelee");
@@ -359,6 +370,9 @@ describe("Fermer mon compte (AUTONOMIE-004)", () => {
     await add("ailleurs@test.local", B.org.id);
     await removeMember(F.ctx, gone.membership);
     await removeMember(F.ctx, elsewhere.membership);
+    // Prénom d'un salarié sur un compte de tablette : sans rattachement, il restait pour toujours (C14-129).
+    const tablet = await tabletAccount(F.org.id);
+    const other = await tabletAccount(B.org.id);
     await unzip(F);
     const t0 = new Date("2026-12-13T10:00:00Z");
     await requestAccountClosure(F.ctx, { confirmName: "Finie" }, undefined, t0);
@@ -367,6 +381,10 @@ describe("Fermer mon compte (AUTONOMIE-004)", () => {
       (await db.select({ e: schema.users.email }).from(schema.users).where(eq(schema.users.id, id)))[0]!.e;
     expect(await email(gone.user)).toMatch(/@altair\.invalid$/);
     expect(await email(elsewhere.user)).toBe("ailleurs@test.local");
+    const shown = async (id: string) =>
+      (await db.select({ n: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, id)))[0]!.n;
+    expect(await shown(tablet)).toBe("Compte supprimé");
+    expect(await shown(other)).toBe("Tom F. · Tablette HACCP Cuisine");
   });
 
   it("deux demandes en même temps : une seule programme la fermeture ; plus d'annulation après l'effacement (C07-031)", async () => {
@@ -396,6 +414,21 @@ describe("Fermer mon compte (AUTONOMIE-004)", () => {
       await new Promise((r) => setTimeout(r, 400));
     });
     expect(await cancel).toBeInstanceOf(AccountClosureError);
+  });
+
+  it("refuse la fermeture tant qu'un administrateur ALTAIR est membre, au lieu de promettre un effacement impossible (C14-127)", async () => {
+    const G = await makeTenant("Accompagnee");
+    await db
+      .insert(schema.fileDownloads)
+      .values({ organizationId: G.org.id, source: "organization_export", fileName: "g.zip", disposition: "zip" });
+    const E = await makeTenant("Equipe");
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, E.userId));
+    await db.insert(schema.memberships).values({ organizationId: G.org.id, userId: E.userId, role: "admin" });
+    await expect(requestAccountClosure(G.ctx, { confirmName: G.org.name })).rejects.toThrow(/administrateur ALTAIR/);
+    await db
+      .delete(schema.memberships)
+      .where(and(eq(schema.memberships.organizationId, G.org.id), eq(schema.memberships.userId, E.userId)));
+    expect((await requestAccountClosure(G.ctx, { confirmName: G.org.name })).eraseOn).toBeInstanceOf(Date);
   });
 
   it("ne ferme jamais le compte de test interne", async () => {

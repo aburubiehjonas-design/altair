@@ -308,6 +308,17 @@ export const CATEGORIES: readonly Category[] = [
     needs: ["team.manage"],
     channels: { in_app: on, email: off, push: on, sms: none },
   },
+  // C16-114 : le seuil d'alerte de la Trésorerie n'alertait plus personne depuis le retrait des règles automatiques.
+  {
+    code: "tresorerie",
+    label: "Trésorerie et factures en retard",
+    description:
+      "Solde prévu sous votre seuil dans les deux semaines, TVA à payer cette semaine, facture fournisseur ou client en retard. Sans aucun montant dans la notification, seulement quand c'est nouveau.",
+    kinds: ["tresorerie_alerte"],
+    modules: ["banque"],
+    needs: ["bank.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
   {
     code: "courrier",
     label: "Boîte mail (factures reçues)",

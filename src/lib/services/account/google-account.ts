@@ -21,6 +21,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
+import { connexionCommuneTenue } from "@/lib/services/core/sync-journal";
 import { releaseGoogleReviewData, type GoogleReviewRelease } from "@/lib/services/marketing/google-review-cleanup";
 import { isTokenRefused } from "@/lib/google/business";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -219,6 +220,7 @@ export async function finishGoogleConnect(
     connectedAt: now.toISOString(),
   };
   const replaced = await dbx.transaction(async (tx) => {
+    await connexionCommuneTenue(tx, ctx.organizationId, GOOGLE_ACCOUNT_PROVIDER);
     const [row] = await tx
       .select({ id: IC.id, publicConfig: IC.publicConfig, secretEnc: IC.secretEnc })
       .from(IC)

@@ -404,3 +404,14 @@ describe("Tablettes de l'établissement", () => {
     expect((await loadTabletSession(token, op, at(24)))!.operator?.employeeId).toBeNull();
   });
 });
+
+it("C07-082 : l'appareil ajouté deux fois de suite (renvoi après une coupure) reste seul, avec le dernier code", async () => {
+  const input = { establishmentId: est, mode: "haccp" as const, name: "Renvoi" };
+  const a = await createTablet(A.ctx, input);
+  const b = await createTablet(A.ctx, input);
+  expect(b.id).toBe(a.id);
+  expect((await listTablets(A.ctx)).filter((t) => t.name === "Renvoi")).toHaveLength(1);
+  // Déjà appairé : le même nom est un second appareil voulu.
+  await pairTablet(b.code);
+  expect((await createTablet(A.ctx, input)).id).not.toBe(b.id);
+});

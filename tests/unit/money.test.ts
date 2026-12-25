@@ -31,6 +31,17 @@ describe("Money — précision et arrondis", () => {
     expect(Money.of("1234.565").toMinor()).toBe(123457n);
     expect(Money.fromMinor(123456n).toFixed()).toBe("1234.56");
   });
+  it("C19-203 : un demi-centime exact né d'une division infinie monte au centime du dessus", () => {
+    // 990,885 € exactement, calculé 990,88499… : 23 jours sur 92, puis la même part jour par jour.
+    const share = Money.of("3963.54").mul(Money.of("23").div(92).amount);
+    const third = Money.of("0.01").div(6);
+    const sum = Money.sum([Money.of("2.00"), third, third, third]);
+    expect([share, sum].map((m) => m.toFixed())).toEqual(["990.89", "2.01"]);
+    expect([share, sum].map((m) => m.round().toFixed())).toEqual(["990.89", "2.01"]);
+    expect(sum.toMinor()).toBe(201n);
+    expect(sum.negate().toFixed()).toBe("-2.01");
+    expect(Money.of("2.00499").toFixed()).toBe("2.00");
+  });
   it("interdit la division par zéro", () => {
     expect(() => Money.of("10").div(0)).toThrow(/zéro/);
   });

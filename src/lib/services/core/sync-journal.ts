@@ -5,7 +5,7 @@
  * MAX_AUTO_FAILURES échecs consécutifs. Pennylane suit déjà cette règle
  * (services/pennylane.ts) ; les réservations des plateformes l'utilisent depuis la v0.165.
  */
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { nextSyncAfter, type SyncOutcome } from "@/lib/integrations/health";
 
@@ -36,6 +36,15 @@ export function connexionInchangee(c: { id: string; organizationId: string; secr
 export async function connexionTenue(tx: Tx, c: Parameters<typeof connexionInchangee>[0]) {
   const [ligne] = await tx.select().from(schema.integrationConnections).where(connexionInchangee(c)).for("update");
   return ligne ?? null;
+}
+
+/**
+ * À prendre avant de lire puis créer une connexion commune à tous les établissements (boîte d'envoi, compte Google). L'index
+ * unique ne la protège pas : pour PostgreSQL, deux établissements vides sont différents. Deux propriétaires qui reliaient au
+ * même instant laissaient deux connexions, et déconnecter n'en retirait qu'une (C12-096).
+ */
+export async function connexionCommuneTenue(tx: Tx, organizationId: string, provider: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`connexion:${organizationId}:${provider}`}))`);
 }
 
 /** Plafond du délai entre deux essais pour un connecteur lu toutes les 15 minutes (heures). */
