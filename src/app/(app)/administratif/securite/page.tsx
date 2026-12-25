@@ -199,14 +199,20 @@ function DevicesCard({
 }
 
 /** Un délai de 48 heures court : le rappel passe avant tout le registre, pas en bas de page au téléphone. */
-function DeclareAlert({ stop }: { stop: SafetyRegister["toDeclare"][number] }) {
+function DeclareAlert({
+  stop,
+  establishmentId,
+}: {
+  stop: SafetyRegister["toDeclare"][number];
+  establishmentId: string;
+}) {
   if (stop.declared)
     return (
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted" data-accident-declared>
         <p>Accident avec arrêt{stop.on ? ` à partir du ${fr(stop.on)}` : ""} : noté comme déclaré.</p>
         <ActionForm
           action={declareAccidentAction}
-          hidden={{ id: stop.id, declared: "non" }}
+          hidden={{ id: stop.id, establishmentId, declared: "non" }}
           submit="Remettre le rappel"
           buttonClass={small}
         />
@@ -223,8 +229,8 @@ function DeclareAlert({ stop }: { stop: SafetyRegister["toDeclare"][number] }) {
         }
       >
         <p>
-          Un arrêt pour accident du travail ou de trajet{stop.on ? `, à partir du ${fr(stop.on)},` : ""} est noté dans
-          les absences. {stop.late ? "Déclarez-le sans attendre. " : ""}Les 48 heures partent du moment où il a été noté
+          Un arrêt pour accident du travail ou de trajet{stop.on ? `, à partir du ${fr(stop.on)},` : ""} est noté au
+          planning. {stop.late ? "Déclarez-le sans attendre. " : ""}Les 48 heures partent du moment où il a été noté
           ici, sans les dimanches ni les jours fériés : si vous l&apos;avez su plus tôt, le délai finit plus tôt. ALTAIR
           ne fait pas la déclaration.
         </p>
@@ -232,7 +238,7 @@ function DeclareAlert({ stop }: { stop: SafetyRegister["toDeclare"][number] }) {
           <a href="https://www.net-entreprises.fr/" target="_blank" rel="noopener" className={linkButton("secondary")}>
             Ouvrir net-entreprises.fr
           </a>
-          <ActionForm action={declareAccidentAction} hidden={{ id: stop.id }} submit="C'est déclaré" />
+          <ActionForm action={declareAccidentAction} hidden={{ id: stop.id, establishmentId }} submit="C'est déclaré" />
         </div>
       </Alert>
     </div>
@@ -561,7 +567,7 @@ export default async function SafetyPage({
       }
     >
       {r.toDeclare.map((stop) => (
-        <DeclareAlert key={stop.id} stop={stop} />
+        <DeclareAlert key={stop.id} stop={stop} establishmentId={est.id} />
       ))}
       <div className="grid items-start gap-x-5 lg:grid-cols-2">
         <div className="min-w-0">
