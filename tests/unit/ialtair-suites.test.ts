@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { relireRaccourci } from "@/lib/ialtair/calculs";
 import type { IntentionId } from "@/lib/ialtair/intentions";
-import { vacancesScolaires } from "@/lib/ialtair/savoir";
+import { heuresDuSmic, smicDuJour, vacancesScolaires } from "@/lib/ialtair/savoir";
+import { demandeJoursDeCouverts } from "@/lib/ialtair/precision";
 import { relireSuite } from "@/lib/ialtair/suites";
+import { normaliser } from "@/lib/ialtair/texte";
 import {
   posteRetire,
   QUEL_JOUR_SERA,
@@ -26,8 +28,10 @@ describe("relireSuite (C15-231)", () => {
     expect(apres("ventes_detail", "meilleur jour de novembre")("et le pire")).toBe("pire jour de novembre");
     expect(apres("ventes_detail", "pire jour de novembre")("le meilleur")).toBe("meilleur jour de novembre");
     expect(apres("ca", "ca moyen par jour novembre")("le meilleur")).toBe("meilleur jour de novembre");
-    // Un plat n'est pas un jour.
-    expect(apres("meilleures_ventes", "quel plat marche le mieux")("et le pire")).toBeNull();
+    // Un plat n'est pas un jour : les produits qui se vendent le moins.
+    expect(apres("meilleures_ventes", "quel plat marche le mieux")("et le pire")).toBe(
+      "produits les moins vendus novembre",
+    );
   });
   it("les heures et le coût d'un planning", () => {
     const t = apres("equipe_jour", "qui travaille samedi prochain", "samedi prochain");
@@ -130,5 +134,115 @@ describe("réécritures (tour 27)", () => {
     expect(de("vacances scolaires de fevrier")).toMatch(/^Vacances d'hiver : /);
     expect(de("quand sont les vacances de paques")).toMatch(/^Vacances de printemps : /);
     expect(de("les vacances de noel")).toBeUndefined();
+  });
+});
+
+describe("suites et écriture au son (tour 33)", () => {
+  it("les couverts gardent leur sujet et leur mois", () => {
+    const suite = apres("couverts", "mes couverts de novembre");
+    expect(suite("par jour")).toBe("couverts moyens par jour novembre");
+    expect(suite("et le meilleur jour")).toBe("quel jour j ai eu le plus de couverts en novembre");
+    expect(suite("et le pire jour")).toBe("quel jour j ai eu le moins de couverts en novembre");
+  });
+  it("une baisse des ventes après la trésorerie : combien de temps elle tient", () => {
+    expect(apres("tresorerie", "ma tresorerie", "")("et si je perds 10 % de mes ventes")).toBe(
+      "si mes ventes baissent de 10 % je tiens combien de temps",
+    );
+    expect(apres("ca", "ca de novembre")("et si je perds 10 % de mes ventes")).toBeNull();
+    expect(relireRaccourci("si je perds 10 % de mes ventes")).toMatch(/^si je vends 10 % de moins/);
+  });
+  it.each([
+    ["conbien de couver hier", "combien de couverts hier"],
+    ["mon benefisse de novanbre", "mon benefice de novembre"],
+    ["les fraix de samdi", "les frais de samedi"],
+    ["pri du beur", "prix du beurre"],
+    ["combien jdoi au fournisseur", "combien je dois au fournisseur"],
+  ])("« %s »", (ecrit, lu) => {
+    expect(normaliser(ecrit)).toBe(lu);
+  });
+  it.each([
+    ["quel jour il y a le plus de monde", true],
+    ["record de couverts en novembre", true],
+    ["quel jour sera le plus fort en couverts", false],
+    ["quel jour j ai le plus de reservations et de clients", false],
+    ["meilleur jour en ca", false],
+    ["couverts de novembre", false],
+  ])("jours comptés en couverts : « %s » %s", (q, oui) => {
+    expect(demandeJoursDeCouverts(q)).toBe(oui);
+  });
+});
+
+describe("réponses signalées par le contre-audit de la v0.2060 (C15-268)", () => {
+  it.each([
+    ["salaire minimum pour 35 heures", 35],
+    ["smic 24h", 24],
+    ["smic 39 heures", 39],
+    ["smic mensuel", 35],
+    ["quel est le smic", null],
+    ["combien de salaries au smic", null],
+  ])("SMIC : « %s »", (q, heures) => {
+    expect(heuresDuSmic(q)).toBe(heures);
+  });
+  it("le SMIC du mois : l'heure × heures par semaine × 52 ÷ 12", () => {
+    const dit = (h: number) => smicDuJour("2026-12-24", h)!.texte.replace(/[\u202f\u00a0]/g, " ");
+    // 12,51 × 35 × 52 ÷ 12 = 1 897,35.
+    expect(dit(35)).toMatch(/^Environ 1 897,35 € brut par mois pour 35 heures par semaine\./);
+    // Au-delà de 35 h, les heures majorées ne sont pas chiffrées : elles sont dites.
+    expect(dit(39)).toMatch(/^Environ 1 897,35 € .*plus les heures au-delà de 35, qui sont majorées\./);
+    expect(smicDuJour("2026-12-24")!.texte).toMatch(/^12,51 €/);
+  });
+  it("le coût des heures d'une personne reste dans sa fiche", () => {
+    for (const q of ["combien a travaille lou cette semaine", "lou a travaille combien cette semaine", "heures de lou"])
+      expect(apres("equipe_jour", q)("ca represente quel cout"), q).toBe("salaire de lou");
+    expect(apres("equipe_jour", "qui travaille demain", "demain")("ca represente quel cout")).toBe(
+      "combien coute le planning demain",
+    );
+  });
+  it.each(["et si je prends un cuisinier a 2300 euros", "je prends un serveur a 2300 € ca me coute combien"])(
+    "« %s »",
+    (q) => expect(relireRaccourci(q)).toBe("combien de ventes pour payer un salarie a 2300 euros"),
+  );
+  it.each([
+    [
+      "est ce que la chambre froide est restee au froid cette semaine",
+      "temperature de la chambre froide cette semaine",
+    ],
+    ["mes frigos ont bien tenu la temperature hier", "temperatures des frigos hier"],
+    ["le congelateur est trop chaud", "temperature du congelateur"],
+    ["la chambre froide est en panne", null],
+    ["mon frigo a coute combien", null],
+  ])("froid : « %s »", (q, attendu) => {
+    if (attendu) expect(relireRaccourci(q)).toBe(attendu);
+    else expect(relireRaccourci(q)).not.toMatch(/^temperature/);
+  });
+});
+
+describe("équipe, seuil et comparaison (tour 34)", () => {
+  it.each([
+    ["qui etait en salle samedi soir", "qui etait en salle samedi dernier au soir"],
+    ["est ce que lou peut travailler dimanche", "planning de lou dimanche"],
+    ["qu est ce qui m a coute le plus cher en novembre", "plus grosses charges en novembre"],
+    ["dates limites dans le frigo", "quels produits periment bientot"],
+    ["est ce que je suis trop staffe demain midi", "est ce que j ai trop de monde au planning demain midi"],
+    ["combien vendre pour gagner 1000 euros de plus", "combien de ventes pour payer une depense de 1000 euros"],
+  ])("« %s »", (q, lu) => expect(relireRaccourci(q)).toBe(lu));
+  it("un prêt n'est pas une dépense à couvrir", () => {
+    expect(relireRaccourci("combien de temps pour rembourser un pret de 50000 euros")).not.toMatch(
+      /^combien de ventes/,
+    );
+  });
+  it("les suites", () => {
+    expect(apres("equipe_jour", "qui etait en salle samedi dernier au soir")("et en cuisine")).toBe(
+      "qui etait en cuisine samedi dernier au soir",
+    );
+    expect(apres("seuil", "combien de couverts pour etre rentable")("et avec un ticket a 45 euros")).toBe(
+      "combien de couverts pour etre rentable avec un ticket moyen a 45 euros",
+    );
+    const deux = apres("ca", "compare mes deux restaurants en novembre", "en novembre");
+    expect(deux("lequel est le plus rentable")).toBe("quel restaurant est le plus rentable en novembre");
+    expect(deux("et sur les salaires")).toBe("masse salariale par restaurant en novembre");
+    expect(apres("reservations", "combien de reservations samedi soir", "samedi")("combien de couverts ca fait")).toBe(
+      "combien de couverts reserves samedi le soir",
+    );
   });
 });

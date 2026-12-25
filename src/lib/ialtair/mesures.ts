@@ -24,7 +24,9 @@ export type Mesure =
   /** « Quel jour férié marche le mieux ». */
   | { genre: "feries" }
   /** « Il me reste combien à faire pour battre novembre ». */
-  | { genre: "battre"; contre: string };
+  | { genre: "battre"; contre: string }
+  /** « Si je fais 9 000 € par jour » : la fin du mois à ce montant. */
+  | { genre: "rythme_vise"; montant: string };
 
 /** Un horaire de travail, un relevé, une réservation : ces heures-là ne sont pas celles des ventes. */
 const PAS_DES_VENTES = ici(
@@ -141,7 +143,14 @@ const PRODUITS_ACHETES = ici(
   "(?:quels?|quelles?|sur quels?|les|mes|top \\d+ des) (?:\\w+ )?(?:produits?|articles?|ingredients?|marchandises?|matieres? premieres?) (?:\\w+ ){0,3}(?:(?:me |nous )?coute(?:nt)? le plus|(?:achete|depense|commande)\\w* le plus|(?:les )?plus achetes?)",
 );
 
+const RYTHME_VISE = new RegExp(
+  `(?<= |^)(?:si |en )(?:je |on |nous )?(?:fais|fait|faisant|faisons|faisais|faisait|vends|vend) (?:a |encore )?${NOMBRE} ?(?:€|euros?|k|e)? ?(?:ht )?(?:de ca |de chiffre |de ventes )?(?:par|chaque) jour(?= |$)`,
+);
+
 export function mesureDemande(texte: string): Mesure | null {
+  const vise = RYTHME_VISE.exec(texte);
+  if (vise && !ici("couverts?|clients?|plats?").test(texte))
+    return { genre: "rythme_vise", montant: montant(vise[1]!, vise[2]) };
   if (PRODUITS_ACHETES.test(texte)) return { genre: "produits_achetes" };
   const baisse = baisseDemandee(texte);
   if (baisse) return baisse;
@@ -205,6 +214,8 @@ export function phraseDeLaMesure(c: Mesure): string {
       return "ventes des jours feries";
     case "battre":
       return `combien il reste pour battre ${c.contre}`;
+    case "rythme_vise":
+      return `si je fais ${fr(c.montant)} euros par jour`;
   }
 }
 
@@ -242,6 +253,8 @@ export function sansMotsDeLaMesure(texte: string, c: { genre: string }): string 
       return reste(texte.replace(FERIES, " "));
     case "battre":
       return reste(texte.replace(BATTRE, " "));
+    case "rythme_vise":
+      return reste(texte.replace(RYTHME_VISE, " "));
     default:
       return null;
   }

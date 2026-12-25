@@ -10,6 +10,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
 import { myMonthHours } from "@/lib/services/team/my-counters";
+import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { cumulativeBalances, monthPlanningData, setWeekPublished } from "@/lib/services/team/planning";
@@ -87,6 +88,7 @@ beforeAll(async () => {
           noShow: done && pick(6) === 0,
           actualStart: moved ? one(["10:10", "18:05", "19:20"]) : null,
           actualEnd: moved ? one(["23:15", "00:40", "20:05"]) : null,
+          meals: pick(3) ? 0 : one([1, 2]),
           actualBreakMinutes: moved ? one([0, 15, 40]) : null,
         });
       }
@@ -96,6 +98,7 @@ beforeAll(async () => {
         const at = (h: number, m: number) => new Date(`${date}T${String(h - 2).padStart(2, "0")}:${m}:00Z`);
         const add = (kind: "in" | "break_start" | "break_end" | "out", when: Date) =>
           events.push({
+            mealTaken: kind === "out" ? one([null, true, false]) : null,
             ...at2,
             employeeId: id,
             kind,
@@ -148,6 +151,7 @@ it("mêmes heures partout sur un mois tiré au hasard", async () => {
   const grid = (await monthPlanningData(A.ctx, est, "2026-06")).groups.flatMap((g) => g.rows);
   const cost = await payrollCostInputs(A.ctx, [est, est2], { from: "2026-06-01", to: "2026-06-30" });
   const bank = await hourBankBalances(A.ctx, est, "2026-06-28");
+  const absent = await absencesOfPeriod(A.ctx, est, { from: "2026-06-01", to: "2026-06-30" });
   const cumul = await cumulativeBalances(A.ctx, est, "2026-06-22");
   const seen = [];
   for (const id of emps) {
@@ -163,6 +167,18 @@ it("mêmes heures partout sur un mois tiré au hasard", async () => {
         mine.weeks.reduce((t, w) => t + Math.max(0, Math.min(w.minutes, to * 60) - from * 60), 0);
       expect(row.split).toMatchObject({ ot10: over(35, 39), ot20: over(39, 43), ot50: over(43, 168) });
     }
+    // Repas et jours d'absence : la paie, la feuille du mois et l'onglet Absences comptent pareil (C02-151).
+    const row = pays[0]!.rows.find((r) => r.employee.id === id)!;
+    const sheet = grid.find((r) => r.name.includes(e!.firstName))!;
+    expect([e!.firstName, sheet.meals]).toEqual([e!.firstName, row.meals]);
+    const days = Object.entries(row.absences).filter(([k, v]) => k !== "repos_hebdo" && Number(v) > 0);
+    expect([e!.firstName, Object.fromEntries(days)]).toEqual([
+      e!.firstName,
+      // L'onglet compte en demi-journées.
+      Object.fromEntries(
+        Object.entries(absent.lines.find((l) => l.id === id)?.byKind ?? {}).map(([k, v]) => [k, v / 2]),
+      ),
+    ]);
     seen.push({
       who: e!.firstName,
       paie: text,

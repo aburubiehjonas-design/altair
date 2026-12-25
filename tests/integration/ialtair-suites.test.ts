@@ -144,6 +144,7 @@ describe("la personne et l'équipe", () => {
   it("« ses congés ? » et « son contrat ? » gardent le nom", async () => {
     expect((await suite(["planning de Camille", "ses congés"])).texte).toContain("Camille");
     expect((await suite(["planning de Camille", "son contrat"])).texte).toContain("CDI");
+    expect((await suite(["planning de Camille", "son contrat finit quand"])).texte).toContain("Camille");
   });
   it("l'effectif se précise par contrat et par équipe", async () => {
     expect((await suite(["combien de salariés", "en CDI"])).texte).toBe(
