@@ -39,6 +39,7 @@ import {
 import { getDuerp, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
 import { setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { exportEmployeeData } from "@/lib/services/compliance/privacy";
+import { setAbsence } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
 import { strFromU8, unzipSync } from "fflate";
@@ -417,34 +418,23 @@ describe("accident et document unique", () => {
       birthName: "Fictif",
       lastName: "Fictif",
     });
-    const stop = async (kind: "accident_travail" | "accident_trajet", from: number, to: number, status = "acceptee") =>
-      (
-        await db
-          .insert(schema.absenceRequests)
-          .values({
-            organizationId: A.ctx.organizationId,
-            employeeId: p.id,
-            kind,
-            startDate: day(from),
-            endDate: day(to),
-            status,
-            createdBy: A.ctx.userId,
-          })
-          .returning({ id: schema.absenceRequests.id })
-      )[0]!.id;
+    const stop = (kind: "accident_travail" | "accident_trajet", from: number, to: number) =>
+      setAbsence(A.ctx, { employeeId: p.id, date: day(from), until: day(to), kind });
     const todo = async () =>
       (await safetyTodos(A.ctx, { id: e, name: "Bistrot Arrêt" }, { rh: true, multi: false, today: T })).map(
         (t) => `${t.title} ${t.detail}`,
       );
-    // Accident d'avant la version et sa prolongation, trajet, arrêt refusé : rien à relire.
+    // Accident d'avant la version et sa prolongation, trajet : rien à relire.
     await stop("accident_travail", 35, 25);
     await stop("accident_travail", 23, 20);
     await stop("accident_trajet", 10, 8);
-    await stop("accident_travail", 7, 6, "refusee");
     // Notés il y a longtemps : la déclaration n'est plus rappelée.
-    await db.execute(
-      sql`UPDATE absence_requests SET created_at = ${back(12).toISOString()}::timestamptz WHERE employee_id = ${p.id}`,
-    );
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+      await tx.execute(
+        sql`UPDATE planning_absences SET created_at = ${back(12).toISOString()}::timestamptz WHERE employee_id = ${p.id}`,
+      );
+    });
     expect(await todo()).toEqual([]);
     expect((await safetyRegister(A.ctx, e, T)).duerpBefore).toBeNull();
     await stop("accident_travail", 5, 2);

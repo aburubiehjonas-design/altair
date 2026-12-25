@@ -62,7 +62,7 @@ export function PasswordForm({ email }: { email: string }) {
         />
       </div>
       <p id="pw-hint" className="text-xs text-muted">
-        Au moins 12 caractères. Plus il est long, plus il est sûr.
+        Au moins 12 caractères. Par exemple trois mots sans rapport entre eux.
       </p>
       <div>
         <Label htmlFor="pw-conf" required>

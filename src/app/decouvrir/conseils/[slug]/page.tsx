@@ -8,7 +8,7 @@ import { JsonLd } from "@/components/site/json-ld";
 import { AdaptiveShot, Captured, FinalCta, PageHero } from "@/components/site/parts";
 import { FaqList } from "@/components/site/scenes";
 import { moduleBySlug } from "@/lib/site/catalog";
-import { CONSEILS, CONSEILS_HOME, conseilBySlug, conseilPath, conseilShot } from "@/lib/site/conseils";
+import { CONSEILS, CONSEILS_HOME, conseilBySlug, conseilPath, conseilShot, dayFr } from "@/lib/site/conseils";
 import { article, breadcrumb, faqPage } from "@/lib/site/schema";
 import { siteSignupOpen } from "@/lib/site/signup";
 
@@ -29,25 +29,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     image: shotOg(m.shots.desktop.src, m.shots.desktop.alt),
   });
 }
-
-const MONTHS = [
-  "janvier",
-  "février",
-  "mars",
-  "avril",
-  "mai",
-  "juin",
-  "juillet",
-  "août",
-  "septembre",
-  "octobre",
-  "novembre",
-  "décembre",
-];
-const dayFr = (iso: string) => {
-  const [y, mo, d] = iso.split("-").map(Number);
-  return `${d} ${MONTHS[(mo ?? 1) - 1]} ${y}`;
-};
 
 /** Article de conseil (21/12/2026) : la règle, sa source, et le module ALTAIR qui fait le travail. */
 export default async function ConseilPage({ params }: Props) {

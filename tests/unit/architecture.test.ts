@@ -20,6 +20,12 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "catalogue-copie.ts":
+    "interne : copie chez un restaurant dans la transaction des services de la base Achats, qui vérifient assertCatalogManager ou assertAdmin",
+  "catalogue-report.ts":
+    "interne : report d'une modification dans la transaction des services de la base Achats, qui vérifient assertCatalogManager",
+  "avis-auto-programmation.ts":
+    "appelé dans la transaction de syncGoogleReviews, qui vérifie le droit (google-business.ts)",
   "template-packs.ts":
     "interne : suite d'un changement de colis, updateProduct et la base Achats ALTAIR ont déjà vérifié le droit",
   "recipe-doses.ts":
@@ -34,6 +40,8 @@ const NO_PERMISSION: Record<string, string> = {
     "appelé dans la transaction d'un service déjà gardé (suppression d'un client par ALTAIR) ou du planificateur (fin de conservation)",
   "connexions-coupees.ts":
     "passe du planificateur, sans personne connectée : un message aux responsables des connexions, un repère sur la connexion",
+  "preuves-pointage.ts":
+    "rangement technique des preuves de pointage, appelé par clock.ts (droit vérifié) et par le planificateur (C12-010)",
   "file-encryption.ts":
     "rechiffrement de nuit des pièces d'avant (planificateur, sans personne connectée), contenu inchangé",
   "audit.ts": "écrit le journal d'audit pour le service qui l'appelle, déjà gardé",

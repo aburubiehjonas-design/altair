@@ -21,15 +21,10 @@ import {
   type Meta,
   type Tx,
 } from "@/lib/services/platform/platform-catalog-common";
-import {
-  accountPrices,
-  addItemsToOrganization,
-  addSuppliersAndOffers,
-  propagateOfferUpdate,
-  setAccountOfferPriceInTx,
-  linkSupplierToAccount,
-  type POffer,
-} from "@/lib/services/platform/platform-catalog-suppliers";
+import { accountPrices, addItemsToOrganization, addSuppliersAndOffers } from "@/lib/services/platform/catalogue-copie";
+import { propagateOfferUpdate } from "@/lib/services/platform/catalogue-report";
+import { setAccountOfferPriceInTx, linkSupplierToAccount } from "@/lib/services/platform/catalogue-comptes";
+import { type POffer } from "@/lib/services/platform/catalogue-commun";
 import type { PriceBasis, PreviewLine } from "@/lib/services/purchasing/price-import";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { writeAudit } from "@/lib/services/core/audit";

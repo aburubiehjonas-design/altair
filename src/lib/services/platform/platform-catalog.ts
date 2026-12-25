@@ -36,37 +36,44 @@ import {
 } from "@/lib/services/platform/platform-catalog-common";
 import {
   SHARED_SUPPLIER_FIELDS,
-  addItemsToOrganization,
-  addSuppliersAndOffers,
-  listOrganizationSuppliersUnscoped,
-  setOrganizationSuppliersUnscoped,
-  createCatalogSupplierUnscoped,
-  deleteCatalogOfferUnscoped,
-  deleteCatalogSupplierUnscoped,
-  listCatalogSuppliersUnscoped,
-  saveCatalogOfferUnscoped,
-  setCatalogOfferRestaurantsUnscoped,
-  offerHiddenRestaurantsUnscoped,
-  setOfferHiddenRestaurantsUnscoped,
-  supplierHiddenRestaurantsUnscoped,
-  setSupplierHiddenRestaurantsUnscoped,
-  setSupplierForAccountUnscoped,
-  setAccountOfferPriceUnscoped,
-  supplierAccountsUnscoped,
-  setCatalogSupplierHiddenUnscoped,
-  updateCatalogSupplierUnscoped,
-  archiveOffersOfItem,
   catalogSupplierSchema,
   mergeSupplier,
-  propagateOfferDelete,
-  propagateOfferUpdate,
-  propagateSupplierUpdate,
   sameField,
   supplierValuesOf,
   type POffer,
   type PSupplier,
   type SupplierValues,
+} from "@/lib/services/platform/catalogue-commun";
+import { addItemsToOrganization, addSuppliersAndOffers } from "@/lib/services/platform/catalogue-copie";
+import {
+  listOrganizationSuppliersUnscoped,
+  setOrganizationSuppliersUnscoped,
+  setSupplierForAccountUnscoped,
+  setAccountOfferPriceUnscoped,
+  supplierAccountsUnscoped,
+} from "@/lib/services/platform/catalogue-comptes";
+import {
+  createCatalogSupplierUnscoped,
+  deleteCatalogOfferUnscoped,
+  deleteCatalogSupplierUnscoped,
+  listCatalogSuppliersUnscoped,
+  saveCatalogOfferUnscoped,
+  setCatalogSupplierHiddenUnscoped,
+  updateCatalogSupplierUnscoped,
 } from "@/lib/services/platform/platform-catalog-suppliers";
+import {
+  setCatalogOfferRestaurantsUnscoped,
+  offerHiddenRestaurantsUnscoped,
+  setOfferHiddenRestaurantsUnscoped,
+  supplierHiddenRestaurantsUnscoped,
+  setSupplierHiddenRestaurantsUnscoped,
+} from "@/lib/services/platform/catalogue-masquage";
+import {
+  archiveOffersOfItem,
+  propagateOfferDelete,
+  propagateOfferUpdate,
+  propagateSupplierUpdate,
+} from "@/lib/services/platform/catalogue-report";
 import { todayParis } from "@/lib/services/platform/platform-catalog-common";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { repackTemplatesUnchecked } from "@/lib/services/purchasing/template-packs";
@@ -77,8 +84,8 @@ import { writeAudit } from "@/lib/services/core/audit";
 const T = () => schema.platformCatalogItems;
 const CATEGORIES = CATALOG_CATEGORIES;
 export { platformPurchasingRole };
-export type { CatalogSupplierInput } from "@/lib/services/platform/platform-catalog-suppliers";
-export { NET_UNITS, PACK_CHOICES } from "@/lib/services/platform/platform-catalog-suppliers";
+export type { CatalogSupplierInput } from "@/lib/services/platform/catalogue-commun";
+export { NET_UNITS, PACK_CHOICES } from "@/lib/services/platform/catalogue-commun";
 
 const packSize = z
   .union([z.string(), z.number()])
