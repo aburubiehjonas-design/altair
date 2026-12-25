@@ -75,7 +75,8 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
   };
   const guide = state?.content?.guides.find((g) => g.slug === slug) ?? null;
   const moved = !!state && state.path !== path;
-  const empty = !!state?.content && !state.content.guides.length && !state.content.terms.length;
+  const locked = state?.content?.locked ?? null;
+  const empty = !!state?.content && !state.content.guides.length && !state.content.terms.length && !locked;
   const show = (next: string | null) => {
     setSlug(next);
     heading.current?.focus();
@@ -192,6 +193,21 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
                     </li>
                   ))}
                 </ul>
+              )}
+              {locked && (
+                <div className="text-sm leading-relaxed" data-page-locked>
+                  <p>
+                    {tablet
+                      ? "Ces gestes existent, mais pas depuis cette tablette :"
+                      : "Vous pouvez lire cette page. Ces gestes existent, mais votre accès ne les permet pas :"}
+                  </p>
+                  <ul className="my-2 list-disc pl-5 font-medium">
+                    {locked.titles.map((title) => (
+                      <li key={title}>{title}</li>
+                    ))}
+                  </ul>
+                  {!tablet && <p className="text-muted">Pour obtenir ce droit, demandez à {locked.who}.</p>}
+                </div>
               )}
               {state.content.terms.length > 0 && (
                 <section className="mt-4" data-page-terms>

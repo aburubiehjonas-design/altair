@@ -230,7 +230,7 @@ describe("aide : sur la page ouverte", () => {
       const base = page.startsWith("/mon-planning") ? "src/app" : "src/app/(app)";
       const dir = parts.reduce<string | null>((d, part) => {
         if (d === null) return null;
-        const name = part === "*" ? readdirSync(d).find((x) => /^\[\w+\]$/.test(x)) : part;
+        const name = part === "[id]" ? readdirSync(d).find((x) => /^\[\w+\]$/.test(x)) : part;
         return name && existsSync(`${d}/${name}`) ? `${d}/${name}` : null;
       }, base);
       expect(dir && existsSync(`${dir}/page.tsx`), `page introuvable : ${page}`).toBe(true);
@@ -244,7 +244,16 @@ describe("aide : sur la page ouverte", () => {
     expect(termsForPage("/finance/previsions").map((t) => t.slug)).toContain("seuil-de-rentabilite");
     expect(termsForPage("/page-inconnue")).toEqual([]);
   });
+  it("les mots d'une fiche ne débordent pas sur les pages voisines", () => {
+    const terms = (p: string) => termsForPage(p).map((t) => t.term);
+    expect(terms("/equipe/0b6e1c2a")).toContain("RQTH");
+    expect(terms("/equipe/demandes")).not.toContain("RQTH");
+    expect(terms("/menus/allergenes")).toEqual([]);
+    expect(terms("/achats/commandes/0b6e1c2a")).toContain("Reliquat de commande");
+  });
   it("motifs et chemins", () => {
+    expect(pageMatches("/equipe/[id]", "/equipe/0b6e")).toBe(true);
+    expect(pageMatches("/equipe/[id]", "/equipe/employeur")).toBe(false);
     expect(pageMatches("/menus/*", "/menus")).toBe(false);
     expect(pageMatches("/menus/*", "/menus/12")).toBe(true);
     expect(cleanPath("/haccp/?e=1#x")).toBe("/haccp");

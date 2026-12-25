@@ -171,6 +171,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "À payer",
     needs: ["finance.view"],
     words: [
+      "facture annulée dans pennylane",
+      "facture retirée de pennylane",
       "est-ce que j'ai payé",
       "je dois combien",
       "combien je dois",
@@ -250,6 +252,10 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Trésorerie",
     needs: ["bank.view", "bank.manage"],
     words: [
+      "solde bas",
+      "solde passe sous le seuil",
+      "prévenir trésorerie",
+      "trésorerie basse",
       "solde dans 30 jours",
       "relevé bancaire",
       "reste en banque",
@@ -900,6 +906,9 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "IA.LTAIR",
     needs: [],
     words: [
+      "en baisse",
+
+      "vacances scolaires",
       "deux périodes",
       "se vend le mieux",
       "me coûte le plus cher",
@@ -1113,6 +1122,10 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Référencement",
     needs: ["marketing.view", "marketing.manage"],
     words: [
+      "jour férié google",
+      "fermé à noël",
+      "horaires de réveillon",
+      "réveillon",
       "ouverture exceptionnelle",
       "ouvrir exceptionnellement",
       "modifier horaires Google",
@@ -2265,5 +2278,21 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "indésirables",
     ],
     pages: ["/marketing/*"],
+  },
+  {
+    slug: "signaler-une-panne",
+    area: "administratif",
+    title: "Signaler une panne",
+    steps: [
+      "Touchez l'équipement en panne, puis choisissez la gravité.",
+      "Écrivez en quelques mots ce qui ne va pas, et ajoutez une photo si vous pouvez.",
+      "Touchez « Signaler la panne » : la direction reçoit une notification.",
+    ],
+    tip: "Déjà signalée ? L'écran le dit dès que vous choisissez l'équipement.",
+    href: "/maintenance/panne",
+    open: "Signaler une panne",
+    needs: ["maintenance.report"],
+    words: ["signaler une panne", "prévenir d'une panne", "déclarer une panne", "machine cassée"],
+    pages: ["/administratif/pannes", "/maintenance/pannes/*"],
   },
 ];

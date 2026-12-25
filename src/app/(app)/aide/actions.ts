@@ -1,11 +1,15 @@
 "use server";
 import { currentSession } from "@/lib/auth/session";
 import { guidesForPage, termsForPage, type GlossaryTerm, type HelpGuide } from "@/lib/help";
-import { guidesOf } from "@/lib/help/access";
+import { guidesOf, lockedGuides } from "@/lib/help/access";
+import { logged } from "@/lib/fallback";
+import { accessAdmins } from "@/lib/services/account/members";
 import { asText } from "@/lib/web/action-args";
 
 export type PageHelpContent = {
   guides: Pick<HelpGuide, "slug" | "title" | "steps" | "tip" | "href" | "open">[];
+  /** Aucun geste ouvert à ce compte sur cette page : ceux qui existent pour qui en a le droit (tour 36). */
+  locked: { titles: string[]; who: string } | null;
   terms: Pick<GlossaryTerm, "slug" | "term" | "text" | "formula">[];
 };
 
@@ -14,10 +18,21 @@ export async function pageHelpAction(raw: string): Promise<PageHelpContent> {
   raw = asText(raw);
   const path = raw.slice(0, 200);
   const s = await currentSession();
-  if (!s?.ctx || !s.org) return { guides: [], terms: [] };
-  const guides = guidesForPage(path, await guidesOf({ ...s, ctx: s.ctx, org: s.org }));
+  if (!s?.ctx || !s.org) return { guides: [], locked: null, terms: [] };
+  const ready = { ...s, ctx: s.ctx, org: s.org };
+  const guides = guidesForPage(path, await guidesOf(ready));
+  const locked = guides.length ? [] : guidesForPage(path, await lockedGuides(ready), 3);
   return {
     guides: guides.map(({ slug, title, steps, tip, href, open }) => ({ slug, title, steps, tip, href, open })),
+    locked: locked.length
+      ? {
+          titles: locked.map((g) => g.title),
+          who:
+            new Intl.ListFormat("fr", { type: "disjunction" }).format(
+              await accessAdmins(ready.ctx).catch(logged("aide", [])),
+            ) || "la personne qui gère les accès",
+        }
+      : null,
     terms: termsForPage(path).map(({ slug, term, text, formula }) => ({ slug, term, text, formula })),
   };
 }

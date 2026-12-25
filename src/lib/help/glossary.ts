@@ -46,7 +46,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     text: "Ce que coûtent les ingrédients d'une seule assiette, pertes d'épluchage et de cuisson comprises.",
     formula: "Coût de toute la recette ÷ nombre de portions",
     words: ["portion", "assiette", "recette", "coût d'un plat"],
-    pages: ["/menus", "/menus/nouvelle", "/menus/*"],
+    pages: ["/menus", "/menus/nouvelle", "/menus/[id]", "/menus/[id]/fabrication", "/menus/repas-personnel"],
   },
   {
     slug: "coefficient",
@@ -55,7 +55,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     text: "Combien de fois le prix de vente couvre le coût des ingrédients. Un coefficient de 4 veut dire : 5 € de produits, 20 € hors taxes sur la carte.",
     formula: "Prix de vente HT ÷ coût matière par portion",
     words: ["coef", "multiplicateur", "prix de vente", "fixer un prix"],
-    pages: ["/menus", "/menus/nouvelle", "/menus/*"],
+    pages: ["/menus", "/menus/nouvelle", "/menus/[id]"],
   },
   {
     slug: "marge-brute",
@@ -64,7 +64,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     text: "Ce qui reste d'une vente après avoir payé les produits. Elle sert ensuite à payer l'équipe, le loyer et le reste.",
     formula: "Vente HT − coût des produits",
     words: ["marge", "marge par plat", "rentabilité"],
-    pages: ["/menus", "/menus/*", "/menus/correspondances", "/finance/resultat"],
+    pages: ["/menus", "/menus/[id]", "/menus/correspondances", "/finance/resultat"],
   },
   {
     slug: "ratio-matiere",
@@ -152,7 +152,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "Trésorerie",
     text: "L'argent réellement disponible sur le compte. On peut faire du bénéfice et manquer de trésorerie si beaucoup de factures tombent en même temps.",
     words: ["banque", "solde", "compte", "découvert", "liquidités"],
-    pages: ["/banque", "/banque/previsions", "/banque/tresorerie"],
+    pages: ["/banque", "/banque/previsions", "/banque/tresorerie", "/banque/import"],
   },
   {
     slug: "fec",
@@ -168,7 +168,16 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "Mercuriale",
     text: "La liste des prix d'un fournisseur, produit par produit.",
     words: ["tarif", "prix", "catalogue", "liste"],
-    pages: ["/achats/mercuriales", "/achats/mercuriales/importer", "/achats/comparatif", "/achats/catalogue"],
+    pages: [
+      "/achats/mercuriales",
+      "/achats/mercuriales/importer",
+      "/achats/mercuriales/deposer",
+      "/achats/mercuriales/recues",
+      "/achats/comparatif",
+      "/achats/catalogue",
+      "/achats/prix",
+      "/fournisseurs/[id]/tarifs",
+    ],
   },
   {
     slug: "franco",
@@ -176,7 +185,15 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "Franco (minimum de commande)",
     text: "Le montant à partir duquel la livraison est offerte ou acceptée. En dessous, le fournisseur peut refuser ou faire payer la livraison.",
     words: ["minimum", "livraison gratuite", "port"],
-    pages: ["/achats/catalogue", "/fournisseurs", "/fournisseurs/*"],
+    pages: [
+      "/achats/catalogue",
+      "/achats/comparatif",
+      "/achats/commandes/[id]",
+      "/achats/commandes-groupees/[id]",
+      "/fournisseurs",
+      "/fournisseurs/[id]",
+      "/fournisseurs/importer",
+    ],
   },
   {
     slug: "avoir",
@@ -184,7 +201,14 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "Avoir",
     text: "Le document par lequel un fournisseur vous rembourse, le plus souvent en le retirant de la prochaine facture.",
     words: ["remboursement", "note de crédit", "erreur"],
-    pages: ["/achats/avoirs", "/achats/avoirs/nouvelle", "/achats/controle"],
+    pages: [
+      "/achats/avoirs",
+      "/achats/avoirs/[id]",
+      "/achats/avoirs/nouvelle",
+      "/achats/controle",
+      "/achats/factures/[id]",
+      "/fournisseurs/[id]",
+    ],
   },
   {
     slug: "cump-fifo",
@@ -200,7 +224,15 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "DLC et DDM",
     text: "DLC : date limite de consommation, à ne jamais dépasser (viande, poisson, produits frais). DDM : date de durabilité minimale ; après, le produit peut perdre en goût mais n'est pas forcément dangereux.",
     words: ["date limite", "péremption", "périmé", "à consommer avant", "DLUO"],
-    pages: ["/haccp/etiquettes", "/haccp/tracabilite", "/stocks/dates-limites", "/haccp/etiquettes/conservation"],
+    pages: [
+      "/haccp/etiquettes",
+      "/haccp/tracabilite",
+      "/haccp/tracabilite/lot",
+      "/haccp/decongelation",
+      "/haccp/receptions/[id]",
+      "/stocks/dates-limites",
+      "/haccp/etiquettes/conservation",
+    ],
   },
   {
     slug: "haccp",
@@ -216,7 +248,18 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "Action corrective",
     text: "Ce que vous avez fait pour régler un problème : produit jeté, frigo réparé, livraison refusée. Un contrôleur veut voir que chaque problème a eu sa réponse.",
     words: ["non conforme", "écart", "correction"],
-    pages: ["/haccp/actions-correctives", "/haccp/releves", "/haccp/receptions/nouvelle", "/haccp"],
+    pages: [
+      "/haccp/actions-correctives",
+      "/haccp/releves",
+      "/haccp/receptions",
+      "/haccp/receptions/nouvelle",
+      "/haccp/receptions/[id]",
+      "/haccp/refroidissement",
+      "/haccp/thermometres",
+      "/haccp/huiles",
+      "/haccp/controleur",
+      "/haccp",
+    ],
   },
   {
     slug: "pms",
@@ -224,7 +267,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "PMS (plan de maîtrise sanitaire)",
     text: "Le dossier qui explique comment votre restaurant respecte l'hygiène. Il doit être prêt à montrer lors d'un contrôle.",
     words: ["plan de maîtrise", "dossier", "contrôle"],
-    pages: ["/haccp/pms", "/haccp/dossier"],
+    pages: ["/haccp/pms", "/haccp/dossier", "/haccp/controle-officiel"],
   },
   {
     slug: "ccp",
@@ -264,7 +307,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "DPAE",
     text: "La déclaration d'embauche envoyée à l'URSSAF. Elle est obligatoire avant que le salarié commence, au plus tôt 8 jours avant.",
     words: ["déclaration", "URSSAF", "embauche"],
-    pages: ["/equipe/nouveau", "/equipe/*", "/rh/controle"],
+    pages: ["/equipe/nouveau", "/equipe/[id]", "/equipe/employeur", "/rh", "/rh/controle"],
   },
   {
     slug: "duerp",
@@ -272,7 +315,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "DUERP (document unique)",
     text: "La liste des risques d'accident dans votre restaurant et de ce que vous faites pour les éviter. Obligatoire dès le premier salarié.",
     words: ["risques", "accident", "sécurité"],
-    pages: ["/rh/duerp"],
+    pages: ["/rh/duerp", "/administratif/securite"],
   },
   {
     slug: "conges-payes",
@@ -280,7 +323,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "CP (congés payés)",
     text: "Les vacances gagnées en travaillant : 2,5 jours par mois, soit 5 semaines par an. « N-1 » désigne ceux gagnés l'année précédente, « N » ceux en cours.",
     words: ["vacances", "N-1", "acquis", "solde", "compteur"],
-    pages: ["/rh/conges", "/equipe/conges", "/mon-planning/absences"],
+    pages: ["/rh/conges", "/equipe/conges", "/equipe/conges/[id]", "/equipe/demandes", "/mon-planning/absences"],
   },
   {
     slug: "repos-compensateur",
@@ -288,7 +331,13 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "RC (repos compensateur)",
     text: "Du temps de repos donné à la place du paiement d'heures supplémentaires.",
     words: ["récupération", "heures supplémentaires", "repos"],
-    pages: ["/planning/bande-heures", "/rh/bande-heures", "/mon-planning/absences"],
+    pages: [
+      "/planning/bande-heures",
+      "/rh/bande-heures",
+      "/equipe/conges",
+      "/equipe/conges/[id]",
+      "/mon-planning/absences",
+    ],
   },
   {
     slug: "elements-variables",
@@ -328,7 +377,14 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "Rapprochement bancaire",
     text: "Relier une ligne de la banque à la facture qu'elle paie. Vous savez ainsi ce qui est vraiment réglé.",
     words: ["rapprocher", "ligne de banque", "paiement", "justificatif"],
-    pages: ["/banque", "/banque/operations"],
+    pages: [
+      "/banque",
+      "/banque/operations",
+      "/banque/operations/[id]",
+      "/banque/mouvements",
+      "/banque/mouvements/[id]",
+      "/finance/factures/[id]",
+    ],
   },
   {
     slug: "amortissement",
@@ -344,7 +400,14 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "Rendement",
     text: "La quantité qui sort vraiment d'une préparation. Par exemple, 5 kg d'os et de légumes donnent 3 litres de fond.",
     words: ["perte à la cuisson", "quantité obtenue", "préparation"],
-    pages: ["/menus", "/menus/nouvelle", "/menus/*"],
+    pages: [
+      "/menus",
+      "/menus/nouvelle",
+      "/menus/[id]",
+      "/menus/[id]/fabrication",
+      "/menus/importer",
+      "/menus/mise-en-place",
+    ],
   },
   {
     slug: "stock-theorique",
@@ -352,7 +415,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "Stock théorique",
     text: "Ce qui devrait rester en réserve d'après les achats et les ventes. L'inventaire, lui, dit ce qu'il y a vraiment.",
     words: ["stock calculé", "stock réel", "écart de stock"],
-    pages: ["/stocks"],
+    pages: ["/stocks", "/stocks/ecarts", "/stocks/inventaires/[id]"],
   },
   {
     slug: "reliquat",
@@ -360,7 +423,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "Reliquat de commande",
     text: "Ce qui manque quand le fournisseur livre une partie seulement. ALTAIR le garde comme une livraison à venir.",
     words: ["livraison incomplète", "reste à livrer", "manquant"],
-    pages: ["/achats/commandes", "/achats/receptions"],
+    pages: ["/achats/commandes", "/achats/commandes/[id]", "/achats/receptions"],
   },
   {
     slug: "tiac",
@@ -384,7 +447,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "Avenant",
     text: "Un papier signé qui change le contrat d'un salarié : ses heures, son salaire ou son poste, par exemple.",
     words: ["changer le contrat", "modification du contrat"],
-    pages: ["/equipe"],
+    pages: ["/equipe", "/equipe/[id]"],
   },
   {
     slug: "hcr",
@@ -392,7 +455,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "HCR (convention collective)",
     text: "Les règles de travail des hôtels, cafés et restaurants : salaires minimums, heures supplémentaires, repos.",
     words: ["convention collective", "grille de salaire", "règles de travail"],
-    pages: ["/planning", "/pointeuse/paie", "/equipe"],
+    pages: ["/planning", "/planning/bande-heures", "/pointeuse/paie", "/equipe", "/equipe/[id]"],
   },
   {
     slug: "heures-complementaires",
@@ -416,7 +479,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "SIRET et SIREN",
     text: "Les numéros officiels de votre entreprise. Le SIREN a 9 chiffres ; le SIRET en a 14 et désigne une adresse précise.",
     words: ["numéro d'entreprise", "Kbis", "numéro à 14 chiffres"],
-    pages: ["/administration", "/administration/etablissements/*"],
+    pages: ["/administration", "/administration/etablissements/[id]", "/equipe/employeur", "/connect/comptes"],
   },
   {
     slug: "jeton",
@@ -432,7 +495,15 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "CSV",
     text: "Un fichier simple qui s'ouvre avec Excel. Beaucoup de logiciels savent l'écrire et le lire.",
     words: ["fichier", "excel", "export", "import"],
-    pages: ["/banque/releves", "/administration/journal"],
+    pages: [
+      "/banque/releves",
+      "/banque/import",
+      "/administration/journal",
+      "/equipe/importer",
+      "/fournisseurs/importer",
+      "/haccp/importer",
+      "/stocks/inventaires/importer",
+    ],
   },
   {
     slug: "ttc-tva",
@@ -440,7 +511,14 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "HT, TVA et TTC",
     text: "HT : le prix sans taxe. TVA : la taxe que vous reversez à l'État. TTC : le prix payé, taxe comprise.",
     words: ["hors taxes", "toutes taxes comprises", "taxe", "TVA"],
-    pages: ["/achats/factures/*", "/finance/factures/clients", "/achats/factures/nouvelle"],
+    pages: [
+      "/achats/factures/[id]",
+      "/achats/factures/nouvelle",
+      "/finance/factures/[id]",
+      "/finance/factures/clients",
+      "/ventes",
+      "/groupes/[id]",
+    ],
   },
   {
     slug: "urssaf",
@@ -464,7 +542,16 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "BL (bon de livraison)",
     text: "Le papier que le livreur vous remet. Il dit ce qui est livré, pas toujours le bon prix : la facture arrive après.",
     words: ["bon de livraison", "papier du livreur"],
-    pages: ["/achats/receptions", "/achats/avoirs", "/haccp/receptions/nouvelle"],
+    pages: [
+      "/achats/receptions",
+      "/achats/commandes/[id]",
+      "/achats/avoirs",
+      "/achats/avoirs/[id]",
+      "/achats/controle",
+      "/haccp/receptions",
+      "/haccp/receptions/[id]",
+      "/haccp/receptions/nouvelle",
+    ],
   },
   {
     slug: "ape",
@@ -488,7 +575,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "RQTH",
     text: "La reconnaissance de la qualité de travailleur handicapé. Le salarié choisit s'il en parle ou non.",
     words: ["handicap", "travailleur handicapé"],
-    pages: ["/equipe/*"],
+    pages: ["/equipe/[id]"],
   },
   {
     slug: "iban",
@@ -496,7 +583,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "IBAN et BIC",
     text: "Le numéro d'un compte bancaire et le code de la banque. Les deux sont sur le RIB.",
     words: ["RIB", "compte bancaire", "numéro de compte"],
-    pages: ["/equipe/*"],
+    pages: ["/equipe/[id]", "/equipe/importer", "/banque/comptes"],
   },
   {
     slug: "ofx",
@@ -504,7 +591,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "OFX",
     text: "Un fichier de relevé que votre banque vous laisse télécharger. ALTAIR le lit pour retrouver vos opérations.",
     words: ["relevé de banque", "fichier de la banque"],
-    pages: ["/banque/import", "/banque/operations"],
+    pages: ["/banque/import", "/banque/operations", "/banque/releves"],
   },
   {
     slug: "bande-dheures",
@@ -528,7 +615,7 @@ export const GLOSSARY: readonly GlossaryTerm[] = [
     term: "Empreinte numérique",
     text: "Une suite de lettres et de chiffres propre à un document. Si le document change, elle change : elle prouve qu'il n'a pas été modifié.",
     words: ["SHA-256", "preuve", "document modifié"],
-    pages: ["/equipe/*", "/haccp/dossier"],
+    pages: ["/equipe/[id]", "/haccp/dossier", "/rh/presence"],
   },
   {
     slug: "couverture-ventes",

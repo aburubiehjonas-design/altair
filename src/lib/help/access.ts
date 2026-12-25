@@ -25,9 +25,13 @@ export async function guidesOf(s: Ready): Promise<HelpGuide[]> {
  * faute de droit : le geste d'un module masqué a sa propre réponse (`otherModuleGuide`).
  */
 export async function lockedGuide(s: Ready, q: string): Promise<HelpGuide | null> {
+  return searchHelp(q, await lockedGuides(s), 1).guides[0] ?? null;
+}
+
+/** Gestes des modules ouverts que les droits de ce compte ne permettent pas. */
+export async function lockedGuides(s: Ready): Promise<HelpGuide[]> {
   const open = await opener(s);
-  const locked = guidesFor({ can: () => true, open }).filter((g) => !g.needs.every((p) => hasPermission(s.ctx, p)));
-  return searchHelp(q, locked, 1).guides[0] ?? null;
+  return guidesFor({ can: () => true, open }).filter((g) => !g.needs.every((p) => hasPermission(s.ctx, p)));
 }
 
 /**

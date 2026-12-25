@@ -11,6 +11,10 @@ vi.mock("@/lib/auth/session", () => ({
   currentSession: async () => state.session,
 }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": state.ua }) }));
+vi.mock("@/lib/services/account/members", async (o) => ({
+  ...(await o<object>()),
+  accessAdmins: async () => ["Claude Démo"],
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => {} }),
   usePathname: () => "/haccp",
@@ -127,8 +131,16 @@ describe("aide de la page ouverte", () => {
     as("owner", { tablet: { device: { mode: "haccp" } } });
     expect(await slugs("/planning")).toEqual([]);
     expect(await slugs("/haccp")).toContain("relever-les-temperatures");
+    // Tour 36 : en lecture seule, l'aide disait « Il n'y a pas encore de guide » alors que le geste existe.
+    as("viewer");
+    const seul = await pageHelpAction("/achats/commandes");
+    expect(seul.guides).toEqual([]);
+    expect(seul.locked?.titles).toContain("Passer une commande à un fournisseur");
+    expect(seul.locked?.who).toBe("Claude Démo");
+    as("owner");
+    expect((await pageHelpAction("/achats/commandes")).locked).toBeNull();
     state.session = null;
-    expect(await pageHelpAction("/haccp")).toEqual({ guides: [], terms: [] });
+    expect(await pageHelpAction("/haccp")).toEqual({ guides: [], locked: null, terms: [] });
     as("owner");
     expect(await pageHelpAction({ faux: 1 } as unknown as string)).toBeTruthy();
   });
