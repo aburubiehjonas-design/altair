@@ -7,7 +7,7 @@
 import { ActionForm } from "@/components/ui/action-form";
 import { LazyDetails } from "@/components/ui/lazy-details";
 import { useStaged } from "@/components/ui/use-staged";
-import { ALLERGENS } from "@/lib/recipes/allergens";
+import { ALLERGENS, allergensInWords } from "@/lib/recipes/allergens";
 import { setAllergenPageDishesAction } from "./actions";
 
 export interface DishAllergens {
@@ -37,6 +37,7 @@ export function MatrixRows({ dishes }: { dishes: readonly DishAllergens[] }) {
             à vérifier
           </span>
         )}
+        <span className="allergenes-mots mt-1 text-sm text-fg">{allergensInWords(d.cells, d.undeclared !== "")}</span>
       </th>
       {ALLERGENS.map((a, k) => {
         const c = d.cells[k];

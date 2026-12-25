@@ -67,7 +67,7 @@ function csv(xlsx: Uint8Array): string {
 }
 
 describe("PDF en Excel", () => {
-  it("quantité 3 et prix 150,00 côte à côte : deux nombres, fichier produit, montant entre parenthèses signalé", async () => {
+  it("quantité 3 et prix 150,00 côte à côte : deux nombres, fichier produit, montant entre parenthèses négatif et signalé", async () => {
     const d = await PDFDocument.create();
     const font = await d.embedFont(StandardFonts.Helvetica);
     const page = d.addPage([595, 842]);
@@ -81,9 +81,9 @@ describe("PDF en Excel", () => {
     );
     const r = await run("pdf-vers-excel", await d.save());
     const xml = strFromU8(unzipSync(await out(r))["xl/worksheets/sheet1.xml"]!);
-    for (const v of ["3", "150.00", "1008.50", "2017.00"]) expect(xml).toContain(`<v>${v}</v>`);
-    const odd = r.files[0]!.checks.find((c) => c.label === "Montants à vérifier");
-    expect(odd?.detail).toMatch(/2 montants laissés en texte.*\(20,00\).*5,00-/);
+    for (const v of ["3", "150.00", "1008.50", "2017.00", "-20.00", "-5.00"]) expect(xml).toContain(`<v>${v}</v>`);
+    const odd = r.files[0]!.checks.find((c) => c.label === "Montants lus en négatif");
+    expect(odd?.detail).toMatch(/2 montants écrits entre parenthèses.*\(20,00\).*5,00-/);
   });
   it("facture : colonnes justes, montants en vrais nombres, ouverte par un tableur", async () => {
     const r = await run("pdf-vers-excel", await invoice());

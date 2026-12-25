@@ -1,3 +1,4 @@
+import "./allergenes.css";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
@@ -90,7 +91,7 @@ export default async function AllergenMatrixPage({
               le {today}
               {updatedAt ? ` · fiches mises à jour le ${fmt(updatedAt)}` : ""}
             </p>
-            <table className="w-full min-w-[900px] border-collapse text-sm print:min-w-0 print:text-xs">
+            <table className="matrice-allergenes w-full min-w-[900px] border-collapse text-sm print:min-w-0 print:text-xs">
               <thead>
                 <tr className="border-b border-border">
                   <th
@@ -117,7 +118,7 @@ export default async function AllergenMatrixPage({
               </tbody>
             </table>
             <p className="px-3 py-2.5 text-xs text-muted">
-              ● contient · ○ peut contenir (traces) · Édité le {today}
+              <span className="allergenes-legende">● contient · ○ peut contenir (traces) · </span>Édité le {today}
               {updatedAt ? ` · dernière modification des fiches le ${fmt(updatedAt)}` : ""}. Information à vérifier par
               l&apos;exploitant ; en cas d&apos;allergie, le client le signale au personnel.
             </p>

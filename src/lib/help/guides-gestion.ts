@@ -501,7 +501,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "marketing",
     title: "Envoyer un e-mail à vos clients",
     steps: [
-      "Donnez un nom à l'envoi et choisissez à qui écrire.",
+      "Donnez un nom à l'envoi, choisissez à qui écrire, puis tapez l'objet de l'e-mail : c'est la ligne que vos clients voient d'abord.",
       "Écrivez votre message.",
       "Touchez « Enregistrer et relire ».",
       "Touchez « M'envoyer un test » et lisez-le sur votre téléphone avant l'envoi aux clients.",
@@ -1719,7 +1719,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Nouvelle campagne » et donnez-lui un nom.",
       "Écrivez le texte une seule fois, choisissez la photo, les réseaux et les restaurants.",
-      "Touchez « Envoyer aux établissements pour validation ».",
+      "Choisissez la date et l'heure de publication, puis touchez « Envoyer aux établissements pour validation ».",
       "Chaque restaurant relit et valide sa version : rien ne part avant.",
     ],
     tip: "Écrivez {etablissement} dans le texte : ALTAIR met le nom de chaque restaurant.",
@@ -1822,7 +1822,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Ranger les ventes par famille",
     steps: [
       "Touchez « Créer les familles proposées », ou ajoutez les vôtres.",
-      "Dans « Non classés vus ces 90 jours », dites où va chaque produit.",
+      "Lisez la liste « Non classés vus ces 90 jours ». Pour chaque nom : choisissez produit ou catégorie, tapez-le dans « Libellé », puis choisissez sa famille.",
       "Touchez « Enregistrer la correspondance ».",
       "Réglez aussi vos services du midi et du soir dans « Horaires de service ».",
     ],

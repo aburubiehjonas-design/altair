@@ -15,7 +15,8 @@ import {
 } from "@/lib/services/account/members";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, Label, PageHeader } from "@/components/ui/primitives";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   applyJobProfileAction,
   removeMemberAction,
@@ -250,17 +251,29 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
         <Card className="border-danger/25" data-member-danger>
           <CardTitle hint="Actions importantes, à part">Transférer ou supprimer</CardTitle>
           <div className="flex flex-wrap gap-3">
-            {/* UX-002 (v0.413) : transférer la direction en un clic à un membre déjà connecté. */}
+            {/* UX-002 (v0.413) : transférer la direction en un clic à un membre déjà connecté ; mot de passe redemandé (C18-048). */}
             {isOwner && m.customizable && !!m.lastLoginAt && !m.hidden && (
-              <ActionForm
-                action={transferOwnershipAction}
-                hidden={{ id: m.id }}
-                submit="Lui transférer la direction"
-                pending="Transfert…"
-                className="space-y-0"
-                buttonClass={small}
-                confirm={`${m.name} devient propriétaire du compte ; vous restez administrateur. Vous serez déconnecté. Continuer ?`}
-              />
+              <details className="group w-full sm:w-auto sm:open:w-full" data-transfer>
+                <summary className={`${small} w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+                  Lui transférer la direction
+                </summary>
+                <ActionForm
+                  action={transferOwnershipAction}
+                  hidden={{ id: m.id }}
+                  submit="Transférer"
+                  pending="Transfert…"
+                  className="mt-3 max-w-sm space-y-3"
+                  buttonClass={small}
+                  confirm={`${m.name} devient propriétaire du compte ; vous restez administrateur. Vous serez déconnecté. Continuer ?`}
+                >
+                  <div>
+                    <Label htmlFor="transfer-password" required>
+                      Votre mot de passe
+                    </Label>
+                    <PasswordInput id="transfer-password" name="password" autoComplete="current-password" required />
+                  </div>
+                </ActionForm>
+              </details>
             )}
             {m.editable && (
               <ActionForm
