@@ -149,12 +149,24 @@ const width = (className?: string) => (className && /(^|\s)w-/.test(className) ?
  * des mots et changeait leurs majuscules. Reconnus à leur nom ; `CODE_INPUT` pour un champ sans nom.
  */
 export const CODE_INPUT = { autoCapitalize: "characters", autoCorrect: "off", spellCheck: false } as const;
-const CODE_NAMES = /^(supplierRef|lotNumber|deliveryNoteNumber|invoiceNumber|vatNumber)$/;
+const CODE_NAMES =
+  /^(supplierRef|lotNumber|supplierLot|deliveryNoteNumber|invoiceNumber|vatNumber|certibiocideNumber)$/;
+/** Nom d'une personne ou d'une société : « corrigé » en mot du dictionnaire, il changeait sur le registre (tour 68). */
+export const NAME_INPUT = { autoCapitalize: "words", autoCorrect: "off", spellCheck: false } as const;
+const PERSON_NAMES = /^(firstName|lastName|birthName|technicianName)$/;
+/** Recherche d'un produit ou d'un lot : le mot cherché part tel qu'il est tapé. */
+export const SEARCH_INPUT = { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
 const EMAIL_LIST = { inputMode: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
 
 export function Input({ className, ...given }: ComponentProps<"input">) {
   const props = {
-    ...(CODE_NAMES.test(given.name ?? "") ? CODE_INPUT : given.name === "orderEmail" ? EMAIL_LIST : {}),
+    ...(CODE_NAMES.test(given.name ?? "")
+      ? CODE_INPUT
+      : PERSON_NAMES.test(given.name ?? "")
+        ? NAME_INPUT
+        : given.name === "orderEmail"
+          ? EMAIL_LIST
+          : {}),
     ...given,
   };
   // Firefox et Safari sur ordinateur n'ont pas de champ « mois » : deux listes prennent sa place.

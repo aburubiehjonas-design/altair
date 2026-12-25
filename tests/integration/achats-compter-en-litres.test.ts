@@ -7,14 +7,9 @@ import { createInventory, getInventory, saveInventoryCounts, validateInventory }
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { offerComparisons, saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { submitCart } from "@/lib/services/purchasing/order-catalog";
-import {
-  createOrder,
-  getOrder,
-  receiveOrder,
-  reorderOrder,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder, reorderOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { establishmentOrderHabits } from "@/lib/services/purchasing/order-habits";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";

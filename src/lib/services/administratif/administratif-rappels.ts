@@ -150,28 +150,29 @@ async function remindEstablishment(org: string, est: string, today: string, dbx:
         ),
       );
     const done = new Set(seen.map((x) => `${x.id}|${x.key}`));
-    const fresh = due
-      .filter((x) => !done.has(`${x.doc.id}|${reminderKey(x.reminder)}`))
-      .sort((a, b) => a.reminder.days - b.reminder.days);
-    if (!fresh.length) return 0;
+    const isDone = (x: Due) => done.has(`${x.doc.id}|${reminderKey(x.reminder)}`);
+    due.sort((a, b) => a.reminder.days - b.reminder.days);
+    if (due.every(isDone)) return 0;
 
     const told = new Set<Due>();
     // Un seul envoi pour ceux qui lisent les mêmes papiers : le centre sait alors qui, parmi eux, est en congé.
-    const groups = new Map<string, { users: string[]; mine: Due[] }>();
+    const groups = new Map<string, { users: string[]; mine: Due[]; waiting: Due[] }>();
     for (const userId of await membersWith(tx, org, "documents.manage", est)) {
       const ctx = await loadAccessContext(userId, org, tx as unknown as DB);
       if (!ctx || !hasPermission(ctx, "compliance.view")) continue;
-      const mine = fresh.filter((x) => canReadSensitivity(ctx, x.doc.sensitivity));
+      const all = due.filter((x) => canReadSensitivity(ctx, x.doc.sensitivity));
+      const mine = all.filter((x) => !isDone(x));
       if (!mine.length) continue;
-      const key = mine.map((x) => `${x.doc.id}|${reminderKey(x.reminder)}`).join();
+      const key = all.map((x) => `${x.doc.id}|${reminderKey(x.reminder)}`).join();
       const g = groups.get(key);
       if (g) g.users.push(userId);
-      else groups.set(key, { users: [userId], mine });
+      else groups.set(key, { users: [userId], mine, waiting: all.filter(isDone) });
     }
-    for (const { users, mine } of groups.values()) {
-      const { title, body, href } = reminderMessage(mine, est);
-      // L'étape suivante du même papier remplace la précédente, encore non lue.
-      if (href.includes("&doc=")) await settleNotifications(tx, org, { kinds: [REMINDER_KIND], href, userIds: users });
+    for (const { users, mine, waiting } of groups.values()) {
+      const { title, body, href } = reminderMessage(mine, est, waiting);
+      // Le nouveau rappel dit tout ce qui reste à faire : il remplace les précédents, encore non lus (CA16-03).
+      for (const old of new Set([listHref(est), ...[...mine, ...waiting].map((x) => docHref(est, x.doc.id))]))
+        await settleNotifications(tx, org, { kinds: [REMINDER_KIND], href: old, userIds: users });
       const r = await dispatchNotification(tx, org, users, {
         category: REMINDER_CATEGORY,
         kind: REMINDER_KIND,
@@ -199,23 +200,31 @@ async function remindEstablishment(org: string, est: string, today: string, dbx:
 }
 
 /** Texte d'une notification : un document nommé dans le titre, ou la liste des plus urgents. */
-export function reminderMessage(list: readonly Due[], est: string): { title: string; body: string; href: string } {
+export function reminderMessage(
+  list: readonly Due[],
+  est: string,
+  waiting: readonly Due[] = [],
+): { title: string; body: string; href: string } {
   const first = list[0]!;
-  const docs = new Set(list.map((x) => x.doc.id));
-  if (docs.size === 1)
+  const count = (l: readonly Due[]) => new Set(l.map((x) => x.doc.id)).size;
+  const still = waiting.length ? ` Toujours à faire : ${named(waiting)}` : "";
+  if (count(list) === 1)
     return {
       title: `${first.doc.title} : ${list.map((x) => reminderText(x.reminder)).join(", ")}`,
-      body: `${first.doc.establishment}. Déposez le nouveau document, ou corrigez sa date.`,
-      href: `/administratif/documents?e=${est}&doc=${first.doc.id}`,
+      body: `${first.doc.establishment}. Déposez le nouveau document, ou corrigez sa date.${still}`,
+      href: count([...list, ...waiting]) === 1 ? docHref(est, first.doc.id) : listHref(est),
     };
-  const more = list.length - LISTED;
   return {
-    title: `${first.doc.establishment} : ${docs.size} documents à renouveler`,
-    body:
-      list
-        .slice(0, LISTED)
-        .map((x) => `${x.doc.title.slice(0, 60)} (${reminderText(x.reminder)})`)
-        .join(", ") + (more > 0 ? `, et ${more} autre${more > 1 ? "s" : ""}.` : "."),
-    href: `/administratif/documents?e=${est}&voir=traiter`,
+    title: `${first.doc.establishment} : ${count([...list, ...waiting])} documents à renouveler`,
+    body: named(list) + still,
+    href: listHref(est),
   };
 }
+
+const docHref = (est: string, id: string) => `/administratif/documents?e=${est}&doc=${id}`;
+const listHref = (est: string) => `/administratif/documents?e=${est}&voir=traiter`;
+const named = (list: readonly Due[]) => {
+  const more = list.length - LISTED;
+  const shown = list.slice(0, LISTED).map((x) => `${x.doc.title.slice(0, 60)} (${reminderText(x.reminder)})`);
+  return shown.join(", ") + (more > 0 ? `, et ${more} autre${more > 1 ? "s" : ""}.` : ".");
+};

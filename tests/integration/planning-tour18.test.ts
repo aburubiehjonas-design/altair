@@ -8,20 +8,18 @@ import { importSalesFile } from "@/lib/services/finance/sales";
 import { createEmployee } from "@/lib/services/team/team";
 import {
   createShift,
-  cumulativeBalances,
   duplicateWeek,
-  getWeek,
   moveAbsences,
-  moveShift,
   setAbsence,
   setWeekPublished,
-  suggestReplacements,
   updateShift,
-  validateDay,
-  validateShift,
-  weekPerformance,
   whoWorks,
 } from "@/lib/services/team/planning";
+import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
+import { getWeek } from "@/lib/services/team/planning-semaine";
+import { moveShift } from "@/lib/services/team/planning-rapide";
+import { suggestReplacements } from "@/lib/services/team/planning-remplacant";
+import { validateDay, validateShift, weekPerformance } from "@/lib/services/team/planning-validation";
 import { autoPlanningProposal } from "@/lib/services/team/auto-planning";
 import { planningMonthTotals, planningRealStrip } from "@/lib/services/team/planning-strip";
 import { addDays, mondayOf, shiftInstants } from "@/lib/team/planning";

@@ -11,6 +11,8 @@ import { strFromU8 } from "fflate";
 import { openZip } from "@/lib/files/unzip";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
+import { unitFromText } from "@/lib/purchasing/product-images";
+import { fileVatColumn } from "@/lib/purchasing/import-vat";
 
 export const MAX_PRICE_LIST_BYTES = 5 * 1024 * 1024;
 export const MAX_PRICE_LIST_ROWS = 5000;
@@ -32,6 +34,8 @@ export interface PriceListRow {
   rawPrice: string;
   /** Ligne lue sur une photo ou un PDF : dans sa référence, O et 0, I et 1 peuvent être confondus. */
   scanned?: true;
+  /** Taux de TVA écrit dans le fichier (« 0.0550 »), absent ou null sinon. */
+  vat?: string | null;
 }
 export interface PriceList {
   rows: PriceListRow[];
@@ -331,7 +335,7 @@ export const normalizeLabel = (s: string) =>
     .replace(/[^a-z0-9%]+/g, " ")
     .trim();
 
-type Col = "ref" | "name" | "price" | "unit";
+type Col = "ref" | "name" | "price" | "unit" | "vat";
 function classify(header: string): { col: Col; score: number } | null {
   const h = normalizeLabel(header),
     w = h.split(" ");
@@ -350,6 +354,9 @@ function classify(header: string): { col: Col; score: number } | null {
     if (/\b(public|publics|conseille|vente|pvc|brut|catalogue)\b/.test(h)) score -= 4;
     return { col: "price", score };
   }
+  // « TVA », « Taux TVA », « % TVA » : le taux ; jamais « Montant TVA » ni « Code TVA » (1, 2, 3).
+  if (/\btva\b|\bt v a\b/.test(h) && !/\b(montant|mt|mnt|code|numero|no|intracom\w*|euros?|libelle|total)\b/.test(h))
+    return { col: "vat", score: /\b(taux|%)/.test(h) ? 2 : 1 };
   // « Code famille », « Libellé famille », « Nom fournisseur » : lus seulement si le fichier n'a rien de mieux.
   const aside = /\b(famille|sous famille|categorie|rayon|marque|tva|client|fournisseur)\b/.test(h) ? 0 : 1;
   if (w.some((x) => ["ref", "reference", "references", "code", "sku"].includes(x)))
@@ -386,6 +393,13 @@ export function parsePriceCell(raw: string): string | null {
   return d.isNegative() ? null : d.toFixed();
 }
 
+/** « 12,50 €/kg », « 12,50 € HT / L » : le prix et l'unité écrits dans la même case (C03-230). */
+function priceWithUnit(raw: string): { price: string | null; unit: string | null } {
+  const m = raw.length <= 60 ? /^(.*\d.*?)\s*(?:\/|par)\s*([a-zé]{1,10})\.?$/i.exec(raw.trim()) : null;
+  const unit = m && unitFromText(m[2]!) ? m[2]! : null;
+  return { price: parsePriceCell(unit ? m![1]! : raw), unit };
+}
+
 /** Repère l'en-tête et extrait les lignes de prix. */
 export function extractPriceRows(table: string[][]): PriceList {
   for (let i = 0; i < Math.min(table.length, 15); i++) {
@@ -404,11 +418,16 @@ export function extractPriceRows(table: string[][]): PriceList {
         name = at(row, "name"),
         rawPrice = at(row, "price") ?? "";
       if (!ref && !name) continue;
-      rows.push({ line: j + 1, ref, name, unit: at(row, "unit"), price: parsePriceCell(rawPrice), rawPrice });
+      const read = priceWithUnit(rawPrice);
+      rows.push({ line: j + 1, ref, name, unit: at(row, "unit") ?? read.unit, price: read.price, rawPrice });
       if (rows.length > MAX_PRICE_LIST_ROWS)
         throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);
     }
     if (!rows.length) throw new PriceListError("Aucune ligne de prix sous l'en-tête.");
+    if (found.vat) {
+      const rates = fileVatColumn(rows.map((r) => at(table[r.line - 1]!, "vat")));
+      rows.forEach((r, k) => (r.vat = rates[k]!));
+    }
     const label = (k: Col) => (found[k] ? (cells[found[k]!.idx] ?? "").trim() : null);
     return {
       rows,

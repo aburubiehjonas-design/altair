@@ -23,7 +23,8 @@ import {
   WALLET_MAX_DEVICES,
 } from "@/lib/services/marketing/loyalty-cards";
 import { createCustomer, setConsent } from "@/lib/services/reservations/customers";
-import { createDefaultServices, createReservation } from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation } from "@/lib/services/reservations/reservations";
 import { whatsappContacts } from "@/lib/services/marketing/whatsapp";
 import { appleWalletConfig } from "@/lib/wallet/config";
 import { pushPassUpdates, tokenIsDead } from "@/lib/wallet/apns";

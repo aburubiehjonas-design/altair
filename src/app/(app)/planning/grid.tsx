@@ -39,7 +39,7 @@ import {
   parseTypedHours,
   shiftVu,
 } from "@/lib/team/planning";
-import type { ShiftState } from "@/lib/services/team/planning";
+import type { ShiftState } from "@/lib/services/team/planning-retablir";
 import { createGridStore, type GridLive, type GridStore as Store } from "@/lib/team/grid-store";
 import { type PackedShiftState, unpackShiftStates } from "@/lib/team/shift-state-pack";
 import {

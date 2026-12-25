@@ -32,11 +32,12 @@ describe("CSS du site public séparée de celle de l'application", () => {
         missing.push(d);
     }
     expect(missing).toEqual([]);
-    // Page introuvable : rendue dans la seule mise en page racine, sa feuille est annoncée par chaque page (site et
-    // application). Elle a donc sa propre petite feuille écrite à la main, jamais une feuille Tailwind complète.
+    // Page introuvable : rendue dans la seule mise en page racine. Une feuille importée là part avec chaque écran (site et
+    // application) : la sienne, écrite à la main, est un lien demandé par cette seule page.
     const nf = readFileSync(join(APP, "not-found.tsx"), "utf8");
-    expect([...nf.matchAll(/import\s+["']([^"']+\.css)["']/g)].map((m) => m[1])).toEqual(["./not-found.css"]);
-    const css = readFileSync(join(APP, "not-found.css"), "utf8");
+    expect(nf).not.toMatch(/import\s+["'][^"']+\.css["']/);
+    expect(nf).toMatch(/<link rel="stylesheet" href="\/brand\/page-introuvable\.css\?v=\d+" precedence="default" \/>/);
+    const css = readFileSync("public/brand/page-introuvable.css", "utf8");
     expect(css).not.toMatch(/@import|@source|@tailwind/);
     expect(css.length).toBeLessThan(4000);
     // Seule feuille de cette page : sans police écrite ici, le navigateur prenait la sienne, à empattements (tour 15).

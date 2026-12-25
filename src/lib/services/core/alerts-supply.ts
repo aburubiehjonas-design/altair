@@ -1,7 +1,8 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { D, Money, fmtThreshold, formatEUR, formatUnitPrice, totalRiseImpact, type Figure } from "@/lib/finance";
 import { listCreditRequests } from "@/lib/services/finance/credit-requests";
-import { lateOrders, receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders";
+import { lateOrders } from "@/lib/services/purchasing/orders-lecture";
+import { receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders-controle";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { expiryAlerts, expiryKindLabel } from "@/lib/services/haccp/stock-expiry";
 import { supplierGaps } from "@/lib/services/purchasing/supplier-control";

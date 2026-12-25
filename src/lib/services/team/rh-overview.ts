@@ -8,7 +8,7 @@ import { and, desc, eq, gte, inArray, isNotNull, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { getWeek } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
 import { monthAlreadySent } from "@/lib/services/finance/month-close";
 import { payrollToConfirm } from "@/lib/services/team/payroll";
 import { mondaysOfMonth } from "@/lib/team/payroll";

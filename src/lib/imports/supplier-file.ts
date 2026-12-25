@@ -6,6 +6,7 @@
  * - un simple tableau (Excel ou CSV) dont les colonnes sont reconnues par leur titre (nom, e-mail, téléphone, SIRET, adresse…).
  * Rien n'est écrit ici : la lecture produit un aperçu, l'écriture est dans `src/lib/services/purchasing/supplier-import.ts`.
  */
+import { fileVatColumn } from "@/lib/purchasing/import-vat";
 import { cleNom } from "@/lib/format/sans-accent";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { D } from "@/lib/finance";
@@ -64,11 +65,21 @@ export interface ArticleCandidate {
   packPriceHt: string | null;
   /** Famille du produit donnée par le fichier (export « produits », v0.225), sinon devinée d'après le nom. */
   family?: string | null;
+  /** TVA écrite dans le fichier. */
+  vat?: string | null;
 }
 
+/** Taux de TVA de chaque ligne sous l'en-tête ; vide si le fichier n'a pas de colonne TVA. */
+const vatByRow = (table: string[][], header: number, col: number): Map<string[], string | null> => {
+  if (col < 0) return new Map();
+  const rows = table.slice(header + 1);
+  const rates = fileVatColumn(rows.map((r) => cell(r, col)));
+  return new Map(rows.map((r, i) => [r, rates[i]!]));
+};
 const estMail = (v: string) => estAdresseMail(v) && !/[,;]/.test(v);
 const cell = (r: string[] | undefined, i: number) => (i >= 0 ? (r?.[i] ?? "").trim() : "");
 const yes = (v: string) => /^(oui|yes|true|1|vrai)$/i.test(v.trim());
+const VAT_HEADERS = ["TVA", "Taux TVA", "Taux de TVA", "TVA %", "% TVA", "TVA (%)", "Taux de TVA (%)"] as const;
 const headerIndex = (header: string[]) => {
   const norm = header.map((h) => normalizeLabel(h));
   return (...names: string[]) => {
@@ -255,31 +266,61 @@ export function readPackaging(
   equivalence: string | null,
   _name: string,
 ): { unit: string; packLabel: string | null; packSize: string | null } {
-  const l = label.trim().replace(/\s+/g, " ").slice(0, 200);
-  const direct = unitFromText(l);
+  // « 5 kg (2 sachets) », « Colis 10 kg env. » : la précision ne change pas le contenu.
+  const l =
+    label
+      .slice(0, 200)
+      .replace(/œ/g, "oe")
+      .replace(/\s+/g, " ")
+      .replace(/ ?\([^()]*\)$/, "")
+      .replace(/ env(iron)?\.?$/i, "")
+      .trim() || label.trim().slice(0, 200);
+  // « 100 g » n'est pas « g » : pris pour l'unité seule, le prix des 100 g devenait le prix du gramme (C03-230).
+  const alone = l.replace(/^1 (?=\D+$)/, "");
+  const direct = /\d/.test(alone) ? null : unitFromText(alone);
   if (direct && !["colis", "carton", "lot"].includes(direct)) return { unit: direct, packLabel: null, packSize: null };
   // « Boite 4/4 », « Bac 1/2 » : un format, pas une contenance.
   if (/\d\s*\/\s*\d/.test(l)) return { unit: "pièce", packLabel: null, packSize: null };
+  /** « Colis de », « Sac x » : le mot seul. */
+  const word = (raw: string) =>
+    raw
+      .trim()
+      .replace(/(^|\s)(x|de|d')$/i, "")
+      .trim()
+      .slice(0, 40);
+  // « Pack de 24 canettes 33cl » se lit « 24 x 33cl » : 7,92 L, pas 0,33 (C03-230).
+  const packed = l.replace(
+    /(\d{1,4}) ?(?:canettes?|bouteilles?|btl?s?|boites?|boîtes?|pots?|briques?|sachets?|poches?|barquettes?|flacons?) (?:de |x ?)?(?=\d{1,5}(?:[.,]\d{1,4})? ?(?:kg|g|gr|l|cl|ml)$)/i,
+    "$1 x ",
+  );
   // « Carton 12x75cl », « Colis 6 x 1 L » : plusieurs contenants d'un même contenu, soit 9 L et 6 L (audit 24/12 : lu 0,75 et 1).
-  const many = /^(.*?)\s*(\d{1,4})\s*[x×*]\s*(\d{1,5}(?:[.,]\d{1,4})?)\s*(kg|g|gr|l|cl|ml)$/i.exec(l);
+  const many = /^(.*?)\s*(\d{1,4})\s*[x×*]\s*(\d{1,5}(?:[.,]\d{1,4})?)\s*(kg|g|gr|l|cl|ml)$/i.exec(
+    /^1 x /.test(packed) ? l : packed,
+  );
   const each = many ? baseQuantity(`${many[3]} ${many[4]}`) : null;
   if (many && each && Number(many[2]) > 0)
     return {
       unit: each.unit,
-      packLabel: many[1]!.trim().slice(0, 40) || "Colis",
+      packLabel: word(many[1]!) || "Colis",
       packSize: each.qty.times(many[2]!).toDecimalPlaces(4).toFixed(4),
     };
   // Contenu écrit dans le libellé : « Sac x5kg », « Sac 5kg », « 1 kg », « Boite X 40 sacs », « Colis x6l ».
   const m = /^(.*?)\s*(?:x\s*)?(\d+(?:[.,]\d+)?)\s*([a-zA-Zéèè]+)?\s*$/i.exec(l);
   if (m) {
-    const word = (m[1] ?? "").replace(/\s*x$/i, "").trim();
+    const box = word(m[1] ?? "");
     let qty = new D(m[2]!.replace(",", "."));
     const raw = normalizeLabel(m[3] ?? "");
     let unit =
       unitFromText(raw) ??
-      (/^(sac|sacs|sachet|sachets|piece|pieces|unite|unites|portion|portions|tranche|tranches)$/.test(raw) || !raw
+      (/^(sac|sacs|sachet|sachets|piece|pieces|unite|unites|portion|portions|tranche|tranches|oeufs?|canettes?|bottes?|pots?|boites?|barquettes?|flacons?|rouleaux|dosettes?|capsules?)$/.test(
+        raw,
+      ) || !raw
         ? "pièce"
         : null);
+    if (raw === "dl") {
+      unit = "L";
+      qty = qty.div(10);
+    }
     if (raw === "ml") {
       unit = "L";
       qty = qty.div(1000);
@@ -294,13 +335,13 @@ export function readPackaging(
     }
     if (unit && qty.gt(0)) {
       if (unit === "colis" || unit === "carton") unit = "pièce";
-      const wordUnit = unitFromText(word);
+      const wordUnit = unitFromText(box);
       // « Bouteille 70cl » : on compte des bouteilles ; « 1 kg », « Piece x1 » : l'unité seule.
       if (wordUnit === "bouteille") return { unit: "bouteille", packLabel: null, packSize: null };
-      if (qty.eq(1) && (!word || wordUnit === unit || (wordUnit === "pièce" && unit === "pièce")))
+      if (qty.eq(1) && (!box || wordUnit === unit || (wordUnit === "pièce" && unit === "pièce")))
         return { unit, packLabel: null, packSize: null };
       if (qty.eq(1) && !wordUnit) return { unit, packLabel: null, packSize: null };
-      return { unit, packLabel: (word || "Colis").slice(0, 40), packSize: qty.toDecimalPlaces(4).toFixed(4) };
+      return { unit, packLabel: box || "Colis", packSize: qty.toDecimalPlaces(4).toFixed(4) };
     }
   }
   // Seule l'équivalence est connue : un nombre entier (> 1) de pièces par conditionnement.
@@ -329,6 +370,7 @@ export function articlesFromTable(table: string[][]): ArticleCandidate[] {
     cEq = h("Équivalence avec l'unité de stockage"),
     cStatus = h("Statut");
   if (cSup < 0 || cName < 0 || cPrice < 0) return [];
+  const vat = vatByRow(table, hi, h(...VAT_HEADERS));
   const out: ArticleCandidate[] = [];
   for (const r of table.slice(hi + 1)) {
     const name = cell(r, cName).slice(0, 120),
@@ -349,6 +391,7 @@ export function articlesFromTable(table: string[][]): ArticleCandidate[] {
       packLabel: p.packLabel,
       packSize: p.packSize,
       packPriceHt: p.packSize ? new D(price).toDecimalPlaces(6).toFixed(6) : null,
+      vat: vat.get(r) ?? null,
     });
   }
   return out;
@@ -402,7 +445,7 @@ export interface UnitPack {
  * → unité de stock, colis de commande (en unités de stock). Null si le conditionnement n'a pas cette forme.
  */
 export function readEquivalence(cond: string, ordered: string, perPack: string): UnitPack | null {
-  const m = /^\s*(\d+(?:[.,]\d+)?)?\s*(.*?)\s*=\s*(.+?)\s*$/.exec(cond.trim().slice(0, 200));
+  const m = /^(\d+(?:[.,]\d+)?)?([^=]*)=(.+)$/.exec(cond.slice(0, 200).replace(/\s+/g, " ").trim());
   if (!m) return null;
   const left = (m[2] ?? "").trim(),
     right = m[3]!.trim();
@@ -470,6 +513,7 @@ export function articlesFromReferences(table: string[][]): ArticleCandidate[] {
     cPer = h("Unités par conditionnement"),
     cCode = h("Code article");
   if (cPrice < 0 || cSup < 0 || cProduct < 0) return [];
+  const vat = vatByRow(table, hi, h(...VAT_HEADERS));
   const out: ArticleCandidate[] = [];
   for (const r of table.slice(hi + 1)) {
     const sup = cell(r, cSup),
@@ -493,6 +537,7 @@ export function articlesFromReferences(table: string[][]): ArticleCandidate[] {
       packLabel: p.packLabel,
       packSize: p.packSize,
       packPriceHt: p.packSize ? unitPrice.times(p.packSize).toDecimalPlaces(6).toFixed(6) : null,
+      vat: vat.get(r) ?? null,
     });
   }
   return out;
@@ -517,6 +562,7 @@ export function articlesFromProducts(table: string[][]): ArticleCandidate[] {
     cFam = h("Famille"),
     cCond = h("Conditionnement");
   if (cSup < 0) return [];
+  const vat = vatByRow(table, hi, h(...VAT_HEADERS));
   const out: ArticleCandidate[] = [];
   for (const r of table.slice(hi + 1)) {
     const name = cell(r, cName).slice(0, 120),
@@ -553,6 +599,7 @@ export function articlesFromProducts(table: string[][]): ArticleCandidate[] {
       packSize: p.packSize,
       packPriceHt: p.packSize ? new D(price).times(p.packSize).toDecimalPlaces(6).toFixed(6) : null,
       family,
+      vat: vat.get(r) ?? null,
     });
   }
   return out;

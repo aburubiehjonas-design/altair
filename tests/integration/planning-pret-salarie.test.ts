@@ -4,7 +4,8 @@ import { pool } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, getWeek } from "@/lib/services/team/planning";
+import { createShift } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let a1: string, a2: string, b1: string;
@@ -96,7 +97,7 @@ describe("registre du personnel par établissement (mutation)", () => {
     const { db, schema } = await import("@/lib/db/pool");
     const { eq } = await import("drizzle-orm");
     const { writeAudit } = await import("@/lib/services/core/audit");
-    const { personnelRegister } = await import("@/lib/services/team/team");
+    const { personnelRegister } = await import("@/lib/services/team/team-lecture");
     const e = await createEmployee(A.ctx, {
       establishmentId: a1,
       team: "Salle",

@@ -6,7 +6,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import { getPayrollTracking, PayrollTrackingError } from "@/lib/services/team/payroll-tracking";
 import { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
-import { listEmployees } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { Alert, Card, CardTitle, Input, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { salesArrivals } from "@/lib/services/finance/forecast";

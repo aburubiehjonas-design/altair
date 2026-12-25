@@ -7,7 +7,7 @@ import { hashToken } from "@/lib/services/core/auth";
 import { todayParis } from "@/lib/web/scope";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createCustomer } from "@/lib/services/reservations/customers";
-import { createDefaultServices } from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { publicBook, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { publicCancelReservation, publicReservationView } from "@/lib/services/reservations/reservation-self-service";
 import { saveProgram } from "@/lib/services/marketing/loyalty";

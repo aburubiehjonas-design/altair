@@ -135,6 +135,51 @@ describe("durées de conservation", () => {
     ).toBeNull();
   });
 
+  it("bulletins de paie gardés 50 ans avec le nom, le reste du dossier part ; puis tout part (C13-147)", async () => {
+    const org = A.ctx.organizationId;
+    const id = await employee(org, est, 40, 6 * 365);
+    const autre = await employee(org, est, 41, 6 * 365);
+    const file = (e: string, category: string, days: number) =>
+      q(
+        `INSERT INTO employee_files (organization_id, employee_id, category, title, file_name, mime, size, data, uploaded_by, created_at)
+        VALUES ($1, $2, $3, 'Document', 'd.pdf', 'application/pdf', 4, '\\x25504446', $4, $5)`,
+        [org, e, category, A.userId, ago(days)],
+      );
+    await file(id, "bulletin", 7 * 365);
+    await file(id, "identite", 7 * 365);
+    await file(autre, "identite", 7 * 365);
+    const run = async (at: Date) => {
+      const premier = await runRetentionRule(org, "salarie_identite", at);
+      const second = await runRetentionRule(org, "salarie_identite", new Date(at.getTime() + 31 * 86_400_000));
+      return premier.applied + second.applied;
+    };
+    const fiche = async (e: string) =>
+      (
+        await q<Record<string, unknown>>(
+          `SELECT first_name, last_name, birth_date IS NOT NULL AS ne, email, phone,
+            (SELECT array_agg(category) FROM employee_files f WHERE f.employee_id = e.id) AS files FROM employees e WHERE id = $1`,
+          [e],
+        )
+      )[0];
+    expect(await run(NOW)).toBe(2);
+    const garde = { first_name: "Inès", last_name: "Exemple", ne: true, email: null, phone: null, files: ["bulletin"] };
+    expect(await fiche(id)).toEqual(garde);
+    expect(await fiche(autre)).toMatchObject({ first_name: "Ancien", ne: false, files: null });
+    // Déjà traitée : elle ne revient ni dans les préavis ni dans les effacements avant la fin des 50 ans.
+    await run(new Date("2060-06-15T03:00:00Z"));
+    expect(await run(new Date("2061-06-15T03:00:00Z"))).toBe(0);
+    expect(await fiche(id)).toEqual(garde);
+    expect(await run(new Date("2074-06-15T03:00:00Z"))).toBe(1);
+    expect(await fiche(id)).toEqual({
+      first_name: "Ancien",
+      last_name: "salarié n° 40",
+      ne: false,
+      email: null,
+      phone: null,
+      files: null,
+    });
+  });
+
   it("fiche gardée avec un motif : jamais effacée tant qu'elle est gardée ; libérée, elle repart", async () => {
     const [c] = await q<{ id: string }>(
       `INSERT INTO customers (organization_id, first_name, last_name, phone, allergies, created_at, updated_at)
