@@ -323,18 +323,21 @@ export async function removeRule(ctx: AccessContext, id: string, dbx: DB = defau
 /** Règles courantes proposées au démarrage (sans écraser celles qui existent). */
 export async function createDefaultRules(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.manage");
-  const rows = await dbx
-    .insert(schema.bankRules)
-    .values(DEFAULT_RULES.map((r) => ({ ...r, organizationId: ctx.organizationId, createdBy: ctx.userId })))
-    .onConflictDoNothing()
-    .returning({ id: schema.bankRules.id });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "bank_rule.defaults",
-    entityType: "bank_rule",
-    entityId: null,
-    after: { count: rows.length },
+  const rows = await dbx.transaction(async (tx) => {
+    const rows = await tx
+      .insert(schema.bankRules)
+      .values(DEFAULT_RULES.map((r) => ({ ...r, organizationId: ctx.organizationId, createdBy: ctx.userId })))
+      .onConflictDoNothing()
+      .returning({ id: schema.bankRules.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "bank_rule.defaults",
+      entityType: "bank_rule",
+      entityId: null,
+      after: { count: rows.length },
+    });
+    return rows;
   });
   return rows.length;
 }

@@ -86,6 +86,7 @@ export default async function ReportIssuePage({
             }))}
             severities={ISSUE_SEVERITIES}
             selected={typeof sp.eq === "string" ? sp.eq : undefined}
+            subject={typeof sp.quoi === "string" ? sp.quoi.slice(0, 160) : undefined}
           />
         </Card>
       )}

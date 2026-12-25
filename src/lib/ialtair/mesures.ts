@@ -89,7 +89,7 @@ const PAR_COUVERT = ici(
 
 /** Ce qui se vend ou se paie autrement qu'à un fournisseur : une autre réponse existe, ou aucune. */
 const PAS_UN_ACHAT = ici(
-  "ventes?|ca(?! (?:change|fait|donne|coute|represente))|chiffre|carte|menus?|tarifs?|couverts?|clients?|frequentation|ticket|panier|masse|charges?|tva|impots?|objectif|heures?|marge|mes prix|nos prix|les prix|prix de (?:vente|la carte)",
+  "ventes?|ca(?! (?:change|fait|donne|coute|represente))|chiffre|carte|menus?|tarifs?|couverts?|clients?|frequentation|ticket|panier|masse|tva|impots?|objectif|heures?|marge|mes prix|nos prix|les prix|prix de (?:vente|la carte)",
 );
 const SI_ACHAT = ici(
   "si (?:le |la |les |l |mon |ma |mes )?(?:prix |cout |tarif )?(?:du |de la |de l |des |de |d )?([a-z]{3,}(?: (?:de |du |d )?[a-z]{3,})??) (?:\\w+ )?(augment\\w*|mont\\w*|baiss\\w*|diminu\\w*|grimp\\w*|pren\\w*) (?:encore )?(?:de )?(\\d{1,3}(?:,\\d+)?) ?(?:%|pour ?cents?)",
@@ -176,6 +176,8 @@ export function mesureDemande(texte: string): Mesure | null {
 /** « Si le SMIC augmente » : `smic` ne touche qu'une partie des salaires. */
 export const desSalaires = (quoi: string) =>
   /^smic/.test(quoi) ? "smic" : /^(?:salaires?|paies?|personnel|cotisations?)$/.test(quoi) ? "tous" : null;
+/** « Si je baisse mes charges de 10 % » : toutes, et non une seule. */
+export const toutesLesCharges = (quoi: string) => /^(?:charges?|depenses?|frais|couts?)$/.test(quoi);
 export const tousLesAchats = (quoi: string) => TOUS_LES_ACHATS.test(quoi);
 
 const fr = (n: string) => n.replace(".", ",");

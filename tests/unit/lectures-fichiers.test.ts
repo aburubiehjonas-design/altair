@@ -42,7 +42,7 @@ const FICHIERS = new Set(
 const RACINE = join(process.cwd(), "src/lib/services");
 const sources = (readdirSync(RACINE, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts"));
 
-/** Tables à fichiers lues en entier : `.select().from(T)` ou `.select({ x: T })`. */
+/** Tables à fichiers lues en entier : `.select().from(T)`, sa jointure, `.select({ x: T })`, ou `.returning()` après une écriture. */
 function lectures(source: string): Set<string> {
   // Un même nom court (S, V…) sert à plusieurs tables dans un fichier : la dernière définition avant la lecture compte.
   const alias = [...source.matchAll(/(\w+)\s*=\s*schema\.(\w+)\b/g)].map((m) => ({
@@ -57,7 +57,14 @@ function lectures(source: string): Set<string> {
       n === "schema" ? (c ? undefined : b) : b ? undefined : alias.findLast((d) => d.nom === n && d.a < a)?.table;
     if (t && FICHIERS.has(t)) out.add(t);
   };
-  for (const m of source.matchAll(/\.select\(\)\s*\.from\(([\w.]+)\)/g)) vue(m[1]!, m.index);
+  for (const m of source.matchAll(/\.select(?:Distinct)?\(\)\s*\.from\(([\w.]+)\)(?=([^;]*))/g)) {
+    vue(m[1]!, m.index);
+    for (const [, t] of m[2]!.matchAll(/^\s*\.(?:inner|left)Join\(([\w.]+),/gm)) vue(t!, m.index);
+  }
+  for (const m of source.matchAll(
+    /\.(?:insert|update|delete)\(([\w.]+)\)((?:(?!;|\.(?:insert|update|delete)\()[^])*?)\.returning\(\)/g,
+  ))
+    vue(m[1]!, m.index);
   for (const m of source.matchAll(/\.select\(\{([^;]*?)\}\)\s*\.from\(/g))
     for (const [, t] of m[1]!.matchAll(/\b\w+: ([\w.]+)\s*(?=,|$)/g)) vue(t!, m.index);
   return out;
