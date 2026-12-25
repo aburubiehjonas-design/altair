@@ -4,7 +4,7 @@ import { CloudOff } from "lucide-react";
 import { recordLossAction } from "@/app/(app)/stocks/product-actions";
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { auteurDe, compteOuvert, compteToujoursOuvert } from "@/lib/web/compte-ouvert";
-import { avecDelai, estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { enFond, estCoupureReseau } from "@/lib/web/coupure-reseau";
 import { LOSS_QUEUE_KEY, changeLoss, isDoubtful, lossForm, parseLosses } from "@/lib/purchasing/loss-queue";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -41,7 +41,7 @@ export function KeptLosses() {
         const triedAt = x.triedAt ?? Date.now();
         update(x.key, { triedAt });
         try {
-          const r = await avecDelai(recordLossAction({ status: "idle", message: null }, lossForm(x)), WAIT_MS);
+          const r = await enFond(() => recordLossAction({ status: "idle", message: null }, lossForm(x)), WAIT_MS);
           if (r.status === "error") update(x.key, { refused: r.message ?? "saisie refusée", triedAt: undefined });
           else {
             update(x.key, null);
