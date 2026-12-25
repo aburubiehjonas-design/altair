@@ -89,10 +89,6 @@ describe("équipements remis", () => {
     const line = { topic: "chaussures", employeeId: lou, performedOn: ago(1), size: "41", quantity: 1 };
     const g = await addRegisterEntry(A.ctx, { ...line, establishmentId: est, kind: "epi" }, T);
     await expect(correctRegisterEntry(A.ctx, g.id, line, T)).rejects.toThrow(/Rien n'a changé/);
-    // Un nom écrit sous un équipement de la liste serait perdu.
-    await expect(correctRegisterEntry(A.ctx, g.id, { ...line, title: "Casque" }, T)).rejects.toThrow(
-      /Autre équipement/,
-    );
     await db.update(schema.employees).set({ establishmentId: other }).where(eq(schema.employees.id, lou));
     const fixed = await correctRegisterEntry(A.ctx, g.id, { ...line, size: "42" }, T);
     const again = await correctRegisterEntry(A.ctx, fixed.id, { ...line, size: "42", quantity: 2 }, T);

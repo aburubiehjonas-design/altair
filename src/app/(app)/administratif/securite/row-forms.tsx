@@ -357,6 +357,8 @@ export function AccidentCorrect({ a, today }: { a: Accident; today: string }) {
 function GearFields({ g, today }: { g?: WorkGear; today: string }) {
   const employees = useContext(People);
   const k = g?.id ?? "gear";
+  // Un nom écrit par le restaurant est gardé, même sous un équipement de la liste.
+  const own = g && !TOPICS.epi.some((t) => t.code !== "autre" && t.label === g.title) ? g.title : "";
   // Salarié parti depuis : il reste choisi, comme pour un accident.
   const people =
     g?.employeeId && !employees.some((e) => e.id === g.employeeId)
@@ -384,14 +386,8 @@ function GearFields({ g, today }: { g?: WorkGear; today: string }) {
           ))}
         </Select>
       </Field>
-      <Field id={`${k}-n`} label="Nom, si autre équipement">
-        <Input
-          id={`${k}-n`}
-          name="title"
-          maxLength={160}
-          defaultValue={g?.topic === "autre" ? g.title : ""}
-          placeholder="Casque antibruit"
-        />
+      <Field id={`${k}-n`} label="Nom, si autre équipement ou modèle précis">
+        <Input id={`${k}-n`} name="title" maxLength={160} defaultValue={own} placeholder="Casque antibruit" />
       </Field>
       <Field id={`${k}-d`} label="Remis le" required>
         <Input

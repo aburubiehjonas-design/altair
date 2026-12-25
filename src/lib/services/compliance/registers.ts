@@ -124,9 +124,9 @@ export async function addRegisterEntry(
   // Un nom écrit sous un autre type était perdu : le monte-charge devenait un contrôle des extincteurs (C06-074).
   if (d.kind === "controle" && d.topic === "autre" && !d.title)
     throw new RegisterError("Écrivez le nom de ce contrôle : ascenseur, monte-charge…");
-  if ((d.kind === "controle" || d.kind === "epi") && d.topic !== "autre" && d.title && d.title !== topic.label)
+  if (d.kind === "controle" && d.topic !== "autre" && d.title && d.title !== topic.label)
     throw new RegisterError(
-      `Vous avez écrit « ${d.title} » mais choisi « ${topic.label} ». Choisissez « ${d.kind === "epi" ? "Autre équipement" : "Autre contrôle"} », ou videz le nom.`,
+      `Vous avez écrit « ${d.title} » mais choisi « ${topic.label} ». Choisissez « Autre contrôle », ou videz le nom.`,
     );
   if (d.employeeId) {
     const [e] = await dbx
