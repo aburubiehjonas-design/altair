@@ -12,7 +12,9 @@ import { ABSENT_ALL_DAY_KINDS } from "@/lib/team/planning";
 
 const S = schema.shifts,
   A = schema.planningAbsences,
-  C = schema.clockEvents;
+  C = schema.clockEvents,
+  E = schema.employees,
+  K = schema.employeeContracts;
 /** Motifs d'absence, constantes du code : écrits dans la requête, et non passés en paramètres. */
 const absentKinds = sql.raw(sqlInList([...ABSENT_ALL_DAY_KINDS]));
 
@@ -35,12 +37,16 @@ const clockHalf = sql`case when (ck.at at time zone 'Europe/Paris')::time >= '05
  * service commencé avant 14 h et fini à 16 h au plus (le midi) ; « après-midi », un service commencé à 14 h ou plus tard. Un
  * service à cheval (10 h - 19 h) reste compté : `halfAbsent` le signale. Un salarié venu quand même (pointage non annulé)
  * ou un service validé par le responsable compte comme avant.
+ *
+ * Même règle après un départ (C02-179) : un service resté au planning après la fin du dernier contrat d'un salarié sorti des
+ * effectifs n'est pas attendu. Ses heures prévues partaient sinon dans la préparation de la paie. Tant que la sortie n'est pas
+ * faite (CDD terminé dont la suite n'est pas encore saisie), le service reste compté.
  */
 export const expectedShift = (): SQL => EXPECTED;
 const EXPECTED = fixed(
   // Le pointage n'est cherché que les jours d'absence : la base ne relit pas tous les pointages (mesuré sur 33 000 services).
   sql`(${S.validatedAt} is not null
-    or not exists (select 1 from ${A} pa where pa.employee_id = ${S.employeeId} and pa.date = ${S.date}
+    or (not exists (select 1 from ${A} pa where pa.employee_id = ${S.employeeId} and pa.date = ${S.date}
       and pa.kind in (${absentKinds})
       and (pa.part = 'journee'
         or (pa.part = 'matin' and ${S.startTime} < '14:00' and ${S.endTime} <= '16:00' and ${S.endTime} > ${S.startTime})
@@ -49,7 +55,11 @@ const EXPECTED = fixed(
           and pb.part <> pa.part and pb.kind in (${absentKinds})))
       and not exists (select 1 from ${C} ck where ck.employee_id = pa.employee_id and ck.day = pa.date
         and ck.status <> 'annule'
-        and (pa.part = 'journee' or (ck.kind = 'in' and ${clockHalf} = pa.part)))))`,
+        and (pa.part = 'journee' or (ck.kind = 'in' and ${clockHalf} = pa.part))))
+    and not exists (select 1 from ${E} gone where gone.id = ${S.employeeId} and gone.archived_at is not null
+      and (select max(coalesce(k.end_date, '9999-12-31')) from ${K} k where k.employee_id = gone.id) < ${S.date}
+      and not exists (select 1 from ${C} ck where ck.employee_id = gone.id and ck.day = ${S.date}
+        and ck.status <> 'annule'))))`,
 );
 
 /**

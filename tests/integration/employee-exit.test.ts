@@ -7,6 +7,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { setEmployeeArchived, shiftsLeftAfterExit } from "@/lib/services/team/team-depart";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { punch } from "@/lib/services/team/clock";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { createUser } from "@/lib/services/core/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
@@ -158,6 +159,51 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     await addContract(A.ctx, e.id, { ...cdi, startDate: "2099-07-01" });
     const again = await endContract(A.ctx, e.contractId, { endDate: "2099-06-30", endReason: "demission" });
     expect(again.shiftsLeft).toBeNull();
+  });
+
+  it("heures prévues après le départ : hors de la préparation de la paie, sauf service pointé ou validé (C02-179)", async () => {
+    const e = await employee();
+    const shift = (date: string, validatedAt: Date | null = null) =>
+      db.insert(schema.shifts).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        employeeId: e.id,
+        team: "Cuisine",
+        date,
+        startTime: "10:00",
+        endTime: "15:00",
+        breakMinutes: 0,
+        createdBy: A.ctx.userId,
+        validatedAt,
+      });
+    const counted = async () =>
+      (
+        await db
+          .select({ date: schema.shifts.date })
+          .from(schema.shifts)
+          .where(and(eq(schema.shifts.employeeId, e.id), expectedShift()))
+          .orderBy(schema.shifts.date)
+      ).map((x) => x.date);
+    await shift("2026-10-09");
+    await shift("2026-10-12");
+    await shift("2026-10-13");
+    await shift("2026-10-14", new Date());
+    await db.insert(schema.clockEvents).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: e.id,
+      kind: "in",
+      at: new Date("2026-10-13T08:00:00Z"),
+      day: "2026-10-13",
+      source: "borne",
+      createdBy: A.ctx.userId,
+    });
+    expect(await counted()).toHaveLength(4);
+    await endContract(A.ctx, e.contractId, { endDate: "2026-10-10", endReason: "demission" });
+    expect(await counted()).toEqual(["2026-10-09", "2026-10-13", "2026-10-14"]);
+    // Réembauché ce jour-là : le service est de nouveau attendu.
+    await addContract(A.ctx, e.id, { ...cdi, startDate: "2026-10-12" });
+    expect(await counted()).toHaveLength(4);
   });
 
   it("fiche d'un salarié sorti : les shifts posés après son départ restent signalés (C02-175)", async () => {
