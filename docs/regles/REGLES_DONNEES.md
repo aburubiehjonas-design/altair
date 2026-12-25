@@ -256,10 +256,13 @@ PostgreSQL refuse une requête de plus de 65 535 valeurs. Une écriture dont le 
 fichier se fait par paquets de 500, dans la même transaction. Une liste venue d'un formulaire ou d'un import plafonné (2 000
 lignes) n'en a pas besoin.
 
-## 24. Le journal est réservé jusqu'à la fin de la transaction (C12-097, C12-101)
+## 24. Le journal s'écrit à la fin de la transaction (C12-097, C12-101, C12-105)
 
-- `writeAudit` réserve le journal de l'entreprise jusqu'à la fin de la transaction. Avant la première ligne de journal : calculer, puis
-  tenir toutes les lignes dont on aura besoin. Attendre une ligne après avoir écrit au journal bloque deux gestes l'un contre l'autre.
+- La base réserve le journal de l'entreprise dès la première ligne, jusqu'à la fin de la transaction. `writeAudit` garde donc ses
+  lignes et les écrit toutes ensemble juste avant la validation (`src/lib/db/journal-differe.ts`, C12-105) : tout est enregistré,
+  ou rien. Conséquence : dans la même transaction, une ligne qu'on vient de noter ne se relit pas dans `audit_log`.
+- Ne jamais écrire dans `audit_log` autrement que par `writeAudit`. Tenir les lignes dont on aura besoin avant de les modifier reste
+  la règle : deux gestes se croisent aussi sur les fiches elles-mêmes.
 - Des lignes de commande se comptent dans l'unité du produit : le tenir d'abord (`holdItemsUnchecked`), lire l'unité ensuite.
 - Une fusion champ par champ (`champsInchanges`) relit la fiche une fois tenue, jamais avant (C12-100).
 - Une écriture et le compte rendu qui l'annonce vont dans la même transaction. Un travail abandonné après plusieurs essais prévient
