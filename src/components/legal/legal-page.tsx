@@ -94,7 +94,7 @@ export async function LegalPage({
           </ul>
         </details>
       )}
-      <div className="space-y-7 text-base leading-relaxed text-fg [&_h2]:mb-2 [&_h2]:text-lg [&_section]:scroll-mt-6 [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:mb-1 [&_h3]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:text-fg [&_:is(p,ul)+:is(p,ul)]:mt-3">
+      <div className="space-y-7 text-base leading-relaxed text-fg [&_h2]:mb-2 [&_h2]:text-lg [&_section]:scroll-mt-6 [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:text-fg [&_:is(p,ul)+:is(p,ul)]:mt-3">
         {body}
       </div>
       <p className="mt-10 flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-4 text-xs text-muted">
