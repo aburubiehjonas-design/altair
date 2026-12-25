@@ -4,13 +4,18 @@
 
 **25/12/2026 (v0.2135)** : Aide, tour 40 : le sujet de la question compte plus que le verbe, mot inconnu dit franchement, « œuf » et « bœuf » bien lus.
 
-**25/12/2026 (v0.2115)** : Aide, questions dictées mieux comprises (383 questions neuves), guide « changer les infos d'un salarié », et six pages signalent ce qui attend dans un autre restaurant.
-
 **25/12/2026 (v0.2047)** : Google (audit 360°, chantier 21, tours 32 et 33) : page de réservation coupée signalée, carte Google Wallet d'un client effacé désactivée, robots non comptés comme des clics.
 **25/12/2026 (v0.2048.0)** : cybersécurité, tour 45 : motifs d'absence, preuves de signature et salaires notés en charge montrés selon les droits (C13-121 à C13-123).
 **25/12/2026 (v0.2057)** : Aide, audit 360°, tour 38 : 255 guides suivis bouton après bouton au téléphone et sur ordinateur, 14 corrigés, acompte en attente dans un autre restaurant signalé.
+**25/12/2026 (v0.2073)** : Aide, questions dictées mieux comprises (383 questions neuves), guide « changer les infos d'un salarié », et six pages signalent ce qui attend dans un autre restaurant.
+
 **25/12/2026 (v0.2045)** : Achats (audit 360°, tours 31 et 32) : bons de livraison de plusieurs pages jusque dans la demande d'avoir, facture trop chère toujours signalée, demandes de prix justes après un passage au litre.
 
+**25/12/2026 (v0.2062, numéro provisoire)** : audit 360°, chantier 06, tour 41 : attestations de vigilance suivies entre établissements (C06-147, C06-148).
+**25/12/2026 (v0.2064)** : Mon compte, audit 360°, contre-audit : gestes simultanés sur un même compte (C18-023 à C18-025).
+**25/12/2026 (v0.2065)** : Cybersécurité, audit 360°, tour 46 : les coordonnées des clients n'entrent plus dans le journal d'audit (C13-124).
+
+**25/12/2026 (v0.2066)** : HACCP, audit 360°, tour 28 : sonde réactivée, frigo au suivi coupé, lots « Batch » et « Lot du » (C01-224 à C01-226).
 **25/12/2026 (v0.1544)** : Cybersécurité, audit 360°, tour 41 : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
 
 **25/12/2026 (v0.1556)** : Achats (audit 360°, tour 30) : mercuriales reçues par e-mail toutes lues, échecs signalés, fournisseur à choisir sur place.

@@ -12,6 +12,7 @@ import {
   setDocumentDates,
 } from "@/lib/services/administratif/administratif-documents";
 import { readDeposit } from "@/lib/services/administratif/administratif-lecture";
+import { setPreference } from "@/lib/services/core/notification-center";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
 import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { renderPdf } from "@/lib/documents/pdf";
@@ -109,6 +110,28 @@ describe("rappels d'échéance", () => {
     expect((await runDocumentReminders(NOW)).reminders).toBe(0);
     await set({ suspendedAt: null });
     expect((await runDocumentReminders(NOW)).reminders).toBe(1);
+  });
+
+  it("sujet coupé par tous : rien n'est noté, un seul essai par jour, le rappel part une fois rallumé (C16-127, C16-128)", async () => {
+    await depositPiece(B.ctx, { establishmentId: estB, piece: "kbis", expiresOn: "2026-12-30" }, pdf("muet"));
+    const set = async (enabled: boolean) => {
+      for (const channel of ["in_app", "email", "push"] as const)
+        await setPreference(B.ctx, { category: "papiers", channel, enabled });
+    };
+    await set(false);
+    const lines = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notificationDeliveries)
+          .where(eq(schema.notificationDeliveries.organizationId, B.ctx.organizationId))
+      ).length;
+    expect((await runDocumentReminders(NOW)).reminders).toBe(0);
+    const once = await lines();
+    await runDocumentReminders(NOW);
+    expect(await lines()).toBe(once);
+    await set(true);
+    expect((await runDocumentReminders(new Date("2026-12-24T10:00:00Z"))).reminders).toBeGreaterThan(0);
   });
 });
 

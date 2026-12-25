@@ -19,6 +19,7 @@ import {
 import { COMPETITORS_MAX } from "@/lib/social/engagement";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Label, PageHeader, tableClass } from "@/components/ui/primitives";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { NotLinked, oneEstablishment } from "@/components/social/network-views";
 import { replyCommentAction, saveCompetitorsAction } from "@/app/(app)/reseaux-sociaux/engagement-actions";
 
@@ -313,6 +314,7 @@ export async function InstagramCompare({ s, sp }: { s: Session; sp: SP }) {
             submit="Enregistrer"
             className="grid gap-2"
           >
+            <OpenedSince />
             <Label htmlFor="competitors">Noms de comptes Instagram, séparés par des virgules</Label>
             <textarea
               id="competitors"

@@ -12,19 +12,14 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isConform, parseTemperature, formatRange, formatTemperature } from "@/lib/haccp/rules";
-import {
-  hashSensorToken,
-  keepSensorReading,
-  newSensorToken,
-  sensorMeasuredAt,
-  sensorSilent,
-} from "@/lib/haccp/automation";
+import { hashSensorToken, keepSensorReading, newSensorToken, sensorMeasuredAt } from "@/lib/haccp/automation";
 import { aMoment } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith, pushToHaccpTablets } from "@/lib/services/core/notification-center";
+import { silentSensorIds } from "@/lib/services/haccp/sensor-watch";
 import { DomainError } from "@/lib/errors";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -76,18 +71,23 @@ export async function listSensors(
       equipmentName: schema.equipment.name,
       tempMin: schema.equipment.tempMin,
       tempMax: schema.equipment.tempMax,
+      refused: sql<boolean>`(${schema.equipment.archivedAt} is not null or not ${schema.equipment.tempTracked})`,
     })
     .from(s)
     .innerJoin(schema.equipment, eq(schema.equipment.id, s.equipmentId))
     .where(and(eq(s.organizationId, ctx.organizationId), eq(s.establishmentId, establishmentId)))
     .orderBy(asc(s.archivedAt), asc(schema.equipment.position), asc(s.name));
+  const watched = rows.filter((r) => !r.sensor.archivedAt && !r.refused).map((r) => r.sensor);
+  const silent = await silentSensorIds(dbx, watched, now);
   return rows.map((r) => {
     const { tokenHash: _h, ...sensor } = r.sensor;
     return {
       sensor,
       equipmentName: r.equipmentName,
       range: formatRange(r.tempMin, r.tempMax),
-      silent: !sensor.archivedAt && sensorSilent(sensor.lastSeenAt, sensor.createdAt, now),
+      /** Frigo archivé ou suivi coupé : ses mesures sont refusées. */
+      refused: r.refused,
+      silent: silent.has(sensor.id),
       lastConform: sensor.lastTemperature === null ? null : isConform(sensor.lastTemperature, r.tempMin, r.tempMax),
     };
   });
