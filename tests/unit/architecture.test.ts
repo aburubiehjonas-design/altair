@@ -40,6 +40,8 @@ const NO_PERMISSION: Record<string, string> = {
     "appelé dans la transaction d'un service déjà gardé (suppression d'un client par ALTAIR) ou du planificateur (fin de conservation)",
   "connexions-coupees.ts":
     "passe du planificateur, sans personne connectée : un message aux responsables des connexions, un repère sur la connexion",
+  "preuves-pointage.ts":
+    "rangement technique des preuves de pointage, appelé par clock.ts (droit vérifié) et par le planificateur (C12-010)",
   "file-encryption.ts":
     "rechiffrement de nuit des pièces d'avant (planificateur, sans personne connectée), contenu inchangé",
   "audit.ts": "écrit le journal d'audit pour le service qui l'appelle, déjà gardé",

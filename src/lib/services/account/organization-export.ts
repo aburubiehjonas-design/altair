@@ -17,6 +17,7 @@
  *   « organization_export ») n'est écrit qu'une fois l'archive lue jusqu'au bout : c'est lui qui prouve que l'archive a été
  *   prise avant une suppression ou une fermeture (hasRecentExport), un téléchargement coupé n'autorise rien (C07-029).
  */
+import { lirePreuve, preuveDeTable } from "@/lib/services/team/preuves-pointage";
 import { FILE_SEAL_MAGIC, isSealedFile, openFileData } from "@/lib/team/file-crypt";
 import { asc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -73,6 +74,10 @@ export function extensionFromHeader(hex: string): string {
   if (h.startsWith("3c737667") || h.startsWith("3c3f786d")) return "svg";
   return "bin";
 }
+
+/** Fichier rangé dans le dossier (C12-010) : la base n'en garde que la sorte. */
+const extensionFromMime = (mime: string) =>
+  ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" })[mime] ?? "bin";
 
 /** Début d'une pièce chiffrée dans la base (file-crypt.ts), en hexadécimal : ses premiers octets ne disent pas son format. */
 const SEALED_HEADER = FILE_SEAL_MAGIC.subarray(0, 12).toString("hex");
@@ -169,7 +174,11 @@ async function tableEntries(
         const key = t.pk ? r[t.pk] : null;
         if (!key) return "fichier non exporté";
         const path = safeZipName(
-          ["Fichiers", folder, `${key.slice(0, 36)}-${c.name}.${exportedExtension(v, r.file_name)}`],
+          [
+            "Fichiers",
+            folder,
+            `${key.slice(0, 36)}-${c.name}.${v === "" && r.mime ? extensionFromMime(r.mime) : exportedExtension(v, r.file_name)}`,
+          ],
           used,
         );
         files.push({ path, col: c.name, key });
@@ -218,6 +227,13 @@ async function* entries(
       // Une pièce illisible (clé changée, contenu abîmé) est signalée à la fin, sans priver du reste de l'archive (C07-030).
       let plain: Buffer;
       try {
+        const preuve = row.b.length ? null : preuveDeTable(t.name);
+        if (preuve) {
+          const bytes = await lirePreuve(preuve, orgId, f.key, row.b);
+          if (!bytes) throw new Error("fichier absent du dossier");
+          yield { name: f.path, bytes: new Uint8Array(bytes) };
+          continue;
+        }
         plain = isSealedFile(row.b) ? openFileData(row.b) : row.b;
       } catch (e) {
         console.error("[export complet] pièce illisible", t.name, f.key, e);
