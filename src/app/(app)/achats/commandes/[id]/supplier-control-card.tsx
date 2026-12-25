@@ -5,7 +5,7 @@ import { FormPending } from "@/components/ui/form-pending";
 import { GAP_LABELS, formatEUR, formatQuantity, formatUnitPrice, type DocumentMatch } from "@/lib/finance";
 import { Badge, Button, CardTitle, tableClass } from "@/components/ui/primitives";
 import type { deliveryNoteControl, pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control";
-import { gapSummary } from "@/lib/services/purchasing/supplier-control";
+import { gapSummary, invoiceGapsAcknowledged, noteGapsAcknowledged } from "@/lib/services/purchasing/supplier-control";
 import { DeliveryNoteForm } from "../order-forms";
 import { acknowledgeSupplierGapsAction, removeDeliveryNoteScanAction } from "../actions";
 
@@ -147,7 +147,7 @@ export function SupplierControlCard({
   canScan,
   bl,
   pl,
-  ackAt,
+  order,
   connectLink = true,
 }: {
   /** Faux sur une tablette Achats : pas de lien hors du module (v0.213). */
@@ -155,11 +155,20 @@ export function SupplierControlCard({
   orderId: string;
   canManage: boolean;
   canScan: boolean;
-  ackAt: Date | null;
+  order: { supplierGapsAckAt: Date | null; supplierGapsAckInvoice: string | null };
   bl: Awaited<ReturnType<typeof deliveryNoteControl>>;
   pl: Awaited<ReturnType<typeof pennylaneInvoiceControl>> | null;
 }) {
-  const anyGap = bl.match?.status === "ecart" || pl?.match?.status === "ecart";
+  const noteGap = bl.match?.status === "ecart",
+    invoiceGap = pl?.match?.status === "ecart";
+  const anyGap = noteGap || invoiceGap;
+  // Un document arrivé après « vus et traités » rouvre l'écart.
+  const ackAt =
+    (!noteGap || noteGapsAcknowledged(order, bl.scan)) &&
+    (!invoiceGap || invoiceGapsAcknowledged(order, pl?.invoice ?? null))
+      ? order.supplierGapsAckAt
+      : null;
+  const pages = bl.scan ? [...(bl.scan.extracted?.pages ?? []), bl.scan.id] : [];
   return (
     <section className="space-y-6" data-supplier-control>
       <div className="space-y-3">
@@ -180,14 +189,19 @@ export function SupplierControlCard({
             {bl.scan.extracted?.number ? ` · BL n° ${bl.scan.extracted.number}` : ""}
             {bl.scan.extracted?.date ? ` du ${day(bl.scan.extracted.date)}` : ""}
             {bl.scan.extracted?.engine === "ia" ? " · lu par l'IA" : " · lu sur le serveur ALTAIR (gratuit)"} ·{" "}
-            <a
-              href={`/achats/commandes/${orderId}/bon-de-livraison?scan=${bl.scan.id}`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-accent underline"
-            >
-              voir le document
-            </a>
+            {pages.map((scan, i) => (
+              <span key={scan}>
+                {i > 0 && ", "}
+                <a
+                  href={`/achats/commandes/${orderId}/bon-de-livraison?scan=${scan}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-accent underline"
+                >
+                  {pages.length > 1 ? `voir la page ${i + 1}` : "voir le document"}
+                </a>
+              </span>
+            ))}
           </p>
         )}
         {bl.scan?.extracted?.learned?.length ? (
@@ -207,18 +221,23 @@ export function SupplierControlCard({
           </>
         )}
         {!bl.scan && <p className="text-sm text-muted">Aucun bon de livraison lu pour cette commande.</p>}
+        {canScan && bl.scan?.status === "lu" && <DeliveryNoteForm orderId={orderId} hasScan nextPage />}
         {canScan && <DeliveryNoteForm orderId={orderId} hasScan={!!bl.scan} />}
         {canScan && bl.scan && (
           <AskForm
             action={removeDeliveryNoteScanAction}
             data-remove-note
             confirmLabel="Retirer"
-            message="Retirer ce bon de livraison ? Sa photo et les quantités lues sont effacées de la commande."
+            message={
+              pages.length > 1
+                ? `Retirer la page ${pages.length} de ce bon ? Sa photo et ses lignes sont effacées, les pages précédentes restent.`
+                : "Retirer ce bon de livraison ? Sa photo et les quantités lues sont effacées de la commande."
+            }
           >
             <input type="hidden" name="id" value={orderId} />
             <input type="hidden" name="scan" value={bl.scan.id} />
             <Button type="submit" variant="ghost" size="sm" className="text-danger">
-              Retirer ce bon de livraison
+              {pages.length > 1 ? `Retirer la page ${pages.length}` : "Retirer ce bon de livraison"}
             </Button>
           </AskForm>
         )}

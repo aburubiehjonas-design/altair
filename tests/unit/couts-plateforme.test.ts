@@ -65,6 +65,11 @@ describe("coûts d'ALTAIR", () => {
     expect(monthlyRate(lines, "2026-12-24")!.toFixed()).toBe("20.00");
     expect(monthlyRate(lines, "2025-12-24")).toBeNull();
   });
+  it("total pile sur un demi-centime : arrondi au centime supérieur (CA14-01)", () => {
+    // 32,80 + 34,72 + 24,10 € par an, sur douze mois : 7,635 € par mois.
+    const lines = ["32.80", "34.72", "24.10"].map((a) => cost(a, "an", "2026-01-01"));
+    expect(monthTotal(lines, "2026-12")!.toFixed()).toBe("7.64");
+  });
   it("par restaurant ouvert, manquant sans restaurant", () => {
     expect(costPerRestaurant(Money.of("22.50"), 9)!.toFixed()).toBe("2.50");
     expect(costPerRestaurant(Money.of("22.50"), 0)).toBeNull();

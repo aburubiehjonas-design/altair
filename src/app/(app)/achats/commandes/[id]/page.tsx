@@ -114,7 +114,7 @@ export default async function OrderPage({
             canScan={canManage}
             bl={bl}
             pl={pl}
-            ackAt={o.supplierGapsAckAt}
+            order={o}
             connectLink={!s.tablet}
           />
         </Card>

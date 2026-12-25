@@ -12,7 +12,8 @@ import { tooManyAnnots } from "./stream-bytes";
 import { PdfEngineError, runEngine } from "./exec";
 import { ensureSize, jpegOrientation } from "./geometry";
 import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
-import { evenLight } from "./ocr-light";
+import { evenLight, strokesOnly } from "./ocr-light";
+import { straighten, tiltOfImage } from "./skew";
 import { embedPixels, pixelsOf, renderPage, writeWorkPng } from "./page-raster";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
 import { checkPdf, listFiles, type QcCheck } from "./qc";
@@ -316,11 +317,34 @@ async function sureWords(dir: string, path: string): Promise<number> {
   return words.filter((w) => w.conf >= 70 && /[\p{L}\d]{2}/u.test(w.text)).length;
 }
 
+export interface UprightImage {
+  path: string;
+  /** Quart de tour appliqué, sens horaire. */
+  turn: 0 | 90 | 180 | 270;
+  /** Inclinaison de la page de départ, sens horaire : l'image a d'abord été redressée d'autant, et agrandie pour ne rien couper. */
+  tilt: number;
+}
+
 /**
- * Page scannée de travers : image remise droite pour la lecture, avec le quart de tour appliqué (sens horaire). Photo prise
- * avec une ombre : éclairage aplani si elle se lit mieux ainsi.
+ * Page scannée de travers : image remise droite pour la lecture. Photo prise avec une ombre : éclairage aplani si elle se lit
+ * mieux ainsi. Page penchée : redressée si elle se lit mieux ainsi. `added` : cette lecture s'ajoute à celle de la page telle
+ * quelle, inutile alors de les comparer.
  */
-export async function uprightForOcr(dir: string, path: string): Promise<{ path: string; turn: 0 | 90 | 180 | 270 }> {
+export async function uprightForOcr(dir: string, path: string, added = false): Promise<UprightImage> {
+  const img = await loadImageSafe(await readFile(path)).catch(() => null);
+  const tilt = img ? tiltOfImage(img) : 0;
+  if (!img || !tilt) return { ...(await quarterTurned(dir, path)), tilt: 0 };
+  const flat = path.replace(/\.[a-z]+$/i, "-redresse.png");
+  await writeFile(flat, await straighten(img, tilt).encode("png"));
+  const level = await quarterTurned(dir, flat);
+  if (added) return { ...level, tilt };
+  const plain = await quarterTurned(dir, path);
+  // Penchée, une page donne des mots coupés en deux, qui comptent double : à peu près à égalité, la page droite est la bonne.
+  const better = (await sureWords(dir, level.path)) > 0.7 * (await sureWords(dir, plain.path));
+  return better ? { ...level, tilt } : { ...plain, tilt: 0 };
+}
+
+async function quarterTurned(dir: string, path: string): Promise<Omit<UprightImage, "tilt">> {
   const even = await evenLight(path);
   const osd = [even[0] ?? path, "stdout", "--psm", "0", "-l", "osd"];
   const r = await runEngine("tesseract", osd, { cwd: dir }).catch(() => null);
@@ -328,7 +352,8 @@ export async function uprightForOcr(dir: string, path: string): Promise<{ path: 
   const plain = await turned(path, turn);
   if (!even.length) return plain;
   let best = { ...plain, sure: await sureWords(dir, plain.path) };
-  for (const e of even) {
+  const strokes = await strokesOnly(path);
+  for (const e of strokes ? [...even, strokes] : even) {
     const clear = await turned(e, turn);
     const sure = clear.turn === plain.turn ? await sureWords(dir, clear.path) : 0;
     if (sure > best.sure) best = { ...clear, sure };

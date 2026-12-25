@@ -50,6 +50,9 @@ const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date 
 const PHONE_ROWS =
   "max-md:block max-md:[&_thead]:block max-md:[&_tbody]:block max-md:[&_tr]:flex max-md:[&_tr]:flex-wrap max-md:[&_tr]:items-start";
 
+/** Nom touchable au téléphone : 44 px de haut au moins, pris sur les marges de la ligne, sans allonger la liste. */
+const PHONE_TAP = "block max-md:relative max-md:-my-3 max-md:py-3";
+
 export default async function MercurialesPage({
   searchParams,
 }: {
@@ -405,28 +408,26 @@ export default async function MercurialesPage({
                             <span className="min-w-0">
                               <LienOuTexte
                                 href={canProduct ? `/stocks/produits/${r.offer.itemId}` : null}
-                                className="line-clamp-3 font-semibold break-words hover:text-accent"
+                                className={`${PHONE_TAP} font-semibold hover:text-accent`}
                                 title={r.itemName}
                                 data-product-link
                               >
-                                {r.itemName}
+                                <span className="line-clamp-3 break-words">{r.itemName}</span>
                               </LienOuTexte>
                               {r.family && <p className="text-xs text-muted">{r.family}</p>}
                               {/* Tour 13 (v0.865) : nom de produit sur 3 lignes au plus, fournisseur sur 2 (noms de 80 caractères). */}
                               <p className="line-clamp-2 text-xs text-muted md:hidden" data-mercuriale-phone-supplier>
                                 {r.supplierName}
-                                {count > 1 && (
-                                  <>
-                                    {" · "}
-                                    <Link
-                                      href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
-                                      className="font-medium text-accent"
-                                    >
-                                      {count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}
-                                    </Link>
-                                  </>
-                                )}
                               </p>
+                              {count > 1 && (
+                                <Link
+                                  href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
+                                  className="inline-flex min-h-11 items-center text-xs font-medium text-accent md:hidden"
+                                  data-phone-offers-link
+                                >
+                                  {count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}
+                                </Link>
+                              )}
                             </span>
                           </span>
                         </td>
@@ -488,11 +489,11 @@ export default async function MercurialesPage({
                                     ? `/stocks/produits/${r.offer.itemId}?offre=${r.offer.id}#offre-${r.offer.id}`
                                     : null
                                 }
-                                className="line-clamp-3 font-medium break-words hover:text-accent"
+                                className={`${PHONE_TAP} font-medium hover:text-accent`}
                                 title={r.offer.label ?? r.itemName}
                                 data-offer-link
                               >
-                                {r.offer.label ?? r.itemName}
+                                <span className="line-clamp-3 break-words">{r.offer.label ?? r.itemName}</span>
                               </LienOuTexte>
                               <p className="text-xs text-muted">
                                 {[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}

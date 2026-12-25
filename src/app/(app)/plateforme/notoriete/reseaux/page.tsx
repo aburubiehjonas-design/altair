@@ -55,8 +55,8 @@ export default async function NotorieteReseauxPage() {
           <CardTitle hint="Même nom partout, pour que tout le monde retienne ALTAIR. Textes prêts à coller dans chaque profil.">
             Profils à créer
           </CardTitle>
-          <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-border p-3">
-            <span className="text-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3">
+            <span className="min-w-0 flex-1 basis-40 text-sm">
               Nom du compte partout : <span className="font-semibold text-fg">{HANDLE}</span>
             </span>
             <CopyButton text={HANDLE} label="Copier le nom" />

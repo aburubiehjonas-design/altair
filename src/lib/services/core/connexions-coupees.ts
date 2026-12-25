@@ -7,6 +7,7 @@ import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { ADS_BACK, META_ADS_PROVIDER } from "@/lib/services/marketing/ads";
 import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane";
 import { MAIL_PROVIDER, PANNE_SIGNALEE } from "@/lib/services/core/mail";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 
 /**
@@ -55,6 +56,8 @@ export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<nu
   const coupee = and(
     connues,
     isNotNull(C.secretEnc),
+    // Société suspendue : rien ne part, la panne sera signalée à la réouverture au lieu d'être notée pour rien.
+    organisationOuverte(C.organizationId),
     // Jamais reliée : la personne qui l'a saisie a vu l'erreur à l'écran.
     isNotNull(C.lastSyncAt),
     or(

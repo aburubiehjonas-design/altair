@@ -5,11 +5,13 @@
  * rendue par Poppler et comparée, point par point, au document reçu. Un second signataire ou un horodatage ne touche aucune
  * page ; une somme retouchée se voit et se situe.
  */
+import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runEngine } from "./exec";
 import { passwordArgs, requiresPassword } from "./inspect";
-import { renderPages, type Raster } from "./page-raster";
+import { renderPages } from "./page-raster";
+import { pageRuns } from "./qc";
 import type { SignedChanges } from "./signature-verdict";
 import type { SignatureReport } from "./signatures";
 
@@ -17,12 +19,26 @@ const DPI = 60;
 /** Pages rendues en tout, versions comprises. Au-delà, le résultat dit que les pages n'ont pas été comparées. */
 const RENDERS_MAX = 400;
 
-const same = (a: Raster | undefined, b: Raster | undefined) =>
-  Boolean(a && b && a.width === b.width && a.height === b.height && Buffer.from(a.data).equals(b.data));
+/** Pages gardées en mémoire à la fois. */
+const BATCH = 20;
 
-/** Pages différentes entre deux versions rendues, ajoutées comprises. Règle pure. */
-export function changedPages(signed: Map<number, Raster>, now: Map<number, Raster>): number[] {
-  return [...now.keys()].filter((n) => !same(signed.get(n), now.get(n))).sort((a, b) => a - b);
+/**
+ * Empreinte de l'image de chaque page : deux versions se comparent sans garder leurs centaines d'images en mémoire (C13-118).
+ * Une page que Poppler n'a pas rendue manque.
+ */
+async function pagePrints(dir: string, path: string, pages: number[], extra: string[] = []) {
+  const out = new Map<number, string>();
+  for (let at = 0; at < pages.length; at += BATCH) {
+    const seen = await renderPages(dir, path, pageRuns(pages.slice(at, at + BATCH)), DPI, false, extra);
+    for (const [n, { width, height, data }] of seen)
+      out.set(n, `${width}x${height}:${createHash("sha256").update(data).digest("base64")}`);
+  }
+  return out;
+}
+
+/** Pages différentes entre deux versions, ajoutées comprises. Règle pure. */
+export function changedPages(signed: Map<number, string>, now: Map<number, string>): number[] {
+  return [...now].flatMap(([n, print]) => (signed.get(n) === print ? [] : [n])).sort((a, b) => a - b);
 }
 
 /** Copie lisible sans mot de passe, et son nombre de pages ; null si elle ne s'ouvre pas. */
@@ -56,26 +72,22 @@ export async function compareWithSigned(
   const now = await write("recu.pdf", bytes);
   if (!now) return;
   let left = RENDERS_MAX - now.pages;
-  const render = (path: string, pages: number, extra: string[] = []) =>
-    renderPages(dir, path, [[1, pages]], DPI, false, extra);
-  let last: Map<number, Raster> | null = null;
+  const all = (pages: number) => Array.from({ length: pages }, (_, i) => i + 1);
+  let last: Map<number, string> | null = null;
   for (const s of older) {
     const signed = await write(`signee-${s.index}.pdf`, bytes.subarray(0, bytes.length - s.bytesAfter));
     if (!signed || signed.pages > left) continue;
     left -= signed.pages;
-    last ??= await render(now.path, now.pages);
-    const before = await render(signed.path, signed.pages);
+    last ??= await pagePrints(dir, now.path, all(now.pages));
+    const before = await pagePrints(dir, signed.path, all(signed.pages));
     // Une page que Poppler n'a pas rendue ne permet aucune conclusion.
     if (last.size !== now.pages || before.size !== signed.pages) continue;
     const changed = changedPages(before, last);
-    const content: number[] = [];
-    for (const n of changed) {
-      // Sans les champs, notes et tampons : ce qui diffère encore est le contenu même de la page.
-      const bare = await Promise.all(
-        [signed, now].map((v) => (n > v.pages ? null : renderPages(dir, v.path, [[n, n]], DPI, false, NO_MARKS))),
-      );
-      if (!same(bare[0]?.get(n), bare[1]?.get(n))) content.push(n);
-    }
+    // Sans les champs, notes et tampons : ce qui diffère encore est le contenu même de la page. Une page ajoutée en est un.
+    const kept = changed.filter((n) => n <= signed.pages);
+    const bare = await pagePrints(dir, signed.path, kept, NO_MARKS);
+    const bareNow = await pagePrints(dir, now.path, kept, NO_MARKS);
+    const content = changed.filter((n) => !bare.has(n) || bare.get(n) !== bareNow.get(n));
     s.after = {
       content,
       marks: changed.filter((n) => !content.includes(n)),

@@ -3,6 +3,9 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "changer-les-acces-dun-collegue": ["changer les droits d'un membre", "droit de voir les stocks"],
+  "demander-un-acces": ["je n'ai pas le droit", "accès refusé", "pourquoi je ne peux pas modifier"],
+  "signaler-une-panne": ["ampoule grillee", "signaler une panne", "prévenir d'une panne"],
   "compter-un-produit-en-litres": [
     "passer un produit en litres",
     "changer l'unité",
@@ -202,6 +205,8 @@ const QUESTIONS: Record<string, string[]> = {
   "repondre-aux-commentaires": ["repondre a un commentaire instagram"],
   "choisir-ses-mots-cles": ["etre premier sur google"],
   "changer-ses-horaires-google": [
+    "jour férié google",
+    "horaires de réveillon",
     "ouvrir exceptionnellement un dimanche",
     "ferme le 25 decembre google",
     "modifier horaires google noel",
@@ -219,6 +224,8 @@ const QUESTIONS: Record<string, string[]> = {
     "le frigo est a 9 degres je fais quoi",
   ],
   "suivre-une-panne": [
+    "fuite d'eau",
+    "la porte est cassee",
     "qui appeler pour une panne",
     "numéro du dépanneur",
     "facture de réparation montant faux",
@@ -326,7 +333,7 @@ const QUESTIONS: Record<string, string[]> = {
     "avoir plus d'etoiles",
   ],
   "prendre-des-reservations-en-ligne": ["liste d'attente", "reservation pour 4"],
-  "lancer-une-carte-de-fidelite": ["ajouter un tampon", "points fidelite", "carte de fidelite"],
+  "lancer-une-carte-de-fidelite": ["points fidelite", "carte de fidelite"],
   "envoyer-une-newsletter": ["campagne noel", "faire une promo", "newsletter"],
   "modifier-un-pdf": [
     "corriger un texte dans un pdf",
@@ -442,7 +449,12 @@ const QUESTIONS: Record<string, string[]> = {
   "annuler-une-commande": ["j'ai trop commandé"],
   "comparer-les-prix": ["fournisseur trop cher"],
   "importer-une-mercuriale": ["mercuriale par e-mail", "prix du saumon"],
-  "voir-les-factures-a-payer": ["est-ce que j'ai payé metro", "payer un fournisseur", "je dois combien"],
+  "voir-les-factures-a-payer": [
+    "facture annulée dans pennylane",
+    "est-ce que j'ai payé metro",
+    "payer un fournisseur",
+    "je dois combien",
+  ],
   "faire-un-inventaire": ["stock négatif", "compter le stock"],
   "creer-une-fiche-technique": [
     "fiche technique mauvais coût",
@@ -455,9 +467,22 @@ const QUESTIONS: Record<string, string[]> = {
     "calculer la marge d'un burger",
   ],
   "simuler-un-changement-de-prix": ["changer le prix de la carte"],
-  "montrer-les-allergenes": ["menu allergenes", "gluten"],
+  "repondre-a-un-client-allergique": [
+    "client allergique aux arachides",
+    "il y a du gluten dedans ?",
+    "plat sans gluten",
+  ],
+  "tamponner-une-carte-de-fidelite": [
+    "ajouter un tampon",
+    "scanner la carte du client",
+    "tamponner la carte",
+    "remettre la recompense",
+  ],
+  "retirer-sa-page-publique": ["enlever ma page publique", "remettre ma page en ligne"],
+  "montrer-les-allergenes": ["menu allergenes"],
   "savoir-si-je-gagne-de-largent": ["est ce que je gagne des sous", "bénéfice du mois"],
   "demander-un-chiffre": [
+    "quel plat est en baisse",
     "comparer deux périodes",
     "qu'est-ce qui se vend le mieux le soir",
     "quel produit me coûte le plus cher",
@@ -474,7 +499,13 @@ const QUESTIONS: Record<string, string[]> = {
     "chiffre du mois",
   ],
   "ajouter-une-charge-fixe": ["mon loyer", "electricité"],
-  "suivre-la-tresorerie": ["relevé bancaire", "découvert", "l'argent sur le compte en banque"],
+  "suivre-la-tresorerie": [
+    "être prévenu si le solde passe sous le seuil",
+    "prévenir trésorerie basse",
+    "relevé bancaire",
+    "découvert",
+    "l'argent sur le compte en banque",
+  ],
   "relier-pennylane": ["relier ma banque"],
   "prevoir-la-tva": ["déclarer la tva", "tva"],
   "relier-la-caisse": ["la caisse n'envoie plus", "relier ma caisse"],

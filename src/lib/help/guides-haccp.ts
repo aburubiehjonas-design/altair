@@ -750,4 +750,27 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "frigo vendu",
     ],
   },
+  {
+    slug: "repondre-a-un-client-allergique",
+    area: "haccp",
+    title: "Répondre à un client allergique",
+    steps: [
+      "Touchez ce que le client ne mange pas : gluten, lait, arachides…",
+      "Lisez chaque plat : « Convient », « Ne pas servir », « Traces possibles » ou « Ne pas garantir ».",
+      "Le client suivant arrive ? Touchez « Nouveau client ».",
+    ],
+    tip: "« Ne pas garantir » : la fiche du plat n'est pas complète. Ne promettez rien, demandez en cuisine.",
+    href: "/haccp/allergenes",
+    open: "Allergènes",
+    needs: ["haccp.view"],
+    words: [
+      "client demande s'il y a du gluten",
+      "il y a du gluten",
+      "ce plat convient",
+      "sans gluten",
+      "sans lactose",
+      "allergique aux arachides",
+      "que peut manger un allergique",
+    ],
+  },
 ];

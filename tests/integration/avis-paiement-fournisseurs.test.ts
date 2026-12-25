@@ -98,6 +98,36 @@ describe("Avis de paiement aux fournisseurs", () => {
     expect(await outbox()).toHaveLength(1);
   });
 
+  it("ancienne fiche archivée au même nom : le fournisseur en service est prévenu quand même (C03-207)", async () => {
+    const [old] = await db
+      .insert(schema.suppliers)
+      .values({
+        organizationId: A.org.id,
+        name: "Maree Durand SARL",
+        email: "ancien@maree.test",
+        archivedAt: NOW,
+        createdBy: A.userId,
+      })
+      .returning({ id: schema.suppliers.id });
+    await db.insert(schema.pennylaneRecords).values({
+      ...base(),
+      externalId: "jumeau",
+      number: "MD-3",
+      thirdParty: "MAREE DURAND",
+      date: addDays(TODAY, -7),
+      amount: "42.00",
+      remaining: "0",
+      paymentStatus: "paid",
+    });
+    expect(await run()).toMatchObject({ emails: 1, invoices: 1 });
+    const m = (await outbox()).find((x) => x.text.includes("MD-3"))!;
+    expect(m.toEmail).toBe("compta@maree.test");
+    await db.delete(schema.emailOutbox).where(eq(schema.emailOutbox.id, m.id));
+    await db.delete(schema.supplierPaymentNotices).where(eq(schema.supplierPaymentNotices.invoiceNumber, "MD-3"));
+    await db.delete(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.externalId, "jumeau"));
+    await db.delete(schema.suppliers).where(eq(schema.suppliers.id, old!.id));
+  });
+
   it("paiement vu en pleine nuit : l'e-mail au fournisseur attend 7 h (audit notifications, tour 22)", async () => {
     await db.insert(schema.pennylaneRecords).values({
       ...base(),
