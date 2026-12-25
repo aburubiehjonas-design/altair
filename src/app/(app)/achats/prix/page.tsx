@@ -3,7 +3,7 @@ import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { listTrackedItems } from "@/lib/services/purchasing/purchases";
+import { listTrackedItems } from "@/lib/services/purchasing/purchases-analyse";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
 import { EXPENSE_CATEGORIES, fmtThreshold, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";

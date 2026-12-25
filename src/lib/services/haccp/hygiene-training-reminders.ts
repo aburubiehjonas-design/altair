@@ -12,7 +12,8 @@ import { aLieu } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 import { chacun } from "@/lib/ops/chacun";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith, reachedSomeone } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { todayParis } from "@/lib/web/scope";
 
 export const HYGIENE_TRAINING_KIND = "formation_hygiene";

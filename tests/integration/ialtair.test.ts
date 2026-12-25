@@ -8,7 +8,8 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { exportMyAccount } from "@/lib/services/account/my-account";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { runRetention } from "@/lib/services/compliance/retention";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
   PAR_MINUTE,

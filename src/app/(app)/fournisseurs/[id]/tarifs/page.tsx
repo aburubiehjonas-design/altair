@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { getSupplier } from "@/lib/services/purchasing/purchases";
+import { getSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { priceListThreshold, recentPriceChanges } from "@/lib/services/purchasing/price-import";
 import { fmtThreshold, formatUnitPrice, isPriceRise } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";

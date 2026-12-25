@@ -16,7 +16,7 @@ import { ESTABLISHMENT_KINDS } from "@/lib/compliance/rules";
 import { EQUIPMENT_KINDS } from "@/lib/haccp/rules";
 import { CONSENT_SOURCES } from "@/lib/services/reservations/customers";
 import { PHOTO_MODES } from "@/lib/services/team/clock-preuves";
-import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 
 const codes = (xs: readonly { code: string }[]) => xs.map((x) => x.code).sort();
 const sorted = (xs: readonly string[]) => [...xs].sort();

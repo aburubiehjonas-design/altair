@@ -7,7 +7,7 @@ import {
   listSupplierFamilies,
   setSuppliersFamily,
   updateSupplier,
-} from "@/lib/services/purchasing/purchases";
+} from "@/lib/services/purchasing/purchases-fournisseurs";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

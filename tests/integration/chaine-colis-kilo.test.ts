@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { applyPriceList, previewPriceList } from "@/lib/services/purchasing/price-import";

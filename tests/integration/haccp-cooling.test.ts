@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import {
   addCoolingPoint,
   archiveCoolingMethod,

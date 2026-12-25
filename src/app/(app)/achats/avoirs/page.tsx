@@ -11,7 +11,7 @@ import {
   remainingOf,
   type CreditStatus,
 } from "@/lib/services/finance/credit-requests";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { Money, formatEUR } from "@/lib/finance";
 import { Card, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";

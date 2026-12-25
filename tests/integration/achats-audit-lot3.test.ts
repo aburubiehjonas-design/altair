@@ -7,13 +7,9 @@ import { recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import { createCreditRequest } from "@/lib/services/finance/credit-requests";
 import { closePeriod } from "@/lib/services/finance/period-close";
 import { PACK_UNIT } from "@/lib/purchasing/loss-units";
-import {
-  cancelInvoice,
-  createInvoice,
-  createSupplier,
-  listTrackedItems,
-  priceHistory,
-} from "@/lib/services/purchasing/purchases";
+import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { listTrackedItems, priceHistory } from "@/lib/services/purchasing/purchases-analyse";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";

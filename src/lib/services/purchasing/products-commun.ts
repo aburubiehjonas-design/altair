@@ -7,7 +7,7 @@ import { normalizeBarcode } from "@/lib/stock/barcode";
 import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { EXPENSE_CATEGORIES, D, CONTENT_UNITS, isMeasureUnit } from "@/lib/finance";
-import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 

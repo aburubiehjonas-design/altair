@@ -19,7 +19,7 @@ import { guessVat } from "@/lib/purchasing/import-vat";
 import { productVatField } from "@/lib/purchasing/product-vat";
 import { newProductPrice, priceInItemUnit } from "@/lib/purchasing/file-unit";
 import { contentInName } from "@/lib/purchasing/written-content";
-import { PURCHASE_UNITS, restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS, restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases-commun";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { souffleur } from "@/lib/web/souffleur";

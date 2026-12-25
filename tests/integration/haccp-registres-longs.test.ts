@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { correctiveCounts, listCorrectiveActions, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
-import { listReadings, readingCounts } from "@/lib/services/haccp/haccp";
+import { listReadings, readingCounts } from "@/lib/services/haccp/haccp-temperatures";
 import { haccpHistory, haccpHistoryPage } from "@/lib/services/haccp/haccp-history";
 import { startTiacSuspicion } from "@/lib/services/haccp/haccp-alerts";
 import { openRecallAlerts, recallOverview } from "@/lib/services/haccp/product-recalls";

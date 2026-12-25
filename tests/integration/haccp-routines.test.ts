@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db/pool";
 import * as schema from "@/lib/db/schema";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import {
   archiveCleaning,
   deleteCleaning,

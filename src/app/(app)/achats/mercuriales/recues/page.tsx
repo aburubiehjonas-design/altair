@@ -11,7 +11,7 @@ import {
   establishmentPriceListInboxes,
   receivedPriceLists,
 } from "@/lib/services/purchasing/price-list-inbox";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import type { PendingPriceLine } from "@/lib/db/schema/achats";
 import { PENDING_REASON_LABEL } from "@/lib/purchasing/price-list-inbox";
 import { D, formatUnitPrice } from "@/lib/finance";

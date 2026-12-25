@@ -7,7 +7,7 @@ import { deliverOutbox, enqueueMail, saveMailSettings } from "@/lib/services/cor
 import { tellUndelivered } from "@/lib/services/core/mail-retours";
 import { createCreditRequest } from "@/lib/services/finance/credit-requests";
 import { emailCreditRequest, remindCreditRequest } from "@/lib/services/finance/credit-auto";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { updateEmployer } from "@/lib/services/team/hr-documents";

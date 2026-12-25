@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage, Value } from "@/components/legal/legal-page";
+import { BACKUP_KEEP_DAYS } from "@/lib/privacy/retention";
 import { EDITOR } from "@/lib/site/legal";
 
 export const metadata: Metadata = {
@@ -211,10 +212,11 @@ export default function CguPage() {
         <p>
           Le client peut arrêter à tout moment, sans frais. Il télécharge ses données depuis ALTAIR (exports des
           registres, plannings, relevés…), puis demande la fermeture de son compte. Ses données sont alors supprimées
-          dans les 30 jours, sauf celles que la loi impose de garder. L&apos;éditeur peut suspendre un compte utilisé
-          contre ces conditions, après avoir prévenu le client sauf urgence. Il peut suspendre un compte sans préavis en
-          cas de contenu manifestement illicite, d&apos;atteinte à la sécurité ou de manquement aux articles 13 à 17, et
-          le fermer si le manquement continue. Il peut modifier ou arrêter tout ou partie du service à tout moment ; il
+          dans les 30 jours, sauf celles que la loi impose de garder ; les copies de sauvegarde les perdent{" "}
+          {BACKUP_KEEP_DAYS} jours plus tard au plus. L&apos;éditeur peut suspendre un compte utilisé contre ces
+          conditions, après avoir prévenu le client sauf urgence. Il peut suspendre un compte sans préavis en cas de
+          contenu manifestement illicite, d&apos;atteinte à la sécurité ou de manquement aux articles 13 à 17, et le
+          fermer si le manquement continue. Il peut modifier ou arrêter tout ou partie du service à tout moment ; il
           s&apos;efforce alors de prévenir les membres pour qu&apos;ils exportent leurs données.
         </p>
       </section>

@@ -10,16 +10,14 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { FinancialInputError } from "@/lib/finance";
+import { PurchaseError } from "@/lib/services/purchasing/purchases-commun";
+import { cancelInvoice, createInvoice, type InvoiceInput } from "@/lib/services/purchasing/purchases";
 import {
-  PurchaseError,
-  cancelInvoice,
-  createInvoice,
   createSupplier,
   sameNameSupplier,
   setSupplierArchived,
   updateSupplier,
-  type InvoiceInput,
-} from "@/lib/services/purchasing/purchases";
+} from "@/lib/services/purchasing/purchases-fournisseurs";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { deleteProduct } from "@/lib/services/purchasing/products";

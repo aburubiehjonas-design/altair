@@ -17,7 +17,7 @@ const AVEC_FICHIER: Record<string, string> = {
   "finance/business-docs.ts businessDocumentVersions": "téléchargement",
   "haccp/haccp-archive.ts haccpEstablishmentArchives": "téléchargement",
   "haccp/haccp-archive.ts haccpImportBatches": "PDF importé recopié dans l'archive",
-  "haccp/haccp.ts receptionControlPhotos": "photo copiée sur le contrôle corrigé",
+  "haccp/haccp-livraisons.ts receptionControlPhotos": "photo copiée sur le contrôle corrigé",
   "haccp/pest-control.ts pestControlVisits": "signature comparée ou enregistrée",
   "marketing/google-posts-envoi.ts googlePosts": "envoi de l'image à Google",
   "marketing/group-bookings.ts groupBookings": "PDF relu pour compléter le groupe",

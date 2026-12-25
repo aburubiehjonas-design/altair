@@ -12,12 +12,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open, seal } from "@/lib/auth/secret-box";
-import {
-  dispatchNotification,
-  membersWith,
-  settleNotifications,
-  reachedSomeone,
-} from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { Money } from "@/lib/finance/money";

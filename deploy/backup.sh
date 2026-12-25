@@ -61,7 +61,9 @@ fi
 # s'arrêtait ici sans un mot, avant la copie hors serveur et le signal de vie (audit du 23/12/2026).
 { ls -1t backups/altair-*-pre-deploy.dump 2>/dev/null || true; } | tail -n +4 | xargs -r rm -f --
 find backups -name 'altair-*-daily.dump' -mtime +6 -delete
-find backups \( -name '*.sql.gz' -o -name '*.dump' \) -mtime +14 -delete
+# Les photos et signatures de pointage suivent la même durée : si elles reviennent dans la base, les 2 dernières copies ne
+# doivent pas rester pour toujours (C12-133). Durée annoncée dans la politique de confidentialité (BACKUP_KEEP_DAYS).
+find backups \( -name '*.sql.gz' -o -name '*.dump' -o -name '*.fichiers.tar' \) -mtime +14 -delete
 echo "Sauvegarde : $FILE"
 
 # ── Copie chiffrée hors serveur (seulement les sauvegardes quotidiennes et manuelles, pas celles d'avant déploiement) ──

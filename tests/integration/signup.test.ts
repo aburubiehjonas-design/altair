@@ -20,7 +20,7 @@ import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { chooserSummary, setModulePacks } from "@/lib/services/account/module-packs";
 import { dismissGettingStarted, gettingStarted } from "@/lib/services/account/getting-started";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 

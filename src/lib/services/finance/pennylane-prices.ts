@@ -23,7 +23,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { DomainError } from "@/lib/errors";
 
 export class PennylanePriceError extends DomainError {}

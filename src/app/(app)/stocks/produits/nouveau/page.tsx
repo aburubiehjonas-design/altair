@@ -5,7 +5,8 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { productVocabulary } from "@/lib/services/purchasing/products";
-import { PURCHASE_UNITS, listSuppliers } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { ProductForm } from "../../product-forms";
 

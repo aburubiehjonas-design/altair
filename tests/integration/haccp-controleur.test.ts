@@ -5,7 +5,7 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createCleaningPreset, cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { listCleaningRecords, readCleaningPhoto, recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
-import { createReceptionControl } from "@/lib/services/haccp/haccp";
+import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import {
   createInspectionShare,

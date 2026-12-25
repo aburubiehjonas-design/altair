@@ -2,7 +2,8 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { saveAccount } from "@/lib/services/finance/bank";
 import { setInvoicePaid } from "@/lib/services/finance/bank-mouvements";
 import { statementHistory, treasury } from "@/lib/services/finance/bank-tresorerie";

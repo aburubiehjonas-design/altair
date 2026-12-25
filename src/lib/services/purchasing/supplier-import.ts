@@ -15,12 +15,8 @@ import {
   type CatalogueFile,
   type SupplierCandidate,
 } from "@/lib/imports/supplier-file";
-import {
-  PURCHASE_UNITS,
-  createSupplier,
-  orderMailboxes,
-  setSupplierArchived,
-} from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
+import { createSupplier, orderMailboxes, setSupplierArchived } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { applyPriceList, createItemsFromPriceList } from "@/lib/services/purchasing/price-import";
 import { replaceSupplierOffers } from "@/lib/services/purchasing/supplier-offers";
 import { LOGO_MAX_BYTES, saveSupplierLogo, sniffImage } from "@/lib/services/purchasing/supplier-directory";

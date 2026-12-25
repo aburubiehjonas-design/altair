@@ -7,7 +7,9 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
-import { listSuppliers, priceHistory, PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { priceHistory } from "@/lib/services/purchasing/purchases-analyse";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
 import {
   offerComparison,

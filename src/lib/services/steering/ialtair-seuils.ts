@@ -17,7 +17,7 @@ import {
 } from "@/lib/services/finance/sales";
 import { listServicePeriods } from "@/lib/services/finance/sales-settings";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
-import { purchasesByDay } from "@/lib/services/purchasing/purchases";
+import { purchasesByDay } from "@/lib/services/purchasing/purchases-analyse";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
   SITES_MAX,

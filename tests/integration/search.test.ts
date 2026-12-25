@@ -6,7 +6,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import * as customers from "@/lib/services/reservations/customers";
 import { createCustomer } from "@/lib/services/reservations/customers";
 import { createEmployee } from "@/lib/services/team/team";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createLead } from "@/lib/services/marketing/commercial";
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { createReservation } from "@/lib/services/reservations/reservations";

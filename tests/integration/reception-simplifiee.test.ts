@@ -2,14 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createSupplier, findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases";
+import { createSupplier, findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { createReceptionControl, type ReceptionInput } from "@/lib/services/haccp/haccp-livraisons";
 import {
-  createReceptionControl,
   getReceptionControl,
   listReceptionControls,
   receptionChoices,
-  type ReceptionInput,
-} from "@/lib/services/haccp/haccp";
+} from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";

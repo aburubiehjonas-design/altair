@@ -6,16 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import {
-  cancelReading,
-  cancelReceptionControl,
-  createReceptionControl,
-  listReadings,
-  listReceptionControls,
-  recordTemperatures,
-  saveEquipment,
-  todayRound,
-} from "@/lib/services/haccp/haccp";
+import { cancelReading, listReadings, recordTemperatures, todayRound } from "@/lib/services/haccp/haccp-temperatures";
+import { cancelReceptionControl, createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
+import { listReceptionControls } from "@/lib/services/haccp/haccp-livraisons-lecture";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
 import { closeForCancelledSourceTx, openOnDay, runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
