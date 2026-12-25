@@ -40,6 +40,8 @@ export const HCR_STEPS = ["1", "2", "3"] as const;
  * Postes proposés à la création d'un contrat (liste du porteur, 2026-12-08) : pôle, statut et classification HCR
  * (niveau-échelon à mettre au contrat). Choisir un poste préremplit niveau, échelon et statut, qui restent modifiables.
  * Les postes cadres sont volontairement absents de la liste.
+ * Commis de cuisine (demande de Jonas du 25/12/2026) : deux entrées, car un titulaire du CAP cuisine ou du CQP est classé au
+ * minimum niveau II échelon 1 (avenant n° 30 du 31/05/2022, annexe 3 ; vérifié le 25/12/2026).
  */
 export const HCR_POSITIONS = [
   { pole: "Salle", label: "Serveur", category: "employe", level: "I", step: "2" },
@@ -57,6 +59,8 @@ export const HCR_POSITIONS = [
   { pole: "Accueil", label: "Hôtesse d'accueil", category: "employe", level: "I", step: "2" },
   { pole: "Accueil", label: "Responsable hôtesse", category: "employe", level: "II", step: "2" },
   { pole: "Cuisine", label: "Employé polyvalent", category: "employe", level: "I", step: "2" },
+  { pole: "Cuisine", label: "Commis de cuisine", category: "employe", level: "I", step: "2" },
+  { pole: "Cuisine", label: "Commis de cuisine diplômé", category: "employe", level: "II", step: "1" },
   { pole: "Cuisine", label: "Demi-chef de partie", category: "employe", level: "II", step: "2" },
   { pole: "Cuisine", label: "Chef de partie", category: "employe", level: "III", step: "1" },
   { pole: "Cuisine", label: "Sous-chef junior", category: "employe", level: "III", step: "3" },
