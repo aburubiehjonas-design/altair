@@ -38,13 +38,10 @@ describe("changer de restaurant sans perdre ce qu'on regardait", () => {
     expect(switchBack(`/maintenance/pannes/${ID}`)).toBe("/maintenance/pannes");
   });
   it("les pastilles de restaurant passent par RestaurantLink", () => {
-    for (const f of [
-      "rh/rh-shell.tsx",
-      "clients/fidelite/page.tsx",
-      "referencement/page.tsx",
-      "reputation/fiche/page.tsx",
-    ])
-      expect(readFileSync(`src/app/(app)/${f}`, "utf8")).toContain("<RestaurantLink");
+    for (const f of ["app/(app)/rh/rh-shell.tsx", "components/ui/choix-restaurant.tsx"])
+      expect(readFileSync(`src/${f}`, "utf8")).toContain("<RestaurantLink");
+    for (const f of ["clients/fidelite", "referencement", "reputation/fiche"])
+      expect(readFileSync(`src/app/(app)/${f}/page.tsx`, "utf8")).toContain("<ChoixRestaurant");
   });
   it("chercher ou changer de période ne retire pas l'autre filtre", () => {
     const lit = (f: string) => readFileSync(`src/app/(app)/${f}`, "utf8");

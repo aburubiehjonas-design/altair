@@ -35,7 +35,7 @@ import { formatPhone } from "@/lib/contact";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { pluriel } from "@/lib/format/pluriel";
 import { lienEtablissement } from "@/lib/web/lien-etablissement";
-import { RestaurantLink } from "@/components/ui/restaurant-link";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Référencement" };
 const btn =
@@ -152,20 +152,7 @@ export default async function SeoPage({
         title="Référencement"
         meta={`${est.name} · une seule fiche, reprise automatiquement de vos données (établissement, horaires de réservation, réservation en ligne, avis), à l'identique sur Google, les annuaires, votre site et pour les assistants IA. ALTAIR ne publie rien et n'invente aucun avis ni aucune position.`}
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
-          {scope.establishments.map((e) => (
-            <RestaurantLink
-              key={e.id}
-              href={`/referencement?e=${e.id}`}
-              aria-current={e.id === est.id ? "true" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
-            >
-              {e.name}
-            </RestaurantLink>
-          ))}
-        </nav>
-      )}
+      <ChoixRestaurant page="/referencement" establishments={scope.establishments} selected={est.id} />
 
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
         <div className="space-y-2">
@@ -194,7 +181,7 @@ export default async function SeoPage({
               {todo.map((c) => (
                 <li key={c.code} className="flex items-start gap-2 text-sm" data-check={c.code}>
                   <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
-                  <span>
+                  <span className="min-w-0 flex-1">
                     <b>{c.label}</b> · {c.advice}
                     {c.href &&
                       lienOuvrable(s.ctx, c.href) &&

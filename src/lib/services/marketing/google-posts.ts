@@ -291,6 +291,23 @@ export async function accessState(
 }
 
 /** Bandeau : peut-on publier, et sinon pourquoi (texte, lien). */
+/** Restaurants qui ne peuvent pas publier, réunis par message : 12 restaurants montraient 12 fois la même alerte (C04-201). */
+export function groupBlocked<T extends { name: string; r: { ready: boolean; text: string } }>(
+  states: readonly T[],
+): { first: T; who: string | null }[] {
+  const byText = new Map<string, T[]>();
+  for (const x of states) if (!x.r.ready) byText.set(x.r.text, [...(byText.get(x.r.text) ?? []), x]);
+  return [...byText.values()].map((xs) => ({
+    first: xs[0]!,
+    who:
+      states.length < 2
+        ? null
+        : xs.length === states.length
+          ? "Tous les restaurants"
+          : xs.map((x) => x.name).join(", "),
+  }));
+}
+
 export function publishReadiness(s: GoogleAccessState): {
   ready: boolean;
   code: string;

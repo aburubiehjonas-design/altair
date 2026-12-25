@@ -16,7 +16,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/compone
 import { pluriel } from "@/lib/format/pluriel";
 import { loadScope } from "../../scope-data";
 import { toggleKeywordAction } from "./actions";
-import { RestaurantLink } from "@/components/ui/restaurant-link";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Mots-clés" };
 const btn =
@@ -56,20 +56,7 @@ export default async function MotsClesPage({
         title="Mots-clés"
         meta={`${est.name} · les recherches à viser autour de chez vous, tirées de vos vraies données (quartier, cuisine, plats et thèmes cités dans vos avis, recherches Google qui ont montré votre fiche). Le suivi montre combien de fois Google a affiché votre fiche pour chaque recherche, mois par mois : ce n'est pas une position.`}
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
-          {scope.establishments.map((e) => (
-            <RestaurantLink
-              key={e.id}
-              href={`/referencement/mots-cles?e=${e.id}`}
-              aria-current={e.id === est.id ? "true" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
-            >
-              {e.name}
-            </RestaurantLink>
-          ))}
-        </nav>
-      )}
+      <ChoixRestaurant page="/referencement/mots-cles" establishments={scope.establishments} selected={est.id} />
 
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
         <div className="space-y-4">

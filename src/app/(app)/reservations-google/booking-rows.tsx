@@ -13,7 +13,7 @@ const dayTitle = (iso: string) =>
     new Date(`${iso}T12:00:00Z`),
   );
 const small =
-  "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+  "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-2.5 text-xs font-semibold shadow-xs sm:px-3 hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const TONE = { arrivee: "success", terminee: "success", no_show: "danger", en_attente: "warning" } as const;
 
 type Step = { status: "confirmee" | "annulee" | "arrivee" | "no_show"; label: string; tone?: string; confirm?: string };
@@ -56,6 +56,17 @@ export function BookingRow({
   showDay?: boolean;
 }) {
   const next = manage ? steps(r.status, r.day, today) : [];
+  const actions = next.map((n) => (
+    <StatusButton
+      key={n.label}
+      id={r.id}
+      status={n.status}
+      seen={r.status}
+      label={n.label}
+      confirm={n.confirm}
+      buttonClass={`${small} ${n.tone ?? ""}`}
+    />
+  ));
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm" data-booking={r.status}>
       <span className="num w-16 shrink-0 whitespace-nowrap font-semibold">{r.time.replace(":", " h ")}</span>
@@ -79,22 +90,7 @@ export function BookingRow({
       {(r.status !== "en_attente" || !manage) && (
         <Badge tone={TONE[r.status as keyof typeof TONE] ?? "neutral"}>{statusLabel(r.status)}</Badge>
       )}
-      {next.length > 0 && (
-        <span className={`flex flex-wrap gap-1.5 sm:w-auto ${next.length > 1 ? "w-full" : ""}`}>
-          {next.map((n) => (
-            <StatusButton
-              key={n.label}
-              id={r.id}
-              status={n.status}
-              seen={r.status}
-              label={n.label}
-              confirm={n.confirm}
-              buttonClass={`${small} ${n.tone ?? ""}`}
-            />
-          ))}
-        </span>
-      )}
-      {manage && r.day >= today && (r.status === "en_attente" || r.status === "confirmee") && (
+      {manage && r.day >= today && (r.status === "en_attente" || r.status === "confirmee") ? (
         <EditBooking
           v={{
             id: r.id,
@@ -108,7 +104,11 @@ export function BookingRow({
           }}
           today={today}
           buttonClass={small}
-        />
+        >
+          {actions}
+        </EditBooking>
+      ) : (
+        next.length > 0 && <span className="flex w-full flex-wrap gap-1.5 sm:w-auto">{actions}</span>
       )}
     </li>
   );
@@ -120,7 +120,7 @@ export function BookingDay({ d, today, manage }: { d: Day; today: string; manage
       <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3">
         <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
         <span className="num text-sm">
-          <b>{d.covers}</b> couverts · {d.rows.length} rés.
+          <b>{d.covers}</b> couvert{d.covers > 1 ? "s" : ""} · {d.rows.length} rés.
         </span>
       </div>
       <ul className="divide-y divide-border">
@@ -145,7 +145,7 @@ export function FoldedDay({ d, href }: { d: Day; href: string }) {
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {pending > 0 && <Badge tone="warning">{pending} à confirmer</Badge>}
           <span className="num text-sm">
-            <b>{d.covers}</b> couverts · {d.rows.length} rés.
+            <b>{d.covers}</b> couvert{d.covers > 1 ? "s" : ""} · {d.rows.length} rés.
           </span>
           <span className="text-sm text-accent">Voir</span>
         </span>
