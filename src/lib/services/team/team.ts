@@ -788,6 +788,14 @@ export async function addContract(
         .limit(1);
       if (enregistre)
         throw new TeamError("Un contrat vient d'être enregistré pour ce salarié : rouvrez sa fiche pour le voir.");
+      const [fiche] = await tx
+        .select({ archivedAt: schema.employees.archivedAt })
+        .from(schema.employees)
+        .where(eq(schema.employees.id, employeeId));
+      if (!emp.archivedAt && fiche?.archivedAt)
+        throw new TeamError(
+          "Ce salarié vient d'être sorti des effectifs : rouvrez sa fiche avant d'ajouter un contrat.",
+        );
       const before = retro ? await payrollTotals(ctx, emp.establishmentId, retro, tx) : null;
       if (amended) {
         const dayBefore = new Date(Date.parse(`${data.startDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
@@ -959,6 +967,9 @@ export async function correctContract(
   );
   return dbx
     .transaction(async (tx) => {
+      // Demandes en attente closes d'abord : une signature donnée au même instant est vue, et le contrat signé reste (C13-132).
+      const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
+      await assertNotSigned(tx, ctx.organizationId, c.id);
       // Contrat relu et tenu ici : la DPAE a pu être enregistrée depuis l'ouverture (C12-045).
       const [live] = await tx
         .select({ dpaeStatus: C.dpaeStatus, dpaeNote: C.dpaeNote })
@@ -1008,7 +1019,6 @@ export async function correctContract(
           after: { contractId: c.id, endDate },
         });
       }
-      const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -1066,12 +1076,19 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
   );
   const prev = c.amendsId ? contracts.find((x) => x.id === c.amendsId) : undefined;
   await dbx.transaction(async (tx) => {
+    // Signé, déclaré ou suivi d'un avenant au même instant (C13-132) : revérifié contrat verrouillé, demandes en attente closes.
+    await unSeulGeste(tx, `contrat:${c.employeeId}`);
+    await cancelPendingSignatures(tx, ctx.organizationId, c.id);
+    await assertNotSigned(tx, ctx.organizationId, c.id);
+    const [vu] = await tx.select({ dpae: C.dpaeStatus }).from(C).where(eq(C.id, c.id)).for("update");
+    const [suite] = await tx.select({ id: C.id }).from(C).where(eq(C.amendsId, c.id)).limit(1);
+    if (!vu || suite || vu.dpae !== c.dpaeStatus)
+      throw new TeamError("Ce contrat vient de changer : rien n'est supprimé. Rechargez la page pour le voir.");
     if (prev)
       await tx
         .update(C)
         .set({ endDate: c.endDate, endReason: c.endDate ? c.endReason : null, updatedAt: new Date() })
         .where(eq(C.id, prev.id));
-    await cancelPendingSignatures(tx, ctx.organizationId, c.id);
     await tx.delete(C).where(eq(C.id, c.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -1375,19 +1392,21 @@ export async function setEmployeeArchived(ctx: AccessContext, id: string, archiv
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, id, dbx);
   if (!e) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
-  if (archived) {
-    const open = await dbx
-      .select({ id: schema.employeeContracts.id })
-      .from(schema.employeeContracts)
-      .where(
-        and(
-          eq(schema.employeeContracts.employeeId, id),
-          sql`coalesce(${schema.employeeContracts.endDate}, '9999-12-31') >= ${today()}`,
-        ),
-      );
-    if (open.length) throw new TeamError("Un contrat est encore en cours : saisissez d'abord sa fin.");
-  }
   return dbx.transaction(async (tx): Promise<{ exited: ExitOutcome | null }> => {
+    // Un contrat ajouté au même instant est vu : personne ne sort des effectifs avec un contrat en cours (C13-130).
+    await unSeulGeste(tx, `contrat:${id}`);
+    if (archived) {
+      const open = await tx
+        .select({ id: schema.employeeContracts.id })
+        .from(schema.employeeContracts)
+        .where(
+          and(
+            eq(schema.employeeContracts.employeeId, id),
+            sql`coalesce(${schema.employeeContracts.endDate}, '9999-12-31') >= ${today()}`,
+          ),
+        );
+      if (open.length) throw new TeamError("Un contrat est encore en cours : saisissez d'abord sa fin.");
+    }
     await tx
       .update(schema.employees)
       .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
