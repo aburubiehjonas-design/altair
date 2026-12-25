@@ -74,6 +74,10 @@ export function oldControls(docs: readonly AdminDoc[], establishmentId: string, 
 const PLAN_DAYS = 30;
 const PLAN_DAYS_BELL = 14;
 
+/** « Noter » ouvre le formulaire, contrôle déjà choisi : sinon il fallait le retrouver sous une liste de quatorze lignes (C06-170). */
+const noteHref = (establishmentId: string, topic: string) =>
+  `/administratif/securite?e=${establishmentId}&noter=${topic}#noter`;
+
 async function remindersOf(
   organizationId: string,
   establishmentId: string,
@@ -115,7 +119,7 @@ async function remindersOf(
       detail: x.dueOn ? `prévu le ${fr(x.dueOn)}` : `contrôle du ${fr(x.performedOn)}`,
       late: (!!x.dueOn && !x.soon) || x.rework === "non_conforme",
       date: x.dueOn,
-      href: `/administratif/securite?e=${establishmentId}`,
+      href: noteHref(establishmentId, x.topic),
       action: "Noter",
     });
   // Un rapport déposé sans date ne crée pas de ligne : la pièce « Documents » le signale déjà.
@@ -126,7 +130,7 @@ async function remindersOf(
       detail: `${deviceLabel(x.device).toLowerCase()}, installation le ${fr(x.installedOn)}`,
       late: false,
       date: null,
-      href: `/administratif/securite?e=${establishmentId}`,
+      href: noteHref(establishmentId, x.topic),
       action: "Noter",
     });
   // Aucun nom ici : la cloche se lit sur l'écran verrouillé d'un téléphone.
@@ -165,7 +169,7 @@ async function remindersOf(
         .slice(0, 140),
       late: true,
       date: duerp.late[0]!.due,
-      href,
+      href: `${href}#actions`,
       action: "Voir",
     });
   if (duerp?.soon.length)
@@ -178,7 +182,7 @@ async function remindersOf(
       detail: `${duerp.soon[0]!.action!.slice(0, 110)}, pour le ${fr(duerp.soon[0]!.due!)}`,
       late: false,
       date: duerp.soon[0]!.due,
-      href,
+      href: `${href}#actions`,
       action: "Voir",
     });
   if (duerp?.draft)
@@ -194,7 +198,7 @@ async function remindersOf(
           : `dernière version du ${fr(duerp.publishedOn!)}, sans vos changements`,
       late: false,
       date: null,
-      href,
+      href: `${href}#publier`,
       action: "Publier",
     });
   // Relu de toute façon s'il a plus d'un an, ou déjà en cours de mise à jour : un seul rappel.
