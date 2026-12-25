@@ -7,6 +7,7 @@ import { AltairMark } from "@/components/brand/logo";
 import { publicRestaurantPage, publicRestaurantUrl } from "@/lib/services/marketing/visibility";
 import { directionsUrl, publicRestaurantLd } from "@/lib/seo/public-page";
 import { DAYS, DAY_LABELS } from "@/lib/google/fiche-edit";
+import { slotLabel } from "@/lib/seo/opening-ld";
 import { LINK_KEYS } from "@/lib/seo/rules";
 import { siteUrl } from "@/lib/site/url";
 
@@ -15,6 +16,12 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
 /** « +33123456789 » → « 01 23 45 67 89 » (numéro français) ; autre format laissé tel quel. */
 const showPhone = (p: string) => (/^\+33\d{9}$/.test(p) ? `0${p.slice(3)}`.replace(/(\d{2})(?=\d)/g, "$1 ") : p);
+
+/** « vendredi 25 décembre ». */
+const showDay = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
+    new Date(`${iso}T12:00:00Z`),
+  );
 
 /** Description pour les moteurs : 200 caractères au plus, coupée entre deux mots. */
 const clip = (s: string) => (s.length <= 200 ? s : `${s.slice(0, 199).replace(/[\s,;:]+\S*$/, "")}…`);
@@ -112,7 +119,11 @@ export default async function RestaurantPage({ params }: Props) {
       <section className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
           <h2 className="text-lead font-semibold">Horaires</h2>
-          {hasHours ? (
+          {r.closed ? (
+            <p className="mt-2 text-sm font-medium text-fg" data-closed>
+              {r.closed === "definitif" ? "Fermé définitivement." : "Fermé temporairement."}
+            </p>
+          ) : hasHours ? (
             <table className="mt-2 w-full text-sm" data-hours>
               <tbody>
                 {DAYS.map((d) => (
@@ -125,9 +136,7 @@ export default async function RestaurantPage({ params }: Props) {
                         ? r.hours![d].map((s, n) => (
                             <Fragment key={s.open}>
                               {n > 0 && ", "}
-                              <span className="whitespace-nowrap">
-                                {s.open.replace(":", " h ")} – {s.close.replace(":", " h ")}
-                              </span>
+                              <span className="whitespace-nowrap">{slotLabel(s)}</span>
                             </Fragment>
                           ))
                         : "Fermé"}
@@ -138,6 +147,19 @@ export default async function RestaurantPage({ params }: Props) {
             </table>
           ) : (
             <p className="mt-2 text-sm text-muted">Horaires sur demande.</p>
+          )}
+          {!r.closed && r.specialDays.length > 0 && (
+            <div className="mt-3 border-t border-border pt-3 text-sm" data-special-days>
+              <h3 className="font-semibold">Jours particuliers</h3>
+              <ul className="mt-1 space-y-0.5">
+                {r.specialDays.map((d) => (
+                  <li key={d.date}>
+                    <span className="inline-block text-muted first-letter:uppercase">{showDay(d.date)}</span> :{" "}
+                    {d.slots.length ? d.slots.map(slotLabel).join(", ") : "Fermé"}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
         {(address || r.phone || r.website || r.links.length > 0) && (
