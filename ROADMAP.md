@@ -11,6 +11,7 @@
 **25/12/2026 (v0.2710)** : Aide, tour 45 : la recherche connaît les mots du métier, et un responsable trouve aussi ses propres gestes de salarié.
 **25/12/2026 (v0.2650)** : Aide, tour 44 : recherche des salariés enrichie (260 phrases), nombre de réponses annoncé, guides rejoués après les changements d'écrans.
 **25/12/2026 (v0.2192)** : Mon compte, audit 360°, chantier 18, tour 8 : données et suppression du compte ouvertes à une personne dont l'accès est fermé (C18-047).
+**25/12/2026 (v0.2193.0)** : audit 360°, chantier 13 (cybersécurité), tour 59 : la copie de ses données suit les accès du jour pour les réponses d'IA.LTAIR.
 
 **25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
 **25/12/2026 (v0.2159)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
