@@ -402,7 +402,9 @@ export function InvoiceForm({
                     className={cell + " w-full xl:w-32"}
                   >
                     {(UNITS.includes(l.unit) ? UNITS : [l.unit, ...UNITS]).map((u) => (
-                      <option key={u}>{u}</option>
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
                     ))}
                   </Select>
                 </td>

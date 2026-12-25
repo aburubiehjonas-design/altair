@@ -552,7 +552,9 @@ export function RecipeForm({
               className="w-24"
             >
               {YIELD_UNIT_CODES.map((u) => (
-                <option key={u}>{u}</option>
+                <option key={u} value={u}>
+                  {u}
+                </option>
               ))}
             </Select>
           </div>
@@ -993,7 +995,9 @@ function UnitNote({
           />
           <Select aria-label="Unité" value={u} onChange={(e) => setU(e.target.value)} className="h-9 w-20 text-meta">
             {CONTENT_UNITS.map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>
+                {x}
+              </option>
             ))}
           </Select>
           <Button type="button" size="sm" variant="secondary" disabled={busy || !q.trim()} onClick={save}>

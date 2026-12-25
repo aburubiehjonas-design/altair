@@ -298,7 +298,9 @@ export function AjouterPersonneForm({ establishmentId }: { establishmentId: stri
           </Label>
           <Select id="ap-equipe" name="team" required defaultValue={DEFAULT_TEAMS[0]}>
             {DEFAULT_TEAMS.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>
+                {t}
+              </option>
             ))}
           </Select>
         </div>
