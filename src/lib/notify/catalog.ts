@@ -51,8 +51,8 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "planning",
     label: "Planning",
-    description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage.",
-    kinds: ["planning", "oubli_pointage"],
+    description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage, planning jamais reçu par un salarié.",
+    kinds: ["planning", "oubli_pointage", "planning_non_remis"],
     modules: ["planning", "pointeuse", "rh"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
@@ -196,8 +196,14 @@ export const CATEGORIES: readonly Category[] = [
     code: "reservations",
     label: "Réservations en ligne",
     description:
-      "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client, page de réservation coupée.",
-    kinds: ["reservation_en_ligne", "groupe_en_ligne", "reservation_annulee_client", "page_reservation_coupee"],
+      "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client, réponse jamais reçue par le client, page de réservation coupée.",
+    kinds: [
+      "reservation_en_ligne",
+      "groupe_en_ligne",
+      "reservation_annulee_client",
+      "reservation_non_remise",
+      "page_reservation_coupee",
+    ],
     modules: ["reservations-google"],
     needs: ["reservations.manage"],
     channels: { in_app: on, email: off, push: on, sms: off },

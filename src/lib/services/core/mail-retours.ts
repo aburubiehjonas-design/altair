@@ -3,12 +3,14 @@
  * et l'e-mail passe en échec. Les écrans qui lisent la file le disent alors seuls : commande à transmettre autrement, adresse à
  * corriger dans « Mes notifications ». La boîte Gmail d'un restaurant n'est jamais lue : ses avis arrivent chez lui.
  */
-import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import type { fetchBounceSources } from "@/lib/mail/imap-inbox";
 import { readBounce } from "@/lib/mail/retours";
 import { platformInboxBox } from "@/lib/services/core/mail";
+import { reservationNoticeHref } from "@/lib/reservations/links";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -63,10 +65,72 @@ export const runBounces = (now = new Date(), fetcher?: typeof fetchBounceSources
  */
 export async function tellUndelivered(tx: Tx, mail: FailedMail, reason: string) {
   if (mail.kind === "invitation") await tellInviter(tx, mail, reason);
-  // Les relances repartent à la même adresse : une seule alerte par envoi du document.
+  if (mail.kind === "planning") await tellPlanner(tx, mail, reason);
+  if (mail.kind.startsWith("reservation_")) await tellHost(tx, mail, reason);
   if (mail.kind === "demande_avoir") await tellBuyer(tx, mail, reason);
+  // Les relances repartent à la même adresse : une seule alerte par envoi du document.
   if (mail.kind === "signature_demande" && mail.request) await tellSender(tx, mail.org, mail.request, reason);
 }
+
+/**
+ * Planning parti à l'adresse de la fiche (salarié sans accès, les autres ont la cloche) : il ne savait pas ses horaires et le
+ * responsable le croyait prévenu (C16-146). Sans l'adresse : tous ceux qui tiennent le planning ne la voient pas.
+ */
+async function tellPlanner(tx: Tx, mail: FailedMail, reason: string) {
+  const E = schema.employees,
+    W = schema.planningWeeks;
+  const [e] = await tx
+    .select({ id: E.id, first: E.firstName, last: E.lastName, est: E.establishmentId })
+    .from(E)
+    .where(and(eq(E.organizationId, mail.org), isNull(E.archivedAt), sameAddress(E.email, mail.to)))
+    .limit(1);
+  if (!e) return;
+  const [week] = await tx
+    .select({ by: W.publishedBy })
+    .from(W)
+    .where(and(eq(W.organizationId, mail.org), eq(W.establishmentId, e.est), isNotNull(W.publishedAt)))
+    .orderBy(desc(W.publishedAt))
+    .limit(1);
+  const managers = await membersWith(tx, mail.org, "team.manage", e.est);
+  const to = week?.by && managers.includes(week.by) ? [week.by] : managers;
+  if (!to.length) return;
+  await dispatchNotification(tx, mail.org, to, {
+    category: "planning",
+    kind: "planning_non_remis",
+    establishmentId: e.est,
+    title: `Planning non remis à ${`${e.first} ${e.last}`.trim()}`,
+    body: `${reason} Donnez-lui ses horaires, puis corrigez l'e-mail sur sa fiche.`,
+    href: `/equipe/${e.id}`,
+    email: false,
+  });
+}
+
+/** Le client n'a pas reçu la réponse du restaurant (confirmée, modifiée, annulée) : il faut l'appeler (C16-147). */
+async function tellHost(tx: Tx, mail: FailedMail, reason: string) {
+  if (mail.kind === "reservation_liste_attente") return;
+  const R = schema.reservations;
+  const [r] = await tx
+    .select({ est: R.establishmentId, day: R.day, time: R.time, name: R.name, covers: R.covers, phone: R.phone })
+    .from(R)
+    .where(and(eq(R.organizationId, mail.org), gt(R.startsAt, new Date()), sameAddress(R.email, mail.to)))
+    .orderBy(desc(R.updatedAt))
+    .limit(1);
+  if (!r) return;
+  const hosts = await membersWith(tx, mail.org, "reservations.manage", r.est);
+  if (!hosts.length) return;
+  const day = r.day.split("-").reverse().join("/");
+  await dispatchNotification(tx, mail.org, hosts, {
+    category: "reservations",
+    kind: "reservation_non_remise",
+    establishmentId: r.est,
+    // « : Nom, » : même forme que les autres alertes de réservation, l'effacement d'un client la retrouve (customers.ts).
+    title: `Réservation sans e-mail reçu : ${r.name}, ${r.covers} pers.`,
+    body: `${day} à ${r.time.replace(":", " h ")}. ${reason} ${r.phone ? "Appelez le client pour le prévenir." : "Aucun téléphone n'est noté : vérifiez l'adresse."}`,
+    href: reservationNoticeHref(r.est, r.day),
+  });
+}
+
+const sameAddress = (column: AnyPgColumn, to: string) => sql`lower(${column}) = ${to.trim().toLowerCase()}`;
 
 /**
  * Demande d'avoir ou relance qui n'a joint aucune des boîtes du fournisseur (C16-145) : la page la disait « envoyée » et

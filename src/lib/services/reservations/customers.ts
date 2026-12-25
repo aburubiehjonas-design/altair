@@ -666,7 +666,7 @@ async function forgetNameInAlerts(tx: Tx, org: string, name: string) {
     .where(
       and(
         eq(N.organizationId, org),
-        inArray(N.kind, ["reservation_en_ligne", "reservation_annulee_client"]),
+        inArray(N.kind, ["reservation_en_ligne", "reservation_annulee_client", "reservation_non_remise"]),
         sql`position(${marked} in ${N.title}) > 0`,
       ),
     )
