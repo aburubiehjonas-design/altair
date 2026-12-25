@@ -1,3 +1,4 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -52,32 +53,35 @@ export default async function SettingsPage({
         description="Pour chaque produit : le stock minimum, qui déclenche l'alerte, et le stock cible, qui donne la quantité à commander. Le seuil de surstock est facultatif : vide, ALTAIR prend le réglage de l'établissement."
       />
       {est && prefs && (
-        <Card className="mb-6">
-          <CardTitle hint="Par défaut, ALTAIR se sert du stock compté : dernier inventaire, plus les livraisons, moins les pertes. Le stock théorique enlève aussi les plats vendus. Il réagit plus vite, mais il est juste seulement si vos ventes sont reliées aux fiches. La valeur du stock suit toujours le stock compté.">
-            Base des alertes et des quantités à commander
-          </CardTitle>
-          <ActionForm
-            action={saveStockPreferencesAction}
-            hidden={{ establishmentId: est }}
-            submit="Enregistrer"
-            className="flex flex-wrap items-end gap-3 space-y-0"
-          >
-            <div>
-              <label htmlFor="t-basis" className="mb-1.5 block text-meta font-medium text-fg">
-                Stock de référence
-              </label>
-              <Select id="t-basis" name="levelBasis" defaultValue={prefs.levelBasis} className="h-10 text-sm">
-                <option value="compte">Stock compté (recommandé)</option>
-                <option value="theorique">Stock théorique quand il est calculable</option>
-              </Select>
-            </div>
-          </ActionForm>
-          {prefs.levelBasis === "theorique" && (
-            <p className="mt-2 text-xs text-muted">
-              Un produit sans fiche associée à une vente, ou sans inventaire validé, reste sur le stock compté.
-            </p>
-          )}
-        </Card>
+        <PhoneFold label="Base des alertes et des quantités" className="max-sm:mb-6">
+          {" "}
+          <Card className="mb-6">
+            <CardTitle hint="Par défaut, ALTAIR se sert du stock compté : dernier inventaire, plus les livraisons, moins les pertes. Le stock théorique enlève aussi les plats vendus. Il réagit plus vite, mais il est juste seulement si vos ventes sont reliées aux fiches. La valeur du stock suit toujours le stock compté.">
+              Base des alertes et des quantités à commander
+            </CardTitle>
+            <ActionForm
+              action={saveStockPreferencesAction}
+              hidden={{ establishmentId: est }}
+              submit="Enregistrer"
+              className="flex flex-wrap items-end gap-3 space-y-0"
+            >
+              <div>
+                <label htmlFor="t-basis" className="mb-1.5 block text-meta font-medium text-fg">
+                  Stock de référence
+                </label>
+                <Select id="t-basis" name="levelBasis" defaultValue={prefs.levelBasis} className="h-10 text-sm">
+                  <option value="compte">Stock compté (recommandé)</option>
+                  <option value="theorique">Stock théorique quand il est calculable</option>
+                </Select>
+              </div>
+            </ActionForm>
+            {prefs.levelBasis === "theorique" && (
+              <p className="mt-2 text-xs text-muted">
+                Un produit sans fiche associée à une vente, ou sans inventaire validé, reste sur le stock compté.
+              </p>
+            )}
+          </Card>
+        </PhoneFold>
       )}
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">

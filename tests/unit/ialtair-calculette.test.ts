@@ -204,4 +204,33 @@ describe("tour 37 : verres, salaires du mois et ventes répétées", () => {
     dire(`3 extras 6 heures à 14 € ${`${motRepete} `.repeat(40)}!x`);
     expect(performance.now() - debut).toBeLessThan(1_000);
   });
+
+  // Audit 360°, tour 38 (C15-322) : un taux donné se juge avec le repère, sans lire les chiffres du restaurant.
+  it.each([
+    ["C'est normal 38 % de masse salariale ?", /au-dessus du repère courant de 35 %.*3 points de trop, soit 30,00 €/],
+    ["32 % de coût matière c'est bien ?", /au-dessus du repère courant de 30 %.*2 points de trop, soit 20,00 €/],
+    ["C'est normal un loyer à 12 % du chiffre ?", /repère courant de 10 %/],
+    ["30 % de food cost, c'est correct ?", /^C'est juste le repère courant/],
+    ["Mon personnel est à 34 %, c'est bien ?", /^C'est en dessous du repère courant de 35 %/],
+  ])("%s", (q, attendu) => expect(dire(q)).toMatch(attendu));
+
+  // Contre-audit du 25/12 (CA15-53 et CA15-55) : attendus posés à la main.
+  it.each([
+    ["Quel est le pourcentage de hausse entre 8 200 et 9 430 ?", /^Hausse de 15 %, soit 1 230 de plus/],
+    ["De 1 200 € à 900 €, ça fait quelle baisse en % ?", /^Baisse de 25 %, soit 300 de moins/],
+    ["Combien de verres de 12 cl dans une bouteille de 75 ?", /^6 verres de 12 cl/],
+    ["Combien de verres dans une bouteille ?", /^6 verres de 12,5 cl dans une bouteille de 75 cl/],
+    ["Mon menu de 24 à 26 € sur 300 couverts, je gagne combien ?", /^600,00 € de ventes en plus/],
+    ["12 bouteilles à 8 € moins 5 %", /^91,20 €, au lieu de 96,00 €/],
+    ["3 kg de bœuf à 24 € le kilo pour 15 portions", /^4,80 € la portion/],
+  ])("%s", (q, attendu) => expect(dire(q)).toMatch(attendu));
+  it("deux années ne sont pas deux montants", () =>
+    expect(calculette(normaliser("Évolution entre 2025 et 2026"))).toBeNull());
+  it.each([
+    // 15 % de 1 200 = 180 ; 1 200 − 180 = 1 020, et non 1 200 − 15.
+    ["1200 moins 15 %", /1 020,00/],
+    ["1200 € + 20 %", /1 440,00/],
+    ["1 200 + 350", /1 550,00/],
+    ["12 × 14,50", /174,00/],
+  ])("signes et pourcentages : %s", (q, attendu) => expect(prix(q)).toMatch(attendu));
 });

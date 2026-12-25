@@ -259,8 +259,10 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
         if (!d.fileName) continue;
         const ext = extensionSure(d.fileName);
         const B = schema.businessDocuments;
+        // Sans date écrite, le nom le dit : le contrôleur ne prend pas le jour du dépôt pour celui du rapport (C05-093).
+        const when = d.issuedOn ?? `déposé le ${d.createdOn}`;
         plan.push({
-          path: safeZipName([folderOf(p.code), `${d.title} ${d.issuedOn ?? d.createdOn}${ext}`], used),
+          path: safeZipName([folderOf(p.code), `${d.title} ${when}${ext}`], used),
           load: async () => {
             const [r] = await dbx
               .select({ data: B.data })

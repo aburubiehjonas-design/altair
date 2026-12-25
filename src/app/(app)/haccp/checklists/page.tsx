@@ -141,7 +141,7 @@ export default async function ChecklistsPage({
             </div>
           )}
           {canManage && templates.some((t) => t.template.archivedAt) && (
-            <p className="text-xs text-muted">
+            <div className="text-xs text-muted">
               Archivées&nbsp;:{" "}
               {templates
                 .filter((t) => t.template.archivedAt)
@@ -153,7 +153,7 @@ export default async function ChecklistsPage({
                     {t.template.name} <button className="text-accent underline underline-offset-2">réactiver</button>
                   </form>
                 ))}
-            </p>
+            </div>
           )}
           <Card>
             <CardTitle hint="30 derniers jours">Historique</CardTitle>

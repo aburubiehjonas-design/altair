@@ -1,0 +1,52 @@
+/**
+ * Factures d'achat sans doute pas encore arrivées (C19-233) : même repère partout (`purchasesGap`, C-02), pour les pages qui
+ * montrent un résultat et pour la clôture d'un mois, après laquelle une facture en retard est refusée.
+ */
+import type { DB } from "@/lib/db/pool";
+import type { AccessContext } from "@/lib/auth/permissions";
+import type { Period } from "@/lib/finance";
+import { comparisonPeriod } from "@/lib/finance/profit";
+import { goodsHt, purchasesGap, type PurchasesGap } from "@/lib/finance/purchases-check";
+import { getOperatingResult, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
+import { yearCompareMode } from "@/lib/services/team/my-money";
+
+type Result = {
+  chargesByCategory: { category: string; amountHt: string }[];
+  revenueHt: { value: string | null };
+};
+const goodsOf = (r: Result) => ({ purchasesHt: goodsHt(r.chargesByCategory), revenueHt: r.revenueHt.value });
+
+/** Achats de la période face à la même période l'an dernier : mêmes dates comparées que Mon argent et Budget. */
+export async function yearPurchasesGap(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  current: Result,
+  dbx?: DB,
+): Promise<PurchasesGap | null> {
+  const now = goodsOf(current);
+  const before = comparisonPeriod(period, yearCompareMode(period));
+  if (!before || !now.purchasesHt || !now.revenueHt) return null;
+  return purchasesGap(now, goodsOf(await getOperatingResult(ctx, establishmentIds, before, dbx)));
+}
+
+/** Mois où la part des achats tombe sous la moitié de celle de tous les mois donnés réunis ; aucun achat compte pour 0. */
+export function monthsShortOfPurchases(
+  inputs: Awaited<ReturnType<typeof loadOperatingInputs>>,
+  establishmentIds: string[],
+  months: Period[],
+): string[] {
+  const from = months.map((m) => m.from).sort()[0],
+    to = months
+      .map((m) => m.to)
+      .sort()
+      .at(-1);
+  if (!from || !to) return [];
+  const total = goodsOf(operatingResultFromInputs(inputs, { from, to }, establishmentIds, false));
+  return months
+    .filter((m) => {
+      const v = goodsOf(operatingResultFromInputs(inputs, m, establishmentIds, false));
+      return purchasesGap({ ...v, purchasesHt: v.purchasesHt ?? "0" }, total) !== null;
+    })
+    .map((m) => m.from.slice(0, 7));
+}

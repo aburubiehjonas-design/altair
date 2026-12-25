@@ -131,10 +131,13 @@ export function FigureCard({
   shareBase = "CA",
   compact = false,
   incomplete = false,
+  note,
 }: {
   figure: Figure;
   /** Des factures d'achat manquent sans doute : une évolution favorable s'affiche en gris, jamais en vert (C19-232). */
   incomplete?: boolean;
+  /** Évolution ou précision courte, lue sous le chiffre, dans la carte. */
+  note?: React.ReactNode;
   share?: Figure | null;
   shareBase?: string;
   /** Téléphone : deux cartes par ligne (audit Finance F-20), chiffres plus petits sous 640 px. */
@@ -198,6 +201,7 @@ export function FigureCard({
           </span>
         )}
       </p>
+      {note && <div className="mt-1.5 text-xs">{note}</div>}
       {(previous || previous2) && (
         <div className="mt-3 space-y-1.5">
           {previous && (

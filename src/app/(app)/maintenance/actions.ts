@@ -88,12 +88,25 @@ export async function correctIssueAction(_p: FormState, f: FormData): Promise<Fo
       f,
     );
     if (other) throw new MaintenanceError(other);
-    await correctIssue(ctx, id, {
-      equipmentId: str(f, "equipmentId"),
-      title: str(f, "title"),
-      description: str(f, "description"),
-      severity: str(f, "severity") as "mineur",
-    });
+    const file = f.get("photo");
+    const photo =
+      file instanceof File && file.size > 0
+        ? await octetsRecus(file)
+        : str(f, "removePhoto") === "oui"
+          ? null
+          : undefined;
+    await correctIssue(
+      ctx,
+      id,
+      {
+        equipmentId: str(f, "equipmentId"),
+        title: str(f, "title"),
+        description: str(f, "description"),
+        severity: str(f, "severity") as "mineur",
+      },
+      undefined,
+      photo,
+    );
     return "Signalement corrigé.";
   });
 }

@@ -1,5 +1,7 @@
 /** C02-155 : un renouvellement d'essai signé repousse la fin d'essai partout ; en attente ou signé trop tard, rien ne change. */
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { repondre } from "@/lib/services/steering/ialtair";
+import { PACKS, viewOf } from "@/lib/modules/packs";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -99,6 +101,17 @@ it("en attente ou signé après la fin de l'essai : l'essai est terminé", async
     await expect(breakOff()).rejects.toThrow(/déjà terminée/);
     expect((await myProfile(A.ctx))!.trialEndDate).toBe(trialEnd);
   }
+});
+
+it("IA.LTAIR donne la date du renouvellement signé, et celle d'origine sinon", async () => {
+  const dire = async () => {
+    const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: false };
+    return (await repondre(A.ctx, "Quand finit la période d'essai de Léa ?", vue, null, new Date())).blocs[0]!.texte;
+  };
+  await sign("signe", addDays(trialEnd, -3));
+  expect(await dire()).toBe(`La période d'essai renouvelée de Léa Fictive se termine le ${fr(renewedEnd)}.`);
+  await sign("refuse", null);
+  expect(await dire()).toBe(`La période d'essai de Léa Fictive s'est terminée le ${fr(trialEnd)}.`);
 });
 
 it("signé à temps : rupture possible, second renouvellement refusé, rappel et fiche à la nouvelle date", async () => {

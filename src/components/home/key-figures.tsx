@@ -3,7 +3,15 @@ import { ArrowDownRight, ArrowUpRight, ChevronDown, Minus, PlugZap } from "lucid
 import { DATA_STATUS_LABEL, type Reliability } from "@/lib/finance";
 import { formatFigure } from "@/components/finance/figure";
 import { cn } from "@/components/ui/cn";
-import { comparedDays, MISSING, salesStoppedSince, tileValue, type BriefLine, type HomeTile } from "@/lib/home/figures";
+import {
+  comparedDays,
+  MISSING,
+  salesStoppedSince,
+  tileValue,
+  TILE_MEANING,
+  type BriefLine,
+  type HomeTile,
+} from "@/lib/home/figures";
 import { frDate } from "@/lib/home/dates";
 import type { HomeFigures } from "@/lib/services/steering/home-figures";
 
@@ -129,15 +137,25 @@ export function KeyFigures({
                     <span className="num">{t.figure.value === null ? MISSING : formatFigure(t.figure)}</span>
                   </dt>
                   <dd className="mt-0.5 text-muted">
-                    {t.figure.formula}
-                    <br />
-                    Source : {t.figure.sources.join(", ")}. {DATA_STATUS_LABEL[t.figure.status]}, fiabilité{" "}
-                    {RELIABILITY[t.figure.reliability]}.
-                    {t.figure.warnings.slice(0, 2).map((w) => (
-                      <span key={w} className="block">
-                        {w}
-                      </span>
-                    ))}
+                    <p className="text-fg">{TILE_MEANING[t.key]}</p>
+                    <details className="group/calc" data-home-calc>
+                      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium text-accent touch-manipulation sm:min-h-8">
+                        Voir le calcul exact
+                        <span className="sr-only"> : {t.label}</span>
+                        <ChevronDown
+                          className="h-3.5 w-3.5 transition-transform group-open/calc:rotate-180"
+                          aria-hidden
+                        />
+                      </summary>
+                      <p>{t.figure.formula}</p>
+                      <p>
+                        Source : {t.figure.sources.join(", ")}. {DATA_STATUS_LABEL[t.figure.status]}, fiabilité{" "}
+                        {RELIABILITY[t.figure.reliability]}.
+                      </p>
+                      {t.figure.warnings.slice(0, 2).map((w) => (
+                        <p key={w}>{w}</p>
+                      ))}
+                    </details>
                   </dd>
                 </div>
               ))}

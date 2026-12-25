@@ -9,6 +9,7 @@ import {
   archiveDuerpUnit,
   completeDuerpAction,
   loadDuerpTemplate,
+  markDuerpSent,
   publishDuerp,
   restoreDuerpRisk,
   restoreDuerpUnit,
@@ -166,6 +167,19 @@ export async function publishAction(_p: FormState, f: FormData): Promise<FormSta
       authorName: s.user.displayName || s.user.email,
     });
     return ok(`Version ${v.versionNo} publiée et figée.`);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** « C'est envoyé » au service de santé au travail ; `sent` vaut « non » pour l'annuler. */
+export async function duerpSentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    const sent = str(f, "sent") !== "non";
+    await markDuerpSent(s.ctx, str(f, "id"), sent);
+    return ok(sent ? "Noté : version envoyée au service de santé au travail." : "Envoi annulé.");
   } catch (e) {
     return fail(e);
   }
