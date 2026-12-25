@@ -12,6 +12,7 @@ import {
   googlePostQueue,
   isStoppedGooglePost,
   listGooglePosts,
+  groupBlocked,
   publishReadiness,
 } from "@/lib/services/marketing/google-posts";
 import { todayParis } from "@/lib/web/scope";
@@ -130,7 +131,7 @@ export default async function GooglePostsPage({
     ),
   ]);
   const showEst = scope.establishmentIds.length > 1;
-  const blocking = states.filter((x) => !x.r.ready);
+  const blocking = groupBlocked(states);
   const published = (
     await listGooglePosts(s.ctx, scope.establishmentIds, addDaysIso(today, -30), addDaysIso(today, -1))
   )
@@ -172,15 +173,15 @@ export default async function GooglePostsPage({
         {blocking.length === 0 ? (
           <Alert tone="success" title={states[0]?.r.text ?? "Google relié."} />
         ) : (
-          blocking.map((x) => (
+          blocking.map(({ first, who }) => (
             <Alert
-              key={x.id}
-              tone={x.r.code === "demo" ? "demo" : "warning"}
-              title={`${showEst ? `${x.name} : ` : ""}${x.r.text}`}
+              key={first.id}
+              tone={first.r.code === "demo" ? "demo" : "warning"}
+              title={`${who ? `${who} : ` : ""}${first.r.text}`}
             >
-              {x.r.href && (
-                <Link href={x.r.href} className="underline">
-                  {x.r.code === "stop" ? "Automatisations" : "Réglages › Connexions"}
+              {first.r.href && (
+                <Link href={first.r.href} className="underline">
+                  {first.r.code === "stop" ? "Automatisations" : "Réglages › Connexions"}
                 </Link>
               )}
             </Alert>
