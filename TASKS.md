@@ -247,7 +247,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, tours 26 et 27 (v0.1508) : accueil bien plus léger au téléphone, métier choisi annoncé aux lecteurs d'écran, page Assistance exacte et plus pratique.
 - [x] Audit 360°, chantier 09, site vitrine, tours 28 et 29 (v0.1539) : ce qui marche sans Internet, nouveautés récentes présentées.
 - [x] Audit 360°, chantier 09, site vitrine, tours 30 et 31 (v0.1985) : pages Fiches techniques, Commandes et Pointeuse complétées, page Groupes exacte.
-- [x] Audit 360°, chantier 09, site vitrine, tour 32 (v0.1995) : comparaison des restaurants présentée en service, fonctions HACCP ajoutées.
+- [x] Audit 360°, chantier 09, site vitrine, tour 32 (v0.2125) : comparaison des restaurants présentée en service, fonctions HACCP ajoutées.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
