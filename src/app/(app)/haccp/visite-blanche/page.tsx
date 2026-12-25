@@ -107,11 +107,14 @@ export default async function VisiteBlanchePage({
           {counted.length > 0 && (
             <section aria-labelledby="vb-ecarts" className="space-y-3">
               <h2 id="vb-ecarts" className="text-base font-semibold">{`À reprendre (${counted.length})`}</h2>
-              <ul className="space-y-3">
+              <ul className="grid gap-3 lg:grid-cols-2">
                 {counted.map((g) => (
                   <li
                     key={g.id}
-                    className={cn("rounded-2xl border p-4 shadow-xs", SEVERITY_TONE[g.severity])}
+                    className={cn(
+                      "flex flex-col items-start rounded-2xl border p-4 shadow-xs",
+                      SEVERITY_TONE[g.severity],
+                    )}
                     data-gap={g.id}
                   >
                     <div className="flex flex-wrap items-center gap-2">
@@ -123,14 +126,14 @@ export default async function VisiteBlanchePage({
                       <span className="text-xs text-muted">{DOMAINS[g.domain]}</span>
                     </div>
                     <p className="mt-2 font-semibold">{g.title}</p>
-                    <details className="mt-1 text-sm">
+                    <details className="mb-3 mt-1 text-sm">
                       <summary className="cursor-pointer text-xs font-semibold text-muted">Pourquoi&nbsp;?</summary>
                       <p className="mt-1">{g.todo}</p>
                       <p className="mt-1 text-xs text-muted">{g.why}</p>
                     </details>
                     <Link
                       href={go(g.href)}
-                      className="mt-3 inline-flex h-11 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent touch-manipulation hover:bg-accent-strong"
+                      className="mt-auto inline-flex h-11 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent touch-manipulation hover:bg-accent-strong"
                     >
                       {g.cta}
                       <ArrowRight className="h-4 w-4" aria-hidden />
