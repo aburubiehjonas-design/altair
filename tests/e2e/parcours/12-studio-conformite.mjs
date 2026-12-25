@@ -229,7 +229,7 @@ export default async function parcours({ step, shot, loginAs }) {
     await g.page.waitForURL(BASE + "/");
     await g.page.goto(BASE + "/rh/duerp");
     await g.page.waitForLoadState("networkidle");
-    await g.page.getByText("Modèle à valider par un professionnel").first().waitFor();
+    await g.page.locator("[data-duerp-disclaimer]").getByText(/à valider par un professionnel/).waitFor();
     await g.page.click("button:has-text('Charger le modèle restaurant')");
     // La carte « Démarrer » disparaît dès que la page se met à jour : on attend les unités chargées, pas le message.
     await g.page.locator("[data-unit='Cuisine']").waitFor();
