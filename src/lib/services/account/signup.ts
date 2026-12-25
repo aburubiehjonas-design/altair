@@ -31,7 +31,7 @@ import { PACK_CODES } from "@/lib/modules/packs";
 import { apeField, isValidIdcc, siretField } from "@/lib/structure/identifiers";
 import { lookupCompanyFacts, type CompanyFacts } from "@/lib/structure/company-facts";
 import { DirectoryError, type DirectoryFetcher } from "@/lib/structure/company-directory";
-import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
+import { eraseSignupDetails } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { LEGAL_VERSION } from "@/lib/site/legal";
 import {
@@ -820,10 +820,7 @@ export async function purgeUnverifiedSignups(now = new Date(), dbx: DB = default
           .set({ usedAt: now })
           .where(and(eq(schema.accountInvites.userId, s.userId), isNull(schema.accountInvites.usedAt)));
         await tx.delete(schema.sessions).where(eq(schema.sessions.userId, s.userId));
-        await tx
-          .update(schema.organizations)
-          .set({ name: PURGED_SIGNUP_NAME })
-          .where(eq(schema.organizations.id, s.organizationId));
+        await eraseSignupDetails(tx, s.organizationId);
         await writeAudit(tx, {
           organizationId: s.organizationId,
           userId: null,

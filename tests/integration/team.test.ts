@@ -247,6 +247,46 @@ describe("Registre : partie stagiaires (RH-004, audit 13/12/2026)", () => {
     expect(main).not.toContain("Inès");
     expect(interns).toContain("Stage Inès;04/05/2026;26/06/2026;Tuteur Fictif;");
   });
+
+  it("temps partiel, promotion et numérotation par restaurant ; un dirigeant non salarié n'y est pas (C02-134)", async () => {
+    const hire = async (lastName: string, contract: Record<string, unknown>) =>
+      createEmployee(A.ctx, {
+        ...base(),
+        firstName: "Test",
+        lastName,
+        birthName: lastName,
+        email: "",
+        contract: { ...cdi, startDate: "2026-02-02", ...contract },
+      } as never);
+    const { id } = await hire("Partiel", { weeklyHours: "24", position: "Serveur" });
+    const patron = await hire("Patron", {});
+    await db
+      .update(schema.employeeContracts)
+      .set({ kind: "dirigeant" })
+      .where(eq(schema.employeeContracts.employeeId, patron.id));
+    const root = (await getEmployee(A.ctx, id))!.contracts[0]!;
+    await addContract(A.ctx, id, {
+      ...cdi,
+      startDate: "2026-06-01",
+      weeklyHours: "39",
+      position: "Chef de rang",
+      amendsId: root.id,
+      retroReason: "Promotion fictive",
+    });
+    // Avenant à venir : il n'est pas encore au registre.
+    const now = (await getEmployee(A.ctx, id))!.current!;
+    await addContract(A.ctx, id, { ...cdi, startDate: "2099-01-01", position: "Maître d'hôtel", amendsId: now.id });
+    const rows = await personnelRegister(A.ctx, [est]);
+    const csv = registerCsv(rows, false);
+    const line = csv.split("\r\n").find((l) => l.includes("Partiel"))!;
+    expect(line).toContain("Serveur, puis Chef de rang (01/06/2026)");
+    expect(line).toContain("CDI · salarié à temps partiel · temps complet depuis le 01/06/2026");
+    expect(line).not.toContain("Maître");
+    expect(csv).not.toContain("Patron");
+    // Deux restaurants dans le même fichier : chacun garde sa numérotation.
+    const two = registerCsv([...rows, { ...rows[0]!, establishmentId: "autre", establishmentName: "Autre" }], false);
+    expect(two.split("\r\n").filter((l) => l.startsWith("1;")).length).toBe(2 + (two.includes("Stagiaires") ? 1 : 0));
+  });
 });
 
 describe("Autorisations de travail (v0.326)", () => {

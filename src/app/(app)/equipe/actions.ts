@@ -242,6 +242,18 @@ export async function addContractAction(_p: ActionState, f: FormData): Promise<A
   const s = await requirePage("team.manage");
   const employeeId = str(f, "employeeId");
   let impact = "";
+  // L'avenant reprend le contrat affiché : corrigé entre-temps par un collègue, il aurait repris les anciennes valeurs (C02-141).
+  const other = await changedByOther(
+    s.ctx,
+    {
+      entityType: "employee_contract",
+      entityId: str(f, "amendsId"),
+      action: ["contract.rectify", "contract.correct"],
+      label: "ce contrat",
+    },
+    f,
+  );
+  if (other) return { ...idle, status: "error", message: other };
   try {
     const row = await addContract(s.ctx, employeeId, {
       ...contractValues(f),
@@ -264,6 +276,17 @@ export async function correctContractAction(_p: ActionState, f: FormData): Promi
   const s = await requirePage("team.manage");
   const employeeId = str(f, "employeeId");
   let resend = "";
+  const other = await changedByOther(
+    s.ctx,
+    {
+      entityType: "employee_contract",
+      entityId: str(f, "correctId"),
+      action: ["contract.rectify", "contract.correct"],
+      label: "ce contrat",
+    },
+    f,
+  );
+  if (other) return { ...idle, status: "error", message: other };
   try {
     const row = await correctContract(s.ctx, str(f, "correctId"), {
       ...contractValues(f),

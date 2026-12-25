@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
+import { runHygieneTrainingReminders } from "@/lib/services/haccp/hygiene-training-reminders";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -149,5 +151,41 @@ describe("HACCP › Personnel", () => {
     const chefThere = { ...as("cuisine"), establishmentIds: [there] };
     await expect(hygieneSignatureImage(chefThere, leo)).resolves.not.toBeNull();
     await db.update(schema.employees).set({ establishmentId: before }).where(eq(schema.employees.id, leo));
+  });
+
+  it("date de recyclage choisie : un rappel ce jour-là, réglé quand la formation est refaite (C16-118)", async () => {
+    const N = schema.notifications,
+      T = schema.employeeTrainings;
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const bell = () =>
+      db
+        .select()
+        .from(N)
+        .where(and(eq(N.kind, "formation_hygiene"), isNull(N.readAt)));
+    await db.delete(T);
+    const row = {
+      organizationId: A.org.id,
+      category: "hygiene",
+      title: "Formation hygiène",
+      status: "realisee",
+      createdBy: A.userId,
+    };
+    const [t] = await db
+      .insert(T)
+      .values({ ...row, employeeId: nora, doneOn: "2024-01-10", validUntil: day(5) })
+      .returning();
+    expect(await runHygieneTrainingReminders()).toBe(0);
+    await setHygieneRenewal(A.ctx, est, t!.id, day(-1));
+    expect(await runHygieneTrainingReminders(new Date(), { hour: 3 })).toBe(0);
+    const both = await Promise.all([runHygieneTrainingReminders(), runHygieneTrainingReminders()]);
+    expect(both[0]! + both[1]!).toBe(1);
+    await settleSolvedAlerts();
+    const list = await bell();
+    expect(list).toHaveLength(1);
+    expect(list[0]!.title).toBe("Formation hygiène à renouveler : Nora Petit");
+    expect(list[0]!.href).toBe(`/haccp/personnel?e=${est}`);
+    await db.insert(T).values({ ...row, employeeId: nora, doneOn: day(-1) });
+    await settleSolvedAlerts();
+    expect(await bell()).toHaveLength(0);
   });
 });
