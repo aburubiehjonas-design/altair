@@ -9,7 +9,8 @@ import { writeAudit } from "@/lib/services/core/audit";
  * Panier partagé par établissement (lot 2 Achats, A-16) : la tablette et le téléphone voient le même panier.
  * Version = updated_at (ms) : un appareil qui envoie une version dépassée reçoit le panier le plus récent au lieu d'écraser.
  */
-export type SharedCartLine = { itemId: string; supplierId: string; amount: string };
+/** `pack` : unité et colis au moment de l'ajout (`packKey`) ; absent des paniers d'avant le tour 57. */
+export type SharedCartLine = { itemId: string; supplierId: string; amount: string; pack?: string };
 export interface SharedCart {
   lines: SharedCartLine[];
   version: number;
@@ -20,6 +21,7 @@ const lineSchema = z.object({
   itemId: z.string().uuid(),
   supplierId: z.string().uuid(),
   amount: z.string().regex(/^\d{1,7}(\.\d{1,4})?$/, "Quantité illisible (ex. 2,5)."),
+  pack: z.string().max(80).optional(),
 });
 export const sharedCartSchema = z.object({
   establishmentId: z.string().uuid(),
