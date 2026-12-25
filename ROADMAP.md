@@ -54,8 +54,6 @@
 - v0.2234.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 55. Chaque rappel ouvre le bon formulaire (C06-170, C06-171).
 - v0.3005.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 53. Le rappel d’accident s’ouvre au bon endroit (C06-169).
 - v0.2262.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 56. Une seule liste « À faire » et des boutons lisibles au lecteur d'écran (C06-172 à C06-175).
-- v0.2234.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 55. Chaque rappel ouvre le bon formulaire (C06-170, C06-171).
-- v0.2216.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 53. Le rappel d’accident s’ouvre au bon endroit (C06-169).
 - v0.2186.1 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 52. Le rappel « accident à déclarer » lit les arrêts notés au planning (C06-168).
 - v0.2156.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 48. Date limite de déclaration, « C’est déclaré », effacement des accidents de plus de 5 ans (C06-159 à C06-161).
 - v0.2520.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
