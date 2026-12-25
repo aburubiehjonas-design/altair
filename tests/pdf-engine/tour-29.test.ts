@@ -89,13 +89,13 @@ const text = async (bytes: Uint8Array) =>
 function places(bytes: Uint8Array) {
   const html = execFileSync("pdftotext", ["-bbox", "-", "-"], { input: bytes }).toString("utf8");
   const words: { text: string; at: number[] }[] = [];
-  for (const m of html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)"[^>]*>([^<]*)</g)) {
-    const [x0, y0, x1] = [m[1], m[2], m[3]].map(Number) as [number, number, number];
+  for (const m of html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)</g)) {
+    const [x0, y0, x1, y1] = [m[1], m[2], m[3], m[4]].map(Number) as [number, number, number, number];
     const last = words.at(-1);
     if (last && Math.abs(last.at[1]! - y0) < 2 && Math.abs(x0 - last.at[2]!) < 1.5) {
-      last.text += m[4]!;
+      last.text += m[5]!;
       last.at[2] = x1;
-    } else words.push({ text: m[4]!, at: [x0, y0, x1] });
+    } else words.push({ text: m[5]!, at: [x0, y0, x1, y1] });
   }
   return words;
 }
@@ -135,6 +135,29 @@ describe.each(["LibreOffice", "Cairo", "Ghostscript"])("PDF écrit par %s", (mak
       expect(words).toContain(t);
     expect(words).not.toMatch(/148|Modèle/);
   });
+});
+
+it("polices que tout lecteur connaît : la ligne corrigée garde sa taille et sa hauteur", async () => {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  const names = [StandardFonts.Helvetica, StandardFonts.TimesRomanBold, StandardFonts.Courier];
+  for (const [i, name] of names.entries())
+    page.drawText(`Total ${name}`, { x: 60, y: 700 - 60 * i, size: 17, font: await doc.embedFont(name) });
+  const bytes = await doc.save();
+  const { lines } = await renderPage(file(bytes), 1);
+  const [a, b] = [
+    places(bytes),
+    places(
+      (
+        await edit(
+          bytes,
+          lines.map((l) => change(l)),
+        )
+      ).bytes,
+    ),
+  ];
+  expect(b.map((w) => w.text)).toEqual(a.map((w) => w.text));
+  a.forEach((w, i) => w.at.forEach((x, k) => expect(Math.abs(x - b[i]!.at[k]!)).toBeLessThan(0.3)));
 });
 
 it("noms étrangers : ajoutés, en filigrane et dans un champ, puis relus tels quels", async () => {

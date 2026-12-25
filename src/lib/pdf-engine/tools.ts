@@ -55,6 +55,7 @@ import {
   encodeWith,
   fontVerdict,
   keptSpacing,
+  lineSize,
   spacedText,
   textFreeCopy,
   textWidth,
@@ -800,7 +801,7 @@ export async function applyEdits(
         // Taille et ligne de base tirées du cadre exact lu par Poppler (hauteur = ascendante + descendante de la police).
         const shown = shownSize(box, rot);
         const span = docFont ? docFont.ascent + docFont.descent : 0;
-        const size = span > 0.5 ? Math.round(((e.h * shown.h) / span) * 100) / 100 : e.s;
+        const size = lineSize(e.h * shown.h, span, e.s);
         const same = verdict.mode === "meme" && docFont ? encodeWith(docFont.codes, e.v).hex : null;
         let ff: Awaited<ReturnType<typeof doc.embedFont>> | null = null;
         if (same === null) {

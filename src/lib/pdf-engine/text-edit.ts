@@ -566,6 +566,32 @@ export function docFonts(doc: PDFDocument): DocFont[] {
   return out;
 }
 
+/** Hauteurs des polices que tout lecteur connaît, quand le PDF ne les donne pas. */
+const KNOWN: [RegExp, number, number][] = [
+  [/^(Helvetica|Arial)/, 0.718, 0.207],
+  [/^Times/, 0.683, 0.217],
+  [/^Courier/, 0.629, 0.157],
+];
+
+/**
+ * Hauteur au-dessus et profondeur sous la ligne de base, comme Poppler les prend pour le cadre d'une ligne : la taille de la
+ * police s'en déduit. LibreOffice 7.4 les écrit nulles. Règle pure.
+ */
+export function lineHeight(name: string, ascent: number | null, descent: number | null) {
+  const [, up, down] = KNOWN.find(([is]) => is.test(name)) ?? [null, 0.95, 0.35];
+  const given = (v: number | null, dflt: number) => {
+    const t = Math.abs(v ?? 0) / 1000;
+    return t > 0 && t < 1.9 ? t : dflt;
+  };
+  return { ascent: Math.min(1.05, given(ascent, up)), descent: Math.min(0.4, given(descent, down)) };
+}
+
+/** Taille de la police d'une ligne : tirée de sa hauteur si elle s'accorde à la taille lue (arrondie), sinon celle-ci. */
+export function lineSize(height: number, span: number, read: number): number {
+  const exact = span > 0 ? Math.round((height / span) * 100) / 100 : 0;
+  return Math.abs(exact - read) <= 0.35 + 0.03 * read ? exact : read;
+}
+
 function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
   const base = f.lookup(PDFName.of("BaseFont"));
   const name = base instanceof PDFName ? base.decodeText() : "";
@@ -602,8 +628,7 @@ function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
     name,
     ref,
     codes,
-    ascent: asc && asc > 300 && asc < 1300 ? asc / 1000 : 0.8,
-    descent: desc_ && desc_ < 0 && desc_ > -700 ? -desc_ / 1000 : 0.2,
+    ...lineHeight(name, asc, desc_),
     serif:
       (flags & 2) !== 0 || /serif|times|garamond|georgia|playfair|lora|baskerville|didot|bodoni/i.test(plain)
         ? !/sans/i.test(plain)

@@ -1,3 +1,4 @@
+import { lineHeight, lineSize } from "@/lib/pdf-engine/text-edit";
 import { describe, expect, it } from "vitest";
 import { withoutLine } from "@/lib/pdf-engine/qc";
 import { onlyLinesGone } from "@/lib/pdf-engine/text-remove";
@@ -79,6 +80,19 @@ describe("ajouts envoyés par le navigateur", () => {
     { ...ok[3], v: 3 },
   ])("refuse %j", (bad) => {
     expect(() => parseEdits(JSON.stringify([bad]), 1)).toThrow(/incomplet/);
+  });
+});
+
+describe("taille d'une ligne corrigée", () => {
+  it("hauteur absente ou nulle : les valeurs de Poppler, comme pour le cadre de la ligne", () => {
+    expect(lineHeight("BAAAAA+LiberationSerif", 0, 0)).toEqual({ ascent: 0.95, descent: 0.35 });
+    expect(lineHeight("BAAAAA+LiberationSerif", 891, -216)).toEqual({ ascent: 0.891, descent: 0.216 });
+    expect(lineHeight("Helvetica-Bold", null, null)).toEqual({ ascent: 0.718, descent: 0.207 });
+  });
+  it("une hauteur trompeuse ne change pas la taille lue", () => {
+    expect(lineSize(14.3, 1.3, 11)).toBe(11);
+    expect(lineSize(13.65, 1.3, 10.7)).toBe(10.5);
+    expect(lineSize(14.3, 1, 11)).toBe(11);
   });
 });
 
