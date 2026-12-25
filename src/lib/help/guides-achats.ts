@@ -178,6 +178,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "Ajoutez l'adresse e-mail qui reçoit les commandes.",
       "Indiquez ses jours de livraison, puis touchez « Créer le fournisseur ».",
     ],
+    tip: "Pour corriger ses coordonnées plus tard, ouvrez sa page, puis « Modifier la fiche ».",
     href: "/fournisseurs",
     open: "Fournisseurs",
     needs: ["purchases.view", "purchases.manage"],

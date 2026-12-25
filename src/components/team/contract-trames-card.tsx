@@ -1,9 +1,11 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listTrames } from "@/lib/services/team/contract-trames";
 import { ActionForm } from "@/components/ui/action-form";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { PhoneMore } from "@/components/ui/phone-more";
-import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+import { Badge, Card, CardTitle, fileInputClass, tableClass } from "@/components/ui/primitives";
 import { deleteTrameAction, uploadTramesAction } from "@/app/(app)/equipe/employeur/trames-actions";
 
 const small =
@@ -52,7 +54,7 @@ export async function ContractTramesCard({
             name="files"
             multiple
             accept=".zip,.docx,application/zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            className="block w-full text-sm"
+            className={cn("block w-full rounded-btn border border-border bg-field px-3 text-sm", fileInputClass)}
             aria-label="Zip ou fichiers Word des trames"
           />
           <p className="text-xs text-muted">
@@ -65,7 +67,7 @@ export async function ContractTramesCard({
       <PhoneFold label={`Les ${rows.length} postes : ${done} avec votre trame`} className="mt-4">
         <PhoneMore count={rows.length} step={10}>
           <div className="overflow-x-auto">
-            <table className={tableClass} data-trames>
+            <PhoneTable className={tableClass} data-trames>
               <thead>
                 <tr>
                   <th>N°</th>
@@ -129,7 +131,7 @@ export async function ContractTramesCard({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         </PhoneMore>
       </PhoneFold>

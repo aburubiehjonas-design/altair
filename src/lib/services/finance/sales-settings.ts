@@ -11,7 +11,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, isClock, normalizeLabelKey, periodsOverlap } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 
 export class SalesSettingsError extends DomainError {}
@@ -77,6 +77,7 @@ export async function saveFamily(
   dbx: DB = defaultDb,
 ) {
   assertOrgWide(ctx);
+  if (input.id && !isUuid(input.id)) throw new SalesSettingsError("Famille introuvable.", { code: "introuvable" });
   const name = cleanName(input.name, 60, "de la famille");
   const F = schema.salesFamilies;
   const renaming = !!input.id;
@@ -160,6 +161,7 @@ export async function createSuggestedFamilies(ctx: AccessContext, dbx: DB = defa
 
 export async function archiveFamily(ctx: AccessContext, id: string, now: Date = new Date(), dbx: DB = defaultDb) {
   assertOrgWide(ctx);
+  if (!isUuid(id)) throw new SalesSettingsError("Famille introuvable.", { code: "introuvable" });
   const F = schema.salesFamilies;
   const [f] = await dbx
     .select()
@@ -329,6 +331,7 @@ export async function saveServicePeriod(
     end = input.end.trim().slice(0, 5);
   if (!isClock(start) || !isClock(end)) throw new SalesSettingsError("Heures attendues au format HH:MM (ex. 11:30).");
   if (start === end) throw new SalesSettingsError("Le début et la fin du service doivent être différents.");
+  if (input.id && !isUuid(input.id)) throw new SalesSettingsError("Service introuvable.", { code: "introuvable" });
   const P = schema.salesServicePeriods;
   return dbx.transaction(async (tx) => {
     // Deux personnes au même instant (C07-047) : l'une après l'autre, sinon deux services se chevauchent.
@@ -408,6 +411,7 @@ export async function deleteServicePeriod(
 ) {
   assertPermission(ctx, "sales.import");
   await requireEstablishment(ctx, establishmentId, dbx);
+  if (!isUuid(id)) throw new SalesSettingsError("Service introuvable.", { code: "introuvable" });
   const P = schema.salesServicePeriods;
   const [p] = await dbx
     .select()

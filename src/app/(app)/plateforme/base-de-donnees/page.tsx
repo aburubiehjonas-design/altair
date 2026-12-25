@@ -111,12 +111,16 @@ export default async function DatabasePage({
           </PhoneFold>
           <h3 className="mt-5 mb-2 text-sm font-semibold text-fg">Liens entre domaines</h3>
           <PhoneFold label="Voir les liens">
-            <ul className="flex flex-wrap gap-2" data-db-links>
+            <ul className="grid gap-x-6 text-sm sm:grid-cols-2 lg:grid-cols-4" data-db-links>
               {o.links.slice(0, 16).map((l) => (
-                <li key={`${l.a}-${l.b}`}>
-                  <Badge tone="neutral" className="!whitespace-normal">
-                    {domainLabel(l.a)} ↔ {domainLabel(l.b)} · {num(l.n)}
-                  </Badge>
+                <li
+                  key={`${l.a}-${l.b}`}
+                  className="flex items-baseline justify-between gap-3 border-b border-border py-1.5"
+                >
+                  <span className="min-w-0 text-fg">
+                    {domainLabel(l.a)} ↔ {domainLabel(l.b)}
+                  </span>
+                  <span className="tabular-nums text-muted">{num(l.n)}</span>
                 </li>
               ))}
             </ul>

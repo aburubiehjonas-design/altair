@@ -65,6 +65,9 @@ export default async function RestaurantPage({ params }: Props) {
     publicRestaurantUrl(r.slug),
   );
   const hasHours = !!r.hours && DAYS.some((d) => r.hours![d].length > 0);
+  // Au doigt : 44 px de haut (« Allergènes » n'en faisait que 17).
+  const lien =
+    "text-accent hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center";
   const pill = "inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold";
 
   return (
@@ -178,14 +181,14 @@ export default async function RestaurantPage({ params }: Props) {
             {address && <p className="mt-2">{address}</p>}
             {r.phone && (
               <p className="mt-1">
-                <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="text-accent hover:underline">
+                <a href={`tel:${r.phone.replace(/\s/g, "")}`} className={lien}>
                   {showPhone(r.phone)}
                 </a>
               </p>
             )}
             {r.website && (
               <p className="mt-1 break-all">
-                <a href={r.website} rel="noopener" className="text-accent hover:underline">
+                <a href={r.website} rel="noopener" className={lien}>
                   {r.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
                 </a>
               </p>
@@ -193,7 +196,7 @@ export default async function RestaurantPage({ params }: Props) {
             {r.links.length > 0 && (
               <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                 {r.links.map(([k, u]) => (
-                  <a key={k} href={u} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                  <a key={k} href={u} target="_blank" rel="noopener noreferrer" className={lien}>
                     {LINK_KEYS.find((l) => l.code === k)?.label.replace(/^Lien /, "") ?? k}
                   </a>
                 ))}
@@ -205,7 +208,7 @@ export default async function RestaurantPage({ params }: Props) {
 
       {r.allergenToken && (
         <p className="mt-6 text-sm">
-          <a href={`/allergenes/${r.allergenToken}`} className="text-accent hover:underline" data-allergens>
+          <a href={`/allergenes/${r.allergenToken}`} className={lien} data-allergens>
             Allergènes
           </a>
         </p>

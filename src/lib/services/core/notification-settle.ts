@@ -181,6 +181,38 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and x.updated_at < ${N}.created_at and ${HREF} = '/reservations-google?e=' || x.establishment_id::text`,
   },
   {
+    // C16-134 : demande de groupe déjà rappelée, chiffrée, gagnée ou perdue.
+    kinds: ["groupe_en_ligne"],
+    open: sql`select 1 from ${schema.leads} x where x.organization_id = ${N}.organization_id and x.stage = 'nouveau'
+      and ${HREF} like '%demande=' || x.id::text || '%'`,
+  },
+  {
+    // C16-134 : jour de la réservation passé (sa date est dans le lien), ou plus aucune réservation à confirmer ce jour-là.
+    kinds: ["reservation_en_ligne", "reservation_annulee_client"],
+    open: sql`select 1 where coalesce(substring(${HREF} from '[?&][dj]=([0-9]{4}-[0-9]{2}-[0-9]{2})'), '9999')
+        >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')
+      and (${N}.title not like '%Réservation en ligne à confirmer%' or exists (
+        select 1 from ${schema.reservations} x where x.status = 'en_attente' and ${sameScope(sql`x`)}
+          and ${HREF} ~ ('[?&][dj]=' || x.day::text)))`,
+  },
+  {
+    // C16-134 : demande de prix attribuée ou annulée, ses réponses n'attendent plus personne.
+    kinds: ["demande_prix_reponse"],
+    open: sql`select 1 from ${schema.priceRequests} x where x.organization_id = ${N}.organization_id
+      and x.status in ('brouillon', 'envoyee') and ${HREF} like '/achats/demandes-de-prix/' || x.id::text || '%'`,
+  },
+  {
+    // C16-134 : commentaires regardés (« C'est vu »), ou publication annulée.
+    kinds: ["xiaohongshu_commentaires"],
+    open: sql`select 1 from ${schema.xiaohongshuPosts} x where x.comments_due and x.status in ('publiee', 'programmee')
+      and ${sameScope(sql`x`)}`,
+  },
+  {
+    // C16-134 : fermeture du compte annulée, plus rien ne sera effacé.
+    kinds: ["fermeture_demandee", "fermeture_rappel"],
+    open: sql`select 1 from ${schema.organizations} x where x.id = ${N}.organization_id and x.closure_requested_at is not null`,
+  },
+  {
     // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».
     kinds: ["entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
     open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id

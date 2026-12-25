@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -30,7 +31,7 @@ const inDays = (m: number) => {
 /** Heures saisissables (« 17 », « -6 », « 1h30 ») à partir de minutes. */
 const asInput = (m: number) =>
   `${m < 0 ? "-" : ""}${Math.floor(Math.abs(m) / 60)}${Math.abs(m) % 60 ? `h${String(Math.abs(m) % 60).padStart(2, "0")}` : ""}`;
-const btn = "inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold";
+const btn = "inline-flex h-8 whitespace-nowrap items-center rounded-full px-3 text-xs font-semibold";
 
 /** RH › Bande d'heures (v0.295) : solde de chacun, en heures et en journées de 8 h ; corriger ou reporter sur l'année suivante. */
 export default async function RhHourBankPage({
@@ -115,7 +116,7 @@ export default async function RhHourBankPage({
           <p className="text-sm text-muted">Aucun salarié sous contrat cette année.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass} data-rh-bank>
+            <PhoneTable className={tableClass} data-rh-bank>
               <thead>
                 <tr>
                   <th>Salarié</th>
@@ -156,7 +157,7 @@ export default async function RhHourBankPage({
                       <td className={cn("num text-right font-semibold", tone(yearEnd))} data-year-end>
                         {Math.abs(yearEnd) < 30 ? "0 h ✓" : signed(yearEnd)}
                       </td>
-                      <td className="whitespace-nowrap text-right">
+                      <td className="col-span-full whitespace-nowrap text-right">
                         {canManage && (
                           <span className="inline-flex gap-2">
                             <Link
@@ -177,7 +178,7 @@ export default async function RhHourBankPage({
                   );
                 })}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
         {canManage &&

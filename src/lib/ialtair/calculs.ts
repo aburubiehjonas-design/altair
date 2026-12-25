@@ -1087,6 +1087,7 @@ export function phraseDuCalcul(c: Calcul): string {
     case "feries":
     case "battre":
     case "rythme_vise":
+    case "charge_passe":
       return phraseDeLaMesure(c);
     case "hors":
       return `ventes hors ${c.quoi}`;
@@ -1211,6 +1212,8 @@ export function suiteDuCalcul(texte: string, c: Calcul): Calcul | null {
       case "couverts_a":
         return { ...c, cible: n };
       case "financer":
+      case "charge_passe":
+      case "rythme_vise":
         return { ...c, montant: n };
       case "gain":
         return { ...c, montant: n, sens: m[3] ? (m[3] === "plus" ? 1 : -1) : c.sens };
