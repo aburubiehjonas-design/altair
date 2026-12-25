@@ -446,6 +446,12 @@ export const couverts: Reponseur = async (d) => {
       .map((t) => `${nom} ${t}.`);
   // Comparaison demandée : elle est la réponse, donc dans la phrase principale.
   const verdict = d.contre && !absent(v.couverts) ? evolution(v.couverts, avant.couverts, minuscule(c.avantDit)) : null;
+  // « Le ticket moyen par rapport à l'an dernier » : son écart, avant celui des couverts.
+  const duTicket =
+    d.contre && !absent(v.ticket) && /(?<= |^)(?:tickets?|paniers?)(?= |$)/.test(d.texte)
+      ? evolution(v.ticket, avant.ticket, minuscule(c.avantDit))
+      : null;
+  if (duTicket) texte += ` Ticket moyen : ${duTicket}.`;
   if (verdict) texte = `${classement(d, p, v.couverts, avant.couverts, " couverts")}${texte} Couverts : ${verdict}.`;
   const sites =
     parRestaurant(d) && !absent(v.couverts)
@@ -469,7 +475,10 @@ export const couverts: Reponseur = async (d) => {
         }
       : {}),
     texte,
-    points: [...deux("couverts", "Couverts").slice(verdict ? 1 : 0), ...deux("ticket", "Ticket moyen").slice(0, 1)],
+    points: [
+      ...deux("couverts", "Couverts").slice(verdict ? 1 : 0),
+      ...(duTicket ? [] : deux("ticket", "Ticket moyen").slice(0, 1)),
+    ],
     chiffres: [k("couverts"), k("ticket")],
     liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
   });
@@ -594,6 +603,54 @@ async function record(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Quel est le meilleur créneau du samedi ? » : les 8 derniers samedis, et non le dernier seul. */
+async function servicesDuJour(d: Demande, { dit, rang }: { dit: string; rang: number }): Promise<Bloc> {
+  const p = lirePeriode("8 dernieres semaines", d.today)!;
+  const nom = /heure|pointe/.test(d.texte) ? "heure" : "service";
+  const v = await ventes(d, p.period);
+  const dates = [...v.parJour.keys()].filter((j) => rangJour(j) === rang);
+  const lus = await Promise.all(dates.map((j) => metriques(d, { from: j, to: j })));
+  const par = new Map<string, Money>();
+  for (const m of lus)
+    for (const r of (nom === "heure" ? m.byHour : m.byService).rows)
+      if (r.ht.value !== null) par.set(r.label, (par.get(r.label) ?? Money.zero()).add(Money.of(r.ht.value)));
+  const total = Money.sum([...par.values()]);
+  const connus = [...par].filter(([l]) => l !== NOT_PROVIDED && l !== UNCLASSIFIED);
+  const creux = /(?<= |^)(?:creu(?:x|se)s?|calmes?|faibles?|pires?|moins)(?= |$)/.test(d.texte);
+  const rangees = connus
+    .filter(([, m]) => m.amount.gt(0))
+    .sort((a, b) => (creux ? a[1].compare(b[1]) : b[1].compare(a[1])));
+  const tete = rangees[0];
+  const complet =
+    !total.isZero() &&
+    Money.sum(connus.map(([, m]) => m))
+      .amount.div(total.amount)
+      .gte("0.9");
+  const moyenne = (m: Money) => formatEUR(m.div(dates.length).round());
+  return blocChiffres("ventes_detail", d, p, {
+    titre: `Ventes par ${nom} ${dit}`,
+    texte: tete
+      ? `${complet ? "Le" : "Parmi les ventes dont ce détail est connu, le"} plus ${creux ? "faible" : "fort"} ${dit} est « ${tete[0]} » : ${moyenne(tete[1])} HT en moyenne, sur ${pluriel(dates.length, "jour")}.`
+      : `Vos ventes importées ne donnent pas le détail par ${nom} ${dit}.`,
+    chiffres: [],
+    certitude: tete ? (complet ? "sure" : "partielle") : "absente",
+    sources: v.ca.sources,
+    ...(rangees.length
+      ? {
+          tableau: {
+            colonnes: [nom === "heure" ? "Heure" : "Service", "CA HT moyen", "Part"],
+            nombres: [1, 2],
+            lignes: [...par]
+              .sort((a, b) => b[1].compare(a[1]))
+              .slice(0, 12)
+              .map(([l, m]) => [l, moyenne(m), pct1(m.amount.div(total.amount).times(100))]),
+          },
+        }
+      : {}),
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
 export const ventesDetail: Reponseur = async (d) => {
   if (demandeRecord(d.texte)) return record(d);
   if (demandeParDate(d.texte)) return ventesParDate(d);
@@ -682,6 +739,11 @@ export const ventesDetail: Reponseur = async (d) => {
     )
   )
     return ventesParMois(d);
+  // « On a le plus de monde » est un présent : « a » n'y dit pas le passé.
+  const habituels = /heure|pointe|service|midi .*soir|soir .*midi/.test(d.texte)
+    ? joursPresents(d.texte.replace(/(?<= |^)(?:on a|y a|j ai|a quelles?)(?= |$)/g, ""))
+    : null;
+  if (habituels?.rangs.length === 1) return servicesDuJour(d, { dit: habituels.dit, rang: habituels.rangs[0]! });
   const p = periodeDe(d, "ventes_detail");
   const m = await metriques(d, p.period);
   const choix = /heure|pointe/.test(d.texte)
@@ -947,12 +1009,15 @@ type Cle = {
 }[keyof OperatingResult];
 
 async function resultats(d: Demande, p: PeriodeLue) {
-  const ref = references(d, p);
+  const lues = references(d, p);
   // « Par rapport à l'an dernier » : la comparaison demandée passe devant celle de la période d'avant (C19-184).
+  // Une période en cours se compare à la même durée : les dates le disent, « l'année 2025 » seule laisserait croire l'année entière.
   const c =
     !d.contre && PAR_RAPPORT_A_L_AN.test(d.texte)
-      ? { avant: ref.an, avantDit: majuscule(ref.anDit), an: ref.avant, anDit: minuscule(ref.avantDit) }
-      : ref;
+      ? { avant: lues.an, avantDit: majuscule(lues.anDit), an: lues.avant, anDit: minuscule(lues.avantDit) }
+      : d.contre && p.enCours
+        ? { ...lues, avantDit: avecDates(lues.avantDit, lues.avant) }
+        : lues;
   // Nourriture et boissons sur leur propre CA, comme les pages vers lesquelles la réponse envoie (C19-099).
   const parFamille = async (q: PeriodeLue["period"]) =>
     withSideRatios(d.ctx, d.ids, q, await getOperatingResult(d.ctx, d.ids, q));
@@ -1003,7 +1068,32 @@ const pasPrevu = (d: Demande, p: PeriodeLue) =>
     : "";
 const suite = (debut: string, phrase: string) => (debut ? `${debut}${minuscule(phrase)}` : phrase);
 
+/** « Combien coûte un dimanche en personnel ? » : la moyenne de ces jours, et non le dernier dimanche seul. */
+async function personnelHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }) {
+  const p =
+    d.periode && daysInPeriod(d.periode.period) >= 28 ? d.periode : lirePeriode("8 dernieres semaines", d.today)!;
+  const lus = await joursTypes(d, p);
+  const jours = (lus?.jours ?? []).filter((x) => rangs.includes(x.rang));
+  const n = jours.reduce((s, x) => s + x.n, 0);
+  if (!lus || !n) return null;
+  const total = (cle: "ca" | "equipe") => Money.sum(jours.map((x) => x[cle].mul(x.n)));
+  const [ventes, equipe] = [total("ca"), total("equipe")];
+  if (equipe.isZero()) return null;
+  return blocChiffres("personnel", d, p, {
+    titre: `Coût moyen du personnel ${dit}`,
+    texte: `Environ ${formatEUR(equipe.div(n).round())} en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(n, "jour")}${ventes.isZero() ? "" : `, soit ${pct1(equipe.amount.div(ventes.amount).times(100))} du CA HT de ces jours`}.`,
+    chiffres: [],
+    certitude: "partielle",
+    sources: lus.sources,
+    aSavoir: ["Seuls les jours avec des ventes comptent. Un salaire mensuel est réparti sur les jours du mois."],
+    liens: [lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p)],
+  });
+}
+
 export const personnel: Reponseur = async (d) => {
+  const habituels = joursPresents(d.texte);
+  const moyen = habituels && (await personnelHabituel(d, habituels));
+  if (moyen) return moyen;
   const p = moisEntierDe(d, "personnel");
   const [{ r, avant, c, k }, seuils] = await Promise.all([
     resultats(d, p),
@@ -1013,11 +1103,12 @@ export const personnel: Reponseur = async (d) => {
   const seuil = perso ? toDecimal(perso.pct) : BENCHMARKS.laborPct;
   const connu = !absent(r.payrollChargesHt);
   const points: string[] = [];
+  // Une comparaison demandée est la réponse : elle passe dans la phrase principale.
+  const e = connu ? evolution(r.payrollChargesHt, avant.payrollChargesHt, minuscule(c.avantDit)) : null;
   if (connu) {
     const x = repere(r.laborCostRatio, seuil, perso ? "votre propre seuil" : USAGE);
     if (x) points.push(x);
-    const e = evolution(r.payrollChargesHt, avant.payrollChargesHt, minuscule(c.avantDit));
-    if (e) points.push(`Coût du personnel ${e}.`);
+    if (e && !d.contre) points.push(`Coût du personnel ${e}.`);
     if (r.laborCostRatio.value !== null && !absent(r.revenueHt)) {
       const trop = Money.of(r.payrollChargesHt.value!).sub(Money.of(r.revenueHt.value!).mul(seuil).div(100)).round();
       if (trop.amount.gt(0))
@@ -1036,7 +1127,7 @@ export const personnel: Reponseur = async (d) => {
       : "";
   return blocChiffres("personnel", d, p, {
     texte: connu
-      ? `${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.`
+      ? `${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.${e && d.contre ? ` C'est ${e}.` : ""}`
       : "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
     points,
     chiffres: connu ? [k("payrollChargesHt", true), k("laborCostRatio", true), k("revenueHt")] : [],
@@ -1053,15 +1144,14 @@ export const matiere: Reponseur = async (d) => {
   const p = periodeDe(d, "matiere");
   const { r, avant, c, k } = await resultats(d, p);
   const connu = !absent(r.costOfGoods);
+  const e = comparable(r, avant) ? evolution(r.costOfGoods, avant.costOfGoods, minuscule(c.avantDit)) : null;
   return blocChiffres("matiere", d, p, {
     texte: connu
-      ? `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Les marchandises ont coûté ${valeur(r.costOfGoods)} : ${r.foodOnSide ? `nourriture ${valeur(r.foodCostRatio)} des ventes de nourriture, boissons ${valeur(r.beverageCostRatio)} des ventes de boissons` : `nourriture ${valeur(r.foodCostRatio)} et boissons ${valeur(r.beverageCostRatio)} du CA HT`}.`
+      ? `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Les marchandises ont coûté ${valeur(r.costOfGoods)} : ${r.foodOnSide ? `nourriture ${valeur(r.foodCostRatio)} des ventes de nourriture, boissons ${valeur(r.beverageCostRatio)} des ventes de boissons` : `nourriture ${valeur(r.foodCostRatio)} et boissons ${valeur(r.beverageCostRatio)} du CA HT`}.${e && d.contre ? ` C'est ${e}.` : ""}`
       : "Je n'ai pas de coût des marchandises : aucune facture d'achat sur cette période.",
     points: [
       achatsIncomplets(r) ? ACHATS_INCOMPLETS : repere(r.foodCostRatio, BENCHMARKS.materialPct, USAGE),
-      ((e) => (e ? `Coût des marchandises ${e}.` : null))(
-        comparable(r, avant) ? evolution(r.costOfGoods, avant.costOfGoods, minuscule(c.avantDit)) : null,
-      ),
+      e && !d.contre ? `Coût des marchandises ${e}.` : null,
       connu ? `Méthode : ${minuscule(r.cogsMethod.label)}.` : null,
     ].filter((x) => x !== null),
     chiffres: connu ? [k("foodCostRatio", true), k("beverageCostRatio", true), k("costOfGoods", true)] : [],
@@ -1095,8 +1185,8 @@ export const marge: Reponseur = async (d) => {
   return blocChiffres("marge", d, p, {
     texte: absent(r.grossMargin)
       ? "Je ne peux pas calculer la marge brute : il manque les ventes ou les achats de la période."
-      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.`,
-    points: [...(e ? [`Marge brute ${e}.`] : []), ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : [])],
+      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.${e && d.contre ? ` C'est ${e}.` : ""}`,
+    points: [...(e && !d.contre ? [`Marge brute ${e}.`] : []), ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : [])],
     ...(achatsIncomplets(r) && !absent(r.grossMargin) ? { certitude: "partielle" as const } : {}),
     chiffres: [k("grossMargin"), k("grossMarginRate"), k("costOfGoods", true)],
     liens: [lienPeriode(d, "/finance/resultat", "Voir le résultat", p)],
@@ -1380,9 +1470,35 @@ function moisDesCharges(d: Demande): PeriodeLue {
   return entier ? { ...entier, parDefaut: true } : p;
 }
 
+/**
+ * Charges fixes connues avant et absentes maintenant, établissement par établissement (C19-194) : une facture de loyer pas encore
+ * reçue pour un restaurant n'est pas un loyer qui baisse.
+ */
+async function pasEncoreRecues(d: Demande, p: Period, avant: Period) {
+  const parSite = await Promise.all(
+    d.sites.map(async (s) => {
+      const [m, a] = await Promise.all([p, avant].map((q) => getOperatingResult(d.ctx, [s.id], q)));
+      const la = new Set(m!.chargesByCategory.map((x) => x.category));
+      return a!.chargesByCategory
+        .filter(
+          (x) => isFixedCategory(x.category) && !la.has(x.category) && Money.of(x.amountHt).compare(Money.zero()) > 0,
+        )
+        .map((x) => ({ category: x.category, dit: d.sites.length > 1 ? `${x.label} (${s.name})` : x.label }));
+    }),
+  );
+  return parSite.flat();
+}
+const PAS_RECUES = (dits: readonly string[]) =>
+  `Pas encore ${dits.length > 1 ? "connues" : "connue"} sur cette période, alors ${dits.length > 1 ? "qu'elles l'étaient" : "qu'elle l'était"} avant : ${dits.join(", ")}. Le total est donc incomplet.`;
+
 export const charges: Reponseur = async (d) => {
   const p = moisDesCharges(d);
   const { r, avant, c, k } = await resultats(d, p);
+  // « Charges de novembre par rapport à octobre » : la comparaison demandée est dans la phrase principale.
+  // Une charge connue d'un seul côté fausserait l'écart ; la même absente des deux côtés, non.
+  const memes = r.missingCategories.join() === avant.missingCategories.join();
+  const ecart =
+    d.contre && memes && comparable(r, avant) ? evolution(r.chargesHt, avant.chargesHt, minuscule(c.avantDit)) : null;
   const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
   // « Mes charges fixes » : loyer, énergie, assurances… sans les achats ni les salaires, comme la page Charges fixes.
   const fixes = /(?<= |^)(?:charges?|couts?|frais) fixes?(?= |$)/.test(d.texte);
@@ -1424,7 +1540,7 @@ export const charges: Reponseur = async (d) => {
   const seule = !dite
     ? ""
     : ligne
-      ? `${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} ${anDernier ? "un an avant" : "la période d'avant"}` : ""}. `
+      ? `${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} ${d.contre ? `pour ${minuscule(c.avantDit)}` : anDernier ? "un an avant" : "la période d'avant"}` : ""}. `
       : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
   // « Mon loyer représente combien du CA » : la part, avec les ventes HT de la même période.
   const ventesHt = ligne && r.revenueHt.value !== null ? Money.of(r.revenueHt.value) : null;
@@ -1440,6 +1556,16 @@ export const charges: Reponseur = async (d) => {
   // « Quelle charge a baissé ? » : la même liste, dans l'autre sens.
   const recul =
     !dite && /(?<= |^)(?:charges?|depenses?|frais) (?:\w+ ){0,3}(?:baisse|diminue|recule)\w*(?= |$)/.test(d.texte);
+  const enMoins =
+    !!ligne &&
+    !!avantLigne &&
+    isFixedCategory(ligne.category) &&
+    Money.of(ligne.amountHt).compare(Money.of(avantLigne)) < 0;
+  const attendues =
+    hausse || recul || enMoins
+      ? (await pasEncoreRecues(d, p.period, c.avant)).filter((x) => !enMoins || x.category === ligne!.category)
+      : [];
+  const pasRecues = attendues.length ? [PAS_RECUES(attendues.map((x) => x.dit))] : [];
   // Mois entamé : une charge au mois ne compte que pour les jours passés.
   const coupe = p.enCours && p.nature === "mois";
   const montees =
@@ -1454,6 +1580,7 @@ export const charges: Reponseur = async (d) => {
             ecart: recul ? Money.of(de).sub(Money.of(x.amountHt)) : Money.of(x.amountHt).sub(Money.of(de)),
           }))
           .filter((y) => y.ecart.compare(Money.zero()) > 0)
+          .filter((y) => !recul || !attendues.some((m) => m.category === y.x.category))
           .filter(
             (y) =>
               !coupe ||
@@ -1464,14 +1591,14 @@ export const charges: Reponseur = async (d) => {
   // « Mes charges ont-elles augmenté ? » : l'évolution du total d'abord, sauf si des achats manquent d'un côté (C19-178).
   const leTotal = (hausse || recul) && !fixes && !variables && !/(?<= |^)(?:quel(?:le)?s?|plus)(?= |$)/.test(d.texte);
   const change =
-    leTotal && comparable(r, avant)
+    leTotal && comparable(r, avant) && !attendues.length
       ? evolution(r.chargesHt, avant.chargesHt, avecDates(minuscule(c.avantDit), c.avant))
       : null;
   const sens = !leTotal
     ? ""
     : change
       ? `Charges : ${change}. `
-      : "Je ne peux pas dire si le total a bougé : des achats manquent sur une des deux périodes. ";
+      : `Je ne peux pas dire si le total a bougé : ${comparable(r, avant) ? "des charges ne sont pas encore connues" : "des achats manquent"} sur une des deux périodes. `;
   if ((hausse || recul) && rows.length)
     return blocChiffres("charges", d, p, {
       titre: recul ? "Charges qui baissent" : "Charges qui augmentent",
@@ -1480,7 +1607,7 @@ export const charges: Reponseur = async (d) => {
         : `${sens}Aucune charge n'a ${recul ? "baissé" : "augmenté"} par rapport à ${anDernier ? "un an avant" : "la période d'avant"}.`,
       chiffres: [],
       sources: r.chargesHt.sources,
-      certitude: douteux(r) ? "partielle" : "sure",
+      certitude: douteux(r) || attendues.length ? "partielle" : "sure",
       ...(montees.length
         ? {
             tableau: {
@@ -1497,7 +1624,7 @@ export const charges: Reponseur = async (d) => {
             },
           }
         : {}),
-      aSavoir: manque(r),
+      aSavoir: [...pasRecues, ...manque(r)],
       liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
     });
   return blocChiffres("charges", d, p, {
@@ -1511,11 +1638,15 @@ export const charges: Reponseur = async (d) => {
     texte: rows.length
       ? fixes || variables || horsSalaires
         ? `${fixesPar}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : variables ? "variables" : "hors salaires"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
-        : `${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+        : `${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
     chiffres: rows.length && !fixes && !variables && !horsSalaires ? [k("chargesHt", true)] : [],
     ...(fixes || variables || horsSalaires ? { sources: r.chargesHt.sources } : {}),
-    certitude: rows.length ? ((douteux(r) && !fixes) || (dite && !ligne) ? "partielle" : "sure") : "absente",
+    certitude: rows.length
+      ? (douteux(r) && !fixes) || (dite && !ligne) || attendues.length
+        ? "partielle"
+        : "sure"
+      : "absente",
     ...(rows.length
       ? {
           tableau: {
@@ -1536,6 +1667,7 @@ export const charges: Reponseur = async (d) => {
     aSavoir: fixes
       ? [...(coupe ? [AU_PRORATA] : []), "Les salaires et les achats ne sont pas comptés ici."]
       : [
+          ...pasRecues,
           ...(coupe && ligne && isFixedCategory(ligne.category) ? [AU_PRORATA] : []),
           ...(variables
             ? ["Marchandises, commissions de carte et de plateformes, redevances : les salaires n'y sont pas."]

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -334,5 +334,13 @@ describe("Dossier salarié numérique", () => {
     expect(by().dpae).toBe("ok");
     expect((await employeeDossier(as("manager"), emp)).items.find((i) => i.code === "visite")?.status).toBe("reserve");
     await expect(employeeDossier(B.ctx, emp)).rejects.toThrow();
+    // Titre de travail : la fiche le cache à qui n'a pas les données sensibles, le dossier aussi (C02-132).
+    await db.execute(
+      sql`update employees set work_permit_type = 'Titre fictif', work_permit_expiry = '2030-01-10' where id = ${emp}`,
+    );
+    const permit = async (ctx: AccessContext) =>
+      (await employeeDossier(ctx, emp)).items.find((i) => i.code === "titre")?.detail;
+    expect(await permit(A.ctx)).toContain("10/01/2030");
+    for (const role of ["chef", "controller", "manager"] as const) expect(await permit(as(role))).toBeUndefined();
   });
 });

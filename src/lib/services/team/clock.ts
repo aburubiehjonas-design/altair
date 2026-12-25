@@ -38,7 +38,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { validateShift } from "@/lib/services/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { listUserOrganizations, loadAccessContext } from "@/lib/services/core/access";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import {
   GEOFENCE_DEFAULT_RADIUS_M,
@@ -533,6 +533,7 @@ export async function setQrEnabled(ctx: AccessContext, establishmentId: string, 
   await requireEstablishment(ctx, establishmentId, dbx);
   const t = schema.clockQrSettings;
   await dbx.transaction(async (tx) => {
+    const before = await qrSettings(ctx.organizationId, establishmentId, tx);
     await tx
       .insert(t)
       .values({
@@ -553,6 +554,7 @@ export async function setQrEnabled(ctx: AccessContext, establishmentId: string, 
       action: "clock.qr_settings",
       entityType: "establishment",
       entityId: establishmentId,
+      before: { enabled: before?.enabled ?? false },
       after: { enabled },
     });
   });
@@ -576,18 +578,53 @@ export async function kioskQrToken(
   };
 }
 
+function qrTokenValid(secret: string, establishmentId: string, token: string, now: Date): boolean {
+  const w = qrWindow(now);
+  const given = Buffer.from(String(token).slice(0, 64));
+  return Array.from({ length: QR_VALID_WINDOWS }, (_, i) => Buffer.from(qrSign(secret, establishmentId, w - i))).some(
+    (b) => b.length === given.length && timingSafeEqual(b, given),
+  );
+}
+
+/**
+ * Salarié de deux sociétés qui scanne la borne de l'autre : ALTAIR répondait « pas activé dans cet établissement » (appli
+ * Planning, tour 42). Renvoie la société de la borne, seulement avec un code valide, si la personne en est
+ * membre et y a une fiche salarié.
+ */
+export async function qrOtherCompany(
+  user: { id: string; organizationId: string },
+  establishmentId: string,
+  token: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  if (!isUuid(establishmentId)) return null;
+  // Sans isolation : la borne est celle d'une autre société que celle liée à la requête ; rien n'en est montré.
+  return withoutTenant(async () => {
+    const [s] = await dbx
+      .select()
+      .from(schema.clockQrSettings)
+      .where(eq(schema.clockQrSettings.establishmentId, establishmentId));
+    if (!s?.enabled || s.organizationId === user.organizationId) return null;
+    if (!qrTokenValid(s.secret, establishmentId, token, now)) return null;
+    const [mine] = await dbx
+      .select({ id: schema.employees.id })
+      .from(schema.employees)
+      .where(and(eq(schema.employees.organizationId, s.organizationId), eq(schema.employees.userId, user.id)))
+      .limit(1);
+    if (!mine) return null;
+    return (await listUserOrganizations(user.id, dbx)).some((o) => o.id === s.organizationId) ? s.organizationId : null;
+  });
+}
+
 /** Vérifie le code scanné et retrouve la fiche salarié du compte connecté dans cet établissement. */
 async function qrContext(ctx: AccessContext, establishmentId: string, token: string, now: Date, dbx: DB) {
   assertPermission(ctx, "self.view");
   if (!isUuid(establishmentId)) throw new ClockError("QR code inconnu : scannez celui de la borne.");
   const s = await qrSettings(ctx.organizationId, establishmentId, dbx);
   if (!s?.enabled) throw new ClockError("Le pointage par QR code n'est pas activé dans cet établissement.");
-  const w = qrWindow(now);
-  const given = Buffer.from(String(token).slice(0, 64));
-  const ok = Array.from({ length: QR_VALID_WINDOWS }, (_, i) =>
-    Buffer.from(qrSign(s.secret, establishmentId, w - i)),
-  ).some((b) => b.length === given.length && timingSafeEqual(b, given));
-  if (!ok) throw new ClockError("Ce QR code a expiré : scannez à nouveau celui de la borne.");
+  if (!qrTokenValid(s.secret, establishmentId, token, now))
+    throw new ClockError("Ce QR code a expiré : scannez à nouveau celui de la borne.");
   // Même règle que la borne et le téléphone : sa fiche, ou une fiche prêtée ici ce jour-là.
   const found = await myEmployeeFor(ctx, establishmentId, now, dbx);
   if (!found)

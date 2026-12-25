@@ -1232,7 +1232,7 @@ export const purchaseCarts = pgTable(
       .notNull()
       .references(() => establishments.id, { onDelete: "cascade" }),
     lines: jsonb("lines")
-      .$type<{ itemId: string; supplierId: string; amount: string }[]>()
+      .$type<{ itemId: string; supplierId: string; amount: string; pack?: string }[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),

@@ -36,6 +36,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { connexionInchangee, recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
 import { DomainError } from "@/lib/errors";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class GroupBookingError extends DomainError {}
 export type GroupOrigin = "compte" | "pdf";
@@ -49,7 +50,7 @@ const money4 = (v: string | null) => (v === null ? null : Money.of(v).toStorage(
 const money2 = (v: string | null) => (v === null ? null : Money.of(v).round().toFixed());
 
 /** Ligne enregistrée → format pivot (pour comparer avec une nouvelle lecture). */
-function toPivot(r: Row): ClubGroup {
+function toPivot(r: Omit<Row, "pdf">): ClubGroup {
   return clubGroupSchema.parse({
     externalRef: r.externalRef,
     day: r.day,
@@ -384,7 +385,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
   // Adresse tapée à la main (« /groupes/abc ») : « introuvable », jamais une erreur 500 (tour 8 Marketing).
   if (!UUID_RE.test(id)) throw new GroupBookingError("Groupe introuvable.", { code: "introuvable" });
   const [r] = await dbx
-    .select()
+    .select({ ...sansFichiers(G), hasPdf: sql<boolean>`${G.pdf} is not null` })
     .from(G)
     .where(and(eq(G.organizationId, ctx.organizationId), eq(G.id, id)));
   if (!r) throw new GroupBookingError("Groupe introuvable.", { code: "introuvable" });
@@ -405,7 +406,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     reading: boolean;
     pdfReason: string | null;
   } | null = null;
-  if (!r.pdf && r.source === CLUB_PROVIDER) {
+  if (!r.hasPdf && r.source === CLUB_PROVIDER) {
     const c = await connectionOf(dbx, ctx.organizationId, r.establishmentId);
     clubRead = c
       ? {
@@ -422,7 +423,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
     id: r.id,
     establishmentId: r.establishmentId,
     origin: r.origin as GroupOrigin,
-    hasPdf: !!r.pdf,
+    hasPdf: r.hasPdf,
     pdfName: r.pdfName,
     clubRead,
     cancelledAt: r.cancelledAt,

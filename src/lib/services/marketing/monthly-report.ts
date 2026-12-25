@@ -238,7 +238,18 @@ export async function monthlyReportSetting(ctx: AccessContext, establishmentId: 
     .from(RS)
     .leftJoin(schema.users, eq(schema.users.id, RS.monthlyReportBy))
     .where(and(eq(RS.organizationId, ctx.organizationId), eq(RS.establishmentId, est.id)));
-  return { by: r?.by ?? null, byName: r?.name ?? null, last: r?.last ?? null, mine: !!r?.by && r.by === ctx.userId };
+  // Personne partie, sans le droit ou sans ce restaurant depuis : l'envoi la saute chaque mois, la page doit le dire (C04-193).
+  const receiver = r?.by ? await loadAccessContext(r.by, ctx.organizationId, dbx) : null;
+  return {
+    by: r?.by ?? null,
+    byName: r?.name ?? null,
+    last: r?.last ?? null,
+    mine: !!r?.by && r.by === ctx.userId,
+    receives:
+      !!receiver &&
+      hasPermission(receiver, "marketing.view") &&
+      (receiver.establishmentIds === null || receiver.establishmentIds.includes(est.id)),
+  };
 }
 
 /**

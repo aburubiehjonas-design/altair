@@ -60,7 +60,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "absences",
     label: "Congés, absences et acomptes",
     description:
-      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande, demande d'acompte et sa réponse, document déposé, fiche complétée par un salarié ou correction demandée.",
+      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation) et un seul rappel si elle reste sans réponse, réponse à votre demande, demande d'acompte et sa réponse, document déposé, fiche complétée par un salarié ou correction demandée.",
     kinds: [
       "absence_demande",
       "absence_reponse",
@@ -295,6 +295,17 @@ export const CATEGORIES: readonly Category[] = [
     kinds: ["document_echeance"],
     modules: ["administratif"],
     needs: ["documents.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
+  // C16-112 : RH › À faire les montrait, rien ne prévenait. Une notification par restaurant, seulement quand quelque chose change.
+  {
+    code: "echeances_rh",
+    label: "Échéances de l'équipe",
+    description:
+      "Fin de période d'essai ou de contrat, DPAE à faire, titre de séjour ou visite médicale à renouveler : quand la date approche, jamais chaque jour.",
+    kinds: ["echeance_rh"],
+    modules: ["rh"],
+    needs: ["team.manage"],
     channels: { in_app: on, email: off, push: on, sms: none },
   },
   {

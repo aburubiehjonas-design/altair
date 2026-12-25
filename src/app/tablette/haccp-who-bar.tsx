@@ -40,6 +40,7 @@ export function HaccpWhoBar({
               type="submit"
               aria-pressed={current === p.id}
               data-person={p.id}
+              translate="no"
               className={cn(
                 chip,
                 current === p.id
@@ -115,6 +116,7 @@ export function HaccpWhoGate({
             <button
               type="submit"
               data-haccp-gate-person
+              translate="no"
               className={cn(
                 "inline-flex min-h-16 w-full items-center justify-center rounded-2xl border px-4 text-lg font-semibold touch-manipulation",
                 p.today ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-muted",

@@ -117,6 +117,7 @@ export default async function ExpressCountPage({
                     </span>
                   </label>
                   <span className="flex shrink-0 items-center gap-2">
+                    <input type="hidden" name={`u:${i.itemId}`} value={i.unit} />
                     <Input
                       id={`q-${i.itemId}`}
                       name={`q:${i.itemId}`}

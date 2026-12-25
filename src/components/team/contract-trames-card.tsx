@@ -1,4 +1,4 @@
-import type { AccessContext } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listTrames } from "@/lib/services/team/contract-trames";
 import { ActionForm } from "@/components/ui/action-form";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -14,6 +14,8 @@ const when = (d: Date) =>
 /**
  * Trames de contrat de l'établissement (v0.656, demande de Jonas du 20/12) : chaque établissement dépose les siennes,
  * rien n'est partagé. Sans trame pour un poste, le CDI suit le modèle de contrat d'ALTAIR.
+ * Déposer, relire le Word et retirer demandent « gérer l'équipe » : en lecture seule (comptable, contrôleur), ces gestes
+ * ne sont pas montrés, ils finissaient sur « Accès refusé » (audit 360° C11-072).
  */
 export async function ContractTramesCard({
   ctx,
@@ -25,6 +27,7 @@ export async function ContractTramesCard({
   className?: string;
 }) {
   const rows = await listTrames(ctx, establishmentId);
+  const canManage = hasPermission(ctx, "team.manage");
   const done = rows.filter((r) => r.trame).length;
   return (
     <Card className={className} id="trames-contrat" data-trames-card>
@@ -36,26 +39,28 @@ export async function ContractTramesCard({
         trame du poste (salarié, durée, salaire, société). Sans trame, le modèle de contrat ALTAIR est utilisé. Vos
         trames ne sont visibles que dans cet établissement.
       </p>
-      <ActionForm
-        action={uploadTramesAction}
-        hidden={{ establishmentId }}
-        submit="Déposer"
-        pending="Contrôle des trames…"
-        reset
-      >
-        <input
-          type="file"
-          name="files"
-          multiple
-          accept=".zip,.docx,application/zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          className="block w-full text-sm"
-          aria-label="Zip ou fichiers Word des trames"
-        />
-        <p className="text-xs text-muted">
-          Un zip ou des fichiers .docx : ALTAIR reconnaît le poste écrit à l&apos;article 2, vérifie chaque zone rouge,
-          et la trame déposée remplace celle du même poste.
-        </p>
-      </ActionForm>
+      {canManage && (
+        <ActionForm
+          action={uploadTramesAction}
+          hidden={{ establishmentId }}
+          submit="Déposer"
+          pending="Contrôle des trames…"
+          reset
+        >
+          <input
+            type="file"
+            name="files"
+            multiple
+            accept=".zip,.docx,application/zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            className="block w-full text-sm"
+            aria-label="Zip ou fichiers Word des trames"
+          />
+          <p className="text-xs text-muted">
+            Un zip ou des fichiers .docx : ALTAIR reconnaît le poste écrit à l&apos;article 2, vérifie chaque zone
+            rouge, et la trame déposée remplace celle du même poste.
+          </p>
+        </ActionForm>
+      )}
       {/* 21 postes : au téléphone, la liste est repliée et son titre dit où en est l'établissement (audit 360° C07-014). */}
       <PhoneFold label={`Les ${rows.length} postes : ${done} avec votre trame`} className="mt-4">
         <PhoneMore count={rows.length} step={10}>
@@ -67,9 +72,11 @@ export async function ContractTramesCard({
                   <th>Poste</th>
                   <th>Classification</th>
                   <th>Trame</th>
-                  <th>
-                    <span className="sr-only">Actions</span>
-                  </th>
+                  {canManage && (
+                    <th>
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -96,27 +103,29 @@ export async function ContractTramesCard({
                         <Badge tone="neutral">Modèle ALTAIR</Badge>
                       )}
                     </td>
-                    <td>
-                      {r.trame && (
-                        <div className="flex gap-1.5">
-                          <a
-                            href={`/equipe/employeur/trame?${new URLSearchParams({ e: establishmentId, poste: r.position }).toString()}`}
-                            className={small}
-                          >
-                            Word
-                          </a>
-                          <ActionForm
-                            action={deleteTrameAction}
-                            hidden={{ establishmentId, position: r.position }}
-                            submit="Retirer"
-                            pending="…"
-                            buttonClass={small}
-                            className="space-y-0"
-                            confirm={`Retirer la trame de ${r.position} ? Ce poste reprendra le modèle ALTAIR.`}
-                          />
-                        </div>
-                      )}
-                    </td>
+                    {canManage && (
+                      <td>
+                        {r.trame && (
+                          <div className="flex gap-1.5">
+                            <a
+                              href={`/equipe/employeur/trame?${new URLSearchParams({ e: establishmentId, poste: r.position }).toString()}`}
+                              className={small}
+                            >
+                              Word
+                            </a>
+                            <ActionForm
+                              action={deleteTrameAction}
+                              hidden={{ establishmentId, position: r.position }}
+                              submit="Retirer"
+                              pending="…"
+                              buttonClass={small}
+                              className="space-y-0"
+                              confirm={`Retirer la trame de ${r.position} ? Ce poste reprendra le modèle ALTAIR.`}
+                            />
+                          </div>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

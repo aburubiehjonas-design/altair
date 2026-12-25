@@ -50,6 +50,8 @@ const CALCULS: Calcul[] = [
   { genre: "trimestres" },
   { genre: "duree", cible: "50000" },
   { genre: "financer", montant: "2500", salaire: true },
+  { genre: "gagner", cible: "5000", couverts: true },
+  { genre: "gagner", cible: "3000", couverts: false },
   { genre: "financer", montant: "800", salaire: false },
   { genre: "ticket_pour", cible: "10000" },
   { genre: "couverts_a", ticket: "30", cible: "9000" },
@@ -171,6 +173,45 @@ describe("calculs", () => {
       "difference de ca novembre par rapport a octobre",
     );
     expect(relireEcart("ca entre octobre et novembre", JEUDI)).toBe("ca entre octobre et novembre");
+  });
+
+  it("relit les comparaisons et les classements dits autrement (tour 22)", () => {
+    for (const [dit, lu] of [
+      ["les meilleures ventes d hier", "produits les plus vendus d hier"],
+      ["quelle charge a le plus pese ce mois ci", "mes plus grosses charges ce mois ci"],
+      ["ou acheter du beurre moins cher", "prix du beurre"],
+      ["combien j ai en caisse", "especes en caisse"],
+      ["ca de novembre face a la meme periode l an dernier", "ca de novembre par rapport a l an dernier"],
+      ["on fait plus de couverts que l an dernier", "couverts plus que l an dernier"],
+      ["je gagne plus que l an dernier", "resultat par rapport a l an dernier"],
+    ])
+      expect(relireRaccourci(dit!), dit).toBe(lu);
+  });
+
+  it("relit les questions dictées et les mois (tour 23)", () => {
+    for (const [dit, lu] of [
+      ["j aimerais bien connaitre la marge de novembre", "je voudrais savoir la marge de novembre"],
+      ["quel est mon plus mauvais mois de l annee", "ventes par mois de l annee"],
+      ["quel est le plat le plus rentable", "quel plat est le plus rentable"],
+      ["est ce que je perds de l argent le lundi", "ca vaut le coup d ouvrir le lundi"],
+      ["quel fournisseur est le plus cher pour le beurre", "prix du beurre"],
+      ["si mon loyer augmente de 200 euros", "combien de ca pour financer une depense de 200 euros"],
+      ["si le loyer augmente de 3 %", "si le loyer augmente de 3 %"],
+    ])
+      expect(relireRaccourci(dit!), dit).toBe(lu);
+  });
+
+  it("relit les questions courantes de direction (tour 24)", () => {
+    for (const [dit, lu] of [
+      ["combien j ai en banque ce matin", "combien j ai en banque"],
+      ["combien me coute un dimanche en personnel", "cout du personnel le dimanche"],
+      ["quel est le meilleur creneau du samedi", "meilleur service par service le samedi"],
+      ["quel service marche le mieux le samedi", "ventes par service mieux le samedi"],
+      ["si je baisse mes achats de 3 points", "si je baisse mon cout matiere de 3 points"],
+      ["comment on calcule le prix de vente", "c est quoi le coefficient multiplicateur"],
+      ["ca de ce matin", "ca de ce matin"],
+    ])
+      expect(relireRaccourci(dit!), dit).toBe(lu);
   });
 
   it("relit les raccourcis du téléphone", () => {

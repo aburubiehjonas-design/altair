@@ -39,6 +39,8 @@ import { indexDocumentContents } from "@/lib/services/administratif/administrati
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
 import { purgeOldQuizzes } from "@/lib/services/administratif/administratif-qcm";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
+import { runRhDeadlineReminders } from "@/lib/services/team/rh-deadlines";
+import { runRequestReminders } from "@/lib/services/team/request-reminders";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { runTransportReminders } from "@/lib/services/team/transport";
 import { syncTeamsFromContracts } from "@/lib/services/team/team";
@@ -489,6 +491,22 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const r = await runDocumentReminders(now, { hour: parisHour(now) });
         if (r.reminders) info(`papiers à renouveler : ${r.reminders} rappel(s), ${r.establishments} établissement(s)`);
+      },
+    },
+    // Échéances RH (C16-112) : essai, contrat, DPAE, titre de séjour, visite médicale, une fois par étape, entre 8 h et 20 h.
+    {
+      name: "échéances RH",
+      run: async () => {
+        const r = await runRhDeadlineReminders(now, { hour: parisHour(now) });
+        if (r.reminders) info(`échéances RH : ${r.reminders} rappel(s), ${r.establishments} établissement(s)`);
+      },
+    },
+    // Demandes d'absence et d'acompte sans réponse (C16-113) : un seul rappel par demande, entre 8 h et 20 h.
+    {
+      name: "demandes sans réponse",
+      run: async () => {
+        const n = await runRequestReminders(now, { hour: parisHour(now) });
+        if (n) info(`demandes sans réponse : ${n} rappel(s)`);
       },
     },
     // Contenu des documents cherchable (C05-016) : quelques fichiers par passage.

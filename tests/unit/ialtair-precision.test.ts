@@ -3,6 +3,7 @@ import {
   correspond,
   documentDemande,
   lieuDemande,
+  moisAClasser,
   momentDemande,
   nonPrisEnCompte,
   produitsVendus,
@@ -108,5 +109,32 @@ describe("IA.LTAIR : mots cherchés dans les documents", () => {
     ["quel contrat expire bientôt", null],
   ])("%s", (q, mots) => {
     expect(documentDemande(normaliser(q))).toEqual(mots);
+  });
+});
+
+describe("moisAClasser", () => {
+  it("retrouve le poste et le sens", () => {
+    expect(moisAClasser("quel mois j ai eu le plus de charges")).toEqual({
+      poste: "charges",
+      sujet: "charges",
+      sens: "haut",
+    });
+    expect(moisAClasser("quel mois a ete le pire pour la masse salariale")).toMatchObject({
+      poste: "personnel",
+      sens: "haut",
+    });
+    expect(moisAClasser("quel mois a eu la pire marge")).toMatchObject({ poste: "marge", sens: "bas" });
+    expect(moisAClasser("quel mois a eu le meilleur food cost")).toMatchObject({ poste: "matiere", sens: "bas" });
+    expect(moisAClasser("mon plus mauvais mois en couverts")).toMatchObject({ poste: "couverts", sens: "bas" });
+    expect(moisAClasser("mes charges par mois")).toMatchObject({ poste: "charges" });
+  });
+  it("laisse les autres questions", () => {
+    for (const q of [
+      "quel mois j ai vendu le plus",
+      "mes charges fixes par mois",
+      "charges de ce mois",
+      "quel mois de charges",
+    ])
+      expect(moisAClasser(q), q).toBeNull();
   });
 });

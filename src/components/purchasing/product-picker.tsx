@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Input, Select } from "@/components/ui/primitives";
+import { useSeen } from "@/components/ui/use-seen";
 import { filterProducts } from "@/lib/purchasing/product-filter";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -55,7 +56,9 @@ export function ProductPicker({
     form?.addEventListener("reset", clear);
     return () => form?.removeEventListener("reset", clear);
   }, [initial]);
-  const found = filterProducts(items, query);
+  // Longue liste : ses choix sont écrits une fois le champ à l'écran (la fenêtre s'ouvre sans les attendre).
+  const seen = useSeen(select, items.length < SEARCH_FROM);
+  const found = seen || query.trim() ? filterProducts(items, query) : [];
   const kept = found.some((i) => i.id === selected) ? undefined : items.find((i) => i.id === selected);
   return (
     <div className="space-y-2">

@@ -12,6 +12,7 @@ import { countsAsRound } from "@/lib/db/reading-rounds";
 import { serviceDayBetween, serviceDayOf } from "@/lib/db/service-day";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { reglagesPasses, relevesAttendus } from "@/lib/services/haccp/reglages-passes";
 import { writeAudit } from "@/lib/services/core/audit";
 
 const CA = schema.haccpCorrectiveActions;
@@ -37,7 +38,15 @@ async function findFalseGaps(dbx: DB, organizationId: string, establishmentId: s
     );
   if (!gaps.length) return [];
   const days = gaps.map((g) => g.day).sort();
-  const r = await dbx.execute<{ id: string }>(sql`
+  const r = await dbx.execute<{
+    id: string;
+    day: string;
+    eq: string;
+    n: number;
+    per: number;
+    tracked: boolean;
+    archived: string | null;
+  }>(sql`
     WITH a AS (
       SELECT id, detected_at, split_part(dedup_key, ':', 3)::date AS day FROM haccp_corrective_actions
       WHERE organization_id = ${organizationId} AND id IN (${sql.join(
@@ -52,14 +61,28 @@ async function findFalseGaps(dbx: DB, organizationId: string, establishmentId: s
       SELECT a.id, f.equipment_id, count(*)::int AS n
       FROM a JOIN faits f ON f.day = a.day AND f.created_at <= a.detected_at GROUP BY 1, 2
     )
-    SELECT a.id FROM a
+    SELECT a.id, a.day::text AS day, e.id AS eq, coalesce(c.n, 0)::int AS n, e.readings_per_day AS per,
+      e.temp_tracked AS tracked, e.archived_at::text AS archived
+    FROM a
     JOIN equipment e ON e.organization_id = ${organizationId} AND e.establishment_id = ${establishmentId}
-      AND e.temp_tracked AND ${serviceDayOf(sql`e.created_at`)} < a.day
-      AND (e.archived_at IS NULL OR e.archived_at > a.detected_at)
-    LEFT JOIN comptes c ON c.id = a.id AND c.equipment_id = e.id
-    GROUP BY a.id
-    HAVING bool_and(coalesce(c.n, 0) >= e.readings_per_day)`);
-  return r.rows.map((x) => x.id);
+      AND ${serviceDayOf(sql`e.created_at`)} < a.day
+    LEFT JOIN comptes c ON c.id = a.id AND c.equipment_id = e.id`);
+  // C01-209 : jugé avec les réglages de ce jour-là. Un frigo passé de 2 à 1 relevé, ou plus suivi depuis, faisait dire
+  // « tous les relevés étaient au registre » d'un vrai oubli.
+  const at = await reglagesPasses(dbx, [organizationId], "equipment", [...new Set(r.rows.map((x) => x.eq))], days[0]!);
+  const complete = new Map<string, boolean>();
+  for (const x of r.rows) {
+    const per = relevesAttendus(
+      at(x.eq, x.day, {
+        archivedAt: x.archived ? new Date(x.archived) : null,
+        readingsPerDay: Number(x.per),
+        tempTracked: x.tracked,
+      }),
+      x.day,
+    );
+    if (per > 0) complete.set(x.id, (complete.get(x.id) ?? true) && Number(x.n) >= per);
+  }
+  return [...complete].filter(([, ok]) => ok).map(([id]) => id);
 }
 
 export async function falseReadingGaps(
