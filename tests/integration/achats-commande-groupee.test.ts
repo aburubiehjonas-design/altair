@@ -5,7 +5,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { inviteMember } from "@/lib/services/account/members";
 import { acceptInvite } from "@/lib/services/team/employee-space";
 import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
-import { createProduct, saveStockSettings } from "@/lib/services/purchasing/products";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import {
   cancelOrder,

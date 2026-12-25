@@ -5,15 +5,17 @@ import { requirePage } from "@/lib/auth/session";
 import { PennylaneError } from "@/lib/pennylane/client";
 import {
   categorizeInPennylane,
-  linkOrderInPennylane,
-  PennylaneAlreadySentError,
   markPaidInPennylane,
   markToBePaidInPennylane,
-  matchTransactionInPennylane,
-  unmatchTransactionInPennylane,
   updateInvoiceInPennylane,
   validateAccountingInPennylane,
 } from "@/lib/services/finance/pennylane-write";
+import { linkOrderInPennylane } from "@/lib/services/finance/pennylane-write-commandes";
+import { PennylaneAlreadySentError } from "@/lib/services/finance/pennylane-write-commun";
+import {
+  matchTransactionInPennylane,
+  unmatchTransactionInPennylane,
+} from "@/lib/services/finance/pennylane-write-banque";
 import { orderForPennylane } from "@/lib/services/finance/invoice-detail";
 import { pennylaneCategories } from "@/lib/services/finance/pennylane-lists";
 import { getInvoiceEstablishment } from "@/lib/services/finance/invoice-detail";

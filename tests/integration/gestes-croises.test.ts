@@ -22,14 +22,9 @@ import { createInvoice, createSupplier, updateSupplier } from "@/lib/services/pu
 import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
 import { CHAMPS_LUS, champsInchanges, champsLus } from "@/lib/web/saisie-fusion";
-import {
-  deleteImport,
-  importStatement,
-  listTransactions,
-  matchInvoice,
-  saveAccount,
-  setInvoicePaid,
-} from "@/lib/services/finance/bank";
+import { deleteImport, importStatement } from "@/lib/services/finance/bank-releves";
+import { listTransactions, matchInvoice, setInvoicePaid } from "@/lib/services/finance/bank-mouvements";
+import { saveAccount } from "@/lib/services/finance/bank";
 import { addReview, saveNote } from "@/lib/services/marketing/reputation";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

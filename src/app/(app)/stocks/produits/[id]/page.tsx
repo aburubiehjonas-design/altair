@@ -10,13 +10,10 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
-import {
-  LOSS_REASONS,
-  getProduct,
-  productMovements,
-  productVocabulary,
-  stockLevels,
-} from "@/lib/services/purchasing/products";
+import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
+import { getProduct, productVocabulary } from "@/lib/services/purchasing/products";
+import { productMovements } from "@/lib/services/purchasing/stocks-mouvements";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { PURCHASE_UNITS, listSuppliers } from "@/lib/services/purchasing/purchases";
 import { D, EXPENSE_CATEGORIES, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";

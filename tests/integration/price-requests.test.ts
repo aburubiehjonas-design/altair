@@ -15,7 +15,7 @@ import {
   sendOrderGroup,
 } from "@/lib/services/purchasing/order-groups";
 import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
-import { saveStockSettings } from "@/lib/services/purchasing/products";
+import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { D } from "@/lib/finance";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import {

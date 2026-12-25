@@ -3,7 +3,7 @@ import { eq, inArray, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
-import { archiveChecklistTemplate, saveChecklistTemplate } from "@/lib/services/haccp/haccp-routines";
+import { archiveChecklistTemplate, saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";

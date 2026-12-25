@@ -6,7 +6,7 @@ import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
+import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";

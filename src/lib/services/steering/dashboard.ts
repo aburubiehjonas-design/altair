@@ -7,7 +7,7 @@ import { and, eq, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
-import { treasury } from "@/lib/services/finance/bank";
+import { treasury } from "@/lib/services/finance/bank-tresorerie";
 import { dayAgenda } from "@/lib/services/reservations/reservations";
 import { listReviews } from "@/lib/services/marketing/reputation";
 import { dayBoard } from "@/lib/services/team/clock";

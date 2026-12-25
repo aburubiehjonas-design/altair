@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { requirePage } from "@/lib/auth/session";
-import { cleaningPlan } from "@/lib/services/haccp/haccp-routines";
+import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { CLEANING_FREQUENCIES, cleaningFrequencyLabel } from "@/lib/haccp/rules";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";

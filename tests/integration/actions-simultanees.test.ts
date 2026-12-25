@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment, updateCompany } from "@/lib/services/account/structure";
-import { createCleaningPreset } from "@/lib/services/haccp/haccp-routines";
+import { createCleaningPreset } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { createCustomer, updateCustomer } from "@/lib/services/reservations/customers";
 import { createEmployee } from "@/lib/services/team/team";
 import { updateEmployer } from "@/lib/services/team/hr-documents";

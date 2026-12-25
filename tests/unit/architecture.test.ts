@@ -20,6 +20,9 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "pennylane-write.ts": "droit pennylane.write vérifié par target (pennylane-write-commun)",
+  "pennylane-write-commandes.ts": "droit pennylane.write vérifié par target (pennylane-write-commun)",
+  "pennylane-write-creation.ts": "droit pennylane.write vérifié par establishmentTarget (pennylane-write-commun)",
   "template-packs.ts":
     "interne : suite d'un changement de colis, updateProduct et la base Achats ALTAIR ont déjà vérifié le droit",
   "recipe-doses.ts":

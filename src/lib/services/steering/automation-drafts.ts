@@ -34,7 +34,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { dispatchNotification, leavePlan } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { pickOffer } from "@/lib/services/purchasing/supplier-offers";
 import { receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders";
 import { suggestionsFromOrder, type CreditReason } from "@/lib/services/finance/credit-requests";

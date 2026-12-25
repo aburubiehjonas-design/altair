@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createDefaultRules, savePlanItem } from "@/lib/services/finance/bank";
+import { createDefaultRules } from "@/lib/services/finance/bank";
+import { savePlanItem } from "@/lib/services/finance/bank-tresorerie";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { addDays } from "@/lib/reservations/rules";
 import { importSalesFile } from "@/lib/services/finance/sales";

@@ -13,7 +13,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { renderPendingImages } from "@/lib/services/marketing/social";
 import { createEmployee, updateEmployee } from "@/lib/services/team/team";
 import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";
-import { createProduct, saveStockSettings } from "@/lib/services/purchasing/products";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";

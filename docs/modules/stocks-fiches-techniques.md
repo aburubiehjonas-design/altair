@@ -26,4 +26,4 @@ Un inventaire validé ne peut plus être modifié ni supprimé, y compris direct
 - `/stocks` : stock en continu par établissement (FINANCIAL_RULES §11), filtres, export CSV (`/stocks/export?e=`, cellules neutralisées contre l'injection de formules).
 - `/stocks/produits/nouveau`, `/stocks/produits/[id]` : fiche produit, seuils, mouvements, perte rapide, archivage.
 - `/stocks/seuils` : mise à jour en masse des seuils ; `/stocks/pertes` : déclaration, synthèse, annulation.
-- Service : `src/lib/services/purchasing/products.ts`. Une perte est immuable (trigger `stock_losses_cancel_only`), seule l'annulation est permise.
+- Service : `src/lib/services/purchasing/stocks-pertes.ts`. Une perte est immuable (trigger `stock_losses_cancel_only`), seule l'annulation est permise.

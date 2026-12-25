@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
-import { cancelLoss, recordLoss } from "@/lib/services/purchasing/products";
+import { cancelLoss, recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import { addExpiryLot } from "@/lib/services/haccp/stock-expiry";
 import { lossCloseReasons, lotsSettledByLoss } from "@/lib/services/haccp/stock-expiry-auto";
 import { makeTenant, resetTestDatabase } from "./helpers";

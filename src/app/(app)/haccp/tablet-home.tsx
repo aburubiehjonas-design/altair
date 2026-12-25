@@ -3,7 +3,7 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { traceStats } from "@/lib/services/haccp/haccp-trace";
-import { listFryers } from "@/lib/services/haccp/haccp-routines";
+import { listFryers } from "@/lib/services/haccp/haccp-huiles";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { thermometersDue } from "@/lib/services/haccp/haccp-thermometers";
 import { openSanitaryAlerts } from "@/lib/services/haccp/haccp-alerts";

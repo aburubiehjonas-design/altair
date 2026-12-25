@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { createReceptionControl, listReadings, saveEquipment } from "@/lib/services/haccp/haccp";
-import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import {
   createSensor,
   ingestSensorReading,

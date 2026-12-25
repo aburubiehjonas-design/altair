@@ -13,18 +13,16 @@ import { D, FinancialInputError, Money, formatEUR } from "@/lib/finance";
 import { unitCount } from "@/lib/format/quantite";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { SameProductInUnitError, convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
+import { ProductError, type ProductInput } from "@/lib/services/purchasing/products-commun";
+import { cancelLoss, recordLoss } from "@/lib/services/purchasing/stocks-pertes";
 import {
-  ProductError,
-  cancelLoss,
   createProduct,
-  recordLoss,
-  saveStockSettings,
   setProductArchived,
   setProductContent,
   setProductFamily,
   updateProduct,
-  type ProductInput,
 } from "@/lib/services/purchasing/products";
+import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { asForm, asText } from "@/lib/web/action-args";
 
 export type ProductState = { status: "idle" | "success" | "error"; message: string | null };

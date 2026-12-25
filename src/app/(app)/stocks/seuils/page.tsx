@@ -1,7 +1,7 @@
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { formatQuantity } from "@/lib/finance";
 import { Card, CardTitle, EmptyState, Input, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";

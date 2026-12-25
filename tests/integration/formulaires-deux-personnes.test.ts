@@ -11,7 +11,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createUser } from "@/lib/services/core/auth";
 import { OPENED_SINCE } from "@/lib/services/core/edit-conflict";
 import { saveEquipment } from "@/lib/services/haccp/haccp";
-import { saveChecklistTemplate, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import { saveChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { listCoolingMethods, saveCoolingMethod } from "@/lib/services/haccp/haccp-cooling";
 import { saveContract } from "@/lib/services/haccp/pest-control";
 import { saveLabContract } from "@/lib/services/haccp/lab-sampling";

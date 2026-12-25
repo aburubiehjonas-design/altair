@@ -4,23 +4,11 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import {
-  BankError,
-  addRule,
-  deleteAccount,
-  deleteImport,
-  archivePlanItem,
-  createDefaultRules,
-  importStatement,
-  matchInvoice,
-  removeRule,
-  saveAccount,
-  savePlanItem,
-  setAccountArchived,
-  setCategory,
-  setInvoicePaid,
-  unmatchInvoice,
-} from "@/lib/services/finance/bank";
+import { BankError } from "@/lib/services/finance/bank-commun";
+import { addRule, createDefaultRules, removeRule, saveAccount, setAccountArchived } from "@/lib/services/finance/bank";
+import { deleteAccount, deleteImport, importStatement } from "@/lib/services/finance/bank-releves";
+import { archivePlanItem, savePlanItem } from "@/lib/services/finance/bank-tresorerie";
+import { matchInvoice, setCategory, setInvoicePaid, unmatchInvoice } from "@/lib/services/finance/bank-mouvements";
 import { MAX_STATEMENT_BYTES } from "@/lib/bank/statement";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { CashError, saveCashSettings } from "@/lib/services/finance/cash-position";
