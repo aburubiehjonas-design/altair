@@ -2,6 +2,8 @@
 
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
+**25/12/2026 (v0.2218)** : Marketing, tour 36 : alcool jamais publié sans relecture, plats les plus vendus qui changent, textes de fêtes qui n'inventent rien.
+
 **25/12/2026 (v0.2179.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
 **25/12/2026 (v0.2183)** : Marketing, tour 35 : publications automatiques relues avec le calendrier avant l'envoi, listes plus claires au téléphone.
 **25/12/2026 (v0.2184)** : Mon compte, audit 360°, chantier 18, tour 7 : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).

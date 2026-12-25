@@ -81,6 +81,7 @@ import { aiConnection, aiMonthSpend, type AiBudgetConfig } from "@/lib/services/
 import { membersWithAccess, reputationPolicyFor, reviewRecipients } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadBrand } from "@/lib/services/marketing/social";
+import { ALCOHOL_HOLD, mentionsAlcohol } from "@/lib/marketing/alcohol";
 import {
   closedDays,
   estInfo,
@@ -1798,9 +1799,14 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
             dbx,
           );
           const bad = findForbiddenWords(d.summary, words);
-          const status: GooglePostStatus = bad.length ? "bloque" : autopublish ? "planifie" : "brouillon";
+          // Alcool : une personne relit, et jamais de bouton « Réserver » ou « Commander », que Google refuse (C04-217).
+          const alcohol =
+            mentionsAlcohol(d.summary) || (facts.source === "photo" && mentionsAlcohol(facts.title ?? null));
+          const status: GooglePostStatus = bad.length ? "bloque" : autopublish && !alcohol ? "planifie" : "brouillon";
           const ctaType = (
-            st.defaultCtaType && (st.defaultCtaType === "CALL" || isHttpsUrl(defaultCtaUrl)) ? st.defaultCtaType : null
+            !alcohol && st.defaultCtaType && (st.defaultCtaType === "CALL" || isHttpsUrl(defaultCtaUrl))
+              ? st.defaultCtaType
+              : null
           ) as LocalPostAction | null;
           const visualId = facts.source === "menu_du_jour" || facts.source === "evenement" ? facts.visualId : null;
           let image: Buffer | null = null,
@@ -1819,7 +1825,9 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
             const queue =
               facts.source === "photo"
                 ? [{ id: facts.mediaId }]
-                : await photoQueue(st.organizationId, st.establishmentId, dbx, { unusedOnly: false, limit: 60 });
+                : (
+                    await photoQueue(st.organizationId, st.establishmentId, dbx, { unusedOnly: false, limit: 60 })
+                  ).filter((ph) => !mentionsAlcohol(ph.title));
             for (const ph of queue) {
               // Trop petite ou illisible : passée. Elles restent en tête de file, d'où la lecture au-delà des cinq premières.
               if (!(await photoUsable(st.organizationId, ph.id, dbx))) continue;
@@ -1858,7 +1866,9 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
                 blockedWords: bad.length ? bad : null,
                 lastError: bad.length
                   ? "Mot interdit dans le texte proposé : rien ne sera publié tant qu'il n'est pas corrigé."
-                  : null,
+                  : alcohol
+                    ? ALCOHOL_HOLD
+                    : null,
                 aiCostUsd: d.cost,
               })
               .onConflictDoNothing()
