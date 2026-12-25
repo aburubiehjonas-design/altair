@@ -96,7 +96,9 @@ export default async function RhAffichagesPage({
   const due = l.postings.filter((p) => p.applies);
   const ready = due.filter((p) => p.state !== "a_preparer" && p.state !== "a_completer").length;
   // REG-008 : affiches au mur (date notée, effacée dès qu'une affiche change : elle est alors à réimprimer).
-  const onWall = due.filter((p) => p.record?.installedOn).length;
+  const onWall = due.filter((p) => p.onWall).length;
+  const outdated = due.filter((p) => p.outdated).length;
+  const toPost = due.filter((p) => editable(p) && !p.missing.length && !p.onWall).length;
   const pdf = (q: string) => `/administratif/affichage/pdf?e=${est.id}${q}`;
   // « À compléter » : seulement ce qu'aucune source ne donne, toutes affiches confondues, en un seul envoi.
   const toFill = due
@@ -143,17 +145,19 @@ export default async function RhAffichagesPage({
             <Printer className="h-4 w-4" aria-hidden />
             Imprimer en A4
           </a>
-          {manage && ready > 0 && onWall < due.length && (
+          {toPost > 0 && (
             <ActionForm
               action={markRhPostedAction}
               hidden={{ establishmentId: est.id }}
-              submit="C'est au mur"
+              submit="Tout est au mur"
               buttonClass={small}
             />
           )}
         </div>
         {onWall < due.length && (
           <p className="mt-3 text-xs text-warning" data-affichages-reminder>
+            {outdated > 0 &&
+              `${outdated} affiche${outdated > 1 ? "s ont" : " a"} changé depuis la pose (prix, adresse, horaires) : à réimprimer. `}
             À imprimer et afficher au mur : l&apos;application ne remplace pas l&apos;affichage papier.
           </p>
         )}
@@ -226,7 +230,9 @@ export default async function RhAffichagesPage({
                       {legal && <Badge tone="neutral">{LEGAL_MEDIUM_LABEL[legal.medium]}</Badge>}
                       <Badge tone={POSTING_STATE_TONE[p.state]}>{POSTING_STATE_LABEL[p.state]}</Badge>
                       {p.applies &&
-                        (p.record?.installedOn ? (
+                        (p.outdated ? (
+                          <Badge tone="warning">À réimprimer</Badge>
+                        ) : p.record?.installedOn ? (
                           <Badge tone="success">
                             Au mur depuis le {p.record.installedOn.split("-").reverse().join("/")}
                           </Badge>
@@ -242,6 +248,18 @@ export default async function RhAffichagesPage({
                         >
                           Imprimer
                         </a>
+                      )}
+                      {editable(p) && p.applies && !p.missing.length && !p.onWall && (
+                        <ActionForm
+                          action={markRhPostedAction}
+                          hidden={{ establishmentId: est.id, code: p.model.code }}
+                          submit={
+                            <>
+                              C&apos;est au mur<span className="sr-only"> : {p.model.title}</span>
+                            </>
+                          }
+                          buttonClass={small}
+                        />
                       )}
                     </div>
                     {p.applies && legal?.check && <p className="mt-1 text-xs text-warning">{legal.check}</p>}

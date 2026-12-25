@@ -25,6 +25,8 @@ export function previousPeriod(p: Period): Period {
   const m = monthOf(p.from);
   if (m.from === p.from && m.to === p.to) return monthOf(addDaysIso(p.from, -1));
   const days = Math.round((d(p.to).getTime() - d(p.from).getTime()) / 86_400_000) + 1;
+  // De 2 à 6 jours : un week-end face à un week-end, jamais face à un jeudi et un vendredi (C19-175).
+  if (days > 1 && days < 7) return { from: addDaysIso(p.from, -7), to: addDaysIso(p.to, -7) };
   return { from: addDaysIso(p.from, -days), to: addDaysIso(p.from, -1) };
 }
 

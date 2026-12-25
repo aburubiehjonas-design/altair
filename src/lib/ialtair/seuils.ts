@@ -43,7 +43,7 @@ export type Seuil =
   /** « Si je baisse la masse salariale de 2 points ». */
   | { genre: "points"; sujet: "personnel" | "matiere"; points: string; sens: 1 | -1 }
   /** « Mon panier moyen le midi » : à côté de celui du soir. */
-  | { genre: "ticket_service"; service: "midi" | "soir" }
+  | { genre: "ticket_service"; service: "midi" | "soir"; couverts?: true }
   /** « Combien va me coûter le planning de la semaine prochaine ? » */
   | { genre: "cout_planning" }
   /** « Ce qui se vend le mieux le dimanche » : tous les dimanches récents, et non le dernier. */
@@ -196,6 +196,9 @@ const POINTS = [
   [ici(`${POSTE} (?:\\w+ )?${CHANGE} ${N_POINTS}`), 2, 1, 3],
   [ici(`${CHANGE} (?:\\w+ )?${N_POINTS} (?:\\w+ ){0,3}${POSTE}`), 1, 3, 2],
 ] as const;
+/** Le compte seul : une moyenne, une comparaison ou une réservation gardent leur propre réponse. */
+const COUVERTS =
+  /^(?!.*(?<= |^)(?:reserv\w*|travaill\w*|bosse\w*|equipe|planning|service|faut|manqu\w*|ce soir|demain|prochaine?s?|moyenne?s?|par|que|qu|contre|compar\w*|quels?|quelles?|prevu\w*|attendu\w*|heures?|jours?|et)(?= |$)).*(?<= |^)(?:couverts|combien de (?:clients|personnes|monde))(?= |$)/;
 const TICKET = ici("(?:ticket|panier)s?(?: moyens?)?");
 const COUT_PLANNING = ici(
   "(?:cout\\w*|coute\\w*|prix) (?:\\w+ ){0,3}plannings?|plannings? (?:\\w+ ){0,5}(?:coute\\w*|cout)|masse salariale (?:prevue|planifiee)",
@@ -221,6 +224,10 @@ function autresCalculs(texte: string): Seuil | null {
   const service = TICKET.test(texte) ? serviceDemande(texte) : null;
   if (service && !/\d+ ?(?:€|euros?)|tickets? resto|restaurants?/.test(texte))
     return { genre: "ticket_service", service };
+  // « Combien de couverts hier soir ? » : ceux du service, et non ceux de la journée.
+  const servis = COUVERTS.test(texte.replace(/^et /, "")) ? serviceDemande(texte) : null;
+  if (servis && !/\d+ ?(?:€|euros?|couverts?|clients?|personnes?)/.test(texte))
+    return { genre: "ticket_service", service: servis, couverts: true };
   if (COUT_PLANNING.test(texte) && !ici("heures?").test(texte)) return { genre: "cout_planning" };
   const jour =
     SE_VEND.test(texte) && !ici("derniere?s?|passe|prochain\\w*|midis?|soirs?|serveu\\w*").test(texte)
@@ -291,7 +298,7 @@ export function phraseDuSeuil(c: Seuil): string {
     case "points":
       return `si je ${c.sens > 0 ? "monte" : "baisse"} ${c.sujet === "personnel" ? "la masse salariale" : "les matieres"} de ${nombre(c.points)} points`;
     case "ticket_service":
-      return `ticket moyen le ${c.service}`;
+      return c.couverts ? `combien de couverts le ${c.service}` : `ticket moyen le ${c.service}`;
     case "cout_planning":
       return "cout du planning";
     case "ventes_du_jour":

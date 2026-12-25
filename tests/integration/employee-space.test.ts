@@ -117,6 +117,14 @@ describe("Accès salarié", () => {
     const r2 = await grantEmployeeAccess(A.ctx, cook);
     expect(await inviteInfo(r.token!)).toMatchObject({ email: "ines@test.local" });
     expect(await inviteLinkStatus("jeton-inconnu")).toEqual({ status: "invalid" });
+    // C07-069 : une invitation dépassée garde sa date, la fiche dit de la renvoyer au lieu de « Pas encore connecté ».
+    const open = and(eq(schema.accountInvites.organizationId, A.org.id), isNull(schema.accountInvites.usedAt));
+    const until = ((await employeeAccess(A.ctx, cook)) as { inviteUntil: Date }).inviteUntil;
+    expect(until.getTime()).toBeGreaterThan(Date.now());
+    const past = new Date(Date.now() - 3_600_000);
+    await db.update(schema.accountInvites).set({ expiresAt: past }).where(open);
+    expect(await employeeAccess(A.ctx, cook)).toMatchObject({ inviteUntil: past, lastLoginAt: null });
+    await db.update(schema.accountInvites).set({ expiresAt: until }).where(open);
     await expect(acceptInvite(r2.token!, "court", META)).rejects.toThrow(/12 caractères/);
     const s = await acceptInvite(r.token!, "MotDePasseInes-2026", META);
     expect(s.ok).toBe(true);
@@ -135,7 +143,7 @@ describe("Accès salarié", () => {
       linked: true,
       role: "staff",
       active: true,
-      pendingInviteUntil: null,
+      inviteUntil: null,
     });
   });
 
@@ -190,7 +198,7 @@ describe("Accès salarié", () => {
     expect((await grantEmployeeAccess(B.ctx, danB)).token).toBeNull();
     expect(await employeeAccess(B.ctx, danB)).toMatchObject({
       linked: true,
-      pendingInviteUntil: null,
+      inviteUntil: null,
       shared: true,
       lastLoginAt: null,
     });

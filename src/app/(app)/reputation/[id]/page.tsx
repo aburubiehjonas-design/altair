@@ -362,7 +362,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 {g.assignee?.id !== s.ctx.userId && (
                   <ActionForm
                     action={assignReviewAction}
-                    hidden={{ id: r.id, to: "moi" }}
+                    hidden={{ id: r.id, to: "moi", vu: r.assignedTo ?? "" }}
                     submit="Je m'en occupe"
                     buttonClass={btn}
                   />
@@ -370,7 +370,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 {people.some((u) => u.id !== s.ctx.userId) && (
                   <ActionForm
                     action={assignReviewAction}
-                    hidden={{ id: r.id }}
+                    hidden={{ id: r.id, vu: r.assignedTo ?? "" }}
                     submit="Transmettre"
                     buttonClass={btn}
                     className="flex flex-wrap items-end gap-2 space-y-0"
@@ -399,7 +399,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 {g.assignee && (
                   <ActionForm
                     action={assignReviewAction}
-                    hidden={{ id: r.id, to: "retirer" }}
+                    hidden={{ id: r.id, to: "retirer", vu: r.assignedTo ?? "" }}
                     submit="Retirer la transmission"
                     buttonClass={btn}
                   />

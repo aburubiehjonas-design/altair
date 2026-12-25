@@ -3,6 +3,7 @@
  * Module pur (sans base) : testé seul, lu par le service `notification-center` et par les pages.
  */
 
+import { cutText } from "@/lib/format/couper";
 import type { Permission } from "@/lib/auth/permissions";
 
 export const CHANNELS = [
@@ -464,10 +465,9 @@ export function unknownVars(tpl: string): string[] {
 /** Rendu d'un modèle avec ses limites de longueur (SMS : 2 messages au plus). */
 export function renderFor(channel: TemplateChannel, tpl: Template, vars: TemplateVars): Template {
   const lim = TEMPLATE_LIMITS[channel];
-  const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, Math.max(0, n - 1))}…` : s);
   return {
-    subject: lim.subject ? cut(renderTemplate(tpl.subject, vars), lim.subject) : "",
-    body: cut(renderTemplate(tpl.body, vars), lim.body),
+    subject: lim.subject ? cutText(renderTemplate(tpl.subject, vars), lim.subject) : "",
+    body: cutText(renderTemplate(tpl.body, vars), lim.body),
   };
 }
 

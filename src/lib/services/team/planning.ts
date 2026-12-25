@@ -341,6 +341,10 @@ export class ShiftChangedError extends PlanningError {
   }
 }
 
+/** Le shift n'a pas changé depuis sa lecture. Jamais modifié depuis sa création : la date est vide. */
+const sameVersion = (s: { updatedAt: Date | null }) =>
+  sql`date_trunc('milliseconds', ${schema.shifts.updatedAt}) is not distinct from ${s.updatedAt}::timestamptz`;
+
 /** `vu` (`shiftVu`) : ce que la fenêtre affichait. Un déplacement à la souris ne l'envoie pas, il ne change qu'une chose. */
 export async function updateShift(
   ctx: AccessContext,
@@ -402,13 +406,7 @@ export async function updateShift(
       .update(schema.shifts)
       .set({ ...data, ...actual, ...unvalidate, updatedAt: new Date() })
       // Validé ou changé depuis la lecture : les heures réelles calculées plus haut ne seraient plus les bonnes.
-      .where(
-        and(
-          eq(schema.shifts.id, id),
-          // Jamais modifié depuis sa création : la date est vide.
-          sql`date_trunc('milliseconds', ${schema.shifts.updatedAt}) is not distinct from ${before.updatedAt}::timestamptz`,
-        ),
-      )
+      .where(and(eq(schema.shifts.id, id), sameVersion(before)))
       .returning();
     if (!row) throw new ShiftChangedError(await loadShift(ctx, id, tx as unknown as DB));
     await markChanged(tx, ctx, before.establishmentId, before.date);
@@ -1724,8 +1722,20 @@ export async function validateShift(
   if (before.date > todayParis()) throw new PlanningError("Un shift ne se valide qu'une fois le jour arrivé.");
   if (!shiftEncoreVu(vu, before)) throw new ShiftChangedError(before);
   const v = validationSchema.parse(input);
-  const reason = before.validatedAt ? validationReason(v.reason) : null;
   const actual = { startTime: v.actualStart ?? before.startTime, endTime: v.actualEnd ?? before.endTime };
+  // Même validation renvoyée après une coupure de réseau : déjà faite.
+  if (
+    before.validatedAt &&
+    !v.reason &&
+    before.noShow === v.noShow &&
+    (v.noShow ||
+      (before.actualStart === actual.startTime &&
+        before.actualEnd === actual.endTime &&
+        before.actualBreakMinutes === (v.actualBreakMinutes ?? before.breakMinutes) &&
+        before.meals === v.meals))
+  )
+    return before;
+  const reason = before.validatedAt ? validationReason(v.reason) : null;
   if (actual.startTime === actual.endTime && !v.noShow)
     throw new PlanningError("Heures réelles : la fin doit différer du début.");
   if (!v.noShow && (v.actualBreakMinutes ?? before.breakMinutes) >= span(actual).end - span(actual).start)
@@ -1743,13 +1753,18 @@ export async function validateShift(
         validatedBy: ctx.userId,
         updatedAt: new Date(),
       })
-      // Validé entre-temps par quelqu'un d'autre : ses heures ne sont pas remplacées sans motif (AP-106).
-      .where(and(eq(schema.shifts.id, id), before.validatedAt ? undefined : isNull(schema.shifts.validatedAt)))
+      // Validé entre-temps par quelqu'un d'autre : ses heures ne sont pas remplacées sans motif (AP-106). Horaires changés
+      // entre-temps : la validation ne porte pas sur les anciens (C12-075).
+      .where(and(eq(schema.shifts.id, id), sameVersion(before)))
       .returning();
-    if (!row)
-      throw new PlanningError(
-        "Ce shift vient d'être validé par quelqu'un d'autre : actualisez la page pour voir ses heures.",
-      );
+    if (!row) {
+      const now = await loadShift(ctx, id, tx as unknown as DB);
+      if (now.validatedAt && !before.validatedAt)
+        throw new PlanningError(
+          "Ce shift vient d'être validé par quelqu'un d'autre : actualisez la page pour voir ses heures.",
+        );
+      throw new ShiftChangedError(now);
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1775,7 +1790,7 @@ export async function unvalidateShift(ctx: AccessContext, id: string, reasonInpu
   const before = await loadShift(ctx, id, dbx);
   if (!before.validatedAt) throw new PlanningError("Ce shift n'est pas validé.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [row] = await tx
       .update(schema.shifts)
       .set({
         actualStart: null,
@@ -1788,7 +1803,10 @@ export async function unvalidateShift(ctx: AccessContext, id: string, reasonInpu
         validatedBy: null,
         updatedAt: new Date(),
       })
-      .where(eq(schema.shifts.id, id));
+      .where(and(eq(schema.shifts.id, id), sameVersion(before)))
+      .returning({ id: schema.shifts.id });
+    // Heures corrigées entre-temps par un collègue : elles ne sont pas effacées sans avoir été vues (C12-075).
+    if (!row) throw new ShiftChangedError(await loadShift(ctx, id, tx as unknown as DB));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -3459,15 +3477,27 @@ const stateSchema = z.object({
   validatedBy: z.string().uuid().nullable(),
 });
 
+type StateRow = z.output<typeof stateSchema>;
+/** Même shift, champ par champ. La personne qui a validé n'est pas comparée : le serveur peut l'avoir corrigée. */
+function sameState(row: typeof schema.shifts.$inferSelect | undefined, s: StateRow | undefined): boolean {
+  if (!row || !s) return !row && !s;
+  const { validatedAt, validatedBy: _by, ...plain } = s;
+  return (
+    (row.validatedAt?.getTime() ?? null) === (validatedAt ? new Date(validatedAt).getTime() : null) &&
+    (Object.keys(plain) as (keyof typeof plain)[]).every((k) => row[k] === plain[k])
+  );
+}
+
 /**
  * Remet la grille dans un état mémorisé : `put` = shifts à remettre tels quels (recréés avec le même identifiant s'ils
  * ont été supprimés), `remove` = shifts créés depuis, à retirer. Mêmes gardes qu'une saisie (droits, établissement,
  * mois clos, salarié de l'établissement, fin de contrat) ; tout ou rien ; chaque shift touché est noté au journal.
+ * `expect` = ce que la personne pense défaire. Un shift modifié ou validé par un collègue depuis n'est pas effacé (C12-076).
  */
 export async function restoreShifts(
   ctx: AccessContext,
   establishmentId: string,
-  input: { put: unknown[]; remove: string[] },
+  input: { put: unknown[]; remove: string[]; expect?: unknown[] | null },
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
@@ -3482,6 +3512,7 @@ export async function restoreShifts(
   for (const p of put) await resolveShift(ctx, { ...p, meals: p.meals }, dbx);
   const S = schema.shifts;
   const ids = [...put.map((p) => p.id), ...remove];
+  const expected = input.expect ? new Map(input.expect.map((p) => stateSchema.parse(p)).map((p) => [p.id, p])) : null;
   const current = ids.length ? await dbx.select().from(S).where(inArray(S.id, ids)) : [];
   if (current.some((c) => c.organizationId !== ctx.organizationId || c.establishmentId !== establishmentId))
     throw new PlanningError("Shift introuvable.", { code: "introuvable" });
@@ -3512,6 +3543,19 @@ export async function restoreShifts(
       known.add(r.userId!);
   return dbx.transaction(async (tx) => {
     let changed = 0;
+    if (expected && ids.length) {
+      const now = new Map(
+        (await tx.select().from(S).where(inArray(S.id, ids)).orderBy(S.id).for("update")).map((r) => [r.id, r]),
+      );
+      const goal = new Map(put.map((p) => [p.id, p]));
+      // Réponse perdue en route, puis « Annuler » touché de nouveau : tout est déjà en place.
+      if (ids.every((id) => sameState(now.get(id), goal.get(id)))) return { changed };
+      if (!ids.every((id) => sameState(now.get(id), expected.get(id))))
+        throw new PlanningError(
+          "Ces shifts ont été modifiés ou validés depuis par quelqu'un d'autre : rien n'est annulé, sa version est gardée.",
+          { code: "conflit" },
+        );
+    }
     for (const id of remove) {
       const before = byId.get(id);
       if (!before) continue;
