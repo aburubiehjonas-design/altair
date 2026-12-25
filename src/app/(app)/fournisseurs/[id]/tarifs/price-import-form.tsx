@@ -303,7 +303,7 @@ const PriceRow = memo(function PriceRow({
         <span className="font-medium">{x.name ?? x.ref}</span>
         {x.ref && x.name && <span className="ml-1.5 text-xs text-muted">{x.ref}</span>}
         <span className="block text-xs text-muted">
-          {x.place ?? `ligne ${x.line}`} · {x.rawPrice || "sans prix"}
+          {x.place ?? `ligne ${x.line}`} · {x.rawPrice.replace(/^(\d+)\.(\d+)$/, "$1,$2") || "sans prix"}
           {x.fileUnit && ` · ${x.fileUnit}`}
         </span>
       </td>
