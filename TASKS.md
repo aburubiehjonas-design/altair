@@ -10,6 +10,7 @@
 - [x] **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
 - [x] Audit 360°, chantier 13, tour 60 : alertes gardées la nuit et accès réduits (C13-156). v0.2215.0
 - [x] Audit 360°, chantier 04 Marketing, tour 36 : alcool relu, coups de cœur variés, textes de fêtes (C04-217 à C04-219).
+- [x] Audit 360°, chantier 13, tour 61 (v0.2224.0) : réponses des services extérieurs limitées en taille (C13-157).
 - [x] **Administration ALTAIR : photothèque, groupes, demandes, développeurs (v0.2155.0, C14-143 à C14-145)** : grandes catégories repliées, documents par dossier, notes visibles au téléphone, doublons retirés.
 - [x] Audit 360°, chantier 03, tour 36 (v0.2204) : Achats au téléphone, panier de deux postes, comparaison du groupe (C03-233 à C03-240).
 - [x] Audit 360°, chantier 08, tour 44 (v0.2212) : modules de l'accueil alignés sur le menu, tâches sans mot de paie (C08-157 à C08-160).
