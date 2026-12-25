@@ -83,14 +83,15 @@ export async function saveActivityAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
-    await saveActivity(s.ctx, str(f, "establishmentId"), {
-      kind: str(f, "kind"),
-      terrace: str(f, "terrace"),
-      alcohol: str(f, "alcohol"),
-      music: str(f, "music"),
-      cameras: str(f, "cameras"),
-      fryer: str(f, "fryer"),
-    } as z.input<typeof activitySchema>);
+    // Page ouverte depuis longtemps : seules les réponses changées par la personne partent, celles d'un collègue restent.
+    const changed = ["kind", "terrace", "alcohol", "music", "cameras", "fryer"].filter(
+      (k) => !f.has(`avant_${k}`) || str(f, k) !== str(f, `avant_${k}`),
+    );
+    await saveActivity(
+      s.ctx,
+      str(f, "establishmentId"),
+      Object.fromEntries(changed.map((k) => [k, str(f, k)])) as z.input<typeof activitySchema>,
+    );
   } catch (e) {
     return fail(e);
   }
