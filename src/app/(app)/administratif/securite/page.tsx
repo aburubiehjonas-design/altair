@@ -214,6 +214,14 @@ function AccidentRow({ a, today }: { a: Accident; today: string }) {
         </>
       ) : (
         <>
+          {a.stopOn && (
+            <div className="my-2" data-accident-stop>
+              <Alert tone="warning" title="Cet accident n'est plus bénin">
+                Un arrêt de travail est noté à partir du {fr(a.stopOn)}. Déclarez l&apos;accident à la CPAM, si ce
+                n&apos;est pas déjà fait, en indiquant qu&apos;il était au registre. Gardez cette ligne.
+              </Alert>
+            </div>
+          )}
           <AccidentCorrect a={a} today={today} />
           <CancelRow id={a.id} of="accident" />
         </>
@@ -225,20 +233,41 @@ function AccidentRow({ a, today }: { a: Accident; today: string }) {
 function AccidentsCard({
   accidents,
   duerpBefore,
+  toDeclare,
   est,
   today,
 }: {
   accidents: NonNullable<SafetyRegister["accidents"]>;
+  toDeclare: string | null;
   duerpBefore: string | null;
   est: string;
   today: string;
 }) {
   return (
-    <Card className="mb-5" data-safety-accidents>
+    <Card id="accidents" className="mb-5 scroll-mt-20" data-safety-accidents>
       <CardTitle hint="Visible seulement par les personnes qui gèrent la conformité">
         Accidents bénins ({accidents.filter((a) => !a.cancelledAt).length})
       </CardTitle>
       <p className="mb-2 text-xs text-muted">{ACCIDENT_NOTE}</p>
+      {toDeclare && (
+        <div className="mb-3" data-accident-declare>
+          <Alert tone="warning" title="Accident avec arrêt : à déclarer sous 48 heures">
+            <p>
+              Un arrêt pour accident du travail ou de trajet, à partir du {fr(toDeclare)}, vient d&apos;être noté dans
+              les absences. ALTAIR ne fait pas la déclaration. Dimanches et jours fériés ne comptent pas dans les 48
+              heures. Déjà déclaré ? Ce rappel s&apos;éteint seul en quelques jours.
+            </p>
+            <a
+              href="https://www.net-entreprises.fr/"
+              target="_blank"
+              rel="noopener"
+              className={linkButton("secondary", "mt-2")}
+            >
+              Ouvrir net-entreprises.fr
+            </a>
+          </Alert>
+        </div>
+      )}
       {duerpBefore && (
         <div className="mb-3" data-accident-duerp>
           <Alert tone="info" title="Un accident peut révéler un risque à ajouter">
@@ -449,7 +478,13 @@ export default async function SafetyPage({
           <DevicesCard r={r} retired={retired} est={est.id} manage={manage} today={today} />
           {r.accidents && (
             <PeopleProvider people={names}>
-              <AccidentsCard accidents={r.accidents} duerpBefore={r.duerpBefore} est={est.id} today={today} />
+              <AccidentsCard
+                accidents={r.accidents}
+                toDeclare={r.toDeclare}
+                duerpBefore={r.duerpBefore}
+                est={est.id}
+                today={today}
+              />
             </PeopleProvider>
           )}
         </div>
