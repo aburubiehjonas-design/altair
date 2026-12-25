@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2140, numéro provisoire)** : audit 360°, chantier 06, tour 42 : document unique ouvert à l'équipe dans Mon espace, accident du jour même pris en compte (C06-149, C06-150).
+**25/12/2026 (v0.2074, numéro provisoire)** : audit 360°, chantier 06, tour 42 : document unique ouvert à l'équipe dans Mon espace, accident du jour même pris en compte (C06-149, C06-150).
 **25/12/2026 (v0.2045)** : Achats (audit 360°, tours 31 et 32) : bons de livraison de plusieurs pages jusque dans la demande d'avoir, facture trop chère toujours signalée, demandes de prix justes après un passage au litre.
 
 **25/12/2026 (v0.1544)** : Cybersécurité, audit 360°, tour 41 : ALTAIR PDF borné sur les documents anormaux (C13-114 à C13-116).
