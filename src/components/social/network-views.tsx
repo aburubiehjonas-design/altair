@@ -1017,7 +1017,7 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
               <fieldset disabled={!manage} className="space-y-3">
                 <div>
                   <Label htmlFor="about">À propos</Label>
-                  <textarea id="about" name="about" maxLength={255} defaultValue={page.about ?? ""} className={area} />
+                  <textarea id="about" name="about" defaultValue={page.about ?? ""} className={area} />
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>

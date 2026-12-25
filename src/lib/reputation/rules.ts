@@ -3,7 +3,6 @@
  * Règles pures, sans base de données. Publication sur Google seulement par la publication automatique (v0.132, ADR-141),
  * une fois l'accès à l'API Business Profile accordé par Google (K-221) ; ailleurs, la réponse se copie.
  */
-import { pluriel } from "@/lib/format/pluriel";
 import { aLieu, deLieu } from "@/lib/format/lieu";
 import { personalize } from "@/lib/marketing/rules";
 import { parseCsvRecords } from "@/lib/imports/csv-records";
@@ -1092,14 +1091,4 @@ export function reputationPeriod(code: ReputationPeriodCode, today: string): { f
   if (code === "90j") return { from: addDays(today, -89), to: today };
   if (code === "annee") return { from: `${today.slice(0, 4)}-01-01`, to: today };
   return { from: `${lastMonths(today, 12)[0]}-01`, to: today };
-}
-
-/** Bouton et confirmation de « Anciens avis sans réponse » : ce qui part, et ce qui attend une relecture. */
-export function oldReviewsLabels(ready: number, held: number): { submit: string; confirm: string } {
-  const waiting =
-    held === 0 ? "" : held === 1 ? " L'avis à relire attendra." : ` Les ${held} avis à relire attendront.`;
-  return {
-    submit: ready === 1 ? "Publier la réponse prête" : `Publier les ${ready} réponses prêtes`,
-    confirm: `Publier sur Google ${pluriel(ready, "réponse")} ?${waiting}`,
-  };
 }
