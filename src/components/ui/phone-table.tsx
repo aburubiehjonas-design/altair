@@ -1,5 +1,6 @@
 import { Children, Fragment, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { cn } from "./cn";
+import { StagedRows } from "./staged-rows";
 
 /**
  * Tableau lisible à toute largeur (audit 360° Finance, C19-008) : quand la place manque (téléphone, tablette, colonne
@@ -14,6 +15,9 @@ const stepOf = (columns: number, roomy: boolean) =>
   columns === 3
     ? "@max-xs:table-cartes"
     : STEPS[Math.min(STEPS.length - 1, (columns <= 5 ? 0 : columns <= 7 ? 1 : 2) + (roomy ? 1 : 0))];
+
+/** Au-delà, les lignes du bas ne partent plus deux fois avec la page. */
+const LONG = 40;
 
 type AnyProps = { children?: ReactNode; colSpan?: number; "data-label"?: string };
 /** Les lignes d'un fragment gardent la clé du fragment devant la leur : sans elle, deux groupes donnaient la même clé. */
@@ -50,24 +54,22 @@ export function phoneColumns(children: ReactNode): string[] | null {
 
 function withLabels(part: ReactElement<AnyProps>, columns: string[]) {
   if (part.type !== "tbody" && part.type !== "tfoot") return part;
-  return cloneElement(
-    part,
-    undefined,
-    elements(part.props.children).map((row) => {
-      let col = 0;
-      return cloneElement(
-        row,
-        undefined,
-        elements(row.props.children).map((cell) => {
-          const at = col;
-          col += cell.props.colSpan ?? 1;
-          return at > 0 && cell.type === "td" && !cell.props["data-label"] && !cell.props.colSpan && columns[at]
-            ? cloneElement(cell, { "data-label": columns[at] })
-            : cell;
-        }),
-      );
-    }),
-  );
+  const rows = elements(part.props.children).map((row) => {
+    let col = 0;
+    return cloneElement(
+      row,
+      undefined,
+      elements(row.props.children).map((cell) => {
+        const at = col;
+        col += cell.props.colSpan ?? 1;
+        return at > 0 && cell.type === "td" && !cell.props["data-label"] && !cell.props.colSpan && columns[at]
+          ? cloneElement(cell, { "data-label": columns[at] })
+          : cell;
+      }),
+    );
+  });
+  // Long tableau : le début dans le HTML, la suite juste après l'ouverture (audit 360°, chantier 10, tour 25).
+  return cloneElement(part, undefined, rows.length > LONG ? <StagedRows rows={rows} /> : rows);
 }
 
 export function PhoneTable({

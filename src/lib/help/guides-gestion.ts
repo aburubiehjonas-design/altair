@@ -256,6 +256,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
 
       "chercher la facture",
       "perdu une facture",
+      "ne trouve plus une facture",
     ],
     pages: ["/achats/avoirs"],
   },
@@ -364,6 +365,9 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Avis",
     needs: ["reviews.view", "reviews.manage"],
     words: [
+      "dit du mal",
+      "dit du mal de nous",
+      "mal sur internet",
       "avis en anglais",
       "traduire un avis",
       "je m'en occupe",
@@ -507,6 +511,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Nouvel envoi",
     needs: ["marketing.manage"],
     words: [
+      "faire revenir les clients",
+      "anciens clients",
       "newsletter",
       "e-mail",
       "campagne",
@@ -550,6 +556,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "publication",
       "sur Facebook",
       "menu de Noël sur Facebook",
+      "stories Instagram",
     ],
     pages: ["/facebook/programmer", "/reseaux-sociaux/*", "/instagram", "/facebook"],
   },
@@ -1305,6 +1312,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "coordonnées d'un client",
       "liste des clients",
       "anniversaire d'un client",
+      "numéro d'un client",
     ],
     pages: ["/clients/*"],
   },
@@ -1450,6 +1458,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Contrôles",
     needs: ["compliance.view", "compliance.manage"],
     words: [
+      "banque veut mes chiffres",
+      "chiffres pour la banque",
       "dossier à la carte",
       "dossier pour la banque",
       "dossier pour l'assurance",
@@ -1934,7 +1944,13 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     href: "/administratif/pannes",
     open: "Pannes et entretien",
     needs: ["maintenance.view", "maintenance.manage", "haccp.manage"],
-    words: ["ajouter une hotte", "ajouter un four", "ajouter un lave-vaisselle", "nouvel équipement"],
+    words: [
+      "ajouter une hotte",
+      "ajouter un four",
+      "ajouter un lave-vaisselle",
+      "nouvel équipement",
+      "ajouter un micro-ondes",
+    ],
   },
   {
     slug: "signaler-un-avis-faux",
@@ -2325,6 +2341,11 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Registre de sécurité",
     needs: ["compliance.view", "compliance.manage"],
     words: [
+      "tombé dans l'escalier",
+      "tombé",
+      "blessé",
+      "coupé",
+      "brûlé",
       "registre des accidents",
       "imprimer les accidents",
       "exporter les accidents",

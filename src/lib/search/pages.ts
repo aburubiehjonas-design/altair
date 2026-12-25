@@ -8,9 +8,11 @@ import type { SearchGroup } from "@/lib/services/core/search";
 import { withoutPeriod } from "@/lib/search/phrase";
 import { subPagesOf } from "@/lib/search/sub-pages";
 
-/** Accents, casse et pluriel simple ignorés (« journaux » : un x après « u ». « Alex » perdait le sien et ouvrait « Alerte sanitaire »). */
+/** Accents, casse, « œ » et pluriel simple ignorés (« journaux » : un x après « u ». « Alex » perdait le sien et ouvrait « Alerte sanitaire »). */
 export const searchKey = (v: string) =>
   v
+    .replace(/œ/gi, "oe")
+    .replace(/æ/gi, "ae")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()

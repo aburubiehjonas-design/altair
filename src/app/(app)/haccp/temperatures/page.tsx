@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import { lateEntryText } from "@/lib/haccp/offline-time";
 import Link from "next/link";
@@ -140,52 +141,55 @@ export default async function TemperaturesPage({
             {/* Appli HACCP, tour 2 : au téléphone, la température et la conformité étaient hors de l'écran, à droite. */}
             <PhoneMore count={shown.length} tablet partout>
               <ul className="divide-y divide-border sm:hidden" data-readings-list>
-                {shown.map(({ reading: r, equipmentName, establishmentName, by }) => (
-                  <li key={r.id} className={`py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <p className="min-w-0 font-medium text-fg">{equipmentName}</p>
-                      <p className={`num shrink-0 font-semibold ${r.conform ? "text-fg" : "text-danger"}`}>
-                        {formatTemperature(r.temperature)}
+                <StagedRows
+                  first={20}
+                  rows={shown.map(({ reading: r, equipmentName, establishmentName, by }) => (
+                    <li key={r.id} className={`py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="min-w-0 font-medium text-fg">{equipmentName}</p>
+                        <p className={`num shrink-0 font-semibold ${r.conform ? "text-fg" : "text-danger"}`}>
+                          {formatTemperature(r.temperature)}
+                        </p>
+                      </div>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                        <span className="num">{fmtDateTime(r.readAt)}</span>
+                        {scope.establishments.length > 1 && <span>· {establishmentName}</span>}
+                        {by && <span>· {by}</span>}
+                        {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
+                        {lateEntryText(r.readAt, r.createdAt) && <Badge tone="warning">En retard</Badge>}
                       </p>
-                    </div>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                      <span className="num">{fmtDateTime(r.readAt)}</span>
-                      {scope.establishments.length > 1 && <span>· {establishmentName}</span>}
-                      {by && <span>· {by}</span>}
-                      {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
-                      {lateEntryText(r.readAt, r.createdAt) && <Badge tone="warning">En retard</Badge>}
-                    </p>
-                    {!r.conform && (
-                      <p className="mt-1 text-xs text-muted">Plage&nbsp;: {formatRange(r.tempMin, r.tempMax)}</p>
-                    )}
-                    {r.correctiveAction && (
-                      <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.correctiveAction}</p>
-                    )}
-                    {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
-                    {(r.enteredOffline || lateEntryText(r.readAt, r.createdAt)) && (
-                      <p className="mt-1 text-xs text-muted">
-                        {[
-                          r.enteredOffline && "Saisi hors ligne (heure de l'appareil)",
-                          lateEntryText(r.readAt, r.createdAt),
-                        ]
-                          .filter(Boolean)
-                          .join(", ")}
-                      </p>
-                    )}
-                    {r.cancelledAt && (
-                      <p className="mt-1 text-xs">
-                        <Badge>Annulé</Badge> {r.cancelReason}
-                      </p>
-                    )}
-                    {canManage && !r.cancelledAt && (
-                      <CancelForm
-                        id={r.id}
-                        action={cancelReadingAction}
-                        quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
-                      />
-                    )}
-                  </li>
-                ))}
+                      {!r.conform && (
+                        <p className="mt-1 text-xs text-muted">Plage&nbsp;: {formatRange(r.tempMin, r.tempMax)}</p>
+                      )}
+                      {r.correctiveAction && (
+                        <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.correctiveAction}</p>
+                      )}
+                      {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
+                      {(r.enteredOffline || lateEntryText(r.readAt, r.createdAt)) && (
+                        <p className="mt-1 text-xs text-muted">
+                          {[
+                            r.enteredOffline && "Saisi hors ligne (heure de l'appareil)",
+                            lateEntryText(r.readAt, r.createdAt),
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </p>
+                      )}
+                      {r.cancelledAt && (
+                        <p className="mt-1 text-xs">
+                          <Badge>Annulé</Badge> {r.cancelReason}
+                        </p>
+                      )}
+                      {canManage && !r.cancelledAt && (
+                        <CancelForm
+                          id={r.id}
+                          action={cancelReadingAction}
+                          quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
+                        />
+                      )}
+                    </li>
+                  ))}
+                />
               </ul>
               <div className="hidden overflow-x-auto sm:block">
                 <table className={tableClass}>
@@ -203,56 +207,65 @@ export default async function TemperaturesPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {shown.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => (
-                      <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
-                        <td className="num whitespace-nowrap">
-                          {fmtDateTime(r.readAt)}
-                          {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
-                        </td>
-                        <td>
-                          {equipmentName}
-                          <p className="text-xs text-muted">{equipmentKindLabel(equipmentKind)}</p>
-                        </td>
-                        <td
-                          className={`num whitespace-nowrap text-right font-medium ${r.conform ? "" : "text-danger"}`}
-                        >
-                          {formatTemperature(r.temperature)}
-                        </td>
-                        <td className="whitespace-nowrap text-xs text-muted">{formatRange(r.tempMin, r.tempMax)}</td>
-                        <td>
-                          {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
-                          {r.correctiveAction && (
-                            <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.correctiveAction}</p>
-                          )}
-                          {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
-                          {lateEntryText(r.readAt, r.createdAt) ? (
-                            <p className="mt-1 text-xs text-warning">
-                              {r.enteredOffline ? "Saisi hors ligne (heure de l'appareil), " : ""}
-                              {lateEntryText(r.readAt, r.createdAt)}
-                            </p>
-                          ) : (
-                            r.enteredOffline && (
-                              <p className="mt-1 text-xs text-muted">Saisi hors ligne (heure de l&apos;appareil)</p>
-                            )
-                          )}
-                          {r.cancelledAt && (
-                            <p className="mt-1 text-xs">
-                              <Badge>Annulé</Badge> {r.cancelReason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="text-xs">{by}</td>
-                        <td className="text-right">
-                          {canManage && !r.cancelledAt && (
-                            <CancelForm
-                              id={r.id}
-                              action={cancelReadingAction}
-                              quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
-                            />
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    <StagedRows
+                      first={20}
+                      rows={shown.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => (
+                        <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
+                          <td className="num whitespace-nowrap">
+                            {fmtDateTime(r.readAt)}
+                            {scope.establishments.length > 1 && (
+                              <p className="text-xs text-muted">{establishmentName}</p>
+                            )}
+                          </td>
+                          <td>
+                            {equipmentName}
+                            <p className="text-xs text-muted">{equipmentKindLabel(equipmentKind)}</p>
+                          </td>
+                          <td
+                            className={`num whitespace-nowrap text-right font-medium ${r.conform ? "" : "text-danger"}`}
+                          >
+                            {formatTemperature(r.temperature)}
+                          </td>
+                          <td className="whitespace-nowrap text-xs text-muted">{formatRange(r.tempMin, r.tempMax)}</td>
+                          <td>
+                            {r.conform ? (
+                              <Badge tone="success">Conforme</Badge>
+                            ) : (
+                              <Badge tone="danger">Hors plage</Badge>
+                            )}
+                            {r.correctiveAction && (
+                              <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.correctiveAction}</p>
+                            )}
+                            {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
+                            {lateEntryText(r.readAt, r.createdAt) ? (
+                              <p className="mt-1 text-xs text-warning">
+                                {r.enteredOffline ? "Saisi hors ligne (heure de l'appareil), " : ""}
+                                {lateEntryText(r.readAt, r.createdAt)}
+                              </p>
+                            ) : (
+                              r.enteredOffline && (
+                                <p className="mt-1 text-xs text-muted">Saisi hors ligne (heure de l&apos;appareil)</p>
+                              )
+                            )}
+                            {r.cancelledAt && (
+                              <p className="mt-1 text-xs">
+                                <Badge>Annulé</Badge> {r.cancelReason}
+                              </p>
+                            )}
+                          </td>
+                          <td className="text-xs">{by}</td>
+                          <td className="text-right">
+                            {canManage && !r.cancelledAt && (
+                              <CancelForm
+                                id={r.id}
+                                action={cancelReadingAction}
+                                quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
+                              />
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    />
                   </tbody>
                 </table>
               </div>

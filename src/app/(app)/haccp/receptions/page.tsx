@@ -15,6 +15,8 @@ import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Contrôles à réception" };
 
+const LIGNES_MAX = 2000;
+
 export default async function ReceptionsPage({
   searchParams,
 }: {
@@ -22,7 +24,10 @@ export default async function ReceptionsPage({
 }) {
   const s = await requirePage("haccp.view");
   const scope = await loadScope(s.ctx, await searchParams, { today: serviceDay(new Date()) });
-  const rows = await listReceptionControls(s.ctx, scope.establishmentIds, scope.period);
+  const rows = await listReceptionControls(s.ctx, scope.establishmentIds, scope.period, undefined, LIGNES_MAX + 1);
+  // Une ligne de plus que le plafond : la page dit quand elle ne montre pas tout (C12-113).
+  const coupee = rows.length > LIGNES_MAX;
+  if (coupee) rows.pop();
   const qs = new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to }).toString();
   const newHref = `/haccp/receptions/nouvelle${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`;
   return (
@@ -57,6 +62,16 @@ export default async function ReceptionsPage({
       {scope.error && (
         <div className="mb-4">
           <Alert tone="warning" title={scope.error} />
+        </div>
+      )}
+      {coupee && (
+        <div className="mb-4">
+          <Alert
+            tone="warning"
+            title={`Seules les ${LIGNES_MAX.toLocaleString("fr-FR")} dernières réceptions sont affichées`}
+          >
+            Choisissez une période plus courte pour voir les autres, ou téléchargez l&apos;export CSV.
+          </Alert>
         </div>
       )}
       <Card className="has-[>.border-dashed]:border-0 has-[>.border-dashed]:bg-transparent has-[>.border-dashed]:p-0! has-[>.border-dashed]:shadow-none">

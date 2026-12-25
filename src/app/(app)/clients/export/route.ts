@@ -1,3 +1,4 @@
+import { souffleur } from "@/lib/web/souffleur";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { consentSourceLabel, customerView, exportCustomers } from "@/lib/services/reservations/customers";
@@ -54,37 +55,43 @@ export async function GET(req: Request) {
     "Origine accord WhatsApp",
     "Fiche créée le",
   ];
-  const lines = rows.map((c) =>
-    [
-      cell(c.lastName),
-      cell(c.firstName),
-      cell(formatPhone(c.phone)),
-      cell(c.email),
-      c.vip ? "Oui" : "Non",
-      cell(c.tags.join(", ")),
-      day(c.birthday),
-      cell(c.allergies),
-      cell(c.preferences),
-      c.bookings,
-      c.visits,
-      c.noShows,
-      day(c.lastVisit),
-      day(c.nextBooking),
-      c.consentEmail ? "Oui" : "Non",
-      c.consentSms ? "Oui" : "Non",
-      c.consentWhatsapp ? "Oui" : "Non",
-      c.consentEmailTracking ? "Oui" : "Non",
-      stamp(c.consentAt),
-      cell(consentSourceLabel(c.consentSource)),
-      stamp(c.consentEmailAt),
-      cell(consentSourceLabel(c.consentEmailSource)),
-      stamp(c.consentSmsAt),
-      cell(consentSourceLabel(c.consentSmsSource)),
-      stamp(c.consentWhatsappAt),
-      cell(consentSourceLabel(c.consentWhatsappSource)),
-      stamp(c.createdAt),
-    ].join(";"),
-  );
+  // Des milliers de fiches : le fichier se fabrique sans bloquer les autres personnes (C12-115).
+  const souffle = souffleur();
+  const lines: string[] = [];
+  for (const c of rows) {
+    await souffle();
+    lines.push(
+      [
+        cell(c.lastName),
+        cell(c.firstName),
+        cell(formatPhone(c.phone)),
+        cell(c.email),
+        c.vip ? "Oui" : "Non",
+        cell(c.tags.join(", ")),
+        day(c.birthday),
+        cell(c.allergies),
+        cell(c.preferences),
+        c.bookings,
+        c.visits,
+        c.noShows,
+        day(c.lastVisit),
+        day(c.nextBooking),
+        c.consentEmail ? "Oui" : "Non",
+        c.consentSms ? "Oui" : "Non",
+        c.consentWhatsapp ? "Oui" : "Non",
+        c.consentEmailTracking ? "Oui" : "Non",
+        stamp(c.consentAt),
+        cell(consentSourceLabel(c.consentSource)),
+        stamp(c.consentEmailAt),
+        cell(consentSourceLabel(c.consentEmailSource)),
+        stamp(c.consentSmsAt),
+        cell(consentSourceLabel(c.consentSmsSource)),
+        stamp(c.consentWhatsappAt),
+        cell(consentSourceLabel(c.consentWhatsappSource)),
+        stamp(c.createdAt),
+      ].join(";"),
+    );
+  }
   const body = "﻿" + [head.join(";"), ...lines].join("\r\n");
   const fileName = `altair-clients-${today}.csv`;
   // Journal des fichiers générés (ADR-110) : inscrit avant de remettre le fichier.
