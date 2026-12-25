@@ -47,7 +47,7 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
-    const r = await grantEmployeeAccess(s.ctx, id, undefined, accessInput(f), str(f, "password"));
+    const r = await grantEmployeeAccess(s.ctx, id, undefined, accessInput(f), str(f, "password"), str(f, "shown"));
     revalidatePath(`/equipe/${id}`);
     // Invitation et e-mails d'installation des applications (un par accès, v0.256) : envoyés tout de suite.
     deliverAfterResponse(s.ctx.organizationId);
@@ -100,7 +100,7 @@ export async function accessKindAction(_p: FormState, f: FormData): Promise<Form
   const id = str(f, "employeeId");
   let parts;
   try {
-    parts = await setEmployeeAccessParts(s.ctx, id, accessInput(f));
+    parts = await setEmployeeAccessParts(s.ctx, id, accessInput(f), undefined, str(f, "shown"));
   } catch (e) {
     return fail(e);
   }
