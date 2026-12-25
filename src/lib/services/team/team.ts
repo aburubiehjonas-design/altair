@@ -57,6 +57,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { noticeIbanChange } from "@/lib/services/account/security-alerts";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { inAssistance } from "@/lib/services/core/assistance-guard";
+import { dpaeVue } from "@/lib/team/dpae";
 import { belowMinimum } from "@/lib/team/minimum-wage";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { offboardEmployee, type ExitOutcome } from "@/lib/services/team/employee-exit";
@@ -1181,6 +1182,8 @@ export type DpaeInput = {
   declaredOn?: string | null;
   reference?: string | null;
   note?: string | null;
+  /** Ce que le formulaire affichait (`dpaeVue`). Absent (accusé de l'URSSAF, fichier joint) : pas de contrôle. */
+  vue?: string | null;
 };
 
 /**
@@ -1225,6 +1228,17 @@ export async function recordDpae(ctx: AccessContext, contractId: string, input: 
     values = { dpaeStatus: status, dpaeDeclaredOn: null, dpaeReference: null, dpaeNote: note };
   } else throw new TeamError("Statut de DPAE invalide.");
   return dbx.transaction(async (tx) => {
+    const [now] = await tx
+      .select()
+      .from(schema.employeeContracts)
+      .where(eq(schema.employeeContracts.id, contractId))
+      .for("no key update");
+    if (!now) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+    // L'accusé de l'URSSAF arrive tout seul : une page ouverte avant lui l'effaçait en enregistrant ses cases vides (C02-144).
+    if (input.vue && input.vue !== dpaeVue(now))
+      throw new TeamError(
+        "La DPAE de ce contrat a changé depuis l'ouverture de cette page (accusé reçu ou saisie d'un collègue). Rien n'est enregistré : rechargez la page pour la voir.",
+      );
     const [row] = await tx
       .update(schema.employeeContracts)
       .set({ ...values, updatedAt: new Date() })
@@ -1242,10 +1256,10 @@ export async function recordDpae(ctx: AccessContext, contractId: string, input: 
       entityType: "employee_contract",
       entityId: contractId,
       before: {
-        dpaeStatus: c.dpaeStatus,
-        dpaeDeclaredOn: c.dpaeDeclaredOn,
-        dpaeReference: c.dpaeReference,
-        dpaeNote: c.dpaeNote,
+        dpaeStatus: now.dpaeStatus,
+        dpaeDeclaredOn: now.dpaeDeclaredOn,
+        dpaeReference: now.dpaeReference,
+        dpaeNote: now.dpaeNote,
       },
       after: values,
     });

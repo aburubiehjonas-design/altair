@@ -9,12 +9,11 @@ import { D } from "@/lib/finance/decimal";
 import { addDays } from "./planning";
 import {
   computeCp,
+  cpAccrual,
   cpDayValue,
   maxPerPeriod,
-  monthlyRate,
   periodEndOf,
   periodStartOf,
-  CP_EXCLUDED_KINDS,
   type LeaveAbsence,
   type LeaveAdjustment,
   type LeaveContract,
@@ -90,23 +89,14 @@ const MONTHS_SHORT = [
 ];
 export const monthShort = (month: string) => MONTHS_SHORT[Number(month.slice(5, 7)) - 1]!;
 
-/** Mois restant à créditer (du mois de `today` à `untilMonth` inclus) couverts par un contrat ouvrant droit aux CP à leur dernier jour. */
-function projectedAcquisition(contracts: readonly LeaveContract[], unit: LeaveUnit, today: string, untilMonth: string) {
-  const rate = monthlyRate(unit);
-  let n = ZERO;
-  for (let m = today.slice(0, 7); m <= untilMonth; m = nextMonth(m)) {
-    const last = monthEndOf(m);
-    if (
-      contracts.some(
-        (c) =>
-          !(CP_EXCLUDED_KINDS as readonly string[]).includes(c.kind) &&
-          c.startDate <= last &&
-          (!c.endDate || c.endDate >= last),
-      )
-    )
-      n = n.plus(rate);
-  }
-  return n;
+/** Congés à acquérir du mois de `today` à `untilMonth` inclus. */
+function projectedAcquisition(
+  input: { contracts: readonly LeaveContract[]; absences: readonly LeaveAbsence[]; unit: LeaveUnit; today: string },
+  untilMonth: string,
+) {
+  const months: string[] = [];
+  for (let m = input.today.slice(0, 7); m <= untilMonth; m = nextMonth(m)) months.push(m);
+  return cpAccrual(input, months);
 }
 
 export function cpMonthRow(input: {
@@ -128,7 +118,7 @@ export function cpMonthRow(input: {
   const now = computeCp({ contracts, absences, adjustments, unit, today });
   // Projection au 31/05 de la période en cours : acquis restant (plafonné) et CP déjà posés jusqu'à cette date.
   const pEnd = periodEndOf(periodStartOf(today));
-  const restAcq = projectedAcquisition(contracts, unit, today, pEnd.slice(0, 7));
+  const restAcq = projectedAcquisition(input, pEnd.slice(0, 7));
   const acqEnd = D.min(
     new D(now.acquiredCur).plus(restAcq),
     maxPerPeriod(unit).plus(D.max(new D(now.acquiredCur).minus(maxPerPeriod(unit)), ZERO)),
@@ -160,7 +150,7 @@ export function cpMonthRow(input: {
       periodEnd: pEnd,
     };
   }
-  const extra = projectedAcquisition(contracts, unit, today, month);
+  const extra = projectedAcquisition(input, month);
   const acquired = D.min(new D(now.acquiredCur).plus(extra), D.max(maxPerPeriod(unit), new D(now.acquiredCur)));
   const upcomingDays = absences.filter((a) => a.kind === "conge_paye" && a.date > today && a.date <= last);
   const upcoming = upcomingDays.reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);

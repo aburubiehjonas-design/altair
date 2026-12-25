@@ -62,6 +62,33 @@ describe("congés payés mois par mois", () => {
     expect(jan.projectedPeriodEnd).toBe("58.00");
   });
 
+  it("C02-148 : le mois projeté est celui qu'on lira une fois le mois fini, quels que soient contrat et absences", () => {
+    // Tirages reproductibles : début et fin de contrat au hasard, absences qui retirent des droits.
+    let seed = 7;
+    const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const day = (month: string, n: number) => `${month}-${String(1 + (n % 28)).padStart(2, "0")}`;
+    for (let i = 0; i < 300; i++) {
+      const contracts = [
+        {
+          kind: "cdi",
+          startDate: day(["2026-07", "2026-10", "2026-12"][pick(3)]!, pick(28)),
+          endDate: pick(2) ? day("2026-12", pick(28)) : null,
+          weeklyHours: "39",
+        },
+      ];
+      const absences = Array.from({ length: pick(6) }, () => ({
+        date: day("2026-12", pick(28)),
+        kind: ["maladie", "sans_solde", "conge_paye", "accident_travail"][pick(4)]!,
+        part: pick(3) ? "journee" : "matin",
+      })).filter((a, k, l) => l.findIndex((x) => x.date === a.date) === k);
+      const common = { contracts, absences, adjustments: [], unit: "ouvrables" as const, month: "2026-12" };
+      if (contracts[0]!.startDate > "2026-12-10") continue;
+      const before = cpMonthRow({ ...common, today: "2026-12-10" });
+      const after = cpMonthRow({ ...common, today: "2027-01-05" });
+      const gap = Math.abs(Number(before.acquired) - Number(after.acquired));
+      expect(gap, JSON.stringify({ contracts, absences, before, after })).toBeLessThanOrEqual(0.011);
+    }
+  });
   it("mois passé : solde à la fin du mois, CP pris dans le mois", () => {
     const r = cpMonthRow({
       contracts: cdi,
