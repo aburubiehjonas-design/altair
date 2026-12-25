@@ -78,11 +78,12 @@ export async function searchAccounts(
     if (filter === "jamais") conds.push(sql`${u.lastLoginAt} IS NULL AND ${u.disabledAt} IS NULL`);
     if (filter === "desactives") conds.push(sql`${u.disabledAt} IS NOT NULL`);
     if (filter === "bloques") {
-      // Seuls les comptes avec des essais ratés récents peuvent être bloqués : liste courte, vérifiée avec les vrais seuils.
+      // Mêmes compteurs que la connexion. Le nombre d'essais du compte ne suffit pas : une connexion réussie sur un appareil
+      // connu le remet à zéro alors que les autres appareils restent bloqués (C14-104).
       const all = await dbx
         .select({ id: u.id, email: u.email, username: u.username })
         .from(u)
-        .where(sql`${u.failedLoginCount} > 0 AND ${u.disabledAt} IS NULL`);
+        .where(isNull(u.disabledAt));
       const locked = [...(await accountLocks(all, dbx)).keys()];
       if (!locked.length) return { items: [], total: 0, page: 1, pages: 1 };
       conds.push(inArray(u.id, locked));
@@ -306,10 +307,10 @@ export async function clientUsage(
     const [[last], families, [people], req] = await Promise.all([
       dbx.select({ at: l.createdAt }).from(l).where(real).orderBy(desc(l.createdAt)).limit(1),
       dbx
-        .select({ family: sql<string>`split_part(${l.action}, '.', 1)`, n: sql<number>`count(*)::int` })
+        .select({ action: l.action, n: sql<number>`count(*)::int` })
         .from(l)
         .where(and(real, sql`${l.createdAt} > ${since}`))
-        .groupBy(sql`split_part(${l.action}, '.', 1)`),
+        .groupBy(l.action),
       dbx
         .select({ n: sql<number>`count(DISTINCT ${l.userId})::int` })
         .from(l)
@@ -318,7 +319,7 @@ export async function clientUsage(
     ]);
     const by = new Map<DataRoomModule, number>();
     for (const r of families) {
-      const mod = moduleOfAction(r.family);
+      const mod = moduleOfAction(r.action);
       by.set(mod, (by.get(mod) ?? 0) + r.n);
     }
     return {

@@ -128,6 +128,20 @@ export async function adminJournal(
     const groups = groupIds.length
       ? await dbx.select({ id: g.id, name: g.name }).from(g).where(inArray(g.id, groupIds))
       : [];
+    // Boîte d'envoi : le journal garde l'identifiant de la société, son nom est relu (C14-101).
+    const boxOf = (v: unknown) => {
+      const id = (v as { mailOrganizationId?: unknown } | null)?.mailOrganizationId;
+      return typeof id === "string" && z.string().uuid().safeParse(id).success ? id : null;
+    };
+    const mailRows = rows.filter((r) => r.action === "platform.mail_organization");
+    const boxIds = mailRows.flatMap((r) => [boxOf(r.before), boxOf(r.after)]).filter((x): x is string => !!x);
+    const boxes = boxIds.length
+      ? await dbx.select({ id: o.id, name: o.name }).from(o).where(inArray(o.id, boxIds))
+      : [];
+    const boxName = (v: unknown) => {
+      const id = boxOf(v);
+      return id ? (boxes.find((x) => x.id === id)?.name ?? "Société supprimée") : "Aucune";
+    };
     const groupName = (r: { action: string; entityId: string | null }) => {
       const name = groups.find((x) => x.id === r.entityId)?.name;
       if (!name) return null;
@@ -135,6 +149,7 @@ export async function adminJournal(
     };
     // « E-mail envoyé » ou un motif ne disent pas de quel groupe il s'agit : son nom passe devant.
     const detailOf = (r: (typeof rows)[number]) => {
+      if (r.action === "platform.mail_organization") return `${boxName(r.before)} → ${boxName(r.after)}`;
       const detail = adminJournalDetail(r),
         group = groupName(r);
       if (!detail || !group) return detail ?? group;

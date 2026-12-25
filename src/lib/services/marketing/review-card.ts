@@ -9,10 +9,12 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   BALANCED_PHRASE,
   DEFAULT_PHRASE,
+  carteAEnregistrer,
   cardFileName,
   cardSheet,
   cardSize,
   parseCard,
+  reporterChangements,
   reviewCardSchema,
   type CardDefaults,
   type ReviewCard,
@@ -20,6 +22,7 @@ import {
 import { reviewCardPdf, type CardLogo } from "@/lib/reputation/review-card-pdf";
 import { isBleed } from "@/lib/typo/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentConnection, googleReviewUri } from "@/lib/services/marketing/google-connection";
@@ -100,21 +103,30 @@ export async function saveReviewCard(
   establishmentId: string,
   input: unknown,
   dbx: DB = defaultDb,
+  /** Carte affichée avant le changement : ce qu'un collègue a modifié entre-temps est gardé. */
+  avant: unknown = null,
 ): Promise<ReviewCard> {
   assertPermission(ctx, "reviews.manage");
-  await requireEstablishment(ctx, establishmentId, dbx);
+  const defaults = await defaultsFor(ctx, establishmentId, dbx);
   const p = reviewCardSchema.safeParse(input);
   if (!p.success) throw new ReviewCardError(p.error.issues[0]?.message ?? "Réglages de la carte invalides.");
-  const card = p.data;
-  if (card.format === "libre" && !card.custom)
+  if (p.data.format === "libre" && !p.data.custom)
     throw new ReviewCardError("Indiquez la taille libre (ex. « 90 x 60 mm »).");
-  await dbx.transaction(async (tx) => {
+  const vue = reviewCardSchema.safeParse(avant);
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `carte-avis:${establishmentId}`);
+    const [cur] = await tx
+      .select({ card: S.reviewCard })
+      .from(S)
+      .where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, ctx.organizationId)));
+    const card = vue.success ? reporterChangements(parseCard(cur?.card ?? null, defaults), vue.data, p.data) : p.data;
+    const reviewCard = carteAEnregistrer(card, defaults);
     await tx
       .insert(S)
-      .values({ establishmentId, organizationId: ctx.organizationId, reviewCard: card, updatedBy: ctx.userId })
+      .values({ establishmentId, organizationId: ctx.organizationId, reviewCard, updatedBy: ctx.userId })
       .onConflictDoUpdate({
         target: S.establishmentId,
-        set: { reviewCard: card, updatedBy: ctx.userId, updatedAt: new Date() },
+        set: { reviewCard, updatedBy: ctx.userId, updatedAt: new Date() },
       });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -124,8 +136,8 @@ export async function saveReviewCard(
       entityId: establishmentId,
       after: { format: card.format, titre: card.titre },
     });
+    return card;
   });
-  return card;
 }
 
 /** Logo propre à la carte : nouvelle image, ou « remove » pour revenir au logo de la charte Studio (s'il existe). */

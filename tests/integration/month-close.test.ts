@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence, validateShift } from "@/lib/services/team/planning";
-import { createDeduction } from "@/lib/services/team/payroll-deductions";
+import { createDeduction, listAdvances, markAdvancePaid } from "@/lib/services/team/payroll-deductions";
 import { createPayrollBonus } from "@/lib/services/team/payroll-bonuses";
 import { addTransport } from "@/lib/services/team/employee-file";
 import {
@@ -108,6 +108,16 @@ afterAll(async () => {
 });
 
 describe("RH › Fin de mois", () => {
+  it("acompte accordé sans versement noté : signalé avant l'envoi, car il est déduit de la paie (C02-122)", async () => {
+    const alerte = async () =>
+      (await monthCloseView(A.ctx, est, "2026-11")).checks.find((c) => c.key === "acomptes-non-verses");
+    expect(await alerte()).toMatchObject({ severity: "orange", detail: expect.stringContaining("1 acompte (Eva") });
+    const [a] = (await listAdvances(A.ctx, est, { filter: "acceptes", month: "2026-11" })).rows;
+    await markAdvancePaid(A.ctx, a!.d.id, "2026-11-20");
+    expect(await alerte()).toBeUndefined();
+    await markAdvancePaid(A.ctx, a!.d.id, null);
+  });
+
   it("droits et cloisonnement", async () => {
     await expect(monthCloseView({ ...A.ctx, role: "staff" }, est, "2026-11")).rejects.toThrow(PermissionDeniedError);
     await expect(monthCloseView(B.ctx, est, "2026-11")).rejects.toThrow();
@@ -152,6 +162,7 @@ describe("RH › Fin de mois", () => {
     expect(v.checks.map((c) => c.key)).toEqual([
       "planning",
       "sans-activite",
+      "acomptes-non-verses",
       "dpae",
       "arrets",
       "sorties",
@@ -174,6 +185,7 @@ describe("RH › Fin de mois", () => {
     expect(v1.openChecks).toEqual([
       "Heures non confirmées",
       "Sous contrat, sans heure ni absence",
+      "Acomptes accordés, versement non noté",
       "Entrée sans DPAE enregistrée",
     ]);
     const [audit] = await db

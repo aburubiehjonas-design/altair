@@ -290,6 +290,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes",
     defaut: "mois",
     motifs: [
+      [15, "^(?:les |mes )?ventes (?:de |d )(?:cafes?|vins?|bieres?|desserts?|plats?|pizzas?|burgers?)(?= |$)"],
       [15, "(?:ca|chiffre) moyen (?:le|du|des|les) (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s?"],
       [15, "(?:ca|chiffre|ventes) (?:de |du |d |pour )?(?:la |a la )?fete des (?:meres?|peres?)"],
       [
@@ -668,7 +669,7 @@ export const INTENTIONS: readonly Intention[] = [
       // « Combien j'ai dépensé en novembre ? », sans dire en quoi : toutes les charges, pas les seules factures d'achat.
       [
         15,
-        "combien (?:est ce que )?(?:j ai |on a |nous avons |ai je |a t on |avons nous |je |on )(?:au total |en tout )?depens(?:e|es|ons)(?!.* (?:(?:chez|pour|de|d|des|aux) |du (?!\\d|1er|mois)|au (?!total|\\d)|en (?!tout|20|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)))(?: \\w+)*$",
+        "combien (?:est ce que )?(?:j ai |on a |nous avons |ai je |a t on |avons nous |je |on )(?:au total |en tout )?depens(?:e|es|ons)(?!.* (?:(?:chez|pour|par|de|d|des|aux) |du (?!\\d|1er|mois)|au (?!total|\\d)|en (?!tout|20|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)))(?: \\w+)*$",
       ],
       [15, "(?:est ce que )?(?:je |on )(?:depense|depenses|depensons) trop(?= |$)(?! (?:en|chez|de|pour))"],
       [
@@ -815,7 +816,11 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [13, "fournisseurs? (?:me |nous )(?:doit|doivent)|(?:me|nous) (?:doit|doivent) (?:\\w+ )?fournisseurs?"],
       [13, "(?:fournisseurs?|metro) (?:\\w+ ){0,2}rembourses?|rembourses? par"],
-      [12, "avoirs?(?= |$)|remboursements? fournisseurs?|litiges? (?:de |avec )?(?:livraison|fournisseurs?)?"],
+      // « Quelle pause doit avoir un salarié » : le verbe, et non la note de crédit d'un fournisseur.
+      [
+        12,
+        "(?<!(?:doit|dois|doivent|peut|peux|puis|pour|va|vais|faut) )avoirs?(?= |$)|remboursements? fournisseurs?|litiges? (?:de |avec )?(?:livraison|fournisseurs?)?",
+      ],
     ],
     exemples: ["Quels avoirs fournisseurs sont en attente ?"],
   }),
@@ -1146,7 +1151,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         15,
-        "combien (?:de |d )(?:serveu(?:rs?|ses?)|cuisiniers?|commis|plongeurs?|barmans?|salaries?|employes?|cdi|cdd|apprentis?|apprenties?|stagiaires?|extras|personnes? en (?:cuisine|salle|service))(?= (?:travaille|en |ce |cette |demain|aujourd|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|j ai|ai je|on a|a t on|nous avons|y a|au total|dans))|effectif total|on est combien dans l equipe",
+        "combien (?:de |d )(?:serveu(?:rs?|ses?)|cuisiniers?|commis|plongeurs?|barmans?|salaries?|employes?|cdi|cdd|apprentis?|apprenties?|stagiaires?|extras|personnes? en (?:cuisine|salle|service))(?= (?:travaille|en |ce |cette |demain|aujourd|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|j ai|j avais|on avait|ai je|on a|a t on|nous avons|y a|au total|dans|a \\d+(?:,\\d+)? heures au contrat))|effectif total|on est combien dans l equipe",
       ],
       [13, "(?:a )?quelle heure (?:arrive|commence|finit|termine|vient|part) (?!le |la |les |l |ma |mon |une? )\\w+"],
       [
@@ -1181,7 +1186,10 @@ export const INTENTIONS: readonly Intention[] = [
         15,
         "(?:soldes?|compteurs?) (?:de |des |d )?(?:jours? de )?(?:conges?|cp)|(?:conges?|cp) (?:\\w+ ){0,2}(?:restants?|restent?|reste)|pas (?:encore )?(?:pris|pose) (?:\\w+ )?(?:conges?|cp|vacances)",
       ],
-      [12, "absences?|absente?s?|conges?|vacances|arrets? maladie|malades?|demandes? de conges?"],
+      [
+        12,
+        "absences?|absente?s?|conges?|vacances(?! (?:scolaires|(?:de |d |du |des |de la )(?:noel|toussaint|fevrier|hiver|paques|printemps|ete)(?= |$)))|arrets? maladie|malades?|demandes? de conges?",
+      ],
     ],
     exemples: ["Qui est absent ce mois-ci ?"],
   }),
@@ -1541,6 +1549,10 @@ export const INTENTIONS: readonly Intention[] = [
         "^(?:(?:bonjour|bonsoir|salut|coucou|hello) )?(?:comment )?(?:ca va|tu vas|vas tu)(?: bien)?(?: et toi| toi)?$",
       ],
       [
+        15,
+        "^(?:merci|super|parfait|genial|nickel|bravo|top)(?: (?:merci|super|parfait|genial|nickel|bravo|top|c est|beaucoup|bien|tres|bon|pour|tout|a toi|cool|ton|aide|l))+$",
+      ],
+      [
         3,
         "^(?:bonjour|bonsoir|salut|coucou|hello|merci|merci beaucoup|super|parfait|ok|ok merci|d accord|au revoir|non|non merci|autre chose|rien|c est bon|c est tout|laisse tomber)(?: ialtair| ia ltair| altair)?$",
       ],
@@ -1694,6 +1706,17 @@ export const JUSTES: ReadonlySet<string> = new Set([
   "croques",
 ]);
 
+/**
+ * Mots justes que la correction changeait de sens : « intérêt » devenait « internet », « mangue » « manque », « import »
+ * « impôt ». À part de `JUSTES` : un produit (« poires ») doit rester un nom de produit pour les autres lectures.
+ */
+const COURANTS: ReadonlySet<string> = new Set([
+  ...JUSTES,
+  ..."interet interets brancher annuler import imports importer export exports exporter presence presences marque marques marquer masque masques petits gardee gardes ouverts relier relire retiree retires interne internes revenir derriere previent contient remplir rappelee sondes premiers chargement repart partait demandez repere reperes courir poires mangue mangues chaise chaises mixeur pastis importante importantes payant payante parait preferer serait devait connecter deconnecter".split(
+    " ",
+  ),
+]);
+
 interface Trouve {
   id: IntentionId;
   poids: number;
@@ -1799,7 +1822,7 @@ export function reconnaitre(texte: string): IntentionId[] {
 
 /** Verbes d'action : IA.LTAIR n'exécute rien, il ouvre la page où la personne confirme elle-même. */
 const ORDRE =
-  /^(?:(?:peux tu|tu peux|pourrais tu|pouvez vous|je veux que tu|je voudrais que tu|il faut|merci de|stp|s il te plait|s il vous plait|va|vas y) )?(?:me |m |nous )?(mets|mettre|supprime|supprimer|efface|effacer|envoie|envoyer|envoye|commande|commander|paie|paye|payer|vire|virer|publie|publier|valide|valider|embauche|embaucher|licencie|licencier|modifie|modifier|change|changer|ajoute|ajouter|cree|creer|annule|annuler|enregistre|enregistrer|programme|programmer|relance|relancer|declare|declarer|cloture|cloturer|reponds|repondre|inscris|saisis|saisir|remplis|deplace|archive|archiver|planifie|planifier|exporte|exporter|importe|importer|telecharge|imprime|imprimer)(?= )(?! (?:en cours|attendue|en retard|du jour|de la|d hier|recue))/;
+  /^(?:(?:peux tu|tu peux|pourrais tu|pouvez vous|je veux que tu|je voudrais que tu|il faut|merci de|stp|s il te plait|s il vous plait|va|vas y) )?(?:me |m |nous )?(mets|mettre|supprime|supprimer|efface|effacer|envoie|envoyer|envoye|commande|commander|paie|paye|payer|vire|virer|publie|publier|valide|valider|embauche|embaucher|licencie|licencier|modifie|modifier|change|changer|ajoute|ajouter|cree|creer|annule|annuler|enregistre|enregistrer|programme|programmer|relance|relancer|declare|declarer|cloture|cloturer|reponds|repondre|inscris|saisis|saisir|remplis|deplace|archive|archiver|planifie|planifier|exporte|exporter|importe|importer|telecharge|imprime|imprimer|appelle|appeler|contacte|contacter)(?= )(?! (?:en cours|attendue|en retard|du jour|de la|d hier|recue|un (?:taxi|uber|vtc)))/;
 
 /** Ces verbes demandent un document : si le sujet est compris, la réponse est donnée et s'imprime depuis l'écran. */
 const DOCUMENT = /^(?:imprime|imprimer|exporte|exporter|telecharge)$/;
@@ -1824,7 +1847,7 @@ export interface Lecture {
 
 /** « Affiche le CA d'hier » demande le chiffre ; « ouvre les avis » et « où sont les avis » demandent la page. */
 const PAGE =
-  /^(?:ou (?:est|sont|se trouve|se trouvent|trouver|je trouve|puis je|voir|peut on|on|je)|comment (?:faire|je|on|puis je|ajouter|creer|modifier|supprimer|changer|imprimer|envoyer|saisir|importer|relier|connecter|voir|commander|exporter|telecharger|inviter|valider|enregistrer|declarer|publier|repondre)|ouvre|ouvrir|va sur|aller (?:sur|a|dans))(?= |$)/;
+  /^(?:ou (?:est|sont|se trouve|se trouvent|trouver|je trouve|puis je|voir|peut on|on|je)|comment (?:faire|je|on|puis je|ajouter|creer|modifier|supprimer|changer|imprimer|envoyer|saisir|importer|relier|connecter|voir|commander|exporter|telecharger|inviter|valider|enregistrer|declarer|publier|repondre|brancher|installer|configurer|parametrer|activer|desactiver|enlever|retirer|remplir|inscrire|lancer)|ouvre|ouvrir|va sur|aller (?:sur|a|dans))(?= |$)/;
 const CHERCHE = /^(?:affiche|montre|je cherche|trouve|cherche|recherche)(?: moi)?(?= )/;
 
 /** Les phrases proches d'abord, puis les tournures vagues et les mots du métier. */
@@ -1875,7 +1898,7 @@ const BASE_DE_CALCUL =
   /(?<= |^)(part|pourcentage|proportion) (?:du|de mon|sur le) (?:ca|chiffre(?: d affaires?)?)(?= |$)/g;
 
 export function lireQuestion(brut: string): Lecture {
-  const entier = corriger(normaliser(brut), VOCABULAIRE, JUSTES);
+  const entier = corriger(normaliser(brut), VOCABULAIRE, COURANTS);
   // « Bonjour, on en est où ce mois-ci » : la politesse ne cache pas la question.
   const texte = entier.replace(/^(?:bonjour|bonsoir|salut|hello|coucou)(?: ia ltair| ialtair)? (?=\w+ \w)/, "");
   // « Il va faire beau demain ? » n'est pas une prévision de CA.
