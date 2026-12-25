@@ -20,7 +20,7 @@ import {
   type Period,
 } from "@/lib/finance";
 import { addDays } from "@/lib/team/planning";
-import { getPayrollTracking } from "@/lib/services/team/payroll-tracking";
+import { getPayrollTracking, getPayrollTrackingUntil } from "@/lib/services/team/payroll-tracking";
 import { expenseInputs } from "@/lib/services/finance/expenses";
 
 type Tracking = Awaited<ReturnType<typeof getPayrollTracking>>;
@@ -61,15 +61,15 @@ export async function getRhPayroll(
       ? null
       : { from: period.from, to: yesterday };
   const comparedPrevious = compared && previousYearPeriod(compared);
-  // getPayrollTracking vérifie la permission, l'établissement et la longueur de la période.
-  const current = await getPayrollTracking(ctx, establishmentId, period, today, dbx);
-  const done = running && compared ? await getPayrollTracking(ctx, establishmentId, compared, today, dbx) : current;
-  const previous: Tracking = await getPayrollTracking(
-    ctx,
-    establishmentId,
-    comparedPrevious ?? previousPeriod,
-    today,
-    dbx,
+  // Le suivi vérifie la permission, l'établissement et la longueur de la période. Les journées terminées sortent de la
+  // même lecture que la période entière ; l'an dernier est lu en même temps.
+  const [{ whole: current, part: done }, previous]: [{ whole: Tracking; part: Tracking }, Tracking] = await Promise.all(
+    [
+      running && compared
+        ? getPayrollTrackingUntil(ctx, establishmentId, period, compared.to, today, dbx)
+        : getPayrollTracking(ctx, establishmentId, period, today, dbx).then((t) => ({ whole: t, part: t })),
+      getPayrollTracking(ctx, establishmentId, comparedPrevious ?? previousPeriod, today, dbx),
+    ],
   );
   const canBooked = hasPermission(ctx, "expenses.view");
   const org = await dbx

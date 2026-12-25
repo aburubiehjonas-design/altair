@@ -798,7 +798,18 @@ export async function exportEmployeeData(
   entries.push(
     csvEntry(
       "accidents_benins.csv",
-      ["N°", "Date", "Heure", "Lieu", "Circonstances", "Blessure", "Soins", "Soigné par", "Annulé le"],
+      [
+        "N°",
+        "Date",
+        "Heure",
+        "Lieu",
+        "Circonstances",
+        "Blessure",
+        "Soins",
+        "Soigné par",
+        "Annulé le",
+        "Motif d'annulation",
+      ],
       accidents.map((x) => [
         String(x.recordNo),
         x.occurredOn,
@@ -809,6 +820,7 @@ export async function exportEmployeeData(
         x.care,
         x.caregiver,
         iso(x.cancelledAt),
+        x.cancelReason,
       ]),
     ),
   );

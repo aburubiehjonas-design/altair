@@ -4,8 +4,8 @@ export type Open = { id: string; code: string; status: string; detail: string };
 
 /** Réglage à faire une fois, pas un incident : reste affiché dans « Santé du site ». Le planificateur est relevé à part. */
 const NOT_INCIDENT = new Set(["exterieur", "planificateur"]);
-/** « À surveiller » qui mérite une alerte : laissé ainsi, le site finit par s'arrêter. Les autres se lisent dans l'historique. */
-const ALERT_ON_ATTENTION = new Set(["disque", "memoire", "garde_base", "taille_base"]);
+/** « À surveiller » qui mérite une alerte : laissé ainsi, le site finit par s'arrêter, ou un rappel de produit manque. Les autres se lisent dans l'historique. */
+const ALERT_ON_ATTENTION = new Set(["disque", "memoire", "garde_base", "taille_base", "sources_publiques"]);
 /** Même contrôle déjà signalé depuis moins de 24 h : l'historique le garde, la cloche ne resonne pas. */
 export const INCIDENT_QUIET_HOURS = 24;
 export const INCIDENT_KEEP_DAYS = 365;

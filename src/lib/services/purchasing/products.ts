@@ -275,7 +275,17 @@ async function usageCount(itemId: string, dbx: DB) {
   return Number(r.rows[0]?.n ?? 0);
 }
 
-export async function updateProduct(ctx: AccessContext, id: string, input: ProductInput, dbx: DB = defaultDb) {
+/**
+ * `uniteVue` : l'unité affichée à l'ouverture. Produit converti depuis (fûts comptés en litres) : l'enregistrer comme avant
+ * remettait « fût » sur des quantités déjà multipliées par 30 (C12-079).
+ */
+export async function updateProduct(
+  ctx: AccessContext,
+  id: string,
+  input: ProductInput,
+  dbx: DB = defaultDb,
+  uniteVue?: string | null,
+) {
   assertPermission(ctx, "stock.manage");
   if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   const { allergensVerified, ...data } = productSchema.parse(input);
@@ -288,6 +298,12 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
   // Unité corrigée : même nombre, autre nom ; les offres fournisseurs suivent. Jamais figée (porteur, 14/12/2026), même pour kg ou L
   // d'un produit déjà utilisé : les quantités et prix enregistrés gardent leur nombre (l'écran le dit avant d'enregistrer).
   const relabel = data.unit !== before.unit;
+  const convertie = (unit: string) =>
+    new ProductError(
+      `L'unité de ce produit vient de changer : ses quantités sont maintenant en ${unit}. Rien n'est enregistré : rechargez la page.`,
+      { code: "conflit" },
+    );
+  if (uniteVue && uniteVue !== before.unit) throw convertie(before.unit);
   await checkSupplier(ctx, data.defaultSupplierId, dbx);
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const allergensChanged =
@@ -311,6 +327,13 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
     (before.catalogPriceHt === null || !new D(before.catalogPriceHt).eq(data.catalogPriceHt!));
   try {
     return await dbx.transaction(async (tx) => {
+      const [tenu] = await tx
+        .select({ unit: schema.purchaseItems.unit })
+        .from(schema.purchaseItems)
+        .where(eq(schema.purchaseItems.id, id))
+        .for("no key update");
+      if (!tenu) throw new ProductError("Produit introuvable.", { code: "introuvable" });
+      if (tenu.unit !== before.unit) throw convertie(tenu.unit);
       const [row] = await tx
         .update(schema.purchaseItems)
         .set({
