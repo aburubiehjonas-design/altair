@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { and, eq, lt } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -236,10 +237,17 @@ describe("Accueil › À faire et Aujourd'hui", () => {
     expect(todo.tasks.map((t) => [t.module, t.level, t.title])).toEqual([
       ["administratif", "urgent", "Document échu : Assurance fictive"],
       ["finance", "semaine", "2 factures en retard de paiement"],
+      ["administratif", "temps", expect.stringMatching(/^\d+ papiers à déposer$/)],
     ]);
+    // Tour 31 : le nombre est celui du tableau des papiers par restaurant (Administratif), et le lien ouvre ce qui reste à traiter.
+    const [papers] = await groupPapers(A.ctx, { now: NOW, ids: [cafe] });
+    expect(todo.tasks[2]).toMatchObject({
+      title: `${papers!.missing} papiers à déposer`,
+      href: `/administratif/documents?e=${cafe}&voir=traiter`,
+    });
     expect(plain(todo.tasks[1]!.detail)).toBe("201,00 € TTC · la plus ancienne était due le 10/12/2026");
     expect(todo).toMatchObject({ covered: ["finance", "administratif"], failed: [], sites: { read: 1, total: 1 } });
-    expect((await homeTodo(A.ctx, FINANCE, NOW, [bistrot])).tasks).toEqual([]);
+    expect((await homeTodo(A.ctx, FINANCE, NOW, [bistrot])).tasks.map((t) => t.level)).toEqual(["temps"]);
   });
 
   it("salarié au planning puis déclaré malade : compté absent, pas présent ; un repos travaillé reste présent", async () => {
@@ -309,6 +317,7 @@ describe("Accueil › À faire et Aujourd'hui", () => {
       ["urgent", "Transmettre la commande à Marée B"],
       ["semaine", "Recevoir Cave C"],
       ["semaine", "Recevoir Primeur A"],
+      ["temps", expect.stringContaining("papiers à déposer")],
     ]);
   });
 
@@ -333,7 +342,7 @@ describe("Accueil › À faire et Aujourd'hui", () => {
     const spy = vi.spyOn(payablesService, "overduePayables").mockRejectedValue(new Error("panne"));
     const todo = await homeTodo(A.ctx, FINANCE, NOW, [cafe]);
     expect(todo.failed).toEqual(["finance"]);
-    expect(todo.tasks.map((t) => t.module)).toEqual(["administratif"]);
+    expect([...new Set(todo.tasks.map((t) => t.module))]).toEqual(["administratif"]);
     spy.mockRestore();
     log.mockRestore();
   });
