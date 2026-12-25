@@ -5,6 +5,7 @@
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 
 **24/12/2026 (v0.1388)** : Pannes et factures (audit 360°, chantier 06, tour 25) : facture tardive jamais rattachée seule à une vieille panne, visite après réparation comptée une fois.
+**24/12/2026 (v0.1399)** : Aide, audit 360°, tour 28 : 6 guides, nouveautés 0.1344 à 0.1370 relues.
 **24/12/2026 (v0.1367)** : Aide, audit 360°, tour 27 : 3 guides, nouveautés 0.1315 à 0.1343 relues.
 **24/12/2026 (v0.1369)** : Registre de sécurité et DUERP (audit 360°, chantier 06, tour 24) : pages trois à cinq fois plus légères, formulaires préparés à leur ouverture.
 **24/12/2026 (v0.1371)** : cybersécurité, audit 360°, tour 30 : la vérification des signatures d'un PDF a une limite de travail et nomme toujours le bon signataire.
@@ -16,6 +17,8 @@
 **24/12/2026 (v0.1421)** : Marketing (audit 360°, chantier 04, tour 22) : fidélité après une nouvelle date de départ, newsletter et fiches en double, résultats de campagne.
 **24/12/2026 (v0.1384)** : HACCP, audit 360°, tour 21 : décision demandée sur une livraison trop chaude, méthode de refroidissement sans rappel respectée, « 0 % gluten » sur les étiquettes.
 
+**24/12/2026 (v0.1393)** : Cybersécurité (audit 360°, chantier 13, tour 31) : rapprochements de grandes listes (photos, bons, factures) sans bloquer le serveur.
+**24/12/2026 (v0.1398)** : Google : alerte quand un client baisse sa note, carte d'avis modifiable à plusieurs, avis déjà pris signalé, score de mots-clés plus juste.
 **24/12/2026 (v0.1340)** : Aide, audit 360°, tour 26 : 6 guides, nouveautés 0.1290 à 0.1314 relues.
 **24/12/2026 (v0.1342)** : Rappels de sécurité (audit 360°, chantier 06, tour 23) : action de prévention annoncée à l'avance, moyen de secours jamais contrôlé rappelé.
 

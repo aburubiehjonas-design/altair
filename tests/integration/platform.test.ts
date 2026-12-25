@@ -22,6 +22,7 @@ import {
 import { seal } from "@/lib/auth/secret-box";
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { activeMailConfig, deliverOutbox, enqueueMail } from "@/lib/services/core/mail";
+import { adminJournal } from "@/lib/services/platform/admin-journal";
 import { signupAvailability } from "@/lib/services/account/signup";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -371,6 +372,9 @@ describe("boîte d'envoi de la plateforme", () => {
     await setPlatformMailOrganization(A.userId, null);
     expect(await signupAvailability()).toEqual({ open: false, reason: "mail" });
     await setPlatformMailOrganization(A.userId, A.org.id);
+    // Le journal nomme la boîte, au lieu d'une ligne muette (C14-101).
+    const [line] = (await adminJournal(A.userId, { kind: "site" })).lines;
+    expect([line!.label, line!.detail]).toEqual(["Boîte d'envoi d'ALTAIR changée", `Aucune → ${A.org.name}`]);
   });
 });
 

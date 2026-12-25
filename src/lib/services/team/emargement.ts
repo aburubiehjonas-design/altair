@@ -7,6 +7,7 @@
  *   la préparation de la paie et la masse salariale prennent ces heures validées en priorité.
  */
 import { groupBy } from "@/lib/cache/memo";
+import { plannedVu } from "@/lib/team/planning";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -451,6 +452,8 @@ const itemSchema = z.object({
   actualEnd: z.string().optional().nullable(),
   actualBreakMinutes: z.union([z.number(), z.string()]).optional().nullable(),
   meals: z.union([z.number(), z.string()]).optional(),
+  /** Horaires prévus affichés sur la ligne (`shiftVu`) : prolongé depuis par un collègue, le shift est refusé (C12-075). */
+  vu: z.string().max(300).optional().nullable(),
 });
 
 /**
@@ -480,6 +483,7 @@ export async function validateEmargement(ctx: AccessContext, items: z.input<type
               meals: v.meals ?? 0,
             },
         dbx,
+        v.vu,
       );
       validated++;
     } catch (e) {
@@ -542,6 +546,7 @@ export async function matchingShifts(
     actualEnd: string;
     actualBreakMinutes: number;
     meals: number;
+    vu: string;
   }[] = [];
   await requireEstablishment(ctx, establishmentId, dbx);
   // Seules les journées qui ont à la fois un service à valider et un pointage sont relues (avant : les 35 jours du mois,
@@ -587,6 +592,7 @@ export async function matchingShifts(
         actualEnd: r.real.end,
         actualBreakMinutes: r.real.breakMinutes,
         meals: r.mealTaken ? Math.max(1, r.meals) : r.meals,
+        vu: plannedVu(r.planned),
       });
     }
   }

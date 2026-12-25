@@ -30,7 +30,13 @@ import {
 } from "@/lib/team/month-close";
 import { establishmentStaff } from "@/lib/services/team/employee-homes";
 import { payrollMonth } from "@/lib/services/team/payroll";
-import { fmtAmount, fmtCents, monthDeductions, pendingAdvanceCount } from "@/lib/services/team/payroll-deductions";
+import {
+  fmtAmount,
+  fmtCents,
+  listAdvances,
+  monthDeductions,
+  pendingAdvanceCount,
+} from "@/lib/services/team/payroll-deductions";
 import { transportLabel } from "@/lib/services/team/employee-file";
 import { transportForPayroll } from "@/lib/services/team/transport";
 import { todayParis } from "@/lib/web/scope";
@@ -569,6 +575,14 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     withoutContract,
     withoutHours,
     pendingAdvances: sensitive ? await pendingAdvanceCount(ctx, establishmentId, dbx) : 0,
+    unpaidAdvances: sensitive
+      ? {
+          month,
+          people: (await listAdvances(ctx, establishmentId, { filter: "acceptes", month }, dbx)).rows.map((r) => ({
+            name: `${r.firstName} ${r.lastName}`.trim(),
+          })),
+        }
+      : undefined,
     sickness: p.rows.map((r) => ({
       name: r.employee.name,
       days: Object.entries(r.absences)

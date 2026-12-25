@@ -2263,11 +2263,16 @@ function useHistory(establishmentId: string, week: string, state: ShiftState[], 
     const keep = new Set(put.map((x) => x.id));
     const remove = (redo ? e.before : e.after).filter((x) => !keep.has(x.id)).map((x) => x.id);
     start(async () => {
-      const r = await gesteSansCoupure(undoShiftsDnd({ establishmentId, put, remove, redo })).finally(() => {
+      const expect = redo ? e.before : e.after;
+      const r = await gesteSansCoupure(undoShiftsDnd({ establishmentId, put, remove, expect, redo })).finally(() => {
         busy.current = false;
       });
       toast(r);
-      if (!r.ok) return;
+      if (!r.ok) {
+        // Un collègue est passé après : ce changement ne se défait plus, les précédents restent annulables.
+        if ("conflict" in r && r.conflict) (redo ? setRedoS : setUndoS)((l) => l.filter((x) => x !== e));
+        return;
+      }
       if (redo) {
         setRedoS((s) => s.filter((x) => x !== e));
         setUndoS((u) => [...u, e]);

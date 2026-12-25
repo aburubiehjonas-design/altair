@@ -94,6 +94,10 @@ describe("Tranches et comparaisons (FIN-PROFIT-004)", () => {
     expect(comparisonPeriod(d, "same_weekday")).toEqual({ from: "2025-12-02", to: "2025-12-02" }); // mardi aussi
     expect(comparisonPeriod(d, "same_date")).toEqual({ from: "2025-12-01", to: "2025-12-01" });
     expect(comparisonPeriod(d, "previous")).toEqual({ from: "2026-11-30", to: "2026-11-30" });
+    expect(comparisonPeriod({ from: "2026-12-19", to: "2026-12-20" }, "previous")).toEqual({
+      from: "2026-12-12",
+      to: "2026-12-13",
+    });
     expect(comparisonPeriod({ from: "2026-03-01", to: "2026-03-31" }, "previous")).toEqual({
       from: "2026-02-01",
       to: "2026-02-28",

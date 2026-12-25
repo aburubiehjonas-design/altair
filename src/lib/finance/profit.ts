@@ -45,7 +45,7 @@ export const PROFIT_COMPARE_MODES: { code: ProfitCompareMode; label: string; hin
   {
     code: "previous",
     label: "Période précédente",
-    hint: "La période de même durée juste avant (la semaine d'avant, le mois d'avant…)",
+    hint: "La même durée juste avant (le mois d'avant…) ; de 2 à 6 jours, les mêmes jours la semaine d'avant",
   },
   { code: "none", label: "Sans comparaison", hint: "" },
 ];
@@ -245,6 +245,8 @@ export function comparisonPeriod(p: Period, mode: ProfitCompareMode): Period | n
     return { from, to: addDays(p.from, -1) };
   }
   const n = daysInPeriod(p);
+  // De 2 à 6 jours : les mêmes jours, la semaine d'avant (un week-end face à un week-end, C19-175).
+  if (n > 1 && n < 7) return { from: addDays(p.from, -7), to: addDays(p.to, -7) };
   return { from: addDays(p.from, -n), to: addDays(p.from, -1) };
 }
 
