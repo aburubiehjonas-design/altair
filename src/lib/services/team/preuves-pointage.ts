@@ -7,6 +7,7 @@
  * - Retour arrière : ALTAIR_FILE_STORAGE=base en gardant ALTAIR_FILE_DIR ; tout revient dans la base, la nuit aussi.
  * - Un fichier n'est effacé d'un côté qu'une fois relu et identique de l'autre.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -116,7 +117,10 @@ export async function deplacerPreuves(dbx: DB = defaultDb, max = DEPLACEMENTS_PA
         }
       }
     }
-    if (absents) console.error(`[preuves de pointage] ${absents} fichier(s) absent(s) du dossier, non remis en base`);
+    if (absents)
+      console.error(
+        `[preuves de pointage] ${pluriel(absents, "fichier absent", "fichiers absents")} du dossier, non remis en base`,
+      );
     return faits;
   });
 }
