@@ -142,25 +142,25 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               ) : (
                 <>
                   <dl className="space-y-1">
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-3">
                       <dt>Destinataires mesurés</dt>
                       <dd className="num">
                         {nombre(c.results.measured)} sur {nombre(c.recipientsCount)}
                       </dd>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-3">
                       <dt>Ont ouvert</dt>
                       <dd className="num" data-opened>
                         {c.results.opened} ({rate(c.results.opened, c.results.measured)} %)
                       </dd>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-3">
                       <dt>Ont cliqué un lien</dt>
                       <dd className="num" data-clicked>
                         {c.results.clicked} ({rate(c.results.clicked, c.results.measured)} %)
                       </dd>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-3">
                       <dt>Ont réservé après un clic</dt>
                       <dd className="num" data-booked-after-click>
                         {c.results.bookedAfterClick}
@@ -179,25 +179,25 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
             <Card className="min-w-0 space-y-2 text-sm">
               <h2 className="text-lead font-semibold text-fg">Réservations</h2>
               <dl className="space-y-1">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt>Destinataires</dt>
                   <dd className="num">{nombre(c.recipientsCount)}</dd>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt>Réservations des destinataires, hors annulées ({RESULT_DAYS} jours)</dt>
                   <dd className="num" data-result-bookings>
                     {c.results.bookings}
                   </dd>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt>dont honorées</dt>
                   <dd className="num">{c.results.honored}</dd>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt>Couverts réservés</dt>
                   <dd className="num">{c.results.covers}</dd>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <dt>Désabonnements</dt>
                   <dd className="num">{c.results.unsubscribed}</dd>
                 </div>

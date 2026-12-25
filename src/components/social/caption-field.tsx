@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { AlcoholHint } from "@/components/marketing/alcohol-hint";
 import { Input, Label } from "@/components/ui/primitives";
 import { MAX_CAPTION, MAX_HASHTAGS, countHashtags, parseHashtags, withHashtags } from "@/lib/social/rules";
 
@@ -56,6 +57,7 @@ export function CaptionField({
         {text.length.toLocaleString("fr-FR")} / {MAX_CAPTION.toLocaleString("fr-FR")} caractères · {tags} /{" "}
         {MAX_HASHTAGS} hashtags{problem && ` : ${problem}`}
       </p>
+      <AlcoholHint text={text} onAdd={setText} />
       {hashtags !== undefined && (
         <div className="mt-3">
           <Label htmlFor="hashtags">Hashtags</Label>

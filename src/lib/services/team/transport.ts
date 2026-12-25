@@ -15,6 +15,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { establishmentStaff } from "@/lib/services/team/employee-homes";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
@@ -67,6 +68,20 @@ const toPass = (r: PassRow, hash?: string | null): TransportPass => ({
   review: r.review as PassReview,
   fileHash: hash ?? null,
 });
+
+/**
+ * Empreintes des justificatifs déposés. Tableau, paie et espace du salarié écartent le même fichier déposé deux fois : la paie
+ * lisait les titres sans l'empreinte et remboursait ce que le tableau écartait (C02-185).
+ */
+async function passFileHashes(organizationId: string, employeeIds: string[], dbx: DB) {
+  const F = schema.employeeFiles;
+  const files = await dbx
+    .select({ id: F.id, sha256: F.sha256 })
+    .from(F)
+    .where(and(eq(F.organizationId, organizationId), inArray(F.employeeId, employeeIds), eq(F.category, "transport")));
+  const hashOf = new Map(files.map((f) => [f.id, f.sha256]));
+  return (p: PassRow) => toPass(p, p.fileId ? hashOf.get(p.fileId) : null);
+}
 
 /** Minutes hebdomadaires du contrat (« 24.00 » → 1 440), null si inconnues (extra). */
 export function weekMinutes(weeklyHours: string | null): number | null {
@@ -207,22 +222,13 @@ export async function transportBoard(
   const sensitive = hasPermission(ctx, "team.sensitive");
   const first = monthFirst(month),
     last = monthLast(month);
-  const E = schema.employees,
-    K = schema.employeeContracts;
-  const staff = await dbx
-    .select({
-      id: E.id,
-      firstName: E.firstName,
-      lastName: E.lastName,
-      birthName: E.birthName,
-      team: E.team,
-      archivedAt: E.archivedAt,
-    })
-    .from(E)
-    .where(and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId)));
+  const K = schema.employeeContracts;
+  // Après une mutation, un mois passé reste au restaurant de l'époque, comme dans l'export de paie (C02-186).
+  const { employees, homeAt } = await establishmentStaff(ctx.organizationId, establishmentId, dbx);
+  const staff = employees.filter((e) => homeAt(e, last) === establishmentId);
   const ids = staff.map((s) => s.id);
   if (!ids.length) return { month, sensitive, rows: [] as BoardRow[], totals: emptyTotals(), sent: false };
-  const [contracts, passes, requests, files, closing] = await Promise.all([
+  const [contracts, passes, requests, asPass, closing] = await Promise.all([
     dbx
       .select({
         employeeId: K.employeeId,
@@ -244,16 +250,7 @@ export async function transportBoard(
       .from(R)
       .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.employeeId, ids)))
       .orderBy(desc(R.sentAt)),
-    dbx
-      .select({ id: schema.employeeFiles.id, sha256: schema.employeeFiles.sha256 })
-      .from(schema.employeeFiles)
-      .where(
-        and(
-          eq(schema.employeeFiles.organizationId, ctx.organizationId),
-          inArray(schema.employeeFiles.employeeId, ids),
-          eq(schema.employeeFiles.category, "transport"),
-        ),
-      ),
+    passFileHashes(ctx.organizationId, ids, dbx),
     dbx
       .select({ snapshot: schema.payrollMonthClosings.snapshot })
       .from(schema.payrollMonthClosings)
@@ -267,7 +264,6 @@ export async function transportBoard(
       .orderBy(desc(schema.payrollMonthClosings.version))
       .limit(1),
   ]);
-  const hashOf = new Map(files.map((f) => [f.id, f.sha256]));
   const sentRows = closing[0]
     ? new Map(
         (closing[0].snapshot as { employeeId: string; values: Record<string, string> }[]).map((r) => [
@@ -283,7 +279,7 @@ export async function transportBoard(
     const current = own.filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first)).at(-1) ?? null;
     if (!current) continue;
     const mine = passes.filter((p) => p.employeeId === s.id);
-    const tp = mine.map((p) => toPass(p, p.fileId ? hashOf.get(p.fileId) : null));
+    const tp = mine.map(asPass);
     const myRequests = requests.filter((r) => r.employeeId === s.id);
     const optOut = myRequests.find(
       (r) => r.answer === "sans_abonnement" && !mine.some((p) => p.createdAt > (r.answeredAt ?? r.sentAt)),
@@ -799,7 +795,8 @@ async function me(ctx: AccessContext, dbx: DB) {
 export async function myTransport(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
   const e = await me(ctx, dbx);
   const month = today.slice(0, 7);
-  const [passes, requests, contracts] = await Promise.all([
+  const [asPass, passes, requests, contracts] = await Promise.all([
+    passFileHashes(ctx.organizationId, [e.id], dbx),
     dbx
       .select()
       .from(P)
@@ -826,7 +823,7 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
       )
       .orderBy(asc(schema.employeeContracts.startDate)),
   ]);
-  const tp = passes.map((p) => toPass(p));
+  const tp = passes.map(asPass);
   const optOut = requests.find(
     (r) => r.answer === "sans_abonnement" && !passes.some((p) => p.createdAt > (r.answeredAt ?? r.sentAt)),
   );
@@ -1104,7 +1101,8 @@ export async function transportForPayroll(
   const out = new Map<string, { text: string; status: TransportStatus }>();
   if (!employees.length) return out;
   const ids = employees.map((e) => e.id);
-  const [passes, requests] = await Promise.all([
+  const [asPass, passes, requests] = await Promise.all([
+    passFileHashes(organizationId, ids, dbx),
     dbx
       .select()
       .from(P)
@@ -1119,7 +1117,7 @@ export async function transportForPayroll(
   ]);
   for (const e of employees) {
     const mine = passes.filter((p) => p.employeeId === e.id);
-    const tp = mine.map((p) => toPass(p));
+    const tp = mine.map(asPass);
     const optOut = requests.find(
       (r) =>
         r.employeeId === e.id &&

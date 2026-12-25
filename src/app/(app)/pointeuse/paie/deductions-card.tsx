@@ -46,6 +46,7 @@ export async function DeductionsCard({
                 </b>{" "}
                 demande un acompte de <b>{fmtAmount(r.d.amount)}</b> sur {ml(r.d.monthFrom)}
                 {r.d.note ? ` · ${r.d.note}` : ""}
+                {r.granted ? ` · déjà ${fmtAmount(r.granted)} accordés pour ce mois` : ""}
               </span>
               <span className="flex gap-2">
                 <ActionForm

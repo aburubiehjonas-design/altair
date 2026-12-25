@@ -349,7 +349,9 @@ describe("Signature électronique", () => {
 
   it("signe : PDF scellé avec certificat, rangé sur la fiche, envoyé aux deux parties", async () => {
     const code = await lastCode();
-    await signDocument({ token }, { code, typedName: "lea fictive", consent: true }, META);
+    expect(await signDocument({ token }, { code, typedName: "lea fictive", consent: true }, META)).toMatchObject({
+      emailed: true,
+    });
     const [row] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, reqId));
     expect(row!.status).toBe("signe");
     expect(row!.events.map((e) => e.event)).toEqual(

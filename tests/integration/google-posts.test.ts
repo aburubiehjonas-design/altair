@@ -365,6 +365,8 @@ describe("préparation des brouillons", () => {
       .where(eq(G.id, p!.id));
     expect((await regenerateSuggestion(A.ctx, p!.id, T)).generator).toBe("modele");
     expect((await postOf(p!.id)).rationale).toMatch(/plafond/);
+    // Réécrite par un collègue depuis l'affichage : son texte n'est pas effacé (tour 56).
+    await expect(regenerateSuggestion(A.ctx, p!.id, T, db, "ancienne")).rejects.toThrow(/changé entre-temps/);
     await expect(regenerateSuggestion(B.ctx, p!.id, T)).rejects.toThrow(/introuvable/);
   });
 

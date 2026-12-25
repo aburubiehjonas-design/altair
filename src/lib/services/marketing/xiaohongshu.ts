@@ -15,7 +15,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { shownHours } from "@/lib/seo/consistency";
 import { googleListingWeek } from "@/lib/services/marketing/seo";
 import { mentionsAlcohol } from "@/lib/marketing/alcohol";
-import { closedDays, PHOTO_REMOVED, photoRemoved } from "@/lib/services/marketing/post-facts";
+import { closedDays, PHOTO_REMOVED, photoRemoved, menuDrinks } from "@/lib/services/marketing/post-facts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -23,6 +23,7 @@ import { imageLooksWhole, addDaysIso, isHHMM, parisDay, parisInstant } from "@/l
 import { isoWeekday, photoSubject } from "@/lib/google-posts/rules";
 import { openingHours } from "@/lib/seo/rules";
 import { loadImageSafe } from "@/lib/images/safe-image";
+import { asText, asTexts, withoutInvisible } from "@/lib/web/action-args";
 import { toDecimal } from "@/lib/finance";
 import type { Figure } from "@/lib/finance/data-status";
 import { dishInChinese, dishKey } from "@/lib/xiaohongshu/dishes";
@@ -438,9 +439,32 @@ export interface XhsPostInput {
   vue?: string | null;
 }
 
+/**
+ * Saisie reçue en objet et non en formulaire : `asForm` ne passe pas dessus (tour 57). Mêmes gardes ici : un champ absent
+ * devient vide, et les caractères invisibles d'un copier-coller partent (le caractère nul faisait échouer l'enregistrement).
+ */
+function cleanInput(input: XhsPostInput): XhsPostInput {
+  const t = (v: unknown) => withoutInvisible(asText(v));
+  const dish = input?.dish;
+  return {
+    ...input,
+    id: input?.id ? asText(input.id) : null,
+    establishmentId: asText(input?.establishmentId),
+    label: t(input?.label),
+    title: t(input?.title),
+    body: t(input?.body),
+    french: t(input?.french),
+    hashtags: asTexts(input?.hashtags).map(withoutInvisible),
+    mediaIds: asTexts(input?.mediaIds),
+    day: asText(input?.day),
+    time: asText(input?.time),
+    dish: dish ? { ...dish, name: t(dish.name), zh: t(dish.zh) } : dish,
+  };
+}
 /** Programme une publication (ou modifie une publication pas encore publiée) : prête, avec sa sonnerie. */
-export async function saveXhsPost(ctx: AccessContext, input: XhsPostInput, now = new Date(), dbx: DB = defaultDb) {
+export async function saveXhsPost(ctx: AccessContext, raw: XhsPostInput, now = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.manage");
+  const input = cleanInput(raw);
   const e = await requireEstablishment(ctx, input.establishmentId, dbx);
   if (!isKind(input.kind)) throw new XiaohongshuError("Choisissez le sujet de la publication.");
   const ids = [...new Set(input.mediaIds)];
@@ -942,8 +966,9 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
     return null;
   };
   const queue = await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx);
+  const drinks = await menuDrinks(org, dbx);
   // Photo d'un verre : jamais pour illustrer une fermeture ou un menu.
-  const fallback = (queue.find((q) => !mentionsAlcohol(q.title)) ?? queue[0])?.id ?? null;
+  const fallback = (queue.find((q) => !mentionsAlcohol(q.title, drinks)) ?? queue[0])?.id ?? null;
   let n = 0,
     held = 0;
   const add = async (source: string, key: string, subject: Subject, media: string[], day: string, time: string) => {
@@ -969,8 +994,8 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
     // Alcool dans le texte ou la photo : une personne relit avant la sonnerie (C04-217).
     const ready =
       f.autoReady &&
-      !mentionsAlcohol(t.fr) &&
-      !media.some((id) => mentionsAlcohol(queue.find((q) => q.id === id)?.title));
+      !mentionsAlcohol(t.fr, drinks) &&
+      !media.some((id) => mentionsAlcohol(queue.find((q) => q.id === id)?.title, drinks));
     const done = await dbx.transaction(async (tx) => {
       const [r] = await tx
         .insert(P)
