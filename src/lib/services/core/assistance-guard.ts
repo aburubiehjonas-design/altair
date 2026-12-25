@@ -10,6 +10,10 @@ import { currentRequestMeta } from "@/lib/web/request-meta";
 export const ASSISTANCE_BLOCKED =
   "À faire par le restaurant lui-même : ce geste n'est pas possible pendant une assistance ALTAIR.";
 
+/** Même règle, dite sur la page du compte : le compte est celui d'une personne, pas du restaurant. */
+export const ASSISTANCE_OWN_ACCOUNT =
+  "Seule la personne peut le changer, depuis son propre compte : ce n'est pas possible pendant une assistance ALTAIR.";
+
 /** Vrai si la requête en cours vient d'une session d'assistance (marquée par la session, request-meta.ts). */
 export function inAssistance(): boolean {
   return currentRequestMeta().assistance === true;
