@@ -421,7 +421,8 @@ export default async function BudgetPage({
               {preview.targets.chargesHt && (
                 <p className="text-xs text-muted">
                   Charges visées = charges fixes {eur(preview.targets.fixedChargesHt!)} + charges variables{" "}
-                  {eur(preview.targets.variableChargesHt!)} (food, beverage et salaires au même ratio que la base).
+                  {eur(preview.targets.variableChargesHt!)} (nourriture, boissons et salaires au même ratio que la
+                  base).
                 </p>
               )}
               {preview.targets.missing.length > 0 && (
@@ -563,7 +564,7 @@ export default async function BudgetPage({
                       ? [
                           y.budget.revenueHt && `CA ${eur(y.budget.revenueHt)}`,
                           y.budget.covers !== null && `${y.budget.covers} couverts`,
-                          y.budget.foodCostPct && `food ${pctFr(input(y.budget.foodCostPct))}`,
+                          y.budget.foodCostPct && `nourriture ${pctFr(input(y.budget.foodCostPct))}`,
                         ]
                           .filter(Boolean)
                           .join(" · ") || "Objectif partiel"

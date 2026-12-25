@@ -1,4 +1,4 @@
-import { PhoneTable } from "@/components/ui/phone-table";
+import { PhoneTable, hideIfEmpty } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -164,9 +164,9 @@ export default async function TicketsPage({
                 <PhoneTable roomy className={`${tableClass} [&_th.text-right]:text-right`}>
                   <thead>
                     <tr>
+                      <th>Ticket</th>
                       <th>Date</th>
                       <th>Heure</th>
-                      <th>Ticket</th>
                       {scope.establishmentIds.length > 1 && <th>Établissement</th>}
                       <th>Service</th>
                       {res.withServerDetail && <th>Serveur</th>}
@@ -182,8 +182,6 @@ export default async function TicketsPage({
                   <tbody>
                     {res.rows.map((t) => (
                       <tr key={t.key} data-ticket={t.ticketRef}>
-                        <td className="num whitespace-nowrap">{fmtDay(t.businessDate)}</td>
-                        <td className="num">{t.time ?? "—"}</td>
                         <td>
                           <Link
                             className="whitespace-nowrap font-medium text-accent hover:underline"
@@ -192,24 +190,30 @@ export default async function TicketsPage({
                             {t.ticketRef}
                           </Link>
                         </td>
+                        <td className="num whitespace-nowrap">{fmtDay(t.businessDate)}</td>
+                        <td className={`num ${hideIfEmpty(t.time)}`}>{t.time ?? "—"}</td>
                         {scope.establishmentIds.length > 1 && (
                           <td className="text-xs">{estName.get(t.establishmentId)}</td>
                         )}
-                        <td className="text-xs">{t.service ?? "—"}</td>
-                        {res.withServerDetail && <td className="text-xs">{t.servers.join(", ") || "—"}</td>}
-                        <td className="text-xs">{t.table ?? "—"}</td>
-                        <td className="text-xs">{t.channel ? (CHANNEL_LABELS[t.channel] ?? t.channel) : "—"}</td>
-                        <td className="num text-right">{t.covers ?? "—"}</td>
-                        <td className="num text-right">
+                        <td className={`text-xs ${hideIfEmpty(t.service)}`}>{t.service ?? "—"}</td>
+                        {res.withServerDetail && (
+                          <td className={`text-xs ${hideIfEmpty(t.servers.join())}`}>{t.servers.join(", ") || "—"}</td>
+                        )}
+                        <td className={`text-xs ${hideIfEmpty(t.table)}`}>{t.table ?? "—"}</td>
+                        <td className={`text-xs ${hideIfEmpty(t.channel)}`}>
+                          {t.channel ? (CHANNEL_LABELS[t.channel] ?? t.channel) : "—"}
+                        </td>
+                        <td className={`num text-right ${hideIfEmpty(t.covers)}`}>{t.covers ?? "—"}</td>
+                        <td className={`num text-right ${hideIfEmpty(t.items)}`}>
                           {t.items ? t.items.replace(/\.?0+$/, "").replace(".", ",") : "—"}
                         </td>
                         <td className="num text-right">{eur(t.ttc)}</td>
-                        <td className="text-xs">
+                        <td className={`text-xs ${hideIfEmpty(t.payments.length > 0 || t.lineMethods.length > 0)}`}>
                           {t.payments.length
                             ? t.payments.map((p) => p.method).join(" + ")
                             : t.lineMethods.join(", ") || "—"}
                         </td>
-                        <td>
+                        <td className={`[grid-column:1/-1] ${hideIfEmpty(t.flags.some((f) => f !== "v1"))}`}>
                           {t.flags
                             .filter((f) => f !== "v1")
                             .map((f) => (

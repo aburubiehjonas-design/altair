@@ -1,3 +1,4 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { FirstFigures } from "@/components/finance/first-figures";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { Fragment } from "react";
@@ -229,34 +230,36 @@ export default async function PreBilanPage({
 
               <Card className="mt-6" data-section="prebilan-months">
                 <CardTitle>Mois par mois</CardTitle>
-                <div className="overflow-x-auto">
-                  <PhoneTable className={tableClass}>
-                    <thead>
-                      <tr>
-                        <th>Mois</th>
-                        <th className="text-right">CA HT</th>
-                        <th className="text-right">Résultat avant impôt</th>
-                        <th className="text-right">Impôt estimé</th>
-                        <th className="text-right">Résultat après impôt</th>
-                        <th className="text-right">Après impôt {year - 1}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.months.rows.map((r) => (
-                        <tr key={r.key}>
-                          <td>{r.label}</td>
-                          <td className="num text-right">{amount(r.line.revenueHt.value)}</td>
-                          <td className="num text-right">{amount(r.line.profitBeforeTax.value)}</td>
-                          <td className="num text-right text-muted">{amount(r.line.tax.value, { minus: true })}</td>
-                          <td className="num text-right font-medium">{amount(r.line.profitAfterTax.value)}</td>
-                          <td className="num text-right text-muted">
-                            {amount(r.compare?.line.profitAfterTax.value ?? null)}
-                          </td>
+                <PhoneFold label="Voir les mois">
+                  <div className="overflow-x-auto">
+                    <PhoneTable className={tableClass}>
+                      <thead>
+                        <tr>
+                          <th>Mois</th>
+                          <th className="text-right">CA HT</th>
+                          <th className="text-right">Résultat avant impôt</th>
+                          <th className="text-right">Impôt estimé</th>
+                          <th className="text-right">Résultat après impôt</th>
+                          <th className="text-right">Après impôt {year - 1}</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </PhoneTable>
-                </div>
+                      </thead>
+                      <tbody>
+                        {data.months.rows.map((r) => (
+                          <tr key={r.key}>
+                            <td>{r.label}</td>
+                            <td className="num text-right">{amount(r.line.revenueHt.value)}</td>
+                            <td className="num text-right">{amount(r.line.profitBeforeTax.value)}</td>
+                            <td className="num text-right text-muted">{amount(r.line.tax.value, { minus: true })}</td>
+                            <td className="num text-right font-medium">{amount(r.line.profitAfterTax.value)}</td>
+                            <td className="num text-right text-muted">
+                              {amount(r.compare?.line.profitAfterTax.value ?? null)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </PhoneTable>
+                  </div>
+                </PhoneFold>
                 <p className="mt-2 text-xs">
                   <Link
                     className="text-accent hover:underline"

@@ -1,3 +1,4 @@
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { pourquoiManque } from "@/lib/help/manques";
 import { deMois } from "@/lib/home/dates";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
@@ -271,67 +272,82 @@ export default async function PrevisionsPage({
         )}
         {!noForecast && (
           <>
-            <div className="overflow-x-auto">
-              <PhoneTable roomy className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Jour</th>
-                    <th className="text-right">CA HT prévu</th>
-                    <th className="text-right">Sans calendrier</th>
-                    <th className="text-right">Fourchette</th>
-                    <th className="text-right">Réservé</th>
-                    <th>Calendrier</th>
-                    <th>Base</th>
-                    <th>Statut</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {forecast.days.map((d) => {
-                    const sample = d.byEstablishment
-                      .filter((x) => !x.closed)
-                      .reduce((m, x) => Math.min(m, x.sampleSize), Number.POSITIVE_INFINITY);
-                    return (
-                      <tr key={d.date} data-forecast-day={d.date}>
-                        <td className="whitespace-nowrap">
-                          <span className="capitalize">{d.weekday}</span> {fmtDay(d.date)}
-                        </td>
-                        <td className="whitespace-nowrap text-right">
-                          <FigureInline figure={d.revenue} />
-                        </td>
-                        <td className="num text-right text-muted" data-forecast-base>
-                          {d.adjusted ? eur(d.base.value) : "="}
-                        </td>
-                        <td className="num whitespace-nowrap text-right text-muted">
-                          {d.low === null ? "—" : `${eur(d.low)} – ${eur(d.high)}`}
-                        </td>
-                        <td className="num whitespace-nowrap text-right">
-                          {d.reservedCovers ? `${d.reservedCovers} couv.` : "—"}
-                        </td>
-                        <td
-                          className="max-w-64 text-xs"
-                          data-forecast-labels
-                          title={d.revenue.warnings.slice(0, -1).join(" · ")}
-                        >
-                          {d.labels.length ? d.labels.join(" · ") : <span className="text-muted">—</span>}
-                        </td>
-                        <td className="text-xs text-muted">
-                          {d.closed
-                            ? d.byEstablishment.every((x) => x.closedByHabit)
-                              ? "Fermé d'habitude ce jour-là"
-                              : "Fermé"
-                            : d.revenue.value === null
-                              ? "Aucune vente de référence"
-                              : `${pluriel(Number.isFinite(sample) ? sample : 0, "jour")} N-1${d.drivenByReservations ? " · suit les réservations" : ""}`}
-                        </td>
-                        <td>
-                          <StatusBadge status={d.revenue.status} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </PhoneTable>
-            </div>
+            <ul className="mb-3 divide-y divide-border text-sm sm:hidden" data-forecast-phone>
+              {forecast.days.map((d) => (
+                <li key={d.date} className="flex items-baseline justify-between gap-3 py-2">
+                  <span className="min-w-0">
+                    <span className="capitalize">{d.weekday}</span> {fmtDay(d.date).slice(0, 5)}
+                    {d.labels.length > 0 && <span className="block text-xs text-muted">{d.labels.join(" · ")}</span>}
+                  </span>
+                  <span className="shrink-0 text-right font-medium">
+                    {d.closed ? <span className="text-muted">Fermé</span> : <FigureInline figure={d.revenue} />}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <PhoneFold label="Fourchette, réservations et base de chaque jour">
+              <div className="overflow-x-auto">
+                <PhoneTable roomy className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Jour</th>
+                      <th className="text-right">CA HT prévu</th>
+                      <th className="text-right">Sans calendrier</th>
+                      <th className="text-right">Fourchette</th>
+                      <th className="text-right">Réservé</th>
+                      <th>Calendrier</th>
+                      <th>Base</th>
+                      <th>Statut</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {forecast.days.map((d) => {
+                      const sample = d.byEstablishment
+                        .filter((x) => !x.closed)
+                        .reduce((m, x) => Math.min(m, x.sampleSize), Number.POSITIVE_INFINITY);
+                      return (
+                        <tr key={d.date} data-forecast-day={d.date}>
+                          <td className="whitespace-nowrap">
+                            <span className="capitalize">{d.weekday}</span> {fmtDay(d.date)}
+                          </td>
+                          <td className="whitespace-nowrap text-right">
+                            <FigureInline figure={d.revenue} />
+                          </td>
+                          <td className="num text-right text-muted" data-forecast-base>
+                            {d.adjusted ? eur(d.base.value) : "="}
+                          </td>
+                          <td className="num whitespace-nowrap text-right text-muted">
+                            {d.low === null ? "—" : `${eur(d.low)} – ${eur(d.high)}`}
+                          </td>
+                          <td className="num whitespace-nowrap text-right">
+                            {d.reservedCovers ? `${d.reservedCovers} couv.` : "—"}
+                          </td>
+                          <td
+                            className="max-w-64 text-xs"
+                            data-forecast-labels
+                            title={d.revenue.warnings.slice(0, -1).join(" · ")}
+                          >
+                            {d.labels.length ? d.labels.join(" · ") : <span className="text-muted">—</span>}
+                          </td>
+                          <td className="text-xs text-muted">
+                            {d.closed
+                              ? d.byEstablishment.every((x) => x.closedByHabit)
+                                ? "Fermé d'habitude ce jour-là"
+                                : "Fermé"
+                              : d.revenue.value === null
+                                ? "Aucune vente de référence"
+                                : `${pluriel(Number.isFinite(sample) ? sample : 0, "jour")} N-1${d.drivenByReservations ? " · suit les réservations" : ""}`}
+                          </td>
+                          <td>
+                            <StatusBadge status={d.revenue.status} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </PhoneTable>
+              </div>
+            </PhoneFold>
             <MotsDuTableau
               mots={{
                 "Sans calendrier":
@@ -595,47 +611,50 @@ export default async function PrevisionsPage({
                 </Link>
               </div>
             </form>
-            <div className="overflow-x-auto">
-              <PhoneTable className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Indicateur</th>
-                    <th className="text-right">{monthLabel(month)} (estimé)</th>
-                    <th className="text-right">Simulé</th>
-                    <th className="text-right">Écart</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sim.lines.map((l) => {
-                    const d = deltaText(l);
-                    return (
-                      <tr key={l.key} data-sim-line={l.key}>
-                        <td>{l.label}</td>
-                        <td className="text-right">
-                          <FigureInline figure={l.base} />
-                        </td>
-                        <td className="text-right font-medium">
-                          {l.simulated.value === null ? (
-                            <span data-manque={pourquoiManque(l.simulated)} className="text-xs text-muted">
-                              Donnée manquante
-                            </span>
-                          ) : (
-                            <span
-                              className="num"
-                              title={[l.simulated.formula, ...l.simulated.warnings].join(" · ")}
-                              data-figure={l.simulated.key}
-                            >
-                              {formatFigure(l.simulated)}
-                            </span>
-                          )}
-                        </td>
-                        <td className={`num text-right font-medium ${d.tone}`}>{d.text}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </PhoneTable>
-            </div>
+            {/* Sans hypothèse, « simulé » répète l'estimé : replié au téléphone jusqu'à la première saisie. */}
+            <PhoneFold label="Voir les chiffres de la simulation" open={Object.values(raw).some(Boolean)}>
+              <div className="overflow-x-auto">
+                <PhoneTable className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Indicateur</th>
+                      <th className="text-right">{monthLabel(month)} (estimé)</th>
+                      <th className="text-right">Simulé</th>
+                      <th className="text-right">Écart</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sim.lines.map((l) => {
+                      const d = deltaText(l);
+                      return (
+                        <tr key={l.key} data-sim-line={l.key}>
+                          <td>{l.label}</td>
+                          <td className="text-right">
+                            <FigureInline figure={l.base} />
+                          </td>
+                          <td className="text-right font-medium">
+                            {l.simulated.value === null ? (
+                              <span data-manque={pourquoiManque(l.simulated)} className="text-xs text-muted">
+                                Donnée manquante
+                              </span>
+                            ) : (
+                              <span
+                                className="num"
+                                title={[l.simulated.formula, ...l.simulated.warnings].join(" · ")}
+                                data-figure={l.simulated.key}
+                              >
+                                {formatFigure(l.simulated)}
+                              </span>
+                            )}
+                          </td>
+                          <td className={`num text-right font-medium ${d.tone}`}>{d.text}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </PhoneTable>
+              </div>
+            </PhoneFold>
             <p className="mt-2 text-xs text-muted">
               Hypothèses : une hausse de prix ne change pas le coût matière ; une hausse de couverts l&apos;augmente en
               proportion ; un coût nourriture visé remplace ce calcul. Simulation de gestion, pas un résultat comptable.
