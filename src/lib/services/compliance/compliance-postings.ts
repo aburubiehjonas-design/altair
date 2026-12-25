@@ -11,6 +11,7 @@
  *   préremplie n'est pas enregistré : il suit automatiquement les données d'ALTAIR (seule une saisie différente le fige).
  * - Photo justificative : JPEG, PNG ou WebP vérifiés sur les premiers octets, 5 Mo au plus.
  */
+import { createHash } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -124,7 +125,7 @@ async function prefillValues(
           })
           .from(T)
           .where(and(eq(T.organizationId, ctx.organizationId), eq(T.establishmentId, establishmentId)))
-          .orderBy(asc(T.position), asc(T.startTime)),
+          .orderBy(asc(T.position), asc(T.startTime), asc(T.name)),
       ])
     : [null, null, []];
   const rep = [row?.hr?.representativeName?.trim(), row?.hr?.representativeTitle?.trim()].filter(Boolean).join(", ");
@@ -193,6 +194,10 @@ const canManage = (ctx: AccessContext, s: PostingScope) =>
   assertPermission(ctx, s.rh ? "team.manage" : "compliance.manage");
 const inScope = (m: PostingModel, s: PostingScope) => !s.rh || m.audience === "salaries";
 
+/** Empreinte du texte d'une affiche : ce qui est au mur, comparé à ce qu'ALTAIR imprimerait aujourd'hui (C05-067). */
+const digestOf = (m: PostingModel, values: Record<string, string>) =>
+  createHash("sha256").update(renderPostingBody(m, values).join("\n")).digest("hex");
+
 /** Catalogue avec l'état de chaque affiche pour l'établissement (sans la photo). */
 export async function listPostings(
   ctx: AccessContext,
@@ -210,6 +215,7 @@ export async function listPostings(
       values: P.values,
       location: P.location,
       installedOn: P.installedOn,
+      postedDigest: P.postedDigest,
       photoMime: P.photoMime,
       validatedAt: P.validatedAt,
       validatedByName: P.validatedByName,
@@ -234,13 +240,21 @@ export async function listPostings(
       const r = rows.find((x) => x.code === m.code) ?? null;
       const v = values.get(m.code)!;
       const applies = postingApplies(m, headcount);
+      const missing = missingFields(m, v).map((f) => f.key);
+      const digest = digestOf(m, v);
+      // Un prix, une adresse ou un horaire a changé depuis la pose : l'affiche du mur est périmée. Une affiche incomplète
+      // (annuaire public injoignable, par exemple) reste « À compléter », et une pose d'avant cette règle n'est pas mise en doute.
+      const outdated = !!r?.installedOn && !!r.postedDigest && !missing.length && r.postedDigest !== digest;
       return {
         model: m,
         record: r,
         values: v,
+        digest,
+        outdated,
+        onWall: !!r?.installedOn && !outdated,
         hasPhoto: !!r?.photoMime,
         applies,
-        missing: missingFields(m, v).map((f) => f.key),
+        missing,
         state: applies
           ? postingState(m, { values: v, hasPhoto: !!r?.photoMime, validatedAt: r?.validatedAt ?? null, saved: !!r })
           : ("non_concernee" as const),
@@ -254,7 +268,6 @@ export type PostingInput = {
   code: string;
   values: Record<string, string>;
   location?: string | null;
-  installedOn?: string | null;
 };
 
 /** Fiche déjà enregistrée d'une affiche, pour prévenir si une autre personne l'a complétée entre-temps. */
@@ -272,7 +285,10 @@ export async function postingRecordId(
   return row?.id ?? null;
 }
 
-/** Enregistre les champs et l'emplacement. Toute modification retire la validation (le responsable revalide). */
+/**
+ * Enregistre les champs et l'emplacement. Changer un texte retire la validation et la date de pose (à réimprimer) ;
+ * noter seulement l'emplacement, ou enregistrer sans rien changer, les garde (C05-068).
+ */
 export async function savePosting(
   ctx: AccessContext,
   input: PostingInput,
@@ -293,23 +309,27 @@ export async function savePosting(
     if (v && !(f.prefill && pre[f.prefill] && norm(pre[f.prefill]!) === v)) values[f.key] = v;
   }
   const location = input.location?.trim() ? input.location.trim().slice(0, 200) : null;
-  const installedOn = input.installedOn?.trim() || null;
-  if (installedOn && !/^\d{4}-\d{2}-\d{2}$/.test(installedOn))
-    throw new ComplianceError("Date d'installation incomplète : choisissez le jour, le mois et l'année.");
   return dbx.transaction(async (tx) => {
     const [before] = await tx
       .select({ values: P.values, location: P.location, installedOn: P.installedOn, validatedAt: P.validatedAt })
       .from(P)
-      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id), eq(P.code, m.code)));
+      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id), eq(P.code, m.code)))
+      .for("update");
+    const sameText = !!before && m.fields.every((f) => (before.values[f.key]?.trim() ?? "") === (values[f.key] ?? ""));
     const set = {
       values,
       location,
-      installedOn,
-      validatedAt: null,
-      validatedBy: null,
-      validatedByName: null,
       updatedBy: ctx.userId,
-      updatedAt: new Date(),
+      ...(sameText
+        ? {}
+        : {
+            installedOn: null,
+            postedDigest: null,
+            validatedAt: null,
+            validatedBy: null,
+            validatedByName: null,
+            updatedAt: new Date(),
+          }),
     };
     const [row] = await tx
       .insert(P)
@@ -336,7 +356,7 @@ export async function savePosting(
             validated: !!before.validatedAt,
           }
         : null,
-      after: { code: m.code, values, location, installedOn },
+      after: { code: m.code, values, location, installedOn: sameText ? before.installedOn : null },
     });
     return row.id;
   });
@@ -371,7 +391,7 @@ export async function fillPostingFields(
       .where(and(eq(schema.establishments.id, est.id), eq(schema.establishments.organizationId, ctx.organizationId)))
       .for("no key update");
     const rows = await tx
-      .select({ code: P.code, values: P.values, location: P.location, installedOn: P.installedOn })
+      .select({ code: P.code, values: P.values, location: P.location })
       .from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id)))
       .for("update");
@@ -384,7 +404,6 @@ export async function fillPostingFields(
           code,
           values: { ...(r?.values ?? {}), ...added },
           location: r?.location ?? null,
-          installedOn: r?.installedOn ?? null,
         },
         tx as unknown as DB,
         scope,
@@ -397,6 +416,8 @@ export async function fillPostingFields(
 /**
  * REG-008 (audit 13/12/2026) : « C'est au mur ». L'affiche papier reste obligatoire pour certaines mentions : on note la
  * date d'affichage des affiches prêtes (une ou toutes). Toute modification d'une affiche efface cette date (à réimprimer).
+ * « Toutes » : seulement celles qui ne sont pas déjà au mur (leur date reste la vraie, C05-069), sans celles que l'activité
+ * écarte (`skip` : pas d'alcool, pas de caméras).
  */
 export async function markPostingsPosted(
   ctx: AccessContext,
@@ -405,14 +426,22 @@ export async function markPostingsPosted(
   today: string,
   dbx: DB = defaultDb,
   scope: PostingScope = {},
+  skip: (code: string) => boolean = () => false,
 ) {
   canManage(ctx, scope);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today))
     throw new ComplianceError("Date incomplète : choisissez le jour, le mois et l'année.");
   const l = await listPostings(ctx, establishmentId, dbx, scope, today);
-  const targets = l.postings.filter((p) => p.applies && !p.missing.length && (!code || p.model.code === code));
+  const ready = l.postings.filter((p) => p.applies && !p.missing.length);
+  const targets = ready.filter((p) => (code ? p.model.code === code : !p.onWall && !skip(p.model.code)));
   if (!targets.length)
-    throw new ComplianceError(code ? "Complétez d'abord cette affiche." : "Aucune affiche prête à afficher.");
+    throw new ComplianceError(
+      code
+        ? "Complétez d'abord cette affiche."
+        : ready.length
+          ? "Les affiches prêtes sont déjà notées au mur."
+          : "Aucune affiche prête à afficher.",
+    );
   await dbx.transaction(async (tx) => {
     for (const p of targets) {
       const [row] = await tx
@@ -423,11 +452,12 @@ export async function markPostingsPosted(
           code: p.model.code,
           values: p.record?.values ?? {},
           installedOn: today,
+          postedDigest: p.digest,
           updatedBy: ctx.userId,
         })
         .onConflictDoUpdate({
           target: [P.establishmentId, P.code],
-          set: { installedOn: today, updatedBy: ctx.userId },
+          set: { installedOn: today, postedDigest: p.digest, updatedBy: ctx.userId },
           setWhere: eq(P.organizationId, ctx.organizationId),
         })
         .returning({ id: P.id });
@@ -472,7 +502,8 @@ export async function postingsPdf(
     title: p.model.title,
     lines: renderPostingBody(p.model, p.values),
     establishment: l.establishment.name,
-    updatedOn: p.record ? parisDate(p.record.updatedAt) : opts.today,
+    // Changée depuis la pose (prix, adresse) : la date imprimée est celle du nouveau texte, pas de l'ancienne saisie.
+    updatedOn: p.record && !p.outdated ? parisDate(p.record.updatedAt) : opts.today,
     officialNote: p.model.officialModelWarning ? OFFICIAL_MODEL_NOTE : null,
     refs: p.model.legal?.refs.map((r) => r.label).filter((x) => !x.startsWith("service-public")) ?? [],
     qr: p.model.qr ?? [],
