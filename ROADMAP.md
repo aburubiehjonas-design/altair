@@ -1,5 +1,6 @@
 # Feuille de route
 
+**25/12/2026 (v0.3460.0)** : Aide, audit 360°, tour 55. Les cinq détails du contre-audit de la v0.2243 sont corrigés, « En clair » n'explique que les mots demandés.
 **25/12/2026 (v0.3380.0)** : Aide, audit 360°, tour 54. La recherche sépare les bonnes réponses des guides voisins, trois guides suivent les dernières nouveautés.
 **25/12/2026 (v0.3340.0)** : Aide, audit 360°, tour 53. Les guides citent chaque case obligatoire, et un test l'impose.
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
