@@ -21,6 +21,12 @@ it.each([
   "a1b2c3d4e5f6",
   "aaabbbcccddd",
   "Jetaime-2026!",
+  "aqwzsxedcrfv",
+  "zaqxswcdevfr",
+  "1qaz2wsx3edc",
+  "Aqwzsxedc-2026",
+  "parisparis75",
+  "Marseille-2026",
 ])("refusé : %s", (pw) => expect(isTooCommon(pw)).toBe(true));
 
 it.each([
@@ -32,5 +38,8 @@ it.each([
   "MotDePasseTest-1234",
   "3 chats sur 1 toit",
   "h7Rk2pVx9qLm",
+  "Lyon-cerise-tabouret",
+  "restauration-verte",
+  "poutre-sardine-gravier",
   "830517264920",
 ])("accepté : %s", (pw) => expect(isTooCommon(pw)).toBe(false));
