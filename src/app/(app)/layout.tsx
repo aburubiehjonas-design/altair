@@ -4,7 +4,6 @@ import "../globals.css";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
 import { FlaskConical, LifeBuoy, LogOut } from "lucide-react";
-import { AssistanceTimeLeft } from "@/components/shell/assistance-time-left";
 import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { storeAppTabs } from "@/lib/pwa/store-tabs";
@@ -46,10 +45,11 @@ import {
   SearchOnTop,
   SessionWatch,
   ShowReply,
+  AncreAuClavier,
+  AssistanceTimeLeft,
+  KeepSearch,
 } from "@/components/shell/plus-tard";
-import { KeepSearch } from "@/components/shell/keep-search";
 import { KeepInput } from "@/components/shell/keep-input";
-import { AncreAuClavier } from "@/components/shell/ancre-au-clavier";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";

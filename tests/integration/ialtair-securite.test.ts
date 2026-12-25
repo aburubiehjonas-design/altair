@@ -57,6 +57,9 @@ describe("contrôles de sécurité (C06-127)", () => {
     expect((await bloc("Quand faire le dégraissage de la hotte ?")).texte).toBe(
       "Dernière fois le 02/11/2025. À refaire depuis le 02/11/2026.",
     );
+    expect((await bloc("Prochain entretien de la hotte")).titre).toBe(
+      (await bloc("Quand faire le dégraissage de la hotte ?")).titre,
+    );
     // « Gaz » seul parle des charges : un contrôle du gaz, non.
     expect((await bloc("Prochain contrôle du gaz")).texte).toMatch(/02\/10\/2026, non conforme, à reprendre\./);
     const tous = await bloc("Quels contrôles de sécurité sont en retard ?");

@@ -80,6 +80,12 @@ export function ServedDishes({
       {() => (
         <ActionForm
           action={setAllergenPageDishesAction}
+          lus={{
+            plat: dishes
+              .filter((d) => !d.hidden)
+              .map((d) => d.id)
+              .join(","),
+          }}
           hidden={{ establishmentId }}
           submit="Enregistrer les plats"
           className="mt-3 space-y-3"

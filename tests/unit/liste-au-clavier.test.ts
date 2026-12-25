@@ -40,7 +40,7 @@ describe("liste au clavier", () => {
   });
 
   it("est posée sur les trois listes de restaurant", () => {
-    for (const f of ["shell/restaurant-switcher", "shell/org-switcher", "ui/establishment-select"])
+    for (const f of ["shell/restaurant-switcher", "shell/org-switcher-select", "ui/establishment-select"])
       expect(readFileSync(`src/components/${f}.tsx`, "utf8"), f).toContain("onKeyDown={listeAuClavier}");
   });
 });

@@ -17,7 +17,7 @@
  *   reçoit seulement un avertissement), inscription fermable par la plateforme.
  * - Comptes jamais confirmés : supprimés avec leur organisation après 7 jours (planificateur).
  */
-import { estAdresseMail } from "@/lib/format/adresse-mail";
+import { ADRESSE_RESERVEE, estAdresseMail, estAdresseReservee } from "@/lib/format/adresse-mail";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -104,7 +104,8 @@ export const signupSchema = z.object({
     .trim()
     .toLowerCase()
     .max(200, "Adresse e-mail trop longue")
-    .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr)."),
+    .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
+    .refine((v) => !estAdresseReservee(v), ADRESSE_RESERVEE),
   password: z.string({ error: "Mot de passe obligatoire" }).max(256, "Mot de passe trop long."),
   acceptTerms: z.literal(true, {
     error:

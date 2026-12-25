@@ -341,88 +341,87 @@ type OrgOutcome = {
 
 async function applyInOrg(
   orgId: string,
-  inbox: Inbox,
+  ctx: AccessContext | null,
   msg: InboxMessage,
   file: { fileName: string; rows: PriceListRow[]; text: string },
   effectiveDate: string,
   dbx: DB,
 ): Promise<OrgOutcome> {
   const base = { organizationId: orgId, supplierId: null, applied: 0, increases: 0, pending: [] };
-  const ctx = await actorIn(orgId, inbox, dbx);
   if (!ctx) return { ...base, status: "erreur" };
-  return withTenant(orgId, async () => {
-    const suppliers = await dbx
-      .select({
-        id: schema.suppliers.id,
-        name: schema.suppliers.name,
-        email: schema.suppliers.email,
-        orderEmail: schema.suppliers.orderEmail,
-      })
-      .from(schema.suppliers)
-      .where(
-        and(
-          eq(schema.suppliers.organizationId, orgId),
-          isNull(schema.suppliers.archivedAt),
-          isNull(schema.suppliers.deletedAt),
-        ),
-      );
-    const bySender = supplierFromSender(suppliers, msg.from);
-    const supplier =
-      bySender ?? recognizeSupplier(suppliers, file.fileName, `${msg.subject ?? ""}\n${msg.from ?? ""}\n${file.text}`);
-    // Application seule réservée à l'adresse (ou au domaine d'entreprise) d'un fournisseur de la fiche, prouvée par Gmail :
-    // un nom dans l'objet ou un « De » tapé à la main ne suffisent pas (audit sécurité du 21/12/2026).
-    const trusted = !!bySender && msg.senderVerified === true;
-    if (!supplier) return { ...base, status: "fournisseur_inconnu" as const };
-    const preview = await previewPriceList(ctx, supplier.id, file.rows, "unit", dbx);
-    const toApply: { itemId: string; priceHt: string; ref: string | null }[] = [];
-    const pending: PendingPriceLine[] = [];
-    for (const l of preview) {
-      const variation = l.variation?.toString() ?? null;
-      const d = autoDecision({
-        status: l.status,
+  const suppliers = await dbx
+    .select({
+      id: schema.suppliers.id,
+      name: schema.suppliers.name,
+      email: schema.suppliers.email,
+      orderEmail: schema.suppliers.orderEmail,
+    })
+    .from(schema.suppliers)
+    .where(
+      and(
+        eq(schema.suppliers.organizationId, orgId),
+        isNull(schema.suppliers.archivedAt),
+        isNull(schema.suppliers.deletedAt),
+      ),
+    );
+  const bySender = supplierFromSender(suppliers, msg.from);
+  const supplier =
+    bySender ?? recognizeSupplier(suppliers, file.fileName, `${msg.subject ?? ""}\n${msg.from ?? ""}\n${file.text}`);
+  // Application seule réservée à l'adresse (ou au domaine d'entreprise) d'un fournisseur de la fiche, prouvée par Gmail :
+  // un nom dans l'objet ou un « De » tapé à la main ne suffisent pas (audit sécurité du 21/12/2026).
+  const trusted = !!bySender && msg.senderVerified === true;
+  if (!supplier) return { ...base, status: "fournisseur_inconnu" as const };
+  const preview = await previewPriceList(ctx, supplier.id, file.rows, "unit", dbx);
+  const toApply: { itemId: string; priceHt: string; ref: string | null; unit: string }[] = [];
+  const pending: PendingPriceLine[] = [];
+  for (const l of preview) {
+    const variation = l.variation?.toString() ?? null;
+    const d = autoDecision({
+      status: l.status,
+      itemId: l.item?.id ?? null,
+      newPrice: l.newPrice,
+      variation,
+      trusted,
+    });
+    if (d === "appliquer") {
+      // Prix inchangé : rien à écrire (l'historique ne garde que les changements).
+      if (l.status !== "identique")
+        toApply.push({ itemId: l.item!.id, priceHt: l.newPrice!, ref: l.ref, unit: l.item!.unit });
+    } else
+      pending.push({
+        line: l.line,
+        ref: l.ref,
+        name: l.name,
+        rawPrice: l.rawPrice,
         itemId: l.item?.id ?? null,
+        itemName: l.item?.name ?? null,
+        unit: l.item?.unit ?? null,
         newPrice: l.newPrice,
+        oldPrice: l.oldPrice,
         variation,
-        trusted,
+        reason: d,
       });
-      if (d === "appliquer") {
-        // Prix inchangé : rien à écrire (l'historique ne garde que les changements).
-        if (l.status !== "identique") toApply.push({ itemId: l.item!.id, priceHt: l.newPrice!, ref: l.ref });
-      } else
-        pending.push({
-          line: l.line,
-          ref: l.ref,
-          name: l.name,
-          rawPrice: l.rawPrice,
-          itemId: l.item?.id ?? null,
-          itemName: l.item?.name ?? null,
-          newPrice: l.newPrice,
-          oldPrice: l.oldPrice,
-          variation,
-          reason: d,
-        });
-    }
-    let applied = 0,
-      increases = 0;
-    if (toApply.length) {
-      const r = await applyPriceList(
-        ctx,
-        supplier.id,
-        { fileName: `${file.fileName} (reçue par e-mail)`.slice(0, 200), effectiveDate, basis: "unit", lines: toApply },
-        dbx,
-      );
-      applied = r.applied;
-      increases = r.increases;
-    }
-    return {
-      organizationId: orgId,
-      supplierId: supplier.id,
-      status: pending.length ? ("a_verifier" as const) : ("appliquee" as const),
-      applied,
-      increases,
-      pending: pending.slice(0, 300),
-    };
-  });
+  }
+  let applied = 0,
+    increases = 0;
+  if (toApply.length) {
+    const r = await applyPriceList(
+      ctx,
+      supplier.id,
+      { fileName: `${file.fileName} (reçue par e-mail)`.slice(0, 200), effectiveDate, basis: "unit", lines: toApply },
+      dbx,
+    );
+    applied = r.applied;
+    increases = r.increases;
+  }
+  return {
+    organizationId: orgId,
+    supplierId: supplier.id,
+    status: pending.length ? ("a_verifier" as const) : ("appliquee" as const),
+    applied,
+    increases,
+    pending: pending.slice(0, 300),
+  };
 }
 
 /** E-mails enregistrés au plus par adresse et par 24 heures : l'adresse est donnée à des tiers, chaque pièce reste en base. */
@@ -446,7 +445,8 @@ const aReprendre = (now: Date) => {
     eq(M.status, "erreur"),
     lt(M.createdAt, new Date(now.getTime() - REPRISE_MS)),
     isNotNull(M.error),
-    ne(M.error, essai(ESSAIS_MAX)),
+    // Un passage de plus que les essais : il ne lit plus rien, il prévient les restaurants restés sans leurs prix (C12-101).
+    ne(M.error, essai(ESSAIS_MAX + 1)),
   );
 };
 async function inboxesFor(messageId: string, tokens: string[], now: Date, dbx: DB) {
@@ -533,7 +533,7 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
           // Relu au moment d'écrire : si l'autre copie du serveur vient de le reprendre, celle-ci ne prend rien.
           setWhere: aReprendre(now),
         })
-        .returning();
+        .returning({ id: M.id, error: M.error });
       if (!mail) continue;
       const dejaFaits = new Set(
         (
@@ -553,7 +553,18 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
         if (!org || org.suspendedAt) continue;
         let out: OrgOutcome;
         try {
-          out = await applyInOrg(orgId, inbox, msg, { fileName: att.fileName, ...file }, effectiveDate, dbx);
+          if (mail.error === essai(ESSAIS_MAX + 1)) throw new Error(`interrompue ${ESSAIS_MAX} fois`);
+          const ctx = await actorIn(orgId, inbox, dbx);
+          const lue = { fileName: att.fileName, ...file };
+          // Prix et compte rendu ensemble (C12-101) : arrêté entre les deux, le serveur reprenait l'e-mail, trouvait les prix déjà
+          // là, et annonçait « 0 prix, 0 hausse » sans prévenir personne.
+          out = await withTenant(orgId, () =>
+            dbx.transaction(async (tx) => {
+              const o = await applyInOrg(orgId, ctx, msg, lue, effectiveDate, tx as unknown as DB);
+              await saveOutcome(mail.id, inbox, o, msg, tx);
+              return o;
+            }),
+          );
         } catch (e) {
           console.error("[mercuriales e-mail] application", orgId, e);
           out = {
@@ -564,8 +575,9 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
             increases: 0,
             pending: [],
           };
+          const refus = out;
+          await withTenant(orgId, () => dbx.transaction((tx) => saveOutcome(mail.id, inbox, refus, msg, tx)));
         }
-        await saveOutcome(mail.id, inbox, out, msg, dbx);
         if (out.applied) accounts++;
       }
       await dbx.update(M).set({ status: "traite", error: null }).where(eq(M.id, mail.id));
@@ -574,65 +586,63 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
   });
 }
 
-async function saveOutcome(mailId: string, inbox: Inbox, out: OrgOutcome, msg: InboxMessage, dbx: DB) {
-  await withTenant(out.organizationId, () =>
-    dbx.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(schema.priceListMailResults)
-        .values({
-          organizationId: out.organizationId,
-          mailId,
-          supplierId: out.supplierId,
-          status: out.status,
-          applied: out.applied,
-          increases: out.increases,
-          pending: out.pending,
-        })
-        .onConflictDoNothing()
-        .returning({ id: schema.priceListMailResults.id });
-      if (!row) return;
-      await writeAudit(tx, {
-        organizationId: out.organizationId,
-        userId: null,
-        action: "price_list.mail",
-        entityType: "supplier",
-        entityId: out.supplierId,
-        after: {
-          resultId: row.id,
-          inboxId: inbox.id,
-          from: bareEmail(msg.from),
-          status: out.status,
-          applied: out.applied,
-          increases: out.increases,
-          pending: out.pending.length,
-        },
-      });
-      // Les personnes qui gèrent les produits sont prévenues de ce qui reste à faire (rien si tout est appliqué sans hausse).
-      if (out.status === "appliquee" && !out.increases) return;
-      const recipients = (
-        await tx
-          .select({ userId: schema.memberships.userId })
-          .from(schema.memberships)
-          .where(eq(schema.memberships.organizationId, out.organizationId))
-      ).map((m) => m.userId);
-      const ctxs = await mapLimit(tx, recipients, 1, (u) => loadAccessContext(u, out.organizationId, tx));
-      const who = ctxs.filter((c) => c && hasPermission(c, "stock.manage")).map((c) => c!.userId);
-      await dispatchNotification(tx, out.organizationId, who, {
-        category: "commandes",
-        kind: "mercuriale_recue",
-        title:
-          out.status === "fournisseur_inconnu"
-            ? "Mercuriale reçue d'un expéditeur inconnu"
-            : out.status === "erreur"
-              ? "Mercuriale reçue non appliquée"
-              : out.pending.length
-                ? `Mercuriale reçue : ${pluriel(out.pending.length, "ligne")} à vérifier`
-                : `Mercuriale reçue : ${pluriel(out.increases, "hausse")} de prix`,
-        body: `${bareEmail(msg.from) ?? "Expéditeur inconnu"}${msg.subject ? ` · ${msg.subject.slice(0, 120)}` : ""}`,
-        href: `/achats/mercuriales/recues#r-${row.id}`,
-      });
-    }),
-  );
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+async function saveOutcome(mailId: string, inbox: Inbox, out: OrgOutcome, msg: InboxMessage, tx: Tx) {
+  const [row] = await tx
+    .insert(schema.priceListMailResults)
+    .values({
+      organizationId: out.organizationId,
+      mailId,
+      supplierId: out.supplierId,
+      status: out.status,
+      applied: out.applied,
+      increases: out.increases,
+      pending: out.pending,
+    })
+    .onConflictDoNothing()
+    .returning({ id: schema.priceListMailResults.id });
+  if (!row) return;
+  await writeAudit(tx, {
+    organizationId: out.organizationId,
+    userId: null,
+    action: "price_list.mail",
+    entityType: "supplier",
+    entityId: out.supplierId,
+    after: {
+      resultId: row.id,
+      inboxId: inbox.id,
+      from: bareEmail(msg.from),
+      status: out.status,
+      applied: out.applied,
+      increases: out.increases,
+      pending: out.pending.length,
+    },
+  });
+  // Les personnes qui gèrent les produits sont prévenues de ce qui reste à faire (rien si tout est appliqué sans hausse).
+  if (out.status === "appliquee" && !out.increases) return;
+  const recipients = (
+    await tx
+      .select({ userId: schema.memberships.userId })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.organizationId, out.organizationId))
+  ).map((m) => m.userId);
+  const ctxs = await mapLimit(tx, recipients, 1, (u) => loadAccessContext(u, out.organizationId, tx));
+  const who = ctxs.filter((c) => c && hasPermission(c, "stock.manage")).map((c) => c!.userId);
+  await dispatchNotification(tx, out.organizationId, who, {
+    category: "commandes",
+    kind: "mercuriale_recue",
+    title:
+      out.status === "fournisseur_inconnu"
+        ? "Mercuriale reçue d'un expéditeur inconnu"
+        : out.status === "erreur"
+          ? "Mercuriale reçue non appliquée"
+          : out.pending.length
+            ? `Mercuriale reçue : ${pluriel(out.pending.length, "ligne")} à vérifier`
+            : `Mercuriale reçue : ${pluriel(out.increases, "hausse")} de prix`,
+    body: `${bareEmail(msg.from) ?? "Expéditeur inconnu"}${msg.subject ? ` · ${msg.subject.slice(0, 120)}` : ""}`,
+    href: `/achats/mercuriales/recues#r-${row.id}`,
+  });
 }
 
 /* ───────────── Passage planifié ───────────── */
@@ -780,7 +790,7 @@ export async function applyPendingPriceLines(
         fileName: "Mercuriale reçue par e-mail (vérifiée)",
         effectiveDate: todayParis(mail && mail.receivedAt < now ? mail.receivedAt : now),
         basis: "unit",
-        lines: chosen.map((p) => ({ itemId: p.itemId!, priceHt: p.newPrice!, ref: p.ref })),
+        lines: chosen.map((p) => ({ itemId: p.itemId!, priceHt: p.newPrice!, ref: p.ref, unit: p.unit })),
       },
       tx as unknown as DB,
     );
