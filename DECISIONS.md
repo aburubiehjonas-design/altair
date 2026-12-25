@@ -1099,7 +1099,7 @@ toujours : température hors plage, panne, sécurité du compte, et ce dont la p
 parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Rangé dans `notification_preferences`
 (catégorie `nuit`, canal `push`) : aucune migration. La liste des exceptions est dans `src/lib/notify/priority.ts`.
 
-## ADR-430 : la base note chaque modification, les historiques ne sont relus que s'ils ont changé (v0.2580, 25/12/2026)
+## ADR-430 : la base note chaque modification, les historiques ne sont relus que s'ils ont changé (v0.2211, 25/12/2026)
 - Contexte : Bénéfice, Mon argent, Planning et Commander relisent des mois de pointages, shifts, ventes et achats. Le contrôle « rien n'a changé ? » relisait lui-même tout l'historique (somme des `xmin`).
 - Décision : des déclencheurs posent un témoin par instruction (`change_marks` : table, salarié ou établissement, premier et dernier jour touchés) dans la même transaction que l'écriture. Une lecture gardée en mémoire (`src/lib/cache/empreinte.ts`) vérifie ces lignes à chaque demande. Une lecture vit un jour au plus, un témoin deux.
 - Conséquence : tout ce qu'une lecture gardée lit doit être dans son empreinte, et testé dans `tests/integration/lectures-gardees.test.ts`. Dans une transaction, rien n'est gardé.
