@@ -333,7 +333,9 @@ export function CardEditor({
               {saving ? (
                 "Enregistrement…"
               ) : error ? (
-                <span className="text-danger">{error}</span>
+                <span role="alert" className="text-danger">
+                  {error}
+                </span>
               ) : (
                 "Chaque changement est enregistré."
               )}

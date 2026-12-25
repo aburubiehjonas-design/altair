@@ -5,7 +5,7 @@ import { CASHPAD_PROVIDER } from "@/lib/cashpad/client";
 import { CLUB_PROVIDER } from "@/lib/integrations/club-groupes";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { ADS_BACK, META_ADS_PROVIDER } from "@/lib/services/marketing/ads";
-import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane";
+import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
 import { MAIL_PROVIDER, PANNE_SIGNALEE } from "@/lib/services/core/mail";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";

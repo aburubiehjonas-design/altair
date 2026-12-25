@@ -19,20 +19,15 @@ import {
   saveEquipmentDetails,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
+import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
+import { attachInvoice, autoLinkInvoices, detachInvoice } from "@/lib/services/compliance/maintenance-factures";
 import {
-  addQuote,
-  attachInvoice,
-  autoLinkInvoices,
-  decideQuote,
-  detachInvoice,
   equipmentInvoices,
   issueRepairs,
-  maintenanceCostReport,
   pendingQuotes,
   readRepairFile,
-  releaseQuote,
-  withdrawQuote,
 } from "@/lib/services/compliance/maintenance-repairs";
+import { maintenanceCostReport } from "@/lib/services/compliance/maintenance-couts";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

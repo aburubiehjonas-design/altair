@@ -10,7 +10,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
-import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { punch } from "@/lib/services/team/clock";
 import { saveEquipment, recordTemperatures } from "@/lib/services/haccp/haccp";
 import { createCleaningPreset } from "@/lib/services/haccp/haccp-nettoyage-plan";

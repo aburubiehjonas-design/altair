@@ -6,7 +6,7 @@ import { savePlanItem } from "@/lib/services/finance/bank-tresorerie";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { addDays } from "@/lib/reservations/rules";
 import { importSalesFile } from "@/lib/services/finance/sales";
-import { disconnectPennylane, savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { disconnectPennylane, savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import {
   cashAlertsOf,
   cashPosition,

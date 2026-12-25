@@ -3,15 +3,15 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema, type DB } from "@/lib/db/pool";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addQuote, decideQuote, releaseQuote } from "@/lib/services/compliance/maintenance-repairs";
+import { addQuote, decideQuote, releaseQuote } from "@/lib/services/compliance/maintenance-devis";
 import { reportIssue } from "@/lib/services/compliance/maintenance";
 import { disconnectCashpad, saveCashpadAccess, syncCashpad } from "@/lib/services/finance/cashpad";
 import {
   disconnectPennylane,
   getPennylaneSettings,
   savePennylaneToken,
-  syncPennylane,
-} from "@/lib/services/finance/pennylane";
+} from "@/lib/services/finance/pennylane-connexion";
+import { syncPennylane } from "@/lib/services/finance/pennylane";
 import { regenerateSuggestion } from "@/lib/services/marketing/google-posts-brouillons";
 import { setChosenKeyword } from "@/lib/services/marketing/keywords";
 import { createCampaign, deleteCampaign } from "@/lib/services/marketing/marketing";
