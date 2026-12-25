@@ -88,7 +88,8 @@ export function hoursSentences(h: readonly { day: number; opens: string; closes:
   const line = (d: number) =>
     h
       .filter((x) => x.day === d)
-      .map((x) => `${x.opens}–${x.closes}`)
+      // « 23:59 » est la façon dont un logiciel écrit minuit : jamais montré tel quel aux clients (C04-221).
+      .map((x) => `${x.opens}–${x.closes === "23:59" ? "24:00" : x.closes}`)
       .join("、");
   const groups: { from: number; to: number; t: string }[] = [];
   for (let d = 1; d <= 7; d++) {
@@ -111,7 +112,9 @@ export function hoursSentences(h: readonly { day: number; opens: string; closes:
         : `du ${FR_DAY[g.from - 1]} au ${FR_DAY[g.to - 1]}`;
   return {
     zh: groups.map((g) => `${zhDays(g)} ${g.t || "休息"}`).join("，"),
-    fr: groups.map((g) => `${frDays(g)} ${g.t ? g.t.replaceAll("、", " et ") : "fermé"}`).join(", "),
+    fr: groups
+      .map((g) => `${frDays(g)} ${g.t ? g.t.replaceAll("、", " et ").replace(/–(?:24|00):00/g, "–minuit") : "fermé"}`)
+      .join(", "),
   };
 }
 

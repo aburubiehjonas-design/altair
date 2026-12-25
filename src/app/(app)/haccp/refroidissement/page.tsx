@@ -271,7 +271,7 @@ export default async function CoolingPage({
             ) : (
               <PhoneMore count={history.length} step={10}>
                 <div className="overflow-x-auto">
-                  <table data-cartes className={tableClass} data-testid="cooling-register">
+                  <table data-cartes data-serre className={tableClass} data-testid="cooling-register">
                     <thead>
                       <tr>
                         <th>Début</th>
@@ -279,7 +279,6 @@ export default async function CoolingPage({
                         <th>Courbe mesurée</th>
                         <th>Zone de danger quittée</th>
                         <th>Conformité</th>
-                        <th>Par</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -294,6 +293,7 @@ export default async function CoolingPage({
                               >
                                 {fmtDateTime(p.startAt)}
                               </Link>
+                              <p className="text-xs font-normal text-muted">par {by}</p>
                             </td>
                             <td data-label="Produit, méthode" className="min-w-44">
                               {p.productLabel}
@@ -301,8 +301,10 @@ export default async function CoolingPage({
                             </td>
                             <td data-label="Courbe mesurée" className="min-w-28 text-xs leading-relaxed">
                               {curve.map((x, i) => (
-                                <span key={i} className="num block whitespace-nowrap">
-                                  {fmtTime(x.at)} · {x.temp.replace(".", ",")} °C
+                                <span key={i} className="num block">
+                                  <span className="whitespace-nowrap">
+                                    {fmtTime(x.at)} · {x.temp.replace(".", ",")} °C
+                                  </span>
                                   {x.note ? <span className="text-muted"> · {x.note}</span> : null}
                                 </span>
                               ))}
@@ -326,9 +328,6 @@ export default async function CoolingPage({
                                   <Badge>Annulé</Badge> {p.cancelReason}
                                 </p>
                               )}
-                            </td>
-                            <td data-label="Par" className="text-xs">
-                              {by}
                             </td>
                           </tr>
                         ))}
