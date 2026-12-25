@@ -5,7 +5,9 @@
  * mercuriale, la dernière colonne chiffrée est le tarif. Une ligne sans prix à centimes est écartée (en-têtes, poids seuls).
  * Ce qui est lu passe ensuite par le même aperçu qu'un fichier Excel : rien n'est enregistré sans validation.
  */
-import { parseProductLine } from "@/lib/ocr/delivery-note-text";
+import { D } from "@/lib/finance";
+import { parseProductLine, type TextNoteLine } from "@/lib/ocr/delivery-note-text";
+import { readFileUnit } from "@/lib/purchasing/file-unit";
 import { fileVat } from "@/lib/purchasing/import-vat";
 import { MAX_PRICE_LIST_ROWS, PriceListError, normalizeLabel, type PriceList, type PriceListRow } from "./price-list";
 
@@ -59,6 +61,23 @@ const splitUnit = (name: string, unit: string | null): { name: string; unit: str
   return m ? { name: m[1]!.trim(), unit: m[2]! } : { name, unit };
 };
 
+/** « 12,50 €/kg », « 0,55 € HT / pièce » : l'unité écrite juste après le prix. */
+const PRICE_UNIT = /^\s*€?\s*(?:HT)?\s*(?:\/|par\s)\s*((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})/i;
+/**
+ * De quoi le prix est le prix (C19-234) : l'unité écrite après lui, sinon la contenance de la ligne, nombre compris. Sans ce
+ * nombre, « Vin rouge 75 cl 4,20 € » devenait 4,20 € le centilitre et « Farine 25 kg 22,50 € » 22,50 € le kilo. « Saumon
+ * 4/5 kg » est un calibre : le prix reste au kilo.
+ */
+function pricedUnit(raw: string, pick: Found | undefined, p: TextNoteLine): string | null {
+  const own = pick ? PRICE_UNIT.exec(raw.slice(pick.index + pick.raw.length))?.[1] : undefined;
+  if (own && readFileUnit(own)) return own;
+  if (!p.unit || !p.quantity || new D(p.quantity).lte(0) || new D(p.quantity).eq(1)) return p.unit;
+  const at = [...raw.matchAll(/(\d[\d.,]*\s?(?:\/|-|–|à)\s?)?(\d+(?:[.,]\d+)?)\s?([a-zà-ÿ]{1,12})/gi)].find(
+    (m) => m[3] === p.unit && new D(m[2]!.replace(",", ".")).eq(p.quantity!),
+  );
+  return at && !at[1] ? `${at[2]} ${p.unit}` : p.unit;
+}
+
 type Found = { index: number; raw: string; price: string };
 const readable = (raw: string, pattern: RegExp): Found[] =>
   [...raw.matchAll(pattern)].flatMap((m) => {
@@ -102,7 +121,7 @@ export function priceRowsFromText(text: string, column?: number): PriceList {
     rows.push({
       line,
       ref: p.reference,
-      ...splitUnit(p.label, p.unit),
+      ...splitUnit(p.label, pricedUnit(raw, pick, p)),
       price: pick?.price ?? null,
       rawPrice: pick?.raw ?? lost ?? "",
       scanned: true,

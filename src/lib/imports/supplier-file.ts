@@ -256,6 +256,13 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
   return out;
 }
 
+/** « Carton 2,5kg x 4 » se lit « Carton 4 x 2,5kg » : 10 kg, pas 4 pièces (C19-234). */
+const countFirst = (label: string) =>
+  label.replace(
+    /(^| )(\d{1,5}(?:[.,]\d{1,4})?) ?(kg|g|gr|l|cl|ml) ?[x×*] ?(\d{1,4})$/i,
+    (_, before: string, size: string, unit: string, count: string) => `${before}${count} x ${size}${unit}`,
+  );
+
 /**
  * Conditionnement facturé → unité de stock et contenu. « Kg », « 1 kg » → kg à l'unité ; « Bouteille 70cl » → bouteille ;
  * « Bocal x1,7kg » → bocal de 1,7 kg ; « Boite 800g » → boîte de 0,8 kg ; « Colis x6l » → colis de 6 L ; « Boite » avec une
@@ -289,13 +296,13 @@ export function readPackaging(
       .trim()
       .slice(0, 40);
   // « Pack de 24 canettes 33cl » se lit « 24 x 33cl » : 7,92 L, pas 0,33 (C03-230).
-  const packed = l.replace(
+  const packed = countFirst(l).replace(
     /(\d{1,4}) ?(?:canettes?|bouteilles?|btl?s?|boites?|boîtes?|pots?|briques?|sachets?|poches?|barquettes?|flacons?) (?:de |x ?)?(?=\d{1,5}(?:[.,]\d{1,4})? ?(?:kg|g|gr|l|cl|ml)$)/i,
     "$1 x ",
   );
   // « Carton 12x75cl », « Colis 6 x 1 L » : plusieurs contenants d'un même contenu, soit 9 L et 6 L (audit 24/12 : lu 0,75 et 1).
   const many = /^(.*?)\s*(\d{1,4})\s*[x×*]\s*(\d{1,5}(?:[.,]\d{1,4})?)\s*(kg|g|gr|l|cl|ml)$/i.exec(
-    /^1 x /.test(packed) ? l : packed,
+    /^1 x /.test(packed) ? countFirst(l) : packed,
   );
   const each = many ? baseQuantity(`${many[3]} ${many[4]}`) : null;
   if (many && each && Number(many[2]) > 0)
