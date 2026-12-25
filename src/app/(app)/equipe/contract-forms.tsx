@@ -116,8 +116,8 @@ export function CorrectContractForm({
 }
 
 /** Le salarié sort des effectifs : la fenêtre se ferme avec son message, qui passe donc en bas de l'écran. */
-const endContractAndSay = async (prev: ActionState, f: FormData) => {
-  const r = await sansCoupure(endContractAction)(prev, f);
+const endContractAndSay = async (s: ActionState, f: FormData) => {
+  const r = await endContractAction(s, f);
   if (r.status === "success" && r.message) showToast(r.message);
   return r;
 };
@@ -131,7 +131,7 @@ export function EndContractForm({
   reasons: readonly { code: string; label: string }[];
   defaultDate?: string;
 }) {
-  const [s, a, p] = useActionState(endContractAndSay, init);
+  const [s, a, p] = useActionState(sansCoupure(endContractAndSay), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">

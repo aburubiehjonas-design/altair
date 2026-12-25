@@ -35,8 +35,7 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, 
     const f = form.current;
     if (!f) return;
     const s = state as { status?: string; error?: string | null; message?: string | null } | null;
-    const message = s?.error ?? s?.message;
-    showFormMessage(f, message);
+    showFormMessage(f, s?.error ?? s?.message);
     // Le bouton désactivé pendant l'envoi a perdu le curseur : il y revient, sinon le lecteur d'écran repart du haut.
     if (document.activeElement === document.body && sent.current?.isConnected)
       sent.current.focus({ preventScroll: true });
@@ -45,7 +44,7 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, 
       return;
     }
     // Coupure : le message dit « votre saisie est gardée », le mot de passe aussi (il n'a pas quitté la page).
-    if (estMessageCoupure(message)) return;
+    if (estMessageCoupure(s?.error ?? s?.message)) return;
     // Erreur : la saisie reste, sauf les secrets (mots de passe, codes à usage unique, codes PIN, jetons d'API).
     const secrets = [
       ...f.querySelectorAll<HTMLInputElement>(
