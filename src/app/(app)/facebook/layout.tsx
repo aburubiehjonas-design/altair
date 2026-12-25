@@ -15,6 +15,7 @@ export default async function FacebookLayout({ children }: { children: ReactNode
           { href: "/facebook", label: "Publications", exact: true },
           // Programmer demande le droit de publier : en lecture seule, la page serait refusée.
           ...(hasPermission(s.ctx, "marketing.manage") ? [{ href: "/facebook/programmer", label: "Programmer" }] : []),
+          { href: "/facebook/automatique", label: "Automatique" },
           { href: "/facebook/photos", label: "Mes photos" },
           { href: "/facebook/commentaires", label: "Commentaires" },
           { href: "/reseaux-sociaux/statistiques", label: "Statistiques" },

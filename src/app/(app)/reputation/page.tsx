@@ -238,7 +238,7 @@ export default async function ReputationPage({
                         </span>
                         {r.assignedTo && !r.repliedAt && <Badge tone="info">Transmis</Badge>}
                         <GoogleReplyBadge origin={r.replyOrigin} pub={pubs.get(r.id)} />
-                        <span className="ml-auto">
+                        <span className="sm:ml-auto">
                           {r.repliedAt ? (
                             <Badge tone="success">Répondu</Badge>
                           ) : (

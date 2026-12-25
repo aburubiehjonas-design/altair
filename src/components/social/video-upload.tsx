@@ -117,7 +117,7 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
   return (
     <div ref={zone} data-video-upload={state.s}>
       <input type="hidden" name="videoId" value={state.s === "ready" ? state.id : ""} />
-      <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-btn border border-dashed border-border-strong px-4 text-sm font-semibold hover:bg-surface-2">
+      <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-btn border border-dashed border-border-strong px-4 py-2 text-center text-sm font-semibold hover:bg-surface-2">
         <input
           type="file"
           accept="video/mp4,video/quicktime,.mp4,.mov"
@@ -130,8 +130,9 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
             if (f) void send(f);
           }}
         />
-        {state.s === "ready" ? "Choisir une autre vidéo" : "Choisir une vidéo (MP4 ou MOV, 100 Mo au plus)"}
+        {state.s === "ready" ? "Choisir une autre vidéo" : "Choisir une vidéo"}
       </label>
+      <p className="mt-2 text-xs text-muted">MP4 ou MOV, 100 Mo au plus.</p>
       <p className="mt-2 text-sm" role="status" aria-live="polite">
         {state.s === "sending" && `Envoi… ${state.pct} %. Vous pouvez changer d'écran, sans fermer l'appli.`}
         {state.s === "ready" && `Vidéo prête : ${state.name}${state.seconds !== null ? ` (${state.seconds} s)` : ""}.`}

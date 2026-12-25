@@ -305,14 +305,14 @@ export async function InstagramCompare({ s, sp }: { s: Session; sp: SP }) {
           </p>
         </Card>
       )}
-      <Card data-compare-form>
+      <Card className="max-w-2xl" data-compare-form>
         <CardTitle hint={`${COMPETITORS_MAX} au plus`}>Comptes à comparer</CardTitle>
         {manage ? (
           <ActionForm
             action={saveCompetitorsAction}
             hidden={{ establishmentId: est.id }}
             submit="Enregistrer"
-            className="grid gap-2"
+            className="space-y-2"
           >
             <OpenedSince />
             <Label htmlFor="competitors">Noms de comptes Instagram, séparés par des virgules</Label>
