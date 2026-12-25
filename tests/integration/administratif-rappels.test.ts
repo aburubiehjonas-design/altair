@@ -320,6 +320,28 @@ describe("lecture avant dépôt et recherche", () => {
     for (const replaceId of [second.id, bail.id])
       await expect(put("perdu", { mode: "remplacer", replaceId })).rejects.toThrow(/n'est plus là/);
   });
+  it("suite déposée en avance : les deux papiers au dossier, plus de rappel pour l'ancien (C05-105)", async () => {
+    const site = await place(A, "Bistrot Renouvelé Tôt");
+    const put = (tag: string, more = {}) =>
+      depositPiece(A.ctx, { establishmentId: site, piece: "assur", ...more }, pdf(tag));
+    const now = new Date("2026-12-25T10:00:00Z");
+    const assur = async () =>
+      (await adminBoard(A.ctx, site, { only: ["assur"], now })).pieces.find((p) => p.code === "assur")!;
+    const old = await put("assur-2026", { expiresOn: "2027-01-14" });
+    expect(await assur()).toMatchObject({ state: "verifier", detail: "Expire le 14/01/2027" });
+    const suite = { mode: "suite", replaceId: old.id };
+    for (const expiresOn of [undefined, "2027-01-14"])
+      await expect(put("trop-court", { ...suite, expiresOn })).rejects.toThrow(/doit être après/);
+    const next = await put("assur-2027", { ...suite, expiresOn: "2028-01-14" });
+    expect(next.id).not.toBe(old.id);
+    const p = await assur();
+    expect(p.docs.map((d) => d.expiresOn).sort()).toEqual(["2027-01-14", "2028-01-14"]);
+    expect(p).toMatchObject({ state: "pret", detail: "2 fichiers, valable jusqu'au 14/01/2028" });
+    const bail = await put("bail-suite", { piece: "bail" });
+    await expect(put("perdu", { mode: "suite", replaceId: bail.id, expiresOn: "2029-01-14" })).rejects.toThrow(
+      /n'existe plus/,
+    );
+  });
   it("la recherche générale ouvre le document, aussi par le nom du fichier", async () => {
     const { id } = await deposit("autre", "courrier-mairie-2026", { title: "Courrier reçu" });
     const items = (await globalSearch(A.ctx, "courrier-mairie", T)).groups.find((g) => g.key === "documents")!.items;
