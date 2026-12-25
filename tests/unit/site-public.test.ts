@@ -770,3 +770,10 @@ describe("pages des modules au téléphone (audit 360°, tour 21)", () => {
     );
   });
 });
+
+it("captures de téléphone : fichier à la bonne taille, et celle d'ordinateur jamais téléchargée pour rien (tour 22)", () => {
+  const parts = readFileSync("src/components/site/parts.tsx", "utf8");
+  expect(parts.match(/w-\[68%\] max-w-\[280px\]/g)).toHaveLength(1);
+  expect(parts).toMatch(/max-w-\[280px\] sm:hidden"\s+sizes="280px"/);
+  expect(parts).toContain('horsDe={eager ? "(width < 40rem)" : undefined}');
+});
