@@ -29,7 +29,7 @@ import {
   type Permission,
 } from "@/lib/auth/permissions";
 import { fileSensitivity, managerCanReadFile } from "@/lib/team/file-rules";
-import { mask, isActiveOn } from "@/lib/team/hr";
+import { endAfterAmendments, isActiveOn, mask } from "@/lib/team/hr";
 import {
   ABSENCE_KINDS,
   addDays,
@@ -499,10 +499,14 @@ export async function myProfile(ctx: AccessContext, dbx: DB = defaultDb) {
   const { socialSecurityEnc, ibanEnc, notes: _notes, ...rest } = me;
   const t = todayParis();
   const current = contracts.find((c) => isActiveOn(c, t)) ?? null;
+  const end = current ? endAfterAmendments(contracts, current) : null;
   return {
     employee: rest,
     establishmentName: est?.name ?? "",
     current,
+    /** Fin réelle du contrat, avenants à venir compris (C02-189). */
+    currentEnd: end?.endDate ?? null,
+    nextAmendment: end?.next ?? null,
     /** Fin d'essai, renouvellement signé compris (C02-155). */
     trialEndDate: current
       ? ((await renewedTrialEnds(ctx.organizationId, [current], dbx)).get(current.id) ?? current.trialEndDate)

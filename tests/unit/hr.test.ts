@@ -3,6 +3,7 @@ import {
   chainToday,
   contractChains,
   contractToShow,
+  endAfterAmendments,
   isActiveOn,
   mask,
   normalizeIban,
@@ -74,5 +75,22 @@ describe("référentiels RH", () => {
     const next = c("futur", null, "2027-01-01", null);
     expect(contractToShow(contractChains([next]), null, "2026-12-23").since).toBe("2027-01-01");
     expect(contractToShow([], null, "2026-12-23")).toEqual({ version: null, since: null });
+  });
+  it("avenant à venir : la veille de son effet n'est pas la fin du contrat (C02-189)", () => {
+    const c = (id: string, amendsId: string | null, endDate: string | null, endReason: string | null = null) => ({
+      id,
+      amendsId,
+      endDate,
+      endReason,
+    });
+    const v1 = c("v1", null, "2027-01-31", "avenant");
+    const v2 = c("v2", "v1", null);
+    expect(endAfterAmendments([v2, v1], v1)).toEqual({ endDate: null, endReason: null, next: v2 });
+    // CDD : la fin reste celle de la dernière version, même après deux avenants.
+    const w2 = c("v2", "v1", "2027-02-28", "avenant");
+    const w3 = c("v3", "v2", "2027-04-30", "fin_cdd");
+    expect(endAfterAmendments([w3, w2, v1], v1)).toEqual({ endDate: "2027-04-30", endReason: "fin_cdd", next: w2 });
+    const seul = c("seul", null, "2026-12-31", "demission");
+    expect(endAfterAmendments([seul], seul)).toEqual({ endDate: "2026-12-31", endReason: "demission", next: null });
   });
 });

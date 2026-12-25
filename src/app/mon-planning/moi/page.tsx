@@ -203,7 +203,8 @@ export default async function MyProfilePage() {
                       : categoryLabel(c.category)}
                   </Row>
                   <Row label="Depuis le">{day(c.startDate)}</Row>
-                  {c.endDate && <Row label="Jusqu'au">{day(c.endDate)}</Row>}
+                  {p.currentEnd && <Row label="Jusqu'au">{day(p.currentEnd)}</Row>}
+                  {p.nextAmendment && <Row label="Avenant à partir du">{day(p.nextAmendment.startDate)}</Row>}
                   {p.trialEndDate && <Row label="Fin d'essai">{day(p.trialEndDate)}</Row>}
                   <Row label="Durée">
                     {c.weeklyHours ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine` : null}
