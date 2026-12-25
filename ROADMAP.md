@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1473)** : Achats (audit 360°, tour 23) : les frais de livraison restent comptés dans le budget une fois la commande reçue.
+**25/12/2026 (v0.1422)** : Achats (audit 360°, tour 23) : les frais de livraison restent comptés dans le budget une fois la commande reçue.
 
 **25/12/2026 (v0.1472)** : Achats (audit 360°, tour 22) : une commande récurrente n'est plus préparée deux fois pour la même livraison.
 
