@@ -97,7 +97,7 @@ export default async function QcmPage({
         <div className="space-y-5">
           <Card>
             <SettingsForm
-              key={`${g.enabled}-${g.updatedAt?.getTime() ?? 0}`}
+              key={JSON.stringify([g.enabled, g.size, g.days, b.chosen])}
               establishmentId={est.id}
               enabled={g.enabled}
               initial={{ size: g.size, days: g.days, positions: b.chosen }}
