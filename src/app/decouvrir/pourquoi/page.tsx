@@ -42,7 +42,7 @@ export default async function WhyPage() {
         }
         lead="ALTAIR n'a pas été dessiné dans un bureau, mais en cuisine et en salle. C'est la raison d'être du projet."
       />
-      <section className="st-wrap py-24 sm:py-32">
+      <section className="st-wrap st-serre py-24 sm:py-32">
         <div className="mx-auto max-w-3xl">
           <p
             className="font-display text-[clamp(1.5rem,3.2vw,2.3rem)] font-bold leading-[1.25] tracking-[-0.03em]"
@@ -65,10 +65,10 @@ export default async function WhyPage() {
           </p>
         </div>
       </section>
-      <section className="border-y border-border bg-bg py-24 sm:py-32">
+      <section className="border-y border-border bg-bg st-serre py-24 sm:py-32">
         <div className="st-wrap">
           <SectionHead eyebrow="Pour qui" title="L'entraide, au cœur du projet." />
-          <ul className="mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-3">
+          <ul className="st-bloc mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-3">
             {BELIEFS.map(([t, d], i) => (
               <li key={t} className="st-card st-spot st-tilt p-7" data-reveal style={delay(i * 110)}>
                 <h3 className="font-display text-xl font-bold tracking-[-0.02em]">{t}</h3>
