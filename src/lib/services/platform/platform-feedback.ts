@@ -15,6 +15,7 @@ import { CURRENT_RELEASE } from "@/lib/releases";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, type NotificationInput } from "@/lib/services/core/notification-center";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -202,7 +203,7 @@ const answerSchema = z.object({
 /** Demande à traiter, prise pour écriture : ni regroupée, ni d'un client supprimé entre-temps. */
 async function lockRequest(tx: Tx, id: string) {
   const [it] = await tx
-    .select({ item: F, suspendedAt: O.suspendedAt })
+    .select({ item: sansFichiers(F), suspendedAt: O.suspendedAt })
     .from(F)
     .innerJoin(O, eq(O.id, F.organizationId))
     .where(and(eq(F.id, id), visible))

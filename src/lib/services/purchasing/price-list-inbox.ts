@@ -41,6 +41,7 @@ import {
   supplierFromSender,
   tokensFromRecipients,
 } from "@/lib/purchasing/price-list-inbox";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 export class PriceListInboxError extends DomainError {}
 
@@ -833,7 +834,7 @@ export const groupReceivedPriceLists = (adminUserId: string, groupId: string, db
     const M = schema.priceListMails,
       I = schema.priceListInboxes;
     const mails = await dbx
-      .select({ m: M })
+      .select({ m: sansFichiers(M) })
       .from(M)
       .innerJoin(I, eq(I.id, M.inboxId))
       .where(eq(I.groupId, groupId))
