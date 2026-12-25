@@ -220,3 +220,26 @@ describe("service en cours (jour et semaine)", () => {
     expect(apres.sem.worked).toBeNull();
   });
 });
+
+describe("téléphone mal réglé à l'heure", () => {
+  const signature = `data:image/png;base64,${PNG}`;
+  it("en avance ou en retard, le pointage garde la vraie heure du geste", async () => {
+    const vrai = Date.now() - 20 * 60_000;
+    for (const [id, kind, decalage] of [
+      ["avance", "break_start", 45 * 60_000],
+      ["retard", "break_end", -3 * 3600_000],
+    ] as const) {
+      const geste = vrai + (kind === "break_end" ? 10 * 60_000 : 0);
+      const iso = (t: number) => new Date(t + decalage).toISOString();
+      const item = { id, establishmentId: est, kind, at: iso(geste), position: null, signature };
+      const corps = { demande: "file", userId: A.ctx.userId, items: [item], maintenant: iso(Date.now()) };
+      expect((await envoyer("telephone", corps)).corps).toEqual({ done: [id], rejected: [] });
+      const [ev] = await db
+        .select()
+        .from(schema.clockEvents)
+        .where(and(eq(schema.clockEvents.employeeId, eva), eq(schema.clockEvents.kind, kind)));
+      expect(Math.abs(ev!.at.getTime() - geste)).toBeLessThan(10_000);
+      expect(ev!.status).toBe("a_valider");
+    }
+  });
+});

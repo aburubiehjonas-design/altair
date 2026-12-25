@@ -12,7 +12,8 @@ import {
   archiveOffer,
   archiveSupplierOffers,
 } from "@/lib/services/purchasing/supplier-offers";
-import { getOrder, listOrders, orderCounts, receiveOrder } from "@/lib/services/purchasing/orders";
+import { getOrder, listOrders, orderCounts } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { orderingCatalog, receptionsByDate, submitCart } from "@/lib/services/purchasing/order-catalog";
 import {
   saveSupplierLogo,

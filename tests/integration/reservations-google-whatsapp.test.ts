@@ -11,7 +11,12 @@ import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { beginGoogleConnect, finishGoogleConnect, type HttpFetcher } from "@/lib/services/account/google-account";
 import { setEstablishmentLocation } from "@/lib/services/marketing/google-business";
-import { closeDays, createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations";
+import {
+  closeDays,
+  createDefaultServices,
+  listServices,
+  saveService,
+} from "@/lib/services/reservations/reservations-services";
 import { publicBook, publicBookingPage, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton, placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations } from "@/lib/services/reservations/reservations-google";

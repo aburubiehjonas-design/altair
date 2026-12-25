@@ -121,28 +121,21 @@ export default async function GroupsPage({
                       <span className="font-semibold text-fg">{g.name}</span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
                     </span>
-                    <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                      <span className="inline-flex items-center gap-1">
+                    <span className="text-sm">
+                      <span className="flex items-center gap-1 text-xs text-muted">
                         <Store className="h-3.5 w-3.5" aria-hidden />
-                        {pluriel(g.establishments.length, "établissement")} ·{" "}
-                        {pluriel(clients.length, "compte client", "comptes clients")}
+                        {g.establishments.length
+                          ? `${pluriel(g.establishments.length, "établissement")} · ${pluriel(clients.length, "compte client", "comptes clients")}`
+                          : "Aucun établissement"}
                       </span>
-                      <span className="inline-flex items-center gap-1">
+                      <span className="line-clamp-2">{g.establishments.map((e) => e.name).join(", ")}</span>
+                    </span>
+                    <span className="text-sm">
+                      <span className="flex items-center gap-1 text-xs text-muted">
                         <UserRound className="h-3.5 w-3.5" aria-hidden />
-                        {pluriel(g.managers.length, "gérant")}
+                        {g.managers.length ? pluriel(g.managers.length, "gérant") : "Aucun gérant"}
                       </span>
-                    </span>
-                    <span className="text-sm">
-                      <span className="block text-xs text-muted">Établissements</span>
-                      <span className="line-clamp-2">
-                        {g.establishments.length ? g.establishments.map((e) => e.name).join(", ") : "Aucun"}
-                      </span>
-                    </span>
-                    <span className="text-sm">
-                      <span className="block text-xs text-muted">Gérants</span>
-                      <span className="line-clamp-2">
-                        {g.managers.length ? g.managers.map((m) => m.displayName).join(", ") : "Aucun"}
-                      </span>
+                      <span className="line-clamp-2">{g.managers.map((m) => m.displayName).join(", ")}</span>
                     </span>
                   </Link>
                 </Card>

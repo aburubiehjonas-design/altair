@@ -1,3 +1,4 @@
+import { ActiveTabInView } from "@/components/ui/active-tab-in-view";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -48,6 +49,7 @@ export default async function EmployeePage({
         className="mb-5 flex gap-1 overflow-x-auto sm:mb-8 rounded-full border border-border bg-surface p-1.5 [scrollbar-width:none]"
         aria-label="Sections de la fiche"
       >
+        <ActiveTabInView active={tab} />
         {TABS.map((t) => (
           <Link
             key={t.key}

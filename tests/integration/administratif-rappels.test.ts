@@ -22,7 +22,7 @@ import {
   wordsInDocuments,
 } from "@/lib/services/administratif/administratif-contenu";
 import { purchaseTotals } from "@/lib/services/administratif/administratif-achats";
-import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
+import { adminDossier, printableDossier } from "@/lib/services/administratif/administratif-dossier";
 import { controlByCode } from "@/lib/administratif/catalogue";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { createEmployee } from "@/lib/services/team/team";
@@ -34,7 +34,7 @@ import { globalSearch } from "@/lib/services/core/search";
 import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { PACKS, viewOf } from "@/lib/modules/packs";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { abimer, makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-12-23T10:00:00Z"),
   T = "2026-12-23";
@@ -224,6 +224,22 @@ describe("modifier un document", () => {
     const p = (await adminBoard(A.ctx, est, { only: ["sacem"] })).pieces.find((x) => x.code === "sacem")!;
     expect(p.detail).not.toContain("préavis");
   });
+  it("contrat reconduit sans nouveau papier : l'échéance repoussée retire le préavis passé (C05-085)", async () => {
+    const { id } = await deposit("autre", "reconduit");
+    const edit = (expiresOn: string, noticeOn: string) =>
+      editDocument(A.ctx, id, { title: "Contrat reconduit", expiresOn, noticeOn, reminderDays: 30 });
+    const notice = async () => (await getDocument(A.ctx, id, T)).noticeOn;
+    expect(await edit("", "2025-09-30")).toEqual({ noticeEnded: false });
+    // Première échéance saisie, puis échéance avancée : le préavis reste.
+    expect(await edit("2025-12-31", "2025-09-30")).toEqual({ noticeEnded: false });
+    expect(await edit("2025-12-15", "2025-09-30")).toEqual({ noticeEnded: false });
+    expect(await notice()).toBe("2025-09-30");
+    // Préavis corrigé en même temps : c'est lui qui compte.
+    expect(await edit("2098-12-31", "2025-10-01")).toEqual({ noticeEnded: false });
+    expect(await notice()).toBe("2025-10-01");
+    expect(await edit("2099-12-31", "2025-10-01")).toEqual({ noticeEnded: true });
+    expect(await notice()).toBeNull();
+  });
   it("droits, voisin et délai hors bornes", async () => {
     const { id } = await deposit("autre", "x".repeat(140));
     expect((await getDocument(A.ctx, id, T)).title).toHaveLength(120);
@@ -404,6 +420,24 @@ describe("bulletins repris de RH", () => {
         ),
       );
     expect(log).toHaveLength(2);
+
+    // Un bulletin que la clé n'ouvre plus : l'archive et l'impression vont au bout et le disent (C13-153).
+    await abimer(and(eq(schema.employeeFiles.employeeId, id), eq(schema.employeeFiles.period, "2026-09"))!);
+    const encore = async () =>
+      (
+        await adminDossier(A.ctx, {
+          establishmentId: site,
+          control: controlByCode("libre")!,
+          pieces: ["paie"],
+          period,
+          author: "Direction Fictive",
+          now: NOW,
+        })
+      ).entries;
+    const relu = Object.keys(unzipSync(await collectStream(zipStream(await encore()))));
+    expect(relu.filter((n) => n.includes("2026-09") && n.endsWith(".pdf-illisible.txt"))).toHaveLength(1);
+    expect(relu.filter((n) => n.includes("2026-10") && n.endsWith(".pdf"))).toHaveLength(1);
+    expect((await printableDossier(await encore(), "Test")).length).toBeGreaterThan(500);
   });
 });
 

@@ -5,10 +5,11 @@
  * Les accidents touchent à la santé : textes chiffrés, page et PDF réservés à la gestion de la conformité, jamais joints au
  * dossier de la commission de sécurité.
  */
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { ACCIDENT_ERASED, accidentsKeptFrom } from "@/lib/admin/accidents";
 import { relatedTo } from "@/lib/admin/corrections";
 import { latestByTopic, proposedNextDue, topicOf } from "@/lib/admin/registers";
 import {
@@ -23,6 +24,7 @@ import {
   type DeviceKind,
 } from "@/lib/admin/safety";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
+import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -33,7 +35,7 @@ import { todayParis } from "@/lib/web/scope";
 import { listRegister } from "@/lib/services/compliance/registers";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { viewOf } from "@/lib/modules/packs";
-import { stopToDeclare, stopsAfterAccidents } from "./administratif-declaration";
+import { stopsAfterAccidents, stopsToDeclare } from "./administratif-declaration";
 import { trainingsDigest } from "./administratif-formations";
 
 export class SafetyError extends DomainError {}
@@ -127,7 +129,9 @@ export async function safetyRegister(
       (a, b) => a.kind.localeCompare(b.kind) || a.location.localeCompare(b.location, "fr", { numeric: true }),
     ),
     accidents: accidents && (await withStops(ctx, accidents, dbx)),
-    toDeclare: accidents && (await hasRh(ctx, dbx)) ? await declareReminder(ctx, establishmentId, today, dbx) : null,
+    // Années dont la conservation est finie : proposées à l'effacement, jamais effacées toutes seules.
+    accidentsToErase: accidents ? await accidentsToErase(ctx, establishmentId, today, dbx) : 0,
+    toDeclare: accidents && (await hasRh(ctx, dbx)) ? await declareReminders(ctx, establishmentId, today, dbx) : [],
     duerpBefore: await duerpBeforeAccident(ctx, establishmentId, accidents, today, dbx),
   };
 }
@@ -143,9 +147,9 @@ async function hasRh(ctx: AccessContext, dbx: DB): Promise<boolean> {
  * Rappel du délai de 48 heures : jamais la personne (C06-151). La date se lit avec le droit sur les motifs d'absence : à côté du
  * planning, elle dirait pourquoi la personne notée « Absent » ce jour-là ne travaille pas (C13-143).
  */
-async function declareReminder(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
-  const on = await stopToDeclare(ctx.organizationId, establishmentId, new Date(), today, dbx);
-  return on && { on: seesAbsenceReason(ctx) ? on : null };
+async function declareReminders(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+  const stops = await stopsToDeclare(ctx.organizationId, establishmentId, new Date(), today, dbx);
+  return stops.map((s) => ({ ...s, on: seesAbsenceReason(ctx) ? s.on : null }));
 }
 
 /** Chaque accident avec l'arrêt de travail noté ensuite pour la même personne : il n'est alors plus bénin (C06-152). */
@@ -484,12 +488,99 @@ const accidentSchema = z.object({
 export async function listAccidents(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb, limit = 500) {
   assertPermission(ctx, "compliance.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  return dbx
+  const rows = await dbx
     .select()
     .from(A)
     .where(and(eq(A.organizationId, ctx.organizationId), eq(A.establishmentId, establishmentId)))
     .orderBy(desc(A.recordNo))
     .limit(limit);
+  return rows.filter((a) => !isErased(a));
+}
+
+/** Le texte est chiffré en base : une ligne effacée se reconnaît une fois lue. */
+const isErased = (a: { personName: string }) => a.personName === ACCIDENT_ERASED;
+const GONE = "Cet accident a été effacé après 5 ans de conservation.";
+
+/** Accidents dont les cinq années de conservation sont passées et qui ne sont pas encore effacés. */
+async function expiredAccidents(organizationId: string, establishmentId: string, today: string, dbx: DB | Tx) {
+  const rows = await dbx
+    .select({ id: A.id, recordNo: A.recordNo, personName: A.personName })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.establishmentId, establishmentId),
+        lt(A.occurredOn, accidentsKeptFrom(today)),
+      ),
+    )
+    .orderBy(asc(A.recordNo));
+  return rows.filter((a) => !isErased(a));
+}
+export async function accidentsToErase(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+  assertPermission(ctx, "compliance.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return (await expiredAccidents(ctx.organizationId, establishmentId, today, dbx)).length;
+}
+
+/**
+ * Efface les accidents dont la conservation est finie (C06-161) : personne, lieu, récit, blessure, soins et témoin. Le numéro et
+ * la date restent, pour que la suite des numéros ne se répète jamais. À la demande d'une personne, jamais tout seul.
+ */
+export async function eraseOldAccidents(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string = todayParis(),
+  dbx: DB = defaultDb,
+): Promise<number> {
+  assertPermission(ctx, "compliance.manage");
+  if (!uuid.safeParse(establishmentId).success) throw new NotFoundError("Établissement introuvable.");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    await lockAccidents(establishmentId, tx);
+    const rows = await expiredAccidents(ctx.organizationId, establishmentId, today, tx);
+    if (!rows.length) throw new SafetyError("Aucun accident à effacer : tous se gardent encore.");
+    await tx
+      .update(A)
+      .set({
+        employeeId: null,
+        personName: ACCIDENT_ERASED,
+        occurredTime: "00:00",
+        place: ACCIDENT_ERASED,
+        circumstances: ACCIDENT_ERASED,
+        injury: ACCIDENT_ERASED,
+        care: null,
+        caregiver: null,
+        witness: null,
+      })
+      .where(
+        inArray(
+          A.id,
+          rows.map((r) => r.id),
+        ),
+      );
+    // Le motif d'une annulation peut citer la blessure ; il est obligatoire sur une ligne annulée.
+    await tx
+      .update(A)
+      .set({ cancelReason: ACCIDENT_ERASED })
+      .where(
+        and(
+          inArray(
+            A.id,
+            rows.map((r) => r.id),
+          ),
+          isNotNull(A.cancelledAt),
+        ),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "accident.erase",
+      entityType: "establishment",
+      entityId: establishmentId,
+      after: { recordNos: rows.map((r) => r.recordNo), before: accidentsKeptFrom(today) },
+    });
+    return rows.length;
+  });
 }
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -608,6 +699,7 @@ export async function correctAccident(
     .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
   if (!old) throw new NotFoundError("Accident introuvable.");
   await requireEstablishment(ctx, old.establishmentId, dbx);
+  if (isErased(old)) throw new SafetyError(GONE);
   if (old.cancelledAt) throw new SafetyError("Cette ligne est annulée : elle ne se corrige plus.");
   const d = await readAccident(
     ctx,
@@ -638,10 +730,11 @@ export async function cancelAccident(ctx: AccessContext, id: string, reason: str
   if (why.length < 3) throw new SafetyError("Indiquez le motif de l'annulation.");
   if (!uuid.safeParse(id).success) throw new NotFoundError("Accident introuvable.");
   const [row] = await dbx
-    .select({ establishmentId: A.establishmentId, recordNo: A.recordNo })
+    .select({ establishmentId: A.establishmentId, recordNo: A.recordNo, personName: A.personName })
     .from(A)
     .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
   if (!row) throw new NotFoundError("Accident introuvable.");
+  if (isErased(row)) throw new SafetyError(GONE);
   await requireEstablishment(ctx, row.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     const [done] = await tx
@@ -701,10 +794,11 @@ export async function restoreAccident(ctx: AccessContext, id: string, dbx: DB = 
   assertPermission(ctx, "compliance.manage");
   if (!uuid.safeParse(id).success) throw new NotFoundError("Accident introuvable.");
   const [row] = await dbx
-    .select({ establishmentId: A.establishmentId, recordNo: A.recordNo })
+    .select({ establishmentId: A.establishmentId, recordNo: A.recordNo, personName: A.personName })
     .from(A)
     .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
   if (!row) throw new NotFoundError("Accident introuvable.");
+  if (isErased(row)) throw new SafetyError(GONE);
   await requireEstablishment(ctx, row.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     await lockAccidents(row.establishmentId, tx);
@@ -847,6 +941,10 @@ export async function accidentsPdf(
     { kind: "para", size: 8, text: ACCIDENT_NOTE },
   ];
   if (!rows.length) blocks.push({ kind: "para", text: "Aucun accident enregistré." });
+  // La suite des numéros n'a pas de trou : ceux qui manquent ont été effacés après leur conservation.
+  const gone = rows.length ? rows.at(-1)!.recordNo - rows.length : 0;
+  if (gone > 0)
+    blocks.push({ kind: "para", size: 8, text: `Effacés après 5 ans de conservation : ${pluriel(gone, "accident")}.` });
   for (const a of rows) {
     const items = [
       `Personne blessée : ${a.personName}`,

@@ -1,7 +1,8 @@
 import { DomainError } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { personnelRegister, seesCivilStatus } from "@/lib/services/team/team";
+import { personnelRegister } from "@/lib/services/team/team-lecture";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { registerCsv } from "@/lib/team/register-csv";

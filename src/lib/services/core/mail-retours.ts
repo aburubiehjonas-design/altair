@@ -65,10 +65,10 @@ export const runBounces = (now = new Date(), fetcher?: typeof fetchBounceSources
  */
 export async function tellUndelivered(tx: Tx, mail: FailedMail, reason: string) {
   if (mail.kind === "invitation") await tellInviter(tx, mail, reason);
-  // Les relances repartent à la même adresse : une seule alerte par envoi du document.
   if (mail.kind === "planning") await tellPlanner(tx, mail, reason);
   if (mail.kind.startsWith("reservation_")) await tellHost(tx, mail, reason);
   if (mail.kind === "demande_avoir") await tellBuyer(tx, mail, reason);
+  // Les relances repartent à la même adresse : une seule alerte par envoi du document.
   if (mail.kind === "signature_demande" && mail.request) await tellSender(tx, mail.org, mail.request, reason);
 }
 

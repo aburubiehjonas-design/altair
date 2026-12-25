@@ -7,6 +7,7 @@
  * seulement une carte en tête de l'accueil qui s'efface d'elle-même. Fonctions pures, sans base de données.
  */
 import type { PackCode } from "@/lib/modules/packs";
+import { mentionsHref } from "@/lib/team/contract-mentions";
 
 export type SetupModule = "haccp" | "rh" | "achats";
 
@@ -120,7 +121,7 @@ export function setupSteps(packs: readonly PackCode[], f: SetupFacts, establishm
           hint: r.employerMissing.length
             ? `Pour des contrats complets, il manque : ${r.employerMissing.join(", ")}.`
             : "SIRET, URSSAF et représentant pour les contrats.",
-          href: `/administration/etablissements/${establishmentId}?onglet=employeur`,
+          href: mentionsHref(establishmentId, r.employerMissing),
           done: r.employerMissing.length === 0,
           minutes: 3,
         });

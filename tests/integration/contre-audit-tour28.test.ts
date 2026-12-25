@@ -17,7 +17,8 @@ import { createProduct, saveStockSettings } from "@/lib/services/purchasing/prod
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
-import { cancelOrder, createOrder, reorderOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { cancelOrder, createOrder, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import { reorderOrder } from "@/lib/services/purchasing/orders-lecture";
 import { submitCart } from "@/lib/services/purchasing/order-catalog";
 import { addGroupEstablishment, createOrderGroup } from "@/lib/services/purchasing/order-groups";
 import { prepareFromTemplate, saveOrderTemplate } from "@/lib/services/purchasing/order-templates";

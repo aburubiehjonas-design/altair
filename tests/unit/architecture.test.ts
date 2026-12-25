@@ -36,7 +36,6 @@ const NO_PERMISSION: Record<string, string> = {
     "passe du planificateur, sans personne connectée : un message aux responsables des connexions, un repère sur la connexion",
   "file-encryption.ts":
     "rechiffrement de nuit des pièces d'avant (planificateur, sans personne connectée), contenu inchangé",
-  "account.ts": "compte de l'utilisateur connecté lui-même : chaque action sensible redemande son mot de passe",
   "audit.ts": "écrit le journal d'audit pour le service qui l'appelle, déjà gardé",
   "auth.ts": "connexion et sessions : la personne n'est pas encore identifiée",
   "google-moderation.ts":

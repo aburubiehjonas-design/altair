@@ -18,6 +18,30 @@ import { loadScope } from "../../scope-data";
 import { toggleKeywordAction } from "./actions";
 import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
+/** Propositions montrées d'emblée ; les suivantes s'ouvrent d'un toucher. */
+const IDEAS_SHOWN = 5;
+type Keyword = Awaited<ReturnType<typeof getKeywordPlan>>["plan"]["keywords"][number];
+
+const ideaRank = (kw: Keyword) => (kw.caution ? 2 : kw.months.slice(-6).some((m) => searchesText(m)) ? 0 : 1);
+
+const liste = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} et ${l.at(-1)}`);
+
+/** Où en est un mot-clé, en une phrase. `read` : Google a déjà donné des recherches pour cette fiche. */
+function whereText(kw: Keyword, read: boolean) {
+  const places = [
+    { on: kw.inDescription, name: "la description" },
+    { on: kw.inPosts, name: "les actualités Google récentes" },
+    ...(read
+      ? [{ on: kw.months.slice(-6).some((m) => !!searchesText(m)), name: "les recherches relevées par Google" }]
+      : []),
+  ];
+  const names = (on: boolean) => places.filter((p) => p.on === on).map((p) => p.name);
+  const [yes, no] = [names(true), names(false)];
+  return [yes.length && `Présent dans ${liste(yes)}.`, no.length && `Pas encore dans ${liste(no)}.`]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export const metadata: Metadata = { title: "Mots-clés" };
 const btn =
   "inline-flex h-11 items-center justify-center rounded-btn px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
@@ -49,12 +73,76 @@ export default async function MotsClesPage({
   const months = k.plan.months.slice(-6);
   const full = k.chosen.length >= k.chosenMax;
   // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
+  const chosen = k.plan.keywords.filter((kw) => kw.chosen);
+  // D'abord les vraies recherches Google, puis les idées, enfin celles à vérifier : les plus utiles se voient sans déplier.
+  const ideas = k.plan.keywords.filter((kw) => !kw.chosen).sort((a, b) => ideaRank(a) - ideaRank(b));
+  const row = (kw: Keyword) => (
+    <li key={kw.keyword} className="py-3" data-keyword={kw.keyword}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <p className="font-semibold">{kw.keyword}</p>
+          <p className="mt-0.5 flex flex-wrap gap-1.5 text-xs text-muted">
+            <Badge tone={TONES[kw.status]}>{STATUS_LABELS[kw.status]}</Badge>
+            {kw.sources.map((src) => (
+              <span key={src}>{SOURCE_LABELS[src]}</span>
+            ))}
+          </p>
+        </div>
+        {manage && !kw.chosen && full ? (
+          <span className="text-xs text-muted">Retirez un mot-clé pour en ajouter un</span>
+        ) : (
+          manage && (
+            <ActionForm
+              action={toggleKeywordAction}
+              hidden={{ establishmentId: est.id, keyword: kw.keyword, on: kw.chosen ? "0" : "1" }}
+              submit={
+                kw.chosen ? (
+                  "Retirer"
+                ) : (
+                  <span>
+                    Ajouter<span className="max-sm:sr-only"> à mes mots-clés</span>
+                  </span>
+                )
+              }
+              buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 ${kw.chosen ? "text-muted" : ""}`}
+            />
+          )
+        )}
+      </div>
+      {kw.caution && (
+        <p className="mt-2 text-xs text-warning" data-caution={kw.caution}>
+          {kw.caution === "nom"
+            ? "Peut-être le nom d'un autre restaurant ou d'une rue. À ajouter seulement si ces mots parlent bien de vous : ALTAIR les reprendrait dans vos actualités Google."
+            : "Google comprend tout seul « près de moi » : inutile de l'écrire."}
+        </p>
+      )}
+      {kw.months.slice(-6).some((m) => searchesText(m)) && (
+        <dl className="mt-2 grid grid-cols-3 gap-1 text-xs sm:grid-cols-6" aria-label="Recherches par mois">
+          {kw.months.slice(-6).map((m) => {
+            const t = searchesText(m);
+            return (
+              <div key={m.month} className="rounded-btn bg-surface-2 px-2 py-1">
+                <dt className="text-muted">{monthLabel(m.month)}</dt>
+                <dd className={`tabular-nums ${t ? "font-semibold" : "text-muted"}`}>
+                  {t ?? <span title="Pas dans les recherches que Google a relevées ce mois-là">—</span>}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      )}
+      <p className="mt-2 text-xs text-muted">
+        {whereText(kw, months.length > 0)}
+        {kw.matchedSearch && kw.matchedSearch !== kw.keyword && <> Suivi sur « {kw.matchedSearch} ».</>}
+      </p>
+    </li>
+  );
   return (
     <Fragment key={est.id}>
       <PageHeader
-        eyebrow="Marketing · Google"
+        eyebrow={`Marketing · Google · ${est.name}`}
         title="Mots-clés"
-        meta={`${est.name} · les recherches à viser autour de chez vous, tirées de vos vraies données (quartier, cuisine, plats et thèmes cités dans vos avis, recherches Google qui ont montré votre fiche). Le suivi montre combien de fois Google a affiché votre fiche pour chaque recherche, mois par mois : ce n'est pas une position.`}
+        description="Les recherches à viser autour de chez vous, tirées de vos vraies données (quartier, cuisine, plats et thèmes cités dans vos avis, recherches Google qui ont montré votre fiche). Le suivi montre combien de fois Google a affiché votre fiche pour chaque recherche, mois par mois : ce n'est pas une position."
       />
       <ChoixRestaurant page="/referencement/mots-cles" establishments={scope.establishments} selected={est.id} />
 
@@ -136,68 +224,31 @@ export default async function MotsClesPage({
             : le plan se remplit tout seul.
           </p>
         ) : (
-          <ul className="divide-y divide-border">
-            {k.plan.keywords.map((kw) => (
-              <li key={kw.keyword} className="py-3" data-keyword={kw.keyword}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-semibold">{kw.keyword}</p>
-                    <p className="mt-0.5 flex flex-wrap gap-1.5 text-xs text-muted">
-                      {kw.chosen && <Badge tone="accent">Choisi par vous</Badge>}
-                      <Badge tone={TONES[kw.status]}>{STATUS_LABELS[kw.status]}</Badge>
-                      {kw.sources.map((src) => (
-                        <span key={src}>{SOURCE_LABELS[src]}</span>
-                      ))}
-                    </p>
-                  </div>
-                  {manage && !kw.chosen && full ? (
-                    <span className="text-xs text-muted">Retirez un mot-clé pour en ajouter un</span>
-                  ) : (
-                    manage && (
-                      <ActionForm
-                        action={toggleKeywordAction}
-                        hidden={{ establishmentId: est.id, keyword: kw.keyword, on: kw.chosen ? "0" : "1" }}
-                        submit={kw.chosen ? "Retirer" : "Ajouter à mes mots-clés"}
-                        buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 ${kw.chosen ? "text-muted" : ""}`}
-                      />
-                    )
-                  )}
-                </div>
-                {kw.caution && (
-                  <p className="mt-2 text-xs text-warning" data-caution={kw.caution}>
-                    {kw.caution === "nom"
-                      ? "Peut-être le nom d'un autre restaurant ou d'une rue. À ajouter seulement si ces mots parlent bien de vous : ALTAIR les reprendrait dans vos actualités Google."
-                      : "Google comprend tout seul « près de moi » : inutile de l'écrire."}
-                  </p>
+          <>
+            {chosen.length > 0 && (
+              <>
+                <h3 className="text-sm font-semibold">Vos mots-clés</h3>
+                <ul className="mb-4 divide-y divide-border">{chosen.map(row)}</ul>
+              </>
+            )}
+            {ideas.length > 0 && (
+              <>
+                <h3 className="text-sm font-semibold">Propositions</h3>
+                <ul className="divide-y divide-border">{ideas.slice(0, IDEAS_SHOWN).map(row)}</ul>
+                {ideas.length > IDEAS_SHOWN && (
+                  <details className="group border-t border-border" data-more-ideas>
+                    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
+                      <span className="group-open:hidden">
+                        Voir {pluriel(ideas.length - IDEAS_SHOWN, "autre proposition", "autres propositions")}
+                      </span>
+                      <span className="hidden group-open:inline">Réduire</span>
+                    </summary>
+                    <ul className="divide-y divide-border">{ideas.slice(IDEAS_SHOWN).map(row)}</ul>
+                  </details>
                 )}
-                {months.length > 0 && !kw.months.slice(-6).some((m) => searchesText(m)) && (
-                  <p className="mt-2 text-xs text-muted">
-                    Pas encore dans les recherches relevées par Google ces derniers mois.
-                  </p>
-                )}
-                {kw.months.slice(-6).some((m) => searchesText(m)) && (
-                  <dl className="mt-2 grid grid-cols-3 gap-1 text-xs sm:grid-cols-6" aria-label="Recherches par mois">
-                    {kw.months.slice(-6).map((m) => {
-                      const t = searchesText(m);
-                      return (
-                        <div key={m.month} className="rounded-btn bg-surface-2 px-2 py-1">
-                          <dt className="text-muted">{monthLabel(m.month)}</dt>
-                          <dd className={`tabular-nums ${t ? "font-semibold" : "text-muted"}`}>
-                            {t ?? <span title="Pas dans les recherches que Google a relevées ce mois-là">—</span>}
-                          </dd>
-                        </div>
-                      );
-                    })}
-                  </dl>
-                )}
-                <p className="mt-2 text-xs text-muted">
-                  {kw.inDescription ? "Dans la description" : "Pas encore dans la description"} ·{" "}
-                  {kw.inPosts ? "dans une actualité Google récente" : "dans aucune actualité Google récente"}
-                  {kw.matchedSearch && kw.matchedSearch !== kw.keyword && <> · suivi sur « {kw.matchedSearch} »</>}
-                </p>
-              </li>
-            ))}
-          </ul>
+              </>
+            )}
+          </>
         )}
       </Card>
 

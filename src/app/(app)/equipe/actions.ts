@@ -6,19 +6,16 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { TeamError } from "@/lib/services/team/team-commun";
 import {
-  TeamError,
   addContract,
   correctContract,
   deleteContract,
-  createEmployee,
-  deleteEmployee,
   endContract,
   recordDpae,
-  setEmployeeArchived,
-  setEmployeePlanningHidden,
-  updateEmployee,
-} from "@/lib/services/team/team";
+} from "@/lib/services/team/team-contrats";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { deleteEmployee, setEmployeeArchived, setEmployeePlanningHidden } from "@/lib/services/team/team-depart";
 import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/team/employee-exit";

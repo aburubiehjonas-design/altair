@@ -47,6 +47,8 @@ const when = (x: Date | null) =>
 const smallBase =
   "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-10 lg:text-meta";
 const small = `${smallBase} hover:border-border-strong`;
+/** Source de la vérification : le nom du site suffit, l'adresse complète est dans « Détails techniques ». */
+const sourceText = (s: string) => s.replace(/https?:\/\/([^\s/;,)]+)[^\s;)]*/g, "$1");
 const INTERVALS = [1, 3, 6, 12, 24, 48, 168];
 const num = (v: unknown) => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null);
 
@@ -71,12 +73,12 @@ export default async function ConnectorPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Connect"
+        eyebrow="Réglages"
         title={def.name}
-        meta={`${def.category} · ${VERIFICATION_LABEL[def.verification]}. Aucune connexion n'est simulée : l'état ci-dessous vient des derniers appels réels.`}
+        meta="L'état ci-dessous vient des derniers appels réels chez l'éditeur."
         actions={
-          <Link href="/connect" className={buttonClass("secondary", "sm")}>
-            ← Tous les connecteurs
+          <Link href="/administration/connexions" className={buttonClass("secondary", "sm")}>
+            ← Connexions
           </Link>
         }
       />
@@ -92,12 +94,9 @@ export default async function ConnectorPage({
 
       <div className="mb-4 flex flex-wrap gap-2" data-connector-detail={def.provider}>
         <Badge tone={AVAIL_TONE[d.availability]}>{AVAILABILITY_LABEL[d.availability]}</Badge>
-        <span className="min-w-0 text-xs text-muted [overflow-wrap:anywhere]">
-          Fiche vérifiée le {def.checkedOn.split("-").reverse().join("/")} · source : {def.source}
-        </span>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <CardTitle>Connexion{d.perEstablishment ? "s par établissement" : ""}</CardTitle>
           {!d.actionable ? (
@@ -273,6 +272,11 @@ export default async function ConnectorPage({
                 <dd>{def.officialApi}</dd>
                 <dt className="text-muted">Accès</dt>
                 <dd>{def.auth}</dd>
+                <dt className="text-muted">Vérification</dt>
+                <dd>
+                  {VERIFICATION_LABEL[def.verification]} le {def.checkedOn.split("-").reverse().join("/")} ·{" "}
+                  {sourceText(def.source)}
+                </dd>
               </dl>
               {def.docsUrl && (
                 <a
@@ -302,7 +306,7 @@ export default async function ConnectorPage({
             )}
             {d.missing.length > 0 && (
               <>
-                <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Données manquantes</h3>
+                <h3 className="mt-4 text-meta font-semibold text-fg">Données manquantes</h3>
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-xs" data-missing>
                   {d.missing.map((m) => (
                     <li key={m}>{m}</li>
@@ -314,27 +318,26 @@ export default async function ConnectorPage({
 
           {d.mapping.length > 0 && (
             <Card>
-              <CardTitle hint="Lecture seule : rien n'est écrit chez l'éditeur.">Correspondance des données</CardTitle>
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Champ de l&apos;éditeur</th>
-                      <th>Dans ALTAIR</th>
-                      <th>Règle</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.mapping.map((m) => (
-                      <tr key={m.from}>
-                        <td className="font-mono text-xs">{m.from}</td>
-                        <td>{m.to}</td>
-                        <td className="text-xs text-muted">{m.note ?? "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <CardTitle
+                hint={
+                  def.provider === "google_account"
+                    ? "ALTAIR n'écrit sur Google que ce que vous avez validé, ou réglé pour partir tout seul."
+                    : "Lecture seule : rien n'est écrit chez l'éditeur."
+                }
+              >
+                Correspondance des données
+              </CardTitle>
+              <ul className="divide-y divide-border" data-mapping>
+                {d.mapping.map((m) => (
+                  <li key={m.from} className="py-3 text-sm [overflow-wrap:anywhere] first:pt-0 last:pb-0">
+                    <p>
+                      <span className="text-muted">{m.from}</span> <span aria-hidden>→</span>
+                      <span className="sr-only"> devient </span> <strong className="font-semibold">{m.to}</strong>
+                    </p>
+                    {m.note && <p className="mt-1 text-xs text-muted">{m.note}</p>}
+                  </li>
+                ))}
+              </ul>
             </Card>
           )}
         </div>

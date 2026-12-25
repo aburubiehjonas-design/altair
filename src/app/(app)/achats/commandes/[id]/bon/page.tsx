@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
-import { getOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { PrintButton } from "../../order-forms";
 import { formatPhone } from "@/lib/contact";

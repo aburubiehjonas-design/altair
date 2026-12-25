@@ -8,7 +8,8 @@ import { createCustomer } from "@/lib/services/reservations/customers";
 import { createEmployee } from "@/lib/services/team/team";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createLead } from "@/lib/services/marketing/commercial";
-import { createDefaultServices, createReservation } from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation } from "@/lib/services/reservations/reservations";
 import { globalSearch, searchFamily, type SearchFamily, likePattern } from "@/lib/services/core/search";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

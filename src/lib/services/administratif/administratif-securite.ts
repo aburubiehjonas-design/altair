@@ -23,7 +23,7 @@ import {
 } from "@/lib/services/core/notification-center";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, registerOverdue } from "./administratif-registre";
-import { stopToDeclare } from "./administratif-declaration";
+import { declareTitle, stopsToDeclare } from "./administratif-declaration";
 import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
 import { todayParis } from "@/lib/web/scope";
@@ -79,22 +79,25 @@ async function remindersOf(
   o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number; now?: Date },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, register, duerp, unchecked, due, stop, trainings] = await Promise.all([
+  const [docs, register, duerp, unchecked, due, stops, trainings] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
     o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
     o.register ? devicesNeverChecked(organizationId, establishmentId, today, dbx) : [],
     o.register ? handoversDue(organizationId, establishmentId, today, dbx, o.planDays) : null,
-    o.rh && o.register ? stopToDeclare(organizationId, establishmentId, o.now ?? new Date(), today, dbx) : null,
+    o.rh && o.register ? stopsToDeclare(organizationId, establishmentId, o.now ?? new Date(), today, dbx) : [],
     o.register ? trainingsDue(organizationId, establishmentId, today, dbx, o.planDays) : [],
   ]);
   const out = oldControls(docs.filter(o.readable), establishmentId, today);
   // Seul point qui se compte en heures : toujours en premier. Ni nom ni date, comme pour le document unique (C06-151).
+  const stop = stops.find((s) => !s.declared);
   if (stop)
     out.unshift({
       key: "declarer",
       label: "Accident avec arrêt : à déclarer sous 48 h",
-      detail: "à la CPAM, si ce n'est pas déjà fait",
+      detail: stop.late
+        ? `délai terminé le ${fr(stop.by.date)} : déclarez-le sans attendre, puis notez-le comme déclaré`
+        : `à la CPAM, au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`,
       late: true,
       date: null,
       href: `/administratif/securite?e=${establishmentId}#accidents`,
@@ -330,15 +333,16 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         ).length;
       const rh = viewOf(e).packs.includes("rh");
       // Un accident se déclare sous 48 heures : il n'attend pas le rappel de la semaine (C06-151).
-      const urgent = `${e.name} : accident à déclarer sous 48 h`.slice(0, 200);
-      if (rh && (await stopToDeclare(e.org, e.id, now, today, dbx)) && !(await toldThisWeek(urgent))) {
+      const urgent = declareTitle(e.name);
+      const stop = rh && (await stopsToDeclare(e.org, e.id, now, today, dbx)).find((s) => !s.declared);
+      if (stop && !(await toldThisWeek(urgent))) {
         const who = await membersWith(dbx, e.org, "compliance.manage", e.id);
         if (who.length) {
           await dispatchNotification(dbx, e.org, who, {
             category: "securite_restaurant",
             kind: "securite_a_jour",
             title: urgent,
-            body: "Un arrêt pour accident vient d'être noté. Déclarez-le à la CPAM, si ce n'est pas déjà fait.",
+            body: `Un arrêt pour accident vient d'être noté. ${stop.late ? "Déclarez-le à la CPAM sans attendre" : `Déclarez-le à la CPAM au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`}, si ce n'est pas déjà fait.`,
             href: `/administratif/securite?e=${e.id}#accidents`,
           });
           sent++;

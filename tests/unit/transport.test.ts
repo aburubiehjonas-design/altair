@@ -206,6 +206,23 @@ describe("transport : montant du mois", () => {
 });
 
 describe("transport : état du dossier", () => {
+  it("C02-164 : premier justificatif refusé, un nouveau est attendu au lieu de « non concerné »", () => {
+    const month = { coverStart: "2026-12-01", coverEnd: "2026-12-31" };
+    const refused = pass({ id: "r", kind: "navigo_mois", amount: "90.80", review: "refuse", ...month });
+    const at = (passes: TransportPass[], extra: { month?: string; optedOutFrom?: string } = {}) =>
+      employeeMonthState({ passes, month: "2026-12", today: "2026-12-20", active: true, ...extra });
+    expect(at([refused])).toMatchObject({
+      status: "manquant",
+      needsUpload: true,
+      issues: ["Justificatif refusé : un nouveau est attendu"],
+    });
+    // Un autre envoi, validé ou à vérifier, prend le dessus ; « je n'ai plus d'abonnement » aussi.
+    expect(at([refused, { ...refused, id: "v", review: "valide" }]).status).toBe("valide");
+    expect(at([refused, { ...refused, id: "p", review: "a_verifier" }]).status).toBe("a_verifier");
+    expect(at([refused], { optedOutFrom: "2026-12-01" }).status).toBe("non_concerne");
+    // Le refus ne parle que de son mois.
+    expect(at([refused], { month: "2026-11" }).status).toBe("non_concerne");
+  });
   const annual = pass({
     id: "y",
     kind: "navigo_annuel",

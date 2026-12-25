@@ -53,7 +53,7 @@ import { runRhDeadlineReminders } from "@/lib/services/team/rh-deadlines";
 import { runRequestReminders } from "@/lib/services/team/request-reminders";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { runTransportReminders } from "@/lib/services/team/transport";
-import { syncTeamsFromContracts } from "@/lib/services/team/team";
+import { syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { runGooglePosts } from "@/lib/services/marketing/google-posts";
 import { syncAdSpend } from "@/lib/services/marketing/ads";

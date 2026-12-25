@@ -4,7 +4,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { anonymizeCustomer } from "@/lib/services/reservations/customers";
 import { tellUndelivered } from "@/lib/services/core/mail-retours";
 import { runRetention, runRetentionRule } from "@/lib/services/compliance/retention";
-import { createDefaultServices } from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { publicBook, publicGroupRequest, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { publicCancelReservation } from "@/lib/services/reservations/reservation-self-service";
 import { addDays } from "@/lib/reservations/rules";
