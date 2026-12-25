@@ -970,6 +970,6 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     href: "/equipe",
     open: "Équipe",
     needs: ["team.view", "team.manage", "team.sensitive"],
-    words: ["avertissement", "sanction", "sanctionner un salarié", "lettre d'avertissement", "retards répétés"],
+    words: ["avertissement", "sanction", "sanctionner un salarié", "lettre d'avertissement", "toujours absent"],
   },
 ];

@@ -598,6 +598,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "AltairPDF",
     needs: ["marketing.view"],
     words: [
+      "corriger un texte dans un pdf",
+      "corriger un mot",
       "fusionner deux pdf",
       "réparer un pdf",
       "pdf avec mot de passe",
@@ -898,6 +900,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "IA.LTAIR",
     needs: [],
     words: [
+      "deux périodes",
       "se vend le mieux",
       "me coûte le plus cher",
       "perds du chiffre",
@@ -1533,7 +1536,15 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     href: "/reseaux-sociaux/statistiques",
     open: "Statistiques",
     needs: ["marketing.view"],
-    words: ["statistiques instagram", "statistiques facebook", "abonnés", "nombre de vues", "publication la plus vue"],
+    words: [
+      "vues de mes stories",
+      "stories",
+      "statistiques instagram",
+      "statistiques facebook",
+      "abonnés",
+      "nombre de vues",
+      "publication la plus vue",
+    ],
     pages: [
       "/instagram/statistiques",
       "/facebook/statistiques",
@@ -1670,7 +1681,14 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     href: "/altair-pdf",
     open: "AltairPDF",
     needs: ["marketing.view"],
-    words: ["vérifier une facture", "totaux d'une facture", "calcul faux", "total faux"],
+    words: [
+      "tva mal lue",
+      "tva fausse sur une facture",
+      "vérifier une facture",
+      "totaux d'une facture",
+      "calcul faux",
+      "total faux",
+    ],
   },
   {
     slug: "savoir-si-je-peux-embaucher",
@@ -1754,7 +1772,14 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     href: "/instagram",
     open: "Instagram",
     needs: ["marketing.view", "marketing.manage"],
-    words: ["publication à valider", "publications à valider", "approuver une publication", "écarter une publication"],
+    words: [
+      "publication en retard",
+      "heure est passée",
+      "publication à valider",
+      "publications à valider",
+      "approuver une publication",
+      "écarter une publication",
+    ],
     pages: ["/facebook"],
   },
   {

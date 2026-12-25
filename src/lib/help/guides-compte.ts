@@ -980,6 +980,8 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     open: "Pointer",
     needs: ["self.view"],
     words: [
+      "scanner la borne",
+      "qr code de la borne",
       "position introuvable",
       "pointer sans réseau",
       "se reconnecter pour pointer",

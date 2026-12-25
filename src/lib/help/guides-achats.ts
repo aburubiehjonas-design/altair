@@ -74,6 +74,9 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     open: "Réceptions",
     needs: ["purchases.view", "purchases.manage"],
     words: [
+      "coche verte",
+      "camion orange",
+      "camion rouge",
       "reliquat de commande",
       "livré en deux fois",
       "livraison en deux fois",
