@@ -48,8 +48,8 @@ export default async function GuidePage({ params }: Props) {
             </Link>
           ) : (
             <Alert tone="info" title="Votre compte n'ouvre pas cette page">
-              Votre rôle ou l&apos;abonnement du restaurant ne la contient pas. Demandez à la personne qui gère le
-              restaurant.
+              Votre rôle ne l&apos;ouvre pas, ou le module est masqué pour ce restaurant. Demandez à la personne qui
+              gère le restaurant.
             </Alert>
           )}
         </div>
