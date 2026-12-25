@@ -18,6 +18,8 @@ import {
   validatePms,
 } from "@/lib/services/haccp/haccp-pms";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
+import { matchesSearch } from "@/lib/services/haccp/haccp-history";
+import { listTraces } from "@/lib/services/haccp/haccp-trace";
 import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
 import {
   openSanitaryAlerts,
@@ -300,6 +302,12 @@ describe("HX-09 : alertes sanitaires", () => {
     ]);
     for (const q of ["L70812", "lot n° 70812", "L 70812"])
       expect((await searchLot(A.ctx, [est], q)).labels.map((l) => l.productLabel).sort()).toEqual(["Lait A", "Lait B"]);
+    // C01-219 : même règle dans la liste de traçabilité et dans l'historique.
+    const period = { from: day(ago(5)), to: day(ago(0)) };
+    const names = (l: { productLabel: string }[]) => l.map((x) => x.productLabel).sort();
+    expect(names(await listTraces(A.ctx, [est], period, { search: "L70812" }))).toEqual(["Lait A", "Lait B"]);
+    expect(matchesSearch({ item: "Halles", detail: "BL 12 · Lait (lot L-70 812)" }, "Lot 70812")).toBe(true);
+    expect(matchesSearch({ item: "Halles", detail: "Lait (lot 970812)" }, "L70812")).toBe(false);
   });
 
   it("rappel fournisseur : un écart par site concerné, idempotent, préparations listées", async () => {
