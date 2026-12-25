@@ -180,6 +180,10 @@ describe("les autres façons de demander le coût d'une fermeture (CA15-78, suit
     ["Vingt-et-un jours de fermeture le 1er novembre 2026", "10 500,00 €", "21 jours"],
     ["Je baisse le rideau une dizaine de jours du 1er au 20 novembre 2026", "5 000,00 €", "10 jours"],
     ["Pertes pour une fermeture de quinze jours du 1er au 20 novembre 2026", "7 500,00 €", "15 jours"],
+    ["Congés d'été : on ferme du 1er au 10 novembre 2026, perte ?", "5 000,00 €", "10 jours"],
+    ["Si on ferme entre le 1er et le 10 novembre 2026, quelle perte ?", "5 000,00 €", "10 jours"],
+    ["Si je n'ouvre pas du 1er au 10 novembre 2026 je perds combien ?", "5 000,00 €", "10 jours"],
+    ["Fermer 3 jours à la Toussaint 2026", "1 500,00 €", "3 jours"],
     ["Fermer les lundis de novembre 2026 me coûte combien ?", "", "lundis"],
   ])("%s", async (q, perte, duree) => {
     const b = await dire(q);
@@ -196,6 +200,11 @@ describe("les autres façons de demander le coût d'une fermeture (CA15-78, suit
   ])("« %s » n'est pas une fermeture à chiffrer", async (q) =>
     expect((await dire(q)).titre).not.toBe("Si vous fermez"),
   );
+  it("une partie du restaurant : ses ventes ne sont pas connues, et la réponse le dit", async () => {
+    const b = await dire("Fermer la terrasse en novembre 2026, je perds combien ?");
+    expect(b.certitude).toBe("absente");
+    expect(b.texte).toContain("Je ne connais pas les ventes de cette partie du restaurant (terrasse)");
+  });
   it("« combien de portions de 180 g dans cinq kilos » : 27", async () =>
     expect((await dire("Combien de portions de 180 g dans cinq kilos ?")).texte).toMatch(/^27 portions/));
 });

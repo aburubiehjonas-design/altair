@@ -157,9 +157,39 @@ export const completerDates = (texte: string): string =>
         (_, a: string, b: string, mois: string, an?: string) => `${a} ${mois}${an ?? ""} et le ${b} ${mois}${an ?? ""}`,
       );
 
+/** Des jours fériés et des fêtes que l'on nomme sans donner leur date. */
+const FETES: readonly (readonly [string, string])[] = [
+  ["toussaint", "1er novembre"],
+  ["assomption", "15 aout"],
+  ["armistice", "11 novembre"],
+  ["fete nationale", "14 juillet"],
+  ["fete du travail", "1er mai"],
+];
+const NOM_DE_FETE = new RegExp(
+  `(?<= |^)(?<!vacances (?:de |a )?(?:la )?)(?<!semaine (?:de |a )?(?:la |l )?)(?:la |l |le )?(${FETES.map(([nom]) => nom).join("|")})(?= |$)`,
+  "g",
+);
+const SAISON = "noel|toussaint|fevrier|hiver|paques|printemps|ete|automne";
+/** Des dates écrites, « du 1er au 21 août » : le nom de la saison ou des vacances à côté n'ajoute rien (CA15-78). */
+const PLAGE_ECRITE = new RegExp(
+  `(?<= |^)(?:1er|\\d{1,2})(?: (?:${M}))?(?: 20\\d\\d)? (?:au|et le|et|jusqu au)(?: (?:${J}))? (?:1er|\\d{1,2}) (?:${M})(?= |$)`,
+);
+const SAISON_DITE = new RegExp(
+  `(?<= |^)(?:(?:vacances|conges)(?: scolaires)?(?: (?:de |d |du |des )?(?:la |l )?(?:${SAISON}))|(?:(?:de |a |en |cet |cette |pendant )?(?:l |le |la )?)(?:hiver|printemps|ete|automne))(?= |$)`,
+  "g",
+);
+
 export function lirePeriode(texte: string, today: string, futur = false): PeriodeLue | null {
   if (AN_DERNIER.test(texte) && texte.search(JOUR_SANS_AN) >= 0 && !/(?<= |^)(?:que|qu|rapport|contre) /.test(texte))
     return lirePeriode(texte.replace(AN_DERNIER, "").replace(JOUR_SANS_AN, `$1 ${annee(today) - 1}`), today, futur);
+  if (PLAGE_ECRITE.test(texte) && texte.search(SAISON_DITE) >= 0)
+    return lirePeriode(texte.replace(SAISON_DITE, " ").replace(/ +/g, " ").trim(), today, futur);
+  if (texte.search(NOM_DE_FETE) >= 0)
+    return lirePeriode(
+      texte.replace(NOM_DE_FETE, (_, nom: string) => FETES.find(([n]) => n === nom)![1]),
+      today,
+      futur,
+    );
   // « De lundi 14 à vendredi 18 décembre » : le nom du jour n'ajoute rien à la date.
   const dates = texte.replace(new RegExp(`(?<= |^)(?:${J}) (?=(?:1er|\\d{1,2})(?: |$))`, "g"), "");
   // « Le plat du jour » est un produit, pas aujourd'hui.

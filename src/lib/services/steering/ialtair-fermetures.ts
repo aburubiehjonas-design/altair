@@ -20,6 +20,11 @@ import { partDuService } from "@/lib/services/steering/ialtair-precision";
 import { ventes } from "@/lib/services/steering/ialtair-finance";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
+const ACCENTS: Record<string, string> = {
+  etage: "étage",
+  veranda: "véranda",
+  "rez de chaussee": "rez-de-chaussée",
+};
 /** Les mêmes jours de la semaine, un an avant. */
 const UN_AN = 364;
 
@@ -35,6 +40,13 @@ function aVenir(jour: number, today: string): PeriodeLue | null {
 /** « Si je ferme une semaine en août, je perds combien ? » : les ventes de ces jours-là la dernière fois, moins les achats évités. */
 export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>): Promise<Bloc> {
   const titre = "Si vous fermez";
+  if (c.partie)
+    return blocChiffres("resultat", d, null, {
+      titre: "Fermer une partie du restaurant",
+      texte: `Je ne connais pas les ventes de cette partie du restaurant (${ACCENTS[c.partie] ?? c.partie}) : ALTAIR lit les ventes de la caisse, sans savoir où elles sont faites. Regardez dans votre caisse les ventes de cette zone, si elle les sépare. Pour tout le restaurant, écrivez « si je ferme une semaine en août ».`,
+      chiffres: [],
+      certitude: "absente",
+    });
   if (!d.periode && !c.jours && !c.service && !c.quantieme)
     return blocChiffres("resultat", d, null, {
       titre,

@@ -1305,6 +1305,12 @@ export function relireFamille(ecrit: string): string {
         /^(?:a partir de|a) quelle heure (?:est ce que )?(?:je suis|on est|je deviens|on devient) rentable(?: (?:le|la|dans la) (?:jour|journee))?$/,
         "seuil de rentabilite par jour",
       )
+      // « CA de la fête nationale », « ventes d'halloween » : une date, et non le nom d'un produit.
+      .replace(
+        /(?<=^(?:mon |mes |le |les |quel (?:est|etait) le )?(?:ca|chiffre(?: d affaires)?|ventes?|recettes?|couverts) )(?:de |d |a |pour )?(?:la |l )?(fete nationale|fete du travail|fete de la musique|halloween)(?= |$)/,
+        (_, nom: string) =>
+          `du ${{ "fete nationale": "14 juillet", "fete du travail": "1er mai", "fete de la musique": "21 juin", halloween: "31 octobre" }[nom]}`,
+      )
       // « Prévois-moi le chiffre du 31 » : une prévision, donc le 31 à venir et non le dernier passé.
       .replace(
         /^(?:prevois|prevoyez|anticipe|estime)(?: moi| nous)? (?:le |les |mon |mes |la |ma )?(?:chiffre(?: d affaires)?|ca|ventes|recettes?) (?!d hier|du mois dernier|de la semaine derniere)/,
