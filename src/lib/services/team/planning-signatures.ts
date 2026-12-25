@@ -28,6 +28,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { DomainError } from "@/lib/errors";
 import { chacun } from "@/lib/ops/chacun";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export class PlanningSignatureError extends DomainError {}
 export type SignPeriod = "semaine" | "mois";
@@ -223,7 +224,8 @@ export async function myAutoInitials(ctx: AccessContext, dbx: DB = defaultDb) {
  * Mon planning › Ma signature (v0.286) : le salarié trace ou refait sa signature et règle son paraphe. La même signature sert
  * au planning et à tous ses documents (contrats, avenants…) ; le paraphe figure en bas de chaque page des contrats.
  */
-export async function saveMySignature(
+export const saveMySignature = recommenceSiDoublon(saveMySignatureUneFois);
+async function saveMySignatureUneFois(
   ctx: AccessContext,
   input: { drawing?: string | null; initials?: string | null },
   meta: Meta = {},

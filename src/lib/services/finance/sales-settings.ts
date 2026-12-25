@@ -13,6 +13,7 @@ import { addDays, isClock, normalizeLabelKey, periodsOverlap } from "@/lib/finan
 import { writeAudit } from "@/lib/services/core/audit";
 import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export class SalesSettingsError extends DomainError {}
 
@@ -185,7 +186,8 @@ export async function archiveFamily(ctx: AccessContext, id: string, now: Date = 
   });
 }
 
-export async function setFamilyRule(
+export const setFamilyRule = recommenceSiDoublon(setFamilyRuleUneFois);
+async function setFamilyRuleUneFois(
   ctx: AccessContext,
   input: { kind: "category" | "product"; label: string; familyId: string },
   dbx: DB = defaultDb,
@@ -336,7 +338,8 @@ export async function listServicePeriods(ctx: AccessContext, establishmentIds: s
     .orderBy(asc(P.establishmentId), asc(P.sortOrder), asc(P.startTime));
 }
 
-export async function saveServicePeriod(
+export const saveServicePeriod = recommenceSiDoublon(saveServicePeriodUneFois);
+async function saveServicePeriodUneFois(
   ctx: AccessContext,
   establishmentId: string,
   input: { id?: string; name: string; start: string; end: string },
