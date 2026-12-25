@@ -46,6 +46,7 @@ describe("Accueil › affichage des chiffres", () => {
     expect(tileValue(fig(null))).toBe("Donnée manquante");
     expect(tileValue(fig("44.87", "percent"))).toBe("44,9 %");
     expect(tileValue(fig("-3.2", "percent"))).toBe("−3,2 %");
+    expect(tileValue(fig("-1028.5", "percent"))).toBe("−1 028,5 %");
   });
 
   it("une hausse de coût est une mauvaise nouvelle, une hausse de ventes une bonne", () => {
@@ -176,6 +177,7 @@ describe("Accueil › fin de mois prévue", () => {
   it("part de l'objectif : jamais de division par zéro", () => {
     expect(goalShare("95000", "100000")).toBe("95");
     expect(goalShare("95000", "0")).toBeNull();
+    expect(goalShare("-2002", "192000")).toBe("0");
     expect(goalShare(null, "100000")).toBeNull();
     expect(goalShare("1", null)).toBeNull();
   });

@@ -4,8 +4,9 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { HELP_AREAS, guideBySlug } from "@/lib/help";
-import { guidesOf } from "@/lib/help/access";
+import { elsewhere, guidesOf } from "@/lib/help/access";
 import { GuideList } from "@/components/help/guide-list";
+import { Elsewhere } from "@/components/help/elsewhere";
 import { GuideSteps } from "@/components/help/steps";
 import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 
@@ -22,6 +23,7 @@ export default async function GuidePage({ params }: Props) {
   if (!guide) notFound();
   const mine = await guidesOf(s);
   const allowed = mine.some((g) => g.slug === guide.slug);
+  const place = allowed ? null : await elsewhere(s, guide);
   const area = HELP_AREAS.find((a) => a.code === guide.area)!;
   const others = mine.filter((g) => g.area === guide.area && g.slug !== guide.slug);
   // Les guides voisins : ceux qui suivent dans l'ordre du module, puis le début.
@@ -46,6 +48,8 @@ export default async function GuidePage({ params }: Props) {
               Ouvrir « {guide.open} »
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
+          ) : place ? (
+            <Elsewhere place={place} />
           ) : (
             <Alert tone="info" title="Votre compte n'ouvre pas cette page">
               Votre rôle ne l&apos;ouvre pas, ou le module est masqué pour ce restaurant. Demandez à la personne qui

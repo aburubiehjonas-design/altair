@@ -57,9 +57,9 @@ export default async function DatabaseActivityPage({
           Qui a fait quoi
         </CardTitle>
         <form className="mb-4 flex flex-wrap items-end gap-2" method="get">
-          <label className="grid gap-1 text-meta text-muted">
+          <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 text-meta text-muted">
             Client
-            <Select name="org" defaultValue={org}>
+            <Select className="max-w-full" name="org" defaultValue={org}>
               <option value="">Tous les clients</option>
               {d.orgs.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -68,9 +68,9 @@ export default async function DatabaseActivityPage({
               ))}
             </Select>
           </label>
-          <label className="grid gap-1 text-meta text-muted">
+          <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 text-meta text-muted">
             Action ou type
-            <Input name="q" defaultValue={q} placeholder="ex. employee, delete" className="w-52" />
+            <Input name="q" defaultValue={q} placeholder="ex. employee, delete" className="w-52 max-w-full" />
           </label>
           <button className={buttonClass("secondary", "sm")} type="submit">
             Filtrer

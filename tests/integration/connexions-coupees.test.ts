@@ -84,6 +84,12 @@ describe("connexions coupées", () => {
     await packs(["haccp"]);
     expect(await signalerConnexionsCoupees()).toBe(0);
     await packs(["haccp", "marketing"]);
+    // Société suspendue : la panne n'est pas notée comme dite.
+    const pause = (suspendedAt: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt }).where(eq(schema.organizations.id, A.org.id));
+    await pause(new Date());
+    expect(await signalerConnexionsCoupees()).toBe(0);
+    await pause(null);
     expect(await signalerConnexionsCoupees()).toBe(2);
     expect(await signalerConnexionsCoupees()).toBe(0);
     const open = async () =>

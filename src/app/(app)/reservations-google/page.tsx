@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -63,10 +64,9 @@ export default async function ReservationsGooglePage({
   const canSettings = hasPermission(s.ctx, "reservations.settings");
   const canPlace = canSettings && hasPermission(s.ctx, "marketing.manage");
   const canManage = hasPermission(s.ctx, "reservations.manage");
-  const [services, online, button, upcoming, clients, exceptions, listing] = await Promise.all([
+  const [services, online, upcoming, clients, exceptions, listing] = await Promise.all([
     listServices(s.ctx, est.id),
     getOnlineSettings(s.ctx, est.id),
-    getGoogleButton(s.ctx, est.id, origin),
     upcomingReservations(s.ctx, est.id, today),
     bookingClients(s.ctx, est.id, today),
     upcomingExceptions(s.ctx, est.id, today),
@@ -356,78 +356,22 @@ export default async function ReservationsGooglePage({
 
           <H2 n={2}>Bouton « Réserver » sur Google</H2>
           <Card data-google-button>
-            {button.google === "non_relie" ? (
-              <Alert tone="info" title="Fiche Google pas encore reliée">
-                <Link href="/administration/connexions" className="text-accent underline">
-                  Reliez votre fiche Google
-                </Link>
-                , puis revenez ici : un clic suffit pour poser le bouton.
-              </Alert>
-            ) : (
-              <>
-                {button.error && (
-                  <div className="mb-3">
-                    <Alert tone="warning" title="Google ne répond pas">
-                      {button.error}
-                    </Alert>
-                  </div>
-                )}
-                {button.placed && !button.leadsTo ? (
-                  <div className="mb-3">
-                    <Alert tone="warning" title="Bouton posé, mais page de réservation fermée">
-                      Un client qui appuie sur « Réserver » depuis Google ne peut pas réserver. Rouvrez votre page
-                      (étape 1).
-                    </Alert>
-                  </div>
-                ) : button.placed ? (
-                  <p className="mb-3 text-sm">
-                    <Badge tone="success">Posé</Badge> Votre fiche Google mène à{" "}
-                    {button.leadsTo === "altair"
-                      ? "votre page ALTAIR"
-                      : `votre page ${BOOKING_TARGETS.find((t) => t.code === button.leadsTo)?.label}`}
-                    .
-                  </p>
-                ) : button.error ? (
-                  <p className="mb-3 text-sm text-muted">
-                    ALTAIR ne sait pas si le bouton est posé tant que Google ne répond pas : rechargez la page plus
-                    tard.
-                  </p>
-                ) : (
-                  <p className="mb-3 text-sm text-muted">
-                    Pas encore posé : un clic et le bouton « Réserver une table » de votre fiche mène à votre page
-                    ALTAIR.
-                  </p>
-                )}
-                {button.links.filter((l) => l.uri !== button.ours).length > 0 && (
-                  <div className="mb-3 text-xs text-muted">
-                    <p className="mb-1">Autres liens de réservation sur votre fiche :</p>
-                    <ul className="space-y-0.5">
-                      {button.links
-                        .filter((l) => l.uri !== button.ours)
-                        .map((l) => (
-                          <li key={l.name} className="break-all">
-                            {l.provider === "plateforme" ? "Plateforme" : "Votre lien"} · {l.uri}
-                            {l.preferred ? " (affiché en premier)" : ""}
-                          </li>
-                        ))}
-                    </ul>
-                  </div>
-                )}
-                {canPlace &&
-                  !button.placed &&
-                  !button.error &&
-                  (ready ? (
-                    <ActionForm
-                      action={googleButtonAction}
-                      hidden={{ establishmentId: est.id }}
-                      submit="Poser le bouton sur Google"
-                      pending="Envoi à Google…"
-                    />
-                  ) : (
-                    <p className="text-sm text-warning">Ouvrez d&apos;abord votre page de réservation (étape 1).</p>
-                  ))}
-              </>
-            )}
+            {/* Relu en direct chez Google : la page et ses réservations s'affichent sans l'attendre (appli MARKETING, tour 40). */}
+            <Suspense
+              key={est.id}
+              fallback={
+                <p role="status" className="text-sm text-muted">
+                  Lecture de votre fiche Google…
+                </p>
+              }
+            >
+              <GoogleButtonState
+                read={() => getGoogleButton(s.ctx, est.id, origin)}
+                establishmentId={est.id}
+                canPlace={canPlace}
+                ready={ready}
+              />
+            </Suspense>
           </Card>
 
           <H2>Clients</H2>
@@ -541,6 +485,93 @@ export default async function ReservationsGooglePage({
           )}
         </div>
       </div>
+    </>
+  );
+}
+
+async function GoogleButtonState({
+  read,
+  establishmentId,
+  canPlace,
+  ready,
+}: {
+  read: () => ReturnType<typeof getGoogleButton>;
+  establishmentId: string;
+  canPlace: boolean;
+  ready: boolean;
+}) {
+  const button = await read();
+  return (
+    <>
+      {button.google === "non_relie" ? (
+        <Alert tone="info" title="Fiche Google pas encore reliée">
+          <Link href="/administration/connexions" className="text-accent underline">
+            Reliez votre fiche Google
+          </Link>
+          , puis revenez ici : un clic suffit pour poser le bouton.
+        </Alert>
+      ) : (
+        <>
+          {button.error && (
+            <div className="mb-3">
+              <Alert tone="warning" title="Google ne répond pas">
+                {button.error}
+              </Alert>
+            </div>
+          )}
+          {button.placed && !button.leadsTo ? (
+            <div className="mb-3">
+              <Alert tone="warning" title="Bouton posé, mais page de réservation fermée">
+                Un client qui appuie sur « Réserver » depuis Google ne peut pas réserver. Rouvrez votre page (étape 1).
+              </Alert>
+            </div>
+          ) : button.placed ? (
+            <p className="mb-3 text-sm">
+              <Badge tone="success">Posé</Badge> Votre fiche Google mène à{" "}
+              {button.leadsTo === "altair"
+                ? "votre page ALTAIR"
+                : `votre page ${BOOKING_TARGETS.find((t) => t.code === button.leadsTo)?.label}`}
+              .
+            </p>
+          ) : button.error ? (
+            <p className="mb-3 text-sm text-muted">
+              ALTAIR ne sait pas si le bouton est posé tant que Google ne répond pas : rechargez la page plus tard.
+            </p>
+          ) : (
+            <p className="mb-3 text-sm text-muted">
+              Pas encore posé : un clic et le bouton « Réserver une table » de votre fiche mène à votre page ALTAIR.
+            </p>
+          )}
+          {button.links.filter((l) => l.uri !== button.ours).length > 0 && (
+            <div className="mb-3 text-xs text-muted">
+              <p className="mb-1">Autres liens de réservation sur votre fiche :</p>
+              <ul className="space-y-0.5">
+                {button.links
+                  .filter((l) => l.uri !== button.ours)
+                  .map((l) => (
+                    <li key={l.name} className="break-all">
+                      {l.provider === "plateforme" ? "Plateforme" : "Votre lien"} · {l.uri}
+                      {l.preferred ? " (affiché en premier)" : ""}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
+          {canPlace &&
+            !button.placed &&
+            !button.error &&
+            (ready ? (
+              <ActionForm
+                action={googleButtonAction}
+                hidden={{ establishmentId: establishmentId }}
+                submit="Poser le bouton sur Google"
+                pending="Envoi à Google…"
+              />
+            ) : (
+              <p className="text-sm text-warning">Ouvrez d&apos;abord votre page de réservation (étape 1).</p>
+            ))}
+        </>
+      )}
     </>
   );
 }

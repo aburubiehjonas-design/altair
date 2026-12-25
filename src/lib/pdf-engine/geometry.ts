@@ -58,6 +58,18 @@ export function pageView(page: PDFPage) {
   };
 }
 
+/** Point tourné autour de l'origine, sens inverse des aiguilles d'une montre. */
+function turnedBy(x: number, y: number, deg: number) {
+  const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+  return { x: x * c - y * s, y: x * s + y * c };
+}
+
+/** Cadre de cette taille, tourné de `deg` autour de son centre, tel que `drawPage` l'attend. Règle pure. */
+export function centered(cx: number, cy: number, { w, h }: { w: number; h: number }, deg: number) {
+  const corner = turnedBy(-w / 2, -h / 2, deg);
+  return { x: cx + corner.x, y: cy + corner.y, width: w, height: h, rotate: degrees(deg) };
+}
+
 /**
  * Où et comment poser une image de page entière pour qu'elle couvre exactement la page affichée. `turn` : quart de tour
  * (90, 180, 270) déjà appliqué à cette image dans le sens des aiguilles d'une montre (scan couché redressé pour l'OCR).

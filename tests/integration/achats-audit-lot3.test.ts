@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct, recordLoss, updateProduct } from "@/lib/services/purchasing/products";
+import { createCreditRequest } from "@/lib/services/finance/credit-requests";
 import { closePeriod } from "@/lib/services/finance/period-close";
 import { PACK_UNIT } from "@/lib/purchasing/loss-units";
 import {
@@ -142,6 +143,42 @@ describe("Consommation entre deux inventaires (AC-09)", () => {
     const c = await consumptionBetween(A.ctx, i1, i2);
     expect(c.total.purchases.toFixed()).toBe("50.00"); // 20 kg × 2,50 € livrés
     expect(c.total.consumption.toFixed()).toBe(c.total.opening.add(c.total.purchases).sub(c.total.closing).toFixed());
+
+    // C19-211 : l'avoir d'un produit abîmé porte la commande, il ne remplace pas la facture : la livraison compte toujours.
+    const avoir = async (reason: string, invoiceNumber: string) => {
+      const ligne = {
+        itemId: tomate,
+        label: "Tomate",
+        category: "food",
+        quantity: "4",
+        unit: "kg",
+        unitPriceHt: "2.50",
+      };
+      const d = await createCreditRequest(A.ctx, {
+        establishmentId: e,
+        supplierId: sup,
+        purchaseOrderId: o,
+        requestDate: "2026-11-11",
+        lines: [{ ...ligne, reason }],
+      } as unknown as Parameters<typeof createCreditRequest>[1]);
+      return createInvoice(A.ctx, {
+        establishmentId: e,
+        supplierId: sup,
+        kind: "credit_note",
+        creditRequestId: d.id,
+        invoiceNumber,
+        invoiceDate: "2026-12-01",
+        lines: [{ ...ligne, vatRate: "5.5" }],
+      } as unknown as Parameters<typeof createInvoice>[1]);
+    };
+    const i3 = (await createInventory(A.ctx, { establishmentId: e, countDate: "2026-12-02" })).id;
+    await saveInventoryCounts(A.ctx, i3, [{ itemId: tomate, quantity: "5" }]);
+    const achats = async () => (await consumptionBetween(A.ctx, i1, i3)).total.purchases.toFixed();
+    await avoir("abime", "AV-ABIME");
+    // C19-212 : avoir d'un produit jamais livré, sans facture saisie : la réception ne l'a jamais compté, rien à déduire.
+    await avoir("manquant", "AV-MANQUANT");
+    await validateInventory(A.ctx, i3);
+    expect(await achats()).toBe("40.00"); // 50 € livrés − 10 € rendus (avant : −20 €)
   });
 
   it("produit créé puis livré plus cher le même jour : le prix payé l'emporte, sauf nouveau prix saisi ensuite (C03-038)", async () => {

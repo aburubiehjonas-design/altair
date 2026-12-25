@@ -105,14 +105,11 @@ function dpiOf(png: Buffer): number {
   return at < 0 ? 0 : Math.round(png.readUInt32BE(at + 4) * 0.0254);
 }
 
-/**
- * Même image, de même taille, à l'éclairage aplani ; une seconde, plus éclaircie, si une ombre est presque noire. Aucune
- * si la page est bien éclairée.
- */
-export async function evenLight(path: string): Promise<string[]> {
+/** Image de travail en gris, et de quoi en écrire une variante de même taille et de même définition. */
+async function grayPage(path: string) {
   const file = await readFile(path);
   const img = await loadImageSafe(file).catch(() => null);
-  if (!img) return [];
+  if (!img) return null;
   const { createCanvas } = await import("@napi-rs/canvas");
   const { width, height } = img;
   const c = createCanvas(width, height);
@@ -124,6 +121,58 @@ export async function evenLight(path: string): Promise<string[]> {
   const gray = new Uint8Array(width * height);
   for (let k = 0, i = 0; k < gray.length; k++, i += 4)
     gray[k] = (px.data[i]! * 3 + px.data[i + 1]! * 6 + px.data[i + 2]!) / 10;
+  const dpi = dpiOf(file);
+  const save = async (name: string, shade: (k: number) => number) => {
+    for (let k = 0; k < gray.length; k++) px.data.fill(Math.min(255, shade(k)), k * 4, k * 4 + 3);
+    g.putImageData(px, 0, 0);
+    const png = await c.encode("png");
+    const out = path.replace(/\.[a-z]+$/i, `-${name}.png`);
+    await writeFile(out, dpi ? withDpi(png, dpi) : png);
+    return out;
+  };
+  return { width, height, gray, dpi, save };
+}
+
+/**
+ * Part d'encre (0 à 1) de chaque point : plus foncé que le papier des deux côtés, à `reach` points, dans une direction au
+ * moins. Le bord d'une ombre, clair d'un seul côté, ne compte pas : un mot qu'il traverse ressort en entier. Règle pure.
+ */
+export function strokeInk(gray: Uint8Array, width: number, height: number, reach: number): Float32Array {
+  const ink = new Float32Array(gray.length);
+  for (const [dx, dy] of [
+    [reach, 0],
+    [0, reach],
+    [reach, reach],
+    [reach, -reach],
+  ] as const)
+    for (let y = Math.abs(dy); y < height - Math.abs(dy); y++)
+      for (let x = dx; x < width - dx; x++) {
+        const k = y * width + x;
+        const jump = dy * width + dx;
+        const paper = Math.min(gray[k - jump]!, gray[k + jump]!);
+        const part = paper > gray[k]! ? 1 - gray[k]! / paper : 0;
+        if (part > ink[k]!) ink[k] = part;
+      }
+  return ink;
+}
+
+/** Même image, traits seuls sur fond blanc : pour les mots traversés par le bord d'une ombre. */
+export async function strokesOnly(path: string): Promise<string | null> {
+  const page = await grayPage(path);
+  if (!page) return null;
+  // Un trait gras de titre fait un millimètre au plus.
+  const ink = strokeInk(page.gray, page.width, page.height, Math.max(4, Math.round((page.dpi || 300) / 25)));
+  return page.save("traits", (k) => 255 * (1 - Math.min(1, Math.max(0, 2 * ink[k]! - 0.4))));
+}
+
+/**
+ * Même image, de même taille, à l'éclairage aplani ; une seconde, plus éclaircie, si une ombre est presque noire. Aucune
+ * si la page est bien éclairée.
+ */
+export async function evenLight(path: string): Promise<string[]> {
+  const page = await grayPage(path);
+  if (!page) return [];
+  const { width, height, gray } = page;
   const paper = paperMap(gray, width, height);
   if (!paper) return [];
   const { map, w, h, band } = paper;
@@ -141,18 +190,11 @@ export async function evenLight(path: string): Promise<string[]> {
       lights[k] = Math.max(1, top * (1 - dy) + low * dy);
     }
   }
-  const dpi = dpiOf(file);
-  const write = async (name: string, most: number) => {
-    for (let k = 0; k < gray.length; k++) {
+  const write = (name: string, most: number) =>
+    page.save(name, (k) => {
       const gain = Math.min(most, 255 / lights[k]!);
-      px.data.fill(Math.min(255, (gray[k]! * gain) / whiteFrom(gain)), k * 4, k * 4 + 3);
-    }
-    g.putImageData(px, 0, 0);
-    const png = await c.encode("png");
-    const out = path.replace(/\.[a-z]+$/i, `-${name}.png`);
-    await writeFile(out, dpi ? withDpi(png, dpi) : png);
-    return out;
-  };
+      return (gray[k]! * gain) / whiteFrom(gain);
+    });
   const clear = await write("clair", MOST);
   const deep = map.reduce((n, v) => n + (v * MOST < 240 ? 1 : 0), 0);
   return !band && deep > 0.005 * map.length ? [clear, await write("tresclair", DEEP)] : [clear];

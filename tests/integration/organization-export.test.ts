@@ -4,6 +4,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addAccident } from "@/lib/services/administratif/administratif-registre";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
 import { extractText, getDocumentProxy } from "unpdf";
 import { addDocument } from "@/lib/services/finance/business-docs";
@@ -153,6 +154,20 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
     await publishDuerp(A.ctx, estA, { note: "Création", authorName: "Direction Fictive" });
     await saveDuerpRisk(A.ctx, { id: risk.id, unitId: unit.id, hazard: "coupure", situation: "Découpe fictive deux" });
     await publishDuerp(A.ctx, estA, { note: "Mise à jour", authorName: "Direction Fictive" });
+    // Équipement remis à un salarié : sa fiche part aussi (C06-145).
+    const [emp] = await db.select().from(schema.employees).where(eq(schema.employees.organizationId, A.org.id));
+    await addRegisterEntry(
+      A.ctx,
+      {
+        establishmentId: estA,
+        kind: "epi",
+        topic: "gants_coupure",
+        title: "Gants anticoupure fictifs",
+        performedOn: "2026-12-01",
+        employeeId: emp!.id,
+      },
+      "2026-12-02",
+    );
     const { files } = await unzip(A);
     const names = Object.keys(files).filter((n) => n.startsWith("Registres de"));
     // L'établissement de Lyon n'a rien : aucun fichier vide.
@@ -164,6 +179,9 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
     expect(await text("document-unique-version-1.pdf")).toContain("Découpe fictive une");
     expect(await text("document-unique-version-2.pdf")).toContain("Découpe fictive deux");
     expect(names.some((n) => n.endsWith("registre-des-accidents-benins.pdf"))).toBe(true);
+    const gear = await text("equipements-remis-aux-salaries.pdf");
+    expect(gear).toContain("Gants anticoupure fictifs");
+    expect(gear).toContain(emp!.lastName);
     expect(strFromU8(files["LISEZ-MOI.txt"]!)).toContain("Registres de sécurité");
     expect(files["FICHIERS-ILLISIBLES.txt"]).toBeUndefined();
   });
