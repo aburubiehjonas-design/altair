@@ -486,3 +486,53 @@ describe("suites sur une personne, départs et dates publiques (C15-212 à C15-2
     expect(b.blocs[0]!.portee).toContain("novembre 2026");
   });
 });
+
+describe("produits qui bougent, coûts par couvert et parts (C15-216 à C15-222)", () => {
+  // Privatisation : 1 000 € les 5, 6 et 8 novembre, puis les 22 et 23 décembre ; rien en octobre.
+  it("compare chaque produit à la période d'avant", async () => {
+    const h = await un("produits en progression en novembre");
+    expect(h.titre).toBe("Produits en hausse");
+    // Octobre : 31 jours ; novembre : 29 jours ouverts. Seule la privatisation monte.
+    expect(h.texte).toBe(
+      "Privatisation : +3 000,00 € HT par rapport au mois d'avant (3 000,00 € contre 0,00 €). 1 produit en hausse en tout.",
+    );
+    const b = await un("quels desserts sont en baisse en novembre");
+    // Tarte au citron : 29 x 100 € contre 31 x 100 €. Le plat du jour, en baisse aussi, n'est pas un dessert.
+    expect(b.cases).toEqual([["Tarte au citron", "3 100,00 €", "2 900,00 €", "−200,00 €"]]);
+  });
+  it("nouveaux produits et produits arrêtés", async () => {
+    expect((await un("nouveaux produits vendus en novembre")).texte).toContain("1 produit jamais vendu");
+    const a = await un("quels produits ne se vendent plus en octobre");
+    expect(a.titre).not.toBe("Prix d'un produit");
+  });
+  it("sans ventes d'avant, il ne compare pas", async () => {
+    const b = await un("produits en progression en septembre");
+    expect(b.certitude).toBe("absente");
+  });
+  it("le personnel par couvert n'est pas toutes les charges", async () => {
+    // 5 000 € pour 580 couverts, puis 2 000 € d'achats, puis 210 € de charges fixes.
+    expect((await un("combien coûte le personnel par couvert en novembre")).texte).toMatch(
+      /^Un couvert vous coûte environ 8,62 € HT de personnel, pour 580 couverts\./,
+    );
+    expect((await un("combien coûte la nourriture par couvert en novembre")).texte).toMatch(
+      /environ 3,45 € HT de marchandises/,
+    );
+    expect((await un("combien de charges fixes par couvert en novembre")).texte).toMatch(
+      /environ 0,36 € HT de charges fixes/,
+    );
+    // 7 210 € sur 30 jours.
+    expect((await un("charges par jour en novembre")).texte).toMatch(/^Environ 240,33 € HT par jour/);
+  });
+  it("les ventes qu'il faut pour une part de salaires", async () => {
+    const b = await un("quel CA pour avoir 25 % de masse salariale en novembre");
+    // 5 000 / 0,25 = 20 000 €, contre 11 700 € de ventes.
+    expect(b.texte).toBe(
+      "Il faudrait 20 000,00 € HT de ventes pour que vos 5 000,00 € de personnel pèsent 25 % du CA. Il en manque 8 300,00 €.",
+    );
+  });
+  it("« et du second ? » garde le semestre", async () => {
+    const a = await repondre(A.ctx, "CA du premier semestre", vue, null, NOW);
+    const b = await repondre(A.ctx, "et du second ?", vue, a.contexte, NOW);
+    expect(b.blocs[0]!.portee).toContain("1er juillet");
+  });
+});
