@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { BANK_CATEGORIES, RECURRENCES, bankCategoryLabel } from "@/lib/bank/rules";
-import { listPlanItems } from "@/lib/services/finance/bank";
+import { listPlanItems } from "@/lib/services/finance/bank-tresorerie";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";

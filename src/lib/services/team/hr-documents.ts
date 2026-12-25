@@ -2,6 +2,7 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
+import { secteurParDefaut } from "@/lib/team/secteur-mobilite";
 import { fusionner } from "@/lib/web/saisie-fusion";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -101,6 +102,7 @@ export function employerOf(
     rcsCity: h.rcsCity ?? null,
     urssafNumber: h.urssafNumber ?? null,
     mobilityArea: h.mobilityArea ?? null,
+    mobilityDefault: secteurParDefaut(departmentOf(establishment.postalCode ?? null), establishment.city),
     // v0.298 : URSSAF de rattachement déduite du code postal de l'établissement tant qu'elle n'est pas saisie.
     urssaf: h.urssaf ?? urssafForDepartment(departmentOf(establishment.postalCode ?? null)),
     pensionFund: h.pensionFund ?? null,

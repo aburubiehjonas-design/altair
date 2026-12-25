@@ -3,7 +3,7 @@ import { pool } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp";
-import { createCleaningPreset } from "@/lib/services/haccp/haccp-routines";
+import { createCleaningPreset } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { haccpVisiteBlanche } from "@/lib/services/haccp/haccp-visite-blanche";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

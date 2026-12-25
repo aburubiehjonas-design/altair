@@ -6,7 +6,7 @@ import { db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { gatherCommonFacts } from "@/lib/services/marketing/post-facts";
-import { saveMetaConnection } from "@/lib/services/marketing/social";
+import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import { generateAutoPosts, saveSocialAuto, type SocialAutoInput } from "@/lib/services/marketing/social-auto";
 import { linkXhsAccount, prepareXhsPosts, saveXhsSettings } from "@/lib/services/marketing/xiaohongshu";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";

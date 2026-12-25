@@ -31,7 +31,8 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { packCountFromName } from "@/lib/purchasing/pack-count";
-import { orgFamily, purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/products";
+import { orgFamily } from "@/lib/services/purchasing/products";
+import { purchasedQuantitiesUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";

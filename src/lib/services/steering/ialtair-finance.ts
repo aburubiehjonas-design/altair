@@ -54,7 +54,7 @@ import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { budgetVsActual } from "@/lib/services/finance/budget";
 import { payableTotals, payables } from "@/lib/services/finance/payables";
-import { listTransactions } from "@/lib/services/finance/bank";
+import { listTransactions } from "@/lib/services/finance/bank-mouvements";
 import { CASH_HORIZONS, cashPosition } from "@/lib/services/finance/cash-position";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { withSideRatios } from "@/lib/services/team/my-money";

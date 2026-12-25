@@ -414,10 +414,17 @@ export function priorities(r: MonthReview, next: ObjectiveMonth): Insight[] {
           text: "Un seul chiffre à taper dans Administratif › Objectif.",
         },
   );
-  if (next.goal?.average)
+  const tips = "une entrée à partager, un verre conseillé, un café gourmand";
+  // Mois déjà meilleur que l'objectif suivant : « Viser 30 € » après 37 € demandait de faire moins bien (C05-100).
+  if (next.goal?.average && r.average !== null && new D(r.average).gte(next.goal.average))
+    out.push({
+      title: `Garder un couvert moyen de ${cents(r.average)}`,
+      text: `Au moins ${cents(next.goal.average)} pour tenir l'objectif. Continuer : ${tips}.`,
+    });
+  else if (next.goal?.average)
     out.push({
       title: `Viser ${cents(next.goal.average)} de couvert moyen`,
-      text: `${r.average === null ? "" : `${cents(r.average)} en ${monthName(r.month)}. `}Une entrée à partager, un verre conseillé, un café gourmand.`,
+      text: `${r.average === null ? "" : `${cents(r.average)} en ${monthName(r.month)}. `}${tips.replace(/^./, (c) => c.toUpperCase())}.`,
     });
   if (next.monthHours?.hours != null)
     out.push({
@@ -660,7 +667,7 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
           after.goal === null
             ? `Objectif ${ofMonth(after.month)} à fixer`
             : `${monthName(after.month).replace(/^./, (c) => c.toUpperCase())} : ${euros(after.goal)}`,
-        text: r.nextGrowth === null ? "" : `${signedPercent(r.nextGrowth)} à trouver.`,
+        text: r.nextGrowth === null ? "" : `${signedPercent(r.nextGrowth)} par rapport à ${monthName(r.month)}.`,
       },
     ],
     630,

@@ -12,7 +12,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import {
   JOB_SHEET_KIND,
   JOB_SHEET_LABEL,
-  SHEET_FOOTER,
+  sheetFooter,
   SHEET_SECTIONS,
   positionKey,
   sheetFor,
@@ -71,12 +71,20 @@ const loadSheets = (ctx: AccessContext, establishmentId: string, dbx: DB) =>
 type Sheet = Awaited<ReturnType<typeof loadSheets>>[number];
 
 /** Salariés présents ou à venir de l'établissement et intitulé de leur contrat en cours (sinon du prochain). */
-export async function staffOf(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+export async function staffOf(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB,
+  /** Contrat qui part à signer : son poste l'emporte sur celui du contrat en cours (C05-101). */
+  contractId?: string | null,
+) {
   const E = schema.employees,
     K = schema.employeeContracts;
   const rows = await dbx
     .select({
       id: E.id,
+      contractId: K.id,
       firstName: E.firstName,
       lastName: E.lastName,
       email: E.email,
@@ -96,6 +104,8 @@ export async function staffOf(ctx: AccessContext, establishmentId: string, today
     // Contrats triés par début : le dernier commencé l'emporte ; un contrat à venir ne remplace pas celui en cours.
     if (!by.has(r.id) || r.start <= today) by.set(r.id, r);
   }
+  const chosen = contractId ? rows.find((r) => r.contractId === contractId && r.kind !== "dirigeant") : null;
+  if (chosen) by.set(chosen.id, chosen);
   return [...by.values()];
 }
 
@@ -110,8 +120,15 @@ export interface SheetHolder {
   requestId: string | null;
 }
 
-async function holders(ctx: AccessContext, sheets: Sheet[], establishmentId: string, today: string, dbx: DB) {
-  const staff = await staffOf(ctx, establishmentId, today, dbx);
+async function holders(
+  ctx: AccessContext,
+  sheets: Sheet[],
+  establishmentId: string,
+  today: string,
+  dbx: DB,
+  contractId?: string | null,
+) {
+  const staff = await staffOf(ctx, establishmentId, today, dbx, contractId);
   const S = schema.signatureRequests;
   const now = new Date();
   const requests = staff.length
@@ -462,7 +479,7 @@ async function sheetPdf(
   employee: { firstName: string; lastName: string } | null,
   dbx: DB,
 ) {
-  const { employer, company } = await loadEmployer(ctx, s.establishmentId, dbx);
+  const { employer, company, establishment } = await loadEmployer(ctx, s.establishmentId, dbx);
   const fileName = `fiche-de-poste-${nomFichier(s.title)}${employee ? `-${nomFichier(`${employee.firstName}-${employee.lastName}`)}` : ""}.pdf`;
   if (s.pdfName) {
     const [f] = await dbx
@@ -492,7 +509,7 @@ async function sheetPdf(
         : [];
     }),
     { kind: "space", size: 6 },
-    { kind: "para", text: SHEET_FOOTER, size: 8 },
+    { kind: "para", text: sheetFooter(establishment.idcc), size: 8 },
     {
       kind: "signatures",
       left: ["L'Employeur", employer.representativeName ?? "", employer.representativeTitle ?? ""],
@@ -524,11 +541,12 @@ export async function sendJobSheet(
   employeeId: string,
   dbx: DB = defaultDb,
   today = todayParis(),
+  contractId?: string | null,
 ) {
   assertPermission(ctx, "team.manage");
   const s = await mustSheet(ctx, id, dbx);
   const all = await loadSheets(ctx, s.establishmentId, dbx);
-  const p = (await staffOf(ctx, s.establishmentId, today, dbx)).find((x) => x.id === employeeId);
+  const p = (await staffOf(ctx, s.establishmentId, today, dbx, contractId)).find((x) => x.id === employeeId);
   if (!p || sheetFor(p.position, all)?.id !== s.id)
     throw new JobSheetError("Ce salarié n'a pas ce poste sur son contrat en cours.");
   const { bytes, fileName, employer } = await sheetPdf(ctx, s, p, dbx);
@@ -592,12 +610,14 @@ export async function sendJobSheetToAll(ctx: AccessContext, id: string, dbx: DB 
 
 /**
  * À l'embauche (contrat envoyé à signer) : la fiche du poste part avec, si elle existe et n'est pas déjà signée ou en attente.
+ * Nouveau poste à venir : c'est la fiche du contrat envoyé, pas celle du poste d'aujourd'hui.
  * Renvoie le titre de la fiche envoyée, sinon null.
  */
 export async function sendSheetWithContract(
   ctx: AccessContext,
   employeeId: string,
   dbx: DB = defaultDb,
+  contractId?: string | null,
 ): Promise<string | null> {
   assertPermission(ctx, "team.manage");
   const [e] = await dbx
@@ -608,12 +628,12 @@ export async function sendSheetWithContract(
   await requireEstablishment(ctx, e.est, dbx);
   const sheets = await loadSheets(ctx, e.est, dbx);
   if (!sheets.length) return null;
-  const { by } = await holders(ctx, sheets, e.est, todayParis(), dbx);
+  const { by } = await holders(ctx, sheets, e.est, todayParis(), dbx, contractId);
   for (const s of sheets) {
     const h = by.get(s.id)!.find((x) => x.id === employeeId);
     if (!h) continue;
     if (h.state !== "a_envoyer" && h.state !== "ancienne") return null;
-    await sendJobSheet(ctx, s.id, employeeId, dbx);
+    await sendJobSheet(ctx, s.id, employeeId, dbx, todayParis(), contractId);
     return s.title;
   }
   return null;

@@ -8,11 +8,12 @@
  * « remise » étaient ignorées par le v1 : un ancien fichier qui les porte reste lu en v1 et garde son sens (couverts
  * additionnés par ligne, pas de contrôle par ticket). Un avertissement propose alors de choisir le v2.
  */
-import { parseSalesCsv, type ImportIssue, type ParsedSaleRow } from "./sales-csv";
+import { dUnTrait, type Etapes } from "./par-etapes";
+import { etapesSalesCsv, type ImportIssue, type ParsedSaleRow } from "./sales-csv";
 import {
   V2_ONLY_COLUMNS,
   canonicalHeaders,
-  parseSalesCsvV2,
+  etapesSalesCsvV2,
   type ParsedPaymentRow,
   type ParsedSaleRowV2,
 } from "./sales-csv-v2";
@@ -45,11 +46,19 @@ export function parseSalesImport(
   content: string,
   opts: { today?: string; format?: SalesFormatChoice; mappedExport?: boolean } = {},
 ): SalesImportParse {
+  return dUnTrait(etapesSalesImport(content, opts));
+}
+
+/** La même lecture, en étapes : voir `par-etapes`. */
+export function* etapesSalesImport(
+  content: string,
+  opts: { today?: string; format?: SalesFormatChoice; mappedExport?: boolean } = {},
+): Etapes<SalesImportParse> {
   const choice = opts.format ?? "auto";
   const headers = choice === "auto" ? canonicalHeaders(content) : [];
   const format: SalesFormat = choice === "auto" ? detectSalesFormat(headers) : choice;
   if (format === "v1") {
-    const r = parseSalesCsv(content, { today: opts.today });
+    const r = yield* etapesSalesCsv(content, { today: opts.today });
     const warnings = [...r.warnings];
     const v2 = new Set<string>(V2_ONLY_COLUMNS);
     const enriched = [...new Set(headers.filter((h) => v2.has(h)))];
@@ -71,7 +80,7 @@ export function parseSalesImport(
       enrichedColumns: [],
     };
   }
-  const r = parseSalesCsvV2(content, { today: opts.today, mappedExport: opts.mappedExport });
+  const r = yield* etapesSalesCsvV2(content, { today: opts.today, mappedExport: opts.mappedExport });
   const warnings = [...r.warnings];
   const v2 = new Set<string>(V2_ONLY_COLUMNS);
   if (choice === "auto" && r.errors.some((e) => e.column && v2.has(e.column))) {

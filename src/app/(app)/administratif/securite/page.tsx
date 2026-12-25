@@ -19,6 +19,8 @@ import {
   type WorkGear,
 } from "@/lib/services/administratif/administratif-remises";
 import { safetyTrainings, type SafetyTrainingRow } from "@/lib/services/administratif/administratif-formations";
+import { safetyPoints, type SafetyReminder } from "@/lib/services/administratif/administratif-securite";
+import { viewOf } from "@/lib/modules/packs";
 import { AddFold, rowActions } from "@/components/ui/add-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
@@ -70,12 +72,22 @@ const DUE = {
 } as const;
 
 /** Ligne annulée par erreur : la remettre évite de tout ressaisir. */
-function Restore({ id, action }: { id: string; action: typeof restoreEntryAction }) {
+/** Un même bouton répété dans une liste dit au lecteur d'écran de quelle ligne il parle (C06-172). */
+function Of({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <>
+      {children}
+      <span className="sr-only"> : {name}</span>
+    </>
+  );
+}
+
+function Restore({ id, action, name }: { id: string; action: typeof restoreEntryAction; name: string }) {
   return (
     <ActionForm
       action={action}
       hidden={{ id }}
-      submit="Remettre au registre"
+      submit={<Of name={name}>Remettre au registre</Of>}
       buttonClass={small}
       confirm="Remettre cette ligne au registre ? Elle comptera de nouveau dans le suivi."
     />
@@ -114,6 +126,40 @@ const badgeOf = (l: SafetyRegister["due"][number]) =>
       ? ({ rank: 0, tone: "danger", label: "Non conforme" } as const)
       : ({ rank: 1, tone: "warning", label: "Réserves à lever" } as const)
     : { rank: { expired: 0, soon: 1, never: 2, none: 3, ok: 4 }[l.state], ...DUE[l.state] };
+
+/**
+ * Tous les rappels de sécurité du restaurant, chacun vers son geste. L'accueil en nomme trois et la cloche quatre : « N autres
+ * points » menait au dossier de la commission, qui n'en montrait presque aucun (C06-173).
+ */
+function TodoCard({ points }: { points: SafetyReminder[] }) {
+  if (!points.length) return null;
+  return (
+    <Card className="mb-5 scroll-mt-24" id="a-faire" data-safety-todo>
+      <CardTitle hint="Les mêmes points qu'à l'accueil et dans la cloche">À faire ({points.length})</CardTitle>
+      <LongList
+        first={5}
+        rows={points.map((x) => (
+          <li key={x.key} className="flex items-center justify-between gap-3 py-2.5 text-sm" data-todo-point={x.key}>
+            <div className="min-w-0">
+              <p className="break-words font-medium">{x.label}</p>
+              <p className="break-words text-xs text-muted">{x.detail.charAt(0).toUpperCase() + x.detail.slice(1)}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {x.late && <Badge tone="danger">En retard</Badge>}
+              <a
+                href={x.href}
+                aria-label={`${x.action} : ${x.label}`}
+                className="inline-flex min-h-6 items-center px-2 text-xs font-medium text-accent hover:underline pointer-coarse:min-h-11"
+              >
+                {x.action}
+              </a>
+            </div>
+          </li>
+        ))}
+      />
+    </Card>
+  );
+}
 
 function DueCard({
   due,
@@ -302,7 +348,7 @@ function AccidentRow({ a, today }: { a: Accident; today: string }) {
           <p className="mb-1 text-xs text-muted">
             Annulé le {fr(todayParis(a.cancelledAt))} : {a.cancelReason}
           </p>
-          <Restore id={a.id} action={restoreAccidentAction} />
+          <Restore id={a.id} action={restoreAccidentAction} name={`accident n° ${a.recordNo}`} />
         </>
       ) : (
         <>
@@ -316,7 +362,7 @@ function AccidentRow({ a, today }: { a: Accident; today: string }) {
           )}
           <div className={rowActions}>
             <AccidentCorrect a={a} today={today} />
-            <CancelRow id={a.id} of="accident" />
+            <CancelRow id={a.id} of="accident" name={`accident n° ${a.recordNo}`} />
           </div>
         </>
       )}
@@ -437,11 +483,19 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
                   .join(" · ")}
               </p>
               {g.cancelledAt ? (
-                <Restore id={g.id} action={restoreEntryAction} />
+                <Restore
+                  id={g.id}
+                  action={restoreEntryAction}
+                  name={`${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${fr(g.performedOn)}`}
+                />
               ) : (
                 <div className={rowActions}>
                   <GearCorrect g={g} today={today} />
-                  <CancelRow id={g.id} of="entry" />
+                  <CancelRow
+                    id={g.id}
+                    of="entry"
+                    name={`${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${fr(g.performedOn)}`}
+                  />
                 </div>
               )}
             </li>
@@ -506,7 +560,13 @@ function TrainingsCard({ rows, est, today }: { rows: SafetyTrainingRow[]; est: s
                 <ActionForm
                   action={r.cancelled ? restoreTrainingAction : cancelTrainingAction}
                   hidden={{ id: r.id }}
-                  submit={r.cancelled ? "Remettre au registre" : "Annuler"}
+                  submit={
+                    <Of
+                      name={`${safetyTrainingLabel(r.category, r.title)}, ${r.employeeName}, ${r.doneOn ? fr(r.doneOn) : "Donnée manquante"}`}
+                    >
+                      {r.cancelled ? "Remettre au registre" : "Annuler"}
+                    </Of>
+                  }
                   confirm={r.cancelled ? undefined : "Annuler cette formation ? Vous pourrez la remettre."}
                   buttonClass={r.cancelled ? small : quiet}
                 />
@@ -552,8 +612,8 @@ function VigilanceCard({ v, est, today }: { v: SupplierVigilance; est: string; t
                 <Badge tone={VIGILANCE[r.state].tone}>{VIGILANCE[r.state].label}</Badge>
               </div>
               <div className={rowActions}>
-                <VigilanceForm est={est} today={today} supplierId={r.supplierId} />
-                {r.entryId && <CancelRow id={r.entryId} of="entry" />}
+                <VigilanceForm est={est} today={today} supplierId={r.supplierId} name={r.name} />
+                {r.entryId && <CancelRow id={r.entryId} of="entry" name={`attestation, ${r.name}`} />}
               </div>
             </li>
           ))}
@@ -586,8 +646,9 @@ export default async function SafetyPage({
   const manage = hasPermission(s.ctx, "compliance.manage");
   const today = todayParis();
   const E = schema.employees;
-  const [r, people, retired, gear, vigilance, trainings] = await Promise.all([
+  const [r, points, people, retired, gear, vigilance, trainings] = await Promise.all([
     safetyRegister(s.ctx, est.id, today),
+    safetyPoints(s.ctx, est.id, { rh: viewOf(s.org).packs.includes("rh"), today }),
     manage
       ? db
           .select({ id: E.id, first: E.firstName, last: E.lastName })
@@ -621,6 +682,7 @@ export default async function SafetyPage({
           <DeclareAlert key={stop.id} stop={stop} establishmentId={est.id} />
         ))}
       </div>
+      <TodoCard points={points} />
       <div className="grid items-start gap-x-5 lg:grid-cols-2">
         <div className="min-w-0">
           <DueCard due={r.due} est={manage ? est.id : null}>
@@ -711,11 +773,11 @@ export default async function SafetyPage({
                   {manage && (
                     <div className={`${rowActions} max-sm:basis-full`}>
                       {e.cancelledAt ? (
-                        <Restore id={e.id} action={restoreEntryAction} />
+                        <Restore id={e.id} action={restoreEntryAction} name={`${e.title}, ${fr(e.performedOn)}`} />
                       ) : (
                         <>
                           {e.typed && <EntryCorrect e={e} today={today} />}
-                          <CancelRow id={e.id} of="entry" />
+                          <CancelRow id={e.id} of="entry" name={`${e.title}, ${fr(e.performedOn)}`} />
                         </>
                       )}
                     </div>

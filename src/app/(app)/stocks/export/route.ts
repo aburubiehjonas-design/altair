@@ -3,7 +3,7 @@ import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { EXPENSE_CATEGORIES } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";

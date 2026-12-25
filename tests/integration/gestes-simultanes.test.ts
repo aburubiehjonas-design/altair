@@ -12,7 +12,7 @@ import {
   savePennylaneToken,
   syncPennylane,
 } from "@/lib/services/finance/pennylane";
-import { regenerateSuggestion } from "@/lib/services/marketing/google-posts";
+import { regenerateSuggestion } from "@/lib/services/marketing/google-posts-brouillons";
 import { setChosenKeyword } from "@/lib/services/marketing/keywords";
 import { createCampaign, deleteCampaign } from "@/lib/services/marketing/marketing";
 import { markWeeklyTask } from "@/lib/services/marketing/visibility";

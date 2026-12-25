@@ -7,12 +7,11 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import {
   cancelChecklistRun,
   checklistDoneToday,
-  recordCleaning,
   saveChecklistTemplate,
-  saveCleaningTask,
-  saveZone,
   submitChecklist,
-} from "@/lib/services/haccp/haccp-routines";
+} from "@/lib/services/haccp/haccp-listes-controle";
+import { recordCleaning } from "@/lib/services/haccp/haccp-nettoyage-releves";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { addCoolingPoint, finishCooling, startCooling } from "@/lib/services/haccp/haccp-cooling";
 import { closeCorrectiveAction, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { saveContract } from "@/lib/services/haccp/pest-control";

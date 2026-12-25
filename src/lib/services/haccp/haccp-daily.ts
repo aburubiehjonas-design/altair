@@ -18,7 +18,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { openDaysOf } from "@/lib/services/haccp/haccp-corrective";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { cleaningDueOn } from "@/lib/services/haccp/haccp-routines";
+import { cleaningDueOn } from "@/lib/services/haccp/haccp-nettoyage-releves";
 
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

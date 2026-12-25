@@ -94,7 +94,10 @@ const SECRET = /(_enc$|password|_hash$|^hash$|token|secret|api_key|private_key|^
  */
 const PERSONAL = new RegExp(
   [
-    "(^|_)(first|last|birth|display|full|maiden|contact|client|customer|guest|holder|account_holder)_?name$",
+    "(^|_)(first|last|birth|display|full|maiden|contact|client|customer|guest|holder)_?name$",
+    // Personnes citées dans un registre ou un document : accidenté, témoin, technicien, signataire, serveur… (C14-150).
+    "(^|_)(person|signer|signed|responsible|validator|technician|beneficiary|answered|accepted|created_by|validated_by|published_by|from|server|subject)_(name|label)$",
+    "^(account_holder|witness|author|username|contact|replaced_person|done_by|performed_by|prepared_by|recipients)$",
     "^name$",
     "^nickname$",
     "e?mail",
