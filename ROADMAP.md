@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.1527)** : Achats (audit 360°, tour 26) : une livraison lointaine ne cache plus un produit qui va manquer.
+
 **25/12/2026 (v0.1526)** : Achats (audit 360°, tour 25) : une commande groupée interrompue garde les bons frais et ses bons déjà envoyés.
 
 **25/12/2026 (v0.1525)** : Achats (audit 360°, tour 24) : un reliquat garde les frais de livraison si rien n'est arrivé, et n'est plus créé en retard.
