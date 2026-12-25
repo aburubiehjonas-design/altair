@@ -2,6 +2,7 @@
 
 **25/12/2026 (v0.1476)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 **25/12/2026 (v0.1479)** : Lecture des rapports de sécurité déposés (audit 360°, chantier 06, tour 32) : date du contrôle, prochain passage, pièce d'après le titre (C06-134, C06-135).
+**25/12/2026 (v0.1484)** : Registre de sécurité (audit 360°, chantier 06, tour 33) : le contrôle s'inscrit dès le dépôt du rapport (C06-136).
 
 **25/12/2026 (v0.1444)** : Pannes et annuaire (audit 360°, chantier 06, tour 30) : dépanneur retrouvé avec son numéro, sociétés des équipements proposées à l'annuaire.
 **25/12/2026 (v0.1447)** : Export complet (audit 360°, chantier 06, tour 31) : registre des accidents bénins et allergies lisibles dans l'archive.

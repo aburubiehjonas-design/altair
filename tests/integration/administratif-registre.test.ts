@@ -30,6 +30,7 @@ import {
   addRegisterEntry,
   cancelRegisterEntry,
   correctRegisterEntry,
+  noteDepositedControls,
   restoreRegisterEntry,
 } from "@/lib/services/compliance/registers";
 import { getDuerp, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
@@ -168,6 +169,34 @@ describe("registre de sécurité", () => {
       .from(schema.notifications)
       .where(eq(schema.notifications.kind, "securite_a_jour"));
     expect(bells.map((b) => b.body).join()).toContain("Exercice d'évacuation : à refaire");
+  });
+
+  it("nouveau rapport déposé : le rappel « à refaire » tombe sans ouvrir le registre (C06-136)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Dépôt SAS" });
+    const ici = (await createEstablishment(A.ctx, { companyId: co.id, name: "Dépôt" })).id;
+    const old = `${Number(T.slice(0, 4)) - 2}-01-10`;
+    const said = { establishmentId: ici, kind: "controle" as const, topic: "extincteurs", performedOn: old };
+    await addRegisterEntry(A.ctx, said, T);
+    const todo = async () =>
+      (await safetyTodos(A.ctx, { id: ici, name: "Dépôt" }, { rh: false, multi: false, today: T })).map((t) => t.title);
+    expect(await todo()).toEqual([expect.stringMatching(/extincteurs : à refaire$/)]);
+    const { id } = await depositPiece(
+      A.ctx,
+      { establishmentId: ici, piece: "ext" },
+      { fileName: "ext.pdf", bytes: new TextEncoder().encode("%PDF-1.4\n% extincteurs dépôt\n") },
+    );
+    const lines = () =>
+      db
+        .select({ on: schema.registerEntries.performedOn })
+        .from(schema.registerEntries)
+        .where(eq(schema.registerEntries.documentId, id));
+    // Sans date, rien n'est supposé ; la date ajoutée ensuite suffit.
+    expect(await lines()).toEqual([]);
+    expect(await todo()).toHaveLength(1);
+    await setDocumentDates(A.ctx, id, { issuedOn: T });
+    expect(await lines()).toEqual([{ on: T }]);
+    expect(await todo()).toEqual([]);
+    await expect(noteDepositedControls(B.ctx, ici)).rejects.toThrow();
   });
 
   it("un registre déposé en PDF l'emporte sur celui d'ALTAIR", async () => {
@@ -469,11 +498,7 @@ describe("registre de sécurité, tour 13", () => {
     await expect(drop(day(1))).rejects.toThrow(/dans le futur/);
     const { id } = await drop(lastYear);
     await expect(setDocumentDates(A.ctx, id, { issuedOn: day(1) })).rejects.toThrow(/dans le futur/);
-    const { id: old } = await depositPiece(
-      A.ctx,
-      { establishmentId: e, piece: "elec", issuedOn: lastYear },
-      file("elec.pdf"),
-    );
+    const { id: old } = await depositPiece(A.ctx, { establishmentId: e, piece: "elec" }, file("elec.pdf"));
     // Date future enregistrée avant cette règle.
     await db
       .update(schema.businessDocuments)

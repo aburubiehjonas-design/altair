@@ -469,6 +469,23 @@ export async function syncControlsFromDocuments(
   today = todayParis(),
 ): Promise<number> {
   assertPermission(ctx, "compliance.manage");
+  return syncControls(ctx, establishmentId, dbx, today);
+}
+
+/**
+ * Rapport déposé ou redaté : sa ligne s'écrit tout de suite, sans attendre l'ouverture du registre. Sinon l'accueil et la
+ * cloche annonçaient encore « à refaire » un contrôle dont le nouveau rapport venait d'être rangé (C06-136).
+ */
+export async function noteDepositedControls(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<number> {
+  assertPermission(ctx, "documents.manage");
+  return syncControls(ctx, establishmentId, dbx, todayParis());
+}
+
+async function syncControls(ctx: AccessContext, establishmentId: string, dbx: DB, today: string): Promise<number> {
   await requireEstablishment(ctx, establishmentId, dbx);
   const bd = schema.businessDocuments;
   const docs = await dbx
