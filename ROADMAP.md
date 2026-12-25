@@ -487,8 +487,8 @@
 **25/12/2026 (v0.2134)** : site public (audit 360°, chantier 09, tours 34 à 36) : durées de confidentialité exactes, questions par thème, inscription et mentions légales plus soignées.
 **25/12/2026 (v0.2186)** : site public (audit 360°, chantier 09, tour 37) : comparaison des restaurants et journal montrés à l'écran, accès direct à chaque module, conseils datés.
 **25/12/2026 (v0.2219)** : site public (audit 360°, chantier 09, tour 38) : captures de l'accueil, HACCP, pointeuse, Administratif et RH refaites sur un restaurant fictif bien tenu.
-**25/12/2026 (v0.3040)** : site public (audit 360°, chantier 09, tour 39) : l'essentiel en tête des textes juridiques, écrans de l'équipe, du planning et de l'affichage refaits.
-**25/12/2026 (v0.3050)** : site public (audit 360°, chantier 09, tour 40) : fonctions récentes ajoutées (bon de livraison en photo, publications automatiques, départ d'un salarié), neuf questions de plus pour IA.LTAIR.
+**25/12/2026 (v0.3310)** : site public (audit 360°, chantier 09, tour 39) : l'essentiel en tête des textes juridiques, écrans de l'équipe, du planning et de l'affichage refaits.
+**25/12/2026 (v0.3320)** : site public (audit 360°, chantier 09, tour 40) : fonctions récentes ajoutées (bon de livraison en photo, publications automatiques, départ d'un salarié), neuf questions de plus pour IA.LTAIR.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
