@@ -9,9 +9,16 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import * as gp from "@/lib/services/marketing/google-posts";
+import * as gpBase from "@/lib/services/marketing/google-posts";
+import * as gpBrouillons from "@/lib/services/marketing/google-posts-brouillons";
+import * as gpReglages from "@/lib/services/marketing/google-posts-reglages";
+import * as gpVisuels from "@/lib/services/marketing/google-posts-visuels";
 import * as xhs from "@/lib/services/marketing/xiaohongshu";
-import * as so from "@/lib/services/marketing/social";
+import * as soBase from "@/lib/services/marketing/social";
+import * as soConnexion from "@/lib/services/marketing/social-connexion";
+import * as soImages from "@/lib/services/marketing/social-images";
+import * as soPage from "@/lib/services/marketing/social-page";
+import * as soReglages from "@/lib/services/marketing/social-reglages";
 import * as en from "@/lib/services/marketing/social-engagement";
 import * as vi from "@/lib/services/marketing/social-video";
 import * as re from "@/lib/services/marketing/reputation";
@@ -21,6 +28,10 @@ import * as lp from "@/lib/services/marketing/google-listing-photos";
 import * as mf from "@/lib/services/marketing/marketing-files";
 import * as rc from "@/lib/services/marketing/review-card";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Services répartis en plusieurs fichiers : chaque geste garde un seul nom d'accès dans ce test.
+const gp = { ...gpBase, ...gpBrouillons, ...gpReglages, ...gpVisuels };
+const so = { ...soBase, ...soConnexion, ...soImages, ...soPage, ...soReglages };
 
 const NOW = new Date("2026-12-25T10:00:00Z");
 const JOUR = "2026-12-28T12:00";
