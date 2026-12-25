@@ -1,8 +1,7 @@
 import { shownContact } from "@/lib/team/contact-shown";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import Link from "next/link";
-import { CalendarCheck, ChevronRight, CircleHelp, LayoutGrid, Lightbulb, PenLine, UserCog } from "lucide-react";
+import { Bell, BellRing, CalendarCheck, CircleHelp, KeyRound, LayoutGrid, Lightbulb, PenLine, UserCog } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { mustChangePassword } from "@/lib/services/team/own-password";
 import { CORRECTION_FIELDS, myProfile } from "@/lib/services/team/employee-space";
@@ -18,12 +17,21 @@ import { OpenDetails } from "./open-details";
 import { formatPhone } from "@/lib/contact";
 import { logged } from "@/lib/fallback";
 import { testNotificationAction } from "@/app/(app)/notifications/actions";
+import { Avatar, photoUrl } from "@/components/shell/avatar";
+import {
+  SettingsDisclosure,
+  SettingsGroup,
+  SettingsLink,
+  SettingsPage,
+  SettingsSummary,
+  settingsOpenClass,
+} from "@/components/ui/settings-list";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Moi" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : null);
 const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
-const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
+const card = "rounded-[var(--radius-card)] border border-border bg-surface px-4 py-4";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -43,75 +51,72 @@ export default async function MyProfilePage() {
   const other = otherToolsHref(s.ctx, storeAppFromUserAgent((await headers()).get("user-agent")));
   // Mot de passe donné par le responsable : le bandeau mène ici, sur le formulaire déjà ouvert.
   const toChoose = await mustChangePassword(s.user.id).catch(logged("mon-planning/moi", false));
-  const password = (
-    // v0.679 (« moins de texte ») : le formulaire s'ouvre d'un toucher, au lieu de trois champs vides toujours affichés.
-    <OpenDetails className={`${card} group scroll-mt-20`} id="mot-de-passe" initial={toChoose} data-password>
-      <summary className="-my-3 flex min-h-12 cursor-pointer list-none items-center justify-between text-body font-bold text-fg">
-        Mot de passe
-        <span className="text-sm font-semibold text-accent group-open:hidden">Changer</span>
-      </summary>
-      <div className="mt-3">
-        <PasswordForm />
-      </div>
-    </OpenDetails>
+  // Audit 360° (chantier 18, tour 3) : une liste par sujet, comme Mon compte, au lieu de huit cartes l'une sous l'autre.
+  const accountGroup = (
+    <SettingsGroup title="Connexion et notifications">
+      {/* Audit 360° (C18-009) : identifiant, autres appareils, données et suppression du compte, aussi pour un salarié. */}
+      <SettingsLink
+        href="/mon-planning/compte"
+        icon={UserCog}
+        label="Mon compte"
+        hint="E-mail de connexion, autres appareils, mes données"
+        data-mon-compte-link
+      />
+      {/* v0.679 (« moins de texte ») : le formulaire s'ouvre d'un toucher, au lieu de trois champs vides toujours affichés. */}
+      <OpenDetails className="group scroll-mt-20" id="mot-de-passe" initial={toChoose} data-password>
+        <SettingsSummary icon={KeyRound} label="Mot de passe" hint="12 caractères au moins" />
+        <div className={settingsOpenClass}>
+          <PasswordForm email={s.user.email} />
+        </div>
+      </OpenDetails>
+      <SettingsLink
+        href="/mon-planning/notifications/reglages"
+        icon={Bell}
+        label="Mes notifications"
+        hint="Choisir ce que je reçois"
+      />
+      {/* AP2-10 (audit applis v0.705, v0.741) : vérifier soi-même que les notifications arrivent sur ce téléphone. */}
+      <SettingsDisclosure
+        icon={BellRing}
+        label="Essayer les notifications"
+        hint="Vérifier qu'elles arrivent sur ce téléphone"
+        data-test-notification
+      >
+        <p className="mb-3 text-sm text-muted">
+          L&apos;essai arrive dans la cloche et, si vous les avez acceptées, sur ce téléphone dans la minute.
+        </p>
+        <ActionForm action={testNotificationAction} submit="M'envoyer une notification d'essai" pending="Envoi…" />
+      </SettingsDisclosure>
+    </SettingsGroup>
   );
   // Idées et demandes à l'équipe ALTAIR : aussi pour un compte « Mon planning » seul, même sans fiche salarié reliée.
-  const ideas = (
-    <>
+  const helpGroup = (
+    <SettingsGroup title="Aide">
       {/* Audit 360° (chantier 17) : ce compte n'ouvre pas la page Aide d'ALTAIR, il a la sienne. */}
-      <Link
+      <SettingsLink
         href="/mon-planning/aide"
-        className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
+        icon={CircleHelp}
+        label="Aide"
+        hint="Mes horaires, un congé, ma fiche de paie : comment faire"
         data-mon-aide-link
-      >
-        <span className="flex-1 text-sm">
-          <span className="block font-semibold text-fg">
-            <CircleHelp aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Aide
-          </span>
-          <span className="block text-xs text-muted">Mes horaires, un congé, ma fiche de paie : comment faire</span>
-        </span>
-        <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
-      </Link>
-      <Link
+      />
+      <SettingsLink
         href="/idees?depuis=/mon-planning/moi"
-        className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
+        icon={Lightbulb}
+        label="IA.LTAIR"
+        hint="Une fonction qui manque, un écran à changer"
         data-idee-link
-      >
-        <span className="flex-1 text-sm">
-          <span className="block font-semibold text-fg">
-            <Lightbulb aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> IA.LTAIR
-          </span>
-          <span className="block text-xs text-muted">Une fonction qui manque, un écran à changer</span>
-        </span>
-        <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
-      </Link>
-    </>
-  );
-  // Audit 360° (C18-009) : identifiant, autres appareils, données et suppression du compte, aussi pour un salarié.
-  const account = (
-    <Link
-      href="/mon-planning/compte"
-      className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
-      data-mon-compte-link
-    >
-      <span className="flex-1 text-sm">
-        <span className="block font-semibold text-fg">
-          <UserCog aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Mon compte
-        </span>
-        <span className="block text-xs text-muted">E-mail de connexion, autres appareils, mes données</span>
-      </span>
-      <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
-    </Link>
+      />
+    </SettingsGroup>
   );
   if (!p)
     return (
       <>
         <NotLinked title="Moi" />
-        <div className="mt-4">
-          {account}
-          {ideas}
-        </div>
-        {password}
+        <SettingsPage className="mt-6">
+          {accountGroup}
+          {helpGroup}
+        </SettingsPage>
       </>
     );
   const e = p.employee,
@@ -119,47 +124,58 @@ export default async function MyProfilePage() {
   const missing = (await myMissingFields(s.ctx).catch(logged("mon-planning/moi", null))) ?? [];
   return (
     <>
-      <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg">
-        {e.firstName} {e.lastName}
-      </h1>
-      <p className="mb-4 text-sm text-muted">
-        {e.team} · {p.establishmentName}
-        {c ? ` · ${c.position}` : ""}
-      </p>
+      <header className={`${card} mb-6 flex items-center gap-4`} data-identity>
+        <Avatar
+          initials={initials(`${e.firstName} ${e.lastName}`)}
+          photo={photoUrl(s.user.id, s.user.photoAt)}
+          className="h-14 w-14 text-lg"
+        />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg [overflow-wrap:anywhere]">
+            {e.firstName} {e.lastName}
+          </h1>
+          <p className="text-sm text-muted [overflow-wrap:anywhere]">
+            {[c?.position, e.team, p.establishmentName].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+      </header>
       {missing.length > 0 && !e.archivedAt && <CompleteMyFile missing={missing} />}
-      {/* v0.286 : signature tracée une fois, pour le planning et tous les documents. */}
-      <Link
-        href="/mon-planning/signature"
-        className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
-        data-ma-signature-link
-      >
-        <span className="flex-1 text-sm">
-          <span className="block font-semibold text-fg">
-            <PenLine aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Ma signature et mon paraphe
-          </span>
-          <span className="block text-xs text-muted">Pour le planning et tous vos documents</span>
-        </span>
-        <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
-      </Link>
-      {/* A-15 (v0.559) : disponibilités déclarées par le salarié. */}
-      <Link
-        href="/mon-planning/disponibilites"
-        className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
-        data-mes-disponibilites-link
-      >
-        <span className="flex-1 text-sm">
-          <span className="block font-semibold text-fg">
-            <CalendarCheck aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Mes disponibilités
-          </span>
-          <span className="block text-xs text-muted">Les jours et heures où vous pouvez travailler</span>
-        </span>
-        <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
-      </Link>
-      {account}
-      {ideas}
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+        <div className="space-y-6">
+          <SettingsGroup title="Mon travail">
+            {/* v0.286 : signature tracée une fois, pour le planning et tous les documents. */}
+            <SettingsLink
+              href="/mon-planning/signature"
+              icon={PenLine}
+              tone="rh"
+              label="Ma signature et mon paraphe"
+              hint="Pour le planning et tous vos documents"
+              data-ma-signature-link
+            />
+            {/* A-15 (v0.559) : disponibilités déclarées par le salarié. */}
+            <SettingsLink
+              href="/mon-planning/disponibilites"
+              icon={CalendarCheck}
+              tone="rh"
+              label="Mes disponibilités"
+              hint="Les jours et heures où vous pouvez travailler"
+              data-mes-disponibilites-link
+            />
+            {other && (
+              <div className="md:hidden">
+                <SettingsLink href={other} icon={LayoutGrid} label="Mes autres outils" />
+              </div>
+            )}
+          </SettingsGroup>
+          {accountGroup}
+          {helpGroup}
+        </div>
+        <section className="space-y-4" aria-labelledby="ma-fiche">
+          <h2 id="ma-fiche" className="-mb-2 px-1 text-lead font-semibold text-fg">
+            Ma fiche
+          </h2>
         <section className={card}>
-          <h2 className="mb-1 text-body font-bold text-fg">Contrat en cours</h2>
+          <h3 className="mb-1 text-body font-bold text-fg">Contrat en cours</h3>
           {c ? (
             <dl className="divide-y divide-border">
               <Row label="Contrat">{contractKindLabel(c.kind)}</Row>
@@ -182,7 +198,7 @@ export default async function MyProfilePage() {
         </section>
 
         <section className={card}>
-          <h2 className="mb-1 text-body font-bold text-fg">Identité</h2>
+          <h3 className="mb-1 text-body font-bold text-fg">Identité</h3>
           <dl className="divide-y divide-border">
             <Row label="Civilité">{e.gender ? GENDER[e.gender] : null}</Row>
             <Row label="Né(e) le">
@@ -231,7 +247,7 @@ export default async function MyProfilePage() {
         </section>
 
         <section className={card}>
-          <h2 className="mb-1 text-body font-bold text-fg">Coordonnées</h2>
+          <h3 className="mb-1 text-body font-bold text-fg">Coordonnées</h3>
           {/* v0.679 : les coordonnées se lisent d'abord ; le formulaire s'ouvre avec « Modifier ». */}
           <dl className="divide-y divide-border">
             <Row label="E-mail">{e.email}</Row>
@@ -318,43 +334,14 @@ export default async function MyProfilePage() {
           </details>
         </section>
 
-        <div className="space-y-4">
-          <section className={card}>
-            <h2 className="mb-1 text-body font-bold text-fg">Santé au travail</h2>
-            <dl className="divide-y divide-border">
-              <Row label="Dernière visite">{day(e.medicalVisitDate)}</Row>
-              <Row label="Suivi renforcé">{e.reinforcedMedical ? "Oui" : "Non"}</Row>
-            </dl>
-          </section>
-          {/* AP2-10 (audit applis v0.705, v0.741) : vérifier soi-même que les notifications arrivent sur ce téléphone. */}
-          <section className={card} data-test-notification>
-            <h2 className="mb-1 text-body font-bold text-fg">Notifications</h2>
-            <p className="mb-3 text-xs text-muted">
-              Envoyez-vous un essai : il arrive dans la cloche et, si vous les avez acceptées, sur ce téléphone dans la
-              minute.
-            </p>
-            <ActionForm action={testNotificationAction} submit="M'envoyer une notification d'essai" pending="Envoi…" />
-            <Link
-              href="/mon-planning/notifications/reglages"
-              className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
-            >
-              Choisir ce que je reçois
-            </Link>
-          </section>
-          {password}
-          {other && (
-            <Link href={other} className={`${card} flex items-center gap-3 hover:border-border-strong md:hidden`}>
-              <span
-                aria-hidden
-                className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"
-              >
-                <LayoutGrid className="h-4 w-4" />
-              </span>
-              <span className="flex-1 text-sm font-semibold text-fg">Mes autres outils</span>
-              <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
-            </Link>
-          )}
-        </div>
+        <section className={card}>
+          <h3 className="mb-1 text-body font-bold text-fg">Santé au travail</h3>
+          <dl className="divide-y divide-border">
+            <Row label="Dernière visite">{day(e.medicalVisitDate)}</Row>
+            <Row label="Suivi renforcé">{e.reinforcedMedical ? "Oui" : "Non"}</Row>
+          </dl>
+        </section>
+        </section>
       </div>
     </>
   );

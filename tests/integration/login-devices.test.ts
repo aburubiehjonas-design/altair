@@ -56,6 +56,11 @@ describe("alerte de connexion depuis un nouvel appareil", () => {
     );
     expect(deviceLabel("Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Safari/537.36 Edg/131.0")).toBe("Edge sur Windows");
     expect(deviceLabel(null)).toBe("Appareil inconnu");
+    // Application des stores : son nom, pour distinguer deux applications du même téléphone (C18-027).
+    const app = (ua: string) => deviceLabel(`${ua} AltairApp/haccp AltairAppVersion/1.2.0`);
+    expect(app("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe("ALTAIR - HACCP sur iPhone");
+    expect(app("Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36")).toBe("ALTAIR - HACCP sur Android");
+    expect(app("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe("ALTAIR - HACCP sur iPad");
   });
 
   it("tout premier appareil du compte : appris sans alerte", async () => {
