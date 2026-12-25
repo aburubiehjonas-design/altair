@@ -140,8 +140,11 @@ export function activeSchedulerSteps(
 
 /** Au-delà, la passe n'attend plus l'étape et fait les suivantes (C12-080). */
 export const STEP_LIMIT_MS = 10 * 60_000;
+type Fin = { error?: string; done?: boolean };
 /** Étapes que la passe a cessé d'attendre : `fin` est posé quand elles se terminent, et lu à la passe suivante. */
-const detachees = new Map<string, { depuis: number; fin?: { error?: string; done?: boolean } }>();
+const detachees = new Map<string, { depuis: number; fin?: Fin & { le: number } }>();
+/** L'autre copie du serveur a pu faire les passes d'après : plus vieille, l'erreur parlerait d'un incident réglé (C12-103). */
+const FIN_VALABLE_MS = 60 * 60_000;
 
 type Exclusif = (
   name: string,
@@ -187,8 +190,9 @@ export async function runSchedulerSteps(
     }
     if (avant?.fin) {
       detachees.delete(step.name);
-      if (avant.fin.error) echec(avant.fin.error);
-      else if (avant.fin.done) faite();
+      const { error, done, le } = avant.fin;
+      if (error && Date.now() - le <= FIN_VALABLE_MS) echec(error);
+      else if (done) faite();
     }
 
     const t0 = Date.now();
@@ -200,15 +204,15 @@ export async function runSchedulerSteps(
       },
     );
     let minuteur: NodeJS.Timeout | undefined;
-    const fin: { error?: string; done?: boolean } | null = await Promise.race([
+    const fin: Fin | null = await Promise.race([
       travail,
       new Promise<null>((ok) => (minuteur = setTimeout(() => ok(null), limiteMs))),
     ]);
     clearTimeout(minuteur);
     if (!fin) {
-      const suivi: { depuis: number; fin?: { error?: string; done?: boolean } } = { depuis: t0 };
+      const suivi: { depuis: number; fin?: Fin & { le: number } } = { depuis: t0 };
       detachees.set(step.name, suivi);
-      void travail.then((f) => (suivi.fin = f));
+      void travail.then((f) => (suivi.fin = { ...f, le: Date.now() }));
       slow.push(step.name);
       log.warn(`[planificateur] étape « ${step.name} » trop longue : la passe continue sans l'attendre`);
       continue;

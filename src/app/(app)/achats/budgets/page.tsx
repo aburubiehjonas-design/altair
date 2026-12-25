@@ -6,7 +6,7 @@ import { BudgetBar } from "@/components/purchasing/budget-bar";
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, Input, Label } from "@/components/ui/primitives";
-import { COST_CENTERS, COST_CENTER_LABELS } from "@/lib/purchasing/cost-centers";
+import { COST_CENTERS, COST_CENTER_LABELS, type CostCenter } from "@/lib/purchasing/cost-centers";
 import { loadScope } from "../../scope-data";
 import { saveBudgetsAction } from "../commandes/actions";
 
@@ -34,6 +34,7 @@ export default async function BudgetsPage({
       <div className="space-y-4">
         {boards.map((b) => {
           const views = budgetViews(b);
+          const shown = (c: CostCenter) => fr(views.find((v) => v.costCenter === c)?.budget ?? null);
           return (
             <Card key={b.establishmentId} data-budgets={b.establishmentId}>
               {boards.length > 1 && <h2 className="mb-3 font-semibold">{name.get(b.establishmentId)}</h2>}
@@ -42,6 +43,7 @@ export default async function BudgetsPage({
                   action={saveBudgetsAction}
                   submit="Enregistrer"
                   hidden={{ establishmentId: b.establishmentId }}
+                  lus={Object.fromEntries(COST_CENTERS.map((c) => [c, shown(c)]))}
                 >
                   <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     {COST_CENTERS.map((c) => (
@@ -52,7 +54,7 @@ export default async function BudgetsPage({
                           name={c}
                           inputMode="decimal"
                           placeholder="Aucun"
-                          defaultValue={fr(views.find((v) => v.costCenter === c)?.budget ?? null)}
+                          defaultValue={shown(c)}
                           data-budget-input={c}
                         />
                       </div>

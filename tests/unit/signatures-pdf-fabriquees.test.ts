@@ -52,12 +52,13 @@ function cms(
   signataire: forge.pki.Certificate,
   joints = [signataire],
   retouche?: (sd: Asn1[]) => void,
+  key = cle,
 ) {
   const p7 = forge.pkcs7.createSignedData();
   p7.content = forge.util.createBuffer(contenu.toString("binary"));
   for (const c of joints) p7.addCertificate(c);
   p7.addSigner({
-    key: cle,
+    key,
     certificate: signataire,
     digestAlgorithm: forge.pki.oids.sha256!,
     authenticatedAttributes: [
@@ -100,6 +101,23 @@ describe("Vérification des signatures d'un PDF", () => {
     for (const joints of [[moi], [chaine, moi], [moi, chaine]])
       expect(await verdict(signe(moi, joints))).toMatchObject({ status: "valide", signer: "Marie Test" });
   });
+
+  it("une signature qui finit par un octet nul n'est pas coupée avec les zéros de remplissage", async () => {
+    // Clé courte : il faut environ 256 essais pour tomber sur un dernier octet nul.
+    const { privateKey, publicKey } = forge.pki.rsa.generateKeyPair({ bits: 1024, e: 0x10001 });
+    const moi = certificat("Marie Test", "0a01", publicKey);
+    for (let i = 0; i < 5_000; i++) {
+      const vide = fichier("0".repeat(RESERVE), 1, `contenu ${i}\n%%EOF\n`);
+      const trou = vide.indexOf("<");
+      const couvert = Buffer.concat([vide.subarray(0, trou), vide.subarray(trou + RESERVE + 2)]);
+      const hex = cms(couvert, moi, [moi], undefined, privateKey);
+      if (!hex.endsWith("00")) continue;
+      const f = fichier(hex.padEnd(RESERVE, "0"), 1, `contenu ${i}\n%%EOF\n`);
+      expect(await verdict(f)).toMatchObject({ status: "valide", signer: "Marie Test" });
+      return;
+    }
+    throw new Error("aucune signature terminée par un octet nul");
+  }, 60_000);
 
   it("un signataire désigné par son identifiant de clé est reconnu", async () => {
     const moi = certificat("Marie Test", "0a01");

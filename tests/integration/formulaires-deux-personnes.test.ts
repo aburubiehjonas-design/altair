@@ -174,6 +174,13 @@ const CAS: [string, Action, () => Promise<Champs>, Champs, Champs][] = [
     { readingTime: "10:00" },
   ],
   [
+    "jours d'ouverture HACCP",
+    haccp.saveClosedWeekdaysAction,
+    async () => ({ mode: "fixe" }),
+    { closed: "0" },
+    { closed: "1" },
+  ],
+  [
     "méthode de refroidissement",
     saveCoolingMethodAction,
     async () => {

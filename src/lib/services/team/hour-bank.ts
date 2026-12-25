@@ -102,20 +102,25 @@ export async function setHourBank(
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const before = await hourBankEnabled(ctx, establishmentId, dbx);
-  await dbx
-    .update(schema.establishments)
-    .set({ hourBank: on })
-    .where(
-      and(eq(schema.establishments.organizationId, ctx.organizationId), eq(schema.establishments.id, establishmentId)),
-    );
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: on ? "hour_bank.enable" : "hour_bank.disable",
-    entityType: "establishment",
-    entityId: establishmentId,
-    before: { hourBank: before },
-    after: { hourBank: on, date: opts.today ?? jourParis(new Date()) },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.establishments)
+      .set({ hourBank: on })
+      .where(
+        and(
+          eq(schema.establishments.organizationId, ctx.organizationId),
+          eq(schema.establishments.id, establishmentId),
+        ),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: on ? "hour_bank.enable" : "hour_bank.disable",
+      entityType: "establishment",
+      entityId: establishmentId,
+      before: { hourBank: before },
+      after: { hourBank: on, date: opts.today ?? jourParis(new Date()) },
+    });
   });
 }
 

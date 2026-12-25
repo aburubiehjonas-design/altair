@@ -124,57 +124,60 @@ export async function importWithMapping(
   const headers = sniffCsv(input.content).headers;
   const signature = headerSignature(headers);
   const P = schema.salesImportProfiles;
-  let profile: { id: string; name: string } | null = null;
-  if (input.profileId) {
-    const [p] = await dbx
-      .update(P)
-      .set({ useCount: sql`${P.useCount} + 1`, lastUsedAt: new Date() })
-      .where(and(eq(P.id, input.profileId), eq(P.organizationId, ctx.organizationId)))
-      .returning({ id: P.id, name: P.name });
-    profile = p ?? null;
-  } else if (input.remember) {
-    const name = input.remember.name.trim().slice(0, 80) || "Export de caisse";
-    const [p] = await dbx
-      .insert(P)
-      .values({
-        organizationId: ctx.organizationId,
-        name,
-        headerSignature: signature,
-        headers,
-        mapping: input.mapping,
-        useCount: 1,
-        lastUsedAt: new Date(),
-        createdBy: ctx.userId,
-      })
-      .onConflictDoUpdate({
-        target: [P.organizationId, P.headerSignature],
-        set: {
+  const profile = await dbx.transaction(async (tx) => {
+    let profile: { id: string; name: string } | null = null;
+    if (input.profileId) {
+      const [p] = await tx
+        .update(P)
+        .set({ useCount: sql`${P.useCount} + 1`, lastUsedAt: new Date() })
+        .where(and(eq(P.id, input.profileId), eq(P.organizationId, ctx.organizationId)))
+        .returning({ id: P.id, name: P.name });
+      profile = p ?? null;
+    } else if (input.remember) {
+      const name = input.remember.name.trim().slice(0, 80) || "Export de caisse";
+      const [p] = await tx
+        .insert(P)
+        .values({
+          organizationId: ctx.organizationId,
           name,
+          headerSignature: signature,
           headers,
           mapping: input.mapping,
-          updatedAt: new Date(),
-          useCount: sql`${P.useCount} + 1`,
+          useCount: 1,
           lastUsedAt: new Date(),
-        },
-      })
-      .returning({ id: P.id, name: P.name });
-    profile = p ?? null;
-    await writeAudit(dbx, {
+          createdBy: ctx.userId,
+        })
+        .onConflictDoUpdate({
+          target: [P.organizationId, P.headerSignature],
+          set: {
+            name,
+            headers,
+            mapping: input.mapping,
+            updatedAt: new Date(),
+            useCount: sql`${P.useCount} + 1`,
+            lastUsedAt: new Date(),
+          },
+        })
+        .returning({ id: P.id, name: P.name });
+      profile = p ?? null;
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "sales.profile_save",
+        entityType: "sales_import_profile",
+        entityId: profile?.id ?? null,
+        after: { name, headers, mapping: input.mapping },
+      });
+    }
+    await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
-      action: "sales.profile_save",
-      entityType: "sales_import_profile",
-      entityId: profile?.id ?? null,
-      after: { name, headers, mapping: input.mapping },
+      action: "sales.import_mapped",
+      entityType: "sales_import_batch",
+      entityId: r.batchId,
+      after: { fileName: input.fileName, profile: profile?.name ?? null, mapping: input.mapping, rows: r.rows },
     });
-  }
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "sales.import_mapped",
-    entityType: "sales_import_batch",
-    entityId: r.batchId,
-    after: { fileName: input.fileName, profile: profile?.name ?? null, mapping: input.mapping, rows: r.rows },
+    return profile;
   });
   return { ...r, warnings: [...conv.warnings, ...r.warnings], profile };
 }

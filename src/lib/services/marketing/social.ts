@@ -15,23 +15,7 @@ import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { createHash, randomBytes } from "node:crypto";
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  exists,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lte,
-  lt,
-  ne,
-  notInArray,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, lt, gt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -105,6 +89,7 @@ import { renderVisualPng } from "@/lib/social/render";
 import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionPublication } from "@/lib/marketing/version-vue";
 import { dejaFait } from "@/lib/marketing/deja-fait";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { loadImageSafe } from "@/lib/images/safe-image";
@@ -258,6 +243,7 @@ export async function saveSocialSettings(
   const v = settingsSchema.parse(input);
   const values = { ...v, updatedBy: ctx.userId, updatedAt: new Date() };
   await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `reseaux-reglages:${e.id}`);
     await tx
       .insert(S)
       .values({ establishmentId: e.id, organizationId: ctx.organizationId, ...values })
@@ -274,6 +260,27 @@ export async function saveSocialSettings(
 }
 
 /**
+ * Change une partie des réglages, relus sous verrou : les autres gardent la valeur enregistrée entre-temps, comme
+ * « Publier seulement après accord » coché par un collègue au même instant (C07-086). `null` : rien à changer.
+ */
+export async function changeSocialSettings(
+  ctx: AccessContext,
+  establishmentId: string,
+  change: (cur: Awaited<ReturnType<typeof getSocialSettings>>) => Partial<SocialSettingsInput> | null,
+  dbx: DB = defaultDb,
+): Promise<void> {
+  assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  await dbx.transaction(async (t) => {
+    const tx = t as unknown as DB;
+    await unSeulGeste(t, `reseaux-reglages:${establishmentId}`);
+    const cur = await getSocialSettings(ctx, establishmentId, tx);
+    const part = change(cur);
+    if (part) await saveSocialSettings(ctx, establishmentId, { ...cur, ...part }, tx);
+  });
+}
+
+/**
  * Réseaux et hashtags choisis en programmant une photo ou une vidéo, gardés pour la prochaine fois (Jonas, 18/12).
  * `hashtags` null : le champ n'était pas à l'écran, rien n'est changé. La publication est déjà programmée : un échec ici
  * est journalisé et n'est jamais annoncé comme un échec de la publication (qui serait alors programmée deux fois).
@@ -285,14 +292,18 @@ export async function rememberSocialChoices(
   hashtags: string[] | null,
   dbx: DB = defaultDb,
 ): Promise<void> {
-  const save = async () => {
-    const cur = await getSocialSettings(ctx, establishmentId, dbx);
-    const tags = hashtags ? hashtags.join(" ") || null : cur.hashtags;
-    const key = (xs: readonly string[]) => [...new Set(xs)].sort().join();
-    if (!networks.length || (key(networks) === key(cur.networks) && tags === (cur.hashtags ?? null))) return;
-    await saveSocialSettings(ctx, establishmentId, { ...cur, networks, hashtags: tags }, dbx);
-  };
-  await save().catch(logged("réseaux sociaux, choix gardés", undefined));
+  const key = (xs: readonly string[]) => [...new Set(xs)].sort().join();
+  const save = changeSocialSettings(
+    ctx,
+    establishmentId,
+    (cur) => {
+      const tags = hashtags ? hashtags.join(" ") || null : cur.hashtags;
+      if (!networks.length || (key(networks) === key(cur.networks) && tags === (cur.hashtags ?? null))) return null;
+      return { networks, hashtags: tags };
+    },
+    dbx,
+  );
+  await save.catch(logged("réseaux sociaux, choix gardés", undefined));
 }
 
 /* ──────────────── Connexion Meta ──────────────── */
@@ -693,21 +704,23 @@ export async function saveMetaConnection(
 export async function disconnectMeta(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "connect.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  await dbx
-    .delete(IC)
-    .where(
-      and(
-        eq(IC.organizationId, ctx.organizationId),
-        eq(IC.provider, META_PROVIDER),
-        eq(IC.establishmentId, establishmentId),
-      ),
-    );
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "social.meta_disconnect",
-    entityType: "integration",
-    entityId: establishmentId,
+  await dbx.transaction(async (tx) => {
+    await tx
+      .delete(IC)
+      .where(
+        and(
+          eq(IC.organizationId, ctx.organizationId),
+          eq(IC.provider, META_PROVIDER),
+          eq(IC.establishmentId, establishmentId),
+        ),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.meta_disconnect",
+      entityType: "integration",
+      entityId: establishmentId,
+    });
   });
 }
 
@@ -1341,30 +1354,33 @@ export async function draftCampaignSocialPost(
   if (!m) throw new SocialError("Photo introuvable dans la photothèque de l'établissement.");
   const networks = networksOf(input.networks);
   const caption = checkCaption(input.caption, networks, "post");
-  const [r] = await dbx
-    .insert(P)
-    .values({
+  const r = await dbx.transaction(async (tx) => {
+    const [r] = await tx
+      .insert(P)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId: input.establishmentId,
+        source: "campagne",
+        sourceKey: input.campaignId,
+        kind: "post",
+        mediaIds: [m.id],
+        networks,
+        caption,
+        scheduledAt: input.scheduledAt,
+        status: "a_valider",
+        publicToken: newToken(),
+        createdBy: ctx.userId,
+      })
+      .returning({ id: P.id });
+    await writeAudit(tx, {
       organizationId: ctx.organizationId,
-      establishmentId: input.establishmentId,
-      source: "campagne",
-      sourceKey: input.campaignId,
-      kind: "post",
-      mediaIds: [m.id],
-      networks,
-      caption,
-      scheduledAt: input.scheduledAt,
-      status: "a_valider",
-      publicToken: newToken(),
-      createdBy: ctx.userId,
-    })
-    .returning({ id: P.id });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "social.post_campaign_draft",
-    entityType: "social_post",
-    entityId: r!.id,
-    after: { establishmentId: input.establishmentId, campaignId: input.campaignId, networks },
+      userId: ctx.userId,
+      action: "social.post_campaign_draft",
+      entityType: "social_post",
+      entityId: r!.id,
+      after: { establishmentId: input.establishmentId, campaignId: input.campaignId, networks },
+    });
+    return r;
   });
   return r!.id;
 }
@@ -1577,17 +1593,19 @@ export async function attachPostImage(ctx: AccessContext, id: string, bytes: Uin
   if (!size) throw new SocialError("L'image doit être un PNG.");
   if (size.w !== f.w || size.h !== f.h)
     throw new SocialError(`Image de ${size.w}×${size.h} : ${f.w}×${f.h} attendu pour ce format.`);
-  await dbx
-    .update(P)
-    .set({ image: Buffer.from(bytes), imageMime: "image/png", updatedAt: new Date() })
-    .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId)));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "social.post_image",
-    entityType: "social_post",
-    entityId: before.id,
-    after: { bytes: bytes.length, format: before.imageFormat },
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(P)
+      .set({ image: Buffer.from(bytes), imageMime: "image/png", updatedAt: new Date() })
+      .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.post_image",
+      entityType: "social_post",
+      entityId: before.id,
+      after: { bytes: bytes.length, format: before.imageFormat },
+    });
   });
 }
 
@@ -1752,9 +1770,12 @@ export async function postsNeedingImage(ctx: AccessContext, establishmentIds: st
     }));
 }
 
-/** Images que le serveur n'a pas su dessiner : laissées de côté quelques heures, elles prenaient les places des autres (C12-092). */
-const dessinsRates = new Map<string, number>();
-const DESSIN_REESSAI_MS = 6 * 3_600_000;
+/**
+ * Images que le serveur n'a pas su dessiner : laissées de côté une heure, elles prenaient les places des autres (C12-092).
+ * Seul un dessin raté compte, pas une coupure de la base, et un visuel corrigé depuis est redessiné tout de suite (C12-098).
+ */
+const dessinsRates = new Map<string, { le: number; visuel: number }>();
+const DESSIN_REESSAI_MS = 3_600_000;
 
 /**
  * Dessine côté serveur les images manquantes (publications automatiques ou programmées non encore dessinées).
@@ -1764,8 +1785,8 @@ export async function renderPendingImages(
   dbx: DB = defaultDb,
   opts: { postId?: string; limit?: number } = {},
 ): Promise<number> {
-  for (const [id, at] of dessinsRates) if (Date.now() - at > DESSIN_REESSAI_MS) dessinsRates.delete(id);
-  const rates = opts.postId ? [] : [...dessinsRates.keys()];
+  for (const [id, { le }] of dessinsRates) if (Date.now() - le > DESSIN_REESSAI_MS) dessinsRates.delete(id);
+  const rates = opts.postId ? [] : [...dessinsRates];
   const rows = await dbx
     .select({
       id: P.id,
@@ -1775,6 +1796,7 @@ export async function renderPendingImages(
       template: V.template,
       content: V.content,
       photo: V.photo,
+      visuel: V.updatedAt,
     })
     .from(P)
     .innerJoin(V, eq(V.id, P.visualId))
@@ -1783,7 +1805,7 @@ export async function renderPendingImages(
         isNull(P.image),
         inArray(P.status, [...EDITABLE_STATUSES]),
         opts.postId ? eq(P.id, opts.postId) : undefined,
-        rates.length ? notInArray(P.id, rates) : undefined,
+        ...rates.map(([id, { visuel }]) => or(ne(P.id, id), gt(V.updatedAt, new Date(visuel + 1)))),
       ),
     )
     .orderBy(asc(P.scheduledAt))
@@ -1799,37 +1821,44 @@ export async function renderPendingImages(
             .from(schema.studioBrands)
             .where(eq(schema.studioBrands.establishmentId, r.establishmentId))
         : [];
-      const png = await renderVisualPng({
-        template: r.template,
-        format: r.format,
-        content: r.content,
-        brand,
-        photo: r.photo ?? null,
-        logo: b?.logo ?? null,
-      });
-      if (!png) return n; // dessin serveur indisponible : inutile d'essayer les suivantes
-      const size = pngSize(png),
-        f = formatOf(r.format);
-      if (!size || size.w !== f.w || size.h !== f.h) throw new Error(`taille ${size?.w}x${size?.h}`);
-      const done = await dbx
-        .update(P)
-        .set({ image: png, imageMime: "image/png", updatedAt: new Date() })
-        .where(and(eq(P.id, r.id), isNull(P.image)))
-        .returning({ id: P.id });
-      if (done.length) {
-        await writeAudit(dbx, {
-          organizationId: r.organizationId,
-          userId: null,
-          action: "social.post_image",
-          entityType: "social_post",
-          entityId: r.id,
-          after: { bytes: png.length, format: r.format, renderer: "serveur" },
+      let png: Awaited<ReturnType<typeof renderVisualPng>>;
+      try {
+        png = await renderVisualPng({
+          template: r.template,
+          format: r.format,
+          content: r.content,
+          brand,
+          photo: r.photo ?? null,
+          logo: b?.logo ?? null,
         });
-        n++;
+        if (!png) return n; // dessin serveur indisponible : inutile d'essayer les suivantes
+        const size = pngSize(png),
+          f = formatOf(r.format);
+        if (!size || size.w !== f.w || size.h !== f.h) throw new Error(`taille ${size?.w}x${size?.h}`);
+      } catch (e) {
+        dessinsRates.set(r.id, { le: Date.now(), visuel: r.visuel.getTime() });
+        throw e;
       }
+      await dbx.transaction(async (tx) => {
+        const done = await tx
+          .update(P)
+          .set({ image: png, imageMime: "image/png", updatedAt: new Date() })
+          .where(and(eq(P.id, r.id), isNull(P.image)))
+          .returning({ id: P.id });
+        if (done.length) {
+          await writeAudit(tx, {
+            organizationId: r.organizationId,
+            userId: null,
+            action: "social.post_image",
+            entityType: "social_post",
+            entityId: r.id,
+            after: { bytes: png.length, format: r.format, renderer: "serveur" },
+          });
+          n++;
+        }
+      });
       dessinsRates.delete(r.id);
     } catch (e) {
-      dessinsRates.set(r.id, Date.now());
       console.error("[réseaux sociaux] dessin de l'image", r.id, e);
     }
   }

@@ -43,7 +43,15 @@ export type ImportState =
     }
   | { status: "history"; message: string; fileName: string; establishmentId: string }
   | { status: "error"; message: string; errors: ImportIssue[]; warnings: ImportIssue[]; mapping?: MappingStep }
-  | { status: "mapping"; message: string; errors: ImportIssue[]; warnings: ImportIssue[]; mapping: MappingStep };
+  | {
+      status: "mapping";
+      message: string;
+      errors: ImportIssue[];
+      warnings: ImportIssue[];
+      mapping: MappingStep;
+      /** Posé par la page : l'envoi n'est pas parti, l'association reste à l'écran. */
+      coupe?: true;
+    };
 
 export interface MappingStep {
   headers: string[];

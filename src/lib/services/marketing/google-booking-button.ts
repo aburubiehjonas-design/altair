@@ -173,29 +173,31 @@ export async function placeGoogleButton(
           });
   // Déjà en place : « posé le… » garde sa vraie date, un nouvel appui ne la change pas (C21-128).
   const placedAt = plan.kind === "ok" && c.placedAt && c.knownName === link.name ? c.placedAt : now;
-  await dbx
-    .insert(schema.bookingChannels)
-    .values({
-      establishmentId,
+  await dbx.transaction(async (tx) => {
+    await tx
+      .insert(schema.bookingChannels)
+      .values({
+        establishmentId,
+        organizationId: ctx.organizationId,
+        googleTarget: "altair",
+        googleLinkName: link.name,
+        googleLinkAt: placedAt,
+        updatedBy: ctx.userId,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: schema.bookingChannels.establishmentId,
+        set: { googleLinkName: link.name, googleLinkAt: placedAt, updatedBy: ctx.userId, updatedAt: now },
+        where: eq(schema.bookingChannels.organizationId, ctx.organizationId),
+      });
+    await writeAudit(tx, {
       organizationId: ctx.organizationId,
-      googleTarget: "altair",
-      googleLinkName: link.name,
-      googleLinkAt: placedAt,
-      updatedBy: ctx.userId,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: schema.bookingChannels.establishmentId,
-      set: { googleLinkName: link.name, googleLinkAt: placedAt, updatedBy: ctx.userId, updatedAt: now },
-      where: eq(schema.bookingChannels.organizationId, ctx.organizationId),
+      userId: ctx.userId,
+      action: "google.booking_button",
+      entityType: "establishment",
+      entityId: establishmentId,
+      after: { action: plan.kind, link: link.name, uri: ours },
     });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "google.booking_button",
-    entityType: "establishment",
-    entityId: establishmentId,
-    after: { action: plan.kind, link: link.name, uri: ours },
   });
   return { action: plan.kind, link };
 }
