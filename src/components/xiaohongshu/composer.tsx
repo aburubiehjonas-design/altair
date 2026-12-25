@@ -65,6 +65,7 @@ export function XhsComposer({
   dishes,
   menus,
   photos,
+  photosTotal,
   nowIso,
   today,
   initial,
@@ -74,6 +75,8 @@ export function XhsComposer({
   dishes: Dish[];
   menus: Menu[];
   photos: Photo[];
+  /** Photos en tout, au-delà de celles proposées ici. */
+  photosTotal: number;
   nowIso: string;
   today: string;
   initial: Initial | null;
@@ -477,6 +480,11 @@ export function XhsComposer({
               <Link href={`/instagram/photos?e=${establishmentId}`} className="text-accent underline">
                 Ajouter dans Mes photos
               </Link>
+            </p>
+          )}
+          {photosTotal > photos.length && (
+            <p className="mt-3 text-sm text-muted">
+              {photos.length} photos proposées : les plus récentes et celles de vos plats.
             </p>
           )}
           <p className="mt-3 text-sm text-muted">

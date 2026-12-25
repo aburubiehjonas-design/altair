@@ -1,3 +1,4 @@
+import { cleNom } from "@/lib/format/sans-accent";
 /**
  * Image automatique de chaque produit (v0.203, demandes du porteur du 05/12/2026 : « je rajoute des tomates, il y a déjà
  * l'image de la tomate », puis « image des vrais produits pas logo ») : aucune saisie. Le nom du produit (puis sa famille)
@@ -441,7 +442,8 @@ const FAMILY_ICON: Record<string, string> = {
   Consommables: "roll-of-paper",
 };
 /** Clé d'une famille (sans accents, casse ni ponctuation) : sert aussi aux icônes choisies par l'administration ALTAIR (v0.308). */
-export const familyKey = (family: string) => normalizeProductName(family);
+// Nom écrit dans un autre alphabet : ses propres lettres, sinon toutes ces catégories partageaient une clé vide (C03-197).
+export const familyKey = (family: string) => normalizeProductName(family) || cleNom(family);
 /** Icônes de famille choisies par l'administration ALTAIR (clé de famille → nom d'illustration). */
 export type FamilyIconMap = Readonly<Record<string, string>>;
 
