@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.2297.0)** : abonnement à ALTAIR, 249 € HT par mois et par restaurant, signé en ligne et prélevé par la banque de l'éditeur, sans prestataire de paiement (ADR-470, migration 0323).
+
 **25/12/2026 (v0.2295.0)** : Aide, audit 360°, tour 56. Guide des objectifs de coûts, installation d'une appli en un bouton, écran d'erreur et guide introuvable plus clairs.
 **25/12/2026 (v0.2298.0)** : Aide, audit 360°, tour 57. Guide « Retrouver un texte écrit mais pas enregistré » et règle de recherche pour une page quittée sans enregistrer (contre-audit de la v0.2267).
 **25/12/2026 (v0.2300.0)** : HACCP, audit 360°, tour 40 : « à jeter » réservé aux produits encore à vérifier (décongélation, étiquettes) et plat témoin jamais « DLC dépassée » (C01-274, C01-275).

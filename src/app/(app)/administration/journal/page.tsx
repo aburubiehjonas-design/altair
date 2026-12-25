@@ -72,7 +72,7 @@ export default async function AuditJournalPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("audit.view");
+  const s = await requirePage("audit.view", { arret: true });
   const sp = await searchParams;
   const { page, ...f } = parseAuditFilters(sp);
   const [res, opts, ests, night] = await Promise.all([

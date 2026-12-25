@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pluriel } from "@/lib/format/pluriel";
 import Link from "next/link";
 import { Building2, Plus, Store } from "lucide-react";
-import { requirePage } from "@/lib/auth/session";
+import { currentBilling, requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/account/structure";
 import { coversCompany } from "@/lib/services/core/scope";
@@ -37,6 +37,7 @@ export default async function AdminPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("structure.view");
+  const billing = await currentBilling();
   const deleted = (await searchParams).supprime;
   const [{ companies, holdings }, ests] = await Promise.all([listCompanies(s.ctx), listEstablishments(s.ctx)]);
   const canManage = hasPermission(s.ctx, "structure.manage");
@@ -170,7 +171,7 @@ export default async function AdminPage({
         />
         {canManage && (
           <SettingsDisclosure icon={Plus} tone="reglages" label="Nouvel établissement" data-add="establishment">
-            <EstablishmentForm companies={companies} />
+            <EstablishmentForm companies={companies} billed={!!billing && billing.kind !== "gratuit"} />
           </SettingsDisclosure>
         )}
       </SettingsGroup>

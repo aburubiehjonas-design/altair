@@ -23,6 +23,7 @@ export function SiteFooter({
     {
       title: "ALTAIR",
       links: [
+        PAGES.tarifs,
         PAGES.pourquoi,
         PAGES.securite,
         PAGES.faq,
