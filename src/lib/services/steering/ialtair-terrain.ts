@@ -1222,7 +1222,11 @@ export const avis: Reponseur = async (d) => {
     : [];
   const [recus] = d.periode
     ? await db
-        .select({ n: sql<number>`count(*)::int` })
+        .select({
+          n: sql<number>`count(*)::int`,
+          mauvais: sql<number>`count(*) filter (where ${V.rating} <= 2)::int`,
+          bons: sql<number>`count(*) filter (where ${V.rating} >= 4)::int`,
+        })
         .from(V)
         .where(
           and(
@@ -1233,7 +1237,7 @@ export const avis: Reponseur = async (d) => {
         )
     : [];
   const surPeriode = recus
-    ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit}). Depuis le début : `
+    ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit})${sens && recus.n ? `, dont ${pluriel(recus[sens], sens === "mauvais" ? "mauvais" : "bon", sens === "mauvais" ? "mauvais" : "bons")}` : ""}. Depuis le début : `
     : "";
   const vide = d.periode ? "Aucun avis sur cette période. " : "";
   const tete =

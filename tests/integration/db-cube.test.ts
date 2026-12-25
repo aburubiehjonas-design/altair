@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { unzipSync, strFromU8 } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -55,6 +55,23 @@ describe("cube de données", () => {
       expect(c.subject.key).toBe("activite");
       expect(c.measure.kind).toBe("nombre");
     }
+  });
+
+  it("chaque type du journal a son domaine, lignes de la plateforme comprises (C12-110)", async () => {
+    const noter = (organizationId: string | null, entityType: string) =>
+      writeAudit(db, { organizationId, userId: admin.userId, action: `${entityType}.update`, entityType });
+    await noter(null, "aaa_premier");
+    await noter(null, "expense");
+    await noter(client.org.id, "zzz_dernier");
+    await noter(admin.org.id, "recipe");
+    const types = await db
+      .select({ t: schema.auditLog.entityType, n: count() })
+      .from(schema.auditLog)
+      .groupBy(schema.auditLog.entityType);
+    const attendu = new Map<string, number>();
+    for (const { t, n } of types) attendu.set(domainOfEntity(t), (attendu.get(domainOfEntity(t)) ?? 0) + n);
+    const c = await runCube(admin.userId, { lignes: "domaine" }, db, now);
+    expect(new Map(c.rows.map((r) => [r.key, Number(r.total)]))).toEqual(attendu);
   });
 
   it("deux clients ou deux restaurants du même nom restent sur deux lignes (C14-092)", async () => {

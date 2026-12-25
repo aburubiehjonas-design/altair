@@ -29,11 +29,8 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const nav = p.locator('header nav[aria-label="Navigation principale"]');
     assert.equal(await burger.isVisible(), false, "le bouton ☰ ne doit pas s'afficher quand la barre tient");
     await p.waitForLoadState("networkidle");
-    await p.evaluate(() => {
-      for (const e of document.querySelectorAll('header nav[aria-label="Navigation principale"] > a')) {
-        e.append(" (texte plus long)");
-      }
-    });
+    // Par le style : un texte ajouté à la main était remis à l'origine quand React finissait de démarrer juste après.
+    await p.addStyleTag({ content: 'header nav[aria-label="Navigation principale"] > a { letter-spacing: 0.6em }' });
     await burger.waitFor({ state: "visible" });
     assert.equal(await nav.isVisible(), false, "la barre trop large doit laisser la place au bouton ☰");
     await burger.click();

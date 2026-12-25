@@ -27,7 +27,8 @@ export function lossUnits(item: LossItem): { value: string; label: string }[] {
     const base = ["L", "cl", "ml"].includes(content.unit) ? "L" : "kg";
     for (const u of FAMILY[base]!) if (!out.some((o) => o.value === u)) out.push({ value: u, label: u });
   }
-  if (item.packSize && new D(item.packSize).gt(1))
+  // Produit déjà compté « au colis » : cette unité est son unité de stock, pas une seconde ligne du même nom.
+  if (item.unit !== PACK_UNIT && item.packSize && new D(item.packSize).gt(1))
     out.push({
       value: PACK_UNIT,
       label: `${(item.packLabel || "colis").toLowerCase()} de ${new D(item.packSize).toString().replace(".", ",")}`,
@@ -37,6 +38,7 @@ export function lossUnits(item: LossItem): { value: string; label: string }[] {
 
 /** Quantité perdue en unité de stock. Refuse une unité qui ne se convertit pas. */
 export function lossQuantityInStock(quantity: DecimalInput, unit: string, item: LossItem): D {
+  if (unit === item.unit) return new D(quantity);
   if (unit === PACK_UNIT) {
     if (!item.packSize || !new D(item.packSize).gt(0))
       throw new FinancialInputError(`« ${item.name} » n'a pas de colis : choisissez une autre unité.`);

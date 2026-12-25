@@ -21,7 +21,7 @@
  */
 import { cleanAssistanceReason, memeNom, uneLigne } from "@/lib/platform/texte";
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, ne, notInArray, notLike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, notInArray, notLike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { contient } from "@/lib/db/contient";
@@ -627,6 +627,13 @@ export async function eraseOrganization(
   const keep = new Set(others.map((o) => o.userId));
   const orphans = memberIds.filter((id) => !keep.has(id));
 
+  const LC = schema.loyaltyCards;
+  const googleCards = (
+    await tx
+      .select({ id: LC.id })
+      .from(LC)
+      .where(and(eq(LC.organizationId, org.id), isNotNull(LC.googleWalletAt)))
+  ).map((c) => c.id);
   const counts = await purgeOrganizationData(tx, org.id);
   const now = new Date();
   // Gérant de groupe sans autre client : retiré aussi de ses groupes. Il y restait sous le nom « Compte supprimé » et
@@ -674,7 +681,8 @@ export async function eraseOrganization(
     after: { deletedAt: now.toISOString(), rows, accountsAnonymized: orphans.length },
     ip: actor.ip,
   });
-  return { rows, accountsAnonymized: orphans.length };
+  // Cartes à désactiver chez Google une fois la transaction terminée (`closeGoogleCards`, C21-127).
+  return { rows, accountsAnonymized: orphans.length, googleCards };
 }
 
 /** Renomme un client (nom affiché partout : menu, profil, documents). L'adresse interne (slug) ne change pas. */

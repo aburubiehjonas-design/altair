@@ -17,7 +17,7 @@ import { plannedVu } from "@/lib/team/planning";
 import type { EmargementPunch, EmargementRow } from "@/lib/services/team/emargement";
 import { approveEventAction, reopenEmargementAction, validateEmargementAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
-import { GESTE_COUPURE, gesteSansCoupure } from "@/lib/web/coupure-reseau";
+import { gesteSansCoupure, estMessageCoupure } from "@/lib/web/coupure-reseau";
 
 /** `vu` : les horaires prévus affichés quand la ligne a été touchée. */
 type Draft = {
@@ -134,7 +134,7 @@ export function EmargementTable({
       const r = await gesteSansCoupure(validateEmargementAction(items));
       setMsg({ ok: r.ok, text: r.message });
       // Coupure de réseau : les lignes restent cochées pour recommencer.
-      if (r.message === GESTE_COUPURE) return;
+      if (estMessageCoupure(r.message)) return;
       // Les lignes refusées restent cochées avec leurs heures : il n'y a plus qu'à corriger et valider.
       const failed = new Set(("failed" in r && r.failed) || (r.ok ? [] : items.map((i) => i.shiftId)));
       setChecked(failed);

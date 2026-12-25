@@ -22,7 +22,8 @@ import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-va
 import { CONTENT_UNITS, contentFromName, contentLabel, isMeasureUnit } from "@/lib/finance/stock";
 import { unitChangeWarning } from "@/lib/purchasing/count-units";
 import { compteOuvert } from "@/lib/web/compte-ouvert";
-import { CLE_ENVOI, MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
+import { CLE_ENVOI, MESSAGE_COUPURE, sansCoupure, estMessageCoupure } from "@/lib/web/coupure-reseau";
+import { PACK_UNIT } from "@/lib/purchasing/loss-units";
 import { LOSS_QUEUE_KEY, addLoss } from "@/lib/purchasing/loss-queue";
 import { readStored, writeStored } from "@/lib/react/use-stored";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
@@ -441,7 +442,10 @@ function keepLoss(prev: ProductState, f: FormData, label: string, tried: boolean
   });
   if (next) writeStored(LOSS_QUEUE_KEY, next);
   return next && readStored(LOSS_QUEUE_KEY) === next
-    ? { status: "success", message: "Pas de réseau : perte gardée sur cet appareil, elle partira toute seule." }
+    ? {
+        status: "success",
+        message: `${tried ? "Envoi impossible" : "Pas de réseau"} : perte gardée sur cet appareil, elle partira toute seule.`,
+      }
     : { ...prev, status: "error", message: MESSAGE_COUPURE };
 }
 
@@ -464,7 +468,7 @@ export function LossForm({
     // Hors ligne : rien ne part, la perte attend sur l'appareil (KeptLosses l'envoie).
     if (!navigator.onLine) return keepLoss(prev, f, label(f), false);
     const r = await sendLoss(prev, f);
-    return r.status === "error" && r.message === MESSAGE_COUPURE ? keepLoss(r, f, label(f), true) : r;
+    return r.status === "error" && estMessageCoupure(r.message) ? keepLoss(r, f, label(f), true) : r;
   }, idle);
   const aSubmit = useKeptSubmit(s, a, { offline: true });
   const [qty, setQty] = useState(defaults.quantity ?? "");
@@ -519,6 +523,7 @@ export function LossForm({
           <Label htmlFor="l-unit" required>
             Unité
           </Label>
+          <input type="hidden" name="colisLu" value={units.find((u) => u.value === PACK_UNIT)?.label ?? ""} />
           <Select id="l-unit" name="unit" key={itemId} defaultValue={item?.unit}>
             {units.map((u) => (
               <option key={u.value} value={u.value}>

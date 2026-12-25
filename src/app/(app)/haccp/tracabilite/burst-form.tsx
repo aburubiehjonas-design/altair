@@ -3,7 +3,7 @@ import { Img } from "@/components/ui/img";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { recordTraceQuickAction } from "../actions";
-import { CLE_ENVOI, MESSAGE_COUPURE, avecDelai, sansCoupure } from "@/lib/web/coupure-reseau";
+import { CLE_ENVOI, avecDelai, sansCoupure, estMessageCoupure } from "@/lib/web/coupure-reseau";
 import { haccpWait } from "../offline-sync";
 import type { FormState } from "@/components/ui/action-form";
 import { Alert } from "@/components/ui/primitives";
@@ -159,7 +159,7 @@ export function BurstForm({
       );
       if (r.status !== "success") {
         // Refus du serveur (et non coupure) : le prochain essai est un nouvel envoi.
-        if (r.message !== MESSAGE_COUPURE) {
+        if (!estMessageCoupure(r.message)) {
           const cle = crypto.randomUUID();
           void dropBurstPhoto(s.cle);
           void keepBurstPhoto({ cle, establishmentId, at: s.at, blob: s.blob, usage });

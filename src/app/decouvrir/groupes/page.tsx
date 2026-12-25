@@ -31,9 +31,12 @@ const TODAY: [string, string][] = [
   ],
   [
     "Suivi des procédures",
-    "Le même plan d'hygiène sur tous les sites, et l'HACCP du jour de chacun consultable à tout moment.",
+    "Chaque site part du même modèle de plan d'hygiène et l'adapte à sa cuisine. L'HACCP du jour de chacun se consulte à tout moment.",
   ],
-  ["Contrôle opérationnel", "Commandes, réceptions, demandes d'avoir et inventaires suivis cuisine par cuisine."],
+  [
+    "Achats à plusieurs",
+    "Une commande groupée pour plusieurs restaurants, un produit transféré de l'un à l'autre : les deux stocks suivent.",
+  ],
   [
     "Traçabilité et journal d'audit",
     "Les relevés d'hygiène sont horodatés, signés et ne se réécrivent pas ; chaque modification est consignée : qui, quoi, quand.",
@@ -44,7 +47,7 @@ const TODAY: [string, string][] = [
   ],
   [
     "Chiffre d'affaires et bénéfice du groupe",
-    "Avec le module Finance et votre compte Pennylane : tout le groupe ou un seul établissement, comparé à l'an dernier.",
+    "Avec le module Finance et votre compte Pennylane : tout le groupe ou un seul établissement, comparé à l'an dernier. IA.LTAIR répond aussi à « Quel restaurant gagne le plus ? ».",
   ],
   [
     "Structure juridique",
@@ -52,7 +55,7 @@ const TODAY: [string, string][] = [
   ],
 ];
 const SOON: [string, string][] = [
-  ["Comparaison des établissements", "les mêmes indicateurs côte à côte, site par site."],
+  ["Comparaison des établissements", "les mêmes indicateurs côte à côte, sur un seul écran."],
   ["Alertes et tableaux de bord de groupe", "avec le module Pilotage."],
 ];
 
