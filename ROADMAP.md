@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.1597)** : Registre de sécurité (audit 360°, chantier 06, tour 33) : le contrôle s'inscrit dès le dépôt du rapport (C06-136).
+
 **25/12/2026 (v0.1444)** : Pannes et annuaire (audit 360°, chantier 06, tour 30) : dépanneur retrouvé avec son numéro, sociétés des équipements proposées à l'annuaire.
 **25/12/2026 (v0.1447)** : Export complet (audit 360°, chantier 06, tour 31) : registre des accidents bénins et allergies lisibles dans l'archive.
 **25/12/2026 (v0.1455)** : Achats (audit 360°, tour 26) : une livraison lointaine ne cache plus un produit qui va manquer.
