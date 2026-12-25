@@ -294,7 +294,7 @@ const SUITES: readonly Suite[] = [
   // « Objectif du mois », puis « on y est ? ».
   {
     mots: seule(
-      "(?:est ce qu )?(?:on y est|j y suis|on y arrive|j y arrive|je vais y arriver|on va y arriver|c est bon|c est atteint)(?: presque| deja)?",
+      "(?:est ce qu )?(?:on y est|j y suis|on y arrive|j y arrive|je vais y arriver|on va y arriver|c est bon|c est atteint|(?:je |on |il )?l (?:ai|a|est) (?:deja )?atteint|atteint)(?: presque| deja)?(?: ce mois ci| ou pas)?",
     ),
     apres: ["objectif", "seuil"],
     question: pareil,

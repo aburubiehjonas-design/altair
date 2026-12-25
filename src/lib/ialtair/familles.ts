@@ -822,7 +822,9 @@ function relireQuotidien(texte: string): string | null {
   // « Quand passe le dératiseur ? », « contrat nuisibles » : le registre des nuisibles.
   if (
     /(?<= |^)(?:nuisibles?|derat\w*|desinsect\w*|souris|rats?|cafards?|blattes?)(?= |$)/.test(texte) &&
-    !/(?<= |^)(?:avis|achats?|factures?|ventes?|depens\w*|coute\w*)(?= |$)/.test(texte)
+    !/(?<= |^)(?:avis|achats?|factures?|ventes?|depens\w*|coute\w*)(?= |$)/.test(texte) &&
+    // « Il y a une souris dans la réserve » : un fait qui demande un geste, et non la date du dernier passage.
+    !/^(?:il y a|(?:j ai|on a|nous avons|j|on)(?: \w+)?) (?:une?|des|deux|plusieurs) /.test(texte)
   )
     return /(?<= |^)haccp nuisibles/.test(texte) ? texte : "controles haccp nuisibles";
 
@@ -1260,6 +1262,31 @@ export function relireFamille(ecrit: string): string {
       .replace(
         /^combien (?:de |d )(?:repas|plats?|cafes?|boissons?|desserts?|verres?|articles?|produits?|tables?) offerts?(?= |$)/,
         "remises et offerts",
+      )
+      // Tour 44 : l'électricité n'est pas un fournisseur, « 200 000 € ce mois-ci » compte ce qui est déjà fait.
+      .replace(
+        /^(?:est ce que |est ce qu )?(?:je |on )(?:depense|consomme|paie|paye) trop (?:en |d |de |pour (?:le |la |l )?)(electricite|energie|gaz|loyer|assurances?|abonnements?|publicite)(?= |$)/,
+        "charges de $1",
+      )
+      .replace(
+        /^(?:(?:quelle|quelles) (?:est |sont )?(?:la |les )?)?differences? entre (?:mes|les|nos) (?:deux |2 |trois )?(?:restaurants?|etablissements?|sites|adresses)$/,
+        "quel restaurant vend le plus",
+      )
+      .replace(
+        /^((?:mes |les |nos )?ventes baissent|(?:mon |le )?(?:ca|chiffre) baisse) (?:je fais quoi|que faire|quoi faire|on fait quoi|comment faire|qu est ce que je fais)$/,
+        "pourquoi $1",
+      )
+      .replace(
+        /^(?:dans )?combien de (?:temps|jours) (?:il (?:me )?faut )?(?:pour|avant de?|avant d) (?:atteindre|arriver a|faire) (\d[\d ]*)(?: ?(?:€|euros?))? (?=(?:ce|cette) (?:mois|semaine|annee))/,
+        "il me manque combien pour faire $1 euros ",
+      )
+      .replace(
+        /^(?:il (?:me |nous )?(?:faut|faudrait)|(?:j ai|on a) besoin de|(?:je|on) (?:dois|doit) (?:mettre|prevoir)) combien de (?:serveu\w+|cuisini\w+|plongeu\w+) (?=(?:lun|mar|mercre|jeu|vendre|same)di|dimanche|demain|ce |cette |la semaine|le |pour )/,
+        "il me faut combien de monde ",
+      )
+      .replace(
+        /^(?:ma |la |le |mon )?(?:prochaine? )?(?:commission|visite|inspection) (?:d |de l )?hygiene (?:c est |est |passe )?quand$|^quand (?:a lieu|est|passe) (?:le |la |mon |ma )?(?:prochaine? )?(?:controle|commission|visite|inspection) (?:d |de l )?hygiene$/,
+        "controle hygiene quand",
       )
       // « Badger » est le mot de beaucoup de restaurants pour « pointer ».
       .replace(/(?<= |^)badg(e|er|es|ent)(?= |$)(?<!(?:mon|ma|mes|le|la|les|un|son|ses|des|de) badges?)/g, "point$1")

@@ -1,0 +1,69 @@
+/** Ce que coûte une embauche par mois : le brut, plus le coefficient de charges patronales enregistré. Lecture seule. */
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D, Money, chargeRateAt, formatEUR, toDecimal } from "@/lib/finance";
+import type { Embauche } from "@/lib/ialtair/embauche";
+import type { Bloc } from "@/lib/ialtair/reponse";
+import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
+import { smicOn } from "@/lib/team/minimum-wage";
+
+const pct = (v: string) => `${toDecimal(v).toString().replace(".", ",")} %`;
+
+export async function coutEmbauche(
+  ctx: AccessContext,
+  sites: readonly { id: string; name: string }[],
+  today: string,
+  e: Embauche,
+): Promise<Bloc> {
+  const base = {
+    sujet: "definition" as const,
+    titre: "Coût d'une embauche",
+    portee: null,
+    points: [] as string[],
+    aSavoir: [] as string[],
+    sources: [] as string[],
+    liens: [{ href: "/finance/simulations", label: "Ouvrir Simulations" }],
+    certitude: "partielle" as const,
+  };
+  const payees = Math.min(e.heures, 35);
+  const smic = smicOn(today);
+  if (!e.brut && !smic) return { ...base, certitude: "absente", texte: "Écrivez le salaire brut par mois." };
+  const brut = e.brut ? Money.of(e.brut) : Money.of(smic!).mul(toDecimal(payees).times(52).div(12)).round();
+  const droit = hasPermission(ctx, "team.sensitive") || hasPermission(ctx, "finance.view");
+  const taux = droit
+    ? await Promise.all(
+        sites.map(async (s) => ({
+          nom: s.name,
+          pct: chargeRateAt(await getPayrollParameters(ctx, s.id), s.id, today)?.employerChargePct ?? null,
+        })),
+      )
+    : [];
+  const connus = taux.filter((t): t is { nom: string; pct: string } => t.pct !== null);
+  const differents = [...new Map(connus.map((t) => [toDecimal(t.pct).toString(), t])).values()];
+  const complet = (p: string) => formatEUR(brut.mul(new D(1).plus(toDecimal(p).div(100))).round());
+  const salaire = e.brut
+    ? `${formatEUR(brut)} brut par mois`
+    : `${formatEUR(brut)} brut par mois au SMIC, pour ${payees} h par semaine`;
+  return {
+    ...base,
+    texte:
+      differents.length === 1
+        ? `Environ ${complet(differents[0]!.pct)} par mois : ${salaire}, plus ${pct(differents[0]!.pct)} de charges patronales, votre coefficient enregistré.`
+        : differents.length
+          ? `${salaire}, plus les charges patronales de chaque établissement.`
+          : `${salaire}, auxquels s'ajoutent les charges patronales. ${droit ? "Votre coefficient n'est pas enregistré : je ne donne donc pas le coût complet." : "Votre accès ne me permet pas de lire le coefficient de charges."}`,
+    points: [
+      ...(differents.length > 1
+        ? connus.map((t) => `${t.nom} : environ ${complet(t.pct)} par mois, avec ${pct(t.pct)} de charges.`)
+        : []),
+      ...(e.heures > 35 ? [`Les heures au-delà de 35 sont majorées : je ne les compte pas ici.`] : []),
+    ],
+    aSavoir: [
+      ...(e.brut && !e.dit ? [`Je lis ${formatEUR(brut)} comme un salaire brut par mois.`] : []),
+      ...(e.brut ? [] : ["Sans salaire dans la question, je prends le SMIC : la convention HCR peut prévoir plus."]),
+      "Estimation : les aides, les repas, la mutuelle et les primes ne sont pas comptés. Votre cabinet de paie donne le coût exact.",
+    ],
+    ...(differents.length || !droit
+      ? {}
+      : { liens: [{ href: "/rh/masse-salariale", label: "Enregistrer le coefficient" }, ...base.liens] }),
+  };
+}
