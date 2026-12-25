@@ -31,9 +31,11 @@ import {
   cancelRegisterEntry,
   correctRegisterEntry,
   noteDepositedControls,
+  hasRegisterLine,
   restoreRegisterEntry,
 } from "@/lib/services/compliance/registers";
 import { getDuerp, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { exportEmployeeData } from "@/lib/services/compliance/privacy";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
@@ -507,6 +509,24 @@ describe("registre de sécurité, tour 13", () => {
     const topics = (await lines()).map((x) => x.topic);
     expect(topics).toContain("gaz");
     expect(topics).not.toContain("electricite");
+  });
+
+  it("C06-137 : archiver un rapport garde son contrôle au registre, et le dit tant que la ligne n'est pas annulée", async () => {
+    const { id } = await depositPiece(
+      A.ctx,
+      { establishmentId: e, piece: "alarme", issuedOn: lastYear },
+      file("alarme-par-erreur.pdf"),
+    );
+    await safetyRegister(A.ctx, e, T);
+    await setDocumentArchived(A.ctx, id, true);
+    expect(await hasRegisterLine(A.ctx, id)).toBe(true);
+    expect(await hasRegisterLine(B.ctx, id)).toBe(false);
+    const line = (await safetyRegister(A.ctx, e, T)).entries.find((x) => x.documentId === id)!;
+    await cancelRegisterEntry(A.ctx, line.id, "Rapport rangé par erreur");
+    expect(await hasRegisterLine(A.ctx, id)).toBe(false);
+    // L'ouverture suivante du registre ne remet pas la ligne annulée.
+    const after = (await safetyRegister(A.ctx, e, T)).entries.filter((x) => x.documentId === id);
+    expect(after.map((x) => !!x.cancelledAt)).toEqual([true]);
   });
 
   it("C06-074 : un nom écrit sous un autre choix est signalé, jamais perdu", async () => {
