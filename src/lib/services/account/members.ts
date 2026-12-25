@@ -707,13 +707,14 @@ export async function updateMember(
 export async function resendInvite(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
-  const m = await loadMember(ctx, membershipId, dbx);
-  if (m.lastLoginAt)
-    throw new MemberError(
-      "Cette personne s'est déjà connectée : elle utilise son mot de passe (« mot de passe oublié » sinon).",
-    );
-  if (await hasMembershipOutside(dbx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
   return dbx.transaction(async (tx) => {
+    // Accès verrouillé : retiré ou transmis au même instant, aucun lien ne part (C13-130).
+    const m = await loadMember(ctx, membershipId, tx, true);
+    if (m.lastLoginAt)
+      throw new MemberError(
+        "Cette personne s'est déjà connectée : elle utilise son mot de passe (« mot de passe oublié » sinon).",
+      );
+    if (await hasMembershipOutside(tx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
     const r = await newInvite(tx, ctx, { id: m.m.userId, email: m.email, displayName: m.displayName });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -734,15 +735,15 @@ export async function resendInvite(ctx: AccessContext, membershipId: string, dbx
 export async function memberResetLink(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
-  const m = await loadMember(ctx, membershipId, dbx);
-  // Compte partagé d'abord : lui conseiller un lien d'invitation serait faux (resendInvite le refuse aussi).
-  if (await hasMembershipOutside(dbx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
-  if (!m.lastLoginAt)
-    throw new MemberError(
-      "Cette personne ne s'est jamais connectée : envoyez-lui plutôt un nouveau lien d'invitation.",
-    );
   return dbx.transaction(async (tx) => {
+    // Accès verrouillé : retiré ou devenu propriétaire au même instant, aucun lien n'est donné (C13-130).
+    const m = await loadMember(ctx, membershipId, tx, true);
+    // Compte partagé d'abord : lui conseiller un lien d'invitation serait faux (resendInvite le refuse aussi).
     if (await hasMembershipOutside(tx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
+    if (!m.lastLoginAt)
+      throw new MemberError(
+        "Cette personne ne s'est jamais connectée : envoyez-lui plutôt un nouveau lien d'invitation.",
+      );
     const r = await createResetToken(tx, ctx.organizationId, m.m.userId, ctx.userId, RESET_ADMIN_HOURS * 3_600_000);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

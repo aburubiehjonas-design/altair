@@ -323,7 +323,7 @@ export default async function RecallsPage({
             {!data.recent.length ? (
               <EmptyState title={data.search ? "Aucun rappel trouvé" : "Aucun rappel lu"}>
                 {data.search
-                  ? "Aucune fiche récente ne correspond à cette recherche."
+                  ? "Aucune fiche lue par ALTAIR depuis un an ne correspond à cette recherche."
                   : data.state?.lastError
                     ? "RappelConso n'a pas encore répondu : touchez « Vérifier maintenant »."
                     : "La première lecture a lieu au premier passage du matin."}
@@ -380,9 +380,9 @@ export default async function RecallsPage({
                 <Input
                   name="q"
                   defaultValue={q}
-                  placeholder="Nom, marque ou code-barres"
+                  placeholder="Nom, marque, lot, code-barres"
                   maxLength={80}
-                  aria-label="Produit, marque ou code-barres"
+                  aria-label="Produit, marque, n° de lot ou code-barres"
                 />
                 <button
                   type="submit"

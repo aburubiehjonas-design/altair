@@ -134,3 +134,35 @@ export function sansTraits(photo: Gris): Gris {
 /** Fichier PGM (gris, sans compression), lu directement par Tesseract. */
 export const versPgm = ({ width, height, data }: Gris): Buffer =>
   Buffer.concat([Buffer.from(`P5\n${width} ${height}\n255\n`, "latin1"), data]);
+
+/** Moyenne glissante de chaque ligne (ou colonne) sur 2 × rayon + 1 points, bords prolongés. */
+function moyenne(src: Uint8Array, w: number, h: number, rayon: number, enColonnes: boolean): Uint8Array {
+  const out = new Uint8Array(src.length);
+  const [suites, longueur, pas, saut] = enColonnes ? [w, h, w, 1] : [h, w, 1, w];
+  const large = 2 * rayon + 1,
+    demi = large >> 1;
+  for (let s = 0; s < suites; s++) {
+    const debut = s * saut,
+      fin = debut + (longueur - 1) * pas;
+    let somme = src[debut]! * (rayon + 1);
+    for (let i = 1; i <= rayon; i++) somme += src[Math.min(fin, debut + i * pas)]!;
+    for (let i = 0; i < longueur; i++) {
+      const ici = debut + i * pas;
+      out[ici] = ((somme + demi) / large) | 0;
+      somme += src[Math.min(fin, ici + (rayon + 1) * pas)]! - src[Math.max(debut, ici - rayon * pas)]!;
+    }
+  }
+  return out;
+}
+
+/**
+ * Photo un peu floue ou pâle remise au net (appli Commande, tour 78) : chaque point est écarté de la moyenne de son voisinage.
+ * Les virgules et les chiffres serrés d'un bon photographié à la main redeviennent lisibles.
+ */
+export function auNet({ width: w, height: h, data }: Gris, rayon: number): Gris {
+  let flou = data;
+  for (let tour = 0; tour < 2; tour++) flou = moyenne(moyenne(flou, w, h, rayon, false), w, h, rayon, true);
+  const out = new Uint8Array(data.length);
+  for (let i = 0; i < data.length; i++) out[i] = Math.max(0, Math.min(255, 4 * data[i]! - 3 * flou[i]!));
+  return { width: w, height: h, data: out };
+}

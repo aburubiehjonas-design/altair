@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chiffresTelephone, motsCherches, sansAccent, trouve, trouveMots } from "@/lib/format/sans-accent";
 import { closestWord } from "@/lib/search/suggest";
 import { retourTardif } from "@/lib/home/fresh";
-import { montantCherche } from "@/lib/services/core/search";
+import { montantCherche } from "@/lib/search/numbers";
 
 describe("recherche sans accent", () => {
   it("accents, majuscules, ligatures et apostrophes ignorés", () => {

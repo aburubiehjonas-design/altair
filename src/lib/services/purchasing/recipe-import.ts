@@ -66,18 +66,23 @@ export type RecipeImportPlan = { recipes: PlannedRecipe[]; newProducts: { name: 
 const stockUnitFor = (u: string) =>
   u === "g" ? "kg" : u === "cl" || u === "ml" ? "L" : u === PORTION_UNIT ? "pièce" : u;
 
-/** Recherche par nom dans une liste préparée une fois (300 fiches de 15 lignes la relisaient 4 500 fois). */
-function nameFinder<T extends { name: string }>(list: readonly T[]) {
-  const keyed = list.map((x) => ({ x, key: cleNom(x.name) }));
+/** Recherche par nom dans une liste rangée une fois, par nom entier et par premiers mots : aucune ligne ne relit la liste (C12-120). */
+export function nameFinder<T extends { name: string }>(list: readonly T[]) {
+  const whole = new Map<string, T[]>(),
+    firstWords = new Map<string, T[]>();
+  const add = (map: Map<string, T[]>, key: string, x: T) => {
+    const l = map.get(key);
+    if (l) l.push(x);
+    else map.set(key, [x]);
+  };
+  for (const x of list) {
+    const key = cleNom(x.name);
+    add(whole, key, x);
+    for (let at = key.indexOf(" "); at >= 0; at = key.indexOf(" ", at + 1)) add(firstWords, key.slice(0, at), x);
+  }
   return {
-    exact: (name: string): T[] => {
-      const n = cleNom(name);
-      return keyed.filter((k) => k.key === n).map((k) => k.x);
-    },
-    starts: (name: string): T[] => {
-      const n = cleNom(name) + " ";
-      return keyed.filter((k) => k.key.startsWith(n)).map((k) => k.x);
-    },
+    exact: (name: string): readonly T[] => whole.get(cleNom(name)) ?? [],
+    starts: (name: string): readonly T[] => firstWords.get(cleNom(name)) ?? [],
   };
 }
 const only = <T>(list: readonly T[]): T | null => (list.length === 1 ? list[0]! : null);
@@ -136,7 +141,7 @@ export async function planRecipeImport(
       if (l.problem) return { ...base, match: null, problem: l.problem };
       const unit = l.unit!;
       const self = cleNom(f.name);
-      const notSelf = <T extends { name: string }>(list: T[]) => list.filter((x) => cleNom(x.name) !== self);
+      const notSelf = <T extends { name: string }>(list: readonly T[]) => list.filter((x) => cleNom(x.name) !== self);
       // Le nom exact passe toujours avant un début de nom : « Sauce tomate » est la préparation du fichier, pas le produit
       // « Sauce tomate en boîte 5 kg » (C03-213). Même nom en kg et à la pièce : celui que l'unité permet de doser.
       const twins = findItem.exact(l.ingredient);
@@ -223,15 +228,15 @@ export async function planRecipeImport(
     };
   });
   // Une fiche qui utilise une fiche du fichier bloquée (ou déjà existante, donc ignorée) est bloquée aussi.
+  const byName = new Map<string, PlannedRecipe>();
+  for (const p of planned) if (!byName.has(cleNom(p.name))) byName.set(cleNom(p.name), p);
   let changed = true;
   while (changed) {
     changed = false;
     for (const r of planned) {
       if (r.status !== "ready") continue;
       const dep = r.lines.find(
-        (l) =>
-          l.match?.kind === "file" &&
-          planned.find((p) => cleNom(p.name) === cleNom(l.match!.name))?.status === "blocked",
+        (l) => l.match?.kind === "file" && byName.get(cleNom(l.match.name))?.status === "blocked",
       );
       if (dep) {
         r.status = "blocked";

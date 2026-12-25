@@ -30,11 +30,12 @@ import {
   type MatchOptions,
 } from "@/lib/finance";
 import { AiProviderError, readDeliveryNote, type DeliveryNoteMime, type DeliveryNoteRead } from "@/lib/ai/provider";
-import { OcrError, ocrBest, photoTurn } from "@/lib/ocr/tesseract";
+import { OcrError, ocrReadings, photoTurn } from "@/lib/ocr/tesseract";
 import { resolveItemContent } from "@/lib/finance/stock";
-import { parseDeliveryNoteText, readQuality } from "@/lib/ocr/delivery-note-text";
+import { mergeReadings, parseDeliveryNoteText, readQuality, withoutLostComma } from "@/lib/ocr/delivery-note-text";
 import { referenceKey, referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-space";
@@ -57,6 +58,10 @@ export class PhotoTurnedError extends SupplierControlError {
 }
 /** Photo réduite dans le navigateur avant envoi (limite des formulaires : 5 Mo). */
 export const MAX_NOTE_BYTES = 4_500_000;
+/** Pages d'un même bon : au-delà, la liste des lignes et la pièce jointe à la réclamation grossiraient sans fin (C13-129). */
+export const MAX_NOTE_PAGES = 15;
+const TOO_MANY_PAGES = `Un bon de livraison se lit en ${MAX_NOTE_PAGES} pages au plus. Les pages déjà lues sont gardées.`;
+const tooManyPages = (note: { pages?: string[] }) => (note.pages?.length ?? 0) + 1 >= MAX_NOTE_PAGES;
 /** Fenêtre des alertes « écart fournisseur » (jours). */
 export const SUPPLIER_ALERT_DAYS = 30;
 /** Une facture Pennylane est cherchée de 7 jours avant à 45 jours après la livraison. */
@@ -271,6 +276,7 @@ export async function scanDeliveryNote(
   const previous = nextPage ? await latestScan(ctx, o.id, dbx) : null;
   if (nextPage && (previous?.status !== "lu" || !previous.extracted))
     throw new SupplierControlError("Photographiez d'abord la première page du bon.");
+  if (previous?.extracted && tooManyPages(previous.extracted)) throw new SupplierControlError(TOO_MANY_PAGES);
   const [org] = await dbx
     .select({ isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
@@ -290,16 +296,17 @@ export async function scanDeliveryNote(
   const readLocally = async () => {
     const expected = await expectedLines(ctx, o, "commande", dbx);
     const names = expected.flatMap((e) => [e.name, ...(e.aliases ?? [])]);
-    // Tableau aux cases tracées : la première lecture perd des chiffres et des lignes entières. La seconde, sans les traits,
-    // n'est gardée que si elle retrouve plus de produits commandés (C03-156).
-    const text = await ocrBest(
-      bytes,
-      mime,
-      (t) => readQuality(parseDeliveryNoteText(t, names), names),
-      2 * expected.length,
+    // Une seule lecture perd des virgules ou des lignes entières (cases tracées, colonnes écartées) : le bon est relu autrement
+    // tant que tous les produits commandés ne sont pas retrouvés, et les lectures se complètent (C03-156).
+    const notes = (texts: readonly string[]) =>
+      mergeReadings(
+        texts.map((t) => parseDeliveryNoteText(t, names)),
+        names,
+      );
+    const note = notes(
+      await ocrReadings(bytes, mime, (texts) => readQuality(notes(texts), names) >= 2 * expected.length),
     );
-    const note = parseDeliveryNoteText(text, names);
-    return { ...note, engine: "ocr" as const };
+    return { ...withoutLostComma(note, expected), engine: "ocr" as const };
   };
   try {
     if (useAi) {
@@ -336,23 +343,19 @@ export async function scanDeliveryNote(
     const turn = await photoTurn(bytes, mime);
     if (turn) throw new PhotoTurnedError(error!, turn);
   }
-  if (previous?.extracted) {
-    // Page illisible : rien n'est enregistré, les pages déjà lues restent.
-    if (status === "echec" || !extracted) throw new SupplierControlError(`${error} Les pages déjà lues sont gardées.`);
-    const key = (l: DeliveryNoteRead["lines"][number]) => JSON.stringify([l.label, l.reference, l.quantity, l.lineHt]);
-    const known = new Set(previous.extracted.lines.map(key));
-    if (extracted.lines.every((l) => known.has(key(l))))
-      throw new SupplierControlError("Cette page est déjà lue : photographiez la page suivante.");
-    extracted = {
-      ...extracted,
-      supplierName: previous.extracted.supplierName ?? extracted.supplierName,
-      number: previous.extracted.number ?? extracted.number,
-      date: previous.extracted.date ?? extracted.date,
-      lines: [...previous.extracted.lines, ...extracted.lines],
-      pages: [...(previous.extracted.pages ?? []), previous.id],
-    };
-  }
+  // Page illisible : rien n'est enregistré, les pages déjà lues restent.
+  if (nextPage && (status === "echec" || !extracted))
+    throw new SupplierControlError(`${error} Les pages déjà lues sont gardées.`);
   const scan = await dbx.transaction(async (tx) => {
+    // Deux téléphones photographient chacun une page : l'une après l'autre, sinon la seconde effaçait la première (C13-129).
+    await unSeulGeste(tx, `bon-livraison:${o.id}`);
+    if (nextPage && extracted) {
+      const before = await latestScan(ctx, o.id, tx as unknown as DB);
+      if (before?.status !== "lu" || !before.extracted)
+        throw new SupplierControlError("Photographiez d'abord la première page du bon.");
+      if (tooManyPages(before.extracted)) throw new SupplierControlError(TOO_MANY_PAGES);
+      extracted = addNotePage(before.id, before.extracted, extracted);
+    }
     const [row] = await tx
       .insert(schema.deliveryNoteScans)
       .values({
@@ -367,6 +370,8 @@ export async function scanDeliveryNote(
         error,
         costUsd: cost,
         createdBy: ctx.userId,
+        // L'heure du verrou, pas celle du début de l'envoi : la dernière page ajoutée reste la dernière lue.
+        ...(nextPage ? { createdAt: sql`clock_timestamp()` } : {}),
       })
       .returning({ id: schema.deliveryNoteScans.id, createdAt: schema.deliveryNoteScans.createdAt });
     await writeAudit(tx, {
@@ -418,6 +423,30 @@ export async function scanDeliveryNote(
     );
   }
   return { scanId: scan.id, status, error, control };
+}
+
+type NotePage = NonNullable<Scan["extracted"]>;
+/**
+ * Page suivante d'un bon : ses lignes s'ajoutent. Celles qui terminent la page 1 et recommencent la page 2 (photos qui se
+ * recouvrent) comptent une fois ; une page dont toutes les lignes sont connues est refusée.
+ */
+function addNotePage(scanId: string, before: NotePage, page: NotePage): NotePage {
+  const key = (l: NotePage["lines"][number]) => JSON.stringify([l.label, l.reference, l.quantity, l.lineHt]);
+  const seen = before.lines.map(key),
+    added = page.lines.map(key);
+  const known = new Set(seen);
+  if (added.every((k) => known.has(k)))
+    throw new SupplierControlError("Cette page est déjà lue : photographiez la page suivante.");
+  let overlap = Math.min(seen.length, added.length);
+  while (overlap > 0 && !added.slice(0, overlap).every((k, i) => k === seen[seen.length - overlap + i])) overlap--;
+  return {
+    ...page,
+    supplierName: before.supplierName ?? page.supplierName,
+    number: before.number ?? page.number,
+    date: before.date ?? page.date,
+    lines: [...before.lines, ...page.lines.slice(overlap)],
+    pages: [...(before.pages ?? []), scanId],
+  };
 }
 
 /**

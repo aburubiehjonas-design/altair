@@ -4,10 +4,11 @@
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
 import { serviceDayBetween } from "@/lib/db/service-day";
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 import { z } from "zod";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { pageDemandee } from "@/lib/format/pagination";
 import { contient } from "@/lib/db/contient";
 import { lotContient } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -291,7 +292,37 @@ const traceColumns = {
   cancelReason: schema.traceLabels.cancelReason,
 };
 
-/** Historique, avec recherche (produit, lot, marque, fournisseur, production) pour un retrait-rappel. */
+/** Étiquettes d'une période, avec recherche (produit, lot, marque, fournisseur, production). */
+function tracesWhere(ctx: AccessContext, establishmentIds: string[], period: Period, search?: string | null) {
+  const t = schema.traceLabels;
+  const q = search?.trim().slice(0, 80);
+  const like = q ? `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%` : null;
+  return and(
+    eq(t.organizationId, ctx.organizationId),
+    inArray(t.establishmentId, establishmentIds),
+    serviceDayBetween(t.takenAt, period.from, period.to),
+    q && like
+      ? or(
+          contient(t.productLabel, like),
+          lotContient(t.lotNumber, q),
+          contient(t.brand, like),
+          contient(t.supplierName, like),
+          contient(t.productionName, like),
+        )
+      : undefined,
+  );
+}
+
+const selectTraces = (dbx: DB, where: SQL | undefined) =>
+  dbx
+    .select({ ...traceColumns, establishmentName: schema.establishments.name, by: schema.users.displayName })
+    .from(schema.traceLabels)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.traceLabels.establishmentId))
+    .innerJoin(schema.users, eq(schema.users.id, schema.traceLabels.recordedBy))
+    .where(where)
+    .orderBy(desc(schema.traceLabels.takenAt), schema.traceLabels.id);
+
+/** Historique, avec recherche, pour un export ou un dossier : `limit` lignes au plus, l'appelant dit quand c'est coupé. */
 export async function listTraces(
   ctx: AccessContext,
   establishmentIds: string[],
@@ -302,32 +333,39 @@ export async function listTraces(
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   await scopeAll(ctx, establishmentIds, dbx);
+  return selectTraces(dbx, tracesWhere(ctx, establishmentIds, period, opts.search)).limit(opts.limit ?? 2000);
+}
+
+/**
+ * Une page du registre, avec le nombre total d'étiquettes trouvées et celles à identifier, comptés par la base (C12-117) : une
+ * recherche de rappel sur trois ans s'arrêtait à 2 000 étiquettes sans le dire.
+ */
+export async function tracePage(
+  ctx: AccessContext,
+  establishmentId: string,
+  period: Period,
+  opts: { search?: string | null; page?: string | string[]; size: number; completeId?: string | null },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
   const t = schema.traceLabels;
-  const q = opts.search?.trim().slice(0, 80);
-  const like = q ? `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%` : null;
-  return dbx
-    .select({ ...traceColumns, establishmentName: schema.establishments.name, by: schema.users.displayName })
+  const where = tracesWhere(ctx, [establishmentId], period, opts.search);
+  const aIdentifier = and(isNull(t.cancelledAt), eq(t.productLabel, UNIDENTIFIED_TRACE_LABEL));
+  const [count] = await dbx
+    .select({ total: sql<number>`count(*)::int`, pending: sql<number>`(count(*) FILTER (WHERE ${aIdentifier}))::int` })
     .from(t)
-    .innerJoin(schema.establishments, eq(schema.establishments.id, t.establishmentId))
-    .innerJoin(schema.users, eq(schema.users.id, t.recordedBy))
-    .where(
-      and(
-        eq(t.organizationId, ctx.organizationId),
-        inArray(t.establishmentId, establishmentIds),
-        serviceDayBetween(t.takenAt, period.from, period.to),
-        q && like
-          ? or(
-              contient(t.productLabel, like),
-              lotContient(t.lotNumber, q),
-              contient(t.brand, like),
-              contient(t.supplierName, like),
-              contient(t.productionName, like),
-            )
-          : undefined,
-      ),
-    )
-    .orderBy(desc(t.takenAt))
-    .limit(opts.limit ?? 2000);
+    .where(where);
+  const { page, pages, debut } = pageDemandee(opts.page, count!.total, opts.size);
+  const rows = await selectTraces(dbx, where).limit(opts.size).offset(debut);
+  const [toComplete] =
+    opts.completeId && isUuid(opts.completeId)
+      ? await selectTraces(
+          dbx,
+          and(where, eq(t.id, opts.completeId), eq(t.productLabel, UNIDENTIFIED_TRACE_LABEL)),
+        ).limit(1)
+      : [];
+  return { rows, total: count!.total, pending: count!.pending, page, pages, toComplete: toComplete ?? null };
 }
 
 /** Une photo par son identifiant ; un identifiant d'étiquette (anciens liens) donne sa première photo visible. */

@@ -48,6 +48,8 @@ import {
 import { enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { platformMail } from "@/lib/services/core/mail";
+import { BOITE_PLATEFORME } from "@/lib/services/account/password-reset";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { slugify } from "@/lib/services/account/setup";
 
 type Meta = { ip: string | null; userAgent: string | null };
@@ -301,6 +303,9 @@ async function issueVerification(
   mail: { organizationId: string; cfg: MailConfig },
   ip: string | null,
 ) {
+  // Limites par compte et de la boîte d'ALTAIR : tenues même si les demandes arrivent ensemble (C13-128).
+  await unSeulGeste(tx, `lien-compte:${user.id}`);
+  await unSeulGeste(tx, BOITE_PLATEFORME);
   const [recent] = await tx
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.accountInvites)

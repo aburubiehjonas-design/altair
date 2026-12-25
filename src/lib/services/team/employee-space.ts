@@ -614,12 +614,13 @@ export function sniffMime(b: Uint8Array): string | null {
   return null;
 }
 
-async function loadEmployeeFor(ctx: AccessContext, employeeId: string, dbx: DB) {
+async function loadEmployeeFor(ctx: AccessContext, employeeId: string, dbx: DB, lock = false) {
   if (!isUuid(employeeId)) throw new SpaceError("Salarié introuvable.", { code: "introuvable" });
-  const [e] = await dbx
+  const query = dbx
     .select()
     .from(schema.employees)
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+  const [e] = await (lock ? query.for("no key update") : query);
   if (!e) throw new SpaceError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
@@ -1673,11 +1674,12 @@ export async function grantEmployeeAccess(
   const want = accessForParts(parts);
   const kind = want.role;
   assertCanGive(ctx, want.permissions);
-  const e = await loadEmployeeFor(ctx, employeeId, dbx);
-  if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
-  if (!e.email) throw new SpaceError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
-  const email = e.email.trim().toLowerCase();
   return dbx.transaction(async (tx) => {
+    // Fiche verrouillée : accès donné et retiré, ou départ enregistré, au même instant (C13-130).
+    const e = await loadEmployeeFor(ctx, employeeId, tx, true);
+    if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
+    if (!e.email) throw new SpaceError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
+    const email = e.email.trim().toLowerCase();
     // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
     let [u] = await tx
       .select(userColumns)
@@ -2060,10 +2062,11 @@ export async function grantEmployeeAccessBulk(
 export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
-  const e = await loadEmployeeFor(ctx, employeeId, dbx);
-  if (!e.userId) throw new SpaceError("Ce salarié n'a pas d'accès.");
-  if (e.userId === ctx.userId) throw new SpaceError("Vous ne pouvez pas retirer votre propre accès.");
   await dbx.transaction(async (tx) => {
+    // Fiche verrouillée : un accès donné au même instant est vu, donc bien retiré (C13-130).
+    const e = await loadEmployeeFor(ctx, employeeId, tx, true);
+    if (!e.userId) throw new SpaceError("Ce salarié n'a pas d'accès.");
+    if (e.userId === ctx.userId) throw new SpaceError("Vous ne pouvez pas retirer votre propre accès.");
     const [m] = await tx
       .select()
       .from(schema.memberships)

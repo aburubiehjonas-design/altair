@@ -93,8 +93,7 @@ export async function marketingMonthlyReport(
     const texts = await dbx
       .select({ rating: V.rating, text: V.text })
       .from(V)
-      .where(and(scope, gte(V.reviewedOn, from), lt(V.reviewedOn, to), isNotNull(V.text)))
-      .limit(2000);
+      .where(and(scope, gte(V.reviewedOn, from), lt(V.reviewedOn, to), isNotNull(V.text)));
     const ts = themeStats(texts);
     reviews = {
       themes: [...ts.themes]

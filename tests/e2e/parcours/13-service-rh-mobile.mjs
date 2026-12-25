@@ -8,6 +8,15 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.waitForURL(BASE + "/");
     // Audit Réglages lot 2 : un seul écran d'accès par personne, le réglage fin replié dessous.
     await g.page.goto(BASE + "/administration/membres");
+    // Contrôle de nuit du 25/12 : au téléphone, « Gérer l'accès » se réduisait à une flèche de 16 px.
+    const ecran = g.page.viewportSize();
+    await g.page.setViewportSize({ width: 390, height: 844 });
+    const cible = await g.page.locator("[data-manage-access]").first().boundingBox();
+    assert.ok(
+      cible && Math.min(cible.width, cible.height) >= 44,
+      `« Gérer l'accès » trop petit au téléphone : ${cible?.width}×${cible?.height}`,
+    );
+    if (ecran) await g.page.setViewportSize(ecran);
     await g.page.locator('[data-member="demo.gerant@altair.local"] [data-manage-access]').click();
     await g.page.waitForURL(/\/administration\/membres\//);
     await g.page.waitForLoadState("networkidle");

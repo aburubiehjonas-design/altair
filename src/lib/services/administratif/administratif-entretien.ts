@@ -11,7 +11,12 @@ import type { TodoTask } from "@/lib/home/todo";
 import { addDays } from "@/lib/team/planning";
 import { servicesToPlan } from "@/lib/services/compliance/maintenance";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  unreadReminders,
+} from "@/lib/services/core/notification-center";
 import { todayParis } from "@/lib/web/scope";
 
 const P = schema.maintenanceIssues,
@@ -274,9 +279,17 @@ export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB =
     .where(sql`exists (select 1 from ${E} where ${and(eq(E.establishmentId, T.id), isNull(E.archivedAt))})`);
   let sent = 0;
   const suite = chacun("rappels d'entretien");
+  const waiting = await unreadReminders(dbx, "entretien_a_suivre", now);
   for (const e of ests) {
     try {
       const title = `${e.name} : pannes et entretien à suivre`.slice(0, 200);
+      const before = new Date(now.getTime() - QUIET_DAYS * DAY);
+      const due = () => remindersOf(e.org, e.id, today, { follow: true, quotes: true, before }, dbx);
+      // Tout est fait depuis (C16-130) : le rappel de la semaine ne reste pas « non lu ».
+      if (waiting.some((w) => w.org === e.org && w.title === title) && !(await due()).length) {
+        await settleNotifications(dbx, e.org, { kinds: ["entretien_a_suivre"], title });
+        continue;
+      }
       const [recent] = await dbx
         .select({ id: D.id })
         .from(D)
@@ -290,8 +303,7 @@ export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB =
         )
         .limit(1);
       if (recent) continue;
-      const before = new Date(now.getTime() - QUIET_DAYS * DAY);
-      const all = await remindersOf(e.org, e.id, today, { follow: true, quotes: true, before }, dbx);
+      const all = await due();
       if (!all.length) continue;
       const [follow, decide] = await Promise.all([
         membersWith(dbx, e.org, "maintenance.manage", e.id),

@@ -191,6 +191,7 @@ describe("vérification mensuelle des thermomètres", () => {
       );
     expect(n).toHaveLength(1);
     expect(n[0]!.title).toMatch(/Sonde cuisine/);
+    expect(n[0]!.readAt).toBeNull();
   });
 
   it("conforme : à jour un mois ; hors tolérance sans action refusé", async () => {
@@ -209,6 +210,13 @@ describe("vérification mensuelle des thermomètres", () => {
     const [t] = await listThermometers(cook, est, NOW);
     expect(t).toMatchObject({ status: "a_jour", dueOn: "2027-01-12" });
     expect(t!.last!.by).toBe("Léa M.");
+    // C16-130 : vérifié depuis, le rappel n'est plus « non lu ».
+    expect(await runThermometerReminders(NOW)).toBe(0);
+    const [n] = await db
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.kind, "thermometre_a_verifier"));
+    expect(n!.readAt).not.toBeNull();
   });
 
   it("hors tolérance + remplacé : action corrective close, ancien retiré, neuf à vérifier", async () => {

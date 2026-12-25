@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseDeliveryNoteText, parseProductLine, readQuality } from "@/lib/ocr/delivery-note-text";
+import {
+  mergeReadings,
+  parseDeliveryNoteText,
+  parseProductLine,
+  readQuality,
+  withoutLostComma,
+} from "@/lib/ocr/delivery-note-text";
 import { labelSimilarity } from "@/lib/finance";
 
 // Texte réellement produit par Tesseract 5 (fra+eng, --psm 6) sur une photo de bon de livraison inclinée et bruitée.
@@ -205,5 +211,64 @@ describe("Mises en page courantes des bons (tour 15)", () => {
 
   it("le nom du fournisseur n'est jamais une ligne de TVA ou de total", () => {
     expect(parseDeliveryNoteText("TVA 5,5 % : 28,18 €\nTotal HT\nMaison Durand").supplierName).toBe("Maison Durand");
+  });
+});
+
+describe("virgule perdue à la lecture d'un bon (appli Commande, tour 75)", () => {
+  const read = (l: string) => {
+    const r = parseProductLine(l);
+    return r && [r.quantity, r.unitPriceHt, r.lineHt];
+  };
+  it("le montant de la ligne rend la quantité au poids ou au litre", () => {
+    expect(read("Tomate grappe  25 kg  1,50  3,75")).toEqual(["2.5", "1.5", "3.75"]);
+    expect(read("Tomate grappe  1125 kg  8,00  9,00")).toEqual(["1.125", "8", "9"]);
+    expect(read("Tomate grappe  1.250 kg  8,00  10,00")).toEqual(["1.25", "8", "10"]);
+    expect(read("Huile  10.000 L  4,00  40,00")).toEqual(["10", "4", "40"]);
+  });
+  it("ne touche ni un vrai compte, ni une contenance, ni une ligne juste", () => {
+    expect(read("Gobelets  250 pièces  4,50  11,25")![0]).toBe("250");
+    const keg = parseProductLine("Biere fut 30 L  128,00  384,00")!;
+    expect([keg.quantity, keg.unit]).not.toEqual(["3", "L"]);
+    expect(read("Poivre moulu  105 g  35,00  3,68")![0]).toBe("105");
+    expect(read("Tomate grappe  25 kg  1,50  37,50")).toEqual(["25", "1.5", "37.5"]);
+  });
+  it("le prix net d'une remise n'est pas relu en milliers", () => {
+    expect(read("Citron jaune  8 kg  1,25  10 %  9,00")).toEqual(["8", "1.125", "9"]);
+  });
+});
+
+describe("plusieurs lectures du même bon (appli Commande, tour 76)", () => {
+  const names = ["Tomate grappe", "Salade batavia", "Beurre doux"];
+  const read = (t: string) => parseDeliveryNoteText(t, names);
+  it("se complètent : ligne absente ajoutée, ligne incomplète remplacée par celle qui se prouve", () => {
+    const a = read("Tomate grappe  5 kg  2,90  14,50\nSalade batavia  95  11,40");
+    const b = read(
+      "BL-778\nBon de livraison n° BL-778\nSalade batavia  12 pce  0,95  11,40\nBeurre doux  20 pce  2,15  43,00",
+    );
+    const m = mergeReadings([a, b], names);
+    expect(m.lines.map((l) => [l.label, l.quantity]).sort()).toEqual([
+      ["Beurre doux", "20"],
+      ["Salade batavia", "12"],
+      ["Tomate grappe", "5"],
+    ]);
+    expect(m.number).toBe("BL-778");
+  });
+  it("ne remplacent pas une ligne prouvée et gardent deux livraisons du même produit", () => {
+    const a = read("Tomate grappe  5 kg  2,90  14,50\nTomate grappe  3 kg  2,90  8,70");
+    const b = read("Tomate grappe  5 kg  2,90  14,50");
+    expect(mergeReadings([b, a], names).lines.map((l) => l.quantity)).toEqual(["5", "3"]);
+    expect(mergeReadings([], names).lines).toEqual([]);
+  });
+  it("un poids à trois décimales au bout de la ligne n'est pas un montant", () => {
+    const l = parseProductLine("Tomate grappe cat 1  5,000  5,000 kg")!;
+    expect([l.quantity, l.unitPriceHt]).toEqual(["5", null]);
+  });
+  it("« 3250 kg » pour 3,250 kg commandés, sans montant : à vérifier ; une ligne prouvée ou un vrai compte restent", () => {
+    const check = (t: string, quantity: string) =>
+      withoutLostComma(read(t), [{ name: "Tomate grappe", quantity }]).lines[0]!.quantity;
+    expect(check("Tomate grappe  3250 kg", "3.25")).toBeNull();
+    expect(check("Tomate grappe  10 kg  2,90  29,00", "1")).toBe("10");
+    expect(check("Tomate grappe  20 pce", "2")).toBe("20");
+    expect(check("Tomate grappe  4 kg", "3.25")).toBe("4");
   });
 });

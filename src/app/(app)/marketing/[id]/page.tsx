@@ -110,8 +110,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                   <span className="num font-semibold" data-sms-audience>
                     {c.smsAudienceCount}
                   </span>{" "}
-                  {(c.smsAudienceCount ?? 0) >= 2 ? "clients" : "client"} d&apos;accord SMS avec un numéro dans ce
-                  segment.{" "}
+                  {(c.smsAudienceCount ?? 0) >= 2 ? "clients" : "client"} d&apos;accord SMS avec un numéro de mobile
+                  dans ce segment.{" "}
                   {c.smsAudienceCount ? (
                     <a href={`/marketing/${c.id}/sms`} className="text-accent hover:underline">
                       Exporter les numéros et messages (CSV)

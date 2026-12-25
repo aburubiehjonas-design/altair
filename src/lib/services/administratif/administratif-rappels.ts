@@ -22,7 +22,13 @@ import {
 import { canReadSensitivity } from "@/lib/business-docs/rules";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith, reachedSomeone } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  membersWith,
+  reachedSomeone,
+  settleNotifications,
+  unreadReminders,
+} from "@/lib/services/core/notification-center";
 import { todayParis } from "@/lib/web/scope";
 
 export const REMINDER_CATEGORY = "papiers";
@@ -58,6 +64,7 @@ export async function runDocumentReminders(
   dbx: DB = defaultDb,
 ): Promise<{ establishments: number; reminders: number }> {
   const out = { establishments: 0, reminders: 0 };
+  await settleRenewed(now, dbx);
   if (opts.hour !== undefined && (opts.hour < FROM_HOUR || opts.hour > TO_HOUR)) return out;
   const today = todayParis(now);
   const near = sql`(${B.expiresOn} <= ${today}::date + ${B.reminderDays} OR ${B.noticeOn} <= ${today}::date + ${B.reminderDays})`;
@@ -82,27 +89,51 @@ export async function runDocumentReminders(
   return out;
 }
 
+const DATED = {
+  id: B.id,
+  organizationId: B.organizationId,
+  establishmentId: B.establishmentId,
+  establishment: E.name,
+  title: B.title,
+  party: B.party,
+  checklistCode: B.checklistCode,
+  expiresOn: B.expiresOn,
+  noticeOn: B.noticeOn,
+  reminderDays: B.reminderDays,
+  sensitivity: B.sensitivity,
+};
+const datedDocs = (dbx: Pick<DB, "select">, org: string, est: string): Promise<Row[]> =>
+  dbx
+    .select(DATED)
+    .from(B)
+    .innerJoin(E, eq(E.id, B.establishmentId))
+    .where(and(eq(B.organizationId, org), eq(B.establishmentId, est), isNull(B.archivedAt)));
+
+/** Papier renouvelé, archivé ou date corrigée (C16-129) : son rappel ne reste pas « non lu » pour toujours. */
+async function settleRenewed(now: Date, dbx: DB) {
+  const today = todayParis(now);
+  const suite = chacun("papiers renouvelés");
+  const docs = new Map<string, Promise<Row[]>>();
+  for (const w of await unreadReminders(dbx, REMINDER_KIND, now)) {
+    const est = w.est;
+    if (!est || !w.href) continue;
+    await suite.essayer(`établissement ${est}`, async () => {
+      if (!docs.has(est)) docs.set(est, datedDocs(dbx, w.org, est));
+      const doc = new URLSearchParams(w.href!.split("?")[1]).get("doc");
+      const due = stillCurrent(await docs.get(est)!).some(
+        (d) => (!doc || d.id === doc) && remindersOf(d, today).length > 0,
+      );
+      if (!due) await settleNotifications(dbx, w.org, { kinds: [REMINDER_KIND], title: w.title, href: w.href! });
+    });
+  }
+  suite.conclure();
+}
+
 async function remindEstablishment(org: string, est: string, today: string, dbx: DB): Promise<number> {
   return dbx.transaction(async (tx) => {
     // Deux passages du planificateur en même temps : un seul envoie.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${REMINDER_ACTION}:${est}`}))`);
-    const rows: Row[] = await tx
-      .select({
-        id: B.id,
-        organizationId: B.organizationId,
-        establishmentId: B.establishmentId,
-        establishment: E.name,
-        title: B.title,
-        party: B.party,
-        checklistCode: B.checklistCode,
-        expiresOn: B.expiresOn,
-        noticeOn: B.noticeOn,
-        reminderDays: B.reminderDays,
-        sensitivity: B.sensitivity,
-      })
-      .from(B)
-      .innerJoin(E, eq(E.id, B.establishmentId))
-      .where(and(eq(B.organizationId, org), eq(B.establishmentId, est), isNull(B.archivedAt)));
+    const rows = await datedDocs(tx, org, est);
     const due: Due[] = stillCurrent(rows).flatMap((doc) =>
       remindersOf(doc, today).map((reminder) => ({ doc, reminder })),
     );
@@ -139,6 +170,8 @@ async function remindEstablishment(org: string, est: string, today: string, dbx:
     }
     for (const { users, mine } of groups.values()) {
       const { title, body, href } = reminderMessage(mine, est);
+      // L'étape suivante du même papier remplace la précédente, encore non lue.
+      if (href.includes("&doc=")) await settleNotifications(tx, org, { kinds: [REMINDER_KIND], href, userIds: users });
       const r = await dispatchNotification(tx, org, users, {
         category: REMINDER_CATEGORY,
         kind: REMINDER_KIND,

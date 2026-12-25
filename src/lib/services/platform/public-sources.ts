@@ -92,6 +92,7 @@ export async function publicSourcesCheck(dbx: DB = defaultDb, now: Date = new Da
         detail: `Sans réponse depuis plusieurs jours : ${ko
           .map((s) => `${s.label}, ${s.lastSuccessAt ? `dernière lecture le ${jour(s.lastSuccessAt)}` : "jamais lue"}`)
           .join(" ; ")}.`,
+        parts: ko.map((s) => s.label),
       }
     : { ...base, status: "ok", detail: "Toutes les sources essayées ont répondu récemment." };
 }
