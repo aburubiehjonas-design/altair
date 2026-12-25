@@ -20,3 +20,9 @@ export function formatUnitPrice(value: DecimalInput): string {
 export function formatQuantity(value: DecimalInput): string {
   return toDecimal(value, "quantité").toDecimalPlaces(4, D.ROUND_HALF_UP).toString().replace(".", ",");
 }
+
+/** Même quantité pour la lecture seulement (jamais dans une case à remplir) : milliers séparés, vrai signe moins. */
+export function readableQuantity(value: DecimalInput): string {
+  const [i, f] = formatQuantity(value).split(",");
+  return `${i!.startsWith("-") ? "−" : ""}${group(i!.replace("-", ""))}${f ? `,${f}` : ""}`;
+}

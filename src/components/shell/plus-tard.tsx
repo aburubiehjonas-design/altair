@@ -22,3 +22,5 @@ export const AncreAuClavier = dynamic(() => import("./ancre-au-clavier").then((m
 export const AssistanceTimeLeft = dynamic(() => import("./assistance-time-left").then((m) => m.AssistanceTimeLeft), {
   ssr: false,
 });
+/** Verrou d'écran des tablettes : pris un instant après l'ouverture, rien ne se voit. */
+export const KeepAwake = dynamic(() => import("@/components/pwa/keep-awake").then((m) => m.KeepAwake), { ssr: false });

@@ -17,6 +17,7 @@ import {
   type EstablishmentInfo,
   type PostFacts,
 } from "@/lib/google-posts/rules";
+import { mentionsAlcohol } from "@/lib/marketing/alcohol";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
 import { establishmentConnection, type GoogleEstConfig } from "@/lib/services/marketing/google-connection";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
@@ -263,12 +264,17 @@ export async function gatherCommonFacts(
   if (st.srcBestSellers && open && ctx && hasPermission(ctx, "recipes.view") && hasPermission(ctx, "sales.view")) {
     try {
       const me = await menuEngineering(ctx, [est], { from: addDaysIso(today, -28), to: addDaysIso(today, -1) }, dbx);
-      const items = me.groups
-        .flatMap((g) => g.items)
-        .sort((a, b) => b.quantity.cmp(a.quantity))
-        .slice(0, 3)
-        .map((i) => i.label);
       const monday = addDaysIso(slotDay, -((new Date(`${slotDay}T12:00:00Z`).getUTCDay() + 6) % 7));
+      // Déjà cités ces quatre dernières semaines : les suivants du classement, jamais deux fois la même liste (C04-218).
+      const told = [7, 14, 21].filter((d) => used.has(`meilleures_ventes|semaine-${addDaysIso(monday, -d)}`)).length;
+      const items = me.groups
+        // « Vos coups de cœur » : des plats, pas le café ni la bière, vendus plus que tout le reste (C04-217).
+        .filter((g) => ["entree", "plat", "dessert"].includes(g.group))
+        .flatMap((g) => g.items)
+        .filter((i) => !mentionsAlcohol(i.label))
+        .sort((a, b) => b.quantity.cmp(a.quantity))
+        .slice(told * 3, told * 3 + 3)
+        .map((i) => i.label);
       if (items.length >= 2) out.push({ source: "meilleures_ventes", key: `semaine-${monday}`, items });
     } catch {
       /* ventes ou fiches indisponibles : source ignorée */

@@ -21,6 +21,7 @@
  *
  * ALTAIR_META_TRANSPORT=mock (tests, e2e, poste de développement) : aucune requête réseau, réponses fictives.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { cleanStats, networkMetrics } from "./rules";
 
 export const META_GRAPH_VERSION = "v25.0";
@@ -793,7 +794,7 @@ const PICTURE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
  */
 export async function inlineMetaPicture(url: string | null, fetchImpl?: typeof fetch): Promise<string | null> {
   if (!url || (!fetchImpl && process.env.ALTAIR_META_TRANSPORT === "mock")) return null;
-  const get = fetchImpl ?? fetch;
+  const get = fetchImpl ?? appelExterne;
   let u: URL;
   try {
     u = new URL(url);
@@ -1104,7 +1105,7 @@ function defaultFetcher(): MetaFetcher {
     };
   }
   return async (url, init) => {
-    const r = await fetch(url, {
+    const r = await appelExterne(url, {
       method: init.method,
       headers: init.headers,
       body: init.body,

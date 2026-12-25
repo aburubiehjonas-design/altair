@@ -43,6 +43,21 @@ export function splitWeek(workedMin: number, contractMin: number | null): WeekSp
 }
 
 /**
+ * Heures majorées comprises dans le salaire d'une semaine payée sur la base du contrat (bande d'heures) : chaque jour sous
+ * contrat porte 1/7 de celles de sa semaine, comme les heures dues (`contractWeek`). Une embauche le jeudi à 39 h donnait les
+ * 4 heures de la semaine entière (C02-183). `weekly` : durée hebdomadaire de chaque jour, null hors contrat.
+ */
+export function contractualWeekSplit(weekly: readonly (number | null)[]): WeekSplit {
+  const sum = weekly.reduce((t, m) => (m === null ? t : addSplits(t, splitWeek(m, m))), EMPTY_SPLIT);
+  return {
+    ...EMPTY_SPLIT,
+    ot10: Math.round(sum.ot10 / 7),
+    ot20: Math.round(sum.ot20 / 7),
+    ot50: Math.round(sum.ot50 / 7),
+  };
+}
+
+/**
  * Audit RH du 18/12 (RHP-01, v0.596) : la même semaine, sans les heures majorées prévues au contrat. Un CDI 39 h paie déjà la
  * 36e à la 39e heure dans son salaire mensuel (169 h) : seules les heures au-delà de la durée du contrat (au moins 35 h) sont
  * de vraies heures supplémentaires à ajouter au bulletin. Les complémentaires d'un temps partiel sont toujours au-delà.
