@@ -10,7 +10,14 @@ import { LazyDetails } from "@/components/ui/lazy-details";
 import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { TOPICS } from "@/lib/admin/registers";
-import { DEVICE_KINDS, RESULTS, SAFETY_TOPICS, SAFETY_TRAININGS } from "@/lib/admin/safety";
+import {
+  deviceLabel,
+  DEVICE_KINDS,
+  RESULTS,
+  SAFETY_TOPICS,
+  SAFETY_TRAININGS,
+  safetyTrainingLabel,
+} from "@/lib/admin/safety";
 import type { SafetyTrainingRow } from "@/lib/services/administratif/administratif-formations";
 import type { SafetyRegister } from "@/lib/services/administratif/administratif-registre";
 import type { WorkGear } from "@/lib/services/administratif/administratif-remises";
@@ -29,6 +36,7 @@ import {
 } from "./actions";
 import { small } from "./styles";
 
+const frDate = (iso: string) => iso.split("-").reverse().join("/");
 const area = "w-full rounded-btn border border-border bg-surface px-3 py-2 text-sm text-fg";
 const fold = "flex min-h-11 cursor-pointer items-center text-xs font-medium text-muted hover:text-fg lg:min-h-8";
 
@@ -57,9 +65,10 @@ function Field({
 }
 
 /** « Annuler » une ligne, avec son motif. */
-export function CancelRow({ id, of }: { id: string; of: "entry" | "accident" }) {
+/** `name` : la ligne visée, lue par un lecteur d'écran, sinon cent boutons « Annuler » se ressemblent (C06-172). */
+export function CancelRow({ id, of, name }: { id: string; of: "entry" | "accident"; name: string }) {
   return (
-    <LazyDetails summary="Annuler" summaryClassName={fold}>
+    <LazyDetails summary="Annuler" summaryLabel={`Annuler : ${name}`} summaryClassName={fold}>
       {() => (
         <ActionForm
           action={of === "entry" ? cancelEntryAction : cancelAccidentAction}
@@ -189,7 +198,11 @@ export function EntryFields({
 
 export function EntryCorrect({ e, today }: { e: Entry; today: string }) {
   return (
-    <LazyDetails summary="Corriger" summaryClassName={fold}>
+    <LazyDetails
+      summary="Corriger"
+      summaryLabel={`Corriger : ${e.title}, ${frDate(e.performedOn)}`}
+      summaryClassName={fold}
+    >
       {() => (
         <>
           <p className="mb-2 text-xs text-muted">
@@ -249,7 +262,11 @@ export function DeviceFields({ d, today }: { d?: Device; today: string }) {
 export function DeviceEdit({ d, today }: { d: Device; today: string }) {
   const loadedAt = useLoadedAt(d);
   return (
-    <LazyDetails summary="Modifier ou retirer" summaryClassName={fold}>
+    <LazyDetails
+      summary="Modifier ou retirer"
+      summaryLabel={`Modifier ou retirer : ${deviceLabel(d.kind)}, ${d.location}`}
+      summaryClassName={fold}
+    >
       {() => (
         <>
           <ActionForm action={updateDeviceAction} hidden={{ id: d.id }} submit="Enregistrer">
@@ -349,7 +366,7 @@ export function AccidentFields({ a, today }: { a?: Accident; today: string }) {
 
 export function AccidentCorrect({ a, today }: { a: Accident; today: string }) {
   return (
-    <LazyDetails summary="Corriger" summaryClassName={fold}>
+    <LazyDetails summary="Corriger" summaryLabel={`Corriger : accident n° ${a.recordNo}`} summaryClassName={fold}>
       {() => (
         <>
           <p className="mb-2 text-xs text-muted">
@@ -434,7 +451,11 @@ function GearFields({ g, today }: { g?: WorkGear; today: string }) {
 /** Pointure, quantité ou date mal notée : avant, il fallait annuler puis tout ressaisir (C06-162). */
 export function GearCorrect({ g, today }: { g: WorkGear; today: string }) {
   return (
-    <LazyDetails summary="Corriger" summaryClassName={fold}>
+    <LazyDetails
+      summary="Corriger"
+      summaryLabel={`Corriger : ${g.title}, ${g.employeeName ?? "Donnée manquante"}, ${frDate(g.performedOn)}`}
+      summaryClassName={fold}
+    >
       {() => (
         <>
           <p className="mb-2 text-xs text-muted">
@@ -522,7 +543,11 @@ function TrainingFields({ t, today }: { t?: SafetyTrainingRow; today: string }) 
 export function TrainingCorrect({ t, today }: { t: SafetyTrainingRow; today: string }) {
   const loadedAt = useLoadedAt(t);
   return (
-    <LazyDetails summary="Corriger" summaryClassName={fold}>
+    <LazyDetails
+      summary="Corriger"
+      summaryLabel={`Corriger : ${safetyTrainingLabel(t.category, t.title)}, ${t.employeeName}, ${t.doneOn ? frDate(t.doneOn) : "Donnée manquante"}`}
+      summaryClassName={fold}
+    >
       {() => (
         <ActionForm action={correctTrainingAction} hidden={{ id: t.id }} submit="Enregistrer la correction" uneFois>
           <OpenedSince loadedAt={loadedAt} />
@@ -563,11 +588,14 @@ export function VigilanceForm({
   est,
   today,
   supplierId,
+  name,
   suppliers,
 }: {
   est: string;
   today: string;
   supplierId?: string;
+  /** Prestataire de la ligne, pour le lecteur d'écran. */
+  name?: string;
   suppliers?: { id: string; name: string }[];
 }) {
   const k = supplierId ?? "vig";
@@ -580,6 +608,7 @@ export function VigilanceForm({
           <AddLabel>Noter l&apos;attestation d&apos;un autre prestataire</AddLabel>
         )
       }
+      summaryLabel={supplierId && name ? `Noter l'attestation reçue : ${name}` : undefined}
       summaryClassName={supplierId ? fold : addSummary}
       className={supplierId ? undefined : `mt-3 ${addBox}`}
     >

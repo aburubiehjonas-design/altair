@@ -4,7 +4,7 @@ import { insertTouch, personalTouch, reviewFeel } from "@/lib/reputation/persona
 import { buildReplyDraft, checkTemplate } from "@/lib/reputation/rules";
 import { activeEntry, categoriesFor, reglagesEntries } from "@/lib/shell/categories";
 import { moduleSettingsFor } from "@/lib/shell/module-settings";
-import { metaBack } from "@/lib/services/marketing/social";
+import { metaBack } from "@/lib/services/marketing/social-connexion";
 
 // v0.569 (demande du porteur du 18/12/2026) : Marketing, avis et réglages simplifiés.
 describe("réponses aux avis personnalisées selon l'avis", () => {

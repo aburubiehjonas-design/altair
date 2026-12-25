@@ -161,10 +161,7 @@ export default async function DatabasePage({
             <button className={buttonClass("secondary", "sm")} type="submit">
               Filtrer
             </button>
-            <span className="ml-auto text-meta text-muted">
-              {pluriel(num(list.length), "table")}
-              {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
-            </span>
+            <span className="ml-auto text-meta text-muted">{pluriel(num(list.length), "table")}</span>
           </form>
           {/* Téléphone : tout sous le nom de la table, sans glisser de côté. */}
           <ul className="divide-y divide-border sm:hidden" data-db-telephone>

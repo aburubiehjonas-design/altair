@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { readCleaningPhoto } from "@/lib/services/haccp/haccp-routines";
+import { readCleaningPhoto } from "@/lib/services/haccp/haccp-nettoyage-releves";
 import { photoHeaders } from "@/lib/services/haccp/photo-proof";
 import { fileFailure } from "@/lib/http/file-failure";
 

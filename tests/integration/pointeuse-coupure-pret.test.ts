@@ -9,20 +9,14 @@ import { createShift, setAbsence, setWeekPublished } from "@/lib/services/team/p
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { emargementDay, kioskBoard } from "@/lib/services/team/emargement";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
-import {
-  addManualEvent,
-  applyToPlanning,
-  cancelEvent,
-  dayBoard,
-  kioskPhotoNeeded,
-  kioskQrToken,
-  myPhoneClock,
-  punch,
-  punchOffline,
-  punchQr,
-  setPhoneSettings,
-  setQrEnabled,
-} from "@/lib/services/team/clock";
+import { addManualEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
+import { applyToPlanning } from "@/lib/services/team/clock-validation";
+import { dayBoard } from "@/lib/services/team/clock-tableaux";
+import { kioskPhotoNeeded } from "@/lib/services/team/clock-preuves";
+import { kioskQrToken, punchQr, setQrEnabled } from "@/lib/services/team/clock-qr";
+import { myPhoneClock, setPhoneSettings } from "@/lib/services/team/clock-telephone";
+import { punch } from "@/lib/services/team/clock";
+import { punchOffline } from "@/lib/services/team/clock-hors-ligne";
 import { loadAccessContext } from "@/lib/services/core/access";
 import type { AccessContext } from "@/lib/auth/permissions";
 

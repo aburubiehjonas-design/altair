@@ -8,7 +8,7 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { D, packsFor } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import { type PriceSource } from "@/lib/services/purchasing/stock";
 import {

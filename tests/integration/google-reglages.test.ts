@@ -9,13 +9,13 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/account/google-account";
 import { LEVEL_KEYS } from "@/lib/services/marketing/avis-auto-commun";
 import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
+import { createGooglePost } from "@/lib/services/marketing/google-posts";
 import {
-  createGooglePost,
   getGooglePostSettings,
-  publishDueGooglePosts,
   saveGooglePostSettings,
   setGooglePostAutopublish,
-} from "@/lib/services/marketing/google-posts";
+} from "@/lib/services/marketing/google-posts-reglages";
+import { publishDueGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";

@@ -455,8 +455,25 @@ export async function purchaseDocHeaders(
   establishmentIds: string[],
   period: Period,
   dbx: DB,
-): Promise<AltairPurchaseDoc[]> {
+): Promise<readonly AltairPurchaseDoc[]> {
   if (!establishmentIds.length) return [];
+  if (dbx !== defaultDb) return purchaseDocHeadersUncached(ctx, establishmentIds, period, dbx);
+  const org = ctx.organizationId,
+    ids = [...establishmentIds].sort();
+  // Même empreinte que les achats de la page : elle couvre les factures et les fournisseurs, sans requête de plus.
+  return KEPT_DOCS.lire(
+    `${org}|${ids.join(",")}|${period.from}|${period.to}`,
+    () => linesPrint(org, true),
+    () => purchaseDocHeadersUncached(ctx, ids, period, dbx),
+  );
+}
+const KEPT_DOCS = new LectureGardee<readonly AltairPurchaseDoc[]>((v) => v.length, 60_000);
+async function purchaseDocHeadersUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB,
+): Promise<readonly AltairPurchaseDoc[]> {
   const i = schema.purchaseInvoices;
   const rows = await dbx
     .select({

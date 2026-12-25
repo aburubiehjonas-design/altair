@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { dayBoard } from "@/lib/services/team/clock";
+import { dayBoard } from "@/lib/services/team/clock-tableaux";
 import {
   CLOCK_KINDS,
   CLOCK_KIND_LABEL,

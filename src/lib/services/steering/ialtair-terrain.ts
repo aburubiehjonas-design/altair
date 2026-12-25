@@ -34,7 +34,7 @@ import { offerComparison } from "@/lib/services/purchasing/supplier-offers";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { listInventories } from "@/lib/services/purchasing/stock";
 import { pendingCredits } from "@/lib/services/purchasing/order-control";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { whoWorks } from "@/lib/services/team/planning";
 import { absencesOfPeriod } from "@/lib/services/team/rh-overview";

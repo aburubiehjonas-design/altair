@@ -17,8 +17,18 @@ describe("repères des rappels de sécurité et d'entretien", () => {
       [...read(`lib/services/administratif/${f}.ts`).matchAll(/#([a-z][a-z-]+)[`"]/g)].map((m) => m[1]!),
     );
     expect(new Set(cited)).toEqual(
-      new Set(["a-declarer", "noter", "actions", "publier", "devis", "facture", "interventions", "deposer"]),
+      new Set(["a-declarer", "a-faire", "noter", "actions", "publier", "devis", "facture", "interventions", "deposer"]),
     );
     expect([...new Set(cited)].filter((id) => !PAGES.some((p) => p.includes(`id="${id}"`)))).toEqual([]);
+  });
+
+  it("un bouton répété à chaque ligne nomme la ligne pour le lecteur d'écran (C06-172)", () => {
+    for (const f of ["administratif/securite/row-forms.tsx", "rh/duerp/risk-forms.tsx"]) {
+      const openers = read(`app/(app)/${f}`).split("<LazyDetails").slice(1);
+      const muets = openers.filter(
+        (o) => /^[^>]*summary="/.test(o) && !/summaryLabel=/.test(o.slice(0, o.indexOf("{() =>"))),
+      );
+      expect(muets, f).toEqual([]);
+    }
   });
 });

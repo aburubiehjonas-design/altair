@@ -57,6 +57,8 @@ import { alertingPriceRises } from "@/lib/services/purchasing/price-rise-alerts"
 import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { maintenanceTodos } from "@/lib/services/administratif/administratif-entretien";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
+import { freshCashPositions } from "@/lib/services/finance/treasury-reminders";
+import { fromTreasury } from "@/lib/home/todo-treasury";
 import { overduePayables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
 import { unansweredReviews } from "@/lib/services/marketing/reputation";
@@ -493,8 +495,13 @@ export async function homeTodo(
         }),
       );
 
-  if (packs.includes("finance") && can("finance.view") && can("bank.manage")) {
+  if (packs.includes("finance") && can("finance.view") && can("bank.view") && can("bank.manage")) {
     jobs.push(
+      safe("finance", "tresorerie", async () =>
+        (await freshCashPositions(ctx, ids, today, now)).flatMap((x) =>
+          fromTreasury(x.position, { establishmentId: x.id, place: whereId(x.id) }),
+        ),
+      ),
       safe("finance", "a-payer", async () => {
         // Ni les factures mises en attente, ni celles dont le paiement est déjà parti.
         const late = await overduePayables(ctx, ids, today);

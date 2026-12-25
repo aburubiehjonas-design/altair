@@ -1,7 +1,6 @@
 # Feuille de route
 
 **25/12/2026 (v0.3460.0)** : Aide, audit 360°, tour 55. Les cinq détails du contre-audit de la v0.2243 sont corrigés, « En clair » n'explique que les mots demandés.
-**25/12/2026 (v0.3380.0)** : Aide, audit 360°, tour 54. La recherche sépare les bonnes réponses des guides voisins, trois guides suivent les dernières nouveautés.
 **25/12/2026 (v0.2245)** : AltairPDF, audit 360°, tours 35 et 36 : photos HEIC, outils de l'éditeur sur téléphone, « Caviarder » sur écriture manuscrite, « PDF en Excel » plus juste.
 
 **25/12/2026 (v0.2247)** : Mon compte, audit 360°, chantier 18, tour 9 : fermeture du compte et transfert de la direction confirmés par le mot de passe, mots de passe déguisés refusés (C18-048 à C18-052).
@@ -11,6 +10,8 @@
 **25/12/2026 (v0.3260.0)** : Aide, audit 360°, tour 52. Quatre guides pour les gestes ajoutés de la v0.2187 à la v0.2211.
 **25/12/2026 (v0.3120.0)** : Aide, audit 360°, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
 **25/12/2026 (v0.3110.0)** : Aide, audit 360°, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
+**25/12/2026 (v0.2267.0)** : Aide, audit 360°, tour 54. La recherche sépare les bonnes réponses des guides voisins, trois guides suivent les dernières nouveautés.
+**25/12/2026 (v0.3340.0)** : Aide, audit 360°, tour 53. Les guides citent chaque case obligatoire, et un test l'impose.
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
 **25/12/2026 (v0.2218)** : Marketing, tour 36 : alcool jamais publié sans relecture, plats les plus vendus qui changent, textes de fêtes qui n'inventent rien.
@@ -55,6 +56,7 @@
 - v0.2216.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 53. Le rappel d’accident s’ouvre au bon endroit (C06-169).
 - v0.2234.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 55. Chaque rappel ouvre le bon formulaire (C06-170, C06-171).
 - v0.3005.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 53. Le rappel d’accident s’ouvre au bon endroit (C06-169).
+- v0.2262.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 56. Une seule liste « À faire » et des boutons lisibles au lecteur d'écran (C06-172 à C06-175).
 - v0.2186.1 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 52. Le rappel « accident à déclarer » lit les arrêts notés au planning (C06-168).
 - v0.2156.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 48. Date limite de déclaration, « C’est déclaré », effacement des accidents de plus de 5 ans (C06-159 à C06-161).
 - v0.2520.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).

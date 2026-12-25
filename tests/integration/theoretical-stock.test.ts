@@ -12,7 +12,8 @@ import {
   StockError,
 } from "@/lib/services/purchasing/stock";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
-import { recordLoss, saveStockSettings, stockLevels } from "@/lib/services/purchasing/products";
+import { recordLoss } from "@/lib/services/purchasing/stocks-pertes";
+import { saveStockSettings, stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { setValuationMethod } from "@/lib/services/purchasing/valuation";
 import {
   SalesRecipeError,

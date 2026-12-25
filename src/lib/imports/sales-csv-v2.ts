@@ -31,6 +31,7 @@ import {
 } from "./sales-csv";
 import { parisDate, parisHHMM } from "@/lib/team/clock";
 import { valeurDe } from "@/lib/format/dictionnaire";
+import { LIGNES_PAR_ETAPE, dUnTrait, type Etapes } from "./par-etapes";
 
 export const SALES_CHANNELS = ["sur_place", "emporter", "livraison", "click_collect", "autre"] as const;
 export type SalesChannel = (typeof SALES_CHANNELS)[number];
@@ -383,6 +384,14 @@ interface Draft {
 }
 
 export function parseSalesCsvV2(content: string, opts: { today?: string; mappedExport?: boolean } = {}): ParseResultV2 {
+  return dUnTrait(etapesSalesCsvV2(content, opts));
+}
+
+/** La même lecture, en étapes : voir `par-etapes`. */
+export function* etapesSalesCsvV2(
+  content: string,
+  opts: { today?: string; mappedExport?: boolean } = {},
+): Etapes<ParseResultV2> {
   const errors: ImportIssue[] = [];
   const warnings: ImportIssue[] = [];
   const text = content.replace(/^﻿/, "");
@@ -433,7 +442,7 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
   const drafts: Draft[] = [];
   /** Tickets dont une ligne est refusée : le contrôle des paiements y serait faux (ligne manquante), il est sauté. */
   const failedTickets = new Set<string>();
-  parsed.data.forEach((r, idx) => {
+  const lireLigne = (r: (typeof parsed.data)[number], idx: number) => {
     const line = idx + 2;
     const rowErrors: ImportIssue[] = [];
     const err = (column: string | undefined, message: string) =>
@@ -666,7 +675,11 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
       comp,
       amount: null,
     });
-  });
+  };
+  for (const [idx, r] of parsed.data.entries()) {
+    if (idx % LIGNES_PAR_ETAPE === LIGNES_PAR_ETAPE - 1) yield;
+    lireLigne(r, idx);
+  }
 
   // Contrôles par ticket (date de service + numéro de ticket)
   const tickets = new Map<string, { articles: Draft[]; payments: Draft[] }>();
@@ -678,7 +691,9 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
   }
   const coversByLine = new Map<number, number | null>();
   const ignoredMethod = new Set<number>();
+  let etape = 0;
   for (const [key, t] of tickets) {
+    if (++etape % LIGNES_PAR_ETAPE === 0) yield;
     // Couverts : une valeur par ticket
     const withCovers = t.articles.filter((a) => a.coversRaw !== null);
     const first = withCovers[0];
@@ -734,6 +749,7 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
     ttc = Money.zero(),
     vat = Money.zero();
   for (const d of drafts) {
+    if (++etape % LIGNES_PAR_ETAPE === 0) yield;
     if (d.kind === "payment") {
       const base = [d.businessDate, d.ticketRef, d.paymentMethod ?? "", d.amount!.toFixed()].join("|");
       const occ = (payOccurrence.get(base) ?? 0) + 1;

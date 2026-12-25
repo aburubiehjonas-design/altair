@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { readPostImage } from "@/lib/services/marketing/social";
+import { readPostImage } from "@/lib/services/marketing/social-images";
 import { fileFailure } from "@/lib/http/file-failure";
 
 /** Image d'une publication : servie seulement aux personnes qui ont accès à l'établissement. */

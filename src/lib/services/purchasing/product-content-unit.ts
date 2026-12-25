@@ -7,7 +7,7 @@ import { isCountUnit } from "@/lib/purchasing/count-units";
 import { writeAudit } from "@/lib/services/core/audit";
 import { SharedSettingError } from "@/lib/services/core/scope";
 import { moveRecipeDosesUnchecked } from "./recipe-doses";
-import { ProductError } from "@/lib/services/purchasing/products";
+import { ProductError } from "@/lib/services/purchasing/products-commun";
 import { lastPricesUnchecked, parisToday } from "@/lib/services/purchasing/stock";
 import { orderPack } from "@/lib/purchasing/pack-count";
 

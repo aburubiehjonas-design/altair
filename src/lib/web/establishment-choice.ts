@@ -3,8 +3,6 @@
  * précise pas « e ». La valeur n'est prise que si elle fait partie des établissements accessibles au compte.
  */
 export const ESTABLISHMENT_COOKIE = "altair_etablissement";
-/** Établissement demandé par l'adresse de la page (« ?e= »), posé par le proxy pour le bouton « Restaurant » de l'en-tête. */
-export const PAGE_ESTABLISHMENT_HEADER = "x-altair-etablissement-page";
 
 /** Choix retenu applicable aux établissements accessibles, sinon null. */
 export function rememberedEstablishment(
@@ -22,6 +20,12 @@ export function establishmentFromQuery(v: string | null): string | null {
   return v === "all" || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
     ? v.toLowerCase()
     : null;
+}
+
+/** Choix montré par l'en-tête (« e:… ») : le restaurant de la page (« ?e= ») s'il est proposé, sinon le choix retenu. */
+export function restaurantAffiche(e: string | null, retenu: string, proposes: readonly string[]): string {
+  const page = `e:${establishmentFromQuery(e)}`;
+  return proposes.includes(page) ? page : retenu;
 }
 
 /** En-tête Cookie avec `name=value` remplacé ou ajouté (pour que la page servie lise déjà le nouveau choix). */

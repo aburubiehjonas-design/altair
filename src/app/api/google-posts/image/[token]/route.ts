@@ -1,4 +1,4 @@
-import { readPublicGooglePostImage } from "@/lib/services/marketing/google-posts";
+import { readPublicGooglePostImage } from "@/lib/services/marketing/google-posts-visuels";
 
 export const dynamic = "force-dynamic";
 

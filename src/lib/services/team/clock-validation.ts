@@ -1,0 +1,266 @@
+import { chacun } from "@/lib/ops/chacun";
+import { sql, and, eq, asc, isNotNull, inArray, or, isNull } from "drizzle-orm";
+import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
+import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
+import { sessionRange, parisHHMM, serviceDay } from "@/lib/team/clock";
+import { assignSessions, shiftRange } from "@/lib/team/emargement";
+import { writeAudit } from "@/lib/services/core/audit";
+import { validateShift } from "@/lib/services/team/planning-validation";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { closedMonthsIn, assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { DomainError } from "@/lib/errors";
+import { isoDate, ClockError, fullName } from "@/lib/services/team/clock-commun";
+import { dayBoard } from "@/lib/services/team/clock-tableaux";
+
+/**
+ * Journées où des pointages hors ligne attendent un accord, de la plus ancienne à la plus récente (AP-109). Celles d'un mois clos
+ * n'y sont pas : elles ne peuvent plus être acceptées.
+ */
+export async function pendingPunchDays(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const CE = schema.clockEvents;
+  const days = await dbx
+    .select({ day: CE.day, count: sql<number>`count(*)::int` })
+    .from(CE)
+    .where(
+      and(
+        eq(CE.organizationId, ctx.organizationId),
+        eq(CE.establishmentId, establishmentId),
+        eq(CE.status, "a_valider"),
+      ),
+    )
+    .groupBy(CE.day)
+    .orderBy(asc(CE.day));
+  if (!days.length) return days;
+  const closed = await closedMonthsIn(
+    dbx,
+    ctx.organizationId,
+    establishmentId,
+    days[0]!.day,
+    days[days.length - 1]!.day,
+  );
+  return days.filter((d) => !closed.includes(d.day.slice(0, 7)));
+}
+
+/**
+ * Accepte d'un coup les pointages hors ligne d'une journée (AP-107). Une soirée sans réseau en laissait plusieurs dizaines à
+ * accepter un par un. Renvoie aussi les salariés dont les heures du jour étaient déjà validées : elles n'ont pas changé.
+ */
+export async function approveDay(
+  ctx: AccessContext,
+  establishmentId: string,
+  day: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const d = isoDate.parse(day);
+  await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, d, (m) => new ClockError(m));
+  const CE = schema.clockEvents,
+    S = schema.shifts,
+    E = schema.employees;
+  const rows = await dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(CE)
+      .set({ status: "ok", reviewedBy: ctx.userId, reviewedAt: now })
+      .where(
+        and(
+          eq(CE.organizationId, ctx.organizationId),
+          eq(CE.establishmentId, establishmentId),
+          eq(CE.day, d),
+          eq(CE.status, "a_valider"),
+        ),
+      )
+      .returning();
+    for (const row of done)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "clock.approve",
+        entityType: "clock_event",
+        entityId: row.id,
+        before: { ...row, status: "a_valider", reviewedBy: null, reviewedAt: null },
+        after: row,
+      });
+    return done;
+  });
+  if (!rows.length) throw new ClockError("Aucun pointage n'attend votre accord pour cette journée.");
+  const already = await dbx
+    .selectDistinct({ id: E.id, firstName: E.firstName, lastName: E.lastName, birthName: E.birthName })
+    .from(S)
+    .innerJoin(E, eq(E.id, S.employeeId))
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.establishmentId, establishmentId),
+        eq(S.date, d),
+        isNotNull(S.validatedAt),
+        inArray(E.id, [...new Set(rows.map((r) => r.employeeId))]),
+      ),
+    );
+  return { approved: rows.length, alreadyValidated: already.map(fullName) };
+}
+
+/**
+ * Reporte les heures pointées dans le planning (heures réelles) pour les shifts non validés de la journée.
+ * Un salarié n'est reporté que si sa journée est complète : toutes les périodes terminées, aucun pointage à valider ni
+ * incohérence. Coupure : chaque service reçoit ses périodes ; un service jamais pointé reste à valider à la main.
+ */
+export async function applyToPlanning(
+  ctx: AccessContext,
+  establishmentId: string,
+  day: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "clock.manage");
+  if (!hasPermission(ctx, "team.manage"))
+    throw new ClockError("Le report dans le planning demande le droit de gérer le planning.");
+  const board = await dayBoard(ctx, establishmentId, day, now, dbx);
+  let applied = 0;
+  const skipped: string[] = [];
+  for (const r of board.rows) {
+    const open = r.shifts.filter((s) => !s.validated);
+    if (!open.length) continue;
+    if (!r.sessions.length) {
+      skipped.push(`${r.employee.name} : aucun pointage`);
+      continue;
+    }
+    if (r.blocking.length || r.worked === null) {
+      skipped.push(`${r.employee.name} : ${r.blocking[0] ?? "journée incomplète"}`);
+      continue;
+    }
+    // Coupure : chaque service reçoit ses propres périodes. Une période à cheval sur deux services reste à la main.
+    const { byShift } = assignSessions(r.shifts, r.sessions, now);
+    const ranges = r.shifts.map(shiftRange);
+    const astride = r.sessions.some((x) => {
+      const w = sessionRange(x, 0);
+      return ranges.filter((g) => w.start < g.end && w.end > g.start).length > 1;
+    });
+    if (astride) {
+      skipped.push(`${r.employee.name} : une période pointée couvre deux services`);
+      continue;
+    }
+    for (const s of open) {
+      const mine = byShift.get(s.id) ?? [];
+      if (!mine.length) {
+        skipped.push(`${r.employee.name} : service de ${s.startTime} sans pointage`);
+        continue;
+      }
+      const first = mine[0]!,
+        last = mine[mine.length - 1]!;
+      const span = Math.round((last.end!.getTime() - first.start.getTime()) / 60000);
+      const worked = mine.reduce((t, x) => t + (x.workedMinutes ?? 0), 0);
+      // Repas : ceux prévus sur le service, et au moins un si le salarié a coché son repas en partant, comme à l'émargement
+      // (C02-068 : le report les remettait à zéro, et l'avantage en nature manquait à la paie).
+      const ends = new Set(mine.map((x) => x.end!.getTime()));
+      const ate = r.events.some(
+        (e) => e.status === "ok" && e.kind === "out" && e.mealTaken === true && ends.has(e.at.getTime()),
+      );
+      try {
+        await validateShift(
+          ctx,
+          s.id,
+          {
+            actualStart: parisHHMM(first.start),
+            actualEnd: parisHHMM(last.end!),
+            actualBreakMinutes: Math.max(0, span - worked),
+            meals: ate ? Math.max(1, s.meals) : s.meals,
+          },
+          dbx,
+        );
+        applied++;
+      } catch (e) {
+        // Un service refusé (arrivée et départ à la même minute…) reste à la main, sans priver les autres du report (C02-069).
+        if (!(e instanceof DomainError)) throw e;
+        skipped.push(`${r.employee.name} : ${e.message}`);
+      }
+    }
+  }
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "clock.apply_planning",
+    entityType: "establishment",
+    entityId: establishmentId,
+    after: { day, applied, skipped },
+  });
+  return { applied, skipped };
+}
+
+/* ───────────── Report automatique des heures pointées dans le planning ───────────── */
+
+/** Heure de Paris à partir de laquelle la journée de service de la veille est reportée (fermetures tardives terminées). */
+export const AUTO_APPLY_HOUR = 6;
+
+/**
+ * Chaque matin, reporte dans le planning les heures pointées de la veille (journées complètes seulement, mêmes règles
+ * que le bouton « Reporter »), pour les établissements qui l'ont activé. Agit avec les droits de la personne qui a activé
+ * le report ; si elle ne les a plus, rien n'est reporté et l'audit le dit. Une seule passe par jour et par établissement.
+ */
+export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaultDb) {
+  if (Number(parisHHMM(now).slice(0, 2)) < AUTO_APPLY_HOUR) return { establishments: 0, applied: 0 };
+  const today = serviceDay(now);
+  const t = new Date(`${today}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() - 1);
+  const day = t.toISOString().slice(0, 10);
+  const rows = await dbx
+    .select()
+    .from(schema.clockQrSettings)
+    .where(
+      and(
+        eq(schema.clockQrSettings.autoApply, true),
+        or(isNull(schema.clockQrSettings.autoAppliedDay), sql`${schema.clockQrSettings.autoAppliedDay} < ${day}`),
+      ),
+    );
+  let establishments = 0,
+    applied = 0;
+  const suite = chacun("report des pointages");
+  for (const r of rows) {
+    // Marquée faite après coup, réussie ou refusée : une erreur ne relance pas le report toutes les 15 minutes, mais un serveur
+    // redémarré au milieu le reprend (C12-088, les heures du jour manquaient). Un service déjà reporté n'est pas refait.
+    const marquer = () =>
+      dbx
+        .update(schema.clockQrSettings)
+        .set({ autoAppliedDay: day })
+        .where(
+          and(
+            eq(schema.clockQrSettings.establishmentId, r.establishmentId),
+            or(isNull(schema.clockQrSettings.autoAppliedDay), sql`${schema.clockQrSettings.autoAppliedDay} < ${day}`),
+          ),
+        );
+    try {
+      const actor = r.autoApplyBy ? await loadAccessContext(r.autoApplyBy, r.organizationId, dbx) : null;
+      if (
+        !actor ||
+        !hasPermission(actor, "clock.manage") ||
+        !hasPermission(actor, "team.manage") ||
+        (actor.establishmentIds !== null && !actor.establishmentIds.includes(r.establishmentId))
+      ) {
+        await writeAudit(dbx, {
+          organizationId: r.organizationId,
+          userId: null,
+          action: "clock.auto_apply_skipped",
+          entityType: "establishment",
+          entityId: r.establishmentId,
+          after: { day, reason: "droits de la personne qui a activé le report" },
+        });
+        await marquer();
+        continue;
+      }
+      const res = await applyToPlanning(actor, r.establishmentId, day, now, dbx);
+      establishments++;
+      applied += res.applied;
+    } catch (e) {
+      // Refus normal (planning verrouillé…) : la personne le voit dans l'émargement. Une vraie erreur est signalée (C12-028).
+      if (e instanceof DomainError) console.warn("[pointeuse:report-auto]", r.establishmentId, e.message);
+      else suite.rater(`établissement ${r.establishmentId}`, e);
+    }
+    await marquer().catch((e) => suite.rater(`établissement ${r.establishmentId}, journée faite`, e));
+  }
+  suite.conclure();
+  return { establishments, applied };
+}

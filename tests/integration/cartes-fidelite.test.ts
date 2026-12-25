@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { anonymizeCustomer, createCustomer, mergeCustomers, setConsent } from "@/lib/services/reservations/customers";
@@ -381,7 +381,7 @@ describe("carte rangée dans Google Wallet puis supprimée dans ALTAIR (C21-127)
           ),
         )
         // Sans tri, PostgreSQL rend les lignes dans l'ordre qu'il veut : la dernière n'était pas toujours la plus récente.
-        .orderBy(schema.auditLog.createdAt)
+        .orderBy(asc(schema.auditLog.createdAt))
     ).at(-1)?.after;
 
   it("client effacé : la copie de Google est désactivée et vidée du prénom et du numéro", async () => {

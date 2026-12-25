@@ -195,6 +195,8 @@ function Preview({
   } as ApplyState);
   const aSubmit = useKeptSubmit(s, a);
   const [est, setEst] = useState(defaultEstablishmentId);
+  // Restaurant changé dans l'en-tête : la page n'est pas rechargée, le formulaire suit (audit 360°, C11-087).
+  if (useChanged(defaultEstablishmentId)) setEst(defaultEstablishmentId);
   const [date, setDate] = useState(today);
   const [choices, setChoices] = useState<Choice[]>(() =>
     state.rows.map((r) => ({

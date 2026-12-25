@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveMetaConnection } from "@/lib/services/marketing/social";
+import { saveMetaConnection } from "@/lib/services/marketing/social-connexion";
 import {
   copyPostToEstablishments,
   copyTargets,
