@@ -41,39 +41,38 @@ export function DbEventList({ events }: { events: DbEvent[] }) {
           <h3 className="mb-1 text-sm font-semibold text-fg">{day}</h3>
           <ul className="divide-y divide-border">
             {list.map((e, i) => (
-              <li
-                key={e.id ?? i}
-                className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 py-2.5 lg:grid-cols-[3rem_minmax(0,3fr)_minmax(0,2fr)]"
-              >
-                <span className="text-sm tabular-nums text-muted">{e.times[0]}</span>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-fg">
-                    {describeAction(e.action).label}
-                    {e.times.length > 1 ? <span className="tabular-nums"> × {e.times.length}</span> : null}
-                    {e.entityType ? (
-                      <span className="font-normal text-muted">
-                        {" "}
-                        · {entityLabel(e.entityType)}
-                        {e.entityId ? ` ${e.entityId.slice(0, 8)}` : ""}
-                      </span>
-                    ) : null}
-                  </p>
-                  <p className="text-xs text-muted wrap-anywhere">
-                    <span className="font-mono">{e.action}</span>
-                    {e.changed?.length ? (
-                      <>
-                        {" · champs : "}
-                        {e.changed.slice(0, FIELDS_SHOWN).join(", ")}
-                        {e.changed.length > FIELDS_SHOWN ? "…" : ""}
-                      </>
-                    ) : null}
-                    {e.times.length > 1 ? ` · à ${[...new Set(e.times)].join(", ")}` : ""}
+              <li key={e.id ?? i} className="flex gap-3 py-2.5">
+                <span className="w-12 shrink-0 text-sm tabular-nums text-muted">{e.times[0]}</span>
+                <div className="grid min-w-0 flex-1 gap-1 lg:grid-cols-3">
+                  <div className="min-w-0 lg:col-span-2">
+                    <p className="text-sm font-medium text-fg">
+                      {describeAction(e.action).label}
+                      {e.times.length > 1 ? <span className="tabular-nums"> × {e.times.length}</span> : null}
+                      {e.entityType ? (
+                        <span className="font-normal text-muted">
+                          {" "}
+                          · {entityLabel(e.entityType)}
+                          {e.entityId ? ` ${e.entityId.slice(0, 8)}` : ""}
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="text-xs text-muted wrap-anywhere">
+                      <span className="font-mono">{e.action}</span>
+                      {e.changed?.length ? (
+                        <>
+                          {" · champs : "}
+                          {e.changed.slice(0, FIELDS_SHOWN).join(", ")}
+                          {e.changed.length > FIELDS_SHOWN ? "…" : ""}
+                        </>
+                      ) : null}
+                      {e.times.length > 1 ? ` · à ${[...new Set(e.times)].join(", ")}` : ""}
+                    </p>
+                  </div>
+                  <p className="text-sm text-muted lg:text-right">
+                    <span className="text-fg">{e.who ?? "Système"}</span> · {e.org ?? "Plateforme"} ·{" "}
+                    {e.source ? (CHANNEL_SHORT[e.source] ?? e.source) : "Canal non précisé"}
                   </p>
                 </div>
-                <p className="col-start-2 text-sm text-muted lg:col-start-3 lg:text-right">
-                  <span className="text-fg">{e.who ?? "Système"}</span> · {e.org ?? "Plateforme"} ·{" "}
-                  {e.source ? (CHANNEL_SHORT[e.source] ?? e.source) : "Canal non précisé"}
-                </p>
               </li>
             ))}
           </ul>

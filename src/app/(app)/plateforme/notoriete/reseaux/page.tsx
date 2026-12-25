@@ -25,8 +25,8 @@ export default async function NotorieteReseauxPage() {
   const weeks = [...new Set(POSTS.map((p) => p.week))];
   return (
     <div className="grid gap-6">
-      <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <Card data-promo-socials className="lg:sticky lg:top-4">
+      <div className="grid items-start gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <Card data-promo-socials>
           <CardTitle hint="Affichés en bas du site public et annoncés à Google, qui relie ainsi la marque à ses comptes.">
             Comptes d&apos;ALTAIR
           </CardTitle>
@@ -62,12 +62,14 @@ export default async function NotorieteReseauxPage() {
             <CopyButton text={HANDLE} label="Copier le nom" />
           </div>
           <ul className="grid items-stretch gap-3 xl:grid-cols-2">
-            {NETWORKS.map((n) => {
+            {NETWORKS.map((n, i) => {
+              // Dernière carte seule sur sa ligne : elle prend les deux colonnes.
+              const alone = i === NETWORKS.length - 1 && i % 2 === 0;
               const linked = promo.socials[n.key];
               return (
                 <li
                   key={n.key}
-                  className="flex flex-col gap-2 rounded-lg border border-border p-3 xl:last:odd:col-span-2"
+                  className={`flex flex-col gap-2 rounded-lg border border-border p-3 ${alone ? "xl:col-span-2" : ""}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-2">

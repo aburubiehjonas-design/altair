@@ -146,8 +146,8 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
           )}
         </Card>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Card>
+        <div className="grid items-start gap-6 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
             <CardTitle hint="Le type en clair, puis son nom dans PostgreSQL.">Colonnes</CardTitle>
             <PhoneFold label={`Voir les ${t.columns.length} colonnes`}>
               <ul className="divide-y divide-border" data-db-columns>

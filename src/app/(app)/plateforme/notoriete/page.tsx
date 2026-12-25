@@ -107,12 +107,12 @@ export default async function NotorieteGooglePage() {
             Recherches visées
           </CardTitle>
           <PhoneFold label={`Voir les ${KEYWORDS.length} recherches`}>
-            <div className="gap-x-6 xl:columns-2">
+            <div className="gap-x-6 lg:columns-2">
               {segments.map((seg) => {
                 const list = KEYWORDS.filter((k) => k.segment === seg);
                 if (list.length === 0) return null;
                 return (
-                  <section key={seg} className="mb-5 break-inside-avoid last:mb-0">
+                  <section key={seg} className="mb-5 break-inside-avoid">
                     <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
                       {SEGMENT_LABEL[seg]}
                     </h3>

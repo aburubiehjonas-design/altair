@@ -110,11 +110,11 @@ export default async function NotorieteAdsPage() {
           <CardTitle hint={c.goal}>{c.name}</CardTitle>
           <div className={c.adGroups.length > 1 ? "grid gap-4 lg:grid-cols-2" : "grid"}>
             {c.adGroups.map((g) => (
-              <section key={g.name} className="@container rounded-lg border border-border p-3">
+              <section key={g.name} className="rounded-lg border border-border p-3">
                 <h3 className="text-sm font-semibold text-fg">{g.name}</h3>
                 <p className="mt-0.5 break-all text-xs text-muted">{g.finalUrl}</p>
                 <PhoneFold label="Mots-clés, titres, descriptions" className="max-sm:mt-3">
-                  <div className="grid gap-x-8 @3xl:grid-cols-3">
+                  <div className={c.adGroups.length > 1 ? "" : "grid gap-x-8 lg:grid-cols-3"}>
                     <div>
                       <h4 className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">Mots-clés</h4>
                       <ul className="mt-1 flex flex-wrap gap-1.5">
