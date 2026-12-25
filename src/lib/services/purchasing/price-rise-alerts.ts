@@ -111,6 +111,8 @@ export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB
   const items: Map<string, GraphItem> =
     canRecipes && graph.length ? await recipeCostItemsUnchecked(ctx, dbx) : new Map();
   const active = graph.filter((g) => !g.recipe.archivedAt);
+  // Une seule copie des prix, où seul le produit en hausse change le temps du calcul (il y en avait deux par produit).
+  const trial = new Map(items);
 
   const alerts = rising.map((row): PriceRiseAlert => {
     const m = row.measure;
@@ -120,8 +122,9 @@ export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB
       const near = active.length ? around(row.item.id) : [];
       const it = items.get(row.item.id);
       if (near.length && it) {
-        const after = costRecipeGraph(near, new Map(items).set(row.item.id, { ...it, price: m.current!.price }));
-        const before = costRecipeGraph(near, new Map(items).set(row.item.id, { ...it, price: m.reference!.price }));
+        const after = costRecipeGraph(near, trial.set(row.item.id, { ...it, price: m.current!.price }));
+        const before = costRecipeGraph(near, trial.set(row.item.id, { ...it, price: m.reference!.price }));
+        trial.set(row.item.id, it);
         for (const g of active) {
           const a = after.get(g.recipe.id),
             b = before.get(g.recipe.id);
