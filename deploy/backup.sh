@@ -19,7 +19,12 @@ LABEL="${1:-manual}"
 env_get() { grep "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- || true; }
 HEARTBEAT=$(env_get BACKUP_HEARTBEAT_URL)
 ping_hb() { [[ "$HEARTBEAT" =~ ^https:// ]] && curl -fsS -m 10 --retry 3 -o /dev/null "$HEARTBEAT$1" || true; }
-fail() { echo "$1" >&2; [ "$LABEL" = daily ] && ping_hb /fail; exit 1; }
+# Relevé lu par Admin ALTAIR › Site › Santé du site (C14-156) : résultat de la nuit dans le volume des fichiers, jamais bloquant.
+releve() { # $1 nom, $2 ok (true|false), $3 suite du JSON
+  printf '{"ok":%s,"at":"%s"%s}' "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${3:-}" \
+    | timeout 30 docker compose -f docker-compose.prod.yml --env-file .env exec -T app sh -c "cat > /data/fichiers/$1.tmp && mv /data/fichiers/$1.tmp /data/fichiers/$1.json" >/dev/null 2>&1 || true
+}
+fail() { echo "$1" >&2; [ "$LABEL" = daily ] && { ping_hb /fail; releve etat-sauvegarde false; }; exit 1; }
 
 mkdir -p backups && chmod 700 backups
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
@@ -108,5 +113,8 @@ if [ -n "$REMOTE_TYPE" ] && [ "$LABEL" != "pre-deploy" ]; then
   rm -f "backups/$ARCHIVE"
   echo "Copie chiffrée hors serveur : $BUCKET/$ARCHIVE"
 fi
-[ "$LABEL" = daily ] && ping_hb ""
+if [ "$LABEL" = daily ]; then
+  ping_hb ""
+  releve etat-sauvegarde true ",\"octets\":$(stat -c %s "$FILE"),\"distante\":$([ -n "$REMOTE_TYPE" ] && echo true || echo false)"
+fi
 exit 0
