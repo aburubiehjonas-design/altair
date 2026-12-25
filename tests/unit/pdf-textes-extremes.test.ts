@@ -167,7 +167,7 @@ describe.each(Object.entries(TEXTS))("PDF avec %s", (_n, t) => {
   });
   it("numéros d'urgence et étapes de vente", async () => {
     const e = await emergencyPdf(
-      { establishment: t, address: t, contacts: [{ name: t, trade: t, phone: t, note: t }] },
+      { establishment: t, address: t, missing: [], contacts: [{ name: t, trade: t, phone: t, note: t }] },
       "2026-12-01",
     );
     const s = await salesPosterPdf({
@@ -202,8 +202,15 @@ describe("textes longs entiers et lisibles à l'impression", () => {
     const note =
       "Astreinte la nuit et le week-end. Donner le contrat 0000 et le code de la porte cochère : sonner deux fois.";
     const contact = { name: "Plomberie Fictive", trade: "plomberie", phone: "01 99 00 45 10", note };
-    const b = await emergencyPdf({ establishment: "Bistrot Fictif", address: null, contacts: [contact] }, "2026-12-01");
-    expect(await read(b)).toContain(note);
+    const sheet = { establishment: "Bistrot Fictif", address: "75000 Paris", missing: ["Rue"], contacts: [contact] };
+    const b = await read(await emergencyPdf(sheet, "2026-12-01"));
+    expect(b).toContain(note);
+    // CA05-06 : l'absence de la rue se voit sur le papier.
+    expect(b).toContain("Rue : à compléter à la main");
+    expect(b).not.toContain("Numéro à vérifier");
+    // Numéro incomplet enregistré avant la vérification.
+    const old = { ...sheet, missing: [], contacts: [{ ...contact, phone: "+33 1 42 68 00" }] };
+    expect(await read(await emergencyPdf(old, "2026-12-01"))).toContain("Numéro à vérifier");
   });
   it("affiche de vente : un long délai passe sous le titre, qui reste sur une ligne", async () => {
     const timing = "Dans les 2 minutes après que le client soit bien installé";

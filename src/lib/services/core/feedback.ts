@@ -7,7 +7,21 @@
  * Visibilité dans le restaurant : l'auteur, et la direction (`feedback.manage`) pour ses établissements. Jamais les collègues.
  * Écrire à ALTAIR n'est lié à aucun droit : tout membre peut le faire, même un accès limité à un seul module.
  */
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -514,8 +528,14 @@ export async function listNotifications(
 /**
  * Marque MES notifications comme lues : celles données (la page affichée), ou toutes sans liste. Avant la v0.901, ouvrir la
  * page marquait tout comme lu, y compris les notifications au-delà des 50 affichées, que personne n'avait vues.
+ * `until` : heure d'affichage de la page. Une alerte arrivée depuis, que la personne n'a pas vue, reste non lue (C16-152).
  */
-export async function markNotificationsRead(ctx: AccessContext, ids?: readonly string[], dbx: DB = defaultDb) {
+export async function markNotificationsRead(
+  ctx: AccessContext,
+  ids?: readonly string[],
+  dbx: DB = defaultDb,
+  until?: Date,
+) {
   if (ids && !ids.length) return;
   // Assistance ALTAIR : la page s'ouvre sans rien marquer lu, sinon la personne ne verrait jamais ses alertes (C13-136).
   if (ids && inAssistance()) return;
@@ -530,6 +550,7 @@ export async function markNotificationsRead(ctx: AccessContext, ids?: readonly s
         eq(N.userId, ctx.userId),
         isNull(N.readAt),
         ids ? inArray(N.id, [...ids]) : undefined,
+        until && lte(N.createdAt, until),
       ),
     );
 }
@@ -583,8 +604,9 @@ export async function deleteNotifications(ctx: AccessContext, ids: readonly stri
 }
 
 /** Notification supprimée pendant la nuit : son push gardé pour le matin ne part plus. */
-async function forgetWaitingPush(dbx: DB | Tx, ctx: AccessContext, ids?: string[]) {
-  const D = schema.notificationDeliveries;
+async function forgetWaitingPush(dbx: DB | Tx, ctx: AccessContext, ids?: string[], until?: Date) {
+  const D = schema.notificationDeliveries,
+    N = schema.notifications;
   await dbx
     .update(D)
     .set({ status: "desactive", error: "Supprimée avant l'envoi.", payload: null, nextAttemptAt: null })
@@ -595,19 +617,30 @@ async function forgetWaitingPush(dbx: DB | Tx, ctx: AccessContext, ids?: string[
         eq(D.channel, "push"),
         eq(D.status, "en_attente"),
         ids ? inArray(D.notificationId, ids) : isNotNull(D.notificationId),
+        until &&
+          inArray(
+            D.notificationId,
+            dbx
+              .select({ id: N.id })
+              .from(N)
+              .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), lte(N.createdAt, until))),
+          ),
       ),
     );
 }
 
-/** « Tout supprimer » : efface toutes MES notifications de la cloche (jamais celles des autres). Renvoie le nombre effacé. */
-export async function clearNotifications(ctx: AccessContext, dbx: DB = defaultDb) {
+/**
+ * « Tout supprimer » : efface toutes MES notifications de la cloche (jamais celles des autres). Renvoie le nombre effacé.
+ * `until` : heure d'affichage de la page. Un frigo hors plage signalé entre-temps partait avec le reste, sans être vu (C16-152).
+ */
+export async function clearNotifications(ctx: AccessContext, until?: Date, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new FeedbackError(m));
   const N = schema.notifications;
   return dbx.transaction(async (tx) => {
-    await forgetWaitingPush(tx, ctx);
+    await forgetWaitingPush(tx, ctx, undefined, until);
     const gone = await tx
       .delete(N)
-      .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId)))
+      .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), until && lte(N.createdAt, until)))
       .returning({ id: N.id });
     if (gone.length)
       await writeAudit(tx, {

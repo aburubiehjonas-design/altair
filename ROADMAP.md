@@ -8,6 +8,12 @@
 **25/12/2026 (v0.2224.0)** : audit 360°, chantier 13 (cybersécurité), tour 61 : la réponse d'un service extérieur a une taille maximale.
 **25/12/2026 (v0.2211.1)** : HACCP, audit 360°, tour 37 : un dossier scellé remis à un contrôleur reste vérifiable après la suppression du restaurant (C01-265, migration 0322), réglages HACCP en pleine largeur sur tablette (C01-266).
 
+**25/12/2026 (v0.2226.0)** : Aide, audit 360°, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
+**25/12/2026 (v0.2230.0)** : audit 360°, chantier 21 (Google), tour 40 : avis dans une langue rare, réponse en anglais ; textes de Présence plus courts (C21-143 et C21-144).
+**25/12/2026 (v0.2236.0)** : Aide, audit 360°, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
+**25/12/2026 (v0.2238.0)** : Aide, audit 360°, tour 52. Quatre guides pour les gestes ajoutés de la v0.2187 à la v0.2211.
+**25/12/2026 (v0.3120.0)** : Aide, audit 360°, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
+**25/12/2026 (v0.3110.0)** : Aide, audit 360°, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
 **25/12/2026 (v0.2179.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
 **25/12/2026 (v0.2183)** : Marketing, tour 35 : publications automatiques relues avec le calendrier avant l'envoi, listes plus claires au téléphone.
 **25/12/2026 (v0.2184)** : Mon compte, audit 360°, chantier 18, tour 7 : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).
@@ -39,10 +45,14 @@
 **25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
 
 - v0.2216.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 53. Le rappel d’accident s’ouvre au bon endroit (C06-169).
+- v0.2234.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 55. Chaque rappel ouvre le bon formulaire (C06-170, C06-171).
+- v0.3005.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 53. Le rappel d’accident s’ouvre au bon endroit (C06-169).
 - v0.2186.1 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 52. Le rappel « accident à déclarer » lit les arrêts notés au planning (C06-168).
 - v0.2156.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 48. Date limite de déclaration, « C’est déclaré », effacement des accidents de plus de 5 ans (C06-159 à C06-161).
 - v0.2520.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 47. Registre, pannes, fiche d’équipement et DUERP refaits (C06-157, C06-158).
 **25/12/2026 (v0.2204)** : Achats (audit 360°, tour 36) : listes plus courtes au téléphone, comparaisons et doublons de commande corrigés.
+
+**25/12/2026 (v0.2229)** : Achats (audit 360°, tour 37) : listes alignées sur ordinateur, famille d'un produit toujours gardée.
 
 **25/12/2026 (v0.2162)** : Achats (audit 360°, tour 35) : TVA mise toute seule à l'import des mercuriales, conditionnements mieux lus.
 **25/12/2026 (v0.2163.0)** : audit 360°, chantier 13 (cybersécurité), tour 56 : recherche automatique des lectures de texte trop lentes dans tout le code.

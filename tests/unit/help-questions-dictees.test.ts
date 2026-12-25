@@ -150,7 +150,12 @@ const GERANT: Record<string, string[]> = {
   "suivre-un-titre-de-sejour": ["salarié sans papiers", "carte de séjour bientôt finie"],
   "suivre-les-visites-medicales": ["visite du medecin du travail"],
   "tenir-le-registre-de-securite": ["mon extincteur est périmé", "exercice incendie"],
-  "declarer-un-accident-du-travail": ["accident de travail", "un salarié est en arrêt après une chute"],
+  "declarer-un-accident-du-travail": [
+    "accident de travail",
+    "un salarié s'est coupé",
+    "brulure en cuisine",
+    "un salarié est en arrêt après une chute",
+  ],
   "mettre-la-tva-des-produits": ["des produits sans tva", "quelle tva pour les sodas"],
   "noter-une-saisie-sur-salaire": ["huissier salaire"],
   "savoir-si-je-peux-embaucher": ["est ce que je peux prendre quelqu'un en plus"],
@@ -323,7 +328,6 @@ const GERANT: Record<string, string[]> = {
   "comparer-avec-le-comptable": ["le comptable dit que c'est pas pareil"],
   "fixer-lobjectif-du-mois": ["objectif de vente"],
   "comprendre-les-rappels-de-la-nuit": ["le telephone vibre la nuit"],
-  "imprimer-le-registre-des-accidents": ["un salarié s'est coupé", "brulure en cuisine"],
   "rapprocher-une-facture-de-la-banque": ["j'ai deja payé cette facture"],
 };
 
@@ -613,7 +617,7 @@ describe("aide : questions dictées", () => {
     ["la chaudière doit être révisée", "prevoir-lentretien-dun-equipement"],
     ["le congélateur est à moins dix", "traiter-une-action-corrective"],
     ["le badge n'a pas marché ce matin", "corriger-un-pointage"],
-    ["l'apprenti est tombé dans l'escalier", "imprimer-le-registre-des-accidents"],
+    ["l'apprenti est tombé dans l'escalier", "declarer-un-accident-du-travail"],
     ["un client dit du mal de nous sur internet", "repondre-a-un-avis"],
     ["la banque veut mes chiffres", "faire-un-dossier-pour-la-banque"],
     ["le boucher a augmenté", "voir-les-hausses-de-prix"],

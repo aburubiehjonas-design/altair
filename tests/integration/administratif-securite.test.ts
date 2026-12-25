@@ -82,6 +82,7 @@ describe("rappels de sécurité", () => {
       ["administratif", "semaine", null],
     ]);
     expect(list[1]!.href).toBe(`/administratif/documents?e=${est.id}&piece=ext#deposer`);
+    expect(list[0]!.href).toBe(`/rh/duerp?e=${est.id}#actions`);
     expect(list[0]!.detail).toContain("tapis antidérapant");
     const b = await adminBoard(A.ctx, est.id, { only: ["ext", "elec"] });
     expect(b.pieces.find((p) => p.code === "ext")!.state).toBe("verifier");

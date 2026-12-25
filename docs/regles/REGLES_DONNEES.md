@@ -343,3 +343,10 @@ personne qui l'a demandé.
 - Une transaction passe par `db.transaction` : `src/lib/db/pool.ts` rend la connexion même quand « begin » échoue. Un `pool.connect()`
   à la main se termine par un `finally { client.release() }`.
 - Après chaque mise à jour de Drizzle, relancer `connexions-rendues.test.ts`.
+
+## 33. Le premier enregistrement d'un réglage (C12-129)
+
+- Une ligne qui n'existe pas encore ne se verrouille pas : deux personnes au même instant veulent toutes deux la créer, et la clé
+  unique refuse la seconde. Un service « lire, puis créer ou modifier » est enveloppé par `recommenceSiDoublon`
+  (`src/lib/db/deux-personnes.ts`), ou écrit avec `onConflictDoUpdate`.
+- Essai : `premier-reglage-deux-personnes.test.ts`, à compléter à chaque nouveau réglage.

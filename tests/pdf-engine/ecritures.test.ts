@@ -7,6 +7,7 @@ import { salesPosterPdf } from "@/lib/administratif/sales-pdf";
 import { renderPosters } from "@/lib/compliance/posting-pdf";
 import { renderPdf } from "@/lib/documents/pdf";
 import { pdfPen } from "@/lib/documents/pdf-scripts";
+import { lettresIllisibles } from "@/lib/documents/pdf-text";
 import { renderKitchenLabelsPdf } from "@/lib/haccp/label-pdf";
 import { renderExportPdf } from "@/lib/purchasing/mercuriale-export";
 import { renderOrderPdf } from "@/lib/purchasing/order-pdf";
@@ -21,6 +22,23 @@ describe("autres écritures dans les PDF, avec les polices du serveur (C06-156)"
     const pen = await pdfPen(doc, ["Chef Иван"], reg, await doc.embedFont(StandardFonts.HelveticaBold));
     expect(pen.knows("И")).toBe(true);
     expect(pen.width("Chef Иван", reg, 10)).toBeGreaterThan(pen.width("Chef ", reg, 10) + 10);
+  });
+
+  it("l'écran des étiquettes ne prévient que pour ce que ces polices n'écrivent pas (tour 77)", async () => {
+    const connus = ["饺子（猪肉）、", "すし", "カレー", "김치", "Привет", "مريم", "שלום", "Μουσακάς", "ข้าวผัด"];
+    const inconnus = ["রহিম", "முருகன்", "राम"];
+    const doc = await PDFDocument.create();
+    const reg = await doc.embedFont(StandardFonts.Helvetica);
+    const pen = await pdfPen(doc, [...connus, ...inconnus], reg, await doc.embedFont(StandardFonts.HelveticaBold));
+    const lettres = (t: string) => [...t].filter((c) => /\p{L}|[（）、]/u.test(c) && c.codePointAt(0)! > 0xff);
+    for (const t of connus) {
+      expect(lettresIllisibles(t)).toBe("");
+      expect(lettres(t).filter((c) => !pen.knows(c))).toEqual([]);
+    }
+    for (const t of inconnus) {
+      expect(lettresIllisibles(t)).toBe(t);
+      expect(lettres(t).filter((c) => pen.knows(c))).toEqual([]);
+    }
   });
 
   it("écrit les noms dans les titres, les tableaux et le pied de page, chaque lettre bien dessinée", async () => {
@@ -168,6 +186,7 @@ describe("autres écritures dans les PDF, avec les polices du serveur (C06-156)"
           {
             establishment: "Démo",
             address: null,
+            missing: ["Rue"],
             contacts: [{ name: n, trade: "gaz", phone: "01 99 00 45 10", note: null }],
           },
           "2026-12-01",
