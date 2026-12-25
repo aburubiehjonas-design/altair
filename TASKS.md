@@ -427,6 +427,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 59 (v0.3185) : une adresse refusée n'est plus réécrite à chaque alerte, et un collègue injoignable ne fait plus taire l'alerte d'une personne en congé.
 - [x] Audit 360°, chantier 16, notifications, tour 60 (v0.2241) : « Tout supprimer » n'efface plus une alerte arrivée après l'ouverture de la page.
 - [x] Audit 360°, chantier 16, notifications, tour 61 (v0.3275) : motif d'absence, montant d'acompte et nature d'un document absents de l'écran verrouillé.
+- [x] Audit 360°, chantier 16, notifications, tour 62 (v0.3345) : e-mails d'absence sans motif, documents délicats absents de l'objet.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.

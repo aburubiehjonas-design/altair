@@ -1,5 +1,6 @@
 /** Textes des e-mails envoyés par ALTAIR (texte brut, en français, sans donnée sensible : ni NIR, ni IBAN, ni salaire). */
 import { aLieu } from "@/lib/format/lieu";
+import { withoutAbsenceReason } from "@/lib/notify/private-push";
 
 /** Retirée quand l'e-mail part de la boîte ALTAIR de secours, qui ne transmet pas les réponses (mail.ts). */
 export const REPLY_HINT = " Pour répondre, répondez simplement à cet e-mail.";
@@ -176,6 +177,12 @@ export function ibanChangeMail(o: { firstName: string; what: string; sender: str
   };
 }
 
+/**
+ * E-mails d'absence sans le motif (C16-155) : la demande part vers la boîte du restaurant, souvent partagée, et tout e-mail
+ * s'affiche sur l'écran verrouillé. « Arrêt maladie » et le mot du salarié se lisent dans ALTAIR.
+ */
+const absenceDates = (what: string) => withoutAbsenceReason(what)?.replace(/^Absence /, "") ?? "";
+
 export function absenceRequestMail(o: {
   employee: string;
   what: string;
@@ -185,7 +192,9 @@ export function absenceRequestMail(o: {
 }) {
   return {
     subject: `Demande d'absence : ${o.employee}`,
-    text: `Bonjour,\n\n${o.employee} demande : ${o.what}.${o.comment ? `\nMessage : « ${o.comment} »` : ""}\n\nAcceptez ou refusez la demande dans ALTAIR : ${o.link}${sign(o.sender)}`,
+    text:
+      `Bonjour,\n\n${o.employee} demande une absence ${absenceDates(o.what)}`.trimEnd() +
+      `.${o.comment ? "\nUn message accompagne la demande." : ""}\n\nLe motif se lit dans ALTAIR. Acceptez ou refusez la demande : ${o.link}${sign(o.sender)}`,
   };
 }
 
@@ -199,9 +208,16 @@ export function absenceDecisionMail(o: {
 }) {
   return {
     subject: o.accepted ? "Demande d'absence acceptée" : "Demande d'absence refusée",
-    text: `Bonjour ${o.firstName},\n\nVotre demande (${o.what}) a été ${o.accepted ? "acceptée : l'absence est posée sur le planning" : "refusée"}.${o.note ? `\nRéponse : « ${o.note} »` : ""}\n\nVotre espace : ${o.link}${sign(o.sender)}`,
+    text:
+      `Bonjour ${o.firstName},\n\nVotre demande d'absence ${absenceDates(o.what)}`.trimEnd() +
+      ` a été ${o.accepted ? "acceptée : l'absence est posée sur le planning" : "refusée"}.${o.note ? `\nRéponse : « ${o.note} »` : ""}\n\nVotre espace : ${o.link}${sign(o.sender)}`,
   };
 }
+
+/** Objet d'un e-mail : « Avertissement » ou « Rupture… » ne s'y écrit pas, il se lit sans ouvrir le téléphone. */
+const SENSITIVE_DOC = /avertissement|rupture|licenciement|sanction|mise à pied|acompte|solde de tout compte/i;
+const docInSubject = (before: string, title: string, sep = " : ") =>
+  SENSITIVE_DOC.test(title) ? before : `${before}${sep}${title}`;
 
 export function signatureRequestMail(o: {
   firstName: string;
@@ -212,7 +228,7 @@ export function signatureRequestMail(o: {
   sender: string;
 }) {
   return {
-    subject: `Document à signer : ${o.title}`,
+    subject: docInSubject("Document à signer", o.title),
     text: `Bonjour ${o.firstName},\n\n${o.organization} vous adresse un document à signer électroniquement : ${o.title}.\n\n1. Ouvrez ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}) :\n${o.link}\n2. Lisez le document.\n3. Demandez votre code de signature : il vous est envoyé par e-mail à cette même adresse.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
   };
 }
@@ -227,7 +243,7 @@ export function signatureReminderMail(o: {
   sender: string;
 }) {
   return {
-    subject: `Rappel : document à signer, ${o.title}`,
+    subject: docInSubject("Rappel : document à signer", o.title, ", "),
     text: `Bonjour ${o.firstName},\n\n${o.organization} attend toujours votre signature électronique pour : ${o.title}.\n\nVoici votre lien personnel (le lien précédent ne fonctionne plus), valable jusqu'au ${frDateTime(o.expiresAt)} :\n${o.link}\n\nVous pouvez aussi signer depuis votre espace salarié ALTAIR (Mon profil). Si vous ne souhaitez pas signer, indiquez-le depuis le lien : votre responsable sera prévenu.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
   };
 }
@@ -248,7 +264,7 @@ export function signatureDoneMail(o: {
   sender: string;
 }) {
   return {
-    subject: o.forEmployer ? `Document signé par ${o.employee} : ${o.title}` : `Document signé : ${o.title}`,
+    subject: docInSubject(o.forEmployer ? `Document signé par ${o.employee}` : "Document signé", o.title),
     text: o.forEmployer
       ? `Bonjour,\n\n${o.employee} a signé « ${o.title} » le ${frDateTime(o.signedAt)}.\nLe document signé, avec son certificat de signature, est joint et rangé sur la fiche du salarié (onglet Documents).${sign(o.sender)}`
       : `Bonjour ${o.firstName},\n\nVous avez signé « ${o.title} » le ${frDateTime(o.signedAt)}. Votre exemplaire signé est joint à cet e-mail et reste disponible dans votre espace salarié (Mon profil).${sign(o.sender)}`,
@@ -257,7 +273,7 @@ export function signatureDoneMail(o: {
 
 export function signatureRefusedMail(o: { employee: string; title: string; note: string | null; sender: string }) {
   return {
-    subject: `Signature refusée par ${o.employee} : ${o.title}`,
+    subject: docInSubject(`Signature refusée par ${o.employee}`, o.title),
     text: `Bonjour,\n\n${o.employee} a refusé de signer « ${o.title} ».${o.note ? `\nMotif : « ${o.note} »` : ""}${sign(o.sender)}`,
   };
 }
