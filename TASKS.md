@@ -3,7 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] **Administration ALTAIR : photothèque, groupes, demandes, développeurs (v0.2155.0, C14-143 à C14-145)** : grandes catégories repliées, documents par dossier, notes visibles au téléphone, doublons retirés.
-- [x] Audit 360°, chantier 08, tour 45 (v0.3070) : formation à l'hygiène et accident à déclarer dans « À faire » (C08-161 à C08-163).
+- [x] Audit 360°, chantier 08, tour 45 (v0.2221) : formation à l'hygiène et accident à déclarer dans « À faire » (C08-161 à C08-163).
 - [x] Audit 360°, chantier 08, tour 44 (v0.2880) : modules de l'accueil alignés sur le menu, tâches sans mot de paie (C08-157 à C08-160).
 - [x] Audit 360°, chantier 13, tour 56 (v0.2163.0) : essai automatique contre les lectures de texte lentes (C13-149 à C13-151).
 - [x] Audit 360°, chantier 13, tour 55 (v0.2167.0) : bulletins de paie gardés 50 ans (C13-147, K-818), fichiers gardés par le navigateur effacés à la déconnexion (C13-148).
