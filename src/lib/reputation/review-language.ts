@@ -53,7 +53,7 @@ for (const [, set] of SETS) for (const w of set) SHARED.set(w, (SHARED.get(w) ??
 const MARKS: [string, RegExp][] = [
   ["es", /[ñ¿¡]/i],
   ["pt", /[ãõ]/i],
-  ["de", /[ß]|\p{L}*[äü]\p{L}+/iu],
+  ["de", /[ß]|[äü]\p{L}/iu],
   ["pl", /[łżźśćęą]/i],
   ["fr", /[çœêù]|\bl['’]|\ble best\b/i],
   ["ro", /[șță]/i],

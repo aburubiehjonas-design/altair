@@ -45,7 +45,8 @@ const word = (v: string): string | null => {
 
 /** « 100 g », « €/kg », « carton de 6 » → nombre et unité ; null si l'unité n'est pas comprise. */
 export function readFileUnit(raw: string | null | undefined): FileUnit | null {
-  const m = /^\s*(?:€|eur)?\s*(?:\/|(?:au|le|la|les|par)\s)?\s*(\d{1,6}(?:[.,]\d{1,3})?)?\s*([a-zà-ÿ]+)/i.exec(
+  const m = /^ ?(?:€|eur)? ?(?:\/|(?:au|le|la|les|par) )? ?(\d{1,6}(?:[.,]\d{1,3})?)? ?([a-zà-ÿ]+)/i.exec(
+    // Espaces réunis et texte coupé AVANT la lecture (C13-149).
     (raw ?? "").slice(0, 200).replace(/\s+/g, " "),
   );
   const unit = m && word(m[2]!);
