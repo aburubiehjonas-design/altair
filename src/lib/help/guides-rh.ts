@@ -910,4 +910,28 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "annuler un acompte accepté",
     ],
   },
+  {
+    slug: "controler-les-bulletins",
+    area: "rh",
+    title: "Contrôler les bulletins avant de les donner",
+    steps: [
+      "Envoyez d'abord les variables du mois à la comptable, dans Fin de mois.",
+      "Choisissez le PDF du cabinet, puis touchez « Déposer ».",
+      "Descendez à « Contrôle des bulletins » : chaque salarié est « Conforme » ou « À vérifier ».",
+      "Lisez les points contrôlés, puis demandez la correction à votre cabinet s'il le faut.",
+    ],
+    tip: "Une ligne non reconnue n'est pas forcément fausse : elle peut être au bulletin sous un autre nom.",
+    href: "/rh/bulletins",
+    open: "Bulletins de paie",
+    needs: ["team.sensitive"],
+    words: [
+      "contrôler un bulletin",
+      "contrôle des bulletins",
+      "vérifier un bulletin",
+      "vérifier les bulletins",
+      "bulletin non reconnu",
+      "erreur sur un bulletin",
+      "bulletin faux",
+    ],
+  },
 ];

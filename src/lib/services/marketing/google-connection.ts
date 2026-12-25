@@ -133,7 +133,7 @@ function asHttpFetcher(f: GoogleFetcher): HttpFetcher {
   };
 }
 
-export const REVOKED_MESSAGE = "Accès Google retiré : reliez à nouveau le compte Google (Comptes à relier).";
+export const REVOKED_MESSAGE = "Accès Google retiré : reliez à nouveau le compte Google (Réglages › Connexions).";
 
 /**
  * Jeton d'accès de l'organisation (rafraîchi et enregistré chiffré au besoin, google-account.ts). Accès retiré chez Google

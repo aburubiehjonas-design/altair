@@ -29,8 +29,10 @@ describe("écran HACCP laissé ouvert", () => {
     expect(doitMettreAJour(etat({ ...touche, retour: true }), T)).toBe(true);
   });
   it("les historiques et les réglages ne bougent pas", () => {
-    expect(ecranVivant("/haccp/releves")).toBe(true);
-    for (const p of ["/haccp/historique", "/haccp/parametres", "/haccp/receptions/nouvelle"])
+    // L'accueil aussi : resté affiché au bureau, il montrait encore à midi les tâches de 9 h.
+    for (const p of ["/", "/haccp/releves"]) expect(ecranVivant(p), p).toBe(true);
+    expect(readFileSync("src/app/(app)/packs-home.tsx", "utf8")).toContain("<EcranAJour />");
+    for (const p of ["/recherche", "/haccp/historique", "/haccp/parametres", "/haccp/receptions/nouvelle"])
       expect(ecranVivant(p), p).toBe(false);
   });
   it("la mise à jour automatique est annoncée au serveur avant de partir", () => {

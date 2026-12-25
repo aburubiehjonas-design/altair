@@ -77,3 +77,18 @@ describe("Supprimer un membre", () => {
     await expect(removeMember(A.ctx, me.id)).rejects.toThrow(/propre accès/);
   });
 });
+
+it("C07-080 : e-mail changé ailleurs, un ancien onglet qui ne change que le nom ne le remet pas", async () => {
+  const C = await makeTenant("Deux onglets");
+  const ancien = await emailOf(C.userId);
+  await changeLogin(C.userId, { current: PW, email: "neuf@test.local", username: "" }, meta);
+  const r = await changeLogin(
+    C.userId,
+    { current: PW, email: ancien, username: "deux.onglets" },
+    meta,
+    undefined,
+    new Set(["email"]),
+  );
+  expect(r).toMatchObject({ emailChanged: false, usernameChanged: true });
+  expect(await getSecurityStatus(C.userId)).toMatchObject({ email: "neuf@test.local", username: "deux.onglets" });
+});

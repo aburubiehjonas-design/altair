@@ -4,6 +4,7 @@
  */
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
+import { SCHOOL_CALENDAR_CHECKED_ON, SCHOOL_HOLIDAYS } from "@/lib/forecast/calendar";
 import { RULE_HELP } from "@/lib/help/rules";
 import { SMIC_HISTORY, SMIC_REFERENCE } from "@/lib/team/minimum-wage";
 
@@ -422,4 +423,31 @@ export function calculer(texte: string): Calcul | null {
     };
   }
   return null;
+}
+
+const VACANCES_SCOLAIRES =
+  /^(?:(?:c est |a )?(?:quand|quelles?|quel(?:le)?s? (?:sont|est)|dates?)(?: \w+){0,4} )?(?:(?:les |des |mes )?(?:prochaines? )?)?vacances scolaires(?: \d{4}| prochaines?)?$/;
+/** « Quand sont les vacances scolaires ? » : les deux prochaines, zone par zone, et non les congés de l'équipe. */
+export function vacancesScolaires(texte: string, today: string): Definition | null {
+  if (!VACANCES_SCOLAIRES.test(texte)) return null;
+  const jour = (d: string) => d.split("-").reverse().join("/");
+  const venir = SCHOOL_HOLIDAYS.filter((v) => v.to >= today).sort((a, b) => a.from.localeCompare(b.from));
+  const noms = [...new Set(venir.map((v) => v.label))].slice(0, 2);
+  if (!noms.length) return null;
+  // Un même nom revient chaque année : seules les dates les plus proches comptent.
+  const lignes = noms.map((nom) => {
+    const debut = venir.find((v) => v.label === nom)!.from;
+    const dates = venir
+      .filter((v) => v.label === nom && Date.parse(v.from) - Date.parse(debut) < 60 * 86_400_000)
+      .map((v) => `${v.zones.length > 2 ? "" : `zone ${v.zones.join(" et ")} `}du ${jour(v.from)} au ${jour(v.to)}`);
+    return `${nom} : ${dates.join(", ")}.`;
+  });
+  return {
+    titre: "Vacances scolaires",
+    texte: `${lignes.join(" ")} Paris est en zone C.`,
+    source: {
+      label: `Calendrier scolaire officiel, relevé le ${jour(SCHOOL_CALENDAR_CHECKED_ON)}`,
+      url: "https://www.education.gouv.fr/calendrier-scolaire-100148",
+    },
+  };
 }

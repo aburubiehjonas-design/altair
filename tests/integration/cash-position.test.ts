@@ -14,8 +14,9 @@ import {
   treasuryAlerts,
 } from "@/lib/services/finance/cash-position";
 import { listAlerts } from "@/lib/services/core/alerts";
+import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders";
 import { setPayDecision } from "@/lib/services/finance/payables";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { repondre } from "@/lib/services/steering/ialtair";
@@ -306,6 +307,46 @@ describe("trésorerie automatique depuis Pennylane", () => {
     expect(p90.vat.map((v) => v.net)).toEqual(["538.87", "556.83", "556.83"]);
     expect(p90.vat[1]).toMatchObject({ collected: null, deductible: null });
     expect(p90.vat[1]!.warnings).toHaveLength(1);
+  });
+
+  it("alertes envoyées aux personnes qui gèrent la banque : une seule fois, sans montant (C16-114)", async () => {
+    const N = schema.notifications;
+    const bell = () =>
+      db
+        .select()
+        .from(N)
+        .where(and(eq(N.organizationId, A.ctx.organizationId), isNull(N.readAt), eq(N.kind, "tresorerie_alerte")));
+    const C = schema.integrationConnections;
+    const run = async (day: string, readOn = day) => {
+      await db
+        .update(C)
+        .set({ lastSyncAt: new Date(`${readOn}T06:00:00Z`) })
+        .where(eq(C.organizationId, A.ctx.organizationId));
+      return runTreasuryReminders(new Date(`${day}T09:00:00Z`), { force: true });
+    };
+    // Société sans Finance : rien. Puis le module est ouvert.
+    const packs = (modulePacks: string[]) =>
+      db.update(schema.organizations).set({ modulePacks }).where(eq(schema.organizations.id, A.ctx.organizationId));
+    const [saved] = await db.select({ at: C.lastSyncAt }).from(C).where(eq(C.organizationId, A.ctx.organizationId));
+    expect(await runTreasuryReminders(new Date(`${TODAY}T03:00:00Z`), { hour: 4 })).toBe(0);
+    expect(await run(TODAY)).toBe(0);
+    await packs(["haccp", "rh", "achats", "finance"]);
+    // Pennylane pas relu depuis une semaine : rien n'est affirmé.
+    expect(await run(TODAY, "2026-11-22")).toBe(0);
+    const both = await Promise.all([run(TODAY), run(TODAY)]);
+    expect(both[0]! + both[1]!).toBe(1);
+    const [n, ...others] = await bell();
+    expect(others).toHaveLength(0);
+    expect(n).toMatchObject({
+      title: "Trésorerie : 2 points à voir au Comptoir",
+      body: "1 facture fournisseur en retard de paiement · 1 facture client à relancer",
+      href: `/banque?e=${est}`,
+    });
+    // Mêmes factures une semaine plus tard : silence. La TVA proche est nouvelle, le message redit le reste.
+    expect(await run("2026-12-07")).toBe(1);
+    expect((await bell()).map((x) => x.body).join()).toMatch(/^Trésorerie prévue sous votre seuil le \d\d\/12 · /);
+    expect(await run("2026-12-08")).toBe(0);
+    await db.update(C).set({ lastSyncAt: saved!.at }).where(eq(C.organizationId, A.ctx.organizationId));
   });
 
   it("facture mise « En attente » dans À payer : hors prévision, comme l'onglet « En attente » de Pennylane", async () => {

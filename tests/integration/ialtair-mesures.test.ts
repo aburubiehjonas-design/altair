@@ -433,3 +433,106 @@ describe("deux sujets et limites dites (C15-204, C15-205)", () => {
     expect((await un("combien de groupes cette semaine")).titre).toBe("Tables de 8 couverts et plus");
   });
 });
+
+describe("un jour de la semaine en moyenne, et le calcul expliqué (C15-208 à C15-211)", () => {
+  it("« à quelle heure on a le plus de monde le samedi » : tous les samedis récents", async () => {
+    // Du 26 octobre au 20 décembre : 8 samedis, dont le 7 novembre fermé.
+    const b = await un("à quelle heure on a le plus de monde le samedi");
+    expect(b.titre).toBe("Ventes par heure le samedi");
+    expect(b.texte).toBe("Le plus fort le samedi est « 12 h » : 200,00 € HT en moyenne, sur 7 jours.");
+  });
+  it("« combien coûte un lundi en personnel » : la part des salaires de ces jours", async () => {
+    // 5 000 € sur les 30 jours de novembre, 5 lundis à 300 € de ventes.
+    const b = await un("coût du personnel le lundi en novembre");
+    expect(b.titre).toBe("Coût moyen du personnel le lundi");
+    expect(b.texte).toMatch(/^Environ 166,6\d € en moyenne le lundi, sur 5 jours, soit 55,6 % du CA HT/);
+    expect(b.certitude).toBe("partielle");
+  });
+  it("« comment tu calcules le résultat » donne la formule sans question d'avant", async () => {
+    const b = await un("comment tu calcules le résultat de novembre");
+    expect(b.titre).toBe("D'où vient ce chiffre : résultat estimé");
+    expect(b.texte).toContain("charges d'exploitation");
+    expect(b.texte + (b.points ?? []).join()).not.toContain("σ");
+  });
+  it("dit qu'il ne donne pas un nombre de personnes par couvert", async () => {
+    expect((await un("combien de serveurs pour 100 couverts")).titre).toBe("Nombre de personnes pour un service");
+  });
+});
+
+describe("suites sur une personne, départs et dates publiques (C15-212 à C15-215)", () => {
+  it("« il est là demain ? » parle de la personne d'avant, et non d'un bonjour", async () => {
+    const a = await repondre(A.ctx, "heures de Yanis ce mois-ci", vue, null, NOW);
+    const b = await repondre(A.ctx, "il est là demain ?", vue, a.contexte, NOW);
+    expect(b.blocs[0]!.titre).toContain("Yanis");
+  });
+  it("vacances scolaires, retraite, surface et salaires : la bonne réponse ou la limite", async () => {
+    const v = await un("quand sont les vacances scolaires");
+    expect(v.titre).toBe("Vacances scolaires");
+    expect(v.texte).toMatch(
+      /^Vacances de Noël : du 19\/12\/2026 au 03\/01\/2027\. Vacances d'hiver : zone C du 06\/02\/2027/,
+    );
+    for (const [q, titre] of [
+      ["qui part à la retraite", "Départs à la retraite"],
+      ["CA au m²", "Chiffre d'affaires au mètre carré"],
+      ["qui est le salarié le plus cher", "Salaires par personne"],
+    ])
+      expect((await un(q!)).titre, q).toBe(titre);
+    expect((await un("bonne journée")).texte).toBe("Bon service, à bientôt.");
+  });
+  it("« après impôt » garde le mois de la question d'avant", async () => {
+    const a = await repondre(A.ctx, "résultat de novembre", vue, null, NOW);
+    const b = await repondre(A.ctx, "après impôt", vue, a.contexte, NOW);
+    expect(b.blocs[0]!.titre).toContain("après impôt");
+    expect(b.blocs[0]!.portee).toContain("novembre 2026");
+  });
+});
+
+describe("produits qui bougent, coûts par couvert et parts (C15-216 à C15-222)", () => {
+  // Privatisation : 1 000 € les 5, 6 et 8 novembre, puis les 22 et 23 décembre ; rien en octobre.
+  it("compare chaque produit à la période d'avant", async () => {
+    const h = await un("produits en progression en novembre");
+    expect(h.titre).toBe("Produits en hausse");
+    // Octobre : 31 jours ; novembre : 29 jours ouverts. Seule la privatisation monte.
+    expect(h.texte).toBe(
+      "Privatisation : +3 000,00 € HT par rapport au mois d'avant (3 000,00 € contre 0,00 €). 1 produit en hausse en tout.",
+    );
+    const b = await un("quels desserts sont en baisse en novembre");
+    // Tarte au citron : 29 x 100 € contre 31 x 100 €. Le plat du jour, en baisse aussi, n'est pas un dessert.
+    expect(b.cases).toEqual([["Tarte au citron", "3 100,00 €", "2 900,00 €", "−200,00 €"]]);
+  });
+  it("nouveaux produits et produits arrêtés", async () => {
+    expect((await un("nouveaux produits vendus en novembre")).texte).toContain("1 produit jamais vendu");
+    const a = await un("quels produits ne se vendent plus en octobre");
+    expect(a.titre).not.toBe("Prix d'un produit");
+  });
+  it("sans ventes d'avant, il ne compare pas", async () => {
+    const b = await un("produits en progression en septembre");
+    expect(b.certitude).toBe("absente");
+  });
+  it("le personnel par couvert n'est pas toutes les charges", async () => {
+    // 5 000 € pour 580 couverts, puis 2 000 € d'achats, puis 210 € de charges fixes.
+    expect((await un("combien coûte le personnel par couvert en novembre")).texte).toMatch(
+      /^Un couvert vous coûte environ 8,62 € HT de personnel, pour 580 couverts\./,
+    );
+    expect((await un("combien coûte la nourriture par couvert en novembre")).texte).toMatch(
+      /environ 3,45 € HT de marchandises/,
+    );
+    expect((await un("combien de charges fixes par couvert en novembre")).texte).toMatch(
+      /environ 0,36 € HT de charges fixes/,
+    );
+    // 7 210 € sur 30 jours.
+    expect((await un("charges par jour en novembre")).texte).toMatch(/^Environ 240,33 € HT par jour/);
+  });
+  it("les ventes qu'il faut pour une part de salaires", async () => {
+    const b = await un("quel CA pour avoir 25 % de masse salariale en novembre");
+    // 5 000 / 0,25 = 20 000 €, contre 11 700 € de ventes.
+    expect(b.texte).toBe(
+      "Il faudrait 20 000,00 € HT de ventes pour que vos 5 000,00 € de personnel pèsent 25 % du CA. Il en manque 8 300,00 €.",
+    );
+  });
+  it("« et du second ? » garde le semestre", async () => {
+    const a = await repondre(A.ctx, "CA du premier semestre", vue, null, NOW);
+    const b = await repondre(A.ctx, "et du second ?", vue, a.contexte, NOW);
+    expect(b.blocs[0]!.portee).toContain("1er juillet");
+  });
+});

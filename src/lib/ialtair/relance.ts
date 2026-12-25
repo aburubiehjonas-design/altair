@@ -150,6 +150,24 @@ const AUTRES: readonly {
     question: "documents de l equipe",
     sujets: ["documents"],
   },
+  {
+    mots: toute("(?:et )?(?:une fois l impot paye|apres (?:les |l )?impots?)"),
+    apres: ["resultat"],
+    question: "benefice apres impot",
+    sujets: ["resultat"],
+  },
+  // « Sans les impôts » après un résultat : il est déjà avant impôt.
+  {
+    mots: toute("(?:c est )?(?:sans|avant|hors) (?:les |l |mes )?impots?"),
+    apres: ["resultat"],
+    question: "",
+  },
+  {
+    mots: toute("(?:ca fait combien |combien |et )?par jour(?: ca fait combien)?"),
+    apres: ["seuil"],
+    question: "combien de couverts par jour pour etre rentable",
+    sujets: ["seuil"],
+  },
   // « Comment je le baisse ? » après une charge : les pistes d'économie.
   {
     mots: toute(
@@ -274,7 +292,9 @@ export function relance(ecrit: string, sujets: readonly IntentionId[]): Relance 
 export function relire(b: Bloc, genre: Relance["genre"]): Bloc {
   if (b.sujet === "refus" || b.sujet === "module" || b.sujet === "erreur" || b.certitude === "absente") return b;
   if (genre === "formule") {
-    const calculs = (b.chiffres ?? []).map(({ figure: f }) => `${f.label} : ${minuscule(f.formula)}.`);
+    const calculs = (b.chiffres ?? []).map(
+      ({ figure: f }) => `${f.label} : ${minuscule(f.formula.replace(/^Σ (.+)$/, "somme ($1)"))}.`,
+    );
     return {
       ...b,
       titre: `D'où vient ce chiffre : ${minuscule(b.titre)}`,
@@ -308,3 +328,12 @@ export function relire(b: Bloc, genre: Relance["genre"]): Bloc {
         : "Je n'ai pas de repère pour juger ce chiffre.";
   return { ...b, texte: `${debut} ${b.texte}`, ...(points.length ? { points } : {}) };
 }
+
+/**
+ * « Comment tu calcules le résultat ? » en première question : le sujet nommé, à répondre puis à expliquer.
+ * `null` quand rien n'est nommé (« comment tu calcules ? ») : c'est alors une suite.
+ */
+export const calculNomme = (texte: string): string | null =>
+  /^(?:(?:tu peux |peux tu )?(?:m )?expliquer? (?:moi )?)?comment (?:(?:est ce que )?(?:tu |vous |on |altair )?(?:calcules?|calculez|obtiens|obtenez|trouves?|trouvez)|(?:est|sont|c est) (?:calculee?s?|obtenue?s?)|(?:tu |vous )?(?:fais|faites) (?:pour calculer|le calcul)|calcules tu|se calcule) (?:de |du |des )?((?:(?:le|la|les|l|mon|ma|mes) )?(?!ca$|cela|ce |ces |(?:\w+ )?(?:bon )?prix de vente)\w.*)$/.exec(
+    texte,
+  )?.[1] ?? null;

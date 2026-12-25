@@ -564,6 +564,14 @@ export function canReadPayroll(ctx: AccessContext): boolean {
     hasPermission(ctx, "clock.manage") || (hasPermission(ctx, "clock.view") && hasPermission(ctx, "team.sensitive"))
   );
 }
+/**
+ * Montants de paie d'une personne, ou d'un groupe qui peut n'en compter qu'une (poste, équipe) : voir l'équipe ne suffit pas,
+ * il faut lire la paie. Même règle que les contrats de la fiche (CY-02), sinon le résultat montrait au contrôleur de gestion
+ * le salaire que la fiche lui cache (C02-131).
+ */
+export function canSeePayByPerson(ctx: AccessContext): boolean {
+  return hasPermission(ctx, "team.view") && canReadPayroll(ctx);
+}
 export function assertPayrollRead(ctx: AccessContext): void {
   if (!canReadPayroll(ctx)) throw new PermissionDeniedError("clock.manage");
 }

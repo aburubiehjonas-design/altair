@@ -235,7 +235,8 @@ export const currentSession = cache(async () => {
     if (ts) return ts;
   }
   const token = await readSessionToken();
-  const s = token ? await getSession(token) : null;
+  const veille = (await cookies()).get(VEILLE_COOKIE)?.value === "1";
+  const s = token ? await getSession(token, undefined, veille) : null;
   if (!s) return null;
   // Session d'assistance (/plateforme) : valable seulement si son auteur est toujours administrateur ALTAIR.
   // `expiresAt` : fin de la session d'assistance (2 h), affichée dans le bandeau (audit admin AD-13).

@@ -14,6 +14,7 @@ import {
   regenerateRecoveryCodes,
 } from "@/lib/services/account/account";
 import { asForm } from "@/lib/web/action-args";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 export type FormState = { status: "idle" | "success" | "error"; message: string | null };
@@ -77,6 +78,8 @@ export async function changeLoginAction(_p: FormState, f: FormData): Promise<For
         s.user.id,
         { current: cur.data, email: String(f.get("email") ?? ""), username: String(f.get("username") ?? "") },
         await requestMeta(),
+        undefined,
+        champsInchanges(f),
       );
       revalidatePath("/profil");
       if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);

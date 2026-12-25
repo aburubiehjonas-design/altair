@@ -16,7 +16,7 @@ import { coversAllEstablishments, requireAllEstablishments } from "@/lib/service
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { settleNightMails } from "@/lib/services/core/night-mails";
 import { writeAudit } from "@/lib/services/core/audit";
-import { connexionInchangee } from "@/lib/services/core/sync-journal";
+import { connexionCommuneTenue, connexionInchangee } from "@/lib/services/core/sync-journal";
 import { maskLinkKeys } from "@/lib/mail/liens";
 import { listHeaders, REPLY_HINT } from "@/lib/mail/messages";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -426,11 +426,13 @@ export async function saveMailSettings(
     lastError: null,
   };
   await dbx.transaction(async (tx) => {
-    if (existing)
+    await connexionCommuneTenue(tx, ctx.organizationId, MAIL_PROVIDER);
+    const enPlace = existing ?? (await connection(ctx.organizationId, tx));
+    if (enPlace)
       await tx
         .update(schema.integrationConnections)
         .set(values)
-        .where(eq(schema.integrationConnections.id, existing.id));
+        .where(eq(schema.integrationConnections.id, enPlace.id));
     else
       await tx
         .insert(schema.integrationConnections)

@@ -259,3 +259,21 @@ describe("import de fichiers", () => {
     expect(lines[0]!.message).toMatch(/par semaine, pas par mois/);
   });
 });
+
+describe("import lancé deux fois au même instant", () => {
+  it("C07-079 : un seul passe, l'autre demande de relancer l'aperçu", async () => {
+    const bytes = enc("Prénom;Nom\nIris;Fictive\nOdin;Fictif\n");
+    // Connexions ouvertes d'avance : sans elles, le premier import finit avant que le second ne lise.
+    await Promise.all([1, 2, 3, 4].map(() => pool.query("select pg_sleep(0.05)")));
+    const r = await Promise.allSettled(
+      [1, 2].map(() =>
+        importEmployeesFile(A.ctx, { establishmentId: est, fileName: "equipe.csv", bytes, dryRun: false }),
+      ),
+    );
+    expect(r.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const non = r.find((x) => x.status === "rejected") as PromiseRejectedResult;
+    expect(String(non.reason.message)).toMatch(/vient de changer|Aucun nouveau salarié/);
+    const n = await db.select().from(schema.employees).where(eq(schema.employees.firstName, "Iris"));
+    expect(n).toHaveLength(1);
+  });
+});

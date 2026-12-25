@@ -69,7 +69,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                       data-phone-row={r.employee.id}
                     >
                       {/* RHP-13 (v0.596) : le prénom reste lisible ; les shifts passent à la ligne s'il le faut. */}
-                      <span className="min-w-[4rem] flex-1 truncate text-sm">
+                      <span className="min-w-16 flex-1 truncate text-sm">
                         {r.employee.firstName} {r.employee.lastName.slice(0, 1)}.
                         {alert && (
                           <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-warning" aria-label="Alerte" />

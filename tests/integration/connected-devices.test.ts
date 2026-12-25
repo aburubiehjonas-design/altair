@@ -57,6 +57,22 @@ describe("appareils connectés", () => {
     expect(await disconnectDevices(admin.userId, phone.id, other.ref, PHONE)).toBe(0);
   });
 
+  // Audit 360°, chantier 08, tour 33 : l'accueil laissé ouvert se relit seul ; un ordinateur oublié ne reste pas connecté pour autant.
+  it("une page relue toute seule n'est pas une activité : la session n'est pas prolongée", async () => {
+    const { token, id } = await connect(admin.userId, PC);
+    const now = Date.now();
+    const old = { createdAt: new Date(now - 3_600_000), lastSeenAt: new Date(now - 3_000_000) };
+    await db
+      .update(schema.sessions)
+      .set({ ...old, expiresAt: new Date(now + 600_000) })
+      .where(eq(schema.sessions.id, id));
+    const read = async () => (await db.select().from(schema.sessions).where(eq(schema.sessions.id, id)))[0]!;
+    expect((await getSession(token, undefined, true))?.user.id).toBe(admin.userId);
+    expect([(await read()).lastSeenAt, (await read()).expiresAt]).toEqual([old.lastSeenAt, new Date(now + 600_000)]);
+    await getSession(token);
+    expect((await read()).expiresAt.getTime()).toBeGreaterThan(now + 3_000_000);
+  });
+
   it("« tous les autres » garde la session en cours et ne touche aucun autre compte", async () => {
     const phone = await connect(admin.userId, PHONE);
     const pc = await connect(admin.userId, PC);
