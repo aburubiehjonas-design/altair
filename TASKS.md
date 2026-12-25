@@ -6,8 +6,6 @@
 - [x] v0.2292.0 : audit 360°, chantier 11, tours 47 à 49 : changer de restaurant ou de société garde la page regardée (C11-088) ; « Ajouter l'offre » se vide après l'enregistrement (C11-089) ; réponses de formulaire lues par un lecteur d'écran (C11-090).
 - [x] v0.2295.0 : aide, tour 56. Guide des objectifs de coûts, bouton « Installer » unique au téléphone, écrans d'erreur relus.
 - [x] v0.2298.0 : aide, tour 57, guide « Retrouver un texte écrit mais pas enregistré » et règle de recherche pour une page quittée sans enregistrer (contre-audit de la v0.2267).
-- [x] v0.3560.0 : aide, tour 56. Guide des objectifs de coûts, bouton « Installer » unique au téléphone, écrans d'erreur relus.
-- [x] v0.3460.0 : aide, tour 55. Accident, fermeture du compte et mots expliqués corrigés après le contre-audit.
 - [x] Audit 360°, chantier 18, tour 9 (v0.2247) : mot de passe redemandé pour fermer le compte et transférer la direction, mots de passe déguisés refusés, faute de frappe dans l'e-mail signalée (C18-048 à C18-052).
 - [x] Audit 360°, chantier 08, tour 50 (v0.2294) : trente demandes de tous les jours ouvrent la bonne page, deux tâches RH ouvrent le bon restaurant (C08-175, C08-176).
 - [x] **Administration ALTAIR : 32 colonnes nommant une personne reconnues comme données personnelles (v0.2259.0, C14-150, C14-151)** ; quatre pages techniques allégées de leurs répétitions.
