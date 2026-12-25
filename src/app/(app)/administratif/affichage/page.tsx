@@ -1,7 +1,7 @@
 import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Printer } from "lucide-react";
+import { Info, Printer } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
@@ -9,13 +9,12 @@ import {
   LEGAL_MEDIUM_LABEL,
   OFFICIAL_MODEL_NOTE,
   POSTING_STATE_LABEL,
-  POSTING_STATE_TONE,
   renderPostingBody,
   type PostingField,
 } from "@/lib/compliance/postings";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, EmptyState, Input, Label } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, Input, Label, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { postingConcerned } from "@/lib/administratif/catalogue";
 import { loadActivity } from "@/lib/services/administratif/administratif-board";
@@ -65,6 +64,28 @@ function FieldInput({
     </div>
   );
 }
+
+/** Un seul état par affiche : ce qui reste à faire, sinon la date de pose. */
+function PostingBadge({ p }: { p: Row }) {
+  if (!p.applies) return <Badge tone="neutral">Non concernée</Badge>;
+  const wall = p.onWall && p.record?.installedOn && (
+    <Badge tone="success">Au mur depuis le {p.record.installedOn.split("-").reverse().join("/")}</Badge>
+  );
+  if (p.missing.length)
+    return (
+      <>
+        <Badge tone="warning">À compléter</Badge>
+        {wall}
+      </>
+    );
+  if (p.outdated) return <Badge tone="warning">À réimprimer</Badge>;
+  return wall || <Badge tone="info">Prête, à afficher</Badge>;
+}
+const missingText = (p: Row) =>
+  p.model.fields
+    .filter((f) => p.missing.includes(f.key))
+    .map((f) => f.label)
+    .join(", ");
 
 /**
  * Administratif › Affichage obligatoire (RH depuis la v0.394, tout automatique v0.409, déplacé ici v0.797) : la liste officielle des affichages et informations
@@ -125,7 +146,7 @@ export default async function RhAffichagesPage({
       description="Rempli tout seul avec votre fiche établissement. Les affiches du personnel sont aussi visibles par chaque salarié dans son application."
     >
       <Card className="mb-5" data-affichages-top>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-start gap-3">
           {/* Au téléphone, le résumé prend toute la ligne (il se tassait mot par mot à côté des boutons, audit du 23/12). */}
           <div className="min-w-0 flex-1 max-sm:basis-full">
             <p className="text-base font-semibold">
@@ -150,12 +171,12 @@ export default async function RhAffichagesPage({
               action={markRhPostedAction}
               hidden={{ establishmentId: est.id }}
               submit="Tout est au mur"
-              buttonClass={small}
+              buttonClass={buttonClass("secondary") + " h-11"}
             />
           )}
         </div>
         {onWall < due.length && (
-          <p className="mt-3 text-xs text-warning" data-affichages-reminder>
+          <p className={`mt-3 text-xs ${outdated ? "text-warning" : "text-muted"}`} data-affichages-reminder>
             {outdated > 0 &&
               `${outdated} affiche${outdated > 1 ? "s ont" : " a"} changé depuis la pose (prix, adresse, horaires) : à réimprimer. `}
             À imprimer et afficher au mur : l&apos;application ne remplace pas l&apos;affichage papier.
@@ -204,7 +225,7 @@ export default async function RhAffichagesPage({
       )}
       {groups.map((g) => (
         <Card key={g.title} className="mb-5">
-          <h2 className="mb-1 text-lead font-semibold text-muted">{g.title}</h2>
+          <h2 className="mb-1 text-lead font-semibold">{g.title}</h2>
           <PhoneMore count={g.rows.length} step={3}>
             <ul className="divide-y divide-border">
               {g.rows.map((p) => {
@@ -216,53 +237,55 @@ export default async function RhAffichagesPage({
                     data-posting={p.model.code}
                     data-state={p.state}
                   >
-                    <div className="flex flex-wrap items-start gap-2">
+                    <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                       <div className="min-w-0 flex-1 max-sm:basis-full">
-                        <p className="font-medium">{p.model.title}</p>
-                        {p.applies ? (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <p className="font-medium">{p.model.title}</p>
+                          <PostingBadge p={p} />
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted">
+                          {!p.applies && `À partir de ${legal?.minHeadcount} salariés. `}
+                          {legal && `${LEGAL_MEDIUM_LABEL[legal.medium]}. `}
+                          {p.applies && p.missing.length > 0 && `Il manque : ${missingText(p)}.`}
+                          {(p.state === "installee" || p.state === "validee") && `${POSTING_STATE_LABEL[p.state]}.`}
+                        </p>
+                        {p.applies && !p.missing.length && (
                           <p className="mt-0.5 line-clamp-1 text-xs text-muted">
                             {renderPostingBody(p.model, p.values).join(" · ")}
                           </p>
-                        ) : (
-                          <p className="mt-0.5 text-xs text-muted">À partir de {legal?.minHeadcount} salariés.</p>
+                        )}
+                        {p.applies && legal?.check && (
+                          <p className="mt-1 flex items-start gap-1.5 text-xs text-muted">
+                            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                            {legal.check}
+                          </p>
                         )}
                       </div>
-                      {legal && <Badge tone="neutral">{LEGAL_MEDIUM_LABEL[legal.medium]}</Badge>}
-                      <Badge tone={POSTING_STATE_TONE[p.state]}>{POSTING_STATE_LABEL[p.state]}</Badge>
-                      {p.applies &&
-                        (p.outdated ? (
-                          <Badge tone="warning">À réimprimer</Badge>
-                        ) : p.record?.installedOn ? (
-                          <Badge tone="success">
-                            Au mur depuis le {p.record.installedOn.split("-").reverse().join("/")}
-                          </Badge>
-                        ) : (
-                          <Badge tone="warning">À afficher</Badge>
-                        ))}
-                      {p.applies && (
-                        <a
-                          href={pdf(`&code=${p.model.code}&format=A4`)}
-                          target="_blank"
-                          rel="noopener"
-                          className={small}
-                        >
-                          Imprimer
-                        </a>
-                      )}
-                      {editable(p) && p.applies && !p.missing.length && !p.onWall && (
-                        <ActionForm
-                          action={markRhPostedAction}
-                          hidden={{ establishmentId: est.id, code: p.model.code }}
-                          submit={
-                            <>
-                              C&apos;est au mur<span className="sr-only"> : {p.model.title}</span>
-                            </>
-                          }
-                          buttonClass={small}
-                        />
-                      )}
+                      <div className="flex flex-wrap items-start gap-2 sm:justify-end">
+                        {p.applies && (
+                          <a
+                            href={pdf(`&code=${p.model.code}&format=A4`)}
+                            target="_blank"
+                            rel="noopener"
+                            className={small}
+                          >
+                            Imprimer<span className="sr-only"> : {p.model.title}</span>
+                          </a>
+                        )}
+                        {editable(p) && p.applies && !p.missing.length && !p.onWall && (
+                          <ActionForm
+                            action={markRhPostedAction}
+                            hidden={{ establishmentId: est.id, code: p.model.code }}
+                            submit={
+                              <>
+                                C&apos;est au mur<span className="sr-only"> : {p.model.title}</span>
+                              </>
+                            }
+                            buttonClass={small}
+                          />
+                        )}
+                      </div>
                     </div>
-                    {p.applies && legal?.check && <p className="mt-1 text-xs text-warning">{legal.check}</p>}
                     {p.applies && (legal || (editable(p) && p.model.fields.length > 0)) && (
                       <details>
                         <summary className="-mb-1 cursor-pointer py-2 text-xs font-semibold text-accent">

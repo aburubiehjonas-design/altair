@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Info, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { CONTROLS, CONTROL_DISCLAIMER, concerned, isComplete, progressOf } from "@/lib/administratif/catalogue";
@@ -8,7 +8,7 @@ import { adminBoard, pickPieces } from "@/lib/services/administratif/administrat
 import { canGive } from "@/lib/services/administratif/administratif-dossier";
 import { listAdminShares } from "@/lib/services/administratif/administratif-share";
 import { pluriel } from "@/lib/format/pluriel";
-import { Alert, Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
@@ -81,14 +81,17 @@ export default async function ControlesPage({
             <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:flex-nowrap sm:items-start">
               <span className="flex min-w-0 flex-1 basis-40 items-center gap-3">
                 <IconTile name={c.icon} />
-                <span className="min-w-0 sm:hidden">
+                <span className="min-w-0 flex-1 sm:hidden">
                   <span className="block font-semibold">{c.label}</span>
-                  <span className="num block text-sm text-muted">
-                    Prêt : {p.ready} sur {p.total}
+                  <span className="mt-0.5 flex items-center justify-between gap-2">
+                    <span className="num text-sm text-muted">
+                      Prêt : {p.ready} sur {p.total}
+                    </span>
+                    <ProgressBadge p={p} />
                   </span>
                 </span>
               </span>
-              <span className="ml-auto shrink-0">
+              <span className="ml-auto shrink-0 max-sm:hidden">
                 <ProgressBadge p={p} />
               </span>
             </span>
@@ -100,11 +103,13 @@ export default async function ControlesPage({
           </Link>
         ))}
         {give && (
-          <section className="rounded-[var(--radius-card)] border-2 border-dashed border-border-strong p-4 sm:col-span-2 sm:p-5">
-            <h2 className="text-lead font-semibold">Un autre contrôle, une banque, un assureur ?</h2>
-            <p className="mb-3 mt-1 text-sm text-muted">
-              Cochez les papiers demandés parmi vos documents. ALTAIR prépare le même QR code et le même lien.
-            </p>
+          <section className="col-span-full flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-dashed border-border-strong p-4 sm:p-5">
+            <div className="min-w-0 max-sm:basis-full sm:flex-1">
+              <h2 className="text-lead font-semibold">Un autre contrôle, une banque, un assureur ?</h2>
+              <p className="mt-1 text-sm text-muted">
+                Cochez les papiers demandés parmi vos documents. ALTAIR prépare le même QR code et le même lien.
+              </p>
+            </div>
             <Link href={`/administratif/controles/libre${q}`} className={linkButton()}>
               <Plus className="h-4 w-4" aria-hidden />
               Choisir les pièces
@@ -112,9 +117,10 @@ export default async function ControlesPage({
           </section>
         )}
       </div>
-      <div className="mt-5">
-        <Alert tone="info" title={CONTROL_DISCLAIMER} />
-      </div>
+      <p className="mt-4 flex items-start gap-2 text-sm text-muted">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        {CONTROL_DISCLAIMER}
+      </p>
       {give && (
         <Card id="historique" className="mt-5 scroll-mt-24" data-share-history>
           <CardTitle hint="Chaque accès donné à un contrôleur, avec ses ouvertures.">
