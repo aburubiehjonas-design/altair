@@ -3,10 +3,12 @@
  * de chaque salarié entrent dans la pièce « Bulletins de paie et DSN » sans second dépôt. Réservé à qui gère l'équipe et voit
  * les données sensibles ; la remise au contrôleur garde l'accord demandé pour cette pièce. Les DSN restent à déposer.
  */
-import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { openFileData } from "@/lib/team/file-crypt";
+import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
+import { monthEnd, monthStart } from "@/lib/team/inspection-pack";
 import type { MonthPeriod } from "@/lib/services/administratif/administratif-board";
 
 export interface PayslipFile {
@@ -21,7 +23,11 @@ export interface PayslipFile {
 export const canReadPayslips = (ctx: AccessContext) =>
   hasPermission(ctx, "team.manage") && hasPermission(ctx, "team.sensitive");
 
-/** Bulletins de la période, sans leur contenu. L'appelant a déjà vérifié l'accès à l'établissement. */
+/**
+ * Bulletins de la période, sans leur contenu. L'appelant a déjà vérifié l'accès à l'établissement. Un bulletin suit le
+ * restaurant où la personne travaillait ce mois-là, pas celui d'aujourd'hui (C05-071) ; le mois d'une mutation compte des deux
+ * côtés, comme le registre du personnel.
+ */
 export async function listPayslips(
   ctx: AccessContext,
   establishmentId: string,
@@ -31,9 +37,13 @@ export async function listPayslips(
   if (!canReadPayslips(ctx)) return [];
   const F = schema.employeeFiles,
     E = schema.employees;
+  const transfers = await employeeTransfers(ctx.organizationId, dbx);
+  const left = [...new Set(transfers.filter((t) => t.from === establishmentId).map((t) => t.employeeId))];
   const rows = await dbx
     .select({
       id: F.id,
+      employeeId: E.id,
+      home: E.establishmentId,
       firstName: E.firstName,
       lastName: E.lastName,
       period: F.period,
@@ -47,18 +57,24 @@ export async function listPayslips(
       and(
         eq(F.organizationId, ctx.organizationId),
         eq(E.organizationId, ctx.organizationId),
-        eq(E.establishmentId, establishmentId),
+        or(eq(E.establishmentId, establishmentId), left.length ? inArray(E.id, left) : undefined),
         eq(F.category, "bulletin"),
         gte(F.period, period.from),
         lte(F.period, period.to),
       ),
     )
     .orderBy(asc(F.period), asc(E.lastName), asc(E.firstName));
-  return rows.map(({ firstName, lastName, period: month, ...r }) => ({
-    ...r,
-    period: month!,
-    employee: `${lastName} ${firstName}`,
-  }));
+  return rows
+    .filter(({ employeeId, home, period: month }) =>
+      [monthStart(month!), monthEnd(month!)].some(
+        (day) => homeOn(transfers, { id: employeeId, establishmentId: home }, day) === establishmentId,
+      ),
+    )
+    .map(({ firstName, lastName, period: month, employeeId: _e, home: _h, ...r }) => ({
+      ...r,
+      period: month!,
+      employee: `${lastName} ${firstName}`,
+    }));
 }
 
 /** Contenu déchiffré d'un bulletin, au moment où l'archive le demande. */

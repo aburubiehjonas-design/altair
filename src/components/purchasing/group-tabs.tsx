@@ -1,7 +1,6 @@
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
-import { Suspense } from "react";
 import { PurchasingGroupTabsClient, type PurchasingGroup } from "./group-tabs-client";
 import { ReservedNotice } from "./reserved-notice";
 
@@ -50,9 +49,8 @@ export async function PurchasingGroupTabs() {
   return (
     <>
       <PurchasingGroupTabsClient groups={groups} />
-      <Suspense fallback={null}>
-        <ReservedNotice />
-      </Suspense>
+      {/* Sans Suspense : l'explication arrivait après la page et la poussait de 130 px vers le bas (C10-034). */}
+      <ReservedNotice />
     </>
   );
 }

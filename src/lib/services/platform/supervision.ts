@@ -25,6 +25,7 @@ import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
 import { STALE_DAYS, STALE_REASON, SUSPENSION_KIND } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbGuardCheck } from "@/lib/services/platform/db-guard";
+import { publicSourcesCheck } from "@/lib/services/platform/public-sources";
 import { serverResources } from "@/lib/platform/server-resources";
 import { CONNECTORS } from "@/lib/integrations/registry";
 import { schedulerPlacement } from "@/lib/scheduler-placement";
@@ -319,6 +320,7 @@ export async function collectChecks(
         organizationId: c.id,
       })),
     });
+    checks.push(await publicSourcesCheck(dbx, now));
     // Taille de la base (TECH-004) : les photos et documents sont dans la base ; au-delà du seuil, les passer en stockage objet.
     const size = await dbSizeCheck(dbx);
     checks.push(size);

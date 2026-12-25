@@ -698,7 +698,7 @@ async function markRepaired(
     after: { status: "resolu", resolution, ...(visit ? { interventionId: visit.id } : {}) },
   });
   await settleNotifications(tx, ctx.organizationId, {
-    kinds: ["panne_signalee", "petite_panne", "devis_a_valider"],
+    kinds: ["panne_signalee", "petite_panne", "devis_a_valider", "panne_rouverte"],
     href: `/maintenance/pannes/${issue.id}`,
   });
   if (row.by !== ctx.userId)
@@ -721,6 +721,11 @@ async function tellReopened(
   issue: { id: string; equipmentName: string; reportedBy: string; establishmentId: string },
   body: string,
 ) {
+  // « Panne réparée » n'est plus vrai (C16-110).
+  await settleNotifications(tx, ctx.organizationId, {
+    kinds: ["panne_reparee"],
+    href: `/maintenance/pannes/${issue.id}`,
+  });
   if (issue.reportedBy === ctx.userId) return;
   await dispatchNotification(tx, ctx.organizationId, [issue.reportedBy], {
     category: "maintenance",

@@ -6,6 +6,7 @@ import { createShift, validateShift } from "@/lib/services/team/planning";
 import { getPayrollParameters, savePayrollParameters } from "@/lib/services/team/payroll-cost";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { getRhPayroll } from "@/lib/services/team/rh-payroll";
+import { getPayrollTracking, getPayrollTrackingUntil } from "@/lib/services/team/payroll-tracking";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -114,5 +115,31 @@ describe("RH › Masse salariale (v0.386)", () => {
     await expect(getRhPayroll(as("chef"), est, nov, today)).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(getPayrollParameters(as("chef"), est)).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(getRhPayroll(B.ctx, est, nov, today)).rejects.toThrow();
+  });
+  it("C10-031 : les journées terminées tirées de la lecture du mois sont celles d'une lecture à part", async () => {
+    // Une salariée qui n'arrive qu'en fin de mois ne doit pas apparaître dans les premiers jours.
+    const late = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Lou",
+      birthName: "Fictif",
+      contract: { kind: "cdi", startDate: "2026-11-20", position: "Commis", weeklyHours: "35", hourlyRateGross: "13" },
+    });
+    const sh = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: late.id,
+      date: "2026-11-24",
+      startTime: "09:00",
+      endTime: "15:00",
+    });
+    await validateShift(A.ctx, sh.id, { actualStart: "09:00", actualEnd: "15:00" });
+    const plain = (v: unknown) => JSON.stringify(v, (k, x) => (k === "computedAt" ? null : x));
+    for (const until of ["2026-11-01", "2026-11-02", "2026-11-23", "2026-11-24", "2026-11-30"]) {
+      const r = await getPayrollTrackingUntil(A.ctx, est, nov, until, today);
+      expect(plain(r.whole)).toBe(plain(await getPayrollTracking(A.ctx, est, nov, today)));
+      expect(plain(r.part)).toBe(plain(await getPayrollTracking(A.ctx, est, { from: nov.from, to: until }, today)));
+    }
+    await expect(getPayrollTrackingUntil(A.ctx, est, nov, "2026-12-01", today)).rejects.toThrow("hors de la période");
+    await expect(getPayrollTrackingUntil(B.ctx, est, nov, "2026-11-02", today)).rejects.toThrow();
   });
 });

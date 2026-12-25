@@ -12,6 +12,7 @@ import { establishmentStaff } from "@/lib/services/team/employee-homes";
 import { restRules } from "@/lib/services/team/rest-settings";
 import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { payrollSpan } from "@/lib/team/payroll-span";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
 import { chooseDayMinutes, dayMinutesAfterMidnight, dayNightMinutes } from "@/lib/team/day-hours";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
@@ -107,9 +108,7 @@ export async function payrollToConfirm(
   assertPayrollRead(ctx);
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new PayrollError("Mois invalide.");
-  const mondays = mondaysOfMonth(month);
-  const from = mondays[0]!,
-    to = addDays(mondays[mondays.length - 1]!, 6);
+  const { from, to } = payrollSpan(month);
   const today = serviceDay(new Date());
   const S = schema.shifts,
     C = schema.clockEvents,
@@ -197,8 +196,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
   if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new PayrollError("Mois invalide.");
   const mondays = mondaysOfMonth(month);
   // Semaines entières rattachées au mois (lundi dans le mois) : du premier lundi au dimanche suivant le dernier.
-  const from = mondays[0]!,
-    to = addDays(mondays[mondays.length - 1]!, 6);
+  const { from, to } = payrollSpan(month);
   const monthLast = lastDayOf(month);
   // Journée de service en cours : un salarié encore en service n'est pas un oubli.
   const today = serviceDay(new Date());

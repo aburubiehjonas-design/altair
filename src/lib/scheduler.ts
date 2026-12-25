@@ -54,6 +54,7 @@ import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/superv
 import { recordIncidents } from "@/lib/services/platform/platform-incidents";
 import { runDbGuard, runRegistryGuardCheck } from "@/lib/services/platform/db-guard";
 import { pool } from "@/lib/db/pool";
+import { siLibre } from "@/lib/db/verrou";
 import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaohongshu";
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import { runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
@@ -131,30 +132,83 @@ export function activeSchedulerSteps(
   return { run, paused };
 }
 
+/** Au-delà, la passe n'attend plus l'étape et fait les suivantes (C12-080). */
+export const STEP_LIMIT_MS = 10 * 60_000;
+/** Étapes que la passe a cessé d'attendre : `fin` est posé quand elles se terminent, et lu à la passe suivante. */
+const detachees = new Map<string, { depuis: number; fin?: { error?: string; done?: boolean } }>();
+
+type Exclusif = (
+  name: string,
+  run: () => Promise<unknown>,
+) => Promise<{ pris: true; valeur: unknown } | { pris: false }>;
+type StepFailure = { name: string; error: string; quotidienne?: boolean };
+
+const messageErreur = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 200);
+
 /**
  * Exécute les étapes dans l'ordre, chacune isolée (TEC-002) : une étape qui lève est journalisée avec son nom et sa durée,
  * les suivantes s'exécutent quand même (la file d'e-mails, les rapports et les sorties de salariés ne dépendent plus de l'HACCP).
+ *
+ * C12-080 : une étape qui ne finit pas (service extérieur en panne, relu restaurant par restaurant) retenait toutes les
+ * suivantes, e-mails et alertes compris, pour tout le monde. Au bout de `limiteMs`, elle continue seule et la passe avance.
+ * Elle n'est jamais lancée en double : tant qu'elle tourne, les passes suivantes la sautent et la comptent en échec, ici comme
+ * dans l'autre copie du serveur (`exclusif`). Son résultat est repris à la passe qui suit sa fin.
  */
 export async function runSchedulerSteps(
   steps: SchedulerStep[],
   log: Pick<Console, "error" | "warn"> = console,
-): Promise<{ failed: { name: string; error: string; quotidienne?: boolean }[]; slow: string[]; dailyDone: string[] }> {
-  const failed: { name: string; error: string; quotidienne?: boolean }[] = [];
+  {
+    limiteMs = STEP_LIMIT_MS,
+    exclusif = async (_name, run) => ({ pris: true, valeur: await run() }),
+  }: { limiteMs?: number; exclusif?: Exclusif } = {},
+): Promise<{ failed: StepFailure[]; slow: string[]; dailyDone: string[] }> {
+  const failed: StepFailure[] = [];
   const dailyDone: string[] = [];
   const slow: string[] = [];
   for (const step of steps) {
-    const t0 = Date.now();
-    try {
-      const done = await step.run();
-      if (step.quotidienne && done === true) dailyDone.push(step.name);
-    } catch (e) {
-      failed.push({
-        name: step.name,
-        error: (e instanceof Error ? e.message : String(e)).slice(0, 200),
-        ...(step.quotidienne ? { quotidienne: true } : {}),
-      });
-      log.error(`[planificateur] étape « ${step.name} » en échec (${Date.now() - t0} ms)`, e);
+    // Un seul échec par étape : celui d'une étape détachée et celui de sa reprise ouvriraient deux fois le même incident.
+    const echec = (error: string) => {
+      if (!failed.some((f) => f.name === step.name))
+        failed.push({ name: step.name, error, ...(step.quotidienne ? { quotidienne: true } : {}) });
+    };
+    const faite = () => {
+      if (step.quotidienne && !failed.some((f) => f.name === step.name)) dailyDone.push(step.name);
+    };
+    const avant = detachees.get(step.name);
+    if (avant && !avant.fin) {
+      echec(`toujours en cours depuis ${Math.round((Date.now() - avant.depuis) / 60_000)} min`);
+      continue;
     }
+    if (avant?.fin) {
+      detachees.delete(step.name);
+      if (avant.fin.error) echec(avant.fin.error);
+      else if (avant.fin.done) faite();
+    }
+
+    const t0 = Date.now();
+    const travail = exclusif(step.name, step.run).then(
+      (r) => (r.pris ? { done: r.valeur === true } : { error: "toujours en cours dans l'autre copie du serveur" }),
+      (e: unknown) => {
+        log.error(`[planificateur] étape « ${step.name} » en échec (${Date.now() - t0} ms)`, e);
+        return { error: messageErreur(e) };
+      },
+    );
+    let minuteur: NodeJS.Timeout | undefined;
+    const fin: { error?: string; done?: boolean } | null = await Promise.race([
+      travail,
+      new Promise<null>((ok) => (minuteur = setTimeout(() => ok(null), limiteMs))),
+    ]);
+    clearTimeout(minuteur);
+    if (!fin) {
+      const suivi: { depuis: number; fin?: { error?: string; done?: boolean } } = { depuis: t0 };
+      detachees.set(step.name, suivi);
+      void travail.then((f) => (suivi.fin = f));
+      slow.push(step.name);
+      log.warn(`[planificateur] étape « ${step.name} » trop longue : la passe continue sans l'attendre`);
+      continue;
+    }
+    if (fin.error !== undefined) echec(fin.error);
+    else if (fin.done) faite();
     const ms = Date.now() - t0;
     if (ms > 60_000) {
       slow.push(step.name);
@@ -737,7 +791,9 @@ export async function tick(now = new Date()) {
       pausedLogged = true;
       info(`suspendues tant que leur module est masqué : ${paused.join(", ")}`);
     }
-    const r = await runSchedulerSteps(run);
+    const r = await runSchedulerSteps(run, console, {
+      exclusif: (name, travail) => siLibre(`planificateur:${name}`, travail),
+    });
     // Incidents du site (C14-025) : relevés à la fin de chaque passe, étapes en échec comprises.
     await recordIncidents(r.failed, now, undefined, undefined, r.dailyDone).catch((e) =>
       console.error("[planificateur] relevé des incidents", e),

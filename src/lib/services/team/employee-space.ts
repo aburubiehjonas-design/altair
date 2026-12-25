@@ -64,6 +64,7 @@ import {
   describeParts,
   normalizeParts,
   partsOfKind,
+  partsFingerprint,
   partsOfMembership,
   type AccessPart,
 } from "@/lib/team/access-parts";
@@ -1638,6 +1639,7 @@ export async function grantEmployeeAccess(
   dbx: DB = defaultDb,
   access: EmployeeAccessKind | readonly string[] = "staff",
   password?: string | null,
+  shown?: string,
 ): Promise<
   | { token: string; expiresAt: Date; emailed: boolean; reason: null; passwordSet?: false }
   | {
@@ -1691,7 +1693,9 @@ export async function grantEmployeeAccess(
     const [m] = await tx
       .select()
       .from(schema.memberships)
-      .where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)));
+      .where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)))
+      .for("update");
+    assertPartsShown(m, shown);
     // Accès ajoutés (un e-mail d'installation chacun, v0.256) : tous pour un nouveau membre, les nouveaux pour un salarié déjà relié.
     const newParts = !m ? parts : isAccessKind(m.role) ? addedParts(partsOfMembership(m) ?? [], parts) : [];
     // Pas encore membre : compte d'une autre organisation refusé ; compte jamais utilisé repris par cette organisation.
@@ -1908,12 +1912,21 @@ export async function setEmployeePassword(
   });
 }
 
+/** Page restée ouverte : l'enregistrer rendrait un module, ou l'accès entier, qu'un autre responsable vient de retirer. */
+function assertPartsShown(m: Parameters<typeof partsOfMembership>[0] | undefined, shown?: string) {
+  if (shown && shown !== partsFingerprint(m ? partsOfMembership(m) : null))
+    throw new SpaceError(
+      "L'accès de ce salarié vient de changer : rechargez la page avant de l'enregistrer. Rien n'a été modifié.",
+    );
+}
+
 /** Change les modules d'un salarié déjà relié (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), seuls ou cumulés. */
 export async function setEmployeeAccessParts(
   ctx: AccessContext,
   employeeId: string,
   access: EmployeeAccessKind | readonly string[],
   dbx: DB = defaultDb,
+  shown?: string,
 ) {
   assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
@@ -1922,19 +1935,22 @@ export async function setEmployeeAccessParts(
   assertCanGive(ctx, want.permissions);
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
   if (!e.userId) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
-  const [m] = await dbx
-    .select()
-    .from(schema.memberships)
-    .where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, ctx.organizationId)));
-  if (!m) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
-  if (!isAccessKind(m.role))
-    throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
-  // Retirer un accès RH demande aussi d'avoir ces droits.
-  assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
-  const before = partsOfMembership(m) ?? [];
-  if (m.role === want.role && same(m.permissionsAdded, want.added) && same(m.permissionsRemoved, want.removed))
-    return parts;
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
+    // Verrou : la personne devenue responsable au même instant n'est pas ramenée à « Employé » (C07-072).
+    const [m] = await tx
+      .select()
+      .from(schema.memberships)
+      .where(and(eq(schema.memberships.userId, e.userId!), eq(schema.memberships.organizationId, ctx.organizationId)))
+      .for("update");
+    if (!m) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
+    if (!isAccessKind(m.role))
+      throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
+    assertPartsShown(m, shown);
+    // Retirer un accès RH demande aussi d'avoir ces droits.
+    assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
+    const before = partsOfMembership(m) ?? [];
+    if (m.role === want.role && same(m.permissionsAdded, want.added) && same(m.permissionsRemoved, want.removed))
+      return parts;
     await tx
       .update(schema.memberships)
       .set({ role: want.role, permissionsAdded: want.added, permissionsRemoved: want.removed })
@@ -1958,8 +1974,8 @@ export async function setEmployeeAccessParts(
       before: { role: m.role, parts: before },
       after: { role: want.role, parts, added: want.added, removed: want.removed, appMails },
     });
+    return parts;
   });
-  return parts;
 }
 const same = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
@@ -2039,7 +2055,8 @@ export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: strin
     const [m] = await tx
       .select()
       .from(schema.memberships)
-      .where(and(eq(schema.memberships.userId, e.userId!), eq(schema.memberships.organizationId, ctx.organizationId)));
+      .where(and(eq(schema.memberships.userId, e.userId!), eq(schema.memberships.organizationId, ctx.organizationId)))
+      .for("update");
     if (m && !isAccessKind(m.role))
       throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
     if (m && isAccessKind(m.role))
