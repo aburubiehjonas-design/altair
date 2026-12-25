@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({
     throw new Error(`REDIRECT ${to}`);
   },
 }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/app/login/actions", () => ({ logoutAction: async () => undefined }));
 vi.mock("@/components/shell/installed-app-field", () => ({ InstalledAppField: () => null }));
 vi.mock("@/components/pwa/offline-planning", () => ({ ClearOfflineCopy: () => "[copie effacée]" }));
