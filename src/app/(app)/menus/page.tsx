@@ -1,5 +1,4 @@
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -11,10 +10,11 @@ import { FOOD_COST_ALERT_PCT, listRecipes } from "@/lib/services/purchasing/reci
 import { listRecipeCategories, type RecipeCategory } from "@/lib/services/purchasing/recipe-categories";
 import { effectiveRecipeCategory, recipeCategoryIconUrl } from "@/lib/recipes/categories";
 import { Money, formatEUR } from "@/lib/finance";
-import { Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { productImage } from "@/lib/purchasing/product-images";
+import { RecipeCards, RecipeTable, type RecipeGroupView, type RecipeView } from "./recipe-lists";
 import { RecipeSearch } from "./recipe-search";
 import { recipePhotos } from "@/lib/services/marketing/media";
 
@@ -24,6 +24,23 @@ const NONE = "sans";
 
 type Row = Awaited<ReturnType<typeof listRecipes>>[number];
 type Group = { id: string; name: string; icon: string | null; rows: Row[] };
+
+/** Une fiche telle que l'écran l'affiche : tout est mis en forme ici, rien ne se recalcule dans le navigateur. */
+const viewOf = ({ recipe: r, cost, lines, allergens }: Row, photo: string | null): RecipeView => ({
+  id: r.id,
+  name: r.name,
+  photo,
+  fallback: productImage(r.name, null, "food"),
+  missingPrices: cost.missingPrices,
+  cost: cost.costPerPortion ? formatEUR(cost.costPerPortion) : null,
+  price: r.sellingPriceTtc ? formatEUR(Money.of(r.sellingPriceTtc)) : null,
+  foodCost: cost.foodCostPct ? { text: pct(cost.foodCostPct), high: cost.foodCostPct.gte(FOOD_COST_ALERT_PCT) } : null,
+  coefficient: cost.coefficient ? cost.coefficient.toString().replace(".", ",") : null,
+  margin: cost.marginPerPortionHt ? formatEUR(cost.marginPerPortionHt) : null,
+  contains: allergens.contains.map(allergenLabel).join(", "),
+  traces: allergens.traces.map(allergenLabel).join(", "),
+  ingredients: lines.length,
+});
 
 /** Icône d'une catégorie (illustration livrée avec ALTAIR). */
 function CategoryIcon({ icon, className }: { icon: string | null; className?: string }) {
@@ -129,13 +146,12 @@ export default async function MenusPage({
     />
   );
 
-  const groupTitle = (g: Group) => (
-    <h2 className="mb-3 mt-6 flex items-center gap-2.5 text-lg font-bold first:mt-0" data-recipe-group={g.name}>
-      <CategoryIcon icon={g.icon} className="h-7 w-7" />
-      {g.name}
-      <span className="num text-sm font-medium text-muted">{g.rows.length}</span>
-    </h2>
-  );
+  const views: RecipeGroupView[] = shown.map((g) => ({
+    id: g.id,
+    name: g.name,
+    icon: recipeCategoryIconUrl(g.icon),
+    rows: g.rows.map((row) => viewOf(row, photos.get(row.recipe.id) ?? null)),
+  }));
 
   return (
     <>
@@ -198,7 +214,7 @@ export default async function MenusPage({
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">
-              <table className={`${tableClass} ${PHONE_CARDS}`}>
+              <RecipeTable groups={views}>
                 <thead>
                   <tr>
                     <th>Fiche</th>
@@ -210,92 +226,7 @@ export default async function MenusPage({
                     <th>Allergènes</th>
                   </tr>
                 </thead>
-                {shown.map((g) => (
-                  <tbody key={g.id}>
-                    <tr>
-                      <td colSpan={7} className="bg-surface-2/40!">
-                        <span className="flex items-center gap-2 font-semibold">
-                          <CategoryIcon icon={g.icon} className="h-6 w-6" />
-                          {g.name}
-                          <span className="num text-xs font-medium text-muted">{g.rows.length}</span>
-                        </span>
-                      </td>
-                    </tr>
-                    {g.rows.map(({ recipe: r, cost, allergens }) => {
-                      const photo = photos.get(r.id);
-                      return (
-                        <tr key={r.id}>
-                          <td>
-                            <Link
-                              href={`/menus/${r.id}`}
-                              className="flex items-center gap-3 font-medium hover:underline"
-                            >
-                              {photo ? (
-                                <Img
-                                  src={`/media/${photo}`}
-                                  alt=""
-                                  className="h-9 w-9 shrink-0 rounded-lg object-cover"
-                                  loading="lazy"
-                                />
-                              ) : (
-                                <span className="h-9 w-9 shrink-0 rounded-lg bg-surface-2" aria-hidden />
-                              )}
-                              {r.name}
-                            </Link>
-                            {cost.missingPrices > 0 && (
-                              <Badge tone="warning" className="ml-12">
-                                {cost.missingPrices} prix manquant{cost.missingPrices > 1 ? "s" : ""}
-                              </Badge>
-                            )}
-                          </td>
-                          <td data-label="Coût / portion" className="num text-right">
-                            {cost.costPerPortion ? (
-                              formatEUR(cost.costPerPortion)
-                            ) : (
-                              <span
-                                data-manque="Le prix ou l'unité d'un ingrédient manque : ouvrez la fiche pour voir lequel."
-                                className="text-muted"
-                              >
-                                Donnée manquante
-                              </span>
-                            )}
-                          </td>
-                          <td data-label="Prix TTC" className="num text-right">
-                            {r.sellingPriceTtc ? (
-                              formatEUR(Money.of(r.sellingPriceTtc))
-                            ) : (
-                              <span className="text-muted">Non renseigné</span>
-                            )}
-                          </td>
-                          <td data-label="Coût nourriture" className="num text-right">
-                            {cost.foodCostPct ? (
-                              <Badge tone={cost.foodCostPct.gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>
-                                {pct(cost.foodCostPct)}
-                              </Badge>
-                            ) : (
-                              "—"
-                            )}
-                          </td>
-                          <td data-label="Coefficient" className="num text-right">
-                            {cost.coefficient ? cost.coefficient.toString().replace(".", ",") : "—"}
-                          </td>
-                          <td data-label="Marge HT / portion" className="num text-right">
-                            {cost.marginPerPortionHt ? formatEUR(cost.marginPerPortionHt) : "—"}
-                          </td>
-                          <td data-label="Allergènes" className="max-w-56 text-xs text-muted">
-                            {allergens.contains.length ? allergens.contains.map(allergenLabel).join(", ") : "—"}
-                            {allergens.traces.length > 0 && (
-                              <span className="block text-xs text-muted">
-                                traces : {allergens.traces.map(allergenLabel).join(", ")}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                ))}
-              </table>
+              </RecipeTable>
               <MotsDuTableau
                 mots={{
                   "Coût / portion": "Le prix des ingrédients pour une assiette, hors taxes.",
@@ -340,61 +271,7 @@ export default async function MenusPage({
             }
           />
         ) : (
-          shown.map((g) => (
-            <section key={g.id} className="mt-6 first:mt-0">
-              {groupTitle(g)}
-              <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                {g.rows.map(({ recipe: r, cost, lines }) => {
-                  const photo = photos.get(r.id);
-                  const fallback = productImage(r.name, null, "food");
-                  return (
-                    <li key={r.id}>
-                      <Link
-                        href={`/menus/${r.id}`}
-                        className="flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-xs touch-manipulation"
-                        data-recipe-card={r.name}
-                      >
-                        <span className="relative block aspect-square bg-surface-2">
-                          {photo ? (
-                            <Img src={`/media/${photo}`} alt="" className="h-full w-full object-cover" loading="lazy" />
-                          ) : (
-                            <Img
-                              src={fallback}
-                              alt=""
-                              className={
-                                fallback.startsWith("/produits/photo/")
-                                  ? "h-full w-full object-cover"
-                                  : "h-full w-full object-contain p-[22%]"
-                              }
-                              loading="lazy"
-                            />
-                          )}
-                          {cost.missingPrices > 0 && (
-                            <span className="absolute left-3 top-3 rounded-lg bg-warning/15 px-2 py-1 text-xs font-bold text-warning">
-                              {cost.missingPrices} prix manquant{cost.missingPrices > 1 ? "s" : ""}
-                            </span>
-                          )}
-                        </span>
-                        <span className="flex flex-1 flex-col p-4">
-                          <span className="text-lead font-bold leading-snug">{r.name}</span>
-                          <span className="mt-1 text-meta text-muted">
-                            {lines.length} ingrédient{lines.length > 1 ? "s" : ""}
-                          </span>
-                          <span className="mt-auto block border-t border-border pt-3">
-                            <span className="block text-meta text-muted">Coût par portion</span>
-                            <span className="num text-xl font-bold">
-                              {cost.costPerPortion ? formatEUR(cost.costPerPortion) : "Donnée manquante"}
-                            </span>
-                            {cost.costPerPortion && <span className="text-meta text-muted"> HT</span>}
-                          </span>
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))
+          <RecipeCards groups={views} />
         )}
       </div>
     </>

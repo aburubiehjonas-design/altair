@@ -169,3 +169,14 @@
 .ligne-annulee :not(a, button, summary, input, textarea, a *, button *, summary *) {
   color: var(--color-muted);
 }
+/* Appli HACCP, tour 53 : registre imprimé depuis le navigateur. Le tableau débordait et la feuille perdait ses dernières
+   colonnes (« Fait par », annulation) ; il tient maintenant dans la largeur, ses titres reviennent à chaque page. */
+@media print {
+  [data-haccp] :is(.overflow-x-auto, [role="region"]):has(table) { overflow: visible; padding-bottom: 0; }
+  [data-haccp] table { display: table; width: 100%; min-width: 0; max-width: none; font-size: 10px; }
+  [data-haccp] table thead { display: table-header-group; }
+  [data-haccp] table tr { break-inside: avoid; }
+  [data-haccp] :is(th, td) { min-width: 0; padding-inline: 4px; white-space: normal; overflow-wrap: break-word; }
+  [data-haccp] :is(th, td) :not(svg, svg *) { min-width: 0; white-space: normal; }
+  [data-haccp] :is(th, td) details[data-annuler] { display: none; }
+}

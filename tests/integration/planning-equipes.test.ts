@@ -111,6 +111,10 @@ describe("notes du jour", () => {
     await saveDayNote(A.ctx, est, MON, "  Livraison   Metro 9h ");
     expect((await getWeek(A.ctx, est, MON)).notes).toEqual({ [MON]: "Livraison Metro 9h" });
     await saveDayNote(A.ctx, est, MON, "Privatisation le soir");
+    // Note changée par un collègue depuis l'ouverture : prévenue, puis gardée au deuxième envoi (C02-141).
+    await expect(saveDayNote(A.ctx, est, MON, "Fermé", undefined, "Livraison Metro 9h")).rejects.toThrow(
+      /Privatisation le soir/,
+    );
     const [u] = await db
       .select()
       .from(schema.users)

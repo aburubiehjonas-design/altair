@@ -7,7 +7,7 @@
  * - Réponse qui cite une autre note que celle de l'avis (« 3 étoiles » sur un avis 2 ★) : jamais publiée.
  * - Avis 1 à 3 ★ sensible (facturation, hygiène, intoxication, allergie, malaise, blessure, discrimination, gestes déplacés,
  *   menace juridique) : à relire.
- * - Avis 1 ou 2 ★ dont un mot sort des reproches ordinaires (attente, prix, bruit, goût) : à relire (tour 29).
+ * - Avis 1 à 3 ★ dont un mot sort des reproches ordinaires (attente, prix, bruit, goût) : à relire (tours 29 et 31).
  * - Avis écrit dans une autre langue que la réponse : à relire (ou réponse ALTAIR écrite dans la langue de l'avis).
  */
 
@@ -401,8 +401,8 @@ export function checkAutoReply(
   // Un avis en espagnol ou en japonais se comprend par la traduction jointe par Google : elle est contrôlée aussi.
   const topics =
     review.rating <= 3 ? sensitiveTopics(`${review.text ?? ""}\n${review.translation ?? ""}`).map((t) => t.label) : [];
-  // Avis négatif : une liste de sujets graves est toujours incomplète, un seul mot inhabituel suffit à demander une relecture.
-  const unusual = review.rating <= 2 && !topics.length ? unusualWords(review.translation || review.text) : [];
+  // Avis négatif ou mitigé : une liste de sujets graves est toujours incomplète, un seul mot inhabituel suffit à demander une relecture.
+  const unusual = review.rating <= 3 && !topics.length ? unusualWords(review.translation || review.text) : [];
   const language = reviewLanguage(review.text);
   const hold: string[] = [];
   if (markers.length) hold.push(`marqueur non remplacé (${markers.slice(0, 2).join(", ")})`);
@@ -413,7 +413,7 @@ export function checkAutoReply(
   if (topics.length) hold.push(`avis sensible (${topics.join(", ")}) : à relire`);
   if (unusual.length)
     hold.push(
-      `avis négatif avec des mots inhabituels (« ${unusual.slice(0, 3).join(" », « ")} »), une personne doit le lire`,
+      `avis ${review.rating === 3 ? "mitigé" : "négatif"} avec des mots inhabituels (« ${unusual.slice(0, 3).join(" », « ")} »), une personne doit le lire`,
     );
   if (language && language !== replyLanguage)
     hold.push(

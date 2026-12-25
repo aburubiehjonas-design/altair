@@ -96,7 +96,7 @@ const TEXTS: readonly [RegExp, string][] = [
   [/^masse salariale \/ ca ht, aujourd'hui/i, "Sur 100 € vendus, ce que coûte votre équipe actuelle."],
   [
     /^seuil d'alerte masse salariale/i,
-    "La limite que vous avez choisie. ALTAIR vous prévient quand l'équipe coûte plus que cela.",
+    "La limite que vous avez choisie. ALTAIR signale ici les jours où l'équipe coûte plus que cela.",
   ],
   [/^masse salariale \/ ca/i, "Sur 100 € vendus, ce que coûte votre équipe. Plus c'est bas, plus il vous reste."],
   [/^masse salariale brute/i, "Les salaires avant cotisations. Les charges du patron s'ajoutent à ce montant."],

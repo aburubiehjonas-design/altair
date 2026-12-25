@@ -2,6 +2,8 @@ import { pluriel } from "@/lib/format/pluriel";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail";
+import { runPriceRiseNotices } from "@/lib/services/purchasing/price-rise-notices";
+import { runHygieneTrainingReminders } from "@/lib/services/haccp/hygiene-training-reminders";
 import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders";
 import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
@@ -516,6 +518,22 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await runTreasuryReminders(now, { hour: parisHour(now) });
         if (n) info(`alertes de trésorerie : ${n} établissement(s) prévenu(s)`);
+      },
+    },
+    // Hausses de prix payées au-delà du seuil réglé (C16-117) : une notification par semaine au plus.
+    {
+      name: "hausses de prix",
+      run: async () => {
+        const n = await runPriceRiseNotices(now, { hour: parisHour(now) });
+        if (n) info(`hausses de prix : ${n} société(s) prévenue(s)`);
+      },
+    },
+    // Recyclage de la formation hygiène (C16-118) : le jour choisi dans HACCP › Personnel.
+    {
+      name: "formation hygiène à renouveler",
+      run: async () => {
+        const n = await runHygieneTrainingReminders(now, { hour: parisHour(now) });
+        if (n) info(`formation hygiène : ${n} établissement(s) prévenu(s)`);
       },
     },
     // Contenu des documents cherchable (C05-016) : quelques fichiers par passage.

@@ -10,6 +10,7 @@
  */
 import { sansAccent, trouve } from "@/lib/format/sans-accent";
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { lotPattern, normalizeLot } from "@/lib/haccp/lot-number";
 import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -72,8 +73,15 @@ export async function searchLot(
     if (rows.length > max) incomplete = true;
     return rows.slice(0, max);
   };
-  const byLot = (col: typeof RL.lotNumber | typeof TL.lotNumber | typeof L.lotNumber) =>
-    sql`CASE WHEN ${contient(col, like(q))} THEN 0 ELSE 1 END`;
+  // « L-4512 », « Lot 4512 » et « L 4512 » sont le même lot : une ponctuation de trop le rendait introuvable (C01-218).
+  const pattern = lotPattern(q);
+  type LotColumn =
+    typeof RL.lotNumber | typeof TL.lotNumber | typeof L.lotNumber | typeof K.lotNumber | typeof K.supplierLot;
+  const lotIs = (col: LotColumn): SQL =>
+    pattern
+      ? sql`(${contient(col, like(q))} OR regexp_replace(upper(${col}), '[^0-9A-Z]', '', 'g') ~ ${pattern})`
+      : contient(col, like(q));
+  const byLot = (col: LotColumn) => sql`CASE WHEN ${lotIs(col)} THEN 0 ELSE 1 END`;
   const [receptions, labels, lots, direct] = await Promise.all([
     dbx
       .select({
@@ -93,7 +101,7 @@ export async function searchLot(
           eq(RC.organizationId, ctx.organizationId),
           inArray(RC.establishmentId, establishmentIds),
           isNull(RC.cancelledAt),
-          or(contient(RL.lotNumber, like(q)), contient(RL.label, like(q))),
+          or(lotIs(RL.lotNumber), contient(RL.label, like(q))),
         ),
       )
       .orderBy(byLot(RL.lotNumber), desc(RC.receivedAt))
@@ -120,7 +128,7 @@ export async function searchLot(
           eq(TL.organizationId, ctx.organizationId),
           inArray(TL.establishmentId, establishmentIds),
           isNull(TL.cancelledAt),
-          or(contient(TL.lotNumber, like(q)), contient(TL.productLabel, like(q))),
+          or(lotIs(TL.lotNumber), contient(TL.productLabel, like(q))),
         ),
       )
       .orderBy(byLot(TL.lotNumber), desc(TL.takenAt))
@@ -144,7 +152,7 @@ export async function searchLot(
         and(
           eq(L.organizationId, ctx.organizationId),
           inArray(L.establishmentId, establishmentIds),
-          or(contient(L.lotNumber, like(q)), contient(schema.purchaseItems.name, like(q))),
+          or(lotIs(L.lotNumber), contient(schema.purchaseItems.name, like(q))),
         ),
       )
       .orderBy(byLot(L.lotNumber), desc(L.receivedOn))
@@ -158,7 +166,7 @@ export async function searchLot(
           eq(K.organizationId, ctx.organizationId),
           inArray(K.establishmentId, establishmentIds),
           isNull(K.cancelledAt),
-          or(contient(K.lotNumber, like(q)), contient(K.supplierLot, like(q))),
+          or(lotIs(K.lotNumber), lotIs(K.supplierLot)),
         ),
       )
       .orderBy(desc(K.producedAt))
@@ -166,7 +174,8 @@ export async function searchLot(
   ]).then(([a, b, c, d]) => [cut(a), cut(b), cut(c), cut(d)] as const);
 
   // Lots trouvés par leur n° (pas par le nom) : chacun donne un produit, un site et une fenêtre de fabrication.
-  const hit = (v: string | null) => !!v && trouve(v, q);
+  const lotRe = pattern ? new RegExp(pattern) : null;
+  const hit = (v: string | null) => !!v && (trouve(v, q) || !!lotRe?.test(normalizeLot(v) ?? ""));
   type Source = { establishmentId: string; product: string; production: string | null; at: Date; dlc: string | null };
   const found: Source[] = [
     ...receptions

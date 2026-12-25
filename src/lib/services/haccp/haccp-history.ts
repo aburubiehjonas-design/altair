@@ -298,9 +298,20 @@ async function ownHistory(
           establishmentName,
           item: r.templateName,
           detail: `${r.yesCount} oui · ${r.noCount} non · ${r.naCount} sans objet`,
-          value: r.noCount ? `${r.noCount} « Non »` : "Tout « Oui »",
+          // C01-213 : « Tout Oui » seulement si c'est vrai, et ce qui a été fait pour chaque « Non » est dans l'export.
+          value: r.noCount
+            ? `${r.noCount} « Non »`
+            : r.yesCount === 0
+              ? "Sans objet"
+              : r.naCount
+                ? "Aucun « Non »"
+                : "Tout « Oui »",
           conform: r.noCount === 0,
-          action: null,
+          action:
+            r.answers
+              .filter((a) => a.answer === "non")
+              .map((a) => (a.comment ? `${a.label} : ${a.comment}` : a.label))
+              .join(" ; ") || null,
           comment: r.comment,
           by,
           cancelledAt: r.cancelledAt,

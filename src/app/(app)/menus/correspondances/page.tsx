@@ -22,6 +22,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { deleteMappingAction, ignoreProductAction, linkByNameAction, setMappingAction } from "./actions";
+import { RecipeChoice } from "./recipe-choice";
 import { matchSoldProductsByName } from "@/lib/finance/sales-name-match";
 import { pluriel } from "@/lib/format/pluriel";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
@@ -68,12 +69,10 @@ export default async function MappingsPage({
   const recipeOptions = recipes
     .filter((r) => r.recipe.course !== "preparation")
     .concat(recipes.filter((r) => r.recipe.course === "preparation"))
-    .map((r) => (
-      <option key={r.recipe.id} value={r.recipe.id}>
-        {r.recipe.name}
-        {r.recipe.course === "preparation" ? " (préparation)" : ""}
-      </option>
-    ));
+    .map((r) => ({
+      id: r.recipe.id,
+      name: r.recipe.course === "preparation" ? `${r.recipe.name} (préparation)` : r.recipe.name,
+    }));
   const mappingForm = (
     label: string,
     uid: string,
@@ -96,19 +95,13 @@ export default async function MappingsPage({
         <label className="sr-only" htmlFor={`r-${uid}`}>
           Fiche pour {label}
         </label>
-        <KeptSelect
+        <RecipeChoice
           id={`r-${uid}`}
-          name="recipeId"
-          defaultValue={current?.recipeId ?? ""}
-          required
-          aria-label={`Fiche pour ${label}`}
+          label={label}
+          current={current?.recipeId ?? null}
+          recipes={recipeOptions}
           className={input + " max-w-56"}
-        >
-          <option value="" disabled>
-            Choisir une fiche…
-          </option>
-          {recipeOptions}
-        </KeptSelect>
+        />
         <label className="sr-only" htmlFor={`p-${uid}`}>
           Portions par vente pour {label}
         </label>

@@ -1,5 +1,6 @@
 "use client";
 import { useActionState } from "react";
+import { OpenedSince } from "@/components/ui/opened-since";
 import {
   addContractAction,
   correctContractAction,
@@ -35,6 +36,7 @@ export function AddContractForm({
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="employeeId" value={employeeId} />
       {amends && <input type="hidden" name="amendsId" value={amends.id} />}
+      {amends && <OpenedSince />}
       {amends && (
         <p className="text-xs text-muted">
           L&apos;avenant reprend le contrat en cours : modifiez ce qui change et indiquez sa date d&apos;effet. La
@@ -86,6 +88,7 @@ export function CorrectContractForm({
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-correct-contract>
       <input type="hidden" name="employeeId" value={employeeId} />
       <input type="hidden" name="correctId" value={contract.id} />
+      <OpenedSince />
       <p className="text-xs text-muted">
         Corrige une erreur de saisie ({isAmendment ? "cet avenant" : "ce contrat"} est remplacé, sans avenant).
         Seulement tant qu&apos;il n&apos;est pas signé par le salarié ; une demande de signature en attente est annulée.

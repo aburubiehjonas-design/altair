@@ -10,6 +10,7 @@
  * contrôles réussis ÷ points de tous ses contrôles.
  */
 import { DAYS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
+import { formatPhone, normalizePhoneLikeDb } from "@/lib/contact";
 import { compareNap, type FieldCompare, type NapRecord } from "./consistency";
 import { DESCRIPTION_MIN } from "./rules";
 
@@ -108,7 +109,13 @@ export interface PresenceInput {
       hours: Record<string, string>;
     } | null;
   };
-  sites: readonly { code: string; label: string; check: "ok" | "a_corriger" | "a_verifier"; url: string }[];
+  sites: readonly {
+    code: string;
+    label: string;
+    check: "ok" | "a_corriger" | "a_verifier";
+    url: string;
+    checked?: boolean;
+  }[];
 }
 
 /** Horaires : seulement les jours qui diffèrent (la ligne complète a un segment par jour, du lundi au dimanche). */
@@ -121,6 +128,8 @@ function onlyDays(line: string | null, days?: readonly Day[]): string {
 
 function napIssues(platform: PresencePlatform, fields: FieldCompare[], href: string): PresenceIssue[] {
   const name = PLATFORM_LABELS[platform];
+  const show = (f: FieldCompare, v: string | null) =>
+    f.field === "phone" ? formatPhone(normalizePhoneLikeDb(v)) || (v ?? "") : onlyDays(v, f.days);
   return fields
     .filter((f) => f.state === "different" || f.state === "absent_site")
     .map((f) => ({
@@ -133,8 +142,8 @@ function napIssues(platform: PresencePlatform, fields: FieldCompare[], href: str
           : `${FIELD_LABELS[f.field]} absent${ACCORD[f.field][0]} de ${name}`,
       advice:
         f.state === "different"
-          ? `${name} affiche « ${onlyDays(f.site, f.days)} » au lieu de « ${onlyDays(f.reference, f.days)} ».`
-          : `Ajoutez-${ACCORD[f.field][1]} : « ${f.reference ?? ""} ».`,
+          ? `${name} affiche « ${show(f, f.site)} » au lieu de « ${show(f, f.reference)} ».`
+          : `Ajoutez-${ACCORD[f.field][1]} : « ${show(f, f.reference)} ».`,
       weight: FIELD_WEIGHT[f.field],
       href,
     }));
@@ -263,11 +272,14 @@ export function presenceReport(i: PresenceInput): { platforms: PlatformReport[];
         code: `site.${s.code}`,
         platform: "sites" as const,
         kind: s.check === "a_corriger" ? ("different" as const) : ("a_verifier" as const),
-        label: s.check === "a_corriger" ? `Infos à corriger sur ${s.label}` : `${s.label} à revérifier`,
+        label:
+          s.check === "a_corriger"
+            ? `Infos à corriger sur ${s.label}`
+            : `${s.label} à ${s.checked === false ? "vérifier" : "revérifier"}`,
         advice:
           s.check === "a_corriger"
-            ? "Une information y est différente : corrigez-la sur le site, puis cochez « Corrigé » dans Référencement."
-            : "Vos infos ont changé depuis la dernière vérification : ouvrez le site et vérifiez.",
+            ? "Une information y est différente : corrigez-la sur le site, puis touchez « Corrigé » dans Référencement."
+            : `${s.checked === false ? "Vous y êtes, mais vos infos n'y ont jamais été vérifiées" : "Vos infos ou vos horaires ont changé depuis la dernière vérification"} : ouvrez le site, puis touchez « Inscrit et à jour » (ou « Corrigé ») dans Référencement.`,
         weight: s.check === "a_corriger" ? (2 as const) : (1 as const),
         href: s.url,
         external: true,

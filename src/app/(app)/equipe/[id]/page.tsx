@@ -10,7 +10,7 @@ import { ContratsTab } from "./tab-contrats";
 import { TempsTab } from "./tab-temps";
 import { CongesTab } from "./tab-conges";
 import { DocumentsTab } from "./tab-documents";
-import { SMIC_REFERENCE } from "@/lib/team/minimum-wage";
+import { SMIC_REFERENCE, hcrReferenceOn } from "@/lib/team/minimum-wage";
 import { legalRatesCheck } from "@/lib/services/steering/public-data";
 import { loadEmployeeView } from "./view-data";
 import { FicheHeader } from "./fiche-header";
@@ -116,14 +116,14 @@ export default async function EmployeePage({
         <div className="mb-4" data-smic-warning>
           <Alert
             tone="warning"
-            title={`Taux horaire brut du contrat en cours : ${smic.rate.replace(".", ",")} €, sous le SMIC horaire brut (${smic.smic.replace(".", ",")} €).`}
+            title={`Taux horaire brut du contrat en cours : ${smic.rate.replace(".", ",")} €, sous le ${smic.source === "hcr" ? `minimum HCR du niveau ${smic.level}` : "SMIC horaire brut"} (${smic.minimum.replace(".", ",")} €).`}
           >
             Vérifiez la rémunération avec votre expert-comptable. Montant du SMIC vérifié le{" "}
             {SMIC_REFERENCE.verifiedOn.split("-").reverse().join("/")} sur {SMIC_REFERENCE.source}
             {smicCheck?.smic.ok && smicCheck.checkedAt
               ? `, recoupé automatiquement avec l'INSEE le ${smicCheck.checkedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`
-              : ""}{" "}
-            ; les minima de la grille HCR ne sont pas contrôlés.
+              : ""}
+            {smic.source === "hcr" ? `. Minimum HCR : ${hcrReferenceOn(today)}, en vigueur à ce jour` : ""}.
           </Alert>
         </div>
       )}
