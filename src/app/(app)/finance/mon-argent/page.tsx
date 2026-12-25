@@ -1,3 +1,4 @@
+import { FirstFigures } from "@/components/finance/first-figures";
 import { LateSalesAlert } from "@/components/finance/late-sales";
 import { UninvoicedAlert } from "@/components/finance/uninvoiced-alert";
 import { salesArrivals } from "@/lib/services/finance/forecast";
@@ -18,6 +19,7 @@ import {
   profitDelta,
   type Figure,
   type ProfitLine,
+  allMissing,
 } from "@/lib/finance";
 import { moneyLinks, myMoney, type MoneyLinks, type MyMoney } from "@/lib/services/team/my-money";
 import { todayParis } from "@/lib/web/scope";
@@ -288,6 +290,15 @@ export default async function MyMoneyPage({
           { purchasesHt: amt(y1, "purchases"), revenueHt: amt(y1, "revenue") },
         )
       : null;
+  const empty =
+    !!data &&
+    !!b &&
+    !b.hourly &&
+    allMissing([
+      ...data.years.flatMap((y) => y.cards.map((c) => c.amount)),
+      ...Object.values(b.total.line),
+      ...Object.values(b.total.compare?.line ?? {}),
+    ]);
   const unit =
     granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : granularity === "month" ? "Mois" : "Heure";
 
@@ -361,7 +372,7 @@ export default async function MyMoneyPage({
               </Alert>
             </div>
           )}
-          {brief.length > 0 && (
+          {!empty && brief.length > 0 && (
             <div
               className="mb-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 text-sm leading-relaxed"
               data-section="money-brief"
@@ -373,59 +384,64 @@ export default async function MyMoneyPage({
             </div>
           )}
           {/* UX-30 (lot 4) : bénéfice et chiffre d'affaires en grand, les autres chiffres en cartes compactes dessous. Calculs inchangés. */}
-          <div data-section="money-cards">
-            {(
-              [
-                ["main", cur.cards.filter((c) => c.key === "profit" || c.key === "revenue")],
-                ["rest", cur.cards.filter((c) => c.key !== "profit" && c.key !== "revenue")],
-              ] as const
-            ).map(([part, cards]) => (
-              <div
-                key={part}
-                className={
-                  part === "main"
-                    ? `mb-3 grid items-start gap-3 sm:mb-4 sm:gap-4 ${afterTax ? "sm:grid-cols-3" : "sm:grid-cols-2"}`
-                    : "grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4"
-                }
-                data-money-part={part}
-              >
-                {cards.map((c) => {
-                  const p1 = y1?.cards.find((x) => x.key === c.key),
-                    p2 = y2?.cards.find((x) => x.key === c.key);
-                  return (
-                    <Fragment key={c.key}>
-                      <FigureCard
-                        figure={c.amount}
-                        share={c.share}
-                        shareBase={c.shareBase}
-                        emphasis={part === "main"}
-                        lowerIsBetter={c.lowerIsBetter}
-                        compact={part !== "main"}
-                        previous={p1?.amount}
-                        previousLabel={y1?.label}
-                        previous2={p2?.amount}
-                        previous2Label={y2?.label}
-                      />
-                      {c.key === "profit" && afterTax && (
+          {empty && <FirstFigures />}
+          {!empty && (
+            <div data-section="money-cards">
+              {(
+                [
+                  ["main", cur.cards.filter((c) => c.key === "profit" || c.key === "revenue")],
+                  ["rest", cur.cards.filter((c) => c.key !== "profit" && c.key !== "revenue")],
+                ] as const
+              ).map(([part, cards]) => (
+                <div
+                  key={part}
+                  className={
+                    part === "main"
+                      ? `mb-3 grid items-start gap-3 sm:mb-4 sm:gap-4 ${afterTax ? "sm:grid-cols-3" : "sm:grid-cols-2"}`
+                      : "grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4"
+                  }
+                  data-money-part={part}
+                >
+                  {part === "main" && <h2 className="sr-only">Chiffres clés</h2>}
+
+                  {cards.map((c) => {
+                    const p1 = y1?.cards.find((x) => x.key === c.key),
+                      p2 = y2?.cards.find((x) => x.key === c.key);
+                    return (
+                      <Fragment key={c.key}>
                         <FigureCard
-                          figure={afterTax.cur}
-                          share={afterTax.share}
-                          emphasis
-                          compact
-                          previous={afterTax.prev ?? undefined}
+                          figure={c.amount}
+                          share={c.share}
+                          shareBase={c.shareBase}
+                          emphasis={part === "main"}
+                          lowerIsBetter={c.lowerIsBetter}
+                          compact={part !== "main"}
+                          previous={p1?.amount}
                           previousLabel={y1?.label}
+                          previous2={p2?.amount}
+                          previous2Label={y2?.label}
                         />
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+                        {c.key === "profit" && afterTax && (
+                          <FigureCard
+                            figure={afterTax.cur}
+                            share={afterTax.share}
+                            emphasis
+                            compact
+                            previous={afterTax.prev ?? undefined}
+                            previousLabel={y1?.label}
+                          />
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
         </>
       )}
 
-      {data && scope.establishmentIds.length > 1 && (
+      {data && !empty && scope.establishmentIds.length > 1 && (
         <Suspense
           fallback={
             <Card className="mt-6">
@@ -443,7 +459,7 @@ export default async function MyMoneyPage({
         </Suspense>
       )}
 
-      {data && (
+      {data && !empty && (
         <Card className="mt-6" data-section="money-table">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1" role="tablist" aria-label="Maille">
@@ -709,7 +725,7 @@ export default async function MyMoneyPage({
         </Card>
       )}
 
-      {links && (
+      {links && (!empty || !!links.losses?.length || !!links.dishes?.length) && (
         <div className="mt-6 grid items-start gap-6 xl:grid-cols-3" data-section="money-links">
           {links.losses && (
             <Card data-section="money-losses">
@@ -750,7 +766,9 @@ export default async function MyMoneyPage({
             <PhoneTable className={tableClass}>
               <thead>
                 <tr>
-                  <th />
+                  <th>
+                    <span className="sr-only">Poste</span>
+                  </th>
                   <th className="text-right">Dépensé</th>
                   <th className="text-right">CA HT</th>
                   <th className="text-right">Tickets</th>
