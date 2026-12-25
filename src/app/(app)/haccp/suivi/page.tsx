@@ -106,7 +106,7 @@ export default async function HaccpDailyPage({
             )}
           </div>
           <div className="overflow-x-auto [direction:rtl]">
-            <table className="w-full min-w-[500px] border-separate sm:min-w-[640px] border-spacing-1 text-sm [direction:ltr]">
+            <table className="w-full min-w-[500px] border-separate border-spacing-1 text-sm [direction:ltr]">
               <thead>
                 <tr>
                   <th className="sticky left-0 z-[1] bg-surface text-left text-xs font-semibold text-muted">Module</th>

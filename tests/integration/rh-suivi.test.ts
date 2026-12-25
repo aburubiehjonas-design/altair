@@ -19,6 +19,7 @@ import {
   createDeduction,
   decideAdvance,
   listAdvances,
+  listDeductions,
   markAdvancePaid,
   pendingAdvanceCount,
 } from "@/lib/services/team/payroll-deductions";
@@ -216,6 +217,29 @@ describe("acomptes : traiter et suivre jusqu'au versement (v0.295)", () => {
       .where(eq(schema.payrollDeductions.id, b.id));
     expect(await pendingAdvanceCount(A.ctx, est)).toBe(2);
     expect((await listAdvances(A.ctx, est, { filter: "a_traiter" })).rows).toHaveLength(2);
+    // Un acompte déjà accordé sur le mois se voit avant de répondre, sur les deux écrans (C02-184) ; un autre mois ne compte pas.
+    for (const [monthFrom, amount] of [
+      ["2026-12", "150.50"],
+      ["2026-11", "80"],
+    ] as const)
+      await createDeduction(A.ctx, {
+        establishmentId: est,
+        employeeId: tom,
+        kind: "acompte",
+        monthFrom,
+        amount,
+        creditor: null,
+        note: null,
+      });
+    const waiting = (await listAdvances(A.ctx, est, { filter: "a_traiter" })).rows;
+    expect(waiting.map((r) => [r.d.employeeId, r.granted]).sort()).toEqual(
+      [
+        [tom, "150.50"],
+        [lea, null],
+      ].sort(),
+    );
+    const card = (await listDeductions(A.ctx, est, "2026-12")).pending.find((r) => r.d.employeeId === tom);
+    expect(card?.granted).toBe("150.50");
     await decideAdvance(A.ctx, b.id, false, undefined, "plafond");
     await decideAdvance(A.ctx, a.id, true);
     await expect(advanceAttestationPdf(A.ctx, a.id)).rejects.toThrow(PayrollDeductionError);

@@ -6,7 +6,7 @@
 import { seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
 import { and, desc, eq, gte, inArray, isNotNull, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { getWeek } from "@/lib/services/team/planning-semaine";
 import { monthAlreadySent } from "@/lib/services/finance/month-close";
@@ -69,8 +69,12 @@ function rootOf(own: Contract[], c: Contract) {
   return cur;
 }
 
-async function baseData(ctx: AccessContext, establishmentId: string, dbx: DB) {
-  const emps = (
+/**
+ * Équipe de l'établissement. `during` : ajoute les salariés partis depuis, s'ils étaient sous contrat pendant cette période :
+ * leurs absences et leurs congés d'un mois passé disparaissaient de RH alors que la paie du mois les garde (C02-188).
+ */
+async function baseData(ctx: AccessContext, establishmentId: string, dbx: DB, during?: { from: string; to: string }) {
+  const all = (
     await dbx
       .select()
       .from(schema.employees)
@@ -80,20 +84,29 @@ async function baseData(ctx: AccessContext, establishmentId: string, dbx: DB) {
           eq(schema.employees.establishmentId, establishmentId),
         ),
       )
-  ).filter((e) => !e.archivedAt);
-  const ids = emps.map((e) => e.id);
-  const contracts = ids.length
+  ).filter((e) => during || !e.archivedAt);
+  const allIds = all.map((e) => e.id);
+  const allContracts = allIds.length
     ? await dbx
         .select()
         .from(schema.employeeContracts)
         .where(
           and(
             eq(schema.employeeContracts.organizationId, ctx.organizationId),
-            inArray(schema.employeeContracts.employeeId, ids),
+            inArray(schema.employeeContracts.employeeId, allIds),
           ),
         )
     : [];
-  return { emps, ids, contracts };
+  const there = new Set(
+    during &&
+      allContracts
+        .filter((c) => c.startDate <= during.to && (!c.endDate || c.endDate >= during.from))
+        .map((c) => c.employeeId),
+  );
+  const emps = all.filter((e) => !e.archivedAt || there.has(e.id));
+  const ids = emps.map((e) => e.id);
+  const kept = new Set(ids);
+  return { emps, ids, contracts: allContracts.filter((c) => kept.has(c.employeeId)) };
 }
 
 /** Contrats des salariés archivés qui commencent ou finissent dans la période : une sortie se compte même fiche rangée. */
@@ -513,7 +526,9 @@ export async function cpMonthly(
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) month = today.slice(0, 7);
-  const { emps, ids, contracts } = await baseData(ctx, establishmentId, dbx);
+  const last = monthEndOf(month),
+    first = `${month}-01`;
+  const { emps, ids, contracts } = await baseData(ctx, establishmentId, dbx, { from: first, to: last });
   const unit = await leaveUnit(ctx, establishmentId, dbx);
   if (!ids.length) return { unit, lines: [] };
   const [absences, adjustments] = await allFor(dbx, [
@@ -525,6 +540,7 @@ export async function cpMonthly(
           and(
             eq(schema.planningAbsences.organizationId, ctx.organizationId),
             inArray(schema.planningAbsences.employeeId, ids),
+            absenceWhileEmployed(),
           ),
         ),
     () =>
@@ -538,8 +554,6 @@ export async function cpMonthly(
           ),
         ),
   ] as const);
-  const last = monthEndOf(month),
-    first = `${month}-01`;
   const lines: CpMonthLine[] = [];
   for (const e of emps) {
     const own = contracts.filter((c) => c.employeeId === e.id);
@@ -566,7 +580,8 @@ export async function cpMonthly(
       month,
     });
     const h = ref.weeklyHours ? `${String(Number(ref.weeklyHours)).replace(".", ",")} h` : "";
-    lines.push({ id: e.id, name: fullName(e), subtitle: [ref.position, h].filter(Boolean).join(" · "), row });
+    const gone = e.archivedAt && ref.endDate ? `parti le ${ref.endDate.slice(8)}/${ref.endDate.slice(5, 7)}` : "";
+    lines.push({ id: e.id, name: fullName(e), subtitle: [ref.position, h, gone].filter(Boolean).join(" · "), row });
   }
   return { unit, lines: lines.sort((a, b) => a.name.localeCompare(b.name, "fr")) };
 }
@@ -591,7 +606,7 @@ export async function absencesOfPeriod(
 ) {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const { emps, ids } = await baseData(ctx, establishmentId, dbx);
+  const { emps, ids } = await baseData(ctx, establishmentId, dbx, { from: first, to: last });
   if (!ids.length)
     return {
       lines: [] as AbsenceMonthLine[],
@@ -615,6 +630,7 @@ export async function absencesOfPeriod(
           and(
             eq(schema.planningAbsences.organizationId, ctx.organizationId),
             inArray(schema.planningAbsences.employeeId, ids),
+            absenceWhileEmployed(),
             gte(schema.planningAbsences.date, first),
             lte(schema.planningAbsences.date, last),
           ),
@@ -647,17 +663,21 @@ export async function absencesOfPeriod(
     lines.push({ id: e.id, name: fullName(e), byKind, total: Object.values(byKind).reduce((n, v) => n + v, 0) });
   }
   const byId = new Map(emps.map((e) => [e.id, fullName(e)]));
+  const here = new Set(emps.filter((e) => !e.archivedAt).map((e) => e.id));
   return {
     lines: lines.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "fr")),
     kinds: [...kinds].sort(),
-    pending: requests.map((r) => ({
-      id: r.id,
-      employeeId: r.employeeId,
-      name: byId.get(r.employeeId) ?? "",
-      kind: r.kind,
-      startDate: r.startDate,
-      endDate: r.endDate,
-      createdAt: r.createdAt,
-    })),
+    // Une demande restée sans réponse d'une personne partie n'attend plus rien.
+    pending: requests
+      .filter((r) => here.has(r.employeeId))
+      .map((r) => ({
+        id: r.id,
+        employeeId: r.employeeId,
+        name: byId.get(r.employeeId) ?? "",
+        kind: r.kind,
+        startDate: r.startDate,
+        endDate: r.endDate,
+        createdAt: r.createdAt,
+      })),
   };
 }

@@ -1,3 +1,4 @@
+import { HintedTextarea } from "@/components/marketing/hinted-textarea";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -60,7 +61,8 @@ export default async function GroupCampaignsPage({
               {google && (
                 <div>
                   <Label htmlFor="c-google">Actualité Google (facultatif)</Label>
-                  <textarea
+                  <HintedTextarea
+                    google
                     id="c-google"
                     name="googleText"
                     maxLength={1500}
@@ -71,7 +73,7 @@ export default async function GroupCampaignsPage({
               )}
               <div>
                 <Label htmlFor="c-social">Instagram / Facebook (facultatif)</Label>
-                <textarea id="c-social" name="socialCaption" maxLength={2200} className={area} />
+                <HintedTextarea id="c-social" name="socialCaption" maxLength={2200} className={area} />
                 <fieldset className="mt-2 flex flex-wrap gap-4 text-sm">
                   <legend className="sr-only">Réseaux</legend>
                   {SOCIAL_NETWORKS.map((n) => (

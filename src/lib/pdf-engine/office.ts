@@ -674,6 +674,11 @@ export async function pdfVersOffice(
           ...(word.left
             ? [`${pluriel(word.left, "image non reprise", "images non reprises")} : le document en contient trop.`]
             : []),
+          ...(word.vast
+            ? [
+                `${pluriel(word.vast, "page trop grande", "pages trop grandes")} : texte repris, sans les dessins ni les traits des tableaux.`,
+              ]
+            : []),
         ],
         engines: ["Poppler", "LibreOffice", "qpdf"],
       };
