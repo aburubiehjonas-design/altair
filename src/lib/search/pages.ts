@@ -8,7 +8,7 @@ import type { SearchGroup } from "@/lib/services/core/search";
 import { withoutPeriod } from "@/lib/search/phrase";
 import { subPagesOf } from "@/lib/search/sub-pages";
 
-/** Accents, casse et pluriel simple ignorés. */
+/** Accents, casse et pluriel simple ignorés (« journaux » : un x après « u ». « Alex » perdait le sien et ouvrait « Alerte sanitaire »). */
 export const searchKey = (v: string) =>
   v
     .normalize("NFD")
@@ -17,7 +17,7 @@ export const searchKey = (v: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
     .split(" ")
-    .map((w) => (w.length > 3 ? w.replace(/(s|x)$/, "") : w))
+    .map((w) => (w.length > 3 ? w.replace(/(s|(?<=u)x)$/, "") : w))
     .join(" ");
 
 /** Mots courants qui ne sont pas dans le titre de la page (chemin de la page → mots). */

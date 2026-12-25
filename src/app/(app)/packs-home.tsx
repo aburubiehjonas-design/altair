@@ -192,7 +192,7 @@ export function PacksHome({
             {todo.tasks.length > 1 && (
               <nav
                 aria-label="Temps dont je dispose"
-                className="flex flex-wrap items-center gap-1.5 text-meta text-muted"
+                className="flex flex-wrap items-center gap-1.5 text-meta text-muted lg:shrink-0 lg:flex-nowrap"
                 data-home-time
               >
                 <span className="mr-0.5 hidden sm:inline">J&apos;ai</span>

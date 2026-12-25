@@ -23,6 +23,16 @@ export default async function parcours({ step, shot, loginAs, owner }) {
       .locator('[data-packs-home] a[data-pack="administratif"] span.line-clamp-2')
       .evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
     assert.equal(lines, 1, "« Administratif » sur une seule ligne");
+    // Tour 34 : « 15 min, 30 min, 1 h, Tout » sur une ligne à toutes les largeurs d'ordinateur.
+    const size = owner.page.viewportSize();
+    for (const width of [1024, 1280]) {
+      await owner.page.setViewportSize({ width, height: 800 });
+      const tops = await owner.page
+        .locator("[data-home-time] a")
+        .evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
+      assert.ok(tops <= 1, `choix du temps sur ${tops} lignes à ${width} px`);
+    }
+    if (size) await owner.page.setViewportSize(size);
     await shot(owner.page, "02-dashboard");
   });
 
