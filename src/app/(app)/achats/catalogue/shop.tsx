@@ -220,6 +220,8 @@ export function CatalogShop({
     timer: 0 as unknown as ReturnType<typeof setTimeout>,
     /** Produits du dernier panier connu du serveur (audit ChatGPT OPS-09) : sert à reconnaître un retrait local. */
     base: new Set<string>(),
+    /** Dernier panier commun avec le serveur : une ligne restée telle quelle suit ce que l'autre appareil en a fait. */
+    seen: [] as CartLine[],
   });
   // Gestes faits avant la fin du chargement du panier partagé : rejoués sur le panier reçu (sinon le premier ajout se perdait).
   const early = useRef<{ done: boolean; gestures: EarlyGestures }>({ done: false, gestures: new Map() });
@@ -278,7 +280,8 @@ export function CatalogShop({
       sync.current.dirty = false;
       sync.current.fromServer = true;
       sync.current.base = new Set(c.lines.map((l) => l.itemId));
-      setCart(valid(c.lines));
+      sync.current.seen = valid(c.lines);
+      setCart(sync.current.seen);
       noteLost(c.lines);
       setSharedBy(c.updatedBy);
     },
@@ -294,6 +297,7 @@ export function CatalogShop({
           version: sync.current.version,
           dirty: sync.current.dirty,
           base: [...sync.current.base],
+          seen: sync.current.seen,
         }),
       );
     } catch {
@@ -313,6 +317,7 @@ export function CatalogShop({
       // Un geste fait pendant l'envoi reste à envoyer.
       sync.current.dirty = !sameCart(cartRef.current, sent);
       sync.current.base = new Set([...sent, ...cartRef.current].map((l) => l.itemId));
+      sync.current.seen = sent;
       keepLocal();
     };
     const sent = cartRef.current;
@@ -321,7 +326,7 @@ export function CatalogShop({
     if (!r) return;
     if (r.saved) return accepted(sent, r.cart.version);
     // Un autre appareil a changé le panier : ses lignes et les nôtres (celles de l'écran, gestes récents compris).
-    const merged = valid(mergeCarts(r.cart.lines, cartRef.current, sync.current.base));
+    const merged = valid(mergeCarts(r.cart.lines, cartRef.current, sync.current.base, sync.current.seen));
     sync.current.version = r.cart.version;
     sync.current.fromServer = true;
     cartRef.current = merged;
@@ -336,7 +341,7 @@ export function CatalogShop({
     if (!canManage) return;
     let alive = true;
     early.current = { done: false, gestures: new Map() };
-    let local: { lines: CartLine[]; version: number; dirty: boolean; base?: string[] } = {
+    let local: { lines: CartLine[]; version: number; dirty: boolean; base?: string[]; seen?: CartLine[] } = {
       lines: [],
       version: 0,
       dirty: false,
@@ -350,6 +355,7 @@ export function CatalogShop({
     sync.current.version = local.version;
     sync.current.dirty = local.dirty;
     sync.current.base = new Set(local.base ?? []);
+    sync.current.seen = local.seen ?? [];
     sync.current.fromServer = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- panier relu depuis l'appareil puis fusionné avec le serveur (synchronisation hors ligne)
     setCart(valid(local.lines));
