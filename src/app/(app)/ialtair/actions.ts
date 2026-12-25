@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
+import { guidesOf } from "@/lib/help/access";
 import { viewOf } from "@/lib/modules/packs";
 import { searchPages } from "@/lib/search/pages";
 import { demander, supprimerConversation, type Vue } from "@/lib/services/steering/ialtair";
@@ -32,6 +33,7 @@ export async function demanderAction(_p: FormState, f: FormData): Promise<FormSt
         searchPages(menuCategories(s), q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]))
           ?.items ?? []
       ).map((i) => ({ href: i.href, label: i.title })),
+    guides: () => guidesOf(s),
   };
   let id: string;
   try {

@@ -199,7 +199,7 @@ const SUITES: readonly Suite[] = [
       "(?:a |pour |de |d |celui de |celle de )?(?!(?:jan|fev|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec|lun|mar(?:di)|mer(?:credi)|jeu|ven|sam(?:edi)|dim|noel|demain|hier|midi|soir|toute|tous|chacun|equipe|cette|combien|quand|pourquoi|comment))([a-z]{3,}(?: [a-z]{2,})?)",
     ),
     apres: ["absences"],
-    dite: /(?<= |^)conges?(?= |$).*(?<= )(?:reste|restent|restants?)(?= |$)|(?<= |^)(?:reste|restent|solde|compteurs?)(?= |$).*(?<= )conges?(?= |$)/,
+    dite: /(?<= |^)(?:conges?|vacances)(?= |$).*(?<= )(?:reste|restent|restants?)(?= |$)|(?<= |^)(?:reste|restent|solde|compteurs?)(?= |$).*(?<= )conges?(?= |$)/,
     question: (_, m) => `combien de conges il reste a ${m[1]}`,
   },
   // « Les ventes à emporter ? », puis « et en livraison ? » : le même tableau de ventes, et non les fournisseurs (CA15-48).
@@ -587,6 +587,20 @@ const SUITES: readonly Suite[] = [
     apres: ["a_payer", "achats"],
     dite: /(?<= |^)factures?(?= |$)/,
     question: pareil,
+  },
+  // « Combien je dois à mes fournisseurs ? », puis « dont en retard ? ».
+  {
+    mots: seule(
+      "(?:dont |et )*(?:combien |lesquel(?:le)?s |quelles |laquelle )?(?:(?:sont|est|de|d) )?(?:factures? )?(?:en retard|en retards|echues?|depassees?)",
+    ),
+    apres: ["a_payer"],
+    question: avec("factures en retard"),
+  },
+  // « Mes plus grosses dépenses », « et le mois d'avant ? », puis « qu'est-ce qui a changé ? ».
+  {
+    mots: seule("(?:qu est ce qui|quoi|ce qui) (?:a |ont )?(?:change|bouge|augmente|monte)(?: le plus)?"),
+    apres: ["charges"],
+    question: avec("quelles charges ont augmente"),
   },
   // « Où est-ce que je perds de l'argent ? », puis « comment corriger ça ? ».
   {

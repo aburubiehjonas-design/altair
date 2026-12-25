@@ -245,6 +245,16 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
+    si: [mots("difference"), mots("marges?"), mots("benefices?|resultat")],
+    sauf: mots("\\d+|janvier|hier|mois|semaine"),
+    dit: {
+      titre: "Marge et bénéfice",
+      texte:
+        "La marge est ce qui reste d'une vente une fois les marchandises payées. Le bénéfice est ce qui reste après tout le reste : équipe, loyer, énergie, impôts. On peut donc avoir une bonne marge et aucun bénéfice.",
+      formule: "bénéfice = marge − salaires − loyer − autres charges",
+    },
+  },
+  {
     si: [mots("marge"), mots("veut dire|signifie")],
     dit: {
       titre: "Marge",
@@ -376,6 +386,196 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
         label: "Service-Public, travail d'un étudiant non européen",
         url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2713",
       },
+    },
+  },
+  // Tour 39 : ce qui arrive dans l'équipe. Règles relues à la source le 25/12/2026.
+  {
+    si: [
+      mots(
+        "accidents? (?:d[eu] travail|au travail|en cuisine)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?)|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
+      ),
+    ],
+    sauf: mots("delais?|combien|quels?|quelles?|liste|qui|nombre|dernier"),
+    dit: {
+      titre: "Accident au travail",
+      texte:
+        "Soignez d'abord : si c'est grave, appelez le 15 ou le 18. Déclarez ensuite l'accident dans les 48 heures sur net-entreprises.fr, hors dimanches et jours fériés, et remettez la feuille d'accident au salarié. Une petite blessure sans arrêt ni soins payés par la Sécurité sociale peut se noter au registre des accidents bénins, s'il est tenu dans les règles. Source : Assurance Maladie.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+      source: {
+        label: "Assurance Maladie, accident du travail : les démarches de l'employeur",
+        url: "https://www.ameli.fr/entreprise/vos-salaries/accident-travail-trajet/demarches",
+      },
+    },
+  },
+  {
+    si: [
+      mots("associee?|comptable|managers?|directeur|directrice|salariee?s?|equipe|serveu\\w+|employee?s?|quelqu un"),
+      mots("voir|voit|voient|acceder|consulter|lire|regarder"),
+      mots("(?:mes|mon|les|le) (?:chiffres?|ca|ventes|comptes?|resultats?|salaires?|marges?)"),
+    ],
+    sauf: mots("je|combien|comment"),
+    dit: {
+      titre: "Qui voit vos chiffres",
+      texte:
+        "Seulement les membres dont le rôle ouvre ces pages, et dans leurs restaurants à eux. Un salarié avec l'accès « Mon planning » ne voit que ses horaires. Ouvrez « Équipe et accès » pour vérifier ou changer ce que chacun peut lire.",
+      page: { href: "/administration/membres", label: "Équipe et accès" },
+    },
+  },
+  {
+    si: [mots("sauvegarde\\w*"), mots("donnees|chiffres|altair|tout")],
+    sauf: mots("comment|faire une|telecharger|exporter"),
+    dit: {
+      titre: "Sauvegarde de vos données",
+      texte:
+        "Oui. La base est sauvegardée chaque nuit et avant chaque mise à jour, et chaque sauvegarde est relue pour vérifier qu'elle est lisible. Celles des sept derniers jours sont gardées. Vous pouvez aussi télécharger vos données vous-même.",
+      page: { href: "/confidentialite", label: "Lire la page Confidentialité" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:m a|nous a|a ete|ont|a|s est fait) (?:vole|volee|voles|cambriole|cambriolee|braque)|cambriolage|braquage",
+      ),
+    ],
+    sauf: mots("combien|quels?|quelles?|liste"),
+    dit: {
+      titre: "Un vol au restaurant",
+      texte:
+        "Appelez le 17 si c'est en cours. Ne touchez à rien, portez plainte, puis prévenez votre assurance tout de suite : le délai est écrit dans le contrat, et il est court pour un vol. Gardez la liste de ce qui manque, les factures et les images. Si un téléphone ou une tablette a disparu, déconnectez-le d'ALTAIR.",
+      page: { href: "/aide/deconnecter-un-appareil-perdu", label: "Déconnecter un appareil perdu" },
+    },
+  },
+  {
+    si: [mots("enceintes?|grossesse")],
+    sauf: mots("combien|clientes?|table|planning"),
+    dit: {
+      titre: "Une salariée enceinte",
+      texte:
+        "Elle peut s'absenter pour ses examens médicaux obligatoires, sans perte de salaire. Elle est protégée contre le licenciement, totalement pendant le congé de maternité. Demandez au médecin du travail si son poste doit changer (charges lourdes, station debout). Quand elle vous donne ses dates, notez le congé au planning. Source : Code du travail numérique.",
+      page: { href: "/equipe/conges", label: "Noter le congé" },
+      source: {
+        label: "Code du travail numérique, absences liées à la grossesse",
+        url: "https://code.travail.gouv.fr/fiche-service-public/une-salariee-a-t-elle-droit-a-des-absences-liees-a-sa-grossesse",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "sans nouvelles?|abandon(?:ne)? (?:de |son )?poste|ne (?:vient|donne) plus (?:venir|travailler|signe de vie|de nouvelles?)|ne vient plus",
+      ),
+    ],
+    sauf: mots("combien|clients?|fournisseurs?"),
+    dit: {
+      titre: "Un salarié absent sans nouvelles",
+      texte:
+        "Essayez d'abord de le joindre : il peut être malade ou accidenté. Notez l'absence au planning. S'il ne répond pas, une mise en demeure lui demande de justifier son absence et de revenir ; elle laisse au moins 15 jours. Sans réponse, il est présumé démissionnaire. Faites relire le courrier par votre cabinet de paie ou un avocat. Source : Code du travail, L1237-1-1 et R1237-13.",
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      source: {
+        label: "Code du travail, article R1237-13",
+        url: "https://code.travail.gouv.fr/code-du-travail/r1237-13",
+      },
+    },
+  },
+  {
+    si: [
+      mots("(?:pre ?avis|prevenance|prevenir|delais?|arreter|rompre|terminer|finir|mettre fin|fin|rupture)"),
+      mots("(?:periodes? d |l )?essai"),
+    ],
+    sauf: mots("quand|qui|se termine\\w*|finit|finissent|dates?"),
+    dit: {
+      titre: "Arrêter une période d'essai",
+      texte:
+        "Si vous l'arrêtez, prévenez au moins 24 heures avant s'il est là depuis moins de 8 jours, 48 heures jusqu'à un mois, 2 semaines après un mois, 1 mois après trois mois. Si c'est lui qui part : 48 heures, ou 24 heures avant 8 jours de présence. Le contrat peut prévoir mieux. Source : Code du travail, L1221-25 et L1221-26.",
+      source: {
+        label: "Code du travail, article L1221-25",
+        url: "https://code.travail.gouv.fr/code-du-travail/l1221-25",
+      },
+    },
+  },
+  {
+    si: [
+      mots("delais?|combien de (?:temps|jours)|quand|jusqu a quand"),
+      mots("pay\\w*|regl\\w*|paiement"),
+      mots("(?:un|une facture|les) fournisseurs?|fournisseurs? .*(?:legal\\w*|la loi|maximum)"),
+    ],
+    sauf: mots("mes factures|cette semaine|ce mois(?: ci)?|a venir|prochaine?|demain|moyen|en moyenne|je mets|on met"),
+    dit: {
+      titre: "Délai pour payer un fournisseur",
+      texte:
+        "Le délai écrit sur la facture, et 30 jours après la livraison si rien n'est prévu. La loi fixe des maximums : 20 jours pour la viande fraîche, 30 jours pour les produits périssables, surgelés et plats cuisinés, 30 jours fin de mois pour les alcools forts, 60 jours pour le reste. Un retard coûte 40 € par facture, plus des pénalités. Source : Service-Public Entreprendre, vérifié le 07/08/2026.",
+      source: {
+        label: "Service-Public Entreprendre, délais de paiement",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F23211",
+      },
+    },
+  },
+  {
+    si: [mots("ruptures? conventionnelles?")],
+    sauf: mots("combien (?:coute|ca)|cout|calcul\\w*|indemnites?"),
+    dit: {
+      titre: "Rupture conventionnelle",
+      texte:
+        "Un accord entre vous et un salarié en CDI pour finir le contrat. Personne ne peut l'imposer. Après la signature, chacun a 15 jours pour changer d'avis, puis l'administration a 15 jours ouvrables pour vérifier. Le salarié touche au moins l'indemnité de licenciement. Faites-vous accompagner par votre cabinet de paie. Source : Service-Public Entreprendre, vérifié le 07/12/2026.",
+      source: {
+        label: "Service-Public Entreprendre, rupture conventionnelle",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F19030",
+      },
+    },
+  },
+  {
+    si: [mots("retraite"), mots("part|partir|veut|prend|depart|quitte|que faire|comment")],
+    sauf: mots("qui|combien|quand|quels?|bientot|age"),
+    dit: {
+      titre: "Un départ à la retraite",
+      texte:
+        "Demandez une lettre datée au salarié, avec son dernier jour. Prévenez votre cabinet de paie : il calcule le préavis, l'indemnité et le solde. Dans sa fiche, onglet « Contrats », touchez « Terminer le contrat » et indiquez le dernier jour travaillé.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("payer|paye|paie|regler|verser"),
+      mots("extras?|salariee?s?|salaires?|serveu\\w+|equipe|heures?"),
+      mots("(?:en |du )?(?:liquide|especes|cash)|au noir|black"),
+    ],
+    sauf: mots("combien|clients?|factures?"),
+    dit: {
+      titre: "Payer un salaire en espèces",
+      texte:
+        "C'est possible seulement si le salarié le demande, et jusqu'à 1 500 € par mois. Au-dessus, c'est un virement ou un chèque barré. Dans tous les cas, l'embauche est déclarée avant (DPAE) et le salarié reçoit un bulletin de paie. Sources : Code du travail, L3241-1, et Service-Public.",
+      source: {
+        label: "Code du travail, article L3241-1",
+        url: "https://code.travail.gouv.fr/code-du-travail/l3241-1",
+      },
+    },
+  },
+  {
+    si: [
+      mots("papiers?|documents?|pieces?|justificatifs?"),
+      mots("demander?|faut|fournir|reclamer|besoin"),
+      mots("nouveaux?|nouvel(?:le)?|embauch\\w*|recrut\\w*|arrivant"),
+    ],
+    sauf: mots("fournisseurs?|clients?|manque\\w*"),
+    dit: {
+      titre: "Papiers d'un nouveau salarié",
+      texte:
+        "Une pièce d'identité ou un titre de séjour valable, le numéro de Sécurité sociale, l'adresse et un RIB. Un titre de séjour se fait vérifier par la préfecture avant l'embauche. Déclarez l'embauche (DPAE) avant le premier jour, puis faites signer le contrat.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("(?:trouve|cheveux?|insecte|verre|plastique|corps etranger|cafard|mouche)"),
+      mots("clients?|clientes?"),
+      mots("plats?|assiettes?|salades?|soupe|repas|dessert"),
+    ],
+    sauf: mots("combien|quels?"),
+    dit: {
+      titre: "Un client a trouvé quelque chose dans son plat",
+      texte:
+        "Excusez-vous, reprenez l'assiette et proposez un autre plat ou un geste. Gardez ce qui a été trouvé si c'est du verre, du plastique ou un insecte, avec l'étiquette du produit. Cherchez d'où cela vient (coiffe, bac, livraison), retirez le lot si besoin et notez ce que vous avez corrigé.",
+      page: { href: "/haccp", label: "Ouvrir HACCP" },
     },
   },
 ];

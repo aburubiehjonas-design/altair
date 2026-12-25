@@ -117,6 +117,25 @@ const REGLES: readonly Regle[] = [
       };
     },
   ],
+  // « Combien de kilos de viande pour 80 personnes à 180 g ? »
+  [
+    new RegExp(
+      `^(?:il (?:me )?faut )?combien (?:de |d )?(?:kg|kilos?|grammes?|viande|poisson|\\w+)(?: (?:de |d )\\w+(?: \\w+)?)? (?:il (?:me )?faut |je prevois |prevoir |commander |acheter )?(?:pour|avec) ${N} (?:personnes?|couverts?|clients?|invites?|portions?|assiettes?|parts?)(?: (?:de |a |avec )| )${N} ?(?:g|gr|grammes?)(?: (?:chacun|par (?:personne|tete|client|assiette|portion)))?$`,
+    ),
+    (m) => {
+      const grammes = lire(m[1]!).times(lire(m[2]!));
+      return grammes.isZero()
+        ? null
+        : {
+            titre: "Quantité à prévoir",
+            texte: `${dit(grammes.div(1000))} kg.`,
+            detail: [
+              `${dit(lire(m[1]!))} × ${dit(lire(m[2]!))} g = ${dit(grammes)} g`,
+              "C'est le poids dans l'assiette : prévoyez plus pour l'épluchage, le parage et la cuisson.",
+            ],
+          };
+    },
+  ],
   // « Combien de bouteilles pour 40 personnes à deux verres ? » : 6 verres de 12,5 cl par bouteille (CA15-58).
   [
     new RegExp(
@@ -689,6 +708,24 @@ const REGLES: readonly Regle[] = [
       texte: `${eur(lire(m[1]!).div("1.1"))} HT avec une TVA de 10 %, ou ${eur(lire(m[1]!).div("1.2"))} HT pour de l'alcool (20 %).`,
       detail: ["Un prix de carte est lu TTC."],
     }),
+  ],
+  // « J'ai 15 % de réduction sur 480 €, ça fait combien ? »
+  [
+    new RegExp(
+      `^(?:avec |j ai |on a |on me fait |il me fait )?(?:une? )?(?:(?:remise|reduction|ristourne|rabais) de )?${N} ?%(?: de (?:remise|reduction|ristourne|rabais|moins))? (?:sur|de) (?:une? \\w+ (?:de|a) )?${N}${E}(?: (ht|ttc))?(?: (?:ca|cela|je|on|fait|donne|combien|paie|paye|il|reste|prix|final|a|payer))*$`,
+    ),
+    (m) => {
+      if (!/(?<= |^)(?:remise|reduction|ristourne|rabais|de moins)(?= |$)/.test(m.input)) return null;
+      const [taux, prix] = [lire(m[1]!), lire(m[2]!)];
+      const remise = prix.times(taux).div(100);
+      return taux.gt(100)
+        ? null
+        : {
+            titre: "Prix après remise",
+            texte: `${eur(prix.minus(remise))}${m[3] ? ` ${m[3].toUpperCase()}` : ""} à payer, soit ${eur(remise)} de moins.`,
+            detail: [`${eur(prix)} × ${dit(taux)} % = ${eur(remise)}`],
+          };
+    },
   ],
 ];
 

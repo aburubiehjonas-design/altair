@@ -7,7 +7,7 @@ const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 const FROID = mot("frigos?|refrigerateurs?|congelateurs?|chambres? froides?|chaine du froid|(?:de |du )froid");
 /** Un autre sujet qui cite un frigo : la panne, l'achat, le ménage, la règle, un contrôle à faire. */
 const PAS_LES_DEGRES = mot(
-  "releves?|controles?|nettoy\\w*|lave\\w*|laver|degivr\\w*|combien|degres?|oubli\\w*|manqu\\w*|pannes?|marche(?:nt)? (?:pas|plus)|casse\\w*|repar\\w*|entretien|revision|maintenance|prix|coute\\w*|achet\\w*|garder|conserver|stocker|ranger|legale?|doit|dois|obligatoire|dehors|repas|plats?|que faire|quoi faire|temperatures?|menage|vide\\w*|reste\\w*",
+  "releves?|controles?|nettoy\\w*|lave\\w*|laver|degivr\\w*|combien|degres?|oubli\\w*|manqu\\w*|pannes?|marche(?:nt)? (?:pas|plus)|casse\\w*|repar\\w*|entretien|revision|maintenance|prix|coute\\w*|achet\\w*|garder|conserver|stocker|ranger|legale?|doit|dois|obligatoire|dehors|repas|plats?|que faire|quoi faire|temperatures?|menage|vide\\w*|reste\\w*|(?:a |de )?moins \\d+|(?:est|affiche|indique|monte)(?: a)? \\d+",
 );
 
 /** « Combien de fois un frigo a dépassé la limite » : encore les degrés relevés. */
@@ -33,9 +33,11 @@ const appareil = (texte: string) => {
 const jours = (texte: string) =>
   /(?<= |^)(?:ces|les) derniers jours(?= |$)/.test(texte)
     ? "des 7 derniers jours"
-    : (/(?<= |^)(?:hier|avant hier|(?:lun|mar|mercre|jeu|vendre|same)di(?: dernier)?|dimanche(?: dernier)?)(?= |$)/.exec(
-        texte,
-      )?.[0] ?? "");
+    : /(?<= |^)(?:ce|le) week end(?: dernier| passe)?(?= |$)(?! prochain)/.test(texte)
+      ? "le week end dernier"
+      : (/(?<= |^)(?:hier|avant hier|(?:lun|mar|mercre|jeu|vendre|same)di(?: dernier)?|dimanche(?: dernier)?)(?= |$)/.exec(
+          texte,
+        )?.[0] ?? "");
 /** « Samedi soir », « ce soir », « demain midi ». */
 const JOUR_DIT =
   "(?:(?:ce|demain|aujourd hui|(?:lun|mar|mercre|jeu|vendre|same)di|dimanche|le 31|le \\d{1,2})(?: prochain)?(?: (?:soir|midi|matin))?)";
@@ -70,6 +72,10 @@ function relireFroid(texte: string): string | null {
 }
 
 const AUTREMENT_DIT: readonly (readonly [RegExp, string])[] = [
+  [
+    /^(?:c est )?quand (?:est ce que |est ce qu )?(?:je |on |nous )?(?:dois |doit |devons )?(?:paie|paye|payer|payons|regle|regler|declare|declarer) (?:la |ma )?tva$/,
+    "prochaine echeance de tva",
+  ],
   [
     /^(?:est ce qu |est ce que )?(?:il y a |y a t il |j ai |on a |quels? sont )?(?:un |des |les )?(?:paiements?|depenses?|operations?|prelevements?|mouvements?) (?:qui (?:n est|n etait|ne sont|sont) pas |pas |qui (?:est|sont) )?(?:normale?s?|normaux|anormale?s?|anormaux|bizarres?|suspecte?s?|etranges?|louches?)$/,
     "y a t il des anomalies",
@@ -138,7 +144,46 @@ const AUTREMENT_DIT: readonly (readonly [RegExp, string])[] = [
     /^(?:quand (?:etait|a eu lieu|est) )?(?:le |mon |notre )?dernier (?:controle haccp|releve(?: haccp| de temperature)?)(?: (?:c etait|date de|remonte a|etait|a eu lieu)(?: de)? quand)?$/,
     "dernier releve de temperature",
   ],
+  [
+    /^qui (?:a oublie|oublie|n a pas) (?:de |d )?(?:badger|badge|pointer|pointe)(?: (?:en (?:sortant|partant|arrivant)|sa (?:sortie|fin)|son (?:arrivee|entree|depart)|(?:a|de) la sortie))*$/,
+    "pointages manquants",
+  ],
+  [
+    /^(?:c est )?quel(?:le)? (?:jour|journee) (?:est ce qu )?(?:on a|j ai|nous avons|a t on) (?:fait|vendu|encaisse) le moins(?= |$)(?! (?:de|d) )/,
+    "le jour le plus faible du mois",
+  ],
+  [
+    /^(?:c est )?quel(?:le)? (?:jour|journee) (?:est ce qu )?(?:on a|j ai|nous avons|a t on) (?:fait|vendu|encaisse) le (?:plus|mieux)(?= |$)(?! (?:de|d) )/,
+    "le meilleur jour du mois",
+  ],
+  [
+    /^qui (?:est|sont|a ete|ont ete|vient d etre) (?:arrivee?s?|embauchee?s?|recrutee?s?|entree?s?|nouveaux?)(?: dans l equipe)?(?= |$)(?! (?:en retard|a l heure|le premier|avant|apres|hier|aujourd))/,
+    "nouveaux salaries",
+  ],
+  [
+    /^(?:est ce que )?(?:le |mon )?(?:menage|nettoyage) (?:de |d )?(?:ce matin|du matin) (?:est|a ete|a t il ete) (?:fait|termine|fini)$/,
+    "le menage a ete fait ce matin",
+  ],
+  [
+    /^combien (?:d |de )(?:electricite|courant)(?: (?:par mois|je paie|on paie|je consomme|on consomme))*(?= |$)/,
+    "combien coute l electricite",
+  ],
+  [/^combien (?:d |de )gaz(?: (?:par mois|je paie|on paie|je consomme|on consomme))*(?= |$)/, "combien coute le gaz"],
+  [
+    /^(?:est ce que )?(?:je|on|nous|mon equipe|l equipe|les salaries|mes salaries|ils) (?:respecte(?:nt)?|respectons|suit|suivent) (?:bien )?(?:le |les |leurs? )(?:planning|horaires?)$/,
+    "qui est en retard",
+  ],
+  [
+    /^combien (?:il )?(?:me |nous )?(?:il )?reste (?:t il )?(?:apres (?:avoir paye )?|une fois )(?:les |mes )?(?:salaires|paies|charges)(?: payee?s| versee?s)?$/,
+    "resultat",
+  ],
 ];
+/** « Quand passe le technicien pour la hotte ? » : la date d'entretien de cet appareil. */
+const TECHNICIEN =
+  /^(?:c est )?quand (?:est ce que |est ce qu il )?(?:passe|vient|revient|doit (?:passer|venir)|repasse) (?:le |la |l |un )?(?:technicien\w*|entreprise|societe|prestataire|reparateur|ramoneur|frigoriste)(?: (?:pour|de|du) (?:(?:la |le |les |l |mon |ma )?))(.+)$/;
+/** « Combien d'heures sont prévues la semaine prochaine ? » : celles du planning, et non les ventes. */
+const HEURES_PREVUES =
+  /^(?:est ce que )?combien (?:d |de )heures? (?:sont |est |il y a de |on a )?(?:de )?(?:prevues?|planifiees?|posees?|programmees?)(?: (?:de travail|au planning|pour l equipe))?(?= |$)/;
 
 /** « Combien j'ai jeté », « commande en attente », « combien coûte la plonge », « le loyer est payé ? » : CA15-42 à CA15-45. */
 function relireQuotidien(texte: string): string | null {
@@ -163,6 +208,16 @@ function relireQuotidien(texte: string): string | null {
     return `gaspillage ${jours(texte) || quand(texte)}`.trim();
 
   // Tournures de tous les jours (C15-325) : chacune a déjà sa réponse, sous un autre nom.
+  const passage = TECHNICIEN.exec(texte)?.[1];
+  if (passage) return `quand est le prochain entretien de ${passage}`;
+  if (HEURES_PREVUES.test(texte)) return texte.replace(HEURES_PREVUES, "combien d heures au planning");
+  const heuresDuJour =
+    /^(?:(?:montre|donne)(?: moi)? )?(?:les |mes )?ventes (?:par heures?|heure par heure) (?:(?:le|du|de|des|les) )?((?:lun|mar|mercre|jeu|vendre|same)di|dimanche)s?$/.exec(
+      texte,
+    )?.[1];
+  if (heuresDuJour) return `quelles heures marchent le ${heuresDuJour}`;
+  const moinsCher = /^(?:c est )?qui (?:est|vend) (?:le |la )?moins chere? (?:pour|sur) (.+)$/.exec(texte)?.[1];
+  if (moinsCher) return `quel fournisseur est le moins cher pour ${moinsCher}`;
   const connue = AUTREMENT_DIT.find(([dit]) => dit.test(texte));
   if (connue) return avec(connue[1], texte);
   const paieDe = new RegExp(
@@ -930,7 +985,30 @@ export function chargePayee(texte: string): string | null {
   );
 }
 
-export function relireFamille(texte: string): string {
+/** « Je vends plus de vin que de bière ? », « compare le vin et la bière » : les deux produits, chacun avec ses ventes. */
+export function deuxProduits(texte: string): [string, string, string] | null {
+  const m =
+    new RegExp(
+      `^(?:est ce que |est ce qu )?(?:je |on |nous )(?:vends?|vendons|fais|fait|sers|sert) (?:plus|moins|autant) (?:de |d )?(${PRODUIT}) (?:que|qu|ou) (?:de |d |les? |la |des )?(${PRODUIT})(?= |$)`,
+    ).exec(texte) ??
+    new RegExp(
+      `^(?:compare|comparer|comparaison|difference)(?: moi)?(?: (?:entre|ventes?|de|des|d))* (?:le |la |les |l )?(${PRODUIT}) (?:et|avec|a|contre|ou) (?:de |d |le |la |les |l |des )?(${PRODUIT})(?= |$)`,
+    ).exec(texte);
+  return m && m[1] !== m[2] ? [m[1]!, m[2]!, quand(texte)] : null;
+}
+
+/** « Je voudrais savoir si… », « dis-moi si… » : la question vient après. */
+const POLITESSE =
+  /^(?:(?:je|on) (?:voudrais|voudrait|veux|voulais|aimerais|aimerait|souhaite) savoir|dis moi|tu peux me dire|peux tu me dire|j aimerais bien savoir) (?:si |s )(?=\w)/;
+/** « Décembre est meilleur que novembre ? » : les ventes des deux mois. */
+const MOIS_CONTRE_MOIS = new RegExp(
+  `^(?:est ce que )?(?:le mois de )?((?:${MOIS})(?: 20\\d\\d)?) (?:est|a ete|etait|marche|a marche|fait|a fait)(?: t)?(?: il)? (?:meilleur|mieux|plus fort|moins bon|pire|plus calme|moins fort) (?:que|qu) (?:le mois de )?((?:${MOIS})(?: 20\\d\\d)?)$`,
+);
+
+export function relireFamille(ecrit: string): string {
+  const texte = ecrit.replace(POLITESSE, "");
+  const mois = MOIS_CONTRE_MOIS.exec(texte);
+  if (mois) return `compare ${mois[1]} et ${mois[2]}`;
   const quotidien = relireQuotidien(texte);
   if (quotidien) return quotidien;
 

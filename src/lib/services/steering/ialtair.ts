@@ -131,6 +131,10 @@ import {
 } from "@/lib/ialtair/savoir";
 import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
 import { temperatureConseillee } from "@/lib/ialtair/froid";
+import { deuxProduits } from "@/lib/ialtair/familles";
+import { toDecimal } from "@/lib/finance";
+import { demandeUnCompte, gardeSonChiffre, gesteDemande, guidesPour } from "@/lib/ialtair/gestes";
+import type { HelpGuide } from "@/lib/help";
 import { usageDemande } from "@/lib/ialtair/usages";
 import { phraseLue, remplacer } from "@/lib/ialtair/noms";
 import { QUESTION_MAX, majuscule, normaliser } from "@/lib/ialtair/texte";
@@ -420,6 +424,8 @@ export interface Vue {
   isDemo: boolean;
   /** Pages du menu de ce compte qui parlent du sujet (calculées par l'écran, qui connaît le menu). */
   chercherPages?: (q: string) => Lien[];
+  /** Guides de l'Aide que ce compte peut suivre (calculés par l'écran, qui connaît ses droits et son appareil). */
+  guides?: () => Promise<readonly HelpGuide[]>;
 }
 
 /** Ce que cette personne peut demander : droits tenus et module ouvert. */
@@ -495,6 +501,26 @@ function blocDefinition(def: Definition, view: ModuleView): Bloc {
     ],
   });
 }
+
+/** Les étapes d'un guide de l'Aide, telles qu'elles y sont écrites. */
+const blocGuide = (guides: readonly HelpGuide[], sur: boolean): Bloc => {
+  const [g, autre] = guides;
+  return bloc({
+    sujet: "page",
+    titre: g!.title,
+    texte: sur
+      ? "Voici comment faire dans ALTAIR."
+      : "Je ne suis pas certain d'avoir bien compris. Voici le guide de l'Aide le plus proche.",
+    points: g!.steps.map((etape, i) => `${i + 1}. ${etape}`),
+    certitude: sur ? "sure" : "partielle",
+    ...(g!.tip ? { aSavoir: [g!.tip] } : {}),
+    liens: [
+      { href: g!.href, label: g!.open },
+      { href: `/aide/${g!.slug}`, label: "Voir ce guide" },
+      ...(autre ? [{ href: `/aide/${autre.slug}`, label: autre.title }] : []),
+    ],
+  });
+};
 
 const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
   const sujets = INTENTIONS.filter(
@@ -754,6 +780,33 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "ALTAIR ne connaît pas la surface de votre salle : je ne peux pas calculer un chiffre au mètre carré. Demandez votre CA, puis divisez-le par la surface.",
   },
   {
+    mots: /^(?!.*(?<= |^)(?:combien|fournisseurs?|avoirs?|total|montant)(?= |$)).*(?<= |^)clients? .*(?<= )rembours\w+(?= |$)|^(?:comment )?rembourser (?:un|le|la|une) clients?e?(?= |$)/,
+    titre: "Rembourser un client",
+    texte:
+      "Un remboursement se fait sur votre caisse, avec le même moyen de paiement que la note : ALTAIR ne touche jamais aux données de la caisse. Le montant sortira ensuite de vos ventes.",
+  },
+  {
+    mots: /(?<= |^)augmenter (?:tout le monde|toute l equipe|l equipe|mes salaries|tous (?:mes|les) \w+|les salaires)(?= |$).*\d/,
+    titre: "Augmenter toute l'équipe",
+    texte:
+      "Je ne calcule pas les cotisations, qui s'ajoutent au brut : votre cabinet de paie vous donne le coût complet. Avec ce coût par personne et par mois, demandez-moi « est-ce que je peux dépenser … € de plus par mois ? » : je dirai combien de ventes il faut en face.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
+  },
+  {
+    mots: /(?<= |^)(?:taux d |mon |d )?endettement(?= |$)/,
+    titre: "Endettement",
+    texte:
+      "Je ne calcule pas de taux d'endettement : il demande vos fonds propres et tous vos emprunts, tenus par votre comptable. Vos emprunts connus sont dans « Chiffres du comptable ».",
+    lien: { href: "/finance/comptable", label: "Chiffres du comptable" },
+  },
+  {
+    mots: /(?<= |^)accidents? (?:(?:d[eu]|au) travail|graves?|benins?)(?= |$)/,
+    titre: "Accidents du travail",
+    texte:
+      "Je ne compte pas les accidents ici. Les accidents bénins se lisent dans le registre de sécurité, les arrêts dans les absences de l'équipe.",
+    lien: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+  },
+  {
     mots: /(?<= |^)(?:retraite|retraites)(?= |$)/,
     titre: "Départs à la retraite",
     texte:
@@ -761,7 +814,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/equipe", label: "Ouvrir l'équipe" },
   },
   {
-    mots: /(?<= |^)(?:salaries?|employes?|serveu(?:r|se)s?|cuisiniers?|personnes?|qui) (?:est |sont )?(?:le |la |les )(?:plus|moins|mieux|mal) (?:chere?s?|payee?s?)(?= |$)|(?<= |^)qui (?:me )?(?:coute|gagne|touche) le (?:plus|moins)(?: d argent)?$/,
+    mots: /(?<= |^)(?:salaries?|employes?|serveu(?:r|se)s?|cuisiniers?|personnes?|qui) (?:est |sont )?(?:le |la |les )(?:plus|moins|mieux|mal) (?:chere?s?|payee?s?)(?= |$)(?! (?:pour|sur) )|(?<= |^)qui (?:me )?(?:coute|gagne|touche) le (?:plus|moins)(?: d argent)?$/,
     titre: "Salaires par personne",
     texte:
       "Je ne classe pas les salaires : ce sont des données personnelles. Chacun est dans sa fiche, ouverte aux comptes qui en ont le droit. Pour le total, demandez « Quelle est ma masse salariale ? ».",
@@ -1205,7 +1258,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/haccp/personnel", label: "Voir les formations" },
   },
   {
-    mots: /(?<= |^)(?:vues|abonnes|followers|likes|portee|publications?) (?:\w+ ){0,3}(?:instagram|insta|facebook|tiktok|reseaux)(?= |$)|^(?:quels?|quelles?|mon|ma|mes|le|la|les) (?:meilleure?s? )?(?:posts?|publications?|reels?|storys?|stories)(?= |$)|(?<= |^)(?:instagram|insta|facebook|tiktok) (?:\w+ ){0,3}(?:vues|abonnes|followers|likes)(?= |$)/,
+    mots: /(?<= |^)(?:vues|abonnes|followers|likes|portee|publications?) (?:\w+ ){0,3}(?:instagram|insta|facebook|tiktok|reseaux)(?= |$)|^(?:quels?|quelles?|mon|ma|mes|le|la|les) (?:meilleure?s? )?(?:posts?|publications?|reels?|storys?|stories)(?= |$)|(?<= |^)(?:instagram|insta|facebook|tiktok) (?:\w+ ){0,3}(?:vues|abonnes|followers|likes)(?= |$)|^combien (?:de |d )(?:followers|abonnes)(?= |$)(?!.* newsletter)/,
     titre: "Réseaux sociaux",
     texte: "Je ne lis pas encore les chiffres des réseaux sociaux ici. Ils sont dans leur page de statistiques.",
     lien: { href: "/reseaux-sociaux/statistiques", label: "Voir les statistiques" },
@@ -1329,6 +1382,15 @@ export function trouverSite(
   if (/(?:tous|toutes) (?:les |mes )?(?:etablissements|restaurants|adresses)|(?:le |du )?groupe entier/.test(texte))
     return { id: null, tous: true, texte };
   const noms = sites.map((s) => ({ s, nom: normaliser(s.name) }));
+  const portent = (dit: string) => noms.filter((x) => dit.split(" ").every((w) => x.nom.split(" ").includes(w)));
+  // « Le café est-il plus rentable que la brasserie ? » : les deux adresses, l'une à côté de l'autre.
+  const [, un, deuxieme] =
+    /^(?:est ce que )?(?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2}?) (?:est|vend|gagne|marche|rapporte|fait|travaille)(?: t)?(?: il| elle)? (?:plus|moins|mieux)(?: \w+){0,3} que (?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2})$/.exec(
+      texte,
+    ) ?? [];
+  const cotes = un && deuxieme ? [portent(un), portent(deuxieme)] : [];
+  if (cotes.length && cotes.every((c) => c.length === 1) && cotes[0]![0] !== cotes[1]![0])
+    return { id: null, tous: true, texte: coteACote(texte), plusieurs: cotes.map((c) => c[0]!.s.id) };
   const entier = noms
     .filter((x) => x.nom && ` ${texte} `.includes(` ${x.nom} `))
     .sort((a, b) => b.nom.length - a.nom.length)[0];
@@ -1402,16 +1464,7 @@ export function trouverSite(
     /(?<= |^)([a-z]{3,}) (?:et|ou|contre|vs) (?:celles? |ceux |celui )?(?:de |a |au |du |le |la |les |l )*([a-z]{3,})(?= |$)/.exec(
       texte,
     ) ?? [];
-  const portent = (w: string) => noms.filter((x) => x.nom.split(" ").includes(w));
   const [x, y] = a && b ? [portent(a), portent(b)] : [[], []];
-  // « Le café est-il plus rentable que la brasserie ? » : les deux adresses, l'une à côté de l'autre.
-  const [, un, deuxieme] =
-    /^(?:est ce que )?(?:le|la|l) ([a-z]{3,}) (?:est|vend|gagne|marche|rapporte|fait|travaille)(?: t)?(?: il| elle)? (?:plus|moins|mieux)(?: \w+){0,3} que (?:le|la|l) ([a-z]{3,})$/.exec(
-      texte,
-    ) ?? [];
-  const cotes = un && deuxieme ? [portent(un), portent(deuxieme)] : [];
-  if (cotes.length && cotes.every((c) => c.length === 1) && cotes[0]![0] !== cotes[1]![0])
-    return { id: null, tous: true, texte: coteACote(texte), plusieurs: cotes.map((c) => c[0]!.s.id) };
   if (duo && x!.length === 1 && y!.length === 1 && x![0] !== y![0])
     return {
       id: null,
@@ -1923,6 +1976,20 @@ export async function repondre(
     if (lu.contexte?.sujets.length && !lu.contexte.refus)
       return repondre(ctx, "comment tu calcules", vue, lu.contexte, now);
   }
+  // « Je vends plus de vin que de bière ? » : les ventes de chacun, et lequel passe devant.
+  const paireDeProduits = deuxProduits(normaliser(brut));
+  if (paireDeProduits) {
+    const [a, b, quand] = paireDeProduits;
+    const lus = [];
+    for (const nom of [a, b]) lus.push(await repondre(ctx, `ventes de ${nom} ${quand}`.trim(), vue, null, now));
+    const [x, y] = lus.map((r) => r.blocs[0]!);
+    if (x!.sujet === "ca" && y!.sujet === "ca") {
+      const [u, v] = [x!, y!].map((k) => k.chiffres?.find((c) => c.figure.unit === "EUR")?.figure.value ?? null);
+      const ecart = u && v ? toDecimal(u).comparedTo(toDecimal(v)) : null;
+      const tete = ecart ? `Le plus vendu en euros : ${ecart > 0 ? a : b}. ` : "";
+      return { ...lus[0]!, blocs: [{ ...x!, texte: `${tete}${x!.texte}` }, y!] };
+    }
+  }
   const today = todayParis(now);
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   /** Les mots écrits, avant toute relecture, sans le nom d'un établissement. */
@@ -2370,6 +2437,13 @@ export async function repondre(
   // Mots cherchés dans les documents : lus tels qu'ils sont écrits, sans correction d'orthographe.
   const ecrit = redite ?? (rel?.genre === "autre" ? rel.question : normaliser(site.texte || brut));
   const dansDocuments = documentDemande(ecrit) !== null;
+  const geste = l.ordre || (gardeSonChiffre(l.intentions) && !personnes?.cites.length) ? null : gesteDemande(ditBrut);
+  const guides = async () =>
+    guidesPour(
+      site.texte || brut,
+      (await vue.guides?.()) ?? [],
+      (mot) => !!personnes?.cites.some((p) => normaliser(presence.nomDe(p)).split(" ").includes(normaliser(mot))),
+    );
   if (l.ordre) {
     const objet = l.texte.slice(l.texte.indexOf(" ") + 1);
     const sujets = l.intentions.filter((i) => INTENTION[i].page && sujetPermis(ctx, vue.view, i) === "oui");
@@ -2391,6 +2465,10 @@ export async function repondre(
     );
   }
   // « Comment exporter mes ventes ? » : aucun fichier ne se crée ici, la limite le dit plus bas.
+  if ((l.ouComment || geste === "comment") && !dansDocuments && !/(?<= |^)exporter(?= |$)/.test(l.texte)) {
+    const pas = geste ? await guides() : [];
+    if (pas.length) return fin([blocGuide(pas, true)], []);
+  }
   if (l.ouComment && !dansDocuments && !/(?<= |^)exporter(?= |$)/.test(l.texte)) {
     const trouves = uniques([
       ...pages(motsUtiles(l.texte)),
@@ -2474,6 +2552,11 @@ export async function repondre(
   if (limite) {
     const lien = limite.lien && !pathHidden(limite.lien.href, vue.view) ? [limite.lien] : [];
     return refuser(bloc({ sujet: "incompris", titre: limite.titre, texte: limite.texte, liens: lien }), []);
+  }
+  // « Un salarié s'est coupé », « je veux donner une prime » : un geste à faire, et non un chiffre à lire.
+  if (geste) {
+    const pas = await guides();
+    if (pas.length) return fin([blocGuide(pas, true)], []);
   }
   if (donneePersonnelle(l.texte))
     return refuser(
@@ -2677,6 +2760,12 @@ export async function repondre(
       { sujets: [], periode: null, precision: null, question: null, etablissement: site.id },
     );
   if (!sujets.length) {
+    // Aucun chiffre reconnu : l'Aide a peut-être le geste. Un compte demandé (« combien… ») n'y est jamais.
+    const pas =
+      aPeriode || avant?.sujets.length || demandeUnCompte(ditBrut) || ditBrut.split(" ").length < 4
+        ? []
+        : await guides();
+    if (pas.length) return fin([blocGuide(pas, false)], []);
     const trouvees = pages(motsUtiles(l.texte));
     return fin(
       [
