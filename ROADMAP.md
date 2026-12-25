@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3100.0)** : audit 360°, chantier 13 (cybersécurité), tour 61 : la réponse d'un service extérieur a une taille maximale.
+**25/12/2026 (v0.2224.0)** : audit 360°, chantier 13 (cybersécurité), tour 61 : la réponse d'un service extérieur a une taille maximale.
 
 **25/12/2026 (v0.2179.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
 **25/12/2026 (v0.2183)** : Marketing, tour 35 : publications automatiques relues avec le calendrier avant l'envoi, listes plus claires au téléphone.
