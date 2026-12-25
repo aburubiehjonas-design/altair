@@ -14,6 +14,7 @@
  * - Liste de pièces ALTAIR, à valider par un professionnel (src/lib/team/inspection-pack.ts) : rien n'est présenté comme une
  *   obligation légale vérifiée.
  */
+import { pieceOuAvis } from "@/lib/files/piece-illisible";
 import { openFileData } from "@/lib/team/file-crypt";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
@@ -645,9 +646,8 @@ export async function rhInspectionDossier(
         .select({ data: F.data })
         .from(F)
         .where(and(eq(F.id, p.f.id), eq(F.organizationId, ctx.organizationId)));
-      if (!row?.data) continue;
-      const plain = openFileData(row.data);
-      yield { name: p.path, bytes: new Uint8Array(plain.buffer, plain.byteOffset, plain.byteLength) };
+      const piece = await pieceOuAvis(p.path, () => row?.data && openFileData(row.data));
+      if (piece) yield piece;
     }
   }
   return {

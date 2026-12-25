@@ -23,7 +23,7 @@ import {
 } from "@/lib/services/compliance/privacy";
 import { collectStream, zipStream, type ZipEntry } from "@/lib/files/zip";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { abimer, makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -395,6 +395,22 @@ describe("export RGPD d'un salarié", () => {
       .from(schema.fileDownloads)
       .where(and(eq(schema.fileDownloads.source, "privacy_export"), eq(schema.fileDownloads.entityId, X)));
     expect(log).toMatchObject({ userId: A.userId, disposition: "zip", ip: "198.51.100.1" });
+  });
+
+  it("un fichier illisible (clé changée) est remplacé par un avis, le reste de l'archive est remis (C13-153)", async () => {
+    await uploadEmployeeFile(A.ctx, Y, {
+      category: "autre",
+      title: "Lisible",
+      fileName: "ok.pdf",
+      bytes: PDF("lisible y"),
+    });
+    await abimer(and(eq(schema.employeeFiles.employeeId, Y), eq(schema.employeeFiles.category, "bulletin"))!);
+    const z = await unzip((await exportEmployeeData(A.ctx, Y)).entries);
+    const avis = Object.keys(z).filter((n) => n.endsWith("-illisible.txt"));
+    expect(avis).toHaveLength(1);
+    expect(strFromU8(z[avis[0]!]!)).toContain("n'a pas pu être relu");
+    expect(allText(z)).toContain("lisible y");
+    expect(z["fiche.json"]).toBeTruthy();
   });
 
   it("réservé à privacy.manage + team.sensitive, dans l'organisation et l'établissement", async () => {

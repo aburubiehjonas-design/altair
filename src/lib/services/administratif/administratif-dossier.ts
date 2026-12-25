@@ -20,6 +20,7 @@ import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { periodLabel } from "@/lib/team/inspection-pack";
 import { DomainError } from "@/lib/errors";
 import { siteUrl } from "@/lib/site/url";
+import { fichierRemplace, pieceOuAvis } from "@/lib/files/piece-illisible";
 import { readPayslip } from "@/lib/services/administratif/administratif-paie";
 import { purchasesPdf } from "@/lib/services/administratif/administratif-achats";
 import { sniffMime } from "@/lib/services/team/employee-space";
@@ -347,15 +348,17 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
   async function* entries(): AsyncGenerator<ZipEntry> {
     if (!o.bare) yield { name: "00-sommaire.pdf", bytes: await summary(b, given, asked, o) };
     for (const p of plan) {
-      const bytes = await p.load();
+      const piece = await pieceOuAvis(p.path, p.load);
+      if (!piece) continue;
       // Attestation d'hygiène : le type n'est connu qu'à la lecture.
-      const named = /\.(?:pdf|jpe?g|png|webp)$/i.test(p.path);
-      if (bytes) yield { name: named ? p.path : `${p.path}${EXT[fileMime(p.path, bytes)] ?? ""}`, bytes };
+      const named = /\.(?:pdf|jpe?g|png|webp|txt)$/i.test(piece.name);
+      yield named ? piece : { ...piece, name: `${p.path}${EXT[fileMime(p.path, piece.bytes!)] ?? ""}` };
     }
     if (rh)
       for await (const e of rh.entries) {
-        const name = rhPath.get(e.name);
-        if (name) yield { ...e, name };
+        const remplace = fichierRemplace(e.name);
+        const name = rhPath.get(remplace ?? e.name);
+        if (name) yield { ...e, name: remplace ? name + e.name.slice(remplace.length) : name };
       }
   }
   return {
@@ -378,6 +381,7 @@ const MIME: Record<string, string> = {
   jpeg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
+  txt: "text/plain; charset=utf-8",
 };
 /** Type d'un fichier reconnu à ses premiers octets (les attestations gardent parfois un nom sans extension). */
 export function fileMime(name: string, bytes: Uint8Array): string {
@@ -464,12 +468,13 @@ export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: 
       continue;
     }
     const why = copy && "refus" in copy ? PRINT_REFUSAL[copy.refus] : "";
+    const perdu = fichierRemplace(e.name);
+    const avis = perdu
+      ? `Fichier illisible, à redemander : ${perdu.split("/").pop()}`
+      : `À imprimer à part${why} : ${e.name.split("/").pop()}`;
     out
       .addPage([595, 842])
-      .drawText(
-        pdfText(`À imprimer à part${why} : ${e.name.split("/").pop()}`, new Set(font.getCharacterSet())).slice(0, 90),
-        { x: 40, y: 780, size: 11, font },
-      );
+      .drawText(pdfText(avis, new Set(font.getCharacterSet())).slice(0, 90), { x: 40, y: 780, size: 11, font });
   }
   return out.save();
 }
