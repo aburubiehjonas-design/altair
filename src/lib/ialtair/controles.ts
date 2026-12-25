@@ -1,0 +1,48 @@
+/**
+ * Contrôles de sécurité nommés dans une question (IA.LTAIR) : extincteurs, gaz, hotte, exercice d'évacuation… Leur date est
+ * dans le registre de sécurité, pas seulement dans les documents déposés (C06-127). Règles pures, texte déjà normalisé.
+ */
+const VERIFIER = "(?:control\\w*|verif\\w*|visites?|revis\\w*|entretiens?|maintenances?)";
+/** L'action et son objet, dans un sens ou dans l'autre, à quelques mots près. */
+const pres = (action: string, objet: string) => `${action} (?:\\w+ ){0,5}${objet}|${objet} (?:\\w+ ){0,4}${action}`;
+
+const NOMMES: readonly (readonly [cle: string, motif: string])[] = [
+  ["exercice_incendie:manipulation_extincteurs", pres("manipul\\w*", "extincteurs?")],
+  [
+    "controle:extincteurs",
+    `(?:${pres(VERIFIER, "extincteurs?")}|QUAND (?:\\w+ ){0,5}extincteurs?|extincteurs? (?:\\w+ ){0,4}(?:a jour|en retard|quand))`,
+  ],
+  ["controle:electricite", pres(VERIFIER, "(?:electricite|electriques?|installations? electriques?)")],
+  ["controle:gaz", pres(VERIFIER, "gaz")],
+  ["controle:hotte", `ramonages?|${pres("(?:degraiss\\w*|ramon\\w*|control\\w*|verif\\w*)", "(?:hottes?|conduits?)")}`],
+  ["controle:alarme", "alarmes? incendie|desenfumage"],
+  ["controle:eclairage_securite", "eclairages? (?:de )?securite|baes|blocs? de secours"],
+  ["controle:trousse_secours", "trousses? (?:de |a )?(?:premiers )?(?:secours|pharmacie)"],
+  ["controle:defibrillateur", "defibrillateurs?"],
+  [
+    "controle:commission_securite",
+    "QUAND (?:\\w+ ){0,5}commission de securite|commission de securite (?:\\w+ ){0,4}(?:quand|passee?)",
+  ],
+  ["exercice_incendie:evacuation", "exercices? (?:\\w+ ){0,2}(?:evacuation|incendie)"],
+];
+const TOUS =
+  "(?:controles?|verifications?) (?:\\w+ ){0,2}(?:securite(?! (?:alimentaire|sanitaire))|obligatoires?)|registre de securite";
+
+const QUAND = "(?:quand|prochaine?s?|dernier\\w*|remonte|date)";
+const lire = (motif: string) => new RegExp(`(?<= |^)(?:${motif.replaceAll("QUAND", QUAND)})(?= |$)`);
+const MOTIFS = NOMMES.map(([cle, motif]) => [cle, lire(motif)] as const);
+const GENERAL = lire(TOUS);
+/** Un prix, une panne ou un document à retrouver : d'autres sujets répondent. */
+const AUTRE_SUJET = lire(
+  "combien|cout\\w*|prix|tarifs?|factur\\w*|pay\\w*|depens\\w*|devis|charges?|pannes?|(?:ou est|ou trouver|trouve moi|retrouve\\w*)",
+);
+
+/** Clés « genre:contrôle » du registre, `[]` pour tous les contrôles, `null` si la question n'en parle pas. */
+export function controlesDemandes(texte: string): string[] | null {
+  if (AUTRE_SUJET.test(texte)) return null;
+  const cles = MOTIFS.filter(([, m]) => m.test(texte)).map(([cle]) => cle);
+  if (cles.includes("exercice_incendie:manipulation_extincteurs"))
+    return ["exercice_incendie:manipulation_extincteurs"];
+  if (cles.length) return cles;
+  return GENERAL.test(texte) ? [] : null;
+}
