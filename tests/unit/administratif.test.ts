@@ -8,6 +8,7 @@ import {
   controlByCode,
   extraPieces,
   isComplete,
+  pieceAction,
   progressOf,
 } from "@/lib/administratif/catalogue";
 import { pageOf } from "@/lib/administratif/pages";
@@ -234,5 +235,20 @@ describe("dossier de plus de 60 pièces (C05-038)", () => {
     expect(cleanPieces(docs)).toHaveLength(60);
     expect(extraPieces(docs)).toBe(3);
     expect(extraPieces([...docs.slice(0, 60), docs[0]!, "inconnu"])).toBe(0);
+  });
+});
+
+describe("mot du bouton d'une pièce à traiter (C05-072)", () => {
+  it("en lecture seule, toujours « Voir »", () => {
+    const all = { deposit: true, postings: true },
+      none = { deposit: false, postings: false };
+    const pieces = [
+      { source: "document", state: "manquant" },
+      { source: "document", state: "manquant", badge: "Expiré" },
+      { source: "affichage", state: "verifier" },
+      { source: "haccp", state: "manquant" },
+    ] as const;
+    expect(pieces.map((p) => pieceAction(p, all))).toEqual(["Ajouter", "Renouveler", "Préparer", "Voir"]);
+    expect(pieces.map((p) => pieceAction(p, none))).toEqual(["Voir", "Voir", "Voir", "Voir"]);
   });
 });

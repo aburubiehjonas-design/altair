@@ -89,17 +89,41 @@ async function accessToken(cfg: GoogleWalletConfig, fetchFn: typeof fetch): Prom
   return ((await r.json()) as { access_token: string }).access_token;
 }
 
-/** Met à jour les tampons d'une carte déjà ajoutée à Google Wallet. */
+/** Jeton gardé 50 minutes (Google le donne pour une heure) : changer le programme met à jour des centaines de cartes d'affilée. */
+const TOKEN_MS = 50 * 60_000;
+const tokens = new WeakMap<typeof fetch, Map<string, { token: Promise<string>; until: number }>>();
+function cachedToken(cfg: GoogleWalletConfig, fetchFn: typeof fetch): Promise<string> {
+  let mine = tokens.get(fetchFn);
+  if (!mine) tokens.set(fetchFn, (mine = new Map()));
+  const known = mine.get(cfg.clientEmail);
+  if (known && known.until > Date.now()) return known.token;
+  const token = accessToken(cfg, fetchFn);
+  const entry = { token, until: Date.now() + TOKEN_MS };
+  mine.set(cfg.clientEmail, entry);
+  // Un refus n'est pas gardé : la carte suivante redemande un jeton.
+  token.catch(() => {
+    if (mine.get(cfg.clientEmail) === entry) mine.delete(cfg.clientEmail);
+  });
+  return token;
+}
+
+/** Met à jour une carte déjà ajoutée à Google Wallet : tampons, récompenses, libellé de la récompense et prénom. */
 export async function updateObject(card: WalletCard, cfg: GoogleWalletConfig, fetchFn: typeof fetch = walletFetch) {
-  const token = await accessToken(cfg, fetchFn);
+  const token = await cachedToken(cfg, fetchFn);
   const o = loyaltyObject(card, cfg);
   const r = await fetchFn(
     `https://walletobjects.googleapis.com/walletobjects/v1/loyaltyObject/${encodeURIComponent(o.id)}`,
     {
       method: "PATCH",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ loyaltyPoints: o.loyaltyPoints, secondaryLoyaltyPoints: o.secondaryLoyaltyPoints }),
+      body: JSON.stringify({
+        accountName: o.accountName,
+        loyaltyPoints: o.loyaltyPoints,
+        secondaryLoyaltyPoints: o.secondaryLoyaltyPoints,
+        textModulesData: o.textModulesData,
+      }),
     },
   );
+  if (r.status === 401) tokens.get(fetchFn)?.delete(cfg.clientEmail);
   if (!r.ok && r.status !== 404) throw new Error(`Google Wallet : mise à jour refusée (${r.status}).`);
 }

@@ -1,5 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { readRequestScreenshot } from "@/lib/services/platform/platform-feedback";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /** Image jointe à la demande d'un restaurant, pour les administrateurs ALTAIR seulement (droit relu par le service). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -15,7 +16,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         "Content-Disposition": "inline",
       },
     });
-  } catch {
-    return new Response("Introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "plateforme/demandes/capture", "Introuvable");
   }
 }

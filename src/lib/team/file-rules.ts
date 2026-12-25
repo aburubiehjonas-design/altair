@@ -18,13 +18,21 @@ export const FILE_SENSITIVITY: Record<string, Sensitivity> = {
   fin_contrat: "restreint",
   releve_heures: "confidentiel",
   transport: "confidentiel",
+  // Compte rendu d'entretien, avertissement, fin de période d'essai (rangés dans « autre ») : C02-125.
+  entretien: "confidentiel",
+  autre: "confidentiel",
   attestation: "normal",
-  autre: "normal",
 };
 export const fileSensitivity = (category: string): Sensitivity => FILE_SENSITIVITY[category] ?? "normal";
-/** Accès de la direction (team.view déjà vérifié) à un fichier de cette catégorie. */
-export const managerCanReadFile = (role: PermissionSubject, category: string) =>
-  fileSensitivity(category) !== "restreint" || hasPermission(role, "team.sensitive");
+/**
+ * Accès de la direction (team.view déjà vérifié) à un fichier de cette catégorie. Un compte rendu d'entretien se lit avec le
+ * droit qui ouvre l'entretien lui-même (team.manage) ; « autre » contient les avertissements signés : pas le chef.
+ */
+export const managerCanReadFile = (role: PermissionSubject, category: string) => {
+  if (category === "entretien") return hasPermission(role, "team.manage");
+  if (category === "autre") return hasPermission(role, "team.manage") || hasPermission(role, "team.sensitive");
+  return fileSensitivity(category) !== "restreint" || hasPermission(role, "team.sensitive");
+};
 
 /** Catégorie du dossier où range un document signé (contrat, avenant, solde de tout compte, relevé d'heures). */
 export const signatureFileCategory = (kind: string) =>

@@ -107,14 +107,17 @@ export async function marketingToday(
   const viewsPrev = insights ? insights.prev28.views : null;
 
   // Réseaux sociaux (droit Marketing) : prochaines publications, à valider, connexion Meta.
-  const posts = social
+  const listed = social
     ? (await listPosts(ctx, [est.id], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, 13), dbx))
         // À valider dont l'heure est passée : comptée dans le titre, donc montrée aussi.
         .filter(
           (p) => p.status === "a_valider" || (p.status === "planifie" && p.scheduledAt.getTime() >= now.getTime()),
         )
-        .slice(0, 3)
     : [];
+  // Les retards les plus récents d'abord, sans prendre toutes les places : les prochaines publications restent visibles (C04-189).
+  const next = listed.filter((p) => p.scheduledAt.getTime() >= now.getTime());
+  const late = listed.filter((p) => p.scheduledAt.getTime() < now.getTime());
+  const posts = [...late.slice(-Math.max(1, 3 - next.length)), ...next].slice(0, 3);
   const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx) : 0;
   const meta = social ? await getMetaStatus(ctx, est.id, dbx, now) : null;
 

@@ -61,8 +61,26 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
         }
       />
       <div className="mb-4">
-        <Badge tone={draft ? "neutral" : "success"}>{draft ? "Brouillon" : "Envoyée"}</Badge>
+        <Badge tone={draft ? "neutral" : c.delivery?.pending ? "warning" : "success"}>
+          {draft ? "Brouillon" : c.delivery?.pending ? "Envoi en cours" : "Envoyée"}
+        </Badge>
       </div>
+      {c.delivery && c.delivery.pending + c.delivery.failed > 0 && (
+        <div className="mb-4" data-delivery>
+          <Alert
+            tone={c.delivery.failed ? "warning" : "info"}
+            title={[
+              c.delivery.pending ? `${pluriel(c.delivery.pending, "e-mail")} encore à envoyer` : "",
+              c.delivery.failed ? `${pluriel(c.delivery.failed, "e-mail non remis", "e-mails non remis")}` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          >
+            {c.delivery.pending > 0 && "Les e-mails partent par lots ; ceux que Gmail refuse sont réessayés. "}
+            {c.delivery.failed > 0 && "Le détail est dans « Derniers e-mails » (Réglages › Connexions)."}
+          </Alert>
+        </div>
+      )}
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_380px]">
         <Card className="min-w-0">
           <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
