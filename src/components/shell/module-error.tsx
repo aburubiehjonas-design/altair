@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { startTransition, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { TriangleAlert } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/primitives";
 import { estErreurNouvelleVersion, rechargerSiNouvelleVersion } from "@/lib/web/nouvelle-version";
 import { showToast } from "@/components/ui/toast";
@@ -109,27 +110,26 @@ export function ModuleError({
     );
   return (
     <div
-      className="mx-auto max-w-lg rounded-2xl border border-danger/40 bg-danger/5 p-6"
+      className="mx-auto max-w-lg rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs sm:p-6"
       role="alert"
       data-module-error={module}
     >
-      <h1 className="text-lg font-semibold text-danger">{module} : une erreur est survenue</h1>
-      <p className="mt-2 text-sm text-muted">
-        L&apos;opération n&apos;a pas abouti et aucune donnée partielle n&apos;a été affichée. Vos autres modules
-        fonctionnent normalement.
-        {enPanne && " ALTAIR ne répond pas : cet écran reviendra tout seul."}
-        {error.digest && (
-          <>
-            {" "}
-            Référence à donner au support : <code>{error.digest}</code>.
-          </>
-        )}
+      <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-danger/10 text-danger">
+        <TriangleAlert className="h-5.5 w-5.5" aria-hidden />
+      </span>
+      <h1 className="text-lg font-semibold text-fg">Cette page ne s&apos;affiche pas</h1>
+      <p className="mt-2 text-body text-fg">
+        {enPanne
+          ? "ALTAIR ne répond pas pour le moment. Cet écran reviendra tout seul."
+          : "Le problème vient d'ALTAIR, pas de vous. Touchez « Réessayer » : cela suffit souvent."}
       </p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={reessayer}>
-          Réessayer
-        </Button>
-        <Link href={home} className={buttonClass("ghost")}>
+      <p className="mt-2 text-sm text-muted">
+        Ce qui était déjà enregistré est gardé. Si vous veniez d&apos;enregistrer quelque chose, vérifiez que c&apos;est
+        bien là avant de recommencer. {!enPanne && "Vous pouvez aussi continuer sur une autre page."}
+      </p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Button onClick={reessayer}>Réessayer</Button>
+        <Link href={home} className={buttonClass("secondary")}>
           Retour à {module}
         </Link>
         {/* Une tablette appairée n'ouvre pas la page des demandes : la référence suffit au responsable. */}
@@ -139,6 +139,11 @@ export function ModuleError({
           </Link>
         )}
       </div>
+      {error.digest && (
+        <p className="mt-4 border-t border-border pt-3 text-meta text-muted">
+          Référence, si on vous la demande : <code>{error.digest}</code>
+        </p>
+      )}
     </div>
   );
 }

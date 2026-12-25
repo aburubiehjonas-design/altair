@@ -1,5 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -199,53 +200,59 @@ export default async function OrderControlPage({
       )}
 
       <Card>
-        <AutoForm
-          className="mb-4 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2"
-          label="Filtrer les commandes"
+        <PhoneFold
+          label="Choisir le fournisseur et les dates"
+          className="max-sm:mb-4"
+          open={!scope.defaulted || !!supplierId || !!scope.error}
         >
-          {multi && (
+          <AutoForm
+            className="mb-4 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2"
+            label="Filtrer les commandes"
+          >
+            {multi && (
+              <div>
+                <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
+                  Établissement
+                </label>
+                <Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-meta">
+                  <option value="all">Tous</option>
+                  {scope.establishments.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <div>
-              <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
-                Établissement
+              <label htmlFor="c-f" className="mb-1.5 block text-meta font-medium text-fg">
+                Fournisseur
               </label>
-              <Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-meta">
-                <option value="all">Tous</option>
-                {scope.establishments.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
+              <Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-meta">
+                <option value="">Tous les fournisseurs</option>
+                {suppliers.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
                   </option>
                 ))}
               </Select>
             </div>
-          )}
-          <div>
-            <label htmlFor="c-f" className="mb-1.5 block text-meta font-medium text-fg">
-              Fournisseur
-            </label>
-            <Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-meta">
-              <option value="">Tous les fournisseurs</option>
-              {suppliers.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div>
-            <label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg">
-              Livrées du
-            </label>
-            <Input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 text-meta" />
-          </div>
-          <div>
-            <label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg">
-              au
-            </label>
-            <Input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 text-meta" />
-          </div>
-          {statut && <input type="hidden" name="statut" value={statut} />}
-          <button className={buttonClass("secondary", "sm") + " h-9 max-sm:col-span-2"}>Afficher</button>
-        </AutoForm>
+            <div>
+              <label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg">
+                Livrées du
+              </label>
+              <Input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 text-meta" />
+            </div>
+            <div>
+              <label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg">
+                au
+              </label>
+              <Input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 text-meta" />
+            </div>
+            {statut && <input type="hidden" name="statut" value={statut} />}
+            <button className={buttonClass("secondary", "sm") + " h-9 max-sm:col-span-2"}>Afficher</button>
+          </AutoForm>
+        </PhoneFold>
         {scope.error && <p className="mb-3 text-sm text-danger">{scope.error}</p>}
         <nav className="mb-4 flex flex-wrap gap-1.5" aria-label="Statut du contrôle">
           {TABS.map((t) => {

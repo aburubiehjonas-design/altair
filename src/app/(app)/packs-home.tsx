@@ -5,6 +5,7 @@ import {
   Boxes,
   CalendarRange,
   Check,
+  ChevronDown,
   ChevronRight,
   FileText,
   Info,
@@ -21,6 +22,8 @@ import { RecentPagesStrip } from "@/components/shell/recent-pages";
 import { Alert, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import {
   LEVELS,
+  foldTasks,
+  type TodoTask,
   TIME_CHOICES,
   emptyTodoMessage,
   fitInTime,
@@ -66,6 +69,42 @@ const timeHref = (m: number | null) => (m === null ? "/" : `/?temps=${m}`);
 /** Tuile de « Mes modules » : serrée au téléphone et dans la colonne de droite, pour ne jamais couper un nom au milieu. */
 const MODULE_TILE =
   "flex min-h-14 items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-2.5 text-meta font-semibold text-fg hover:border-[var(--tone)] max-[359px]:gap-1 max-[359px]:px-1.5 max-[359px]:[&>span:first-child]:w-6 sm:max-xl:gap-2.5 sm:max-xl:px-3";
+
+/** Une tâche : toute la ligne mène au geste à faire. */
+function TaskRow({ t }: { t: TodoTask }) {
+  const I = MODULE_ICON[t.module];
+  const urgent = t.level === "urgent";
+  return (
+    <li style={toneStyle(t.module)} data-todo={t.key}>
+      <Link
+        href={t.href}
+        className={`group flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-3 py-2.5 shadow-xs touch-manipulation hover:shadow-card sm:gap-x-3.5 sm:px-3.5 ${urgent ? "border-danger/30 bg-danger/[0.03]" : "border-border bg-surface"}`}
+      >
+        <span
+          aria-hidden
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"
+        >
+          <I className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1 basis-30">
+          <span className="line-clamp-2 block text-body font-semibold leading-snug text-fg">{t.title}</span>
+          <span
+            className={`line-clamp-2 block text-meta leading-snug ${urgent ? "font-semibold text-danger" : "text-muted"}`}
+          >
+            {t.detail}
+          </span>
+        </span>
+        <span className="shrink-0 whitespace-nowrap text-xs text-muted">{formatMinutes(t.minutes)}</span>
+        <span
+          className={`hidden shrink-0 rounded-btn px-3.5 py-2 text-meta font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}
+        >
+          {t.action}
+        </span>
+        <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted sm:hidden" />
+      </Link>
+    </li>
+  );
+}
 
 /**
  * Accueil (audit 360°, v0.891) : l'état du restaurant en moins de 10 secondes. Dans l'ordre : « En bref », les chiffres
@@ -238,6 +277,7 @@ export function PacksHome({
                 const list = shown.filter((t) => t.level === l.code);
                 if (!list.length) return null;
                 const tone = LEVEL_TONE[l.code];
+                const { first, rest } = time === null ? foldTasks(l.code, list) : { first: list, rest: [] };
                 return (
                   <section key={l.code} aria-label={l.label} data-level={l.code}>
                     <h3 className={`mb-2 flex items-center gap-2 text-sm font-semibold ${tone.text}`}>
@@ -246,45 +286,24 @@ export function PacksHome({
                       {l.hint && <span className="font-medium normal-case tracking-normal text-muted">· {l.hint}</span>}
                     </h3>
                     <ul className="space-y-2">
-                      {list.map((t) => {
-                        const I = MODULE_ICON[t.module];
-                        const urgent = t.level === "urgent";
-                        return (
-                          <li key={t.key} style={toneStyle(t.module)} data-todo={t.key}>
-                            <Link
-                              href={t.href}
-                              className={`group flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-3 py-2.5 shadow-xs touch-manipulation hover:shadow-card sm:gap-x-3.5 sm:px-3.5 ${urgent ? "border-danger/30 bg-danger/[0.03]" : "border-border bg-surface"}`}
-                            >
-                              <span
-                                aria-hidden
-                                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"
-                              >
-                                <I className="h-5 w-5" />
-                              </span>
-                              <span className="min-w-0 flex-1 basis-30">
-                                <span className="line-clamp-2 block text-body font-semibold leading-snug text-fg">
-                                  {t.title}
-                                </span>
-                                <span
-                                  className={`line-clamp-2 block text-meta leading-snug ${urgent ? "font-semibold text-danger" : "text-muted"}`}
-                                >
-                                  {t.detail}
-                                </span>
-                              </span>
-                              <span className="shrink-0 whitespace-nowrap text-xs text-muted">
-                                {formatMinutes(t.minutes)}
-                              </span>
-                              <span
-                                className={`hidden shrink-0 rounded-btn px-3.5 py-2 text-meta font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}
-                              >
-                                {t.action}
-                              </span>
-                              <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted sm:hidden" />
-                            </Link>
-                          </li>
-                        );
-                      })}
+                      {first.map((t) => (
+                        <TaskRow key={t.key} t={t} />
+                      ))}
                     </ul>
+                    {rest.length > 0 && (
+                      <details className="group mt-2" data-home-todo-rest>
+                        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 rounded-2xl bg-surface-2 px-3 py-2 text-meta font-semibold text-accent touch-manipulation">
+                          <span className="group-open:hidden">Voir les {rest.length} autres tâches</span>
+                          <span className="hidden group-open:inline">Réduire</span>
+                          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+                        </summary>
+                        <ul className="mt-2 space-y-2">
+                          {rest.map((t) => (
+                            <TaskRow key={t.key} t={t} />
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                   </section>
                 );
               })}
@@ -299,10 +318,10 @@ export function PacksHome({
               )}
             </div>
           )}
-
-          {!setupFirst && setup && <div className="mt-6">{setup}</div>}
         </section>
         <div className="min-w-0 xl:-mt-8" data-home-side>
+          {/* Téléphone : après les tâches ; grand écran : à droite, où la place était vide sous les modules. */}
+          {!setupFirst && setup && <div className="mt-8">{setup}</div>}
           {!hidden.has("pages") && <RecentPagesStrip />}
           {!hidden.has("modules") && (
             <>

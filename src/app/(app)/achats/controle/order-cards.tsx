@@ -150,7 +150,9 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
         {bothMissing && (
           <div className="rounded-lg bg-muted/5 px-3 py-2 md:hidden" data-both-missing>
             <p className="num text-sm">
-              Commandé {r.ordered} HT · {r.received ? `reçu ${r.received} HT` : "réception à valider"}
+              {r.received
+                ? `Commandé ${r.ordered} · reçu ${r.received} HT`
+                : `Commandé ${r.ordered} HT · réception à valider`}
             </p>
             <p className="text-xs text-muted">
               Donnée manquante :{" "}

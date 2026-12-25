@@ -112,7 +112,11 @@ export function SubmitForm({
           {FEEDBACK_KINDS.map((k) => {
             const Icon = COPY[k.code].icon;
             return (
-              <label key={k.code} className="tile" style={{ "--hue": COPY[k.code].hue } as React.CSSProperties}>
+              <label
+                key={k.code}
+                className="tile relative flex cursor-pointer flex-col overflow-hidden"
+                style={{ "--hue": COPY[k.code].hue } as React.CSSProperties}
+              >
                 <input
                   type="radio"
                   name="kind"
@@ -121,8 +125,8 @@ export function SubmitForm({
                   onChange={() => setKind(k.code)}
                   className="sr-only"
                 />
-                <span className="orb">
-                  <Icon aria-hidden />
+                <span className="orb relative grid h-12 w-12 place-items-center">
+                  <Icon className="relative z-10 text-white" aria-hidden />
                 </span>
                 <span className="text-body font-semibold text-fg max-[359px]:text-sm">{k.label}</span>
                 <span className="text-xs leading-snug text-muted">{k.hint}</span>
@@ -193,7 +197,12 @@ export function SubmitForm({
             className="h-16 w-16 rounded-btn border border-border object-cover"
           />
         )}
-        <button type="button" className="ghost" onClick={() => input.current?.click()} disabled={reading}>
+        <button
+          type="button"
+          className="ghost inline-flex cursor-pointer items-center font-semibold"
+          onClick={() => input.current?.click()}
+          disabled={reading}
+        >
           <ImagePlus className="mr-2 h-4 w-4" aria-hidden />
           {reading ? "Préparation…" : shot ? "Changer l'image" : "Joindre une image"}
         </button>
@@ -206,7 +215,11 @@ export function SubmitForm({
             Retirer
           </button>
         )}
-        <button type="submit" disabled={pending || reading} className="launch max-sm:w-full sm:ml-auto">
+        <button
+          type="submit"
+          disabled={pending || reading}
+          className="launch relative inline-flex cursor-pointer items-center justify-center overflow-hidden font-semibold text-white max-sm:w-full sm:ml-auto"
+        >
           <Send className="h-5 w-5" aria-hidden />
           {pending ? "Envoi…" : "Envoyer à ALTAIR"}
         </button>

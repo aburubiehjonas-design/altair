@@ -76,7 +76,7 @@ export default async function HourBankPage({
       >
         {past ? `Revenir à ${thisYear}` : `Voir ${thisYear - 1}`}
       </Link>
-      <Link href={`/planning?e=${est.id}`} className="text-sm text-muted hover:text-fg">
+      <Link href={`/planning?e=${est.id}`} className="hidden text-sm text-muted hover:text-fg lg:inline">
         ← Retour au planning
       </Link>
     </div>
@@ -106,16 +106,19 @@ export default async function HourBankPage({
               aria-checked={on}
               aria-label={on ? "Désactiver la bande d'heures" : "Activer la bande d'heures"}
               className={cn(
-                "relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-60",
-                on ? "bg-accent" : "bg-border-strong",
+                "grid shrink-0 place-items-center disabled:opacity-60",
+                on ? "text-accent" : "text-border-strong",
               )}
             >
-              <span
-                className={cn(
-                  "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all",
-                  on ? "right-0.5" : "left-0.5",
-                )}
-              />
+              {/* Le bouton s'agrandit à 44 px au doigt ; l'interrupteur, lui, garde sa forme (C02-159). */}
+              <span className="relative block h-5 w-9 rounded-full bg-current transition-colors">
+                <span
+                  className={cn(
+                    "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all",
+                    on ? "right-0.5" : "left-0.5",
+                  )}
+                />
+              </span>
             </button>
             <div className="text-sm">
               <p className="font-semibold">{on ? "Activée pour ce restaurant" : "Désactivée pour ce restaurant"}</p>
@@ -209,8 +212,8 @@ export default async function HourBankPage({
                 {!sel.weeks.length ? (
                   <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className={tableClass}>
+                  <div className="@container overflow-x-auto">
+                    <table className={cn(tableClass, "@max-lg:table-cartes")}>
                       <thead>
                         <tr>
                           <th>Semaine</th>
@@ -235,14 +238,14 @@ export default async function HourBankPage({
                                 </span>
                               )}
                             </td>
-                            <td>
+                            <td className="col-span-full">
                               <div className="flex gap-1" data-week-days>
                                 {w.days.map((d, i) => (
                                   <span
                                     key={d.date}
                                     title={`${d.date.slice(8)}/${d.date.slice(5, 7)}`}
                                     className={cn(
-                                      "w-11 whitespace-nowrap rounded-md border border-border py-0.5 text-center text-xs leading-tight",
+                                      "w-11 min-w-0 whitespace-nowrap rounded-md border border-border py-0.5 text-center text-xs leading-tight",
                                       d.absence && "bg-surface-2",
                                     )}
                                   >
@@ -254,10 +257,16 @@ export default async function HourBankPage({
                                 ))}
                               </div>
                             </td>
-                            <td className="num text-right">{fmtHours(w.base)}</td>
-                            <td className="num text-right">{fmtHours(w.done)}</td>
-                            <td className={cn("num text-right", diffCls(w.diff))}>{signed(w.diff)}</td>
-                            <td className="text-right">
+                            <td className="num text-right" data-label="Base">
+                              {fmtHours(w.base)}
+                            </td>
+                            <td className="num text-right" data-label="Heures réalisées">
+                              {fmtHours(w.done)}
+                            </td>
+                            <td className={cn("num text-right", diffCls(w.diff))} data-label="Écart">
+                              {signed(w.diff)}
+                            </td>
+                            <td className="text-right" data-label="Solde cumulé">
                               <span className={pill(w.balance)}>{signed(w.balance)}</span>
                             </td>
                           </tr>
