@@ -165,6 +165,8 @@
 
 **24/12/2026 (v0.1370)** : appli Planning (Mon espace) : demande de congés qui prévient avant l'envoi, champs adaptés au clavier du téléphone.
 
+**25/12/2026 (v0.1413)** : appli Planning (Mon espace) : un salarié de deux sociétés passe de l'une à l'autre, anciennes demandes repliées.
+
 **24/12/2026 (v0.1289)** : appli Planning (Mon espace) : titres lisibles dans Mes documents sur téléphone, bande d'heures et signature entières sur tablette.
 
 **24/12/2026 (v0.1325)** : appli Planning (Mon espace) : contrat terminé dit clairement, retours identiques, alerte de connexion qui ouvre Mon compte.

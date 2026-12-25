@@ -261,8 +261,8 @@ export async function myAdvances(ctx: AccessContext, dbx: DB = defaultDb) {
     .select()
     .from(schema.payrollDeductions)
     .where(and(eq(schema.payrollDeductions.employeeId, me.id), eq(schema.payrollDeductions.kind, "acompte")))
-    .orderBy(desc(schema.payrollDeductions.createdAt))
-    .limit(24);
+    .orderBy(sql`${schema.payrollDeductions.status} = 'demande' DESC`, desc(schema.payrollDeductions.createdAt))
+    .limit(100);
 }
 
 /** Alerte d'une demande d'acompte : même texte à l'envoi et quand elle est traitée. */
