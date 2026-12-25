@@ -119,6 +119,15 @@ describe("commentaires (v0.699)", () => {
     await expect(
       replyToPostComment(A.ctx, { postId: post, network: "instagram", commentId: ig.id, message: "  " }, db, spy),
     ).rejects.toThrow(/vide/);
+    // Collée trop longue : refusée avec le compte, jamais coupée (appli MARKETING, tour 34).
+    await expect(
+      replyToPostComment(
+        A.ctx,
+        { postId: post, network: "instagram", commentId: ig.id, message: "a".repeat(2201) },
+        db,
+        spy,
+      ),
+    ).rejects.toThrow(/2.201 caractères, 2.200 au plus/);
     await expect(
       replyToPostComment(B.ctx, { postId: post, network: "instagram", commentId: ig.id, message: "Merci" }),
     ).rejects.toThrow(/introuvable/);

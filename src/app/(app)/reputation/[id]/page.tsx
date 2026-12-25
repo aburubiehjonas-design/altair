@@ -218,7 +218,6 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                       name="text"
                       aria-label="Réponse prévue"
                       defaultValue={pub.text}
-                      maxLength={4000}
                       className="min-h-48 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
                     />
                   </ActionForm>
