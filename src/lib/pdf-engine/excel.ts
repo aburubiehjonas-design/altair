@@ -17,13 +17,15 @@ import { parseBbox } from "./redact";
 import { renderPages, type Raster } from "./page-raster";
 import { RULES_DPI, pageRules, type Rules } from "./ruled";
 import { uprightText } from "./upright";
-import { pageGrid, readAmount, type PlacedWord } from "./tables";
+import { pageGrid, readAmount, readPercent, type PlacedWord } from "./tables";
 
 const toCell = (text: string): BookCell | null => {
   if (!text) return null;
   const date = dateSerial(text);
   if (date !== null) return { date };
-  const n = readAmount(text);
+  const percent = readPercent(text);
+  if (percent) return percent;
+  const n = readAmount(isOddNegative(text) ? `-${text.replace(/[()\-−]/g, "").trim()}` : text);
   return n ? { number: n.value, euros: n.euros } : { text };
 };
 
@@ -43,7 +45,7 @@ export function missingCells(book: Uint8Array, sheets: (BookCell | null)[][][]):
   return missing;
 }
 
-/** Montant négatif écrit « (20,00) » ou « 5,00- » : laissé tel quel, et signalé. Règle pure. */
+/** Montant négatif écrit « (20,00) » ou « 5,00- » : lu comme Excel le lit, et signalé. Règle pure. */
 export const isOddNegative = (text: string) =>
   /^\(\s?\d[\d\s.]*[.,]\d{2}\s?€?\s?\)$|^\d[\d\s.]*[.,]\d{2}\s?€?\s?[-−]$/.test(text.trim());
 
@@ -140,9 +142,9 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   const odd = sheets.flatMap((s) => s.rows.flat()).filter(isOddNegative);
   if (odd.length)
     checks.push({
-      label: "Montants à vérifier",
+      label: "Montants lus en négatif",
       status: "attention",
-      detail: `${pluriel(odd.length, "montant laissé", "montants laissés")} en texte, à saisir en négatif si besoin : ${odd.slice(0, 5).join(" · ")}`,
+      detail: `${pluriel(odd.length, "montant écrit", "montants écrits")} entre parenthèses ou avec un moins à la fin : ${odd.slice(0, 5).join(" · ")}`,
     });
   if (scanned.length)
     checks.push({

@@ -88,7 +88,7 @@ import {
   rewriteClean,
   stem,
   stripMetadata,
-  tiffPages,
+  photoPages,
   uprightCanvas,
   uprightForOcr,
   type UprightImage,
@@ -130,7 +130,7 @@ import { lineDiff, pairPages, type DiffLine } from "./diff";
 import { OFFICE_RUNNERS } from "./office";
 import { pdfVersExcel } from "./excel";
 import { loadImageSafe } from "@/lib/images/safe-image";
-import { sniffFormat, type RealFormat } from "./sniff";
+import { type RealFormat } from "./sniff";
 import { removeLines } from "./text-remove";
 
 const optBool = (o: Opts, k: string, d: boolean) => (o[k] === undefined ? d : o[k] === "1" || o[k] === "true");
@@ -706,7 +706,8 @@ async function applyContentEdits(
         if (!f) throw new PdfEngineError("Une image manque : choisissez-la à nouveau.");
         image = embedded.get(e.i);
         if (!image) {
-          const read = await embedImage(doc, dir, f, 100 + e.i, true);
+          const [photo] = await photoPages(dir, 1100 + e.i, f);
+          const read = await embedImage(doc, dir, photo!, 100 + e.i, true);
           if (read.cut) throw new PdfEngineError(`${f.name} : image reçue incomplète. Choisissez-la à nouveau.`);
           image = read.image;
         }
@@ -1164,8 +1165,7 @@ const SHARP_DPI = 72;
 async function imagesVersPdf(dir: string, files: InputFile[], o: Opts): Promise<ToolRun> {
   const doc = await PDFDocument.create();
   const inputs: InputFile[] = [];
-  for (const [i, f] of files.entries())
-    inputs.push(...(sniffFormat(f.bytes.subarray(0, 2048)) === "tiff" ? await tiffPages(dir, 1000 + i, f) : [f]));
+  for (const [i, f] of files.entries()) inputs.push(...(await photoPages(dir, 1000 + i, f)));
   const a4 = o.page !== "image";
   const cut: string[] = [];
   for (const [i, f] of inputs.entries()) {
@@ -1264,7 +1264,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
   const head = await prepareFile(dir, 99, f);
   if (head.format !== "pdf") {
     await assertLang(dir, lang);
-    const images = head.format === "tiff" ? await tiffPages(dir, 1000, f) : [f];
+    const images = await photoPages(dir, 1000, f);
     if (images.length > OCR_MAX_PAGES_PER_JOB)
       throw new PdfEngineError(`${images.length} pages à lire par OCR, ${OCR_MAX_PAGES_PER_JOB} au plus en une fois.`);
     const read = [];
