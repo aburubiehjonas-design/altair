@@ -897,6 +897,13 @@ describe("inscription et mentions légales : l'étape suivante se voit", () => {
     expect(box).toMatch(/href="\/inscription\/renvoyer" className=\{`\$\{buttonClass\(\)\}/);
     expect(box).toContain("<PasswordInput");
   });
+  it("lien parti : une adresse mal tapée se corrige, saisie gardée sauf le mot de passe (tour 43)", () => {
+    const f = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    expect(f).toContain("Corriger mon adresse e-mail");
+    expect(f).toContain('!["password", "confirm"].includes(nom)');
+    for (const page of ["signup-form", "renvoyer/resend-form"])
+      expect(readFileSync(`src/app/inscription/${page}.tsx`, "utf8"), page).toContain("<AuthResult");
+  });
   it("mentions légales : téléphone et e-mail se touchent, les montants ne se coupent pas", () => {
     const page = readFileSync("src/app/mentions-legales/page.tsx", "utf8");
     expect(page).toContain("tel:");
