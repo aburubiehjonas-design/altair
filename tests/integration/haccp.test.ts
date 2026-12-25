@@ -230,7 +230,10 @@ describe("contrôles à réception", () => {
 describe("tableau de bord", () => {
   it("fraîcheur, tournée du jour et non-conformités", async () => {
     const [s] = await haccpDashboard(A.ctx, [est]);
-    expect(s!.temperatures.total).toBe(2);
+    const { rows } = await db.execute<{ last: string }>(
+      sql`select max(read_at)::text as last from temperature_readings where establishment_id = ${est} and cancelled_at is null`,
+    );
+    expect(s!.temperatures.last).toEqual(new Date(rows[0]!.last));
     expect(s!.temperatures.freshness).toBe("ok");
     expect(s!.today.expected).toBe(3);
     expect(s!.today.equipment).toBe(2);

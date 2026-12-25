@@ -1,3 +1,4 @@
+import { LectureParPortee } from "@/lib/cache/empreinte";
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { pluriel } from "@/lib/format/pluriel";
 import { allFor } from "@/lib/db/concurrency";
@@ -68,6 +69,49 @@ export function forViewer<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: A
       cost: null,
     })),
   };
+}
+
+/** Minutes planifiées des 11 semaines avant `monday`, gardées par salarié tant que rien n'y a changé (vitesse, tour 29). */
+const WEEKS_BEFORE = new LectureParPortee<readonly number[]>(["shifts", "clock_events", "planning_absences"], 6000);
+
+async function weeksBefore(ctx: AccessContext, ids: string[], monday: string, dbx: DB) {
+  // Minutes par salarié et par semaine, calculées en un seul passage (et non 11 parcours de l'historique par salarié).
+  const weeklyMinutes = new Map(ids.map((id) => [id, Array<number>(11).fill(0)]));
+  if (!ids.length) return weeklyMinutes;
+  // Shifts de même horaire d'une même semaine regroupés par la base (lot 10) : une ligne avec leur nombre au lieu d'une par
+  // shift. Les jours de changement d'heure restent seuls : leur durée réelle dépend de la date.
+  const H = schema.shifts,
+    histFrom = addDays(monday, -77),
+    histTo = addDays(monday, -1);
+  const dst = dstWeekendDays(histFrom, histTo);
+  const histWeek = sql`date_trunc('week', ${H.date})`,
+    dstDay = dst.length ? sql`case when ${inArray(H.date, dst)} then ${H.date} end` : sql`null::date`;
+  const history = await dbx
+    .select({
+      employeeId: H.employeeId,
+      date: sql<string>`min(${H.date})::text`,
+      startTime: H.startTime,
+      endTime: H.endTime,
+      breakMinutes: H.breakMinutes,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(H)
+    .where(
+      and(
+        eq(H.organizationId, ctx.organizationId),
+        inArray(H.employeeId, ids),
+        expectedShift(),
+        gte(H.date, histFrom),
+        lte(H.date, histTo),
+      ),
+    )
+    .groupBy(H.employeeId, histWeek, H.startTime, H.endTime, H.breakMinutes, dstDay);
+  const weekStarts = Array.from({ length: 11 }, (_, i) => addDays(monday, -77 + i * 7));
+  for (const h of history) {
+    const i = weekStarts.findLastIndex((w) => h.date >= w);
+    if (h.employeeId && i >= 0) weeklyMinutes.get(h.employeeId)![i]! += workedMinutes(h) * h.count;
+  }
+  return weeklyMinutes;
 }
 
 export async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB) {
@@ -241,47 +285,9 @@ export async function fullWeek(ctx: AccessContext, establishmentId: string, anyD
   );
   // Moyenne sur 12 semaines (RH-001) : heures planifiées des 11 semaines précédentes, tous établissements de l'organisation.
   const rowIds = rows.map((r) => r.employee.id);
-  // Shifts de même horaire d'une même semaine regroupés par la base (lot 10) : une ligne avec leur nombre au lieu d'une par
-  // shift. Les jours de changement d'heure restent seuls : leur durée réelle dépend de la date.
-  const H = schema.shifts,
-    histFrom = addDays(monday, -77),
-    histTo = addDays(monday, -1);
-  const dst = dstWeekendDays(histFrom, histTo);
-  const histWeek = sql`date_trunc('week', ${H.date})`,
-    dstDay = dst.length ? sql`case when ${inArray(H.date, dst)} then ${H.date} end` : sql`null::date`;
-  const history = rowIds.length
-    ? await dbx
-        .select({
-          employeeId: H.employeeId,
-          date: sql<string>`min(${H.date})::text`,
-          startTime: H.startTime,
-          endTime: H.endTime,
-          breakMinutes: H.breakMinutes,
-          count: sql<number>`count(*)::int`,
-        })
-        .from(H)
-        .where(
-          and(
-            eq(H.organizationId, ctx.organizationId),
-            inArray(H.employeeId, rowIds),
-            expectedShift(),
-            gte(H.date, histFrom),
-            lte(H.date, histTo),
-          ),
-        )
-        .groupBy(H.employeeId, histWeek, H.startTime, H.endTime, H.breakMinutes, dstDay)
-    : [];
-  // Minutes par salarié et par semaine, calculées en un seul passage (et non 11 parcours de l'historique par salarié).
-  const weekStarts = Array.from({ length: 11 }, (_, i) => addDays(monday, -77 + i * 7));
-  const weeklyMinutes = new Map<string, number[]>();
-  for (const h of history) {
-    if (!h.employeeId) continue;
-    const i = weekStarts.findLastIndex((w) => h.date >= w);
-    if (i < 0) continue;
-    let weeks = weeklyMinutes.get(h.employeeId);
-    if (!weeks) weeklyMinutes.set(h.employeeId, (weeks = Array<number>(11).fill(0)));
-    weeks[i]! += workedMinutes(h) * h.count;
-  }
+  const weeklyMinutes = await WEEKS_BEFORE.lire(dbx, ctx.organizationId, monday, rowIds, (ids) =>
+    weeksBefore(ctx, ids, monday, dbx),
+  );
   const previousWeeks = (id: string) => weeklyMinutes.get(id) ?? Array<number>(11).fill(0);
   // RH-13 (v0.542) : un salarié prêté à un autre restaurant de l'organisation : ses shifts de la semaine là-bas comptent
   // aussi pour les alertes (48 h, 11 h 30 par jour, chevauchement), comme pour la paie.
@@ -323,7 +329,7 @@ export async function fullWeek(ctx: AccessContext, establishmentId: string, anyD
       ...checkEmployeeWeek(r.employee.id, r.employee.team, monday, weekShifts, absences, {
         idle: idleShifts,
         birthDate: r.employee.birthDate,
-        previousWeeksMinutes: previousWeeks(r.employee.id),
+        previousWeeksMinutes: [...previousWeeks(r.employee.id)],
         partTime: r.contractMinutes !== null && r.contractMinutes < 35 * 60,
         contractMinutes: r.contractMinutes,
         workPermitExpiry: permitCheck(r.employee),
