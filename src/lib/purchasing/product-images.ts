@@ -12,8 +12,16 @@ import { valeurDe } from "@/lib/format/dictionnaire";
 const RULES: ReadonlyArray<readonly [string, string]> = [
   // Couverts d'abord (bug porteur 19/12, v0.619) : « Cuillère à café » montrait une tasse de café.
   ["cuillere|fourchette|couteau|couvert", "fork-and-knife-with-plate"],
+  // Avant les poissons : « Éponge raie » n'en est pas un (C03-252).
+  ["eponge|lavette|microfibre", "sponge"],
+  // Couleurs et parfums d'un article de table : « Nappe figue », « Bougie grenade ».
+  ["nappe|bougie|set de table|chemin de table", "takeout-box"],
+  ["gel douche|shampoing", "soap"],
   // « Chocolat au lait » était rangé en crèmerie, à cause du mot « lait » (25/12/2026).
   ["chocolat au lait|chocolat lait", "chocolate-bar"],
+  // « Sucre glace » était rangé avec les glaces, « Fond de veau » avec les viandes (C03-252).
+  ["sucre glace", "candy"],
+  ["fonds? de (?:veau|volaille|boeuf|canard)|fumet de poisson", "jar"],
   ["glacon|glace pilee", "ice"],
   ["glace|sorbet|creme glacee", "soft-ice-cream"],
   ["champagne|cremant|prosecco|cava|mousseux", "bottle-with-popping-cork"],
@@ -23,7 +31,7 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
   ],
   ["biere|ipa|lager|pils|stout|fut|kronenbourg|heineken|leffe|grimbergen|1664|affligem|desperados|corona", "beer-mug"],
   [
-    "whisky|whiskey|rhum|vodka|gin|cognac|armagnac|calvados|tequila|mezcal|liqueur|pastis|ricard|aperol|campari|martini|porto|spritz|get 27|cointreau|baileys|jagermeister|bourbon|spiritueux",
+    "whisky|whiskey|rhum|vodka|gin|cognac|armagnac|calvados|tequila|mezcal|liqueur|pastis|ricard|aperol|campari|martini|porto|spritz|get 27|cointreau|baileys|jagermeister|bourbon|spiritueux|vieille prune",
     "tumbler-glass",
   ],
   ["sirop|cocktail|mojito|grenadine|monin", "tropical-drink"],
@@ -81,16 +89,19 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
   ["homard|langouste", "lobster"],
   ["crabe|araignee|tourteau", "crab"],
   ["crevette|gambas|langoustine|scampi", "shrimp"],
-  ["huitre|moule|coquillage|saint-jacques|saint jacques|palourde|bulot|coque", "oyster"],
+  [
+    "huitre|moule|coquillage|saint-jacques|saint jacques|palourde|bulot|coque|bigorneau|oursin|praire|petoncle",
+    "oyster",
+  ],
   ["calamar|encornet|seiche|poulpe|poulpe", "squid"],
   [
-    "saumon|thon|cabillaud|bar |loup|dorade|daurade|sole|merlu|lieu|colin|truite|maquereau|sardine|anchois|turbot|lotte|poisson|haddock|eglefin|merlan|rouget|espadon|hareng|barbue",
+    "saumon|thon|cabillaud|bar |loup|dorade|daurade|sole|merlu|lieu|colin|truite|maquereau|sardine|anchois|turbot|lotte|poisson|haddock|eglefin|merlan|rouget|espadon|hareng|barbue|filets? de bar|bar de ligne|limande|raie|sandre|brochet|omble|anguille|carrelet|plie|(?:filets?|dos) de julienne|congre|tarama|surimi",
     "fish",
   ],
   ["lardon|bacon|poitrine fumee|pancetta", "bacon"],
   ["poulet|volaille|dinde|canard|pintade|caille|chapon|coquelet|magret|foie gras|cuisse", "chicken"],
   [
-    "jambon|saucisse|saucisson|chorizo|charcuterie|rillette|pate de|terrine|coppa|bresaola|mortadelle|chipolata|merguez|andouill",
+    "jambon|saucisse|saucisson|chorizo|charcuterie|rillette|pate de|terrine|coppa|bresaola|mortadelle|chipolata|merguez|andouille|andouillette|boudin",
     "meat-on-bone",
   ],
   [
@@ -125,9 +136,37 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
     "savon|liquide vaisselle|detergent|lessive|degraissant|desinfectant|javel|nettoyant|produit vaisselle|tablette lave",
     "soap",
   ],
-  ["eponge|lavette|microfibre", "sponge"],
   ["sac poubelle|poubelle|sac a dechet", "wastebasket"],
   ["gant|film|aluminium|barquette|boite|gobelet|couvert|paille|emballage|carton|sachet|pot", "takeout-box"],
+  // Produits courants jamais reconnus, donc sans famille ni TVA à l'import (C03-252). En dernier : aucun nom déjà rangé ne change.
+  ["pignon|graines? de (?:sesame|courge|tournesol|chia|lin|pavot)|sesame", "peanuts"],
+  [
+    "navet|panais|topinambour|rutabaga|betterave|radis|salsifis|cardon|oseille|cresson|scarole|trevise|chicoree|pissenlit|pourpier|pak choi|pak choy|bok choy|potimarron|butternut|citrouille|potiron|courge|patisson|ratte|cebette|citronnelle|cerfeuil|manioc|igname|gombo|crosne",
+    "leafy-green",
+  ],
+  ["pleurote|trompette de la mort|pied de mouton", "brown-mushroom"],
+  ["prune|pruneau|quetsche|mirabelle|reine claude", "peach"],
+  [
+    "figue|papaye|litchi|lychee|grenade|fruits? de la passion|kumquat|coing|rhubarbe|datte|goyave|physalis|carambole|kaki|pitaya|nefle",
+    "red-apple",
+  ],
+  [
+    "rognon|jarret|gite|macreuse|rumsteck|osso bucco|osso buco|gesier|chevreuil|biche|faisan|pigeon|tripes",
+    "cut-of-meat",
+  ],
+  [
+    "faisselle|petit suisse|bleu d auvergne|bleu de bresse|bleu des causses|fourme|saint nectaire|munster|morbier|epoisses|livarot|pont l eveque|maroilles|saint marcellin|ossau iraty|manchego|gouda|edam|halloumi",
+    "cheese-wedge",
+  ],
+  ["chantilly", "glass-of-milk"],
+  ["cassonade|vergeoise", "candy"],
+  ["maizena|fecule|tapioca|chapelure|panko", "sheaf-of-rice"],
+  ["nuoc mam|capre|wasabi|algue|nori|tofu|seitan|tahini|houmous|miso|tempeh", "jar"],
+  ["tortilla|feuilles? de brick|galettes? de riz", "bread"],
+  [
+    "jack daniels?|absolut|havana club|bombay sapphire|bacardi|smirnoff|grey goose|hendricks?|tanqueray|johnnie walker|chivas|ballantines?|jameson|captain morgan|chartreuse|suze|pernod|malibu|kahlua|disaronno|jose cuervo|patron silver",
+    "tumbler-glass",
+  ],
 ];
 
 /** Mot entier, pluriel en s ou x accepté (« tomates », « choux ») ; « gin » ne prend pas « gingembre ». */
@@ -223,6 +262,18 @@ const PHOTO_QUERY: Record<string, string> = {
   boite: "Boîte de conserve",
   sachet: "Sachet",
   paille: "Paille (boisson)",
+  gite: "Gîte à la noix",
+  macreuse: "Paleron",
+  ratte: "Ratte du Touquet",
+  grenade: "Grenade (fruit)",
+  datte: "Datte",
+  raie: "Raie (poisson)",
+  plie: "Plie (poisson)",
+  prune: "Prune (fruit)",
+  figue: "Figue",
+  kaki: "Kaki (fruit)",
+  cardon: "Cardon (légume)",
+  pigeon: "Pigeonneau",
 };
 export function photoQuery(word: string): string {
   return PHOTO_QUERY[word] ?? word;
