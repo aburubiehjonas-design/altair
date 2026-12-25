@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { equipmentRegister, listIssues } from "@/lib/services/compliance/maintenance";
 import { ISSUE_SEVERITIES } from "@/lib/ops/rules";
+import { PREMISES, PREMISES_NAME, isPremises } from "@/lib/maintenance/rules";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
@@ -38,7 +39,7 @@ export default async function ReportIssuePage({
       )}
       <PageHeader
         title="Signaler une panne"
-        description="Choisissez l'équipement, la gravité, et ajoutez une photo si besoin. La direction reçoit une notification."
+        description="Choisissez l'équipement ou les locaux, la gravité, et ajoutez une photo si besoin. La direction reçoit une notification."
         actions={
           <EstablishmentPicker
             action="/maintenance/panne"
@@ -49,25 +50,29 @@ export default async function ReportIssuePage({
       />
       {!est ? (
         <EmptyState title="Aucun établissement accessible" />
-      ) : !reg.length ? (
-        <EmptyState
-          title="Aucun équipement"
-          action={
-            canAdd ? (
-              <Link href={`/administratif/pannes?e=${est.id}`} className="text-sm text-accent hover:underline">
-                Ajouter les équipements
-              </Link>
-            ) : undefined
-          }
-        >
-          {canAdd
-            ? "Ajoutez d'abord l'équipement concerné : hotte, four, lave-vaisselle, frigo…"
-            : "Demandez à la direction d'ajouter les équipements de l'établissement."}
-        </EmptyState>
       ) : (
         <Card className="max-w-xl min-w-0">
+          {!reg.length && (
+            <p className="mb-4 text-sm text-muted">
+              {canAdd ? (
+                <Link href={`/administratif/pannes?e=${est.id}`} className="text-accent hover:underline">
+                  Ajoutez vos équipements
+                </Link>
+              ) : (
+                "Demandez à la direction d'ajouter les équipements"
+              )}{" "}
+              pour signaler un four, une hotte ou un frigo.
+            </p>
+          )}
           <IssueForm
-            equipment={reg.map((r) => ({ id: r.equipment.id, name: r.equipment.name, location: r.equipment.location }))}
+            key={est.id}
+            establishmentId={est.id}
+            equipment={[
+              ...reg.map((r) => ({ id: r.equipment.id, name: r.equipment.name, location: r.equipment.location })),
+              ...(reg.some((r) => isPremises(r.equipment))
+                ? []
+                : [{ id: PREMISES, name: PREMISES_NAME, location: null }]),
+            ]}
             known={open.map((i) => ({
               id: i.id,
               equipmentId: i.equipmentId,

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 06, tour 38 : panne des locaux sans équipement, dépanneurs du bâtiment proposés (v0.1765)
 - [x] Audit 360°, chantier 14, tour 34 (v0.1486) : surveillance de nuit étendue à 18 tables protégées, sources publiques jugées sur toutes leurs lectures (C14-125 et C14-126).
 - [x] Audit 360°, chantier 06 Sécurité, tour 35 (v0.1501) : registres de sécurité en PDF dans l'export du compte (C06-138).
 - [x] Audit 360°, chantier 14, tour 33 (v0.1468) : noms accentués des ZIP de photos, catégories en double, photos d'iPhone citées, noms longs gardés, recherche avec apostrophe (C14-120 à C14-124).

@@ -62,6 +62,7 @@ export async function reportIssueAction(_p: FormState, f: FormData): Promise<For
         s.ctx,
         {
           equipmentId: str(f, "equipmentId"),
+          establishmentId: str(f, "establishmentId") || undefined,
           title: str(f, "title"),
           description: str(f, "description"),
           severity: str(f, "severity") as "mineur",
