@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/help";
+import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, salarieHelp, searchHelp } from "@/lib/help";
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
@@ -548,5 +548,16 @@ describe("aide : questions tapées en plein service", () => {
     expect(missing("accepter les tickets restaurant")).toMatch(/Référencement/);
     expect(missing("combien coûte altair")).toMatch(/Écrire à ALTAIR/);
     expect(missing("combien coûte une bouteille")).toBeNull();
+  });
+  it("appli PLANNING, tour 48 : photo de profil, changement de shift, et l'équipe selon l'accès", () => {
+    const ask = (q: string, team: boolean) => {
+      const h = salarieHelp(team);
+      return searchHelp(q, h.guides, 4, h.answers);
+    };
+    expect(ask("photo de profil", false).guides[0]?.slug).toBe("changer-ma-photo-de-profil");
+    expect(ask("changer de shift", true).missing).toMatch(/votre responsable/);
+    expect(ask("qui travaille demain", true).guides[0]?.slug).toBe("voir-qui-travaille-avec-moi");
+    expect(ask("qui travaille demain", false).missing).toMatch(/seulement vos horaires/);
+    expect(ask("qui travaille demain", false).guides).toEqual([]);
   });
 });

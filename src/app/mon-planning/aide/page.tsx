@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { SALARIE_ANSWERS, SALARIE_GUIDES, searchHelp } from "@/lib/help";
+import { salarieHelp, searchHelp } from "@/lib/help";
+import { isPlanningOnly } from "@/lib/team/access-parts";
 import { Fold } from "@/components/help/fold";
 import { HelpSearch } from "@/components/help/search-box";
 import { GuideSteps } from "@/components/help/steps";
@@ -20,12 +21,13 @@ export default async function MyHelpPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePage("self.view");
+  const s = await requirePage("self.view");
+  const help = salarieHelp(!isPlanningOnly(s.ctx));
   const sp = await searchParams;
   const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
   // Audit 360° (tour 6) : la recherche manquait ici, il fallait lire tous les titres.
-  const hits = q ? searchHelp(q, SALARIE_GUIDES, 4, SALARIE_ANSWERS) : null;
-  const guides = hits ? hits.guides : SALARIE_GUIDES;
+  const hits = q ? searchHelp(q, help.guides, 4, help.answers) : null;
+  const guides = hits ? hits.guides : help.guides;
   const ask = `/idees?${new URLSearchParams({ depuis: "/mon-planning/aide", type: "question", ...(q ? { sujet: q } : {}) })}`;
   return (
     <div className="max-w-2xl">
