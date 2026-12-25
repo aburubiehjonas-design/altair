@@ -33,10 +33,10 @@ const TONE: Record<ThermoStatus, "success" | "warning" | "danger"> = {
   non_fiable: "danger",
 };
 const CARD: Record<ThermoStatus, string> = {
-  a_jour: "border-success/35 bg-success/[0.05]",
-  bientot: "border-warning/40 bg-warning/[0.06]",
-  a_verifier: "border-danger/40 bg-danger/[0.06]",
-  non_fiable: "border-danger/50 bg-danger/[0.08]",
+  a_jour: "border-success/35 bg-success/5",
+  bientot: "border-warning/40 bg-warning/6",
+  a_verifier: "border-danger/40 bg-danger/6",
+  non_fiable: "border-danger/50 bg-danger/8",
 };
 
 /**

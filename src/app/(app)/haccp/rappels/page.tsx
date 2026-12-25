@@ -279,7 +279,7 @@ export default async function RecallsPage({
                 {/* C01-240 : la même consigne était recopiée sur chaque rappel ; une fois, au-dessus de la liste. */}
                 {open.length > 0 && (
                   <ol
-                    className="grid list-decimal gap-x-6 gap-y-1 rounded-xl bg-danger/[0.07] py-3 pl-8 pr-3 text-sm font-medium text-fg sm:grid-cols-3"
+                    className="grid list-decimal gap-x-6 gap-y-1 rounded-xl bg-danger/7 py-3 pl-8 pr-3 text-sm font-medium text-fg sm:grid-cols-3"
                     aria-label="À faire pour chaque rappel"
                     data-recall-steps
                   >

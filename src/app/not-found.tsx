@@ -1,4 +1,3 @@
-import "./not-found.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
@@ -8,6 +7,9 @@ export const metadata: Metadata = { title: { absolute: "Page introuvable · ALTA
 export default function NotFound() {
   return (
     <main data-auth className="nf-main">
+      {/* Lien, pas d'import : Next ajoutait la feuille importée ici à chaque écran du site et de l'application. */}
+      {/* eslint-disable-next-line @next/next/no-css-tags -- React la place dans l'en-tête et attend qu'elle soit lue */}
+      <link rel="stylesheet" href="/brand/page-introuvable.css?v=1" precedence="default" />
       <div>
         <AltairMark className="nf-mark" />
         <h1 className="nf-title">Page introuvable</h1>

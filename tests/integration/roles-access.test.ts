@@ -18,7 +18,7 @@ import {
   updateMember,
 } from "@/lib/services/account/members";
 import { hasPermission, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
-import { listEmployees } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;

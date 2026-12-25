@@ -355,6 +355,13 @@ export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: 
   };
 }
 
+/**
+ * Quelqu'un d'attendu aujourd'hui sans aucun pointage : « En retard » pendant son service, comme sur l'émargement, puis
+ * « Pas pointé » une fois le dernier service fini (C02-172). null : son heure n'est pas encore passée, ou il a pointé.
+ */
+export const lateLabel = (g: Pick<PlanGaps, "noClock" | "nowMinutes" | "plannedEndMinutes">) =>
+  !g.noClock ? null : g.plannedEndMinutes !== null && g.nowMinutes >= g.plannedEndMinutes ? "Pas pointé" : "En retard";
+
 /** Écarts entre le prévu et le pointé (retard, départ anticipé, absence, présence hors planning). */
 export function compareWithPlan(shifts: PlannedShift[], sessions: ClockSession[], now: Date, day: string): string[] {
   const g = planGaps(shifts, sessions, now, day);

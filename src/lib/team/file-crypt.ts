@@ -20,8 +20,19 @@ export function sealFileData(bytes: Uint8Array): Buffer {
   return Buffer.concat([MAGIC, Buffer.from(seal(Buffer.from(bytes).toString("base64")), "utf8")]);
 }
 
+/** Fichier chiffré que la clé du serveur n'ouvre pas : clé changée ou contenu abîmé. */
+class FichierIllisible extends Error {
+  override name = "FichierIllisible";
+}
+/** Comparé par le nom : la même classe existe en plusieurs copies dans les paquets de Next.js. */
+export const estFichierIllisible = (e: unknown): boolean => e instanceof Error && e.name === "FichierIllisible";
+
 /** Contenu lisible d'un fichier relu dans employee_files.data (chiffré ou non). */
 export function openFileData(data: Uint8Array): Buffer {
   if (!isSealedFile(data)) return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
-  return Buffer.from(open(Buffer.from(data.subarray(MAGIC.length)).toString("utf8")), "base64");
+  try {
+    return Buffer.from(open(Buffer.from(data.subarray(MAGIC.length)).toString("utf8")), "base64");
+  } catch (cause) {
+    throw new FichierIllisible("Fichier chiffré illisible", { cause });
+  }
 }

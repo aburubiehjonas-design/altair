@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ what: s
     return new Response(new Uint8Array(data), {
       headers: {
         "Content-Type": mime,
-        "Cache-Control": "private, max-age=600",
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": `inline; filename="${file.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(file)}`,
       },

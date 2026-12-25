@@ -43,7 +43,15 @@ describe("Accueil › Mise en place", () => {
 
   it("liens vers le bon établissement et la fiche employeur", () => {
     const s = setupSteps(["rh"], empty, "abc");
-    expect(s.find((x) => x.key === "rh-employeur")?.href).toBe("/administration/etablissements/abc?onglet=employeur");
+    // C07-100 : le SIRET se saisit dans « Identité », le représentant dans « Employeur ».
+    expect(s.find((x) => x.key === "rh-employeur")?.href).toBe("/administration/etablissements/abc");
+    const sansGerant = {
+      ...empty,
+      rh: { ...empty.rh!, employerMissing: ["nom du représentant (président ou gérant)", "SIRET"] },
+    };
+    expect(setupSteps(["rh"], sansGerant, "abc").find((x) => x.key === "rh-employeur")?.href).toBe(
+      "/administration/etablissements/abc?onglet=employeur",
+    );
     expect(s.find((x) => x.key === "rh-employeur")?.hint).toContain("SIRET");
     expect(s.find((x) => x.key === "rh-salaries")?.alt?.href).toBe("/equipe/importer");
   });

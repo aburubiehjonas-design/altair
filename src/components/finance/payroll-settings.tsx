@@ -5,7 +5,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { monthLabel } from "@/lib/finance/fixed-charges";
 import type { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import type { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
-import type { listEmployees } from "@/lib/services/team/team";
+import type { listEmployees } from "@/lib/services/team/team-lecture";
 import {
   createPayrollBonusAction,
   deletePayrollBonusAction,

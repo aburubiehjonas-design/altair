@@ -197,10 +197,10 @@ export const isForeign = (l: ReplyLanguage): l is ForeignLanguage => l !== "fr" 
  * un avis en français. Débuts de mots sans accents pour l'alphabet latin, suites de caractères pour les autres.
  */
 export const FOREIGN_GRAVE: Record<ForeignLanguage, RegExp> = {
-  es: /\b(?:intoxic|vomit|diarrea|enferm|cucaracha|raton|ratas?\b|gusano|insecto|moho|caducad|podrid|alergi|celiac|hospital|ambulancia|urgencias|desmay|quemadura|herid|robaron|robad|robo\b|ladron|racis|discrimin|acos|insult|amenaz|agred|golpe(?:o|aron)|polic|denunci|abogad|estafa|fraude|timo\b|reembols|cobraron (?:dos veces|el doble|de mas)|doble cargo|pollo crudo|pelos? en|(?:cristal|vidrio|plastico) en|borrach|drog)/,
+  es: /\b(?:intoxic|vomit|diarrea|enferm|cucaracha|raton|ratas?\b|gusano|insecto|moho|caducad|podrid|alergi|celiac|hospital(?!it|id|ier)|ambulancia|urgencias|desmay|quemadura|herid|robaron|robad|robo\b|ladron|racis|discrimin|acos(?:o|a)|insult|amenaz|agred|golpe(?:o|aron)|polic|denunci|abogad|estafa|fraude|timo\b|reembols|cobraron (?:dos veces|el doble|de mas)|doble cargo|pollo crudo|pelos? en|(?:cristal|vidrio|plastico) en|borrach|drog)/,
   it: /\b(?:intossic|vomit|diarrea|stat[oi] male|malat[oi]|scarafagg|top[oi]\b|ratt[oi]\b|verm[ei]\b|insett|muffa|scadut|marci[oa]\b|allergi|celiac|ospedale|ambulanza|pronto soccorso|svenut|ferit|bruciat[oa] (?:la|il|una)|rubat|furto|ladr[oi]\b|razzis|discrimin|molest|insult|minacc|aggred|polizia|carabinieri|denunci|avvocat|truff|frode|rimbors|addebitat[oi] due volte|doppio addebito|pollo crudo|capell[oi] n|(?:vetro|plastica) n|ubriac)/,
   de: /(?:vergift|\berbroch|\bubergeb|durchfall|\bkrank|kakerlak|\bmause?\b|\bratten?\b|\bwurm|\bmaden?\b|insekt|schimm?el|abgelaufen|verdorben|allergi|zoliakie|notarzt|krankenwagen|notaufnahme|ohnmacht|verletz|verbrannt|gestohlen|\bdieb|diskriminier|rassis|belastig|beleidig|bedroh|angegriffen|\bgeschlagen|polizei|anwalt|\banzeige|betrug|betrog|abzocke|erstatt|doppelt (?:abgebucht|berechnet)|rohes (?:huhn|hahnchen|fleisch)|\bhaare? (?:im|in)|(?:glas|plastik)(?:splitter|stuck)|betrunken)/,
-  pt: /\b(?:intoxic|vomit|diarreia|doente|baratas? (?:n[oa]s?|a andar|morta)\b|uma barata\b|ratos?\b|ratazana|larva|inseto|bolor|mofo|estragad|alergi|celiac|hospital|ambulancia|urgencia|desmai|queimadura|ferid|roubad|roubaram|roubo|furto|ladrao|racis|discrimin|assedi|insult|ameac|agredi|policia|queixa crime|advogad|burla|golpe\b|fraude|reembols|cobraram (?:duas vezes|a mais|em dobro)|frango cru|cabelos? n|(?:vidro|plastico) n|bebad)/,
+  pt: /\b(?:intoxic|vomit|diarreia|doente|baratas? (?:n[oa]s?|a andar|morta)\b|uma barata\b|ratos?\b|ratazana|larva|inseto|bolor|mofo|estragad|alergi|celiac|hospital(?!it|id|ier)|ambulancia|urgencia|desmai|queimadura|ferid|roubad|roubaram|roubo|furto|ladrao|racis|discrimin|assedi|insult|ameac|agredi|policia|queixa crime|advogad|burla|golpe\b|fraude|reembols|cobraram (?:duas vezes|a mais|em dobro)|frango cru|cabelos? n|(?:vidro|plastico) n|bebad)/,
   nl: /(?:voedselvergift|\bbraken|overgegeven|diarree|\bziek|kakkerlak|\bmuis|\bmuizen|\brat(?:ten)?\b|\bmaden|insect|schimmel|bedorven|allergi|coeliakie|ambulance|spoedeisend|flauwgevallen|\bgewond|verbrand|gestolen|\bdief|diefstal|discrimin|racis|geintimideerd|beledig|bedreig|aangevallen|geslagen|politie|advocaat|aangifte|oplicht|fraude|terugbetal|dubbel (?:afgeschreven|betaald|gerekend)|rauwe kip|\bhaar in|(?:glas|plastic) in|dronken)/,
   pl: /(?:zatru|wymiot|biegunk|\bchor(?:y|a|zy|ob)|karaluch|\bmysz|szczur|robak|\bmuch[ay] w|insekt|plesn|przeterminowan|zepsut|alergi|celiaki|szpital|karetk|zemdla|oparzen|\branny|ukrad|kradziez|zlodziej|rasis|dyskrymin|molest|obrazi|grozi|pobi|policj|prawnik|oszust|oszuka|zwrot pieniedzy|dwa razy (?:zaplac|pobra)|surowy kurczak|wlos(?:y|ow|em)?\b|(?:szklo|plastik) w|pijan)/,
   ru: /(?:отрав|рвот|тошн|понос|заболе|таракан|мыш[ьи]|крыс|черв|насеком|плесен|просроч|тухл|аллерг|целиак|больниц|скорую|скорая помощь|обморок|ожог|травм|украл|кража|воры|расис|дискримин|домога|оскорб|угрож|напал|ударил|полици|адвокат|обман|мошен|верн(?:уть|ите) деньги|дважды спис|сыр(?:ая|ую) куриц|волос|стекло в|пьян)/i,
@@ -215,13 +215,20 @@ export const FOREIGN_GRAVE: Record<ForeignLanguage, RegExp> = {
 /** Allergie citée en bien dans un avis à 4 ou 5 ★ (« ils ont fait attention à mon allergie »). */
 const ALLERGY =
   /\b(?:al{1,2}ergi\w*|coeliaki\w*|celiac\w*|celiaki\w*|zoliakie)|аллерг\p{L}*|целиак\p{L}*|过敏|過敏|アレルギー|알레르기|حساسية/giu;
+/** Langues d'un autre alphabet, lues avec leurs propres signes ; les autres sont lues sans accents. */
+const OTHER_SCRIPT = new Set<ForeignLanguage>(["zh", "zh-Hant", "ja", "ko", "ar", "ru"]);
 const latin = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l").replace(/ß/g, "ss");
 
-/** Vrai si l'avis raconte un fait grave dans cette langue. */
-export function foreignGrave(text: string, lang: ForeignLanguage, rating: number): boolean {
-  const low = text.toLowerCase();
-  const t = ["zh", "zh-Hant", "ja", "ko", "ar", "ru"].includes(lang)
-    ? low.normalize("NFC").replace(/[\u064B-\u0652]/g, "")
-    : latin(low);
-  return FOREIGN_GRAVE[lang].test(rating > 3 ? t.replace(ALLERGY, " ") : t);
+/**
+ * Vrai si l'avis raconte un fait grave, dans une des langues connues. Toutes sont lues, pas seulement celle qui a été
+ * reconnue : « Me cobraron dos veces » ressemble au portugais, et un avis de deux mots n'est reconnu dans aucune langue.
+ */
+export function foreignGrave(text: string, rating: number): boolean {
+  const low = rating > 3 ? text.toLowerCase().replace(ALLERGY, " ") : text.toLowerCase();
+  const raw = low.normalize("NFC").replace(/[\u064B-\u0652]/g, "");
+  const plain = latin(low);
+  const read = rating > 3 ? plain.replace(ALLERGY, " ") : plain;
+  return (Object.keys(FOREIGN_GRAVE) as ForeignLanguage[]).some((l) =>
+    FOREIGN_GRAVE[l].test(OTHER_SCRIPT.has(l) ? raw : read),
+  );
 }

@@ -3,6 +3,7 @@
  * Fonctions pures et testées. Les modèles s'appuient sur le Code du travail et la convention HCR (IDCC 1979) ;
  * ils doivent être relus une fois par l'expert-comptable ou le conseil de l'employeur avant usage.
  */
+import { MENTION_ADRESSE, MENTION_SIRET, MENTION_URSSAF } from "./contract-mentions";
 import { horsAlphabetLatin } from "@/lib/format/sans-accent";
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
@@ -179,10 +180,10 @@ export function contractMentionsMissing(
 ): string[] {
   const m: string[] = [];
   if (!em.representativeName) m.push("nom du représentant (président ou gérant)");
-  if (!em.urssaf) m.push("URSSAF de rattachement");
+  if (!em.urssaf) m.push(MENTION_URSSAF);
   if (!em.urssafNumber) m.push("numéro de cotisant URSSAF");
-  if (!em.siret && !em.siren) m.push("SIRET");
-  if (!em.address || !em.city) m.push("adresse de l'établissement");
+  if (!em.siret && !em.siren) m.push(MENTION_SIRET);
+  if (!em.address || !em.city) m.push(MENTION_ADRESSE);
   return m;
 }
 

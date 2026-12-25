@@ -3,7 +3,7 @@ import { AnswerOnTop } from "@/components/ui/answer-on-top";
 import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
-import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing/orders";
+import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing/orders-commun";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert } from "@/components/ui/primitives";
 import { ApprovalActions } from "@/components/purchasing/approval-actions";

@@ -2,6 +2,7 @@ import { nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readMarketingFile, readMarketingThumb } from "@/lib/services/marketing/marketing-files";
+import { imageRelue } from "@/lib/http/relue";
 import { fileFailure } from "@/lib/http/file-failure";
 
 /** Ouvrir (pour imprimer) ou télécharger (`?dl=1`) un fichier de Mes fichiers : personnes qui voient le marketing de l'établissement. */
@@ -11,17 +12,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!hasPermission(s.ctx, "marketing.view")) return new Response("Accès refusé", { status: 403 });
   try {
     const q = new URL(req.url).searchParams;
-    // Miniature de la liste (audit Marketing MK-12) : WebP léger, gardée en cache privé une journée.
+    // Miniature de la liste (audit Marketing MK-12) : WebP léger, revérifiée à chaque affichage.
     if (q.get("vignette") === "1") {
       const t = await readMarketingThumb(s.ctx, (await params).id);
-      if (t)
-        return new Response(new Uint8Array(t.data), {
-          headers: {
-            "Content-Type": t.mime,
-            "Cache-Control": "private, max-age=86400",
-            "X-Content-Type-Options": "nosniff",
-          },
-        });
+      if (t) return imageRelue(req, t.data, t.mime);
     }
     const dl = q.get("dl") === "1";
     const f = await readMarketingFile(s.ctx, (await params).id);

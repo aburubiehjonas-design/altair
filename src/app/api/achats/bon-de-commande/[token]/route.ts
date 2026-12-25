@@ -1,6 +1,6 @@
 import { withTenant } from "@/lib/db/tenant";
 import { contentDisposition, readOrderPdfToken } from "@/lib/purchasing/order-pdf-link";
-import { orderPdf } from "@/lib/services/purchasing/orders";
+import { orderPdf } from "@/lib/services/purchasing/orders-envoi";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { getOrganization } from "@/lib/services/account/structure";
 import { requestIp } from "@/lib/web/request-ip";
