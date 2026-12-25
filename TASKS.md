@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.3380.0 : audit 360°, chantier 11, tours 47 à 49 : changer de restaurant ou de société garde la page regardée (C11-088) ; « Ajouter l'offre » se vide après l'enregistrement (C11-089) ; réponses de formulaire lues par un lecteur d'écran (C11-090).
+- [x] v0.3520.0 : audit 360°, chantier 11, tours 47 à 49 : changer de restaurant ou de société garde la page regardée (C11-088) ; « Ajouter l'offre » se vide après l'enregistrement (C11-089) ; réponses de formulaire lues par un lecteur d'écran (C11-090).
 - [x] Audit 360°, chantier 11, lot 40 (v0.3150) : l'en-tête suit le restaurant de la page après un lien, sans attendre le rechargement ; factures, demandes d'avoir et import d'inventaire suivent le restaurant changé en haut.
 - [x] Audit 360°, chantier 11, lot 39 (v0.2223) : un lien vers un autre restaurant ou un autre filtre sur la même page met aussi à jour les listes et les cases ; bloqueur de publicité, contraste élevé et code des pages contrôlés, rien à corriger.
 - [x] **Administration ALTAIR à grande échelle (v0.2198.0, C14-146 à C14-149)** : recherche de la photothèque fluide, coût sous le centime dit tel quel, comptes sur deux lignes, journal rangé par jour, suppression immédiate menée au bout même en plein service.
