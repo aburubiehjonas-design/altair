@@ -158,6 +158,16 @@ export const CATEGORIES: readonly Category[] = [
     needs: ["purchases.manage", "purchases.approve"],
     channels: { in_app: on, email: off, push: on, sms: off },
   },
+  // C16-117 : le réglage du seuil promettait de prévenir. Une hausse n'est pas urgente, une fois par semaine suffit.
+  {
+    code: "hausses_prix",
+    label: "Hausses de prix",
+    description: "Produits dont le prix payé vient de dépasser votre seuil de hausse. Une fois par semaine au plus.",
+    kinds: ["hausse_prix"],
+    modules: ["achats"],
+    needs: ["purchases.manage"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
   // Lot 6 Achats (13/12/2026) : sur demande seulement (tout est désactivé par défaut), envoyé chaque lundi matin.
   {
     code: "resume_achats",
@@ -262,7 +272,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "hygiene",
     label: "Hygiène : températures, tâches en retard, rappels de produits et nuisibles",
     description:
-      "Température hors plage, sonde qui n'envoie plus de mesure, tâche HACCP du jour en retard, produit rappelé, suspicion d'intoxication, nuisibles, thermomètre à vérifier, contrôle non conforme, relevé saisi en retard, écart ouvert ou à valider. Les rappels de retard : un e-mail par jour au plus.",
+      "Température hors plage, sonde qui n'envoie plus de mesure, tâche HACCP du jour en retard, produit rappelé, suspicion d'intoxication, nuisibles, thermomètre à vérifier, contrôle non conforme, relevé saisi en retard, écart ouvert ou à valider, formation hygiène à renouveler. Les rappels de retard : un e-mail par jour au plus.",
     kinds: [
       "temperature_hors_plage",
       "sonde_muette",
@@ -280,6 +290,7 @@ export const CATEGORIES: readonly Category[] = [
       "ecart_ouvert",
       "ecart_a_valider",
       "ecart_en_retard",
+      "formation_hygiene",
     ],
     modules: ["haccp"],
     needs: ["haccp.record", "haccp.manage", "members.manage"],
