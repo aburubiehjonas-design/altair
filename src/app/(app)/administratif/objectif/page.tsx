@@ -310,7 +310,7 @@ export default async function ObjectifPage({
               suivra vos vrais jours forts dès que les ventes seront là.
             </p>
           )}
-          <div className="mt-5 grid items-stretch gap-5 xl:grid-cols-2">
+          <div className={cn("mt-5 grid items-stretch gap-5", o.slots && "xl:grid-cols-2")}>
             <Card>
               <CardTitle>Objectif par jour, semaine {weekLabel(o.week[0]!.date, o.week[6]!.date)}</CardTitle>
               <BarList

@@ -6,7 +6,7 @@
  * Droits : compliance.view pour ouvrir ; chaque pièce garde en plus le droit de son module (documents.view et niveau de
  * confidentialité, haccp.view, team.view) : sans lui elle est « Réservé », jamais « Manquant ».
  */
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -49,6 +49,7 @@ export interface AdminDoc {
   fileName: string | null;
   issuedOn: string | null;
   expiresOn: string | null;
+  /** Jour où le fichier en place a été déposé, et non son tout premier dépôt (C05-093). */
   createdOn: string;
   checklistCode: string | null;
   sensitivity: string;
@@ -70,6 +71,8 @@ export interface PieceView {
   badge?: string;
   /** Jours avant la date qui demande d'agir (négatif : dépassée) ; null sans date. */
   days: number | null;
+  /** Identifiant du rapport ou de l'extrait déposé sans sa date : son âge est inconnu, il n'est donc pas annoncé « Prêt » (C05-091). */
+  undated?: string;
   /** Page où la pièce se tient. */
   href: string;
   /** Il y a quelque chose à donner au contrôleur, avec les droits de l'utilisateur. */
@@ -93,7 +96,7 @@ const SOURCE_LABEL: Record<PieceSource, string> = {
   registre: "Registre de sécurité",
   affichage: "Affichage",
 };
-type Verdict = Pick<PieceView, "state" | "detail" | "available" | "badge" | "days">;
+type Verdict = Pick<PieceView, "state" | "detail" | "available" | "badge" | "days" | "undated">;
 const v = (state: PieceState, detail: string, available = state === "pret" || state === "verifier"): Verdict => ({
   state,
   detail,
@@ -117,6 +120,10 @@ export const periodDays = (p: MonthPeriod, today: string) => ({
 
 /** Papiers à durée limitée par nature : assurance, contrat Sacem, autorisation de vidéoprotection. */
 const NEEDS_EXPIRY = ["assur", "sacem", "cam"];
+
+/** La fiche de la pièce, où « Modifier » ajoute la date sans déposer le fichier une seconde fois. */
+export const undatedHref = (establishmentId: string, documentId: string) =>
+  `/administratif/documents?e=${establishmentId}&doc=${documentId}`;
 
 /**
  * État d'une pièce déposée : la plus mauvaise de ses lignes ; une date dépassée la rend manquante (« Expiré »). Un ancien
@@ -150,16 +157,26 @@ export function documentVerdict(
     const text = reminderText(next);
     return { ...v("verifier", text.charAt(0).toUpperCase() + text.slice(1)), days: next.days };
   }
-  const last = files.map((d) => d.issuedOn ?? d.createdOn).sort((a, b) => b.localeCompare(a))[0]!;
-  if (
-    def.maxAgeDays &&
-    !(def.recurring && first) &&
-    (Date.parse(today) - Date.parse(last)) / 86_400_000 > def.maxAgeDays
-  )
-    return v(
-      "verifier",
-      def.recurring ? `Dernier passage le ${fr(last)}, il y a plus d'un an` : `Date du ${fr(last)}, à renouveler`,
-    );
+  const newest = (dates: string[]) => dates.sort((a, b) => b.localeCompare(a))[0];
+  const last = newest(files.map((d) => d.issuedOn ?? d.createdOn))!;
+  if (def.maxAgeDays && !(def.recurring && first)) {
+    // Seule la date écrite sur le papier donne son âge : le jour du dépôt faisait passer un vieux rapport pour neuf.
+    const written = newest(files.flatMap((d) => d.issuedOn ?? []));
+    if (!written || (Date.parse(today) - Date.parse(written)) / 86_400_000 > def.maxAgeDays) {
+      const blank = current.find((d) => !d.issuedOn);
+      if (blank)
+        return {
+          ...v("verifier", def.recurring ? "Date du rapport à indiquer" : "Date du document à indiquer"),
+          undated: blank.id,
+        };
+      return v(
+        "verifier",
+        def.recurring
+          ? `Dernier passage le ${fr(written!)}, il y a plus d'un an`
+          : `Date du ${fr(written!)}, à renouveler`,
+      );
+    }
+  }
   // Un papier qui se renouvelle toujours : sans échéance notée, aucun rappel ne pourrait partir.
   if (def.code && NEEDS_EXPIRY.includes(def.code) && current.some((d) => !d.expiresOn))
     return v("verifier", "Échéance à indiquer");
@@ -168,7 +185,9 @@ export function documentVerdict(
     ? `${n}valable jusqu'au ${fr(first.expiresOn!)}`
     : files.length > 1
       ? `${n}dernier du ${fr(last)}`
-      : `déposé, daté du ${fr(last)}`;
+      : files[0]!.issuedOn
+        ? `déposé, daté du ${fr(last)}`
+        : `déposé le ${fr(last)}`;
   return v("pret", text.charAt(0).toUpperCase() + text.slice(1));
 }
 
@@ -189,7 +208,8 @@ export async function loadDocs(
       fileName: B.fileName,
       issuedOn: B.issuedOn,
       expiresOn: B.expiresOn,
-      createdAt: B.createdAt,
+      createdAt: sql`coalesce((select max(v.replaced_at) from business_document_versions v
+        where v.document_id = business_documents.id), business_documents.created_at)`.mapWith(B.createdAt),
       checklistCode: B.checklistCode,
       sensitivity: B.sensitivity,
       size: B.size,
@@ -493,7 +513,9 @@ export async function adminBoard(
           ? `/administratif/securite?e=${est.id}`
           : isLive
             ? `${d.href}?e=${est.id}`
-            : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
+            : verdict.undated
+              ? undatedHref(est.id, verdict.undated)
+              : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
       docs,
       payslips: mineSlips,
       purchases: mineBuys,
