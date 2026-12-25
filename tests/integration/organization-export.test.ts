@@ -375,6 +375,21 @@ describe("Fermer mon compte (AUTONOMIE-004)", () => {
     expect(await cancel).toBeInstanceOf(AccountClosureError);
   });
 
+  it("refuse la fermeture tant qu'un administrateur ALTAIR est membre, au lieu de promettre un effacement impossible (C14-127)", async () => {
+    const G = await makeTenant("Accompagnee");
+    await db
+      .insert(schema.fileDownloads)
+      .values({ organizationId: G.org.id, source: "organization_export", fileName: "g.zip", disposition: "zip" });
+    const E = await makeTenant("Equipe");
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, E.userId));
+    await db.insert(schema.memberships).values({ organizationId: G.org.id, userId: E.userId, role: "admin" });
+    await expect(requestAccountClosure(G.ctx, { confirmName: G.org.name })).rejects.toThrow(/administrateur ALTAIR/);
+    await db
+      .delete(schema.memberships)
+      .where(and(eq(schema.memberships.organizationId, G.org.id), eq(schema.memberships.userId, E.userId)));
+    expect((await requestAccountClosure(G.ctx, { confirmName: G.org.name })).eraseOn).toBeInstanceOf(Date);
+  });
+
   it("ne ferme jamais le compte de test interne", async () => {
     const T = await makeTenant("Interne");
     await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, T.org.id));
