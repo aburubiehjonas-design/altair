@@ -193,7 +193,10 @@ describe("bouton « Réserver » de la fiche Google", () => {
     expect(await getGoogleButton(A.ctx, est, ORIGIN, db, fake, T0)).toMatchObject({ placed: true });
 
     const writes = gCalls.filter((c) => !c.startsWith("GET")).length;
-    expect((await placeGoogleButton(A.ctx, est, ORIGIN, db, fake, T0)).action).toBe("ok");
+    // Nouvel appui une heure plus tard : rien à faire, « posé le… » garde sa vraie date (C21-128).
+    const later = new Date(T0.getTime() + 3_600_000);
+    expect((await placeGoogleButton(A.ctx, est, ORIGIN, db, fake, later)).action).toBe("ok");
+    expect(await getGoogleButton(A.ctx, est, ORIGIN, db, fake, later)).toMatchObject({ placedAt: T0 });
     expect(gCalls.filter((c) => !c.startsWith("GET")).length).toBe(writes);
 
     links = links.map((l) =>

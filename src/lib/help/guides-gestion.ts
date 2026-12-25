@@ -545,7 +545,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Trouvez la réservation : elles sont rangées par jour.",
       "Touchez « Modifier » pour changer la date, l'heure ou le nombre de personnes.",
       "Touchez « Annuler » si le client ne vient plus.",
-      "Le jour même, touchez « Arrivée » ou « Non venue ».",
+      "Le jour même, touchez « Arrivée » ou « Non venue ». Les jours passés sont dans « Venues à noter ».",
     ],
     tip: "Un client appelle pour réserver ? Touchez « Ajouter une réservation ».",
     href: "/reservations-google",
@@ -665,8 +665,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez le contrôle : hygiène, URSSAF, sécurité, mairie…",
       "Regardez ce qui manque et complétez-le.",
-      "Touchez « Préparer ce dossier ».",
-      "Montrez-le avec « Afficher le QR code », ou envoyez le lien par e-mail.",
+      "Un papier en trop ou qui manque ? Touchez « Changer les pièces ».",
+      "Dans « Donner le dossier », touchez « Afficher le QR code », ou envoyez le lien par e-mail.",
     ],
     href: "/administratif/controles",
     open: "Contrôles",
@@ -789,7 +789,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "administratif",
     title: "Prévoir l'entretien d'un équipement",
     steps: [
-      "Dans « Entretien des équipements », touchez l'équipement.",
+      "Dans « Entretien des équipements », touchez l'équipement. Sur un téléphone, ouvrez d'abord la liste.",
       "Touchez « Modifier la fiche », puis indiquez tous les combien de mois l'entretien revient et le dépanneur.",
       "Après chaque passage, touchez « Noter un entretien ou une réparation » : la date suivante se calcule seule.",
       "Pour une hotte ou un équipement de sécurité, choisissez le contrôle dans « Noter aussi au registre de sécurité ».",
@@ -1120,7 +1120,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "marketing",
     title: "Changer les heures d'ouverture sur Google",
     steps: [
-      "Descendez jusqu'à « Horaires sur Google ».",
+      "Descendez jusqu'à « Horaires sur Google ». Sur un téléphone, ouvrez d'abord « Fiche publique : description, liens, mots-clés ».",
       "Écrivez l'ouverture et la fermeture de chaque jour, midi et soir. Laissez vide un jour fermé.",
       "Enregistrez cette partie : elle part tout de suite sur votre fiche Google.",
       "Un jour férié ou des vacances ? Remplissez plutôt « Horaires exceptionnels (jours fériés, vacances, événements) ».",
@@ -1202,7 +1202,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Cherchez le client par son nom, son téléphone ou son e-mail.",
       "Ouvrez sa fiche : visites, réservations et allergies y sont.",
-      "Changez ce qu'il faut, puis touchez « Enregistrer la fiche ».",
+      "Changez ce qu'il faut, puis touchez « Enregistrer la fiche ». Sur un téléphone, ouvrez d'abord « Modifier les coordonnées et les notes ».",
     ],
     tip: "Une fiche se crée toute seule à chaque réservation avec un téléphone ou un e-mail.",
     href: "/clients",
@@ -1626,7 +1626,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "administratif",
     title: "Retirer un équipement vendu ou remplacé",
     steps: [
-      "Dans « Entretien des équipements », touchez l'équipement.",
+      "Dans « Entretien des équipements », touchez l'équipement. Sur un téléphone, ouvrez d'abord la liste.",
       "Touchez « Modifier la fiche », puis « Retirer cet équipement ».",
       "Ses pannes et ses entretiens ne sont plus rappelés, mais son historique reste.",
       "Retiré par erreur ? Ouvrez sa fiche et touchez « Remettre en service ».",
@@ -1870,7 +1870,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Voir vos meilleures heures et vos meilleurs jours",
     steps: [
       "Choisissez la période en haut de la page.",
-      "Descendez jusqu'à « Affluence : jours × heures ».",
+      "Descendez jusqu'à « Affluence : jours × heures ». Sur un téléphone, ouvrez « Voir l’affluence par jour et par heure ».",
       "Plus une case est foncée, plus ce moment rapporte.",
     ],
     tip: "Rien ne s'affiche ? Votre caisse ne donne pas l'heure des ventes.",
@@ -1907,7 +1907,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Effacer les données d'un client qui le demande",
     steps: [
       "Cherchez le client, puis ouvrez sa fiche.",
-      "En bas, dans « Effacer les données (RGPD) », tapez ANONYMISER.",
+      "En bas, dans « Effacer les données (RGPD) », tapez ANONYMISER. Sur un téléphone, ouvrez d'abord « Voir et effacer ».",
       "Touchez « Anonymiser la fiche » et confirmez.",
     ],
     tip: "C'est définitif. Les réservations restent comptées, sans son nom.",

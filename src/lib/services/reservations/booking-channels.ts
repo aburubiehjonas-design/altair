@@ -201,6 +201,8 @@ export async function resolveBookingButton(
   placement: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Faux pour un robot ou un aperçu de lien : il est redirigé, sans compter comme un client. */
+  count = true,
 ): Promise<{ url: string; target: BookingTarget } | null> {
   if (!isLinkPlacement(placement) || !token || token.length > 64 || !/^[\w-]+$/.test(token)) return null;
   const RS = schema.reservationSettings;
@@ -218,6 +220,7 @@ export async function resolveBookingButton(
     res.target === "altair"
       ? `/reserver/${token}?via=${placement}`
       : withUtm(choice.urls[res.target as PartnerTarget]!, placement);
+  if (!count) return { url, target: res.target };
   // Compter le clic ne doit jamais empêcher le client d'arriver chez la plateforme choisie (C04-120).
   await dbx
     .insert(CLICKS)

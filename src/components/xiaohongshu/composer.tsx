@@ -29,7 +29,7 @@ import {
 } from "@/lib/xiaohongshu/rules";
 import { cleBrouillon, ecrireBrouillon, lireBrouillon, type XhsBrouillon } from "@/lib/xiaohongshu/brouillon";
 import { saveXhsPostAction } from "@/app/(app)/xiaohongshu/actions";
-import { estCoupureReseau, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, MESSAGE_COUPURE, selonPanne } from "@/lib/web/coupure-reseau";
 
 type Dish = { id: string; name: string; price: string | null; zh: string | null };
 type Menu = { id: string; subject: Extract<Subject, { kind: "menu" }> };
@@ -273,7 +273,7 @@ export function XhsComposer({
         });
       } catch (e) {
         // Coupure de réseau : le texte reste à l'écran (audit Marketing 23/12).
-        if (estCoupureReseau(e)) return setError(MESSAGE_COUPURE);
+        if (estCoupureReseau(e)) return setError(selonPanne(e, MESSAGE_COUPURE));
         throw e;
       }
       if (r.status === "error") {

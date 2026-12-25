@@ -3,7 +3,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { moveRecipeDosesUnchecked } from "./recipe-doses";
 import { repackTemplatesUnchecked } from "@/lib/services/purchasing/template-packs";
 import { productVatField } from "@/lib/purchasing/product-vat";
-import { lossQuantityInStock } from "@/lib/purchasing/loss-units";
+import { PACK_UNIT, lossQuantityInStock, lossUnits } from "@/lib/purchasing/loss-units";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { resolveFamily } from "@/lib/purchasing/families";
 import { familyKey } from "@/lib/purchasing/product-images";
@@ -1335,6 +1335,8 @@ export const lossSchema = z.object({
     .transform((v) => typedNumber(v, ""))
     .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide (ex. 1,5)"),
   unit: z.string().min(1),
+  /** « colis de 6 » lu à l'écran : une perte gardée sans réseau peut partir après un changement de colis (tour 71). */
+  packShown: z.string().max(200).optional(),
   reason: z.enum(LOSS_REASONS.map((r) => r.code) as [string, ...string[]], { message: "Motif obligatoire" }),
   comment: optText(300),
 });
@@ -1352,6 +1354,12 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
   if (!item) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   // AC-16 (audit Achats du 18/12/2026) : pas de perte dans un mois clos ; « 4 cl » d'une bouteille ou « 1 colis » acceptés.
   await assertStockPeriodOpen(dbx, ctx.organizationId, data.establishmentId, data.lossDate, (m) => new ProductError(m));
+  const pack = lossUnits(item).find((u) => u.value === PACK_UNIT)?.label;
+  if (data.unit === PACK_UNIT && data.unit !== item.unit && data.packShown && data.packShown !== pack)
+    throw new ProductError(
+      `Le colis de « ${item.name} » a changé depuis la saisie (${data.packShown}${pack ? `, maintenant ${pack}` : ""}). Déclarez de nouveau cette perte.`,
+      { code: "conflit" },
+    );
   let inStock: D;
   try {
     inStock = lossQuantityInStock(data.quantity, data.unit, item);

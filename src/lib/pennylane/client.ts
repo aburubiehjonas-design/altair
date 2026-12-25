@@ -77,6 +77,9 @@ export function explainStatus(status: number): string {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const MUET = "Pennylane ne répond pas : réessayez dans quelques minutes.";
+const EFFET_INCONNU = "Pennylane ne répond pas. Vérifiez dans Pennylane avant de recommencer.";
+
 /** GET JSON avec le jeton ; un seul nouvel essai après un 429 (attente retry-after, 10 s au plus). */
 export async function pennylaneGet(
   token: string,
@@ -90,15 +93,19 @@ export async function pennylaneGet(
     try {
       res = await fetcher(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
     } catch {
-      throw new PennylaneError("Pennylane ne répond pas : réessayez dans quelques minutes.", INJOIGNABLE);
+      throw new PennylaneError(MUET, INJOIGNABLE);
     }
     if (res.status === 429 && attempt === 0) {
       await wait(Math.min(10, Number(res.headers.get("retry-after")) || 5) * 1000);
       continue;
     }
     if (res.status < 200 || res.status >= 300) throw new PennylaneError(explainStatus(res.status), res.status);
+    // Réponse coupée en route (C12-109) : une panne passagère, pas une réponse illisible qui ferait douter de la connexion.
+    const texte = await res.text().catch(() => {
+      throw new PennylaneError(MUET, INJOIGNABLE);
+    });
     try {
-      return JSON.parse(await res.text());
+      return JSON.parse(texte);
     } catch {
       throw new PennylaneError("Réponse illisible de Pennylane.");
     }
@@ -142,7 +149,7 @@ export async function pennylaneWrite(
       ...(body === null ? {} : { body: isForm ? (body as FormData) : JSON.stringify(body) }),
     });
   } catch {
-    throw new PennylaneError("Pennylane ne répond pas. Vérifiez dans Pennylane avant de recommencer.");
+    throw new PennylaneError(EFFET_INCONNU);
   }
   if (res.status === 403)
     throw new PennylaneError(
@@ -155,7 +162,10 @@ export async function pennylaneWrite(
       422,
     );
   if (res.status < 200 || res.status >= 300) throw new PennylaneError(explainStatus(res.status), res.status);
-  const t = await res.text();
+  // Accepté, puis coupé en route : l'effet est inconnu, la personne vérifie avant de recommencer.
+  const t = await res.text().catch(() => {
+    throw new PennylaneError(EFFET_INCONNU);
+  });
   if (!t.trim()) return null;
   try {
     const j = JSON.parse(t);

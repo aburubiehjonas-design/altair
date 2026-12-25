@@ -1,14 +1,17 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { generateKeyPairSync } from "node:crypto";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { anonymizeCustomer, createCustomer, mergeCustomers, setConsent } from "@/lib/services/reservations/customers";
+import { runAccountClosures } from "@/lib/services/account/account-closure";
 import { customerLoyalty, saveProgram } from "@/lib/services/marketing/loyalty";
 import {
   canStampCards,
   cardKpis,
   createCardForCustomer,
   ensureSignupCode,
+  markWallet,
   publicCard,
   publicSignup,
   redeemCard,
@@ -318,5 +321,131 @@ describe("cartes de fidélité (v0.571)", () => {
       await new Promise((r) => setTimeout(r, 300));
     });
     expect(await retrait).toContain("vient d'être fusionnée");
+  });
+});
+
+describe("carte rangée dans Google Wallet puis supprimée dans ALTAIR (C21-127)", () => {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  let patches: { url: string; body: Record<string, unknown> }[] = [];
+  /** Faux Google : aucun appel réel. */
+  const fakeGoogle = (status: number) => {
+    patches = [];
+    vi.stubEnv("GOOGLE_WALLET_ISSUER_ID", "3388000000012345678");
+    vi.stubEnv(
+      "GOOGLE_WALLET_SERVICE_ACCOUNT",
+      Buffer.from(
+        JSON.stringify({
+          client_email: "wallet@projet.iam.gserviceaccount.com",
+          private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+        }),
+      ).toString("base64"),
+    );
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (String(url).includes("oauth2")) return Response.json({ access_token: "jeton-test" });
+      patches.push({ url: String(url), body: JSON.parse(String(init.body)) });
+      return new Response("{}", { status });
+    });
+  };
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+  let own: string;
+  beforeAll(async () => {
+    const co = await createCompany(A.ctx, { legalName: "Wallet SAS" });
+    own = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Wallet" })).id;
+    await saveProgram(A.ctx, {
+      establishmentId: own,
+      active: true,
+      visitsPerReward: 5,
+      rewardLabel: "Café offert",
+      startsOn: "2026-12-01",
+    });
+  });
+  const inWallet = async (firstName: string, google = true) => {
+    const c = await createCustomer(A.ctx, { firstName, lastName: "Fictif" });
+    const code = await createCardForCustomer(A.ctx, { customerId: c.id, establishmentId: own });
+    if (google) await markWallet(code, "google");
+    const [card] = await db.select().from(schema.loyaltyCards).where(eq(schema.loyaltyCards.code, code));
+    return { id: c.id, code, card: card!.id };
+  };
+  const lastClose = async () =>
+    (
+      await db
+        .select()
+        .from(schema.auditLog)
+        .where(
+          and(
+            eq(schema.auditLog.action, "loyalty.wallet_close"),
+            eq(schema.auditLog.organizationId, A.ctx.organizationId),
+          ),
+        )
+    ).at(-1)?.after;
+
+  it("client effacé : la copie de Google est désactivée et vidée du prénom et du numéro", async () => {
+    fakeGoogle(200);
+    const c = await inWallet("Prénomsecret");
+    expect(await anonymizeCustomer(A.ctx, c.id)).toMatchObject({ walletFailed: 0 });
+    expect(patches).toHaveLength(1);
+    expect(patches[0]!.url).toContain(c.card.replace(/-/g, ""));
+    expect(patches[0]!.body).toMatchObject({ state: "INACTIVE", accountName: "Carte supprimée" });
+    expect(JSON.stringify(patches[0]!.body)).not.toMatch(new RegExp(`Prénomsecret|${c.code}`));
+    expect(await lastClose()).toEqual({ closed: 1, failed: [] });
+  });
+
+  it("carte jamais ajoutée à Google : aucun appel", async () => {
+    fakeGoogle(200);
+    const c = await inWallet("Sans", false);
+    await anonymizeCustomer(A.ctx, c.id);
+    expect(patches).toHaveLength(0);
+  });
+
+  it("Google refuse trois fois : la fiche est effacée, l'échec est dit et tracé", async () => {
+    fakeGoogle(500);
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const c = await inWallet("Refus");
+    expect(await anonymizeCustomer(A.ctx, c.id)).toMatchObject({ walletFailed: 1 });
+    quiet.mockRestore();
+    expect(patches).toHaveLength(3);
+    expect(await publicCard(c.code, TODAY)).toBeNull();
+    expect(await lastClose()).toEqual({ closed: 0, failed: [c.card] });
+  });
+
+  it("fusion : seule la carte retirée est désactivée", async () => {
+    fakeGoogle(200);
+    const old = await inWallet("Double");
+    const kept = await inWallet("Double");
+    await db
+      .update(schema.loyaltyCards)
+      .set({ googleWalletAt: new Date("2026-12-01T10:00:00Z") })
+      .where(eq(schema.loyaltyCards.id, old.card));
+    await mergeCustomers(A.ctx, old.id, kept.id);
+    expect(patches.map((p) => p.url.endsWith(old.card.replace(/-/g, "")))).toEqual([true]);
+    expect(await publicCard(kept.code, TODAY)).not.toBeNull();
+  });
+
+  it("compte fermé : toutes ses cartes Google sont désactivées", async () => {
+    fakeGoogle(200);
+    const C = await makeTenant("Fermé");
+    const co = await createCompany(C.ctx, { legalName: "Fermé SAS" });
+    const e = (await createEstablishment(C.ctx, { companyId: co.id, name: "Le Fermé" })).id;
+    await saveProgram(C.ctx, {
+      establishmentId: e,
+      active: true,
+      visitsPerReward: 5,
+      rewardLabel: "Café offert",
+      startsOn: "2026-12-01",
+    });
+    for (const firstName of ["Un", "Deux"]) {
+      const c = await createCustomer(C.ctx, { firstName, lastName: "Fictif" });
+      await markWallet(await createCardForCustomer(C.ctx, { customerId: c.id, establishmentId: e }), "google");
+    }
+    await db
+      .update(schema.organizations)
+      .set({ closureRequestedAt: new Date("2026-10-01T00:00:00Z") })
+      .where(eq(schema.organizations.id, C.ctx.organizationId));
+    expect(await runAccountClosures(new Date("2026-12-18T10:00:00Z"))).toEqual({ closed: 1, failed: 0 });
+    expect(patches).toHaveLength(2);
+    expect(patches.every((p) => p.body.state === "INACTIVE")).toBe(true);
   });
 });

@@ -12,6 +12,7 @@ import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { countTicketsByAmount, salesGrouped } from "@/lib/services/finance/sales";
 import { purchasesSummary } from "@/lib/services/purchasing/purchases";
 import { normaliser } from "@/lib/ialtair/texte";
+import { unitesEnPlus } from "@/lib/services/steering/ialtair-produits";
 import {
   absent,
   achatsIncomplets,
@@ -1066,6 +1067,7 @@ export const sujetDuCalcul = (
   if (c.genre === "gagner" || c.genre === "financer" || c.genre === "couvrir") return "seuil";
   if (c.genre === "ticket_pour" || c.genre === "couverts_a") return "couverts";
   if (c.genre === "gain") return "resultat";
+  if (c.genre === "unites") return "ca";
   if (c.genre === "achats_par_mois" || c.genre === "produits_achetes") return "achats";
   if (c.genre === "tickets") return "caisse";
   if (c.genre === "limite") return c.mesure === "ca" ? "ca" : "couverts";
@@ -1175,6 +1177,8 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return familles(d, c);
     case "manque":
       return manque(d, c);
+    case "unites":
+      return unitesEnPlus(d, c);
     case "gain":
       return gain(d, c);
     case "achats_par_mois":

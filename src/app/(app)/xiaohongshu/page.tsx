@@ -85,7 +85,7 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
               <li
                 key={day}
                 aria-current={day === today ? "date" : undefined}
-                className={`flex min-h-18 flex-col items-center rounded-lg border px-0.5 py-2 ${n ? "bg-accent-soft" : "bg-surface-2"} ${day === today ? "border-accent" : "border-transparent"}`}
+                className={`flex min-h-18 flex-col items-center text-nowrap rounded-lg border px-0.5 py-2 ${n ? "bg-accent-soft" : "bg-surface-2"} ${day === today ? "border-accent" : "border-transparent"}`}
               >
                 <span className="text-xs font-semibold">{l}</span>
                 <span className="text-lead font-bold">{Number(day.slice(8))}</span>
