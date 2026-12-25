@@ -1,5 +1,6 @@
 # Feuille de route
 
+**25/12/2026 (v0.2810.0)** : audit 360°, chantier 21 (Google), tour 39 : réponses aux avis étrangers fidèles à la note, langue des avis courts mieux lue, calendrier des actualités plus court (C21-140 à C21-142).
 **25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
 **25/12/2026 (v0.2159)** : Mon compte, audit 360°, chantier 18, tour 5 : assistance, copie des données, applications des stores, compte dans plusieurs restaurants (C18-039 à C18-044).
 
