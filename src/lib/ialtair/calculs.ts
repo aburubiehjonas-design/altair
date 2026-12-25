@@ -430,7 +430,7 @@ export const relireRaccourci = (texte: string): string =>
     )
     // « Une température anormale cette semaine », « le frigo a eu un problème » : les relevés (CA15-28).
     .replace(
-      /^(?:est ce qu |est ce que )?(?:il y a eu|il y a|y a t il eu|y a t il|y a eu|j ai eu|on a eu) (?:une |des |un )?(?:temperatures?|releves?) (?:anormales?|anormaux|hors limites?|trop (?:hautes?|elevees?|basses?)|mauvaises?)(?= |$)/,
+      /^(?:est ce qu |est ce que )?(?:il y a eu|il y a|y a t il eu|y a t il|y a eu|j ai eu|on a eu|des|une|un|quelles?|y a|avons nous eu) (?:une |des |un |les )?(?:temperatures?|releves?) (?:anormales?|anormaux|hors limites?|trop (?:hautes?|elevees?|basses?)|mauvaises?)(?= |$)/,
       "temperatures relevees",
     )
     .replace(
