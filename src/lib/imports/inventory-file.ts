@@ -47,6 +47,7 @@ export function parseQuantityCell(raw: string): string | null {
   if (/^\s*\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b/.test(String(raw ?? ""))) return null; // une date n'est pas une quantité
   const m = /^\s*([0-9][0-9\s.,]*)/.exec(String(raw ?? "").replace(/ | /g, " "));
   if (!m) return null;
+  if (/\d\s+\d/.test(m[1]!) && !/^\d{1,3}(\s\d{3})+([.,]\d+)?$/.test(m[1]!.trim())) return null; // deux nombres
   let v = m[1]!.replace(/\s/g, "");
   if (v.includes(",") && v.includes("."))
     v = v.lastIndexOf(",") > v.lastIndexOf(".") ? v.replace(/\./g, "").replace(",", ".") : v.replace(/,/g, "");
@@ -121,7 +122,11 @@ export function extractInventoryRows(table: string[][]): InventoryFile {
 
 const UNIT_WORD =
   "kg|kgs|kilos?|g|gr|grammes?|l|lt|litres?|cl|ml|pi[eè]ces?|pces?|pc|u|unit[eé]s?|colis|cartons?|bouteilles?|btl|bottes?|f[uû]ts?|lots?";
-const FREE_LINE = new RegExp(`^(.*?[a-zà-ÿ].*?)\\s+([0-9][0-9\\s]*(?:[.,][0-9]+)?)\\s*(${UNIT_WORD})?\\.?\\s*$`, "i");
+/** Un espace ne sépare que des milliers : « Bordeaux 2019 12 bouteilles » était lu 201 912 bouteilles (C19-199). */
+const FREE_LINE = new RegExp(
+  `^(.*?[a-zà-ÿ].*?)\\s+((?:[0-9]{1,3}(?:\\s[0-9]{3})+|[0-9]+)(?:[.,][0-9]+)?)\\s*(${UNIT_WORD})?\\.?\\s*$`,
+  "i",
+);
 
 /** Lignes libres d'un PDF sans tableau : « Beurre doux 2,5 kg ». */
 export function extractFreeLines(text: string): InventoryFile {
