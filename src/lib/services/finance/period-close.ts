@@ -16,7 +16,8 @@ import { lateSalesNotice, missingSales, salesHoles, salesHolesNotice } from "@/l
 import { dailyActuals, enteredClosures } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
-import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { getOperatingResult, loadOperatingInputs } from "@/lib/services/steering/reporting";
+import { monthsShortOfPurchases } from "@/lib/services/finance/purchases-short";
 import { monthBounds, monthLabel } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 
@@ -212,8 +213,11 @@ export async function periodCloseOverview(
   dbx: DB = defaultDb,
 ): Promise<{
   closed: PeriodCloseRow[];
-  /** `salesGap` : ventes du mois pas toutes reçues. Après la clôture, leur import serait refusé (C19-137). */
-  open: { establishmentId: string; month: string; salesGap: string | null }[];
+  /**
+   * `salesGap` : ventes du mois pas toutes reçues. Après la clôture, leur import serait refusé (C19-137).
+   * `purchasesShort` : factures d'achat sans doute pas toutes arrivées, elles seraient refusées aussi (C19-233).
+   */
+  open: { establishmentId: string; month: string; salesGap: string | null; purchasesShort: boolean }[];
   older: { establishmentId: string; month: string }[];
 }> {
   assertPermission(ctx, "finance.view");
@@ -281,10 +285,17 @@ export async function periodCloseOverview(
         .join(" ") || null
     );
   };
+  // Un restaurant à la fois : la part d'achats habituelle est la sienne, sur les 12 mois.
+  const short = new Set<string>();
+  for (const id of establishmentIds) {
+    if (months.every((m) => isClosed.has(`${id}:${m}`))) continue;
+    const inputs = await loadOperatingInputs(ctx, [id], period, dbx);
+    for (const m of monthsShortOfPurchases(inputs, [id], months.map(monthBounds))) short.add(`${id}:${m}`);
+  }
   const open = establishmentIds.flatMap((e) =>
     months
       .filter((m) => !isClosed.has(`${e}:${m}`))
-      .map((m) => ({ establishmentId: e, month: m, salesGap: salesGap(e, m) })),
+      .map((m) => ({ establishmentId: e, month: m, salesGap: salesGap(e, m), purchasesShort: short.has(`${e}:${m}`) })),
   );
   return { closed, open, older };
 }
