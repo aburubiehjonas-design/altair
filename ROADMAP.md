@@ -1,5 +1,6 @@
 # Feuille de route
 
+**25/12/2026 (v0.2450)** : Aide, tour 43 : huit guides ajoutés après comparaison avec les nouveautés, 150 phrases de plus, page des applications raccourcie au téléphone.
 **25/12/2026 (v0.2345)** : Aide, tour 42 : 2 780 phrases de tous les jours, « aucun guide » quand la question est hors sujet, pages Assistance et Applications redessinées, écran d'erreur en mots simples.
 **25/12/2026 (v0.2265)** : Aide, tour 41 : la recherche compare le sens de la question à environ 700 phrases de tous les jours, sans service extérieur.
 **25/12/2026 (v0.2080)** : Google (audit 360°, chantier 21, tours 34 à 36) : avis à 4 et 5 étoiles qui racontent un fait grave retenus pour relecture, photos publiques sans lieu de prise de vue, plus de bouton « Réserver » vers une page fermée.
