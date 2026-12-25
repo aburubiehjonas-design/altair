@@ -54,16 +54,11 @@ const TODAY: [string, string][] = [
     "L'hygiène du jour, le coût matière et le bénéfice : trois tableaux où vos restaurants sont côte à côte. Le classement des achats peut arriver par e-mail chaque lundi.",
   ],
 ];
-const SOON: [string, string][] = [
-  [
-    "Tableau de bord de groupe",
-    "toutes les activités et toutes les alertes sur un seul écran, avec le module Pilotage.",
-  ],
-];
 
 export default async function GroupsPage() {
   const signupOpen = await siteSignupOpen();
   const admin = moduleBySlug("multi-etablissements")!;
+  const compared = admin.shots.extra[0]!;
   return (
     <>
       <section className="ink st-night pb-20 pt-36 sm:pb-28 sm:pt-44">
@@ -113,6 +108,23 @@ export default async function GroupsPage() {
             </li>
           ))}
         </ul>
+        <p className="mx-auto mt-10 max-w-2xl text-center text-sm leading-relaxed text-muted" data-reveal>
+          <span className="st-soon mr-2">Bientôt</span>
+          Un tableau de bord de groupe, avec toutes les activités et toutes les alertes sur un seul écran. Il arrivera
+          dans le même compte, avec le module Pilotage.
+        </p>
+      </section>
+
+      <section className="st-wrap st-serre pb-24 sm:pb-32">
+        <SectionHead
+          eyebrow="Vos restaurants côte à côte"
+          title="Vos chiffres, restaurant par restaurant."
+          lead="Avec le module Finance : chiffre d'affaires et bénéfice comparés à l'an dernier, poids du personnel et des achats, avec les mêmes calculs partout."
+        />
+        <div className="mx-auto mt-12 max-w-5xl" data-reveal="scale">
+          <AdaptiveShot shot={compared} />
+          <Captured />
+        </div>
       </section>
 
       <section className="border-y border-border bg-bg st-serre py-24 sm:py-32">
@@ -133,28 +145,6 @@ export default async function GroupsPage() {
         </div>
       </section>
 
-      <section className="st-wrap st-serre py-24 sm:py-32">
-        <SectionHead
-          eyebrow="Bientôt"
-          title="Ce qui arrive ensuite."
-          lead="Nous préférons vous le dire clairement : cette vue n'est pas encore ouverte aux membres. Elle arrivera dans le même compte."
-        />
-        <ul className="mx-auto mt-12 grid max-w-2xl gap-3">
-          {SOON.map(([t, d], i) => (
-            <li
-              key={t}
-              className="flex items-start gap-4 rounded-3xl border border-dashed border-border-strong p-6"
-              data-reveal
-              style={delay((i % 2) * 90)}
-            >
-              <span className="st-soon mt-1 shrink-0">Bientôt</span>
-              <p className="text-body leading-relaxed">
-                <b className="font-semibold">{t}</b>, <span className="text-muted">{d}</span>
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
       <FinalCta signupOpen={signupOpen} />
     </>
   );

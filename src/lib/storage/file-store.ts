@@ -6,8 +6,13 @@
  * (Backblaze B2, Cloudflare R2, OVH, Scaleway…) avec une signature AWS v4 écrite ici, sans dépendance de plus.
  * Aucun écran ni service ne l'utilise encore : le choix du stockage reviendra à Jonas, puis le déplacement des fichiers
  * se fera table par table (en commençant par les photos d'étiquettes et de pointage), en deux temps.
+ *
+ * Mode « dossier » (C12-010, 25/12/2026) : un dossier du serveur, gratuit. Il sert aux photos et signatures de pointage
+ * (preuves-pointage.ts). Chaque fichier porte l'empreinte de son contenu, vérifiée à chaque lecture.
  */
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
+import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { dirname, isAbsolute, join } from "node:path";
 
 export type S3Config = {
   endpoint: string;
@@ -79,12 +84,65 @@ export type FileStore = {
   remove(key: string): Promise<void>;
 };
 
+const CLE_VALIDE = /^[\w.\-/]+$/;
+const cleSure = (key: string) => {
+  if (!CLE_VALIDE.test(key) || key.includes("..") || key.startsWith("/")) throw new Error("Clé de fichier invalide.");
+  return key;
+};
+const empreinte = (data: Uint8Array) => createHash("sha256").update(data).digest();
+
+/** Magasin dans un dossier : 32 octets d'empreinte SHA-256 puis le contenu ; écrit à côté puis renommé d'un bloc. */
+export function folderFileStore(racine: string): FileStore {
+  const chemin = (key: string) => join(racine, cleSure(key));
+  return {
+    async put(key, bytes) {
+      const cible = chemin(key);
+      const essai = `${cible}.${randomUUID()}.tmp`;
+      await mkdir(dirname(cible), { recursive: true, mode: 0o700 });
+      try {
+        const f = await open(essai, "wx", 0o600);
+        try {
+          await f.writeFile(Buffer.concat([empreinte(bytes), bytes]));
+          // Sur le disque avant que la base ne s'y fie : une coupure de courant ne laisse pas une ligne sans fichier.
+          await f.sync();
+        } finally {
+          await f.close();
+        }
+        await rename(essai, cible);
+      } catch (e) {
+        await rm(essai, { force: true });
+        throw e;
+      }
+    },
+    async get(key) {
+      const brut = await readFile(chemin(key)).catch((e: NodeJS.ErrnoException) => {
+        if (e.code === "ENOENT") return null;
+        throw e;
+      });
+      if (!brut) return null;
+      const contenu = brut.subarray(32);
+      if (!empreinte(contenu).equals(brut.subarray(0, 32))) throw new Error("Stockage : fichier abîmé.");
+      return new Uint8Array(contenu);
+    },
+    async remove(key) {
+      await rm(chemin(key), { force: true });
+    },
+  };
+}
+
+/** Dossier des fichiers (ALTAIR_FILE_DIR, chemin entier), même quand on n'y écrit plus : ce qui s'y trouve reste lisible. */
+export function fileFolder(env: Record<string, string | undefined> = process.env): string | null {
+  const dir = env.ALTAIR_FILE_DIR?.trim();
+  return dir && isAbsolute(dir) ? dir : null;
+}
+export const writesToFolder = (env: Record<string, string | undefined> = process.env): boolean =>
+  env.ALTAIR_FILE_STORAGE?.trim().toLowerCase() === "dossier" && fileFolder(env) !== null;
+
 /** Magasin S3 (chemin « endpoint/bucket/clé »). `fetchImpl` injectable pour les tests. */
 export function s3FileStore(cfg: S3Config, fetchImpl: typeof fetch = fetch): FileStore {
   const host = new URL(cfg.endpoint).host;
   const call = async (method: string, key: string, body?: Uint8Array, contentType?: string) => {
-    if (!/^[\w.\-/]+$/.test(key) || key.includes("..")) throw new Error("Clé de fichier invalide.");
-    const path = `/${encodeURIComponent(cfg.bucket)}/${encodeKey(key)}`;
+    const path = `/${encodeURIComponent(cfg.bucket)}/${encodeKey(cleSure(key))}`;
     const headers = signS3Request(cfg, {
       method,
       host,

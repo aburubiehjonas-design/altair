@@ -91,33 +91,29 @@ const payrollCostInputsMemo = cache(
     payrollCostInputsKept(ctx, ests ? ests.split(",") : [], { from, to }),
 );
 
-/** Fenêtres assez longues pour que vérifier l'empreinte coûte bien moins que relire (l'année d'un exercice, un trimestre). */
-const KEPT_FROM_DAYS = 60;
 /** Environ douze années de restaurant de vingt personnes par processus. */
 const KEPT_INPUTS = new LectureGardee<PayrollCostInputs>((v) => v.days.length + v.siblingDays.length, 80_000);
 
-/** Une longue période n'est relue que si l'une de ses tables a changé (audit vitesse 360°, lot 6). */
+/** Une période n'est relue que si l'une de ses tables a changé (audit vitesse 360°, lot 6). */
 async function payrollCostInputsKept(ctx: AccessContext, establishmentIds: string[], period: Period) {
   const load = () => payrollCostInputsUncached(ctx, establishmentIds, period);
-  if (!establishmentIds.length || addDays(period.from, KEPT_FROM_DAYS) > period.to) return load();
-  const org = ctx.organizationId;
-  const wide = wholeWeeks(period);
-  const s = schema.shifts,
-    c = schema.clockEvents;
+  if (!establishmentIds.length) return load();
+  const org = ctx.organizationId,
+    jours = wholeWeeks(period);
   return KEPT_INPUTS.lire(
     `${org}|${establishmentIds.join(",")}|${period.from}|${period.to}`,
     // Toutes les tables lues par `payrollCostInputsUncached`, sur toute l'organisation (les heures faites ailleurs comptent).
     () =>
       empreinteDe(defaultDb, [
-        { table: s, where: and(eq(s.organizationId, org), gte(s.date, wide.from), lte(s.date, wide.to)) },
-        { table: c, where: and(eq(c.organizationId, org), gte(c.day, wide.from), lte(c.day, wide.to)) },
+        { suivie: "shifts", org, jours },
+        { suivie: "clock_events", org, jours },
+        { suivie: "planning_absences", org, jours },
         ...[
           schema.planningWeeks,
           schema.payrollParameters,
           schema.payrollBonuses,
           schema.employeeContracts,
           schema.employees,
-          schema.planningAbsences,
           schema.establishments,
         ].map((table) => ({ table, where: eq(table.organizationId, org) })),
       ]),

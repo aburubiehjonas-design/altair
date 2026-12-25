@@ -344,3 +344,12 @@ a.st-store:hover { transform: translateY(-2px); }
 @media (max-width: 359px) {
   .st-demo [role="tab"] { font-size: .66rem; padding-inline: 0; }
 }
+
+/* Écosystème : un appui mène au module, sans parcourir toute la page. */
+.st-saut { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: 0 1rem; border-radius: 99px; font-size: .875rem; font-weight: 600; color: #fff; }
+.st-saut:hover { background: rgb(255 255 255 / 0.18); }
+.site [id^="m-"] { scroll-margin-top: 9rem; }
+/* Cinq applications sur deux colonnes : la dernière prend toute la ligne au lieu de rester seule à gauche. */
+@media (max-width: 39.99rem) {
+  .st-applis > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}

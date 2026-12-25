@@ -1,3 +1,5 @@
+import { PurchasesGapAlert } from "@/components/finance/purchases-gap-alert";
+import { yearPurchasesGap } from "@/lib/services/finance/purchases-short";
 import { FormPending } from "@/components/ui/form-pending";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -13,6 +15,7 @@ import {
   parseMonth,
   recurrenceLabel,
   shiftMonth,
+  allMissing,
 } from "@/lib/finance";
 import { LateSalesAlert } from "@/components/finance/late-sales";
 import { salesArrivals } from "@/lib/services/finance/forecast";
@@ -69,6 +72,7 @@ export default async function FixedChargesPage({
     salesArrivals(s.ctx, scope.establishmentIds, period, today),
   ]);
   const r = data.result;
+  const purchasesGap = await yearPurchasesGap(s.ctx, scope.establishmentIds, period, r);
   const canCreate = hasPermission(s.ctx, "expenses.create");
   const canDelete = hasPermission(s.ctx, "expenses.delete");
   const e = scope.selection;
@@ -137,11 +141,16 @@ export default async function FixedChargesPage({
           new Map(scope.establishments.filter((x) => scope.establishmentIds.includes(x.id)).map((x) => [x.id, x.name]))
         }
       />
-      <section aria-label="Résultat du mois" className="grid gap-4 sm:grid-cols-3">
-        <FigureCard figure={r.revenueHt} compact />
-        <FigureCard figure={r.chargesHt} compact lowerIsBetter />
-        <FigureCard figure={r.operatingResult} emphasis compact />
-      </section>
+      <PurchasesGapAlert gap={purchasesGap} />
+      {!allMissing([r.revenueHt, r.chargesHt, r.operatingResult]) && (
+        <section aria-label="Résultat du mois" className="grid gap-4 sm:grid-cols-3">
+          <h2 className="sr-only">Chiffres clés</h2>
+
+          <FigureCard figure={r.revenueHt} compact />
+          <FigureCard figure={r.chargesHt} compact lowerIsBetter />
+          <FigureCard figure={r.operatingResult} emphasis compact />
+        </section>
+      )}
       <p className="mt-2 text-xs text-muted">
         {inProgress && (
           <span className="block font-medium" data-month-to-date>

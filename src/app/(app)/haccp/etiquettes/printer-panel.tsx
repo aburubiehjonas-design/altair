@@ -48,7 +48,7 @@ export function PrinterPanel({
             type="button"
             onClick={() => ref.current?.close()}
             aria-label="Fermer"
-            className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface-2"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-surface-2"
           >
             <X className="h-5 w-5" />
           </button>

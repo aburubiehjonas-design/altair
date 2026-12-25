@@ -5,6 +5,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }))
 vi.mock("@/app/(app)/plateforme/phototheque/actions", () => ({}));
 
 import { LibraryManager } from "@/app/(app)/plateforme/phototheque/manager";
+import { byDay, num } from "@/app/(app)/plateforme/tabs";
 import { docGroups } from "@/lib/platform/code-map";
 
 const photos = (folder: string, n: number) =>
@@ -44,5 +45,19 @@ describe("Développeurs : documents rangés par dossier (C14-144)", () => {
       ["docs/", 1],
       ["docs/regles/", 2],
     ]);
+  });
+});
+
+describe("Journal de l'administration : rangé par jour (C14-148)", () => {
+  it("coupe à minuit, heure de Paris, sans changer l'ordre", () => {
+    const at = (s: string) => ({ at: new Date(s) });
+    const days = byDay([at("2026-12-25T08:00:00Z"), at("2026-12-24T23:30:00Z"), at("2026-12-24T22:30:00Z")]);
+    expect(days.map(([d, l]) => [d, l.length])).toEqual([
+      ["25/12/2026", 2],
+      ["24/12/2026", 1],
+    ]);
+  });
+  it("sépare les milliers", () => {
+    expect(num(10164)).toMatch(/^10\s164$/);
   });
 });

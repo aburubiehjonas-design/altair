@@ -229,5 +229,14 @@ describe("budget mensuel", () => {
       revenueHt: y.cards.find((c) => c.key === "revenue")!.amount.value,
     });
     expect(purchasesGap(pair(m.years[0]!), pair(m.years[1]!))).toEqual(b.purchasesGap);
+    // C19-232 : un coût « tenu » parce que ses factures manquent n'est pas un objectif tenu ; un dépassement reste dit.
+    const heldWith = async (foodCostPct: string, chargesHt: string) => {
+      await saveBudget(A.ctx, { establishmentId: est, month: "2026-11", revenueHt: "1000", foodCostPct, chargesHt });
+      const { lines } = await budgetVsActual(A.ctx, [est], "2026-11", "2026-11-15");
+      return ["revenueHt", "foodCostPct", "chargesHt"].map((k) => lines.find((l) => l.key === k)!.favourable);
+    };
+    expect(await heldWith("30", "900")).toEqual([true, null, null]);
+    // Ratio trop haut : non affirmé non plus, car les ventes des derniers jours manquent (C19-131).
+    expect(await heldWith("3", "20")).toEqual([true, null, false]);
   });
 });

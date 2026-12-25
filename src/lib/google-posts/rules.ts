@@ -233,7 +233,7 @@ const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 const clip = (s: string, n = SUMMARY_MAX) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, "")}…`);
 
 /** « le jeudi 24 décembre », « du … au … », ou « jusqu'au … » quand la fermeture a commencé. */
-const closedWhen = (f: { day: string; until?: string | null }, today: string) =>
+export const closedWhen = (f: { day: string; until?: string | null }, today: string) =>
   !f.until || f.until === f.day
     ? `le ${frLongDay(f.day, today)}`
     : f.day < today

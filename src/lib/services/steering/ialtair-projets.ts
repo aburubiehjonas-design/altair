@@ -73,6 +73,12 @@ export async function simulation(d: Demande, s: Simulation): Promise<Bloc> {
     const effet = Money.of(v.ca.value!).mul(taux).div(100).round();
     // Vendre x % plus cher : le CA reste égal tant que les ventes ne reculent pas de plus de x ÷ (100 + x).
     const recul = taux.gt(0) ? taux.div(taux.plus(100)).times(100) : null;
+    // Vendre x % moins cher : le même CA demande x ÷ (100 − x) de ventes en plus.
+    const enPlus = taux.lt(0) && taux.gt(-100) ? taux.negated().div(taux.plus(100)).times(100) : null;
+    const couverts =
+      enPlus && !absent(v.couverts)
+        ? new D(v.couverts.value!).times(enPlus).div(100).toDecimalPlaces(0, D.ROUND_UP).toNumber()
+        : null;
     return blocChiffres(sujet, d, p, {
       ...base,
       texte: `Avec des prix ${s.sens > 0 ? "plus hauts" : "plus bas"} de ${pct(new D(s.nombre))} et les mêmes ventes, vous auriez fait ${formatEUR(s.sens > 0 ? effet : effet.negate())} HT ${s.sens > 0 ? "de plus" : "de moins"} en 4 semaines.`,
@@ -81,7 +87,12 @@ export async function simulation(d: Demande, s: Simulation): Promise<Bloc> {
             `Votre CA reste gagnant tant que vous ne perdez pas plus de ${pct(recul)} de vos ventes.`,
             "Vos achats et vos salaires ne changent pas : ce supplément va presque entier dans votre marge.",
           ]
-        : [],
+        : enPlus
+          ? [
+              `Pour garder le même CA, il faudrait ${pct(enPlus)} de clients en plus${couverts ? `, soit ${pluriel(couverts, "couvert")} de plus en 4 semaines` : ""}.`,
+              "Ces clients en plus demandent aussi des marchandises : pour garder le même résultat, il en faut davantage.",
+            ]
+          : [],
       chiffres: [{ figure: v.ca }],
       certitude: "partielle",
       aSavoir: ["C'est un calcul, pas une prévision : je ne sais pas comment vos clients réagiraient."],

@@ -61,7 +61,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
       />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card data-deletion-preview>
-          <CardTitle hint={totalEfface(p.total)}>Ce qui sera effacé</CardTitle>
+          <CardTitle hint={p.total ? totalEfface(p.total) : undefined}>Ce qui sera effacé</CardTitle>
           <ul className="space-y-3 text-sm">
             <li data-deletion-company>
               <p className="font-semibold text-fg">

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { RefreshCw, Upload } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { hasPermission } from "@/lib/auth/permissions";
-import { Money, formatEUR } from "@/lib/finance";
+import { Money, allMissing, formatEUR } from "@/lib/finance";
 import { bankCategoryLabel } from "@/lib/bank/rules";
 import { VAT_REGIMES } from "@/lib/bank/cash-rules";
 import { CASH_HORIZONS, cashAlertsOf, cashPosition, type DueItem } from "@/lib/services/finance/cash-position";
@@ -101,26 +101,33 @@ export async function CashView({
           </div>
         ))}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {CASH_HORIZONS.map((h) => (
-          <Link
-            key={h}
-            href={`/banque?${new URLSearchParams({ e: est.id, h: String(h) })}`}
-            className={pill(h === horizon)}
-          >
-            {h} jours
-          </Link>
-        ))}
-      </div>
+      {/* Rien de lu ni d'importé : l'encadré du haut dit quoi faire, six cartes vides n'ajoutent rien (C19-229). */}
+      {(p.connected || !allMissing(Object.values(p.figures))) && (
+        <>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {CASH_HORIZONS.map((h) => (
+              <Link
+                key={h}
+                href={`/banque?${new URLSearchParams({ e: est.id, h: String(h) })}`}
+                className={pill(h === horizon)}
+              >
+                {h} jours
+              </Link>
+            ))}
+          </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
-        <FigureCard compact figure={p.figures.balance} emphasis />
-        <FigureCard compact figure={p.figures.end} />
-        <FigureCard compact figure={p.figures.low} />
-        <FigureCard compact figure={p.figures.payables} />
-        <FigureCard compact figure={p.figures.receivables} />
-        <FigureCard compact figure={p.figures.vat} />
-      </div>
+          <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+            <h2 className="sr-only">Chiffres clés</h2>
+
+            <FigureCard compact figure={p.figures.balance} emphasis />
+            <FigureCard compact figure={p.figures.end} />
+            <FigureCard compact figure={p.figures.low} />
+            <FigureCard compact figure={p.figures.payables} />
+            <FigureCard compact figure={p.figures.receivables} />
+            <FigureCard compact figure={p.figures.vat} />
+          </div>
+        </>
+      )}
 
       {p.series.length > 0 && (
         <Card className="mb-6">

@@ -181,7 +181,7 @@ describe("base Achats commune : fournisseurs et prix partagés (v0.227)", () => 
         firstName: "Sam",
         lastName: "Durand",
         email: "fournis-base@test.local",
-        password: "MotDePasse-123",
+        password: "MotDePasseTest-123",
         acceptTerms: true,
         modulePacks: ["achats"],
       },

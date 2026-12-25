@@ -14,3 +14,47 @@ export const TRADE_WORDS: Record<string, string> = {
   matériel:
     "percolateur friteuse lave-vaisselle lave-verres plonge machine glaçons micro-ondes piano plancha gril salamandre bain-marie robot mixeur trancheuse batteur cellule tireuse congélateur chaudière climatisation chauffage évier robinet chambre vitrine compresseur ventilation pétrin laminoir toaster grille-pain cafetière",
 };
+
+/**
+ * Synonymes de tous les jours (tour 48) : le mot des guides, puis ce que les gens écrivent. Seulement des mots qui veulent
+ * dire la même chose au restaurant, et que les guides n'emploient pas : un mot à deux sens (« note », « service ») ou déjà
+ * dans plusieurs guides (« réserver ») y perdrait son sens.
+ */
+export const EVERYDAY_WORDS: Record<string, string> = {
+  avertissement: "blâme recadrer réprimande réprimander disciplinaire insolent insolente insubordination sermonner",
+  embauche: "recrutement engager embaucher",
+  salaire: "rémunération rémunérer rémunéré rémunérée brut appointements",
+  acompte: "avancer",
+  planning: "roulement plage calendrier",
+  congé: "rtt",
+  trésorerie: "économies liquidités solvable",
+  bénéfice: "bénéficiaire déficit déficitaire rentabiliser",
+  loyer: "bailleur",
+  assurance: "assureur",
+  caisse: "tiroir-caisse encaissement encaisser encaissé",
+  connexion: "synchroniser synchronise synchronisation transmet connecteur",
+  fidélité: "fidéliser parrainage",
+  avis: "tripadvisor mécontente insatisfait insatisfaite",
+  google: "maps",
+  remise: "rabais ristourne",
+  nettoyage: "récurer lessiver désinfecter désinfection astiquer balayer balai dégraisser serpillière javel",
+  température: "thermostat",
+  frigo: "réfrigérateur réfrigéré réfrigérée frigidaire cave",
+  panne: "hs défectueux défectueuse balance dysfonctionnement dépanner dépannage dépanneur réparateur",
+  nuisible: "blatte rongeur punaise mite termite pigeon",
+  allergène: "intolérant intolérante intolérance cœliaque arachide",
+  livraison: "palette transporteur camionnette",
+  refroidissement: "surgeler surgélation",
+  étiquette: "autocollant étiqueteuse",
+  prévenir: "avertir",
+  photo: "cliché photographie photographe",
+  document: "paperasse justificatif",
+  maladie: "ordonnance opéré opérée médical médecin",
+  signature: "parapher parapheur signataire",
+  fournisseur: "prestataire importateur centrale",
+  recette: "ingrédient ingrédients préparation dosage",
+  réservation: "réservé réservée no-show",
+  publication: "story reel poster hashtag",
+  virement: "rib iban prélèvement",
+  téléphone: "smartphone portable",
+};

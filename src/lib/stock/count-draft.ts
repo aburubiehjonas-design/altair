@@ -1,3 +1,5 @@
+import { packTotal } from "@/lib/ui/quantity-input";
+
 /**
  * Comptage commencé puis quitté (onglet fermé, batterie vide) : seuls les produits touchés sur CET appareil sont gardés. Avant,
  * toute la liste l'était : reprendre la saisie renvoyait aussi les lignes restées vides, et effaçait ce qu'un collègue avait
@@ -46,4 +48,18 @@ export function pendingCountDraft(
 ): CountEntries | null {
   const out = Object.entries(kept).filter(([id, e]) => id in saved && !touched.has(id) && !sameEntry(e, saved[id]));
   return out.length ? Object.fromEntries(out) : null;
+}
+
+/** Parmi les saisies gardées, celles dont la quantité est déjà dans l'envoi en attente (champs « q:<produit> »). */
+export function queuedCounts(
+  kept: CountEntries,
+  fields: readonly (readonly [string, string])[],
+  packSizes: ReadonlyMap<string, string | null>,
+): CountEntries {
+  const queued = new Map(fields);
+  return Object.fromEntries(
+    Object.entries(kept).filter(
+      ([id, e]) => queued.get(`q:${id}`) === (packTotal(e.packs, e.units, packSizes.get(id) ?? null)?.toString() ?? ""),
+    ),
+  );
 }

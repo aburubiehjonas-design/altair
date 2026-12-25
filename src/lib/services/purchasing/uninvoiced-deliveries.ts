@@ -4,7 +4,8 @@
  * peut arriver plus tard, seule ou dans un relevé mensuel, et serait alors comptée deux fois.
  */
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
-import { schema, type DB } from "@/lib/db/pool";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
+import { db, schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, type Period } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
@@ -25,8 +26,27 @@ export async function deliveriesWithoutInvoiceUnchecked(
   establishmentIds: string[],
   period: Period,
   dbx: DB,
-): Promise<UninvoicedDelivery[]> {
+): Promise<readonly UninvoicedDelivery[]> {
   if (!establishmentIds.length) return [];
+  const org = ctx.organizationId,
+    read = () => deliveriesUncached(org, establishmentIds, period, dbx);
+  if (dbx !== db) return read();
+  return KEPT.lire(
+    `${org}|${[...establishmentIds].sort().join()}|${period.from}|${period.to}`,
+    () =>
+      empreinteDe(dbx, [
+        // Commandes reçues dans la période ; leurs lignes ne peuvent plus changer (altair_order_lines_frozen).
+        { suivie: "purchase_orders", org, scopes: establishmentIds, jours: period, recues: true },
+        { suivie: "purchase_invoices", org },
+        { suivie: "suppliers", org },
+      ]),
+    read,
+  );
+}
+/** Relues seulement quand un achat a changé (vitesse, tour 29). */
+const KEPT = new LectureGardee<readonly UninvoicedDelivery[]>((v) => v.length, 20_000);
+
+async function deliveriesUncached(org: string, establishmentIds: string[], period: Period, dbx: DB) {
   const O = schema.purchaseOrders,
     L = schema.purchaseOrderLines,
     S = schema.suppliers;
@@ -43,7 +63,7 @@ export async function deliveriesWithoutInvoiceUnchecked(
     .innerJoin(S, eq(S.id, O.supplierId))
     .where(
       and(
-        eq(O.organizationId, ctx.organizationId),
+        eq(O.organizationId, org),
         inArray(O.establishmentId, establishmentIds),
         eq(O.status, "received"),
         gte(O.receivedDate, period.from),

@@ -16,7 +16,12 @@ export async function submitQuizAction(quizId: string, choices: number[]): Promi
     revalidatePath("/mon-planning", "layout");
     return { status: "success", message: `${mark} / 20` };
   } catch (e) {
-    if (e instanceof DomainError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof DomainError || e instanceof PermissionDeniedError) {
+      // Réponses déjà reçues (réponse perdue en route), QCM remplacé depuis : la page montre la note ou le nouveau QCM,
+      // au lieu de rester sur des questions qu'on ne peut plus rendre (tour 61).
+      revalidatePath("/mon-planning", "layout");
+      return { status: "error", message: e.message };
+    }
     console.error("[mon espace qcm]", e);
     return { status: "error", message: "Erreur technique : vos réponses ne sont pas parties, réessayez." };
   }

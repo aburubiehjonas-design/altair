@@ -125,9 +125,9 @@ export async function exportMyAccount(
       K = schema.knownDevices,
       P = schema.pushSubscriptions,
       N = schema.notificationPreferences,
-      L = schema.auditLog,
-      C = schema.aiConversations,
-      I = schema.aiMessages;
+      L = schema.auditLog;
+    // Chargé à la demande : l'assistant entier, pour une copie demandée rarement.
+    const { copieConversations } = await import("@/lib/services/steering/ialtair");
     const [members, sessions, devices, pushes, prefs, talks, logs] = await Promise.all([
       dbx
         .select({ role: M.role, since: M.createdAt, org: schema.organizations.name })
@@ -143,13 +143,7 @@ export async function exportMyAccount(
       dbx.select().from(K).where(eq(K.userId, userId)).orderBy(desc(K.lastSeenAt)),
       dbx.select({ label: P.label, at: P.createdAt }).from(P).where(eq(P.userId, userId)).orderBy(desc(P.createdAt)),
       dbx.select().from(N).where(eq(N.userId, userId)).orderBy(asc(N.category), asc(N.channel)),
-      dbx
-        .select({ title: C.title, role: I.role, content: I.content, at: I.createdAt, debut: C.createdAt })
-        .from(C)
-        .leftJoin(I, eq(I.conversationId, C.id))
-        .where(eq(C.userId, userId))
-        .orderBy(desc(C.updatedAt), asc(I.createdAt), desc(I.role))
-        .limit(EXPORT_MAX + 1),
+      copieConversations(userId, EXPORT_MAX + 1, dbx),
       dbx
         .select({ action: L.action, at: L.createdAt, ip: L.ip, source: L.source })
         .from(L)
@@ -194,12 +188,7 @@ export async function exportMyAccount(
       ...prefs.map((x) => ["Choix de notification", `${x.category} · ${x.channel}`, x.enabled ? "Oui" : "Non", null]),
       ...talks
         .slice(0, EXPORT_MAX)
-        .map((x) => [
-          "Conversation avec IA.LTAIR",
-          x.title,
-          x.content && `${x.role === "user" ? "Vous" : "IA.LTAIR"} : ${x.content}`.slice(0, CELLULE_MAX),
-          d(x.at ?? x.debut),
-        ]),
+        .map((x) => ["Conversation avec IA.LTAIR", x.titre, x.texte && x.texte.slice(0, CELLULE_MAX), d(x.le)]),
       ...coupe("Conversation avec IA.LTAIR", talks.length, "messages"),
       // Fait par l'équipe ALTAIR pendant une assistance : ce n'est ni le geste ni l'adresse de la personne (C18-042).
       ...logs.slice(0, EXPORT_MAX).map((x) => {
@@ -283,6 +272,16 @@ export async function deleteMyAccount(
           ip: meta.ip,
         });
       }
+      // Plus aucun restaurant : la suppression garde quand même sa trace (C18-047).
+      if (!mine.length)
+        await writeAudit(tx, {
+          organizationId: null,
+          userId,
+          action: "account.deleted",
+          entityType: "user",
+          entityId: userId,
+          ip: meta.ip,
+        });
       await tx.delete(M).where(eq(M.userId, userId));
       await tx.delete(schema.establishmentGroupManagers).where(eq(schema.establishmentGroupManagers.userId, userId));
       await tx.delete(schema.notificationPreferences).where(eq(schema.notificationPreferences.userId, userId));

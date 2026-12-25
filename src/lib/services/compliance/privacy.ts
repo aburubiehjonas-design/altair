@@ -7,6 +7,7 @@
  * - Modèles (registre des traitements, mentions d'information) : brouillons « à valider par un professionnel ».
  * Chaque fonction : permission, filtrage organisation, établissement, audit des écritures et des exports.
  */
+import { extensionSure } from "@/lib/files/nom-fichier";
 import { pieceOuAvis } from "@/lib/files/piece-illisible";
 import { openFileData } from "@/lib/team/file-crypt";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
@@ -1051,6 +1052,7 @@ export async function exportEmployeeData(
       title: F.title,
       period: F.period,
       fileName: F.fileName,
+      mime: F.mime,
       size: F.size,
       visibleToEmployee: F.visibleToEmployee,
       createdAt: F.createdAt,
@@ -1090,7 +1092,7 @@ export async function exportEmployeeData(
   const fileRows: (string | number | null)[][] = [];
   for (const f of files) {
     const path = safeZipName(
-      ["fichiers", `${todayParis(f.createdAt)} ${f.title}${/\.[a-z0-9]{1,5}$/i.exec(f.fileName)?.[0] ?? ""}`],
+      ["fichiers", `${todayParis(f.createdAt)} ${f.title}${extensionSure(f.fileName, f.mime)}`],
       used,
     );
     blobs.push({ name: path, kind: "file", id: f.id });

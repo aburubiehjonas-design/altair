@@ -107,6 +107,18 @@ describe("Panier envoyé une seule fois (ACH100-05)", () => {
     expect((await ordersOf()).length).toBe(before + 2);
   });
 
+  it("C03-236 : la cuisine puis le bar commandent la même chose, les deux partent", async () => {
+    const before = (await ordersOf()).length;
+    await submitCart(A.ctx, cart("5f6a7b8c-9d0e-4f1a-8b3c-4d5e6f7a8b9c", "9"), "Panier");
+    const [bar] = await submitCart(
+      A.ctx,
+      { ...cart("6a7b8c9d-0e1f-4a2b-9c4d-5e6f7a8b9c0d", "9"), costCenter: "bar" as const },
+      "Panier",
+    );
+    expect(bar!.sameCart).toBeUndefined();
+    expect((await ordersOf()).length).toBe(before + 2);
+  });
+
   it("réception renvoyée après une réponse perdue : reconnue, une autre quantité ne l'est pas", async () => {
     const [r] = await submitCart(A.ctx, cart("5f6a7b8c-9d0e-4f1a-8b3c-4d5e6f7a8b9c", "8"), "Panier");
     const [line] = await db

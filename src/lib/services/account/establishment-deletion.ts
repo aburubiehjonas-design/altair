@@ -420,6 +420,7 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       feedback_pulses: "avis donnés sur ALTAIR",
       feedback_testers: "testeurs",
       envois_uniques: "formulaires déjà envoyés",
+      change_marks: "témoins de modification",
     },
   },
 ];

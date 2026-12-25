@@ -27,14 +27,11 @@ import {
   removeFromGoogle,
   saveGooglePostSettings,
 } from "@/lib/services/marketing/google-posts";
-import {
-  AUTOPUBLISH_CONFIRMATION,
-  editScheduledReply,
-  oldReviewsPreview,
-  publishDueReplies,
-  replyToOldReviews,
-  saveAutopublish,
-} from "@/lib/services/marketing/review-autopublish";
+import { AUTOPUBLISH_CONFIRMATION } from "@/lib/google/publishing";
+import { saveAutopublish } from "@/lib/services/marketing/review-autopublish";
+import { editScheduledReply } from "@/lib/services/marketing/avis-auto-actions";
+import { oldReviewsPreview, replyToOldReviews } from "@/lib/services/marketing/avis-auto-anciens";
+import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
 import { seasonalMoments } from "@/lib/google-posts/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

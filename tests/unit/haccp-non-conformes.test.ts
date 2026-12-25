@@ -39,6 +39,6 @@ describe("écrans HACCP (tour 15)", () => {
     expect(page("checklists/page.tsx")).toContain("haccpNow(s.ctx, est.id)");
   });
   it("la tablette montre les produits à DLC (C01-134)", () => {
-    expect(page("tablet-home.tsx")).toContain("<OpenedCard opened={opened} />");
+    expect(page("tablet-home.tsx")).toContain("<OpenedCard opened={opened} query={q} />");
   });
 });
