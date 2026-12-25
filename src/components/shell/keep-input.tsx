@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
 import { showToast } from "@/components/ui/toast";
+import { META_COMPTE } from "@/lib/web/compte-ouvert";
 import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 import {
   CLE_SAISIE,
@@ -342,5 +343,6 @@ export function KeepInput({
       obs?.disconnect();
     };
   }, [owner, path, router, changements]);
-  return null;
+  // Lu par les saisies gardées sans réseau : chacune part au nom de la personne qui l'a faite.
+  return <meta name={META_COMPTE} content={owner} />;
 }

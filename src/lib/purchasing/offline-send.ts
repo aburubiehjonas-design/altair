@@ -6,6 +6,26 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export { isRedirect } from "@/lib/web/coupure-reseau";
 
+/** Formulaire gardé : ses champs, et le compte qui l'a rempli (absent des saisies d'avant le tour 35 du chantier 13). */
+export interface KeptForm {
+  account: string | null;
+  fields: [string, string][];
+}
+export const writeKeptForm = (f: KeptForm): string => JSON.stringify(f);
+export function readKeptForm(raw: string | null): KeptForm | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as unknown;
+    const { account = null, fields } = (Array.isArray(v) ? { fields: v } : (v ?? {})) as Partial<KeptForm>;
+    const ok =
+      Array.isArray(fields) &&
+      fields.every((f) => Array.isArray(f) && typeof f[0] === "string" && typeof f[1] === "string");
+    return ok ? { account: typeof account === "string" ? account : null, fields } : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface KeptSend {
   key: string;
   kind: "reception" | "inventaire";
