@@ -1,3 +1,4 @@
+import { PRICING_FAQ } from "@/lib/site/pricing-faq";
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
 import { FinalCta, PageHero } from "@/components/site/parts";
@@ -20,7 +21,7 @@ export default async function FaqPage() {
   const signupOpen = await siteSignupOpen();
   return (
     <>
-      <JsonLd data={faqPage(FAQ)} />
+      <JsonLd data={faqPage([...PRICING_FAQ, ...FAQ])} />
       <PageHero
         eyebrow="FAQ"
         title={
@@ -42,6 +43,15 @@ export default async function FaqPage() {
             <FaqList items={faqOf(t.starts)} />
           </section>
         ))}
+        <section aria-labelledby="prix" className="mt-12 sm:mt-16">
+          <h2
+            id="prix"
+            className="mx-auto mb-4 max-w-3xl scroll-mt-24 font-display text-2xl font-bold tracking-[-0.02em]"
+          >
+            Prix et abonnement
+          </h2>
+          <FaqList items={PRICING_FAQ} />
+        </section>
         <p className="mx-auto mt-10 max-w-2xl text-center text-sm leading-relaxed text-muted">
           Votre question n&apos;est pas dans la liste&nbsp;?{" "}
           <Link href={CONTACT.href} className="font-medium text-accent underline-offset-2 hover:underline">

@@ -52,6 +52,8 @@ export const organizations = pgTable(
     isTest: boolean("is_test").notNull().default(false),
     /** Organisation suspendue par la plateforme (/plateforme) : ses membres ne peuvent plus se connecter tant qu'elle n'est pas réactivée. */
     suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+    /** Accès arrêté faute de paiement ou d'abonnement : les envois et synchronisations automatiques s'arrêtent aussi. */
+    serviceStoppedAt: timestamp("service_stopped_at", { withTimezone: true }),
     /**
      * Packs de modules choisis à l'inscription (src/lib/modules/packs.ts) : « haccp », « rh », « achats ».
      * Seuls leurs écrans sont proposés ; les comptes d'avant v0.194 ont les trois.

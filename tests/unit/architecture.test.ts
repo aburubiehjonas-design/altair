@@ -20,6 +20,11 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "invoices.ts":
+    "factures de l'abonnement, émises par le planificateur ou par subscription.ts et collections.ts, déjà gardés",
+  "einvoices.ts": "factures de l'éditeur transmises par le planificateur, sans personne connectée",
+  "trials.ts": "empreinte de la période gratuite, écrite à l'attribution de l'offre (offer.ts, planificateur)",
+  "offer.ts": "offre attribuée à l'inscription, dans la transaction de la confirmation, sans personne connectée",
   "google-posts-envoi.ts":
     "passe du planificateur ; « publier maintenant » passe par publishGooglePostNow (google-posts), qui vérifie marketing.manage",
   "social-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une légende",

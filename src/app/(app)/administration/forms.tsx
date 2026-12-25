@@ -293,12 +293,24 @@ export function CompanyFiscalForm({
   );
 }
 
-export function EstablishmentForm({ companies }: { companies: { id: string; legalName: string }[] }) {
+export function EstablishmentForm({
+  companies,
+  billed = false,
+}: {
+  companies: { id: string; legalName: string }[];
+  /** Compte abonné : le restaurant ajouté aura besoin de son abonnement, on le dit avant. */
+  billed?: boolean;
+}) {
   const [s, a, p] = useActionState(sansCoupure(createEstablishmentAction, { uneFois: true }), init);
   const aSubmit = useKeptSubmit(s, a);
   if (!companies.length) return <p className="text-sm text-muted">Créez d&apos;abord une société.</p>;
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
+      {billed && (
+        <p className="text-meta text-muted" data-etablissement-facture>
+          Ce restaurant aura besoin de son propre abonnement : vous aurez 14 jours pour le signer dans Abonnement.
+        </p>
+      )}
       <div>
         <Label htmlFor="e-co" required>
           Société exploitante

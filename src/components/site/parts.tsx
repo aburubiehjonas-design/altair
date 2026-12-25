@@ -268,8 +268,8 @@ export function FinalCta({ signupOpen }: { signupOpen: boolean }) {
           Le futur de la restauration <span className="st-grad">commence ici.</span>
         </h2>
         <p className="st-lead mx-auto mt-5 max-w-xl">
-          Créez votre compte, choisissez vos modules et commencez aujourd&apos;hui. Ouvert à tous les restaurants, sans
-          paiement.
+          Créez votre compte, choisissez vos modules et commencez aujourd&apos;hui. L&apos;essai est gratuit et sans
+          carte bancaire.
         </p>
         <div className="mt-9 flex flex-wrap justify-center gap-3">
           <Link href={signupOpen ? "/inscription" : "/login"} className="st-btn st-btn-red">

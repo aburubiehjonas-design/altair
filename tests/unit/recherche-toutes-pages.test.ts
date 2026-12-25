@@ -53,7 +53,7 @@ function menuOf(permissions: ReadonlySet<Permission>, packs: readonly string[], 
     centralPurchasing: central,
     purchasingManage: permissions.has("purchases.manage"),
     maintenance: permissions.has("maintenance.view"),
-    reglages: { members: true, journal: true },
+    reglages: { members: true, journal: true, billing: true },
   });
 }
 const everything = new Set(Object.values(ROLE_PERMISSIONS).flat());
