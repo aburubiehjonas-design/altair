@@ -12,6 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open, seal } from "@/lib/auth/secret-box";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { Money } from "@/lib/finance/money";
@@ -54,6 +55,8 @@ type AdsConfig = {
   currency?: string | null;
   tokenExpiresAt?: string | null;
   connectedBy?: string | null;
+  /** Dernière alerte de budget envoyée : une par mois, par budget et par palier (C16-116). */
+  budgetAlert?: { month: string; budget: string; level: AdsLevel } | null;
 };
 
 async function adsRow(organizationId: string, establishmentId: string, dbx: DB) {
@@ -353,7 +356,11 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
         await tx.update(IC).set({ lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
         return true;
       });
-      if (kept) out.read++;
+      if (kept) {
+        out.read++;
+        // Alerte en échec : la lecture, elle, a réussi et ne doit pas passer en erreur.
+        await alertBudget(c, today, dbx).catch((e) => console.error("[publicités] alerte de budget", c.id, e));
+      }
     } catch (err) {
       out.failed++;
       if (!(err instanceof MetaError)) console.error("[publicités] lecture", err);
@@ -367,6 +374,57 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
     }
   }
   return out;
+}
+
+/** Après chaque lecture : 80 % puis 100 % du budget prévu, une fois chacun (C16-116). Sans montant : le texte s'affiche sur un téléphone verrouillé. */
+async function alertBudget(
+  c: { id: string; organizationId: string; establishmentId: string | null },
+  today: string,
+  dbx: DB,
+) {
+  const est = c.establishmentId!;
+  const month = today.slice(0, 7);
+  const href = `${ADS_BACK}?e=${est}`;
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.select().from(IC).where(eq(IC.id, c.id)).for("update");
+    if (!row) return;
+    const [b] = await tx
+      .select({ v: B.monthlyBudget })
+      .from(B)
+      .where(and(eq(B.establishmentId, est), eq(B.platform, "meta")));
+    const days = await tx
+      .select({ spend: D.spend, currency: D.currency })
+      .from(D)
+      .where(and(eq(D.establishmentId, est), eq(D.platform, "meta"), gte(D.day, `${month}-01`), lte(D.day, today)));
+    const level =
+      b?.v && days.length && days.every((d) => d.currency === "EUR")
+        ? budgetLevel(Money.sum(days.map((d) => Money.of(d.spend))), Money.of(b.v))
+        : "ok";
+    // Budget relevé ou retiré, mois nouveau : l'alerte précédente ne vaut plus.
+    if (level === "ok") {
+      await settleNotifications(tx, c.organizationId, { kinds: ["publicite_budget"], href });
+      return;
+    }
+    const last = (row.publicConfig as AdsConfig | null)?.budgetAlert;
+    if (last?.month === month && last.budget === b!.v && (last.level === level || last.level === "depasse")) return;
+    const users = await membersWith(tx, c.organizationId, "marketing.manage", est);
+    await settleNotifications(tx, c.organizationId, { kinds: ["publicite_budget"], href });
+    await dispatchNotification(tx, c.organizationId, users, {
+      category: "publicite",
+      kind: "publicite_budget",
+      title:
+        level === "depasse" ? "Publicité Meta : budget du mois dépassé" : "Publicité Meta : 80 % du budget dépensés",
+      body: "ALTAIR n'arrête pas vos publicités : pour les réduire ou les mettre en pause, passez par Meta.",
+      href,
+      establishmentId: est,
+    });
+    await tx
+      .update(IC)
+      .set({
+        publicConfig: sql`${IC.publicConfig} || ${JSON.stringify({ budgetAlert: { month, budget: b!.v, level } })}::jsonb`,
+      })
+      .where(eq(IC.id, c.id));
+  });
 }
 
 export type AdsLevel = "ok" | "attention" | "depasse";
