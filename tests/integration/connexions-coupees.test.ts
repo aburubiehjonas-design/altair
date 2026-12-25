@@ -71,4 +71,33 @@ describe("connexions coupées", () => {
     const open = (await avis()).filter((n) => !n.readAt);
     expect(open.map((n) => n.title)).toEqual([expect.stringMatching(/Cashpad/)]);
   });
+
+  it("Club des restaurants et publicité Meta : signalés une fois, réglés une fois relus (C16-115)", async () => {
+    const base = { organizationId: A.org.id, establishmentId: est, secretEnc: "x", lastSyncAt: new Date() };
+    // Le Club reste « relié » pendant ses échecs.
+    await db.insert(C).values([
+      { ...base, provider: "club_groupes", status: "connected", consecutiveFailures: 6 },
+      { ...base, provider: "meta_ads", status: "error" },
+    ]);
+    const packs = (modulePacks: string[]) =>
+      db.update(schema.organizations).set({ modulePacks }).where(eq(schema.organizations.id, A.org.id));
+    await packs(["haccp"]);
+    expect(await signalerConnexionsCoupees()).toBe(0);
+    await packs(["haccp", "marketing"]);
+    expect(await signalerConnexionsCoupees()).toBe(2);
+    expect(await signalerConnexionsCoupees()).toBe(0);
+    const open = async () =>
+      (await avis())
+        .filter((n) => !n.readAt && !/Cashpad/.test(n.title))
+        .map((n) => n.title)
+        .sort();
+    await settleSolvedAlerts();
+    expect(await open()).toEqual(["Club des restaurants : groupes plus lus", "Publicité Meta : dépenses plus lues"]);
+    await db.update(C).set({ consecutiveFailures: 0 }).where(mine("club_groupes"));
+    await settleSolvedAlerts();
+    expect(await open()).toEqual(["Publicité Meta : dépenses plus lues"]);
+    await signalerConnexionsCoupees();
+    await db.update(C).set({ consecutiveFailures: 6 }).where(mine("club_groupes"));
+    expect(await signalerConnexionsCoupees()).toBe(1);
+  });
 });

@@ -123,6 +123,7 @@ export function CardEditor({
   const [bleed, setBleed] = useState(true);
   const [marks, setMarks] = useState(true);
   const [sheet, setSheet] = useState(true);
+  const [sizeError, setSizeError] = useState(0);
   const list = useRef<HTMLDivElement>(null);
 
   /** Carte à l'écran, dernière carte enregistrée, et enregistrements l'un après l'autre. */
@@ -175,7 +176,8 @@ export function CardEditor({
         ...(changed ? { undo: { avant: card, apres: r.card } } : {}),
       },
     ]);
-    setText("");
+    // Trop long : le texte reste dans la case, à raccourcir.
+    setText(r.replies.some((x) => x.startsWith("Trop long")) ? raw : "");
     if (changed) save(r.card);
     setTimeout(() => list.current?.scrollTo({ top: list.current.scrollHeight }), 0);
   };
@@ -222,15 +224,25 @@ export function CardEditor({
                     type="number"
                     min={CARD_MIN_MM}
                     max={CARD_MAX_MM}
+                    // Une taille donnée par message, ou refusée, remet la case sur la taille de la carte.
+                    key={`${size[k]}-${sizeError}`}
                     defaultValue={size[k]}
                     className="h-10 w-28 rounded-btn border border-border bg-surface px-3"
                     onBlur={(e) => {
                       const v = Number(e.target.value);
-                      if (v >= CARD_MIN_MM && v <= CARD_MAX_MM) save({ ...card, custom: { ...size, [k]: v } });
+                      if (v === size[k]) return;
+                      if (!(v >= CARD_MIN_MM && v <= CARD_MAX_MM)) return setSizeError((x) => x + 1);
+                      setSizeError(0);
+                      save({ ...card, custom: { ...size, [k]: v } });
                     }}
                   />
                 </label>
               ))}
+              {sizeError > 0 && (
+                <p className="w-full text-warning" role="alert">
+                  Taille possible : de {CARD_MIN_MM} à {CARD_MAX_MM} mm de côté. La carte n&apos;a pas changé.
+                </p>
+              )}
             </div>
           )}
           <div className="flex flex-wrap justify-center gap-6">
@@ -387,7 +399,6 @@ export function CardEditor({
                 id="card-msg"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                maxLength={400}
                 placeholder="Écrivez votre modification…"
                 autoComplete="off"
                 className="h-11 min-w-0 flex-1 rounded-btn border border-border bg-surface px-3 text-sm"

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge, Card } from "@/components/ui/primitives";
 import { formatPhone } from "@/lib/contact";
 import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
@@ -127,6 +128,28 @@ export function BookingDay({ d, today, manage }: { d: Day; today: string; manage
           <BookingRow key={r.id} r={r} today={today} manage={manage} />
         ))}
       </ul>
+    </Card>
+  );
+}
+
+/** Jour replié : ses couverts et ce qui reste à confirmer ; le toucher recharge la page avec ce jour ouvert (C04-198). */
+export function FoldedDay({ d, href }: { d: Day; href: string }) {
+  const pending = d.rows.filter((r) => r.status === "en_attente").length;
+  return (
+    <Card className="!p-0" data-day-folded={d.day}>
+      <Link
+        href={href}
+        className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-3 hover:bg-surface-2"
+      >
+        <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {pending > 0 && <Badge tone="warning">{pending} à confirmer</Badge>}
+          <span className="num text-sm">
+            <b>{d.covers}</b> couverts · {d.rows.length} rés.
+          </span>
+          <span className="text-sm text-accent">Voir</span>
+        </span>
+      </Link>
     </Card>
   );
 }

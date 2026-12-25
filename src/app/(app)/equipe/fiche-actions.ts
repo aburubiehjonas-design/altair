@@ -1,4 +1,5 @@
 "use server";
+import { readShownAvailability } from "@/lib/team/availability";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -71,7 +72,7 @@ export async function saveAvailabilityAction(_p: FormState, f: FormData): Promis
     note: str(f, `note${w}`),
   }));
   try {
-    await saveAvailability(s.ctx, id, days);
+    await saveAvailability(s.ctx, id, days, undefined, readShownAvailability(f.get("avant")));
   } catch (e) {
     return fail(e);
   }
@@ -86,7 +87,11 @@ export async function rectifyContractAction(_p: FormState, f: FormData): Promise
   let resend = "";
   const autre = await changedByOther(
     s.ctx,
-    { entityType: "employee_contract", entityId: str(f, "contractId"), action: "contract.rectify" },
+    {
+      entityType: "employee_contract",
+      entityId: str(f, "contractId"),
+      action: ["contract.rectify", "contract.correct"],
+    },
     f,
   );
   if (autre) return { status: "error", message: autre };

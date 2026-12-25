@@ -2,7 +2,7 @@
  * Mots des reproches ordinaires (attente, prix, bruit, goût, service, table), français et anglais (tour 29, CA21-04).
  *
  * Une liste de sujets graves ne sera jamais complète : « une vis dans ma purée », « un homme filmait dans les toilettes »
- * passaient. Pour un avis 1 ou 2 ★ avec un texte, la règle est donc inversée : la réponse ne part seule que si TOUS les mots
+ * passaient. Pour un avis 1 à 3 ★ avec un texte, la règle est donc inversée : la réponse ne part seule que si TOUS les mots
  * sont ici. Un mot inconnu ne juge pas l'avis, il demande une relecture. Ne pas ajouter ici un mot qui peut dire un fait grave
  * (cru, verre, odeur, nuit, ventre, touché, refusé, crié, noir, étranger…).
  *
@@ -72,6 +72,9 @@ const LISTS = [
    gros vraiment niveau hauteur standing reputation connue celebre situe* situation emplacement idealement proche loin cote face derriere different differente pareil normal normale anormal
    possible impossible difficile facile important importante certain certaine certains general ensemble reel reelle grave
    retenu cause raison effet cas type genre sorte maniere facon forme bout reprise reprises`,
+  // Compliments d'un avis mitigé (3 ★)
+  `ideal* soleil adorable adorables depann* interessant interessante honnete impeccable* dynamique serviable* prevenant* efficacement convivial* typique authentique
+   incontournable formidable genial* top bravo felicitation* bienveillan* discret discrete abordable abordables suffisant suffisante varies honorables convenable* acceptable`,
   // Autres mots courants des reproches ordinaires
   `propos* glacia* semelle couper coupe discut* occuper occupe occupent exceptionnel* cantine magret avions pluie mot ressort* bancal bancale tache tachee importe errone* magnifique
    entend entendait peine sublime superbe parfait* joli jolie beau agreab* charmant* chaleureu* confort* inconfort* cosy moderne vieillot* vieux vieille use usee defraichi*
@@ -130,8 +133,9 @@ const known = (w: string) =>
 const ALARMING =
   /[\u{1F922}\u{1F92E}\u{1F912}\u{1F915}\u{1FAB3}\u{1F400}\u{1F401}\u{1FAB0}\u{1FAB1}\u{1F691}\u{1F480}\u{1FA78}\u2620]/gu;
 
-/** Mots qui ne sont ordinaires que dans ces tournures : « un verre de vin », « une crème brûlée ». */
-const HARMLESS = /(?<!\p{L})(?:verres? d(?=e\s|['’])|glass(?:es)? of|cr[eè]mes? br[uû]l[eé]es?)/giu;
+/** Mots qui ne sont ordinaires que dans ces tournures : « un verre de vin », « une crème brûlée », « pas mal ». */
+const HARMLESS =
+  /(?<!\p{L})(?:verres? d(?=e\s|['’])|glass(?:es)? of|cr[eè]mes? br[uû]l[eé]es?|pas (?:si |trop )?mal(?! (?:au|aux|à|a) )|belles? (?=vue|salle|terrasse|adresse|carte|assiette|d[eé]co|pr[eé]sentation|ambiance|d[eé]couverte|surprise))/giu;
 
 /** Mots (ou emojis) d'un avis qui ne sont pas des reproches ordinaires, tels qu'ils sont écrits. Vide : rien d'inhabituel. */
 export function unusualWords(text: string | null | undefined): string[] {

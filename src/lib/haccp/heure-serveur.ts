@@ -1,3 +1,4 @@
+import { signalDelai } from "@/lib/web/signal-delai";
 import { useEffect, useState } from "react";
 import { readStored, writeStored } from "@/lib/react/use-stored";
 
@@ -37,7 +38,7 @@ export function useHeureServeur(chaque: number, depart: number): number {
     const mesurer = async () => {
       try {
         const debut = Date.now();
-        const r = await fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(8000) });
+        const r = await fetch("/api/health", { cache: "no-store", signal: signalDelai(8000) });
         const e = ecartHorloge(r.headers.get("date"), debut, Date.now());
         if (fini || e === null) return;
         writeStored(CLE, e ? `${e}|${Date.now()}` : null);

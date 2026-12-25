@@ -164,6 +164,34 @@ export const cuisineWord = (cuisine: string) =>
     .toLocaleLowerCase("fr-FR")
     .replace(/^restaurant( |$)/, "");
 
+const MASCULINE: Record<string, string> = {
+  espagnole: "espagnol",
+  grecque: "grec",
+  turque: "turc",
+  argentine: "argentin",
+  latine: "latin",
+  orientale: "oriental",
+  provençale: "provençal",
+  régionale: "régional",
+  familiale: "familial",
+  traditionnelle: "traditionnel",
+  bretonne: "breton",
+  bourguignonne: "bourguignon",
+};
+/** « italienne » (la cuisine) → « italien » (le restaurant) : les cuisines se saisissent presque toujours au féminin. */
+export const restaurantWord = (cuisine: string) =>
+  cuisineWord(cuisine)
+    .split(" ")
+    .map((w) => MASCULINE[w] ?? (w.length >= 7 ? w.replace(/(en)ne$/, "$1").replace(/([ao]is|ain)e$/, "$1") : w))
+    .join(" ");
+/** Recherches tirées d'une cuisine : « restaurant italien paris », « cuisine italienne paris » ou « pizza paris ». */
+export function cuisineKeywords(cuisine: string): { restaurant: string; dish: string } | null {
+  const x = cuisineWord(cuisine);
+  if (!x) return null;
+  const r = restaurantWord(cuisine);
+  return { restaurant: `restaurant ${r}`, dish: r === x ? x : `cuisine ${x.replace(/^cuisine /, "")}` };
+}
+
 /**
  * Mots-clés proposés à partir de la ville et des cuisines (recherches locales typiques), sans doublon.
  * `closedSunday` : horaires connus, sans le dimanche ; « ouvert dimanche » n'est alors pas proposé.
@@ -178,10 +206,10 @@ export function suggestKeywords(city: string | null, cuisines: readonly string[]
     out.add(`restaurant groupe ${c}`);
   }
   for (const k of cuisines.slice(0, 5)) {
-    const x = cuisineWord(k);
+    const x = cuisineKeywords(k);
     if (!x) continue;
-    out.add(c ? `restaurant ${x} ${c}` : `restaurant ${x}`);
-    out.add(c ? `${x} ${c}` : x);
+    out.add(c ? `${x.restaurant} ${c}` : x.restaurant);
+    out.add(c ? `${x.dish} ${c}` : x.dish);
   }
   return [...out].slice(0, 15);
 }

@@ -299,6 +299,32 @@ describe("Navigo et transports", () => {
     await expect(withdrawMyPass(linaCtx, second.id)).rejects.toThrow(/en vérification/);
   });
 
+  it("valider sans voir le taux ne le ramène pas à 50 % (C02-136)", async () => {
+    const { id } = await addPass(
+      A.ctx,
+      lina,
+      {
+        kind: "navigo_mois",
+        amount: "90,80",
+        coverStart: "2028-03-01",
+        coverEnd: "2028-03-31",
+        employerRatePct: "75",
+      },
+      null,
+    );
+    const manager = { ...A.ctx, role: "manager" as const };
+    const seen = (await transportBoard(manager, est, "2028-03", "2028-03-10")).rows.find((r) => r.employeeId === lina)!;
+    expect(seen.passes.find((p) => p.id === id)).toMatchObject({ rate: null, amount: null });
+    await reviewPass(manager, id, { accept: true, changes: { employerRatePct: "50" } });
+    const rate = async () =>
+      (await db.select().from(schema.employeeTransportPasses).where(eq(schema.employeeTransportPasses.id, id)))[0]!
+        .employerRatePct;
+    expect(Number(await rate())).toBe(75);
+    // La direction, qui voit le taux, peut le changer.
+    await reviewPass(A.ctx, id, { accept: true, changes: { employerRatePct: "60" } });
+    expect(Number(await rate())).toBe(60);
+  });
+
   it("demande de décembre ouverte en janvier : le formulaire propose décembre, et tout se ferme (C02-121)", async () => {
     const mia = (
       await createEmployee(A.ctx, {

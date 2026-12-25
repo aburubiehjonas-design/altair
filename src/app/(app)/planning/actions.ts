@@ -1,5 +1,6 @@
 "use server";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { STARTER_SHIFTS } from "@/lib/team/starter-shifts";
 import { todayParis } from "@/lib/services/team/employee-space";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -187,8 +188,18 @@ export async function saveDayNoteAction(_p: ActionState, f: FormData): Promise<A
   f = asForm(f);
   const s = await requirePage("team.manage");
   try {
-    await saveDayNote(s.ctx, str(f, "establishmentId"), str(f, "date"), str(f, "text"));
+    const seen = f.get("noteLue");
+    await saveDayNote(
+      s.ctx,
+      str(f, "establishmentId"),
+      str(f, "date"),
+      str(f, "text"),
+      undefined,
+      typeof seen === "string" ? seen : null,
+    );
   } catch (e) {
+    // La note du collègue arrive sur la page : un deuxième envoi passe, en connaissance de cause.
+    revalidatePath("/planning");
     return toError(e);
   }
   revalidatePath("/planning");
@@ -254,10 +265,14 @@ export async function setBudgetAction(_p: ActionState, f: FormData): Promise<Act
   f = asForm(f);
   const s = await requirePage("team.manage");
   try {
-    await setWeekBudget(s.ctx, str(f, "establishmentId"), str(f, "week"), {
-      salesForecastHt: str(f, "salesForecastHt"),
-      hoursBudget: str(f, "hoursBudget"),
-    });
+    await setWeekBudget(
+      s.ctx,
+      str(f, "establishmentId"),
+      str(f, "week"),
+      { salesForecastHt: str(f, "salesForecastHt"), hoursBudget: str(f, "hoursBudget") },
+      undefined,
+      champsInchanges(f),
+    );
     revalidatePath("/planning");
     return { status: "success", message: "Budget de la semaine enregistré.", fieldErrors: {} };
   } catch (e) {

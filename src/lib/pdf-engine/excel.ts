@@ -115,7 +115,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     cells.map((c) => c.rows),
   );
   const tables = grids.reduce((n, g) => n + g.tables, 0);
-  const native = p.textPages.filter((_, i) => !scanned.includes(i + 1)).join("\n");
+  const native = p.seenText.filter((_, i) => !scanned.includes(i + 1)).join("\n");
   const written = sheets.flatMap((s) => s.rows.map((r) => r.join(" "))).join("\n");
   const checks: QcCheck[] = [
     {

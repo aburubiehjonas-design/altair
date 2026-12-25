@@ -87,11 +87,24 @@ export async function establishmentProducts(
   const sinceDay = since.toISOString().slice(0, 10);
   const I = schema.purchaseItems,
     T = schema.traceLabels,
-    L = schema.stockExpiryLots;
+    L = schema.stockExpiryLots,
+    K = schema.kitchenLabels;
   const labels = await dbx
-    .select({ id: T.id, name: T.productLabel, brand: T.brand, lot: T.lotNumber, when: T.takenAt, barcode: I.barcode })
+    .select({
+      id: T.id,
+      name: T.productLabel,
+      brand: T.brand,
+      // Étiquette de cuisine : c'est le lot du fournisseur qui peut être rappelé, pas le numéro attribué ici (C01-214).
+      lot: sql<string | null>`CASE WHEN ${K.id} IS NULL THEN ${T.lotNumber} ELSE ${K.supplierLot} END`,
+      when: T.takenAt,
+      barcode: I.barcode,
+    })
     .from(T)
     .leftJoin(I, eq(I.id, T.itemId))
+    .leftJoin(
+      K,
+      and(eq(K.traceLabelId, T.id), eq(K.organizationId, organizationId), eq(K.establishmentId, establishmentId)),
+    )
     .where(
       and(
         eq(T.organizationId, organizationId),

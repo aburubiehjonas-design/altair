@@ -37,7 +37,7 @@ describe("anciens navigateurs", () => {
       if (!/\.tsx?$/.test(f)) continue;
       const src = readFileSync(`src/${f}`, "utf8");
       for (const m of src.matchAll(
-        /(?<![\w:-])(?:hover:|peer-checked:|backdrop:)?bg-(?:accent|danger|warning|success|info|demo|fg|muted|coal)\/\d+/g,
+        /(?<![\w:-])(?:hover:|peer-checked:|backdrop:)?bg-(?:accent|danger|warning|success|info|demo|fg|muted|coal)\/(?:\d+|\[[\d.]+\])/g,
       ))
         used.add(m[0]);
     }
@@ -57,7 +57,7 @@ describe("teintes de secours", () => {
   };
   it("sont demandées par un ancien Safari seulement", () => {
     expect(demande(true)).toEqual([]);
-    expect(demande(false)).toEqual(["/brand/teintes-anciennes.css?v=1"]);
+    expect(demande(false)).toEqual(["/brand/teintes-anciennes.css?v=2"]);
   });
 });
 

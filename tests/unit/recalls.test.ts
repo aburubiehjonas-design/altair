@@ -3,11 +3,11 @@ import {
   keywords,
   matchRecall,
   normalizeGtin,
-  normalizeLot,
   parseRecall,
   strengthOfTitle,
   type RecallProduct,
 } from "@/lib/haccp/recalls";
+import { normalizeLot } from "@/lib/haccp/lot-number";
 
 const raw = {
   id: 24226,
