@@ -21,6 +21,7 @@ import { ValuationError, setValuationMethod } from "@/lib/services/purchasing/va
 import { MediaError, setRecipePhoto } from "@/lib/services/marketing/media";
 import { RecipeCategoryError } from "@/lib/services/purchasing/recipe-categories";
 import { fillProductZones } from "@/lib/services/purchasing/products";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 import { logged } from "@/lib/fallback";
@@ -143,7 +144,7 @@ export async function saveRecipeAction(_p: StockState, f: FormData): Promise<Sto
     let photoError: string | null = null;
     if (photo instanceof File && photo.size > 0) {
       try {
-        await setRecipePhoto(s.ctx, saved, new Uint8Array(await photo.arrayBuffer()));
+        await setRecipePhoto(s.ctx, saved, await octetsRecus(photo));
       } catch (e) {
         photoError = e instanceof MediaError ? e.message : "la photo n'a pas été enregistrée";
         if (!(e instanceof MediaError)) console.error("[fiche-photo]", e);

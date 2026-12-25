@@ -26,6 +26,7 @@ import {
 } from "@/lib/services/marketing/social";
 import type { FormState } from "@/components/ui/action-form";
 import { VideoError, finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { parseHashtags, withHashtags } from "@/lib/social/rules";
 import { asForm, asNumber, asText } from "@/lib/web/action-args";
 
@@ -279,7 +280,7 @@ export async function attachImageAction(id: string, f: FormData): Promise<{ ok: 
   try {
     const file = f.get("image");
     if (!(file instanceof File)) throw new SocialError("Image absente.");
-    await attachPostImage(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+    await attachPostImage(s.ctx, id, await octetsRecus(file));
   } catch (e) {
     const r = fail(e);
     return { ok: false, message: r.message };

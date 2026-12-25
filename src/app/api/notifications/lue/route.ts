@@ -6,5 +6,6 @@ export async function POST(req: Request) {
   const s = await currentSession();
   if (s?.ctx && !s.tablet && !s.assistance)
     await markTouchedNotification(s.ctx.userId, new URL(req.url).searchParams.get("n") ?? "");
-  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  // Session finie : le téléphone met l'alerte dans l'adresse, elle sera lue après la connexion (C16-132).
+  return new Response(null, { status: s ? 204 : 401, headers: { "Cache-Control": "no-store" } });
 }

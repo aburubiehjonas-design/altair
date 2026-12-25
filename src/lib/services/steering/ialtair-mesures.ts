@@ -206,6 +206,38 @@ async function prixCharge(
   });
 }
 
+/** « Si mon loyer passe à 5 000 € » : l'écart avec le dernier mois entier, par mois puis sur un an. */
+export async function chargePasse(d: Demande, c: De<"charge_passe">): Promise<Bloc> {
+  const p = lirePeriode("le mois dernier", d.today)!;
+  const [, libelle, nom] = chargeDite(c.quoi) ?? [null, null, c.quoi];
+  const r = libelle ? await getOperatingResult(d.ctx, d.ids, p.period) : null;
+  const siennes = r?.chargesByCategory.filter((x) => libelle!.test(normaliser(x.label))) ?? [];
+  const actuel = Money.sum(siennes.map((x) => Money.of(x.amountHt)));
+  const connu = actuel.amount.gt(0);
+  const voulu = Money.of(c.montant);
+  const ecart = voulu.sub(actuel);
+  const plus = !ecart.isNegative();
+  const abs = plus ? ecart : ecart.negate();
+  return blocChiffres("charges", d, p, {
+    titre: `${nom.charAt(0).toUpperCase()}${nom.slice(1)} à ${formatEUR(voulu)}`,
+    texte: connu
+      ? ecart.isZero()
+        ? "C'est ce que cette charge a coûté le mois dernier : rien ne change."
+        : `${formatEUR(abs)} HT de ${plus ? "plus" : "moins"} par mois, soit ${formatEUR(abs.mul(12))} HT sur un an. Aujourd'hui, cette charge coûte ${formatEUR(actuel)} HT par mois${d.ids.length > 1 ? ", tous vos établissements réunis" : ""}.`
+      : `Aucune charge « ${nom} » n'est connue le mois dernier : je ne peux pas mesurer l'écart.`,
+    chiffres: [],
+    certitude: connu ? "partielle" : "absente",
+    sources: r?.chargesHt.sources ?? [],
+    aSavoir: connu
+      ? [
+          "Votre montant est lu comme un montant HT par mois.",
+          "Comparé aux charges enregistrées pour cette catégorie le mois dernier, charges locatives ou abonnements compris.",
+        ]
+      : [],
+    liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
+  });
+}
+
 /** « Si le saumon augmente de 10 %, je perds combien ? » : ce que coûteraient les mêmes achats au nouveau prix. */
 export async function prixAchat(d: Demande, c: De<"prix_achat">): Promise<Bloc> {
   const p = d.periode && nbJours(d.periode.period) >= 28 ? d.periode : douzeMois(d);

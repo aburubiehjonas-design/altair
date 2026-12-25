@@ -6,6 +6,7 @@ import { getSession, keepAdminSessionUntil } from "@/lib/services/core/auth";
 import {
   cancelClientDeletion,
   deleteClient,
+  deleteClientNow,
   renameClient,
   setEstablishmentStyle,
   startAssistance,
@@ -188,6 +189,25 @@ export async function deleteClientAction(_p: FormState, f: FormData): Promise<Fo
   }
   revalidatePath("/plateforme", "layout");
   redirect(`/plateforme/${String(f.get("organizationId") ?? "")}?suppression=1`);
+}
+
+/** Efface un client tout de suite, sans retour : code à 6 chiffres et nom retapé. */
+export async function deleteClientNowAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const a = await admin();
+  const refused = await adminCodeError(a.userId, f, a.meta);
+  if (refused) return refused;
+  try {
+    await deleteClientNow(
+      a.userId,
+      { organizationId: String(f.get("organizationId") ?? ""), confirmName: String(f.get("confirmName") ?? "") },
+      a.meta,
+    );
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/plateforme", "layout");
+  redirect("/plateforme?supprime=1");
 }
 
 /** Annule la suppression programmée d'un client (AA-03) : rien n'a été effacé. */

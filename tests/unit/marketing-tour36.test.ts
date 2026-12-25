@@ -148,7 +148,7 @@ const REPLY = {
 };
 const hold = (text: string, rating: number) => {
   const l = reviewLanguage(text) === "en" ? "en" : "fr";
-  return checkAutoReply({ rating, text }, REPLY[l], l).hold;
+  return checkAutoReply({ rating, text }, REPLY[l]).hold;
 };
 
 describe("avis à 4 et 5 ★ (tour 36, CA21-06)", () => {
@@ -165,7 +165,7 @@ describe("avis à 4 et 5 ★ (tour 36, CA21-06)", () => {
 
   it("la traduction de Google est lue aussi, un avis sans texte part", () => {
     const es = { rating: 5, text: "Muy buena cena.", translation: "Très bon dîner mais mon sac a été volé." };
-    expect(checkAutoReply(es, REPLY.fr, "fr").topics).not.toEqual([]);
-    expect(checkAutoReply({ rating: 5, text: null }, REPLY.fr, "fr").hold).toEqual([]);
+    expect(checkAutoReply(es, REPLY.fr).topics).not.toEqual([]);
+    expect(checkAutoReply({ rating: 5, text: null }, REPLY.fr).hold).toEqual([]);
   });
 });

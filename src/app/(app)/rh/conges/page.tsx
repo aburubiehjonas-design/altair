@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { deMois } from "@/lib/home/dates";
 import { monthLabel } from "@/lib/team/timesheet";
 import type { Metadata } from "next";
@@ -72,7 +73,7 @@ export default async function RhLeavePage({
           <p className="text-sm text-muted">Aucun salarié avec des congés payés sur ce mois.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass} data-cp-table>
+            <PhoneTable className={tableClass} data-cp-table>
               <thead>
                 <tr>
                   <th>Salarié</th>
@@ -114,7 +115,7 @@ export default async function RhLeavePage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
             <MotsDuTableau
               mots={{
                 "Solde N-1": "Les jours qui restent de l'année de congés précédente. Ils sont utilisés en premier.",

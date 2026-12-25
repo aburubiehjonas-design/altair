@@ -140,6 +140,8 @@ export async function myQuizStatus(ctx: AccessContext, now: Date = new Date(), d
   const size = m.quiz?.questions.length ?? m.g.size;
   // Note pas encore envoyée par la direction : le salarié n'a rien à faire, on ne lui montre rien.
   if (m.note === "a_envoyer") return null;
+  // Plus assez de questions pour en faire un : « QCM à faire » menait à « Pas de QCM pour le moment ».
+  if (!m.quiz && !(await drawFor(m.me.organizationId, m.me.establishmentId, m.g, m.day, dbx)).length) return null;
   const state = m.note === "envoyee" ? ("note" as const) : m.duty ? ("ouvert" as const) : ("attente" as const);
   return { state, mark: null, size, day: m.day };
 }

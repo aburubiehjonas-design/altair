@@ -6,6 +6,7 @@ import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { QualityError, recordDishCheck, setDishTarget } from "@/lib/services/compliance/dish-quality";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { VERDICT_LABEL, deltaText } from "@/lib/quality/dish";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -38,7 +39,7 @@ export async function recordDishCheckAction(_p: FormState, f: FormData): Promise
   return run("haccp.record", async (ctx) => {
     return uneSeuleFois(f, ctx.userId, async () => {
       const file = f.get("photo");
-      const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+      const photo = file instanceof File && file.size > 0 ? await octetsRecus(file) : null;
       const r = await recordDishCheck(
         ctx,
         {

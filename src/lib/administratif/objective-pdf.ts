@@ -3,6 +3,7 @@
  * (7 pages) et plan du mois (6 pages). Mêmes chiffres que les écrans ; un chiffre absent s'écrit « Donnée manquante ».
  * Version équipe : aucune page ni ligne de salaires.
  */
+import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
@@ -84,7 +85,7 @@ class Deck {
     readonly foot: string,
     private readonly chars: Set<number>,
   ) {}
-  static async open(title: string, foot: string) {
+  static async open(title: string, foot: string, content: unknown) {
     const doc = await PDFDocument.create();
     doc.setTitle(title);
     doc.setCreator("ALTAIR");
@@ -94,6 +95,7 @@ class Deck {
         doc.embedFont(f),
       ),
     );
+    await pdfPen(doc, [title, foot, content], reg!, bold!, ital!);
     return new Deck(doc, reg!, bold!, ital!, foot, new Set(reg!.getCharacterSet()));
   }
   clean(t: string) {
@@ -103,7 +105,7 @@ class Deck {
         .replace(/\u2212/g, "–")
         .replace(/[‘’]/g, "'"),
     ]
-      .map((c) => (this.chars.has(c.codePointAt(0)!) ? c : pdfFallback(c, this.chars)))
+      .map((c) => (this.chars.has(c.codePointAt(0)!) || canDraw(this.reg, c) ? c : pdfFallback(c, this.chars)))
       .join("");
   }
   /** Texte d'une ligne, réduit s'il dépasse `max`. `y` se compte depuis le haut de la page. */
@@ -111,10 +113,10 @@ class Deck {
     const font = o.font ?? this.reg,
       s = this.clean(t);
     let size = o.size ?? 13;
-    if (o.max) while (size > 7 && font.widthOfTextAtSize(s, size) > o.max) size -= 0.5;
-    const w = font.widthOfTextAtSize(s, size);
+    if (o.max) while (size > 7 && textWidth(font, s, size) > o.max) size -= 0.5;
+    const w = textWidth(font, s, size);
     const at = o.align === "right" ? x - w : o.align === "center" ? x - w / 2 : x;
-    this.page.drawText(s, { x: at, y: H - y, size, font, color: o.color ?? INK });
+    drawText(this.page, s, { x: at, y: H - y, size, font, color: o.color ?? INK });
     return w;
   }
   /** Paragraphe : renvoie la hauteur utilisée. */
@@ -353,6 +355,7 @@ export async function weekPdf(r: WeekReview, team: boolean): Promise<Uint8Array>
   const d = await Deck.open(
     `Point de la semaine · ${r.establishment}`,
     `${r.establishment} · Semaine ${label}, montants TTC${untilNote(r)}${demo(r.source.isDemo)}`,
+    r,
   );
   d.slide(isoWeek(r.from), `Point de la semaine ${label}`);
   kpiRow(d, periodKpis(r, team), 88, 118);
@@ -438,6 +441,7 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
   const d = await Deck.open(
     `${title} · ${r.establishment}`,
     `${r.establishment} · ${title}, montants TTC${untilNote(r)}${demo(r.source.isDemo)}`,
+    [r, next],
   );
   const reached = r.pctGap !== null && !isNegative(r.pctGap);
   d.cover({
@@ -696,6 +700,7 @@ export async function planPdf(
   const d = await Deck.open(
     `${title} · ${o.establishment}`,
     `${o.establishment} · ${title}, montants TTC${demo(o.source.isDemo)}`,
+    o,
   );
   const g = o.goal;
   const perDay = divide(g?.ttc ?? null, o.openDays);

@@ -141,7 +141,7 @@ export function supplierFromSender<T extends { id: string; email: string | null;
 }
 
 export type AutoDecision =
-  "appliquer" | "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "nouveau" | "non_verifie";
+  "appliquer" | "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "unite" | "nouveau" | "non_verifie";
 
 /**
  * Ligne lue appliquée seule ? Oui si le produit est reconnu, le prix lisible et l'écart avec le dernier prix connu d'au plus
@@ -159,6 +159,8 @@ export function autoDecision(l: {
   if (l.status === "non_reconnu" || !l.itemId) return "non_reconnu";
   if (l.status === "prix_illisible" || !l.newPrice) return "prix_illisible";
   if (l.status === "sans_colis") return "sans_colis";
+  // Prix au carton d'un produit suivi au kilo : jamais appliqué seul (C03-220).
+  if (l.status === "unite_differente") return "unite";
   // Audit sécurité du 21/12/2026 : rien ne s'applique seul si l'expéditeur n'est pas le fournisseur, prouvé par Gmail.
   if (l.status === "identique") return "appliquer"; // prix inchangé : rien n'est écrit
   if (l.trusted === false) return "non_verifie";
@@ -172,6 +174,7 @@ export const PENDING_REASON_LABEL: Record<Exclude<AutoDecision, "appliquer">, st
   prix_illisible: "Prix illisible",
   ecart: `Écart de plus de ${AUTO_APPLY_MAX_VARIATION_PCT} %`,
   sans_colis: "Colis inconnu",
+  unite: "Unité à vérifier",
   nouveau: "Nouveau produit",
   non_verifie: "Expéditeur non vérifié",
 };

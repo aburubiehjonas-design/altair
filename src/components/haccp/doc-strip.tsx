@@ -102,7 +102,7 @@ export function DocStrip({
                 </span>
               ) : (
                 <Img
-                  src={`${hrefBase}/${d.id}`}
+                  src={`${hrefBase}/${d.id}?taille=miniature`}
                   alt={`${label} ${i + 1}`}
                   loading="lazy"
                   className="h-14 w-14 rounded-btn object-cover"

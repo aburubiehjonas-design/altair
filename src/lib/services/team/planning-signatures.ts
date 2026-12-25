@@ -821,7 +821,7 @@ export async function signatureCandidates(
     dbx,
   );
   for (const e of people) {
-    const reason = e.archivedAt ? "salarié sorti" : !e.userId ? "pas d'e-mail (accès Mon planning à ouvrir)" : null;
+    const reason = e.archivedAt ? "salarié sorti" : !e.userId ? "accès à Mon espace pas encore ouvert" : null;
     candidates.push({
       id: e.id,
       name: `${e.firstName} ${e.lastName}`.trim(),

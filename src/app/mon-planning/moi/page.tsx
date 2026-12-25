@@ -202,7 +202,7 @@ export default async function MyProfilePage() {
                   </Row>
                   <Row label="Depuis le">{day(c.startDate)}</Row>
                   {c.endDate && <Row label="Jusqu'au">{day(c.endDate)}</Row>}
-                  {c.trialEndDate && <Row label="Fin d'essai">{day(c.trialEndDate)}</Row>}
+                  {p.trialEndDate && <Row label="Fin d'essai">{day(p.trialEndDate)}</Row>}
                   <Row label="Durée">
                     {c.weeklyHours ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine` : null}
                   </Row>

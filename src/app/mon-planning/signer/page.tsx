@@ -3,7 +3,7 @@ import { requirePage } from "@/lib/auth/session";
 import { mySignatureOnFile, myPendingSignatures } from "@/lib/services/team/planning-signatures";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { DAY_LABELS, shortDate } from "@/lib/team/planning";
-import { EmptyState } from "@/components/ui/primitives";
+import { Alert, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { SignPeriodForm } from "../sign-period";
 import { NotLinked } from "@/components/team/my-space/not-linked";
@@ -26,6 +26,8 @@ export default async function SignPage({
   if (!(await myEmployee(s.ctx))) return <NotLinked title="Signer mes horaires" />;
   const [all, onFile] = await Promise.all([myPendingSignatures(s.ctx), mySignatureOnFile(s.ctx)]);
   const focus = all.find((p) => p.period === sp.periode && p.start === sp.debut);
+  // Alerte ancienne : sans un mot, une autre période s'affichait à la place de celle qu'elle annonçait.
+  const gone = !focus && !!sp.debut && all.length > 0;
   const list = focus ? [focus, ...all.filter((p) => p !== focus)] : all;
   return (
     <>
@@ -37,6 +39,13 @@ export default async function SignPage({
         </EmptyState>
       ) : (
         <div className="space-y-4" data-sign-periods>
+          {gone && (
+            <Alert tone="info" title="La période de ce lien n'est plus à signer">
+              {all.some((p) => !(p.upToDate && p.signedAt))
+                ? "Voici les autres périodes envoyées par votre responsable."
+                : "Vous n'avez rien à signer. Voici les dernières périodes envoyées."}
+            </Alert>
+          )}
           {list.map((p) => {
             const done = p.upToDate && p.signedAt;
             return (

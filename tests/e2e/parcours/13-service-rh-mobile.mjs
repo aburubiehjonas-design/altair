@@ -91,8 +91,6 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     // v0.522 : pas de colonne SMS tant qu'aucun prestataire réel n'est branché.
     assert.equal(await g.page.getByLabel("Planning : SMS").count(), 0);
     assert.equal(await g.page.locator("#phone").count(), 0);
-    // v0.2320 : sujets rangés par domaine, à ouvrir.
-    await g.page.locator("[data-pref-group] summary", { hasText: "Équipe et planning" }).click();
     const box = g.page.getByLabel("Bulletins de paie et documents : E-mail");
     assert.equal(await box.isChecked(), false);
     await box.check();
