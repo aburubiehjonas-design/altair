@@ -702,19 +702,12 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     white-space: normal !important;
     overflow-wrap: anywhere;
   }
-  & > :not(thead) > tr > * a {
-    white-space: normal !important;
-  }
   /* Pastilles et listes déroulantes longues : elles passent à la ligne ou se resserrent au lieu de sortir de la carte. */
   & > :not(thead) > tr > * :is(span, select) {
     max-width: 100%;
   }
-  & > :not(thead) > tr > * span {
+  & > :not(thead) > tr > * :is(a, span) {
     white-space: normal !important;
-  }
-  & > :not(thead) > tr > :first-child,
-  & > :not(thead) > tr > [colspan] {
-    grid-column: 1 / -1;
   }
   & > :not(thead) > tr > :first-child {
     font-weight: 500;
@@ -730,6 +723,13 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     font-weight: 400;
     color: var(--text-muted);
   }
+}
+/* Tableaux en fiches, écrit une seule fois pour toutes les tailles (C19-221) : un bouton ne se coupe jamais au milieu d'un
+   mot (« Supprimer » s'écrivait « S / u / p ») ; le titre et une cellule avec un formulaire prennent toute la largeur de la
+   fiche (« grid-column » est sans effet quand le tableau reste un tableau). */
+[class*="table-cartes"] {
+  & button { flex-shrink: 0; overflow-wrap: normal; }
+  & > :not(thead) > tr > :is(:first-child, [colspan], :has(form :is(input:not([type="hidden"]), select, textarea))) { grid-column: 1 / -1; }
 }
 
 /* Annulation ouverte en bas d'un tableau : le tableau défile en largeur, il coupait le formulaire et
