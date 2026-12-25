@@ -14,6 +14,15 @@ import {
 } from "@/lib/fichiers/rules";
 import { finishFileUploadAction, putFileChunkAction, startFileUploadAction } from "./actions";
 
+/** Laisse dans le champ les seuls fichiers donnés. */
+function keepChosen(form: HTMLFormElement, files: File[]) {
+  const field = form.elements.namedItem("files");
+  if (!(field instanceof HTMLInputElement)) return;
+  const dt = new DataTransfer();
+  for (const f of files) dt.items.add(f);
+  field.files = dt.files;
+}
+
 /**
  * Dépôt d'un ou plusieurs fichiers finis (PDF ou image). Chaque fichier part en morceaux de 3 Mo pour passer les limites
  * d'envoi du site (25 Mo au plus). Le nom du fichier sert de titre (modifiable ensuite) ; « Deviner » range d'après le nom.
@@ -66,12 +75,16 @@ export function UploadForm({
     const errors: string[] = [...empty];
     let ok = 0;
     let place = "";
+    // Fichiers pas encore envoyés : ils restent choisis, pour reprendre sans renvoyer ceux qui sont déjà arrivés.
+    const left = new Set(files);
+    let interrupted = false;
     try {
       for (const [n, file] of files.entries()) {
         const label = files.length > 1 ? `Envoi ${n + 1} / ${files.length}…` : "Envoi…";
         setStep(label);
         const kind = isFileKind(choice) ? choice : guessKind(file.name, "autre");
         const err = await sendOne(file, kind, fileDate, label);
+        left.delete(file);
         if (err) errors.push(err);
         else {
           ok++;
@@ -79,14 +92,23 @@ export function UploadForm({
         }
       }
     } catch {
-      errors.push("L'envoi a été interrompu : vérifiez votre connexion et réessayez.");
+      interrupted = true;
+      errors.push(
+        left.size > 1
+          ? `Envoi interrompu : ${left.size} fichiers restent choisis. Vérifiez votre connexion, puis touchez « Ranger ».`
+          : `Envoi interrompu : « ${[...left][0]!.name} » reste choisi. Vérifiez votre connexion, puis touchez « Ranger ».`,
+      );
+      keepChosen(formEl, [...left]);
     } finally {
       setStep(null);
     }
     if (ok) {
       setDone(ok > 1 ? `${ok} fichiers rangés.` : `Fichier rangé dans « ${place} ».`);
-      formEl.reset();
-      router.refresh();
+      // Sans réseau, rafraîchir quittait la page (écran d'erreur du téléphone) et perdait les fichiers restants.
+      if (!interrupted) {
+        formEl.reset();
+        router.refresh();
+      }
     }
     if (errors.length) setError(errors.join(" · "));
   }

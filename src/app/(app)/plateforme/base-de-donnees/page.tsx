@@ -128,9 +128,9 @@ export default async function DatabasePage({
             Tables
           </CardTitle>
           <form className="mb-4 flex flex-wrap items-end gap-2" method="get">
-            <label className="grid gap-1 text-meta text-muted">
+            <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 text-meta text-muted">
               Domaine
-              <Select name="domaine" defaultValue={sp.domaine}>
+              <Select className="max-w-full" name="domaine" defaultValue={sp.domaine}>
                 <option value="">Tous les domaines</option>
                 {DB_DOMAINS.map((d) => (
                   <option key={d.key} value={d.key}>
@@ -139,17 +139,17 @@ export default async function DatabasePage({
                 ))}
               </Select>
             </label>
-            <label className="grid gap-1 text-meta text-muted">
+            <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 text-meta text-muted">
               Trier par
-              <Select name="tri" defaultValue={tri}>
+              <Select className="max-w-full" name="tri" defaultValue={tri}>
                 <option value="taille">Taille</option>
                 <option value="lignes">Lignes</option>
                 <option value="nom">Nom</option>
               </Select>
             </label>
-            <label className="grid gap-1 text-meta text-muted">
+            <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 text-meta text-muted">
               Nom
-              <Input name="q" defaultValue={sp.q} placeholder="ex. purchase" className="w-44" />
+              <Input name="q" defaultValue={sp.q} placeholder="ex. purchase" className="w-44 max-w-full" />
             </label>
             <label className="flex h-10 items-center gap-2 text-sm text-fg">
               <input type="checkbox" name="perso" value="1" defaultChecked={sp.perso === "1"} /> Données personnelles

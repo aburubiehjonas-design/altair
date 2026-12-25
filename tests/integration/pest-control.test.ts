@@ -367,4 +367,31 @@ describe("documents nuisibles (v0.249)", () => {
     await cancelVisit(A.ctx, visit.id, "Erreur de saisie");
     await expect(addPestDocuments(A.ctx, "bon_passage", visit.id, [{ bytes: jpeg }])).rejects.toThrow(/annulé/);
   });
+
+  it("C01-221 : passage signé ou annulé pendant qu'un autre écran agit, le refus est clair et rien n'est écrasé", async () => {
+    const V = schema.pestControlVisits;
+    const nouveau = () =>
+      recordVisit(A.ctx, { establishmentId: est, visitOn: "2026-11-30", kind: "curatif" }, { withSignLink: true, now });
+    /** Garde la ligne prise par un autre écran pendant que `action` démarre, puis valide. */
+    const pendant = async (id: string, set: Partial<typeof V.$inferInsert>, action: () => Promise<unknown>) => {
+      let result: Promise<unknown>;
+      await db.transaction(async (tx) => {
+        await tx.update(V).set(set).where(eq(V.id, id));
+        result = action().then(
+          () => "accepté",
+          (e: Error) => e.message,
+        );
+        await new Promise((r) => setTimeout(r, 300));
+      });
+      return result!;
+    };
+    const a = await nouveau();
+    const signe = { signedAt: now, signerName: "Paul Tek", signature: Buffer.from("x"), activity: "aucune" };
+    expect(await pendant(a.visit.id, signe, () => renewSignLink(A.ctx, a.visit.id, now))).toMatch(/signé ou annulé/);
+    const b = await nouveau();
+    const annule = { cancelledAt: now, cancelledBy: A.ctx.userId, cancelReason: "Erreur de saisie" };
+    const signer = () =>
+      signVisit(b.token!, { technicianName: "Paul Tek", activity: "aucune", signature: pngDataUrl() }, {}, now);
+    expect(await pendant(b.visit.id, annule, signer)).toMatch(/signé ou annulé/);
+  });
 });

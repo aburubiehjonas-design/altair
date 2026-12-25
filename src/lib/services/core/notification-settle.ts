@@ -196,6 +196,17 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   },
 ];
 
+/**
+ * Restaurant supprimé, ou auquel la personne n'a plus accès (C16-121) : le lien ouvrait un autre restaurant et l'alerte restait
+ * « non lue » pour toujours. Elle garde sa place dans la liste.
+ */
+const PLACE = sql`substring(n.href from '[?&]e=([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})')::uuid`;
+const PLACE_GONE = sql`(${PLACE} is not null and (
+  not exists (select 1 from ${schema.establishments} x where x.id = ${PLACE} and x.organization_id = n.organization_id)
+  or exists (select 1 from ${schema.memberships} m where m.organization_id = n.organization_id and m.user_id = n.user_id
+    and not m.all_establishments and not exists (select 1 from ${schema.membershipEstablishments} me
+      where me.membership_id = m.id and me.establishment_id = ${PLACE}))))`;
+
 /** Une seule lecture de la table pour tous les cas : la passe tourne toutes les 15 minutes. */
 export async function settleSolvedAlerts(dbx: DB = defaultDb): Promise<number> {
   const solved = STILL_OPEN.map((r) => {
@@ -207,6 +218,6 @@ export async function settleSolvedAlerts(dbx: DB = defaultDb): Promise<number> {
   });
   // Heure de lecture = heure d'arrivée : « réglée sans être lue » (même repère que `settleNotifications`).
   const res = await dbx.execute(sql`update ${schema.notifications} n set read_at = n.created_at
-    where n.read_at is null and n.created_at > now() - interval '60 days' and (${sql.join(solved, sql` or `)})`);
+    where n.read_at is null and n.created_at > now() - interval '60 days' and (${sql.join([...solved, PLACE_GONE], sql` or `)})`);
   return res.rowCount ?? 0;
 }

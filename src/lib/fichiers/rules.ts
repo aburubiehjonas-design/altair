@@ -33,12 +33,27 @@ export function titleFromFileName(name: string): string {
     .replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  return (t || "Fichier").slice(0, 120);
+  return cutText(t || "Fichier", 120);
+}
+
+/** Coupe sans casser un émoji en deux (il deviendrait « � »). */
+const cutText = (s: string, max: number) => s.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
+
+/** Nom de fichier gardé (160 caractères au plus) : l'extension reste, sinon le téléphone ne sait plus ouvrir le fichier. */
+export function keptFileName(name: string, max = 160): string {
+  if (name.length <= max) return name;
+  const ext = /\.[a-z0-9]{2,5}$/i.exec(name)?.[0] ?? "";
+  return cutText(name.slice(0, name.length - ext.length), max - ext.length) + ext;
 }
 
 /** Type deviné d'après le nom (« menu », « carte » → menu ; « affiche » → affiche…), sinon le type choisi. */
 export function guessKind(name: string, fallback: FileKind): FileKind {
-  const n = name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const n = name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    // « soleil_menu_ete.pdf » : le tiret bas collait les mots, le menu partait dans « Autres ».
+    .replace(/_/g, " ")
+    .toLowerCase();
   if (/\b(menu|carte|formule|ardoise)/.test(n)) return "menu";
   if (/\b(affiche|poster|flyer)/.test(n)) return "affiche";
   if (/\b(evenement|soiree|match|brunch|noel|reveillon|saint.valentin|karaoke|concert)/.test(n)) return "evenement";

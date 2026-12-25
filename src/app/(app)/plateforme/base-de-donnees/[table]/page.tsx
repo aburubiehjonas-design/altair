@@ -27,7 +27,7 @@ const LINKS_SHOWN = 15;
 const inLink = (l: { src: string; col: string }) => (
   <li key={`${l.src}.${l.col}`}>
     <Link
-      className="inline-flex min-h-6 items-center text-accent underline underline-offset-2"
+      className="inline-flex min-h-6 max-w-full items-center text-accent underline underline-offset-2 wrap-anywhere"
       href={`/plateforme/base-de-donnees/${l.src}`}
     >
       {l.src}
@@ -64,15 +64,22 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
         <Card>
           <CardTitle
             hint={`${domainLabel(t.domain)} · ${t.columns.length} colonnes · ${t.indexes.length} index · ${t.checks.length} contrôles · ${pluriel(t.inLinks.length, "lien entrant")}`}
+            wrap
             action={
               t.tenant ? (
                 t.rls ? (
-                  <Badge tone="success">Cloisonnée par restaurant</Badge>
+                  <Badge tone="success" className="max-w-full whitespace-normal!">
+                    Cloisonnée par restaurant
+                  </Badge>
                 ) : (
-                  <Badge tone="warning">Partagée, filtrée par les services</Badge>
+                  <Badge tone="warning" className="max-w-full whitespace-normal!">
+                    Partagée, filtrée par les services
+                  </Badge>
                 )
               ) : (
-                <Badge tone="neutral">Commune à la plateforme</Badge>
+                <Badge tone="neutral" className="max-w-full whitespace-normal!">
+                  Commune à la plateforme
+                </Badge>
               )
             }
           >
@@ -159,7 +166,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
                     <li key={l.col}>
                       <span className="font-mono text-xs">{l.col}</span> →{" "}
                       <Link
-                        className="inline-flex min-h-6 items-center text-accent underline underline-offset-2"
+                        className="inline-flex min-h-6 max-w-full items-center text-accent underline underline-offset-2 wrap-anywhere"
                         href={`/plateforme/base-de-donnees/${l.dst}`}
                       >
                         {l.dst}
