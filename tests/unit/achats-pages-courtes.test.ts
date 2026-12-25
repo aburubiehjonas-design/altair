@@ -64,3 +64,9 @@ it("comparatif : le franco se lit comme dans Fournisseurs, bouteilles et litres 
   expect(s).toContain("francoOf(sup)");
   expect(s).not.toContain("sup.minOrderHt");
 });
+
+it("rotation : sans aucun produit calculé, « Donnée manquante » et jamais 0 stock dormant (C03-249)", () => {
+  const s = read("src/app/(app)/stocks/rotation/page.tsx");
+  expect(s).toContain("rienCalcule ? <Manque /> : dormant");
+  expect(s).toMatch(/rienCalcule \? \(?\s*<Manque \/>\s*\)? : \(?\s*surstock/);
+});
