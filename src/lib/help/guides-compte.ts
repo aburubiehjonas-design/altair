@@ -501,7 +501,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Touchez « Garder une fiche », choisissez-la et notez le motif.",
       "Touchez « Garder cette fiche ». « Ne plus la garder » annule ce choix.",
     ],
-    tip: "ALTAIR vous prévient avant d'effacer une fiche.",
+    tip: "« Garder une fiche » n'apparaît que si une fiche arrive bientôt à sa date d'effacement. ALTAIR vous prévient avant d'effacer.",
     href: "/administration/donnees/conservation",
     open: "Durées de conservation",
     needs: ["privacy.view", "privacy.manage"],
