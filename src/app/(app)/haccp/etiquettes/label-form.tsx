@@ -900,13 +900,17 @@ function CheckSheet({
           <Printer className="h-6 w-6" aria-hidden />
           {pending
             ? "Impression…"
-            : needPreparer
-              ? "Touchez le préparateur"
-              : needAllergens
-                ? "Cochez les allergènes"
-                : copies > 1
-                  ? `Imprimer ${copies} étiquettes`
-                  : "Imprimer"}
+            : originPassed && dateKind === "dlc"
+              ? "DLC passée"
+              : !preview
+                ? "Indiquez la durée"
+                : needPreparer
+                  ? "Touchez le préparateur"
+                  : needAllergens
+                    ? "Cochez les allergènes"
+                    : copies > 1
+                      ? `Imprimer ${copies} étiquettes`
+                      : "Imprimer"}
         </button>
       </div>
     </form>
