@@ -331,7 +331,7 @@ const QUESTIONS: Record<string, string[]> = {
     "avoir plus d'etoiles",
   ],
   "prendre-des-reservations-en-ligne": ["liste d'attente", "reservation pour 4"],
-  "lancer-une-carte-de-fidelite": ["ajouter un tampon", "points fidelite", "carte de fidelite"],
+  "lancer-une-carte-de-fidelite": ["points fidelite", "carte de fidelite"],
   "envoyer-une-newsletter": ["campagne noel", "faire une promo", "newsletter"],
   "modifier-un-pdf": [
     "corriger un texte dans un pdf",
@@ -465,7 +465,18 @@ const QUESTIONS: Record<string, string[]> = {
     "calculer la marge d'un burger",
   ],
   "simuler-un-changement-de-prix": ["changer le prix de la carte"],
-  "montrer-les-allergenes": ["menu allergenes", "gluten"],
+  "repondre-a-un-client-allergique": [
+    "client allergique aux arachides",
+    "il y a du gluten dedans ?",
+    "plat sans gluten",
+  ],
+  "tamponner-une-carte-de-fidelite": [
+    "ajouter un tampon",
+    "scanner la carte du client",
+    "tamponner la carte",
+    "remettre la recompense",
+  ],
+  "montrer-les-allergenes": ["menu allergenes"],
   "savoir-si-je-gagne-de-largent": ["est ce que je gagne des sous", "bénéfice du mois"],
   "demander-un-chiffre": [
     "quel plat est en baisse",

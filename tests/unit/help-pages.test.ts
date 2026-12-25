@@ -144,6 +144,57 @@ describe("aide de la page ouverte", () => {
     as("owner");
     expect(await pageHelpAction({ faux: 1 } as unknown as string)).toBeTruthy();
   });
+  it("tour 37 : une tablette ne propose jamais un guide dont la page lui est refusée", async () => {
+    const { guidesOf } = await import("@/lib/help/access");
+    const { tabletAllowedPath } = await import("@/lib/services/account/tablets");
+    for (const mode of ["haccp", "achats"] as const) {
+      as("owner", { tablet: { device: { mode } } });
+      const guides = await guidesOf(state.session as Parameters<typeof guidesOf>[0]);
+      expect(guides.length).toBeGreaterThan(15);
+      expect(guides.filter((g) => !tabletAllowedPath(mode, true, g.href)).map((g) => g.slug)).toEqual([]);
+    }
+  });
+  it("tour 37 : les pages « /moi » des applications ont l'aide du salarié, sans lien vers une page fermée", async () => {
+    const { pageHelpAction } = await import("@/app/(app)/aide/actions");
+    for (const role of ["owner", "staff"] as const) {
+      as(role);
+      state.ua = "Mozilla/5.0 AltairApp/pointeuse/1.0";
+      const punch = (await pageHelpAction("/moi/pointer")).guides;
+      expect(punch[0]?.slug).toBe("pointer-avec-mon-telephone");
+      expect(punch.every((g) => g.href === "/moi/pointer")).toBe(true);
+      state.ua = "Mozilla/5.0 AltairApp/planning/1.0";
+      for (const p of ["/moi", "/moi/equipe", "/moi/signer/12"])
+        expect((await pageHelpAction(p)).guides.length, p).toBeGreaterThan(0);
+    }
+    const { HelpTrigger } = await import("@/components/help/page-help");
+    const { PageHelpPanel } = await import("@/components/help/page-help-panel");
+    const { createElement } = await import("react");
+    // Hors de « /moi » (ici /haccp), un compte salarié seul n'a pas ce bouton ; le volet ne mène pas à la page Aide fermée.
+    expect(renderToStaticMarkup(createElement(HelpTrigger, { variant: "line", mine: true }))).toBe("");
+    expect(renderToStaticMarkup(createElement(PageHelpPanel, { all: null }))).not.toContain("/aide");
+  });
+  it("tour 37 : dans une application, un geste fait ailleurs dit où, au lieu de « Rien trouvé »", async () => {
+    const { default: Page } = await import("@/app/(app)/aide/page");
+    const { default: Guide } = await import("@/app/(app)/aide/[slug]/page");
+    state.ua = "Mozilla/5.0 AltairApp/marketing/1.0";
+    const pc = await html(Page(sp({ q: "surveiller mon budget publicité" })));
+    expect(pc).toContain("data-help-elsewhere");
+    expect(pc).toContain("sur votre ordinateur");
+    expect(pc).toContain("/marketing-aujourdhui/publicite");
+    const other = await html(Page(sp({ q: "relever les températures" })));
+    expect(other).toContain("ALTAIR - HACCP");
+    // Les liens d'un autre module sont masqués dans l'application : la carte « Ouvrir une page » restait vide.
+    expect(other).not.toContain('href="/haccp');
+    const guide = await html(Guide({ params: Promise.resolve({ slug: "relever-les-temperatures" }) }));
+    expect(guide).toContain("data-elsewhere");
+    expect(guide).not.toContain("Votre rôle");
+    // Ni sans le droit, ni sur le site.
+    as("cuisine");
+    expect(await html(Page(sp({ q: "surveiller mon budget publicité" })))).not.toContain("data-help-elsewhere");
+    as("owner");
+    state.ua = "";
+    expect(await html(Page(sp({ q: "relever les températures" })))).not.toContain("data-help-elsewhere");
+  });
   it("le déclencheur est un vrai lien, un bouton sur tablette", async () => {
     const { HelpTrigger, PageHelp } = await import("@/components/help/page-help");
     const { PageHelpPanel } = await import("@/components/help/page-help-panel");

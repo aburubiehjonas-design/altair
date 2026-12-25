@@ -30,9 +30,9 @@ function missingOnPage(): string[] | null {
 /**
  * Volet d'aide de la page ouverte (audit 360° du 23/12/2026) : les gestes de cette page, étape par étape, et ses mots
  * expliqués. À l'ordinateur il reste ouvert à droite pendant qu'on suit les étapes, même en changeant de page ; au
- * téléphone il monte du bas. Chargé par `PageHelp` à la première ouverture seulement : il s'ouvre donc dès son arrivée.
+ * téléphone il monte du bas. `all` : adresse de « Toute l'aide » si ce n'est pas la page Aide, null si elle ne s'ouvre pas. Chargé par `PageHelp` à la première ouverture seulement : il s'ouvre donc dès son arrivée.
  */
-export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
+export function PageHelpPanel({ tablet = false, all }: { tablet?: boolean; all?: string | null }) {
   const path = usePathname() ?? "/";
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -243,15 +243,17 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
       {/* Texte très agrandi : les deux boutons passent l'un sous l'autre, leurs mots ne sont plus coupés lettre par lettre. */}
       {!tablet && (
         <div className="flex flex-wrap gap-2 border-t border-border px-5 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3">
-          <Link
-            prefetch={false}
-            href={helpHref(path)}
-            onClick={close}
-            className={`${buttonClass("secondary")} grow basis-16 px-1! text-center`}
-          >
-            Toute l&apos;aide
-            <ArrowRight className="h-4 w-4 max-sm:hidden" aria-hidden />
-          </Link>
+          {all !== null && (
+            <Link
+              prefetch={false}
+              href={all ?? helpHref(path)}
+              onClick={close}
+              className={`${buttonClass("secondary")} grow basis-16 px-1! text-center`}
+            >
+              Toute l&apos;aide
+              <ArrowRight className="h-4 w-4 max-sm:hidden" aria-hidden />
+            </Link>
+          )}
           <Link
             prefetch={false}
             href={`/idees?${new URLSearchParams({ depuis: path, type: "question" })}`}

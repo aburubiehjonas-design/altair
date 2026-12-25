@@ -1,7 +1,7 @@
 "use server";
 import { currentSession } from "@/lib/auth/session";
-import { guidesForPage, termsForPage, type GlossaryTerm, type HelpGuide } from "@/lib/help";
-import { guidesOf, lockedGuides } from "@/lib/help/access";
+import { cleanPath, guidesForPage, termsForPage, type GlossaryTerm, type HelpGuide } from "@/lib/help";
+import { guidesOf, lockedGuides, mySpaceGuides } from "@/lib/help/access";
 import { logged } from "@/lib/fallback";
 import { accessAdmins } from "@/lib/services/account/members";
 import { asText } from "@/lib/web/action-args";
@@ -20,8 +20,9 @@ export async function pageHelpAction(raw: string): Promise<PageHelpContent> {
   const s = await currentSession();
   if (!s?.ctx || !s.org) return { guides: [], locked: null, terms: [] };
   const ready = { ...s, ctx: s.ctx, org: s.org };
-  const guides = guidesForPage(path, await guidesOf(ready));
-  const locked = guides.length ? [] : guidesForPage(path, await lockedGuides(ready), 3);
+  const my = await mySpaceGuides(ready, cleanPath(path));
+  const guides = my?.guides ?? guidesForPage(path, await guidesOf(ready));
+  const locked = guides.length || my ? [] : guidesForPage(path, await lockedGuides(ready), 3);
   return {
     guides: guides.map(({ slug, title, steps, tip, href, open }) => ({ slug, title, steps, tip, href, open })),
     locked: locked.length
@@ -33,6 +34,6 @@ export async function pageHelpAction(raw: string): Promise<PageHelpContent> {
             ) || "la personne qui gère les accès",
         }
       : null,
-    terms: termsForPage(path).map(({ slug, term, text, formula }) => ({ slug, term, text, formula })),
+    terms: termsForPage(my?.page ?? path).map(({ slug, term, text, formula }) => ({ slug, term, text, formula })),
   };
 }
