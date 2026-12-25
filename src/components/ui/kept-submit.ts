@@ -9,23 +9,12 @@ import { MESSAGE_COUPURE, estMessageCoupure } from "@/lib/web/coupure-reseau";
  */
 export function showFormMessage(form: HTMLElement, message: string | null | undefined) {
   if (!message) return;
-  const box = [...form.querySelectorAll<HTMLElement>('[aria-live], [role="alert"], [role="status"], p, span')].find(
-    (e) => e.textContent?.includes(message),
+  const box = [...form.querySelectorAll<HTMLElement>("[aria-live],[role=alert],[role=status],p,span")].find((e) =>
+    e.textContent?.includes(message),
   );
   if (!box) return;
   box.style.scrollMargin = "5rem 0 calc(var(--tabbar-h, 0px) + 0.5rem)";
   box.scrollIntoView({ block: "nearest" });
-}
-
-/**
- * Où remettre le curseur après une erreur, avant de vider les secrets : le premier champ signalé, sinon le secret à
- * retaper. Un numéro de sécurité sociale resté vide n'est pas à retaper : la page sautait dessus, loin de l'erreur (C02-173).
- */
-export function firstToFix(secrets: Iterable<HTMLInputElement>, invalid: Iterable<HTMLElement>): HTMLElement | null {
-  const [wrong] = invalid;
-  if (wrong) return wrong;
-  const all = [...secrets];
-  return all.find((el) => el.value) ?? all.find((el) => el.required) ?? null;
 }
 
 /**
@@ -46,7 +35,8 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, 
     const f = form.current;
     if (!f) return;
     const s = state as { status?: string; error?: string | null; message?: string | null } | null;
-    showFormMessage(f, s?.error ?? s?.message);
+    const message = s?.error ?? s?.message;
+    showFormMessage(f, message);
     // Le bouton désactivé pendant l'envoi a perdu le curseur : il y revient, sinon le lecteur d'écran repart du haut.
     if (document.activeElement === document.body && sent.current?.isConnected)
       sent.current.focus({ preventScroll: true });
@@ -55,20 +45,17 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, 
       return;
     }
     // Coupure : le message dit « votre saisie est gardée », le mot de passe aussi (il n'a pas quitté la page).
-    if (estMessageCoupure(s?.error ?? s?.message)) return;
+    if (estMessageCoupure(message)) return;
     // Erreur : la saisie reste, sauf les secrets (mots de passe, codes à usage unique, codes PIN, jetons d'API).
-    const secrets = f.querySelectorAll<HTMLInputElement>(
-      'input[type="password"], input[autocomplete="one-time-code"], input[data-secret]',
-    );
-    const retaper = firstToFix(secrets, f.querySelectorAll<HTMLElement>('[aria-invalid="true"]'));
-    const typed = [...secrets].filter((el) => el.value && el.type !== "password");
-    secrets.forEach((el) => {
-      el.value = "";
-    });
-    // Un numéro de sécurité sociale ou un IBAN vidé loin de l'erreur passait inaperçu : la fiche partait sans lui.
-    const names = typed.flatMap((el) => el.labels?.[0]?.textContent?.replace("*", "").trim() || []);
-    if (names.length) showToast(`Par sécurité, à retaper avant d'enregistrer : ${names.join(", ")}.`, "erreur");
-    if (document.activeElement === document.body || document.activeElement === sent.current) retaper?.focus();
+    const secrets = [
+      ...f.querySelectorAll<HTMLInputElement>(
+        "input[type=password],input[autocomplete=one-time-code],input[data-secret]",
+      ),
+    ];
+    const typed = secrets.filter((el) => el.value);
+    for (const el of secrets) el.value = "";
+    // Chargé seulement après une erreur : ce module est dans toutes les pages, au budget de poids près.
+    import("./retaper").then((m) => m.guideRetry(f, secrets, typed, sent.current)).catch(() => {});
   }, [state]);
   return (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -81,13 +68,4 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, 
     sent.current = submitter && document.activeElement === submitter ? submitter : null;
     startTransition(() => dispatch(fd));
   };
-}
-
-/** Même chose pour un formulaire qui s'envoie sans `useKeptSubmit` : à poser en `ref` sur le `<form>`. */
-export function useShownMessage(state: { message?: string | null }) {
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (form.current) showFormMessage(form.current, state.message);
-  }, [state]);
-  return form;
 }

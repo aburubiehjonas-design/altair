@@ -40,6 +40,7 @@ import {
   BackCloses,
   FocusOnScreen,
   FloatingDetails,
+  KeepAwake,
   KeepFolds,
   RestaurantWatch,
   SearchOnTop,
@@ -53,7 +54,6 @@ import { KeepInput } from "@/components/shell/keep-input";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
-import { KeepAwake } from "@/components/pwa/keep-awake";
 import { headers, cookies } from "next/headers";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
