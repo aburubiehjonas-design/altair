@@ -1,4 +1,6 @@
 import { StagedRows } from "@/components/ui/staged-rows";
+import { badgeEtiquette } from "@/lib/haccp/etat-etiquette";
+import { expiredWatchStart } from "@/lib/services/haccp/haccp-opened";
 import { PRINT_MAX_LABELS } from "@/lib/haccp/print-link";
 import { HACCP_DAY_CUTOFF_HOUR, serviceDay } from "@/lib/haccp/service-time";
 import type { Metadata } from "next";
@@ -60,15 +62,16 @@ export default async function LabelsPage({
   const today = todayParis();
   // Après minuit : équipe et étiquettes du service encore en cours. Les dates imprimées restent celles du jour réel.
   const service = serviceDay(new Date());
-  const [rows, choices, preparers, daySettings, free] = est
+  const [rows, choices, preparers, daySettings, free, rappel] = est
     ? await Promise.all([
         listKitchenLabels(s.ctx, est.id, { search: q || null }),
         canRecord ? labelChoices(s.ctx) : null,
         canRecord ? labelPreparers(s.ctx, est.id, service) : [],
         getHaccpDaySettings(s.ctx, est.id),
         canRecord ? freePreparations(s.ctx, est.id) : [],
+        expiredWatchStart(s.ctx, est.id),
       ])
-    : [[], null, [], null, []];
+    : [[], null, [], null, [], today];
   // H-17 : plats témoins proposés seulement si l'établissement l'a choisi (traiteur, banquets) ; les anciens restent listés.
   const kinds = KITCHEN_LABEL_KINDS.filter((k) => k.code !== "temoin" || daySettings?.witnessSamples).map(
     (k) => k.code,
@@ -189,8 +192,7 @@ export default async function LabelsPage({
                   <StagedRows
                     first={20}
                     rows={shown.map((r) => {
-                      const expired =
-                        !r.cancelledAt && r.dlc < today && !(r.kind === "ouverture" && r.originalDateKind === "ddm");
+                      const depasse = badgeEtiquette(r, today, rappel);
                       return (
                         <li
                           key={r.id}
@@ -200,7 +202,7 @@ export default async function LabelsPage({
                             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-fg">
                               <span>{r.productLabel}</span>
                               <Badge>{kitchenLabelKindLabel(r.kind)}</Badge>
-                              {expired && <Badge tone="danger">DLC dépassée</Badge>}
+                              {depasse && <Badge tone={depasse.tone}>{depasse.t}</Badge>}
                             </p>
                             <p className="text-xs text-muted">
                               <span className="font-mono">{r.lotNumber}</span> ·{" "}
