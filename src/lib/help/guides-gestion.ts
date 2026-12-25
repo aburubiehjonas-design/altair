@@ -848,7 +848,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "ALTAIR vous le rappelle à l'accueil et en haut du registre de sécurité, avec la date et l'heure limites.",
       "Déclaration faite ? Dans le registre, touchez « C'est déclaré » : le rappel s'arrête.",
     ],
-    tip: "ALTAIR ne fait pas la déclaration à votre place. Les dimanches et les jours fériés ne comptent pas dans les 48 heures.",
+    tip: "Ni arrêt, ni soins ? « Noter un accident bénin » suffit. ALTAIR ne déclare pas à votre place. Les dimanches et jours fériés ne comptent pas dans les 48 heures.",
     href: "/administratif/securite",
     open: "Registre de sécurité",
     needs: ["compliance.view", "compliance.manage"],

@@ -496,7 +496,7 @@ const PHRASES: Record<string, string> = {
   "remettre-un-pdf-a-lendroit":
     "page à l'envers | tourner un scan | document de travers | tourner une page | scan couché",
   "delier-facebook-et-instagram":
-    "déconnecter mon compte facebook | enlever instagram | déconnecter instagram | altair ne doit plus publier | enlever ma page facebook | changer de compte instagram",
+    "déconnecter mon compte facebook | enlever instagram | déconnecter instagram | altair ne doit plus publier | enlever ma page facebook | changer de compte instagram | supprimer mon compte instagram | enlever facebook de altair | ne plus publier sur facebook depuis altair",
   "noter-une-depense-a-venir":
     "je vais acheter un four le mois prochain | gros achat prévu | travaux prévus dans deux mois | achat d'un four le mois prochain | grosse facture qui arrive | prévoir une dépense | impôt à payer en décembre | acheter un four neuf l'année prochaine",
   "savoir-si-un-email-est-parti":

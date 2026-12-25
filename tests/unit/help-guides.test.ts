@@ -473,7 +473,7 @@ describe("aide : recherche comme on parle", () => {
     ["trouver un fournisseur moins cher", "comparer-les-prix"],
     ["budget nourriture semaine", "fixer-un-budget-dachat"],
     // Tour 3 : questions neuves et CA17-04.
-    ["mon cuisinier s'est coupé", "imprimer-le-registre-des-accidents"],
+    ["mon cuisinier s'est coupé", "declarer-un-accident-du-travail"],
     ["qui travaille demain", "demander-un-chiffre"],
     ["un client a eu une intoxication", "declarer-une-intoxication"],
     ["fermeture annuelle", "indiquer-les-jours-fermes"],
