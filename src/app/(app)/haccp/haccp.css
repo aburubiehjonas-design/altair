@@ -92,9 +92,9 @@
   }
 }
 /* Même présentation jusqu'à 1120 px pour un tableau trop large pour une tablette : couchée (1024 px), le menu de gauche
-   prend 212 px et les deux dernières colonnes sortaient du cadre (tour 73). */
+   prend 212 px et les deux dernières colonnes sortaient du cadre (tour 73).
+   `!important` : la marge serrée des registres sur tablette (plus bas) effaçait la place des libellés, invisibles (C01-262). */
 @media (max-width: 1119.98px) {
-  /* `!important` : la marge serrée des registres sur tablette (plus bas) effaçait la place des libellés, invisibles (C01-262). */
   table[data-cartes="tablette"],
   table[data-cartes="tablette"] tbody {
     display: block;

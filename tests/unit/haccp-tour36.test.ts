@@ -12,7 +12,7 @@ describe("HACCP, tour 36", () => {
   });
   it("C01-262 : sur tablette, la marge des registres n'efface plus la place des libellés", () => {
     const css = lire("src/app/(app)/haccp/haccp.css");
-    const tablette = css.slice(css.indexOf("@media (max-width: 1023.98px)"));
+    const tablette = css.slice(css.indexOf("@media (max-width: 1119.98px)"));
     expect(tablette).toMatch(/td\[data-label\] \{[^}]*padding-left: 8\.25rem !important;/);
   });
   it("C01-263 : le titre du filtre public des allergènes est dans son cadre", () => {
