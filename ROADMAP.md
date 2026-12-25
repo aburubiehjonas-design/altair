@@ -15,6 +15,7 @@
 **25/12/2026 (v0.2269)** : Marketing, tours 37 et 38 : rappel du message de santé quand une publication parle d'alcool, analyse de la clientèle plus courte au téléphone.
 **25/12/2026 (v0.2270)** : Achats (audit 360°, tour 38) : mercuriales mieux lues, écrans plus courts sur tablette.
 
+**25/12/2026 (v0.2275.0)** : audit 360°, chantier 13 (cybersécurité), tour 64 : AltairPDF sert chaque restaurant à son tour et lit les très grandes pages sans bloquer.
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
 **25/12/2026 (v0.2218)** : Marketing, tour 36 : alcool jamais publié sans relecture, plats les plus vendus qui changent, textes de fêtes qui n'inventent rien.

@@ -15,8 +15,16 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { currentTenant } from "@/lib/db/tenant";
 import { DomainError } from "@/lib/errors";
-import { MAX_WAITING_JOBS, TOOL_MAX_CPU_SECONDS, TOOL_MAX_MEMORY_BYTES, TOOL_TIMEOUT_MS } from "./limits";
+import {
+  JOB_MAX_MINUTES,
+  MAX_WAITING_ALL,
+  MAX_WAITING_JOBS,
+  TOOL_MAX_CPU_SECONDS,
+  TOOL_MAX_MEMORY_BYTES,
+  TOOL_TIMEOUT_MS,
+} from "./limits";
 
 export type PdfErrorReason = "mot_de_passe" | "restriction" | "illisible";
 
@@ -70,29 +78,53 @@ export const withJobContext = <T>(ctx: JobContext, fn: () => Promise<T>): Promis
 export const reportStep = (step: string) => jobContext.getStore()?.onStep?.(step);
 
 export const CANCELLED = "Traitement annulé.";
-const stopIfCancelled = () => {
-  if (jobContext.getStore()?.signal?.aborted) throw new PdfEngineError(CANCELLED);
+export const tooLong = (minutes: number) =>
+  `Traitement arrêté après ${minutes} minutes : divisez le document en plusieurs parties.`;
+/** Pourquoi le traitement s'arrête : « Annuler », ou sa durée maximale atteinte. */
+const stopReason = (signal: AbortSignal) =>
+  signal.reason instanceof PdfEngineError ? signal.reason : new PdfEngineError(CANCELLED);
+/** À appeler avant de garder un résultat : un outil arrêté en route a pu laisser un document incomplet. */
+export const stopIfCancelled = () => {
+  const signal = jobContext.getStore()?.signal;
+  if (signal?.aborted) throw stopReason(signal);
 };
 
 interface Waiting {
+  company: string;
   start: () => void;
   /** Rang dans la file, dit à l'utilisateur à chaque fois qu'il avance. */
   tell: (before: number) => void;
 }
-type Lane = { busy: boolean; waiting: Waiting[] };
+/** `served` : rang du dernier passage de chaque entreprise, oublié quand la file se vide. */
+type Lane = { busy: boolean; waiting: Waiting[]; served: Map<string, number> };
+const newLane = (): Lane => ({ busy: false, waiting: [], served: new Map() });
 /**
  * Trois files : les traitements longs (lecture OCR, conversions), les traitements de quelques secondes (tourner,
  * fusionner…), qui n'attendent pas derrière le scan d'un collègue, et les gestes courts (aperçu, lecture des pages).
  */
 const lanes: Record<"lourd" | "rapide" | "court", Lane> = {
-  lourd: { busy: false, waiting: [] },
-  rapide: { busy: false, waiting: [] },
-  court: { busy: false, waiting: [] },
+  lourd: newLane(),
+  rapide: newLane(),
+  court: newLane(),
 };
-const tellAll = (lane: Lane) => lane.waiting.forEach((w, i) => w.tell(i + 1));
+const serve = (served: Map<string, number>, company: string) =>
+  served.set(company, Math.max(0, ...served.values()) + 1);
+/** Ordre de passage : l'entreprise servie il y a le plus longtemps d'abord, puis l'ordre d'arrivée. */
+function upcoming({ waiting, served }: Lane): Waiting[] {
+  const [left, turns, out] = [[...waiting], new Map(served), [] as Waiting[]];
+  const rank = (w: Waiting) => turns.get(w.company) ?? 0;
+  while (left.length) {
+    const next = left.reduce((a, b) => (rank(b) < rank(a) ? b : a));
+    left.splice(left.indexOf(next), 1);
+    serve(turns, next.company);
+    out.push(next);
+  }
+  return out;
+}
+const tellAll = (lane: Lane) => upcoming(lane).forEach((w, i) => w.tell(i + 1));
 
 /** Attend son tour ; « Annuler » rend la place aussitôt. */
-function turn(lane: Lane): Promise<void> {
+function turn(lane: Lane, company: string): Promise<void> {
   const { signal, onStep } = jobContext.getStore() ?? {};
   return new Promise((resolve, reject) => {
     const leave = () => {
@@ -101,6 +133,7 @@ function turn(lane: Lane): Promise<void> {
       reject(new PdfEngineError(CANCELLED));
     };
     const me: Waiting = {
+      company,
       start: () => {
         signal?.removeEventListener("abort", leave);
         resolve();
@@ -118,26 +151,48 @@ function turn(lane: Lane): Promise<void> {
   });
 }
 
-/** File d'attente : un traitement à la fois par file, MAX_WAITING_JOBS en attente au plus. */
-export async function oneJobAtATime<T>(job: () => Promise<T>, kind: keyof typeof lanes = "lourd"): Promise<T> {
+/**
+ * File d'attente : un traitement à la fois par file, d'une durée limitée, chaque entreprise à son tour. Une seule ne peut ni
+ * remplir la file ni la garder pour elle (C13-160).
+ */
+export async function oneJobAtATime<T>(
+  job: () => Promise<T>,
+  kind: keyof typeof lanes = "lourd",
+  minutes: number = JOB_MAX_MINUTES[kind],
+): Promise<T> {
   const lane = lanes[kind];
+  const asked = jobContext.getStore();
+  const company = currentTenant() ?? "";
   stopIfCancelled();
   if (lane.busy) {
-    if (lane.waiting.length >= MAX_WAITING_JOBS)
+    if (
+      lane.waiting.length >= MAX_WAITING_ALL ||
+      lane.waiting.filter((w) => w.company === company).length >= MAX_WAITING_JOBS
+    )
       throw new PdfEngineError("Beaucoup de documents sont en cours de traitement : réessayez dans une minute.");
-    await turn(lane);
+    await turn(lane, company);
     reportStep("Traitement en cours");
   }
   lane.busy = true;
+  serve(lane.served, company);
+  const late = new AbortController();
+  const timer = setTimeout(() => late.abort(new PdfEngineError(tooLong(minutes))), minutes * 60_000);
+  const signal = asked?.signal ? AbortSignal.any([asked.signal, late.signal]) : late.signal;
   try {
     stopIfCancelled();
-    return await job();
+    return await jobContext.run({ ...asked, signal }, job);
   } finally {
-    const next = lane.waiting.shift();
+    clearTimeout(timer);
+    const [next] = upcoming(lane);
     if (next) {
+      lane.waiting = lane.waiting.filter((w) => w !== next);
+      serve(lane.served, next.company);
       tellAll(lane);
       next.start();
-    } else lane.busy = false;
+    } else {
+      lane.busy = false;
+      lane.served.clear();
+    }
   }
 }
 
@@ -159,7 +214,7 @@ export function runEngine(
   opts: { cwd: string; timeoutMs?: number; input?: Buffer; maxOutputBytes?: number },
 ): Promise<RunResult> {
   const signal = jobContext.getStore()?.signal;
-  if (signal?.aborted) return Promise.reject(new PdfEngineError(CANCELLED));
+  if (signal?.aborted) return Promise.reject(stopReason(signal));
   const cmd = PRLIMIT ?? engine;
   const finalArgs = PRLIMIT
     ? [`--as=${TOOL_MAX_MEMORY_BYTES}`, `--cpu=${TOOL_MAX_CPU_SECONDS}`, `--nofile=256`, "--", engine, ...args]
@@ -186,7 +241,7 @@ export function runEngine(
     const child = execFile(cmd, finalArgs, options, (err: ExecFileException | null, stdout: Buffer, stderr: Buffer) => {
       const errText = Buffer.isBuffer(stderr) ? stderr.toString("utf8") : String(stderr ?? "");
       if (err) {
-        if (signal?.aborted) return reject(new PdfEngineError(CANCELLED));
+        if (signal?.aborted) return reject(stopReason(signal));
         const e = err as NodeJS.ErrnoException & { killed?: boolean; code?: unknown; signal?: string | null };
         if (e.code === "ENOENT")
           return reject(new PdfEngineError(`${ENGINE_NAME[engine]} n'est pas installé sur ce serveur.`));
