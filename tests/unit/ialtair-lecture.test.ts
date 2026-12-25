@@ -38,3 +38,30 @@ describe("Les nouveaux calculs", () => {
     expect(calcul("combien de couverts réservés demain soir")).toBeNull();
   });
 });
+
+describe("Des questions simples qui partaient à côté (tour 20)", () => {
+  it.each([
+    ["est-ce que je suis en règle", "documents"],
+    ["la semaine est meilleure que la semaine dernière ?", "ca"],
+    ["est-ce que mon activité baisse", "ca"],
+    ["combien il me reste à faire ce mois-ci", "objectif"],
+    ["combien je devrais faire aujourd'hui", "prevision_ca"],
+    ["que dois-je regarder ce matin", "anomalies"],
+    ["quand la caisse a été lue pour la dernière fois", "connexions"],
+    ["quel jour de la semaine je perds de l'argent", "resultat"],
+    ["est-ce que j'ai assez d'argent pour payer les salaires", "tresorerie"],
+    ["quels plats ne marchent pas", "meilleures_ventes"],
+    ["le frigo ne marche pas", "pannes"],
+    ["quel CDD se termine", "equipe_jour"],
+    ["quelle est ma plus grosse table ce soir", "reservations"],
+    ["qui fait trop d'heures", "equipe_jour"],
+  ])("%s", (q, sujet) => {
+    expect(lire(q).intentions[0]).toBe(sujet);
+  });
+  it("« ça change quoi » n'est pas le CA", () => {
+    expect(calcul("si le poulet augmente de 10 % ça change quoi")?.genre).toBe(
+      calcul("si le poulet augmente de 10 %")?.genre,
+    );
+    expect(calcul("si le poulet augmente de 10 %")).not.toBeNull();
+  });
+});

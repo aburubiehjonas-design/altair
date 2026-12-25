@@ -16,6 +16,8 @@ export interface PeriodeLue {
   /** Bornes entières (la semaine complète, le mois complet) : planning, prévisions, objectifs. */
   entiere: Period;
   enCours: boolean;
+  /** Jours retirés à la fin d'une période qui va jusqu'à hier : leurs ventes ne sont pas reçues. */
+  arret?: number;
   /** « hier », « le mois dernier »… : ce que la personne a écrit, repris dans la réponse. */
   dit: string;
   /** Aucune période écrite : la période habituelle a été prise, et la réponse le dit. */
@@ -690,7 +692,8 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
       const d = prochainJour(nom, today, m[2] === "prochain");
       return jour(d, fr(d));
     }
-    const d = dernierJour(nom, m[2] ? hier : today);
+    // « CA du vendredi », demandé un vendredi : le dernier vendredi fini, sauf « ce vendredi ».
+    const d = dernierJour(nom, m[2] || !has(`ce ${nom}`) ? hier : today);
     return jour(d, fr(d));
   }
   if (has("hier")) return jour(hier, "hier");
@@ -839,7 +842,7 @@ export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; 
     const fin = addDaysIso(m.from, nbJours(p.period) - 1);
     return {
       // Mois en cours : les mêmes premiers jours du mois d'avant (jamais au-delà de sa fin).
-      avant: p.enCours ? { from: m.from, to: fin < m.to ? fin : m.to } : m,
+      avant: p.enCours || p.arret ? { from: m.from, to: fin < m.to ? fin : m.to } : m,
       avantDit: "Mois d'avant",
       an: unAnAvant(p.period),
       anDit: "Un an avant",

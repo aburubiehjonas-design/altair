@@ -79,7 +79,7 @@ export default async function QualitePage({
             ) : undefined
           }
         >
-          {sansFicheTechnique(viewOf(s.org!), !!s.tablet)}
+          {sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"))}
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">

@@ -70,7 +70,7 @@ export async function endDeductionAction(_p: FormState, f: FormData): Promise<Fo
 export async function deleteDeductionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(async (ctx) => {
-    await deleteDeduction(ctx, str(f, "id"));
+    await deleteDeduction(ctx, str(f, "id"), undefined, { unpaidOnly: str(f, "unpaidOnly") === "1" });
     return "Ligne supprimée.";
   });
 }

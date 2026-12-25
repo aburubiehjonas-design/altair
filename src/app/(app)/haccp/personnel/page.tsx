@@ -290,6 +290,7 @@ export default async function HaccpPersonnelPage({
                           ) : canRecord ? (
                             <Link
                               href={`/haccp/personnel${q}${q ? "&" : "?"}signer=${r.employeeId}#signer`}
+                              aria-label={`Signer pour ${r.name}`}
                               className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
                             >
                               Signer

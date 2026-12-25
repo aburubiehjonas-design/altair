@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
 import { showToast } from "@/components/ui/toast";
+import { CLE_SAISIE, oublierSaisie } from "@/lib/web/cle-saisie";
+import { META_COMPTE } from "@/lib/web/meta-compte";
 import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 import {
-  CLE_SAISIE,
   DELAI_REFUS_MS,
   DUREE_SAISIE_MS,
   SAISIE_A_GARDER,
@@ -25,14 +26,6 @@ import {
 
 /** Listes « Restaurant » de l'en-tête et de la page. */
 const CHOIX_RESTAURANT = "[data-restaurant-switcher], [data-establishment-picker]";
-
-const oublier = () => {
-  try {
-    sessionStorage.removeItem(CLE_SAISIE);
-  } catch {
-    // stockage refusé par le navigateur
-  }
-};
 
 /** Garde la saisie quand l'envoi tombe sur une session expirée, et la remet après la reconnexion (voir `saisie-gardee.ts`). */
 export function KeepInput({
@@ -134,7 +127,7 @@ export function KeepInput({
         if (cachee) garder();
       } else if (cachee) {
         cachee = false;
-        oublier();
+        oublierSaisie();
       }
     };
     document.addEventListener("input", tape, true);
@@ -306,7 +299,7 @@ export function KeepInput({
   useEffect(() => {
     const s = saisieEnAttente();
     if (!s) return;
-    if (s.owner !== owner) return oublier();
+    if (s.owner !== owner) return oublierSaisie();
     if (s.path !== path) return;
     // Revenu de la connexion sur la page nue : d'abord le bon format (carrousel, vidéo), puis la saisie.
     const voulue = s.recherche && !location.search ? s.recherche : null;
@@ -318,7 +311,7 @@ export function KeepInput({
       // Le changement de restaurant n'est pas encore affiché : ce formulaire est celui que l'on quitte.
       if (!form || form === quitte.current) return false;
       quitte.current = null;
-      oublier();
+      oublierSaisie();
       // Téléphone lent : la personne écrit déjà dans le formulaire, son nouveau texte passe avant l'ancien.
       if (touche.current?.form === form) return true;
       // Formulaire dans une fenêtre fermée par le rechargement : elle se rouvre, sinon personne ne voit la saisie revenue.
@@ -342,5 +335,6 @@ export function KeepInput({
       obs?.disconnect();
     };
   }, [owner, path, router, changements]);
-  return null;
+  // Lu par les saisies gardées sans réseau : chacune part au nom de la personne qui l'a faite.
+  return <meta name={META_COMPTE} content={owner} />;
 }

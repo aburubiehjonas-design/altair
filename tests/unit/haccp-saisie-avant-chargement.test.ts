@@ -13,4 +13,9 @@ describe("appli HACCP, tour 40 : saisie avant la fin du chargement", () => {
   it.each(["receptions/reception-form.tsx", "checklists/fill-form.tsx"])("%s : champs actifs une fois prêts", (f) => {
     expect(src(f)).toContain('<fieldset disabled={!ready} className="contents">');
   });
+  // Sans `action`, un envoi parti avant la fin du chargement rechargeait la page : saisie et restaurant choisi perdus.
+  it("un formulaire géré seulement par onSubmit garde son bouton inactif tant que la page n'est pas prête", () => {
+    expect(src("round-form.tsx")).toContain("disabled={pending || !ready}");
+    expect(src("etiquettes/conservation/shelf-row.tsx")).toContain("disabled={p || !pret}");
+  });
 });

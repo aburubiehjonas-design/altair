@@ -646,8 +646,18 @@ describe("validation et publication", () => {
 
 describe("fin de l'accès Google et isolation", () => {
   it("changement de fiche : actualités ouvertes de l'établissement annulées, publication automatique coupée", async () => {
-    const open1 = await createGooglePost(A.ctx, est1, MANUAL("2026-12-10T10:00"), T);
-    const open2 = await createGooglePost(A.ctx, est2, MANUAL("2026-12-10T10:00"), T);
+    const open1 = await createGooglePost(
+      A.ctx,
+      est1,
+      MANUAL("2026-12-10T10:00", "Soirée jazz jeudi soir, sur réservation."),
+      T,
+    );
+    const open2 = await createGooglePost(
+      A.ctx,
+      est2,
+      MANUAL("2026-12-10T10:00", "Soirée jazz jeudi soir, sur réservation."),
+      T,
+    );
     await setEstablishmentLocation(A.ctx, est1, null, T, db, throwing);
     expect(await postOf(open1)).toMatchObject({ status: "annule", lastError: "Établissement Google changé." });
     expect((await postOf(open2)).status).toBe("planifie");
@@ -946,6 +956,9 @@ describe("double clic (tour 6 Marketing)", () => {
       .from(schema.googlePosts)
       .where(and(eq(schema.googlePosts.establishmentId, est1), eq(schema.googlePosts.summary, input.summary)));
     expect(n.map((r) => r.id)).toEqual([first]);
+    // Partie entre-temps, réponse perdue par le réseau (appli MARKETING, tour 28) : pas de seconde actualité en ligne.
+    await db.update(schema.googlePosts).set({ status: "publie" }).where(eq(schema.googlePosts.id, first));
+    await expect(createGooglePost(A.ctx, est1, input, T)).rejects.toThrow(/déjà partie/);
   });
 });
 

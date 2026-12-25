@@ -1578,7 +1578,16 @@ export async function saveNativePushSubscription(
       .values({ organizationId: ctx.organizationId, userId: ctx.userId, endpoint, p256dh: "", auth: "", label })
       .onConflictDoUpdate({
         target: [S.organizationId, S.endpoint],
-        set: { userId: ctx.userId, label },
+        set: {
+          userId: ctx.userId,
+          label,
+          // Même tablette appairée à nouveau (C16-105) : le jeton est le même, la ligne gardait sa vieille date et
+          // `pushToHaccpTablets`, qui ne sert que les jetons postérieurs à l'appairage, ne lui envoyait plus rien.
+          createdAt: sql`CASE WHEN ${S.userId} <> excluded.user_id OR EXISTS (
+            SELECT 1 FROM ${schema.tabletDevices} t
+            WHERE t.service_user_id = excluded.user_id AND t.paired_at > ${S.createdAt}
+          ) THEN now() ELSE ${S.createdAt} END`,
+        },
       })
       .returning({ id: S.id });
     // Jeton renvoyé à chaque ouverture de l'application : une trace seulement quand l'appareil change de main.

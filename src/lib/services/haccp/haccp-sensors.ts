@@ -6,7 +6,7 @@
  * - Aucun fabricant intégré ni vérifié : point d'entrée générique (INTEGRATION_REGISTRY.md). Une mesure de démonstration
  *   n'est possible que dans une organisation de démonstration (is_demo).
  */
-import { and, asc, desc, eq, isNull, like } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -186,6 +186,90 @@ export type IngestResult = {
   correctiveActionId: string | null;
 };
 
+/** Une heure hors plage sans que personne n'ait ouvert l'alerte : elle est redonnée. */
+const STILL_OUT_MS = 3_600_000;
+
+/**
+ * Frigo toujours hors plage (audit 360°, chantier 16, tour 37, C16-106) : une seule alerte partait par épisode, et la
+ * relance des 2 h n'est pas urgente (gardée jusqu'à 7 h la nuit). Une alerte manquée à minuit, et la chambre froide était
+ * perdue au matin. Une seconde alerte, une seule fois par écart, et seulement si aucun responsable n'a ouvert la première
+ * ni proposé d'action. Une mesure ancienne renvoyée par la passerelle, ou un simple dégivrage, ne la déclenche pas.
+ */
+async function warnStillOutTx(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  s: typeof schema.temperatureSensors.$inferSelect,
+  q: typeof schema.equipment.$inferSelect,
+  o: { caId: string; detectedAt: Date; at: Date; now: Date; t: string },
+) {
+  if (o.now.getTime() - o.at.getTime() > 15 * 60_000 || o.at.getTime() - o.detectedAt.getTime() < STILL_OUT_MS) return;
+  const R = schema.temperatureReadings,
+    CA = schema.haccpCorrectiveActions,
+    N = schema.notifications;
+  // Hors plage sans interruption : début de la série en cours (chaque changement d'état est gardé au registre).
+  const mine = and(eq(R.sensorId, s.id), isNull(R.cancelledAt), gte(R.readAt, o.detectedAt));
+  const [back] = await tx
+    .select({ at: R.readAt })
+    .from(R)
+    .where(and(mine, eq(R.conform, true)))
+    .orderBy(desc(R.readAt))
+    .limit(1);
+  const [start] = await tx
+    .select({ at: R.readAt })
+    .from(R)
+    .where(and(mine, back ? gt(R.readAt, back.at) : undefined))
+    .orderBy(asc(R.readAt))
+    .limit(1);
+  if (!start || o.at.getTime() - new Date(start.at).getTime() < STILL_OUT_MS) return;
+  const [untouched] = await tx
+    .select({ id: CA.id })
+    .from(CA)
+    .where(and(eq(CA.id, o.caId), isNull(CA.closedAt), isNull(CA.proposedAt)));
+  if (!untouched) return;
+  const who = await membersWith(tx, s.organizationId, "haccp.manage", s.establishmentId);
+  const href = `/haccp/actions-correctives?e=${s.establishmentId}`;
+  if (who.length) {
+    const [seen] = await tx
+      .select({ id: N.id })
+      .from(N)
+      .where(
+        and(
+          eq(N.organizationId, s.organizationId),
+          inArray(N.userId, who),
+          eq(N.kind, "temperature_hors_plage"),
+          eq(N.href, href),
+          // Le nom de l'équipement ouvre le titre ; une lecture suffit, même celle d'une alerte de la même heure.
+          sql`starts_with(${N.title}, ${`${q.name} : `})`,
+          gte(N.createdAt, o.detectedAt),
+          isNotNull(N.readAt),
+          sql`${N.readAt} <> ${N.createdAt}`, // éteinte toute seule : personne ne l'a lue
+        ),
+      )
+      .limit(1);
+    if (seen) return;
+  }
+  const A = schema.haccpLateAlerts;
+  const title = `${q.name} : toujours hors plage depuis plus d'une heure (${formatTemperature(o.t)})`.slice(0, 200);
+  const [mark] = await tx
+    .insert(A)
+    .values({
+      organizationId: s.organizationId,
+      establishmentId: s.establishmentId,
+      day: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(o.detectedAt),
+      taskKey: `ca:${o.caId}:toujours`,
+      title,
+    })
+    .onConflictDoNothing()
+    .returning({ id: A.id });
+  if (!mark) return;
+  const alert = {
+    kind: "temperature_hors_plage",
+    title,
+    body: `Personne n'a encore ouvert la première alerte (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid, puis mettre les produits à l'abri.`,
+  };
+  await dispatchNotification(tx, s.organizationId, who, { category: "hygiene", href, ...alert });
+  await pushToHaccpTablets(tx, s.organizationId, s.establishmentId, { ...alert, href: "/haccp" });
+}
+
 /**
  * Mesure transmise par une sonde (sans session : le jeton fait foi). Refusée si la sonde ou son équipement est archivé.
  * Le relevé porte la plage de l'équipement au moment de la mesure.
@@ -320,8 +404,10 @@ async function ingestForSensor(
         .limit(1);
       const newEpisode =
         !!pending && !!last?.conform && at.getTime() - new Date(pending.detectedAt).getTime() > NEW_EPISODE_MS;
-      if (pending && !newEpisode) ca = pending.id;
-      else {
+      if (pending && !newEpisode) {
+        ca = pending.id;
+        await warnStillOutTx(tx, s, q, { caId: ca, detectedAt: new Date(pending.detectedAt), at, now, t });
+      } else {
         ca = await openCorrectiveActionTx(tx, {
           organizationId: s.organizationId,
           establishmentId: s.establishmentId,

@@ -34,6 +34,7 @@ export default async function ReceptionsPage({
         actions={
           <>
             <ScopeFilter
+              today={serviceDay(new Date())}
               action="/haccp/receptions"
               establishments={scope.establishments}
               selected={scope.selection}

@@ -267,6 +267,10 @@ export async function recordThermometerCheck(
   const action = d.action as ThermoAction | null;
 
   return dbx.transaction(async (tx) => {
+    // C01-199 : « remplacé » touché sur deux tablettes à la fois créait deux thermomètres neufs.
+    const [cur] = await tx.select({ archivedAt: H.archivedAt }).from(H).where(eq(H.id, t.id)).for("update");
+    if (!cur || cur.archivedAt)
+      throw new HaccpError("Un collègue vient de retirer ou de remplacer ce thermomètre : rechargez la page.");
     const [row] = await tx
       .insert(C)
       .values({

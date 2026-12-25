@@ -99,7 +99,7 @@ export default async function ModulePage({ params }: Props) {
         <Captured />
       </div>
 
-      <section className="st-wrap py-24 sm:py-32">
+      <section className="st-wrap st-serre py-24 sm:py-32">
         <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:items-center">
           <div>
             <p className="st-eyebrow" data-reveal>
@@ -136,7 +136,7 @@ export default async function ModulePage({ params }: Props) {
         </div>
       </section>
 
-      <section className="border-y border-border bg-bg py-24 sm:py-32">
+      <section className="st-serre border-y border-border bg-bg py-24 sm:py-32">
         <div className="st-wrap">
           <SectionHead
             eyebrow="Fonctionnalités"
@@ -144,7 +144,7 @@ export default async function ModulePage({ params }: Props) {
             lead="Chaque fonction ci-dessous est en service aujourd'hui."
           />
           <ul
-            className={`mt-14 grid gap-4 sm:grid-cols-2 ${m.features.length % 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
+            className={`st-fonctions mt-14 grid gap-4 sm:grid-cols-2 ${m.features.length % 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
           >
             {m.features.map((f, i) => (
               <li key={f.title} className="st-card st-spot st-tilt p-6" data-reveal style={delay((i % 3) * 90)}>
@@ -160,32 +160,35 @@ export default async function ModulePage({ params }: Props) {
       </section>
 
       {m.shots.extra.length > 0 && (
-        <section className="st-wrap space-y-24 py-24 sm:space-y-32 sm:py-32">
-          {m.shots.extra.map((s, i) => (
-            <div
-              key={s.src}
-              className={`grid items-center gap-10 ${i % 2 ? "lg:grid-cols-[1.7fr_1fr] lg:[&>*:first-child]:order-2" : "lg:grid-cols-[1fr_1.7fr]"}`}
-            >
-              <div data-reveal={i % 2 ? "right" : "left"}>
-                <p className="st-eyebrow">Dans l&apos;application</p>
-                <p className="st-h3 mt-3 font-display">{s.alt}.</p>
+        <section className="st-wrap st-serre py-24 sm:py-32">
+          {/* Au téléphone, les écrans se glissent du doigt au lieu de s'empiler : la zone se prend aussi au clavier. */}
+          <div className="st-ecrans space-y-24 sm:space-y-32" tabIndex={0} role="region" aria-label="Écrans du module">
+            {m.shots.extra.map((s, i) => (
+              <div
+                key={s.src}
+                className={`grid items-center gap-10 ${i % 2 ? "lg:grid-cols-[1.7fr_1fr] lg:[&>*:first-child]:order-2" : "lg:grid-cols-[1fr_1.7fr]"}`}
+              >
+                <div data-reveal={i % 2 ? "right" : "left"}>
+                  <p className="st-eyebrow">Dans l&apos;application</p>
+                  <p className="st-h3 mt-3 font-display">{s.alt}.</p>
+                </div>
+                <div className="relative" data-reveal="scale">
+                  <div
+                    aria-hidden
+                    className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl"
+                    style={{ background: m.soft }}
+                  />
+                  <AdaptiveShot shot={s} />
+                </div>
               </div>
-              <div className="relative" data-reveal="scale">
-                <div
-                  aria-hidden
-                  className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl"
-                  style={{ background: m.soft }}
-                />
-                <AdaptiveShot shot={s} />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
           <Captured />
         </section>
       )}
 
       {m.moments && (
-        <section className="py-24 sm:py-32">
+        <section className="st-serre py-24 sm:py-32">
           <div className="st-wrap">
             <SectionHead eyebrow="Sur le terrain" title="Pensé pour les vraies journées d'une cuisine." />
             <ul className="mt-14 grid gap-4 sm:grid-cols-2">
@@ -205,7 +208,7 @@ export default async function ModulePage({ params }: Props) {
         </section>
       )}
 
-      <section className="ink st-night py-24 sm:py-32">
+      <section className="ink st-night st-serre py-24 sm:py-32">
         <div aria-hidden className="st-aurora" />
         <div aria-hidden className="st-stars" />
         <div className="st-wrap">

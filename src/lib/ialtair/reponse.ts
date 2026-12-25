@@ -98,6 +98,7 @@ const article = (dit: string) => {
   if (/^mêmes /.test(d)) return `aux ${d}`;
   if (/^(?:même (?!semaine|période)|mois|trimestre|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.test(d))
     return `au ${d}`;
+  if (/^mêmes /.test(d)) return `aux ${d}`;
   if (/^(?:semaine|même|période)/.test(d)) return `à la ${d}`;
   if (/^le /.test(d)) return `au ${d.slice(3)}`;
   return `à ${d}`;

@@ -19,6 +19,7 @@ describe("cadre commun : pas de code inutile dans chaque page", () => {
       "pull-to-refresh",
       "app-push",
       "day-watch",
+      "back-closes",
     ])
       expect(files.filter((x) => x.endsWith(`/${f}`))).toEqual([]);
   });

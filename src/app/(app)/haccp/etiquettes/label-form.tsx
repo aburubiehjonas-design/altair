@@ -663,8 +663,9 @@ function CheckSheet({
           </div>
           {!me && !preparers.length && (
             <p className="mt-1 text-xs text-warning">
-              Aucun salarié dans cet établissement&nbsp;: ajoutez l&apos;équipe dans la page Personnel pour signer les
-              étiquettes.
+              {canManage
+                ? "Aucun salarié dans cet établissement : ajoutez l'équipe dans la page Personnel pour signer les étiquettes."
+                : "Aucun salarié dans cet établissement : demandez à votre responsable d'ajouter l'équipe pour signer les étiquettes."}
             </p>
           )}
         </div>

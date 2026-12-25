@@ -109,13 +109,18 @@ export default async function ChecklistsPage({
                   </div>
                   <div className="mt-auto flex flex-wrap items-center gap-1">
                     {canRecord && (
-                      <Link href={`/haccp/checklists/${t.id}`} className={buttonClass("primary") + " mr-2"}>
+                      <Link
+                        href={`/haccp/checklists/${t.id}`}
+                        aria-label={`Remplir ${t.name}`}
+                        className={buttonClass("primary") + " mr-2"}
+                      >
                         Remplir
                       </Link>
                     )}
                     {canManage && (
                       <Link
                         href={`/haccp/checklists/modeles?e=${est.id}&edit=${t.id}`}
+                        aria-label={`Modifier ${t.name}`}
                         className={buttonClass("ghost", "sm")}
                       >
                         Modifier
