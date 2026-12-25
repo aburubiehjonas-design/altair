@@ -32,7 +32,7 @@ import {
 import { AiProviderError, readDeliveryNote, type DeliveryNoteMime, type DeliveryNoteRead } from "@/lib/ai/provider";
 import { OcrError, ocrReadings, photoTurn } from "@/lib/ocr/tesseract";
 import { resolveItemContent } from "@/lib/finance/stock";
-import { mergeReadings, parseDeliveryNoteText, readQuality, withoutLostComma } from "@/lib/ocr/delivery-note-text";
+import { mergeReadings, parseDeliveryNoteText, readEnough, withoutLostComma } from "@/lib/ocr/delivery-note-text";
 import { referenceKey, referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
@@ -299,14 +299,9 @@ export async function scanDeliveryNote(
     const names = expected.flatMap((e) => [e.name, ...(e.aliases ?? [])]);
     // Une seule lecture perd des virgules ou des lignes entières (cases tracées, colonnes écartées) : le bon est relu autrement
     // tant que tous les produits commandés ne sont pas retrouvés, et les lectures se complètent (C03-156).
-    const notes = (texts: readonly string[]) =>
-      mergeReadings(
-        texts.map((t) => parseDeliveryNoteText(t, names)),
-        names,
-      );
-    const note = notes(
-      await ocrReadings(bytes, mime, (texts) => readQuality(notes(texts), names) >= 2 * expected.length),
-    );
+    const notes = (texts: readonly string[]) => texts.map((t) => parseDeliveryNoteText(t, names));
+    const texts = await ocrReadings(bytes, mime, (all) => readEnough(notes(all), names, expected.length));
+    const note = mergeReadings(notes(texts), names);
     return { ...withoutLostComma(note, expected), engine: "ocr" as const };
   };
   try {

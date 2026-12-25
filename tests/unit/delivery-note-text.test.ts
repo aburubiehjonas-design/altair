@@ -3,6 +3,7 @@ import {
   mergeReadings,
   parseDeliveryNoteText,
   parseProductLine,
+  readEnough,
   readQuality,
   withoutLostComma,
 } from "@/lib/ocr/delivery-note-text";
@@ -262,6 +263,7 @@ describe("plusieurs lectures du même bon (appli Commande, tour 76)", () => {
   it("un poids à trois décimales au bout de la ligne n'est pas un montant", () => {
     const l = parseProductLine("Tomate grappe cat 1  5,000  5,000 kg")!;
     expect([l.quantity, l.unitPriceHt]).toEqual(["5", null]);
+    expect(parseProductLine("Tomate grappe cat 1  5,000  5000 kg")!.unitPriceHt).toBeNull();
   });
   it("« 3250 kg » pour 3,250 kg commandés, sans montant : à vérifier ; une ligne prouvée ou un vrai compte restent", () => {
     const check = (t: string, quantity: string) =>
@@ -270,5 +272,19 @@ describe("plusieurs lectures du même bon (appli Commande, tour 76)", () => {
     expect(check("Tomate grappe  10 kg  2,90  29,00", "1")).toBe("10");
     expect(check("Tomate grappe  20 pce", "2")).toBe("20");
     expect(check("Tomate grappe  4 kg", "3.25")).toBe("4");
+  });
+  it("bon sans prix : l'accord de deux lectures l'emporte, trois quantités différentes restent à vérifier", () => {
+    const n = (q: string) => read(`Tomate grappe  ${q} kg\nSalade batavia  12 pce`);
+    const q = (...l: string[]) => mergeReadings(l.map(n), names).lines.map((x) => x.quantity);
+    expect(q("7", "4", "4")).toEqual(["4", "12"]);
+    expect(q("7", "4", "9")).toEqual([null, "12"]);
+    expect(readEnough([n("4")], names, 2)).toBe(false);
+    expect(readEnough([n("4"), n("4")], names, 2)).toBe(true);
+    expect(readEnough([n("4"), n("7")], names, 2)).toBe(false);
+  });
+  it("poids sans unité lue : celle du produit commandé compte", () => {
+    const l = read("Tomate grappe  3250");
+    const check = (unit: string) => withoutLostComma(l, [{ name: "Tomate grappe", unit, quantity: "3.25" }]).lines[0]!;
+    expect([check("kg").quantity, check("pièce").quantity]).toEqual([null, "3250"]);
   });
 });

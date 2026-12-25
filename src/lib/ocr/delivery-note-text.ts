@@ -290,7 +290,7 @@ function readProductLine(
         if (--left.tries < 0) break outer;
         if (!nums[i]!.v.gt(0) || !priced(j, k)) continue;
         // Trois décimales au bout de la ligne : un poids, jamais un montant (« cat 1   5,000   5,000 kg » n'est pas 1 × 5 €).
-        if (/,\d{3}$/.test(nums[k]!.raw)) continue;
+        if (/,\d{3}$/.test(nums[k]!.raw) || (/,\d{3}$/.test(nums[j]!.raw) && nums[k]!.measure)) continue;
         const gross = nums[i]!.v.times(nums[j]!.v);
         // Remise imprimée entre le prix et le montant (« 5   14,40   10 %   64,80 ») : le prix retenu est le prix net (C03-153).
         const rebate = near(gross, nums[k]!.v)
@@ -529,12 +529,36 @@ export function mergeReadings(notes: readonly TextNote[], expectedNames: readonl
         if (weak !== undefined) lines[weak] = l;
       }
     }
+  // Sans montant pour la prouver, une quantité vaut par l'accord de deux lectures ; si toutes diffèrent, elle est à vérifier.
+  const alone = (list: readonly TextNoteLine[], label: string) => {
+    const same = list.filter((x) => labelSimilarity(x.label, label) >= MATCH_THRESHOLD);
+    return same.length === 1 ? same[0]! : null;
+  };
+  const agreed = (l: TextNoteLine): TextNoteLine => {
+    if (l.quantity === null || proven(l) || !others.length || !alone(lines, l.label)) return l;
+    const votes = notes.flatMap((n) => alone(n.lines, l.label)?.quantity ?? []);
+    if (votes.every((v) => v === l.quantity)) return l;
+    const shared = votes.find((v, i) => votes.indexOf(v) !== i);
+    return { ...l, quantity: shared ?? null };
+  };
   return {
     supplierName: best.supplierName ?? others.find((n) => n.supplierName)?.supplierName ?? null,
     number: best.number ?? others.find((n) => n.number)?.number ?? null,
     date: best.date ?? others.find((n) => n.date)?.date ?? null,
-    lines,
+    lines: lines.map(agreed),
   };
+}
+
+/**
+ * Inutile de relire encore : chaque produit commandé est prouvé par son montant, ou, sur un bon sans prix, deux lectures ont
+ * trouvé les mêmes quantités pour tous.
+ */
+export function readEnough(notes: readonly TextNote[], expectedNames: readonly string[], products: number): boolean {
+  if (readQuality(mergeReadings(notes, expectedNames), expectedNames) >= 2 * products) return true;
+  const [a, b] = notes.slice(-2);
+  if (!a || !b || [a, b].some((n) => n.lines.some((l) => l.unitPriceHt !== null || l.lineHt !== null))) return false;
+  const found = (n: TextNote) => n.lines.map((l) => `${normalizeLabel(l.label)}=${l.quantity}`).join("\n");
+  return readQuality(b, expectedNames) >= products && found(a) === found(b);
 }
 
 /**
@@ -543,16 +567,17 @@ export function mergeReadings(notes: readonly TextNote[], expectedNames: readonl
  */
 export function withoutLostComma<T extends TextNote>(
   note: T,
-  expected: readonly { name: string; aliases?: readonly string[]; quantity: string }[],
+  expected: readonly { name: string; aliases?: readonly string[]; unit?: string; quantity: string }[],
 ): T {
   const labels = expected.flatMap((e, i) => [e.name, ...(e.aliases ?? [])].map((label) => ({ label, i })));
   const near = labelIndex(labels.map((l) => l.label));
   const lost = (l: TextNoteLine) =>
     l.quantity !== null &&
     !proven(l) &&
-    WEIGHED.has(normalizeLabel(l.unit ?? "")) &&
     near(l.label, MATCH_THRESHOLD).some(({ i }) => {
-      const ordered = new D(expected[labels[i]!.i]!.quantity);
+      const e = expected[labels[i]!.i]!;
+      if (!WEIGHED.has(normalizeLabel(l.unit ?? e.unit ?? ""))) return false;
+      const ordered = new D(e.quantity);
       return [10, 100, 1000].some((by) => ordered.times(by).eq(l.quantity!));
     });
   return { ...note, lines: note.lines.map((l) => (lost(l) ? { ...l, quantity: null } : l)) };
