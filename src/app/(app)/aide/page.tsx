@@ -70,7 +70,7 @@ export default async function AidePage({
   const other = hits && !hits.missing ? await otherModuleGuide(s, q, guides) : null;
   const away = hits && !hits.missing ? await elsewhereGuide(s, q, guides) : null;
   const own = hits ? ownGuide(q, await myOwnGuides(s)) : null;
-  const locked = !hits || own || other || away || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
+  const locked = !hits || own || other || away || hits.missing ? null : await lockedGuide(s, q, guides);
   const found =
     other || away || locked || (own && !hits?.guides.length) ? "Une réponse trouvée." : hits && foundText(hits);
   const categories = menuCategories(s);
@@ -163,7 +163,7 @@ export default async function AidePage({
         {!away && hits.guides.length > 0 && (
           <Card>
             <CardTitle>Comment faire</CardTitle>
-            {!other && <UnknownWords words={hits.unknown} />}
+            {!other && !locked && <UnknownWords words={hits.unknown} />}
             <GuideList guides={hits.guides} />
           </Card>
         )}

@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/help";
+import { HURT_GUIDES, NO_RETURN } from "@/lib/help/search-rules";
+
+/** Tour 51 (chantier 17) : règles tirées du contre-audit de la v0.2210, vérifiées sur des phrases différentes des siennes. */
+const guides = guidesFor({ can: () => true, open: () => true });
+const slugs = (q: string) => searchHelp(q, guides).guides.map((g) => g.slug);
+
+describe("règles de la recherche d'aide", () => {
+  it.each([
+    "un salarié s'est brûlé",
+    "ma serveuse a glissé en salle",
+    "mon second s'est entaillé la main",
+    "le plongeur a eu un malaise",
+    "un carton est tombé sur le pied de Lucas",
+    "les pompiers ont emmené mon commis",
+    "accident de vélo en allant au boulot",
+    "ma pâtissière s'est brûlée au four",
+  ])("« %s » : la déclaration sous 48 heures, puis le registre", (q) => {
+    expect(slugs(q).slice(0, 2)).toEqual([...HURT_GUIDES]);
+  });
+
+  it("une petite blessure donne d'abord le registre, puis la déclaration", () => {
+    expect(slugs("petite coupure au doigt, je la note où").slice(0, 2)).toEqual([...HURT_GUIDES].reverse());
+  });
+
+  it.each([
+    "le four s'est cassé",
+    "le frigo s'est coupé cette nuit",
+    "le steak est brûlé",
+    "la viande est tombée par terre",
+    "le chef a cassé dix assiettes",
+    "les pompiers passent jeudi",
+    "elle a ouvert le restaurant ce matin",
+    "le salarié est tombé malade",
+    "un client s'est blessé en terrasse",
+    "le plongeur est revenu après sa jambe cassée",
+    "le plongeur fait mal la vaisselle",
+    "acheter du pain en urgence",
+    "la tête de veau s'est bien vendue",
+    "j'ai glissé le shift de la serveuse sur mardi",
+    "la facture s'est saisie à la main",
+  ])("« %s » n'est pas un accident du travail", (q) => {
+    expect(slugs(q)[0]).not.toBe(HURT_GUIDES[0]);
+  });
+
+  it("un salarié qui se blesse lit qu'il doit prévenir son responsable", () => {
+    for (const q of ["je me suis ouvert la main", "je suis tombé dans l'escalier", "la friteuse m'a brûlé"])
+      expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).missing, q).toContain("Prévenez votre responsable");
+  });
+
+  it("supprimer son compte n'est ni supprimer un restaurant, ni le compte d'un client", () => {
+    for (const q of ["supprimer définitivement mon compte", "clôturer le compte", "comment je supprime mon compte"])
+      expect(slugs(q)[0], q).toBe("fermer-son-compte");
+    expect(slugs("supprimer un compte client")[0]).toBe("effacer-les-donnees-dun-client");
+    expect(slugs("supprimer le deuxième restaurant")[0]).toBe("supprimer-un-restaurant");
+  });
+
+  it("un geste sans retour ne vient pas en premier si la question ne dit pas quoi effacer", () => {
+    for (const q of ["effacer définitivement", "je veux tout supprimer"])
+      expect(Object.keys(NO_RETURN), q).not.toContain(slugs(q)[0]);
+    for (const slug of [...Object.keys(NO_RETURN), ...HURT_GUIDES])
+      expect(
+        guides.some((g) => g.slug === slug),
+        slug,
+      ).toBe(true);
+  });
+
+  it("un appareil de la maison n'a pas de guide, celui du restaurant oui", () => {
+    for (const q of ["machine à laver de la maison", "mon frigo à la maison", "la chaudière de chez nous"])
+      expect(slugs(q), q).toEqual([]);
+    expect(slugs("la machine à glaçons est en panne")[0]).toBe("signaler-une-panne");
+  });
+});
