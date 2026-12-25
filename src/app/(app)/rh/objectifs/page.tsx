@@ -9,6 +9,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, tableClass } from "@/components/ui/primitives";
 import { ObjectivesFields } from "@/components/planning/objectives-fields";
+import { objectifsAffiches } from "@/lib/finance/planning-objectives";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { saveObjectivesFormAction } from "../../planning/strip-actions";
@@ -58,6 +59,11 @@ export default async function RhObjectivesPage({
           <ActionForm
             action={saveObjectivesFormAction}
             hidden={{ establishmentId: est.id }}
+            lus={{
+              from: monday,
+              objectivePeriod: current.objectivePeriod,
+              ...objectifsAffiches(current),
+            }}
             submit={canManage ? "Enregistrer les objectifs" : null}
           >
             <fieldset className="space-y-1.5" data-period-choice>
