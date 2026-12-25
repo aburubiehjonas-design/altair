@@ -21,7 +21,7 @@ import { nombre } from "@/lib/format/nombre";
 import { pickMembers } from "@/lib/loyalty/members";
 import { Pager } from "@/components/ui/pager";
 import { lienEtablissement } from "@/lib/web/lien-etablissement";
-import { RestaurantLink } from "@/components/ui/restaurant-link";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Fidélité" };
 const btn =
@@ -75,20 +75,7 @@ export default async function LoyaltyPage({
         title="Programme de fidélité"
         meta={`${est.name} · une récompense toutes les N visites, comptées par un tampon sur la carte du client (QR ou Wallet) et par ses réservations honorées.`}
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
-          {scope.establishments.map((e) => (
-            <RestaurantLink
-              key={e.id}
-              href={`/clients/fidelite?e=${e.id}`}
-              aria-current={e.id === est.id ? "true" : undefined}
-              className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 ${e.id === est.id ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
-            >
-              {e.name}
-            </RestaurantLink>
-          ))}
-        </nav>
-      )}
+      <ChoixRestaurant page="/clients/fidelite" establishments={scope.establishments} selected={est.id} />
       {p && !p.active && (
         <div className="mb-4">
           <Alert

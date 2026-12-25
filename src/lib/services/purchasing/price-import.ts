@@ -270,7 +270,11 @@ const applySchema = z.object({
         priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix illisible (ex. 14,50)."),
         /** Unité et colis de la fiche quand ce prix a été lu : un prix au fût ne devient jamais un prix au litre (tour 68). */
         unit: z.string().nullable().optional(),
-        packSize: z.string().nullable().optional(),
+        packSize: z
+          .string()
+          .regex(/^\d{1,13}(\.\d{1,6})?$/)
+          .nullable()
+          .optional(),
         ref: z.string().trim().max(80).nullable().optional(),
         /** Prix du colis lu dans le fichier (base colis). */
         offerPriceHt: z
@@ -300,13 +304,13 @@ function assertSameMeasure(
 ) {
   if (l.unit && l.unit !== it.unit)
     throw new PriceImportError(
-      `« ${it.name} » se compte maintenant en ${it.unit}, plus en ${l.unit} : le prix lu n'est plus juste. Rien n'est enregistré. Décochez ce produit, puis mettez son prix à jour sur sa fiche.`,
+      `« ${it.name} » se compte maintenant en ${it.unit}, plus en ${l.unit} : le prix lu n'est plus juste. Aucun prix n'est enregistré. Décochez ce produit, puis mettez son prix à jour sur sa fiche.`,
       { code: "conflit" },
     );
   const read = l.packSize ? new D(l.packSize) : null;
   if (basis === "pack" && read && !l.offerPackSize && !(it.packSize && read.eq(it.packSize)))
     throw new PriceImportError(
-      `Le colis de « ${it.name} » vient de changer : le prix lu n'est plus juste. Rien n'est enregistré. Relisez le fichier.`,
+      `Le colis de « ${it.name} » vient de changer : le prix lu n'est plus juste. Aucun prix n'est enregistré. Relisez le fichier.`,
       { code: "conflit" },
     );
 }
@@ -736,6 +740,7 @@ export async function itemHasHistory(
     OR EXISTS (SELECT 1 FROM purchase_order_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM inventory_lines WHERE item_id = ${itemId})
     OR EXISTS (SELECT 1 FROM recipe_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_losses WHERE item_id = ${itemId})
     OR EXISTS (SELECT 1 FROM credit_request_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_transfer_lines WHERE item_id = ${itemId})
-    OR EXISTS (SELECT 1 FROM price_request_lines WHERE item_id = ${itemId}) AS used`);
+    OR EXISTS (SELECT 1 FROM price_request_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM order_template_lines WHERE item_id = ${itemId})
+    OR EXISTS (SELECT 1 FROM item_stock_settings WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_expiry_lots WHERE item_id = ${itemId}) AS used`);
   return Boolean((r.rows[0] as { used?: boolean } | undefined)?.used);
 }

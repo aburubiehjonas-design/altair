@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -155,54 +156,57 @@ export default async function ProductTempPage({
                       </tr>
                     </thead>
                     <tbody>
-                      {history.map(({ row: p, by }) => (
-                        <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
-                          <td className="num whitespace-nowrap">{fmtDateTime(p.startAt)}</td>
-                          <td data-label="Produit" className="min-w-44">
-                            {p.productLabel}
-                            <p className="text-xs text-muted">{productTempKindLabel(p.kind)}</p>
-                          </td>
-                          <td data-label="Départ" className="num text-right">
-                            {formatTemperature(p.startTemp)}
-                          </td>
-                          <td data-label="Fin" className="num text-right">
-                            {p.endTemp ? formatTemperature(p.endTemp) : "—"}
-                          </td>
-                          <td data-label="Durée" className="num text-right">
-                            {p.endAt ? `${mins(p.startAt, p.endAt)} min` : "—"}
-                          </td>
-                          <td data-label="Conformité">
-                            {p.conform === null ? (
-                              <Badge>Non terminé</Badge>
-                            ) : p.conform ? (
-                              <Badge tone="success">Conforme</Badge>
-                            ) : (
-                              <Badge tone="danger">Non conforme</Badge>
-                            )}
-                            {p.correctiveAction && (
-                              <p className="text-xs text-muted">Action&nbsp;: {p.correctiveAction}</p>
-                            )}
-                            {p.comment && <p className="text-xs text-muted">{p.comment}</p>}
-                            {p.cancelledAt && (
-                              <p className="text-xs">
-                                <Badge>Annulé</Badge> {p.cancelReason}
-                              </p>
-                            )}
-                          </td>
-                          <td data-label="Fait par" className="text-xs">
-                            {by}
-                          </td>
-                          <td data-coin className="text-right">
-                            {canManage && !p.cancelledAt && (
-                              <CancelForm
-                                id={p.id}
-                                action={cancelProductTempAction}
-                                quoi={`${p.productLabel}, ${fmtDateTime(p.startAt)}`}
-                              />
-                            )}
-                          </td>
-                        </tr>
-                      ))}
+                      <StagedRows
+                        first={30}
+                        rows={history.map(({ row: p, by }) => (
+                          <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
+                            <td className="num whitespace-nowrap">{fmtDateTime(p.startAt)}</td>
+                            <td data-label="Produit" className="min-w-44">
+                              {p.productLabel}
+                              <p className="text-xs text-muted">{productTempKindLabel(p.kind)}</p>
+                            </td>
+                            <td data-label="Départ" className="num text-right">
+                              {formatTemperature(p.startTemp)}
+                            </td>
+                            <td data-label="Fin" className="num text-right">
+                              {p.endTemp ? formatTemperature(p.endTemp) : "—"}
+                            </td>
+                            <td data-label="Durée" className="num text-right">
+                              {p.endAt ? `${mins(p.startAt, p.endAt)} min` : "—"}
+                            </td>
+                            <td data-label="Conformité">
+                              {p.conform === null ? (
+                                <Badge>Non terminé</Badge>
+                              ) : p.conform ? (
+                                <Badge tone="success">Conforme</Badge>
+                              ) : (
+                                <Badge tone="danger">Non conforme</Badge>
+                              )}
+                              {p.correctiveAction && (
+                                <p className="text-xs text-muted">Action&nbsp;: {p.correctiveAction}</p>
+                              )}
+                              {p.comment && <p className="text-xs text-muted">{p.comment}</p>}
+                              {p.cancelledAt && (
+                                <p className="text-xs">
+                                  <Badge>Annulé</Badge> {p.cancelReason}
+                                </p>
+                              )}
+                            </td>
+                            <td data-label="Fait par" className="text-xs">
+                              {by}
+                            </td>
+                            <td data-coin className="text-right">
+                              {canManage && !p.cancelledAt && (
+                                <CancelForm
+                                  id={p.id}
+                                  action={cancelProductTempAction}
+                                  quoi={`${p.productLabel}, ${fmtDateTime(p.startAt)}`}
+                                />
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      />
                     </tbody>
                   </table>
                 </div>

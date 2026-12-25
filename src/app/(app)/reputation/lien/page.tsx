@@ -9,6 +9,7 @@ import { getReviewCard } from "@/lib/services/marketing/review-card";
 import { reviewQrChoice } from "@/lib/services/marketing/review-platforms";
 import { headers } from "next/headers";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { nombre } from "@/lib/format/nombre";
@@ -52,6 +53,7 @@ export default async function ReviewLinkPage({
         title="Lien et QR code d'avis"
         description="Le lien « laisser un avis » de votre fiche Google, repris automatiquement : ALTAIR en fait un QR code à imprimer pour la salle, l'addition ou le comptoir."
       />
+      <ChoixRestaurant page="/reputation/lien" establishments={scope.establishments} selected={est.id} />
       <div className="grid gap-6 lg:grid-cols-2">
         {manage && (
           <Card>

@@ -280,6 +280,9 @@ describe("Planning publié et annuaire", () => {
     expect(d[1]).toMatchObject({ position: "Serveuse", team: "Salle", userId: null });
     expect(Object.keys(d[0]!)).not.toContain("phone");
     expect((await directory(A.ctx, "zoé")).map((p) => p.firstName)).toEqual(["Zoé"]);
+    // Tour 46 : nom puis prénom, comme sur les listes de paie.
+    const zoe = d.find((p) => p.firstName === "Zoé") ?? (await directory(A.ctx, "zoé"))[0]!;
+    expect((await directory(A.ctx, `${zoe.lastName} zoe`)).map((p) => p.firstName)).toEqual(["Zoé"]);
   });
 });
 

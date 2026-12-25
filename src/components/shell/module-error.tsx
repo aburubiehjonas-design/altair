@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, buttonClass } from "@/components/ui/primitives";
 import { estErreurNouvelleVersion, rechargerSiNouvelleVersion } from "@/lib/web/nouvelle-version";
 import { showToast } from "@/components/ui/toast";
-import { estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { ENVOI_COUPURE, ENVOI_MUET, estCoupureReseau, serveurMuet } from "@/lib/web/coupure-reseau";
 import { useReprisePanne } from "@/lib/web/reprise-panne";
 import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-gardee";
 import { refusAcces } from "@/lib/web/refus-acces";
@@ -23,10 +23,11 @@ const reportHref = (digest?: string) =>
 let derniereReprise = 0;
 
 /** Réaffiche la page, puis `KeepInput` remet la saisie et prévient ; sans lui, le message suffit. */
-function reprendre(reset: () => void) {
+function reprendre(reset: () => void, muet: boolean) {
   reset();
-  if (window.dispatchEvent(new CustomEvent(SAISIE_A_REMETTRE, { cancelable: true })))
-    showToast("Pas de connexion : l'envoi n'a pas abouti. Vérifiez le réseau, puis réessayez.", "erreur");
+  const detail = muet ? "muet" : undefined;
+  if (window.dispatchEvent(new CustomEvent(SAISIE_A_REMETTRE, { cancelable: true, detail })))
+    showToast(muet ? ENVOI_MUET : ENVOI_COUPURE, "erreur");
 }
 
 /**
@@ -48,6 +49,7 @@ export function ModuleError({
   // Onglet resté ouvert pendant une mise en ligne : la page se recharge seule (une fois) au lieu d'afficher une erreur.
   const [miseAJour, setMiseAJour] = useState(() => estErreurNouvelleVersion(error));
   const coupure = estCoupureReseau(error);
+  const muet = serveurMuet(error);
   const refus = refusAcces(error);
   const router = useRouter();
   const [depuis] = useState(() => Date.now());
@@ -65,7 +67,7 @@ export function ModuleError({
     if (coupure) {
       if (Date.now() - derniereReprise < 700) return;
       derniereReprise = Date.now();
-      reprendre(reset);
+      reprendre(reset, muet);
       return;
     }
     if (estErreurNouvelleVersion(error) && rechargerSiNouvelleVersion(error)) return;
@@ -73,7 +75,7 @@ export function ModuleError({
     setMiseAJour(false);
     signalerErreur(error);
     console.error(`[${module}] erreur d'affichage`, error.digest ?? error.message);
-  }, [error, module, coupure, reset]);
+  }, [error, module, coupure, muet, reset]);
   if (miseAJour)
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-border p-6" role="status" data-mise-a-jour>
@@ -84,11 +86,13 @@ export function ModuleError({
   if (coupure)
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-border p-6" role="alert" data-module-coupure>
-        <h1 className="text-lg font-semibold">Pas de connexion</h1>
+        <h1 className="text-lg font-semibold">{muet ? "ALTAIR ne répond pas" : "Pas de connexion"}</h1>
         <p className="mt-2 text-sm text-muted">
-          La page n&apos;a pas pu joindre ALTAIR. Vérifiez le réseau, puis réessayez.
+          {muet
+            ? "Une mise à jour est peut-être en cours. Réessayez dans une minute."
+            : "La page n'a pas pu joindre ALTAIR. Vérifiez le réseau, puis réessayez."}
         </p>
-        <Button variant="secondary" onClick={() => reprendre(reset)} className="mt-4">
+        <Button variant="secondary" onClick={() => reprendre(reset, muet)} className="mt-4">
           Réessayer
         </Button>
       </div>

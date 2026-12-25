@@ -259,6 +259,10 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
         q: "Faut-il un badge par salarié ?",
         a: "Non. Toute l'équipe pointe sur la même tablette, sans badge ni code à retenir.",
       },
+      {
+        q: "Et si Internet coupe à l'heure du service ?",
+        a: "La borne continue. Les pointages restent sur la tablette et partent au retour du réseau. Le responsable les accepte avant qu'ils comptent dans les heures.",
+      },
       { q: "Combien de temps les photos sont-elles gardées ?", a: "Trente et un jours, puis elles sont effacées." },
     ],
   },
@@ -295,6 +299,11 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
         h2: "L'inventaire, chiffré immédiatement",
         paragraphs: [
           "L'inventaire se compte par zone et par famille, au téléphone ou sur tablette, à plusieurs en même temps. La valeur du stock est calculée à partir de vos prix d'achat.",
+        ],
+        bullets: [
+          "Inventaire express : ALTAIR choisit les produits qui coûtent le plus, vous les comptez, les écarts ressortent tout de suite.",
+          "Pertes et casse : le produit, la quantité et le motif, déclarés au moment où cela arrive.",
+          "Stock minimum : vous fixez un seuil par produit, ALTAIR vous dit quoi commander.",
         ],
       },
     ],
@@ -341,6 +350,19 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
         ],
       },
       {
+        h2: "Du coût au prix de vente",
+        paragraphs: [
+          "Vous indiquez la marge que vous voulez garder : ALTAIR donne le prix de vente conseillé, TVA comprise. C'est un repère pour décider, pas un résultat comptable.",
+        ],
+      },
+      {
+        h2: "En cuisine, la recette au bon nombre de portions",
+        paragraphs: [
+          "La fiche de fabrication recalcule les quantités pour le nombre de portions à produire. Le cuisinier coche chaque ingrédient pesé et chaque étape faite.",
+          "En salle, le tableau des allergènes se remplit avec vos fiches et s'imprime. Vous pouvez aussi l'ouvrir à vos clients sur leur téléphone.",
+        ],
+      },
+      {
         h2: "Relié au reste du restaurant",
         paragraphs: [
           "Les mêmes produits servent aux commandes, aux réceptions et aux inventaires : vous ne saisissez rien deux fois. Le chef retrouve ses fiches sur la tablette de la cuisine.",
@@ -348,6 +370,10 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       },
     ],
     faq: [
+      {
+        q: "ALTAIR propose-t-il un prix de vente ?",
+        a: "Oui. Vous choisissez votre marge brute minimum et ALTAIR calcule le prix conseillé TTC. Il s'affiche quand tous les ingrédients ont un prix. C'est vous qui décidez du prix de la carte.",
+      },
       { q: "Y a-t-il une limite de fiches techniques ?", a: "Non, sans limite de fiches." },
       {
         q: "Le coût se met-il à jour quand les prix changent ?",
