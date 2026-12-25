@@ -8,7 +8,7 @@ import { publicOrigin } from "@/lib/http/public-origin";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { todayParis } from "@/lib/web/scope";
 import { listServices, upcomingExceptions } from "@/lib/services/reservations/reservations";
-import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { getOnlineSettings, isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations, UPCOMING_DAYS } from "@/lib/services/reservations/reservations-google";
 import { BOOKING_TARGETS } from "@/lib/reservations/channels";
@@ -77,7 +77,7 @@ export default async function ReservationsGooglePage({
     ? closedButBookable(upcomingSpecialDays(listing?.specialDays, today), services, exceptions)
     : [];
   /** Ouverte dans les réglages, mais coupée pour les clients (C21-129). */
-  const pageCut = online.enabled && !button.pageOpen;
+  const pageCut = online.enabled && Boolean(online.token) && !(await isPublicBookingOpen(online.token!));
   const pageUrl = online.token ? `${origin}/reserver/${online.token}` : null;
   const covers = upcoming.days.reduce((a, d) => a + d.covers, 0);
   const bySource = (list: typeof upcoming.days) =>
