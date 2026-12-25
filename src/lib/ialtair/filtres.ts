@@ -32,9 +32,17 @@ const STOCK = [
     `(?<= |^)(?:ai je|a t on|j ai|on a|avons nous|y a t il|il y a) (?:encore |assez |toujours |plus )+${DE} (.+)$`,
   ),
   new RegExp(
-    `(?<= |^)(?:faut il|il faut|je dois|dois je|on doit|doit on) (?:re)?(?:commander|acheter|prendre) ${DE} (.+)$`,
+    `(?<= |^)(?:faut il|il faut|je dois|dois je|on doit|doit on) (?:re)?(?:commander|acheter|prendre) (?:combien )?${DE} (.+)$`,
+  ),
+  // « Combien de saumon je dois commander ? »
+  new RegExp(
+    `(?<= |^)combien ${DE} (.+?)(?= (?:faut il|il faut|je dois|dois je|on doit|doit on|je|on) (?:re)?command\\w*(?= |$))`,
   ),
 ];
+/** « Je dois commander combien de saumon ? » : une quantité à commander, que le stock seul ne donne pas. */
+export const quantiteACommander = (texte: string) =>
+  /(?<= |^)(?:re)?command\w* combien d|(?<= |^)combien d.* (?:re)?commander?(?= |$)/.test(texte) &&
+  !/(?<= |^)(?:j ai|on a|a t on|ai je) (?:re)?command/.test(texte);
 /** Mots génériques : « stock de produits », « achats de marchandises » portent sur tout. */
 const TOUT =
   /^(?:produits?|articles?|marchandises?|matieres?|stocks?|fournisseurs?|fournitures?|choses?|trucs?|inventaires?|securite|alerte|depart|depense|total|cote|valeur|cuisine|bar|salle|reserve|quoi|combien)$/;
@@ -175,6 +183,13 @@ export function chezQui(texte: string): string | null {
     /(?<= |^)(?:ma|la|notre) (?:derniere )?commande ([a-z][a-z0-9]{2,}) (?:est|a|arrive|part|sera|n est)(?= |$)/.exec(
       texte,
     );
+  // « Quand est livré Metro ? », « Metro livre quel jour ? » : le nom touche le verbe.
+  const livre =
+    /^(?:quand|quel jour) (?:est |sera |est ce que )?(?:livree? |livre |passe |vient )([a-z][a-z0-9]{2,})$|^([a-z][a-z0-9]{2,}) (?:me |nous )?(?:livre|passe|vient) (?:quand|quel jour)$/.exec(
+      texte,
+    );
+  const nom = livre?.[1] ?? livre?.[2];
+  if (nom && !/^(?:livreurs?|livraisons?|commandes?|marchandises?|prochaine?|elle|tout)$/.test(nom)) return nom;
   // « Payé à la boucherie » : le métier dit le fournisseur.
   const metier =
     /(?<= |^)(?:achete|depense|paye|commande|regle|pris)\w* (?:\w+ )?(?:a la|a l|au) (boucherie|boulangerie|poissonnerie|cremerie|fromagerie|brasserie|cave)(?= |$)/.exec(

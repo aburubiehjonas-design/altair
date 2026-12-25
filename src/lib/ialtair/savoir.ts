@@ -169,7 +169,11 @@ const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: stri
   },
   { mots: mots("(?:temps de |duree de |la |une )?pauses?"), code: "pause", titre: "Pause" },
   { mots: mots("amplitude"), code: "amplitude", titre: "Amplitude de la journée" },
-  { mots: mots("coupures?"), code: "temps_partiel", titre: "Coupures à temps partiel" },
+  {
+    mots: mots("coupures?|(?:couper|decouper) (?:un |une |le |la |sa |son )?(?:shift|service|journee)"),
+    code: "temps_partiel",
+    titre: "Coupures à temps partiel",
+  },
   { mots: mots("titres? de (?:travail|sejour)"), code: "titre_travail", titre: "Titre de travail" },
 ];
 
@@ -212,7 +216,7 @@ const CONGES: Definition = {
 
 /** « C'est quoi le SMIC ? », « combien est le SMIC horaire » ; « combien de salariés au SMIC » demande autre chose. */
 export const demandeSmic = (texte: string): boolean =>
-  /^(?:quel est )?(?:le )?salaire (?:minimum|minimal)(?: (?:legal|en cuisine|en salle|horaire|en restauration|hcr))*$|^(?:(?:c est quoi|quel est|combien|est|fait|vaut|a|le|du|montant|taux) )*smic(?: (?:horaire|hotelier|hcr|en restauration|actuel|brut|est|a|combien|quoi|c est|aujourd hui|en ce moment))*$/.test(
+  /^(?:quel est )?(?:le )?salaire (?:minimum|minimal)(?: (?:legal|en cuisine|en salle|horaire|en restauration|hcr|(?:d |de |pour |du )?(?:un |une |le |la )?(?:serveu[a-z]+|cuisiniere?|plongeu[a-z]+|barman|commis|employee?|salariee?)))*$|^(?:(?:c est quoi|quel est|combien|est|fait|vaut|a|le|du|montant|taux) )*smic(?: (?:horaire|hotelier|hcr|en restauration|actuel|brut|est|a|combien|quoi|c est|aujourd hui|en ce moment))*$/.test(
     texte,
   );
 /** « Salaire minimum pour 35 heures », « SMIC 24 h » : les heures par semaine demandées. */

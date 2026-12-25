@@ -144,6 +144,18 @@ const AUTREMENT_DIT: readonly (readonly [RegExp, string])[] = [
     "effet de la pluie sur mes ventes",
   ],
   [
+    /^(?:(?:on |je )(?:fait|fais) (?:quoi|combien)(?: comme (?:chiffre|ca|ventes))?|(?:quel |le |mon )*(?:ca|chiffre)(?: d affaires)?|mes ventes|combien (?:je |on )(?:fais|fait)) (?:un |les |par |en |quand )?(?:jours? (?:de |avec de la )?|temps de |il y a de la |il )?(?:pluie|pleut|pluvieux)$/,
+    "effet de la pluie sur mes ventes",
+  ],
+  [
+    /^(?:est ce que )?(?:la |ma )?caisse (?:d hier|du jour|de ce (?:soir|midi)|de samedi) (?:est (?:elle )?(?:bien )?)?(?:juste|bonne|exacte|equilibree?)$|^(?:est ce que )?(?:le |les |mes )?comptes? (?:est|sont) (?:il |ils )?bons? (?:entre|avec|dans) (?:la |ma )?(?:caisse|banque)(?: et (?:la |ma )?(?:caisse|banque))?$/,
+    "ma caisse est juste",
+  ],
+  [
+    /^(?:quels?|combien de|mes|les) (?:plats?|desserts?|boissons?) (?:\w+ ){0,2}(?:en rupture|manquent|epuises?|epuisees?)$/,
+    "quels produits sont en rupture",
+  ],
+  [
     /^(?:quand (?:etait|a eu lieu|est) )?(?:le |mon |notre )?dernier (?:controle haccp|releve(?: haccp| de temperature)?)(?: (?:c etait|date de|remonte a|etait|a eu lieu)(?: de)? quand)?$/,
     "dernier releve de temperature",
   ],
@@ -671,6 +683,13 @@ function relireQuotidien(texte: string): string | null {
     );
   if (passe) return `${passe[1]} ${passe[2]} dernier${passe[3] ? ` au ${passe[3].trim().replace("au ", "")}` : ""}`;
 
+  // « Combien Lou a travaillé la semaine dernière ? » : ses heures.
+  const heuresDe =
+    /^combien (?:de temps |d heures )?(?:est ce que )?(?!(?:je|on|nous|vous|ils?|elles?|ca|tu|equipe|qui|de)(?= ))([a-z]{3,}) (?:a|ont) (?:travaille|bosse|fait d heures)(?: d heures)?( .+)?$/.exec(
+      texte,
+    );
+  if (heuresDe) return `combien d heures a fait ${heuresDe[1]}${heuresDe[2] ?? ""}`;
+
   // « Est-ce que Lou peut travailler dimanche ? » : ce qui est prévu pour Lou ce jour-là.
   const dispo =
     /^(?:est ce que )?(?!(?:je|on|nous|tu|il|elle|un|une|mineur|apprenti|stagiaire|salarie|quelqu|qui)(?= ))([a-z]{3,}) (?:peut|pourrait)(?: il| elle)? (?:venir )?travailler ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|ce soir|aujourd hui)(?: (?:midi|soir|matin))?)$/.exec(
@@ -1018,7 +1037,13 @@ const MOIS_CONTRE_MOIS = new RegExp(
 );
 
 export function relireFamille(ecrit: string): string {
-  const texte = ecrit.replace(POLITESSE, "");
+  const texte = ecrit
+    .replace(POLITESSE, "")
+    // « Un client demande si le tiramisu contient des noix » : la question du client est celle à lire.
+    .replace(
+      /^(?:j ai |il y a )?(?:un|une|des|mon|ma) clien(?:ts?|tes?) (?:qui )?(?:me |nous )?demande(?:nt)? (?=(?:si|s|quels?|quelles?) )(?:si |s )?/,
+      "",
+    );
   const mois = MOIS_CONTRE_MOIS.exec(texte);
   if (mois) return `compare ${mois[1]} et ${mois[2]}`;
   const quotidien = relireQuotidien(texte);
