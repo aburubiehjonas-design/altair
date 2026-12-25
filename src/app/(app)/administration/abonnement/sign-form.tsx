@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Section } from "@/lib/billing/contract";
 import type { Offer } from "@/lib/services/billing/subscription";
 import { ActionForm } from "@/components/ui/action-form";
@@ -16,8 +16,18 @@ const group4 = (s: string) =>
 /** IBAN écrit par groupes de quatre, comme sur un RIB ; jamais gardé par le navigateur. */
 function IbanField({ id, required, placeholder }: { id: string; required: boolean; placeholder?: string }) {
   const [v, setV] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  // Compte changé : le formulaire se vide, ce champ aussi.
+  useEffect(() => {
+    const form = input.current?.form;
+    if (!form) return;
+    const onReset = () => setV("");
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
   return (
     <Input
+      ref={input}
       id={id}
       name="iban"
       value={v}
