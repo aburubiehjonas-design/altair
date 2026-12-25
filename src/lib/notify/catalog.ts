@@ -538,3 +538,19 @@ export const topicShown = (
   isOpen: (slug: string) => boolean,
   can: (p: Permission) => boolean = () => true,
 ): boolean => !c.retired && (!c.modules || c.modules.some(isOpen)) && (!c.needs || c.needs.some(can));
+
+/** Rangement des sujets dans « Mes notifications » : un groupe par domaine, dans l'ordre du menu. */
+export const TOPIC_GROUPS: readonly { title: string; codes: readonly string[] }[] = [
+  { title: "Équipe et planning", codes: ["planning", "absences", "documents_rh", "echeances_rh", "challenges"] },
+  { title: "Achats", codes: ["commandes", "achats", "hausses_prix", "resume_achats"] },
+  {
+    title: "Hygiène et restaurant",
+    codes: ["hygiene", "resume_haccp", "maintenance", "securite_restaurant", "papiers"],
+  },
+  { title: "Clients et réseaux", codes: ["reservations", "avis", "publications", "publicite", "presence"] },
+  {
+    title: "Gestion",
+    codes: ["tresorerie", "courrier", "rapports", "resume_groupe", "automatisations", "validations"],
+  },
+  { title: "Compte et ALTAIR", codes: ["securite", "connexions", "idees", "entraide", "systeme"] },
+];

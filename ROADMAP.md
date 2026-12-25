@@ -18,6 +18,9 @@
 **25/12/2026 (v0.2108)** : cybersécurité, tour 49 : deux gestes contraires au même instant (accès, client effacé, contrat signé) et envois sur un téléphone partagé (C13-130 à C13-133).
 - v0.2110.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 45. Fiche d’une panne et déclaration refaites, recherche d’équipement (C06-154, C06-155).
 **25/12/2026 (v0.2116.0)** : audit 360°, chantier 13 (cybersécurité), tour 50 : antivirus gratuit des fichiers reçus (ClamAV), branché sur tous les envois et éteint par défaut ; reste à l'allumer sur le serveur (`./antivirus.sh on`).
+**25/12/2026 (v0.2117)** : Mon compte, audit 360°, chantier 18, tour 3 : écrans Moi, Mes notifications, Fermer mon compte et accès fermé refaits (C18-031 à C18-034).
+
+**25/12/2026 (v0.2175)** : Mon compte, audit 360°, chantier 18, tour 2 : appareils nommés, mot de passe et copie des données (C18-026 à C18-030).
 
 **25/12/2026 (v0.2047)** : Google (audit 360°, chantier 21, tours 32 et 33) : page de réservation coupée signalée, carte Google Wallet d'un client effacé désactivée, robots non comptés comme des clics.
 **25/12/2026 (v0.2048.0)** : cybersécurité, tour 45 : motifs d'absence, preuves de signature et salaires notés en charge montrés selon les droits (C13-121 à C13-123).

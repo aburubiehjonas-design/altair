@@ -289,6 +289,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     area: "reglages",
     title: "Choisir les alertes que vous recevez",
     steps: [
+      "Sous « Choisir par sujet », touchez un domaine, par exemple « Achats ».",
       "Pour chaque sujet, choisissez où être prévenu : dans ALTAIR, par e-mail ou sur le téléphone.",
       "Coupez ce qui ne vous sert pas : le changement est gardé tout de suite.",
     ],

@@ -17,6 +17,8 @@
 - [x] v0.2107.0 : Aide, tour 41 du chantier 17 (recherche par le sens, ADR-450).
 - [x] v0.2135.0 : Aide, tour 40 du chantier 17 (recherche, mots inconnus, « œ »).
 - [x] v0.2110.0 : audit 360° Sécurité, tour 45 (C06-154, C06-155).
+- [x] Audit 360°, chantier 18, tour 3 (v0.2117) : écrans Moi, Mes notifications, Fermer mon compte et accès fermé refaits, vitesse mesurée sur réseau lent (C18-031 à C18-034).
+- [x] Audit 360°, chantier 18, tour 2 (v0.2175) : appareils nommés, notifications coupées avec l'appareil, mot de passe, copie des données (C18-026 à C18-030).
 - [x] Audit 360°, chantier 14, tour 39 (v0.2063) : les gestes de personnes extérieures et les messages classés par ALTAIR ne comptent plus comme de l'activité d'un restaurant (C14-135, C14-136).
 - [x] Audit 360°, chantier 18, contre-audit (v0.2064) : gestes simultanés sur un même compte (C18-023 à C18-025).
 - [x] Audit 360°, chantier 14, tour 38 (v0.1559) : pages de l'Administration sans débordement en texte doublé sur téléphone (CA14-02), test du demi-centime sur les coûts (CA14-01, corrigé par C19-203), rappels automatiques exclus de l'activité (CA14-03).
