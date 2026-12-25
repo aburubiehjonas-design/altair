@@ -137,6 +137,7 @@
 - [x] Audit 360°, chantier 13, tour 44 : champs en trop dans chaque enregistrement, validation des heures annulée (v0.2055.0)
 - [x] Audit 360°, chantier 13, tour 46 (v0.2065) : noms et coordonnées des clients masqués dans le journal d'audit (C13-124).
 - [x] Audit 360°, chantier 13, tour 52 (v0.2111.0) : lecture des questions répétitives d'IA.LTAIR (C13-139)
+- [x] Audit 360°, chantier 13, tour 52 (v0.2131.0) : lecture des textes répétitifs, documents et bons de livraison (C13-140, C13-141)
 - [x] Audit 360°, chantier 13, tour 47 (v0.2075) : temps de lecture des tarifs reçus par e-mail borné, lecture des documents à tour de rôle (C13-125, C13-126).
 - [x] Audit 360°, chantier 13, tour 48 (v0.2100) : créations en double, limites d'e-mails et pages d'un bon de livraison quand deux demandes arrivent ensemble (C13-127 à C13-129).
 - [x] Audit 360°, chantier 13, tour 49 (v0.2108) : accès, client effacé, contrat signé pendant un autre geste ; envois rangés par compte (C13-130 à C13-133).
