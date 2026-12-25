@@ -315,3 +315,21 @@ personne qui l'a demandé.
 - Une boucle sur les lignes du fichier appelle `souffleur()`.
 - Pour réécrire un import, faire tourner l'ancien et le nouveau code sur les mêmes fichiers fictifs tirés au hasard et comparer toutes
   les tables écrites, journal compris.
+
+## 30. Aucun service extérieur attendu pendant une transaction (C12-052, C12-122)
+
+- Lire l'annuaire, envoyer un dépôt ou un e-mail se fait avant ou après la transaction, jamais dedans : la connexion et les lignes
+  verrouillées attendraient la réponse. Le test `transactions-sans-reseau` suit les appels de fichier en fichier.
+- Empêcher deux envois en même temps : `siLibre` (`src/lib/db/verrou.ts`), dont le verrou vit hors du pool.
+
+## 31. Compter sur des millions de lignes (C12-012)
+
+- Réduire d'abord la grande table à ses colonnes utiles (`GROUP BY` sur les colonnes brutes, date ramenée à une tranche par
+  `width_bucket`), puis joindre les noms et calculer les textes sur le résultat.
+- Plusieurs chiffres d'une même page se calculent sur une seule lecture (`WITH … AS MATERIALIZED`).
+
+## 32. Une connexion empruntée revient toujours (CA12-01)
+
+- Une transaction passe par `db.transaction` : `src/lib/db/pool.ts` rend la connexion même quand « begin » échoue. Un `pool.connect()`
+  à la main se termine par un `finally { client.release() }`.
+- Après chaque mise à jour de Drizzle, relancer `connexions-rendues.test.ts`.

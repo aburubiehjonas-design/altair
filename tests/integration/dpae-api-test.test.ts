@@ -187,8 +187,11 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     await expect(sendDpae(as("chef"), contractId, {}, db, fakeUrssaf)).rejects.toThrow(PermissionDeniedError);
     await expect(sendDpae(B.ctx, contractId, {}, db, fakeUrssaf)).rejects.toThrow();
     // RH-12 : double clic = un seul envoi (l'autre est refusé), même si les deux partent en même temps.
+    const occupees: number[] = [];
     const slow = (async (url: string, init?: RequestInit) => {
       if (url === DEPOT) await new Promise((ok) => setTimeout(ok, 300));
+      // L'URSSAF peut mettre 50 secondes à répondre : aucune connexion des pages n'est gardée pendant ce temps (C12-052).
+      if (url === DEPOT) occupees.push(pool.totalCount - pool.idleCount);
       return fakeUrssaf(url, init);
     }) as unknown as typeof fetch;
     const both = await Promise.allSettled([
@@ -199,6 +202,7 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     expect(String((both.find((x) => x.status === "rejected") as PromiseRejectedResult).reason)).toMatch(
       /en cours d'envoi|déjà partie/,
     );
+    expect(Math.max(...occupees)).toBe(0);
     expect(sent.filter((x) => x.url === DEPOT)).toHaveLength(1);
     const r = (
       both.find((x) => x.status === "fulfilled") as PromiseFulfilledResult<Awaited<ReturnType<typeof sendDpae>>>
