@@ -43,7 +43,7 @@ export const GLOSSARY_THEMES = [
   { code: "chiffres", label: "Les chiffres" },
   { code: "achats", label: "Les achats et le stock" },
   { code: "hygiene", label: "L'hygiène" },
-  { code: "equipe", label: "L'équipe et les appareils" },
+  { code: "equipe", label: "L'équipe, les papiers et les appareils" },
 ] as const;
 
 export type GlossaryTerm = {

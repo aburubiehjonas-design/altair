@@ -53,9 +53,7 @@ describe("Bouton qui tourne sur un Wi-Fi sans internet (audit 360°, C11-082)", 
 
   it("veille posée sur toutes les pages, chargée après l'écran", () => {
     expect(readFileSync("src/app/layout.tsx", "utf8")).toContain("<MiseAJourAuto />");
-    expect(readFileSync("src/components/pwa/mise-a-jour-auto.tsx", "utf8")).toContain(
-      'import("@/lib/web/apres-ecran")',
-    );
-    expect(readFileSync("src/lib/web/apres-ecran.ts", "utf8")).toContain("ecouterReseauMuet()");
+    expect(readFileSync("src/components/pwa/mise-a-jour-auto.tsx", "utf8")).toContain('import("./apres-ecran")');
+    expect(readFileSync("src/components/pwa/apres-ecran.tsx", "utf8")).toContain("ecouterReseauMuet()");
   });
 });

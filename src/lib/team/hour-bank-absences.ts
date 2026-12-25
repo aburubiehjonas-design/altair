@@ -36,3 +36,14 @@ export function contractWeek(days: readonly { date: string; weeklyMinutes: numbe
     unknown: new Set(days.filter((d) => d.weeklyMinutes === null).map((d) => d.date)),
   };
 }
+
+/**
+ * Durée hebdomadaire qui sert de seuil aux heures complémentaires et supplémentaires d'une semaine (C02-182). Un avenant
+ * commencé en milieu de semaine comptait pour la semaine entière : passé de 39 h à 24 h le jeudi, un salarié avait des heures
+ * complémentaires dès la 25e heure. La semaine suit alors le contrat de chaque jour, comme la bande d'heures (`contractWeek`).
+ * `weekly` : du lundi au dimanche. Même durée toute la semaine, embauche, départ ou contrat sans durée : null, rien ne change.
+ */
+export function mixedWeekMinutes(weekly: readonly (number | null | undefined)[]): number | null {
+  if (weekly.length !== 7 || !weekly.every((m) => typeof m === "number") || new Set(weekly).size < 2) return null;
+  return Math.round((weekly as number[]).reduce((t, m) => t + m, 0) / 7);
+}

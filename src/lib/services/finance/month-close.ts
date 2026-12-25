@@ -8,10 +8,10 @@ import { isDeepStrictEqual } from "node:util";
 import { DOUBLE_GESTE_SECONDES, unSeulGeste } from "@/lib/services/core/double-geste";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { groupBy } from "@/lib/cache/memo";
-import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { expectedShift, shiftAfterLeaving } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { contractKindLabel } from "@/lib/team/hr";
 import { absenceShort, addDays, mondayOf } from "@/lib/team/planning";
@@ -148,7 +148,9 @@ const KEPT_YEAR = new LectureGardee<readonly YearDay[]>((v) => v.length, 80_000)
 async function yearDays(ctx: AccessContext, ids: string[], from: string, to: string, dbx: DB) {
   const load = () => yearDaysUncached(ctx, ids, from, to, dbx);
   if (dbx !== defaultDb) return load();
-  const org = ctx.organizationId;
+  const E = schema.employees,
+    K = schema.employeeContracts,
+    org = ctx.organizationId;
   return KEPT_YEAR.lire(
     `${org}|${[...ids].sort().join(",")}|${from}|${to}`,
     () =>
@@ -157,6 +159,9 @@ async function yearDays(ctx: AccessContext, ids: string[], from: string, to: str
         { suivie: "clock_events", org, scopes: ids },
         // Une absence écarte le service du jour (`expectedShift`).
         { suivie: "planning_absences", org, scopes: ids },
+        // Un départ aussi : sortie des effectifs et fin du dernier contrat (C02-179).
+        { table: E, where: and(eq(E.organizationId, org), inArray(E.id, ids)) },
+        { table: K, where: and(eq(K.organizationId, org), inArray(K.employeeId, ids)) },
       ]),
     load,
   );
@@ -551,7 +556,29 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     last,
     dbx,
   );
+  // Services passés, écartés de la paie parce que le contrat est terminé : la personne a peut-être continué (C02-181).
+  const S = schema.shifts;
+  const afterEnd = await dbx
+    .select({ id: E.id, firstName: E.firstName, lastName: E.lastName, birthName: E.birthName, date: S.date })
+    .from(S)
+    .innerJoin(E, eq(E.id, S.employeeId))
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.establishmentId, establishmentId),
+        gte(S.date, first),
+        lte(S.date, last),
+        lt(S.date, todayParis()),
+        shiftAfterLeaving(),
+      ),
+    )
+    .orderBy(asc(S.date));
   const checks: MonthCheck[] = monthChecks({
+    afterEnd: [...groupBy(afterEnd, (x) => x.id)].map(([id, l]) => ({
+      id,
+      name: fullName(l[0]!),
+      days: [...new Set(l.map((x) => x.date))],
+    })),
     extrasDays,
     overtimeYear,
     establishmentId,
@@ -560,6 +587,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     pendingClock: p.rows.reduce((t, r) => t + r.pendingClock, 0),
     incompleteClock: p.rows.map((r) => ({ name: r.employee.name, days: r.incompleteDays })),
     absentClocked: p.rows.map((r) => ({ name: r.employee.name, days: r.absentClocked })),
+    mixedWeeks: p.rows.map((r) => ({ name: r.employee.name, days: r.mixedWeeks })),
     noShows: p.rows.map((r) => ({ name: r.employee.name, count: r.noShows })),
     withoutContract,
     withoutHours,

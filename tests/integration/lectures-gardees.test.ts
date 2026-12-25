@@ -7,7 +7,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldMarks } from "@/lib/cache/empreinte";
+import { LectureParPortee, TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldMarks } from "@/lib/cache/empreinte";
 import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
 import { listSalesTotals } from "@/lib/services/finance/sales";
@@ -284,6 +284,30 @@ describe("compteurs d'une année (Fin de mois)", () => {
     const extra = [{ ...contrat()[0]!, kind: "extra" }];
     expect((await lire()).overtimeYear).toHaveLength(1);
     expect((await yearCounters(A.ctx, [lea], [], extra, "2026-06-30", db)).overtimeYear).toHaveLength(0);
+  });
+});
+
+describe("heures gardées par salarié", () => {
+  it("un départ fait relire ses services : fiche archivée, contrat terminé (C02-179)", async () => {
+    const memoire = new LectureParPortee<number>(["shifts"], 10, true);
+    let relus: string[] = [];
+    const lire = async () => {
+      relus = [];
+      await memoire.lire(db, A.ctx.organizationId, "essai", [lea, max], async (ids) => {
+        relus = ids;
+        return new Map(ids.map((id) => [id, 1]));
+      });
+      return relus;
+    };
+    expect(await lire()).toHaveLength(2);
+    expect(await lire()).toEqual([]);
+    await run(sql`UPDATE employee_contracts SET end_date = '2026-06-30' WHERE employee_id = ${max}`);
+    expect(await lire()).toEqual([max]);
+    await run(sql`UPDATE employees SET archived_at = now() WHERE id = ${max}`);
+    expect(await lire()).toEqual([max]);
+    expect(await lire()).toEqual([]);
+    await run(sql`UPDATE employees SET archived_at = NULL WHERE id = ${max}`);
+    await run(sql`UPDATE employee_contracts SET end_date = NULL WHERE employee_id = ${max}`);
   });
 });
 
