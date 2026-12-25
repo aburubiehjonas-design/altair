@@ -6,6 +6,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { END_REASONS } from "@/lib/services/team/team";
 import { RectifyPositionFields } from "../contract-fields";
+import { dpaeVue } from "@/lib/team/dpae";
 import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel, type contractChains } from "@/lib/team/hr";
 import {
   DISPENSE_REASONS,
@@ -1046,8 +1047,10 @@ export function DpaeBlock({
             Saisir à la main ou corriger
           </summary>
           <ActionForm
+            // Page rafraîchie avec une autre DPAE : les cases repartent de ce qui est enregistré, comme `dpaeVue`.
+            key={dpaeVue(contract)}
             action={recordDpaeAction}
-            hidden={{ contractId: contract.id }}
+            hidden={{ contractId: contract.id, dpaeVue: dpaeVue(contract) }}
             submit="Enregistrer"
             className="mt-2 space-y-2"
             buttonClass="inline-flex h-8 items-center rounded-btn bg-accent px-3 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"

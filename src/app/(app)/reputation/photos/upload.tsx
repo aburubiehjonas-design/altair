@@ -1,5 +1,5 @@
 "use client";
-import { estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { PHOTO_COUPEE, photoCoupee } from "@/lib/images/photo-coupee";
 import { useRouter } from "next/navigation";
@@ -60,7 +60,10 @@ export function GooglePhotoUpload({
           cut = true;
           const left = list.length - i;
           errors.push(
-            `Pas de connexion : ${left} photo${left > 1 ? "s" : ""} non envoyée${left > 1 ? "s" : ""}. Vérifiez le réseau, puis réessayez.`,
+            selonPanne(
+              e,
+              `Pas de connexion : ${left} photo${left > 1 ? "s" : ""} non envoyée${left > 1 ? "s" : ""}. Vérifiez le réseau, puis réessayez.`,
+            ),
           );
           break;
         }

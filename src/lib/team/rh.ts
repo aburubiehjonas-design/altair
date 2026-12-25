@@ -6,15 +6,15 @@
  *   bande d'heures, DPAE, documents à signer). Une alerte n'empêche rien : il planifie librement.
  */
 import { D } from "@/lib/finance/decimal";
-import { addDays } from "./planning";
+import { addMonths } from "./development";
+import { addDays, ageOn } from "./planning";
 import {
   computeCp,
+  cpAccrual,
   cpDayValue,
   maxPerPeriod,
-  monthlyRate,
   periodEndOf,
   periodStartOf,
-  CP_EXCLUDED_KINDS,
   type LeaveAbsence,
   type LeaveAdjustment,
   type LeaveContract,
@@ -90,23 +90,14 @@ const MONTHS_SHORT = [
 ];
 export const monthShort = (month: string) => MONTHS_SHORT[Number(month.slice(5, 7)) - 1]!;
 
-/** Mois restant à créditer (du mois de `today` à `untilMonth` inclus) couverts par un contrat ouvrant droit aux CP à leur dernier jour. */
-function projectedAcquisition(contracts: readonly LeaveContract[], unit: LeaveUnit, today: string, untilMonth: string) {
-  const rate = monthlyRate(unit);
-  let n = ZERO;
-  for (let m = today.slice(0, 7); m <= untilMonth; m = nextMonth(m)) {
-    const last = monthEndOf(m);
-    if (
-      contracts.some(
-        (c) =>
-          !(CP_EXCLUDED_KINDS as readonly string[]).includes(c.kind) &&
-          c.startDate <= last &&
-          (!c.endDate || c.endDate >= last),
-      )
-    )
-      n = n.plus(rate);
-  }
-  return n;
+/** Congés à acquérir du mois de `today` à `untilMonth` inclus. */
+function projectedAcquisition(
+  input: { contracts: readonly LeaveContract[]; absences: readonly LeaveAbsence[]; unit: LeaveUnit; today: string },
+  untilMonth: string,
+) {
+  const months: string[] = [];
+  for (let m = input.today.slice(0, 7); m <= untilMonth; m = nextMonth(m)) months.push(m);
+  return cpAccrual(input, months);
 }
 
 export function cpMonthRow(input: {
@@ -128,7 +119,7 @@ export function cpMonthRow(input: {
   const now = computeCp({ contracts, absences, adjustments, unit, today });
   // Projection au 31/05 de la période en cours : acquis restant (plafonné) et CP déjà posés jusqu'à cette date.
   const pEnd = periodEndOf(periodStartOf(today));
-  const restAcq = projectedAcquisition(contracts, unit, today, pEnd.slice(0, 7));
+  const restAcq = projectedAcquisition(input, pEnd.slice(0, 7));
   const acqEnd = D.min(
     new D(now.acquiredCur).plus(restAcq),
     maxPerPeriod(unit).plus(D.max(new D(now.acquiredCur).minus(maxPerPeriod(unit)), ZERO)),
@@ -160,7 +151,7 @@ export function cpMonthRow(input: {
       periodEnd: pEnd,
     };
   }
-  const extra = projectedAcquisition(contracts, unit, today, month);
+  const extra = projectedAcquisition(input, month);
   const acquired = D.min(new D(now.acquiredCur).plus(extra), D.max(maxPerPeriod(unit), new D(now.acquiredCur)));
   const upcomingDays = absences.filter((a) => a.kind === "conge_paye" && a.date > today && a.date <= last);
   const upcoming = upcomingDays.reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);
@@ -224,6 +215,10 @@ export interface WatchEmployee {
   workPermitPending?: boolean;
   medicalVisitDate: string | null;
   medicalVisitNextDue: string | null;
+  /** Date de naissance : avant 18 ans, la visite se fait avant le premier jour (C. trav. R4624-18). */
+  birthDate?: string | null;
+  /** Embauche à venir d'un mineur sans visite enregistrée : son premier jour. */
+  minorStartsOn?: string | null;
   /** Dernier entretien professionnel réalisé. */
   lastProfessionalReview: string | null;
   /** Documents envoyés pour signature, en attente. */
@@ -237,6 +232,17 @@ export interface WatchEmployee {
   /** Reprise après un arrêt maladie ou accident depuis un mois au plus (loi 2024-364, RH-11). */
   sickReturn?: { to: string; informBy: string } | null;
 }
+
+/**
+ * Dernier jour pour la première visite : avant l'embauche pour un mineur (R4624-18), 2 mois pour un apprenti majeur
+ * (source INRS, lue le 25/12/2026), 3 mois sinon (R4624-10). C02-150.
+ */
+export const firstVisitLimit = (hiredOn: string, kind: string, birthDate?: string | null) =>
+  birthDate && ageOn(birthDate, hiredOn) < 18
+    ? addDays(hiredOn, -1)
+    : kind === "apprentissage"
+      ? addMonths(hiredOn, 2)
+      : addDays(hiredOn, 90);
 
 const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
@@ -342,24 +348,34 @@ export function watchItems(
   }
   // Lignes regroupées.
   if (opts.sensitive) {
-    // Visite d'information et de prévention : dans les 3 mois suivant la prise de poste (C. trav. R4624-10). Audit RH du 21/12
+    // Visite d'information et de prévention : délais dans `firstVisitLimit`. Audit RH du 21/12
     // (RH-01) : sans visite enregistrée, l'alerte restait seulement pendant ces 3 mois et disparaissait au moment précis où la
-    // visite devenait en retard. Après 90 jours elle passe en rouge, « en retard ».
+    // visite devenait en retard. Le délai passé, elle passe en rouge, « en retard ».
     const noVisit = (e: WatchEmployee) =>
       Boolean(e.contract && !e.medicalVisitDate && !e.medicalVisitNextDue && e.hiredOn && e.contract.kind !== "extra");
     const late = list.filter(
       (e) =>
         e.contract &&
         ((e.medicalVisitNextDue && e.medicalVisitNextDue < today) ||
-          (noVisit(e) && daysBetween(e.hiredOn!, today) > 90)),
+          (noVisit(e) && firstVisitLimit(e.hiredOn!, e.contract.kind, e.birthDate) < today)),
     );
     const visits = list.filter(
       (e) =>
         !late.includes(e) &&
         e.contract &&
-        ((e.medicalVisitNextDue && daysBetween(today, e.medicalVisitNextDue) <= 30) ||
-          (noVisit(e) && daysBetween(e.hiredOn!, today) <= 90)),
+        ((e.medicalVisitNextDue && daysBetween(today, e.medicalVisitNextDue) <= 30) || noVisit(e)),
     );
+    for (const e of list)
+      if (e.minorStartsOn)
+        out.push({
+          key: `visite-mineur-${e.id}`,
+          severity: "orange",
+          title: "Visite médicale avant l'embauche",
+          detail: `${e.name} · moins de 18 ans : la visite se fait avant le premier jour, le ${frShort(e.minorStartsOn)}`,
+          who: [{ id: e.id, name: e.name, since: e.minorStartsOn }],
+          href: `${fiche(e.id)}#sante`,
+          action: "Voir",
+        });
     if (late.length)
       out.push({
         key: "visites-retard",

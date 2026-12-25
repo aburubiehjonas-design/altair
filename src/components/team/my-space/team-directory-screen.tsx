@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlanningOnly } from "@/lib/team/access-parts";
@@ -5,7 +6,7 @@ import { directory } from "@/lib/services/team/employee-space";
 import { Card, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 
 /** Annuaire des collègues de l'espace salarié (Mon espace › L'équipe, RHP-07 v0.598 ; /moi/equipe pour les stores). */
-export async function TeamDirectoryScreen({ q = "" }: { q?: string }) {
+export async function TeamDirectoryScreen({ q = "", base }: { q?: string; base: string }) {
   const s = await requirePage("self.view");
   // Compte « Mon planning seulement » : son planning, pas celui des collègues (comme avant à /moi).
   if (isPlanningOnly(s.ctx)) redirect("/mon-planning");
@@ -15,8 +16,8 @@ export async function TeamDirectoryScreen({ q = "" }: { q?: string }) {
     <>
       <PageHeader
         eyebrow="Mon espace"
-        title="L'équipe"
-        description="Les collègues en poste dans votre établissement."
+        title="Mes collègues"
+        description="Ils sont en poste dans votre établissement."
       />
       <form className="mb-4 max-w-md" role="search">
         <label htmlFor="q" className="sr-only">
@@ -24,9 +25,16 @@ export async function TeamDirectoryScreen({ q = "" }: { q?: string }) {
         </label>
         <Input id="q" name="q" defaultValue={q} placeholder="Rechercher un nom, une équipe, un poste" />
       </form>
+      {q && (
+        <Link href={base} className="-mt-2 mb-2 inline-flex min-h-11 items-center text-sm font-medium text-accent">
+          Voir tous les collègues
+        </Link>
+      )}
       {!people.length ? (
-        <EmptyState title="Personne trouvé">
-          {q ? "Aucun collègue ne correspond à cette recherche." : "Aucun salarié en poste."}
+        <EmptyState title={q ? "Aucun collègue trouvé" : "Personne en poste"}>
+          {q
+            ? "Essayez le prénom seul, une équipe ou un poste."
+            : "Les collègues dont le contrat est en cours s'affichent ici."}
         </EmptyState>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">

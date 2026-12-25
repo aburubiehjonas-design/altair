@@ -199,16 +199,35 @@ function chooseColumn(s: Subject, q: CubeQuery): Dim {
   );
 }
 
+/**
+ * Types de fiche présents au journal : l'index est lu de saut en saut, entreprise par entreprise. Relire les millions de lignes
+ * pour une quarantaine de mots dépassait les 5 secondes accordées, et la page ne s'ouvrait plus (C12-110).
+ */
+const TYPES_DU_JOURNAL = sql`
+  WITH RECURSIVE s AS (
+    (SELECT organization_id AS o, entity_type AS t FROM audit_log WHERE organization_id IS NOT NULL ORDER BY 1, 2 LIMIT 1)
+    UNION ALL
+    SELECT n.o, n.t FROM s, LATERAL (
+      SELECT organization_id AS o, entity_type AS t FROM audit_log
+      WHERE (organization_id, entity_type) > (s.o, s.t) ORDER BY 1, 2 LIMIT 1) n
+  ), p AS (
+    (SELECT entity_type AS t FROM audit_log WHERE organization_id IS NULL ORDER BY 1 LIMIT 1)
+    UNION ALL
+    SELECT n.t FROM p, LATERAL (
+      SELECT entity_type AS t FROM audit_log WHERE organization_id IS NULL AND entity_type > p.t ORDER BY 1 LIMIT 1) n
+  )
+  SELECT t FROM s UNION SELECT t FROM p`;
+
 /** Calcule le cube : cellules, totaux de ligne, de colonne et général (tous par PostgreSQL). */
 export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb, now: Date = new Date()) {
   await assertDbAdmin(userId, dbx);
   return readOnly(dbx, async (tx) => {
-    // Domaine d'un type du journal : petite liste lue en base, traduite ici, puis passée en paramètres. Elle relit tout le
-    // journal : seulement quand le domaine est affiché (C12-043).
+    // Domaine d'un type du journal : petite liste lue en base, traduite ici, puis passée en paramètres. Seulement
+    // quand le domaine est affiché (C12-043).
     const ask = subjects(sql``).find((x) => x.key === q.sujet) ?? subjects(sql``)[0]!;
     const used = [chooseRow(ask, q), chooseColumn(ask, q)];
     const types = used.some((d) => d.key === "domaine")
-      ? ((await tx.execute(sql`SELECT DISTINCT entity_type AS t FROM audit_log`)).rows as { t: string }[])
+      ? ((await tx.execute(TYPES_DU_JOURNAL)).rows as { t: string }[])
       : [];
     const entityDomain = types.length
       ? sql`CASE l.entity_type ${sql.join(

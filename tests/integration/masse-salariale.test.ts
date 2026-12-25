@@ -335,7 +335,7 @@ describe("charge « salaires et cotisations » saisie (FIN-PAYROLL-003)", () => 
     );
     expect(r.laborCostRatio.value).toBe("300.00");
     expect(r.payrollLoaded.value).toBeNull();
-    expect((await payrollOverlapFlags(as("chef"), [estA], nov)).get(c.id)).toMatchObject({ replaced: true });
+    expect((await payrollOverlapFlags(as("controller"), [estA], nov)).get(c.id)).toMatchObject({ replaced: true });
 
     await setDoubleCountDecision(A.ctx, { id: c.id, decision: "keep", reason: "Primes et mutuelle (fictif)" });
     r = await getOperatingResult(A.ctx, [estA], nov);
@@ -380,7 +380,7 @@ describe("charge « salaires et cotisations » saisie (FIN-PAYROLL-003)", () => 
       keptHt: "3833.3333",
     });
     expect(r.laborCostRatio.value).toBe("423.49"); // (401,5902 + 3 833,3333) ÷ 1 000
-    const flags = await payrollOverlapFlags(as("chef"), [estA], nov);
+    const flags = await payrollOverlapFlags(as("controller"), [estA], nov);
     expect(flags.get(c.id)).toMatchObject({ partial: true, keptHt: "3833.3333" });
     // Sans coefficient au Bistrot : la même prévision y reste entièrement comptée.
     const cb = await createExpense(A.ctx, {

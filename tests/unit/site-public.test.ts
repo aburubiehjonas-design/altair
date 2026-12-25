@@ -558,6 +558,8 @@ describe("site public : audit 360° (chantier 09)", () => {
     const p = read("src/components/legal/legal-page.tsx");
     expect(p).toContain("<AltairWordmark />");
     expect(p).toContain("Retour au site");
+    // Tour 49 de l'appli PLANNING : une personne connectée revient à son compte, pas « à la connexion ».
+    expect(p).toContain("Retour à Mon compte");
     expect(p).toMatch(/FOOT_LINK = "[^"]*pointer-coarse:min-h-11/);
     expect(p).not.toContain('className="hover:text-fg"');
     // Le menu réduit de l'application ne masque le mot « ALTAIR » que dans ce menu, jamais sur les pages publiques.
