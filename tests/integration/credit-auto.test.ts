@@ -163,6 +163,50 @@ describe("avoir automatique à la réception (v0.250)", () => {
     expect(await emailCreditRequest(A.ctx, c2.id, "Le Bistrot")).toEqual({ emailed: false, reason: "sans_adresse" });
   });
 
+  it("bon de livraison de plusieurs pages : toutes les pages sur la demande, et un seul PDF au fournisseur (C03-206)", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const page = (w: number, h: number) => createCanvas(w, h).encode("jpeg", 80);
+    const { po } = await deliver(sup, { saumon: ["9", "20"], beurre: ["5", "8"] });
+    const S = schema.deliveryNoteScans;
+    await db.delete(S).where(eq(S.orderId, po));
+    const scan = async (content: Buffer, pages: string[], at: string) => {
+      const [r] = await db
+        .insert(S)
+        .values({
+          organizationId: A.org.id,
+          establishmentId: est,
+          orderId: po,
+          content,
+          mime: "image/jpeg",
+          size: content.length,
+          status: "lu",
+          extracted: { supplierName: null, number: "BL-2P", date: null, lines: [], pages } as never,
+          createdBy: A.userId,
+          createdAt: new Date(at),
+        })
+        .returning({ id: S.id });
+      return r!.id;
+    };
+    // Une photo plus ancienne d'un autre papier, hors du bon : elle ne part pas.
+    await scan(await page(30, 30), [], "2026-12-05T08:00:00Z");
+    const first = await scan(await page(60, 90), [], "2026-12-05T09:00:00Z");
+    await scan(await page(90, 60), [first], "2026-12-05T09:01:00Z");
+    const c = (await autoCreditFromReception(A.ctx, po))!;
+    expect(await listCreditPhotos(A.ctx, c.id)).toHaveLength(2);
+    expect(await emailCreditRequest(A.ctx, c.id, "Le Bistrot")).toMatchObject({ emailed: true });
+    const mails = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, A.org.id));
+    const mail = mails.find((x) => x.subject.includes(c.number))!;
+    expect(mail.text).toContain("Le bon de livraison est joint (2 pages).");
+    const [att] = await db
+      .select()
+      .from(schema.emailAttachments)
+      .where(eq(schema.emailAttachments.id, mail.attachmentId!));
+    expect(att!.mime).toBe("application/pdf");
+    expect(att!.fileName).toMatch(/\.pdf$/);
+    const { PDFDocument } = await import("pdf-lib");
+    expect((await PDFDocument.load(att!.content!)).getPageCount()).toBe(2);
+  });
+
   it("avoir créé à la main : la différence BL − mercuriale est calculée, un prix du BL inférieur est refusé", async () => {
     const r = await createCreditRequest(A.ctx, {
       establishmentId: est,
