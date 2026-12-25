@@ -793,6 +793,16 @@ export async function consumptionBetween(
         gt(schema.purchaseInvoices.invoiceDate, a.inv.countDate),
         lte(schema.purchaseInvoices.invoiceDate, b.inv.countDate),
         isNull(schema.purchaseInvoices.cancelledAt),
+        // C19-212 : avoir d'un produit jamais livré (ou facturé en trop), sur une commande sans facture saisie. La réception ne
+        // compte que ce qui est arrivé : déduire aussi cet avoir retirerait la même marchandise deux fois.
+        sql`NOT (${schema.purchaseInvoices.kind} = 'credit_note' AND ${schema.purchaseInvoices.creditRequestId} IS NOT NULL
+          AND ${schema.purchaseInvoices.purchaseOrderId} IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM purchase_invoices f WHERE f.purchase_order_id = ${schema.purchaseInvoices.purchaseOrderId}
+            AND f.cancelled_at IS NULL AND f.kind = 'invoice')
+          AND coalesce((SELECT bool_and(cl.reason IN ('manquant', 'erreur_quantite')) FROM credit_request_lines cl
+            WHERE cl.request_id = ${schema.purchaseInvoices.creditRequestId}
+              AND (cl.item_id = ${schema.purchaseInvoiceLines.itemId}
+                OR lower(trim(cl.label)) = lower(trim(${schema.purchaseInvoiceLines.label})))), false))`,
       ),
     );
   const cats = new Map<string, { opening: Money; purchases: Money; transfers: Money; closing: Money }>();
@@ -814,6 +824,7 @@ export async function consumptionBetween(
     );
   // AC-09 (audit Achats du 18/12/2026) : un restaurant ne saisit pas de factures ; ses achats sont ses réceptions de
   // commande. Une réception sans facture reliée compte au prix livré (une facture issue d'une réception est déjà comptée).
+  // Un avoir porte lui aussi le numéro de la commande : il ne remplace pas la facture (C19-211).
   const O = schema.purchaseOrders,
     OL = schema.purchaseOrderLines;
   const received = await dbx
@@ -833,7 +844,7 @@ export async function consumptionBetween(
         gt(O.receivedDate, a.inv.countDate),
         lte(O.receivedDate, b.inv.countDate),
         sql`${OL.receivedQuantity} > 0`,
-        sql`NOT EXISTS (SELECT 1 FROM purchase_invoices pi WHERE pi.purchase_order_id = ${O.id} AND pi.cancelled_at IS NULL)`,
+        sql`NOT EXISTS (SELECT 1 FROM purchase_invoices pi WHERE pi.purchase_order_id = ${O.id} AND pi.cancelled_at IS NULL AND pi.kind = 'invoice')`,
       ),
     );
   for (const r of received)

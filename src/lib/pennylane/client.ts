@@ -21,7 +21,7 @@ import { INJOIGNABLE } from "@/lib/integrations/health";
 import { D } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance";
 import { parseAmount, parseBankDate } from "@/lib/bank/statement";
-import { embeddedCategories, type PennylaneCategoryLink } from "./categories";
+import { embeddedCategories, isCreditNote, type PennylaneCategoryLink } from "./categories";
 import { DomainError, type DomainErrorCode } from "@/lib/errors";
 
 export const PENNYLANE_BASE = process.env.PENNYLANE_API_BASE || "https://app.pennylane.com/api/external/v2";
@@ -366,7 +366,11 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
       raw: o,
     };
   }
-  const amt = amount(pick(o, ["amount", "currency_amount", "total_amount", "amount_with_tax"]));
+  // Avoir : montant toujours négatif dans ALTAIR. Pennylane ne documente pas le signe ; écrit en positif, l'avoir passait
+  // pour une facture à payer ou à encaisser (C19-209).
+  const credit = kind !== "transaction" && isCreditNote(o, "0");
+  const signed = (v: string | null) => (v !== null && credit && new D(v).gt(0) ? Money.of(v).negate().toFixed() : v);
+  const amt = signed(amount(pick(o, ["amount", "currency_amount", "total_amount", "amount_with_tax"])));
   let remaining = amount(pick(o, ["remaining_amount_with_tax", "remaining_amount", "currency_remaining_amount"]));
   // Vraies données (18/12/2026) : Pennylane donne le reste à payer d'une facture fournisseur en négatif
   // (montant positif). Le reste prend le signe du montant : positif pour une facture, négatif pour un avoir.
@@ -390,10 +394,10 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
   }
   let tax: string | null = null;
   if (kind !== "transaction") {
-    const ht = amount(pick(o, ["currency_amount_before_tax", "amount_before_tax"]));
+    const ht = signed(amount(pick(o, ["currency_amount_before_tax", "amount_before_tax"])));
     if (amt && ht && (!pick(o, ["currency"]) || pick(o, ["currency"]) === "EUR"))
       tax = Money.of(amt).sub(Money.of(ht)).toFixed();
-    else tax = amount(pick(o, ["tax", "currency_tax"]));
+    else tax = signed(amount(pick(o, ["tax", "currency_tax"])));
   }
   return {
     kind,

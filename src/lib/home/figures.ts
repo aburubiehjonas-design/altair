@@ -52,7 +52,12 @@ export function tileValue(f: Figure): string {
   if (f.value === null) return MISSING;
   if (f.unit === "EUR") return wholeEuros(f.value);
   if (f.unit === "percent")
-    return `${toDecimal(f.value, f.label).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1).replace(".", ",").replace("-", "−")} %`;
+    return `${toDecimal(f.value, f.label)
+      .toDecimalPlaces(1, D.ROUND_HALF_UP)
+      .toFixed(1)
+      .replace(/\B(?=(\d{3})+\.)/g, " ")
+      .replace(".", ",")
+      .replace("-", "−")} %`;
   return f.value;
 }
 
@@ -276,7 +281,8 @@ export function goalShare(value: string | null, goal: string | null): string | n
   if (value === null || goal === null) return null;
   const g = toDecimal(goal, "objectif");
   if (g.isZero() || g.isNegative()) return null;
-  return toDecimal(value, "valeur").div(g).times(100).toDecimalPlaces(0, D.ROUND_HALF_UP).toFixed(0);
+  // Plus de remboursements que de ventes : « 0 % », jamais « -1 % de l'objectif ».
+  return D.max(0, toDecimal(value, "valeur").div(g).times(100).toDecimalPlaces(0, D.ROUND_HALF_UP)).toFixed(0);
 }
 
 /* ───────────── « En bref » ───────────── */

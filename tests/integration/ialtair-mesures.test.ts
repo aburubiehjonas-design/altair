@@ -605,6 +605,48 @@ describe("une question courte après une réponse, et ce qu'un poste change (C15
   });
 });
 
+describe("questions de gérant (C15-240 à C15-247)", () => {
+  it("le résultat moyen d'un mois, avant le plus faible", async () => {
+    // Septembre : 9 000 - 7 180. Octobre : 9 300 - 7 180. Novembre : 11 700 - 7 210. En tout 8 430 € sur 3 mois.
+    const b = await un("combien je gagne par mois");
+    expect(b.texte).toMatch(/^2 810,00 € par mois en moyenne, sur 3 mois\. /);
+    // « Quel mois » cherche un mois, et non une moyenne.
+    expect((await un("quel mois j'ai perdu de l'argent")).texte).not.toContain("en moyenne");
+  });
+  it.each([
+    ["quel est mon jour le plus rentable", "resultat", "Résultat estimé, jour par jour de la semaine"],
+    ["combien j'ai jeté cette semaine", "stock", "Pertes et gaspillage"],
+    ["j'ai jeté combien de marchandises ce mois-ci", "stock", "Pertes et gaspillage"],
+    ["combien de nouveaux salariés cette année", "equipe_jour", "Embauches"],
+    ["combien on fait par serveur", "incompris", "Ventes par serveur"],
+    ["si j'ouvre une heure de plus", "incompris", "Changer vos horaires"],
+    ["quand dois-je faire l'inventaire", "incompris", "Quand faire l'inventaire"],
+    ["combien de temps pour amortir un four à 8000 euros", "seuil", "Ventes pour financer 8 000,00 €"],
+    ["combien de temps pour rembourser un prêt de 50000 euros", "incompris", "Emprunts"],
+    ["que se passe-t-il si je perds 15 % de clients", "ca", "Simulation"],
+    ["si j'embauche un serveur à 2500 euros par mois", "seuil", "Ventes pour financer 2 500,00 €"],
+    ["si j'embauche un serveur à 2000 euros ça donne quoi", "seuil", "Ventes pour financer 2 000,00 €"],
+    ["combien coûte un apprenti", "incompris", "Simuler une embauche"],
+    ["mon chiffre est-il meilleur que les autres restaurants", "incompris", "Comparer aux autres restaurants"],
+    ["prépare-moi le mois de janvier", "prevision_ca", "Prévision du chiffre d'affaires"],
+    ["est-ce que je dois payer double", "definition", "Jour férié travaillé"],
+    ["est-ce que tout le monde est venu aujourd'hui", "retards", "Pointages manquants"],
+    ["ca du mois de décembre", "ca", "Chiffre d'affaires"],
+  ])("« %s »", async (q, sujet, titre) => {
+    const b = await un(q);
+    expect([b.sujet, b.titre]).toEqual([sujet, titre]);
+  });
+  it("le meilleur dessert est un produit, et non un service (CA15-26)", async () => {
+    // 29 jours ouverts en novembre, 100 € de tarte par jour.
+    const b = await un("quel est mon meilleur dessert en novembre");
+    expect(b.titre).toBe("Ventes : dessert");
+    expect(b.texte).toContain("2 900,00 € HT");
+  });
+  it("l'eau est dans la charge d'énergie", async () => {
+    expect((await un("combien m'a coûté l'eau en novembre")).texte).toContain("160,00 €");
+  });
+});
+
 describe("argent qui va sortir, part des clients, suites (C15-223 à C15-230)", () => {
   beforeAll(async () => {
     const [e] = await db

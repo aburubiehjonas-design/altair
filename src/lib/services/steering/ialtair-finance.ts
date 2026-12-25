@@ -1258,13 +1258,23 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
   const flous = connus.filter(({ r }) => douteux(r)).length;
   // Un mois sans ses achats paraît toujours le meilleur : il ne gagne pas le classement (C19-158).
   const sur = rang.find(({ r }) => !achatsIncomplets(r));
+  // « Combien je gagne par mois en moyenne ? » : la moyenne d'abord, sauf si la question cherche un mois.
+  const moyenne =
+    connus.length > 1 && /(?<= |^)(?:par mois|en moyenne)(?= |$)/.test(d.texte)
+      ? `${formatEUR(
+          Money.sum(connus.map(({ r }) => Money.of(r.operatingResult.value!)))
+            .div(connus.length)
+            .round(),
+        )} par mois en moyenne, sur ${connus.length} mois. `
+      : "";
   return blocChiffres("resultat", d, p, {
     titre: "Résultat estimé, mois par mois",
     texte: !connus.length
       ? "Je ne peux pas estimer le résultat : aucune vente sur cette période."
-      : pertes.length
-        ? `${pertes.length > 1 ? `${pertes.length} mois en perte estimée` : "Un mois en perte estimée"} : ${pertes.map(dit).join(", ")}.`
-        : `Aucun mois en perte parmi les ${connus.length} connus. Le plus faible : ${dit(rang.at(-1)!)}.`,
+      : moyenne +
+        (pertes.length
+          ? `${pertes.length > 1 ? `${pertes.length} mois en perte estimée` : "Un mois en perte estimée"} : ${pertes.map(dit).join(", ")}.`
+          : `Aucun mois en perte parmi les ${connus.length} connus. Le plus faible : ${dit(rang.at(-1)!)}.`),
     points: [
       ...(connus.length > 1 && sur ? [`Meilleur mois : ${dit(sur)}.`] : []),
       ...rang
@@ -1478,7 +1488,11 @@ const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
     "commissions des plateformes",
   ],
   [/(?<= |^)loyers?(?= |$)/, /loyer/, "loyer"],
-  [/(?<= |^)(?:electricite|gaz|energie|edf|engie)(?= |$)/, /energie/, "énergie"],
+  [
+    /(?<= |^)(?:electricite|gaz|energie|edf|engie|eau(?! (?:minerale|gazeuse|plate|petillante)))(?= |$)/,
+    /energie/,
+    "énergie",
+  ],
   [/(?<= |^)assurances?(?= |$)/, /assurance/, "assurance"],
   [/(?<= |^)comptables?(?= |$)/, /honoraire|comptab/, "comptable"],
   [/(?<= |^)(?:telephone|internet|telecom)(?= |$)/, /telecom|telephon|internet/, "téléphone"],

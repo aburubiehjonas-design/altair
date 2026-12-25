@@ -60,22 +60,37 @@ export function attachmentKind(a: Pick<MailAttachment, "fileName" | "mime">): Pr
   return null;
 }
 
+/** Pièces lues au plus par e-mail (photos de plusieurs pages, une mercuriale par famille). */
+export const INBOX_MAX_FILES = 6;
+const isImage = (a: Pick<MailAttachment, "mime">) => a.mime.toLowerCase().startsWith("image/");
+
 /**
- * Pièce jointe à lire : un tableau d'abord (plus fiable qu'une lecture de PDF), puis un PDF, puis une photo ; les petites images
- * (logos, signatures de moins de 20 Ko) sont ignorées. null : aucune mercuriale dans l'e-mail.
+ * Pièces jointes à lire, rangées par sorte : les tableaux d'abord (plus fiables qu'une lecture de PDF), puis les PDF, puis les
+ * photos ; les petites images (logos, signatures de moins de 20 Ko) sont ignorées. Une sorte ne sert que si la précédente n'a
+ * rien donné : le même tarif joint en Excel et en PDF n'est lu qu'une fois. Un tableau joint en Excel et en CSV aussi.
  */
-export function pickPriceListAttachment<T extends MailAttachment>(list: T[]): T | null {
-  const ok = list.filter(
-    (a) =>
-      a.size > 0 &&
-      a.size <= INBOX_MAX_ATTACHMENT_BYTES &&
-      attachmentKind(a) !== null &&
-      !(a.mime.startsWith("image/") && a.size < 20_000),
-  );
-  const rank = (a: T) =>
-    attachmentKind(a) === "table" ? 0 : /pdf/i.test(a.mime) || /\.pdf$/i.test(a.fileName) ? 1 : 2;
-  return ok.sort((x, y) => rank(x) - rank(y))[0] ?? null;
+export function priceListAttachments<T extends MailAttachment>(list: T[]): T[][] {
+  const ranks: T[][] = [[], [], []];
+  const tables = new Set<string>();
+  for (const a of list) {
+    const kind = attachmentKind(a);
+    if (!kind || a.size <= 0 || a.size > INBOX_MAX_ATTACHMENT_BYTES || (isImage(a) && a.size < 20_000)) continue;
+    if (kind === "table") {
+      const base = a.fileName.replace(/\.[^.]*$/, "").toLowerCase();
+      if (tables.has(base)) continue;
+      tables.add(base);
+      ranks[0]!.push(a);
+    } else ranks[/pdf/i.test(a.mime) || /\.pdf$/i.test(a.fileName) ? 1 : 2]!.push(a);
+  }
+  return ranks.filter((r) => r.length).map((r) => r.slice(0, INBOX_MAX_FILES));
 }
+
+/** Pièce illisible qui ressemble à une mercuriale : un tableau, un PDF ou une vraie photo, pas l'image d'une signature. */
+export const looksLikePriceList = (a: MailAttachment) => !isImage(a) || a.size >= 100_000;
+
+/** Pièce d'une sorte lisible mais au-dessus de la limite de poids. */
+export const tooHeavyPriceList = (a: MailAttachment) =>
+  a.size > INBOX_MAX_ATTACHMENT_BYTES && attachmentKind(a) !== null;
 
 /** Adresse e-mail seule, en minuscules (« Pêcherie Martin <commandes@peche.fr> » → « commandes@peche.fr »). */
 export function bareEmail(s: string | null | undefined): string | null {

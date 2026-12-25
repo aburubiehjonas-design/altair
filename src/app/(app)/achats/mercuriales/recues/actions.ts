@@ -7,19 +7,26 @@ import type { FormState } from "@/components/ui/action-form";
 import {
   PriceListInboxError,
   applyPendingPriceLines,
+  assignReceivedPriceList,
   createEstablishmentPriceListInbox,
   disableEstablishmentPriceListInbox,
   dismissPendingPriceLines,
 } from "@/lib/services/purchasing/price-list-inbox";
 import { PriceImportError } from "@/lib/services/purchasing/price-import";
 import { DomainError } from "@/lib/errors";
+import { OcrError } from "@/lib/ocr/tesseract";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof PermissionDeniedError)
     return { status: "error", message: "Votre accès ne permet pas de le faire. Demandez à la direction." };
-  if (e instanceof PriceListInboxError || e instanceof PriceImportError || e instanceof DomainError)
+  if (
+    e instanceof PriceListInboxError ||
+    e instanceof PriceImportError ||
+    e instanceof DomainError ||
+    e instanceof OcrError
+  )
     return { status: "error", message: e.message };
   console.error("[mercuriales reçues]", e);
   return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
@@ -82,4 +89,21 @@ export async function dismissPendingAction(_p: FormState, f: FormData): Promise<
   }
   refresh();
   return { status: "success", message: "Lignes laissées de côté : aucun prix changé." };
+}
+
+export async function assignSupplierAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("stock.manage");
+  try {
+    const r = await assignReceivedPriceList(s.ctx, str(f, "resultId"), str(f, "supplierId"));
+    refresh();
+    return {
+      status: "success",
+      message: r.pending
+        ? `Fournisseur enregistré : ${pluriel(r.pending, "ligne")} à vérifier.`
+        : "Fournisseur enregistré : aucun prix n'a changé.",
+    };
+  } catch (e) {
+    return fail(e);
+  }
 }

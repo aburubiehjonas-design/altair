@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CHUNK_BYTES, MAX_FILE_BYTES, chunkCount, frSize } from "./rules";
+import { CHUNK_BYTES, MAX_FILE_BYTES, chunkCount, frSize, keptFileName } from "./rules";
 
 export class FileUploadError extends Error {}
 
@@ -71,7 +71,7 @@ export async function startUpload(
     ...owner,
     size,
     chunks,
-    fileName: String(input.fileName || "fichier").slice(0, 160),
+    fileName: keptFileName(String(input.fileName || "fichier")),
     createdAt: Date.now(),
   };
   await writeFile(join(dirOf(uploadId), "meta.json"), JSON.stringify(meta));

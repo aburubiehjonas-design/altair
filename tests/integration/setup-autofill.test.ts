@@ -113,16 +113,19 @@ describe("fournisseurs repris de Pennylane", () => {
       thirdParty: third,
       date: "2026-11-0" + id.slice(-1),
     });
-    await db
-      .insert(schema.pennylaneRecords)
-      .values([
-        rec(A.ctx.organizationId, est, "f1", "Metro"),
-        rec(A.ctx.organizationId, est, "f2", "METRO "),
-        rec(A.ctx.organizationId, est, "f3", "Primeur Dupont"),
-        rec(A.ctx.organizationId, est, "c4", "Client SA", "customer_invoice"),
-        rec(A.ctx.organizationId, est, "f5", null),
-        rec(B.ctx.organizationId, estB, "b1", "Fournisseur B"),
-      ]);
+    await db.insert(schema.pennylaneRecords).values([
+      rec(A.ctx.organizationId, est, "f1", "Metro"),
+      rec(A.ctx.organizationId, est, "f2", "METRO "),
+      rec(A.ctx.organizationId, est, "f3", "Primeur Dupont"),
+      rec(A.ctx.organizationId, est, "c4", "Client SA", "customer_invoice"),
+      rec(A.ctx.organizationId, est, "f5", null),
+      // Facture retirée de Pennylane : son fournisseur n'est pas proposé (C19-210).
+      {
+        ...rec(A.ctx.organizationId, est, "f6", "Erreur de saisie"),
+        raw: { archived_at: "2026-01-02T10:00:00Z" },
+      },
+      rec(B.ctx.organizationId, estB, "b1", "Fournisseur B"),
+    ]);
     const c = await supplierCandidates(A.ctx);
     expect(c.map((x) => [x.name, x.invoices])).toEqual([
       ["Metro", 2],

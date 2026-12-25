@@ -30,6 +30,13 @@ const duMois = (quand: string) => (/^(?:ce|cette|la|le|l|du|de|des|en|\d+) |^$/.
 const avec = (question: string) => (a: Avant) => `${question} ${a.quand}`.trim();
 const pareil = (a: Avant) => a.question;
 
+const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+/** « le 19/12/2026 » : samedi. */
+const jourDeLaDate = (quand: string) => {
+  const m = /^le (\d{2})\/(\d{2})\/(\d{4})$/.exec(quand);
+  return m ? JOURS[new Date(`${m[3]}-${m[2]}-${m[1]}T12:00:00Z`).getUTCDay()] : undefined;
+};
+
 const MOIS =
   /(?<= |^)(?:mois|annee|an|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$)/;
 const VENTES: readonly IntentionId[] = ["ca", "meilleures_ventes", "ventes_detail"];
@@ -172,6 +179,166 @@ const SUITES: readonly Suite[] = [
     dite: /^ca moyen par jour(?= |$)/,
     question: (a, m) =>
       `${/^(?:meilleur|plus (?:fort|gros))/.test(m[1]!) ? "meilleur" : "pire"} jour ${duMois(a.quand)}`.trim(),
+  },
+  // « Qui est le plus souvent en retard ? », puis « combien de fois ? ».
+  { mots: seule("(?:de )?combien(?: de (?:fois|minutes|temps))?"), apres: ["retards"], question: pareil },
+  // « Mes plus gros fournisseurs », puis « combien chez le premier ? ».
+  { mots: seule("combien (?:chez |pour )(?:le |la )?(?:premiere?|plus gros)"), apres: ["achats"], question: pareil },
+  // « Réservations du 31 », puis « il reste de la place ? ».
+  {
+    mots: seule(
+      "(?:il |est ce qu il )?reste (?:t il )?(?:de la place|des (?:places|tables))|on est complets?|c est complet",
+    ),
+    apres: ["reservations"],
+    question: pareil,
+  },
+  // « Résume-moi l'année », puis « les points faibles ? ».
+  {
+    mots: seule(
+      "(?:(?:quels sont )?(?:les |mes )?)?(?:points? (?:faibles?|noirs?|a ameliorer)|faiblesses|ce qui (?:ne va pas|va mal|cloche))",
+    ),
+    apres: ["compte_rendu", "resultat", "ca"],
+    question: avec("comment etre plus rentable"),
+  },
+  // « Marge sur le vin », puis « et sur la bière ? » ; « couverts hier », puis « et de boissons ? ».
+  {
+    mots: seule("sur (?:le |la |les |l )?([a-z]{3,}(?: [a-z]{3,})?)"),
+    dite: /(?<= |^)marges? (?:sur|du|de)(?= )/,
+    question: (a, m) => `marge sur ${m[1]} ${a.quand}`.trim(),
+  },
+  {
+    mots: seule("(?:de |des |d )(boissons?|desserts?|entrees?|vins?|bieres?|cafes?|cocktails?|menus?)"),
+    apres: ["couverts"],
+    question: (a, m) => `ventes de ${m[1]} ${a.quand}`.trim(),
+  },
+  // « Mon jour le plus rentable », puis « et le moins rentable ? ».
+  {
+    mots: seule("(?:le |quel est le )?(plus|moins) rentable"),
+    apres: ["resultat"],
+    dite: /(?<= |^)quel jour(?= |$)/,
+    question: (a, m) => `quel jour je gagne le ${m[1]} d argent ${a.quand}`.trim(),
+  },
+  // « Qui a fait le plus d'heures en novembre ? », puis « combien d'heures ? », « et le moins ? ».
+  {
+    mots: seule(
+      "(?:de )?combien(?: d heures)?(?: en tout| au total)?|(?:a fait )?(?:le |qui (?:a fait )?le )?(plus|moins)",
+    ),
+    apres: ["absences", "personnel"],
+    dite: /(?<= |^)(?:plus|moins) d heures(?= |$)/,
+    question: (a, m) => (m[1] ? `qui a fait le ${m[1]} d heures ${a.quand}`.trim() : a.question),
+  },
+  // « Qui est de repos demain ? », puis « et samedi ? ».
+  {
+    mots: seule("((?:lun|mar|mercre|jeu|vendre|same)di|dimanche|demain|apres demain|aujourd hui)"),
+    apres: ["absences"],
+    dite: /^(?:qui |quel).*(?<= )(?:repos|travaille pas|off)(?= |$)/,
+    question: (_, m) => `qui est de repos ${m[1]}`,
+  },
+  // « Combien de factures en retard ? », puis « pour quel montant ? ».
+  {
+    mots: seule(
+      "(?:(?:pour|de|c est) )?(?:quel |combien (?:d argent|en tout|au total)|le )(?:montant)?(?: total)?|pour combien",
+    ),
+    apres: ["a_payer", "achats"],
+    dite: /(?<= |^)factures?(?= |$)/,
+    question: pareil,
+  },
+  // « Où est-ce que je perds de l'argent ? », puis « comment corriger ça ? ».
+  {
+    mots: seule(
+      "(?:comment|qu est ce que|que|quoi)(?: est ce que)? ?(?:je |on |j )?(?:peux |peut |dois |pourrais )?(?:faire|corriger|ameliorer|changer|arranger|regler|redresser)(?: (?:ca|cela|la situation|pour (?:ca|corriger|ameliorer)))?",
+    ),
+    apres: ["rentabilite", "resultat", "marge", "matiere"],
+    question: avec("comment etre plus rentable"),
+  },
+  // « Fais-moi le point de la semaine », puis « et par rapport à la semaine d'avant ? ».
+  {
+    mots: seule("(?:compare |compare a |par rapport )(?:a |au |aux )?((?:la |le |l |mois |semaine |annee |an ).+)"),
+    apres: ["compte_rendu"],
+    question: (a, m) => (a.quand ? `ca ${a.quand} par rapport a ${m[1]}` : null),
+  },
+  // « Combien de clients le samedi ? », puis « et en moyenne ? ».
+  {
+    mots: seule("(?:en )?moyenne"),
+    apres: ["couverts"],
+    question: (a) => {
+      const jour =
+        /(?<= |^)(?:(?:lun|mar|mercre|jeu|vendre|same)di|dimanche)(?= |$)/.exec(a.question)?.[0] ??
+        jourDeLaDate(a.quand);
+      return jour ? `combien de couverts le ${jour} en moyenne` : `combien de couverts par jour ${a.quand}`.trim();
+    },
+  },
+  // « Est-ce que je vais atteindre mon objectif ? », puis « par jour ? ».
+  { mots: seule("(?:ca fait )?(?:combien )?par jour"), apres: ["objectif"], question: pareil },
+  // « Combien de TVA je dois payer ? », puis « quand ? ».
+  {
+    mots: seule("(?:pour |c est )?(?:quand|quelle date|a quelle date|avant quand)"),
+    apres: ["tva"],
+    question: () => "quand payer la tva",
+  },
+  // « Mon seuil de rentabilité », puis « je l'atteins quel jour ? », « et si le loyer augmente de 200 € ? ».
+  {
+    mots: seule(
+      "(?:je |on )?l (?:atteins|atteint|ai atteint|a atteint|atteindrai) (?:quel jour|quand|a quelle date)|quand (?:est ce que )?(?:je |on )l (?:atteins|atteint)",
+    ),
+    apres: ["seuil"],
+    question: avec("seuil de rentabilite"),
+  },
+  {
+    mots: seule(
+      "si (?:le |mon |mes |les )?(loyer|charges|salaires|assurances?|electricite) (?:augmentent|augmente|montent|monte) de (\\d{2,6}) ?(?:€|euros?)?",
+    ),
+    apres: ["seuil", "charges", "resultat"],
+    question: (_, m) => `si mon ${m[1]} augmente de ${m[2]} euros`,
+  },
+  // « Est-ce que décembre est bon ? », puis « mieux que l'an dernier ? », « de combien en pourcentage ? ».
+  {
+    mots: seule(
+      "(?:c est |on fait |je fais )?(?:mieux|plus|moins|moins bien|pire|meilleur) (?:que|qu) ((?:l an|l annee|le mois|la semaine) (?:dernier|derniere|passee?|d avant))",
+    ),
+    apres: ["compte_rendu", "ca"],
+    question: (a, m) => (a.quand ? `ca ${a.quand} par rapport a ${m[1]}` : null),
+  },
+  {
+    mots: seule("(?:de )?combien (?:en )?(?:pourcentage|pour cent|%)|(?:en )?pourcentage"),
+    apres: ["ca"],
+    question: pareil,
+  },
+  // « Et si j'augmente mes prix de 3 % ? », puis « et de 5 % ? », « je gagne combien en plus ? ».
+  {
+    mots: seule("(?:si c est |avec |de )?(\\d{1,2}(?:,\\d+)?) ?%"),
+    dite: /^(?:et )?si .*\d ?%/,
+    question: (a, m) => a.question.replace(/\d{1,2}(?:,\d+)?(?= ?%)/, m[1]!),
+  },
+  {
+    mots: seule(
+      "(?:ca (?:fait|rapporte|donne) |je gagne(?:rais)? )combien(?: (?:en|de) plus)?(?: par (?:an|mois|semaine))?",
+    ),
+    apres: ["ca"],
+    dite: /^(?:et )?si .*\d ?%/,
+    question: pareil,
+  },
+  // « Quel jour je peux fermer ? », puis « ça me ferait perdre combien ? ».
+  {
+    mots: seule(
+      "(?:ca |cela |je )?(?:me |nous )?(?:ferait |fera |fait )?(?:perdre|perdrais|perds) combien|combien (?:je |ca me )?(?:perds|perdrais|coute|couterait)",
+    ),
+    dite: /(?<= |^)quel jour .*fermer(?= |$)/,
+    question: () => "quel jour je gagne le moins d argent",
+  },
+  // « Combien j'ai en banque ? », puis « c'est suffisant pour payer les salaires ? » : le solde prévu les compte.
+  {
+    mots: seule("(?:est ce que )?(?:c est |ca |ce sera )?(?:suffisant|suffit|suffira|assez)(?: pour .+)?"),
+    apres: ["tresorerie"],
+    question: pareil,
+  },
+  { mots: seule("chez (?:quels? fournisseurs?|qui)|a qui"), apres: ["a_payer"], question: pareil },
+  // « Température du frigo 1 », puis « hier soir ? ».
+  {
+    mots: seule("(hier|avant hier|aujourd hui)(?: (?:soir|matin|midi))?"),
+    apres: ["haccp"],
+    dite: /(?<= |^)temperatures?(?= |$)/,
+    question: (a, m) => `${a.question.replace(a.quand, "").trim()} ${m[1]}`,
   },
   // « Température des frigos », puis « un problème ? ».
   {

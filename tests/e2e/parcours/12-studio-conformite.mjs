@@ -76,6 +76,12 @@ export default async function parcours({ step, shot, loginAs }) {
     await g.page.locator("#deposer input[name=file]").setInputFiles(file);
     await g.page.locator("[data-deposit-confirm]").waitFor();
     assert.equal(await g.page.locator("#d-piece").inputValue(), "assur", "C05-076 : la pièce demandée est gardée");
+    // C05-079 : la pièce devinée pour un fichier ne reste pas quand on en choisit un autre que rien ne désigne.
+    await g.page.goto(BASE + "/administratif/documents", { waitUntil: "networkidle" });
+    await g.page.locator("#deposer input[name=file]").setInputFiles(file);
+    await g.page.waitForFunction(() => document.querySelector("#d-piece")?.value === "bail");
+    await g.page.locator("#deposer input[name=file]").setInputFiles({ ...file, name: "scan 12.pdf" });
+    await g.page.waitForFunction(() => document.querySelector("#d-piece")?.value === "");
     await g.page.goto(BASE + "/administratif/controles/hygiene", { waitUntil: "networkidle" });
     await g.page.locator("#give-mail").fill("controle@exemple.test");
     await g.page.locator("#give-mail").press("Enter");
