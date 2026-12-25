@@ -524,7 +524,7 @@ const EXACT: Record<string, string> = {
   "platform.assistance_end": "Assistance ALTAIR : fin de connexion",
   "platform.organization_suspend": "Compte suspendu par ALTAIR",
   "platform.organization_reactivate": "Compte réactivé par ALTAIR",
-  "platform.client_delete": "Compte client supprimé",
+  "platform.client_delete": "Client supprimé définitivement, sans délai",
   "platform.client_rename": "Compte client renommé",
   "platform.db_view": "Base de données consultée",
   "platform.data_room_export": "Chiffres clés exportés",
@@ -1152,6 +1152,20 @@ export function describeAction(action: string): { label: string; known: boolean 
   }
   if (subject) return { label: `${subject} : autre action`, known: false };
   return { label: "Action technique", known: false };
+}
+
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+/**
+ * Codes du journal dont le libellé français contient ces mots (« salarié » → `employee`) : une page qui affiche les
+ * libellés doit aussi se chercher avec eux. `actions` : libellés exacts ; `subjects` : types d'objet.
+ */
+export function codesOfWords(words: string): { actions: string[]; subjects: string[] } {
+  const key = plain(words);
+  if (!key) return { actions: [], subjects: [] };
+  const codes = (labels: Record<string, string>) =>
+    Object.keys(labels).filter((code) => plain(labels[code]!).includes(key));
+  return { actions: codes(EXACT), subjects: codes(SUBJECT) };
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
