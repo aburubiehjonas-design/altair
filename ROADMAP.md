@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1685)** : Aide, audit 360°, tour 34 : réponses « ALTAIR ne gère pas » et questions fréquentes vérifiées, six guides de plus.
+**25/12/2026 (v0.1515)** : Aide, audit 360°, tour 34 : réponses « ALTAIR ne gère pas » et questions fréquentes vérifiées, six guides de plus.
 **25/12/2026 (v0.1476)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 **25/12/2026 (v0.1479)** : Lecture des rapports de sécurité déposés (audit 360°, chantier 06, tour 32) : date du contrôle, prochain passage, pièce d'après le titre (C06-134, C06-135).
 
