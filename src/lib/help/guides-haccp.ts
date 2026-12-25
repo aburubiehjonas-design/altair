@@ -122,7 +122,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     title: "Changer le plan de nettoyage",
     steps: [
       "Depuis le nettoyage, touchez « Modifier le plan ».",
-      "Ajoutez un poste : sa zone, son nom et sa fréquence.",
+      "Ajoutez un poste : sa zone, son nom et sa fréquence. Sur un téléphone, ouvrez d'abord « Ajouter un poste ou une zone ».",
       "Écrivez le produit et le dosage dans « Méthode, produit, dosage » : l'équipe les verra en cochant.",
       "Retirez un poste qui n'existe plus avec « Supprimer ».",
     ],
