@@ -4,8 +4,9 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { punch, setPhoneSettings } from "@/lib/services/team/clock";
-import { matchingShifts, validateMatching } from "@/lib/services/team/emargement";
+import { matchingShifts, validateEmargement, validateMatching } from "@/lib/services/team/emargement";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
+import { verifyAuditChain } from "@/lib/services/core/audit-chain";
 import { completeMyFile, myMissingFields, quickHire } from "@/lib/services/account/onboarding";
 import { acceptInvite } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -104,6 +105,49 @@ describe("Fin de mois : valider d'un coup ce qui colle (R-17)", () => {
     expect(rows.find((s) => s.employeeId === ana)!.validatedAt).not.toBeNull();
     expect(rows.filter((s) => s.employeeId !== ana).every((s) => s.validatedAt === null)).toBe(true);
     expect(await matchingShifts(A.ctx, est, "2026-11-23", "2026-11-29", now)).toHaveLength(0);
+  });
+});
+
+describe("Valider beaucoup de journées en une fois (audit vitesse, tour 21)", () => {
+  it("chaque journée validée une fois, refus nommés dans l'ordre, journal intact", async () => {
+    const ids: string[] = [];
+    for (let d = 1; d <= 12; d++)
+      ids.push(
+        (
+          await createShift(A.ctx, {
+            establishmentId: est,
+            employeeId: ana,
+            date: `2026-10-${String(d).padStart(2, "0")}`,
+            startTime: "11:00",
+            endTime: "15:00",
+            breakMinutes: 0,
+          })
+        ).id,
+      );
+    const heures = { actualStart: "11:05", actualEnd: "15:00", actualBreakMinutes: 0 };
+    const r = await validateEmargement(
+      A.ctx,
+      ids.map((shiftId, i) => ({ shiftId, ...heures, ...(i === 2 || i === 9 ? { actualEnd: "11:05" } : {}) })),
+    );
+    expect(r.validated).toBe(10);
+    expect(r.failed).toEqual([ids[2], ids[9]]);
+    expect(r.errors[0]).toContain("03/10");
+    expect(r.errors[1]).toContain("10/10");
+    const lignes = async () =>
+      (
+        await db
+          .select({ id: schema.auditLog.entityId })
+          .from(schema.auditLog)
+          .where(
+            and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "shift.validate")),
+          )
+      ).filter((l) => ids.includes(l.id!));
+    expect(await lignes()).toHaveLength(10);
+    // Le même shift coché deux fois : validé une fois, une seule ligne au journal, aucun refus.
+    const deux = { shiftId: ids[2]!, ...heures };
+    expect(await validateEmargement(A.ctx, [deux, deux])).toEqual({ validated: 2, errors: [], failed: [] });
+    expect(await lignes()).toHaveLength(11);
+    expect((await verifyAuditChain(A.ctx)).ok).toBe(true);
   });
 });
 
