@@ -17,10 +17,10 @@ export function normalizeLot(v: string | null | undefined): string | null {
 
 /**
  * Lot déjà normalisé, sans « Lot » ni « N° de lot » devant (CA01-09 : « Lot A4512 » est le lot A4512), ni « N » ou « L » devant
- * ses chiffres. Moins de 4 caractères restants : laissé entier.
+ * ses chiffres. « Batch 4512 » et « Lot du 12/03/2026 » comptent aussi (C01-226). Moins de 4 caractères restants : laissé entier.
  */
 export function sameLotKey(l: string): string {
-  const bare = l.replace(/^(NO|N)?(DE)?LOT(?=[A-Z]*\d)/, "").replace(/^(NO|N|L)(?=\d)/, "");
+  const bare = l.replace(/^((NO|N)?(DE)?LOT(DU(?=\d))?|BATCH(NO|N)?)(?=[A-Z]*\d)/, "").replace(/^(NO|N|L)(?=\d)/, "");
   return bare.length >= 4 ? bare : l;
 }
 
@@ -52,5 +52,5 @@ export function lotPattern(query: string): string | null {
   const key = sameLotKey(whole);
   // En base, « N° » et « Numéro » ont perdu leur signe ou leur accent : « N », « NUMRO ». « L » ne compte que devant un chiffre.
   const mark = "NUME?RO|NO|N";
-  return `${whole}|^(${mark})?(DE)?(LOT)?(${mark}${/^\d/.test(key) ? "|L" : ""})?${key}`;
+  return `${whole}|^(${mark})?(DE)?(LOT|BATCH)?(${/^\d/.test(key) ? "DU|" : ""}${mark}${/^\d/.test(key) ? "|L" : ""})?${key}`;
 }
