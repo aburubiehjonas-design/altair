@@ -1,6 +1,6 @@
 "use client";
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { D, formatEUR, formatQuantity, Money } from "@/lib/finance";
 import { packCountFromName } from "@/lib/purchasing/pack-count";
@@ -48,6 +48,22 @@ export function OfferFields({
   const [price, setPrice] = useState(initial.priceHt);
   const [pack, setPack] = useState(initial.packCount);
   const [label, setLabel] = useState(initial.label);
+  // Offre ajoutée : ces champs suivis par React gardaient l'ancienne saisie, les autres se vidaient (audit 360°, C11-089).
+  // Une offre existante garde ce qui vient d'être enregistré.
+  const cadre = useRef<HTMLDivElement>(null);
+  const nouvelle = !initial.supplierId;
+  useEffect(() => {
+    const form = nouvelle ? cadre.current?.closest("form") : null;
+    if (!form) return;
+    const vider = () => {
+      setMode("unite");
+      setPrice("");
+      setPack("");
+      setLabel("");
+    };
+    form.addEventListener("reset", vider);
+    return () => form.removeEventListener("reset", vider);
+  }, [nouvelle]);
   const guess = packCountFromName(label, itemName);
   const p = num(price),
     n = num(pack);
@@ -60,7 +76,7 @@ export function OfferFields({
         : `Prix du colis : ${formatEUR(Money.of(p))} HT, soit ${formatEUR(Money.of(p.div(n)).round())} par ${unitWord}`;
   }
   return (
-    <div className="space-y-3">
+    <div ref={cadre} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Label htmlFor={id("sup")} required>
