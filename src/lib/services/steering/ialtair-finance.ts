@@ -77,6 +77,7 @@ import {
   lienPeriode,
   lienSite,
   moisEntierDe,
+  moisFini,
   periodeDe,
   references,
   type Demande,
@@ -2099,6 +2100,16 @@ async function sortiesPrevues(d: Demande): Promise<Bloc | null> {
   });
 }
 
+/** Rien si le dernier mois fini n'a pas de salaires connus : le solde seul est alors donné. */
+async function salairesFaceAuSolde(d: Demande, ids: string[], solde: Figure): Promise<string> {
+  const p = moisFini(d);
+  const { result } = await profitability(d.ctx, ids, p.period, {});
+  const f = result.payrollChargesHt;
+  if (absent(f) || absent(solde) || !toDecimal(f.value!).gt(0)) return "";
+  const couvre = Money.of(solde.value!).compare(Money.of(f.value!)) >= 0;
+  return `${couvre ? "Oui, le solde du jour suffit" : "Non, le solde du jour ne suffit pas"} pour un mois de salaires et cotisations comme ${p.dit} (${valeur(f)}). `;
+}
+
 export const tresorerie: Reponseur = async (d) => {
   if (RENTREES_PREVUES.test(d.texte)) {
     const b = await rentreesPrevues(d);
@@ -2177,8 +2188,19 @@ export const tresorerie: Reponseur = async (d) => {
           connus.map((x) => ({ id: x.s.id, nom: x.s.name, solde: x.t.figures.balance.value! })),
         )
       : [];
+  // « Assez pour payer les salaires ? » : le solde face aux salaires du dernier mois fini.
+  const paie =
+    /(?<= |^)(?:assez|payer|verser|regler|couvr\w*)(?= ).*(?<= )(?:salaires?|payes?|paies?|equipe)(?= |$)/.test(
+      d.texte,
+    ) && hasPermission(d.ctx, "finance.view")
+      ? await salairesFaceAuSolde(
+          d,
+          connus.map((x) => x.s.id),
+          solde,
+        )
+      : "";
   return blocChiffres("tresorerie", d, null, {
-    texte: `${decision}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
+    texte: `${paie}${decision}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
     points: alertes.map(
       (x) =>
         `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,

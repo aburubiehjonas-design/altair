@@ -8,7 +8,9 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql }
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
-import { SALES_READING_PACKS, type PackCode } from "@/lib/modules/packs";
+import { PACK_CODES, SALES_READING_PACKS, type PackCode } from "@/lib/modules/packs";
+import { CLUB_PROVIDER } from "@/lib/integrations/club-groupes";
+import { META_ADS_PROVIDER } from "@/lib/services/marketing/ads";
 import { CONNECTORS, connectorAvailability, type ConnectorDef } from "@/lib/integrations/registry";
 import {
   MAX_AUTO_FAILURES,
@@ -203,7 +205,21 @@ const HOME_WATCH: readonly {
   stops: string;
   right: Permission;
   packs: readonly PackCode[];
+  /** Accès refusé : ALTAIR ne réessaie pas seul, inutile d'attendre trois échecs. */
+  refused?: true;
+  /** Seule une personne qui voit tous les restaurants peut relier ce compte. */
+  everyPlace?: true;
 }[] = [
+  {
+    key: "gmail",
+    providers: [MAIL_PROVIDER],
+    name: "La boîte d'envoi Gmail",
+    stops: "vos e-mails ne partent plus de cette boîte",
+    right: "team.view",
+    packs: PACK_CODES,
+    refused: true,
+    everyPlace: true,
+  },
   {
     key: "pennylane",
     providers: [PENNYLANE_PROVIDER],
@@ -236,9 +252,28 @@ const HOME_WATCH: readonly {
     right: "marketing.view",
     packs: ["marketing"],
   },
+  {
+    key: "club",
+    providers: [CLUB_PROVIDER],
+    name: "Le Club des groupes",
+    stops: "les nouvelles demandes de groupes n'arrivent plus",
+    right: "reservations.view",
+    packs: ["marketing"],
+    refused: true,
+  },
+  {
+    key: "meta_ads",
+    providers: [META_ADS_PROVIDER],
+    name: "La publicité Meta",
+    stops: "votre budget n'est plus surveillé",
+    right: "marketing.view",
+    packs: ["marketing"],
+    refused: true,
+  },
 ];
 /** Une lecture automatique ratée se reprend seule : elle n'est signalée qu'au troisième échec de suite. */
 const FAILURES_BEFORE_HOME = 3;
+const REFUSED = new Set(HOME_WATCH.flatMap((w) => (w.refused ? w.providers : [])));
 
 /** Comptes reliés qui ne répondent plus, une ligne par service, pour les restaurants demandés (accueil « À faire »). */
 export async function brokenConnections(
@@ -248,14 +283,21 @@ export async function brokenConnections(
   dbx: DB = defaultDb,
 ): Promise<{ key: string; name: string; stops: string; places: string[] }[]> {
   assertPermission(ctx, "connect.manage");
-  const watched = HOME_WATCH.filter((w) => hasPermission(ctx, w.right) && w.packs.some((p) => packs.includes(p)));
+  const watched = HOME_WATCH.filter(
+    (w) =>
+      hasPermission(ctx, w.right) &&
+      w.packs.some((p) => packs.includes(p)) &&
+      (!w.everyPlace || ctx.establishmentIds === null),
+  );
   if (!watched.length) return [];
   const down = (await visibleConnections(ctx, dbx)).filter(
     (r) =>
       r.secretEnc &&
       r.status !== "disabled" &&
       (r.establishmentId === null || establishmentIds.includes(r.establishmentId)) &&
-      (r.autoSync ? r.consecutiveFailures >= FAILURES_BEFORE_HOME : r.status === "error"),
+      (r.autoSync && !(REFUSED.has(r.provider) && r.status === "error")
+        ? r.consecutiveFailures >= FAILURES_BEFORE_HOME
+        : r.status === "error"),
   );
   if (!down.length) return [];
   const names = new Map((await listEstablishments(ctx, dbx)).map((r) => [r.e.id, r.e.name]));

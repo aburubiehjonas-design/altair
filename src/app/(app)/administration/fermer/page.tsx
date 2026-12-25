@@ -8,6 +8,7 @@ import { Alert, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label } from "@/components/ui/primitives";
 import { PasswordInput } from "@/components/ui/password-input";
+import { ponctuation } from "@/lib/format/ponctuation";
 import { SettingsPage } from "@/components/ui/settings-list";
 import { cn } from "@/components/ui/cn";
 import { ArchiveStep } from "@/components/admin/archive-step";
@@ -15,7 +16,7 @@ import { recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { CLOSURE_DAYS, closureDate } from "@/lib/services/account/account-closure";
 import { cancelClosureAction, requestClosureAction } from "./actions";
 
-export const metadata: Metadata = { title: "Fermer mon compte" };
+export const metadata: Metadata = { title: "Fermer le compte du restaurant" };
 
 const fr = (d: Date | null) =>
   d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : null;
@@ -76,7 +77,7 @@ export default async function CloseAccountPage() {
   if (!owner || s.org.isTest) {
     return (
       <>
-        <PageHeader eyebrow="Réglages" title="Fermer mon compte" />
+        <PageHeader eyebrow="Réglages" title="Fermer le compte du restaurant" />
         <Alert
           tone="warning"
           title={
@@ -92,7 +93,7 @@ export default async function CloseAccountPage() {
   if (s.org.closureRequestedAt) {
     return (
       <>
-        <PageHeader eyebrow="Réglages" title="Fermer mon compte" />
+        <PageHeader eyebrow="Réglages" title="Fermer le compte du restaurant" />
         <SettingsPage>
           <section className={panel} data-closure-pending>
             <h2 className="text-lead font-semibold text-fg">
@@ -117,7 +118,7 @@ export default async function CloseAccountPage() {
     <>
       <PageHeader
         eyebrow="Réglages"
-        title="Fermer mon compte"
+        title="Fermer le compte du restaurant"
         description={`Compte effacé dans ${CLOSURE_DAYS} jours. Vous pouvez annuler d'ici là.`}
       />
       <SettingsPage>
@@ -156,7 +157,7 @@ export default async function CloseAccountPage() {
               >
                 <div>
                   <Label htmlFor="close-name" required>
-                    Retapez le nom du compte : « {s.org.name} »
+                    {ponctuation(`Retapez le nom du compte : « ${s.org.name} »`)}
                   </Label>
                   <Input id="close-name" name="confirmName" autoComplete="off" spellCheck={false} required />
                 </div>

@@ -538,6 +538,18 @@ function byRules(asked: string, guides: readonly HelpGuide[]): HelpGuide[] | nul
   return null;
 }
 
+/** « C'est quoi l'EBE ? », « que veut dire franco » : la personne demande un sens. */
+const DEFINES =
+  / (?:c est quoi|c quoi|qu est ce|veut dire|veulent dire|signifi\w*|definition|expliqu\w*|comprend\w*|difference entre|sens de) /;
+/**
+ * Le mot est-il écrit dans la question ? Son nom, un sigle ou une expression, pas un mot de tous les jours : « le chèque du
+ * fournisseur est parti » expliquait les heures complémentaires, et une brûlure la masse salariale (CA17-01, tour 55).
+ */
+const names = (asked: string, t: GlossaryTerm): boolean =>
+  [...t.term.split(/[(),/:]| et | ou /), ...t.words.filter((w) => w.trim().includes(" ") || /^[A-Z]{2,}/.test(w))]
+    .map((w) => answerKey(w.trim()))
+    .some((w) => w.length > 1 && asked.includes(` ${w} `));
+
 /** Part des points du premier guide sous laquelle un autre n'est plus une réponse, seulement un voisin. */
 const SURE = 0.5;
 
@@ -624,6 +636,7 @@ export function searchHelp(
   };
   const terms = useful.length
     ? rank(GLOSSARY, (t) => indexed(t.term, t.words))
+        .filter((r) => names(asked, r.x) || (DEFINES.test(asked) ? r.share >= 0.5 : all.length < 3 && r.share >= 0.99))
         .slice(0, 4)
         .map((r) => r.x)
     : [];

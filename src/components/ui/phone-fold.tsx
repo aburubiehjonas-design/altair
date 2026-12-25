@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { Ensuite } from "./ensuite";
 
 /**
@@ -23,9 +24,7 @@ export function PhoneFold({
     <details open={open} className={className ? `phone-fold group ${className}` : "phone-fold group"} data-phone-fold>
       <summary className="phone-fold-summary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg">
         {label}
-        <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
-          ▾
-        </span>
+        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
       </summary>
       <div className="mt-4 space-y-4">
         <Ensuite>{children}</Ensuite>

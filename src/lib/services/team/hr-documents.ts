@@ -56,7 +56,8 @@ import {
   type Person,
 } from "@/lib/team/documents";
 import { apeField, siretField } from "@/lib/structure/identifiers";
-import { departmentOf, urssafForDepartment } from "@/lib/structure/company-facts";
+import { departmentOf } from "@/lib/structure/company-facts";
+import { changerMentionsRestaurant, estChampRestaurant, mentionsRestaurant } from "@/lib/team/mentions-restaurant";
 import {
   DrawnSignatureError,
   cleanInitials,
@@ -100,18 +101,12 @@ export function employerOf(
     representativeTitle: h.representativeTitle ?? null,
     representativeCivility: h.representativeCivility ?? null,
     rcsCity: h.rcsCity ?? null,
-    urssafNumber: h.urssafNumber ?? null,
-    mobilityArea: h.mobilityArea ?? null,
     mobilityDefault: secteurParDefaut(departmentOf(establishment.postalCode ?? null), establishment.city),
-    // v0.298 : URSSAF de rattachement déduite du code postal de l'établissement tant qu'elle n'est pas saisie.
-    urssaf: h.urssaf ?? urssafForDepartment(departmentOf(establishment.postalCode ?? null)),
+    // C07-110 : URSSAF, santé au travail, secteur et caméras sont ceux du restaurant (URSSAF déduite de l'adresse à défaut).
+    ...mentionsRestaurant(h, establishment),
     pensionFund: h.pensionFund ?? null,
     healthInsurer: h.healthInsurer ?? null,
     welfareFund: h.welfareFund ?? null,
-    occupationalHealth: h.occupationalHealth ?? null,
-    urssafCode: h.urssafCode ?? null,
-    occupationalHealthCode: h.occupationalHealthCode ?? null,
-    videoSurveillance: h.videoSurveillance ?? null,
   };
 }
 
@@ -233,24 +228,26 @@ export async function updateEmployer(
     );
     const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
     // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.
-    const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, string | undefined>;
-    for (const [k, x] of Object.entries(hr)) {
+    const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, unknown>;
+    const shared = Object.entries(hr).filter(([k]) => !estChampRestaurant(k));
+    for (const [k, x] of shared) {
       if (x === null) delete hrSettings[k];
       else hrSettings[k] = x;
     }
-    // Les mentions valent pour toute la société ; l'adresse et le SIRET, seulement pour cet établissement (C13-022).
-    // L'URSSAF déduite de l'adresse n'est pas une saisie : elle ne compte pas comme un changement.
+    // C07-110 : URSSAF, santé au travail, secteur et caméras valent pour ce restaurant seulement.
+    const own = changerMentionsRestaurant(company.hrSettings, establishment, hr);
+    const restaurants = { ...company.hrSettings?.restaurants, [establishment.id]: own };
+    if (!Object.keys(own).length) delete restaurants[establishment.id];
+    if (Object.keys(restaurants).length) hrSettings.restaurants = restaurants;
+    // Les autres mentions valent pour toute la société ; l'adresse et le SIRET, seulement pour cet établissement (C13-022).
     const whole = await coversCompany(ctx, company.id, tx);
     const shown: Record<string, unknown> = { ...employer };
-    const changed = Object.entries(hr).some(
-      ([k, x]) => (x ?? "") !== (shown[k] ?? "") && !(k === "urssaf" && !company.hrSettings?.urssaf),
-    );
+    const changed = shared.some(([k, x]) => (x ?? "") !== (shown[k] ?? ""));
     if (!whole && changed) await requireWholeCompany(ctx, company.id, tx);
-    if (whole)
-      await tx
-        .update(schema.companies)
-        .set({ hrSettings: hrSettings as NonNullable<typeof company.hrSettings> })
-        .where(eq(schema.companies.id, company.id));
+    await tx
+      .update(schema.companies)
+      .set({ hrSettings: hrSettings as NonNullable<typeof company.hrSettings> })
+      .where(eq(schema.companies.id, company.id));
     await tx
       .update(schema.establishments)
       .set({ siret, apeCode, addressLine, postalCode, city })

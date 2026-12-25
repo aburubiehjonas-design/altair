@@ -50,7 +50,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
  */
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let limited: AccessContext, covering: AccessContext;
-let supplier: string, employee: string, company: string, first: string;
+let supplier: string, employee: string, company: string, first: string, second: string;
 const NOW = new Date("2030-06-15T03:00:00Z");
 const supplierRow = async () => (await db.select().from(schema.suppliers).where(eq(schema.suppliers.id, supplier)))[0]!;
 
@@ -62,6 +62,7 @@ beforeAll(async () => {
   const one = (await createEstablishment(A.ctx, { companyId, name: "Brasserie Essai" })).id;
   const two = (await createEstablishment(A.ctx, { companyId, name: "Café Essai" })).id;
   first = one;
+  second = two;
   limited = { ...A.ctx, role: "director", establishmentIds: [one] };
   covering = { ...A.ctx, role: "director", establishmentIds: [one, two] };
   supplier = (await createSupplier(A.ctx, { name: "Fournisseur Essai" })).id;
@@ -293,6 +294,15 @@ describe("réglages partagés par tous les établissements", () => {
     await expect(updateEmployer(limited, first, { ...input, representativeName: "Un Autre" })).rejects.toThrow(
       SharedSettingError,
     );
+    // C07-110 : la santé au travail et l'URSSAF sont celles du restaurant, les autres gardent les leurs.
+    await updateEmployer(limited, first, { ...input, occupationalHealth: "Santé fictive", urssafNumber: "117" });
+    expect((await getEmployer(limited, first)).employer).toMatchObject({
+      representativeName: "Alex Fictif",
+      occupationalHealth: "Santé fictive",
+      urssafNumber: "117",
+    });
+    const sibling = (await getEmployer(covering, second)).employer;
+    expect(sibling).toMatchObject({ representativeName: "Alex Fictif", occupationalHealth: null, urssafNumber: null });
     await expect(saveEmployerInitials(limited, first, "U.A.")).rejects.toThrow(SharedSettingError);
     await saveEmployerInitials(covering, first, "A.F.");
     await expect(deleteEmployerSignature(limited, first)).rejects.toThrow(SharedSettingError);

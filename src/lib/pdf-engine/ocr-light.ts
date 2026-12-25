@@ -100,7 +100,7 @@ export function paperMap(gray: Uint8Array, width: number, height: number) {
 export const whiteFrom = (gain: number) => Math.max(0.7, Math.min(1, 1 - 0.1 * (gain - 2)));
 
 /** Définition écrite dans un PNG de travail, 0 si elle manque : sans elle, l'OCR lit moins bien. */
-function dpiOf(png: Buffer): number {
+export function dpiOf(png: Buffer): number {
   const at = png.subarray(0, 4096).indexOf("pHYs");
   return at < 0 ? 0 : Math.round(png.readUInt32BE(at + 4) * 0.0254);
 }

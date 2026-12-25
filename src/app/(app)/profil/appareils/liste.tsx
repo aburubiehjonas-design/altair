@@ -84,10 +84,27 @@ export async function DeviceList({
     return <Alert tone="info" title="Les appareils du client ne sont pas montrés pendant une assistance ALTAIR." />;
   const { connected, past } = await listDevices(s.user.id, s.sessionId);
   const others = connected.filter((d) => !d.current);
+  // Téléphone perdu : le bouton passe avant une longue liste, sinon il se cache plusieurs écrans plus bas (C18-056).
+  const longue = others.length > 4;
+  const toutDeconnecter = (
+    <div className={longue ? "mb-4" : undefined}>
+      <DisconnectOthersForm
+        confirm={
+          s.user.platformAdmin
+            ? "Déconnecter tous les autres appareils ? Il faudra y retaper le mot de passe et le code à 6 chiffres."
+            : "Déconnecter tous les autres appareils ? Il faudra y retaper votre mot de passe."
+        }
+      />
+      <p className="mt-2 px-1 text-xs text-muted">
+        Téléphone perdu ? Ce bouton y coupe aussi les notifications. Changez ensuite votre mot de passe.
+      </p>
+    </div>
+  );
   return (
     <div className="w-full max-w-2xl space-y-6" data-connected-devices>
       <section>
         <h2 className="mb-2 px-1 text-lead font-semibold text-fg">Connectés maintenant</h2>
+        {longue && toutDeconnecter}
         <ul className={box}>
           {connected.map((d) => (
             <li key={d.ref}>
@@ -121,21 +138,10 @@ export async function DeviceList({
             </li>
           ))}
         </ul>
-        {others.length > 0 ? (
-          <>
-            <DisconnectOthersForm
-              confirm={
-                s.user.platformAdmin
-                  ? "Déconnecter tous les autres appareils ? Il faudra y retaper le mot de passe et le code à 6 chiffres."
-                  : "Déconnecter tous les autres appareils ? Il faudra y retaper votre mot de passe."
-              }
-            />
-            <p className="mt-2 px-1 text-xs text-muted">
-              Téléphone perdu ? Ce bouton y coupe aussi les notifications. Changez ensuite votre mot de passe.
-            </p>
-          </>
-        ) : (
+        {others.length === 0 ? (
           <p className="mt-2 px-1 text-xs text-muted">Aucun autre appareil connecté.</p>
+        ) : (
+          !longue && toutDeconnecter
         )}
       </section>
       {past.length > 0 && (
