@@ -19,6 +19,7 @@
  * - Les comptes des membres qui n'appartiennent à aucune autre société sont anonymisés et désactivés (adresse libérée).
  * - Refusée pour une organisation de test ou dont un administrateur de la plateforme est membre ; nom retapé exigé.
  */
+import { memeNom, uneLigne } from "@/lib/platform/texte";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, ne, notInArray, notLike, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -374,7 +375,7 @@ async function listSwitchTargetsUnscoped(
     u = schema.users,
     e = schema.establishments;
   const mine = dbx.select({ id: m.organizationId }).from(m).where(eq(m.userId, adminUserId));
-  const q = (input.q ?? "").trim().slice(0, 100);
+  const q = uneLigne(input.q ?? "").slice(0, 100);
   const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
   const query = dbx
     .select({ id: o.id, name: o.name, suspendedAt: o.suspendedAt })
@@ -522,7 +523,7 @@ async function deleteClientUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, input.organizationId, true);
-    if (input.confirmName.trim() !== org.name.trim())
+    if (!memeNom(input.confirmName, org.name))
       throw new PlatformActionError("Le nom retapé ne correspond pas : rien n'a été supprimé.");
     if (org.isTest) throw new PlatformActionError("Organisation de test : elle ne se supprime pas d'ici.");
     const [admin] = await tx
@@ -681,7 +682,7 @@ async function renameClientUnscoped(
   dbx: DB = defaultDb,
 ) {
   await assertPlatformAdmin(adminUserId, dbx);
-  const name = input.name.replace(/\s+/g, " ").trim();
+  const name = uneLigne(input.name);
   if (name.length < 2 || name.length > 80) throw new PlatformActionError("Le nom doit faire entre 2 et 80 caractères.");
   if (name === PURGED_SIGNUP_NAME) throw new PlatformActionError("Ce nom est réservé : choisissez-en un autre.");
   return dbx.transaction(async (tx) => {

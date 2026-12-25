@@ -2,6 +2,7 @@
  * Règles pures de l'assistance ALTAIR (audit admin, lot 2, v0.528) : temps restant affiché dans le bandeau (AD-13),
  * motif facultatif écrit au journal (AD-14) et historique relu depuis le journal du client (AD-12).
  */
+import { uneLigne } from "@/lib/platform/texte";
 
 /** Temps restant d'une session d'assistance, en mots : « 1 h 42 restantes », « 8 min restantes », « Terminée ». */
 export function assistanceTimeLeft(
@@ -21,10 +22,7 @@ export const ASSISTANCE_REASON_MAX = 200;
 /** Motif saisi avant de se connecter : une ligne, espaces réduits, 200 caractères au plus ; vide → null. */
 export function cleanAssistanceReason(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
-  const v = raw
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const v = uneLigne(raw.replace(/[\u0000-\u001f\u007f]+/g, " "));
   return v ? v.slice(0, ASSISTANCE_REASON_MAX) : null;
 }
 

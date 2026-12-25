@@ -3,6 +3,7 @@
  * tous les clients, du plus récent au plus ancien ; et la liste des administrateurs ALTAIR. Lecture seule : le journal
  * d'audit est en ajout seul et chaîné. Super-administrateur seulement, lu hors cloisonnement (withoutTenant).
  */
+import { uneLigne } from "@/lib/platform/texte";
 import { and, asc, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -76,7 +77,7 @@ export async function adminJournal(
       ),
     );
     conds.push(autres ? or(famille, others(autres))! : famille);
-    const q = (input.q ?? "").trim().slice(0, 100);
+    const q = uneLigne(input.q ?? "").slice(0, 100);
     if (q) {
       const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
       // Groupe : cherché sous son nom actuel, et sous le nom écrit au journal (groupe renommé ou supprimé depuis, C14-070).
