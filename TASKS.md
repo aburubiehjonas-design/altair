@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 13, tour 64 (v0.3390.0, C13-159 et C13-160) : très grandes pages PDF bornées, file d'attente d'AltairPDF partagée entre entreprises, durée maximale d'un traitement.
+- [x] Audit 360°, chantier 13, tour 64 (v0.2275.0, C13-159 et C13-160) : très grandes pages PDF bornées, file d'attente d'AltairPDF partagée entre entreprises, durée maximale d'un traitement.
 - [x] Audit 360°, chantier 11, lot 39 (v0.2223) : un lien vers un autre restaurant ou un autre filtre sur la même page met aussi à jour les listes et les cases ; bloqueur de publicité, contraste élevé et code des pages contrôlés, rien à corriger.
 - [x] v0.2226.0 : aide, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
 - [x] v0.2236.0 : aide, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.

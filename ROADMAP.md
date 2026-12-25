@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3390.0)** : audit 360°, chantier 13 (cybersécurité), tour 64 : AltairPDF sert chaque restaurant à son tour et lit les très grandes pages sans bloquer.
+**25/12/2026 (v0.2275.0)** : audit 360°, chantier 13 (cybersécurité), tour 64 : AltairPDF sert chaque restaurant à son tour et lit les très grandes pages sans bloquer.
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
 **25/12/2026 (v0.2218)** : Marketing, tour 36 : alcool jamais publié sans relecture, plats les plus vendus qui changent, textes de fêtes qui n'inventent rien.
