@@ -7,15 +7,14 @@ import { normaliser } from "./texte";
 
 const racine = (w: string) => w.replace(/[sx]$/, "");
 
-/** Le seul mot de ces noms qui s'écrit presque comme `mot` ; `null` s'il existe déjà, s'il n'y en a aucun ou plusieurs. */
-export function motProche(mot: string, noms: Iterable<string>): string | null {
+/** Le seul de ces mots connus qui s'écrit presque comme `mot` ; `null` s'il existe déjà, s'il n'y en a aucun ou plusieurs. */
+function motProche(mot: string, connus: Iterable<string>): string | null {
   if (mot.length < 4 || !/^[a-z]+$/.test(mot)) return null;
   const trouves = new Map<string, string>();
-  for (const nom of noms)
-    for (const w of normaliser(nom).split(" ")) {
-      if (racine(w) === racine(mot)) return null;
-      if (w[0] === mot[0] && /^[a-z]+$/.test(w) && nearWord(w, mot)) trouves.set(racine(w), w);
-    }
+  for (const w of connus) {
+    if (racine(w) === racine(mot)) return null;
+    if (w[0] === mot[0] && /^[a-z]+$/.test(w) && nearWord(w, mot)) trouves.set(racine(w), w);
+  }
   return trouves.size === 1 ? [...trouves.values()][0]! : null;
 }
 
@@ -24,11 +23,14 @@ export interface NomLu {
   lu: string;
 }
 /** Les mots de `demande` repris sur ces noms ; vide si rien ne ressemble. */
-export const nomsProches = (demande: string, noms: readonly string[]): NomLu[] =>
-  [...new Set(demande.split(" "))].flatMap((ecrit) => {
-    const lu = motProche(ecrit, noms);
+export function nomsProches(demande: string, noms: readonly string[]): NomLu[] {
+  // Noms découpés une seule fois : une longue question sur un gros catalogue occupait le serveur (C13-097).
+  const connus = new Set(noms.flatMap((nom) => normaliser(nom).split(" ")));
+  return [...new Set(demande.split(" "))].flatMap((ecrit) => {
+    const lu = motProche(ecrit, connus);
     return lu ? [{ ecrit, lu }] : [];
   });
+}
 
 export const remplacer = (texte: string, lus: readonly NomLu[]): string =>
   texte

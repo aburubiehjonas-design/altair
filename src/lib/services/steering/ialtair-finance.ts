@@ -188,7 +188,7 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
   return blocChiffres("ca", d, p, {
     titre: `Chiffre d'affaires moyen ${dit}`,
     texte: moyenne
-      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${cesJoursLa(d.texte) ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
+      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${longue ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
       : `Aucune vente ${dit} sur cette période.`,
     points: jours.length > 1 ? [`Le plus fort : ${jour(jours[0]!)}.`, `Le plus faible : ${jour(jours.at(-1)!)}.`] : [],
     chiffres: moyenne ? [{ figure }] : [],
@@ -200,6 +200,12 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
     liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
   });
 }
+
+/** « 71,6 % du total » ; rien si le total est nul. */
+const partDe = (ht: Money, total: Money) =>
+  total.isZero()
+    ? "0 % du total"
+    : `${ht.amount.div(total.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")} % du total`;
 
 /** « Quel restaurant marche le mieux ? », « par établissement » : la réponse se lit site par site. */
 const parRestaurant = (d: Demande) =>
@@ -284,7 +290,7 @@ export const ca: Reponseur = async (d) => {
     : [];
   const premier =
     sites.length > 1
-      ? `${sites[0]!.nom} vend le plus : ${formatEUR(sites[0]!.ht)} HT, contre ${formatEUR(sites[1]!.ht)} HT pour ${sites[1]!.nom}. En tout : `
+      ? `${sites[0]!.nom} vend le plus : ${formatEUR(sites[0]!.ht)} HT, soit ${partDe(sites[0]!.ht, Money.sum(sites.map((x) => x.ht)))}, contre ${formatEUR(sites[1]!.ht)} HT pour ${sites[1]!.nom}. En tout : `
       : "";
   const compare = (k: "ca" | "couverts" | "ticket"): Chiffre => ({
     figure: v[k],
@@ -1265,28 +1271,39 @@ export const charges: Reponseur = async (d) => {
       ? `C'est ${pct1(Money.of(ligne!.amountHt).amount.div(ventesHt.amount).times(100))} du CA HT. `
       : "";
   // « Quelle charge a le plus augmenté ? » : l'écart en euros avec la période d'avant.
-  const hausse = /(?<= |^)plus (?:augmente|monte|grimpe)/.test(d.texte);
-  const montees = !hausse
-    ? []
-    : rows
-        .map((x) => ({ x, de: avantPar.get(x.category) }))
-        .filter((y): y is { x: (typeof rows)[number]; de: string } => !!y.de)
-        .map(({ x, de }) => ({ x, de, ecart: Money.of(x.amountHt).sub(Money.of(de)) }))
-        .filter((y) => y.ecart.compare(Money.zero()) > 0)
-        .sort((a, b) => b.ecart.compare(a.ecart));
-  if (hausse && rows.length)
+  const hausse =
+    /(?<= |^)(?:plus (?:augmente|monte|grimpe)|(?:quelles? )?(?:charges|depenses|frais) (?:\w+ ){0,3}(?:augmente|monte|grimpe|hausse|derape)\w*)(?= |$)/.test(
+      d.texte,
+    ) && !dite;
+  // « Quelle charge a baissé ? » : la même liste, dans l'autre sens.
+  const recul =
+    !dite && /(?<= |^)(?:charges?|depenses?|frais) (?:\w+ ){0,3}(?:baisse|diminue|recule)\w*(?= |$)/.test(d.texte);
+  const montees =
+    !hausse && !recul
+      ? []
+      : rows
+          .map((x) => ({ x, de: avantPar.get(x.category) }))
+          .filter((y): y is { x: (typeof rows)[number]; de: string } => !!y.de)
+          .map(({ x, de }) => ({
+            x,
+            de,
+            ecart: recul ? Money.of(de).sub(Money.of(x.amountHt)) : Money.of(x.amountHt).sub(Money.of(de)),
+          }))
+          .filter((y) => y.ecart.compare(Money.zero()) > 0)
+          .sort((a, b) => b.ecart.compare(a.ecart));
+  if ((hausse || recul) && rows.length)
     return blocChiffres("charges", d, p, {
-      titre: "Charges qui augmentent",
+      titre: recul ? "Charges qui baissent" : "Charges qui augmentent",
       texte: montees.length
-        ? `${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de plus que la période d'avant (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
-        : "Aucune charge n'a augmenté par rapport à la période d'avant.",
+        ? `${recul && douteux(r) ? `${TROP_BEAU} ` : ""}${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de ${recul ? "moins" : "plus"} que la période d'avant (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
+        : `Aucune charge n'a ${recul ? "baissé" : "augmenté"} par rapport à la période d'avant.`,
       chiffres: [],
       sources: r.chargesHt.sources,
       certitude: douteux(r) ? "partielle" : "sure",
       ...(montees.length
         ? {
             tableau: {
-              colonnes: ["Charge", "Montant HT", "Avant", "En plus"],
+              colonnes: ["Charge", "Montant HT", "Avant", recul ? "En moins" : "En plus"],
               nombres: [1, 2, 3],
               lignes: montees
                 .slice(0, LIGNES_MAX)

@@ -79,6 +79,38 @@ describe("réponses sûres", () => {
       expect([text, sensitiveTopics(text)]).toEqual([text, []]);
   });
 
+  it("contre-audit CA21-03 : gestes déplacés, vers, femme enceinte, morsure et chute", () => {
+    const grave: [string, string][] = [
+      ["Main baladeuse du patron", "conflit"],
+      ["Le serveur m'a mis la main sur la cuisse", "conflit"],
+      ["Vers dans le poisson", "hygiene"],
+      ["J'ai trouvé un ver vivant dans ma salade", "hygiene"],
+      ["Il y avait des vers dans la viande", "hygiene"],
+      ["Ma femme enceinte a eu du poisson cru sans prévenir", "hygiene"],
+      ["Je suis enceinte et on m'a servi du lait cru", "hygiene"],
+      ["Le chien du patron m'a mordu", "malaise"],
+      ["Je suis tombée dans l'escalier, cheville cassée", "malaise"],
+      ["Chute sur le sol mouillé, personne n'a aidé", "malaise"],
+      ["Je me suis cassé une dent sur un noyau", "malaise"],
+    ];
+    for (const [text, code] of grave)
+      expect([text, sensitiveTopics(text).map((t) => t.code)]).toEqual([text, expect.arrayContaining([code])]);
+    for (const text of [
+      "Arrivés vers 20 h, servis vers 21 h 30",
+      "Direction les toilettes vers la cuisine, pas pratique",
+      "Un verre d'eau après dix minutes",
+      "Musique trop forte, les enceintes sont à côté des tables",
+      "Situé dans l'enceinte du musée, cher pour ce que c'est",
+      "Mordu de cuisine italienne, je suis déçu",
+      "Nous sommes tombés sur ce restaurant par hasard, bof",
+      "Tombé sur la table la plus bruyante",
+      "Plat fait main sans saveur",
+      "Crème brûlée trop cuite et viande coupée trop fine",
+      "La main du chef est un peu lourde sur le sel",
+    ])
+      expect([text, sensitiveTopics(text)]).toEqual([text, []]);
+  });
+
   it("répare une réponse publiée avec @[Prénom]", () => {
     expect(repairMarkers("Bonjour @[Prénom], merci pour votre visite.", "Paul")).toBe(
       "Bonjour Paul, merci pour votre visite.",

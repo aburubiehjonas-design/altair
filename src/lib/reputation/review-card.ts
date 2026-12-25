@@ -157,6 +157,42 @@ export function parseCard(raw: unknown, d: CardDefaults): ReviewCard {
   return p.success ? p.data : base;
 }
 
+/**
+ * La carte `actuelle`, avec seulement ce qui change entre `avant` et `apres`. Sert à deux personnes sur la même carte (chacune
+ * garde ses changements) et à « Annuler » (qui n'emporte pas les changements faits ensuite).
+ */
+export function reporterChangements(actuelle: ReviewCard, avant: ReviewCard, apres: ReviewCard): ReviewCard {
+  const pareil = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const reporter = <T extends object>(now: T, from: T, to: T): T => {
+    const out = { ...now };
+    for (const k of Object.keys(to) as (keyof T)[]) if (!pareil(from[k], to[k])) out[k] = to[k];
+    return out;
+  };
+  const out = reporter(actuelle, avant, apres);
+  // La taille libre et son format vont ensemble.
+  if (avant.format !== apres.format || !pareil(avant.custom, apres.custom)) {
+    out.format = apres.format;
+    out.custom = apres.custom;
+  }
+  out.colors = reporter(actuelle.colors, avant.colors, apres.colors);
+  out.infos = reporter(actuelle.infos, avant.infos, apres.infos);
+  return out;
+}
+
+/**
+ * Ce qui s'enregistre : un nom, une adresse, un téléphone laissés comme sur la fiche ne sont pas figés. La carte suit donc
+ * la fiche si le numéro change plus tard.
+ */
+export function carteAEnregistrer(c: ReviewCard, d: CardDefaults): Record<string, unknown> {
+  const base = defaultCard(d);
+  const { titre, infos, ...reste } = c;
+  return {
+    ...reste,
+    ...(titre === base.titre ? {} : { titre }),
+    infos: Object.fromEntries(INFO_FIELDS.filter((f) => infos[f] !== base.infos[f]).map((f) => [f, infos[f]])),
+  };
+}
+
 export function cardSize(c: Pick<ReviewCard, "format" | "custom">): { w: number; h: number } {
   if (c.format === "libre") return c.custom ?? { w: 85, h: 55 };
   return { w: CARD_FORMATS[c.format].w, h: CARD_FORMATS[c.format].h };

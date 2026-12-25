@@ -1,5 +1,6 @@
 import "./roles.css";
 import Link from "next/link";
+import { waitingFirst } from "@/lib/auth/members-order";
 import { ROLE_LABEL, ROLE_PERMISSIONS, type Role } from "@/lib/auth/permissions";
 import { GRANTABLE_ROLES } from "@/lib/services/account/members";
 import { sensitiveAdded } from "@/lib/auth/permission-catalog";
@@ -351,7 +352,7 @@ export function MembersCard({
         placeholder="Chercher un membre"
         empty="Aucun membre ne correspond."
         itemClassName="py-3 sm:py-4"
-        rows={members.map((m) => ({
+        rows={waitingFirst(members).map((m) => ({
           id: m.id,
           member: m.email,
           search: `${m.name} ${m.email} ${ROLE_LABEL[m.role]} ${m.establishments.map((e) => e.name).join(" ")}`,
