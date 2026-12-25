@@ -62,10 +62,7 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
           >
             Cube de l'activité
           </CardTitle>
-          <form
-            className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.5fr)_auto]"
-            method="get"
-          >
+          <form className="grid grid-cols-2 items-end gap-3 lg:grid-cols-6" method="get">
             <label className="grid min-w-0 gap-1 text-meta text-muted">
               En lignes
               <Select className="w-full" name="lignes" defaultValue={c.rowDim.key}>
