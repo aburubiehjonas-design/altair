@@ -1445,6 +1445,10 @@ async function textByRows(dir: string, r: ReadResult): Promise<string> {
 async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const r = await readDocument(dir, inputs[0]!, o.lang || "fra+eng");
   let text = r.text.replace(/\f/g, "");
+  if (text.length > 1_000_000)
+    throw new PdfEngineError(
+      "Ce document contient trop de texte pour une facture : gardez seulement ses pages, puis réessayez.",
+    );
   let report: FinanceReport = checkFinancialText(text);
   const byRows = await textByRows(dir, r);
   const other = byRows ? checkFinancialText(byRows) : report;

@@ -18,6 +18,7 @@ import { closeMonthAction, lockRhMonthAction, unlockRhMonthAction, validateMatch
 import { canLockRhMonth, rhMonthLock } from "@/lib/services/team/rh-lock";
 import { monthBounds } from "@/lib/services/finance/period-guard";
 import { matchingShifts } from "@/lib/services/team/emargement";
+import { payrollSpan } from "@/lib/team/payroll-span";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "RH · Fin de mois" };
@@ -59,12 +60,22 @@ export default async function RhMonthClosePage({
   if (!est) return <EmptyState title="Aucun établissement" />;
   const raw = typeof sp.mois === "string" ? sp.mois : "";
   const month = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultCloseMonth(todayParis());
-  const [v, lock, follow] = await Promise.all([
+  // Audit RH R-17 : journées pointées comme prévu, validables d'un geste (responsables qui gèrent le planning seulement).
+  const canValidate = canSend && hasPermission(s.ctx, "team.manage");
+  const span = payrollSpan(month);
+  const [v, lock, follow, matchingRes] = await Promise.all([
     monthCloseView(s.ctx, est.id, month),
     // Audit RH v0.630 (RHA-P0-2) : verrou du mois, même sans le pack Finance.
     rhMonthLock(s.ctx, est.id, month),
     // Audit RH du 20/12 (lot 3, maquette validée par Jonas) : suivi après l'envoi, sans rien saisir.
     monthFollowUp(s.ctx, est.id, month),
+    // Audit ChatGPT PEO-15 (v0.563) : un contrôle en échec n'est plus pris pour « aucune journée à valider ».
+    canValidate
+      ? matchingShifts(s.ctx, est.id, span.from, span.to).then(
+          (r) => ({ ok: true as const, r }),
+          () => ({ ok: false as const, r: [] as Awaited<ReturnType<typeof matchingShifts>> }),
+        )
+      : { ok: true as const, r: [] as Awaited<ReturnType<typeof matchingShifts>> },
   ]);
   const slips = follow.payslips;
   const canLock = canLockRhMonth(s.ctx);
@@ -77,15 +88,6 @@ export default async function RhMonthClosePage({
   const last = v.versions[0] ?? null;
   const red = v.checks.filter((c) => c.severity === "rouge").length;
   const q = `e=${est.id}&mois=${month}`;
-  // Audit RH R-17 : journées pointées comme prévu, validables d'un geste (responsables qui gèrent le planning seulement).
-  const canValidate = canSend && hasPermission(s.ctx, "team.manage");
-  // Audit ChatGPT PEO-15 (v0.563) : un contrôle en échec n'est plus pris pour « aucune journée à valider ».
-  const matchingRes = canValidate
-    ? await matchingShifts(s.ctx, est.id, v.extras.from, v.extras.to).then(
-        (r) => ({ ok: true as const, r }),
-        () => ({ ok: false as const, r: [] as Awaited<ReturnType<typeof matchingShifts>> }),
-      )
-    : { ok: true as const, r: [] as Awaited<ReturnType<typeof matchingShifts>> };
   const matching = matchingRes.r;
   const matchingFailed = !matchingRes.ok;
   // Audit RH R-20 : plus aucun point rouge ou orange ni journée à valider → « Le mois est prêt », un seul bouton.

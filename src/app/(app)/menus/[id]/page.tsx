@@ -31,6 +31,8 @@ import { PrintButton } from "@/components/ui/print-button";
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { RecipeForm } from "../recipe-form";
 import { frDecimal, recipeFormOptions, recipeInitial } from "../recipe-data";
+import { AskForm } from "@/components/ui/ask-form";
+import { archiveWarning } from "@/lib/recipes/archive-warning";
 import { archiveRecipeAction, duplicateRecipeAction } from "../../stocks/actions";
 import { recipePhotos } from "@/lib/services/marketing/media";
 import { RecipePhoto } from "../recipe-photo";
@@ -69,12 +71,19 @@ export default async function RecipePage({
   const { recipe: r, lines, cost, shares, allergens, usedBy } = data;
   const canManage = hasPermission(s.ctx, "recipes.manage");
   const canArchive = canManage && (await coversAllEstablishments(s.ctx));
+  const archiveQuestion = r.archivedAt
+    ? null
+    : archiveWarning(
+        r.name,
+        usedBy.filter((u) => !u.archived).map((u) => u.name),
+        true,
+      );
   // v0.764 : valeurs nutritionnelles (Ciqual) ; choix de l'aliment d'un ingrédient par ?ciqual=<produit>&q=<texte>.
   const canChooseFood = hasPermission(s.ctx, "stock.manage");
   const choosing = canChooseFood && typeof sp.ciqual === "string" ? sp.ciqual : null;
   const foodQuery = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
   const [opts, versions, photos, categories, nutrition, foodResults] = await Promise.all([
-    canManage ? recipeFormOptions(s.ctx) : null,
+    canManage ? recipeFormOptions(s.ctx, lines) : null,
     recipeVersionHistory(s.ctx, r.id),
     recipePhotos(s.ctx, [r.id]),
     listRecipeCategories(s.ctx),
@@ -115,7 +124,15 @@ export default async function RecipePage({
           <Card>
             <CardTitle
               action={
-                !canArchive && !r.archivedAt ? undefined : (
+                !canArchive && !r.archivedAt ? undefined : archiveQuestion ? (
+                  <AskForm action={archiveRecipeAction} message={archiveQuestion} confirmLabel="Oui, archiver">
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="archived" value="1" />
+                    <Button type="submit" variant="secondary" size="sm">
+                      Archiver la fiche
+                    </Button>
+                  </AskForm>
+                ) : (
                   <form action={archiveRecipeAction}>
                     <FormPending />
                     <input type="hidden" name="id" value={r.id} />
@@ -369,6 +386,13 @@ export default async function RecipePage({
                             l.name
                           )}
                           {l.kind === "recipe" && <Badge className="ml-2">préparation</Badge>}
+                          {l.archived && (
+                            <span className="ml-2" data-line-archived>
+                              <Badge tone="warning">
+                                {l.kind === "recipe" ? "archivée" : "archivé, plus proposé à la commande"}
+                              </Badge>
+                            </span>
+                          )}
                         </td>
                         <td data-label="Quantité" className="num text-right">
                           {formatQuantity(l.line.quantity)} {unitLabel(l.line.unit, l.line.quantity)}

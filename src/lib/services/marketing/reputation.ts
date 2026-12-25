@@ -5,7 +5,6 @@
  * Google (v0.132) : avis lus par API et réponses publiées automatiquement quand le porteur l'a activé (services google-business
  * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
-import { deLieu } from "@/lib/format/lieu";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
@@ -17,6 +16,7 @@ import {
   reviewAlertsEnabled,
   REVIEW_SOURCES,
   buildReplyDraft,
+  defaultSignature,
   establishmentReviewStats,
   findForbiddenWords,
   isReplyAction,
@@ -44,8 +44,8 @@ import {
   ratingFigure,
   type FigureOpts,
 } from "@/lib/reports/closing";
-import { REVIEW_GONE } from "@/lib/google/moderation";
-import { sensitiveTopics } from "@/lib/reputation/reply-safety";
+import { REVIEW_GONE, splitTranslation } from "@/lib/google/moderation";
+import { draftLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
 import { notify } from "@/lib/services/core/feedback";
@@ -724,14 +724,16 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   const name = est?.name ?? "notre établissement";
   const policy = (await reputationPolicyFor(ctx, [r.establishmentId], dbx)).get(r.establishmentId)!;
   const level = policy.levels[Number(levelOf(r.rating)) as Level];
+  // Même langue que la publication automatique : un avis en anglais recevait ici une proposition en français.
+  const language = draftLanguage(splitTranslation(r.text).original, !!level.template, policy.language);
   const built = buildReplyDraft(r, {
     establishment: name,
-    signature: settings.signature || `L'équipe ${deLieu(name)}`,
+    signature: settings.signature || defaultSignature(name, language),
     action: level.action,
     template: level.template,
     keywords: await replyKeywords(ctx.organizationId, r.establishmentId, level.keywords, policy.forbiddenWords, dbx),
     tone: policy.tone,
-    language: policy.language,
+    language,
     forbiddenWords: policy.forbiddenWords,
   });
   const [assignee] = r.assignedTo
@@ -750,7 +752,7 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
     ruleAction: isReplyAction(r.ruleAction) ? r.ruleAction : null,
     action: level.action,
     tone: policy.tone,
-    language: policy.language,
+    language,
     forbiddenWords: policy.forbiddenWords,
     assignee: assignee ?? null,
     /** Assistant IA non branché sur les réponses (clé absente, K-152) : brouillons par modèle seulement. */

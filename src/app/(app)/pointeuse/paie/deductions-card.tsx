@@ -111,12 +111,14 @@ export async function DeductionsCard({
                 )}
                 <ActionForm
                   action={deleteDeductionAction}
-                  hidden={{ id: r.d.id }}
+                  hidden={{ id: r.d.id, unpaidOnly: r.d.kind === "acompte" && !r.d.paidOn ? "1" : "" }}
                   submit="Supprimer"
                   confirm={
                     r.d.kind === "saisie"
                       ? "Supprimer cette saisie, y compris les mois déjà retenus ? Pour l'arrêter sans toucher au passé, utilisez « Arrêter »."
-                      : "Supprimer cet acompte ? Il ne sera plus déduit de la paie du mois."
+                      : r.d.paidOn
+                        ? "Supprimer cet acompte déjà versé ? La somme remise au salarié ne sera plus reprise sur sa paie."
+                        : "Supprimer cet acompte ? Il ne sera plus déduit de la paie du mois."
                   }
                   buttonClass={`${small} text-danger`}
                 />

@@ -7,6 +7,7 @@ import { todayParis } from "@/lib/web/scope";
 import { requirePage } from "@/lib/auth/session";
 import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myEmployee, myFiles } from "@/lib/services/team/employee-space";
 import { emptyContractText } from "./contract-text";
+import { FoldedList } from "@/components/team/my-space/folded-list";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
@@ -103,38 +104,15 @@ function Section({
   files: File[];
   label: (f: File) => string;
 }) {
-  // Trois ans de fiches de paie poussaient « Envoyer un document » très bas : les six dernières, puis le reste d'un toucher.
-  const recent = files.length > 8 ? files.slice(0, 6) : files;
-  const older = files.slice(recent.length);
   return (
     <section className="mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs">
       <h2 className="text-body font-bold text-fg">{title}</h2>
       {files.length ? (
-        <>
-          <ul className="divide-y divide-border">
-            {recent.map((f) => (
-              <FileRow key={f.id} f={f} label={label(f)} />
-            ))}
-          </ul>
-          {older.length > 0 && (
-            <details className="group border-t border-border" data-older-files>
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-sm font-semibold text-fg">
-                Plus anciens
-                <span className="text-sm font-semibold text-muted">
-                  {older.length}{" "}
-                  <span aria-hidden className="inline-block transition-transform group-open:rotate-90">
-                    ›
-                  </span>
-                </span>
-              </summary>
-              <ul className="divide-y divide-border">
-                {older.map((f) => (
-                  <FileRow key={f.id} f={f} label={label(f)} />
-                ))}
-              </ul>
-            </details>
-          )}
-        </>
+        <FoldedList>
+          {files.map((f) => (
+            <FileRow key={f.id} f={f} label={label(f)} />
+          ))}
+        </FoldedList>
       ) : (
         <p className="py-2 text-sm text-muted">{empty}</p>
       )}

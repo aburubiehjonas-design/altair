@@ -27,7 +27,7 @@ import {
 import { linkSessionDevice, noteLoginDevice } from "@/lib/services/account/login-devices";
 import { alertAccountTargeted, alertPlatformBurst } from "@/lib/services/account/security-alerts";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
-import { loginUrlFor, logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
+import { loginAfterLogout, logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
 import { asForm } from "@/lib/web/action-args";
@@ -197,7 +197,7 @@ export async function logoutAction(form?: FormData) {
   // Application de module installée (icône HACCP, Mon planning…) : la connexion suivante y ramène.
   // Application des stores (« ALTAIR - HACCP »…, v0.364) : toujours sa propre connexion, jamais le site public.
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
-  if (storeApp) redirect(loginUrlFor(storeApp.startUrl));
+  if (storeApp) redirect(loginAfterLogout(storeApp.startUrl));
   const app = moduleAppForPath(await requestPath());
   redirect(logoutDestination(app?.startUrl ?? null, form?.get("installe") === "1"));
 }

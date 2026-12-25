@@ -47,6 +47,7 @@ export default async function HaccpHistoryPage({
         description="Tous les enregistrements HACCP d'une période, module par module : recherche et export Excel. Un enregistrement annulé reste visible avec son motif."
         actions={
           <ScopeFilter
+            today={serviceDay(new Date())}
             action="/haccp/historique"
             establishments={scope.establishments}
             selected={scope.selection}

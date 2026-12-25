@@ -6,6 +6,7 @@ import { createSupplierAction, updateSupplierAction, type ActionState } from "..
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { ChampsLus } from "@/components/ui/champs-lus";
 import { SiretLookup, SupplierLookup } from "./supplier-lookup";
 import { AddressField } from "../equipe/address-field";
 import { lookupSupplierAddressAction } from "./actions";
@@ -263,6 +264,24 @@ const AIDES: Partial<Record<keyof Values, string>> = {
   orderEmail: "L'adresse où partent vos bons de commande. Vide : l'e-mail de la fiche est utilisé.",
   vatNumber: "FR suivi de 11 chiffres pour une société française. Il est sur ses factures.",
 };
+/** Cases texte qu'un autre écran peut changer pendant que la fiche est ouverte (planning de commande, familles, Pennylane). */
+const CHAMPS_FUSIONNES = [
+  "name",
+  "siret",
+  "vatNumber",
+  "contactName",
+  "email",
+  "orderEmail",
+  "customerRef",
+  "family",
+  "orderNote",
+  "phone",
+  "addressLine",
+  "postalCode",
+  "city",
+  "notes",
+  "orderCutoff",
+] as const;
 const PAIRED = new Set<keyof Values>(["contactName", "phone", "postalCode", "city"]);
 
 export function SupplierForm({ supplier, families }: { supplier?: Values & { id: string }; families: string[] }) {
@@ -296,6 +315,20 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       {supplier && <OpenedSince />}
+      {supplier && (
+        <ChampsLus
+          reponse={s}
+          valeurs={{
+            ...Object.fromEntries(CHAMPS_FUSIONNES.map((k) => [k, supplier[k]])),
+            defaultCategory: v("defaultCategory") || "food",
+            paymentTermsDays: String(supplier.paymentTermsDays ?? ""),
+            leadTimeDays: String(supplier.leadTimeDays ?? ""),
+            minOrderHt: money(supplier.minOrderUnit ? supplier.minOrderQuantity : supplier.minOrderHt),
+            minOrderUnit: supplier.minOrderUnit ?? "eur",
+            joursLivraison: [...(supplier.deliveryDays ?? [])].sort((x, y) => x - y).join(","),
+          }}
+        />
+      )}
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
       <div className="grid grid-cols-2 items-end gap-4">
         <SupplierLookup />

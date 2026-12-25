@@ -175,7 +175,7 @@ export default async function RhAdvancesPage({
                           </ActionForm>
                           <ActionForm
                             action={deleteDeductionAction}
-                            hidden={{ id: d.id }}
+                            hidden={{ id: d.id, unpaidOnly: "1" }}
                             submit="Supprimer"
                             confirm="Supprimer cet acompte ? Il n'a pas été versé : il ne sera plus déduit de la paie du mois."
                             buttonClass={`${btn} text-danger`}

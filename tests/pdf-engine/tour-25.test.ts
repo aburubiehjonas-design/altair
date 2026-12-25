@@ -1,5 +1,5 @@
-/** Tour 25 : photo prise avec une ombre, comparaison de deux scans, dos vierges d'un scan recto verso. */
-import { createCanvas } from "@napi-rs/canvas";
+/** Tours 25 et 27 : photo prise avec une ombre, ligne trop floue pour être lue, comparaison de deux scans, dos vierges d'un scan recto verso. */
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { PDFDocument } from "pdf-lib";
 import { expect, it } from "vitest";
 import { readResult } from "@/lib/pdf-engine/results";
@@ -95,4 +95,56 @@ it("dos vierges retirés, page presque vide gardée", async () => {
   expect((await PDFDocument.load((await readResult(owner, r.token!, 0))!.data)).getPageCount()).toBe(3);
   const none = runPdfTool(owner, "supprimer", [await scan("a.pdf", [sheet(CONTRACT)])], { blanches: "1" });
   await expect(none).rejects.toThrow("Aucune page blanche trouvée");
+});
+
+it("ligne trop floue : l'endroit à regarder est donné, jamais sur une page nette", async () => {
+  const blurred = sheet(CONTRACT);
+  const g = blurred.getContext("2d");
+  const line = createCanvas(W, 60);
+  line.getContext("2d").drawImage(blurred, 0, 225, W, 60, 0, 0, W, 60);
+  g.fillStyle = "#f4f4f4";
+  g.fillRect(0, 225, W, 60);
+  g.filter = "blur(6px)";
+  g.drawImage(line, 0, 225);
+  g.filter = "none";
+  const notes = async (s: typeof blurred) =>
+    (await runPdfTool(owner, "caviarder", [await scan("a.pdf", [s])], { termes: "Lefebvre" })).notes.join(" ");
+  expect(await notes(blurred)).toContain("n'a pas su lire (floue ou manuscrite) : page 1 en haut");
+  expect(await notes(sheet(CONTRACT))).not.toContain("pas su lire");
+});
+
+/** Ombre franche en haut de la page, qui ne laisse passer que `light` de la clarté. */
+function shadowed(light: number) {
+  const c = sheet(CONTRACT);
+  const g = c.getContext("2d");
+  const shade = g.createLinearGradient(0, 0, 0, H);
+  shade.addColorStop(0, `rgba(0,0,0,${1 - light})`);
+  shade.addColorStop(0.27, `rgba(0,0,0,${1 - light})`);
+  shade.addColorStop(0.3, "rgba(0,0,0,0)");
+  g.fillStyle = shade;
+  g.fillRect(0, 0, W, H);
+  return c;
+}
+
+/** Page éclaircie comme le ferait un curieux, puis relue. */
+async function brightened(pdf: { name: string; bytes: Uint8Array }, light: number) {
+  const png = await runPdfTool(owner, "pdf-vers-image", [pdf], { format: "png", dpi: "200" });
+  const img = await loadImage(Buffer.from((await readResult(owner, png.token!, 0))!.data));
+  const c = createCanvas(img.width, img.height);
+  const g = c.getContext("2d");
+  g.drawImage(img, 0, 0);
+  const px = g.getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < px.data.length; i += 4)
+    for (let k = i; k < i + 3; k++) px.data[k] = Math.min(255, px.data[k]! / light);
+  g.putImageData(px, 0, 0);
+  return read({ name: "clair.png", bytes: new Uint8Array(await c.encode("png")) });
+}
+
+it.each([0.14, 0.05])("ombre presque noire (%d) : aucun nom ne revient en éclaircissant la copie", async (light) => {
+  const file = await scan("ombre.pdf", [shadowed(light)]);
+  // Sans caviardage, les noms reviennent bien : l'essai prouve quelque chose.
+  expect(await brightened(file, light)).toMatch(/lefebvre/i);
+  const r = await runPdfTool(owner, "caviarder", [file], { termes: "Bernard;Lefebvre" });
+  const copy = { name: "copie.pdf", bytes: new Uint8Array((await readResult(owner, r.token!, 0))!.data) };
+  expect(await brightened(copy, light)).not.toMatch(/bernard|lefebvre/i);
 });

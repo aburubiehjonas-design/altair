@@ -248,7 +248,7 @@ describe("réseaux sociaux : programmation manuelle", () => {
       },
       NOW,
     );
-    await expect(approvePost(A.ctx, post)).rejects.toThrow(/Action impossible/);
+    await expect(approvePost(A.ctx, post)).rejects.toThrow(/est déjà validée et programmée/);
     await expect(cancelPost(as("viewer"), post)).rejects.toThrow(PermissionDeniedError);
   });
 });
@@ -288,7 +288,7 @@ describe("réseaux sociaux : publication sans accès Meta puis avec accès véri
     expect(p!.external.instagram!.permalink).toMatch(/^https:\/\/www\.instagram\.com\//);
     // Une publication publiée n'est plus modifiable ni republiée.
     expect((await runSocialPublisher(later, "https://altair.test")).published).toBe(0);
-    await expect(cancelPost(A.ctx, p!.id)).rejects.toThrow(/Action impossible/);
+    await expect(cancelPost(A.ctx, p!.id)).rejects.toThrow(/est déjà publiée/);
 
     const before = await socialStats(A.ctx, [est], TODAY, TODAY, "all", later);
     expect(before.figures.find((f) => f.key === "social.reach")).toMatchObject({ value: null, status: "missing" });
@@ -887,6 +887,26 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       },
       NOW,
     );
+    // Réponse perdue par le réseau (tour 28) : la même story, sans texte, n'est pas ajoutée ; une autre photo l'est.
+    const encore = (photo: string) =>
+      schedulePhotoPost(
+        A.ctx,
+        {
+          establishmentId: est,
+          mediaIds: [photo],
+          kind: "story",
+          networks: ["instagram"],
+          caption: "",
+          scheduledAt: at,
+        },
+        NOW,
+      );
+    await expect(encore(photos[3]!)).rejects.toThrow(/déjà prévue/);
+    await cancelPost(A.ctx, await encore(photos[0]!));
+    // Déjà en ligne : refusée aussi.
+    await db.update(schema.socialPosts).set({ status: "publie" }).where(eq(schema.socialPosts.id, story));
+    await expect(encore(photos[3]!)).rejects.toThrow(/déjà partie/);
+    await db.update(schema.socialPosts).set({ status: "planifie" }).where(eq(schema.socialPosts.id, story));
     // Audit 360° (C04-002) : une story, sans légende, se déplace ; une photo garde sa légende obligatoire.
     const later = local(new Date(NOW.getTime() + 3.5 * 3_600_000));
     await updatePost(A.ctx, story, { networks: ["instagram"], caption: "", scheduledAt: later }, NOW);

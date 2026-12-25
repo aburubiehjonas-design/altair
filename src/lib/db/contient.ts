@@ -41,6 +41,9 @@ export const pertinence = (colonne: SQLWrapper, tape: string): SQL => {
 export const contientCode = (colonne: SQLWrapper, motif: string): SQL =>
   sql`(${colonne} ILIKE ${sansAccent(motif)} OR (octet_length(${colonne}) <> char_length(${colonne}) AND ${contient(colonne, motif)}))`;
 
+const debutDeMot = (colonne: SQLWrapper, mot: string): SQL =>
+  sql`' ' || translate(${simple(colonne)}, '''-(/.,_', '       ') LIKE ${`% ${sansAccent(mot)}%`}`;
+
 /**
  * Chaque mot tapé est dans une des colonnes, dans n'importe quel ordre : « café grains » trouve « Café en grains », « Lou Marinier »
  * trouve la cliente dont le prénom et le nom sont dans deux colonnes.
@@ -49,6 +52,8 @@ export const contientMots = (colonnes: readonly SQLWrapper[], tape: string): SQL
   and(
     ...motsCherches(tape).map((m) => {
       const motif = `%${echappe(m)}%`;
-      return or(...colonnes.map((c) => contient(c, motif)));
+      // Deux ou trois lettres : au début d'un mot seulement, « sel » trouvait « Lave-vaisselle » (contre-audit CA08-02).
+      const court = /^\p{L}{2,3}$/u.test(m);
+      return or(...colonnes.map((c) => (court ? and(contient(c, motif), debutDeMot(c, m)) : contient(c, motif))));
     }),
   );

@@ -43,7 +43,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Publier le planning à l'équipe",
     steps: [
       "Relisez la semaine et les alertes affichées en haut.",
-      "Touchez « Publier la semaine ».",
+      "Touchez « Publier » (« Publier la semaine » sur un ordinateur).",
       "Chaque salarié voit alors ses horaires dans Mon planning.",
     ],
     tip: "Tant que la semaine n'est pas publiée, les salariés ne voient rien.",
@@ -57,8 +57,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Imprimer le planning",
     steps: [
-      "Sur un ordinateur ou une tablette, choisissez la semaine avec les flèches en haut.",
-      "Touchez l'icône de l'imprimante, « Imprimer » : le planning s'ouvre en PDF.",
+      "Choisissez la semaine avec les flèches en haut.",
+      "Sur un ordinateur, touchez l'imprimante, « Imprimer ». Sur un téléphone, touchez les trois points, puis « PDF ».",
       "Imprimez-le, ou envoyez le fichier.",
     ],
     tip: "Vos salariés le voient aussi sur leur téléphone, sans papier, dès que la semaine est publiée.",
@@ -160,6 +160,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Complétez les informations signalées comme manquantes.",
       "Touchez « Envoyer la DPAE », puis gardez l'accusé de réception.",
     ],
+    tip: "Pas de bouton d'envoi ? L'accès à l'URSSAF n'est pas réglé, et la raison est écrite. Faites la DPAE sur urssaf.fr avant l'embauche, puis notez-la avec « Saisir à la main ou corriger ».",
     href: "/equipe",
     open: "Équipe",
     needs: ["team.view", "team.manage"],
@@ -435,6 +436,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Fin de mois",
     needs: ["team.view", "team.manage", "clock.manage", "team.sensitive"],
     words: [
+      "exporter les heures",
       "jours fériés payés",
       "payer les salaires",
       "salaire du mois",

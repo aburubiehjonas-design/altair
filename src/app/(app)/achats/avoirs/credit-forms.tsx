@@ -310,7 +310,7 @@ export function CreditRequestForm({
                 value={l.unit}
                 disabled={!!l.itemId}
                 onChange={(e) => update(l.key, { unit: e.target.value })}
-                className={`${cell} w-20! justify-self-end xl:justify-self-auto`}
+                className={`${cell} w-28! justify-self-end xl:w-20! xl:px-2 xl:justify-self-auto`}
               />
               {l.reason === "erreur_prix" ? (
                 <p

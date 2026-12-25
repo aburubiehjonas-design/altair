@@ -56,6 +56,12 @@ export function numbersOf(line: string): D[] {
   return out;
 }
 
+/**
+ * Lignes de cotisations et totaux qui parlent d'heures sans en donner le nombre (C02-124) : « Réductions salariales sur heures
+ * supplémentaires », « Montant net des heures compl/suppl exonérées » (libellé de l'arrêté du 31/01/2023), cumuls.
+ */
+const HOURS_AMOUNT = /reduc|exon|alleg|deduc|cotis|cumul|montant|imposable|total/;
+
 /** Une ligne du bulletin compte pour un point si son libellé correspond, sans les faux amis (taxe transport, etc.). */
 const RULES: { key: CheckKey; match: RegExp; not?: RegExp; take: "quantite" | "montant" }[] = [
   {
@@ -80,15 +86,22 @@ const RULES: { key: CheckKey; match: RegExp; not?: RegExp; take: "quantite" | "m
   {
     key: "heuresSup",
     match: /\b(heures?|hres?|h)\.?\s*sup|\bhs\b/,
-    not: /compl/,
+    not: new RegExp(`compl|${HOURS_AMOUNT.source}`),
     take: "quantite",
   },
-  { key: "heuresComp", match: /\b(heures?|hres?|h)\.?\s*compl|\bhc\b/, take: "quantite" },
+  { key: "heuresComp", match: /\b(heures?|hres?|h)\.?\s*compl|\bhc\b/, not: HOURS_AMOUNT, take: "quantite" },
 ];
 
 /** Ligne sans ses taux ni ses dates (pour ne pas confondre « 25 % » ou « 01/11 » avec une quantité). */
 const withoutRates = (line: string) =>
   line.replace(/\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/g, " ").replace(/\d+(?:[,.]\d+)?\s*%/g, " ");
+
+/**
+ * L'avantage en nature repas est ajouté au brut (22 × 4,10 = 90,20) puis repris en bas de bulletin (« Avantages nourriture
+ * - 90,20 ») : cette reprise est un montant, pas un nombre de repas (C02-124).
+ */
+const isMealTakeBack = (nums: D[], alreadyCounted: boolean) =>
+  nums.at(-1)!.isNegative() || (nums.length === 1 && (alreadyCounted || !nums[0]!.isInteger()));
 
 /**
  * Lecture d'un bulletin. `text` : texte du PDF (une ligne par ligne visuelle). Une ligne lue donne sa quantité (premier
@@ -108,6 +121,7 @@ export function readPayslip(text: string): PayslipReading {
       if (!r.match.test(p) || (r.not && r.not.test(p))) continue;
       const nums = numbersOf(withoutRates(line));
       if (!nums.length) continue;
+      if (r.key === "repas" && isMealTakeBack(nums, !!found.repas)) continue;
       const v = (r.take === "quantite" ? nums[0]! : nums.at(-1)!).abs();
       if (v.isZero()) continue;
       const cur = found[r.key];

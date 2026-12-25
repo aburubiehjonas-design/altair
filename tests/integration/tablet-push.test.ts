@@ -54,4 +54,26 @@ describe("notifications de la tablette HACCP appairée", () => {
     await pairTablet(again.code, new Date(Date.now() + 60_000));
     expect(await pushToHaccpTablets(db, A.org.id, est, { title: "Après" })).toBe(0);
   });
+
+  it("même tablette appairée à nouveau : son jeton n'a pas changé, elle reçoit toujours les alertes", async () => {
+    const t = await createTablet(A.ctx, { establishmentId: other, mode: "haccp", name: "Bar" });
+    await pairTablet(t.code, new Date(Date.now() - 7_200_000));
+    const ctx = { ...A.ctx, userId: (await tabletServiceUser(t.id))! };
+    const S = schema.pushSubscriptions;
+    const open = () => saveNativePushSubscription(ctx, { platform: "android", token: token("b"), app: "haccp" });
+    const since = async (id: string) =>
+      (await db.select({ at: S.createdAt }).from(S).where(eq(S.id, id)))[0]!.at.getTime();
+    const id = await open();
+    const old = new Date(Date.now() - 3_600_000);
+    await db.update(S).set({ createdAt: old }).where(eq(S.id, id));
+    // Simple réouverture : la date de l'appareil ne bouge pas.
+    await open();
+    expect(await since(id)).toBe(old.getTime());
+
+    const again = await renewPairingCode(A.ctx, t.id);
+    await pairTablet(again.code, new Date(Date.now() - 60_000));
+    expect(await pushToHaccpTablets(db, A.org.id, other, { title: "Avant l'ouverture" })).toBe(0);
+    expect(await open()).toBe(id);
+    expect(await pushToHaccpTablets(db, A.org.id, other, { title: "Frigo du bar" })).toBe(1);
+  });
 });

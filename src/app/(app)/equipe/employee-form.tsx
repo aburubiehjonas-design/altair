@@ -6,6 +6,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import { ContractFields } from "./contract-fields";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { ChampsLus } from "@/components/ui/champs-lus";
 import { AddressField } from "./address-field";
 import { CountryField } from "@/components/ui/country-field";
 import { WorkPermitsField } from "./work-permits-field";
@@ -43,6 +44,32 @@ export type EmployeeValues = Partial<
     string | null
   >
 > & { disability?: boolean; reinforcedMedical?: boolean; workPermits?: WorkPermit[] | null };
+
+/** Cases qu'un autre écran peut changer pendant que la fiche est ouverte (Mon espace, contrat, dossier). */
+const CHAMPS_FUSIONNES = [
+  "team",
+  "gender",
+  "firstName",
+  "birthName",
+  "lastName",
+  "birthDate",
+  "birthPlace",
+  "birthCountry",
+  "birthDepartment",
+  "nationality",
+  "familySituation",
+  "email",
+  "phone",
+  "addressLine",
+  "postalCode",
+  "city",
+  "emergencyContact",
+  "emergencyPhone",
+  "bic",
+  "accountHolder",
+  "medicalVisitDate",
+  "medicalVisitNextDue",
+] as const;
 
 const FAMILY = ["Célibataire", "Marié(e)", "Pacsé(e)", "Concubinage", "Divorcé(e)", "Veuf / veuve"];
 
@@ -96,6 +123,9 @@ export function EmployeeForm({
     <form action={a} onSubmit={aSubmit} className="space-y-8">
       {employee && <input type="hidden" name="id" value={employee.id} />}
       {employee && <OpenedSince />}
+      {employee && (
+        <ChampsLus reponse={s} valeurs={Object.fromEntries(CHAMPS_FUSIONNES.map((k) => [k, employee[k]]))} />
+      )}
       {/* Suit la liste ci-dessous : les deux repartent ensemble quand l'établissement enregistré change. */}
       {employee && <input type="hidden" name="etablissementVu" value={employee.establishmentId ?? ""} />}
       <Section title="Affectation">

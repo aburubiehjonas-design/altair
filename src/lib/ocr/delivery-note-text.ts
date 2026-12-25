@@ -148,6 +148,7 @@ const MAX_TRIES = 200_000;
 const NO_COLUMNS: Columns = { priceOnly: false, lastCount: false };
 function columnsOf(rows: readonly string[]): Columns {
   const head = rows
+    .filter((r) => r.length <= MAX_LINE)
     .map(normalizeLabel)
     .find((n) => /\b(designation|libelle|article|produit)s?\b/.test(n) && COUNT_HEAD.test(n));
   if (!head) return NO_COLUMNS;

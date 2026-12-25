@@ -48,6 +48,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
     dbx
       .select({
         id: R.id,
+        est: R.establishmentId,
         number: R.number,
         label: R.label,
         party: R.thirdParty,
@@ -68,6 +69,23 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
         ),
       )
       .orderBy(sql`${R.date} desc nulls last`, asc(R.id))
+      .limit(max);
+  const T = schema.bankTransactions;
+  /** Lignes des relevés de banque importés à la main (tour 27) : un restaurant sans Pennylane ne trouvait aucun paiement. */
+  const releves = (max: number) =>
+    dbx
+      .select({ id: T.id, est: T.establishmentId, label: T.label, date: T.bookingDate, amount: T.amount })
+      .from(T)
+      .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, T.accountId))
+      .where(
+        and(
+          eq(T.organizationId, org),
+          inArray(T.establishmentId, ids),
+          isNull(schema.bankAccounts.archivedAt),
+          or(contientMots([T.label, T.note], q), montant ? sql`abs(${T.amount}) = ${montant}` : undefined),
+        ),
+      )
+      .orderBy(desc(T.bookingDate), asc(T.id))
       .limit(max);
   const money = (x: string | null) => (x ? formatEUR(Money.of(x)) : "");
 
@@ -91,13 +109,27 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
     out.push({
       key: "operations",
       label: "Opérations de banque",
-      run: async (max) =>
-        (await pennylane("transaction", max)).map((x) => ({
-          id: x.id,
-          title: x.label ?? x.party ?? "Opération",
-          detail: parts(x.date && frDate(x.date), money(x.amount)),
-          href: `/banque/mouvements/${x.id}`,
-        })),
+      run: async (max) => {
+        const [read, imported] = await Promise.all([pennylane("transaction", max), releves(max)]);
+        // Même restaurant, même jour, même montant : l'opération lue dans Pennylane suffit, la ligne du relevé importé la répéterait.
+        const same = (x: { est: string; date: string | null; amount: string | null }) =>
+          `${x.est} ${x.date} ${x.amount && Money.of(x.amount).toFixed()}`;
+        const known = new Set(read.map(same));
+        return [
+          ...read.map((x) => ({ ...x, href: `/banque/mouvements/${x.id}` })),
+          ...imported
+            .filter((x) => !known.has(same(x)))
+            .map((x) => ({ ...x, party: null, href: `/banque/operations/${x.id}` })),
+        ]
+          .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
+          .slice(0, max)
+          .map((x) => ({
+            id: x.id,
+            title: x.label ?? x.party ?? "Opération",
+            detail: parts(x.date && frDate(x.date), money(x.amount)),
+            href: x.href,
+          }));
+      },
     });
 
   if (can("compliance.view")) {
@@ -190,7 +222,6 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
               status: I.status,
               day: sql<string>`to_char(${I.reportedAt} at time zone 'Europe/Paris', 'DD/MM/YYYY')`,
               equipment: E.name,
-              equipmentId: I.equipmentId,
             })
             .from(I)
             .innerJoin(E, and(eq(E.id, I.equipmentId), eq(E.organizationId, org)))
@@ -208,8 +239,8 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
           id: x.id,
           title: x.title,
           detail: parts(x.equipment, ISSUE_STATE[x.status], `signalée le ${x.day}`),
-          // La page d'une panne est la fiche de son équipement.
-          href: `/administratif/pannes/${x.equipmentId}`,
+          // Devis, réparation et facture sont sur la page de la panne, pas sur la fiche de l'équipement (C06-128).
+          href: `/maintenance/pannes/${x.id}`,
         })),
     });
   }

@@ -128,7 +128,10 @@ export async function updateSupplierAction(_p: ActionState, f: FormData): Promis
       f,
     );
     if (other) return { ...idle, status: "error", message: other };
-    await updateSupplier(s.ctx, String(f.get("id") ?? ""), supplierValues(f) as never);
+    const jours = f.getAll("deliveryDays").map(Number);
+    f.set("joursLivraison", jours.sort((a, b) => a - b).join(","));
+    const inchanges = new Set([...champsInchanges(f)].map((k) => (k === "joursLivraison" ? "deliveryDays" : k)));
+    await updateSupplier(s.ctx, String(f.get("id") ?? ""), supplierValues(f) as never, undefined, inchanges);
     revalidatePath("/fournisseurs", "layout");
     return { ...idle, status: "success", message: "Fiche fournisseur enregistrée." };
   } catch (e) {

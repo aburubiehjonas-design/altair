@@ -8,11 +8,11 @@ describe("Page après la déconnexion (v0.309)", () => {
     expect(logoutDestination("/achats/accueil", false)).toBe("/");
   });
   it("dans une application installée : la connexion du module, qui y ramène", () => {
-    expect(logoutDestination("/haccp", true)).toBe("/login?suite=%2Fhaccp");
+    expect(logoutDestination("/haccp", true)).toBe("/login?suite=%2Fhaccp&quitte=1");
     expect(logoutDestination(null, true)).toBe("/login");
   });
   it("Mon espace salarié garde toujours sa propre connexion", () => {
-    expect(logoutDestination("/mon-planning", false)).toBe("/login?suite=%2Fmon-planning");
-    expect(logoutDestination("/mon-planning", true)).toBe("/login?suite=%2Fmon-planning");
+    expect(logoutDestination("/mon-planning", false)).toBe("/login?suite=%2Fmon-planning&quitte=1");
+    expect(logoutDestination("/mon-planning", true)).toBe("/login?suite=%2Fmon-planning&quitte=1");
   });
 });

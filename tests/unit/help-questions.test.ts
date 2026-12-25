@@ -3,6 +3,11 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "retirer-des-pages-dun-pdf": ["supprimer des pages blanches", "retirer une page d'un pdf"],
+  "comparer-deux-pdf": ["comparer deux documents", "comparer deux pdf"],
+  "verifier-la-signature-dun-pdf": ["vérifier une signature"],
+  "exporter-ses-clients": ["exporter mes clients", "fichier clients excel"],
+  "reclamer-un-ecart-au-fournisseur": ["montant à réclamer au fournisseur", "facturé trop cher"],
   "effacer-les-donnees-dun-client": ["effacer un client", "supprimer une fiche client", "rgpd client"],
   "rapprocher-une-facture-de-la-banque": [
     "rapprocher une facture",
@@ -160,6 +165,7 @@ const QUESTIONS: Record<string, string[]> = {
     "le frigo est a 9 degres je fais quoi",
   ],
   "suivre-une-panne": [
+    "détacher une facture",
     "panne du four",
     "la chambre froide est en panne",
     "le frigo marche plus",
@@ -249,7 +255,7 @@ const QUESTIONS: Record<string, string[]> = {
     "avoir plus d'etoiles",
   ],
   "prendre-des-reservations-en-ligne": ["liste d'attente", "reservation pour 4"],
-  "lancer-une-carte-de-fidelite": ["points fidelite", "carte de fidelite"],
+  "lancer-une-carte-de-fidelite": ["ajouter un tampon", "points fidelite", "carte de fidelite"],
   "envoyer-une-newsletter": ["campagne noel", "faire une promo", "newsletter"],
   "modifier-un-pdf": [
     "pdf avec mot de passe",
@@ -377,7 +383,14 @@ const QUESTIONS: Record<string, string[]> = {
   "simuler-un-changement-de-prix": ["changer le prix de la carte"],
   "montrer-les-allergenes": ["menu allergenes", "gluten"],
   "savoir-si-je-gagne-de-largent": ["est ce que je gagne des sous", "bénéfice du mois"],
-  "demander-un-chiffre": ["chiffre d'affaire d'hier", "combien j'ai vendu", "chiffre du mois"],
+  "demander-un-chiffre": [
+    "combien de temps je peux tenir sans vendre",
+    "combien je paie de loyer par an",
+    "quel restaurant gagne le plus",
+    "chiffre d'affaire d'hier",
+    "combien j'ai vendu",
+    "chiffre du mois",
+  ],
   "ajouter-une-charge-fixe": ["mon loyer", "electricité"],
   "suivre-la-tresorerie": ["relevé bancaire", "découvert", "l'argent sur le compte en banque"],
   "relier-pennylane": ["relier ma banque"],

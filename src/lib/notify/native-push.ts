@@ -1,5 +1,6 @@
 import { createPrivateKey, createSign, sign as signData } from "node:crypto";
 import { connect, type ClientHttp2Session } from "node:http2";
+import { ANDROID_CHANNELS } from "./android-channels";
 import type { PushLevel } from "./priority";
 import type { PushOutcome, PushPayload } from "./push";
 
@@ -195,6 +196,7 @@ async function sendFcm(token: string, payload: PushPayload): Promise<PushOutcome
           priority: level === "discret" ? "normal" : "high",
           ttl: "86400s",
           notification: {
+            channel_id: ANDROID_CHANNELS[level].id,
             ...(payload.tag ? { tag: payload.tag } : {}),
             notification_priority:
               level === "urgent" ? "PRIORITY_MAX" : level === "discret" ? "PRIORITY_LOW" : "PRIORITY_DEFAULT",

@@ -123,10 +123,12 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
             Les photos et documents enregistrés pour ces établissements sont effacés avec eux, ainsi que les connexions
             (Pennylane…) et leurs clés.
             {p.accessesRemoved > 0
-              ? ` ${p.accessesRemoved} accès de membres à ces établissements seront retirés ; les comptes restent actifs.`
+              ? ` ${p.accessesRemoved} accès de membres à ces établissements ${p.accessesRemoved > 1 ? "seront retirés" : "sera retiré"} ; les comptes restent actifs.`
               : " Les comptes des membres restent actifs."}
             {p.membersLosingAllAccess > 0
-              ? ` ${pluriel(p.membersLosingAllAccess, "membre")} n'auront plus accès à aucun établissement : pensez à leur en attribuer un autre ou à les retirer.`
+              ? p.membersLosingAllAccess === 1
+                ? " 1 membre n'aura plus accès à aucun établissement : pensez à lui en attribuer un autre ou à le retirer."
+                : ` ${pluriel(p.membersLosingAllAccess, "membre")} n'auront plus accès à aucun établissement : pensez à leur en attribuer un autre ou à les retirer.`
               : ""}{" "}
             Le journal d&apos;audit est conservé.
           </p>

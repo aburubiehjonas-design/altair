@@ -1,5 +1,6 @@
 import { grandTexteScript } from "@/lib/web/grand-texte";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { FRAME_COLOR } from "@/lib/pwa/module-apps";
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { Inter } from "next/font/google";
@@ -57,7 +58,7 @@ async function zoomLocked(): Promise<boolean> {
 }
 
 export async function generateViewport(): Promise<Viewport> {
-  const base: Viewport = { themeColor: "#f4f0e6", width: "device-width", initialScale: 1, viewportFit: "cover" };
+  const base: Viewport = { themeColor: FRAME_COLOR, width: "device-width", initialScale: 1, viewportFit: "cover" };
   return (await zoomLocked()) ? { ...base, maximumScale: 1, userScalable: false } : base;
 }
 
