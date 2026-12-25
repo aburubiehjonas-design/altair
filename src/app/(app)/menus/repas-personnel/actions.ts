@@ -5,9 +5,9 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError, formatEUR } from "@/lib/finance";
-import { StaffMealError, cancelStaffMeal, recordStaffMeals } from "@/lib/services/haccp/staff-meals";
+import { StaffMealError, cancelStaffMeal, mealPeople, recordStaffMeals } from "@/lib/services/haccp/staff-meals";
 import type { FormState } from "@/components/ui/action-form";
-import { asForm } from "@/lib/web/action-args";
+import { asForm, asText } from "@/lib/web/action-args";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -46,6 +46,17 @@ export async function recordStaffMealAction(_p: FormState, f: FormData): Promise
       return toError(e);
     }
   });
+}
+
+/** Équipe du jour choisi (C01-208) : la date changée, « au planning » restait celle d'aujourd'hui. Null : pas pu être lue. */
+export async function mealPeopleAction(establishmentId: string, day: string) {
+  const s = await requirePage("stock.manage");
+  try {
+    return await mealPeople(s.ctx, asText(establishmentId), asText(day));
+  } catch (e) {
+    toError(e);
+    return null;
+  }
 }
 
 export async function cancelStaffMealAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -5,16 +5,19 @@
  * l'établissement (même PDF que celui remis au contrôleur : relevés, réceptions, nettoyage, actions correctives, jours
  * incomplets…) par tranches de 6 mois depuis sa création, et le range dans `haccp_establishment_archives` (ajout seul,
  * empreinte SHA-256, sans clé vers l'établissement qui disparaît). Les archives restent consultables en lecture seule
- * (HACCP › Archives) par ceux qui voient tous les établissements. Si un dossier ne peut pas être produit (trop
- * d'enregistrements…), la suppression est refusée : rien n'est effacé.
+ * (HACCP › Archives) par ceux qui voient tous les établissements. Une tranche trop remplie pour un seul dossier est
+ * coupée en deux (C01-205). Si un dossier ne peut pas être produit, la suppression est refusée : rien n'est effacé.
+ * Un PDF importé d'un autre logiciel et gardé tel quel (aucune ligne lue) est rangé lui aussi (C01-204) : le dossier n'en
+ * cite que le nom.
  * Les tranches sans aucun enregistrement HACCP ne produisent pas de PDF vide.
  */
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { HaccpError } from "@/lib/haccp/errors";
-import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
+import { DossierTooLargeError, HaccpError } from "@/lib/haccp/errors";
+import type { Period } from "@/lib/finance";
+import { DOSSIER_MAX_ROWS, haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 
 const CHUNK_DAYS = 182;
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -55,6 +58,25 @@ async function hasRecords(tx: DB, establishmentId: string, from: string, to: str
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Dossiers d'une tranche, dans l'ordre : coupée en deux tant qu'un seul dossier ne peut pas tout contenir. */
+async function dossiersOf(
+  tx: DB,
+  reader: AccessContext,
+  establishmentId: string,
+  p: Period,
+  now: Date,
+  maxRows: number,
+): Promise<(Period & { bytes: Uint8Array })[]> {
+  try {
+    return [{ ...p, bytes: (await haccpDossier(reader, establishmentId, p, now, tx, maxRows)).bytes }];
+  } catch (err) {
+    if (!(err instanceof DossierTooLargeError) || p.from >= p.to) throw err;
+    const half = addDays(p.from, Math.floor((Date.parse(p.to) - Date.parse(p.from)) / 86_400_000 / 2));
+    const part = (x: Period) => dossiersOf(tx, reader, establishmentId, x, now, maxRows);
+    return [...(await part({ from: p.from, to: half })), ...(await part({ from: addDays(half, 1), to: p.to }))];
+  }
+}
+
 /**
  * Fige les dossiers HACCP des établissements avant leur effacement. À appeler dans la transaction de suppression, après
  * les contrôles de droits (propriétaire avec accès complet). Renvoie le nombre de PDF gardés.
@@ -64,6 +86,7 @@ export async function archiveHaccpBeforePurge(
   ctx: AccessContext,
   establishmentIds: string[],
   now: Date = new Date(),
+  maxRows = DOSSIER_MAX_ROWS,
 ): Promise<number> {
   if (!establishmentIds.length) return 0;
   if (establishmentIds.some((id) => !UUID.test(id)))
@@ -85,6 +108,20 @@ export async function archiveHaccpBeforePurge(
     );
   const today = parisDay(now);
   let n = 0;
+  const keep = async (e: { id: string; name: string }, label: string, p: Period, bytes: Uint8Array) => {
+    const buf = Buffer.from(bytes);
+    await tx.insert(schema.haccpEstablishmentArchives).values({
+      organizationId: ctx.organizationId,
+      sourceEstablishmentId: e.id,
+      establishmentName: label,
+      periodFrom: p.from,
+      periodTo: p.to,
+      pdf: buf,
+      sha256: createHash("sha256").update(buf).digest("hex"),
+      createdBy: ctx.userId,
+    });
+    n++;
+  };
   for (const e of ests) {
     // Un historique importé peut précéder la création de l'établissement dans ALTAIR.
     const I = schema.haccpImportedRecords;
@@ -99,33 +136,48 @@ export async function archiveHaccpBeforePurge(
         sql`, `,
       )})::text AS day`,
     );
-    // La veille : un relevé fait avant 4 h le jour de la création appartient à la journée HACCP d'avant.
-    const created = addDays(parisDay(e.createdAt), -1);
+    // Huit jours avant : une étiquette se date jusqu'à 7 jours en arrière, et avant 4 h c'est la journée HACCP d'avant.
+    const created = addDays(parisDay(e.createdAt), -8);
     const first = [created, old?.day, visits.rows[0]?.day].filter((d): d is string => !!d).sort()[0]!;
     for (let from = first; from <= today; from = addDays(from, CHUNK_DAYS + 1)) {
       const to = addDays(from, CHUNK_DAYS) < today ? addDays(from, CHUNK_DAYS) : today;
       if (!ISO.test(from) || !ISO.test(to)) continue;
       if (!(await hasRecords(tx, e.id, from, to))) continue;
-      let pdf: Uint8Array;
+      let parts: Awaited<ReturnType<typeof dossiersOf>>;
       try {
-        pdf = (await haccpDossier(reader, e.id, { from, to }, now, tx)).bytes;
+        parts = await dossiersOf(tx, reader, e.id, { from, to }, now, maxRows);
       } catch (err) {
         throw new HaccpError(
           `Archive HACCP de « ${e.name} » impossible (${from} → ${to}) : ${(err as Error).message} Rien n'a été effacé.`,
         );
       }
-      const buf = Buffer.from(pdf);
-      await tx.insert(schema.haccpEstablishmentArchives).values({
-        organizationId: ctx.organizationId,
-        sourceEstablishmentId: e.id,
-        establishmentName: e.name,
-        periodFrom: from,
-        periodTo: to,
-        pdf: buf,
-        sha256: createHash("sha256").update(buf).digest("hex"),
-        createdBy: ctx.userId,
-      });
-      n++;
+      for (const p of parts) await keep(e, e.name, p, p.bytes);
+    }
+    // PDF importés gardés tels quels : un fichier à la fois en mémoire (5 Mo chacun au plus).
+    const B = schema.haccpImportBatches;
+    const documents = await tx
+      .select({ id: B.id })
+      .from(B)
+      .where(
+        and(
+          eq(B.organizationId, ctx.organizationId),
+          eq(B.establishmentId, e.id),
+          eq(B.recordCount, 0),
+          eq(B.mime, "application/pdf"),
+          isNull(B.cancelledAt),
+        ),
+      )
+      .orderBy(B.createdAt);
+    for (const { id } of documents) {
+      const [d] = await tx.select().from(B).where(eq(B.id, id));
+      const imported = parisDay(d!.createdAt);
+      const dated = d!.periodFrom && d!.periodTo;
+      await keep(
+        e,
+        `${e.name} · fichier importé « ${d!.fileName} »${dated ? "" : ", dates non lues, importé le"}`,
+        dated ? { from: d!.periodFrom!, to: d!.periodTo! } : { from: imported, to: imported },
+        d!.file,
+      );
     }
   }
   return n;
