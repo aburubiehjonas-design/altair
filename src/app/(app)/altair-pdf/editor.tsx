@@ -423,7 +423,7 @@ export function PdfEditor({
 
   return (
     <div className="space-y-3" data-pdf-editor>
-      <div className="rounded-card border border-border bg-surface p-1.5 max-xl:sticky max-xl:top-[calc(env(safe-area-inset-top)+0.5rem)] max-xl:z-20 max-xl:shadow-sm">
+      <div className="rounded-card border border-border bg-surface p-1.5 max-xl:sticky max-xl:top-[calc(4.25rem+env(safe-area-inset-top))] couche:max-lg:top-2 max-xl:z-10 max-xl:shadow-sm">
         <div
           id="pdf-editor-tools"
           className={`gap-1 max-md:absolute max-md:-inset-x-px max-md:top-full max-md:mt-1 max-md:rounded-card max-md:border max-md:border-border max-md:bg-surface max-md:p-1.5 max-md:shadow-lg md:flex md:flex-wrap md:pb-1 ${toolsOpen ? "grid grid-cols-3" : "hidden"}`}
@@ -633,7 +633,7 @@ export function PdfEditor({
             <div className="relative">
               {fixKey && !exactImage && !(shot?.key === fixKey && shot.error) && (
                 <span
-                  className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-btn bg-surface/90 px-2 py-1 text-xs text-muted shadow-sm"
+                  className="absolute right-2 top-2 z-1 inline-flex items-center gap-1 rounded-btn bg-surface/90 px-2 py-1 text-xs text-muted shadow-sm"
                   role="status"
                 >
                   <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden /> Aperçu exact…
