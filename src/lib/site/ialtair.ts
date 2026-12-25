@@ -56,9 +56,9 @@ export const IALTAIR_THEMES: { title: string; questions: string[] }[] = frDeep([
   {
     title: "Les calculs du jour",
     questions: [
-      "Combien de portions de 180 g dans 5 kg ?",
+      "Combien de portions avec 5 kg à 180 g ?",
       "Combien de bouteilles pour 40 personnes à deux verres ?",
-      "Quel coefficient entre 4 € et 14 € ?",
+      "Une bouteille achetée 8 €, je la vends combien ?",
     ],
   },
   {
