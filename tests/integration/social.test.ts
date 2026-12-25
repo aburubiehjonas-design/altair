@@ -10,7 +10,6 @@ import {
   attachPostImage,
   cancelPost,
   disconnectMeta,
-  generateAutoPosts,
   getMetaStatus,
   getPost,
   getSocialSettings,
@@ -41,6 +40,7 @@ import {
   changeSocialSettings,
   rememberSocialChoices,
 } from "@/lib/services/marketing/social";
+import { generateAutoPosts, saveSocialAuto, type SocialAutoInput } from "@/lib/services/marketing/social-auto";
 import {
   VIDEO_PART_BYTES,
   finishVideoUpload,
@@ -88,6 +88,21 @@ beforeAll(async () => {
 afterAll(async () => {
   await pool.end();
 });
+
+const AUTO: SocialAutoInput = {
+  enabled: true,
+  networks: ["instagram", "facebook"],
+  mode: "weekdays",
+  weekdays: [1, 2, 3, 4, 5, 6, 7],
+  perWeek: 7,
+  time: "12:00",
+  srcPhotos: true,
+  srcClosures: true,
+  srcBestSellers: false,
+  srcSeasonal: true,
+  srcReviews: false,
+  requireApproval: true,
+};
 
 describe("réseaux sociaux : programmation manuelle", () => {
   let visual: string, post: string;
@@ -1045,9 +1060,20 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       .from(schema.socialPosts)
       .where(eq(schema.socialPosts.source, "photo"));
     expect(before).toHaveLength(0);
-    expect(await generateAutoPosts(NOW)).toBe(1);
+    await saveSocialAuto(A.ctx, est, {
+      ...AUTO,
+      networks: ["instagram"],
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      srcClosures: false,
+      srcSeasonal: false,
+    });
+    // Un créneau par jour, préparé deux jours avant au plus (jours libérés des publications des essais précédents).
+    await db.delete(schema.socialPosts);
+    expect(await generateAutoPosts(NOW)).toBe(2);
     expect(await generateAutoPosts(NOW)).toBe(0);
-    const [p] = await db.select().from(schema.socialPosts).where(eq(schema.socialPosts.source, "photo"));
+    const made = await db.select().from(schema.socialPosts).where(eq(schema.socialPosts.source, "photo"));
+    expect(new Set(made.map((x) => x.mediaIds[0])).size).toBe(2);
+    const p = made[0];
     expect(p).toMatchObject({ status: "a_valider", kind: "post" });
     expect(p!.mediaIds).toHaveLength(1);
     expect(photos.slice(0, 4)).toContain(p!.mediaIds[0]);

@@ -1452,6 +1452,24 @@ export const socialSettings = pgTable(
     autoPhotos: boolean("auto_photos").notNull().default(false),
     photosPerWeek: integer("photos_per_week").notNull().default(3),
     photoTime: text("photo_time").notNull().default("12:00"),
+    /**
+     * Publications automatiques (v0.2510), comme les actualités Google : `auto_photos` est l'interrupteur, `photos_per_week`
+     * et `photo_time` le rythme, `auto_weekdays` les jours précis (vide : répartis par ALTAIR). Réseaux choisis à part de
+     * ceux gardés par l'écran Programmer.
+     */
+    autoNetworks: text("auto_networks")
+      .array()
+      .notNull()
+      .default(sql`ARRAY['instagram','facebook']::text[]`),
+    autoWeekdays: integer("auto_weekdays")
+      .array()
+      .notNull()
+      .default(sql`'{}'::integer[]`),
+    srcPhotos: boolean("src_photos").notNull().default(true),
+    srcClosures: boolean("src_closures").notNull().default(true),
+    srcBestSellers: boolean("src_best_sellers").notNull().default(true),
+    srcSeasonal: boolean("src_seasonal").notNull().default(true),
+    srcReviews: boolean("src_reviews").notNull().default(false),
     /** Comptes Instagram comparés (v0.699) : 5 noms de comptes professionnels publics au plus, sans @. */
     competitors: text("competitors")
       .array()
@@ -1470,6 +1488,10 @@ export const socialSettings = pgTable(
     check(
       "social_settings_times_ck",
       sql`${t.menuTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.eventTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.reviewTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
+    check(
+      "social_settings_auto_ck",
+      sql`${t.autoNetworks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.autoNetworks}) >= 1 AND ${t.autoWeekdays} <@ ARRAY[1,2,3,4,5,6,7]::integer[]`,
     ),
     check("social_settings_rating_ck", sql`${t.reviewMinRating} BETWEEN 4 AND 5`),
     check("social_settings_days_ck", sql`${t.closureDaysBefore} BETWEEN 0 AND 14`),
@@ -1566,6 +1588,14 @@ export const xiaohongshuProfiles = pgTable(
     autoSince: timestamp("auto_since", { withTimezone: true }),
     remindPublish: boolean("remind_publish").notNull().default(true),
     remindComments: boolean("remind_comments").notNull().default(true),
+    /** Rythme des publications avec photo (v0.2510) : jours (1 = lundi) et heure de Paris. */
+    autoWeekdays: integer("auto_weekdays")
+      .array()
+      .notNull()
+      .default(sql`ARRAY[2,5]::integer[]`),
+    autoTime: text("auto_time").notNull().default("18:30"),
+    /** Préparée sans validation : elle passe tout de suite « Prête » et le téléphone sonne à l'heure. */
+    autoReady: boolean("auto_ready").notNull().default(false),
     menuZh: boolean("menu_zh").notNull().default(false),
     alipay: boolean("alipay").notNull().default(false),
     /** Noms chinois écrits par le restaurant pour ses plats (nom normalisé → chinois). */
@@ -1580,6 +1610,10 @@ export const xiaohongshuProfiles = pgTable(
     index("xiaohongshu_profiles_org_idx").on(t.organizationId),
     index("xiaohongshu_profiles_linked_by_idx").on(t.linkedBy),
     index("xiaohongshu_profiles_updated_by_idx").on(t.updatedBy),
+    check(
+      "xiaohongshu_profiles_auto_ck",
+      sql`cardinality(${t.autoWeekdays}) BETWEEN 1 AND 7 AND ${t.autoWeekdays} <@ ARRAY[1,2,3,4,5,6,7]::integer[] AND ${t.autoTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
     check("xiaohongshu_profiles_link_ck", sql`(${t.accountKey} IS NULL) = (${t.accountName} IS NULL)`),
   ],
 );
@@ -1727,7 +1761,7 @@ export const socialPosts = pgTable(
     uniqueIndex("social_posts_token_uq").on(t.publicToken),
     check(
       "social_posts_source_ck",
-      sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo', 'campagne')`,
+      sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo', 'campagne', 'meilleures_ventes', 'saison')`,
     ),
     check(
       "social_posts_kind_ck",
