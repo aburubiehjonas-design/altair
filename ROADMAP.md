@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2980.0)** : HACCP, audit 360°, tour 38 : message d'une livraison sans contrôle HACCP avec le bon lien, état des accès contrôleur à côté du nom (C01-269, C01-270).
+**25/12/2026 (v0.2251.0)** : HACCP, audit 360°, tour 38 : message d'une livraison sans contrôle HACCP avec le bon lien, état des accès contrôleur à côté du nom (C01-269, C01-270).
 
 **25/12/2026 (v0.2217)** : Aide, tour 49 : recherche dans les mots expliqués, page Aide plus courte au téléphone.
 **25/12/2026 (v0.2790)** : Aide, tours 46 et 47 : recherche deux fois plus rapide, guides à jour des nouveautés jusqu'à 0.2173.
