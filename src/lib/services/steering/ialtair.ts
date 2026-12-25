@@ -601,6 +601,12 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/haccp/controle-officiel", label: "Préparer un contrôle" },
   },
   {
+    mots: /(?<= |^)(?:que|a|aux|contre) (?:ceux des |celui des |celle des |les |des )?autres (?:restaurants?|restos?|brasseries?|bistrots?|cafes?)(?: (?:du quartier|de paris|autour|en france|a cote))?$/,
+    titre: "Comparer aux autres restaurants",
+    texte:
+      "Je n'ai pas les chiffres des restaurants qui ne sont pas à vous. Je compare vos ventes à votre passé, et vos coûts à des repères du métier : demandez « Comment être plus rentable ? ».",
+  },
+  {
     mots: /^(?:quand|a quel moment)(?: est ce que| est ce qu)? (?:.* )?(?:faire|compter|refaire) (?:l |mon |un |le )?(?:inventaire|stock)$/,
     titre: "Quand faire l'inventaire",
     texte:
@@ -851,10 +857,10 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/resultat", label: "Voir le résultat" },
   },
   {
-    mots: /^(?:et )?a (?:temps (?:partiel|plein)|mi temps)$|(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)|(?<= |^)coute(?:rait|ra)? (?:un |une )(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|salarie|employe|chef)(?: \w+)? (?:a |en )?(?:temps plein|plein temps|temps partiel|cdi|cdd|35 ?h\w*|39 ?h\w*)(?= |$)/,
+    mots: /^(?:et )?a (?:temps (?:partiel|plein)|mi temps)$|(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)|^combien (?:de |d )(?:ca|chiffre|chiffre d affaires|ventes?) (?:il faut |faut il )?pour (?:embaucher|recruter)(?! .*\d)|^combien (?:me |ca )?coute(?:rait)? (?:un |une )(?:apprenti\w*|alternante?|stagiaire)$|(?<= |^)coute(?:rait|ra)? (?:un |une )(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|salarie|employe|chef)(?: \w+)? (?:a |en )?(?:temps plein|plein temps|temps partiel|cdi|cdd|35 ?h\w*|39 ?h\w*)(?= |$)/,
     titre: "Simuler une embauche",
     texte:
-      "Je ne fais pas ce calcul ici : il faut le salaire et les heures. La page Simulations le fait avec vos chiffres.",
+      "Il me faut le salaire. Demandez par exemple « Combien de ventes pour payer un salarié à 2 000 € ? ». La page Simulations fait le calcul complet, avec les heures.",
     lien: { href: "/finance/simulations", label: "Ouvrir Simulations" },
   },
   {

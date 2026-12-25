@@ -69,6 +69,31 @@ describe("relireSuite (C15-231)", () => {
     );
     expect(apres("ca", "ca de novembre")("et sur la biere")).toBeNull();
   });
+  it("après des heures, une moyenne, un seuil ou une simulation (tour 29)", () => {
+    const heures = apres("personnel", "qui a fait le plus d heures en novembre", "en novembre");
+    expect(heures("et le moins")).toBe("qui a fait le moins d heures en novembre");
+    expect(heures("combien d heures")).toBe("qui a fait le plus d heures en novembre");
+    expect(apres("absences", "qui est de repos demain", "demain")("et samedi")).toBe("qui est de repos samedi");
+    // Le 19 décembre 2026 est un samedi.
+    expect(apres("couverts", "combien de clients par jour le 19/12/2026", "le 19/12/2026")("et en moyenne")).toBe(
+      "combien de couverts le samedi en moyenne",
+    );
+    expect(apres("couverts", "couverts de novembre", "novembre")("en moyenne")).toBe(
+      "combien de couverts par jour novembre",
+    );
+    expect(apres("tva", "combien de tva je dois payer")("quand")).toBe("quand payer la tva");
+    expect(apres("seuil", "seuil de rentabilite")("si le loyer augmente de 200 euros")).toBe(
+      "si mon loyer augmente de 200 euros",
+    );
+    expect(apres("ca", "si j augmente mes prix de 3 %")("et de 5 %")).toBe("si j augmente mes prix de 5 %");
+    // Sans simulation avant, un pourcentage seul ne veut rien dire.
+    expect(apres("ca", "ca de novembre")("et de 5 %")).toBeNull();
+    expect(apres("compte_rendu", "le mois de novembre est bon", "novembre")("mieux que l an dernier")).toBe(
+      "ca novembre par rapport a l an dernier",
+    );
+    expect(apres("objectif", "ou en est mon objectif")("et par jour")).toBe("ou en est mon objectif");
+    expect(apres("haccp", "temperature du frigo 1")("hier soir")).toBe("temperature du frigo 1 hier");
+  });
   it("laisse passer ce qui se comprend seul", () => {
     for (const q of ["combien de couverts hier", "et la semaine derniere", "pourquoi", "stock de beurre"])
       expect(apres("ca", "ca de novembre")(q), q).toBeNull();

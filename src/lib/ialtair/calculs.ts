@@ -384,6 +384,41 @@ export const relireRaccourci = (texte: string): string =>
     .replace(/^(?:(?:le|la|l) )?(?:vend|fait) combien par (mois|semaine|jour)$/, "ca moyen par $1")
     .replace(/^combien (?:vend|fait) par (mois|semaine|jour)$/, "ca moyen par $1")
     .replace(/^(?:a )?combien se vend(?:ent)? (?:le |la |les |l |mon |ma |mes )?(?=\w)/, "ventes de ")
+    // « Je dois payer double ? » : la règle des jours fériés, et non les factures.
+    .replace(
+      /^(?:et )?(?:est ce que |est ce qu )?(?:je dois |on doit |il faut |dois je |faut il )(?:les |le )?payer (?:en )?double$/,
+      "majoration jour ferie",
+    )
+    // « Est-ce que tout le monde est venu ? » : les pointages qui manquent.
+    .replace(
+      /^(?:est ce que |est ce qu )?tout le monde (?:est|etait) (?:bien )?(?:venu|la|present|arrive)(?= |$)/,
+      "qui n a pas pointe",
+    )
+    // « Donne-moi trois idées pour vendre plus » : les pistes de rentabilité.
+    .replace(
+      /^(?:donne moi |as tu |tu as |j aimerais )?(?:une?|des|deux|trois|quatre|cinq|\d{1,2}|quelques) (?:idees?|conseils?|pistes?|astuces?) pour (?:vendre|gagner|ameliorer|augmenter|etre).*$/,
+      "comment etre plus rentable",
+    )
+    // « CA du mois de décembre », en décembre : les ventes faites, comme « CA de décembre », et non la prévision.
+    .replace(
+      /^((?:(?:quel est |c est quoi )?(?:le |mon |notre )?)(?:ca|chiffre(?: d affaires)?)|(?:mes |les )?ventes) (?:du |le |pour le |au |sur le )?mois (?:de |d )(?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/,
+      "$1 de ",
+    )
+    // « Prépare-moi le mois de janvier » : ce qui est prévu, et non le mois de janvier passé.
+    .replace(
+      /^(?:prepare|anticipe|preparer|anticiper)(?: moi| nous)? (?=(?:le mois |la semaine |les vacances |janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))(?!.*(?:planning|commandes?|dossier|paies?|compta\w*))/,
+      "prevision du ca de ",
+    )
+    // « Si j'embauche un serveur à 2 500 € » : ce qu'il faut vendre en plus pour le payer.
+    .replace(
+      /^si (?:j |je |on |nous )?(?:embauche\w*|recrute\w*|prends?) (?:quelqu un|(?:une? |\d )?(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|apprenti\w*|extra|salariee?|employee?|personne)) (?:\w+ ){0,3}?a (\d{3,5})(?: ?(?:€|euros?))?(?: net| brut)?(?: par mois)?(?: (?:ca (?:donne|fait|change) quoi|combien (?:il faut|je dois) .*))?$/,
+      "combien de ventes pour payer un salarie a $1 euros",
+    )
+    // « À quelle date mon seuil est atteint » : le seuil, et non l'objectif de vente.
+    .replace(
+      /^(?:quand|quel jour|a quelle date) (?:est ce que )?(?:mon |le )?seuil (?:de rentabilite )?(?:est|sera|a ete) (?:t il )?atteint/,
+      "seuil de rentabilite",
+    )
     // « Quel est mon meilleur dessert » : les desserts les plus vendus, et non le meilleur service (CA15-26).
     .replace(
       /^(?:quel(?:le)?s? (?:est |sont |a ete |etait )?)?(?:mon |ma |mes |le |la |les |notre |nos )?(meilleur|pire)e?s? (desserts?|entrees?|vins?|boissons?|bieres?|cocktails?|cafes?|pizzas?|burgers?|viandes?|poissons?|fromages?|menus?|formules?)(?= |$)/,
