@@ -10,6 +10,7 @@ import {
   saveCompetitors,
 } from "@/lib/services/marketing/social-engagement";
 import type { FormState } from "@/components/ui/action-form";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -64,6 +65,17 @@ export async function copyPostAction(_p: FormState, f: FormData): Promise<FormSt
 export async function saveCompetitorsAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
+  const autre = await changedByOther(
+    s.ctx,
+    {
+      entityType: "establishment",
+      entityId: str(f, "establishmentId"),
+      action: "social.competitors_save",
+      label: "cette liste",
+    },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   try {
     const ok = await saveCompetitors(s.ctx, str(f, "establishmentId"), str(f, "competitors"));
     refresh();

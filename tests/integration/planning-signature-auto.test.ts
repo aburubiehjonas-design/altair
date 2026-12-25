@@ -88,6 +88,8 @@ describe("envoi automatique du planning à signer", () => {
 
   it("le lundi à 9 h, envoie la semaine passée une seule fois", async () => {
     expect((await runPlanningSignatureAuto(new Date("2026-12-14T06:00:00Z"))).sent).toBe(0); // 7 h à Paris : trop tôt
+    // C07-094 : « Enregistrer » sans rien changer avant 9 h ne fait pas sauter l'envoi du jour.
+    await setSignatureAuto(A.ctx, est, "semaine", "2026-12-14");
     expect(await runPlanningSignatureAuto(MONDAY_10H)).toEqual({ sent: 1, establishments: 1 });
     expect((await weekSignatures(A.ctx, est, "2026-12-07")).get(lina)!.status).toBe("envoye");
     expect(await runPlanningSignatureAuto(new Date("2026-12-14T15:00:00Z"))).toEqual({ sent: 0, establishments: 0 });

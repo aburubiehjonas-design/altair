@@ -286,7 +286,9 @@ describe("journal : n'ouvre pas ce que les écrans cachent (C13-009)", () => {
     });
     const own = (await exportAuditLogCsv(A.ctx, {})).body;
     expect(own).toContain("123.45");
-    expect(own).toContain("Client fictif");
+    // Le nom d'un client ne se lit plus dans le journal, même par la direction : il vient de sa fiche (C13-124).
+    expect(own).toMatch(/Réservation : création.*\[masqué/);
+    expect(own).not.toContain("Client fictif");
     expect(own).not.toContain("vieux-jeton-clair");
     const ctl = (await exportAuditLogCsv(as("controller"), {})).body;
     expect(ctl).not.toMatch(/123\.45|maladie|hourlyRateGross|vieux-jeton-clair/);
