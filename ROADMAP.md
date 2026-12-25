@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3480)** : AltairPDF, audit 360°, tour 37 : page photographiée de côté ou gondolée remise à plat avant lecture, passages non lus annoncés.
+**25/12/2026 (v0.2278)** : AltairPDF, audit 360°, tour 37 : page photographiée de côté ou gondolée remise à plat avant lecture, passages non lus annoncés.
 
 **25/12/2026 (v0.2245)** : AltairPDF, audit 360°, tours 35 et 36 : photos HEIC, outils de l'éditeur sur téléphone, « Caviarder » sur écriture manuscrite, « PDF en Excel » plus juste.
 
