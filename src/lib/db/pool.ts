@@ -74,6 +74,11 @@ function getPool(): Pool {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL manquant : copier .env.example vers .env.local");
     globalForDb.altairPool = new TenantPool({ connectionString: url, ...poolLimits() });
+    // Connexion coupée par la base (redémarrage, délai) : sans écouteur, Node arrête le processus. Le pool en ouvre une
+    // autre à la demande suivante ; celle qui était prise fait échouer sa requête, pas le serveur (C12-082).
+    const coupee = (e: Error) => console.warn(`[base] connexion coupée : ${e.message}`);
+    globalForDb.altairPool.on("error", coupee);
+    globalForDb.altairPool.on("connect", (client) => client.on("error", coupee));
   }
   return globalForDb.altairPool;
 }

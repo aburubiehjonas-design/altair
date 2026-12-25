@@ -143,6 +143,12 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
   sonne tout de suite (C12-028). Sans cela la cloche attend un second échec qui ne viendra pas.
 - Une passe de nuit sur tous les restaurants cherche d'abord, en une requête par restaurant, s'il y a quelque chose à faire
   (C12-030, `busyRules` dans `compliance/retention.ts`). Le détail ne se lit que pour ceux qui en ont besoin.
+- Une étape n'est plus attendue au bout de 10 minutes (`STEP_LIMIT_MS`) : elle finit seule, les passes suivantes la sautent et la
+  signalent (C12-080). Elle peut donc encore tourner pendant les étapes d'après : ne jamais compter sur l'ordre pour la justesse.
+- Une boucle qui appelle un service extérieur pour chaque restaurant s'arrête après quelques échecs de suite et reprend à la passe
+  suivante (C12-081). Le plafond par passe compte les essais, pas les seules réussites.
+- Une source publique qui note son erreur dans `context_sources` est signalée après deux jours de retard : lui donner un nom et un
+  rythme dans `platform/public-sources.ts` (C12-084).
 
 ## 14. Lectures dans une transaction (C12-031)
 
