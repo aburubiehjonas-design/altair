@@ -57,6 +57,8 @@ export default async function PlatformSpeedPage({
   const pages = Math.max(1, Math.ceil(screens.length / PER_PAGE));
   const page = Math.min(pages, pageParam((await searchParams).page));
   const shown = screens.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  /** Une seule plateforme : la ligne du dessus la nomme déjà, la répéter à chaque écran n'apprend rien. */
+  const several = r.totals.length > 1;
   const total = r.totals.reduce((n, t) => n + t.n, 0);
   return (
     <>
@@ -82,7 +84,7 @@ export default async function PlatformSpeedPage({
                     <p className="flex items-baseline justify-between gap-3 text-sm">
                       <ScreenLabel route={x.route} />
                       <span className="shrink-0 text-right text-xs text-muted">
-                        {PLATFORM[x.platform] ?? x.platform}
+                        {several && (PLATFORM[x.platform] ?? x.platform)}
                         <span className="block">{pluriel(affichages(x.m), "affichage")}</span>
                       </span>
                     </p>
@@ -104,7 +106,7 @@ export default async function PlatformSpeedPage({
                   <thead>
                     <tr>
                       <th scope="col">Écran</th>
-                      <th scope="col">Plateforme</th>
+                      {several && <th scope="col">Plateforme</th>}
                       {METRICS.map((m) => (
                         <th key={m} scope="col" className="text-right">
                           {METRIC_LABEL[m]}
@@ -122,7 +124,7 @@ export default async function PlatformSpeedPage({
                         <td className="text-sm">
                           <ScreenLabel route={x.route} />
                         </td>
-                        <td className="text-xs">{PLATFORM[x.platform] ?? x.platform}</td>
+                        {several && <td className="text-xs">{PLATFORM[x.platform] ?? x.platform}</td>}
                         {METRICS.map((m) => {
                           const v = x.m[m];
                           return (
