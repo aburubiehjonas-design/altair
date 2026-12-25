@@ -425,6 +425,19 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
 
 const SERVICES = { midi: /midi|dejeuner/, soir: /soir|diner/ } as const;
 
+/** La part d'un service dans les ventes dont le service est connu ; `null` : la caisse ne le donne pas. */
+export async function partDuService(d: Demande, period: Period, service: keyof typeof SERVICES) {
+  const { byService } = await getSalesMetrics(d.ctx, d.ids, period);
+  const lues = byService.rows.flatMap((r) =>
+    r.ht.value === null || r.label === NOT_PROVIDED || r.label === UNCLASSIFIED
+      ? []
+      : [{ ht: Money.of(r.ht.value), dedans: SERVICES[service].test(normaliser(r.label)) }],
+  );
+  const connu = Money.sum(lues.map((r) => r.ht));
+  if (connu.isZero()) return null;
+  return Money.sum(lues.filter((r) => r.dedans).map((r) => r.ht)).amount.div(connu.amount);
+}
+
 /** Ventes d'un seul service, tel que la page Analyse le calcule (fichier de caisse, sinon heure de la vente). */
 export async function ventesDuService(d: Demande, service: keyof typeof SERVICES): Promise<Bloc> {
   const p = periodeDe(d, "ca");

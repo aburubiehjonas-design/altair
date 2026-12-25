@@ -171,6 +171,35 @@ describe("dangers signalés par le contre-audit (C15-438)", () => {
     expect((await dire("La sauce s'est renversée")).titre).not.toContain("blessée"));
 });
 
+describe("les autres façons de demander le coût d'une fermeture (CA15-78, suite)", () => {
+  // Novembre 2026 : 500 € par soir, donc 500 € par jour ; 1er novembre = dimanche.
+  it.each([
+    ["Fermeture de 8 jours du 1er au 20 novembre 2026, combien de ventes perdues ?", "4 000,00 €", "8 jours"],
+    ["Fermer six jours du 1er au 20 novembre 2026", "3 000,00 €", "6 jours"],
+    ["Nous fermons deux semaines et demie du 1er au 20 novembre 2026", "9 000,00 €", "18 jours"],
+    ["Vingt-et-un jours de fermeture le 1er novembre 2026", "10 500,00 €", "21 jours"],
+    ["Je baisse le rideau une dizaine de jours du 1er au 20 novembre 2026", "5 000,00 €", "10 jours"],
+    ["Pertes pour une fermeture de quinze jours du 1er au 20 novembre 2026", "7 500,00 €", "15 jours"],
+    ["Fermer les lundis de novembre 2026 me coûte combien ?", "", "lundis"],
+  ])("%s", async (q, perte, duree) => {
+    const b = await dire(q);
+    expect(b.titre).toBe("Si vous fermez");
+    expect(b.texte).toContain(perte);
+    expect(b.texte).toContain(duree);
+    expect(b.certitude).not.toBe("sure");
+  });
+  it.each([
+    "Fermeture de caisse, il manque 20 euros",
+    "Qui fait la fermeture ce soir ?",
+    "Combien de jours de fermeture en novembre 2026 ?",
+    "Quel est le jour de fermeture ?",
+  ])("« %s » n'est pas une fermeture à chiffrer", async (q) =>
+    expect((await dire(q)).titre).not.toBe("Si vous fermez"),
+  );
+  it("« combien de portions de 180 g dans cinq kilos » : 27", async () =>
+    expect((await dire("Combien de portions de 180 g dans cinq kilos ?")).texte).toMatch(/^27 portions/));
+});
+
 describe("tournures signalées par le contre-audit (CA15-79)", () => {
   it.each([
     ["La plonge a un doigt coincé dans la chaîne", "Une personne blessée ou qui va mal"],

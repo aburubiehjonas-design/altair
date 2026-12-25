@@ -853,6 +853,11 @@ export function calculette(texte: string): Calcul | null {
     .replace(
       /^(?:avec |j ai )?(\d+(?:,\d+)? ?(?:kg|kilos?)(?: (?:de |d )[a-z]+)?) (?:a|de|en portions de) (\d+ ?g(?:rammes?)?)(?: (?:ca fait|ca donne|font|donnent|je fais|on fait))? combien (?:de )?(?:portions?|parts?|assiettes?)$/,
       "combien de portions dans $1 a $2",
+    )
+    // « Combien de portions de 180 g dans 5 kilos ? »
+    .replace(
+      /^(combien (?:de |d )(?:portions?|parts?|assiettes?|steaks?|paves?)(?: de [a-z]+)?) de (\d+(?:,\d+)? ?g(?:rammes?)?) ((?:dans|avec|pour|sur) \d+(?:,\d+)? ?(?:kg|kilos?|g|grammes?)(?: (?:de |d )[a-z]+)?)$/,
+      "$1 $3 a $2",
     );
   for (const [re, faire] of REGLES) {
     const m = re.exec(q);

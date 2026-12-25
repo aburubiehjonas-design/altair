@@ -34,6 +34,19 @@ const UNITE =
   "jours?|semaines?|mois|heures?|kg|kilos?|g|grammes?|litres?|cl|€|euros?|%|pour cent|personnes?|couverts?|clients?|portions?|bouteilles?";
 const LETTRES = new RegExp(`(?<= |^)(${EN_LETTRES}) (?=(?:${UNITE})(?= |$))`, "g");
 
+/** « Une dizaine de jours » : 10 jours. */
+const ENVIRON: Record<string, number> = {
+  huitaine: 8,
+  dizaine: 10,
+  douzaine: 12,
+  quinzaine: 15,
+  vingtaine: 20,
+  trentaine: 30,
+};
+const EN_AINE = new RegExp(`(?<= |^)une (${Object.keys(ENVIRON).join("|")}) (?:de |d )(?=(?:${UNITE})(?= |$))`, "g");
+
 /** « un » et « une » restent en lettres : « une semaine » est déjà lu partout. */
 export const enChiffres = (texte: string): string =>
-  texte.replace(LETTRES, (tout, mot: string) => (/^une?$/.test(mot) ? tout : `${NOMBRES.get(mot)} `));
+  texte
+    .replace(EN_AINE, (_, mot: string) => `${ENVIRON[mot]} `)
+    .replace(LETTRES, (tout, mot: string) => (/^une?$/.test(mot) ? tout : `${NOMBRES.get(mot)} `));

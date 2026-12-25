@@ -2,7 +2,7 @@
  * Questions d'IA.LTAIR qui demandent une part ou un rapport : « entre 12 h et 14 h », « combien de jours d'affilée à plus de
  * 5 000 € », « desserts par couvert », « si le saumon augmente de 10 % », « combien de jours de trésorerie ».
  */
-import { enChiffres } from "./nombres";
+import { fermetureDemandee, phraseDeFermeture, sansFermeture, suiteDeFermeture, type Fermeture } from "./fermeture";
 import { NOMBRE, borneEcrite, ici, montant } from "./bornes";
 
 export type Mesure =
@@ -20,8 +20,7 @@ export type Mesure =
   | { genre: "autonomie" }
   /** « Si je perds 10 % de CA, je tiens combien de temps ». */
   | { genre: "tenir_baisse"; pct: string }
-  /** « Si je ferme une semaine en août, je perds combien ». `jours` : la durée écrite ; `flou` : une durée non chiffrée. */
-  | { genre: "fermer"; jours?: number; flou?: true }
+  | Fermeture
   /** « Quel jour férié marche le mieux ». */
   | { genre: "feries" }
   /** « Il me reste combien à faire pour battre novembre ». */
@@ -106,29 +105,6 @@ const AUTONOMIE = ici(
   "(?:combien de (?:jours|semaines|mois)|combien de temps) (?:\\w+ ){0,5}(?:tresorerie|treso|en banque|avance|tenir|tiens|tient)|(?:jours|semaines|mois) de (?:tresorerie|treso)(?: d avance)?",
 );
 
-const FERMER = ici(
-  "(?:si (?:je |on |nous )?(?:\\w+ )?|(?:interet|coute\\w*|perds?|perdre|perte|rentable|vaut le coup) (?:\\w+ ){0,3})ferm(?:e|er|ais|ait|ons|eture)|(?:je |on |nous )?(?:ferm(?:e|er|ons)|fermeture)(?= .*(?:coute\\w*|perds?|perdre|perdrais|manqu\\w*)(?= |$))",
-);
-/** « Si je ferme le lundi » parle de tous les lundis : le jour type de la semaine y répond déjà. */
-const FERMER_CHAQUE = ici(
-  "(?:(?:le |les |tous les )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s)(?! \\d)",
-);
-const FERMER_DUREE = ici("(?:pendant )?(une?|\\d{1,3}) (jours?|semaines?|mois)( et demie?)?");
-/** « Quelques jours », « plusieurs semaines » : une durée sans nombre, à dire plutôt qu'à deviner. */
-const FERMER_FLOU = ici("(?:quelques|plusieurs|des) (?:jours|semaines)");
-const EN_JOURS = { j: 1, s: 7, m: 30 } as const;
-/** « Une semaine et demie » : arrondie au jour entier. */
-const ET_DEMI = { j: 1, s: 4, m: 15 } as const;
-function fermetureDemandee(dit: string): Mesure | null {
-  const texte = enChiffres(dit);
-  if (!FERMER.test(texte) || FERMER_CHAQUE.test(texte) || ici("midis?|soirs?|heures?|\\d{1,2} ?h").test(texte))
-    return null;
-  const [, n, unite, demi] = FERMER_DUREE.exec(texte) ?? [];
-  const u = (unite?.[0] ?? "j") as keyof typeof EN_JOURS;
-  const jours = n ? (/^une?$/.test(n) ? 1 : Number(n)) * EN_JOURS[u] + (demi ? ET_DEMI[u] : 0) : 0;
-  if (jours > 0 && jours <= 366) return { genre: "fermer", jours };
-  return { genre: "fermer", ...(n || FERMER_FLOU.test(texte) ? { flou: true } : {}) };
-}
 const FERIES = ici("(?:jours? )?feries?");
 const feriesDemandes = (texte: string): boolean =>
   FERIES.test(texte) &&
@@ -225,7 +201,7 @@ export function phraseDeLaMesure(c: Mesure): string {
     case "tenir_baisse":
       return `si mes ventes baissent de ${fr(c.pct)} % je tiens combien de temps`;
     case "fermer":
-      return `si je ferme${c.jours ? ` ${c.jours} jours` : ""}`;
+      return phraseDeFermeture(c);
     case "feries":
       return "ventes des jours feries";
     case "battre":
@@ -266,7 +242,7 @@ export function sansMotsDeLaMesure(texte: string, c: { genre: string }): string 
     case "tenir_baisse":
       return "";
     case "fermer":
-      return reste(enChiffres(texte).replace(FERMER, " ").replace(FERMER_DUREE, " ").replace(FERMER_FLOU, " "));
+      return reste(sansFermeture(texte, c as Fermeture));
     case "feries":
       return reste(texte.replace(FERIES, " "));
     case "battre":
@@ -311,6 +287,7 @@ export function suiteDeLaMesure(texte: string, c: { genre: string }): Mesure | n
       ? { ...m, quoi: mots }
       : null;
   }
+  if (m.genre === "fermer") return suiteDeFermeture(texte, m);
   if (m.genre === "par_couvert")
     return /^(?:desserts?|entrees?|plats?|cafes?|vins?|bieres?|cocktails?|fromages?|digestifs?|aperitifs?)$/.test(mots)
       ? { ...m, quoi: mots }
