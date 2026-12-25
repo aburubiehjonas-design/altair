@@ -52,8 +52,6 @@ import {
 import { KeepInput } from "@/components/shell/keep-input";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
-import { TabletTabs } from "../tablette/tablet-tabs";
-import { KeepAwake } from "@/components/pwa/keep-awake";
 import { headers, cookies } from "next/headers";
 import { peutDemander } from "@/lib/ialtair/droits";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
@@ -70,10 +68,12 @@ import {
   DayWatch,
   AppPushBridge,
   DeviceLogout,
+  KeepAwake,
   KeptPunches,
   PullToRefresh,
   StoreAppFiles,
   StoreAppLinkGuard,
+  TabletTabs,
 } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
