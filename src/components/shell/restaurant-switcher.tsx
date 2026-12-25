@@ -40,6 +40,7 @@ function Liste({
 }) {
   const form = useRef<HTMLFormElement>(null);
   const vue = useRef<HTMLInputElement>(null);
+  const retour = useRef<HTMLInputElement>(null);
   const { ref: liste, retenir } = useCurseurRendu("restaurant");
   return (
     <form
@@ -49,7 +50,7 @@ function Liste({
       data-restaurant-switcher
       data-current-all={current === "e:all" ? "true" : "false"}
     >
-      <input type="hidden" name="back" value={back} />
+      <input ref={retour} type="hidden" name="back" defaultValue={back} />
       <input ref={vue} type="hidden" name="vue" defaultValue="" />
       <label className="flex h-9 pointer-coarse:h-11 w-full min-w-0 max-w-[60vw] items-center overflow-hidden gap-1.5 rounded-full border border-border bg-surface pl-3 pr-1 shadow-xs sm:max-w-xs">
         <Store className="h-4 w-4 shrink-0 text-muted" aria-hidden />
@@ -61,7 +62,9 @@ function Liste({
           title="Changer de restaurant"
           onKeyDown={listeAuClavier}
           onChange={() => {
-            // Lu au moment du choix : la barre d'adresse a pu changer depuis l'ouverture de la page.
+            // Lus au moment du choix : l'en-tête n'est pas redessiné par un lien, `back` est la première page ouverte
+            // (audit 360°, C11-088 : on y était ramené au lieu de rester sur la page regardée).
+            if (retour.current) retour.current.value = window.location.pathname;
             if (vue.current) vue.current.value = window.location.pathname + window.location.search;
             retenir();
             form.current?.requestSubmit();

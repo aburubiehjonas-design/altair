@@ -21,11 +21,12 @@ export function OrgSwitcherSelect({
   children,
 }: OrgSwitcherProps & { title: string; children?: ReactNode }) {
   const form = useRef<HTMLFormElement>(null);
+  const retour = useRef<HTMLInputElement>(null);
   const { ref: liste, retenir } = useCurseurRendu("societe");
   return (
     <form ref={form} action={action} className="nav-extra flex min-w-0 flex-col gap-1.5 pb-1">
       {children}
-      <input type="hidden" name="back" value={back} />
+      <input ref={retour} type="hidden" name="back" defaultValue={back} />
       <label htmlFor="org" className="sr-only">
         Restaurant
       </label>
@@ -38,6 +39,8 @@ export function OrgSwitcherSelect({
         data-org-switcher
         onKeyDown={listeAuClavier}
         onChange={() => {
+          // La page regardée, pas la première ouverte : le menu n'est pas redessiné par un lien (C11-088).
+          if (retour.current) retour.current.value = window.location.pathname;
           retenir();
           form.current?.requestSubmit();
         }}
