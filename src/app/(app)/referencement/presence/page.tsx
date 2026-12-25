@@ -14,7 +14,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { copyPresenceAction } from "./actions";
-import { RestaurantLink } from "@/components/ui/restaurant-link";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Présence" };
 const btn =
@@ -49,20 +49,7 @@ export default async function PresencePage({
         title="Présence"
         meta={`${est.name} · vos infos exactes partout. Google et Facebook sont relus en direct et comparés à votre fiche ALTAIR ; les autres sites n'ouvrent pas leurs données aux restaurants, leur état vient de vos vérifications dans Référencement. Chaque lundi matin, ALTAIR vous prévient s'il reste une information importante à corriger.`}
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
-          {scope.establishments.map((e) => (
-            <RestaurantLink
-              key={e.id}
-              href={`/referencement/presence?e=${e.id}`}
-              aria-current={e.id === est.id ? "true" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
-            >
-              {e.name}
-            </RestaurantLink>
-          ))}
-        </nav>
-      )}
+      <ChoixRestaurant page="/referencement/presence" establishments={scope.establishments} selected={est.id} />
 
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
         <div>

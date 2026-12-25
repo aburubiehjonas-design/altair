@@ -325,9 +325,14 @@ export function checkEmployeeWeek(
   opts: WeekCheckOptions = {},
 ): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
-  const minorAge = opts.birthDate ? ageOn(opts.birthDate, monday) : null;
-  const minor = minorAge !== null && minorAge < 18 ? (minorAge < 16 ? MINOR_UNDER_16 : MINOR_16_17) : null;
+  // L'âge se lit le jour du service : à partir de son anniversaire, les règles changent en pleine semaine (C02-149).
+  const minorOn = (day: string): MinorRules | null => {
+    const age = opts.birthDate ? ageOn(opts.birthDate, day) : null;
+    return age !== null && age < 18 ? (age < 16 ? MINOR_UNDER_16 : MINOR_16_17) : null;
+  };
   const days = weekDates(monday);
+  /** Durée et repos de la semaine entière : l'âge du lundi, le plus protecteur. */
+  const minor = minorOn(monday);
   const nextMonday = addDays(monday, 7);
   const mine = shifts.filter((s) => s.employeeId === employeeId);
   const own = mine
@@ -348,16 +353,17 @@ export function checkEmployeeWeek(
       message: `${fmtHours(total)} planifiées : 48 h maximum par semaine`,
       rule: "semaine_max",
     });
-  const max = minor ? minor.dailyMax : dailyMaxMinutes(team);
   for (const d of days) {
+    const young = minorOn(d);
+    const max = young ? young.dailyMax : dailyMaxMinutes(team);
     const m = inWeek.filter((x) => x.s.date === d).reduce((n, x) => n + workedMinutes(x.s), 0);
     if (m > max)
       out.push({
         employeeId,
         date: d,
         level: "danger",
-        message: `${fmtHours(m)} le ${shortDate(d)} : ${fmtHours(max)} maximum par jour${minor ? ` pour un mineur (${minor.ref})` : ""}`,
-        ...(minor ? {} : { rule: "jour_max" as const }),
+        message: `${fmtHours(m)} le ${shortDate(d)} : ${fmtHours(max)} maximum par jour${young ? ` pour un mineur (${young.ref})` : ""}`,
+        ...(young ? {} : { rule: "jour_max" as const }),
       });
   }
   for (let i = 1; i < own.length; i++) {
@@ -376,14 +382,15 @@ export function checkEmployeeWeek(
       continue;
     }
     // Repos quotidien : entre deux journées de travail (pas entre les deux services d'une coupure).
-    const rest = minor ? minor.dailyRest : HCR_DAILY_REST_MIN;
+    const young = minorOn(cur.s.date);
+    const rest = young ? young.dailyRest : HCR_DAILY_REST_MIN;
     if (cur.s.date !== prev.s.date && cur.start - prev.end < rest)
       out.push({
         employeeId,
         date: cur.s.date,
         level: "danger",
-        message: `Repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)} : ${rest / 60} h minimum${minor ? ` pour un mineur (C. trav. L3164-1)` : ""}`,
-        ...(minor ? {} : { rule: "repos_quotidien" as const }),
+        message: `Repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)} : ${rest / 60} h minimum${young ? ` pour un mineur (C. trav. L3164-1)` : ""}`,
+        ...(young ? {} : { rule: "repos_quotidien" as const }),
       });
   }
   // Audit ChatGPT JUR-04 (v0.565) : repos hebdomadaire CONTINU de 35 h (24 h + 11 h de repos quotidien, C. trav.
@@ -542,6 +549,7 @@ export function checkEmployeeWeek(
       total,
       days,
       minor,
+      minorOn,
       opts.previousWeeksMinutes ?? null,
     ),
   );
@@ -647,6 +655,7 @@ function legalChecks(
   total: number,
   days: string[],
   minor: MinorRules | null,
+  minorOn: (day: string) => MinorRules | null,
   previous: number[] | null,
 ): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
@@ -655,23 +664,24 @@ function legalChecks(
   for (const s of week) {
     const { start, end } = span(s);
     const length = end - start;
-    if (minor) {
+    const young = minorOn(s.date);
+    if (young) {
       if (length > MINOR_PAUSE_AFTER_MIN && s.breakMinutes < MINOR_PAUSE_MIN)
         add(
           s.date,
           "danger",
           `Shift de ${fmtHours(length)} le ${shortDate(s.date)} : pause de 30 min dès 4h30 pour un mineur (C. trav. L3162-3)`,
         );
-      const night = minutesInWindow(s, minor.nightStart, minor.nightEnd);
+      const night = minutesInWindow(s, young.nightStart, young.nightEnd);
       if (night > 0) {
         // Hôtellerie-restauration : 22 h – 23 h 30 possible pour les 16-17 ans sur dérogation de l'inspection du travail (R3163-2).
-        const hcrOk = minor === MINOR_16_17 && minutesInWindow(s, 23 * 60 + 30, 6 * 60) === 0;
+        const hcrOk = young === MINOR_16_17 && minutesInWindow(s, 23 * 60 + 30, 6 * 60) === 0;
         add(
           s.date,
           hcrOk ? "warning" : "danger",
           hcrOk
             ? `Mineur après 22 h le ${shortDate(s.date)} : jusqu'à 23h30 seulement avec dérogation de l'inspection du travail (C. trav. R3163-2)`
-            : `Mineur la nuit le ${shortDate(s.date)} : interdit de ${fmtHours(minor.nightStart)} à ${fmtHours(minor.nightEnd)} (C. trav. L3163-2)`,
+            : `Mineur la nuit le ${shortDate(s.date)} : interdit de ${fmtHours(young.nightStart)} à ${fmtHours(young.nightEnd)} (C. trav. L3163-2)`,
         );
       }
     } else if (length >= PAUSE_AFTER_MIN && s.breakMinutes < PAUSE_MIN) {

@@ -23,6 +23,7 @@ import { CONTENT_UNITS, contentFromName, contentLabel, isMeasureUnit } from "@/l
 import { unitChangeWarning } from "@/lib/purchasing/count-units";
 import { compteOuvert } from "@/lib/web/compte-ouvert";
 import { CLE_ENVOI, MESSAGE_COUPURE, sansCoupure, estMessageCoupure } from "@/lib/web/coupure-reseau";
+import { PACK_UNIT } from "@/lib/purchasing/loss-units";
 import { LOSS_QUEUE_KEY, addLoss } from "@/lib/purchasing/loss-queue";
 import { readStored, writeStored } from "@/lib/react/use-stored";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
@@ -522,6 +523,7 @@ export function LossForm({
           <Label htmlFor="l-unit" required>
             Unité
           </Label>
+          <input type="hidden" name="colisLu" value={units.find((u) => u.value === PACK_UNIT)?.label ?? ""} />
           <Select id="l-unit" name="unit" key={itemId} defaultValue={item?.unit}>
             {units.map((u) => (
               <option key={u.value} value={u.value}>

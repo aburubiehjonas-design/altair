@@ -279,7 +279,7 @@ describe("ce qu'il ne donne pas", () => {
 describe("équipe : effectif, contrats, congés", () => {
   it("l'effectif et le nombre de personnes d'un service", async () => {
     expect((await un("combien de salariés j'ai")).texte).toBe("3 personnes dans votre équipe aujourd'hui.");
-    expect((await un("combien de serveurs demain midi")).texte).toBe("1 personne prévue (midi).");
+    expect((await un("combien de serveurs demain midi")).texte).toBe("1 personne prévue (midi, salle).");
   });
   it("les fins de contrat et les titres de séjour viennent des fiches", async () => {
     const r = await poser("quels contrats se terminent bientôt");

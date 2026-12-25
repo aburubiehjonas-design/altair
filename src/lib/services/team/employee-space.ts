@@ -6,7 +6,7 @@
  */
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { closeInvites } from "@/lib/services/account/close-invites";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
@@ -462,7 +462,7 @@ export async function directory(ctx: AccessContext, q = "", dbx: DB = defaultDb)
       };
     })
     .filter(
-      (p) => p.active && (!needle || trouve(`${p.firstName} ${p.lastName} ${p.team} ${p.position ?? ""}`, needle)),
+      (p) => p.active && (!needle || trouveMots(`${p.firstName} ${p.lastName} ${p.team} ${p.position ?? ""}`, needle)),
     );
 }
 

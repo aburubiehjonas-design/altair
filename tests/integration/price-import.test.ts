@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import { createProduct, getProduct, setProductArchived } from "@/lib/services/purchasing/products";
+import { saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
+import { createProduct, getProduct, saveStockSettings, setProductArchived } from "@/lib/services/purchasing/products";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import {
   applyPriceList,
@@ -276,5 +277,32 @@ describe("Import de mercuriale", () => {
     expect(r).toMatchObject({ created: 1, restored: 1 });
     expect(r.lines[0]!.itemId).toBe(id);
     expect((await getProduct(A.ctx, id))!.item.archivedAt).toBeNull();
+  });
+
+  it("unité corrigée par l'import : jamais pour un produit réglé en stock ou commandé chaque semaine (tour 70)", async () => {
+    const article = async (name: string) =>
+      (await createProduct(A.ctx, { name, unit: "pièce", category: "food", defaultSupplierId: sup })).id;
+    const importer = (name: string) => createItemsFromPriceList(A.ctx, sup, [{ name, unit: "kg", priceHt: "4" }]);
+    const libre = await article("Panais fictif");
+    expect(await importer("Panais fictif")).toMatchObject({ repaired: 1, created: 0 });
+    expect((await getProduct(A.ctx, libre))!.item.unit).toBe("kg");
+
+    const seuil = await article("Navet fictif");
+    await saveStockSettings(A.ctx, est, [{ itemId: seuil, minStock: "3", unit: "pièce" }]);
+    const recurrent = await article("Fenouil fictif");
+    await saveOrderTemplate(A.ctx, null, {
+      establishmentId: est,
+      supplierId: sup,
+      name: "Légumes",
+      weekdays: [1],
+      lines: [{ itemId: recurrent, amount: "3" }],
+    });
+    for (const [id, name] of [
+      [seuil, "Navet fictif"],
+      [recurrent, "Fenouil fictif"],
+    ] as const) {
+      expect(await importer(name)).toMatchObject({ repaired: 0, created: 1 });
+      expect((await getProduct(A.ctx, id))!.item.unit).toBe("pièce");
+    }
   });
 });

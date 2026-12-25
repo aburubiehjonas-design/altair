@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
@@ -82,142 +83,145 @@ export default async function PriceRiseAlertsPage() {
         </Card>
       ) : (
         <div className="space-y-4">
-          {alerts.map(({ row, recipes, cheaper, previousSupplier, draft }) => {
-            const m = row.measure;
-            return (
-              <Card
-                key={row.item.id}
-                id={`hausse-${row.item.id}`}
-                className="scroll-mt-20"
-                data-rise-alert={row.item.name}
-              >
-                <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
-                      <Link href={`/achats/prix/${row.item.id}`} className="hover:text-accent">
-                        {row.item.name}
-                      </Link>{" "}
-                      <ChangeBadge pct={m.pct?.toFixed(1) ?? null} thresholdPct={threshold} />
-                    </h2>
-                    <p className="mt-1 text-sm text-muted">
-                      <span className="num">{formatUnitPrice(m.reference!.price)}</span> →{" "}
-                      <span className="num font-semibold text-fg">{formatUnitPrice(m.current!.price)}</span> HT /{" "}
-                      {row.item.unit} · du {day(m.reference!.date)} au {day(m.current!.date)} · {m.current!.supplier} (
-                      {SOURCE[m.current!.source] ?? m.current!.source})
-                    </p>
-                    {previousSupplier && (
-                      <p className="mt-1 text-sm" data-supplier-changed>
-                        Changement de fournisseur : vous l&apos;achetiez chez {previousSupplier}.
-                      </p>
-                    )}
-                  </div>
-                  <div className="sm:text-right">
-                    <p className="text-xs text-muted">Surcoût / an</p>
-                    <p className="text-lg font-semibold">
-                      <FigureInline figure={row.impact} prefix="+" />
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-                  <div>
-                    <h3 className="mb-2 text-sm font-semibold">Plats touchés</h3>
-                    {recipes === null ? (
-                      <p className="text-sm text-muted">Fiches non accessibles.</p>
-                    ) : !recipes.length ? (
-                      <p className="text-sm text-muted">Aucune fiche.</p>
-                    ) : (
-                      <div className="overflow-x-auto">
-                        <table className={`${tableClass} ${PHONE_CARDS}`}>
-                          <thead>
-                            <tr>
-                              <th>Fiche</th>
-                              <th className="text-right">Coût / portion</th>
-                              <th className="text-right">Marge HT / portion</th>
-                              <th className="text-right">Coût matière</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {recipes.map((r) => (
-                              <tr key={r.id} data-rise-recipe={r.name}>
-                                <td>
-                                  <Link href={`/menus/${r.id}`} className="font-medium hover:text-accent">
-                                    {r.name}
-                                  </Link>{" "}
-                                  {r.isDish ? (
-                                    <Badge tone="neutral">Plat</Badge>
-                                  ) : (
-                                    <Badge tone="neutral">Préparation</Badge>
-                                  )}
-                                </td>
-                                <td data-label="Coût / portion" className="num text-right whitespace-nowrap">
-                                  <div className="min-w-0 max-md:text-right">
-                                    {eur(r.impact.costBefore)} → {eur(r.impact.costAfter)}
-                                    <br />
-                                    <span className="text-xs text-danger">+{eur(r.impact.extraPerPortion)}</span>
-                                  </div>
-                                </td>
-                                <td data-label="Marge HT / portion" className="num text-right whitespace-nowrap">
-                                  <div className="min-w-0 max-md:text-right">
-                                    {r.impact.marginBefore ? (
-                                      <>
-                                        {eur(r.impact.marginBefore)} →{" "}
-                                        <span className="font-semibold">{eur(r.impact.marginAfter)}</span>
-                                      </>
-                                    ) : (
-                                      <span className="text-xs text-muted">Sans prix de vente</span>
-                                    )}
-                                  </div>
-                                </td>
-                                <td data-label="Coût matière" className="num text-right whitespace-nowrap">
-                                  <div className="min-w-0 max-md:text-right">
-                                    {r.impact.foodCostBefore ? (
-                                      <>
-                                        {pct(r.impact.foodCostBefore)} → {pct(r.impact.foodCostAfter)}
-                                      </>
-                                    ) : (
-                                      "—"
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                  <div className="space-y-3">
+          <StagedRows
+            first={10}
+            rows={alerts.map(({ row, recipes, cheaper, previousSupplier, draft }) => {
+              const m = row.measure;
+              return (
+                <Card
+                  key={row.item.id}
+                  id={`hausse-${row.item.id}`}
+                  className="scroll-mt-20"
+                  data-rise-alert={row.item.name}
+                >
+                  <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h3 className="mb-2 text-sm font-semibold">Fournisseur moins cher</h3>
-                      {cheaper ? (
-                        <p className="text-sm" data-rise-cheaper={cheaper.supplierName}>
-                          <span className="font-semibold">{cheaper.supplierName}</span>
-                          {cheaper.label ? ` (${cheaper.label})` : ""} :{" "}
-                          <span className="num">{formatUnitPrice(cheaper.normalized)}</span> HT {cheaper.baseLabel} (
-                          <span className="num text-success">{pct(cheaper.gapPct)}</span>)
-                          <br />
-                          <span className="text-muted">Économie / an : </span>
-                          <FigureInline figure={cheaper.saving} />
+                      <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+                        <Link href={`/achats/prix/${row.item.id}`} className="hover:text-accent">
+                          {row.item.name}
+                        </Link>{" "}
+                        <ChangeBadge pct={m.pct?.toFixed(1) ?? null} thresholdPct={threshold} />
+                      </h2>
+                      <p className="mt-1 text-sm text-muted">
+                        <span className="num">{formatUnitPrice(m.reference!.price)}</span> →{" "}
+                        <span className="num font-semibold text-fg">{formatUnitPrice(m.current!.price)}</span> HT /{" "}
+                        {row.item.unit} · du {day(m.reference!.date)} au {day(m.current!.date)} · {m.current!.supplier}{" "}
+                        ({SOURCE[m.current!.source] ?? m.current!.source})
+                      </p>
+                      {previousSupplier && (
+                        <p className="mt-1 text-sm" data-supplier-changed>
+                          Changement de fournisseur : vous l&apos;achetiez chez {previousSupplier}.
                         </p>
-                      ) : (
-                        <p className="text-sm text-muted">Aucun connu.</p>
                       )}
                     </div>
-                    <div>
-                      <h3 className="mb-2 text-sm font-semibold">Négocier</h3>
-                      <NegotiationDraft
-                        to={draft.to}
-                        subject={draft.subject}
-                        text={draft.text}
-                        supplierName={draft.supplierName}
-                      />
+                    <div className="sm:text-right">
+                      <p className="text-xs text-muted">Surcoût / an</p>
+                      <p className="text-lg font-semibold">
+                        <FigureInline figure={row.impact} prefix="+" />
+                      </p>
                     </div>
                   </div>
-                </div>
-              </Card>
-            );
-          })}
+
+                  <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+                    <div>
+                      <h3 className="mb-2 text-sm font-semibold">Plats touchés</h3>
+                      {recipes === null ? (
+                        <p className="text-sm text-muted">Fiches non accessibles.</p>
+                      ) : !recipes.length ? (
+                        <p className="text-sm text-muted">Aucune fiche.</p>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className={`${tableClass} ${PHONE_CARDS}`}>
+                            <thead>
+                              <tr>
+                                <th>Fiche</th>
+                                <th className="text-right">Coût / portion</th>
+                                <th className="text-right">Marge HT / portion</th>
+                                <th className="text-right">Coût matière</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {recipes.map((r) => (
+                                <tr key={r.id} data-rise-recipe={r.name}>
+                                  <td>
+                                    <Link href={`/menus/${r.id}`} className="font-medium hover:text-accent">
+                                      {r.name}
+                                    </Link>{" "}
+                                    {r.isDish ? (
+                                      <Badge tone="neutral">Plat</Badge>
+                                    ) : (
+                                      <Badge tone="neutral">Préparation</Badge>
+                                    )}
+                                  </td>
+                                  <td data-label="Coût / portion" className="num text-right whitespace-nowrap">
+                                    <div className="min-w-0 max-md:text-right">
+                                      {eur(r.impact.costBefore)} → {eur(r.impact.costAfter)}
+                                      <br />
+                                      <span className="text-xs text-danger">+{eur(r.impact.extraPerPortion)}</span>
+                                    </div>
+                                  </td>
+                                  <td data-label="Marge HT / portion" className="num text-right whitespace-nowrap">
+                                    <div className="min-w-0 max-md:text-right">
+                                      {r.impact.marginBefore ? (
+                                        <>
+                                          {eur(r.impact.marginBefore)} →{" "}
+                                          <span className="font-semibold">{eur(r.impact.marginAfter)}</span>
+                                        </>
+                                      ) : (
+                                        <span className="text-xs text-muted">Sans prix de vente</span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td data-label="Coût matière" className="num text-right whitespace-nowrap">
+                                    <div className="min-w-0 max-md:text-right">
+                                      {r.impact.foodCostBefore ? (
+                                        <>
+                                          {pct(r.impact.foodCostBefore)} → {pct(r.impact.foodCostAfter)}
+                                        </>
+                                      ) : (
+                                        "—"
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                    <div className="space-y-3">
+                      <div>
+                        <h3 className="mb-2 text-sm font-semibold">Fournisseur moins cher</h3>
+                        {cheaper ? (
+                          <p className="text-sm" data-rise-cheaper={cheaper.supplierName}>
+                            <span className="font-semibold">{cheaper.supplierName}</span>
+                            {cheaper.label ? ` (${cheaper.label})` : ""} :{" "}
+                            <span className="num">{formatUnitPrice(cheaper.normalized)}</span> HT {cheaper.baseLabel} (
+                            <span className="num text-success">{pct(cheaper.gapPct)}</span>)
+                            <br />
+                            <span className="text-muted">Économie / an : </span>
+                            <FigureInline figure={cheaper.saving} />
+                          </p>
+                        ) : (
+                          <p className="text-sm text-muted">Aucun connu.</p>
+                        )}
+                      </div>
+                      <div>
+                        <h3 className="mb-2 text-sm font-semibold">Négocier</h3>
+                        <NegotiationDraft
+                          to={draft.to}
+                          subject={draft.subject}
+                          text={draft.text}
+                          supplierName={draft.supplierName}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          />
         </div>
       )}
     </>
