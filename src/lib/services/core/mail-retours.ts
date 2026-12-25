@@ -3,7 +3,7 @@
  * et l'e-mail passe en échec. Les écrans qui lisent la file le disent alors seuls : commande à transmettre autrement, adresse à
  * corriger dans « Mes notifications ». La boîte Gmail d'un restaurant n'est jamais lue : ses avis arrivent chez lui.
  */
-import { and, desc, eq, gt, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import type { fetchBounceSources } from "@/lib/mail/imap-inbox";
@@ -13,8 +13,6 @@ import { dispatchNotification } from "@/lib/services/core/notification-center";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const LOOKBACK_MS = 3 * 86_400_000;
-/** Horloges de Gmail et du serveur : l'avis peut porter la seconde d'avant l'envoi. */
-const SKEW_MS = 60_000;
 
 /** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
 export const runBounces = (now = new Date(), fetcher?: typeof fetchBounceSources, dbx: DB = defaultDb) =>
@@ -30,15 +28,14 @@ export const runBounces = (now = new Date(), fetcher?: typeof fetchBounceSources
     if (!box) return 0;
     const fetch = fetcher ?? (await import("@/lib/mail/imap-inbox")).fetchBounceSources;
     let refused = 0;
-    for (const { source, date } of await fetch(box, since)) {
+    for (const source of await fetch(box, since)) {
       const b = readBounce(source);
       if (!b) continue;
       refused += await dbx.transaction(async (tx) => {
         const [mail] = await tx
           .update(O)
           .set({ status: "echec", lastError: b.reason })
-          // Renvoyé depuis à la main : l'ancien avis ne parle pas du nouvel envoi.
-          .where(and(eq(O.id, b.mailId), eq(O.status, "envoye"), lte(O.sentAt, new Date(date.getTime() + SKEW_MS))))
+          .where(and(eq(O.id, b.mailId), eq(O.status, "envoye")))
           .returning({ org: O.organizationId, kind: O.kind, to: O.toEmail });
         if (mail?.kind === "invitation") await tellInviter(tx, mail, b.reason);
         return mail ? 1 : 0;

@@ -7,6 +7,7 @@
  * `buildMercurialeExport`. Montants : chaînes décimales venues de la base, jamais de flottant ; prix comparé absent →
  * « Donnée manquante » (jamais 0).
  */
+import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import { searchRank } from "@/lib/purchasing/product-search";
 import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
@@ -274,15 +275,16 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
   doc.setProducer("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  await pdfPen(doc, t, reg, bold);
   const charset = new Set(reg.getCharacterSet());
   const clean = (s: string) =>
     [...pdfCompose(s).replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-").replace(/[«»]/g, '"')]
-      .map((c) => (charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
+      .map((c) => (charset.has(c.codePointAt(0)!) || canDraw(reg, c) ? c : pdfFallback(c, charset)))
       .join("");
   const fit = (s: string, font: PDFFont, size: number, w: number) => {
     let x = clean(s);
-    if (font.widthOfTextAtSize(x, size) <= w) return x;
-    while (x.length > 1 && font.widthOfTextAtSize(`${x}...`, size) > w) x = x.slice(0, -1);
+    if (textWidth(font, x, size) <= w) return x;
+    while (x.length > 1 && textWidth(font, `${x}...`, size) > w) x = x.slice(0, -1);
     return `${x}...`;
   };
   const W = A4L.w - 2 * MX;
@@ -298,8 +300,8 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
   let y = 0;
   const cell = (s: string, i: number, yy: number, size: number, font: PDFFont, color = INK) => {
     const v = fit(s, font, size, cols[i]! - 8);
-    const x = right.has(i) ? xs[i]! + cols[i]! - 4 - font.widthOfTextAtSize(v, size) : xs[i]! + 4;
-    page.drawText(v, { x, y: yy, size, font, color });
+    const x = right.has(i) ? xs[i]! + cols[i]! - 4 - textWidth(font, v, size) : xs[i]! + 4;
+    drawText(page, v, { x, y: yy, size, font, color });
   };
   const header = () => {
     page.drawRectangle({ x: MX, y: y - 6, width: W, height: 18, color: NAVY });
@@ -313,11 +315,11 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
     page.drawRectangle({ x: 0, y: A4L.h - h, width: A4L.w, height: h, color: NAVY });
     page.drawRectangle({ x: 0, y: A4L.h - h - 3, width: A4L.w, height: 3, color: RED });
     if (first) {
-      page.drawText(fit(t.title, bold, 15, W - 80), { x: MX, y: A4L.h - 28, size: 15, font: bold, color: WHITE });
-      page.drawText(fit(t.subtitle, reg, 9, W - 80), { x: MX, y: A4L.h - 44, size: 9, font: reg, color: WHITE });
-    } else page.drawText(fit(t.title, bold, 10, W - 80), { x: MX, y: A4L.h - 20, size: 10, font: bold, color: WHITE });
-    page.drawText("ALTAIR", {
-      x: A4L.w - MX - bold.widthOfTextAtSize("ALTAIR", 11),
+      drawText(page, fit(t.title, bold, 15, W - 80), { x: MX, y: A4L.h - 28, size: 15, font: bold, color: WHITE });
+      drawText(page, fit(t.subtitle, reg, 9, W - 80), { x: MX, y: A4L.h - 44, size: 9, font: reg, color: WHITE });
+    } else drawText(page, fit(t.title, bold, 10, W - 80), { x: MX, y: A4L.h - 20, size: 10, font: bold, color: WHITE });
+    drawText(page, "ALTAIR", {
+      x: A4L.w - MX - textWidth(bold, "ALTAIR", 11),
       y: A4L.h - (first ? 28 : 20),
       size: 11,
       font: bold,
@@ -328,7 +330,7 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
   };
   newPage(true);
   if (!t.rows.length)
-    page.drawText(clean("Aucune ligne ne correspond à ce choix."), { x: MX + 4, y, size: 9, font: reg, color: MUTED });
+    drawText(page, clean("Aucune ligne ne correspond à ce choix."), { x: MX + 4, y, size: 9, font: reg, color: MUTED });
   t.rows.forEach((r, n) => {
     if (y < 48) newPage(false);
     if (n % 2 === 1) page.drawRectangle({ x: MX, y: y - 5, width: W, height: 15, color: SOFT });
@@ -348,21 +350,22 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
     const lines: string[] = [];
     for (const word of clean(t.note).split(" ")) {
       const longer = lines.length ? `${lines.at(-1)} ${word}` : word;
-      if (lines.length && reg.widthOfTextAtSize(longer, 9) <= W - 8) lines[lines.length - 1] = longer;
+      if (lines.length && textWidth(reg, longer, 9) <= W - 8) lines[lines.length - 1] = longer;
       else lines.push(word);
     }
     y -= 8;
     for (const l of lines) {
       if (y < 42) newPage(false);
-      page.drawText(l, { x: MX + 4, y, size: 9, font: reg, color: INK });
+      drawText(page, l, { x: MX + 4, y, size: 9, font: reg, color: INK });
       y -= 13;
     }
   }
   pages.forEach((p, i) => {
     p.drawLine({ start: { x: MX, y: 30 }, end: { x: A4L.w - MX, y: 30 }, thickness: 0.5, color: RULE });
     const n = `${i + 1} / ${pages.length}`;
-    p.drawText(n, { x: A4L.w - MX - reg.widthOfTextAtSize(n, 8), y: 18, size: 8, font: reg, color: INK });
-    p.drawText(
+    drawText(p, n, { x: A4L.w - MX - textWidth(reg, n, 8), y: 18, size: 8, font: reg, color: INK });
+    drawText(
+      p,
       clean(`${t.rows.length} ligne${t.rows.length > 1 ? "s" : ""} · ${t.footer ?? "prix HT · exporté via ALTAIR"}`),
       {
         x: MX,

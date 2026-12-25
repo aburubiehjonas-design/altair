@@ -10,6 +10,7 @@ import { fmtMinutes, serviceDay } from "@/lib/team/clock";
 import { Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { Ensuite } from "@/components/ui/ensuite";
+import { PeriodNav } from "@/components/ui/period-nav";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -108,23 +109,9 @@ export default async function ClockWeekPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Link
-              href={q(addDays(monday, -7))}
-              className="inline-flex h-10 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-            >
-              ← Semaine précédente
-            </Link>
-            <span className="px-2 font-semibold text-fg">
-              Semaine du {frDate(monday)} au {frDate(addDays(monday, 6))}
-            </span>
-            <Link
-              href={q(addDays(monday, 7))}
-              className="inline-flex h-10 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-            >
-              Semaine suivante →
-            </Link>
-          </div>
+          <PeriodNav prev={q(addDays(monday, -7))} next={q(addDays(monday, 7))} unit="semaine">
+            Semaine du {frDate(monday).slice(0, 5)} au {frDate(addDays(monday, 6))}
+          </PeriodNav>
           {!w.rows.length ? (
             <EmptyState title="Aucun shift ni pointage cette semaine">
               Regardez une autre semaine avec les flèches, ou préparez celle-ci dans le planning.

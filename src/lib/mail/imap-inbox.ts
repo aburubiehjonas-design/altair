@@ -52,7 +52,7 @@ const readBounces = new Set<string>();
 /** Avis de non-remise reçus depuis `since`, chacun une fois. */
 export async function fetchBounceSources(box: { user: string; pass: string }, since: Date) {
   const client = gmail(box);
-  const out: { source: string; date: Date }[] = [];
+  const out: string[] = [];
   await client.connect();
   try {
     const lock = await client.getMailboxLock("INBOX", { readOnly: true });
@@ -60,13 +60,9 @@ export async function fetchBounceSources(box: { user: string; pass: string }, si
       const uids = (await client.search({ since, from: "mailer-daemon" }, { uid: true })) || [];
       const fresh = uids.filter((u) => !readBounces.has(`${box.user} ${u}`)).slice(0, MAX_BOUNCES);
       for (const uid of fresh) {
-        const m = await client.fetchOne(
-          String(uid),
-          { internalDate: true, source: { start: 0, maxLength: BOUNCE_BYTES } },
-          { uid: true },
-        );
+        const m = await client.fetchOne(String(uid), { source: { start: 0, maxLength: BOUNCE_BYTES } }, { uid: true });
         if (!m || !m.source) continue;
-        out.push({ source: m.source.toString("latin1"), date: new Date(m.internalDate ?? Date.now()) });
+        out.push(m.source.toString("latin1"));
         if (readBounces.size > 5000) readBounces.clear();
         readBounces.add(`${box.user} ${uid}`);
       }

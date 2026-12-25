@@ -52,7 +52,7 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
       <div className="grid gap-6" data-db-cube>
         <Card>
           <CardTitle
-            hint={`${subject.hint} Choisissez ce qui va en lignes et en colonnes. Les totaux sont calculés par la base, au centime près.`}
+            hint={`${subject.hint} Choisissez ce qui va en lignes et en colonnes. Les totaux sont calculés par la base.`}
             action={
               <a className={buttonClass("secondary", "sm")} href={`/plateforme/base-de-donnees/cube/export?${params}`}>
                 <Download className="size-4" aria-hidden />
@@ -62,10 +62,10 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
           >
             Cube de l'activité
           </CardTitle>
-          <form className="flex flex-wrap items-end gap-2" method="get">
-            <label className="grid gap-1 text-meta text-muted">
+          <form className="grid grid-cols-2 items-end gap-3 lg:grid-cols-6" method="get">
+            <label className="grid min-w-0 gap-1 text-meta text-muted">
               En lignes
-              <Select name="lignes" defaultValue={c.rowDim.key}>
+              <Select className="w-full" name="lignes" defaultValue={c.rowDim.key}>
                 {subject.dims.map((d) => (
                   <option key={d.key} value={d.key}>
                     {d.label}
@@ -73,9 +73,9 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
                 ))}
               </Select>
             </label>
-            <label className="grid gap-1 text-meta text-muted">
+            <label className="grid min-w-0 gap-1 text-meta text-muted">
               En colonnes
-              <Select name="colonnes" defaultValue={c.colDim.key}>
+              <Select className="w-full" name="colonnes" defaultValue={c.colDim.key}>
                 {subject.dims.map((d) => (
                   <option key={d.key} value={d.key}>
                     {d.label}
@@ -83,9 +83,9 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
                 ))}
               </Select>
             </label>
-            <label className="grid gap-1 text-meta text-muted">
+            <label className="grid min-w-0 gap-1 text-meta text-muted">
               Mesure
-              <Select name="mesure" defaultValue={c.measure.key}>
+              <Select className="w-full" name="mesure" defaultValue={c.measure.key}>
                 {subject.measures.map((m) => (
                   <option key={m.key} value={m.key}>
                     {m.label}
@@ -93,9 +93,9 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
                 ))}
               </Select>
             </label>
-            <label className="grid gap-1 text-meta text-muted">
+            <label className="grid min-w-0 gap-1 text-meta text-muted">
               Période
-              <Select name="mois" defaultValue={String(c.months)}>
+              <Select className="w-full" name="mois" defaultValue={String(c.months)}>
                 {CUBE_PERIODS.map((m) => (
                   <option key={m} value={m}>
                     {m === 1 ? "Ce mois-ci" : `${m} derniers mois`}
@@ -103,9 +103,9 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
                 ))}
               </Select>
             </label>
-            <label className="grid gap-1 text-meta text-muted">
+            <label className="col-span-2 grid min-w-0 gap-1 text-meta text-muted lg:col-span-1">
               Client
-              <Select name="org" defaultValue={sp.org ?? ""}>
+              <Select className="w-full" name="org" defaultValue={sp.org ?? ""}>
                 <option value="">Tous les clients</option>
                 {act.orgs.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -114,7 +114,7 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
                 ))}
               </Select>
             </label>
-            <button className={buttonClass("primary", "sm")} type="submit">
+            <button className={`${buttonClass("primary", "sm")} col-span-2 h-11 lg:col-span-1 lg:h-10`} type="submit">
               Calculer
             </button>
           </form>
@@ -154,7 +154,11 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
                         </th>
                         {shownCols.map((x) => (
                           <td key={x.key} className="text-right tabular-nums whitespace-nowrap">
-                            {fmt(c.cell(r.key, x.key))}
+                            {c.cell(r.key, x.key) === null ? (
+                              <span className="text-muted">0</span>
+                            ) : (
+                              fmt(c.cell(r.key, x.key))
+                            )}
                           </td>
                         ))}
                         <td className="text-right font-semibold tabular-nums whitespace-nowrap">{fmt(r.total)}</td>

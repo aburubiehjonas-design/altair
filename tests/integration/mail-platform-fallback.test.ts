@@ -10,10 +10,12 @@ import {
   PLATFORM_FALLBACK_NEW_PER_HOUR,
   PLATFORM_FALLBACK_PER_HOUR,
   activeMailConfig,
+  canResend,
   fallbackLimits,
   senderLabel,
   deliverOutbox,
   enqueueMailId,
+  retryFailedMails,
   teamMailConfig,
 } from "@/lib/services/core/mail";
 import { inviteMember, resendInvite } from "@/lib/services/account/members";
@@ -100,12 +102,9 @@ describe("boîte ALTAIR en secours", () => {
   });
 
   it("adresse fausse : l'avis de Gmail marque l'e-mail en échec, la personne et celui qui l'a invitée le savent (C16-142)", async () => {
-    const at = (ms = 0) => new Date(Date.now() + ms);
-    const avis = (id: string, status = "5.1.1", date = at()) => ({
-      date,
-      source: `From: mailer-daemon@googlemail.com\r\n\r\nAction: failed\r\nStatus: ${status}\r\n\r\nX-Altair-Envoi: ${id}\r\n`,
-    });
-    const pass = (...list: ReturnType<typeof avis>[]) => runBounces(at(), async () => list);
+    const avis = (id: string) =>
+      `From: mailer-daemon@googlemail.com\r\n\r\nAction: failed\r\nStatus: 5.1.1\r\n\r\nX-Altair-Envoi: ${id}\r\n`;
+    const pass = (...list: string[]) => runBounces(new Date(), async () => list);
     // Chaque e-mail porte son numéro, que l'avis recopie.
     const sent: SendMailOptions[] = [];
     const real = nodemailer.createTransport({ jsonTransport: true });
@@ -126,12 +125,14 @@ describe("boîte ALTAIR en secours", () => {
     made.mockRestore();
 
     const mine = (await rowsOf(R.org.id)).find((r) => r.kind !== "invitation" && r.status === "envoye")!;
-    // Avis d'avant l'envoi (renvoyé à la main depuis), ou d'un inconnu : rien.
-    expect(await pass(avis(invite.id, "5.1.1", at(-3_600_000)), avis(crypto.randomUUID()))).toBe(0);
+    expect(await pass(avis(crypto.randomUUID()))).toBe(0);
     expect(await pass(avis(invite.id), avis(mine.id))).toBe(2);
     expect(await pass(avis(invite.id))).toBe(0);
     const row = (await rowsOf(R.org.id)).find((r) => r.id === invite.id)!;
     expect(row).toMatchObject({ status: "echec", lastError: "Adresse du destinataire refusée par Gmail." });
+    // Liens masqués après l'envoi : le renvoi à la main enverrait un e-mail inutilisable.
+    expect(canResend((await rowsOf(R.org.id)).find((r) => r.id === mine.id)!)).toBe(false);
+    await expect(retryFailedMails(R.ctx, mine.id)).rejects.toThrow("ne peut plus être renvoyé");
     expect((await getPreferences(R.ctx)).mailFailure).toMatchObject({ address: expect.stringContaining("@") });
 
     const bell = async () =>

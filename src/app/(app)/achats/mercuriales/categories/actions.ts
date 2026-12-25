@@ -13,6 +13,7 @@ import {
   setFamilyIcon,
   setFamilyImage,
 } from "@/lib/services/purchasing/purchase-families";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm, asText, asTexts } from "@/lib/web/action-args";
 
 export type FamilyActionResult = { ok: true; message?: string } | { ok: false; message: string };
@@ -72,7 +73,7 @@ export async function setFamilyImageAction(f: FormData): Promise<FamilyActionRes
   const s = await requirePage();
   const file = f.get("image");
   if (!(file instanceof File)) return { ok: false, message: "Choisissez une image." };
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const bytes = await octetsRecus(file);
   return run("image", async () => {
     await setFamilyImage(s.ctx, { family: text(f.get("family")), bytes });
   });

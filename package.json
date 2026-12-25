@@ -9,9 +9,9 @@
   },
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "node scripts/copy-zxing-wasm.mjs && next build",
+    "build": "node scripts/copy-zxing-wasm.mjs && NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=8192\" next build",
     "start": "next start -p 3000",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=8192\" tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:touche": "vitest run --changed origin/main",

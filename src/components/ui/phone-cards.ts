@@ -9,7 +9,7 @@ export const PHONE_CARDS = "cartes-tel";
 /** Même repli, une ligne serrée par case : libellé à gauche, valeur à droite. */
 export const PHONE_ROWS = "lignes-tel";
 
-/** Cartes à trois petites cases côte à côte sous le nom : listes longues de chiffres. `case-large` sur une case : deux places. */
+/** Cartes à trois petites cases côte à côte sous le nom : listes longues de chiffres. `case-large` : deux places ; `case-ligne` : toute la ligne. */
 export const PHONE_CARDS_TROIS = "cartes-tel cartes-tel-trois";
 
 /**

@@ -71,7 +71,7 @@ describe("avis de non-remise", () => {
     const read = () => fetchBounceSources({ user: "u", pass: "p" }, new Date("2026-12-23T00:00:00Z"));
     const first = await read();
     expect(first).toHaveLength(2);
-    expect(readBounce(first[0]!.source)?.mailId).toBe(ID);
+    expect(readBounce(first[0]!)?.mailId).toBe(ID);
     expect(box.search[0]).toMatchObject({ from: "mailer-daemon" });
     expect(await read()).toEqual([]);
     expect(box.read).toEqual(["4", "9"]);
