@@ -364,7 +364,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 54 (v0.2625) : un e-mail refusé après l'envoi passe en échec, et la personne qui a invité est prévenue.
 - [x] Audit 360°, chantier 16, notifications, tour 55 (v0.2715) : un document à signer ou une invitation refusés par e-mail préviennent la personne qui les a envoyés.
-- [x] Audit 360°, chantier 16, notifications, tour 56 (v0.2765) : une demande d'avoir jamais reçue par le fournisseur prévient la personne qui l'a créée.
+- [x] Audit 360°, chantier 16, notifications, tour 56 (v0.2191) : une demande d'avoir jamais reçue par le fournisseur prévient la personne qui l'a créée.
 - [x] Audit 360°, chantier 16, notifications, tour 48 (v0.2068) : e-mail du matin arrêté si l'alerte est réglée, rappels gardés pendant une suspension, rappel de papier jamais noté sans destinataire.
 - [x] Audit 360°, chantier 16, notifications, tour 49 (v0.2098) : papiers renouvelés, entretien, sécurité et thermomètres, le rappel se règle quand le travail est fait ; alerte de budget publicitaire jamais notée sans destinataire.
 - [x] Audit 360°, chantier 16, notifications, tour 48 (v0.2095) : e-mail du matin arrêté si l'alerte est réglée, rappels gardés pendant une suspension, rappel de papier jamais noté sans destinataire.
