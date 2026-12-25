@@ -4,18 +4,23 @@
  * Fonctions pures : tests/unit/lot-number.test.ts.
  */
 
-/** Numéro de lot comparable : majuscules, sans espaces ni ponctuation. Trop court (moins de 3 caractères) : ignoré. */
+/**
+ * Numéro de lot comparable : majuscules, sans espaces ni ponctuation, sans « N° ». Trop court (moins de 3 caractères) : ignoré.
+ */
 export function normalizeLot(v: string | null | undefined): string | null {
-  const t = (v ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const t = (v ?? "")
+    .replace(/\bn[o]?\s*[°º]|\bnum[ée]ro\b/gi, "")
+    .toUpperCase()
+    .replace(/[^0-9A-Z]/g, "");
   return t.length >= 3 ? t : null;
 }
 
-const PREFIX = "(LOT)?(NO|N|L)?";
-const LEADING = /^(LOT)?(NO|N|L)?(?=\d)/;
-
-/** Lot déjà normalisé, sans « Lot », « N° » ni « L » devant ses chiffres. Moins de 4 caractères restants : laissé entier. */
+/**
+ * Lot déjà normalisé, sans « Lot » ni « N° de lot » devant (CA01-09 : « Lot A4512 » est le lot A4512), ni « N » ou « L » devant
+ * ses chiffres. Moins de 4 caractères restants : laissé entier.
+ */
 export function sameLotKey(l: string): string {
-  const bare = l.replace(LEADING, "");
+  const bare = l.replace(/^(NO|N)?(DE)?LOT(?=[A-Z]*\d)/, "").replace(/^(NO|N|L)(?=\d)/, "");
   return bare.length >= 4 ? bare : l;
 }
 
@@ -44,5 +49,8 @@ export function lotsIn(v: string | null | undefined): string[] {
 export function lotPattern(query: string): string | null {
   const whole = normalizeLot(query);
   if (!whole || whole.length < 4 || !/\d/.test(whole)) return null;
-  return `${whole}|^${PREFIX}${sameLotKey(whole)}`;
+  const key = sameLotKey(whole);
+  // En base, « N° » et « Numéro » ont perdu leur signe ou leur accent : « N », « NUMRO ». « L » ne compte que devant un chiffre.
+  const mark = "NUME?RO|NO|N";
+  return `${whole}|^(${mark})?(DE)?(LOT)?(${mark}${/^\d/.test(key) ? "|L" : ""})?${key}`;
 }

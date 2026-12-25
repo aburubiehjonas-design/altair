@@ -651,6 +651,9 @@ describe("lecture de la question", () => {
     expect(trouverSite("ca du bistrot rouge hier", sites).id).toBe("1");
     expect(trouverSite("ca du comptoir vert", sites).id).toBe("2");
     expect(trouverSite("ca d hier", sites).id).toBeNull();
+    // « Le comptoir gagne combien », « combien vend le bistrot » : une adresse gagne ou vend (C15-240).
+    expect(trouverSite("le comptoir gagne combien par mois", sites).id).toBe("2");
+    expect(trouverSite("combien vend le bistrot par semaine", sites).id).toBe("1");
     expect(trouverSite("ca de tous les etablissements", sites).tous).toBe(true);
   });
   it("comparaison séparée de la question", () => {

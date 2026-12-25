@@ -3,6 +3,7 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "recevoir-les-prix-par-email": ["mercuriale par e-mail", "mon fournisseur envoie ses prix par mail"],
   "changer-les-acces-dun-collegue": ["changer les droits d'un membre", "droit de voir les stocks"],
   "demander-un-acces": ["je n'ai pas le droit", "accès refusé", "pourquoi je ne peux pas modifier"],
   // Tour 39 : une chose cassée se signale d'abord ; « Suivre une panne » vient après.
@@ -455,7 +456,7 @@ const QUESTIONS: Record<string, string[]> = {
   "programmer-une-commande-habituelle": ["refaire la meme commande chaque lundi"],
   "annuler-une-commande": ["j'ai trop commandé"],
   "comparer-les-prix": ["fournisseur trop cher"],
-  "importer-une-mercuriale": ["mercuriale par e-mail", "prix du saumon"],
+  "importer-une-mercuriale": ["prix du saumon"],
   "voir-les-factures-a-payer": [
     "facture annulée dans pennylane",
     "est-ce que j'ai payé metro",

@@ -187,7 +187,15 @@ export async function supplierCandidates(ctx: AccessContext, dbx: DB = defaultDb
   const rows = await dbx
     .select({ name: P.thirdParty, n: sql<number>`count(*)::int`, last: sql<string | null>`max(${P.date})::text` })
     .from(P)
-    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.kind, "supplier_invoice"), isNotNull(P.thirdParty)))
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.kind, "supplier_invoice"),
+        isNotNull(P.thirdParty),
+        // Une facture retirée de Pennylane ne fait plus proposer son fournisseur (C19-210).
+        sql`${P.raw}->>'archived_at' IS NULL`,
+      ),
+    )
     .groupBy(P.thirdParty);
   const existing = new Set(
     (

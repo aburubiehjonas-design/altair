@@ -4,7 +4,7 @@
  * - comptes : organisations réelles (ni démonstration ni test interne), établissements, personnes rattachées ;
  * - inscriptions par mois (y compris les comptes supprimés depuis : ils comptent dans la rétention) ;
  * - activité : un compte (ou une personne) est « actif » sur une période s'il a fait au moins une action enregistrée
- *   au journal d'audit, hors inscription, connexions, automatismes (source « systeme ») et assistance ALTAIR ;
+ *   au journal d'audit, hors inscription, connexions, automatismes (`AUTOMATIC_SOURCES`) et assistance ALTAIR ;
  * - rétention par cohorte mensuelle : part des comptes inscrits le mois M encore actifs le mois M+1, M+3, M+6
  *   (null = mois pas encore terminé, affiché « Donnée manquante » : un mois entamé donnait un taux trop bas) ;
  * - usage par module sur 30 jours, d'après la famille de l'action (`employee.create` → RH & Planning).
@@ -240,13 +240,26 @@ export const SETUP_ACTIONS = [
 ] as const;
 
 /**
+ * Origines du journal qui sont des automatismes : la tâche de fond (`systeme`) et les rappels envoyés à heure fixe
+ * (`planificateur`). Aucune n'est le geste d'une personne (C14-134).
+ */
+export const AUTOMATIC_SOURCES = ["systeme", "planificateur"] as const;
+const automaticList = sql.raw(AUTOMATIC_SOURCES.map((s) => `'${s}'`).join(","));
+
+/** Canal d'une écriture du journal, les automatismes réunis sous `systeme` : un seul « Automatique » à l'écran. */
+export function auditChannel(table: "l" | "audit_log") {
+  const l = sql.raw(table);
+  return sql`CASE WHEN ${l}.source IN (${automaticList}) THEN 'systeme' ELSE ${l}.source END`;
+}
+
+/**
  * Lignes du journal d'audit qui comptent comme usage réel d'un restaurant. La réponse d'ALTAIR à une demande est écrite chez
  * le client : elle le faisait passer pour actif (C14-044). Avant le 02/12/2026, l'origine n'était pas notée : une action
  * signée par une personne compte, une action sans auteur est un automatisme.
  */
 export function usageReel(table: "l" | "audit_log") {
   const l = sql.raw(table);
-  return sql`(${l}.source NOT IN ('systeme', 'assistance') OR (${l}.source IS NULL AND ${l}.user_id IS NOT NULL))
+  return sql`(${l}.source NOT IN ('assistance', ${automaticList}) OR (${l}.source IS NULL AND ${l}.user_id IS NOT NULL))
     AND ${l}.action NOT IN ('feedback.answer', ${sql.raw(SETUP_ACTIONS.map((a) => `'${a}'`).join(","))})
     AND split_part(${l}.action, '.', 1) NOT IN (${sql.raw(NOT_ACTIVITY.map((f) => `'${f}'`).join(","))})`;
 }

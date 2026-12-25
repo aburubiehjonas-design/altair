@@ -9,9 +9,10 @@
  * Image : format réel, décodage complet, dimensions attendues.
  */
 import { pluriel } from "@/lib/format/pluriel";
-import { readFile, readdir, rm, stat } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { runEngine, qpdfArgFile } from "./exec";
+import { fittingRuns, takePnm } from "./page-raster";
 import { missingAmounts, splitPages, wordRetention } from "./parse";
 import { checkStructure } from "./structure";
 import { sniffFormat, type RealFormat } from "./sniff";
@@ -72,7 +73,9 @@ export function pageRuns(pages: number[], max = 60): [number, number][] {
  */
 export async function pageInk(dir: string, file: string, pages: number[]): Promise<(number | null)[]> {
   const ink = new Map<number, number | null>();
-  for (const [from, to] of pageRuns(pages)) {
+  const runs: [number, number][] = [];
+  for (const run of pageRuns(pages)) runs.push(...(await fittingRuns(dir, file, [run], 24, 1, "CropBox")));
+  for (const [from, to] of runs) {
     const prefix = `qc-${from}-${Math.random().toString(36).slice(2, 8)}`;
     await runEngine(
       "pdftoppm",
@@ -81,8 +84,8 @@ export async function pageInk(dir: string, file: string, pages: number[]): Promi
     ).catch(() => null);
     for (const path of await listFiles(dir, `${prefix}-`)) {
       const n = Number(/-(\d+)\.pgm$/.exec(path)?.[1]);
-      if (n) ink.set(n, inkRatio(new Uint8Array(await readFile(path))));
-      await rm(path, { force: true });
+      const bytes = await takePnm(path);
+      if (n && bytes) ink.set(n, inkRatio(bytes));
     }
   }
   return pages.map((p) => ink.get(p) ?? null);

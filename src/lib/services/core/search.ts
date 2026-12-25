@@ -414,7 +414,8 @@ async function searchOnce(
   if (can("documents.view") && can("compliance.view")) {
     const b = schema.businessDocuments;
     // Un document trouvé seulement par son contenu le dit, et passe après ceux trouvés par leur fiche.
-    const fiche = contientMots([b.title, b.party, b.reference, b.fileName], q);
+    const champs = [b.title, b.party, b.reference, b.fileName, b.notes];
+    const fiche = contientMots(champs, q);
     chercher("documents", (max) =>
       dbx
         .select({
@@ -432,7 +433,13 @@ async function searchOnce(
             estIn(b.establishmentId),
             isNull(b.archivedAt),
             inArray(b.sensitivity, readableLevels(ctx)),
-            or(fiche, q.length >= 3 ? contentMatches(q.trim().split(/\s+/)) : undefined),
+            // Un mot peut être dans la fiche et l'autre dans le fichier (C05-081).
+            or(
+              fiche,
+              q.length >= 3
+                ? and(...motsCherches(q).map((w) => or(contientMots(champs, w), contentMatches([w]))))
+                : undefined,
+            ),
           ),
         )
         .orderBy(sql`coalesce(${fiche}, false) desc`, asc(b.title))

@@ -86,6 +86,15 @@ export const dernieresVentes = (d: Demande, p: PeriodeLue): string | null => {
   return au && au < p.period.from && p.period.from <= d.today ? au : null;
 };
 
+/** Les établissements dont les ventes s'arrêtent avant la fin d'une période qui va jusqu'à hier (CA15-25). */
+export const ventesEnRetard = (d: Demande, p: PeriodeLue) =>
+  d.ids.length > 1 && (p.enCours || p.arret || (nbJours(p.period) > 1 && p.period.to === addDaysIso(d.today, -1)))
+    ? d.sites.filter((s) => {
+        const au = d.ventesAu?.get(s.id);
+        return au && au < p.period.to && au >= addDaysIso(p.period.to, -30);
+      })
+    : [];
+
 /**
  * La période du sujet. Quand elle va jusqu'à hier, elle s'arrête au dernier jour de ventes reçu : le matin, avant l'import de
  * la veille, trois jours de ventes comparés à quatre annonçaient une baisse qui n'existait pas.
@@ -173,13 +182,10 @@ export function blocChiffres(
               : "Période en cours : calcul arrêté à hier soir, comparé à la même durée.",
           ]
         : []),
-      ...(p?.enCours && SUIVENT_LES_VENTES.has(sujet) && d.ids.length > 1
-        ? d.sites
-            .filter((s) => {
-              const au = d.ventesAu?.get(s.id);
-              return au && au < p.period.to && au >= addDaysIso(p.period.to, -30);
-            })
-            .map((s) => `${s.name} : ventes reçues jusqu'au ${frDate(d.ventesAu!.get(s.id)!)} seulement.`)
+      ...(p && SUIVENT_LES_VENTES.has(sujet)
+        ? ventesEnRetard(d, p).map(
+            (s) => `${s.name} : ventes reçues jusqu'au ${frDate(d.ventesAu!.get(s.id)!)} seulement.`,
+          )
         : []),
       ...(b.aSavoir ?? avertissements(figures)),
     ],
