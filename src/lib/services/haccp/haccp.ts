@@ -553,7 +553,7 @@ export async function recordTemperatures(
           sourceId: r.id,
           dedupKey: `releve:${r.id}`,
           title: `${q.name} : ${formatTemperature(r.temperature)} hors plage (${formatRange(r.tempMin, r.tempMax)})`,
-          detail: `Action immédiate indiquée : ${r.correctiveAction ?? "—"}. À clôturer après un relevé revenu dans la plage ; en cas de panne, déclarez-la dans Maintenance.`,
+          detail: `Action immédiate indiquée : ${r.correctiveAction ?? "—"}. À clôturer après un relevé revenu dans la plage ; si l'appareil est en panne, signalez-le.`,
           detectedAt: r.readAt,
           createdBy: ctx.userId,
         });

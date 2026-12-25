@@ -16,6 +16,7 @@
 
 **25/12/2026 (v0.1538)** : Google (audit 360°, chantier 21, tour 31) : page publique retirable, noms d'autres restaurants signalés dans les mots-clés, connexion Google coupée dite clairement.
 **25/12/2026 (v0.1543)** : Aide, audit 360°, tour 35 : « Aide sur cette page » revue page par page, six guides (271), nouveautés 0.1458 à 0.1497 comparées aux guides.
+**25/12/2026 (v0.1550)** : audit 360°, chantier 06, tour 39 : de l'écart de température à la panne, fin de garantie annoncée (C06-143, C06-144).
 
 **25/12/2026 (v0.1512)** : Document unique (audit 360°, chantier 06, tour 36) : à relire aussi après un accident avec arrêt (C06-139).
 
