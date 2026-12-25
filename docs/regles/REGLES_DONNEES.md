@@ -332,4 +332,4 @@ personne qui l'a demandé.
 
 - Une transaction passe par `db.transaction` : `src/lib/db/pool.ts` rend la connexion même quand « begin » échoue. Un `pool.connect()`
   à la main se termine par un `finally { client.release() }`.
-- Après chaque mise à jour de Drizzle, relancer `connexions-coupees.test.ts`.
+- Après chaque mise à jour de Drizzle, relancer `connexions-rendues.test.ts`.
