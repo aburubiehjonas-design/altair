@@ -64,3 +64,10 @@ it("par e-mail, un prix dans une autre unité attend une personne", () => {
     autoDecision({ status: "unite_differente", itemId: "i", newPrice: "48", variation: null, trusted: true }),
   ).toBe("unite");
 });
+
+it("espaces en trop dans la cellule : même lecture, sans attente", () => {
+  expect(readFileUnit(`  100 ${" ".repeat(40)} g `)).toEqual({ quantity: "100", unit: "g" });
+  const start = performance.now();
+  expect(readFileUnit(" ".repeat(20_000))).toBeNull();
+  expect(performance.now() - start).toBeLessThan(500);
+});
