@@ -379,7 +379,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 39 (v0.3310) : l'essentiel en tête des textes juridiques, six écrans refaits.
 - [x] Audit 360°, chantier 09, site vitrine, tour 40 (v0.2249) : fonctions récentes ajoutées, neuf questions de plus pour IA.LTAIR.
 - [x] Audit 360°, chantier 09, site vitrine, tour 41 (v0.3470) : captures téléchargées à la taille exacte de l'écran, espacement régulier de la page Inscription.
-- [x] Audit 360°, chantier 09, site vitrine, tour 42 (v0.3480) : un fichier de moins avant l'affichage de chaque écran, grand titre de l'accueil aéré.
+- [x] Audit 360°, chantier 09, site vitrine, tour 42 (v0.3530) : un fichier de moins avant l'affichage de chaque écran, grand titre de l'accueil aéré.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
