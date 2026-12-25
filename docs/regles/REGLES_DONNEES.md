@@ -184,6 +184,8 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Une limite sans `orderBy` prend toujours les mêmes lignes : les autres ne passent jamais.
 - Ce qui a une heure (publication, message) expire : passé 24 h, la personne est prévenue et décide. Relier un compte n'envoie
   jamais d'un coup ce qui attendait depuis des mois.
+- Un élément impossible à traiter (contenu abîmé) sort de la sélection quelques heures : relu en tête à chaque passe, il prend la
+  place des autres restaurants pour toujours (C12-092). Une note en mémoire suffit si un essai de trop est sans effet.
 
 ## 19. Lire le journal de tous les restaurants (C12-043)
 
