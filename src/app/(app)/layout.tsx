@@ -40,6 +40,7 @@ import {
   BackCloses,
   FocusOnScreen,
   FloatingDetails,
+  KeepAwake,
   KeepFolds,
   RestaurantWatch,
   SearchOnTop,
@@ -72,6 +73,7 @@ import {
   KeptPunches,
   PullToRefresh,
   StoreAppFiles,
+  TabletTabs,
   StoreAppLinkGuard,
   TabletTabs,
 } from "@/components/shell/store-app-only";
