@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { pluriel } from "@/lib/format/pluriel";
+import { useCurseurRendu } from "@/lib/react/curseur-rendu";
+import { listeAuClavier } from "@/lib/web/liste-au-clavier";
 import { filterSwitchGroups, HELP_GROUP, SEARCH_FROM, type SwitchGroup } from "./org-switcher-groups";
 
 /**
@@ -19,6 +21,7 @@ export function OrgSwitcher({
   back: string;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const { ref: liste, retenir } = useCurseurRendu("societe");
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ q: string; group: SwitchGroup | null } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -83,12 +86,17 @@ export function OrgSwitcher({
         Restaurant
       </label>
       <select
+        ref={liste}
         id="org"
         name="organizationId"
         defaultValue={current}
         title={helpCount ? "Aider un restaurant ou revenir à votre compte" : "Changer de restaurant ou de société"}
         data-org-switcher
-        onChange={() => form.current?.requestSubmit()}
+        onKeyDown={listeAuClavier}
+        onChange={() => {
+          retenir();
+          form.current?.requestSubmit();
+        }}
         className="h-9 min-w-0 rounded-full border border-border bg-surface pl-3.5 font-display text-meta font-semibold text-fg shadow-xs"
       >
         {shown.map((g, i) =>

@@ -49,6 +49,7 @@ import {
 } from "@/components/shell/plus-tard";
 import { KeepSearch } from "@/components/shell/keep-search";
 import { KeepInput } from "@/components/shell/keep-input";
+import { AncreAuClavier } from "@/components/shell/ancre-au-clavier";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
@@ -160,6 +161,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               prenomRefuse={!!refusal?.endsWith(REFUS_PRENOM)}
             />
             <KeepScroll />
+            <AncreAuClavier />
             <FloatingDetails />
             <ScrollRegions />
             <KeepAwake />
@@ -529,6 +531,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {!storeApp && <SessionWatch owner={`${s.user.id}:${s.org.id}`} />}
               {!storeApp && <RestaurantWatch owner={`${s.user.id}:${s.org.id}`} chosen={chosenRestaurant} />}
               <KeepScroll />
+              <AncreAuClavier />
               <FloatingDetails />
               <ScrollRegions />
               <NavProgress />
