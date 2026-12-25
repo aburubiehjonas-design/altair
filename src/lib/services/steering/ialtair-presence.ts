@@ -4,7 +4,7 @@ import { and, between, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money } from "@/lib/finance";
+import { D, Money, toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { heuresDUnePersonne, nomReserve, motsPropres, momentDemande, serviceDemande } from "@/lib/ialtair/precision";
 import { nomsProches, remplacer, type NomLu } from "@/lib/ialtair/noms";
@@ -13,6 +13,7 @@ import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, heures, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { COUNTED_STATUSES, statusLabel } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { ventes } from "@/lib/services/steering/ialtair-finance";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { latenessOfMonth } from "@/lib/services/team/lateness";
 import { weekSignatures } from "@/lib/services/team/planning-signatures";
@@ -60,7 +61,7 @@ const SUR_QUELQU_UN =
   /(?<= |^)(?:travail\w*|boss\w*|plannings?|horaires?|shifts?|conges?|absen\w*|heures?|contrats?|cdd|cdi|retards?|repos|malad\w*|pointe\w*|present\w*|salaire|numero|anciennete|essai|qui est|est la|commence\w*|finit)(?= |$)/;
 /** « Planning de Kevin », « congés d'Alexandre » : le mot après « de » ne peut être qu'une personne. */
 const NOM_ATTENDU =
-  /(?<= |^)(?:plannings?|horaires?|shifts?|conges?|absences?|retards?|repos|essai)(?: (?:payes?|restants?|qui restent))* (?:de |d |pour )([a-z]{3,})(?= |$)|(?<= |^)conges?(?: \w+){0,4} (?:reste|restent)(?: t il)? a ([a-z]{3,})$/;
+  /(?<= |^)(?:plannings?|horaires?|shifts?|conges?|absences?|retards?|repos|essai)(?: (?:payes?|restants?|qui restent))* (?:de |d |pour )([a-z]{3,})(?= |$)|(?<= |^)(?:conges?|vacances)(?: \w+){0,4} (?:reste|restent)(?: t il)? a ([a-z]{3,})$/;
 /** « Les heures sup pour Camille » : son compte, même sans période écrite. */
 export const supDe = (texte: string): boolean => {
   const nom = /heures? sup\w* (?:pour |de |d )?([a-z]{3,})$/.exec(texte)?.[1];
@@ -935,6 +936,23 @@ export const heuresTravail: Reponseur = async (d) => {
 };
 
 const GRANDE_TABLE = 8;
+/** « Combien de couverts prévoir samedi ? » : ce que la caisse a compté les quatre mêmes jours d'avant. */
+async function couvertsHabituels(d: Demande, jour: string): Promise<string> {
+  if (!hasPermission(d.ctx, "sales.view")) return "";
+  let dernier = jour;
+  while (dernier >= d.today) dernier = addDaysIso(dernier, -7);
+  const jours = [0, 7, 14, 21].map((n) => addDaysIso(dernier, -n));
+  const lus = (await Promise.all(jours.map((x) => ventes(d, { from: x, to: x }))))
+    .map((v) => (v.couverts.reliability === "high" ? v.couverts.value : null))
+    .filter((v) => v !== null)
+    .map((v) => toDecimal(v))
+    .filter((v) => v.gt(0));
+  if (lus.length < 2) return "";
+  const moyenne = D.sum(...lus)
+    .div(lus.length)
+    .toDecimalPlaces(0, D.ROUND_HALF_UP);
+  return ` Pour vous repérer : ${moyenne.toString()} couverts en moyenne les ${lus.length} derniers ${nomJour(jour)}s, de ${D.min(...lus).toString()} à ${D.max(...lus).toString()}. Un jour de fête peut changer beaucoup.`;
+}
 export const reservations: Reponseur = async (d) => {
   // `reservations` est lue ici directement : le droit et l'établissement sont contrôlés avant.
   assertPermission(d.ctx, "reservations.view");
@@ -985,12 +1003,18 @@ export const reservations: Reponseur = async (d) => {
   const couverts = xs.reduce((n, r) => n + r.covers, 0),
     attente = xs.filter((r) => r.status === "en_attente").length;
   const nom = new Map(d.sites.map((s) => [s.id, s.name]));
+  const unJourAVenir = p.entiere.from === p.entiere.to && p.entiere.to >= d.today;
+  const simple = !cherche && !absents && !annulees && !groupes && !service;
+  const repere =
+    unJourAVenir && simple && /^(?!.*reserv).*(?<= |^)(?:couverts?|clients?)(?= |$)/.test(d.texte)
+      ? await couvertsHabituels(d, p.entiere.to)
+      : "";
   return blocChiffres("reservations", d, p, {
     ...(annulees && !absents ? { titre: "Réservations annulées" } : {}),
     ...(groupes ? { titre: `Tables de ${mini} couverts et plus` } : {}),
     ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
-      ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${pluriel(xs.length, absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation", absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.`
+      ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${pluriel(xs.length, absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation", absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.${repere}`
       : cherche
         ? `Aucune réservation au nom de « ${majuscule(cherche)} » ${lue.dit === "les 90 prochains jours" ? "dans les 90 jours à venir" : "sur cette période"}.`
         : absents
@@ -999,10 +1023,10 @@ export const reservations: Reponseur = async (d) => {
             ? "Aucune réservation notée annulée sur cette période."
             : groupes
               ? `Aucune table de ${mini} couverts ou plus réservée sur cette période, sur ${pluriel(lues.length, "réservation")}.`
-              : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.`,
+              : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.${repere}`,
     chiffres: [],
-    certitude: xs.length ? "sure" : "partielle",
-    sources: ["Réservations enregistrées dans ALTAIR"],
+    certitude: xs.length && !repere ? "sure" : "partielle",
+    sources: ["Réservations enregistrées dans ALTAIR", ...(repere ? ["Couverts lus dans vos ventes"] : [])],
     ...(xs.length
       ? {
           tableau: {

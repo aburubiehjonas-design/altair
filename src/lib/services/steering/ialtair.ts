@@ -684,7 +684,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/rh/controle", label: "Ouvrir le contrôle RH" },
   },
   {
-    mots: /(?<= |^)(?:cui(?:t|re|s|sent|sson)|cuite?s?)(?= ).*(?<= )(?:a combien|temperatures?|degres?)(?= |$)|(?<= |^)temperatures? (?:\w+ ){0,3}(?:de cuisson|a coeur|pour cuire)(?= |$)/,
+    mots: /(?<= |^)(?:cui(?:t|re|s|sent|sson)|cuite?s?)(?= ).*(?<= )(?:a combien|temperatures?|degres?)(?= |$)|(?<= |^)temperatures? (?:\w+ ){0,3}(?:de cuisson|a coeur|(?:pour )?cuire|(?:je |on )?cui[st])(?= |$)/,
     titre: "Température de cuisson",
     texte:
       "Je ne donne pas de température de cuisson : votre plan de maîtrise sanitaire et le guide de bonnes pratiques du restaurateur font foi. ALTAIR suit les relevés de froid, de maintien au chaud et de refroidissement.",

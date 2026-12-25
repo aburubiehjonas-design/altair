@@ -388,6 +388,92 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       },
     },
   },
+  // Tour 40, relu à la source le 25/12/2026.
+  {
+    si: [mots("apprentie?s?"), mots("dimanches?")],
+    sauf: mots("combien|qui|liste|heures"),
+    dit: {
+      titre: "Un apprenti le dimanche",
+      texte:
+        "Oui, en restauration. S'il a moins de 18 ans, il doit avoir deux jours de repos qui se suivent dans la semaine. Source : Service-Public et Code du travail, R3164-1.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      source: {
+        label: "Service-Public, durée du travail avant 18 ans",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2216",
+      },
+    },
+  },
+  {
+    si: [
+      mots("pay\\w*|pai\\w*|remuner\\w*|compt\\w*"),
+      mots("formations?"),
+      mots("heures?|temps|jours?|journees?|dois|obligat\\w*"),
+    ],
+    sauf: mots("combien|qui|liste|total|cout\\w*"),
+    dit: {
+      titre: "Payer les heures de formation",
+      texte:
+        "Oui, le temps de formation décidé par le restaurant se paie comme du travail. Une formation qui n'est pas obligatoire pour le poste peut se faire en partie hors du temps de travail, avec l'accord écrit du salarié et dans la limite de 30 heures par an, sauf accord d'entreprise ou de branche. Source : Code du travail, L6321-6.",
+      source: {
+        label: "Code du travail, article L6321-6",
+        url: "https://code.travail.gouv.fr/code-du-travail/l6321-6",
+      },
+    },
+  },
+  {
+    si: [
+      mots("(?:refuse\\w*|ne veu(?:t|lent) pas|veu(?:t|lent) pas) (?:de )?signer"),
+      mots("contrats?|avenants?|cdd|cdi"),
+    ],
+    sauf: mots("combien|qui|liste"),
+    dit: {
+      titre: "Un salarié qui refuse de signer",
+      texte:
+        "Demandez-lui pourquoi, puis gardez la preuve que le contrat lui a été remis (e-mail, lettre recommandée). Un CDD se remet au plus tard deux jours ouvrables après l'embauche. Sans signature, un juge peut le transformer en CDI, sauf si le salarié refuse de mauvaise foi. Prenez conseil avant de le laisser travailler sans contrat signé.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      source: {
+        label: "Éditions Tissot, CDD sans signature",
+        url: "https://www.editions-tissot.fr/actualite/droit-du-travail/contrat-a-duree-determinee-labsence-de-signature-entraine-sa-requalification-sauf-mauvaise-foi-du-salarie",
+      },
+    },
+  },
+  {
+    si: [mots("(?:ai|a|avons) (?:une reservation|un groupe|une table|une demande) (?:de |d |pour )\\d+(?: \\w+)?")],
+    sauf: mots("combien|qui|liste|quand"),
+    dit: {
+      titre: "Un groupe à recevoir",
+      texte:
+        "Gardez le nom, le téléphone et l'heure, demandez les allergies et proposez un menu choisi à l'avance. Regardez ensuite si l'équipe prévue ce jour-là suffit, et ajoutez les produits à la prochaine commande.",
+      page: { href: "/planning", label: "Voir l'équipe prévue" },
+    },
+  },
+  {
+    si: [mots("obliger?|imposer|forcer|refuse\\w*|faire travailler|droit de"), mots("jours? feries?|feries?")],
+    sauf: mots("combien|premier mai|1er mai"),
+    dit: {
+      titre: "Travailler un jour férié",
+      texte:
+        "Seul le 1er mai est chômé d'office. Les autres jours fériés se travaillent, sauf si votre convention ou un accord les donne chômés. La convention des hôtels, cafés et restaurants prévoit une contrepartie : lisez-la avant de fixer le planning. Source : Service-Public.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      source: {
+        label: "Service-Public, jours fériés dans le privé",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2405",
+      },
+    },
+  },
+  {
+    si: [
+      mots("demande\\w*|reclame\\w*|veut|besoin|donner|faire"),
+      mots("(?:attestation|certificat) (?:de travail|employeur|d emploi|de salaire)"),
+    ],
+    sauf: mots("combien|qui|quand"),
+    dit: {
+      titre: "Attestation de travail",
+      texte:
+        "Le salarié peut la créer lui-même dans son espace, à la page Documents : « Attestation employeur », puis « Générer ». Le papier est daté du jour. Le certificat de travail, lui, se remet à son départ.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
   // Tour 39 : ce qui arrive dans l'équipe. Règles relues à la source le 25/12/2026.
   {
     si: [

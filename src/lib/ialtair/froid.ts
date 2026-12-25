@@ -150,7 +150,11 @@ const HORS_DU_FROID: Definition = {
   page: { href: "/haccp/temperatures", label: "Voir les températures" },
 };
 
+/** « Quelle température à cœur pour le poulet ? » : la cuisson, et non la température où il se garde. */
+const CUISSON = /(?<= |^)(?:a coeur|cui(?:t|re|s|sent|sson)|cuite?s?)(?= |$)/;
+
 export function temperatureConseillee(texte: string): Definition | null {
+  if (CUISSON.test(texte)) return null;
   if (LIVRAISON_CHAUDE.test(texte) && /(?<= |^)(?:que|quoi|comment|si)(?= )/.test(texte) && !DEGRES.test(texte))
     return RECEPTION_CHAUDE;
   const alerte = horsLimite(texte);

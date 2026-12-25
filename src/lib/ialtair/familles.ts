@@ -71,6 +71,9 @@ function relireFroid(texte: string): string | null {
   return `${/^(?:frigo|refrig)/.test(lu[1]!) ? "temperatures des frigos" : `temperature ${lu[1]!.startsWith("cong") ? "du" : "de la"} ${lu[1]}`}${dit}`;
 }
 
+const LIVREE_PAR =
+  /(?<= |^)(livraisons?|receptions?|commandes?) (?:de|d|du) (metro|transgourmet|promocash|pomona|passionfroid|terreazur|episaveurs|sysco|brake|davigel|france boissons|carniato|rungis)(?= |$)/;
+
 const AUTREMENT_DIT: readonly (readonly [RegExp, string])[] = [
   [
     /^(?:c est )?quand (?:est ce que |est ce qu )?(?:je |on |nous )?(?:dois |doit |devons )?(?:paie|paye|payer|payons|regle|regler|declare|declarer) (?:la |ma )?tva$/,
@@ -218,6 +221,14 @@ function relireQuotidien(texte: string): string | null {
   if (heuresDuJour) return `quelles heures marchent le ${heuresDuJour}`;
   const moinsCher = /^(?:c est )?qui (?:est|vend) (?:le |la )?moins chere? (?:pour|sur) (.+)$/.exec(texte)?.[1];
   if (moinsCher) return `quel fournisseur est le moins cher pour ${moinsCher}`;
+  // « La dernière livraison de Metro » : une enseigne se lit comme « chez Metro », même absente de la liste.
+  if (LIVREE_PAR.test(texte)) return texte.replace(LIVREE_PAR, "$1 chez $2");
+  // « Chez qui le saumon est le moins cher ? »
+  const chezQui =
+    /^(?:chez (?:qui|quel fournisseur)|ou) (?:est ce que )?(?:le |la |les |l )(.+) (?:est|sont) (?:le |la |les )?moins cher(?:e?s?)$/.exec(
+      texte,
+    )?.[1];
+  if (chezQui) return `prix du ${chezQui}`;
   const connue = AUTREMENT_DIT.find(([dit]) => dit.test(texte));
   if (connue) return avec(connue[1], texte);
   const paieDe = new RegExp(
@@ -1107,6 +1118,47 @@ export function relireFamille(ecrit: string): string {
       .replace(
         /^(?:est ce qu |est ce que )?(?:quelles?|combien de|il y a (?:des|une)|y a t il (?:des|une)|j ai (?:des|une)) pannes?(?: (?:sont|est|reste\w*|encore|toujours|ouvertes?|en cours|non reparees?|actuellement|en ce moment))*$/,
         "materiel en panne",
+      )
+      // « Quel plat me rapporte le plus d'argent ? » : la marge des plats, et non l'argent en banque.
+      .replace(
+        /^(?:quels? (?:est le |sont les )?|le |les )plats? (?:qui )?(?:me |nous )?rapporte(?:nt)? le plus(?: d argent)?$/,
+        "quel plat rapporte le plus",
+      )
+      // « Les ventes de décembre par semaine »
+      .replace(
+        new RegExp(`^(?:les |mes |nos )?(?:ventes?|ca|chiffre d affaires) (?:de |d |en )(${MOIS}) par semaine$`),
+        "ventes par semaine en $1",
+      )
+      .replace(
+        /^(?:a partir de|a) quelle heure (?:est ce que )?(?:je suis|on est|je deviens|on devient) rentable(?: (?:le|la|dans la) (?:jour|journee))?$/,
+        "seuil de rentabilite par jour",
+      )
+      // « Je n'arrive pas à me connecter à ma caisse » : la liaison de la caisse, et non le mot de passe.
+      .replace(
+        /^(?:je n arrive (?:pas|plus) a |impossible de |on n arrive (?:pas|plus) a )(?:me |se )?(?:connecter|relier|brancher) (?:a |avec )?(?:ma |la |notre )caisse$/,
+        "ma caisse est bien reliee",
+      )
+      .replace(
+        /^quand (?:a eu lieu|a ete|etait|est arrivee?|date) (?:la |ma )?derniere livraison(?= |$)/,
+        "derniere livraison",
+      )
+      // « Combien de couverts je dois prévoir le 31 ? » : ceux à venir, et non ceux du mois passé.
+      .replace(
+        /^(?:(?:je|on) (?:dois|doit) prevoir )?combien de (?:couverts|clients) (?:est ce que )?(?:(?:je|on) (?:dois|doit|peux|peut) |dois je |faut il |il faut )?(?:prevoir|attendre) /,
+        "combien de couverts prevus ",
+      )
+      .replace(
+        /^(?:je|on) (?:dois|doit) (?:prevoir|attendre) combien de (?:couverts|clients) /,
+        "combien de couverts prevus ",
+      )
+      .replace(
+        /^(?:la |une )?(?:prevision|estimation) (?:du nombre )?de (?:couverts|clients) /,
+        "combien de couverts prevus ",
+      )
+      // « Combien de jours de vacances reste-t-il à Marie ? » : ses congés.
+      .replace(
+        /^(combien (?:de jours )?de|solde de) vacances (?=(?:est ce qu il |il )?(?:me |lui )?(?:reste|restants?)(?= |$))/,
+        "$1 conges ",
       )
       // « Un cuisinier au smic me coûte combien ? »
       .replace(
