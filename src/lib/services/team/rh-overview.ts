@@ -14,7 +14,7 @@ import { payrollToConfirm } from "@/lib/services/team/payroll";
 import { mondaysOfMonth } from "@/lib/team/payroll";
 import { workPermitPending } from "@/lib/team/work-permits";
 import { allFor, isTransaction } from "@/lib/db/concurrency";
-import { isActiveOn } from "@/lib/team/hr";
+import { endAfterAmendments, isActiveOn } from "@/lib/team/hr";
 import { addDays, ageOn, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { sickReturnsTold } from "@/lib/services/team/sick-return";
 import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
@@ -338,7 +338,9 @@ export async function rhWatch(
         : nextHireWithoutDpae(own, today);
     const trialEnd = renewals.get(root.id) ?? root.trialEndDate ?? cur.trialEndDate;
     const broken = breaks.get(root.id);
-    const followed = !!cur.endDate && !!currentOf(own, addDays(cur.endDate, 1));
+    // Fin réelle, avenants compris : un CDD modifié avant son terme garde son alerte de fin (C02-191).
+    const end = endAfterAmendments(own, cur).endDate;
+    const followed = !!end && !!currentOf(own, addDays(end, 1));
     list.push({
       id: e.id,
       name: fullName(e),
@@ -346,8 +348,8 @@ export async function rhWatch(
       contract: {
         kind: cur.kind,
         startDate: cur.startDate,
-        // Contrat suivant ou avenant dès le lendemain : rien à renouveler (C02-044).
-        endDate: followed ? null : cur.endDate,
+        // Contrat suivant dès le lendemain : rien à renouveler (C02-044).
+        endDate: followed ? null : end,
         trialEndDate: trialEnd,
       },
       hiredOn: root.startDate,
@@ -365,7 +367,7 @@ export async function rhWatch(
           .sort()
           .at(-1) ?? null,
       pendingSignatures: pendingSigs.filter((s) => s.employeeId === e.id).length,
-      trialBrokenOn: broken && (!cur.endDate || (trialEnd && cur.endDate > trialEnd)) ? broken : null,
+      trialBrokenOn: broken && (!end || (trialEnd && end > trialEnd)) ? broken : null,
       cpPrevBalance: cp.eligible ? cp.balancePrev : null,
       cpToConfirm: cp.eligible && cp.toConfirm,
       bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,

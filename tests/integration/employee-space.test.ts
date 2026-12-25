@@ -338,8 +338,20 @@ describe("Profil, fichiers, attestation", () => {
     expect(p.current?.id).toBe(now.id);
     expect(p.currentEnd).toBeNull();
     expect(p.nextAmendment?.startDate).toBe("2099-02-01");
+    // Avenant pendant l'essai : la fin d'essai du contrat d'embauche reste affichée (C02-191).
+    await db.update(C).set({ trialEndDate: "2099-01-15", endDate: now.startDate }).where(eq(C.id, now.id));
+    await db
+      .update(C)
+      .set({ startDate: new Date().toISOString().slice(0, 10), trialEndDate: null })
+      .where(eq(C.id, av!.id));
+    const during = (await myProfile(cookCtx))!;
+    expect(during.current?.id).toBe(av!.id);
+    expect(during.trialEndDate).toBe("2099-01-15");
     await db.delete(C).where(eq(C.id, av!.id));
-    await db.update(C).set({ endDate: now.endDate, endReason: now.endReason }).where(eq(C.id, now.id));
+    await db
+      .update(C)
+      .set({ trialEndDate: now.trialEndDate, endDate: now.endDate, endReason: now.endReason })
+      .where(eq(C.id, now.id));
   });
 
   it("coordonnées ouvertes sur deux écrans : seuls les champs changés sont enregistrés (appli Planning, tour 44)", async () => {
