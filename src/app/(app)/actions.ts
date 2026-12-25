@@ -138,7 +138,13 @@ export async function saveModulePacksAction(_p: FormState, form: FormData): Prom
 export async function saveHomeDisplayAction(_p: FormState, form: FormData): Promise<FormState> {
   form = asForm(form);
   const s = await requirePage("dashboard.view");
-  await saveHomeVisible(s.ctx, form.getAll("voir").map(String).slice(0, HOME_ITEMS.length));
+  const list = (name: string) =>
+    form
+      .getAll(name)
+      .map(String)
+      .slice(0, HOME_ITEMS.length + 1);
+  // Une page ouverte avant cette version n'envoie pas « avant » : elle enregistre toute sa liste, comme jusqu'ici.
+  await saveHomeVisible(s.ctx, list("voir"), form.has("avant") ? list("avant") : null);
   revalidatePath("/");
   return { status: "success", message: "Affichage enregistré." };
 }
