@@ -309,7 +309,13 @@ jobs:
       - run: pnpm build
       - name: Démarrer l'application
         run: |
-          DATABASE_URL=postgres://altair_app:ci_only_app_password_0123456789@localhost:5432/altair_e2e nohup pnpm start > "$RUNNER_TEMP/server.log" 2>&1 &
+          # Le serveur autonome, comme dans l'image de production : `next start` voit tout node_modules et cachait une
+          # bibliothèque absente de l'image (lecture des PDF, C12-124).
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public versions .next/standalone/
+          mkdir -p .next/standalone/drizzle/meta && cp drizzle/meta/_journal.json .next/standalone/drizzle/meta/
+          cp scripts/cluster-server.cjs .next/standalone/cluster.cjs
+          (cd .next/standalone && NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 DATABASE_URL=postgres://altair_app:ci_only_app_password_0123456789@localhost:5432/altair_e2e nohup node cluster.cjs > "$RUNNER_TEMP/server.log" 2>&1 &)
           for i in $(seq 1 60); do curl -sf -o /dev/null "$BASE_URL/login" && exit 0; sleep 2; done
           cat "$RUNNER_TEMP/server.log"; exit 1
       - name: Parcours e2e
