@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, PenLine, Pin } from "lucide-react";
+import { CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, PenLine, Pin, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee, myPlanningWeek } from "@/lib/services/team/employee-space";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
@@ -346,8 +346,18 @@ export default async function MyPlanningApp({
                         )}
                         {x.note && <p className="text-xs text-muted">{x.note}</p>}
                         {x.validated && (
-                          <p className="mt-0.5 flex items-center gap-1 text-xs text-success">
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                          // Une absence n'est pas une bonne nouvelle : ni coche ni vert (tour 60).
+                          <p
+                            className={cn(
+                              "mt-0.5 flex items-center gap-1 text-xs",
+                              x.noShow ? "text-danger" : "text-success",
+                            )}
+                          >
+                            {x.noShow ? (
+                              <X className="h-3.5 w-3.5" aria-hidden />
+                            ) : (
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                            )}
                             {x.noShow
                               ? "Absence constatée"
                               : `Validé${x.actualStart ? ` : ${x.actualStart} – ${x.actualEnd}` : ""}`}
