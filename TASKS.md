@@ -124,7 +124,7 @@
 - [x] Audit 360°, chantier 03, tour 21 (v0.1420) : manquant réclamé mais jamais facturé signalé sur la demande d'avoir.
 - [x] Audit 360°, chantier 03, tour 20 (v0.1419) : montant proposé dans une demande d'avoir égal à ce qui a été payé en trop, demande déjà faite signalée.
 - [x] Audit 360°, chantier 03, tour 19 (v0.1377) : surcoût jamais compensé par un manque ni compté deux fois, pages plus courtes au téléphone.
-- [x] Audit 360°, chantier 03, tour 18 (v0.1427) : livraisons sans facture dans la comparaison, écarts en valeur absolue, arrondis, boutons au téléphone.
+- [x] Audit 360°, chantier 03, tour 18 (v0.1376) : livraisons sans facture dans la comparaison, écarts en valeur absolue, arrondis, boutons au téléphone.
 - [x] Audit 360°, chantier 03, tour 17 (v0.1337) : cases vides et répétitions cachées au téléphone, troisième colonne entière.
 - [x] Audit 360°, chantier 03, tours 15 et 16 (v0.1309) : lecture des photos de bons de livraison, références mal lues écartées, changement de fournisseur distingué d'une hausse, montants des alertes, « Lire la suite » au téléphone, stock en tête de fiche.
 - [x] Audit 360°, chantier 03, tours 13 et 14 (v0.1259) : faux écarts de prix retirés, livraison en deux fois suivie, type de plat et TVA à l'import, coût des plats protégé, pertes par pages.

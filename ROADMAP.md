@@ -24,7 +24,7 @@
 **24/12/2026 (v0.1371)** : cybersécurité, audit 360°, tour 30 : la vérification des signatures d'un PDF a une limite de travail et nomme toujours le bon signataire.
 
 **24/12/2026 (v0.1377)** : Achats (audit 360°, tour 19) : montant à réclamer juste dans les écarts de livraison, contrôle et seuils plus courts au téléphone.
-**24/12/2026 (v0.1427)** : Achats (audit 360°, tour 18) : livraisons sans facture dites dans la comparaison des restaurants, écarts de livraison et arrondis justes.
+**24/12/2026 (v0.1376)** : Achats (audit 360°, tour 18) : livraisons sans facture dites dans la comparaison des restaurants, écarts de livraison et arrondis justes.
 **24/12/2026 (v0.1380)** : Marketing (audit 360°, chantier 04, tour 23) : export des clients filtré, commentaires lus en entier, rapport du mois et idées de publication.
 
 **24/12/2026 (v0.1421)** : Marketing (audit 360°, chantier 04, tour 22) : fidélité après une nouvelle date de départ, newsletter et fiches en double, résultats de campagne.
