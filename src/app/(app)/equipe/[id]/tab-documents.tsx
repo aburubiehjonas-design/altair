@@ -12,7 +12,7 @@ import { availableDocuments, employeeDossier, employerSignatureInfo } from "@/li
 import { initialsOf } from "@/lib/documents/drawn-signature";
 import { FILE_CATEGORIES, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/team/employee-space";
 import {
-  SIGNABLE_KINDS,
+  signableFor,
   SIGNATURE_STATUS_LABEL,
   listSignatures,
   signatureFileCategory,
@@ -75,7 +75,7 @@ export async function DocumentsTab({
         employeeInitials: initialsOf(e.firstName, e.lastName),
       }
     : null;
-  const canSign = (kind: string) => !!mail && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);
+  const canSign = (kind: string) => !!mail && !!e.email && signableFor(kind, !!e.archivedAt);
   const canSensitive = hasPermission(ctx, "team.sensitive");
   const seesProof = seesCivilStatus(ctx);
   const base = `/equipe/${e.id}?onglet=documents`;
@@ -109,7 +109,10 @@ export async function DocumentsTab({
       return { label, href: `/administration/etablissements/${e.establishmentId}` };
     return { label, href: mentions };
   };
-  const models: DocModel[] = docs.map((d) => ({
+  // Salarié parti : les papiers de sortie d'abord, au lieu de les chercher sous le contrat et l'avertissement.
+  const exitFirst = (d: { kind: string }) => (["solde_tout_compte", "certificat"].includes(d.kind) ? 0 : 1);
+  const sorted = e.archivedAt ? [...docs].sort((a, b) => exitFirst(a) - exitFirst(b)) : docs;
+  const models: DocModel[] = sorted.map((d) => ({
     value: `${d.kind}~${d.contractId ?? ""}`,
     kind: d.kind,
     contractId: d.contractId,

@@ -82,7 +82,7 @@ describe("accident avec arrêt, à déclarer sous 48 heures (C06-151)", () => {
       await stop((await person(e.id, "Sacha")).id, kind, 1, 0);
       const list = await todo(e);
       expect(list).toHaveLength(1);
-      expect(list[0]).toMatchObject({ level: "urgent", href: `/administratif/securite?e=${e.id}#accidents` });
+      expect(list[0]).toMatchObject({ level: "urgent", href: `/administratif/securite?e=${e.id}#a-declarer` });
       expect(JSON.stringify(list)).not.toMatch(/Sacha|Fictif/);
       expect((await safetyRegister(A.ctx, e.id, T)).toDeclare).toMatchObject([{ on: day(1), declared: false }]);
       // Sans le module RH, les absences ne sont pas à l'écran.
@@ -95,7 +95,11 @@ describe("accident avec arrêt, à déclarer sous 48 heures (C06-151)", () => {
     await runSafetyReminders(at, 11);
     await runSafetyReminders(at, 12);
     const rows = await db
-      .select({ title: schema.notifications.title, body: schema.notifications.body })
+      .select({
+        title: schema.notifications.title,
+        body: schema.notifications.body,
+        href: schema.notifications.href,
+      })
       .from(schema.notifications)
       .where(and(eq(schema.notifications.userId, A.ctx.userId), like(schema.notifications.title, "%à déclarer%")));
     expect(rows.map((r) => r.title).sort()).toEqual([
@@ -103,6 +107,8 @@ describe("accident avec arrêt, à déclarer sous 48 heures (C06-151)", () => {
       "Bistrot Travail : accident à déclarer sous 48 h",
     ]);
     expect(JSON.stringify(rows)).not.toMatch(/Sacha|Fictif/);
+    // Au rappel lui-même : la carte des accidents bénins, plus bas, est le mauvais geste (C06-169).
+    for (const r of rows) expect(r.href).toMatch(/#a-declarer$/);
   });
 });
 

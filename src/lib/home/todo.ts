@@ -14,6 +14,7 @@ import type { WatchItem } from "@/lib/team/rh";
 import type { NowTask } from "@/lib/haccp/now";
 import { strengthOfTitle } from "@/lib/haccp/recalls";
 import { pluriel } from "@/lib/format/pluriel";
+import { trainingObligationMet, type PersonnelStatus } from "@/lib/haccp/personnel";
 
 export type TodoLevel = "urgent" | "semaine" | "temps";
 export type TodoModule = "haccp" | "rh" | "achats" | "marketing" | "finance" | "administratif";
@@ -50,7 +51,7 @@ export interface TodoTask {
   action: string;
   /** Établissement de la tâche quand le compte en a plusieurs : sert à regrouper la même tâche (UX-28). */
   place?: string;
-  /** Danger pour un client : passe avant toute autre tâche urgente, quel que soit le moment de la journée. */
+  /** Danger pour un client ou délai légal compté en heures : avant toute autre tâche urgente, à tout moment de la journée. */
   first?: boolean;
   /** Titre qui porte un nombre (« 5 nettoyages ») : la même tâche ailleurs s'y ajoute, au lieu de garder le premier nombre. */
   tally?: { key: string; n: number; one: string; many: string; end: string };
@@ -168,6 +169,46 @@ export function rankTodos(tasks: readonly TodoTask[], moment?: DayMoment): TodoT
   );
 }
 
+/** Le moment de la journée a-t-il départagé des tâches ? Les urgences ont leur ordre fixe et ne comptent pas. */
+export const sortedByMoment = (tasks: readonly TodoTask[]) => {
+  const rest = tasks.filter((t) => t.level !== "urgent");
+  return rest.some((t) => rest.some((o) => o.level === t.level && o.module !== t.module));
+};
+
+/**
+ * Formation à l'hygiène (C08-162) : une personne formée par restaurant est obligatoire. HACCP l'affichait en rouge, l'accueil
+ * n'en disait rien. Un recyclage n'a pas de durée légale : il se rappelle à la date choisie par le restaurant.
+ */
+export function fromHygieneTraining(
+  s: Pick<PersonnelStatus, "staff" | "trained" | "renewals">,
+  o: { establishmentId: string; place: string | null },
+): TodoTask[] {
+  const past = s.renewals.filter((r) => r.state === "rappel_depasse");
+  const missing = s.staff > 0 && !trainingObligationMet(s);
+  if (!missing && !past.length) return [];
+  const what = missing
+    ? "obligatoire : une personne formée par restaurant"
+    : past
+        .slice(0, 2)
+        .map((r) => r.name)
+        .join(", ") + (past.length > 2 ? "…" : "");
+  return [
+    {
+      key: `haccp-formation-${o.establishmentId}`,
+      module: "haccp",
+      level: "semaine",
+      title: missing ? "Personne n'est formé à l'hygiène" : "Formation à l'hygiène à renouveler",
+      detail: [what, o.place].filter(Boolean).join(" · "),
+      date: missing ? null : past.map((r) => r.validUntil).sort()[0]!,
+      amount: null,
+      minutes: 10,
+      href: `/haccp/personnel?e=${o.establishmentId}`,
+      action: missing ? "Régler" : "Prévoir",
+      ...(o.place ? { place: o.place } : {}),
+    },
+  ];
+}
+
 /** Choix « J'ai … » de l'accueil, en minutes ; null = tout afficher. */
 export const TIME_CHOICES: readonly { minutes: number | null; label: string }[] = [
   { minutes: 15, label: "15 min" },
@@ -273,15 +314,29 @@ const RH_ACTION: Record<string, string> = {
   visites: "Convoquer",
 };
 
+/**
+ * Mêmes alertes que le suivi RH, dites sans jargon sur l'accueil (C08-157) : « CP N-1 » et « Bande d'heures ≠ 0 » ne parlent
+ * qu'à la paie, et « rien n'est bloqué » contredisait « Urgent ».
+ */
+const RH_PLAIN: Record<string, (i: WatchItem) => Partial<Pick<WatchItem, "title" | "detail">>> = {
+  "cp-n1": (i) => ({ title: i.title.replace(/^CP N-1 /, "Congés de l'an dernier ") }),
+  bande: () => ({ title: "Compteurs d'heures à solder au 31/12" }),
+  "planning-alertes": (i) => ({
+    title: "Alertes sur le planning de la semaine",
+    detail: i.detail.replace(/ : à regarder, rien n'est bloqué$/, ""),
+  }),
+};
+
 /** Une alerte RH devient une tâche : rouge = urgent, orange = cette semaine, bleu = quand vous avez le temps. */
 export function fromWatchItem(item: WatchItem, suffix = ""): TodoTask {
   const kind = item.key.split("-")[0] === "cp" ? "cp-n1" : item.key.split("-")[0]!;
+  const said = { ...item, ...RH_PLAIN[item.key]?.(item) };
   return {
     key: `rh-${item.key}${suffix}`,
     module: "rh",
     level: item.severity === "rouge" ? "urgent" : item.severity === "orange" ? "semaine" : "temps",
-    title: item.title,
-    detail: item.detail,
+    title: said.title,
+    detail: said.detail,
     date: item.date ?? null,
     amount: null,
     minutes: RH_MINUTES[kind] ?? 5,

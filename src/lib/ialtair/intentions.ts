@@ -1299,7 +1299,7 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
-        "sans (?:gluten|lactose|lait|oeufs?|arachides?|crustaces?|soja|sesame|noix|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?)|(?:contien\\w*) (?:du |de la |des |de l )?(?:gluten|lactose|lait|oeufs?|arachides?|crustaces?|soja|sesame|noix|celeri|moutarde|sulfites?)",
+        "sans (?:gluten|lactose|lait|oeufs?|arachides?|cacahuetes?|crustaces?|crevettes?|soja|sesame|lupin|noix|noisettes?|amandes?|pistaches?|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?)|avec (?:du |de la |des |de l |d )?(?:gluten|lactose|arachides?|cacahuetes?|soja|sesame|noix|noisettes?|sulfites?|lupin)|contien\\w* (?:du |de la |des |de l )?(?:gluten|lactose)|contien\\w* (?:du |de la |des |de l |d )?(?:lait|oeufs?|arachides?|cacahuetes?|crustaces?|crevettes?|soja|sesame|noix|noisettes?|amandes?|pistaches?|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?|lupin)",
       ],
       [15, "allergenes?|allergies?|allergiques?"],
     ],
@@ -1760,7 +1760,7 @@ export const JUSTES: ReadonlySet<string> = new Set([
  */
 const COURANTS: ReadonlySet<string> = new Set([
   ...JUSTES,
-  ..."envoyer interet interets brancher annuler import imports importer export exports exporter presence presences marque marques marquer masque masques petits gardee gardes ouverts relier relire retiree retires interne internes revenir derriere previent contient remplir rappelee sondes premiers chargement repart partait demandez repere reperes courir poires mangue mangues chaise chaises mixeur pastis importante importantes payant payante parait preferer serait devait connecter deconnecter".split(
+  ..."centre canard canards mojito frequence frequences envoyer interet interets brancher annuler import imports importer export exports exporter presence presences marque marques marquer masque masques petits gardee gardes ouverts relier relire retiree retires interne internes revenir derriere previent contient remplir rappelee sondes premiers chargement repart partait demandez repere reperes courir poires mangue mangues chaise chaises mixeur pastis importante importantes payant payante parait preferer serait devait connecter deconnecter".split(
     " ",
   ),
 ]);

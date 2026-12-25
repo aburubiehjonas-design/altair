@@ -8,6 +8,7 @@ import { tellUndelivered } from "@/lib/services/core/mail-retours";
 import { createCreditRequest } from "@/lib/services/finance/credit-requests";
 import { emailCreditRequest, remindCreditRequest } from "@/lib/services/finance/credit-auto";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { cancelSignature, requestSignature, resendSignature } from "@/lib/services/team/signatures";
@@ -227,6 +228,7 @@ it("réservation : le restaurant sait que le client n'a rien reçu (C16-147)", a
     db.transaction((tx) =>
       tellUndelivered(tx, { id: crypto.randomUUID(), org: A.org.id, kind, to, request: null }, "Refusé."),
     );
+  // Aucune table proposée à cette adresse : rien.
   await tell("reservation_liste_attente");
   expect(await bell("reservation_non_remise")).toHaveLength(0);
   await tell("reservation_confirmation");
@@ -244,4 +246,50 @@ it("réservation : le restaurant sait que le client n'a rien reçu (C16-147)", a
     .where(eq(N.id, alert!.id));
   await settleSolvedAlerts();
   expect(await unread("reservation_non_remise")).toBe(0);
+});
+
+it("table proposée en liste d'attente, e-mail refusé : le restaurant appelle (C16-148)", async () => {
+  const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  await db.insert(schema.reservationWaitlist).values({
+    organizationId: A.org.id,
+    establishmentId: est,
+    day,
+    timeFrom: "19:00",
+    timeTo: "21:00",
+    covers: 2,
+    name: "Martin Fictif",
+    email: "martin@refus-definitif.invalid",
+    status: "proposee",
+    offeredAt: new Date(),
+    offeredTime: "20:30",
+    createdBy: A.userId,
+  });
+  const to = "martin@refus-definitif.invalid";
+  await enqueueMail(db, A.org.id, { kind: "reservation_liste_attente", to, subject: "Une table", text: "Une table" });
+  await deliverOutbox(A.org.id);
+  const [alert] = await bell("reservation_non_remise");
+  expect(alert!.title).toContain("Réservation proposée, e-mail non reçu : Martin Fictif, 2 pers.");
+  expect(alert!.body).toContain("à 20 h 30");
+  expect(alert!.body).toContain("Aucun téléphone n'est noté");
+});
+
+it("adresse de son propre compte refusée : dit une fois dans la cloche, réglé une fois corrigée (C16-149)", async () => {
+  const mine = (email: string) => db.update(schema.users).set({ email }).where(eq(schema.users.id, A.userId));
+  const [me] = await db.select().from(schema.users).where(eq(schema.users.id, A.userId));
+  await mine("moi@refus-definitif.invalid");
+  const planners = (await bell("planning_non_remis")).length;
+  for (const title of ["Planning publié : essai 1", "Planning publié : essai 2"]) {
+    await db.transaction((tx) => dispatchNotification(tx, A.org.id, [A.userId], { category: "planning", title }));
+    await deliverOutbox(A.org.id);
+  }
+  const [alert, ...rest] = await bell("adresse_refusee");
+  expect(rest).toHaveLength(0);
+  expect(alert).toMatchObject({ title: "Vos e-mails d'ALTAIR n'arrivent pas", href: "/profil", readAt: null });
+  // La personne a déjà son planning dans la cloche : pas d'alerte « planning non remis » au responsable.
+  expect(await bell("planning_non_remis")).toHaveLength(planners);
+  await settleSolvedAlerts();
+  expect(await unread("adresse_refusee")).toBe(1);
+  await mine(me!.email);
+  await settleSolvedAlerts();
+  expect(await unread("adresse_refusee")).toBe(0);
 });
