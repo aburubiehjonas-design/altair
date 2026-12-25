@@ -90,7 +90,9 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
               {v.phone && (
                 <a href={`tel:${v.phone.replace(/\s/g, "")}`} className={linkBtn} data-call>
                   <Phone className="h-4 w-4" aria-hidden />
-                  Appeler le restaurant : {formatPhone(v.phone)}
+                  <span>
+                    Appeler le restaurant : <span className="whitespace-nowrap">{formatPhone(v.phone)}</span>
+                  </span>
                 </a>
               )}
               {!v.state.canCancel && v.bookingToken && (

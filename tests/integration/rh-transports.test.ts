@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { addTransport } from "@/lib/services/team/employee-file";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
@@ -400,5 +401,17 @@ describe("Navigo et transports", () => {
       askedMonth: "2027-02",
       openRequest: null,
     });
+  });
+
+  it("Navigo vérifié et montant fixe de transports publics : signalé en fin de mois (C02-187)", async () => {
+    const double = async () =>
+      (await monthCloseView(A.ctx, est, "2026-09")).checks.find((c) => c.key === "transport_double");
+    // Un forfait vélo s'ajoute à l'abonnement : rien à dire.
+    const fixed = { monthlyAmount: "30", startDate: "2026-09-01", endDate: "2026-09-30" };
+    await addTransport(A.ctx, tom, { ...fixed, kind: "mobilites_durables" });
+    expect(await double()).toBeUndefined();
+    await addTransport(A.ctx, tom, { ...fixed, kind: "transports_publics" });
+    expect((await double())?.detail).toContain("Tom Fictif");
+    expect((await double())?.href).toBe(`/equipe/${tom}?onglet=contrats`);
   });
 });

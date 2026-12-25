@@ -325,6 +325,23 @@ describe("Profil, fichiers, attestation", () => {
     expect(await requestProfileCorrection(B.ctx, { field: "nom" }).catch((e) => e)).toBeInstanceOf(Error);
   });
 
+  it("avenant à venir : le contrat du salarié n'affiche pas de fin (C02-189)", async () => {
+    const C = schema.employeeContracts;
+    const now = (await myProfile(cookCtx))!.current!;
+    await db.update(C).set({ endDate: "2099-01-31", endReason: "avenant" }).where(eq(C.id, now.id));
+    const { id: _id, ...fields } = now;
+    const [av] = await db
+      .insert(C)
+      .values({ ...fields, amendsId: now.id, startDate: "2099-02-01", endDate: null, endReason: null })
+      .returning();
+    const p = (await myProfile(cookCtx))!;
+    expect(p.current?.id).toBe(now.id);
+    expect(p.currentEnd).toBeNull();
+    expect(p.nextAmendment?.startDate).toBe("2099-02-01");
+    await db.delete(C).where(eq(C.id, av!.id));
+    await db.update(C).set({ endDate: now.endDate, endReason: now.endReason }).where(eq(C.id, now.id));
+  });
+
   it("coordonnées ouvertes sur deux écrans : seuls les champs changés sont enregistrés (appli Planning, tour 44)", async () => {
     const e = (await myProfile(cookCtx))!.employee;
     const seen = { ...e, phone: "06 00 00 00 00" };

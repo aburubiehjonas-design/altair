@@ -142,7 +142,11 @@ export default async function MyDocuments() {
   const contracts = files.filter((f) => f.category === "contrat");
   // Audit RH du 21/12 (RH-07) : un contrat existe sur la fiche mais son document n'est pas encore déposé.
   const cur = profile?.current ?? null;
-  const contractEmpty = emptyContractText(cur ?? lastContract ?? null, todayParis());
+  const contractEmpty = emptyContractText(
+    cur ? { ...cur, endDate: profile?.currentEnd ?? null } : (lastContract ?? null),
+    todayParis(),
+    profile?.nextAmendment ?? null,
+  );
   const payslips = files.filter((f) => f.category === "bulletin");
   const others = files.filter((f) => f.category !== "contrat" && f.category !== "bulletin");
   return (

@@ -111,7 +111,7 @@ export default async function RhAdvancesPage({
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ d, firstName, lastName }) => (
+                {rows.map(({ d, firstName, lastName, granted }) => (
                   <tr key={d.id} data-advance={`${firstName} ${lastName}`}>
                     <td>
                       <b>
@@ -127,7 +127,14 @@ export default async function RhAdvancesPage({
                     <td className="num">{frShort(todayParis(d.createdAt))}</td>
                     <td data-status>
                       {d.status === "demande" ? (
-                        <span className="font-semibold text-wait-mid">À traiter</span>
+                        <span>
+                          <span className="font-semibold text-wait-mid">À traiter</span>
+                          {granted && (
+                            <span className="block text-xs text-muted" data-granted>
+                              déjà {fmtAmount(granted)} accordés pour ce mois
+                            </span>
+                          )}
+                        </span>
                       ) : d.status === "refuse" ? (
                         <span>
                           <span className="font-semibold text-ko">Refusé</span>
@@ -161,7 +168,7 @@ export default async function RhAdvancesPage({
                             <Input
                               name="note"
                               maxLength={200}
-                              placeholder="Motif (facultatif)"
+                              placeholder="Motif du refus"
                               className="h-8 w-36 text-xs"
                               aria-label="Motif du refus"
                             />

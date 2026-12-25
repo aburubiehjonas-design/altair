@@ -17,7 +17,7 @@ import { rasterRgba, renderPage, renderPages, type Raster } from "./page-raster"
 import { centered, pageView } from "./geometry";
 import { tiltedSize } from "./skew";
 import type { PreparedPdf } from "./prepare";
-import { RULES_DPI, pageRules, ruledTables, type Rules } from "./ruled";
+import { RULES_DPI, pageRules, ruledTables, tooVast, type Rules } from "./ruled";
 import { inkOf } from "./ink";
 import { drawnWords, findDrawings } from "./drawings";
 import type { PlacedWord } from "./rows";
@@ -205,7 +205,10 @@ function drawingsOf(page: WordPage, rules: Rules | undefined, image: Raster, pap
   return findDrawings(image, RULES_DPI / 72, page.blocks.flat(), rules, skip, paper, scan ? 70 : undefined);
 }
 
-/** Traits de chaque page, et ses dessins repris en images avec leurs étiquettes, qui quittent alors le texte courant. */
+/**
+ * Traits de chaque page, et ses dessins repris en images avec leurs étiquettes, qui quittent alors le texte courant.
+ * `vast` : pages trop grandes pour cela, dont seul le texte est repris.
+ */
 async function takeDrawings(
   dir: string,
   path: string,
@@ -216,10 +219,13 @@ async function takeDrawings(
   const rules = new Map<number, Rules>();
   const drawn: string[] = [];
   let drawings = 0;
+  let vast = pages.length;
   for (let from = 1; from <= pages.length; from += BATCH) {
     reportStep(`Recherche des tableaux et des dessins, page ${from} sur ${pages.length}`);
     const seen = await renderPages(dir, path, [[from, Math.min(pages.length, from + BATCH - 1)]], RULES_DPI);
     for (const [n, image] of seen) {
+      if (tooVast(image)) continue;
+      vast--;
       const page = pages[n - 1]!;
       const words = page.blocks.flat(2);
       const all = pageRules(words, image, page.w, page.h);
@@ -255,7 +261,7 @@ async function takeDrawings(
       }
     }
   }
-  return { rules, drawings, drawn: drawn.join(" ") };
+  return { rules, drawings, drawn: drawn.join(" "), vast };
 }
 
 /** Marges communes aux pages d'une même taille : là où commence et finit vraiment le contenu. */
@@ -294,6 +300,7 @@ export async function editableWord(
   left: number;
   drawings: number;
   drawn: string;
+  vast: number;
   scans: number;
   read: string;
 }> {
@@ -331,7 +338,7 @@ export async function editableWord(
     read.push(...page.blocks.flat(2).map((w) => w.text));
   }
   const left = await placeImages(dir, p, pages, new Set(scans.words.keys()));
-  const { rules, drawings, drawn } = await takeDrawings(
+  const { rules, drawings, drawn, vast } = await takeDrawings(
     dir,
     p.viewPath,
     pages,
@@ -368,5 +375,5 @@ export async function editableWord(
   const file = join(dir, "document.docx");
   await writeFile(file, docx(sections, title, paper));
   const images = pages.reduce((n, x) => n + x.images.length, 0) - drawings;
-  return { file, tables, images, left, drawings, drawn, scans: scans.words.size, read: read.join(" ") };
+  return { file, tables, images, left, drawings, drawn, vast, scans: scans.words.size, read: read.join(" ") };
 }

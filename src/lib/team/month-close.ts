@@ -147,6 +147,8 @@ export type CheckInput = {
   /** Navigo et transports (audit RH 20/12) : abonnement sans justificatif pour ce mois, ou justificatif à vérifier. */
   transportMissing?: { id: string; name: string }[];
   transportPending?: { id: string; name: string }[];
+  /** Justificatif vérifié et montant fixe de transports publics le même mois. */
+  transportTwice?: { id: string; name: string }[];
 };
 
 const plural = (n: number, w: string) => `${String(n).replace(".", ",")} ${w}${n > 1 ? "s" : ""}`;
@@ -337,6 +339,17 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       action: "Fiche",
     });
   // Navigo et transports : un justificatif à vérifier ne compte pas encore dans la paie ; un mois sans justificatif non plus.
+  // Les deux montants sont dans la colonne Transport : la direction choisit lequel garder (C02-187).
+  const tt = i.transportTwice ?? [];
+  if (tt.length)
+    out.push({
+      key: "transport_double",
+      severity: "orange",
+      title: "Transport compté deux fois",
+      detail: `${names(tt)} : un justificatif vérifié et un montant mensuel fixe de transports publics sur la fiche. Arrêtez l'un des deux`,
+      href: `/equipe/${tt[0]!.id}?onglet=contrats`,
+      action: "Voir la fiche",
+    });
   const tp = i.transportPending ?? [];
   if (tp.length)
     out.push({
