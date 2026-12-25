@@ -489,6 +489,15 @@ async function computeHourBank(
 export const hourBankYearEndAlert = (asOf: string) =>
   asOf.slice(5) >= "11-01" || hourBankYear(asOf) < Number(asOf.slice(0, 4));
 
+/**
+ * Salariés à qui rappeler, en fin d'année, les jours à poser. Bande désactivée : les heures au-delà du contrat se paient,
+ * personne n'a de jours à poser ; la page le demandait quand même (C02-177).
+ */
+export const staffToPost = <E extends { daysToPost: number }>(
+  list: readonly E[],
+  { on, past, today }: { on: boolean; past: boolean; today: string },
+): E[] => (on && !past && hourBankYearEndAlert(today) ? list.filter((e) => e.daysToPost > 0) : []);
+
 /* ── Corrections et reports (v0.295, sous-menu RH) ─────────────────────── */
 
 export class HourBankError extends DomainError {}

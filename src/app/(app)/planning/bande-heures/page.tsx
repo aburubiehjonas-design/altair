@@ -9,7 +9,7 @@ import {
   hourBankBalances,
   hourBankEnabled,
   hourBankYear,
-  hourBankYearEndAlert,
+  staffToPost,
   hourBankYearStart,
 } from "@/lib/services/team/hour-bank";
 import { addDays, fmtHours } from "@/lib/team/planning";
@@ -66,8 +66,7 @@ export default async function HourBankPage({
   ]);
   const pick = typeof sp.salarie === "string" ? sp.salarie : null;
   const sel = list.find((e) => e.id === pick) ?? list.find((e) => e.weeks.length) ?? null;
-  const yearEnd = !past && hourBankYearEndAlert(today);
-  const toPost = list.filter((e) => e.daysToPost > 0);
+  const toPost = staffToPost(list, { on, past, today });
   const back = (
     <div className="flex flex-wrap gap-x-4 gap-y-1">
       <Link
@@ -180,7 +179,7 @@ export default async function HourBankPage({
                 </tbody>
               </table>
             )}
-            {yearEnd && toPost.length > 0 && (
+            {toPost.length > 0 && (
               <div
                 className="mt-4 rounded-btn border border-wait-line bg-wait-soft p-3 text-sm text-wait-deep"
                 data-hour-bank-alert
