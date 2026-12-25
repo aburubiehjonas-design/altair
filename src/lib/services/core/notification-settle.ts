@@ -161,8 +161,9 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   {
     // Connexion coupée : réglée dès que ce service est relié de nouveau (ou délié exprès).
     kinds: ["connexion_coupee"],
-    open: sql`select 1 from ${schema.integrationConnections} x where x.status = 'error' and ${sameScope(sql`x`)}
-      and x.provider = case when ${HREF} like '/equipe/emails%' then 'gmail' when ${HREF} like '/ventes/caisse%' then 'cashpad' else 'pennylane' end`,
+    open: sql`select 1 from ${schema.integrationConnections} x where (x.status = 'error' or x.consecutive_failures > 0) and ${sameScope(sql`x`)}
+      and x.provider = case when ${HREF} like '/equipe/emails%' then 'gmail' when ${HREF} like '/ventes/caisse%' then 'cashpad'
+        when ${HREF} like '/groupes%' then 'club_groupes' when ${HREF} like '/marketing-aujourdhui%' then 'meta_ads' else 'pennylane' end`,
   },
   {
     // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».

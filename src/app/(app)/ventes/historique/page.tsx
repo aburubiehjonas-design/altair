@@ -207,7 +207,10 @@ export default async function SalesHistoryPage({
                         >
                           {monthLabel(m.month)}
                         </Link>
-                        <span className="block text-xs text-muted">{m.basis}</span>
+                        <span className="block text-xs text-muted">
+                          {m.basis}
+                          {m.inProgress && " · mois incomplet"}
+                        </span>
                       </td>
                       {[
                         m.revenue,

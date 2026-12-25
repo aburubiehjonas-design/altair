@@ -186,7 +186,9 @@ describe("planning : ni salaire déductible, ni motif d'absence privé (C13-008,
     expect((await planningCostStrip(as("chef"), est, "2026-11-10")).days.every((d) => d.cost === null)).toBe(true);
     const month = (role: Role) =>
       planningMonthTotals(as(role), est, "2026-11-10", { mode: "budget", today: "2026-11-10" });
-    expect((await month("chef")).cell.cost).toBe((await month("manager")).cell.cost);
+    // Le total suit la même réserve que le coût d'un jour (C13-112).
+    expect((await month("manager")).cell.cost).not.toBeNull();
+    expect((await month("chef")).cell.cost).toBeNull();
   });
   it("état civil et titres suivent les droits de la fiche ; sécurité sociale et IBAN jamais joints (C13-026)", async () => {
     await db
