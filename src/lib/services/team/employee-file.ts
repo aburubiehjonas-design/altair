@@ -600,7 +600,9 @@ export async function listCoverages(ctx: AccessContext, employeeId: string, dbx:
     .where(and(eq(H.organizationId, ctx.organizationId), eq(H.employeeId, e.id)))
     .orderBy(desc(H.startDate));
   // Motif de dispense : vie privée (couverture du conjoint, aide sociale), réservé à la gestion des dossiers (C13-011).
-  return seesCivilStatus(ctx) ? rows : rows.map((r) => ({ ...r, dispenseReason: null }));
+  return seesCivilStatus(ctx)
+    ? rows
+    : rows.map((r) => ({ ...r, dispenseReason: null, note: null, employerShare: null, employeeShare: null }));
 }
 
 export async function addCoverage(
@@ -774,11 +776,13 @@ export async function listTransport(ctx: AccessContext, employeeId: string, dbx:
   assertPermission(ctx, "team.view");
   const e = await loadEmployee(ctx, employeeId, dbx);
   const T = schema.employeeTransportAllowances;
-  return dbx
+  const rows = await dbx
     .select()
     .from(T)
     .where(and(eq(T.organizationId, ctx.organizationId), eq(T.employeeId, e.id)))
     .orderBy(desc(T.startDate));
+  // Une somme versée avec la paie : même réserve que le salaire pour qui voit l'équipe sans gérer les dossiers (C13-113).
+  return rows.map((r) => ({ ...r, monthlyAmount: seesCivilStatus(ctx) ? r.monthlyAmount : null }));
 }
 
 /** Mois verrouillé (C02-071) : l'indemnité est déjà dans l'export envoyé, elle ne change plus sans déverrouiller. */

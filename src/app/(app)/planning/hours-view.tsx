@@ -14,6 +14,7 @@ export function HoursView({ v }: { v: PlanningView }) {
   const reserved = <span className="text-muted">Réservé à la paie</span>;
   const t = perf.totals,
     f = perf.forecast;
+  const total = (d: D | null) => (d || perf.laborSeen ? eur(d) : "réservé à la paie");
   const partial =
     perf.salesDaysCount && perf.salesDaysCount < 7
       ? `sur ${perf.salesDaysCount > 1 ? `les ${perf.salesDaysCount} jours` : "le jour"} dont le chiffre d'affaires est connu`
@@ -45,9 +46,9 @@ export function HoursView({ v }: { v: PlanningView }) {
           },
           {
             label: "Coût brut en % du CA",
-            prev: f.costPct ? pct(f.costPct) : "Donnée manquante",
+            prev: !f.costPct && f.salesHt && !perf.laborSeen ? "Réservé à la paie" : pct(f.costPct),
             real: !t.costPct && t.salesHt && !perf.laborSeen ? "Réservé à la paie" : pct(t.costPct),
-            hint: `${t.costPct && partial ? `${partial} · ` : ""}coût brut estimé ${eur(t.allValidated ? t.realCost : t.plannedCost)} · chargé ${perf.loaded.coefficient ? `${eur(t.allValidated ? perf.loaded.real : perf.loaded.planned)} (charges ${perf.loaded.coefficient.replace(/\.?0+$/, "").replace(".", ",")} %, à valider par l'expert-comptable)` : "Donnée manquante : coefficient de charges à saisir dans RH › Masse salariale"}`,
+            hint: `${t.costPct && partial ? `${partial} · ` : ""}coût brut estimé ${total(t.allValidated ? t.realCost : t.plannedCost)} · chargé ${perf.loaded.coefficient ? `${total(t.allValidated ? perf.loaded.real : perf.loaded.planned)} (charges ${perf.loaded.coefficient.replace(/\.?0+$/, "").replace(".", ",")} %, à valider par l'expert-comptable)` : "Donnée manquante : coefficient de charges à saisir dans RH › Masse salariale"}`,
           },
         ].map((k) => (
           <Card key={k.label}>

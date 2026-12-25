@@ -14,7 +14,8 @@ import { and, eq, gte, inArray, isNotNull, lte, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
-import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { seesLaborCost } from "@/lib/team/labor-cost-privacy";
 import {
   D,
   Money,
@@ -46,15 +47,23 @@ const isoDate = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
   .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 
-/** Coût d'un jour : un jour où une seule personne travaille donne son taux (C13-008) ; les totaux restent. */
-function hideDayCosts<S extends { days: StripCell[] }>(ctx: AccessContext, strip: S): S & { laborSeen: boolean } {
-  const laborSeen = canReadPayroll(ctx) || hasPermission(ctx, "finance.view");
+/** Coût d'un jour, d'une semaine ou d'un mois : réservé à la paie ou à la finance (C13-008, C13-112). */
+const withoutCost = <C extends StripCell>(cell: C): C => ({
+  ...cell,
+  cost: null,
+  extraCost: null,
+  costPct: null,
+  overCostPct: false,
+  overCost: false,
+});
+
+function hideCosts<S extends { days: StripCell[]; week: StripCell }>(
+  ctx: AccessContext,
+  strip: S,
+): S & { laborSeen: boolean } {
+  const laborSeen = seesLaborCost(ctx);
   if (laborSeen) return { ...strip, laborSeen };
-  return {
-    ...strip,
-    laborSeen,
-    days: strip.days.map((d) => ({ ...d, cost: null, extraCost: null, costPct: null, overCostPct: false })),
-  };
+  return { ...strip, laborSeen, week: withoutCost(strip.week), days: strip.days.map(withoutCost) };
 }
 
 export async function planningCostStrip(
@@ -63,7 +72,7 @@ export async function planningCostStrip(
   anyDate: string,
   dbx: DB = defaultDb,
 ) {
-  return hideDayCosts(ctx, await fullCostStrip(ctx, establishmentId, anyDate, dbx));
+  return hideCosts(ctx, await fullCostStrip(ctx, establishmentId, anyDate, dbx));
 }
 
 async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB) {
@@ -111,7 +120,7 @@ export async function planningRealStrip(
   opts: { today: string; clocked: ReadonlyMap<string, { minutes: number | null }> | null },
   dbx: DB = defaultDb,
 ) {
-  return hideDayCosts(ctx, await fullRealStrip(ctx, establishmentId, anyDate, opts, dbx));
+  return hideCosts(ctx, await fullRealStrip(ctx, establishmentId, anyDate, opts, dbx));
 }
 
 async function fullRealStrip(
@@ -799,5 +808,5 @@ export async function planningMonthTotals(
     overCostPct: !!(costPct && p.maxCostPct && new D(costPct).gt(p.maxCostPct)),
     overCost: !!(cost && p.maxMonthlyCost && new D(cost).gt(p.maxMonthlyCost)),
   };
-  return { month, cell };
+  return { month, cell: seesLaborCost(ctx) ? cell : withoutCost(cell) };
 }

@@ -388,7 +388,15 @@ export function PlanningStatsDock(p: DockProps) {
                 <tr data-row="cout">
                   <RowHead label={"Coût estimé des shifts"}>
                     <Flash v={w.cost ?? ""} className={tone(!maxC || !w.cost ? null : !w.overCost)}>
-                      {w.cost ? `${eur(w.cost)}${w.loaded ? "" : " brut"}` : w.plannedMinutes ? <Missing /> : "—"}
+                      {w.cost ? (
+                        `${eur(w.cost)}${w.loaded ? "" : " brut"}`
+                      ) : !w.plannedMinutes ? (
+                        "—"
+                      ) : p.laborSeen ? (
+                        <Missing />
+                      ) : (
+                        <span className="text-xs font-normal text-muted">Réservé</span>
+                      )}
                     </Flash>
                     {goal(
                       monthly ? "maxMonthlyCost" : "maxWeeklyCost",

@@ -16,6 +16,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { MAX_REAL_BREAK_MINUTES } from "@/lib/team/emargement";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { seesLaborCost } from "@/lib/team/labor-cost-privacy";
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import { contractWeek, paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
@@ -1945,8 +1946,8 @@ export async function weekPerformance(
   dbx: DB = defaultDb,
 ) {
   const w = await fullWeek(ctx, establishmentId, anyDate, dbx);
-  // Coût d'un jour : un jour où une seule personne travaille donne son taux ; réservé à la paie ou à la finance (C13-008).
-  const laborSeen = canReadPayroll(ctx) || hasPermission(ctx, "finance.view");
+  // Coût du jour comme de la semaine : réservé à la paie ou à la finance (C13-008, C13-112).
+  const laborSeen = seesLaborCost(ctx);
   const canSales = hasPermission(ctx, "sales.view");
   const sales = canSales
     ? await dbx
@@ -2003,18 +2004,14 @@ export async function weekPerformance(
   const realMinutes = days.reduce((n, d) => n + (d.realMinutes ?? 0), 0);
   const salesDays = days.filter((d) => d.salesHt);
   const salesHt = salesDays.length ? sum(salesDays.map((d) => d.salesHt)) : null;
-  const plannedCost = sum(days.map((d) => d.plannedCost));
-  const realCost = days.some((d) => d.realCost)
-    ? sum(days.filter((d) => d.validatedCount).map((d) => d.realCost))
-    : null;
+  const plannedCost = laborSeen ? sum(days.map((d) => d.plannedCost)) : null;
+  const realCost =
+    laborSeen && days.some((d) => d.realCost) ? sum(days.filter((d) => d.validatedCount).map((d) => d.realCost)) : null;
   // Semaine en cours : seulement les heures et le coût des jours dont le CA est connu. Trois jours de ventes divisés par sept
   // jours d'heures donnaient une productivité trop basse et un coût trop lourd (C02-090).
   const salesMinutes = salesDays.reduce((n, d) => n + (d.allValidated ? (d.realMinutes ?? 0) : d.plannedMinutes), 0);
-  // Une partie de la semaine peut ne tenir qu'à une personne : son taux se lirait, réservé à la paie ou à la finance.
   const salesCost =
-    salesDays.length && (laborSeen || days.every((d) => d.salesHt || !d.shiftCount))
-      ? sum(salesDays.map((d) => (d.allValidated ? d.realCost : d.plannedCost)))
-      : null;
+    salesDays.length && laborSeen ? sum(salesDays.map((d) => (d.allValidated ? d.realCost : d.plannedCost))) : null;
   const allValidated = days.every((d) => d.shiftCount === 0 || d.allValidated) && days.some((d) => d.shiftCount);
   const hoursBudgetMin = w.budget.hoursBudget ? Number(w.budget.hoursBudget.times(60).toFixed(0)) : null;
   // Coût chargé estimé (K-038) : coût brut du jour × (1 + coefficient de charges patronales en vigueur ce jour-là),

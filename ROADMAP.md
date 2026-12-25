@@ -1,5 +1,6 @@
 # Feuille de route
 
+**25/12/2026 (v0.1745)** : Cybersécurité (audit 360°, chantier 13, tour 40) : coût du planning et aides d'un collègue réservés à qui lit la paie (C13-112, C13-113).
 **25/12/2026 (v0.1476)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 **25/12/2026 (v0.1479)** : Lecture des rapports de sécurité déposés (audit 360°, chantier 06, tour 32) : date du contrôle, prochain passage, pièce d'après le titre (C06-134, C06-135).
 
