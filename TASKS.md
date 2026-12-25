@@ -399,6 +399,8 @@
 - [x] Audit 360° Achats, lots 1 et 2 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
 - [x] Audit 360°, chantier 16, notifications, tour 56 (v0.2765) : une demande d'avoir jamais reçue par le fournisseur prévient la personne qui l'a créée.
 - [x] Audit 360°, chantier 16, notifications, tour 57 (v0.2203) : un planning ou une réponse à une réservation refusés par la messagerie préviennent le responsable.
+- [x] Audit 360°, chantier 16, notifications, tour 57 (v0.2835) : un planning ou une réponse à une réservation refusés par la messagerie préviennent le responsable.
+- [x] Audit 360°, chantier 16, notifications, tour 58 (v0.2213) : une personne sait que son adresse est refusée, et le restaurant qu'une table proposée en liste d'attente n'a pas été vue.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
