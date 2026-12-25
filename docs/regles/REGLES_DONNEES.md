@@ -305,3 +305,13 @@ personne qui l'a demandé.
 - `Money` et `Decimal` coûtent cher ligne à ligne : au-delà de quelques milliers de lignes, additionner avec `ExactSum`.
 - Mesurer avec un très gros restaurant fictif (`loadtest/gros-restaurant.sql`), et comparer les résultats au centime avec
   l'ancien code.
+
+## 29. Un gros fichier importé (C12-119 à C12-121)
+
+- Rapprocher deux listes : ranger l'une par clé (montant, nom, référence) dans une `Map`, puis chercher ; jamais `filter` ou `find`
+  sur toute la liste pour chaque ligne du fichier (`invoicesByAmount`, `nameFinder`).
+- Appliquer un fichier : tout lire en une requête, calculer ligne à ligne, écrire par lots de 500. Une requête par ligne tient les
+  fiches verrouillées pendant tout l'import (`applyPriceList`).
+- Une boucle sur les lignes du fichier appelle `souffleur()`.
+- Pour réécrire un import, faire tourner l'ancien et le nouveau code sur les mêmes fichiers fictifs tirés au hasard et comparer toutes
+  les tables écrites, journal compris.

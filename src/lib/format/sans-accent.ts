@@ -46,7 +46,8 @@ export const motsCherches = (tape: string): string[] =>
   ].slice(0, 8);
 /** Chiffres d'un numéro de téléphone tapé, sans le début national (« 06 12 », « +33 6 12 », « +33 (0)6 12 ») ; vide pour un autre texte. */
 export const chiffresTelephone = (tape: string): string => {
-  if (!/^[\d\s.+()-]+$/.test(tape.trim())) return "";
+  // « 01/23/45/67/89 » : la barre n'est acceptée que pour un numéro entier, « 23/12 » reste une date.
+  if (!/^[\d\s.+()-]+$/.test(tape.trim()) && !/^0\d(?:\/\d{2}){4}$/.test(tape.trim())) return "";
   const n = tape.replace(/\D/g, "").replace(/^0033/, "33").replace(/^330/, "33").replace(/^0/, "");
   return /^33[1-9]/.test(n) && /^\s*(\+|00)/.test(tape) ? n.slice(2) : n;
 };

@@ -99,7 +99,12 @@ async function change(
     const { patch, after } = apply(g);
     await tx
       .update(G)
-      .set({ ...patch, updatedBy: ctx.userId, updatedAt: new Date() })
+      // L'affiche porte la version et cette date : un réglage du QCM ne change ni l'une ni l'autre (C05-084).
+      .set({
+        ...patch,
+        updatedBy: ctx.userId,
+        ...(patch.version && patch.version !== g.version ? { updatedAt: new Date() } : {}),
+      })
       .where(and(eq(G.establishmentId, est.id), eq(G.organizationId, ctx.organizationId)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

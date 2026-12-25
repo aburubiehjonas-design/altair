@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { PHRASE_SLUGS } from "@/lib/help/guide-phrases";
+import { senseOf } from "@/lib/help/sense";
 import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/help";
 
 /**
@@ -31,7 +33,7 @@ const GERANT: Record<string, string[]> = {
     "on a renversé la soupe",
     "bouteille cassée au bar",
   ],
-  "regler-les-seuils-de-stock": ["j'ai plus de coca comment savoir avant", "j'ai plus de farine"],
+  "regler-les-seuils-de-stock": ["j'ai plus de coca comment savoir avant"],
   "programmer-une-commande-habituelle": ["je commande toujours la meme chose le lundi"],
   "noter-un-repas-du-personnel": ["le serveur a mangé a midi"],
   "verifier-que-la-commande-est-partie": ["la commande n'est jamais arrivée"],
@@ -75,12 +77,8 @@ const GERANT: Record<string, string[]> = {
     "la tablette de cuisine demande un code",
     "mon code ne marche plus",
   ],
-  "indiquer-les-jours-fermes": ["on ferme en aout", "on est fermés le lundi"],
-  "changer-ses-horaires-google": [
-    "je change mes horaires d'ouverture",
-    "on ferme exceptionnellement jeudi",
-    "changer mon numéro de téléphone sur google",
-  ],
+  "indiquer-les-jours-fermes": ["on ferme exceptionnellement jeudi", "on ferme en aout", "on est fermés le lundi"],
+  "changer-ses-horaires-google": ["je change mes horaires d'ouverture", "changer mon numéro de téléphone sur google"],
   "poser-une-absence": [
     "mon serveur ne vient pas ce soir",
     "ma serveuse est en arret",
@@ -90,8 +88,9 @@ const GERANT: Record<string, string[]> = {
     "ma plongeuse est malade",
   ],
   "traiter-un-acompte": ["le commis demande une avance", "il veut son argent avant la fin du mois"],
-  "envoyer-la-dpae": ["jai embauché quelqu'un", "declarer un nouveau cuisinier a l'urssaf"],
+  "envoyer-la-dpae": ["declarer un nouveau cuisinier a l'urssaf"],
   "ajouter-un-salarie": [
+    "jai embauché quelqu'un",
     "il commence demain matin",
     "un extra pour samedi soir",
     "embaucher un apprenti de 17 ans",
@@ -292,7 +291,7 @@ const GERANT: Record<string, string[]> = {
   "travailler-sans-wifi": ["plus de reseau a la cave"],
   "changer-de-restaurant-affiche": ["voir mon autre restaurant"],
   "telecharger-ses-donnees": ["recuperer toutes mes données"],
-  "passer-une-commande": ["commander du vin pour demain", "commander les serviettes en papier"],
+  "passer-une-commande": ["j'ai plus de farine", "commander du vin pour demain", "commander les serviettes en papier"],
   "importer-une-mercuriale": ["le catalogue du fournisseur a changé"],
   "comprendre-un-stock-qui-ne-bouge-pas": ["stock de champagne faux"],
   "transferer-un-produit": ["prêter des chaises à mon autre resto"],
@@ -390,6 +389,8 @@ describe("aide : questions dictées", () => {
     ["stories instagram", "publier-sur-instagram"],
     ["donner le planning à signer", "faire-signer-le-planning"],
     ["la hotte est sale", "cocher-le-nettoyage"],
+    ["le serveur du midi a la grippe", "poser-une-absence"],
+    ["la chaudière doit être révisée", "prevoir-lentretien-dun-equipement"],
     ["le congélateur est à moins dix", "traiter-une-action-corrective"],
     ["le badge n'a pas marché ce matin", "corriger-un-pointage"],
     ["l'apprenti est tombé dans l'escalier", "imprimer-le-registre-des-accidents"],
@@ -397,4 +398,21 @@ describe("aide : questions dictées", () => {
     ["la banque veut mes chiffres", "faire-un-dossier-pour-la-banque"],
     ["le boucher a augmenté", "voir-les-hausses-de-prix"],
   ])("contre-audit, 2e et 3e séries : « %s »", (q, slug) => expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug));
+  it("les phrases de tous les jours visent des guides qui existent", () => {
+    const slugs = new Set([...manager, ...SALARIE_GUIDES].map((g) => g.slug));
+    expect(PHRASE_SLUGS.filter((x) => !slugs.has(x))).toEqual([]);
+  });
+  it("le sens rapproche des mots différents, et pas des mots sans rapport", () => {
+    const close = (a: string, b: string) => senseOf([a], [[[b]]])![0]!;
+    expect(close("chaudiere", "clim")).toBeGreaterThan(0.5);
+    expect(close("plombier", "electricien")).toBeGreaterThan(close("plombier", "planning"));
+    expect(close("grippe", "malade")).toBeGreaterThan(close("grippe", "facture"));
+    expect(senseOf(["zzxqk"], [[["frigo"]]])).toBeNull();
+  });
+  it("une question ne fait pas attendre : moins de 60 ms en moyenne", () => {
+    searchHelp("frigo", manager);
+    const start = performance.now();
+    for (let i = 0; i < 20; i++) searchHelp(`le plombier est venu réparer la chaudière hier ${i}`, manager);
+    expect((performance.now() - start) / 20).toBeLessThan(60);
+  });
 });
