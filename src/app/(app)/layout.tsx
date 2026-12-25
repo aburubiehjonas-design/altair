@@ -69,13 +69,11 @@ import {
   DayWatch,
   AppPushBridge,
   DeviceLogout,
-  KeepAwake,
   KeptPunches,
   PullToRefresh,
   StoreAppFiles,
   TabletTabs,
   StoreAppLinkGuard,
-  TabletTabs,
 } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
