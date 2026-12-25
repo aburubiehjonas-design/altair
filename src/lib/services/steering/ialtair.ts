@@ -135,6 +135,8 @@ import { deuxProduits } from "@/lib/ialtair/familles";
 import { toDecimal } from "@/lib/finance";
 import { demandeUnCompte, gardeSonChiffre, gesteDemande, guidesPour } from "@/lib/ialtair/gestes";
 import type { HelpGuide } from "@/lib/help";
+import { embaucheDemandee } from "@/lib/ialtair/embauche";
+import { FILET_URGENCE, urgenceDemandee } from "@/lib/ialtair/urgences";
 import { usageDemande } from "@/lib/ialtair/usages";
 import { phraseLue, remplacer } from "@/lib/ialtair/noms";
 import { QUESTION_MAX, majuscule, normaliser } from "@/lib/ialtair/texte";
@@ -181,6 +183,7 @@ import * as liaisons from "@/lib/services/steering/ialtair-liaisons";
 import * as hygiene from "@/lib/services/steering/ialtair-hygiene";
 import { produitsQuiBougent, tauxDePrise } from "@/lib/services/steering/ialtair-produits";
 import * as dehors from "@/lib/services/steering/ialtair-dehors";
+import { coutEmbauche } from "@/lib/services/steering/ialtair-embauche";
 import * as suivi from "@/lib/services/steering/ialtair-suivi";
 import * as presence from "@/lib/services/steering/ialtair-presence";
 import * as personne from "@/lib/services/steering/ialtair-personne";
@@ -650,7 +653,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/achats", label: "Voir les achats" },
   },
   {
-    mots: /(?<= |^)(?:dois je|je dois|faut il|on doit|vaut il mieux|je (?:peux|devrais)) (?:\w+ ){0,2}(?:ouvrir|fermer) (?:le \d+|demain|noel|(?:a|pour) noel|le (?:1er|jour))/,
+    mots: /(?<= |^)(?:dois je|je dois|faut il|on doit|vaut il mieux|je (?:peux|devrais)|vaut (?:le coup|la peine) d|(?:interessant|rentable) d) (?:\w+ ){0,2}(?:ouvrir|fermer) (?:le \d+|demain|noel|(?:a|pour) noel|le (?:1er|jour))/,
     titre: "Ouvrir ou fermer ce jour-là",
     texte:
       "Cette décision est la vôtre. Pour vous aider, demandez-moi les ventes du même jour l'an dernier, les réservations de ce jour et le coût de l'équipe prévue.",
@@ -2386,6 +2389,9 @@ export async function repondre(
       refus: { titre: b.titre, texte: b.texte },
     });
   const ditBrut = normaliser(brut);
+  // Une urgence passe avant tout, même quand la phrase nomme une personne ; lue aussi sans correction d'orthographe.
+  const urgence = urgenceDemandee(ditBrut) ?? urgenceDemandee(l.texte);
+  if (urgence) return fin([blocDefinition(urgence, vue.view)], []);
   const repete = avant?.refus ? relance(ditBrut, ["ca"]) : null;
   const corrige = /^(?:(?:et|non|pardon|plutot|je voulais dire) )+(.+)$/.exec(ditBrut)?.[1];
   if (
@@ -2635,6 +2641,12 @@ export async function repondre(
       [],
     );
   }
+  const embauche = embaucheDemandee(ditBrut) ?? embaucheDemandee(l.texte);
+  if (embauche)
+    return fin(
+      [await coutEmbauche(ctx, site.id ? tousSites.filter((s) => s.id === site.id) : tousSites, today, embauche)],
+      [],
+    );
   // Lue aussi telle qu'elle est écrite : « exporter les ventes » a pu être corrigé en « emporter ».
   const limite =
     compte || l.texte.startsWith("prevision fermeture")
@@ -2866,6 +2878,7 @@ export async function repondre(
           texte: aPeriode
             ? "J'ai compris la période, mais pas ce que vous voulez savoir. Précisez par exemple « le CA » ou « la masse salariale »."
             : "Je préfère le dire plutôt que d'inventer une réponse. Essayez avec d'autres mots, ou une des questions ci-dessous.",
+          aSavoir: [FILET_URGENCE],
           liens: [...trouvees, ECRIRE],
         }),
       ],

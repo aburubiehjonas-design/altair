@@ -6,8 +6,7 @@ import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
 import type { Definition } from "./savoir";
-
-const mots = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
+import { mots, type RegleDite } from "./urgences";
 
 /** La dernière valeur connue d'un repas : elle change avec le SMIC. */
 const REPAS = MINIMUM_GARANTI.at(-1)!;
@@ -28,197 +27,34 @@ const CONTROLE_HYGIENE: Definition = {
   page: { href: "/administratif/controles", label: "Préparer le contrôle" },
 };
 
-const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }[] = [
-  // Les urgences d'abord : un geste, avant toute autre lecture de la phrase (CA15-69).
-  {
-    si: [mots("gaz"), mots("sent|sentent|pue|puent|odeurs?|fuites?|fuit|fuient|siffle|echappe\\w*|reste ouvert")],
-    sauf: mots("factures?|prix|combien|contrat|fournisseurs?|consomm\\w*"),
-    dit: {
-      titre: "Odeur de gaz",
-      texte:
-        "Éteignez les flammes et les cigarettes. Ne touchez à aucun interrupteur, appareil ni téléphone à l'intérieur. Ouvrez portes et fenêtres, et faites sortir tout le monde. Fermez l'arrivée de gaz si vous le pouvez sans danger. Une fois dehors et loin, appelez le 18 ou le 112, ou Urgence Sécurité Gaz au 0 800 47 33 33. Ne rentrez pas avant l'accord des secours. Source : Pompiers de France.",
-      source: {
-        label: "Pompiers de France, fuite de gaz",
-        url: "https://www.pompiers.fr/grand-public/prevention-des-risques/prevention-des-risques-lies-la-fuite-de-gaz",
-      },
-    },
-  },
-  // Le danger, et non la tournure : une allergie avec un signe sur le corps (CA15-74).
+const USAGES: readonly RegleDite[] = [
   {
     si: [
+      mots("il y a|j ai vu|on a vu|j ai trouve|on a trouve|j ai|on a|vu"),
       mots(
-        "choc (?:allergique|anaphylactique)|anaphyla\\w*|reaction allergique|quincke|allerg\\w*(?= ).*(?<= )(?:gonfl\\w*|enfl\\w*|respir\\w*|etouff\\w*|souffle|plaques|boutons|urticaire|demang\\w*|gratte\\w*|gorge|levres|langue|visage|malaise|vomi\\w*)|(?:gonfl\\w*|enfl\\w*|respir\\w*|etouff\\w*|plaques|boutons|urticaire|demang\\w*|gratte\\w*|malaise|vomi\\w*)(?= ).*(?<= )allerg\\w*|(?:visage|levres?|langue|gorge|yeux|figure) (?:qui |s est |a |ont )?(?:\\w+ )?(?:gonfl\\w*|enfl\\w*)|(?:fait|fais|faire) une (?:grosse |forte )?(?:crise d )?allergie",
+        "(?:une?|des|deux|plusieurs) (?:petite?s? )?(?:souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|vers)",
       ),
     ],
-    sauf: mots("combien|peut (?:elle |il )?manger|quels? plats?|menu|affich\\w*|sans|formation"),
+    sauf: mots("combien|contrat|passage|vendu\\w*|avis"),
     dit: {
-      titre: "Une réaction allergique",
+      titre: "Un nuisible au restaurant",
       texte:
-        "Appelez tout de suite le 15 ou le 112 si le visage, les lèvres ou la gorge gonflent, si la personne respire mal, vomit ou se sent partir. Dites « réaction allergique grave ». Demandez-lui si elle a un stylo d'adrénaline : elle l'utilise sans attendre, sur le côté de la cuisse. Allongez-la, jambes relevées, ou assise si elle respire mal. Ne la laissez jamais seule. Gardez le plat et la liste de ses ingrédients pour les secours. Sources : Assurance Maladie et guide patient publié par l'ANSM.",
-      source: {
-        label: "ANSM, guide patient de l'adrénaline",
-        url: "https://ansm.sante.fr/uploads/2022/04/08/20220408-marr-jext-guide-patient-v3-2022-04.pdf",
-      },
+        "Jetez les aliments touchés ou ouverts à côté, et fermez les autres dans des boîtes. Nettoyez et désinfectez la zone, puis cherchez le passage : trou, tuyau, bas de porte. Appelez votre société de lutte contre les nuisibles aujourd'hui, et ne posez pas de poison près des aliments. Notez la date et ce que vous avez fait : un contrôleur peut le demander.",
+      page: { href: "/haccp", label: "Ouvrir HACCP" },
     },
   },
   {
     si: [
       mots(
-        "inhal\\w*|respir\\w*|avale\\w*|a bu|ai bu|ingere\\w*|melang\\w*|gicl\\w*|eclabouss\\w*|projet\\w*|projections?|(?:dans|sur) (?:les |l |le |la |mes |ses )?(?:yeux|oeil|peau|visage|figure|main|mains|bras)|brulee?s? (?:avec|par|au|a)|pique\\w*",
-      ),
-      mots(
-        "produits? (?:nettoyants?|menagers?|chimiques?|d entretien|vaisselle|de nettoyage|toxiques?|pour (?:le |la |les )?(?:sol|four|vitres?|vaisselle))|nettoyants?|javel|detartrants?|decapants?|degraissants?|desinfectants?|deboucheurs?|soude|acide|ammoniaque|lessive|chlore|liquide (?:de )?(?:vaisselle|rincage)",
+        "(?:le |mon |notre )?livreur (?:n est |est )?(?:toujours |encore )?(?:pas |jamais )(?:encore )?(?:passe|venu|arrive|la)|(?:ma |la |notre )?(?:livraison|commande) n est (?:toujours |encore )?pas (?:encore )?(?:arrivee?|venue|la|livree)|(?:je n ai|on n a|j ai) (?:toujours )?pas ete livree?s?",
       ),
     ],
-    sauf: mots("combien|prix|stocks?|commande\\w*|factures?|livr\\w*"),
+    sauf: mots("combien|quelles?|quels?|liste"),
     dit: {
-      titre: "Un produit chimique avalé, respiré ou reçu",
+      titre: "Une livraison qui n'arrive pas",
       texte:
-        "Si la personne respire mal ou perd connaissance, appelez le 15. Produit respiré : sortez-la à l'air, sans vous exposer vous-même. Dans l'œil ou sur la peau : rincez 15 minutes à l'eau tiède, sans rien appliquer. Avalé : ne faites pas vomir, ne donnez ni à boire ni à manger. Appelez ensuite le centre antipoison sans attendre les signes, avec le produit sous la main : 01 40 05 48 48 à Paris, jour et nuit. Ne mélangez jamais la javel avec un autre produit. Source : centres antipoison.",
-      source: {
-        label: "Centres antipoison, premiers secours",
-        url: "https://centres-antipoison.net/premiers-secours",
-      },
-    },
-  },
-  {
-    si: [mots("(?:s |m |t )?(?:etouff\\w*|etrangl\\w*)|avale de travers|fausse route")],
-    sauf: mots("combien|sauces?|a l etouffee|charges?|chiffres?|loyer|dettes?"),
-    dit: {
-      titre: "Une personne s'étouffe",
-      texte:
-        "Faites appeler le 15 ou le 112 tout de suite. Si elle ne peut plus parler, respirer ni tousser : penchez-la en avant et donnez jusqu'à 5 claques dans le dos, entre les omoplates. Si cela ne suffit pas, placez-vous derrière elle, le poing entre le nombril et le bas du sternum, et tirez vers vous et vers le haut, jusqu'à 5 fois. Alternez. Si elle perd connaissance, allongez-la et commencez le massage cardiaque, guidé par les secours. Pour un bébé de moins d'un an, ces gestes changent : suivez le 15. Source : hopital.fr.",
-      source: {
-        label: "hopital.fr, que faire si une personne s'étouffe",
-        url: "https://hopital.fr/Vos-dossiers-sante/Prevention-et-sante-publique/Gestes-de-premier-secours/Etouffement-que-faire-si-une-personne-s-etouffe",
-      },
-    },
-  },
-  {
-    si: [
-      mots(
-        "(?:ne |n )?respir\\w* (?:plus|pas)|arret cardiaque|crise cardiaque|inconsciente?|(?:perdu|perd) connaissance|infarctus|(?:tombe\\w*|malaise|par terre|au sol|evanoui\\w*)(?= ).*(?<= )(?:repond\\w*|reagi\\w*|bouge\\w*) (?:plus|pas)|(?:clients?|clientes?|salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|personne|collegue|il|elle) (?:ne |n )?(?:reagit|bouge) (?:plus|pas)",
-      ),
-    ],
-    sauf: mots("combien"),
-    dit: {
-      titre: "Une personne ne réagit plus",
-      texte:
-        "Appelez tout de suite le 15, le 18 ou le 112, et mettez le haut-parleur. Si elle ne respire pas, commencez le massage cardiaque : les secours vous guident au téléphone. Envoyez quelqu'un chercher un défibrillateur et une autre personne attendre les secours dehors. Si elle respire, allongez-la sur le côté et surveillez son souffle. Notez les faits après, pas avant. Source : Assurance Maladie.",
-      source: {
-        label: "Assurance Maladie, perte de connaissance",
-        url: "https://www.ameli.fr/index.php/assure/sante/urgence/pathologies/perte-connaissance",
-      },
-    },
-  },
-  {
-    si: [
-      mots(
-        "respir\\w* (?:tres )?(?:mal|difficilement)|(?:mal|peine|difficultes?) a respirer|(?:mal|douleurs?|serre\\w*) (?:a |dans |a la |dans la |au niveau de la )(?:la )?poitrine|avc|convuls\\w*|crise d epilepsie|bouche (?:de travers|tordue)|n arrive plus a (?:parler|respirer)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|quelqu un|barman|apprentie?|equipier|personne) (?:fait un malaise|s evanouit|convulse)",
-      ),
-    ],
-    sauf: mots("combien|formation"),
-    dit: {
-      titre: "Une personne va très mal",
-      texte:
-        "Appelez le 15 ou le 112 maintenant, même si vous hésitez : dites ce que vous voyez, l'âge et l'adresse exacte. Ne la laissez pas seule, desserrez ses vêtements, et ne lui donnez ni à boire ni à manger. Notez l'heure du début. En cas de convulsions, ne retenez pas ses gestes, écartez ce qui peut la blesser. Si elle ne réagit plus ou ne respire plus, redites-le aux secours, qui vous guident.",
-    },
-  },
-  {
-    si: [
-      mots(
-        "(?:prend|pris|prennent|en) feu|le feu (?:a pris|est|prend)|feu (?:d huile|de friteuse|de cuisine|dans|sur)|au feu|incendie|en flammes?|flammes?",
-      ),
-      mots(
-        "cuisine|friteuses?|huile|poeles?|casseroles?|four|hotte|plaques?|poubelles?|salle|restaurant|reserve|il y a|a|quoi|que faire",
-      ),
-    ],
-    sauf: mots(
-      "pot au feu|combien|extincteurs?|exercices?|registre|assurances?|coupe feu|porte|doux|vif|bois|controles?|commission|formation|alarmes?|plan|consignes?|affich\\w*|recettes?|vend\\w*",
-    ),
-    dit: {
-      titre: "Un feu en cuisine",
-      texte:
-        "Jamais d'eau sur de l'huile en feu. Appelez le 18 ou le 112. Si le feu est petit et que vous ne risquez rien, utilisez l'extincteur pour feux de cuisson (classe F). Sinon, faites sortir tout le monde, fermez les portes derrière vous et ne prenez pas l'ascenseur. Ne restez jamais dans la fumée. Source : UFC-Que Choisir.",
-      source: {
-        label: "UFC-Que Choisir, bien réagir en cas d'incendie",
-        url: "https://www.quechoisir.org/conseils-logement-bien-reagir-en-cas-d-incendie-n50848/",
-      },
-    },
-  },
-  {
-    si: [mots("saigne\\w*|hemorragie|perd (?:beaucoup de |du |son )sang|(?:beaucoup de|plein de|du) sang")],
-    sauf: mots("combien|viandes?|steaks?|boudins?|cuisson|saignante?s?|nettoy\\w*|taches?"),
-    dit: {
-      titre: "Une personne saigne beaucoup",
-      texte:
-        "Faites appeler le 15, le 18 ou le 112. Demandez à la personne d'appuyer elle-même sur la plaie, ou appuyez fort avec un linge propre et des gants. Allongez-la, et gardez la pression jusqu'aux secours. Si un objet est planté dans la plaie, ne le retirez pas et n'appuyez pas dessus. Lavez-vous les mains après. Source pour les gestes : hopital.fr.",
-      source: {
-        label: "hopital.fr, que faire si une personne saigne",
-        url: "https://www.hopital.fr/Vos-dossiers-sante/Prevention-et-sante-publique/Gestes-de-premier-secours/Saignement-que-faire-si-une-personne-saigne",
-      },
-    },
-  },
-  {
-    si: [
-      mots("electrocut\\w*|electris\\w*|(?:pris|prend|recu|recoit) (?:une chataigne|le courant|une decharge|le jus)"),
-    ],
-    sauf: mots("combien|formation|declar\\w*|demarches?|registre"),
-    dit: {
-      titre: "Une personne électrocutée",
-      texte:
-        "Ne la touchez pas : coupez d'abord le courant au disjoncteur. Appelez le 18 ou le 112, même si elle semble aller bien. Si elle respire, allongez-la sur le côté. Si elle ne respire plus, commencez le massage cardiaque. Pour un salarié, déclarez ensuite l'accident dans les 48 heures. Source : Pompiers de France.",
-      source: {
-        label: "Pompiers de France, électrocution et électrisation",
-        url: "https://www.pompiers.fr/electrocution-et-electrisation/",
-      },
-    },
-  },
-  {
-    si: [
-      mots(
-        "menace(?:nt)?|agress(?:e|ent|if|ifs|ive|ion)|violente?s?|bagarre\\w*|se battent|se tapent|(?:frappe|tape|insulte)(?:nt)? (?:un|une|mon|ma|le|la|mes|les|sur)",
-      ),
-      mots(
-        "clients?|clientes?|serveu\\w+|salariee?s?|equipe|quelqu un|personne|homme|barman|commis|en salle|bar|restaurant|table|couteau|arme",
-      ),
-    ],
-    sauf: mots("combien|avis|mails?|courrier|banque|fournisseurs?|proprietaire|bailleur|urssaf|prud hommes?|refuser"),
-    dit: {
-      titre: "Une personne violente",
-      texte:
-        "Appelez le 17 ou le 112 dès que quelqu'un est en danger. Mettez l'équipe et les clients à l'écart, gardez vos distances, et ne cherchez ni à désarmer ni à retenir la personne. Ensuite, notez l'heure, les témoins et les faits, gardez les images et portez plainte. Pour un salarié blessé ou choqué, déclarez l'accident du travail dans les 48 heures.",
-    },
-  },
-  {
-    si: [
-      mots("fumees?|fume|ca sent le brule|sent le brule|etincelles?"),
-      mots(
-        "sort|sortent|hotte|four|friteuse|cuisine|prise|tableau|compteur|frigo|appareil|plafond|partout|brule|machine",
-      ),
-    ],
-    sauf: mots(
-      "combien|clients?|salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipe|quelqu un|qui fume|terrasse|saumon|cigarettes?|fumee?s? (?:maison|a froid)|jambon|recettes?",
-    ),
-    dit: {
-      titre: "De la fumée ou une odeur de brûlé",
-      texte:
-        "Coupez l'appareil, et le courant au tableau si la fumée vient d'une prise ou d'un branchement. Jamais d'eau sur de l'huile ni sur un appareil branché. S'il y a des flammes, si la fumée épaissit ou si vous ne trouvez pas d'où elle vient : faites sortir tout le monde et appelez le 18 ou le 112. Ne rallumez pas l'appareil avant qu'un professionnel l'ait vu.",
-      page: { href: "/administratif/pannes", label: "Signaler la panne" },
-    },
-  },
-  {
-    si: [
-      mots(
-        "(?:plafond|murs?|tuyaux?|canalisations?|evier|chauffe eau|lave vaisselle|machine)(?: \\w+){0,3} (?:coule\\w*|fuit|fuient|goutte\\w*|deborde\\w*|explose\\w*|lache\\w*|perce\\w*)|eau (?:qui )?(?:coule\\w*|goutte\\w*|tombe\\w*|deborde\\w*|monte\\w*|rentre\\w*|entre)|(?:coule|goutte) (?:du plafond|des murs)|de l eau (?:partout|par terre|au sol)|ca fuit|fuites? d eau|inondations?|inondee?s?|degats? des eaux|canalisation (?:bouchee|cassee|percee)",
-      ),
-    ],
-    sauf: mots("factures?|prix|combien|assurance"),
-    dit: {
-      titre: "Une fuite d'eau",
-      texte:
-        "Fermez l'arrivée d'eau. Si l'eau approche des prises ou d'un appareil, coupez le courant au tableau, sans marcher dans l'eau. Jetez les produits alimentaires mouillés, prenez des photos, puis appelez le plombier et votre assurance. Rouvrez la zone une fois nettoyée et sèche.",
-      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+        "Appelez le fournisseur avec le numéro de la commande et demandez une heure. En attendant, regardez le stock et retirez de la carte ce qui manquera au service. Si elle ne vient plus, demandez un avoir ou une annulation par écrit avant de commander ailleurs. Une livraison qui arrive en retard se contrôle comme les autres, température comprise.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
     },
   },
   {
