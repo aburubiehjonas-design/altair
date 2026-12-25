@@ -6,6 +6,7 @@ import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { companyKey, formatPhone, tradeOf, tradesForEquipment } from "@/lib/administratif/directory";
+import { isPremises } from "@/lib/maintenance/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 export interface RepairContact {
@@ -14,6 +15,7 @@ export interface RepairContact {
   /** D'où vient ce nom, en clair. */
   why: string;
 }
+const PREMISES_TRADES = ["plomberie", "electricite", "serrurerie"] as const;
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 export async function whoToCall(
@@ -22,6 +24,7 @@ export async function whoToCall(
     establishmentId: string;
     equipmentId: string;
     equipmentKind: string;
+    equipmentName: string;
     servicePartner: string | null;
     servicePhone: string | null;
   },
@@ -74,12 +77,16 @@ export async function whoToCall(
   }
   if (partner || phone) add(partner ?? "Dépanneur", phone, "Dépanneur de l'équipement");
   const last = visits[0];
-  if (last?.name && !partner) add(last.name, null, `Dernier passage le ${fr(last.on)}`);
+  // Les locaux : le plombier passé hier ne répare pas l'éclairage, chaque métier est proposé.
+  const premises = isPremises({ kind: issue.equipmentKind, name: issue.equipmentName });
+  if (last?.name && !partner && !premises) add(last.name, null, `Dernier passage le ${fr(last.on)}`);
   // Personne à joindre : les contacts de l'annuaire dont c'est le métier.
-  if (!out.some((x) => x.phone)) {
-    const trades = tradesForEquipment(issue.equipmentKind);
+  if (premises || !out.some((x) => x.phone)) {
+    const trades = premises ? PREMISES_TRADES : tradesForEquipment(issue.equipmentKind);
     for (const t of trades)
-      for (const c of contacts.filter((x) => x.trade === t).slice(0, 3 - out.filter((x) => x.phone).length))
+      for (const c of contacts
+        .filter((x) => x.trade === t)
+        .slice(0, premises ? 1 : 3 - out.filter((x) => x.phone).length))
         add(c.name, c.phone, `Annuaire, ${tradeOf(t).label.toLowerCase()}`);
   }
   return out;
