@@ -8,6 +8,7 @@
  * Icônes : Microsoft Fluent Emoji (licence MIT, `public/produits/LICENCE.txt`), servies depuis `public/produits/*.svg`.
  */
 import { normalizeProductName } from "@/lib/purchasing/product-images";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export type DefaultRecipeCategory = { key: string; name: string; icon: string };
 
@@ -254,7 +255,7 @@ export function guessRecipeCategoryKey(name: string, course?: string | null): st
   // Une préparation de base reste rangée avec les préparations, sauf une sauce (ou une pâte, un fond) reconnue par son nom.
   if (course === "preparation" && best?.key !== "sauces") return "preparations";
   if (best) return best.key;
-  return BY_COURSE[course ?? ""] ?? "plats";
+  return valeurDe(BY_COURSE, course ?? "") ?? "plats";
 }
 
 export type RecipeCategoryRef = { id: string; key: string | null; name: string; icon: string };

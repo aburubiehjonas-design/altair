@@ -12,6 +12,7 @@ import { normalizeLabel } from "@/lib/finance/document-match";
 import { parseFrenchAmount } from "@/lib/maintenance/invoice-text";
 import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
 import type { PennylaneLine } from "./client";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export type FileSource = "facturx" | "pdf_texte" | "illisible" | "absent" | "erreur";
 export interface InvoiceFileRead {
@@ -99,7 +100,7 @@ export function parseFacturXLines(xml: string): { lines: PennylaneLine[]; delive
       label,
       reference: tagIn(product, "SellerAssignedID") ?? tagIn(product, "GlobalID"),
       quantity,
-      unit: unitCode ? (UNIT[unitCode] ?? unitCode) : null,
+      unit: unitCode ? (valeurDe(UNIT, unitCode) ?? unitCode) : null,
       unitPriceHt: unitPrice,
       lineHt,
       vatRate: rate,

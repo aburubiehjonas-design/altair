@@ -5,6 +5,7 @@
 **25/12/2026 (v0.1484)** : Registre de sécurité (audit 360°, chantier 06, tour 33) : le contrôle s'inscrit dès le dépôt du rapport (C06-136).
 **25/12/2026 (v0.1491)** : Achats (audit 360°, tour 28) : une livraison reçue porte une coche verte, plus le camion des livraisons attendues.
 
+**25/12/2026 (v0.1492)** : Cybersécurité (audit 360°, chantier 13, tour 39) : mots réservés du langage lus comme du texte dans les fichiers importés, les formulaires et les adresses.
 **25/12/2026 (v0.1444)** : Pannes et annuaire (audit 360°, chantier 06, tour 30) : dépanneur retrouvé avec son numéro, sociétés des équipements proposées à l'annuaire.
 **25/12/2026 (v0.1447)** : Export complet (audit 360°, chantier 06, tour 31) : registre des accidents bénins et allergies lisibles dans l'archive.
 **25/12/2026 (v0.1455)** : Achats (audit 360°, tour 26) : une livraison lointaine ne cache plus un produit qui va manquer.

@@ -7,6 +7,7 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { z } from "zod";
 import { Money, formatEUR } from "@/lib/finance/money";
+import { connu } from "@/lib/format/dictionnaire";
 
 /* ──────────────── Modèles et formats ──────────────── */
 
@@ -48,7 +49,7 @@ export const STUDIO_FONTS = {
   },
 } as const;
 export type StudioFont = keyof typeof STUDIO_FONTS;
-export const isFont = (c: unknown): c is StudioFont => typeof c === "string" && c in STUDIO_FONTS;
+export const isFont = (c: unknown): c is StudioFont => typeof c === "string" && connu(STUDIO_FONTS, c);
 
 export type Brand = {
   name: string;
