@@ -44,6 +44,14 @@ describe("Fichier d'inventaire", () => {
       ["Beurre doux", "2.5", "kg"],
       ["Crème liquide 35%", "6", "L"],
     ]);
+    // C19-199 : un millésime ou un format n'est pas collé à la quantité ; les milliers restent lus.
+    const g = extractFreeLines("Bordeaux 2019 12 bouteilles\nBeurre 250 10 kg\nFarine 1 250,5 kg");
+    expect(g.rows.map((r) => [r.name, r.quantity])).toEqual([
+      ["Bordeaux 2019", "12"],
+      ["Beurre 250", "10"],
+      ["Farine", "1250.5"],
+    ]);
+    expect(["2019 12", "2 5", "1 250"].map(parseQuantityCell)).toEqual([null, null, "1250"]);
     expect(() => extractFreeLines("rien d'utile")).toThrow(InventoryFileError);
   });
   it("unités, catégories et rapprochement par ressemblance", () => {

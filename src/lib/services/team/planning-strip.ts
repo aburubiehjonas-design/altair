@@ -6,11 +6,12 @@
  * Ventes budgétées d'un jour, sans saisie obligatoire (FIN-PAYROLL-011) : 1) saisie du jour ; 2) sinon CA prévu de la
  * semaine (moins les jours saisis) réparti au prorata des ventes du même jour de semaine N-1, à parts égales à défaut ;
  * 3) sinon prévision ALTAIR du jour (FIN-FORECAST-001, avec « finance.view ») ; 4) sinon budget CA du mois ÷ nombre de
- * jours du mois ; 5) sinon ventes réelles du même jour de semaine N-1 (J-364).
+ * jours d'ouverture du mois ; 5) sinon ventes réelles du même jour de semaine N-1 (J-364). Un jour de fermeture (habituel ou
+ * noté) n'attend aucune vente : il ne prend rien de la semaine ni du mois (C19-198).
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
-import { and, eq, gte, inArray, isNotNull, lte, desc, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, lt, lte, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -25,6 +26,8 @@ import {
   type DayBudget,
   type StripCell,
 } from "@/lib/finance";
+import { weekdayOf } from "@/lib/finance/forecast";
+import { closedWeekdays } from "@/lib/home/figures";
 import { isActiveOn } from "@/lib/team/hr";
 import {
   addDays,
@@ -35,6 +38,7 @@ import {
   workedMinutes,
 } from "@/lib/team/planning";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
+import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { writeAudit } from "@/lib/services/core/audit";
 import { mapLimit } from "@/lib/db/concurrency";
@@ -69,11 +73,18 @@ export async function planningCostStrip(
 async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB) {
   const b = await loadStripBase(ctx, establishmentId, anyDate, dbx);
   const { monday, sunday, days, canSales, dayRows, week, months, lastYear } = b;
+  const shut = await closedDays(ctx, establishmentId, monday, sunday, dbx);
   // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
   const forecast = new Map<string, string>();
   if (hasPermission(ctx, "finance.view") && canSales && (!week?.salesForecastHt || dayRows.length < 7)) {
     const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
-    for (const d of f.days) if (d.revenue.value !== null && !d.closed) forecast.set(d.date, d.revenue.value);
+    for (const d of f.days) {
+      if (d.closed) shut.add(d.date);
+      else if (d.revenue.value !== null) {
+        forecast.set(d.date, d.revenue.value);
+        shut.delete(d.date);
+      }
+    }
   }
   const target = (k: "targetWeeklySalesHt" | "targetMonthlySalesHt") =>
     b.params.find((v) => v[k] !== null)?.[k] ?? null;
@@ -84,6 +95,7 @@ async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDat
     withMonthTarget(months, target("targetMonthlySalesHt"), days),
     new Map(lastYear.map((x) => [addDays(x.date, 364), new D(x.ht)])),
     forecast,
+    shut,
   );
   const shifts = b.shifts.map((x) => ({
     id: x.id,
@@ -361,6 +373,40 @@ async function finish(
   };
 }
 
+/**
+ * Jours de fermeture des mois que touche la semaine : fermetures notées (Réservations, HACCP) et jour de repos habituel, lu
+ * sur les six dernières semaines de vente avant cette semaine (même règle que l'accueil, `closedWeekdays`).
+ */
+async function closedDays(ctx: AccessContext, establishmentId: string, monday: string, sunday: string, dbx: DB) {
+  const se = schema.salesEntries;
+  const [y, m] = sunday.split("-").map(Number) as [number, number];
+  const period = { from: `${monday.slice(0, 7)}-01`, to: new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) };
+  const [sold, noted] = await Promise.all([
+    dbx
+      .selectDistinct({ date: se.businessDate })
+      .from(se)
+      .where(
+        and(
+          eq(se.organizationId, ctx.organizationId),
+          eq(se.establishmentId, establishmentId),
+          lt(se.businessDate, monday),
+        ),
+      )
+      .orderBy(desc(se.businessDate))
+      .limit(42),
+    enteredClosuresUnchecked(ctx, [establishmentId], period, dbx),
+  ]);
+  const out = new Set(noted.map((c) => c.date));
+  if (!sold[0]) return out;
+  const rest = closedWeekdays(
+    sold.map((r) => ({ establishmentId, date: r.date, amountHt: "0", covers: null, status: "real_unvalidated" })),
+    establishmentId,
+    addDays(sold[0].date, 1),
+  );
+  for (let d = period.from; d <= period.to; d = addDays(d, 1)) if (rest.has(weekdayOf(d))) out.add(d);
+  return out;
+}
+
 /** CA visé du mois (objectif, v0.408) : sert de budget du mois quand aucun budget mensuel n'est saisi. */
 function withMonthTarget(months: { month: string; revenueHt: string | null }[], target: string | null, days: string[]) {
   if (!target) return months;
@@ -377,11 +423,16 @@ function resolveBudgets(
   weekForecast: D | string | null,
   months: { month: string; revenueHt: string | null }[],
   lastYear: Map<string, D>,
-  forecast: Map<string, string> = new Map(),
+  forecast: ReadonlyMap<string, string>,
+  shut: ReadonlySet<string>,
 ): Map<string, DayBudget> {
   const out = new Map<string, DayBudget>();
   for (const r of dayRows) out.set(r.date, { value: new D(r.salesHt).toFixed(2), source: "jour" });
-  const rest = days.filter((d) => !out.has(d));
+  const free = days.filter((d) => !out.has(d));
+  const open = free.filter((d) => !shut.has(d));
+  // Un montant tapé pour une semaine entièrement fermée est gardé : il se répartit sur tous ses jours.
+  const rest = open.length || weekForecast === null ? open : free;
+  for (const d of free) if (!rest.includes(d)) out.set(d, { value: "0.00", source: "ferme" });
   if (!rest.length) return out;
   if (weekForecast !== null) {
     const set = dayRows.reduce((t, r) => t.plus(r.salesHt), new D(0));
@@ -404,7 +455,8 @@ function resolveBudgets(
     const m = months.find((x) => x.month === `${d.slice(0, 7)}-01`);
     if (m?.revenueHt) {
       const [y, mo] = d.split("-").map(Number) as [number, number];
-      const n = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+      const all = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+      const n = all - [...shut].filter((x) => x.startsWith(d.slice(0, 7))).length || all;
       out.set(d, { value: Money.of(new D(m.revenueHt).div(n)).round().toFixed(), source: "mois" });
     } else if (lastYear.get(d)?.gt(0))
       out.set(d, { value: Money.of(lastYear.get(d)!).round().toFixed(), source: "n-1" });
