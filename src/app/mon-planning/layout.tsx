@@ -173,7 +173,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           {self && s && !s.assistance && <KeptPunches userId={s.user.id} orgId={ctx.organizationId} />}
           {storeApp && <StoreAppUpdate />}
           {storeApp && <PullToRefresh />}
-          {ctx && storeApp && <AppPushBridge />}
+          {ctx && s && storeApp && !s.assistance && <AppPushBridge />}
           {ctx && s && !storeApp && !s.assistance && <WebPushKeep userId={s.user.id} orgId={ctx.organizationId} />}
           <StoreAppFiles />
           {ownPassword ? (

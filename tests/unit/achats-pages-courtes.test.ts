@@ -45,3 +45,28 @@ it("la famille changée ailleurs sur la page est reprise par la fiche (C03-241)"
   // Gardée telle quelle, l'ancienne famille repartait avec « Enregistrer le produit ».
   expect(read("src/components/ui/family-select.tsx")).toMatch(/useChanged\(defaultValue \?\? ""\)\) setValue\(/);
 });
+
+it("tableau de bord : sans aucun achat un an avant, « Donnée manquante » est dit une fois par liste (C03-247)", () => {
+  const s = read("src/app/(app)/achats/tableau-de-bord/page.tsx");
+  // Une seule ligne connue suffit à garder la comparaison sur chacune.
+  expect(s).toContain("rows.every((r) => r.previous === null)");
+  expect(s.match(/<NoLastYear \/>/g)).toHaveLength(2);
+});
+
+it("tablette : photo du produit à côté de ses boutons, commande contrôlée sur une ligne (C03-245, C03-246)", () => {
+  expect(read("src/app/(app)/stocks/produits/[id]/product-photo.tsx")).toContain("md:max-xl:flex");
+  expect(read("src/app/(app)/achats/controle/order-cards.tsx")).toContain("md:justify-between");
+});
+
+it("comparatif : le franco se lit comme dans Fournisseurs, bouteilles et litres compris (C03-248)", () => {
+  // Un minimum en bouteilles s'affichait « donnée manquante », et « Sans franco » d'un côté valait un manque de l'autre.
+  const s = read("src/app/(app)/achats/comparatif/page.tsx");
+  expect(s).toContain("francoOf(sup)");
+  expect(s).not.toContain("sup.minOrderHt");
+});
+
+it("rotation : sans aucun produit calculé, « Donnée manquante » et jamais 0 stock dormant (C03-249)", () => {
+  const s = read("src/app/(app)/stocks/rotation/page.tsx");
+  expect(s).toContain("rienCalcule ? <Manque /> : dormant");
+  expect(s).toMatch(/rienCalcule \? \(?\s*<Manque \/>\s*\)? : \(?\s*surstock/);
+});

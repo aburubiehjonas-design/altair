@@ -31,7 +31,8 @@ import { automationState } from "@/lib/services/steering/automations";
 import { aiConnection, type AiBudgetConfig, aiMonthSpend } from "@/lib/services/steering/ai-budget";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { mentionsAlcohol, ALCOHOL_HOLD } from "@/lib/marketing/alcohol";
-import { estInfo, gatherCommonFacts, closedDays } from "@/lib/services/marketing/post-facts";
+import { versionActualite } from "@/lib/marketing/version-vue";
+import { estInfo, gatherCommonFacts, closedDays, menuDrinks } from "@/lib/services/marketing/post-facts";
 import {
   getPostRow,
   GooglePostError,
@@ -52,10 +53,22 @@ import {
 import { photoQueue, photoImage, renderImage, photoUsable } from "@/lib/services/marketing/google-posts-visuels";
 
 /** Nouvelle proposition (IA, sinon modèle) pour un brouillon préparé par ALTAIR. */
-export async function regenerateSuggestion(ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) {
+export async function regenerateSuggestion(
+  ctx: AccessContext,
+  id: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+  /** Empreinte de l'actualité affichée : le texte qu'un collègue vient d'écrire n'est pas effacé sans être lu. */
+  vue = "",
+) {
   assertPermission(ctx, "reviews.manage");
   const p = await getPostRow(ctx, id, dbx);
   if (!["brouillon", "bloque"].includes(p.status)) throw new GooglePostError("Seul un brouillon peut être régénéré.");
+  if (vue && vue !== versionActualite(p))
+    throw new GooglePostError(
+      "Cette actualité a changé entre-temps : rechargez la page avant de demander un autre texte.",
+      { code: "conflit" },
+    );
   const facts = p.facts as PostFacts | null;
   if (!facts || p.source === "manuel")
     throw new GooglePostError("Actualité saisie à la main : aucun fait à partir duquel proposer un autre texte.");
@@ -408,6 +421,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
       if (slots.length) {
         const info = await estInfo(st.organizationId, st.establishmentId, now, dbx);
         const words = await forbiddenFor(ctx, st.establishmentId, dbx);
+        const drinks = await menuDrinks(st.organizationId, dbx);
         const defaultCtaUrl = await liveBookingLink(st.defaultCtaUrl, st.organizationId, st.establishmentId, dbx);
         // Annulées par un changement de rythme : ni leur source ni leur jour ne sont « pris ».
         const live = sql`NOT (${P.status} = 'annule' AND ${P.lastError} IS NOT DISTINCT FROM ${SETTINGS_RHYTHM_CHANGED})`;
@@ -470,7 +484,8 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
           const bad = findForbiddenWords(d.summary, words);
           // Alcool : une personne relit, et jamais de bouton « Réserver » ou « Commander », que Google refuse (C04-217).
           const alcohol =
-            mentionsAlcohol(d.summary) || (facts.source === "photo" && mentionsAlcohol(facts.title ?? null));
+            mentionsAlcohol(d.summary, drinks) ||
+            (facts.source === "photo" && mentionsAlcohol(facts.title ?? null, drinks));
           const status: GooglePostStatus = bad.length ? "bloque" : autopublish && !alcohol ? "planifie" : "brouillon";
           const ctaType = (
             !alcohol && st.defaultCtaType && (st.defaultCtaType === "CALL" || isHttpsUrl(defaultCtaUrl))
@@ -496,7 +511,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
                 ? [{ id: facts.mediaId }]
                 : (
                     await photoQueue(st.organizationId, st.establishmentId, dbx, { unusedOnly: false, limit: 60 })
-                  ).filter((ph) => !mentionsAlcohol(ph.title));
+                  ).filter((ph) => !mentionsAlcohol(ph.title, drinks));
             for (const ph of queue) {
               // Trop petite ou illisible : passée. Elles restent en tête de file, d'où la lecture au-delà des cinq premières.
               if (!(await photoUsable(st.organizationId, ph.id, dbx))) continue;

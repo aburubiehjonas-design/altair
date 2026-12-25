@@ -191,7 +191,7 @@ export async function regenerateGooglePostAction(_p: FormState, f: FormData): Pr
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    const r = await regenerateSuggestion(s.ctx, str(f, "id"));
+    const r = await regenerateSuggestion(s.ctx, str(f, "id"), undefined, undefined, str(f, "vue"));
     return done(
       r.blocked.length
         ? `Nouveau texte bloqué : mot interdit (« ${r.blocked[0]} »).`

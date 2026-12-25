@@ -178,19 +178,24 @@ export async function saveMySignatureAction(_p: FormState, f: FormData): Promise
 export async function signWithMySignatureAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("self.view");
+  let emailed = false;
   try {
     const r = await signWithMySignature(s.ctx, String(f.get("id") ?? ""), await requestMeta());
     deliverAfterResponse(r.organizationId);
+    emailed = r.emailed;
   } catch (e) {
-    if (e instanceof SignatureError || e instanceof PermissionDeniedError)
+    if (e instanceof SignatureError || e instanceof PermissionDeniedError) {
+      // Annulé par le responsable, ou déjà signé sur un autre téléphone : le document ne reste pas « à signer ».
+      revalidatePath("/mon-planning", "layout");
       return { status: "error", message: e.message };
+    }
     console.error("[mon planning, signer un document]", e);
     return { status: "error", message: "Erreur technique : le document n'a pas été signé. Réessayez dans un instant." };
   }
   revalidatePath("/mon-planning", "layout");
   return {
     status: "success",
-    message: "Document signé. L'exemplaire signé est dans vos documents et vous a été envoyé par e-mail.",
+    message: `Document signé. L'exemplaire signé est dans vos documents${emailed ? " et vous est envoyé par e-mail" : ""}.`,
   };
 }
 
