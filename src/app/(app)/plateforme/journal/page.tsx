@@ -10,7 +10,7 @@ import { Card, CardTitle, EmptyState, Input, buttonClass } from "@/components/ui
 import { pluriel } from "@/lib/format/pluriel";
 import { pageParam, param } from "@/lib/web/params";
 import { platformMetadata } from "../metadata";
-import { dateTimeFr } from "../tabs";
+import { byDay, num, timeFr } from "../tabs";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Journal");
 export const dynamic = "force-dynamic";
@@ -64,38 +64,46 @@ export default async function PlatformJournalPage({
         {j.lines.length === 0 ? (
           <EmptyState title="Aucune action ne correspond" />
         ) : (
-          <ul className="divide-y divide-border text-sm">
-            {j.lines.map((l) => (
-              <li key={l.id} className="py-2.5 first:pt-0 last:pb-0 sm:flex sm:items-baseline sm:gap-4">
-                <span className="num block shrink-0 text-xs text-muted sm:w-28">{dateTimeFr(l.at)}</span>
-                <span className="block min-w-0 flex-1">
-                  <span className="font-medium text-fg">{l.label}</span>
-                  {l.client && (
-                    <>
-                      {" · "}
-                      {l.client.deleted ? (
-                        <span className="text-muted">{l.client.name} (supprimé)</span>
-                      ) : (
-                        <Link
-                          href={`/plateforme/${l.client.id}`}
-                          className="inline-flex min-h-6 items-center text-accent underline underline-offset-2"
-                        >
-                          {l.client.name}
-                        </Link>
-                      )}
-                    </>
-                  )}
-                  {l.detail && <span className="block break-words text-xs text-muted">{l.detail}</span>}
-                </span>
-                <span className="block text-xs text-muted sm:text-right">{l.admin}</span>
-              </li>
+          <div className="grid gap-5">
+            {byDay(j.lines).map(([day, lines]) => (
+              <section key={day}>
+                <h3 className="mb-1 text-sm font-semibold text-fg">{day}</h3>
+                <ul className="divide-y divide-border text-sm">
+                  {lines.map((l) => (
+                    <li key={l.id} className="flex items-baseline gap-3 py-2.5">
+                      <span className="w-12 shrink-0 tabular-nums text-muted">{timeFr(l.at)}</span>
+                      <span className="block min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-4">
+                        <span className="block min-w-0 flex-1">
+                          <span className="font-medium text-fg">{l.label}</span>
+                          {l.client && (
+                            <>
+                              {" · "}
+                              {l.client.deleted ? (
+                                <span className="text-muted">{l.client.name} (supprimé)</span>
+                              ) : (
+                                <Link
+                                  href={`/plateforme/${l.client.id}`}
+                                  className="inline-flex min-h-6 items-center text-accent underline underline-offset-2"
+                                >
+                                  {l.client.name}
+                                </Link>
+                              )}
+                            </>
+                          )}
+                          {l.detail && <span className="block break-words text-xs text-muted">{l.detail}</span>}
+                        </span>
+                        <span className="block text-xs text-muted sm:text-right">{l.admin}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         )}
       </Card>
       <p className="mt-3 text-center text-xs text-muted" data-journal-count>
-        {pluriel(j.total, "action")}
-        {j.pages > 1 ? ` · page ${j.page} sur ${j.pages}` : ""}
+        {pluriel(num(j.total), "action")}
       </p>
       <Pager page={j.page} pages={j.pages} href={(n) => href(kind, n)} label="Pages du journal" className="mt-3" />
     </>

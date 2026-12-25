@@ -6,6 +6,7 @@ import {
   groupAcrossPlaces,
   dayMoment,
   fitInTime,
+  laterText,
   formatMinutes,
   fromHaccpNow,
   foldTasks,
@@ -65,6 +66,22 @@ describe("accueil « À faire » : règle de priorité", () => {
     expect(r.hidden).toBe(2);
     expect(totalMinutes(r.shown)).toBe(13);
     expect(fitInTime(ranked, null).shown).toHaveLength(4);
+  });
+
+  it("une tâche urgente écartée par le temps choisi se dit (C08-154)", () => {
+    const list = [
+      t({ key: "a", level: "urgent", minutes: 5 }),
+      t({ key: "b", level: "urgent", minutes: 60 }),
+      t({ key: "c", level: "semaine", minutes: 40 }),
+    ];
+    expect(fitInTime(list, 15)).toMatchObject({ hidden: 2, hiddenUrgent: 1 });
+    expect(fitInTime(list, null).hiddenUrgent).toBe(0);
+    expect(laterText(13, 3)).toBe("13 autres tâches, dont 3 urgentes, quand vous aurez plus de temps");
+    expect(laterText(2, 1)).toBe("2 autres tâches, dont 1 urgente, quand vous aurez plus de temps");
+    expect(laterText(2, 2)).toBe("2 autres tâches urgentes quand vous aurez plus de temps");
+    expect(laterText(4, 0)).toBe("4 autres tâches quand vous aurez plus de temps");
+    expect(laterText(1, 0)).toBe("1 autre tâche quand vous aurez plus de temps");
+    expect(laterText(1, 1)).toBe("1 autre tâche urgente quand vous aurez plus de temps");
   });
 
   it("si même la première tâche ne tient pas, elle est montrée seule", () => {
@@ -360,6 +377,12 @@ describe("ordre selon le moment de la journée (UX-35)", () => {
       expect(r[0]!.key).toBe("dpae");
       expect(r).toHaveLength(tasks.length);
     }
+  });
+
+  it("dans « Urgent », l'hygiène passe avant le reste à toute heure (C08-153)", () => {
+    const list = [t("planning", "rh", "urgent"), t("impayé", "finance", "urgent"), t("température", "haccp", "urgent")];
+    for (const h of [2, 8, 12, 16, 20])
+      expect(rankTodos(list, dayMoment(h)).map((x) => x.key)).toEqual(["température", "planning", "impayé"]);
   });
 
   it("lit l'heure de Paris (hiver UTC+1, été UTC+2)", () => {

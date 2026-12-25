@@ -1,10 +1,11 @@
 /** v0.907 : IA.LTAIR répond avec les chiffres des modules, dans les droits de chacun, et garde un historique privé. */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext, Permission } from "@/lib/auth/permissions";
 import { INTENTIONS, type IntentionId } from "@/lib/ialtair/intentions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
+import { exportMyAccount } from "@/lib/services/account/my-account";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { runRetention } from "@/lib/services/compliance/retention";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
@@ -588,6 +589,56 @@ describe("historique", () => {
       expect(await listerConversations(A.ctx)).toEqual([]);
     } finally {
       assistance.on = false;
+    }
+  });
+
+  it("copie de ses données : ses questions restent, les réponses suivent ses accès d'aujourd'hui (C13-155)", async () => {
+    const membre = schema.memberships,
+      societe = schema.organizations;
+    const mien = and(eq(membre.userId, A.ctx.userId), eq(membre.organizationId, A.ctx.organizationId));
+    await db.delete(schema.aiConversations).where(eq(schema.aiConversations.userId, A.ctx.userId));
+    await db.update(societe).set({ modulePacks: TOUS }).where(eq(societe.id, A.ctx.organizationId));
+    await demander(A.ctx, { question: "résultat de novembre" }, vue, NOW);
+    await db.insert(schema.aiMessages).values({
+      organizationId: A.ctx.organizationId,
+      conversationId: (await listerConversations(A.ctx))[0]!.id,
+      role: "assistant",
+      content: "Ancien assistant : 4 321 €",
+      createdAt: new Date("2030-01-01T00:00:00Z"),
+    });
+    const copie = async () =>
+      (await exportMyAccount(A.ctx.userId, { ip: null })).rows
+        .filter((r) => r[0] === "Conversation avec IA.LTAIR")
+        .map((r) => r[2]!);
+    const [question, reponse, ancienne] = await copie();
+    expect(question).toBe("Vous : résultat de novembre");
+    expect(reponse).toMatch(/^IA\.LTAIR : .*\d\s€/s);
+    // Réponse sans ses droits enregistrés : l'écran ne la montre plus, la copie non plus.
+    expect(ancienne).not.toContain("4 321");
+
+    const [avant] = await db.select().from(membre).where(mien);
+    const ferme = async () => {
+      const lignes = await copie();
+      expect(lignes[0]).toBe("Vous : résultat de novembre");
+      expect(lignes.join()).not.toMatch(/\d\s€/);
+    };
+    try {
+      // Droit perdu, puis société suspendue, puis accès retiré.
+      await db.update(membre).set({ role: "staff" }).where(mien);
+      await ferme();
+      await db.update(membre).set({ role: avant!.role }).where(mien);
+      const suspendre = (le: Date | null) =>
+        db.update(societe).set({ suspendedAt: le }).where(eq(societe.id, A.ctx.organizationId));
+      await suspendre(new Date());
+      await ferme();
+      await suspendre(null);
+      expect((await copie())[1]).toBe(reponse);
+      await db.delete(membre).where(mien);
+      await ferme();
+    } finally {
+      await db.delete(membre).where(mien);
+      await db.insert(membre).values(avant!);
+      await db.update(societe).set({ suspendedAt: null }).where(eq(societe.id, A.ctx.organizationId));
     }
   });
 

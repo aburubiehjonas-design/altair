@@ -16,6 +16,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { sealFileData } from "@/lib/team/file-crypt";
 import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-space";
@@ -890,6 +891,29 @@ export async function submitMyPass(
   const d = parsePass({ ...input, employerRatePct: "50" });
   const holderOk = holderMatches(extractedHolder ?? undefined, e.firstName, e.lastName || e.birthName || "");
   return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `transport:${e.id}`);
+    // Renvoyé après une coupure, ou justificatif du mois suivant envoyé avec les dates de l'ancien : deux titres identiques
+    // attendaient le responsable (tour 61). Un prix corrigé reste un nouvel envoi.
+    const [same] = await tx
+      .select({ review: P.review })
+      .from(P)
+      .where(
+        and(
+          eq(P.organizationId, ctx.organizationId),
+          eq(P.employeeId, e.id),
+          eq(P.kind, d.kind),
+          eq(P.amount, d.amount),
+          eq(P.coverStart, d.coverStart),
+          eq(P.coverEnd, d.coverEnd),
+          eq(P.source, "salarie"),
+          ne(P.review, "refuse"),
+        ),
+      )
+      .limit(1);
+    if (same)
+      throw new TransportError(
+        `Vous avez déjà envoyé ce justificatif, du ${frRange(d.coverStart, d.coverEnd)}. Pour un autre mois, changez les dates${same.review === "a_verifier" ? " ; pour changer la photo, retirez d'abord le premier" : ""}.`,
+      );
     const f = await storeFile(
       tx as unknown as DB,
       ctx,

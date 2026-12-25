@@ -67,6 +67,7 @@ export async function TeamPlanningScreen({
   const step = view === "jour" ? 1 : 7;
   const href = (d: string, v: View = view) => `${base}?vue=${v}&date=${d}`;
   const monday = mondayOf(date);
+  const past = monday < mondayOf(today);
   // « Aujourd'hui » ne ramène nulle part quand la semaine affichée est déjà la bonne.
   const current = view === "semaine" ? monday === mondayOf(today) : date === today;
   return (
@@ -136,12 +137,15 @@ export async function TeamPlanningScreen({
       </div>
 
       {!w.published ? (
-        <EmptyState title="Planning pas encore publié">
-          Le planning de cette semaine n&apos;a pas encore été publié par votre responsable.
+        <EmptyState title={past ? "Pas de planning publié" : "Planning pas encore publié"}>
+          {past
+            ? "Aucun planning n'a été publié pour cette semaine passée."
+            : "Votre responsable n'a pas encore publié le planning de cette semaine."}
         </EmptyState>
       ) : (
         <>
-          {w.changedAt && (
+          {/* Semaine passée : « Vérifiez vos horaires » n'appelle plus aucun geste. */}
+          {w.changedAt && !past && (
             <div className="mb-4">
               <Alert tone="warning" title="Ce planning a été modifié depuis sa publication.">
                 Vérifiez vos horaires.

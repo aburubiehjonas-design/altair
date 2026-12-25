@@ -424,3 +424,33 @@ describe("dossier et accès du contrôleur", () => {
     expect(m!.text).toContain(r.link);
   });
 });
+
+// En dernier : ses dépôts ne changent pas les dossiers comptés plus haut.
+describe("jour du dépôt", () => {
+  it("fichier remplacé : le jour du nouveau dépôt, jamais pris pour la date du document (C05-093, C05-094)", async () => {
+    const { id } = await deposit("statuts", "statuts-v1");
+    const B1 = schema.businessDocuments;
+    await db
+      .update(B1)
+      .set({ createdAt: new Date("2020-03-01T10:00:00Z") })
+      .where(eq(B1.id, id));
+    expect((await piece("statuts")).docs[0]!.createdOn).toBe("2020-03-01");
+    await deposit("statuts", "statuts-v2", { mode: "remplacer" });
+    expect((await piece("statuts")).docs[0]!.createdOn).toBe(T);
+    const files = async () =>
+      (
+        await adminDossier(A.ctx, {
+          establishmentId: est,
+          pieces: ["statuts"],
+          period,
+          control: controlByCode("urssaf")!,
+          author: "D",
+        })
+      ).files.filter((f) => !f.startsWith("00-"));
+    expect(await files()).toEqual([expect.stringMatching(new RegExp(`déposé le ${T}`))]);
+    await setDocumentDates(A.ctx, id, { issuedOn: "2019-06-01" });
+    expect(await files()).toEqual([expect.stringMatching(/ 2019-06-01/)]);
+    // Faute de frappe sur l'année d'un Kbis : refusée, sinon il resterait « Prêt » pendant des années.
+    await expect(deposit("kbis", "kbis-futur", { issuedOn: "2062-01-01" })).rejects.toThrow(/dans le futur/);
+  });
+});

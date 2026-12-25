@@ -8,6 +8,7 @@ import {
   monthTotal,
   monthlyCost,
   monthlyRate,
+  underOneCent,
 } from "@/lib/platform/costs";
 
 const cost = (amount: string, period: string, startedOn: string, endedOn: string | null = null) => ({
@@ -75,5 +76,10 @@ describe("coûts d'ALTAIR", () => {
     expect(costPerRestaurant(Money.of("22.50"), 0)).toBeNull();
     expect(costPerRestaurant(null, 9)).toBeNull();
     expect(costCategoryLabel("ia")).toBe("Intelligence artificielle");
+  });
+  it("un coût réel sous le centime n'est jamais montré comme nul (C14-147)", () => {
+    expect(underOneCent(costPerRestaurant(Money.of("5.16"), 2120)!)).toBe(true);
+    expect(underOneCent(Money.of("0"))).toBe(false);
+    expect(underOneCent(Money.of("0.01"))).toBe(false);
   });
 });

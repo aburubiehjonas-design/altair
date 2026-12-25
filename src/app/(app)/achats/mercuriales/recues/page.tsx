@@ -53,6 +53,12 @@ function whyFailed(r: { mailStatus: string; mailError: string | null }) {
   return "Un incident a empêché la mise à jour, aucun prix n'a changé.";
 }
 
+/** « +7,1 % », « −16,7 % » : virgule et signe à la française. */
+const signedPct = (v: string) => {
+  const d = new D(v).toDecimalPlaces(1);
+  return `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString().replace(".", ",")} %`;
+};
+
 /** Lignes d'une mercuriale qui attendent une décision. Les cases n'existent que sur les lignes applicables. */
 function PendingTable({ lines, canCheck }: { lines: PendingPriceLine[]; canCheck: boolean }) {
   return (
@@ -60,7 +66,6 @@ function PendingTable({ lines, canCheck }: { lines: PendingPriceLine[]; canCheck
       <PhoneTable className="w-full text-sm">
         <thead className="text-left text-xs text-muted">
           <tr>
-            {canCheck && <th className="w-8 py-1" />}
             <th className="py-1">Ligne lue</th>
             <th className="py-1">Produit</th>
             <th className="py-1 text-right">Ancien prix</th>
@@ -71,20 +76,23 @@ function PendingTable({ lines, canCheck }: { lines: PendingPriceLine[]; canCheck
         <tbody className="divide-y divide-border">
           {lines.map((p) => (
             <tr key={p.line}>
-              {canCheck && (
-                <td className="py-1.5">
-                  <input
-                    type="checkbox"
-                    name="line"
-                    value={p.line}
-                    aria-label={`Appliquer ${p.itemName ?? p.name ?? "la ligne"}`}
-                    className="h-4 w-4 accent-[var(--color-accent)]"
-                  />
-                </td>
-              )}
+              {/* Case dans la même cellule que le nom : seule sur sa ligne au téléphone, elle allongeait chaque carte (tour 36). */}
               <td className="py-1.5">
-                {p.ref ? <span className="text-muted">{p.ref} · </span> : null}
-                {p.name ?? "—"}
+                <label className={canCheck ? "flex min-h-11 cursor-pointer items-center gap-3" : undefined}>
+                  {canCheck && (
+                    <input
+                      type="checkbox"
+                      name="line"
+                      value={p.line}
+                      aria-label={`Appliquer ${p.itemName ?? p.name ?? "la ligne"}`}
+                      className="h-4 w-4 shrink-0 accent-[var(--color-accent)]"
+                    />
+                  )}
+                  <span className="min-w-0 break-words">
+                    {p.ref ? <span className="text-muted">{p.ref} · </span> : null}
+                    {p.name ?? "—"}
+                  </span>
+                </label>
               </td>
               <td className="py-1.5">{p.itemName ?? <span className="text-muted">non reconnu</span>}</td>
               <td className="num py-1.5 text-right">{p.oldPrice ? formatUnitPrice(p.oldPrice) : "—"}</td>
@@ -93,7 +101,7 @@ function PendingTable({ lines, canCheck }: { lines: PendingPriceLine[]; canCheck
               </td>
               <td className="py-1.5 text-xs text-muted">
                 {PENDING_REASON_LABEL[p.reason as keyof typeof PENDING_REASON_LABEL] ?? p.reason}
-                {p.variation ? ` (${new D(p.variation).gt(0) ? "+" : ""}${new D(p.variation).toFixed(1)} %)` : ""}
+                {p.variation ? ` (${signedPct(p.variation)})` : ""}
               </td>
             </tr>
           ))}

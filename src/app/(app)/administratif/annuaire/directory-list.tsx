@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { startTransition, useMemo, useState } from "react";
 import { useRetrouve } from "@/lib/web/retrouve";
 import Link from "next/link";
 import { ExternalLink, Mail, Pencil, Phone, Plus, Search } from "lucide-react";
@@ -79,7 +79,9 @@ export function DirectoryList({
   const [q, setQ] = useState(search);
   const [limit, setLimit] = useRetrouve("contacts", STEP);
   const loadedAt = useLoadedAt(contacts);
-  const [draft, setDraft] = useState<ContactDraft | null>(null);
+  const [draft, show] = useState<ContactDraft | null>(null);
+  // La liste entière est redessinée avec la fenêtre : le toucher répond d'abord, la fenêtre suit (C05-095).
+  const setDraft = (d: ContactDraft | null) => startTransition(() => show(d));
   const suppliers = linked.filter((l) => l.source === "Achats").length;
   const rows = useMemo<Row[]>(
     () => [

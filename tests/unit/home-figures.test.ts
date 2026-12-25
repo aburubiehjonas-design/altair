@@ -5,6 +5,7 @@ import {
   closedWeekdays,
   comparedDays,
   dayFigure,
+  dayOccasion,
   goalShare,
   homeBrief,
   lastSalesDay,
@@ -13,10 +14,11 @@ import {
   monthLanding,
   tileChange,
   tileValue,
+  TILE_MEANING,
   wholeEuros,
   type HomeTile,
 } from "@/lib/home/figures";
-import { HOME_ITEMS, hiddenItems, mergeHomeItems } from "@/lib/home/prefs";
+import { HOME_ITEMS, HOME_TILES, hiddenItems, mergeHomeItems } from "@/lib/home/prefs";
 import { emptyTodoMessage, fromDueDocuments, type DueDocument } from "@/lib/home/todo";
 import { deMois, frDate, pastDay } from "@/lib/home/dates";
 import { addDaysIso } from "@/lib/reports/period";
@@ -361,5 +363,26 @@ describe("Accueil › documents et liste vide", () => {
       "de mai",
       "de décembre",
     ]);
+  });
+});
+
+describe("accueil › chiffres clés : dits simplement (tour 43)", () => {
+  it("chaque case a sa phrase, sans signe de calcul ni mot de comptable (C08-151)", () => {
+    for (const { key } of HOME_TILES) {
+      expect(TILE_MEANING[key], key).toMatch(/^\p{Lu}.{20,}\.$/u);
+      expect(TILE_MEANING[key], key).not.toMatch(/Σ|÷|×|\bHT\b|\bCA\b|J − 364|prorat|écart type|plancher/);
+    }
+  });
+  it("le jour férié d'abord, sinon l'événement commun à tous les restaurants (C08-155)", () => {
+    const place = (publicHoliday: string | null, ...labels: string[]) => ({
+      context: { publicHoliday, events: labels.map((label) => ({ label })) },
+    });
+    expect(dayOccasion([])).toBeNull();
+    expect(dayOccasion([place(null)])).toBeNull();
+    expect(dayOccasion([place("Noël", "Marché de Noël")])).toBe("Noël");
+    expect(dayOccasion([place(null, "Marché de Noël")])).toBe("Marché de Noël");
+    expect(dayOccasion([place(null, "Marché", "Concert"), place(null, "Concert")])).toBe("Concert");
+    expect(dayOccasion([place(null, "Marché"), place(null)])).toBeNull();
+    expect(dayOccasion([place(null, "x".repeat(90))])).toHaveLength(40);
   });
 });

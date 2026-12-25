@@ -29,6 +29,13 @@ export function showToast(text: string, ton: Ton = "ok", ms = ton === "erreur" ?
   return seq;
 }
 
+/** Ajoute une phrase au message déjà affiché, sans l'effacer (« Réglages enregistrés. Votre saisie est retrouvée. »). */
+export function joindreToast(text: string, ton: Ton = "ok", avant = false): void {
+  const deja = current;
+  if (!deja) showToast(text, ton);
+  else showToast(avant ? `${text} ${deja.text}` : `${deja.text} ${text}`, deja.ton === "erreur" ? deja.ton : ton);
+}
+
 export const hideToast = (id: number) => {
   if (current?.id === id) {
     current = null;

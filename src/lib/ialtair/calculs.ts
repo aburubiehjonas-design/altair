@@ -56,6 +56,8 @@ export type Calcul =
   | { genre: "familles"; parClient: boolean; alcool: boolean }
   | { genre: "manque"; cible: string }
   | { genre: "gain"; montant: string; sens: 1 | -1 }
+  /** « Sur 1 000 € de ventes, il me reste combien ? » : la part du résultat du dernier mois fini. */
+  | { genre: "reste_sur"; montant: string }
   | { genre: "unites"; nombre: string; produit: string; sens: 1 | -1; par: "jour" | "semaine" | "mois" | null }
   | { genre: "achats_par_mois" };
 
@@ -311,6 +313,17 @@ export function calculDemande(
     `si (?:je |on |nous )?(?:fais|faisais|fait|faisait|vends?|vendais|realise|gagne) ${NOMBRE} (?:\\w+ ){0,3}?(?:de |en )(plus|moins)`,
   ).exec(texte);
   if (si) return { genre: "gain", montant: montant(si[1]!, si[2]), sens: si[3] === "plus" ? 1 : -1 };
+  const VENDUS = "(?:de |d )?(?:ventes?|vendus?|encaisses?|chiffre(?: d affaires)?|ca|recettes?)(?: ht| ttc)?";
+  const RESTE = "(?:benefices?|gagn\\w*|reste\\w*|garde|garder|resultat|poche)";
+  const sur =
+    new RegExp(
+      `^(?:sur|pour|quand (?:je |on )(?:vends?|fais|fait|encaisse)) ${NOMBRE} (?:${VENDUS} )?.*(?<= )${RESTE}(?= |$)`,
+    ).exec(texte) ??
+    new RegExp(`^(?:combien |quel )(?:\\w+ ){0,4}?${RESTE} (?:\\w+ ){0,2}?(?:sur|pour|avec) ${NOMBRE} ${VENDUS}$`).exec(
+      texte,
+    );
+  if (sur && /^sur |ventes?|vendus?|vends?|encaiss|chiffre|(?<= )ca(?= |$)|recettes?|(?<= )fai[st](?= )/.test(texte))
+    return { genre: "reste_sur", montant: montant(sur[1]!, sur[2]) };
   const cible = ici(
     `(?:atteindre|arriver a|aller a|faire|manque (?:\\w+ )?pour|finir (?:\\w+ ){0,3}?a|terminer (?:\\w+ ){0,3}?a|depasser) (?:les )?${NOMBRE}`,
   ).exec(texte);
@@ -1139,6 +1152,8 @@ export function phraseDuCalcul(c: Calcul): string {
       return `si je vends ${c.nombre} ${c.produit} de ${c.sens > 0 ? "plus" : "moins"}${c.par ? ` par ${c.par}` : ""}`;
     case "gain":
       return `si je fais ${ecrit(c.montant)} de ${c.sens > 0 ? "plus" : "moins"}`;
+    case "reste_sur":
+      return `sur ${ecrit(c.montant)} de ventes il me reste combien`;
     case "achats_par_mois":
       return "achats moyens par mois";
   }
@@ -1213,6 +1228,7 @@ export function suiteDuCalcul(texte: string, c: Calcul): Calcul | null {
         return { ...c, cible: n };
       case "financer":
       case "charge_passe":
+      case "reste_sur":
       case "rythme_vise":
         return { ...c, montant: n };
       case "gain":

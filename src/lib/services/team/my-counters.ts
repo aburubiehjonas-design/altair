@@ -265,6 +265,24 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
 }
 
 /**
+ * Heures d'une semaine, les mêmes que dans « Mes heures » : validées, sinon pointées, sinon prévues. `month` : le mois déjà
+ * lu par la page, relu seulement pour une semaine passée d'un autre mois (à venir, seul le prévu existe : null).
+ */
+export async function myWeekMinutes(
+  ctx: AccessContext,
+  monday: string,
+  opts: { month?: MyMonthHours | null; today?: string } = {},
+  dbx: DB = defaultDb,
+): Promise<number | null> {
+  assertPermission(ctx, "self.view");
+  const known = opts.month?.weeks.find((w) => w.monday === monday);
+  if (known) return known.minutes;
+  if (monday >= mondayOf(opts.today ?? todayParis())) return null;
+  const month = await myMonthHours(ctx, monday.slice(0, 7), dbx);
+  return month?.weeks.find((w) => w.monday === monday)?.minutes ?? null;
+}
+
+/**
  * Compteurs du salarié connecté : heures du mois, bande d'heures (si activée pour son établissement) et congés.
  * Bande d'heures arrêtée à la fin de la semaine en cours si elle est publiée pour lui, sinon à dimanche dernier.
  */
