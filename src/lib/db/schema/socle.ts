@@ -1308,3 +1308,26 @@ export const clientMeasures = pgTable(
     check("client_measures_message_ck", sql`${t.message} IS NULL OR length(${t.message}) <= 300`),
   ],
 );
+
+/**
+ * Témoins de modification (audit vitesse 360°, chantier 10, tour 29) : une ligne par écriture dans une table suivie, posée par
+ * un déclencheur de la base dans la même transaction que l'écriture (`altair_mark_change`, migration 0321). Une lecture gardée
+ * en mémoire (`src/lib/cache/empreinte.ts`) vérifie ces quelques lignes au lieu de relire un an d'historique. `scope` : salarié
+ * ou établissement touché, vide quand la table est suivie pour toute l'organisation. Aucune clé étrangère, exprès : un témoin
+ * posé pendant la suppression d'une organisation la ferait échouer. Effacés après deux jours :
+ * une lecture n'est jamais gardée plus d'un jour.
+ */
+export const changeMarks = pgTable(
+  "change_marks",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    organizationId: uuid("organization_id").notNull(),
+    source: text("source").notNull(),
+    scope: uuid("scope"),
+    /** Jours extrêmes des lignes touchées ; vides quand la ligne n'a pas de jour (commande pas encore reçue). */
+    dayFrom: date("day_from"),
+    dayTo: date("day_to"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("change_marks_idx").on(t.organizationId, t.source, t.scope, t.id)],
+);

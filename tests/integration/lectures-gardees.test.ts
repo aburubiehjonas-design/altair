@@ -7,9 +7,17 @@ import { sql, type SQL } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldMarks } from "@/lib/cache/empreinte";
+import { withTenant } from "@/lib/db/tenant";
+import { dailyActuals } from "@/lib/services/finance/forecast";
+import { listSalesTotals } from "@/lib/services/finance/sales";
+import { soldQuantitiesUnchecked } from "@/lib/services/purchasing/sales-recipes";
+import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { queryPurchaseLines } from "@/lib/services/finance/expenses";
 import { yearCounters } from "@/lib/services/finance/month-close";
-import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
+import { deliveriesWithoutInvoiceUnchecked } from "@/lib/services/purchasing/uninvoiced-deliveries";
+import { getTicketMetrics, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
+import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { createEmployee } from "@/lib/services/team/team";
@@ -51,13 +59,16 @@ beforeAll(async () => {
 const run = (q: SQL) => db.execute(q);
 const neuf = <T>(f: (dbx: DB) => Promise<T>) => db.transaction((tx) => f(tx as unknown as DB));
 
+/** Même base sous un autre objet : jamais gardé, sans transaction (pour une lecture qui lance plusieurs requêtes à la fois). */
+const horsMemoire = <T>(f: (dbx: DB) => Promise<T>) => f(Object.create(db) as DB);
+
 /** Joue chaque étape : le résultat gardé change bien, et il est égal à une lecture neuve. */
-async function suivre(lire: (dbx?: DB) => Promise<unknown>, etapes: [string, () => SQL][]) {
+async function suivre(lire: (dbx?: DB) => Promise<unknown>, etapes: [string, () => SQL][], relire = neuf) {
   let avant = JSON.stringify(await lire());
   for (const [nom, q] of etapes) {
     await run(q());
     const garde = await lire();
-    expect(garde, nom).toEqual(await neuf(lire));
+    expect(garde, nom).toEqual(await relire(lire));
     const apres = JSON.stringify(garde);
     expect(apres, `${nom} : le résultat aurait dû changer`).not.toBe(avant);
     avant = apres;
@@ -131,11 +142,14 @@ describe("masse salariale d'une année", () => {
     ]);
   });
 
-  it("ne relit rien quand rien n'a changé, relit une courte période à chaque fois", async () => {
+  it("ne relit rien quand rien n'a changé, une courte période non plus", async () => {
     await lire();
     expect(await lecturesDe("shifts", lire)).toBe(0);
     const mars = { from: "2026-03-01", to: "2026-03-31" };
-    expect(await lecturesDe("shifts", () => payrollCostInputs(A.ctx, [est], mars))).toBeGreaterThan(0);
+    const unMois = () => payrollCostInputs(A.ctx, [est], mars);
+    expect(await lecturesDe("shifts", unMois)).toBeGreaterThan(0);
+    expect(await lecturesDe("shifts", unMois)).toBe(0);
+    expect(await unMois()).toEqual(await neuf((dbx) => payrollCostInputs(A.ctx, [est], mars, dbx)));
   });
 
   it("ne mélange jamais deux organisations", async () => {
@@ -189,6 +203,45 @@ describe("bande d'heures d'une année", () => {
       ["contrat modifié", () => sql`UPDATE employee_contracts SET weekly_hours = 35 WHERE employee_id = ${lea}`],
     ]);
     expect(await lecturesDe("shifts", lire)).toBe(0);
+  });
+});
+
+describe("repos compensateur depuis l'embauche", () => {
+  const lire = (dbx?: DB) => leaveBalancesFor(A.ctx, [lea, max], dbx).then((m) => [...m]);
+
+  it("suit les services validés et les pointages, sans relire l'historique ensuite", async () => {
+    await run(sql`INSERT INTO leave_settings (organization_id, establishment_id, overtime_as_rest, updated_by)
+      VALUES (${A.ctx.organizationId}, ${est}, true, ${A.ctx.userId})
+      ON CONFLICT (establishment_id) DO UPDATE SET overtime_as_rest = true`);
+    const service = (
+      jour: string,
+    ) => sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date,
+        start_time, end_time, actual_start, actual_end, actual_break_minutes, validated_at, created_by)
+      VALUES (${A.ctx.organizationId}, ${est}, ${max}, 'Cuisine', ${jour}, '08:00', '18:00', '08:00', '18:00', 0, now(), ${A.ctx.userId})`;
+    for (const jour of ["2026-02-02", "2026-02-03", "2026-02-04", "2026-02-05"]) await run(service(jour));
+    await suivre(
+      lire,
+      [
+        ["cinquième service : heures supplémentaires", () => service("2026-02-06")],
+        [
+          "heures réelles corrigées",
+          () => sql`UPDATE shifts SET actual_end = '17:00' WHERE employee_id = ${max} AND date = '2026-02-06'`,
+        ],
+        [
+          "jour pointé sans service",
+          () => sql`INSERT INTO clock_events (organization_id, establishment_id, employee_id, kind, at, day, source, created_by)
+          VALUES (${A.ctx.organizationId}, ${est}, ${max}, 'in', '2026-02-07T09:00:00Z', '2026-02-07', 'manuel', ${A.ctx.userId}), (${A.ctx.organizationId}, ${est}, ${max}, 'out', '2026-02-07T13:00:00Z', '2026-02-07', 'manuel', ${A.ctx.userId})`,
+        ],
+        ["service retiré", () => sql`DELETE FROM shifts WHERE employee_id = ${max} AND date = '2026-02-06'`],
+      ],
+      horsMemoire,
+    );
+    expect(await lecturesDe("shifts", lire)).toBe(0);
+    expect(await lecturesDe("clock_events", lire)).toBe(0);
+    await run(
+      sql`UPDATE clock_events SET status = 'annule', cancel_reason = 'Essai' WHERE employee_id = ${max} AND day = '2026-02-07'`,
+    );
+    await run(sql`DELETE FROM shifts WHERE employee_id = ${max} AND date BETWEEN '2026-02-02' AND '2026-02-06'`);
   });
 });
 
@@ -260,5 +313,185 @@ describe("achats d'une année", () => {
       ["facture supprimée", () => sql`DELETE FROM purchase_invoices`],
     ]);
     expect(await lecturesDe("purchase_invoice_lines", lire)).toBe(0);
+  });
+});
+
+describe("ventes et derniers prix", () => {
+  const org = () => A.ctx.organizationId,
+    user = () => A.ctx.userId;
+
+  it("chiffre d'affaires par jour et totaux : suivent chaque vente, sans relire les ventes d'un autre restaurant", async () => {
+    const vente = (
+      e: string,
+      day: string,
+      ht: number,
+    ) => sql`WITH b AS (INSERT INTO sales_import_batches (organization_id, establishment_id, source, file_name, file_sha256, row_count, total_ht, total_ttc, period_from, period_to, status, imported_by)
+        VALUES (${org()}, ${e}, 'csv', 'essai.csv', ${`${e}${day}${ht}`}, 1, ${ht}, ${ht}, ${day}, ${day}, 'completed', ${user()}) RETURNING id)
+      INSERT INTO sales_entries (organization_id, establishment_id, batch_id, ticket_ref, business_date, amount_ht, vat_amount, amount_ttc, vat_rate, row_hash, data_status)
+      SELECT ${org()}, ${e}, id, 'T1', ${day}, ${ht}, 0, ${ht}, 0, ${`${e}${day}${ht}`}, 'real_unvalidated' FROM b`;
+    const lire = async (dbx?: DB) => [
+      await dailyActuals(A.ctx, [est], YEAR, dbx),
+      (await listSalesTotals(A.ctx, [est], YEAR, dbx)).map((r) => ({ ...r })),
+      await soldQuantitiesUnchecked(A.ctx, [est], YEAR.from, YEAR.to, dbx),
+      // L'heure du calcul change à chaque affichage, gardé ou non.
+      JSON.parse(
+        JSON.stringify(await getTicketMetrics(A.ctx, [est], YEAR, dbx), (k, v) => (k === "computedAt" ? null : v)),
+      ),
+    ];
+    await suivre(lire, [
+      ["vente ajoutée", () => vente(est, "2026-04-01", 100)],
+      ["vente du même jour", () => vente(est, "2026-04-01", 50)],
+      ["vente d'un autre jour", () => vente(est, "2026-04-03", 30)],
+    ]);
+    await run(vente(est2, "2026-04-02", 10));
+    expect(await lecturesDe("sales_entries", lire)).toBe(0);
+  });
+
+  it("derniers prix : suivent factures et réceptions", async () => {
+    await run(
+      sql`INSERT INTO purchase_items (organization_id, name, category, unit) VALUES (${org()}, 'Tomate', 'food', 'kg')`,
+    );
+    const item = sql`(SELECT id FROM purchase_items WHERE organization_id = ${org()} LIMIT 1)`,
+      sup = sql`(SELECT id FROM suppliers WHERE organization_id = ${org()} LIMIT 1)`;
+    const lire = async (dbx?: DB) => [...(await lastPricesUnchecked(A.ctx, [est], null, undefined, dbx))];
+    await suivre(lire, [
+      [
+        "facture",
+        () => sql`WITH i AS (INSERT INTO purchase_invoices (organization_id, establishment_id, supplier_id, invoice_number, invoice_date, total_ht, total_vat, total_ttc, created_by)
+          VALUES (${org()}, ${est}, ${sup}, 'F-2', '2026-05-01', 100, 5.5, 105.5, ${user()}) RETURNING id)
+          INSERT INTO purchase_invoice_lines (organization_id, invoice_id, position, label, category, quantity, unit, unit_price_ht, vat_rate, line_ht, item_id)
+          SELECT ${org()}, id, 1, 'Tomates', 'food', 10, 'kg', 10, 5.5, 100, ${item} FROM i`,
+      ],
+      [
+        "ligne plus récente",
+        () => sql`INSERT INTO purchase_invoice_lines (organization_id, invoice_id, position, label, category, quantity, unit, unit_price_ht, vat_rate, line_ht, item_id, created_at)
+          SELECT ${org()}, id, 2, 'Tomates', 'food', 10, 'kg', 9, 5.5, 90, ${item}, now() + interval '1 minute' FROM purchase_invoices WHERE invoice_number = 'F-2'`,
+      ],
+      ["fournisseur renommé", () => sql`UPDATE suppliers SET name = 'Halles' WHERE organization_id = ${org()}`],
+    ]);
+    expect(await lecturesDe("purchase_invoice_lines", lire)).toBe(0);
+  });
+
+  it("livraisons sans facture : suivent la réception, le fournisseur et la facture liée", async () => {
+    const sup = sql`(SELECT id FROM suppliers WHERE organization_id = ${org()} LIMIT 1)`,
+      cmd = sql`(SELECT id FROM purchase_orders WHERE organization_id = ${org()} LIMIT 1)`;
+    await run(sql`WITH o AS (INSERT INTO purchase_orders (organization_id, establishment_id, supplier_id, number, expected_date, created_by)
+          VALUES (${org()}, ${est}, ${sup}, 'BC-T29', '2026-06-02', ${user()}) RETURNING id)
+          INSERT INTO purchase_order_lines (organization_id, order_id, item_id, position, quantity, unit_price_ht, line_ht)
+          SELECT ${org()}, id, (SELECT id FROM purchase_items WHERE organization_id = ${org()} LIMIT 1), 1, 10, 2, 20 FROM o`);
+    await run(sql`UPDATE purchase_order_lines SET received_quantity = 10 WHERE order_id = ${cmd}`);
+    const lire = (dbx?: DB) => deliveriesWithoutInvoiceUnchecked(A.ctx, [est], YEAR, dbx ?? db);
+    await suivre(lire, [
+      [
+        "commande reçue",
+        () => sql`UPDATE purchase_orders SET status = 'received', received_date = '2026-06-02' WHERE id = ${cmd}`,
+      ],
+      ["fournisseur renommé", () => sql`UPDATE suppliers SET name = 'Rungis' WHERE organization_id = ${org()}`],
+      [
+        "facture liée",
+        () => sql`INSERT INTO purchase_invoices (organization_id, establishment_id, supplier_id, purchase_order_id, invoice_number, invoice_date, total_ht, total_vat, total_ttc, created_by)
+          VALUES (${org()}, ${est}, ${sup}, ${cmd}, 'F-3', '2026-06-03', 16, 0.88, 16.88, ${user()})`,
+      ],
+    ]);
+    expect(await lecturesDe("purchase_order_lines", lire)).toBe(0);
+  });
+});
+
+describe("témoins de modification", () => {
+  const marques = async () =>
+    (await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM change_marks`)).rows[0]!.n;
+
+  it("chaque table suivie a ses trois déclencheurs", async () => {
+    const r = await db.execute<{ t: string }>(
+      sql`SELECT tgrelid::regclass::text AS t FROM pg_trigger WHERE tgfoid = 'altair_mark_change'::regproc AND tgenabled <> 'D'`,
+    );
+    for (const t of Object.keys(TABLES_SUIVIES))
+      expect(
+        r.rows.filter((x) => x.t === t),
+        t,
+      ).toHaveLength(3);
+  });
+
+  it("une écriture annulée ne laisse pas de témoin, une écriture sans ligne touchée non plus", async () => {
+    const avant = await marques();
+    await db
+      .transaction(async (tx) => {
+        await tx.execute(sql`UPDATE shifts SET end_time = '20:00'`);
+        throw new Error("annulé");
+      })
+      .catch(() => null);
+    await run(sql`UPDATE shifts SET end_time = '20:00' WHERE date = '1999-01-01'`);
+    expect(await marques()).toBe(avant);
+  });
+
+  it("un service passé d'un salarié à l'autre marque les deux", async () => {
+    const lire = () => empreintesPar(db, A.ctx.organizationId, ["shifts"], [lea, max]);
+    const avant = await lire();
+    await run(
+      sql`UPDATE shifts SET employee_id = ${max} WHERE id = (SELECT id FROM shifts WHERE employee_id = ${lea} LIMIT 1)`,
+    );
+    const apres = await lire();
+    expect(apres.get(lea)).not.toBe(avant.get(lea));
+    expect(apres.get(max)).not.toBe(avant.get(max));
+  });
+
+  it("posé aussi sous le rôle isolé d'une organisation, et invisible aux autres", async () => {
+    const avant = await marques();
+    await withTenant(A.ctx.organizationId, () => db.execute(sql`UPDATE shifts SET end_time = '21:00'`));
+    expect(await marques()).toBeGreaterThan(avant);
+    const vus = await withTenant(B.ctx.organizationId, () =>
+      db.execute<{ o: string }>(sql`SELECT DISTINCT organization_id AS o FROM change_marks`),
+    );
+    expect(vus.rows.every((r) => r.o === B.ctx.organizationId)).toBe(true);
+  });
+
+  it("le jour touché : un pointage d'aujourd'hui ne fait pas relire un mois passé, un shift déplacé si", async () => {
+    const mars = { from: "2026-03-01", to: "2026-03-31" };
+    const unMois = () => payrollCostInputs(A.ctx, [est], mars);
+    const ajout = (date: string) =>
+      sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, created_by)
+        VALUES (${A.ctx.organizationId}, ${est}, ${lea}, 'Cuisine', ${date}, '10:00', '15:00', ${A.ctx.userId})`;
+    await unMois();
+    await run(ajout("2026-08-12"));
+    expect(await lecturesDe("shifts", unMois)).toBe(0);
+    const avant = JSON.stringify(await unMois());
+    await run(sql`UPDATE shifts SET date = '2026-03-12' WHERE date = '2026-08-12' AND employee_id = ${lea}`);
+    expect(JSON.stringify(await unMois())).not.toBe(avant);
+    await run(sql`UPDATE shifts SET date = '2026-08-12' WHERE date = '2026-03-12' AND employee_id = ${lea}`);
+    expect(JSON.stringify(await unMois())).toBe(avant);
+    // Semaine à cheval sur deux mois : le 30 mars compte dans la même semaine que le 2 avril.
+    await run(ajout("2026-04-02"));
+    expect(await lecturesDe("shifts", unMois)).toBeGreaterThan(0);
+  });
+
+  it("une commande non reçue ne compte que pour les lectures de toutes les commandes", async () => {
+    const org = A.ctx.organizationId;
+    const lire = (recues: boolean) => empreinteDe(db, [{ suivie: "purchase_orders", org, recues }]);
+    const [toutes, recues] = [await lire(false), await lire(true)];
+    await run(
+      sql`INSERT INTO purchase_orders (organization_id, establishment_id, supplier_id, number, expected_date, created_by)
+        VALUES (${org}, ${est}, (SELECT id FROM suppliers WHERE organization_id = ${org} LIMIT 1), 'BC-T29-B', '2026-07-01', ${A.ctx.userId})`,
+    );
+    expect(await lire(false)).not.toBe(toutes);
+    expect(await lire(true)).toBe(recues);
+    await run(
+      sql`UPDATE purchase_orders SET status = 'received', received_date = '2026-07-01' WHERE number = 'BC-T29-B'`,
+    );
+    expect(await lire(true)).not.toBe(recues);
+  });
+
+  it("témoins de plus de deux jours effacés, et aucune lecture gardée plus d'un jour", async () => {
+    expect(await purgeOldMarks()).toBe(0);
+    expect(await purgeOldMarks(new Date(Date.now() + 3 * 86_400_000))).toBeGreaterThan(0);
+    expect(await marques()).toBe(0);
+    const lire = () => payrollCostInputs(A.ctx, [est], YEAR);
+    await lire();
+    expect(await lecturesDe("shifts", lire)).toBe(0);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 86_400_000 });
+    try {
+      expect(await lecturesDe("shifts", lire)).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -99,11 +99,27 @@ describe("garde de la base", () => {
     expect(await registryGuardProblems()).toEqual([]);
   });
 
+  it("les témoins de modification (ADR-430) ne cachent pas une garde perdue", async () => {
+    const { rows } = await q(`SELECT g.tgname AS n, pg_get_triggerdef(g.oid) AS def FROM pg_trigger g
+      JOIN pg_proc f ON f.oid = g.tgfoid WHERE g.tgrelid = 'purchase_orders'::regclass AND NOT g.tgisinternal
+        AND (g.tgtype::int & 8) <> 0 AND f.proname <> 'altair_mark_change'`);
+    expect(rows.length).toBeGreaterThan(0);
+    try {
+      for (const r of rows) await q(`DROP TRIGGER ${r.n} ON purchase_orders`);
+      expect(await registryGuardProblems()).toEqual([
+        "purchase_orders : aucune garde active contre la modification ni la suppression",
+      ]);
+    } finally {
+      for (const r of rows) await q(r.def);
+    }
+    expect(await registryGuardProblems()).toEqual([]);
+  });
+
   it("C14-125 : toute table protégée par une migration est surveillée, avec ses gestes exacts", async () => {
     const { rows } = await q(`SELECT c.relname AS t, bit_or(g.tgtype::int) & 56 AS mask FROM pg_trigger g
       JOIN pg_class c ON c.oid = g.tgrelid JOIN pg_proc f ON f.oid = g.tgfoid
       WHERE c.relnamespace = 'public'::regnamespace AND NOT g.tgisinternal AND f.proname LIKE 'altair\\_%'
-        AND f.proname <> 'altair_normalize_contacts' GROUP BY 1`);
+        AND f.proname NOT IN ('altair_normalize_contacts', 'altair_mark_change') GROUP BY 1`);
     const surveilles = {
       ...Object.fromEntries(GUARDED_REGISTRIES.map((t) => [t, 56])),
       ...Object.fromEntries(Object.entries(PARTLY_GUARDED).map(([t, bits]) => [t, bits.reduce((a, b) => a + b, 0)])),

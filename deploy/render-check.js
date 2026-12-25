@@ -14,6 +14,9 @@ const PAGES = (process.env.RENDER_CHECK_PAGES || "/")
   .map((p) => p.trim())
   .filter(Boolean);
 const MAX = Number(process.env.RENDER_CHECK_MAX || 25);
+// Préchauffage (deploy.sh, juste après la bascule) : autant de demandes à la fois que de copies de l'application. Une seule
+// connexion ne préparait qu'une copie ; dans l'autre, la première page prenait 3 s à la première personne (vitesse, tour 29).
+const COPIES = process.env.RENDER_CHECK_WARM === "1" ? Math.max(1, Number(process.env.ALTAIR_APP_WORKERS || 2)) : 1;
 const COOKIE = process.env.NODE_ENV === "production" ? "__Host-altair_session" : "altair_session";
 const UA = "altair-render-check";
 
@@ -58,13 +61,15 @@ async function main() {
         let status = 0,
           body = "";
         try {
-          const res = await fetch(BASE + page, {
-            headers: { cookie: `${COOKIE}=${token}`, "x-forwarded-proto": "https" },
-            redirect: "manual",
-            signal: AbortSignal.timeout(90_000),
-          });
-          status = res.status;
-          body = await res.text();
+          const open = async () => {
+            const res = await fetch(BASE + page, {
+              headers: { cookie: `${COOKIE}=${token}`, "x-forwarded-proto": "https" },
+              redirect: "manual",
+              signal: AbortSignal.timeout(90_000),
+            });
+            return { status: res.status, body: await res.text() };
+          };
+          ({ status, body } = (await Promise.all(Array.from({ length: COPIES }, open)))[0]);
         } catch (e) {
           body = String(e && e.name);
         }

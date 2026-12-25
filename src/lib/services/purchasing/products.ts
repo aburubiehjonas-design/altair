@@ -1,3 +1,4 @@
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { cache } from "react";
 import { garder } from "@/lib/web/saisie-fusion";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -860,6 +861,35 @@ async function lastCountsBeforeUnchecked(
  * hors avoir, quantité nette (avoirs déduits) datée dans ]since ; toIncl] (null s'il n'y en a pas).
  */
 async function purchaseMovementTotals(
+  ctx: AccessContext,
+  establishmentId: string,
+  since: string,
+  toIncl: string,
+  dbx: DB,
+) {
+  const org = ctx.organizationId,
+    read = () => purchaseMovementTotalsUncached(ctx, establishmentId, since, toIncl, dbx);
+  if (dbx !== defaultDb) return read();
+  return KEPT_MOVEMENTS.lire(
+    `${org}|${establishmentId}|${since}|${toIncl}`,
+    () => achatsPrint(org, establishmentId),
+    read,
+  );
+}
+/** Relus seulement quand un achat a changé (vitesse, tour 29). */
+const KEPT_MOVEMENTS = new LectureGardee<Awaited<ReturnType<typeof purchaseMovementTotalsUncached>>>(
+  (v) => v.length,
+  80_000,
+);
+const achatsPrint = (org: string, establishmentId: string) =>
+  empreinteDe(defaultDb, [
+    { suivie: "purchase_invoices", org },
+    { suivie: "purchase_invoice_lines", org },
+    // Commandes reçues seulement ; leurs lignes ne peuvent plus changer (altair_order_lines_frozen).
+    { suivie: "purchase_orders", org, scopes: [establishmentId], recues: true },
+  ]);
+
+async function purchaseMovementTotalsUncached(
   ctx: AccessContext,
   establishmentId: string,
   since: string,
