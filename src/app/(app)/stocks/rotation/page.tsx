@@ -1,6 +1,7 @@
 import { unitCount } from "@/lib/format/quantite";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
+import { pluriel } from "@/lib/format/pluriel";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -72,6 +73,10 @@ export default async function RotationPage({
   const page = Math.min(pages, Math.max(1, Math.floor(Number(sp.p)) || 1));
   const surstock = r.rows.filter((x) => x.state === "surstock").length,
     dormant = r.rows.filter((x) => x.state === "dormant").length;
+  // Un « 0 » ne se dit que si des produits ont vraiment été calculés : sans stock compté ni vente, la donnée manque (C03-249).
+  const inconnus = r.rows.filter((x) => x.state === "missing" || x.state === "non_couvert").length;
+  const rienCalcule = inconnus === r.rows.length;
+  const horsCalcul = !rienCalcule && inconnus > 0 ? ` · ${pluriel(inconnus, "produit")} hors calcul` : "";
   return (
     <>
       {header}
@@ -109,14 +114,24 @@ export default async function RotationPage({
         <Card>
           <p className="text-xs text-muted">Produits en surstock</p>
           <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
-            {r.settings.overstockDays === null && !r.rows.some((x) => x.threshold !== null) ? "Aucun seuil" : surstock}
+            {r.settings.overstockDays === null && !r.rows.some((x) => x.threshold !== null) ? (
+              "Aucun seuil"
+            ) : rienCalcule ? (
+              <Manque />
+            ) : (
+              surstock
+            )}
           </p>
-          <p className="mt-1 text-xs text-muted">Plus de jours de stock que votre réglage</p>
+          <p className="mt-1 text-xs text-muted">Plus de jours de stock que votre réglage{horsCalcul}</p>
         </Card>
         <Card>
           <p className="text-xs text-muted">Stocks dormants</p>
-          <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{dormant}</p>
-          <p className="mt-1 text-xs text-muted">Stock positif, aucune consommation théorique sur {r.days} jours</p>
+          <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
+            {rienCalcule ? <Manque /> : dormant}
+          </p>
+          <p className="mt-1 text-xs text-muted">
+            Stock positif, aucune consommation théorique sur {r.days} jours{horsCalcul}
+          </p>
         </Card>
       </div>
 
@@ -278,3 +293,5 @@ export default async function RotationPage({
     </>
   );
 }
+
+const Manque = () => <span className="text-base font-semibold tracking-normal text-muted">Donnée manquante</span>;

@@ -344,7 +344,7 @@ function classify(header: string): { col: Col; score: number } | null {
   // « Unité de prix » dit l'unité, « Date tarif » et « Évolution prix » ne sont pas des prix (audit 24/12).
   if (/^unites? (de |du )?(prix|tarif)\b/.test(h)) return { col: "unit", score: 1 };
   if (/\b(date|evolution|variation|hausse|baisse|ecart)\b|^remise\b/.test(h)) return null;
-  if (/\b(prix|tarif|pu|cout)\b/.test(h) || h === "p u ht" || h === "ht") {
+  if (/\b(prix|tarif|pu|cout|price)\b/.test(h) || h === "p u ht" || h === "ht") {
     let score = 1;
     if (/\bht\b/.test(h)) score += 2;
     if (/\bttc\b/.test(h)) score -= 3;
@@ -368,7 +368,7 @@ function classify(header: string): { col: Col; score: number } | null {
     )
   )
     return { col: "name", score: aside };
-  if (w.some((x) => ["unite", "unites", "uv", "uc"].includes(x))) return { col: "unit", score: 1 };
+  if (w.some((x) => ["unite", "unites", "uv", "uc", "unit"].includes(x))) return { col: "unit", score: 1 };
   return null;
 }
 
@@ -407,6 +407,25 @@ function priceWithUnit(raw: string, column: string | null): { price: string | nu
   return { price: parsePriceCell(m[1]!), unit: detail?.count || detail?.each ? column : m[2]! };
 }
 
+/**
+ * « Prix au kg », « PU HT / litre » : l'unité dite par le titre de la colonne (C03-250). Perdue, le prix au kilo d'un « Colis
+ * 5 kg » était lu comme celui du colis. « Prix colis 5 kg » dit un contenant : rien n'est déduit.
+ */
+export function headerPriceUnit(header: string): "kg" | "L" | "pièce" | null {
+  const h = normalizeLabel(header);
+  if (/\d|\b(colis|cartons?|caisses?|sacs?|lots?|packs?|palettes?|bouteilles?|uv|uc)\b/.test(h)) return null;
+  const units = [
+    /\b(kg|kilos?|kilogrammes?)\b/.test(h) && "kg",
+    /\b(litres?|l)\b/.test(h) && "L",
+    /\bpieces?\b/.test(h) && "pièce",
+  ].filter((u): u is "kg" | "L" | "pièce" => !!u);
+  return units.length === 1 ? units[0]! : null;
+}
+
+/** « Total », « Sous-total HT » en bas de tableau : une addition, pas un produit (C03-250). */
+const isTotalRow = (r: PriceListRow) =>
+  !r.ref && /^(sous )?total( (general|ht|ttc|tva|page|rayon))*$/.test(normalizeLabel(r.name ?? ""));
+
 /** Repère l'en-tête et extrait les lignes de prix. */
 export function extractPriceRows(table: string[][]): PriceList {
   for (let i = 0; i < Math.min(table.length, 15); i++) {
@@ -418,7 +437,7 @@ export function extractPriceRows(table: string[][]): PriceList {
     });
     if (!found.price || (!found.name && !found.ref)) continue;
     const at = (row: string[], k: Col) => (found[k] ? (row[found[k]!.idx] ?? "").trim() || null : null);
-    const rows: PriceListRow[] = [];
+    let rows: PriceListRow[] = [];
     for (let j = i + 1; j < table.length; j++) {
       const row = table[j] ?? [];
       const ref = at(row, "ref"),
@@ -430,7 +449,11 @@ export function extractPriceRows(table: string[][]): PriceList {
       if (rows.length > MAX_PRICE_LIST_ROWS)
         throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);
     }
+    rows = rows.filter((r) => !isTotalRow(r));
     if (!rows.length) throw new PriceListError("Aucune ligne de prix sous l'en-tête.");
+    const said = headerPriceUnit(cells[found.price.idx] ?? "");
+    // Une unité écrite dans la case du prix (« 12 €/pièce ») reste plus précise que le titre.
+    if (said) for (const r of rows) if (!/\/|\bpar\b/i.test(r.rawPrice)) r.unit = said;
     if (found.vat) {
       const rates = fileVatColumn(rows.map((r) => at(table[r.line - 1]!, "vat")));
       rows.forEach((r, k) => (r.vat = rates[k]!));

@@ -7,6 +7,7 @@
 - [x] v0.2267.0 : aide, tour 54. Bonnes réponses et guides voisins séparés, trois guides mis à jour.
 - [x] v0.3340.0 : aide, tour 53. Les guides citent chaque case obligatoire, et un test l'impose.
 - [x] Audit 360°, chantier 04 Marketing, tours 37 et 38 (v0.2269) : rappel alcool à l'écriture, alcool mieux reconnu, minuit, analyse au téléphone (C04-220 à C04-225, CA04-04).
+- [x] Audit 360°, chantier 03, tour 38 (v0.2270) : mercuriales, comparatif, rotation, tablette (C03-245 à C03-250).
 - [x] Audit 360°, chantier 11, lot 39 (v0.2223) : un lien vers un autre restaurant ou un autre filtre sur la même page met aussi à jour les listes et les cases ; bloqueur de publicité, contraste élevé et code des pages contrôlés, rien à corriger.
 - [x] Audit 360°, chantier 08, tour 48 (v0.2266) : trésorerie sous le seuil, TVA proche et factures client à relancer dans « À faire » (C08-170).
 - [x] v0.2226.0 : aide, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
