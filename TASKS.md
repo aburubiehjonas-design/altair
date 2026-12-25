@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 11, lot 39 (v0.2960) : un lien vers un autre restaurant ou un autre filtre sur la même page met aussi à jour les listes et les cases ; bloqueur de publicité, contraste élevé et code des pages contrôlés, rien à corriger.
 - [x] Audit 360°, chantier 11, lot 38 (v0.2800) : premier enregistrement après une mise en ligne, le message et le texte commencé reviennent après le rechargement ; Listes de contrôle archivées sans erreur d'affichage ; mise en ligne rejouée sur les pages du logiciel.
 - [x] **Administration ALTAIR : photothèque, groupes, demandes, développeurs (v0.2155.0, C14-143 à C14-145)** : grandes catégories repliées, documents par dossier, notes visibles au téléphone, doublons retirés.
 - [x] Audit 360°, chantier 13, tour 56 (v0.2163.0) : essai automatique contre les lectures de texte lentes (C13-149 à C13-151).
