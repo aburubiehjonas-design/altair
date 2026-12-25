@@ -7,6 +7,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { saveEquipment } from "@/lib/services/haccp/haccp";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -108,6 +109,7 @@ async function appel(f: string, ctx: AccessContext | null, id: string = randomUU
       corps: Buffer.from(await r.arrayBuffer()),
       type: r.headers.get("content-type") ?? "",
       garde: r.headers.get("cache-control") ?? "",
+      nom: r.headers.get("content-disposition") ?? "",
     };
   } catch (e) {
     const d = String((e as { digest?: string }).digest ?? (e as Error).message);
@@ -116,6 +118,7 @@ async function appel(f: string, ctx: AccessContext | null, id: string = randomUU
       corps: Buffer.from(d),
       type: "",
       garde: "",
+      nom: "",
     };
   }
 }
@@ -213,6 +216,12 @@ describe("Téléchargements : qui peut prendre quoi (audits, tour 42)", () => {
     expect(r.find((x) => x.route === "/equipe/registre")?.corps.toString()).toContain(MARQUE);
     expect(pannes(await essaie(A.ctx, "abîmé"))).toEqual([]);
   }, 60_000);
+  it("fichier reçu au nom trompeur : l'extension remise dit le vrai type, même pour un fichier déjà gardé (C13-154)", async () => {
+    const bytes = Buffer.from("%PDF-1.4\nfictif");
+    const id = await uploadEmployeeFile(A.ctx, salarie, { category: "autre", fileName: "arret\u202Efdp.xyz", bytes });
+    const r = await appel("/src/app/(app)/fichiers/[id]/route.ts", A.ctx, id);
+    expect([r?.status, r?.type, r?.nom]).toEqual([200, "application/pdf", "inline; filename*=UTF-8''arretfdp.xyz.pdf"]);
+  });
   it("données du personnel : jamais gardées par le navigateur, visages et signatures compris (C13-054)", async () => {
     const [p] = await db
       .insert(schema.clockEvents)

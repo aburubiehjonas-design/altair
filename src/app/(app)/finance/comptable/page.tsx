@@ -139,6 +139,7 @@ export default async function AccountantPage({
       {v?.sig && (
         <>
           <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4" data-section="sig-cards">
+            <h2 className="sr-only">Chiffres clés</h2>
             {card("chiffreAffaires", "Chiffre d'affaires")}
             {card("ebe", "EBE")}
             {card("rcai", "Résultat avant impôt")}
@@ -188,7 +189,9 @@ export default async function AccountantPage({
                 <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
-                      <th />
+                      <th>
+                        <span className="sr-only">Poste</span>
+                      </th>
                       <th className="text-right">Comptable</th>
                       <th className="text-right">ALTAIR</th>
                       <th className="text-right">Écart</th>

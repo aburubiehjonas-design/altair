@@ -70,14 +70,14 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
     <>
       <PageHeader
         eyebrow="Marketing › Groupes"
-        title={[g.agency, g.groupName].filter(Boolean).join(" · ") || "Groupe"}
+        title={[g.agency, g.groupName].filter(Boolean).join(" · ") || "Groupe"}
         description={
           <span className="first-letter:uppercase">
             {longDay(g.day)} · {g.time.replace(":", " h ")} {serviceLabel(g.service)}
           </span>
         }
         actions={
-          <Link href={`/groupes?e=${d.establishmentId}`} className="text-sm text-accent underline">
+          <Link href={`/groupes?e=${d.establishmentId}`} className="text-sm text-accent underline max-sm:hidden">
             Tous les groupes
           </Link>
         }

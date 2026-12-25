@@ -7,7 +7,8 @@ import type { GoogleFetcher } from "@/lib/google/business";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/account/google-account";
-import { LEVEL_KEYS, getAutopublish } from "@/lib/services/marketing/review-autopublish";
+import { LEVEL_KEYS } from "@/lib/services/marketing/avis-auto-commun";
+import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
 import {
   createGooglePost,
   getGooglePostSettings,

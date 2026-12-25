@@ -33,7 +33,29 @@ describe("double authentification retirée partout (DEC-2FA-OFF, décision du po
     for (const pw of ["abcde", "soleil75", "Brasserie"]) expect(validatePasswordPolicy(pw)).toMatch(/12 caractères/);
     for (const pw of ["abcdefghijkl", "aaaaaaaaaaaa", "zyxwvutsrqpo"])
       expect(validatePasswordPolicy(pw)).toMatch(/trop facile/);
-    for (const pw of ["soleil75-paris", "Brasserie2026", "chef-du-soleil", "kq7wz2-mp4x9t"])
+    // C18-046 : douze signes ne suffisent pas si le mot est celui que tout le monde essaie.
+    for (const pw of [
+      "motdepasse12",
+      "MotDePasse2026!",
+      "Mot de passe 1",
+      "123456789012",
+      "098765432109",
+      "azertyuiop12",
+      "AzertyAzerty",
+      "altair-2026-altair",
+      "password1234",
+      "Passw0rd-2026",
+    ])
+      expect(validatePasswordPolicy(pw), pw).toMatch(/trop facile/);
+    for (const pw of [
+      "soleil75-paris",
+      "Brasserie2026",
+      "mot-de-passe-du-chef",
+      "thomas-83471926",
+      "Bonjour-Restaurant-26-cerise",
+      "chef-du-soleil",
+      "kq7wz2-mp4x9t",
+    ])
       expect(validatePasswordPolicy(pw)).toBeNull();
   });
 

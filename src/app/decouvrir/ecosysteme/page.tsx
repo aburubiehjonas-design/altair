@@ -1,4 +1,4 @@
-import { fr } from "@/lib/site/typo";
+import { fr, frShown } from "@/lib/site/typo";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
@@ -16,6 +16,9 @@ export const metadata: Metadata = sitePageMeta({
   path: "/decouvrir/ecosysteme",
 });
 
+/** Assez de fonctions pour situer le module ; sa page les décrit toutes. */
+const SHOWN = 6;
+
 export default async function EcosystemPage() {
   const signupOpen = await siteSignupOpen();
   return (
@@ -32,6 +35,18 @@ export default async function EcosystemPage() {
         <Link href="/decouvrir/demonstration" className="st-btn st-btn-white">
           Essayer la démonstration
         </Link>
+        <nav aria-label="Aller à un module" className="mt-6 basis-full">
+          <ul className="flex flex-wrap justify-center gap-2">
+            {MODULES.map((m) => (
+              <li key={m.slug}>
+                <a href={`#m-${m.slug}`} className="st-saut st-glass">
+                  <SiteIcon name={m.icon} className="h-4 w-4" />
+                  {m.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </PageHero>
 
       <div className="st-wrap st-serre space-y-20 py-24 sm:space-y-40 sm:py-32">
@@ -52,11 +67,11 @@ export default async function EcosystemPage() {
                 {m.name}
               </p>
               <h2 id={`m-${m.slug}`} className="st-h2 mt-5 !text-[clamp(1.9rem,4vw,3.2rem)]">
-                {m.tagline}
+                {frShown(m.tagline)}
               </h2>
-              <p className="st-lead mt-5">{m.intro}</p>
+              <p className="st-lead mt-5">{frShown(m.intro)}</p>
               <ul className="mt-6 flex flex-wrap gap-2">
-                {m.features.map((f) => (
+                {m.features.slice(0, SHOWN).map((f) => (
                   <li
                     key={f.title}
                     className="rounded-full px-3 py-1.5 text-meta font-medium"
@@ -65,6 +80,11 @@ export default async function EcosystemPage() {
                     {f.title}
                   </li>
                 ))}
+                {m.features.length > SHOWN && (
+                  <li className="px-1 py-1.5 text-meta font-medium text-muted">
+                    et {m.features.length - SHOWN} autres fonctions
+                  </li>
+                )}
               </ul>
               <Link href={`/decouvrir/modules/${m.slug}`} className="st-btn st-btn-navy mt-8">
                 Découvrir {m.name}
@@ -139,7 +159,7 @@ export default async function EcosystemPage() {
           title="Chaque module a son icône."
           lead="Installez seulement celles dont vous avez besoin, sur téléphone ou tablette. Elles sont incluses pour tous les membres."
         />
-        <ul className="mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <ul className="mx-auto mt-14 st-applis grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {APPS.map((a, i) => (
             <li key={a.name} className="st-card st-tilt p-5 text-center" data-reveal="scale" style={delay(i * 90)}>
               <Img

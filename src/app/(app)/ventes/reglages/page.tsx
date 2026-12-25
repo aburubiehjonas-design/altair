@@ -151,7 +151,11 @@ export default async function SalesSettingsPage({
                     <th>Type</th>
                     <th>Libellé</th>
                     <th>Famille</th>
-                    {canFamilies && <th />}
+                    {canFamilies && (
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>

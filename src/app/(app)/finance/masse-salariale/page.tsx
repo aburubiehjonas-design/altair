@@ -151,6 +151,8 @@ export default async function PayrollSettingsPage({
       {books && (
         <section aria-label="Salaires et cotisations comptabilisés" className="mb-4" data-payroll-books>
           <div className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <h2 className="sr-only">Chiffres clés</h2>
+
             <FigureCard compact figure={books.payrollChargesHt} />
             <FigureCard compact figure={books.laborCostRatio} lowerIsBetter />
           </div>

@@ -24,6 +24,8 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
   const kept = useStored(storeKey);
   const waiting = kept !== null;
   const other = useMemo(() => auteurDe(readKeptForm(kept)?.account, compteOuvert()) !== "moi", [kept]);
+  /** Champs en attente d'envoi, pour les remontrer dans un écran rouvert sans réseau. */
+  const fields = useMemo(() => readKeptForm(kept)?.fields ?? null, [kept]);
   const [sent, setSent] = useState<Result | null>(null);
   // Un seul envoi à la fois : le retour du réseau et l'essai régulier partaient ensemble sur une connexion lente.
   const busy = useRef(false);
@@ -132,7 +134,7 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
       },
     [storeKey, refusedKey],
   );
-  return { waiting, other, sent, refused, retry, adopt, drop, keepIfOffline, guard };
+  return { waiting, other, fields, sent, refused, retry, adopt, drop, keepIfOffline, guard };
 }
 
 /** Nouvel essai d'un envoi gardé, même sans événement « online » du navigateur. */

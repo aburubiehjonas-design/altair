@@ -85,6 +85,7 @@ const MAX_PART = 120;
 export function safeZipPart(raw: string, keepExtension = false): string {
   let s = raw
     .normalize("NFC")
+    .replace(/\p{Cf}/gu, "")
     .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, "_")
     .replace(/\s+/g, " ")
     .trim()

@@ -13,10 +13,10 @@ import {
   ALREADY_LEFT,
   cancelScheduledReply,
   editScheduledReply,
-  oldReviewsState,
-  publishDueReplies,
   publishNow,
-} from "@/lib/services/marketing/review-autopublish";
+} from "@/lib/services/marketing/avis-auto-actions";
+import { oldReviewsState } from "@/lib/services/marketing/avis-auto-anciens";
+import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";

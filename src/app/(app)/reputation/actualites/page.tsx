@@ -54,7 +54,7 @@ function PostCard({
           {inDay ? p.time : `${frLongDay(p.day, today)} · ${p.time}`}
           {showEst ? ` · ${p.establishmentName}` : ""}
         </span>
-        <span className="mt-0.5 line-clamp-3 block text-sm leading-snug">{p.summary}</span>
+        <span className="mt-0.5 line-clamp-3 text-sm leading-snug">{p.summary}</span>
         <span className="block text-xs text-muted">
           {TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType} · {sourceLabel(p.source)}
         </span>

@@ -27,6 +27,7 @@ import {
   TIME_CHOICES,
   emptyTodoMessage,
   fitInTime,
+  offersTimeChoice,
   formatMinutes,
   plural,
   totalMinutes,
@@ -87,9 +88,9 @@ function TaskRow({ t }: { t: TodoTask }) {
           <I className="h-5 w-5" />
         </span>
         <span className="min-w-0 flex-1 basis-30">
-          <span className="line-clamp-2 block text-body font-semibold leading-snug text-fg">{t.title}</span>
+          <span className="line-clamp-2 text-body font-semibold leading-snug text-fg">{t.title}</span>
           <span
-            className={`line-clamp-2 block text-meta leading-snug ${urgent ? "font-semibold text-danger" : "text-muted"}`}
+            className={`line-clamp-3 text-meta leading-snug sm:line-clamp-2 ${urgent ? "font-semibold text-danger" : "text-muted"}`}
           >
             {t.detail}
           </span>
@@ -167,6 +168,7 @@ export function PacksHome({
   );
   const { shown, hidden: later } = fitInTime(todo.tasks, time);
   const minutes = totalMinutes(shown);
+  const urgent = todo.tasks.some((t) => t.level === "urgent");
   const empty = emptyTodoMessage(todo.covered, todo.failed, !!setup);
   return (
     <>
@@ -198,8 +200,10 @@ export function PacksHome({
           </Alert>
         </div>
       )}
-      {setupFirst && setup}
+      {/* Un produit rappelé ou un relevé en retard passe avant la mise en place d'un compte neuf. */}
+      {setupFirst && !urgent && setup}
       {figures}
+      {setupFirst && urgent && <div className="mt-6">{setup}</div>}
       {briefing}
       <div className="grid items-start gap-x-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="a-faire" className="min-w-0">
@@ -228,7 +232,7 @@ export function PacksHome({
                 </p>
               )}
             </div>
-            {todo.tasks.length > 1 && (
+            {offersTimeChoice(todo.tasks, time) && (
               <nav
                 aria-label="Temps dont je dispose"
                 className="flex flex-wrap items-center gap-1.5 text-meta text-muted lg:shrink-0 lg:flex-nowrap"
