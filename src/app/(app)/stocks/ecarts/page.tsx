@@ -1,5 +1,5 @@
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -193,7 +193,7 @@ export default async function GapPage({
           <p className="text-sm text-muted">Aucun produit compté ni mouvement sur la période.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${PHONE_CARDS}`}>
+            <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -236,20 +236,24 @@ export default async function GapPage({
                     <td data-label="Entrées" className="num text-right">
                       {q(r.purchased, r.item.unit)}
                     </td>
-                    <td data-label="dont transferts" className="num text-right text-muted">
+                    <td
+                      data-label="dont transferts"
+                      className={`num text-right text-muted ${vide(r.transfers.isZero())}`}
+                    >
                       {r.transfers.isZero() ? "—" : q(r.transfers, r.item.unit)}
                     </td>
                     <td data-label="Stock final" className="num text-right">
-                      {q(r.closing, r.item.unit)}
+                      {/* Tour 87 : jamais compté à la fin = inconnu ; « 0 kg » et une consommation inventée s'affichaient. */}
+                      {r.countedAtClose || !r.countedAtOpen ? q(r.closing, r.item.unit) : missing}
                     </td>
                     <td data-label="Réel" className="num text-right">
-                      {q(r.actual, r.item.unit)}
+                      {r.uncountedAtClose ? missing : q(r.actual, r.item.unit)}
                     </td>
                     <td data-label="Pertes" className="num text-right">
                       {q(r.lost, r.item.unit)}
                     </td>
                     <td data-label="Théorique" className="num text-right">
-                      <div className="min-w-0 max-md:text-right">
+                      <div className="min-w-0">
                         {r.covered ? (
                           q(r.theoretical, r.item.unit)
                         ) : (
@@ -257,21 +261,39 @@ export default async function GapPage({
                         )}
                       </div>
                     </td>
-                    <td data-label="Écart inexpliqué" className="num text-right font-medium">
-                      <div className="min-w-0 max-md:text-right">
-                        {r.covered ? q(r.unexplained, r.item.unit) : <span className="text-xs text-muted">—</span>}
+                    <td
+                      data-label="Écart inexpliqué"
+                      className={`num text-right font-medium ${vide(!r.covered || r.uncountedAtClose)}`}
+                    >
+                      <div className="min-w-0">
+                        {r.uncountedAtClose ? (
+                          missing
+                        ) : r.covered ? (
+                          q(r.unexplained, r.item.unit)
+                        ) : (
+                          <span className="text-xs text-muted">—</span>
+                        )}
                       </div>
                     </td>
                     <td data-label="Coût unitaire" className="num text-right text-muted">
                       {r.unitCost ? formatUnitPrice(r.unitCost.toDecimalPlaces(4)) : missing}
                     </td>
-                    <td data-label="Écart valorisé" className="num text-right">
-                      <div className="min-w-0 max-md:text-right">
-                        {r.covered ? eur(r.values.unexplained) : <span className="text-xs text-muted">—</span>}
+                    <td
+                      data-label="Écart valorisé"
+                      className={`num text-right ${vide(!r.covered || r.uncountedAtClose)}`}
+                    >
+                      <div className="min-w-0">
+                        {r.uncountedAtClose ? (
+                          missing
+                        ) : r.covered ? (
+                          eur(r.values.unexplained)
+                        ) : (
+                          <span className="text-xs text-muted">—</span>
+                        )}
                       </div>
                     </td>
                     <td data-label="Rotation" className="num text-right text-muted">
-                      {r.rotation
+                      {r.rotation && !r.uncountedAtClose
                         ? `${r.rotation.toString().replace(".", ",")} (${r.daysOfStock!.toString().replace(".", ",")} j)`
                         : missing}
                     </td>

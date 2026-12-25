@@ -14,6 +14,7 @@ import { DomainError } from "@/lib/errors";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { shownHours } from "@/lib/seo/consistency";
 import { googleListingWeek } from "@/lib/services/marketing/seo";
+import { mentionsAlcohol } from "@/lib/marketing/alcohol";
 import { closedDays, PHOTO_REMOVED, photoRemoved } from "@/lib/services/marketing/post-facts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
@@ -884,13 +885,14 @@ export async function prepareXhsPosts(now = new Date(), dbx: DB = defaultDb): Pr
   let total = 0;
   for (const { f, name } of list) {
     try {
-      const n = await prepareFor(f, now, dbx);
+      const { n, held } = await prepareFor(f, now, dbx);
+      const ready = f.autoReady && !held;
       total += n;
       if (n)
         await notify(dbx, f.organizationId, await managers(f.organizationId, f.establishmentId, dbx), {
           kind: "xiaohongshu_a_valider",
-          title: `${n} publication${n > 1 ? "s" : ""} Xiaohongshu ${f.autoReady ? (n > 1 ? "prêtes" : "prête") : "à valider"}`,
-          body: f.autoReady
+          title: `${n} publication${n > 1 ? "s" : ""} Xiaohongshu ${ready ? (n > 1 ? "prêtes" : "prête") : "à valider"}`,
+          body: ready
             ? `${name} : le téléphone sonnera à l'heure de publier.`
             : `${name} : relisez, puis validez ou annulez.`,
           href: `/xiaohongshu?e=${f.establishmentId}`,
@@ -913,7 +915,7 @@ export async function prepareXhsPosts(now = new Date(), dbx: DB = defaultDb): Pr
   return total;
 }
 
-async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise<number> {
+async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise<{ n: number; held: number }> {
   const org = f.organizationId,
     est = f.establishmentId,
     today = parisDay(now);
@@ -940,8 +942,10 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
     return null;
   };
   const queue = await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx);
-  const fallback = queue[0]?.id ?? null;
-  let n = 0;
+  // Photo d'un verre : jamais pour illustrer une fermeture ou un menu.
+  const fallback = (queue.find((q) => !mentionsAlcohol(q.title)) ?? queue[0])?.id ?? null;
+  let n = 0,
+    held = 0;
   const add = async (source: string, key: string, subject: Subject, media: string[], day: string, time: string) => {
     if (!media.length) return false;
     const t = propose(subject, facts);
@@ -962,6 +966,11 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
       )
     )
       return false;
+    // Alcool dans le texte ou la photo : une personne relit avant la sonnerie (C04-217).
+    const ready =
+      f.autoReady &&
+      !mentionsAlcohol(t.fr) &&
+      !media.some((id) => mentionsAlcohol(queue.find((q) => q.id === id)?.title));
     const done = await dbx.transaction(async (tx) => {
       const [r] = await tx
         .insert(P)
@@ -978,8 +987,8 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
           hashtags: t.selected,
           mediaIds: media.slice(0, PHOTOS_MAX),
           scheduledAt: at,
-          status: f.autoReady ? "prete" : "a_valider",
-          remindAt: f.autoReady ? at : null,
+          status: ready ? "prete" : "a_valider",
+          remindAt: ready ? at : null,
         })
         .onConflictDoNothing()
         .returning({ id: P.id });
@@ -990,12 +999,13 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
         action: "xiaohongshu.post_auto",
         entityType: "xiaohongshu_post",
         entityId: r.id,
-        after: { source, sourceKey: key, scheduledAt: at.toISOString(), ready: f.autoReady },
+        after: { source, sourceKey: key, scheduledAt: at.toISOString(), ready },
       });
       return true;
     });
     if (done) {
       n++;
+      if (f.autoReady && !ready) held++;
       taken.add(day);
     }
     return done;
@@ -1086,7 +1096,7 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
       if (photo) await add("photo", day, subjectOf(photo), [photo.id], day, f.autoTime);
     }
   }
-  return n;
+  return { n, held };
 }
 
 /** Prête sans que personne l'ait relue : le calendrier ou les photos ont-ils changé depuis (C04-211, C04-216) ? Le texte est en chinois, l'erreur ne se voit pas. */

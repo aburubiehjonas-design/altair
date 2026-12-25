@@ -17,6 +17,7 @@
  *
  * ALTAIR_PENNYLANE_TRANSPORT=mock (tests, e2e, poste de développement) : aucune requête réseau, réponses fictives.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { INJOIGNABLE } from "@/lib/integrations/health";
 import { D } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance";
@@ -1120,7 +1121,7 @@ function defaultFetcher(): Fetcher {
     };
   }
   return async (url, init) => {
-    const r = await fetch(url, {
+    const r = await appelExterne(url, {
       method: init.method ?? "GET",
       headers: init.headers,
       ...(init.body ? { body: init.body } : {}),

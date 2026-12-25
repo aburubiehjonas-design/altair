@@ -222,6 +222,11 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
           and o.kind = 'invitation' and o.status = 'echec' and lower(o.to_email) = lower(u.email))`,
   },
   {
+    // C16-149 : adresse corrigée (elle ouvre le texte de l'alerte).
+    kinds: ["adresse_refusee"],
+    open: sql`select 1 from ${schema.users} x where x.id = ${N}.user_id and starts_with(${N}.body, lower(x.email) || ' : ')`,
+  },
+  {
     // C16-146 : adresse corrigée, salarié parti, planning reçu depuis, ou nouvelle alerte pour la même personne.
     kinds: ["planning_non_remis"],
     open: sql`select 1 from ${schema.employees} x join ${schema.emailOutbox} o

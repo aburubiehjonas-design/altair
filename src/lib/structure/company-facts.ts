@@ -7,6 +7,7 @@
  * rattachement est seulement DÉDUITE du département de l'établissement (réseau des URSSAF régionales) et signalée comme telle.
  * Seul le numéro tapé est envoyé à l'annuaire.
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { DIRECTORY_URL, DirectoryError, type DirectoryFetcher } from "./company-directory";
 import { compactDigits, isValidSiren, isValidSiret } from "./identifiers";
 import { apeInForce, parisDay } from "./naf";
@@ -258,7 +259,7 @@ export function parseCompanyFacts(json: unknown, number: string, today = parisDa
 }
 
 const defaultFetcher: DirectoryFetcher = async (url) => {
-  const r = await fetch(url, {
+  const r = await appelExterne(url, {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(8000),
     cache: "no-store",

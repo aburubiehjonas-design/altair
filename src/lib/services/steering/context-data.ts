@@ -5,6 +5,7 @@
  * données précédentes et note l'erreur : la page affiche alors « Donnée manquante » ou la dernière valeur connue.
  * Sources jamais appelées depuis l'environnement de développement (proxy) : à confirmer au premier passage en production (K-251).
  */
+import { appelExterne } from "@/lib/http/appel-externe";
 import { gunzipSync } from "node:zlib";
 import { and, between, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -27,6 +28,8 @@ const DATAGOUV_DATASET = `https://www.data.gouv.fr/api/1/datasets/${METEO_DATASE
 /** Délai minimal entre deux lectures réussies d'une source. */
 const MIN_INTERVAL_MS = 20 * 3600_000;
 const MAX_BYTES = 40 * 1024 * 1024;
+/** Une fois décompressé. */
+const TEXTE_MAX = 300 * 1024 * 1024;
 
 async function markSource(dbx: DB, source: string, ok: boolean, rows: number | null, error: string | null, now: Date) {
   const t = schema.contextSources;
@@ -104,7 +107,9 @@ export async function syncMeteo(fetchImpl: Fetch, dbx: DB, now: Date, since: str
   if (!file.ok) throw new Error(`Météo-France : HTTP ${file.status}`);
   const buf = Buffer.from(await file.arrayBuffer());
   if (buf.byteLength > MAX_BYTES) throw new Error("Météo-France : fichier trop volumineux");
-  const text = (buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf) : buf).toString("latin1");
+  const text = (buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf, { maxOutputLength: TEXTE_MAX }) : buf).toString(
+    "latin1",
+  );
   const days: DailyWeather[] = parseMeteoCsv(text, METEO_PARIS.station, since);
   if (!days.length) throw new Error("Météo-France : aucune journée lue pour Paris");
   await upsertObs(
@@ -131,7 +136,7 @@ export async function runContextSync(
   if (process.env.ALTAIR_CONTEXT_SYNC === "off" || (process.env.NODE_ENV === "test" && !opts.fetchImpl))
     return { insee: null, meteo: null };
   if (!opts.force && (opts.hour ?? 12) < 6) return { insee: null, meteo: null };
-  const fetchImpl = opts.fetchImpl ?? fetch;
+  const fetchImpl = opts.fetchImpl ?? appelExterne;
   const state = await dbx.select().from(schema.contextSources);
   const due = (s: string) => {
     const row = state.find((x) => x.source === s);

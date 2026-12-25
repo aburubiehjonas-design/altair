@@ -1,3 +1,4 @@
+import { appelExterne } from "@/lib/http/appel-externe";
 import { createPrivateKey, createSign, sign as signData } from "node:crypto";
 import { connect, type ClientHttp2Session } from "node:http2";
 import { ANDROID_CHANNELS } from "./android-channels";
@@ -155,7 +156,7 @@ async function fcmAccessToken(sa: ServiceAccount): Promise<string> {
   const aud = sa.token_uri || "https://oauth2.googleapis.com/token";
   const data = `${b64url({ alg: "RS256", typ: "JWT" })}.${b64url({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud, iat: now, exp: now + 3600 })}`;
   const sig = createSign("RSA-SHA256").update(data).sign(sa.private_key).toString("base64url");
-  const r = await fetch(aud, {
+  const r = await appelExterne(aud, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     signal: AbortSignal.timeout(15_000),
@@ -180,31 +181,34 @@ async function sendFcm(token: string, payload: PushPayload): Promise<PushOutcome
     };
   const level: PushLevel = payload.level ?? "normal";
   const access = await fcmAccessToken(sa);
-  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(15_000),
-    body: JSON.stringify({
-      message: {
-        token,
-        notification: { title: payload.title, body: payload.body },
-        data: {
-          ...(payload.href ? { href: payload.href } : {}),
-          ...(payload.notice ? { notice: payload.notice } : {}),
-        },
-        android: {
-          priority: level === "discret" ? "normal" : "high",
-          ttl: "86400s",
-          notification: {
-            channel_id: ANDROID_CHANNELS[level].id,
-            ...(payload.tag ? { tag: payload.tag } : {}),
-            notification_priority:
-              level === "urgent" ? "PRIORITY_MAX" : level === "discret" ? "PRIORITY_LOW" : "PRIORITY_DEFAULT",
+  const r = await appelExterne(
+    `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({
+        message: {
+          token,
+          notification: { title: payload.title, body: payload.body },
+          data: {
+            ...(payload.href ? { href: payload.href } : {}),
+            ...(payload.notice ? { notice: payload.notice } : {}),
+          },
+          android: {
+            priority: level === "discret" ? "normal" : "high",
+            ttl: "86400s",
+            notification: {
+              channel_id: ANDROID_CHANNELS[level].id,
+              ...(payload.tag ? { tag: payload.tag } : {}),
+              notification_priority:
+                level === "urgent" ? "PRIORITY_MAX" : level === "discret" ? "PRIORITY_LOW" : "PRIORITY_DEFAULT",
+            },
           },
         },
-      },
-    }),
-  });
+      }),
+    },
+  );
   if (r.ok) return { ok: true };
   const j = (await r.json().catch(() => ({}))) as {
     error?: { status?: string; message?: string; details?: { errorCode?: string }[] };

@@ -327,6 +327,12 @@ export default async function PayrollPage({
                               Absent une partie du service, à vérifier : {r.halfAbsentDays.map(fr).join(", ")}
                             </span>
                           )}
+                          {r.mixedWeeks.length > 0 && (
+                            <span className="block text-warning" data-paie-avenant>
+                              Contrat changé en milieu de semaine, heures complémentaires à vérifier : semaine du{" "}
+                              {r.mixedWeeks.map(fr).join(", ")}
+                            </span>
+                          )}
                           {r.noShows ? (
                             <span className="text-danger"> · {pluriel(r.noShows, "absence injustifiée")}</span>
                           ) : null}

@@ -93,9 +93,9 @@ export default async function Dashboard({
     !pathHidden("/reservations-google", view) && hasPermission(s0.ctx, "marketing.view")
       ? "/reservations-google"
       : null;
+  const menuHref: Partial<Record<string, string>> = Object.fromEntries(menuCategories(s0).map((c) => [c.code, c.href]));
   return (
     <PacksHome
-      ctx={s0.ctx}
       firstName={s0.user.displayName.split(" ")[0] ?? ""}
       packs={view.packs}
       hiddenNotice={sp.masque === "1"}
@@ -103,10 +103,10 @@ export default async function Dashboard({
       time={parseTimeChoice(sp.temps)}
       longDay={frDate(today, "long")}
       placeName={scope.establishments.length > 1 ? (one?.name ?? "Tous les restaurants") : null}
-      administratifHref={menuCategories(s0).find((c) => c.code === "administratif")?.href ?? null}
+      administratifHref={menuHref.administratif ?? null}
+      menuHref={menuHref}
       canManage={canManageModules}
       manageOpen={sp.modules === "1"}
-      central={isCentralPurchasing(s0.user)}
       hidden={hidden}
       displayOpen={sp.affichage === "1"}
       display={<DisplayForm hidden={hidden} withFigures={withFigures} />}

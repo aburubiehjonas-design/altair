@@ -1,12 +1,13 @@
 /**
  * E-mails d'alerte gardés la nuit (tours 18 et 19 du chantier Notifications), réglés au matin juste avant l'envoi :
  * ceux dont la notification a été lue, réglée ou supprimée entre-temps ne partent plus, ni ceux d'une personne qui n'a plus
- * accès à la société ; au-delà de trois pour une même personne, un seul les résume.
+ * accès à la société, au restaurant ou au sujet ; au-delà de trois pour une même personne, un seul les résume.
  */
 import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { linksToCompany } from "@/lib/notify/company-link";
 import { NIGHT_SUMMARY_OVER, nightMail, untilMorning } from "@/lib/notify/priority";
+import { controleDesAlertes } from "@/lib/services/core/alerte-permise";
 import { inSeveralCompanies } from "@/lib/services/core/company-mail";
 
 const O = schema.emailOutbox,
@@ -79,11 +80,13 @@ export async function settleNightMails(
       .for("update", { of: O, skipLocked: true });
     if (!rows.length) return;
 
-    const dead = rows.filter((r) => !r.notice?.id || r.notice.readAt || !r.member);
+    const permise = controleDesAlertes(tx as unknown as DB);
+    const dead: typeof rows = [];
+    for (const r of rows) if (!r.notice?.id || r.notice.readAt || !r.member || !(await permise(r.d))) dead.push(r);
     if (dead.length) {
       await tx
         .update(D)
-        .set({ status: "desactive", error: "Lue, réglée ou supprimée avant le matin.", payload: null })
+        .set({ status: "desactive", error: "Lue, réglée, supprimée ou accès retiré avant le matin.", payload: null })
         .where(
           inArray(
             D.id,

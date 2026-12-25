@@ -9,7 +9,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dossierCompletion, dossierItems } from "@/lib/team/dossier";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
@@ -893,6 +893,7 @@ async function generate(
               eq(schema.planningAbsences.employeeId, e.id),
               gte(schema.planningAbsences.date, from),
               lte(schema.planningAbsences.date, to),
+              absenceWhileEmployed(),
             ),
           ),
       ]);
