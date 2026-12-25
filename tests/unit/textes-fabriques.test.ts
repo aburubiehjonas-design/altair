@@ -102,6 +102,8 @@ describe("fichiers fabriqués", () => {
     vite(() => parseFacturX(`CrossIndustryInvoice${"<a:SellerTradeParty>".repeat(N / 10)}`));
     vite(() => parseFacturXLines(`CrossIndustryInvoice${"<a:IncludedSupplyChainTradeLineItem>".repeat(N / 10)}`));
     vite(() => parseInvoiceText(`total${"\n".repeat(N)}x`));
+    vite(() => parseInvoiceText("Total HT\n".repeat(N)));
+    vite(() => parseInvoiceText("TVA 20 % 1 000,00 ".repeat(N / 10)));
   });
   it("trame Word, police et flux de PDF", () => {
     vite(() => paragraphs("<w:p>".repeat(N)));

@@ -12,6 +12,7 @@ import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
 import { LEAVE_UNITS, SICK_CARRY_MONTHS, cpDaysBetween, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
 import { toDecimal } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
+import { FoldedList } from "@/components/team/my-space/folded-list";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { LeaveCount } from "./leave-count";
@@ -192,7 +193,7 @@ export default async function MyAbsences() {
           </ActionForm>
           <h3 className="mb-1 mt-5 text-sm font-bold text-fg">Mes demandes</h3>
           {requests.length ? (
-            <ul className="divide-y divide-border" data-my-requests>
+            <FoldedList>
               {requests.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                   <span className="min-w-0">
@@ -223,7 +224,7 @@ export default async function MyAbsences() {
                   </span>
                 </li>
               ))}
-            </ul>
+            </FoldedList>
           ) : (
             <p className="text-sm text-muted">Aucune demande pour l&apos;instant.</p>
           )}

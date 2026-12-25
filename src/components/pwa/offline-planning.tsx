@@ -1,5 +1,6 @@
 "use client";
 import { effacerCopies } from "@/lib/pwa/effacer-copies";
+import { oublierSaisie } from "@/lib/web/cle-saisie";
 import { useEffect, useState } from "react";
 import { showToast } from "@/components/ui/toast";
 import { signalApres } from "@/lib/web/demande-json";
@@ -113,9 +114,14 @@ export function OfflinePlanning({ savedAt }: { savedAt: string }) {
 }
 
 /** Page de connexion ou appareil déconnecté : efface la copie de Mon planning gardée sur l'appareil (déconnexion, session expirée). */
-export function ClearOfflineCopy() {
+export function ClearOfflineCopy({
+  retour = false,
+}: {
+  /** Session expirée : la saisie coupée attend la même personne. */ retour?: boolean;
+}) {
   useEffect(() => {
     effacerCopies();
-  }, []);
+    if (!retour) oublierSaisie();
+  }, [retour]);
   return null;
 }

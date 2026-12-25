@@ -11,7 +11,7 @@ const list = (v: string) => v.split(" ");
 
 /** Mots qui relient ou posent la question, sans rien nommer. */
 const LINK_WORDS = list(
-  "a ai as au aux avec avons avoir c ce ces cet cette chez combien comment d dans de des donne du elle en est et etait faire fait il j je l la le les leur m ma mes moi mon montre n nos notre nous on ont ou par pour qu quand que quel quelle quelles quels qui quoi s sa ses son sont sur t trouve trouver un une va voir vos votre",
+  "a ai as au aux avec avons avoir c ce ces cet cette chez combien comment d dans de des donne du elle en est et etait faire fait il j je l la le les leur m ma mes moi mon montre n nos notre nous on ont ou par pour qu quand que quel quelle quelles quels qui quoi s sa ses son sont sur t trouve trouver un une va voir vos votre n° nº no ref reference",
 );
 /** Moments sans date précise : ils ne sont écrits dans aucune fiche. */
 const MOMENTS = list(
@@ -47,7 +47,10 @@ const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
   ["facture factures avoir", ["factures", "pennylane"]],
   ["commande commandes commander livraison livraisons reception receptions", ["commandes", "fournisseurs"]],
   ["temperature temperatures releve releves", ["haccp"]],
-  ["virement virements paiement paiements paye", ["operations", "pennylane"]],
+  [
+    "virement virements paiement paiements paye prelevement prelevements remise cheque cheques",
+    ["operations", "pennylane"],
+  ],
   ["numero telephone tel adresse contact mail email", ["annuaire", "fournisseurs", "equipe"]],
   ["panne pannes reparation", ["pannes"]],
   ["avis", ["avis"]],

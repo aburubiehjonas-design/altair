@@ -198,8 +198,12 @@ export default async function MarketingTodayPage({
                       <li key={r.id}>
                         <Link href={`/reputation/${r.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
                           <Stars n={r.rating} />
-                          <span className="font-semibold">{r.author ?? "Client"}</span>
-                          <span className="min-w-0 flex-1 truncate text-muted">{r.text ?? "(sans texte)"}</span>
+                          <span dir="auto" className="font-semibold">
+                            {r.author ?? "Client"}
+                          </span>
+                          <span dir="auto" className="min-w-0 flex-1 truncate text-muted">
+                            {r.text ?? "(sans texte)"}
+                          </span>
                         </Link>
                       </li>
                     ))}

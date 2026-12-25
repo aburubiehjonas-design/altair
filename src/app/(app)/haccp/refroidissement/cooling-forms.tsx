@@ -1,7 +1,8 @@
 "use client";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { useHeureServeur } from "@/lib/haccp/heure-serveur";
-import { dureeMinutes as dur } from "@/lib/haccp/service-time";
+import { aMoment, fmtTime } from "@/lib/format/date-heure";
+import { dureeEcoulee, dureeMinutes as dur } from "@/lib/haccp/service-time";
 import { useActionState, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import {
@@ -251,7 +252,13 @@ export function MeasureForm({
   const finishBad = temp !== "" && !Number.isNaN(t) && (!(t < target) || (exitMin ?? elapsed) > maxMinutes);
   const pct = Math.min(100, Math.round((elapsed / maxMinutes) * 100));
   return (
-    <form action={action} onSubmit={submit} className="space-y-2" data-testid="cooling-measure">
+    <form
+      action={action}
+      onSubmit={submit}
+      className="space-y-2"
+      aria-label={`Mesure de ${productLabel}, départ ${fmtTime(startAt)}`}
+      data-testid="cooling-measure"
+    >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="e" value={establishmentId} />
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -263,11 +270,13 @@ export function MeasureForm({
         >
           {exitMin !== null
             ? `Sorti de la zone de danger en ${dur(exitMin)}`
-            : `${dur(elapsed)} écoulées sur ${dur(maxMinutes)}${late ? " : délai dépassé" : ""}`}
+            : `${dureeEcoulee(elapsed)} sur ${dur(maxMinutes)}${late ? " : délai dépassé" : ""}`}
         </span>
         {due && (
           <span className={now > due ? "font-semibold text-warning" : "text-muted"}>
-            {now > due ? `Mesure attendue depuis ${hm(due)}` : `Prochaine mesure vers ${hm(due)}`}
+            {now > due
+              ? `Mesure attendue depuis ${aMoment(new Date(due), new Date(now)).replace(/^à /, "")}`
+              : `Prochaine mesure vers ${hm(due)}`}
           </span>
         )}
       </div>

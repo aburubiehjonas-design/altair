@@ -13,12 +13,15 @@ export function ReprintButton({
   copies,
   label,
   className,
+  quoi,
 }: {
   ids: string[];
   format: LabelFormat;
   copies: number | null;
   label: string;
   className?: string;
+  /** Produit réimprimé, lu par le lecteur d'écran quand le bouton est répété sur chaque ligne. */
+  quoi?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const pdf = `/haccp/etiquettes/pdf?ids=${ids.join(",")}${copies ? `&copies=${copies}` : ""}`;
@@ -28,6 +31,7 @@ export function ReprintButton({
       target="_blank"
       rel="noopener"
       className={className}
+      aria-label={quoi && !busy ? `${label} : ${quoi}` : undefined}
       aria-busy={busy || undefined}
       onClick={async (e) => {
         const p = readPrinter();

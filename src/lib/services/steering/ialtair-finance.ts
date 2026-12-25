@@ -61,6 +61,7 @@ import {
   ACHATS_INCOMPLETS,
   TROP_BEAU,
   avecDates,
+  dernieresVentes,
   LIGNES_MAX,
   achatsIncomplets,
   aVenir,
@@ -235,7 +236,8 @@ export const ca: Reponseur = async (d) => {
   const dit = p.period.from === p.period.to ? p.dit : periodeTexte(p.period);
   const points = [
     evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant)),
-    evolution(v.ca, an.ca, avecDates(minuscule(c.anDit), c.an)),
+    // « Depuis l'ouverture » : sur plus d'un an, la même durée un an plus tôt recouvre la période et ne compare rien.
+    nbJours(p.period) > 366 ? null : evolution(v.ca, an.ca, avecDates(minuscule(c.anDit), c.an)),
   ]
     .filter((x) => x !== null)
     .map((t) => `CA HT ${t}.`);
@@ -264,6 +266,9 @@ export const ca: Reponseur = async (d) => {
     const i = points.indexOf(`CA HT ${verdict}.`);
     if (i >= 0) points.splice(i, 1);
   }
+  // « Combien on a fait hier ? », avant l'arrivée des ventes : le dernier jour reçu, avec sa date.
+  const recu = absent(v.ca) ? dernieresVentes(d, p) : null;
+  const duRecu = recu ? await ventes(d, { from: recu, to: recu }) : null;
   // D'où vient l'écart : plus de clients, ou des clients qui dépensent plus.
   const dc = figureChange(v.couverts, avant.couverts),
     dt = figureChange(v.ticket, avant.ticket);
@@ -301,7 +306,7 @@ export const ca: Reponseur = async (d) => {
   });
   return blocChiffres("ca", d, p, {
     texte: absent(v.ca)
-      ? `Je n'ai aucune vente (${dit}) : je ne peux pas donner de chiffre d'affaires.`
+      ? `Je n'ai aucune vente (${dit}) : je ne peux pas donner de chiffre d'affaires.${duRecu && !absent(duRecu.ca) ? ` Dernières ventes reçues : ${valeur(duRecu.ca)} HT, le ${nomJour(recu!)} ${frDate(recu!)}.` : ""}`
       : `${verdict ? classement(d, p, v.ca, avant.ca, " HT") : ""}${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}${euros && !euros.isZero() ? `, soit ${formatEUR(euros.isNegative() ? euros.negate() : euros)} HT de ${euros.isNegative() ? "moins" : "plus"}` : ""}.` : ""}`,
     points,
     chiffres: absent(v.ca) ? [] : [compare("ca"), compare("couverts"), compare("ticket")],
@@ -508,7 +513,7 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
   for (const [j, m] of v.parJour) par.set(j.slice(0, 7), [...(par.get(j.slice(0, 7)) ?? []), m]);
   const enCours = d.today.slice(0, 7);
   const mois = [...par].map(([m, xs]) => ({ m, total: Money.sum(xs) })).sort((a, b) => a.m.localeCompare(b.m));
-  const nom = (m: string) => `${m.slice(5)}/${m.slice(0, 4)}`;
+  const nom = (m: string) => nomMois(`${m}-01`);
   // Caisse reliée en cours de mois : ce mois-là n'a que quelques jours, il n'est pas « le plus faible » (C19-107).
   const premierJour = [...v.parJour.keys()].sort()[0];
   const debut =
@@ -624,6 +629,8 @@ export const ventesDetail: Reponseur = async (d) => {
     });
     const connus = sommes.filter((s) => s.moyenne).sort((a, b) => b.moyenne!.compare(a.moyenne!));
     const dit = nomme ? connus.findIndex((s) => s.nom === nomme) : -1;
+    const types = nomme && dit >= 0 ? await joursTypes(d, p) : null;
+    const jour = types?.jours.find((x) => x.nom === nomme) ?? null;
     const premier = connus[0],
       dernier = connus.at(-1);
     // « Le samedi mieux que le vendredi ? » : ces deux jours-là, le plus fort d'abord.
@@ -638,24 +645,32 @@ export const ventesDetail: Reponseur = async (d) => {
           : nomme
             ? dit < 0
               ? `Aucune vente le ${nomme} sur ces semaines : je ne peux pas juger ce jour.`
-              : `Le ${nomme}, vous faites ${formatEUR(connus[dit]!.moyenne!)} HT en moyenne : c'est votre jour n° ${dit + 1} sur ${connus.length}.`
+              : `Le ${nomme}, vous faites ${formatEUR(connus[dit]!.moyenne!)} HT en moyenne : c'est votre jour n° ${dit + 1} sur ${connus.length}.${
+                  !jour
+                    ? ""
+                    : jour.reste.isNegative()
+                      ? ` Les marchandises (${formatEUR(jour.marchandises)}) et l'équipe (${formatEUR(jour.equipe)}) coûtent ${formatEUR(jour.reste.negate())} de plus que les ventes : ce jour vous fait perdre de l'argent.`
+                      : ` Une fois payées les marchandises (${formatEUR(jour.marchandises)}) et l'équipe (${formatEUR(jour.equipe)}), il reste ${formatEUR(jour.reste)} pour le loyer et les autres charges, que vous payez même fermé.${types!.incomplet ? " Attention : des achats manquent sans doute, le vrai reste est plus bas." : ""}`
+                }`
             : premier && dernier && connus.length > 1
               ? `Votre meilleur jour est le ${premier.nom} (${formatEUR(premier.moyenne!)} HT en moyenne), le plus calme le ${dernier.nom} (${formatEUR(dernier.moyenne!)} HT).`
               : "Il n'y a pas assez de jours de vente pour comparer les jours de la semaine.",
       chiffres: [],
       certitude: nomme && dit < 0 ? "absente" : connus.length > 1 ? (ouvrir ? "partielle" : "sure") : "absente",
-      sources: v.ca.sources,
+      sources: jour ? types!.sources : v.ca.sources,
       ...(ouvrir
         ? {
             aSavoir: [
-              "Ce sont les ventes, pas le bénéfice. Fermer un jour enlève ses achats et ses heures, mais pas le loyer ni les charges fixes.",
+              jour
+                ? "Un salarié payé au mois reste payé si vous fermez : son coût ne disparaît que si ses heures sont déplacées."
+                : "Ce sont les ventes, pas le bénéfice. Fermer un jour enlève ses achats et ses heures, mais pas le loyer ni les charges fixes.",
             ],
           }
         : {}),
       tableau: {
         colonnes: ["Jour", "CA HT moyen", "Jours comptés"],
         nombres: [1, 2],
-        lignes: sommes.map((s) => [s.nom, s.moyenne ? formatEUR(s.moyenne) : "Aucune vente", String(s.n)]),
+        lignes: sommes.map((s) => [majuscule(s.nom), s.moyenne ? formatEUR(s.moyenne) : "Aucune vente", String(s.n)]),
       },
       liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
     });
@@ -728,10 +743,15 @@ export const ventesDetail: Reponseur = async (d) => {
 export const meilleuresVentes: Reponseur = async (d) => {
   const p = periodeDe(d, "meilleures_ventes");
   const m = await metriques(d, p.period);
-  const moins = /le moins|moins vendu|vend(?:ent)? (?:pas|mal|peu)|flop|pires?/.test(d.texte);
+  const moins =
+    /le moins|moins vendu|(?:vend|march|part|sort|plai|plais)(?:e|t|ent)? (?:pas|plus(?= |$)(?! vendu)|mal|peu)|flop|pires?/.test(
+      d.texte,
+    );
   const n = Math.min(20, Math.max(3, Number(/top (\d+)/.exec(d.texte)?.[1] ?? 5)));
   const rows = m.topProducts.rows.filter((r) => r.ht.value !== null);
-  const liste = (moins ? [...rows].reverse() : rows).slice(0, n);
+  // Un café offert vend zéro euro par nature : il n'est pas un produit qui se vend mal.
+  const payes = rows.filter((r) => !Money.of(r.ht.value!).isZero());
+  const liste = (moins ? (payes.length ? payes : rows).toReversed() : rows).slice(0, n);
   return blocChiffres("meilleures_ventes", d, p, {
     titre: moins ? "Produits les moins vendus" : "Produits les plus vendus",
     texte: liste.length
@@ -1162,6 +1182,67 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
   });
 }
 
+/**
+ * Ce que coûte et rapporte chaque jour de la semaine, en moyenne sur la période (jours avec des ventes seulement). Les
+ * marchandises suivent le taux de toute la période : comptées à la date des factures, elles pèseraient sur le jour de
+ * livraison. Null : droits, achats ou salaires manquants.
+ */
+async function joursTypes(d: Demande, p: PeriodeLue) {
+  if (!hasPermission(d.ctx, "finance.view")) return null;
+  const { rows, total } = await getProfitBreakdown(d.ctx, d.ids, p.period, { granularity: "day", compare: "none" });
+  const { revenueHt, costOfGoods } = total.line;
+  if (absent(revenueHt) || absent(costOfGoods) || !toDecimal(revenueHt.value!).gt(0)) return null;
+  const taux = toDecimal(costOfGoods.value!).div(toDecimal(revenueHt.value!));
+  const jours = JOURS_FR.map((nom, rang) => {
+    const lus = rows.filter((x) => rangJour(x.period.from) === rang && !absent(x.line.revenueHt));
+    const moyenne = (cle: "revenueHt" | "payroll" | "otherCharges") =>
+      Money.sum(lus.map((x) => Money.of(x.line[cle].value!)))
+        .div(lus.length)
+        .round();
+    if (!lus.length || lus.some((x) => absent(x.line.payroll) || absent(x.line.otherCharges))) return null;
+    const ca = moyenne("revenueHt"),
+      equipe = moyenne("payroll"),
+      marchandises = ca.mul(taux).round();
+    const reste = ca.sub(marchandises).sub(equipe).round();
+    return { nom, n: lus.length, marchandises, equipe, reste, resultat: reste.sub(moyenne("otherCharges")).round() };
+  }).filter((x) => x !== null);
+  return { jours, incomplet: achatsIncomplets(total.line), sources: total.line.profitBeforeTax.sources };
+}
+
+/** « Quel jour de la semaine je perds de l'argent ? » : le résultat estimé moyen de chaque jour, sur huit semaines. */
+async function resultatParJour(d: Demande): Promise<Bloc> {
+  const p = lirePeriode("8 dernieres semaines", d.today)!;
+  const lus = await joursTypes(d, p);
+  const jours = lus?.jours ?? [];
+  const rang = [...jours].sort((a, b) => a.resultat.compare(b.resultat));
+  const pertes = rang.filter((x) => x.resultat.isNegative());
+  const dit = (x: (typeof jours)[number]) => `le ${x.nom} (${formatEUR(x.resultat)})`;
+  return blocChiffres("resultat", d, p, {
+    titre: "Résultat estimé, jour par jour de la semaine",
+    texte: !jours.length
+      ? "Je ne peux pas estimer le résultat de chaque jour : il manque les ventes, les achats ou les salaires des huit dernières semaines."
+      : `${lus!.incomplet ? `${TROP_BEAU} ` : ""}${pertes.length ? `En moyenne, vous perdez de l'argent ${pertes.map(dit).join(", ")}.` : "En moyenne, aucun jour de la semaine n'est en perte."}${jours.length > 1 ? `${pertes.length ? "" : ` Le plus faible : ${dit(rang[0]!)}.`} Le meilleur : ${dit(rang.at(-1)!)}.` : ""}`,
+    points: lus?.incomplet ? [ACHATS_INCOMPLETS] : [],
+    chiffres: [],
+    certitude: jours.length ? "partielle" : "absente",
+    sources: lus?.sources ?? [],
+    ...(jours.length
+      ? {
+          tableau: {
+            colonnes: ["Jour", "Résultat moyen", "Jours comptés"],
+            nombres: [1, 2],
+            lignes: jours.map((x) => [majuscule(x.nom), formatEUR(x.resultat), String(x.n)]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "Moyenne des huit dernières semaines. Le loyer et les autres charges fixes sont répartis sur tous les jours, et les marchandises suivent les ventes de chaque jour.",
+      "Estimation de gestion d'ALTAIR, avant impôt sur les bénéfices. Votre comptabilité officielle reste Pennylane.",
+    ],
+    liens: [lienPeriode(d, "/finance/benefice", "Bénéfice par jour", p)],
+  });
+}
+
 export const resultat: Reponseur = async (d) => {
   if (/(?<= |^)impots?(?= |$)/.test(d.texte)) return impot(d, periodeDe(d, "resultat"));
   if (
@@ -1169,7 +1250,10 @@ export const resultat: Reponseur = async (d) => {
     (/evolu/.test(d.texte) && !!d.periode && moisDe(d.periode).length > 1)
   )
     return resultatParMois(d);
-  const p = periodeDe(d, "resultat");
+  if (/(?<= |^)(?:quels? jours?(?! du mois)|(?:meilleur|pire) jour|chaque jour de la semaine)(?= |$)/.test(d.texte))
+    return resultatParJour(d);
+  // « Combien je gagne en ce moment ? » : le mois, et non la journée qui commence.
+  const p = periodeDe(/(?<= |^)en ce moment(?= |$)/.test(d.texte) ? { ...d, periode: null } : d, "resultat");
   const { r, avant, c, k } = await resultats(d, p);
   const connu = !absent(r.operatingResult) && !absent(r.revenueHt);
   const perte = connu && r.operatingResult.value!.startsWith("-");
@@ -1180,12 +1264,19 @@ export const resultat: Reponseur = async (d) => {
     connu && servis?.gt(0) && /(?<= |^)par (?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte)
       ? `${perte ? "Vous perdez" : "Il vous reste"} environ ${formatEUR(Money.of(r.operatingResult.value!.replace("-", "")).div(servis).round())} HT par couvert, pour ${valeur(r.covers)} couverts. `
       : "";
+  const recu = connu ? null : dernieresVentes(d, p);
+  // « Combien je gagne par jour ? » : la moyenne d'abord, le total ensuite.
+  const jours = nbJours(p.period);
+  const parJour =
+    connu && jours > 1 && /(?<= |^)(?:par|chaque) jour(?= |$)/.test(d.texte)
+      ? `${perte ? "Vous perdez" : "Il vous reste"} environ ${formatEUR(Money.of(r.operatingResult.value!.replace("-", "")).div(jours).round())} HT par jour, en moyenne sur ${jours} jours. `
+      : "";
   return blocChiffres("resultat", d, p, {
     texte: connu
       ? perte
-        ? `${parCouvert}${suite(pasPrevu(d, p), "Perte estimée")} de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
-        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}${suite(pasPrevu(d, p), "Résultat estimé")} : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
-      : "Je ne peux pas estimer le résultat : aucune vente sur cette période.",
+        ? `${parJour}${parCouvert}${suite(pasPrevu(d, p), "Perte estimée")} de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
+        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parJour}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}${suite(pasPrevu(d, p), "Résultat estimé")} : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
+      : `Je ne peux pas estimer le résultat : aucune vente sur cette période.${recu ? ` Dernières ventes reçues : le ${nomJour(recu)} ${frDate(recu)}.` : ""}`,
     points: connu
       ? [
           `${valeur(r.revenueHt)} de ventes HT moins ${valeur(r.chargesHt)} de charges.`,

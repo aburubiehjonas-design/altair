@@ -681,11 +681,13 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
 
   // 1. Sondes muettes (un écart ouvert à la fois par sonde ; clos sans réparation, un autre le lendemain).
   const sensors = await dbx
-    .select({ s: schema.temperatureSensors, eqName: schema.equipment.name })
+    .select({ s: schema.temperatureSensors, eqName: schema.equipment.name, estName: schema.establishments.name })
     .from(schema.temperatureSensors)
     .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.temperatureSensors.establishmentId))
     .where(and(isNull(schema.temperatureSensors.archivedAt), isNull(schema.equipment.archivedAt)));
-  for (const { s, eqName } of sensors) {
+  const silentByEst = new Map<string, { org: string; estName: string; items: string[] }>();
+  for (const { s, eqName, estName } of sensors) {
     await suite.essayer(
       `sonde ${s.id}`,
       async () => {
@@ -715,12 +717,33 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
             detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant.`,
             detectedAt: now,
           })
-        )
+        ) {
           rep.silent++;
+          const m = silentByEst.get(s.establishmentId) ?? { org: s.organizationId, estName, items: [] };
+          m.items.push(eqName);
+          silentByEst.set(s.establishmentId, m);
+        }
       },
       s.establishmentId,
     );
   }
+  // C16-107 : une sonde qui se tait ne prévenait personne avant la relance des 2 h, alors qu'une coupure de courant arrête
+  // la sonde et le frigo. Un message par restaurant : une passerelle en panne fait taire toutes ses sondes à la fois.
+  for (const [est, m] of silentByEst)
+    await suite.essayer(`établissement ${est}`, () =>
+      dbx.transaction(async (tx) => {
+        await dispatchNotification(tx, m.org, await membersWith(tx, m.org, "haccp.manage", est), {
+          category: "hygiene",
+          kind: "sonde_muette",
+          title:
+            m.items.length === 1
+              ? `${m.items[0]} : la sonde n'envoie plus de mesure ${aLieu(m.estName)}`.slice(0, 200)
+              : `${m.items.length} sondes n'envoient plus de mesure ${aLieu(m.estName)}`,
+          body: `${m.items.length > 1 ? `${m.items.join(", ")}. ` : ""}Rien reçu depuis plus de ${SENSOR_SILENT_MINUTES / 60} h : vérifier que le frigo est alimenté, puis la pile et le réseau. Faire les relevés à la main en attendant.`,
+          href: `/haccp/actions-correctives?e=${est}`,
+        });
+      }),
+    );
 
   // 2. Relevés de température de la veille : un écart par établissement et par jour.
   const E = schema.equipment,

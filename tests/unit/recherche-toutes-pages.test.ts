@@ -207,7 +207,9 @@ describe("toutes les pages se trouvent par la recherche", () => {
     ["vitrine qui fuit", "/administratif/pannes"],
     ["poster une photo", "/instagram/programmer"],
     ["congés d'août", "/rh/conges"],
-  ])("tour 26 : « %s » ouvre %s en premier", (q, href) => {
+    ["retard", "/pointeuse"],
+    ["primes", "/finance/masse-salariale"],
+  ])("tours 26 et 28 : « %s » ouvre %s en premier", (q, href) => {
     const settings = settingsFor(
       () => true,
       () => true,

@@ -309,7 +309,7 @@ export const demandeEffectif = (texte: string): boolean =>
 /** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
 export const demandeEcheancesRh = (texte: string): boolean =>
   !/(?<= |^)(?:bail|contrats? (?:de location|d assurance))(?= |$)/.test(texte) &&
-  /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|visites? medicales?|medecine du travail|(?:signe\w*|finit|finissent|termine\w*) (?:\w+ ){0,3}(?:contrats?|cdd)|(?:contrats?|cdd) (?:\w+ ){0,4}(?:signes?|signer|signatures?|terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
+  /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|visites? medicales?|medecine du travail|(?:signe\w*|finit|finissent|termine\w*) (?:\w+ ){0,3}(?:contrats?|cdd)|(?:quels?|combien de|les|mes) (?:contrats?|cdd) (?:se |s )?(?:termine\w*|finit|finissent|expire\w*|arrete\w*)|(?:contrats?|cdd) (?:\w+ ){0,4}(?:signes?|signer|signatures?|terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
     texte,
   );
 /**
@@ -351,9 +351,12 @@ export const demandeRappels = (texte: string): boolean =>
     "rappels? (?:de |des |du )?(?:produits?|lots?|conso\\w*|officiels?|alimentaires?)|(?:produits?|lots?) (?:\\w+ ){0,2}rappell?ee?s?",
   ).test(texte);
 /** « Quel est le meilleur avis ? », « lis-moi les derniers avis » : le texte des avis, et non la moyenne. */
-export function avisDemandes(texte: string): "meilleur" | "pire" | "derniers" | null {
+export function avisDemandes(texte: string): "meilleur" | "pire" | "derniers" | "dernier_mauvais" | null {
   if (ici("(?:meilleurs?|plus beaux?) (?:\\w+ )?avis").test(texte)) return "meilleur";
   if (ici("pires? (?:\\w+ )?avis|avis (?:le |les )?plus (?:mauvais|negatifs?|severes?)").test(texte)) return "pire";
+  // « Le dernier mauvais avis » : le plus récent à une ou deux étoiles, et non la note générale.
+  if (ici("derniers? (?:mauvais|negatifs?) avis|derniers? avis (?:mauvais|negatifs?)").test(texte))
+    return "dernier_mauvais";
   return ici("(?:lis|lire|montre|affiche|voir|donne) (?:\\w+ ){0,3}avis|derniers? avis").test(texte)
     ? "derniers"
     : null;
@@ -435,7 +438,9 @@ export const demandeProduitParJour = (texte: string): boolean =>
   demandeParDate(texte) || ici("par jour|(?:quels?|le) jours?").test(texte);
 /** « Le planning de la semaine prochaine est-il fait ? » */
 export const demandePlanningFait = (texte: string): boolean =>
-  /(?<= |^)plannings? (?:\w+ ){0,6}(?:faits?|finis?|termines?|prets?|vides?)(?= |$)/.test(texte);
+  /(?<= |^)plannings? (?:\w+ ){0,6}(?:faits?|finis?|termines?|prets?|vides?|publies?|partis?|envoyes?)(?= |$)/.test(
+    texte,
+  );
 /** « Les ventes jour par jour » : une ligne par date, et non par jour de la semaine. */
 export const demandeParDate = (texte: string): boolean =>
   /(?<= |^)(?:jour (?:par|apres) jour|chaque jour)(?= |$)/.test(texte);
@@ -701,7 +706,7 @@ export function conditionFournisseur(texte: string): "jours" | "minimum" | "dela
 export const demandeAlertesPlanning = (texte: string): boolean =>
   !ici("droit|legal\\w*|maximum|peut(?: on)?|puis je|autorise\\w*|interdit").test(texte) &&
   ici(
-    "(?:qui|quelqu un|combien de (?:personnes|salaries|gens)|un salarie|des salaries|un mineur|des mineurs) (?:\\w+ ){0,6}(?:48 ?h(?:eures)?|11 ?h(?:eures)?|35 ?h(?:eures)? de repos|heures de repos|pauses?|repos quotidien|repos hebdomadaire)|alertes? (?:du |de |au |sur le |dans le )planning|planning (?:\\w+ ){0,3}(?:legal|conforme|en regle|respecte)",
+    "(?:qui|quelqu un|combien de (?:personnes|salaries|gens)|un salarie|des salaries|un mineur|des mineurs) (?:\\w+ ){0,6}(?:48 ?h(?:eures)?|11 ?h(?:eures)?|35 ?h(?:eures)? de repos|heures de repos|pauses?|repos quotidien|repos hebdomadaire)|(?:qui|quelqu un|personnes?|salaries?|employes?) (?:\\w+ ){0,3}trop (?:d heures|travaille\\w*)|alertes? (?:du |de |au |sur le |dans le )planning|planning (?:\\w+ ){0,3}(?:legal|conforme|en regle|respecte)",
   ).test(texte);
 /** « Combien de CA par heure travaillée ? », « ma productivité » : les ventes rapportées aux heures ou aux personnes. */
 export const demandeProductivite = (texte: string): "heure" | "personne" | null =>

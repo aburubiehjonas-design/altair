@@ -62,6 +62,7 @@ export default async function TemperaturesPage({
         description="Historique complet des relevés. Un relevé ne se modifie pas : en cas d'erreur, il est annulé avec un motif et reste visible."
         actions={
           <ScopeFilter
+            today={serviceDay(new Date())}
             action="/haccp/temperatures"
             establishments={scope.establishments}
             selected={scope.selection}
@@ -176,7 +177,13 @@ export default async function TemperaturesPage({
                         <Badge>Annulé</Badge> {r.cancelReason}
                       </p>
                     )}
-                    {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelReadingAction} />}
+                    {canManage && !r.cancelledAt && (
+                      <CancelForm
+                        id={r.id}
+                        action={cancelReadingAction}
+                        quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -236,7 +243,13 @@ export default async function TemperaturesPage({
                         </td>
                         <td className="text-xs">{by}</td>
                         <td className="text-right">
-                          {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelReadingAction} />}
+                          {canManage && !r.cancelledAt && (
+                            <CancelForm
+                              id={r.id}
+                              action={cancelReadingAction}
+                              quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
+                            />
+                          )}
                         </td>
                       </tr>
                     ))}

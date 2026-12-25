@@ -140,7 +140,14 @@ async function annuler(token: string, now: Date, dbx: DB) {
     const offered = await offerFreedPlace(
       tx,
       system,
-      { id: r.id, establishmentId: r.establishmentId, day: r.day, time: r.time, covers: r.covers },
+      {
+        id: r.id,
+        establishmentId: r.establishmentId,
+        day: r.day,
+        time: r.time,
+        covers: r.covers,
+        startsAt: r.startsAt,
+      },
       now,
     );
     let emailed = false;

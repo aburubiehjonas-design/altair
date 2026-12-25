@@ -107,7 +107,9 @@ export default async function CoolingMethodsPage({
                     </div>
                     {!m.archivedAt && (
                       <details className="mt-2">
-                        <summary className="cursor-pointer text-xs text-accent">Modifier</summary>
+                        <summary aria-label={`Modifier ${m.name}`} className="cursor-pointer text-xs text-accent">
+                          Modifier
+                        </summary>
                         <div className="mt-2">
                           <MethodForm
                             establishmentId={est.id}
