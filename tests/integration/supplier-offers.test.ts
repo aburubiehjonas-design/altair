@@ -410,3 +410,44 @@ describe("Comparatif fournisseurs (v0.366) : offres commandables, contenance, é
     expect((await supplierComparison(B.ctx, [])).products).toEqual([]);
   });
 });
+
+describe("Offre restée ouverte pendant une mercuriale (appli Commande, tour 64)", () => {
+  const CASES = ["priceHt", "priceMode", "packCount", "contentQuantity", "contentUnit", "priceDate", "supplierRef"];
+  const page = {
+    priceHt: "2",
+    contentQuantity: "1",
+    contentUnit: "kg" as const,
+    priceDate: "2026-10-01",
+    supplierRef: "",
+  };
+  const mercuriale = { priceHt: "2.350000", priceDate: "2026-11-20", supplierRef: "NEUF", source: "import" as const };
+  const ouvrir = async (name: string) => {
+    const itemId = (await createProduct(A.ctx, { name, unit: "kg", category: "food" })).id;
+    const base = { ...page, itemId, supplierId: s1, priceMode: "unite" as const, packCount: "" };
+    const id = (await saveOffer(A.ctx, base)).id;
+    await db.update(schema.supplierOffers).set(mercuriale).where(eq(schema.supplierOffers.id, id));
+    return { ...base, id };
+  };
+
+  it("libellé corrigé : le nouveau prix, sa date, son origine et la référence restent", async () => {
+    const o = await ouvrir("Sucre roux");
+    expect(await saveOffer(A.ctx, { ...o, label: "Sucre" }, undefined, new Set(CASES))).toMatchObject({
+      ...mercuriale,
+      label: "Sucre",
+    });
+  });
+
+  it("colis précisé : il est enregistré avec le nouveau prix", async () => {
+    const o = await ouvrir("Sucre glace");
+    const lus = new Set(CASES.filter((k) => k !== "packCount"));
+    const row = await saveOffer(A.ctx, { ...o, packCount: "6" }, undefined, lus);
+    expect(row).toMatchObject({ ...mercuriale, orderPackSize: "6.0000" });
+  });
+
+  it("prix tapé : il remplace et devient une saisie", async () => {
+    const o = await ouvrir("Sucre blanc");
+    const lus = new Set(CASES.filter((k) => k !== "priceHt"));
+    const row = await saveOffer(A.ctx, { ...o, priceHt: "2,10" }, undefined, lus);
+    expect(row).toMatchObject({ priceHt: "2.100000", source: "manual", supplierRef: "NEUF" });
+  });
+});
