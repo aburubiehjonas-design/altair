@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 06 Sécurité, tour 36 (v0.1705) : document unique à relire après tout accident du travail (C06-139).
+- [x] Audit 360°, chantier 06 Sécurité, tour 36 (v0.1512) : document unique à relire après tout accident du travail (C06-139).
 - [x] Audit 360°, chantier 14, tour 33 (v0.1468) : noms accentués des ZIP de photos, catégories en double, photos d'iPhone citées, noms longs gardés, recherche avec apostrophe (C14-120 à C14-124).
 - [x] **25/12/2026 (v0.1476)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 - [x] Audit 360°, chantier 06 Sécurité, tour 32 (v0.1479) : dates et pièce lues dans les rapports de sécurité déposés (C06-134, C06-135).
