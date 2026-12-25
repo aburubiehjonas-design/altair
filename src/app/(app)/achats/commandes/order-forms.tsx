@@ -1383,7 +1383,12 @@ export function CancelOrderForm({ id }: { id: string }) {
         Confirmer l&apos;annulation
       </Button>
       {s.message && (
-        <span className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}>{s.message}</span>
+        <span
+          role={s.status === "error" ? "alert" : "status"}
+          className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}
+        >
+          {s.message}
+        </span>
       )}
     </form>
   );

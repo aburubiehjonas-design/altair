@@ -181,7 +181,7 @@ const ShelfRow = memo(function ShelfRow({
         {s.message && (
           <span
             className={`text-xs ${s.status === "success" ? "text-success" : "text-danger"}`}
-            role={s.status === "error" ? "alert" : undefined}
+            role={s.status === "error" ? "alert" : "status"}
           >
             {s.message}
           </span>
