@@ -28,7 +28,7 @@
 - [x] Audit 360°, chantier 17, Aide, lot 27 (v0.1367) : guides alignés sur les notes 0.1315 à 0.1343.
 - [x] Audit 360°, chantier 06 Sécurité, tour 24 (v0.1369) : formulaires du registre et du DUERP préparés à leur ouverture (C06-114, C06-115).
 - [x] Audit 360°, chantier 04 Marketing, tour 29 (v0.1495) : 4 défauts des statistiques des réseaux et du nombre de SMS (C04-194 à C04-197).
-- [x] Audit 360°, chantier 04 Marketing, tour 28 (v0.1640) : 2 défauts des publications en retard et du rapport du mois (C04-192 et C04-193).
+- [x] Audit 360°, chantier 04 Marketing, tour 28 (v0.1494) : 2 défauts des publications en retard et du rapport du mois (C04-192 et C04-193).
 - [x] Audit 360°, chantier 04 Marketing, tour 27 (v0.1461) : envoi d'une newsletter visible jusqu'au bout, désabonnement respecté dans la file, prochaines publications visibles, mots-clés plus justes (C04-187 à C04-191).
 - [x] Audit 360°, chantier 04 Marketing, tour 26 (v0.1460) : 5 défauts des pages publiques et de la modération Google (C04-182 à C04-186).
 - [x] Audit 360°, chantier 04 Marketing, tour 25 (v0.1418) : 6 défauts des accords clients, de la liste d'attente et du QR code d'avis (C04-176 à C04-181).
@@ -273,7 +273,6 @@
 - [x] Audit 360° Achats, lots 1 et 2 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
 - [x] Audit 360°, chantier 16, notifications, tour 40 (v0.1480) : échéances RH annoncées aux responsables (essai, contrat, DPAE, titre de séjour, visite médicale).
 - [x] Audit 360°, chantier 16, notifications, tour 41 (v0.1497) : un rappel quand une demande d'absence ou d'acompte reste sans réponse.
-- [x] Audit 360°, chantier 16, notifications, tour 40 (v0.1600) : échéances RH annoncées aux responsables (essai, contrat, DPAE, titre de séjour, visite médicale).
 - [x] Audit 360°, chantier 16, notifications (v0.912) : cloche en direct, liste par jour, silence de la nuit, doublons, bonne application, réglages au téléphone, Mon espace.
 - [x] Audit 360°, chantier 16, notifications, tours 11 et 12 (v0.1124) : rappels HACCP qui se remplacent, alertes lues effacées du téléphone, alertes éteintes une fois le travail fait.
 - [x] Audit 360°, chantier 16, notifications, tours 11 et 12 (v0.1143) : rappels HACCP qui se remplacent, alertes lues effacées du téléphone, alertes éteintes une fois le travail fait.
