@@ -5,7 +5,7 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 const QUESTIONS: Record<string, string[]> = {
   "changer-les-acces-dun-collegue": ["changer les droits d'un membre", "droit de voir les stocks"],
   "demander-un-acces": ["je n'ai pas le droit", "accès refusé", "pourquoi je ne peux pas modifier"],
-  "signaler-une-panne": ["signaler une panne", "prévenir d'une panne"],
+  "signaler-une-panne": ["ampoule grillee", "signaler une panne", "prévenir d'une panne"],
   "compter-un-produit-en-litres": [
     "passer un produit en litres",
     "changer l'unité",
@@ -479,7 +479,6 @@ const QUESTIONS: Record<string, string[]> = {
     "remettre la recompense",
   ],
   "retirer-sa-page-publique": ["enlever ma page publique", "remettre ma page en ligne"],
-  "signaler-une-panne": ["ampoule grillee"],
   "montrer-les-allergenes": ["menu allergenes"],
   "savoir-si-je-gagne-de-largent": ["est ce que je gagne des sous", "bénéfice du mois"],
   "demander-un-chiffre": [
