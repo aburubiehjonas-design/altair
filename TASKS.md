@@ -3,7 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360°, chantier 14, tour 40 (v0.2097) : code des cartes de fidélité retiré des mesures de vitesse, une ligne par type de page publique (C14-137) ; tour 41 : une source publique en panne ne cache plus la suivante (C14-138), erreurs de tâches masquées dans Santé du site (C14-139).
-- [x] Audit 360°, chantier 08, tour 41 (v0.2500) : pluriels lus comme des mots finis, rubriques sur la page Recherche vide, suite des pages dépliée, questions « ai-je » (C08-138 à C08-142).
+- [x] Audit 360°, chantier 08, tour 41 (v0.2144) : pluriels lus comme des mots finis, rubriques sur la page Recherche vide, suite des pages dépliée, questions « ai-je » (C08-138 à C08-142).
 - [x] Audit 360°, chantier 08, tour 39 (v0.2105) : numéros, montants et dates retrouvés quelle que soit leur écriture, accueil personnalisé sur deux écrans (C08-130 à C08-133).
 - [x] v0.2106.0 : audit 360° Sécurité, tour 44 (C06-153).
 - [x] Audit 360°, chantier 14, tour 39 (v0.2063) : les gestes de personnes extérieures et les messages classés par ALTAIR ne comptent plus comme de l'activité d'un restaurant (C14-135, C14-136).
