@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.3610.0)** : Aide, audit 360°, tour 57. Guide « Retrouver un texte écrit mais pas enregistré » et règle de recherche pour une page quittée sans enregistrer (contre-audit de la v0.2267).
+**25/12/2026 (v0.2298.0)** : Aide, audit 360°, tour 57. Guide « Retrouver un texte écrit mais pas enregistré » et règle de recherche pour une page quittée sans enregistrer (contre-audit de la v0.2267).
 
 **25/12/2026 (v0.3560.0)** : Aide, audit 360°, tour 56. Guide des objectifs de coûts, installation d'une appli en un bouton, écran d'erreur et guide introuvable plus clairs.
 **25/12/2026 (v0.3460.0)** : Aide, audit 360°, tour 55. Les cinq détails du contre-audit de la v0.2243 sont corrigés, « En clair » n'explique que les mots demandés.

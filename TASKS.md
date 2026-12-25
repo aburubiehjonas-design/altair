@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.3610.0 : aide, tour 57, guide « Retrouver un texte écrit mais pas enregistré » et règle de recherche pour une page quittée sans enregistrer (contre-audit de la v0.2267).
+- [x] v0.2298.0 : aide, tour 57, guide « Retrouver un texte écrit mais pas enregistré » et règle de recherche pour une page quittée sans enregistrer (contre-audit de la v0.2267).
 - [x] v0.3560.0 : aide, tour 56. Guide des objectifs de coûts, bouton « Installer » unique au téléphone, écrans d'erreur relus.
 - [x] v0.3460.0 : aide, tour 55. Accident, fermeture du compte et mots expliqués corrigés après le contre-audit.
 - [x] Audit 360°, chantier 18, tour 9 (v0.2247) : mot de passe redemandé pour fermer le compte et transférer la direction, mots de passe déguisés refusés, faute de frappe dans l'e-mail signalée (C18-048 à C18-052).
