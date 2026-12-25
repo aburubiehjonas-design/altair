@@ -44,6 +44,16 @@ describe("réponse automatique : avis 1 et 2 ★ (CA21-04)", () => {
       "Mon fils a trouvé un couteau sale dans son lit",
       "My child choked on a bone",
       "There was glass on the table and in the baby food",
+      // Textes de la contre-vérification : aucun n'a servi à écrire la liste.
+      "Le patron a giflé une serveuse devant nous",
+      "Refusés parce que nous sommes noirs",
+      "Une agrafe dans le pain, ma fille s'est coupé la langue",
+      "Plafond qui s'est effondré à côté de nous",
+      "J'ai perdu connaissance après le tiramisu",
+      "Sortie de secours fermée à clé",
+      "Ils font travailler des sans-papiers",
+      "Un pansement dans mes pâtes",
+      "Mon chien est mort après avoir léché leurs restes",
       "サービスが悪い",
     ])
       expect(held(t), t).not.toEqual([]);
