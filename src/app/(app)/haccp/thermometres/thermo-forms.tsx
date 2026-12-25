@@ -338,7 +338,7 @@ export function AddThermometerForm({ establishmentId }: { establishmentId: strin
       {s.message && (
         <p
           className={`w-full text-xs ${s.status === "success" ? "text-success" : "text-danger"}`}
-          role={s.status === "error" ? "alert" : undefined}
+          role={s.status === "error" ? "alert" : "status"}
         >
           {s.message}
         </p>
@@ -353,7 +353,12 @@ export function RetireButton({ id, name }: { id: string; name: string }) {
     status: "idle",
     message: null,
   } as FormState);
-  if (s.status === "success") return <p className="text-xs text-success">{s.message}</p>;
+  if (s.status === "success")
+    return (
+      <p role="status" className="text-xs text-success">
+        {s.message}
+      </p>
+    );
   return (
     <form action={a} onSubmit={(e) => confirmSubmit(e, `Retirer « ${name} » de la liste ?`)}>
       <input type="hidden" name="id" value={id} />
@@ -364,7 +369,11 @@ export function RetireButton({ id, name }: { id: string; name: string }) {
       >
         Retirer
       </button>
-      {s.status === "error" && <span className="ml-2 text-xs text-danger">{s.message}</span>}
+      {s.status === "error" && (
+        <span role="alert" className="ml-2 text-xs text-danger">
+          {s.message}
+        </span>
+      )}
     </form>
   );
 }

@@ -494,7 +494,12 @@ export function CloseCreditForm({ id, partial = false }: { id: string; partial?:
         Retour
       </Button>
       {s.message && (
-        <span className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}>{s.message}</span>
+        <span
+          role={s.status === "error" ? "alert" : "status"}
+          className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}
+        >
+          {s.message}
+        </span>
       )}
     </form>
   );
@@ -659,7 +664,11 @@ export function CancelReceiptForm({ receiptId }: { receiptId: string }) {
       <Button type="submit" variant="secondary" size="sm" disabled={p}>
         Retirer
       </Button>
-      {s.status === "error" && <span className="text-xs text-danger">{s.message}</span>}
+      {s.status === "error" && (
+        <span role="alert" className="text-xs text-danger">
+          {s.message}
+        </span>
+      )}
     </form>
   );
 }
@@ -693,7 +702,12 @@ export function WaiveRemainderForm({ id, remaining }: { id: string; remaining: s
         Retour
       </Button>
       {s.message && (
-        <span className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}>{s.message}</span>
+        <span
+          role={s.status === "error" ? "alert" : "status"}
+          className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}
+        >
+          {s.message}
+        </span>
       )}
     </form>
   );

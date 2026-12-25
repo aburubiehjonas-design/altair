@@ -771,7 +771,11 @@ export function PickPennylaneInvoice({
       <Button type="submit" size="sm" disabled={pending || s.status === "success"} aria-label={`Rattacher ${label}`}>
         {s.status === "success" ? "Rattachée" : "Rattacher"}
       </Button>
-      {s.status === "error" && <span className="ml-2 text-xs text-danger">{s.message}</span>}
+      {s.status === "error" && (
+        <span role="alert" className="ml-2 text-xs text-danger">
+          {s.message}
+        </span>
+      )}
     </form>
   );
 }

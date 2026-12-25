@@ -14,7 +14,7 @@ export function ApprovalActions({ orderId, compact = false }: { orderId: string;
   const done = ok.status === "success" ? ok : no.status === "success" ? no : null;
   if (done)
     return (
-      <p className="text-meta font-semibold text-success" data-approval-done>
+      <p role="status" className="text-meta font-semibold text-success" data-approval-done>
         {done.message}
       </p>
     );

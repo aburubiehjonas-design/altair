@@ -592,7 +592,11 @@ export function CancelLossForm({ id, name }: { id: string; name: string }) {
       <Button type="submit" variant="secondary" size="sm" disabled={p}>
         Confirmer
       </Button>
-      {s.status === "error" && <span className="text-xs text-danger">{s.message}</span>}
+      {s.status === "error" && (
+        <span role="alert" className="text-xs text-danger">
+          {s.message}
+        </span>
+      )}
     </form>
   );
 }
