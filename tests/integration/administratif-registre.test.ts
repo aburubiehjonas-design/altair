@@ -119,6 +119,8 @@ describe("registre de sécurité", () => {
     const zip = unzipSync(await collectStream(zipStream(dossier.entries)));
     const name = Object.keys(zip).find((n) => n.endsWith("registre-de-securite.pdf"))!;
     expect(pdf(zip[name]!)).toBe("%PDF-");
+    // L'inspection du travail demande aussi le suivi des contrôles : le registre est dans son dossier (C06-146).
+    expect(CONTROLS.find((c) => c.code === "travail")!.pieces).toContain("secu");
     await cancelRegisterEntry(A.ctx, drill.id, "Erreur de saisie");
     expect(await safetyTodos(A.ctx, { id: est, name: "Bistrot Registre" }, o)).toEqual([]);
     expect(await secu()).toMatchObject({ state: "pret", available: true });

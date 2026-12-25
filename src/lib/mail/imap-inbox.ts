@@ -12,6 +12,7 @@ import {
   INBOX_MAX_ATTACHMENT_BYTES,
   senderAuthenticated,
   tokensFromRecipients,
+  tooHeavyPriceList,
 } from "@/lib/purchasing/price-list-inbox";
 
 /** E-mails lus au plus par passage (une boîte de plateforme reçoit peu de mercuriales). */
@@ -47,7 +48,15 @@ export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
     try {
       const uids = (await client.search({ since }, { uid: true })) || [];
       // En-têtes d'abord : on ne télécharge que les e-mails adressés à un alias de mercuriales.
-      const seen: { uid: number; size: number; messageId: string; rcpt: string[]; tokens: string[] }[] = [];
+      const seen: {
+        uid: number;
+        size: number;
+        messageId: string;
+        rcpt: string[];
+        tokens: string[];
+        /** E-mail trop lourd pour être téléchargé : signalé au restaurant d'après ses seuls en-têtes (C03-199). */
+        tropLourd: { from: string | null; subject: string | null; date: Date } | null;
+      }[] = [];
       for await (const m of client.fetch(
         uids.slice(-MAX_HEADERS),
         { uid: true, envelope: true, size: true, headers: ["delivered-to", "x-original-to"] },
@@ -61,13 +70,31 @@ export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
         ];
         const tokens = tokensFromRecipients(rcpt),
           size = m.size ?? 0;
-        if (tokens.length && size <= MAX_SOURCE_BYTES)
-          seen.push({ uid: m.uid, size, messageId: env?.messageId ?? `uid-${m.uid}`, rcpt, tokens });
+        if (tokens.length)
+          seen.push({
+            uid: m.uid,
+            size: size <= MAX_SOURCE_BYTES ? size : 0,
+            messageId: env?.messageId ?? `uid-${m.uid}`,
+            rcpt,
+            tokens,
+            tropLourd:
+              size <= MAX_SOURCE_BYTES
+                ? null
+                : {
+                    from: env?.from?.[0]?.address ?? null,
+                    subject: env?.subject ?? null,
+                    date: env?.date instanceof Date ? env.date : new Date(),
+                  },
+          });
       }
       const keep = await aLire(seen);
       let bytes = 0;
       // Les plus anciens d'abord : ce qui ne tient pas dans ce passage est pris au suivant, jamais oublié.
-      for (const { uid, size, messageId, rcpt } of seen.filter((_, i) => keep[i]).slice(0, MAX_MESSAGES)) {
+      for (const { uid, size, messageId, rcpt, tropLourd } of seen.filter((_, i) => keep[i]).slice(0, MAX_MESSAGES)) {
+        if (tropLourd) {
+          out.push({ messageId, ...tropLourd, recipients: rcpt, attachments: [], tooHeavy: { fileName: null } });
+          continue;
+        }
         if (bytes && bytes + size > MAX_PASS_BYTES) break;
         bytes += size;
         const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
@@ -80,7 +107,11 @@ export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
           out.push({ messageId, from: null, subject: null, date: new Date(), recipients: rcpt, attachments: [] });
           continue;
         }
+        const lourde = p.attachments
+          .map((a) => ({ fileName: a.filename ?? "piece-jointe", mime: a.contentType, size: a.size }))
+          .find(tooHeavyPriceList);
         out.push({
+          ...(lourde ? { tooHeavy: { fileName: lourde.fileName } } : {}),
           // Identifiant et destinataires du tri : relus autrement, un e-mail fabriqué serait téléchargé à chaque passage.
           messageId,
           from: p.from?.text ?? null,

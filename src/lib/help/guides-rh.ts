@@ -506,7 +506,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     href: "/rh/objectifs",
     open: "Objectifs du planning",
     needs: ["team.view", "team.manage"],
-    words: ["masse salariale", "budget", "productivité", "coût du personnel", "objectif"],
+    words: ["ventes prévues", "masse salariale", "budget", "productivité", "coût du personnel", "objectif"],
     pages: ["/planning", "/rh/masse-salariale"],
   },
   {

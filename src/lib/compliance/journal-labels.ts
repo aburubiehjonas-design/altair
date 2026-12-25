@@ -377,6 +377,7 @@ const EXACT: Record<string, string> = {
   "campaign.tracking_off": "Campagne : suivi refusé par un client",
   "price_list_inbox.disable": "Tarifs par e-mail : adresse désactivée",
   "price_list.mail": "Tarif fournisseur : reçu par e-mail",
+  "price_list.mail_supplier": "Tarif fournisseur reçu par e-mail : fournisseur choisi",
   "price_list.mail_review": "Tarif fournisseur : lignes reçues par e-mail vérifiées",
   "supplier_payment_notice.supplier": "Avis de paiement : réglage d'un fournisseur modifié",
   "supplier_payment_notice.enable": "Avis de paiement : activés",

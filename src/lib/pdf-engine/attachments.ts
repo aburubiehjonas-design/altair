@@ -6,8 +6,9 @@
  */
 import { readFile } from "node:fs/promises";
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRef, PDFString } from "pdf-lib";
-import { runEngine } from "./exec";
+import { PdfEngineError, runEngine } from "./exec";
 import { openPdf } from "./open-pdf";
+import { tooManyAnnots } from "./stream-bytes";
 
 export interface JoinedFile {
   name: string;
@@ -22,6 +23,9 @@ const text = (v: unknown) => (v instanceof PDFString || v instanceof PDFHexStrin
 /** Fichiers posés sur les pages ; aucun si le document ne s'ouvre pas de cette façon. */
 async function pinned(path: string): Promise<JoinedFile[]> {
   const doc = await openPdf(await readFile(path)).catch(() => null);
+  // Une même liste de notes, posée sur des milliers de pages, se relirait à chaque page (C13-119).
+  if (doc && tooManyAnnots(doc))
+    throw new PdfEngineError("Ce PDF contient trop de notes à vérifier : découpez-le, puis traitez chaque partie.");
   const out: JoinedFile[] = [];
   for (const [i, page] of (doc?.getPages() ?? []).entries()) {
     const annots = page.node.lookup(PDFName.of("Annots"));

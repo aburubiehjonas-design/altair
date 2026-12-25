@@ -54,6 +54,8 @@ const PUBLISHED = ["publie", "partiel"];
 /** Publications examinées pour les commentaires : 30 derniers jours, 10 au plus (une lecture Meta par réseau). */
 export const COMMENT_POSTS_DAYS = 30;
 export const COMMENT_POSTS_MAX = 10;
+/** Lectures simultanées chez Meta. */
+const READS_AT_ONCE = 5;
 
 const metaMessage = (e: unknown) => (e instanceof MetaError ? new SocialError(e.message) : e);
 const missingPermission = (e: unknown) => e instanceof MetaError && /Permission Meta manquante/.test(e.message);
@@ -112,32 +114,40 @@ export async function listRecentComments(
   let error: string | null = null,
     gone = 0;
   const toAnswer = () => out.reduce((a, p) => a + p.comments.filter((x) => !x.answered).length, 0);
-  for (const p of posts) {
-    for (const n of ["instagram", "facebook"] as const) {
-      if (network && network !== n) continue;
+  const reads = posts.flatMap((p) =>
+    (["instagram", "facebook"] as const).flatMap((n) => {
       const ext = p.external[n];
-      if (!ext?.id || (n === "instagram" && !c.conn.igUserId)) continue;
-      try {
-        const { comments, more } = await readComments(c.conn, n, ext.id, c.igUsername, fetcher);
+      return (network && network !== n) || !ext?.id || (n === "instagram" && !c.conn.igUserId) ? [] : [{ p, n, ext }];
+    }),
+  );
+  // Quelques lectures à la fois (tour 38) : l'une après l'autre, dix publications faisaient attendre la page plusieurs secondes.
+  for (let i = 0; i < reads.length; i += READS_AT_ONCE) {
+    const batch = reads.slice(i, i + READS_AT_ONCE);
+    const results = await Promise.allSettled(
+      batch.map(({ n, ext }) => readComments(c.conn, n, ext.id, c.igUsername, fetcher)),
+    );
+    for (const [k, r] of results.entries()) {
+      const { p, n, ext } = batch[k]!;
+      if (r.status === "fulfilled") {
         out.push({
           postId: p.id,
           network: n,
           caption: p.caption,
           publishedAt: p.publishedAt,
           permalink: ext.permalink ?? null,
-          comments,
-          more,
+          ...r.value,
         });
-      } catch (err) {
-        if (!(err instanceof MetaError)) throw err;
-        // Publication retirée directement sur le réseau : rien à relier ni à corriger, l'écran le dit simplement.
-        if (err.gone) {
-          gone++;
-          continue;
-        }
-        error = missingPermission(err) ? RELINK : err.message;
-        if (missingPermission(err)) return { posts: out, error, toAnswer: toAnswer(), notRead, gone };
+        continue;
       }
+      const err: unknown = r.reason;
+      if (!(err instanceof MetaError)) throw err;
+      // Publication retirée directement sur le réseau : rien à relier ni à corriger, l'écran le dit simplement.
+      if (err.gone) {
+        gone++;
+        continue;
+      }
+      error = missingPermission(err) ? RELINK : err.message;
+      if (missingPermission(err)) return { posts: out, error, toAnswer: toAnswer(), notRead, gone };
     }
   }
   return {

@@ -170,7 +170,7 @@ export default async function PlatformDataRoomPage() {
                   <span className="shrink-0">
                     <span className="num font-semibold text-fg">{nf.format(f.n)}</span>
                     {signups > 0 && (
-                      <span className="num ml-2 inline-block w-12 text-right text-xs text-muted">
+                      <span className="num ml-2 inline-block min-w-10 text-right text-xs text-muted">
                         {Math.round((f.n / signups) * 100)} %
                       </span>
                     )}

@@ -199,7 +199,7 @@ export async function homeFigures(
       alert: over && !late,
       note: late
         ? "ventes incomplètes"
-        : limit === null
+        : limit === null || pay.share?.value == null
           ? null
           : `seuil ${tileValue({ ...pay.share!, value: trim(limit) })}`,
     }),
@@ -319,11 +319,13 @@ function primeTile(cur: OperatingResult, prev: OperatingResult | null, href: str
     second: null,
     change: tileChange(figure, prev?.primeCostRatio ?? null, true),
     note:
-      figure.value === null || (has(cur, "payroll") && (has(cur, "food") || has(cur, "beverage")))
-        ? "achats + salaires"
-        : has(cur, "payroll")
-          ? "salaires seulement"
-          : "achats seulement",
+      figure.value === null && cur.revenueHt.value !== null && !Money.of(cur.revenueHt.value).amount.gt(0)
+        ? "pas de ventes à comparer"
+        : figure.value === null || (has(cur, "payroll") && (has(cur, "food") || has(cur, "beverage")))
+          ? "achats + salaires"
+          : has(cur, "payroll")
+            ? "salaires seulement"
+            : "achats seulement",
     alert: false,
     href,
   };

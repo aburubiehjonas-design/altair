@@ -146,7 +146,12 @@ export async function priceRequestCatalog(ctx: AccessContext, establishmentId: s
       .from(IL)
       .innerJoin(I, eq(I.id, IL.invoiceId))
       .where(
-        and(eq(I.organizationId, ctx.organizationId), sql`${IL.itemId} IS NOT NULL`, sql`${I.supplierId} IS NOT NULL`),
+        and(
+          eq(I.organizationId, ctx.organizationId),
+          isNull(I.cancelledAt),
+          sql`${IL.itemId} IS NOT NULL`,
+          sql`${I.supplierId} IS NOT NULL`,
+        ),
       ),
     dbx
       .selectDistinct({ itemId: schema.supplierOffers.itemId, supplierId: schema.supplierOffers.supplierId })

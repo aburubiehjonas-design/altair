@@ -4,6 +4,7 @@ import {
   frSize,
   guessKind,
   isFileKind,
+  keptFileName,
   kindLabel,
   searchKey,
   titleFromFileName,
@@ -19,6 +20,18 @@ describe("Mes fichiers : règles", () => {
     expect(guessKind("affiche-brunch.png", "autre")).toBe("affiche");
     expect(guessKind("Soirée match PSG.jpg", "autre")).toBe("evenement");
     expect(guessKind("logo.png", "autre")).toBe("autre");
+  });
+  it("nom très long : l'extension reste ; tiret bas : le type est reconnu (appli MARKETING, tour 41)", () => {
+    const long = `${"Carte d'été ".repeat(20)}.pdf`;
+    expect(keptFileName(long)).toHaveLength(160);
+    expect(keptFileName(long).endsWith(".pdf")).toBe(true);
+    expect(keptFileName("menu.pdf")).toBe("menu.pdf");
+    expect(keptFileName("x".repeat(200))).toHaveLength(160);
+    // Un émoji n'est jamais coupé en deux.
+    expect(encodeURIComponent(keptFileName(`${"x".repeat(155)}🍽️.pdf`))).toBeTruthy();
+    expect(encodeURIComponent(titleFromFileName(`${"x".repeat(119)}🍽.pdf`))).toBeTruthy();
+    expect(guessKind("soleil_menu_ete.pdf", "autre")).toBe("menu");
+    expect(guessKind("mon_affiche.png", "autre")).toBe("affiche");
   });
   it("types, libellés, recherche sans accents", () => {
     expect(isFileKind("menu")).toBe(true);
