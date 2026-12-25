@@ -106,6 +106,11 @@ describe("Seuil de hausse unifié (FIN-PURCH-004)", () => {
     expect(sameDay("3.33").pct).toBeNull();
     expect(sameDay("3.33").method).toMatch(/deux prix du même jour/);
     expect(sameDay("3.6").pct!.toString()).toBe("0");
+    // C03-235 : un seul prix connu, comparé à lui-même, n'est pas une stabilité.
+    const only = { price: "5", date: "2026-11-24", source: "facture" as const };
+    const single = measureRise({ reference: null, firstInWindow: only, current: only, windowStart: "2026-08-30" });
+    expect(single.pct).toBeNull();
+    expect(single.method).toMatch(/un seul prix connu/);
     const old = measureRise({
       reference: { price: "10", date: "2026-01-01", source: "facture" },
       current: { price: "20", date: "2026-05-01", source: "facture" },

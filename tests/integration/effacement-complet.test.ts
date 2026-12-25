@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { anonymizeCustomer } from "@/lib/services/reservations/customers";
+import { tellUndelivered } from "@/lib/services/core/mail-retours";
 import { runRetention, runRetentionRule } from "@/lib/services/compliance/retention";
 import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
 import { publicBook, publicGroupRequest, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
@@ -194,6 +195,14 @@ describe("effacement complet", () => {
       { day, time: "20:00", covers: 2, name: "Quintelard", phone: "0611223399", email: mail },
       meta,
     );
+    // Réponse jamais arrivée : l'alerte de l'équipe porte aussi le nom (C16-147).
+    await db.transaction((tx) =>
+      tellUndelivered(
+        tx,
+        { id: crypto.randomUUID(), org, kind: "reservation_confirmation", to: mail, request: null },
+        "Refusé.",
+      ),
+    );
     await publicCancelReservation(r.manageToken, meta);
     await publicGroupRequest(
       token,
@@ -223,6 +232,9 @@ describe("effacement complet", () => {
     expect(await messagesDe(chat)).toEqual(["ca d'hier", "Chiffre d'affaires\n1 200 €"]);
     expect(await q(`SELECT title FROM ai_conversations WHERE id = $1`, [chat])).toEqual([{ title: "ca d'hier" }]);
     expect(await messagesDe(autre)).toHaveLength(2);
+    expect(await q(`SELECT title FROM notifications WHERE kind = 'reservation_non_remise'`)).toEqual([
+      { title: "Réservation sans e-mail reçu : Client anonymisé, 2 pers." },
+    ]);
     const [n] = await q<{ title: string }>(`SELECT title FROM notifications WHERE kind = 'reservation_annulee_client'`);
     expect(n!.title).toBe("Réservation annulée par le client : Client anonymisé, 2 pers.");
   });

@@ -135,6 +135,7 @@ describe("Accueil › chiffres clés", () => {
     await deleteForecastEvent(A.ctx, event.id);
     // 800 € + 50 % = 1 200 € aujourd'hui ; fin de mois : 29 200 + 400.
     expect(Number(tile("prevu-jour").figure.value)).toBe(1200);
+    expect(tile("prevu-jour").note).toBe("Marché de Noël");
     expect(tile("prevu-jour").figure.value).toBe(page.days[0]!.revenue.value);
     expect(Number(tile("fin-mois").figure.value)).toBe(29600);
   });

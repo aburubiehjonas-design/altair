@@ -118,14 +118,17 @@ export default async function ReputationPage({
           <h2 className="sr-only">Chiffres clés</h2>
           <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" data-review-figures>
             <FigureCard figure={figs.average} compact />
-            <div className="flex flex-col gap-1.5">
-              <FigureCard figure={figs.average90} compact />
-              {trend !== null && (
-                <p className={`px-1 text-xs ${trend >= 0 ? "text-success" : "text-danger"}`}>
-                  {`${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}
-                </p>
-              )}
-            </div>
+            <FigureCard
+              figure={figs.average90}
+              compact
+              note={
+                trend !== null && (
+                  <span className={trend >= 0 ? "text-success" : "text-danger"}>
+                    {`${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}
+                  </span>
+                )
+              }
+            />
             <FigureCard figure={figs.responseRate} compact />
             <FigureCard figure={figs.lateNegative} compact />
           </div>

@@ -583,14 +583,12 @@ export function withoutKeywordSentence(template: string): string {
   return /\p{L}/u.test(kept.replace(/\{[^}]*\}/g, "")) ? kept : template;
 }
 
-const replyKind = (a: ReplyAction): ReplyKind =>
-  a === "alerte" || a === "transmettre"
-    ? "negatif"
-    : a === "demander_retour"
-      ? "retour"
-      : a === "remercier_inviter"
-        ? "inviter"
-        : "remercier";
+const replyKind = (a: ReplyAction, rating: number): ReplyKind => {
+  // La note passe avant l'action choisie : « merci pour vos mots aimables » ne répond jamais à un avis de 1 à 3 ★.
+  if (rating <= 2 || a === "alerte" || a === "transmettre") return "negatif";
+  if (rating === 3 || a === "demander_retour") return "retour";
+  return a === "remercier_inviter" ? "inviter" : "remercier";
+};
 
 /**
  * Brouillon de réponse, entièrement déterministe (modèles, sans IA) : salutation selon le ton et la langue, corps selon
@@ -605,7 +603,7 @@ export function buildReplyDraft(
   const first = firstNameOf(r.author);
   if (isForeign(o.language)) {
     const f = FOREIGN[o.language];
-    const text = `${f.hello(first)}\n\n${f.bodies[replyKind(o.action)](o.establishment.trim())}\n\n${o.signature}`;
+    const text = `${f.hello(first)}\n\n${f.bodies[replyKind(o.action, r.rating)](o.establishment.trim())}\n\n${o.signature}`;
     return { text, blocked: findForbiddenWords(text, o.forbiddenWords), method: "modele" };
   }
   const lang = o.language,
@@ -656,7 +654,7 @@ export function buildReplyDraft(
     if (!o.template.includes("{themes}") || o.template.includes("{perso}")) body = insertTouch(body, touch);
   } else {
     const b = BODIES[lang][tone];
-    const key = replyKind(o.action);
+    const key = replyKind(o.action, r.rating);
     body = b[key]({ est: o.establishment, about });
     if (touch && key !== "negatif") body = insertTouch(body, touch);
     // Mot-clé de la note (v0.280) : une phrase naturelle sur les avis positifs, jamais sur un avis négatif.

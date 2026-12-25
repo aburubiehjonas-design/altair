@@ -133,6 +133,7 @@ const TEAM_KINDS = new Set([
   "document_signe",
   "document_refuse",
   "signature_non_remise",
+  "planning_non_remis",
   "fiche_correction",
   "fiche_completee",
   "transport_depose",

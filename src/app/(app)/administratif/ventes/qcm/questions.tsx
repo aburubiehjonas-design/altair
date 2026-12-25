@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState } from "react";
+import { startTransition, useId, useState } from "react";
 import { CircleCheck, Pencil, Plus } from "lucide-react";
 import type { QuizQuestion } from "@/lib/administratif/sales-steps";
 import { ActionForm } from "@/components/ui/action-form";
@@ -27,7 +27,9 @@ export function Questions({
 }) {
   const uid = useId();
   const loadedAt = useLoadedAt(questions);
-  const [draft, setDraft] = useState<QuizQuestion | null>(null);
+  const [draft, show] = useState<QuizQuestion | null>(null);
+  // La liste entière est redessinée avec la fenêtre : le toucher répond d'abord, la fenêtre suit (C05-095).
+  const setDraft = (d: QuizQuestion | null) => startTransition(() => show(d));
   const [all, setAll] = useState(false);
   const written = !!draft?.key.startsWith("q:");
   const shown = all ? questions : questions.slice(0, FIRST);

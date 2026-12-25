@@ -9,6 +9,7 @@ import { saveEquipment } from "@/lib/services/haccp/haccp";
 import {
   cancelIntervention,
   correctIssue,
+  readIssuePhoto,
   equipmentForCorrection,
   equipmentRegister,
   equipmentSheet,
@@ -614,6 +615,24 @@ describe("audit 360°, chantier 06, tour 3", () => {
     await correctIssue(chef, id, { equipmentId: oven, title: "Ne chauffe plus", severity: "genant" });
     await setIssueStatus(chef, { id, status: "resolu", resolution: "Résistance changée" });
     await expect(correctIssue(chef, id, { ...fixed, equipmentId: oven })).rejects.toThrow(/rouvrez-la/);
+  });
+
+  it("C06-167 : la photo d'une panne s'ajoute, se remplace et se retire pour de bon", async () => {
+    const png = (n: number) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n, 0, 0, 0]);
+    const line = { equipmentId: hood, title: "Vitre fendue", severity: "mineur" as const };
+    const id = (await reportIssue(cook, line, png(1))).id;
+    // Texte corrigé seul : la photo reste.
+    await correctIssue(cook, id, { ...line, title: "Vitre cassée" });
+    expect([...(await readIssuePhoto(chef, id)).data]).toContain(1);
+    await correctIssue(cook, id, line, undefined, png(2));
+    expect((await readIssuePhoto(chef, id)).data[8]).toBe(2);
+    await expect(correctIssue(cook, id, line, undefined, new Uint8Array([1, 2, 3]))).rejects.toThrow(/JPEG/);
+    await correctIssue(cook, id, line, undefined, null);
+    await expect(readIssuePhoto(chef, id)).rejects.toThrow(/introuvable/);
+    const [row] = await db.select().from(schema.maintenanceIssues).where(eq(schema.maintenanceIssues.id, id));
+    expect([row!.photo, row!.photoMime]).toEqual([null, null]);
+    await correctIssue(cook, id, line, undefined, png(3));
+    expect((await readIssuePhoto(chef, id)).data[8]).toBe(3);
   });
 
   it("page restée ouverte : « Prendre en charge » ne rouvre pas une panne réparée entre-temps", async () => {

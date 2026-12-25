@@ -23,6 +23,7 @@ import { deMois, frDate, pastDay } from "@/lib/home/dates";
 import {
   closedWeekdays,
   dayFigure,
+  dayOccasion,
   goalShare,
   lastSalesDay,
   lateSales,
@@ -181,11 +182,14 @@ export async function homeFigures(
       change: null,
       note: day.closed
         ? "fermé"
-        : day.reservedCovers
-          ? pluriel(day.reservedCovers, "couvert réservé")
-          : day.revenue.value === null
-            ? "il faut un an de ventes"
-            : null,
+        : [
+            // « Noël » ou « Marché de Noël » : la prévision en tient compte, la case dit pourquoi elle change (C08-155).
+            dayOccasion(day.byEstablishment),
+            day.reservedCovers ? pluriel(day.reservedCovers, "couvert réservé") : null,
+            day.revenue.value === null && !day.reservedCovers ? "il faut un an de ventes" : null,
+          ]
+            .filter(Boolean)
+            .join(", ") || null,
       alert: false,
       href: `/finance/previsions?e=${e}`,
     });
