@@ -16,7 +16,7 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "@/lib/services/reservations/customers";
 import { listEmployees } from "@/lib/services/team/team";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
-import { dayGroup, typedDay } from "@/lib/search/days";
+import { dayGroup, periodGroup, typedDay } from "@/lib/search/days";
 import { namedPart } from "@/lib/search/phrase";
 import { moreFamilies } from "@/lib/services/core/search-more";
 import { normalizeBarcode } from "@/lib/stock/barcode";
@@ -110,6 +110,21 @@ export async function globalSearch(
   today: string,
   dbx: DB = defaultDb,
   family: SearchFamily | null = null,
+): Promise<Found> {
+  const found = await searchPhrase(ctx, rawQuery, today, dbx, family);
+  // « Ventes semaine dernière », « planning samedi » : la page ouverte sur la bonne période, avant les fiches.
+  const period = family
+    ? null
+    : periodGroup(found.q, today, (p) => hasPermission(ctx, p as Parameters<typeof hasPermission>[1]));
+  return period ? { ...found, groups: [period, ...found.groups.filter((g) => g.key !== "jour")] } : found;
+}
+
+async function searchPhrase(
+  ctx: AccessContext,
+  rawQuery: string,
+  today: string,
+  dbx: DB,
+  family: SearchFamily | null,
 ): Promise<Found> {
   const whole = await searchOnce(ctx, rawQuery, today, dbx, family);
   const part = whole.groups.some((g) => g.key !== "lots") || whole.incomplete ? null : namedPart(whole.q);

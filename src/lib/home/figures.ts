@@ -17,7 +17,7 @@ import {
   type Period,
 } from "@/lib/finance";
 import { notableDatesOn, publicHolidayOn } from "@/lib/forecast/calendar";
-import { deMois } from "@/lib/home/dates";
+import { deMois, frDate } from "@/lib/home/dates";
 import { addDaysIso } from "@/lib/reports/period";
 import { pluriel } from "@/lib/format/pluriel";
 import type { HomeTileKey } from "@/lib/home/prefs";
@@ -291,6 +291,9 @@ export interface BriefLine {
 /** Lignes de « En bref » au plus. */
 const BRIEF_MAX = 3;
 
+/** « Aucune vente reçue depuis le 23 décembre 2026 » : la caisse a déjà envoyé des ventes, puis plus rien. */
+export const salesStoppedSince = (lastSale: string) => `Aucune vente reçue depuis le ${frDate(lastSale, "complet")}`;
+
 export interface BriefInput {
   /** Tâches urgentes de l'accueil et la première d'entre elles. */
   urgent: { count: number; first: string | null };
@@ -301,6 +304,8 @@ export interface BriefInput {
   lateDeliveries: number;
   tiles: readonly HomeTile[];
   monthName: string;
+  /** Dernier jour de vente reçu quand plus rien n'arrive (voir `HomeFigures.lastSale`). */
+  lastSale?: string | null;
 }
 
 /**
@@ -321,6 +326,13 @@ export function homeBrief(i: BriefInput): BriefLine[] {
           : `Une tâche urgente : ${i.urgent.first}.`,
     });
   const month = tile("ca-mois");
+  if (i.lastSale)
+    out.push({
+      key: "ventes-arret",
+      tone: "warning",
+      href: tile("ca-jour")?.href ?? "/finance/mon-argent",
+      text: `${salesStoppedSince(i.lastSale)}.`,
+    });
   // Ventes en retard : le résultat et les parts du mois sont faussés, c'est la première chose à savoir.
   if (month?.alert && month.note)
     out.push({
