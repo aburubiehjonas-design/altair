@@ -2,7 +2,6 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 18, tour 9 (v0.2247) : mot de passe redemandé pour fermer le compte et transférer la direction, mots de passe déguisés refusés, faute de frappe dans l'e-mail signalée (C18-048 à C18-052).
 - [x] **Administration ALTAIR : 32 colonnes nommant une personne reconnues comme données personnelles (v0.2259.0, C14-150, C14-151)** ; quatre pages techniques allégées de leurs répétitions.
 - [x] v0.2267.0 : aide, tour 54. Bonnes réponses et guides voisins séparés, trois guides mis à jour.
 - [x] v0.3340.0 : aide, tour 53. Les guides citent chaque case obligatoire, et un test l'impose.
