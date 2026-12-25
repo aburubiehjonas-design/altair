@@ -522,7 +522,7 @@ const EXACT: Record<string, string> = {
   "platform.assistance_end": "Assistance ALTAIR : fin de connexion",
   "platform.organization_suspend": "Compte suspendu par ALTAIR",
   "platform.organization_reactivate": "Compte réactivé par ALTAIR",
-  "platform.client_delete": "Compte client supprimé",
+  "platform.client_delete": "Client supprimé définitivement, sans délai",
   "platform.client_rename": "Compte client renommé",
   "platform.db_view": "Base de données consultée",
   "platform.data_room_export": "Chiffres clés exportés",
