@@ -1,5 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { showToast } from "@/components/ui/toast";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import {
   refuseAction,
@@ -38,6 +40,15 @@ export function SignerFlow({ id }: { id?: string }) {
   const [refused, refuse, refusing] = useActionState(sansCoupure(refuseAction.bind(null, loc ?? { id: "" })), IDLE);
   const refuseSubmit = useKeptSubmit(refused, refuse);
   const [showRefuse, setShowRefuse] = useState(false);
+  // Dans Mon espace, la page autour change aussi : « Je signe avec ma signature » et le nombre de documents à signer
+  // restaient après un refus ou une signature par code.
+  const router = useRouter();
+  const done = signed.status === "success" ? signed.message : refused.status === "success" ? refused.message : null;
+  useEffect(() => {
+    if (!id || !done) return;
+    showToast(done);
+    router.refresh();
+  }, [id, done, router]);
 
   if (info === undefined && offline)
     return (

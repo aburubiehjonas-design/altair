@@ -149,4 +149,9 @@ describe("Coupure de réseau : Administratif, réglages, profil et pages publiqu
     expect(saisir("Une phrase longue", "")).toBe("");
     expect(saisir("Une phrase longue", "Une phrase longue")).toBe("");
   });
+  it("document signé par code ou refusé dans Mon espace : la page autour est relue (appli PLANNING, tour 50)", () => {
+    const code = readFileSync("src/app/signer/signer-flow.tsx", "utf8");
+    // Sans cela, « Je signe avec ma signature » et le nombre de documents à signer restaient à l'écran.
+    expect(code).toMatch(/if \(!id \|\| !done\) return;\s+showToast\(done\);\s+router\.refresh\(\);/);
+  });
 });
