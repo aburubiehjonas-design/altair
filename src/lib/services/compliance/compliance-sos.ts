@@ -9,6 +9,7 @@
  *   restreinte, AVANT l'envoi du premier fichier.
  * - Le sommaire répète qu'ALTAIR ne délivre aucune certification et que rien n'y est validé par un professionnel.
  */
+import { extensionSure } from "@/lib/files/nom-fichier";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -53,6 +54,7 @@ async function inspectorDocuments(
       expiresOn: B.expiresOn,
       reminderDays: B.reminderDays,
       fileName: B.fileName,
+      mime: B.mime,
       size: B.size,
       sha256: B.sha256,
       sensitivity: B.sensitivity,
@@ -241,11 +243,14 @@ export async function sosDossier(
   const total = docs.reduce((a, d) => a + (d.size ?? 0), 0);
   if (total > MAX_SOS_BYTES)
     throw new ComplianceError("Dossier trop volumineux : téléchargez les pièces une à une depuis Documents.");
-  const ext = (n: string | null) => (n && /\.[a-z0-9]{1,5}$/i.test(n) ? n.slice(n.lastIndexOf(".")).toLowerCase() : "");
   const planned = docs.map((d) => ({
     d,
     path: safeZipName(
-      ["Documents", docCategoryLabel(d.category), `${d.title} [${d.id.slice(0, 8)}]${ext(d.fileName)}`],
+      [
+        "Documents",
+        docCategoryLabel(d.category),
+        `${d.title} [${d.id.slice(0, 8)}]${extensionSure(d.fileName, d.mime)}`,
+      ],
       used,
     ),
   }));

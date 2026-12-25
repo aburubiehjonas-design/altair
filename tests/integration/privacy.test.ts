@@ -110,7 +110,7 @@ beforeAll(async () => {
     await uploadEmployeeFile(A.ctx, emp, {
       category: "bulletin",
       period: "2026-10",
-      fileName: `bulletin-${tag}.pdf`,
+      fileName: `bulletin-${tag}.xyz`,
       bytes: PDF(`bulletin ${tag}`),
     });
   }
@@ -354,7 +354,7 @@ describe("export RGPD d'un salarié", () => {
     const fiche = JSON.parse(strFromU8(z["fiche.json"]!));
     expect(fiche).toMatchObject({ id: X, firstName: "Xavière", socialSecurityNumber: NIR, iban: null });
     expect(fiche.socialSecurityEnc).toBeUndefined();
-    expect(Object.keys(z).filter((k) => k.startsWith("fichiers/"))).toHaveLength(1);
+    expect(Object.keys(z).filter((k) => k.startsWith("fichiers/"))).toEqual([expect.stringMatching(/\.pdf$/)]);
     expect(JSON.parse(strFromU8(z["code_pin.json"]!)).codePinDefini).toBe(true);
     expect(JSON.parse(strFromU8(z["compte.json"]!))).toMatchObject({
       email: "xaviere@test.local",

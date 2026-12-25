@@ -1,3 +1,4 @@
+import { nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readMarketingFile, readMarketingThumb } from "@/lib/services/marketing/marketing-files";
@@ -24,7 +25,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
     const dl = q.get("dl") === "1";
     const f = await readMarketingFile(s.ctx, (await params).id);
-    const name = encodeURIComponent(f.fileName).replace(
+    const name = encodeURIComponent(nomSur(f.fileName, f.mime)).replace(
       /['()*]/g,
       (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
     );

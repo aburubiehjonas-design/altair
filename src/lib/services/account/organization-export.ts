@@ -17,6 +17,7 @@
  *   « organization_export ») n'est écrit qu'une fois l'archive lue jusqu'au bout : c'est lui qui prouve que l'archive a été
  *   prise avant une suppression ou une fermeture (hasRecentExport), un téléchargement coupé n'autorise rien (C07-029).
  */
+import { extensionSure } from "@/lib/files/nom-fichier";
 import { FILE_SEAL_MAGIC, isSealedFile, openFileData } from "@/lib/team/file-crypt";
 import { asc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -78,9 +79,9 @@ export function extensionFromHeader(hex: string): string {
 const SEALED_HEADER = FILE_SEAL_MAGIC.subarray(0, 12).toString("hex");
 
 /** Extension d'un fichier exporté : ses premiers octets, sinon (pièce chiffrée) le nom d'origine gardé sur la même ligne. */
-export function exportedExtension(header: string, fileName: string | null | undefined): string {
+export function exportedExtension(header: string, fileName: string | null | undefined, mime?: string | null): string {
   if (header.toLowerCase() !== SEALED_HEADER) return extensionFromHeader(header);
-  return fileName?.match(/\.([a-z0-9]{1,5})$/i)?.[1]?.toLowerCase() ?? "bin";
+  return extensionSure(fileName, mime).slice(1) || "bin";
 }
 
 async function loadTables(dbx: DB): Promise<Table[]> {
@@ -169,7 +170,7 @@ async function tableEntries(
         const key = t.pk ? r[t.pk] : null;
         if (!key) return "fichier non exporté";
         const path = safeZipName(
-          ["Fichiers", folder, `${key.slice(0, 36)}-${c.name}.${exportedExtension(v, r.file_name)}`],
+          ["Fichiers", folder, `${key.slice(0, 36)}-${c.name}.${exportedExtension(v, r.file_name, r.mime)}`],
           used,
         );
         files.push({ path, col: c.name, key });
