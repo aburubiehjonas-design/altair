@@ -15,7 +15,23 @@ import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  lt,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -1735,6 +1751,10 @@ export async function postsNeedingImage(ctx: AccessContext, establishmentIds: st
     }));
 }
 
+/** Images que le serveur n'a pas su dessiner : laissées de côté quelques heures, elles prenaient les places des autres (C12-092). */
+const dessinsRates = new Map<string, number>();
+const DESSIN_REESSAI_MS = 6 * 3_600_000;
+
 /**
  * Dessine côté serveur les images manquantes (publications automatiques ou programmées non encore dessinées).
  * Rend le nombre d'images enregistrées ; 0 si le dessin serveur n'est pas disponible (le navigateur prend le relais).
@@ -1743,6 +1763,8 @@ export async function renderPendingImages(
   dbx: DB = defaultDb,
   opts: { postId?: string; limit?: number } = {},
 ): Promise<number> {
+  for (const [id, at] of dessinsRates) if (Date.now() - at > DESSIN_REESSAI_MS) dessinsRates.delete(id);
+  const rates = opts.postId ? [] : [...dessinsRates.keys()];
   const rows = await dbx
     .select({
       id: P.id,
@@ -1756,7 +1778,12 @@ export async function renderPendingImages(
     .from(P)
     .innerJoin(V, eq(V.id, P.visualId))
     .where(
-      and(isNull(P.image), inArray(P.status, [...EDITABLE_STATUSES]), ...(opts.postId ? [eq(P.id, opts.postId)] : [])),
+      and(
+        isNull(P.image),
+        inArray(P.status, [...EDITABLE_STATUSES]),
+        opts.postId ? eq(P.id, opts.postId) : undefined,
+        rates.length ? notInArray(P.id, rates) : undefined,
+      ),
     )
     .orderBy(asc(P.scheduledAt))
     .limit(opts.limit ?? 20);
@@ -1799,7 +1826,9 @@ export async function renderPendingImages(
         });
         n++;
       }
+      dessinsRates.delete(r.id);
     } catch (e) {
+      dessinsRates.set(r.id, Date.now());
       console.error("[réseaux sociaux] dessin de l'image", r.id, e);
     }
   }
@@ -1986,7 +2015,7 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
           .limit(1);
         const at = nextSlot(now, st.photoTime);
         if (!last || parisDay(last.at) <= addDaysIso(parisDay(at), -gap)) {
-          for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, 10)) {
+          for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTOS_ESSAYEES)) {
             const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(eq(M.id, ph.id));
             if (!m || !(await toJpeg(m.data, m.mime))) continue; // photo illisible : la suivante
             const subject = photoSubject(ph.title);
@@ -2053,6 +2082,9 @@ async function socialPhotoQueue(organizationId: string, establishmentId: string,
     .orderBy(sql`${lastUse} ASC NULLS FIRST`, asc(M.createdAt), asc(M.id))
     .limit(limit);
 }
+
+/** Photos essayées pour une publication automatique : dix fichiers illisibles en tête arrêtaient tout (C12-093). */
+const PHOTOS_ESSAYEES = 60;
 
 /** Page « Mes photos » d'Instagram et Facebook : photos dans l'ordre où ALTAIR les prendra, et dernière publication. */
 export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
