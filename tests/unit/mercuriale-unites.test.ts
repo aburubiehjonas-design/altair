@@ -110,3 +110,19 @@ it("espaces en trop dans la cellule : même lecture, sans attente", () => {
   expect(readFileUnit(" ".repeat(20_000))).toBeNull();
   expect(performance.now() - start).toBeLessThan(500);
 });
+
+// Contre-audit du 25/12/2026 : « 5/6 kg » créait un produit au kilo avec un prix inventé.
+it("un calibre n'est pas une contenance", () => {
+  for (const u of ["5/6 kg", "1-2 kg", "200/300g", "200 à 300 g", "0,8-1 kg", "3/4 kg", "100 200 g"]) {
+    expect([u, ...p("40", u, kg)]).toEqual([u, "40", true]);
+    expect([u, newProductPrice("40", u, "kg")]).toEqual([u, { unit: "colis", price: "40" }]);
+  }
+  expect(newProductPrice("4", "1/2 kg", "kg")).toEqual({ unit: "kg", price: "8" });
+  expect(newProductPrice("48", "Boîte 4/4 x 6", "kg").unit).not.toBe("kg");
+});
+
+it("« 1 kg 500 » et « 1L5 » sont lus", () => {
+  for (const u of ["1 kg 500", "1kg500", "1 kg 500 g"]) expect([u, ...p("12", u, kg, "8")]).toEqual([u, "8", false]);
+  expect(p("4.5", "1L5", { name: "Huile", unit: "L" }, "3")).toEqual(["3", false]);
+  expect(p("18", "6 x 1L", { name: "Huile", unit: "L" }, "3")).toEqual(["3", false]);
+});

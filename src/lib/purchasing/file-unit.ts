@@ -139,10 +139,15 @@ function plain(raw: string): string {
     .toLowerCase()
     .replace(/(\d),(?=\d)/g, "$1.")
     .replace(/\bdemi\b/g, "1/2")
-    // « 1/2 kg » est une fraction ; « Boîte 4/4 » un format, sans contenance connue.
+    // « 5/6 kg », « 1-2 kg », « 200 à 300 g » : un calibre, pas une contenance. « 1/2 kg » et « 1/4 L » restent des fractions.
+    .replace(CALIBRE, (all) => (/^1 ?\/ ?[24](?!\d)/.test(all) ? all : " calibre "))
+    // « Boîte 4/4 » est un format, sans contenance connue.
     .replace(/(\d{1,2}) ?\/ ?(\d{1,2})(?!\d)/g, (_, a: string, b: string) =>
-      new D(b).gt(0) && new D(a).lt(b) ? ` ${new D(a).div(b).toDecimalPlaces(4).toFixed()} ` : " ",
+      a === "1" && (b === "2" || b === "4") ? ` ${new D(a).div(b).toFixed()} ` : " ",
     )
+    // « 1 kg 500 », « 1L5 » : une mesure écrite à la française.
+    .replace(/(?<![\d.])(\d{1,2}) ?(?:kg|kilo) ?(\d{3})(?: ?g)?(?![\d.a-z])/g, "$1.$2 kg")
+    .replace(/(?<![\d.])(\d{1,2}) ?l ?(\d{1,2})(?![\d.a-z]| ?[a-z])/g, "$1.$2 l")
     .replace(/(\d) ?[x×*] ?(?=\d)/g, "$1 x ")
     .replace(/(\d)(?=[a-z])/g, "$1 ")
     .replace(/([a-z])(?=\d)/g, "$1 ")
@@ -153,10 +158,13 @@ function plain(raw: string): string {
   return s.replace(/ +/g, " ").trim();
 }
 
+/** Deux nombres qui bornent une mesure. */
+const CALIBRE =
+  /\d+(?:\.\d+)? ?(?:\/|-|–|—|a|à) ?\d+(?:\.\d+)? ?(?=(?:kgs?|kilos?|gr?|grammes?|litres?|l|cl|ml|dl|pieces?|pces?|pcs)(?![a-z]))/g;
 const N = "(\\d{1,6}(?:\\.\\d{1,4})?)";
 const W = "([a-z]+)";
 /** « 6 x 1 l », « pack 24 canettes 33 cl », « carton 6 x 75 cl ». */
-const MANY = new RegExp(`^(?:${W} )?(?:x )?${N} (?:${W} )?(?:x )?${N} ${W}$`);
+const MANY = new RegExp(`^(?:${W} )?(?:x )?${N} (?:x |${W} (?:x )?)${N} ${W}$`);
 /** « sac 25 kg », « carton 24 pieces », « plateau 30 ». */
 const BOX = new RegExp(`^${W} (?:x )?${N}(?: ${W})?$`);
 /** « kg », « 100 g », « 6 bouteilles », « 100 ». */
@@ -170,7 +178,14 @@ export function readFileUnit(raw: string | null | undefined): FileUnit | null {
   if (many) {
     const [, box, count, inside, size, last] = many;
     const m = readWord(last);
-    if (!m?.measure || !new D(count!).gt(0) || !new D(size!).gt(0)) return null;
+    // « 1 kg 2 kg » : deux mesures, rien de sûr.
+    if (
+      (inside && inside !== "x" && readWord(inside)?.measure) ||
+      !m?.measure ||
+      !new D(count!).gt(0) ||
+      !new D(size!).gt(0)
+    )
+      return null;
     return {
       quantity: "1",
       unit: readWord(box)?.unit ?? (box || !readWord(inside) ? "colis" : "pack"),

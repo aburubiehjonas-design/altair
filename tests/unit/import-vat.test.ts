@@ -62,6 +62,14 @@ describe("TVA d'après le nom, sans famille", () => {
     "Nougat glacé",
     "Crème liquide 35 %",
     "Citron confit",
+    "Rouleau de printemps",
+    "Crème de marrons",
+    "Pain au levain et raisins",
+    "Crème de mangue",
+    "Fleurs comestibles",
+    "Gélatine feuilles",
+    "Bœuf bourguignon",
+    "Croquettes de poisson",
   ])("%s : 5,5 %%", (name) => expect(guessVat({ name })).toBe(FOOD));
   it.each([
     "Merlot 75 cl",
@@ -83,6 +91,15 @@ describe("TVA d'après le nom, sans famille", () => {
     "Bonbons assortis",
     "Margarine 1 kg",
     "Caviar osciètre 50 g",
+    "Marrons glacés",
+    "Fraise Tagada",
+    "Crème pour les mains",
+    "Huile moteur",
+    "Côtes du Rhône",
+    "Saint-Émilion 2020",
+    "Limoncello",
+    "Cidre brut",
+    "Alcool à brûler",
   ])("%s : 20 %%", (name) => expect(guessVat({ name })).toBe(FULL));
   it("le nom l'emporte dans une famille ou chez un fournisseur mélangés", () => {
     expect(guessVat({ name: "Coca-Cola 33 cl", family: "Boissons" })).toBe(FOOD);
@@ -90,6 +107,7 @@ describe("TVA d'après le nom, sans famille", () => {
     expect(guessVat({ name: "Bière sans alcool", family: "Bières" })).toBe(FOOD);
     expect(guessVat({ name: "Margarine", family: "Crèmerie" })).toBe(FULL);
     expect(guessVat({ name: "Vin blanc cuisine", family: "Épicerie" })).toBe(FULL);
+    expect(guessVat({ name: "Fraise Tagada", family: "Épicerie sucrée" })).toBe(FULL);
     expect(guessVat({ name: "Film étirable 300 m", supplierFamily: "Boucherie" })).toBe(FULL);
     expect(guessVat({ name: "Tomate cerise", supplierFamily: "Hygiène et entretien" })).toBe(FOOD);
   });
@@ -102,6 +120,7 @@ describe("Taux écrit dans le fichier", () => {
     ["5.5000000000000007E-2", FOOD],
     ["0.055", FOOD],
     ["TVA 20", FULL],
+    ["5,5 % TVA", FOOD],
     ["TVA à 20 %", FULL],
     ["0.2", FULL],
     ["10", "0.1000"],

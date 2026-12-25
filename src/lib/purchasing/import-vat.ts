@@ -4,8 +4,8 @@
  * produit ; un produit qu'on ne sait pas ranger reste « TVA à choisir », jamais à 20 % d'office. Toujours modifiable.
  *
  * Taux d'achat en France : aliments, eaux et boissons sans alcool 5,5 % ; alcools 20 % ; tout ce qui ne se mange pas 20 %.
- * Exceptions alimentaires à 20 % (CGI art. 278-0 bis, BOI-TVA-LIQ-30-10-10, revu le 25/12/2026) : confiserie, chocolat au
- * lait et chocolat blanc, margarines et graisses végétales, caviar. Le chocolat noir, le chocolat de ménage au lait et les
+ * Exceptions alimentaires à 20 % (CGI art. 278-0 bis, BOI-TVA-LIQ-30-10-10, revu le 25/12/2026) : confiserie (fruits
+ * confits et marrons glacés compris, réponse ministérielle n° 905), chocolat au lait et chocolat blanc, margarines et graisses végétales, caviar. Le chocolat noir, le chocolat de ménage au lait et les
  * bonbons de chocolat restent à 5,5 %.
  */
 import { D } from "@/lib/finance";
@@ -26,7 +26,7 @@ const norm = (s: string) =>
 
 /** Mots qui ne désignent jamais un aliment, où qu'ils soient dans le nom. */
 const NOT_FOOD =
-  /\b(savons?|detergents?|detartrants?|degraissants?|desinfectants?|desinfection|javel|nettoyants?|lessives?|assouplissants?|adoucissants?|deboucheurs?|insecticides?|hydroalcooliques?|lave vaisselle|lave verres?|vaisselle|regenerants?|rincage|menagers?|eponges?|lavettes?|microfibres?|serpillieres?|balais?|essuie|sopalin|ouate|papier (toilette|cuisson|alu\w*|sulfurise|essuie|hygienique|kraft|thermique)|serviettes?|sacs? (poubelles?|a dechets?|kraft|sous vide|bretelles?)|poubelles?|cure dents?|gobelets?|touillettes?|agitateurs?|gants?|charlottes? jetables?|tabliers? (jetables?|de cuisine|bavettes?)|film (alimentaire|etirable|plastique|alu\w*)|emballages?|jetables?|bougies?|ampoules?|piles? (lr|aa|9v)\w*|thermometres?|spatules?|fouets? inox|bacs? gastro\w*|chaussures? de (cuisine|securite))\b/;
+  /\b(savons?|detergents?|detartrants?|degraissants?|desinfectants?|desinfection|javel|nettoyants?|lessives?|assouplissants?|adoucissants?|deboucheurs?|insecticides?|hydroalcooliques?|lave vaisselle|lave verres?|vaisselle|regenerants?|rincage|menagers?|eponges?|lavettes?|microfibres?|serpillieres?|balais?|essuie|sopalin|ouate|papier (toilette|cuisson|alu\w*|sulfurise|essuie|hygienique|kraft|thermique)|serviettes?|sacs? (poubelles?|a dechets?|kraft|sous vide|bretelles?)|poubelles?|cure dents?|gobelets?|touillettes?|agitateurs?|gants?|charlottes? jetables?|tabliers? (jetables?|de cuisine|bavettes?)|film (alimentaire|etirable|plastique|alu\w*)|emballages?|jetables?|bougies?|ampoules?|piles? (lr|aa|9v)\w*|thermometres?|spatules?|fouets? inox|bacs? gastro\w*|chaussures? de (cuisine|securite)|huiles? (moteurs?|de vidange|hydrauliques?)|cremes? (pour |a |de )?(les |main )?mains?|alcools? a bruler|allumettes? de (cuisine|surete|menage)|croquettes? pour (chiens?|chats?)|buches? de bois|(fleurs?|roses?) coupee?s)\b/;
 /** Objets reconnus seulement en début de nom : « Verre à pied », mais « Eau en verre », « Raisin de table », « Pommes pailles ». */
 const NOT_FOOD_START =
   /^(verres?(?! d)|verrerie|assiettes?(?! (de|anglaise))|couverts?|fourchettes?|cuilleres?|couteaux?(?! (de mer|vivants?|frais))|casseroles?|poeles?\b(?! de)|sauteuses?|marmites?|plaques? (de cuisson|inox|four|alu)|planches? a decouper|saladiers?|ramequins?|carafes?|tasses?|soucoupes?|mugs?|plateaux? de service|pailles?|piques?|torchons?|nappes?|chemins? de table|sets? de table|bobines?|rouleaux? (papier|caisse|alu\w*|film|thermique|tpe)|aluminium|papier alu\w*|vestes? de|pantalons?|toques?|tables?|chaises?|tabourets?|parasols?|etageres?|mobilier|charbon|(boites?|barquettes?|sachets?|sacs?|cartons?|pots?|couvercles?|caissettes?) (a |de |en |pour )*(pizzas?|burgers?|emporter|alu\w*|aluminium|kraft|plastiques?|polystyrene|pulpe|vides?|transparente?s?|isothermes?|inox|congelation|patissiere?s?))\b/;
@@ -42,6 +42,16 @@ const FOOD_FAMILY =
 const ALCOHOL_START =
   /^(vins? (rouges?|blancs?|roses?|jaune|cuit|de pays)|bieres?|champagnes?|cremants?|proseccos?|rhums?|cognacs?|armagnacs?|calvados|whisk\w+|vodkas?|gins?|tequilas?|portos?|pastis|liqueurs?|cidres?|grand marnier|cointreau)\b/;
 
+/** Vins et alcools nommés sans le mot « vin », en début de nom seulement : « Sauce bordelaise » reste un aliment. */
+const WINE_START =
+  /^(cotes? (du |de |d')?(rhone|provence|roussillon|gascogne|bourg|blaye|beaune|nuits|bordeaux|duras|bergerac|auvergne|thau|marmandais)\w*|coteaux? d\w+|saint emilion|medoc|haut medoc|pomerol|pessac|graves (rouge|blanc)|vermouths?|limoncello|amaretto|triple sec|kir|sangria|sakes?|hydromel|pineaus? des charentes|panaches?|spritz)\b/;
+/** Aliments que leur nom range ailleurs : « Rouleau de printemps » n'est pas une bobine. */
+const FOOD_START =
+  /^(rouleaux? (de |du )*(printemps|vietnam\w*|californ\w*|chinois)|levures?|gelatines?|agar agar|nappages?|colorants? alimentaires?|fleurs? comestibles?|kombuchas?|couteaux? de mer|cremes? de marrons?)\b/;
+/** Confiseries connues par leur marque. */
+const SWEET_BRANDS =
+  /\b(tagada|haribo|carambars?|malabar|mentos|tic tac|chupa chups|skittles|dragibus|krema|werther\w*)\b/;
+
 const DARK_OR_DISH =
   /\b(noirs?|noires?|de menage|menage|poudre|boisson|tartiner|mousses?|biscuits?|cookies?|glaces?|sorbets?|gateaux?|moelleux|cremes?|sauces?|desserts?|brownies?|coulants?|fondants?|viennoiseries?|pains?|muffins?|tartes?|eclairs?|donuts?|gaufres?|crepes?|yaourts?|lait au)\b/;
 /** Aliments taxés à 20 % par exception. */
@@ -51,11 +61,12 @@ function foodException(name: string): boolean {
   if (/\bcaviars?\b(?! d['e ](?! ?france| ?sologne| ?aquitaine))/.test(name)) return true;
   if (/\b(bonbons?|bouchees?|rochers?|truffes?) (de |au |en )*chocolats?\b/.test(name)) return false;
   if (
-    /\b(bonbons?|confiseries?|sucettes?|chewing gums?|guimauves?|marshmallows?|chamallows?|dragees?|berlingots?|pates? de fruits?|fruits? confits?|barbe a papa)\b/.test(
+    /\b(bonbons?|confiseries?|sucettes?|chewing gums?|guimauves?|marshmallows?|chamallows?|dragees?|berlingots?|pates? de fruits?|fruits? confits?|marrons? glaces?|barbe a papa)\b/.test(
       name,
     )
   )
     return true;
+  if (SWEET_BRANDS.test(name) && !DARK_OR_DISH.test(name)) return true;
   if (/\bnougats?\b(?! glaces?)/.test(name)) return true;
   return /\b(chocolats?|couverture)\b.*\b(lait|blancs?|blanche|ivoire)\b/.test(name) && !DARK_OR_DISH.test(name);
 }
@@ -114,14 +125,17 @@ export function guessVat({ name, family, category, supplierFamily }: VatGuessInp
     // « Bière sans alcool » dans la famille « Bières » : 5,5 %. Une famille d'objets reste à 20 %.
     return ALCOHOL_FAMILY.test(norm(family!)) && NO_ALCOHOL.test(n) ? FOOD : FULL;
   if (own === "drink") return drink();
+  if (FOOD_START.test(n)) return FOOD;
   if (NOT_FOOD.test(n) || NOT_FOOD_START.test(n)) return FULL;
   if (/^cremes? de (cassis|mure|peche|menthe|cacao)\b/.test(n) && own !== "food") return FULL;
+  if (WINE_START.test(n)) return NO_ALCOHOL.test(n) ? FOOD : FULL;
   if (own === "food" || (byName.family && byName.category === "food") || startsAsFood(name)) {
     if (foodException(n)) return FULL;
     return ALCOHOL_START.test(n) && !NO_ALCOHOL.test(n) ? FULL : FOOD;
   }
   if (foodException(n)) return FULL;
   if (byName.family) return byName.category === "beverage" ? drink() : FULL;
+  if (ALCOHOL_START.test(n)) return NO_ALCOHOL.test(n) ? FOOD : FULL;
   if (category === "beverage") return drink();
   if (category === "cleaning_maintenance") return FULL;
   const theirs = familySays(supplierFamily);
@@ -136,7 +150,10 @@ export function guessVat({ name, family, category, supplierFamily }: VatGuessInp
 export function fileVat(raw: string | null | undefined): string | null {
   const s = (raw ?? "").trim();
   if (!s || s.length > 40) return null;
-  const m = /^(?:t\.?v\.?a\.?|taux)?\s*(?:de\s+|à\s+|:)?\s*(\d{1,3}(?:[.,]\d{1,20})?(?:e-\d{1,2})?)\s*(%)?$/i.exec(s);
+  const m =
+    /^(?:t\.?v\.?a\.?|taux)?\s*(?:de\s+|à\s+|:)?\s*(\d{1,3}(?:[.,]\d{1,20})?(?:e-\d{1,2})?)\s*(%)?\s*(?:de\s+)?(?:t\.?v\.?a\.?)?$/i.exec(
+      s,
+    );
   if (!m) return null;
   const v = new D(m[1]!.replace(",", ".")).toDecimalPlaces(6);
   const allowed = PRODUCT_VAT_RATES.map((r) => new D(r));
