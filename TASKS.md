@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.3460.0 : aide, tour 55. Accident, fermeture du compte et mots expliqués corrigés après le contre-audit.
+- [x] v0.2279.0 : aide, tour 55. Accident, fermeture du compte et mots expliqués corrigés après le contre-audit.
 - [x] v0.3380.0 : aide, tour 54. Bonnes réponses et guides voisins séparés, trois guides mis à jour.
 - [x] Audit 360°, chantier 18, tour 9 (v0.2247) : mot de passe redemandé pour fermer le compte et transférer la direction, mots de passe déguisés refusés, faute de frappe dans l'e-mail signalée (C18-048 à C18-052).
 - [x] Audit 360°, chantier 11, lot 39 (v0.2223) : un lien vers un autre restaurant ou un autre filtre sur la même page met aussi à jour les listes et les cases ; bloqueur de publicité, contraste élevé et code des pages contrôlés, rien à corriger.
