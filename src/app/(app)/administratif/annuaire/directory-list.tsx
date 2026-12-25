@@ -9,6 +9,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { Card, CardTitle, Input, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { useLoadedAt } from "@/components/ui/opened-since";
+import { choiceLink } from "../link-button";
 import { ContactDialog, EMPTY_CONTACT, type ContactDraft } from "./contact-dialog";
 
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -196,7 +197,7 @@ export function DirectoryList({
                     })
                   }
                   title={`Trouvé dans ${l.source}`}
-                  className={buttonClass("secondary", "md") + " max-w-full"}
+                  className={choiceLink()}
                 >
                   <Plus className="h-4 w-4 shrink-0" aria-hidden />
                   <span className="min-w-0 max-w-64 truncate">{l.name}</span>

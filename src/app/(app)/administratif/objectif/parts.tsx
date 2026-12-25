@@ -132,6 +132,7 @@ export function GapChart({ rows, label }: { rows: { label: string; gap: string |
     low = Math.min(0, ...v),
     span = top - low || 1;
   const upPart = (top / span) * 100;
+  const twoLines = rows.some((r) => r.label.length > 7);
   return (
     <>
       <ol className="flex h-64 gap-1 sm:gap-2" aria-label={label} data-gap-chart>
@@ -185,7 +186,8 @@ export function GapChart({ rows, label }: { rows: { label: string; gap: string |
                   )}
                 </div>
               </div>
-              <span className="pt-1 text-center text-xs text-muted">{r.label}</span>
+              {/* Deux lignes réservées au téléphone : « 16 au 22 » passe à la ligne et remontait la ligne du zéro de sa barre. */}
+              <span className={cn("pt-1 text-center text-xs text-muted", twoLines && "max-sm:h-9")}>{r.label}</span>
             </li>
           );
         })}
