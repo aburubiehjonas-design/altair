@@ -132,17 +132,13 @@ async function createTransferLocked(ctx: AccessContext, input: TransferInput, db
       await dbx
         .select()
         .from(schema.purchaseItems)
-        .where(
-          and(
-            eq(schema.purchaseItems.organizationId, ctx.organizationId),
-            inArray(schema.purchaseItems.id, ids),
-            isNull(schema.purchaseItems.archivedAt),
-          ),
-        )
+        .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, ids)))
     ).map((i) => [i.id, i]),
   );
-  if (items.size !== ids.length)
-    throw new StockTransferError("Produit introuvable ou archivé.", { code: "introuvable" });
+  if (items.size !== ids.length) throw new StockTransferError("Produit introuvable.", { code: "introuvable" });
+  // Archivé pendant la saisie : le nommer, sinon il fallait deviner lequel retirer.
+  const gone = [...items.values()].find((i) => i.archivedAt);
+  if (gone) throw new StockTransferError(`« ${gone.name} » est archivé : retirez-le du transfert, ou réactivez-le.`);
   const levels = new Map(
     (await stockLevels(ctx, from.id, { asOf: data.transferDate }, dbx)).map((r) => [r.item.id, r]),
   );
