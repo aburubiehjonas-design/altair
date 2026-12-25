@@ -1101,7 +1101,8 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
   /** PNG et WebP : compressés par le canevas, dix fois plus vite que par Poppler. */
   const drawn = async (pg: number, path: string) => {
     const img = await renderPage(dir, p.viewPath, pg, Number(dpi), false);
-    if (!img) throw new PdfEngineError(`La page ${pg} n'a pas pu être rendue.`);
+    if (!img)
+      throw new PdfEngineError(`La page ${pg} n'a pas pu être rendue : baissez la résolution si elle est très grande.`);
     if (img.width * img.height > IMAGE_MAX_PIXELS)
       throw new PdfEngineError(`La page ${pg} est trop grande pour être convertie : baissez la résolution.`);
     const c = canvas!.createCanvas(img.width, img.height);
