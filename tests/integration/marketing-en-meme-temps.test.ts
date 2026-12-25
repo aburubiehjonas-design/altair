@@ -12,6 +12,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import * as gp from "@/lib/services/marketing/google-posts";
 import * as xhs from "@/lib/services/marketing/xiaohongshu";
 import * as so from "@/lib/services/marketing/social";
+import { disconnectMeta } from "@/lib/services/marketing/social-connexion";
 import * as en from "@/lib/services/marketing/social-engagement";
 import * as vi from "@/lib/services/marketing/social-video";
 import * as re from "@/lib/services/marketing/reputation";
@@ -155,7 +156,7 @@ describe("créer trois fois au même instant", () => {
     propre(await ensemble(() => re.saveSettings(ctx, lieu, { signature: "L'équipe" })));
     propre(await ensemble(() => en.saveCompetitors(ctx, lieu, "bistrot.voisin")));
     propre(await ensemble(() => rc.saveCardLogo(ctx, lieu, "remove")));
-    propre(await ensemble(() => so.disconnectMeta(ctx, lieu)));
+    propre(await ensemble(() => disconnectMeta(ctx, lieu)));
   });
 });
 
