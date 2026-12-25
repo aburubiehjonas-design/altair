@@ -171,6 +171,41 @@ describe("un restaurant nommé à moitié", () => {
   });
 });
 
+describe("une suite écrite sans « et » (C15-195, C15-196)", () => {
+  it("garde la question d'avant sur un autre restaurant", async () => {
+    for (const mot of ["au sud", "sud", "et au sud"]) {
+      const b = await suite(["CA d'hier", mot]);
+      expect(b.portee, mot).toContain("Table Sud");
+      expect(b.texte, mot).toContain("1 500,00 € HT");
+    }
+  });
+  it("garde la question d'avant sur une autre période, sans revenir au chiffre d'affaires", async () => {
+    for (const mot of ["le mois dernier", "et en novembre", "en novembre"])
+      expect((await suite(["heures sup ce mois-ci", mot])).titre, mot).toBe("Heures supplémentaires");
+    expect((await suite(["masse salariale ce mois-ci", "le mois dernier"])).titre).toBe("Masse salariale");
+  });
+  it("un nom de plat garde le jour, un vrai sujet garde le sien", async () => {
+    const b = await suite(["CA d'hier", "la soupe"]);
+    expect(b.portee).toContain("23 décembre");
+    expect(b.texte).toContain("100,00 € HT");
+    expect((await suite(["CA d'hier", "les retards"])).titre).toBe("Retards de l'équipe");
+  });
+  it("met les deux restaurants côte à côte", async () => {
+    for (const q of ["la table nord vend mieux que la table sud", "le nord vend mieux que le sud"]) {
+      const b = await suite([`${q} ?`]);
+      expect(b.texte, q).toMatch(/Table (?:Nord|Sud) vend le plus/);
+    }
+  });
+});
+
+describe("les contrats de l'équipe", () => {
+  it("dit combien de fiches n'ont pas de contrat", async () => {
+    const b = await suite(["mes salariés ont tous un contrat ?"]);
+    expect(b.titre).toBe("Salariés sans contrat");
+    expect(b.texte).toBe("La seule fiche ouverte a un contrat enregistré.");
+  });
+});
+
 describe("dire plutôt qu'inventer", () => {
   it("compte les jours avec des ventes", async () => {
     expect((await suite(["combien de jours j'ai été ouvert ce mois-ci"])).texte).toBe(

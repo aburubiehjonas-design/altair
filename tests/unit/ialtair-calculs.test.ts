@@ -173,6 +173,19 @@ describe("calculs", () => {
     expect(relireEcart("ca entre octobre et novembre", JEUDI)).toBe("ca entre octobre et novembre");
   });
 
+  it("relit les comparaisons et les classements dits autrement (tour 22)", () => {
+    for (const [dit, lu] of [
+      ["les meilleures ventes d hier", "produits les plus vendus d hier"],
+      ["quelle charge a le plus pese ce mois ci", "mes plus grosses charges ce mois ci"],
+      ["ou acheter du beurre moins cher", "prix du beurre"],
+      ["combien j ai en caisse", "especes en caisse"],
+      ["ca de novembre face a la meme periode l an dernier", "ca de novembre par rapport a l an dernier"],
+      ["on fait plus de couverts que l an dernier", "couverts plus que l an dernier"],
+      ["je gagne plus que l an dernier", "resultat par rapport a l an dernier"],
+    ])
+      expect(relireRaccourci(dit!), dit).toBe(lu);
+  });
+
   it("relit les raccourcis du téléphone", () => {
     expect(relireRaccourci("ca desserts novembre")).toBe("ca des desserts novembre");
     expect(relireRaccourci("ca novembre")).toBe("ca novembre");

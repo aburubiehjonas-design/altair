@@ -17,7 +17,7 @@ import {
 } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { publicHolidays } from "@/lib/forecast/calendar";
-import { SITES_MAX, TROP_BEAU } from "@/lib/services/steering/ialtair-commun";
+import { avecDates, SITES_MAX, TROP_BEAU } from "@/lib/services/steering/ialtair-commun";
 import { DomainError, NotFoundError, isMalformedId } from "@/lib/errors";
 import { demandePluieEtVentes, INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
 import { controlesDemandes } from "@/lib/ialtair/controles";
@@ -31,6 +31,7 @@ import {
   periodeParDefaut,
   completerDates,
   periodeRelative,
+  comparaisons,
   seulementPeriode,
   type PeriodeLue,
 } from "@/lib/ialtair/periode";
@@ -117,7 +118,15 @@ import {
 import { phraseLue, remplacer } from "@/lib/ialtair/noms";
 import { QUESTION_MAX, majuscule, normaliser } from "@/lib/ialtair/texte";
 import { relance, relire, type Relance } from "@/lib/ialtair/relance";
-import { enTexte, relireReponse, type Bloc, type Contexte, type Lien, type Reponse } from "@/lib/ialtair/reponse";
+import {
+  minuscule,
+  enTexte,
+  relireReponse,
+  type Bloc,
+  type Contexte,
+  type Lien,
+  type Reponse,
+} from "@/lib/ialtair/reponse";
 import { classerSites } from "@/lib/ialtair/classement-sites";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
@@ -293,6 +302,12 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   documents: async (d) => {
     // Une période écrite (« en janvier ») ou une personne : les dates des contrats, et non les seules échéances proches.
     if (d.periode && demandeFinContrat(d.texte) && hasPermission(d.ctx, "team.view")) return rh.finsDeContrat(d);
+    // « Qui n'a pas de contrat ? » : les fiches ouvertes sans contrat enregistré.
+    if (
+      /(?<= |^)(?:pas|sans|aucun) (?:de |leur |son )?contrats?(?= |$)/.test(d.texte) &&
+      hasPermission(d.ctx, "team.view")
+    )
+      return rh.sansContrat(d);
     // « Quel est le contrat de Yanis ? » : le contrat lui-même, et non la liste des documents à compléter.
     const contrat = demandeContratDe(d.texte) && hasPermission(d.ctx, "team.view") ? await rh.contratDe(d) : null;
     if (contrat) return demandeFinContrat(d.texte) ? rh.finsDeContrat(d) : contrat;
@@ -643,6 +658,19 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     texte:
       "Je ne sais pas quels plats conviennent à un régime : rien ne le garantit dans les fiches. Vérifiez les ingrédients de chaque fiche avant de répondre à un client.",
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
+  {
+    mots: /(?<= |^)(?:heures?|travail\w*|majorations?) (?:\w+ )?(?:de |la |en )?nuits?(?= |$)/,
+    titre: "Heures de nuit",
+    texte:
+      "Je ne compte pas les heures de nuit à part. Je sais donner les heures travaillées de l'équipe ou d'une personne : demandez par exemple « Combien d'heures ce mois-ci ? ».",
+    lien: { href: "/planning?vue=heures", label: "Ouvrir les heures" },
+  },
+  {
+    mots: /(?<= |^)fonds? de caisse(?= |$)/,
+    titre: "Fond de caisse",
+    texte:
+      "ALTAIR ne gère pas de fond de caisse. Je sais donner les espèces encaissées : demandez « Combien d'espèces hier ? ».",
   },
   {
     mots: /(?<= |^)(?:calori\w*|kcal|nutri ?score|valeurs? nutritionnelles?|glucides|lipides|proteines)(?= |$)/,
@@ -1018,6 +1046,9 @@ function nomEntier(texte: string, sites: readonly { name: string }[]): string {
   return texte;
 }
 
+/** « Le café gagne plus que la brasserie ? » : leurs résultats côte à côte, sinon leurs ventes. */
+const coteACote = (texte: string) =>
+  `${/(?<= )(?:rentable|argent|benefices?|gagne|rapporte)(?= )/.test(texte) ? "resultat" : "ca"} par restaurant`;
 /** L'établissement nommé dans la question (nom entier, ou mot qui n'appartient qu'à lui) ; retiré de la phrase lue. */
 export function trouverSite(
   ecrit: string,
@@ -1034,6 +1065,13 @@ export function trouverSite(
   // « CA du café contre la brasserie » : les deux noms demandent chaque adresse, et non la dernière nommée.
   const deux = noms.filter((x) => x.nom && ` ${texte} `.includes(` ${x.nom} `));
   if (deux.length > 1 && deux.every((x) => x === entier || !entier!.nom.includes(x.nom))) {
+    if (
+      / (?:plus|moins|mieux)(?: \w+){0,3} que /.test(texte) &&
+      !lireQuestion(texte).intentions.some(
+        (i) => i !== "ca" && i !== "meilleures_ventes" && i !== "resultat" && i !== "rentabilite",
+      )
+    )
+      return { id: null, tous: true, texte: coteACote(texte), plusieurs: deux.map((x) => x.s.id) };
     const sans = deux.reduce(
       (t, x) => t.replace(new RegExp(` (?:(?:a|au|chez|de|du|pour|la|le|entre) )*${x.nom} `), " "),
       ` ${texte} `,
@@ -1089,6 +1127,32 @@ export function trouverSite(
         .trim(),
     };
   if (sites.length < 2) return { id: null, tous: false, texte };
+  // « Le café et la brasserie » : deux mots courants qui désignent chacun une seule adresse.
+  const [duo, a, b] =
+    /(?<= |^)([a-z]{3,}) (?:et|ou|contre|vs) (?:celles? |ceux |celui )?(?:de |a |au |du |le |la |les |l )*([a-z]{3,})(?= |$)/.exec(
+      texte,
+    ) ?? [];
+  const portent = (w: string) => noms.filter((x) => x.nom.split(" ").includes(w));
+  const [x, y] = a && b ? [portent(a), portent(b)] : [[], []];
+  // « Le café est-il plus rentable que la brasserie ? » : les deux adresses, l'une à côté de l'autre.
+  const [, un, deuxieme] =
+    /^(?:est ce que )?(?:le|la|l) ([a-z]{3,}) (?:est|vend|gagne|marche|rapporte|fait|travaille)(?: t)?(?: il| elle)? (?:plus|moins|mieux)(?: \w+){0,3} que (?:le|la|l) ([a-z]{3,})$/.exec(
+      texte,
+    ) ?? [];
+  const cotes = un && deuxieme ? [portent(un), portent(deuxieme)] : [];
+  if (cotes.length && cotes.every((c) => c.length === 1) && cotes[0]![0] !== cotes[1]![0])
+    return { id: null, tous: true, texte: coteACote(texte), plusieurs: cotes.map((c) => c[0]!.s.id) };
+  if (duo && x!.length === 1 && y!.length === 1 && x![0] !== y![0])
+    return {
+      id: null,
+      tous: true,
+      texte: `${texte
+        .replace(duo, " ")
+        .replace(/ (?:a|au|de|du|le|la|l)(?= {2}|$)/g, " ")
+        .replace(/ +/g, " ")
+        .trim()} par restaurant`,
+      plusieurs: [x![0]!.s.id, y![0]!.s.id],
+    };
   // « Le café est-il rentable ? », « qui travaille au café demain » : la tournure dit une adresse, et non le produit.
   const endroit =
     /^(?:est ce que )?(?:le|la|l) ([a-z]{3,}) (?:(?:est|n est)(?: t)?(?: il| elle)?(?: pas)? (?:rentable|beneficiaire|deficitaire)|(?:gagne|perd)(?: t)?(?: il| elle)? de l argent)/.exec(
@@ -1110,22 +1174,6 @@ export function trouverSite(
     };
   if (suite && /^et (?:pour )?(?:les deux|les trois|tous|toutes|en tout|au total|ensemble)$/.test(texte))
     return { id: null, tous: true, texte: "et" };
-  // « Le café et la brasserie » : deux mots courants qui désignent chacun une seule adresse.
-  const [duo, a, b] =
-    /(?<= |^)([a-z]{3,}) (?:et|ou|contre|vs) (?:de |a |au |du |le |la |les |l )*([a-z]{3,})(?= |$)/.exec(texte) ?? [];
-  const portent = (w: string) => noms.filter((x) => x.nom.split(" ").includes(w));
-  const [x, y] = a && b ? [portent(a), portent(b)] : [[], []];
-  if (duo && x!.length === 1 && y!.length === 1 && x![0] !== y![0])
-    return {
-      id: null,
-      tous: true,
-      texte: `${texte
-        .replace(duo, " ")
-        .replace(/ (?:a|au|de|du|le|la|l)(?= {2}|$)/g, " ")
-        .replace(/ +/g, " ")
-        .trim()} par restaurant`,
-      plusieurs: [x![0]!.s.id, y![0]!.s.id],
-    };
   // « La brasserie a fait combien hier ? » : avec l'article, le mot courant désigne l'adresse qui le porte, si elle est seule.
   const nomme = /(?<= |^)(?:la|ma) (brasserie|cantine|pizzeria|creperie)|(?:le|au|du|mon) (bistrot|bistro)(?= |$)/.exec(
     texte,
@@ -1497,6 +1545,24 @@ function suiteDe(ecrit: string, avant: Contexte, today: string): Relance | null 
   return null;
 }
 
+/** « Au café », « le midi », « les desserts » écrits seuls après une réponse : la suite de la question, sans son « et ». */
+function avecEt(t: string, avant: Contexte, sites: readonly { name: string }[]): string | null {
+  const mots = t.split(" ");
+  if (mots.length > 3) return null;
+  // Le mot propre à une adresse : « brasserie » pour « Brasserie Démo ».
+  const noms = sites.map((s) => normaliser(s.name).split(" "));
+  const dernier = mots.at(-1)!;
+  if (sites.length > 1 && noms.filter((n) => n.includes(dernier)).length === 1) {
+    if (/^(?:et )?\w+$/.test(t)) return `et a la ${dernier}`;
+    if (/^(?:au|a la|a l|chez) \w+$/.test(t)) return `et ${t}`;
+  }
+  if (/^(?:(?:le|ce|au) )?(?:midi|soir|matin)$/.test(t)) return `et ${t}`;
+  if (!avant.sujets.some((x) => MEME_QUESTION[x]) || !/^(?:les?|la|l|des|du|de la) \w+$/.test(t)) return null;
+  const seul = lireQuestion(relireRaccourci(t));
+  const produit = seul.intentions.every((x) => seul.devine && MEME_QUESTION[x]);
+  return produit && !relance(t, avant.sujets) && !/^le \w+di$/.test(t) ? `et ${t}` : null;
+}
+
 /** Répond à une question. Aucune écriture : l'historique est tenu par `demander`. */
 export async function repondre(
   ctx: AccessContext,
@@ -1524,6 +1590,7 @@ export async function repondre(
     )
   )
     brut = `${/argent|rentable|gagne|perd/.test(normaliser(brut)) ? "resultat" : "ca"} par restaurant ${motsDePeriode(avant.periode ?? "", today)}`;
+  if (avant?.sujets.length) brut = avecEt(normaliser(brut), avant, tousSites) ?? brut;
   const site = trouverSite(normaliser(brut), tousSites, avant !== null);
   // « Pourquoi ? », « c'est trop ? », « montre-les » : la question ne se comprend qu'avec la réponse d'avant.
   const rel = avant
@@ -1539,6 +1606,13 @@ export async function repondre(
   // « La différence entre novembre et octobre » : deux périodes comparées, et non onze mois additionnés.
   const ecart = relireEcart(l.texte, today);
   if (ecart !== l.texte) l = { ...l, texte: ecart, ...(l.intentions.length ? {} : { intentions: ["ca" as const] }) };
+  // « Le résultat de novembre par rapport à l'an dernier » : le résultat, que la comparaison faisait lire comme le CA.
+  if (l.intentions[0] === "ca" && !/(?<= |^)(?:ca|chiffres?|ventes?|vendu\w*|recettes?)(?= |$)/.test(l.texte)) {
+    const { principal, contre } = separerComparaison(l.texte);
+    const sans = contre && lirePeriode(contre, today) ? lireQuestion(principal) : null;
+    if (sans?.intentions.length && !sans.devine && !["ca", "objectif"].includes(sans.intentions[0]!))
+      l = { ...l, intentions: sans.intentions, autres: sans.autres };
+  }
   // « Combien je fais en moyenne les jours de semaine » : le CA, tant qu'aucun client n'est nommé.
   if (
     l.intentions[0] === "couverts" &&
@@ -1643,8 +1717,7 @@ export async function repondre(
     };
   // « Et en novembre ? », « combien en novembre ? » : la question d'avant, sur une autre période.
   const court = l.texte.replace(/^combien /, "");
-  if (avant && (l.suite || court !== l.texte) && l.intentions.length && seulementPeriode(court))
-    l = { ...l, intentions: [], autres: [] };
+  if (avant?.sujets.length && l.intentions.length && seulementPeriode(court)) l = { ...l, intentions: [], autres: [] };
   // « Combien de réservations ce soir ? », puis « et demain midi ? » : la question d'avant, sur un autre service.
   const sansService = court.replace(/(?<= |^)(?:midis?|soirs?|matins?)(?= |$)/g, "").trim();
   if (avant && l.suite && l.devine && sansService !== court && seulementPeriode(sansService))
@@ -2020,7 +2093,8 @@ export async function repondre(
     !!avant?.periode &&
     !aPeriode &&
     /(?<= |^)(?:ce jour|cette semaine|ce mois|cette annee|ce moment) la(?= |$)|^(?:et )?(?:qui (?:travaillait|etait|bossait|servait)|(?:quels?|quelles?) .*(?:a|ont|avai(?:t|ent)) (?:le |la )?(?:plus|mieux|moins)(?= |$))|^(?:et )?(?:le|la) (?:meilleure?|pire|plus \w+) (?:service|heure|produit|plat|vente|moyen de paiement)s?$|^(?:et )?(?:combien|ils|elles) .*cout/.test(
-      l.texte,
+      // Une tournure relue autrement garde le moment dit par les mots écrits.
+      rel ? l.texte : ditBrut,
     );
   const reprend =
     !!rel ||
@@ -2214,6 +2288,7 @@ export async function repondre(
             }),
           ];
         const periode = lire(ecritPeriode, id);
+        const face = periode ? (reference(periode, contre, today) ?? unAnPlusTot(periode, contre, today)) : null;
         try {
           const demande: DemandeVue = {
             ctx,
@@ -2225,7 +2300,8 @@ export async function repondre(
             texte: dansDocuments ? ecrit : garde ? `${l.texte} ${garde}` : l.texte,
             ecrit: garde ? `${ecrit} ${garde}` : ecrit,
             periode,
-            contre: periode ? reference(periode, contre, today) : null,
+            // Le CA donne toujours l'écart à un an : il le lit lui-même dans la question.
+            contre: periode && id === "ca" ? reference(periode, contre, today) : face,
             ventesAu,
             packs: vue.view.packs,
             view: vue.view,
@@ -2254,6 +2330,29 @@ export async function repondre(
                   TROP_BEAU,
                 )
               : reponses.flat();
+          if (face && !separes && !lus.some((b) => COMPARE.test([b.texte, ...(b.points ?? [])].join(" ")))) {
+            // Le sujet ne se compare pas de lui-même : la même réponse sur l'autre période, plutôt qu'un oubli en silence.
+            if (SUR_DEUX_PERIODES.has(id) || (id === "ca" && lus[0]?.certitude !== "absente"))
+              lus.push(
+                ...(await repondreSujet(id, {
+                  ...demande,
+                  texte: principal,
+                  ecrit: principal,
+                  periode: { ...face, entiere: id === "reservations" ? face.entiere : face.period, enCours: false },
+                  contre: null,
+                })),
+              );
+            else if (lus[0] && lus[0].certitude !== "absente")
+              lus[0] = {
+                ...lus[0],
+                aSavoir: [
+                  SE_COMPARENT.has(id)
+                    ? "Je ne fais pas la comparaison demandée : un des deux chiffres est incomplet ou manque."
+                    : "Je ne sais pas comparer cette réponse à une autre période.",
+                  ...(lus[0].aSavoir ?? []),
+                ],
+              };
+          }
           return rel ? lus.map((b) => relire(b, rel.genre)) : lus;
         } catch (e) {
           if (e instanceof PermissionDeniedError)
@@ -2299,6 +2398,8 @@ export async function repondre(
     precision: compte
       ? phraseDuCalcul(compte)
       : precise(l.texte) ||
+          // « Heures sup ce mois-ci », puis « et le mois dernier ? » : encore les heures sup, et non la masse salariale.
+          (!garde && gardes.includes("personnel") && demandeHeuresSup(l.texte, true)) ||
           (gardes.includes("prix_produit") && !garde) ||
           (!garde && blocs.flat().some((b) => /^Horaires : /.test(b.titre)))
         ? l.texte
@@ -2363,6 +2464,32 @@ function reference(p: PeriodeLue, contre: string | null, today: string): Periode
   if (!p.enCours) return r;
   const to = addDaysIso(r.entiere.from, nbJours(p.period) - 1);
   return { ...r, period: { from: r.entiere.from, to: to < r.entiere.to ? to : r.entiere.to } };
+}
+
+/** Sujets qui disent eux-mêmes l'écart demandé, quand les deux chiffres sont complets. */
+const SE_COMPARENT = new Set<IntentionId>(["matiere", "resultat", "marge", "charges", "couverts"]);
+/** Sujets sans écart calculé : une comparaison demandée donne une réponse pour chaque période. */
+const SUR_DEUX_PERIODES = new Set<IntentionId>([
+  "achats",
+  "tva",
+  "prime_cost",
+  "retards",
+  "absences",
+  "personnel",
+  "meilleures_ventes",
+  "ventes_detail",
+  "paiements",
+  "reservations",
+]);
+const COMPARE = /(?:par rapport|, contre) /;
+/** « Masse salariale d'octobre par rapport à l'an dernier » : octobre un an plus tôt, et non le mois d'avant. */
+function unAnPlusTot(p: PeriodeLue, contre: string | null, today: string): PeriodeLue | null {
+  if (!contre || p.period.from > today) return null;
+  const r = lirePeriode(contre, today);
+  if (r?.nature !== "annee" || r.entiere.from.slice(0, 4) !== String(Number(p.period.from.slice(0, 4)) - 1))
+    return null;
+  const { an, anDit } = comparaisons(p);
+  return { ...p, period: an, entiere: an, enCours: false, arret: 0, dit: avecDates(minuscule(anDit), an) };
 }
 
 /** Mots qui portent le sens d'une recherche de page : « comment ajouter un salarié » cherche « salarie ». */

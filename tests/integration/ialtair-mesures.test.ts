@@ -340,3 +340,38 @@ describe("questions de direction (tour 21)", () => {
     );
   });
 });
+
+describe("comparer deux périodes (C15-193, C15-194)", () => {
+  // Octobre : 31 jours à 300 €, 7 180 € de charges. Novembre : 29 jours à 300 € et 3 000 € de plus, 7 210 € de charges.
+  it("garde le sujet demandé, et dit l'écart dans la phrase", async () => {
+    const r = await un("résultat de novembre par rapport à octobre");
+    expect(r.titre).toBe("Résultat estimé");
+    expect(r.texte).toContain("4 490,00 €");
+    expect(r.texte).toContain("C'est +111,8 % par rapport à octobre 2026.");
+    expect((await un("charges de novembre par rapport à octobre")).texte).toContain(
+      "7 210,00 € de charges. C'est +0,4 % par rapport à octobre 2026.",
+    );
+    expect((await un("masse salariale de novembre par rapport à octobre")).texte).toContain(
+      "C'est stable par rapport à octobre 2026.",
+    );
+  });
+  it("« par rapport à l'an dernier » ne fait plus lire le résultat ou la marge comme des ventes", async () => {
+    for (const [q, titre] of [
+      ["résultat de novembre par rapport à l'an dernier", "Résultat estimé"],
+      ["marge de novembre contre l'an dernier", "Marge brute"],
+      ["je gagne plus que l'an dernier ?", "Résultat estimé"],
+    ])
+      expect((await un(q!)).titre, q).toBe(titre);
+    // Rien n'est connu en 2025 : l'écart n'est pas inventé, et la réponse le dit.
+    const r = await un("résultat de novembre par rapport à l'an dernier");
+    expect(r.texte).not.toContain("par rapport");
+    expect(r.aSavoir!.join(" ")).toContain("Je ne fais pas la comparaison demandée");
+  });
+  it("un sujet sans écart calculé répond pour chacune des deux périodes", async () => {
+    const { blocs } = await repondre(A.ctx, "prime cost de novembre par rapport à octobre", vue, null, NOW);
+    expect(blocs.map((b) => b.portee)).toEqual([
+      expect.stringContaining("novembre 2026"),
+      expect.stringContaining("octobre 2026"),
+    ]);
+  });
+});

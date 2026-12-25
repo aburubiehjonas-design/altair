@@ -465,6 +465,51 @@ export const relireRaccourci = (texte: string): string =>
       /^(?:(?:mes |les |total des |combien de )?(?:charges|depenses|frais))(?= (?:hors|sans|sauf) (?:les |mes |des )?(?:salaires?|personnel|masse salariale)(?= |$))/,
       "mes plus grosses charges",
     )
+    .replace(
+      /^(?:les |mes |nos |quelles sont (?:les |mes )?)?(meilleures|pires|moins bonnes) ventes(?= |$)(?! (?:par|du restaurant|de l annee)(?= |$))(?!.*(?:jours?|semaines?|services?|heures?))/,
+      (_, x: string) => `produits les ${x === "meilleures" ? "plus" : "moins"} vendus`,
+    )
+    .replace(
+      /^(?:et )?(?:quelle|quelles|quel|quels) (?:charges?|depenses?|frais|couts?) (?:\w+ )?(?:a |ont |me |m a )*(?:le |la |les )?(?:plus )?(?:pese|pesent|coute|coutent)(?: le plus| lourd)?(?= |$)/,
+      "mes plus grosses charges",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:(?:tous |tout )?(?:mes|les|nos) (?:salaries|employes|equipiers)|toute l equipe|tout le monde) (?:ont|a|ont ils|a t il) (?:bien |tous |tout )?(?:un |leur |son )?contrats?(?: de travail)?(?: a jour| signes?)?$/,
+      "qui n a pas de contrat",
+    )
+    .replace(
+      /^(?:ou|chez qui) (?:est ce que |est ce qu )?(?:je |on )?(?:peux |peut )?(?:acheter?|commander?|trouver?|payer?) (?:du |de la |de l |des |le |la |les |l )?([a-z]{3,}(?: [a-z]{3,})?) (?:au |a |le )?(?:moins cher|meilleur prix)$/,
+      "prix du $1",
+    )
+    .replace(
+      /^(?:j ai |il y a |on a |il reste )?(?:combien|quelle somme) (?:d argent )?(?:j ai |il y a |on a |il reste |y a t il )?(?:d argent )?(?:en|dans la|dans ma) caisse$|^(?:j ai|il y a|on a) combien (?:en|dans la|dans ma) caisse$/,
+      "especes en caisse",
+    )
+    .replace(
+      /^(?:quel est |combien coute |combien me coute |c est quoi )?(?:le |un |une |mon )?(?:cout |prix )?(?:d |de )?(?:une |un )?(?:heure )?(?:d |de )?(?:un |une |mon |mes |l )?(?:serveuse|serveur|cuisinier|cuisiniere|salarie|employe|equipier|equipe|personnel)s? (?:par heure|de l heure|a l heure)$/,
+      "cout horaire moyen de l equipe",
+    )
+    // « Face à la même semaine l'an dernier » : la comparaison à un an, sur les mêmes jours.
+    .replace(
+      /(?<= |^)(?:face a|contre|par rapport a|compare a) (?:la |le |aux? )?memes? (?:semaine|mois|periode|jours?|date) (?:de |d |il y a )?(?:l )?(?:an dernier|annee derniere|an passe|annee passee|un an)(?= |$)/,
+      "par rapport a l an dernier",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:on|je|nous) (?:fait|fais|faisons|a|ai) (plus|moins) de couverts (?=que |qu )/,
+      "couverts $1 ",
+    )
+    .replace(
+      /^(?:est ce que )?(?:je|on) (?:gagne|gagnais) (?:de l argent )?(?:plus|moins|mieux)(?: d argent)? (?:que|qu) /,
+      "resultat par rapport a ",
+    )
+    .replace(
+      /^combien (?:me )?(?:rapporte|fait gagner) une heure (?:de travail|travaillee|de salarie)$/,
+      "ca par heure travaillee",
+    )
+    .replace(
+      /^((?:le |la )?(?:\w+ )?(?:samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi)(?: dernier)?) (?:contre|par rapport a) /,
+      "ca de $1 par rapport a ",
+    )
     // « Burgers vendus le midi » : ce produit-là, et non le classement de tous.
     .replace(
       /^(?:les |mes |des )?(?!(?:plus|moins|mieux|produits?|plats?|articles?|boissons|couverts|tickets?|menus?|formules?|ventes?|quoi|bien|jamais|pas|non|top|meilleure?s?|pires?|tout|tous|ont|est|sont|a|total)(?= |$))([a-z]{4,}s) vendue?s(?= |$)/,
