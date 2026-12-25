@@ -7,7 +7,14 @@ import { createInventory, getInventory, saveInventoryCounts, validateInventory }
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { offerComparisons, saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { submitCart } from "@/lib/services/purchasing/order-catalog";
-import { getOrder, receiveOrder, reorderOrder, sendOrder } from "@/lib/services/purchasing/orders";
+import {
+  createOrder,
+  getOrder,
+  receiveOrder,
+  reorderOrder,
+  saveOrderDraft,
+  sendOrder,
+} from "@/lib/services/purchasing/orders";
 import { establishmentOrderHabits } from "@/lib/services/purchasing/order-habits";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
@@ -224,5 +231,41 @@ describe("Conversion pendant un comptage (appli Commande, tour 53)", () => {
     expect(await lines()).toEqual(["120.0000"]);
     // 120 L à 2 € le litre : la valeur des 4 fûts à 60 €, pas celle de 4 litres.
     expect((await validateInventory(A.ctx, inv)).toFixed()).toBe("240.00");
+  });
+});
+
+describe("Conversion pendant une commande ou une réception ouverte (appli Commande, tour 55)", () => {
+  it("la page dépassée est refusée, la page rechargée enregistre la bonne quantité", async () => {
+    const id = (
+      await createProduct(A.ctx, { name: "Fût stout 30L", unit: "fût", category: "beverage", catalogPriceHt: "90" })
+    ).id;
+    const expectedDate = addDays(T, 2);
+    const order = async () => (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate })).id;
+    const draft = (shown: { unit: string; packSize: string | null }, unitPriceHt: string) => ({
+      expectedDate,
+      lines: [{ itemId: id, amount: "3", unitPriceHt, shown }],
+    });
+    const [brouillon, envoyee] = [await order(), await order()];
+    for (const o of [brouillon, envoyee]) await saveOrderDraft(A.ctx, o, draft({ unit: "fût", packSize: null }, "90"));
+    await sendOrder(A.ctx, envoyee);
+    const line = async (o: string) => (await getOrder(A.ctx, o))!.lines[0]!.line;
+    const before = await line(envoyee);
+    await convertItemToContentUnit(A.ctx, id);
+    await expect(saveOrderDraft(A.ctx, brouillon, draft({ unit: "fût", packSize: null }, "90"))).rejects.toThrow(
+      /« Fût stout 30L » a changé d'unité/,
+    );
+    await saveOrderDraft(A.ctx, brouillon, draft({ unit: "L", packSize: "30" }, "3"));
+    expect(await line(brouillon)).toMatchObject({ quantity: "90.0000", unitPriceHt: "3.000000" });
+    const receive = (orderedQuantity: string, receivedQuantity: string, receivedUnitPriceHt: string) =>
+      receiveOrder(A.ctx, envoyee, {
+        receivedDate: T,
+        lines: [{ lineId: before.id, orderedQuantity, receivedQuantity, receivedUnitPriceHt }],
+      });
+    await expect(receive(before.quantity, "3", "90")).rejects.toThrow(/a changé d'unité/);
+    expect((await getOrder(A.ctx, envoyee))!.order.status).toBe("sent");
+    const now = await line(envoyee);
+    await receive(now.quantity, "90", "3");
+    const done = (await getOrder(A.ctx, envoyee))!.order;
+    expect([done.status, Number(done.receivedHt)]).toEqual(["received", 270]);
   });
 });

@@ -212,6 +212,8 @@ export const orderLinesSchema = z.object({
         /** Colis si le produit a un conditionnement, sinon quantité en unité de stock. */
         amount: num("Quantité", 4),
         unitPriceHt: num("Prix unitaire HT", 6),
+        /** Unité et colis affichés pendant la saisie : une page restée ouverte pendant leur changement est refusée. */
+        shown: z.object({ unit: z.string().max(40), packSize: z.string().max(30).nullable() }).optional(),
       }),
     )
     .max(300, "300 lignes au maximum"),
@@ -323,6 +325,11 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
     if (!it) throw new OrderError(`Ligne ${i + 1} : produit inconnu.`);
     const pack = orderPack(it, offerPacks.get(it.id));
     const packSize = pack.size ? new D(pack.size) : null;
+    // « 3 fûts à 51 € » enregistrés après un passage en litres devenaient 90 L à 51 € le litre (appli Commande, tour 55).
+    if (l.shown && (l.shown.unit !== it.unit || !new D(l.shown.packSize ?? 1).eq(packSize ?? 1)))
+      throw new OrderError(
+        `« ${it.name} » a changé d'unité ou de colis pendant votre saisie : rechargez la page, puis vérifiez sa quantité et son prix.`,
+      );
     const packLabel = pack.label ?? "Colis";
     const quantity = packSize ? new D(l.amount).times(packSize) : new D(l.amount);
     const lineHt = Money.of(quantity.times(l.unitPriceHt)).round();
@@ -831,6 +838,8 @@ export const receptionSchema = z.object({
   lines: z.array(
     z.object({
       lineId: z.string().uuid(),
+      /** Quantité commandée affichée : différente de celle du bon si le produit a changé d'unité pendant la réception. */
+      orderedQuantity: z.string().max(30).optional(),
       receivedQuantity: num("Quantité reçue", 4),
       receivedUnitPriceHt: num("Prix reçu", 6),
       note: z
@@ -900,6 +909,20 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
   let total = Money.zero();
   await dbx.transaction(async (tx) => {
     const status = await lockOrder(tx, ctx, id, ["sent", "confirmed"]);
+    // Relu sous le verrou du bon : « 3 fûts » reçus après un passage en litres s'enregistraient « 3 L » (appli Commande, tour 55).
+    const current = await tx
+      .select({ id: schema.purchaseOrderLines.id, quantity: schema.purchaseOrderLines.quantity })
+      .from(schema.purchaseOrderLines)
+      .where(eq(schema.purchaseOrderLines.orderId, id));
+    if (
+      current.some((l) => {
+        const seen = given.get(l.id)?.orderedQuantity;
+        return !!seen && !(/^\d+(\.\d+)?$/.test(seen) && new D(seen).eq(l.quantity));
+      })
+    )
+      throw new OrderError(
+        "Un produit de cette commande a changé d'unité pendant votre saisie : rechargez la page, puis vérifiez les quantités et les prix.",
+      );
     for (const l of lines) {
       const g = given.get(l.id)!;
       const ht = Money.of(new D(g.receivedQuantity).times(g.receivedUnitPriceHt)).round();
