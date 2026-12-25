@@ -510,6 +510,71 @@ const BODIES: Record<Lang, Record<Tone, Bodies>> = {
     },
   },
 };
+/**
+ * Note laissée sans un mot (fréquent sur Google) : rien à citer. « Merci pour ces mots » et « nous avons partagé vos remarques »
+ * répondaient à un texte que le client n'a pas écrit (C21-145).
+ */
+const SILENT: Record<Lang, Record<Tone, Record<ReplyKind, (est: string) => string>>> = {
+  fr: {
+    chaleureux: {
+      negatif: (e) =>
+        `Nous sommes sincèrement désolés que votre passage ${aLieu(e)} n'ait pas été à la hauteur. Si vous le souhaitez, contactez-nous directement et dites-nous ce qui n'allait pas : nous aimerions vous faire revenir dans de meilleures conditions.`,
+      retour: (e) =>
+        `Merci d'avoir noté votre passage ${aLieu(e)}. Si vous le souhaitez, dites-nous directement ce qui aurait rendu votre visite parfaite : cela nous aidera à progresser.`,
+      inviter: (e) =>
+        `Merci beaucoup pour votre note, qui fait plaisir à toute l'équipe ${deLieu(e)}. Nous serons ravis de vous accueillir à nouveau : la prochaine fois, laissez-vous tenter par un autre plat de la carte ou par un autre service, midi ou soir.`,
+      remercier: (e) =>
+        `Merci beaucoup pour votre note, qui fait plaisir à toute l'équipe ${deLieu(e)}. Nous serons ravis de vous accueillir à nouveau très bientôt.`,
+    },
+    formel: {
+      negatif: (e) =>
+        `Nous vous prions de bien vouloir nous excuser : votre visite ${aLieu(e)} n'a pas été à la hauteur de vos attentes. Nous vous invitons à nous contacter directement afin que nous puissions comprendre ce qui n'a pas convenu.`,
+      retour: (e) =>
+        `Nous vous remercions d'avoir noté votre visite ${aLieu(e)}. Nous serions heureux de savoir ce qui l'aurait rendue parfaite, si vous souhaitez nous l'indiquer directement.`,
+      inviter: (e) =>
+        `Nous vous remercions pour votre note, à laquelle l'équipe ${deLieu(e)} est très sensible. Nous serions honorés de vous accueillir de nouveau et de vous faire découvrir un autre plat de notre carte ou un autre service.`,
+      remercier: (e) =>
+        `Nous vous remercions pour votre note, à laquelle l'équipe ${deLieu(e)} est très sensible. Nous serons heureux de vous accueillir de nouveau.`,
+    },
+    sobre: {
+      negatif: (e) =>
+        `Nous regrettons que votre visite ${aLieu(e)} vous ait déçu. Contactez-nous directement pour nous dire ce qui n'allait pas.`,
+      retour: (e) =>
+        `Merci pour votre note. Qu'est-ce qui aurait rendu votre visite ${aLieu(e)} parfaite ? Dites-le-nous directement.`,
+      inviter: (e) => `Merci pour votre note. À bientôt ${aLieu(e)}, pour découvrir un autre plat ou un autre service.`,
+      remercier: (e) => `Merci pour votre note. À bientôt ${aLieu(e)}.`,
+    },
+  },
+  en: {
+    chaleureux: {
+      negatif: (e) =>
+        `We are truly sorry that your visit to ${e} did not live up to expectations. If you wish, please contact us directly and tell us what went wrong: we would love to welcome you back in better conditions.`,
+      retour: (e) =>
+        `Thank you for rating your visit to ${e}. If you like, tell us directly what would have made it perfect: it will help us improve.`,
+      inviter: (e) =>
+        `Thank you so much for your rating: it means a lot to the whole team at ${e}. We would love to welcome you back: next time, why not try another dish from the menu or come for another service.`,
+      remercier: (e) =>
+        `Thank you so much for your rating: it means a lot to the whole team at ${e}. We look forward to welcoming you back very soon.`,
+    },
+    formel: {
+      negatif: (e) =>
+        `Please accept our apologies: your visit to ${e} did not meet your expectations. We would welcome the opportunity to hear directly from you what went wrong.`,
+      retour: (e) =>
+        `Thank you for rating your visit to ${e}. We would be grateful to hear what would have made it perfect.`,
+      inviter: (e) =>
+        `Thank you for your rating, which the team at ${e} greatly appreciates. We would be delighted to welcome you again and to introduce you to another dish or another service.`,
+      remercier: (e) =>
+        `Thank you for your rating, which the team at ${e} greatly appreciates. We look forward to welcoming you again.`,
+    },
+    sobre: {
+      negatif: (e) => `We are sorry your visit to ${e} was disappointing. Please contact us directly to tell us why.`,
+      retour: (e) =>
+        `Thank you for your rating. What would have made your visit to ${e} perfect? Let us know directly.`,
+      inviter: (e) => `Thank you for your rating. See you soon at ${e} to try another dish or service.`,
+      remercier: (e) => `Thank you for your rating. See you soon at ${e}.`,
+    },
+  },
+};
 const CLOSING: Record<Lang, Partial<Record<Tone, string>>> = {
   fr: { formel: "Nous vous prions d'agréer nos salutations distinguées." },
   en: { formel: "Yours sincerely," },
@@ -656,7 +721,8 @@ export function buildReplyDraft(
   } else {
     const b = BODIES[lang][tone];
     const key = replyKind(o.action, r.rating);
-    body = b[key]({ est: o.establishment, about });
+    const silent = !/\p{L}/u.test(r.text ?? "");
+    body = silent ? SILENT[lang][tone][key](o.establishment) : b[key]({ est: o.establishment, about });
     if (touch && key !== "negatif") body = insertTouch(body, touch);
     // Mot-clé de la note (v0.280) : une phrase naturelle sur les avis positifs, jamais sur un avis négatif.
     // Après deux-points, un mot-clé tel quel (« terrasse », « restaurant Paris 11e ») reste du français correct.
