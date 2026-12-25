@@ -1,0 +1,728 @@
+import { eq, and, notInArray, inArray, sql, lte, or, isNull, gte, count, min, gt } from "drizzle-orm";
+import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
+import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
+import { HCR_POSITIONS, hcrPosition, HCR_POLES } from "@/lib/team/hr";
+import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { dpaeVue } from "@/lib/team/dpae";
+import { type ExitOutcome, offboardEmployee } from "@/lib/services/team/employee-exit";
+import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
+import { computePayrollEstimate, addDays, D } from "@/lib/finance";
+import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
+import { isCalendarDay } from "@/lib/format/date-heure";
+import {
+  type ContractInput,
+  type RetroImpact,
+  loadEmployee,
+  TeamError,
+  contractSchema,
+  today,
+  isUuid,
+  isoDate,
+} from "@/lib/services/team/team-commun";
+
+/** Masse salariale estimée d'un établissement sur une plage (brut, chargé), lue dans la transaction en cours. */
+async function payrollTotals(
+  ctx: AccessContext,
+  establishmentId: string,
+  period: { from: string; to: string },
+  dbx: DB,
+) {
+  const pi = await payrollCostInputs(ctx, [establishmentId], period, dbx);
+  const e = computePayrollEstimate({
+    period,
+    establishmentIds: [establishmentId],
+    days: pi.days,
+    contextDays: pi.contextDays,
+    leaveDays: pi.leaveDays,
+    siblingDays: pi.siblingDays,
+    companyOf: pi.companyOf,
+    bonuses: pi.bonuses,
+    versions: pi.versions,
+    notes: pi.notes,
+    payrollCharges: [],
+    withDetail: false,
+    isDemo: false,
+  });
+  return { gross: e.grossHt.value, loaded: e.loadedHt.value };
+}
+
+/**
+ * Ajoute un contrat, ou un avenant si `amendsId` est fourni (l'avenant met fin à la version précédente la veille de son effet).
+ * Avenant daté dans le passé (FIN-013) : motif obligatoire, et l'effet sur la masse salariale déjà écoulée est chiffré,
+ * journalisé et renvoyé (« recalcule N semaines : +Y € »). Un mois clôturé reste refusé (FIN-004).
+ */
+export async function addContract(
+  ctx: AccessContext,
+  employeeId: string,
+  input: ContractInput & { amendsId?: string | null; retroReason?: string | null },
+  dbx: DB = defaultDb,
+): Promise<typeof schema.employeeContracts.$inferSelect & { retroImpact: RetroImpact | null }> {
+  assertPermission(ctx, "team.manage");
+  const emp = await loadEmployee(ctx, employeeId, dbx);
+  if (!emp) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
+  // Réembauche (v0.283) : un nouveau contrat (pas un avenant) réintègre un salarié sorti des effectifs.
+  if (emp.archivedAt && input.amendsId)
+    throw new TeamError("Ce salarié est sorti des effectifs : saisissez un nouveau contrat.");
+  const data = contractSchema.parse(input);
+  const contracts = await dbx
+    .select()
+    .from(schema.employeeContracts)
+    .where(eq(schema.employeeContracts.employeeId, employeeId));
+  let amended: (typeof contracts)[number] | undefined;
+  if (input.amendsId) {
+    amended = contracts.find((c) => c.id === input.amendsId);
+    if (!amended) throw new TeamError("Contrat d'origine introuvable.", { code: "introuvable" });
+    if (data.startDate <= amended.startDate)
+      throw new TeamError("L'avenant doit prendre effet après le début du contrat qu'il modifie.");
+    if (amended.endDate && amended.endDate < data.startDate)
+      throw new TeamError("Le contrat d'origine est déjà terminé à cette date.");
+  }
+  // Pas deux contrats qui se chevauchent (hors version amendée, close la veille).
+  const overlap = contracts
+    .filter((c) => c.id !== amended?.id)
+    .find((c) => c.startDate <= (data.endDate ?? "9999-12-31") && (c.endDate ?? "9999-12-31") >= data.startDate);
+  if (overlap)
+    throw new TeamError(
+      `Un contrat couvre déjà cette période (depuis le ${overlap.startDate.split("-").reverse().join("/")}).`,
+    );
+  // Mois clos (FIN-004) : un contrat ou un avenant qui prend effet dans un mois clôturé en changerait la masse salariale.
+  // La paie suit l'établissement des shifts et pointages : chaque établissement où le salarié a travaillé sur la plage est contrôlé.
+  await assertEmployeePeriodOpen(
+    dbx,
+    ctx.organizationId,
+    employeeId,
+    { from: data.startDate, to: data.endDate ?? "9999-12-31" },
+    [emp.establishmentId],
+    (m) => new TeamError(m),
+  );
+  const now = today();
+  const retro =
+    amended && data.startDate < now
+      ? { from: data.startDate, to: [addDays(now, -1), data.endDate ?? "9999-12-31"].sort()[0]! }
+      : null;
+  const retroReason = retro ? (input.retroReason ?? "").trim() : null;
+  if (retro && (!retroReason || retroReason.length < 5))
+    throw new TeamError(
+      "Cet avenant prend effet dans le passé : indiquez le motif (5 caractères au moins). Il reste au journal, avec l'effet chiffré sur la masse salariale.",
+    );
+  if (retroReason && retroReason.length > 500) throw new TeamError("Motif : 500 caractères au plus.");
+  return dbx
+    .transaction(async (tx) => {
+      await unSeulGeste(tx, `contrat:${employeeId}`);
+      const [enregistre] = await tx
+        .select({ startDate: schema.employeeContracts.startDate })
+        .from(schema.employeeContracts)
+        .where(
+          and(
+            eq(schema.employeeContracts.employeeId, employeeId),
+            contracts.length
+              ? notInArray(
+                  schema.employeeContracts.id,
+                  contracts.map((c) => c.id),
+                )
+              : undefined,
+          ),
+        )
+        .limit(1);
+      if (enregistre)
+        throw new TeamError("Un contrat vient d'être enregistré pour ce salarié : rouvrez sa fiche pour le voir.");
+      const [fiche] = await tx
+        .select({ archivedAt: schema.employees.archivedAt })
+        .from(schema.employees)
+        .where(eq(schema.employees.id, employeeId));
+      if (!emp.archivedAt && fiche?.archivedAt)
+        throw new TeamError(
+          "Ce salarié vient d'être sorti des effectifs : rouvrez sa fiche avant d'ajouter un contrat.",
+        );
+      const before = retro ? await payrollTotals(ctx, emp.establishmentId, retro, tx) : null;
+      if (amended) {
+        const dayBefore = new Date(Date.parse(`${data.startDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+        await tx
+          .update(schema.employeeContracts)
+          .set({ endDate: dayBefore, endReason: "avenant", updatedAt: new Date() })
+          .where(eq(schema.employeeContracts.id, amended.id));
+      }
+      const [row] = await tx
+        .insert(schema.employeeContracts)
+        .values({
+          ...data,
+          amendsId: amended?.id ?? null,
+          organizationId: ctx.organizationId,
+          employeeId,
+          createdBy: ctx.userId,
+        })
+        .returning();
+      if (emp.archivedAt && (!data.endDate || data.endDate >= now)) {
+        await tx
+          .update(schema.employees)
+          .set({ archivedAt: null, updatedAt: new Date() })
+          .where(eq(schema.employees.id, employeeId));
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "employee.rehire",
+          entityType: "employee",
+          entityId: employeeId,
+          establishmentId: emp.establishmentId,
+          after: { contractId: row!.id, startDate: data.startDate },
+        });
+      }
+      let retroImpact: RetroImpact | null = null;
+      if (retro && before) {
+        const after = await payrollTotals(ctx, emp.establishmentId, retro, tx);
+        const delta = (a: string | null, b: string | null) =>
+          a !== null && b !== null ? new D(b).minus(new D(a)).toFixed(2) : null;
+        const days =
+          Math.round((Date.parse(`${retro.to}T00:00:00Z`) - Date.parse(`${retro.from}T00:00:00Z`)) / 86_400_000) + 1;
+        retroImpact = {
+          ...retro,
+          weeks: Math.ceil(days / 7),
+          grossDelta: delta(before.gross, after.gross),
+          loadedDelta: delta(before.loaded, after.loaded),
+        };
+      }
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: amended ? "contract.amend" : "contract.create",
+        entityType: "employee_contract",
+        entityId: row!.id,
+        establishmentId: emp.establishmentId,
+        before: amended ?? null,
+        after: retroImpact ? { ...row, reason: retroReason, retroImpact } : row,
+      });
+      return { ...row!, retroImpact };
+    })
+    .then(async (r) => {
+      await syncTeamsFromContracts(
+        today(),
+        { organizationId: ctx.organizationId, employeeId, userId: ctx.userId },
+        dbx,
+      );
+      return r;
+    });
+}
+
+/* ── Corriger ou supprimer un contrat saisi par erreur (v0.289, demande du porteur du 08/12 : « je me suis trompé sur la date […] impossible de changer ? ») ── */
+
+/** Un contrat ou un avenant signé (signature électronique) ne se corrige plus : on le termine ou on fait un avenant. */
+async function assertNotSigned(dbx: DB, organizationId: string, contractId: string) {
+  const SR = schema.signatureRequests;
+  const [signed] = await dbx
+    .select({ id: SR.id })
+    .from(SR)
+    .where(
+      and(
+        eq(SR.organizationId, organizationId),
+        eq(SR.contractId, contractId),
+        inArray(SR.kind, ["contrat", "avenant"]),
+        eq(SR.status, "signe"),
+      ),
+    )
+    .limit(1);
+  if (signed)
+    throw new TeamError(
+      "Ce contrat a été signé par le salarié : il ne se corrige plus. Terminez-le ou créez un avenant.",
+    );
+}
+
+/**
+ * Annule les demandes de signature encore en attente : le document envoyé ne correspond plus au contrat. Inscrit au journal de
+ * preuve de la demande ; renvoie le nombre de demandes annulées, pour dire à la direction qu'il faut renvoyer le document.
+ */
+export async function cancelPendingSignatures(
+  tx: Pick<DB, "update">,
+  organizationId: string,
+  contractId: string,
+): Promise<number> {
+  const SR = schema.signatureRequests;
+  const event = { at: new Date().toISOString(), event: "annulation", ip: null, ua: null };
+  const rows = await tx
+    .update(SR)
+    .set({ status: "annule", codeHash: null, events: sql`${SR.events} || ${JSON.stringify([event])}::jsonb` })
+    .where(and(eq(SR.organizationId, organizationId), eq(SR.contractId, contractId), eq(SR.status, "en_attente")))
+    .returning({ id: SR.id });
+  return rows.length;
+}
+
+const dayBeforeIso = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Corrige un contrat ou un avenant saisi par erreur (dates comprises), tant qu'il n'est pas signé. La correction remplace
+ * la saisie (pas d'avenant) ; l'avant, l'après et le motif sont au journal. Un mois clôturé reste refusé.
+ */
+export async function correctContract(
+  ctx: AccessContext,
+  contractId: string,
+  input: ContractInput & { reason?: string | null },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+  const C = schema.employeeContracts;
+  const [c] = await dbx
+    .select()
+    .from(C)
+    .where(and(eq(C.id, contractId), eq(C.organizationId, ctx.organizationId)));
+  const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+  const reason = (input.reason ?? "").trim();
+  if (reason.length < 3) throw new TeamError("Indiquez le motif de la correction (ex. « mauvaise date de début »).");
+  if (reason.length > 500) throw new TeamError("Motif : 500 caractères au plus.");
+  const data = contractSchema.parse(input);
+  await assertNotSigned(dbx, ctx.organizationId, c.id);
+  const contracts = await dbx.select().from(C).where(eq(C.employeeId, c.employeeId));
+  const prev = c.amendsId ? contracts.find((x) => x.id === c.amendsId) : undefined;
+  const next = contracts.find((x) => x.amendsId === c.id);
+  // Une version suivante (avenant) garde sa date : la fin de cette version reste la veille de l'avenant.
+  const endDate = next ? c.endDate : data.endDate;
+  if (prev && data.startDate <= prev.startDate)
+    throw new TeamError(
+      `L'avenant doit prendre effet après le ${prev.startDate.split("-").reverse().join("/")} (début de la version précédente).`,
+    );
+  if (next && data.startDate >= next.startDate)
+    throw new TeamError(
+      `Le contrat doit commencer avant son avenant du ${next.startDate.split("-").reverse().join("/")}.`,
+    );
+  if (endDate && endDate < data.startDate) throw new TeamError("La date de fin est avant la date de début.");
+  const chainIds = new Set([c.id, prev?.id, next?.id].filter(Boolean) as string[]);
+  const overlap = contracts
+    .filter((x) => !chainIds.has(x.id))
+    .find((x) => x.startDate <= (endDate ?? "9999-12-31") && (x.endDate ?? "9999-12-31") >= data.startDate);
+  if (overlap)
+    throw new TeamError(
+      `Un autre contrat couvre déjà cette période (depuis le ${overlap.startDate.split("-").reverse().join("/")}).`,
+    );
+  const from = [c.startDate, data.startDate].sort()[0]!;
+  const to = [c.endDate ?? "9999-12-31", endDate ?? "9999-12-31"].sort().at(-1)!;
+  await assertEmployeePeriodOpen(
+    dbx,
+    ctx.organizationId,
+    emp.id,
+    { from, to },
+    [emp.establishmentId],
+    (m) => new TeamError(m),
+  );
+  return dbx
+    .transaction(async (tx) => {
+      // Demandes en attente closes d'abord : une signature donnée au même instant est vue, et le contrat signé reste (C13-132).
+      const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
+      await assertNotSigned(tx, ctx.organizationId, c.id);
+      // Contrat relu et tenu ici : la DPAE a pu être enregistrée depuis l'ouverture (C12-045).
+      const [live] = await tx
+        .select({ dpaeStatus: C.dpaeStatus, dpaeNote: C.dpaeNote })
+        .from(C)
+        .where(eq(C.id, c.id))
+        .for("no key update");
+      if (!live) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+      // DPAE déjà enregistrée pour une autre date d'embauche : la remarque du bloc DPAE le dit, jusqu'à la prochaine saisie (C02-080).
+      const frDay = (d: string) => d.split("-").reverse().join("/");
+      const dpaeNote =
+        live.dpaeStatus === "enregistree" && data.startDate !== c.startDate
+          ? `Date d'embauche corrigée après la DPAE (du ${frDay(c.startDate)} au ${frDay(data.startDate)}) : vérifiez la déclaration auprès de l'URSSAF.${live.dpaeNote ? ` ${live.dpaeNote}` : ""}`.slice(
+              0,
+              300,
+            )
+          : live.dpaeNote;
+      const [row] = await tx
+        .update(C)
+        .set({
+          ...data,
+          endDate,
+          endReason: next ? c.endReason : endDate ? c.endReason : null,
+          dpaeNote,
+          updatedAt: new Date(),
+        })
+        .where(eq(C.id, c.id))
+        .returning();
+      if (prev && data.startDate !== c.startDate)
+        await tx
+          .update(C)
+          .set({ endDate: dayBeforeIso(data.startDate), updatedAt: new Date() })
+          .where(eq(C.id, prev.id));
+      // Sorti des effectifs par une fin saisie par erreur : le contrat corrigé court encore, le salarié revient (C02-081). Son
+      // accès ALTAIR et son code de pointeuse, retirés à la sortie, se redonnent depuis sa fiche.
+      if (emp.archivedAt && (c.endDate ?? "9999-12-31") < today() && (endDate ?? "9999-12-31") >= today()) {
+        await tx
+          .update(schema.employees)
+          .set({ archivedAt: null, updatedAt: new Date() })
+          .where(eq(schema.employees.id, emp.id));
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "employee.restore",
+          entityType: "employee",
+          entityId: emp.id,
+          establishmentId: emp.establishmentId,
+          after: { contractId: c.id, endDate },
+        });
+      }
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "contract.correct",
+        entityType: "employee_contract",
+        entityId: c.id,
+        establishmentId: emp.establishmentId,
+        before: c,
+        after: row,
+        reason,
+      });
+      return { ...row!, signaturesCancelled };
+    })
+    .then(async (r) => {
+      await syncTeamsFromContracts(
+        today(),
+        { organizationId: ctx.organizationId, employeeId: emp.id, userId: ctx.userId },
+        dbx,
+      );
+      return r;
+    });
+}
+
+/**
+ * Supprime un contrat ou un avenant saisi par erreur : seulement la dernière version, jamais signée, sans DPAE enregistrée.
+ * Un avenant supprimé rend à la version précédente sa date de fin d'origine.
+ */
+export async function deleteContract(ctx: AccessContext, contractId: string, reasonIn: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+  const C = schema.employeeContracts;
+  const [c] = await dbx
+    .select()
+    .from(C)
+    .where(and(eq(C.id, contractId), eq(C.organizationId, ctx.organizationId)));
+  const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+  const reason = reasonIn.trim();
+  if (reason.length < 3) throw new TeamError("Indiquez pourquoi ce contrat est supprimé (ex. « saisi en double »).");
+  await assertNotSigned(dbx, ctx.organizationId, c.id);
+  const contracts = await dbx.select().from(C).where(eq(C.employeeId, c.employeeId));
+  if (contracts.some((x) => x.amendsId === c.id))
+    throw new TeamError("Supprimez d'abord l'avenant qui suit ce contrat.");
+  if (!c.amendsId && c.dpaeStatus)
+    throw new TeamError(
+      "Une DPAE est enregistrée sur ce contrat : effacez-la d'abord (bloc DPAE), puis supprimez le contrat.",
+    );
+  await assertEmployeePeriodOpen(
+    dbx,
+    ctx.organizationId,
+    emp.id,
+    { from: c.startDate, to: c.endDate ?? "9999-12-31" },
+    [emp.establishmentId],
+    (m) => new TeamError(m),
+  );
+  const prev = c.amendsId ? contracts.find((x) => x.id === c.amendsId) : undefined;
+  await dbx.transaction(async (tx) => {
+    // Signé, déclaré ou suivi d'un avenant au même instant (C13-132) : revérifié contrat verrouillé, demandes en attente closes.
+    await unSeulGeste(tx, `contrat:${c.employeeId}`);
+    await cancelPendingSignatures(tx, ctx.organizationId, c.id);
+    await assertNotSigned(tx, ctx.organizationId, c.id);
+    const [vu] = await tx.select({ dpae: C.dpaeStatus }).from(C).where(eq(C.id, c.id)).for("update");
+    const [suite] = await tx.select({ id: C.id }).from(C).where(eq(C.amendsId, c.id)).limit(1);
+    if (!vu || suite || vu.dpae !== c.dpaeStatus)
+      throw new TeamError("Ce contrat vient de changer : rien n'est supprimé. Rechargez la page pour le voir.");
+    if (prev)
+      await tx
+        .update(C)
+        .set({ endDate: c.endDate, endReason: c.endDate ? c.endReason : null, updatedAt: new Date() })
+        .where(eq(C.id, prev.id));
+    await tx.delete(C).where(eq(C.id, c.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "contract.delete",
+      entityType: "employee_contract",
+      entityId: c.id,
+      establishmentId: emp.establishmentId,
+      before: c,
+      reason,
+    });
+  });
+  await syncTeamsFromContracts(
+    today(),
+    { organizationId: ctx.organizationId, employeeId: emp.id, userId: ctx.userId },
+    dbx,
+  );
+}
+
+/**
+ * L'équipe suit le poste du contrat en cours (v0.291, demande du porteur du 08/12 : « premier contrat en Cuisine, nouveau
+ * contrat Serveur : ça doit changer automatiquement en Salle »). Postes de la liste HCR seulement (pôle Salle, Bar, Accueil,
+ * Cuisine) ; un poste hors liste laisse l'équipe choisie à la main. Appelé à chaque écriture de contrat et chaque jour (contrat
+ * ou avenant qui prend effet plus tard).
+ */
+export async function syncTeamsFromContracts(
+  today: string,
+  scope: {
+    organizationId?: string;
+    employeeId?: string;
+    userId?: string | null;
+    /** Passage quotidien : une équipe hors pôles HCR (Plonge, Direction…) n'est changée que par un contrat qui commence ce jour. */ daily?: boolean;
+  } = {},
+  dbx: DB = defaultDb,
+): Promise<number> {
+  const C = schema.employeeContracts,
+    E = schema.employees;
+  const rows = await dbx
+    .select({
+      id: E.id,
+      organizationId: E.organizationId,
+      establishmentId: E.establishmentId,
+      team: E.team,
+      position: C.position,
+      startDate: C.startDate,
+    })
+    .from(C)
+    .innerJoin(E, eq(E.id, C.employeeId))
+    .where(
+      and(
+        lte(C.startDate, today),
+        or(isNull(C.endDate), gte(C.endDate, today)),
+        inArray(
+          C.position,
+          HCR_POSITIONS.map((p) => p.label),
+        ),
+        ...(scope.organizationId ? [eq(E.organizationId, scope.organizationId)] : []),
+        ...(scope.employeeId ? [eq(E.id, scope.employeeId)] : []),
+      ),
+    );
+  // Plusieurs contrats actifs le même jour (cas anormal) : le plus récent l'emporte.
+  const latest = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) {
+    const b = latest.get(r.id);
+    if (!b || r.startDate > b.startDate) latest.set(r.id, r);
+  }
+  const suite = chacun("équipe selon le contrat");
+  let changed = 0;
+  for (const r of latest.values()) {
+    const pole = hcrPosition(r.position)?.pole;
+    if (!pole || pole === r.team) continue;
+    if (scope.daily && !(HCR_POLES as readonly string[]).includes(r.team) && r.startDate !== today) continue;
+    const change = async () => {
+      await dbx.transaction(async (tx) => {
+        await tx.update(E).set({ team: pole, updatedAt: new Date() }).where(eq(E.id, r.id));
+        await writeAudit(tx, {
+          organizationId: r.organizationId,
+          userId: scope.userId ?? null,
+          action: "employee.team_from_contract",
+          entityType: "employee",
+          entityId: r.id,
+          establishmentId: r.establishmentId,
+          before: { team: r.team },
+          after: { team: pole, position: r.position },
+        });
+      });
+      changed++;
+    };
+    // Demande d'une personne : son erreur lui est rendue. Passage quotidien : les autres salariés sont traités.
+    if (scope.daily) await suite.essayer(`salarié ${r.id}`, change, r.organizationId);
+    else await change();
+  }
+  suite.conclure();
+  return changed;
+}
+export type DpaeInput = {
+  status: string | null;
+  declaredOn?: string | null;
+  reference?: string | null;
+  note?: string | null;
+  /** Ce que le formulaire affichait (`dpaeVue`). Absent (accusé de l'URSSAF, fichier joint) : pas de contrôle. */
+  vue?: string | null;
+};
+
+/**
+ * DPAE enregistrée dans ALTAIR (ADR-094) : sur le contrat initial seulement. ALTAIR ne déclare rien et n'indique aucun délai :
+ * il garde la date et le n° d'accusé saisis par le restaurateur, ou sa déclaration « non concerné » avec un motif.
+ * Statut vide : la saisie est effacée (correction tracée au journal d'audit, avant / après).
+ */
+export async function recordDpae(ctx: AccessContext, contractId: string, input: DpaeInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+  const [c] = await dbx
+    .select()
+    .from(schema.employeeContracts)
+    .where(
+      and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)),
+    );
+  const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+  if (c.amendsId) throw new TeamError("La DPAE se rattache au contrat initial, pas à un avenant.");
+  const status = input.status?.trim() || null;
+  const clean = (v: string | null | undefined, max: number) => (v?.trim() ? v.trim().slice(0, max) : null);
+  let values: {
+    dpaeStatus: string | null;
+    dpaeDeclaredOn: string | null;
+    dpaeReference: string | null;
+    dpaeNote: string | null;
+  };
+  if (status === null) values = { dpaeStatus: null, dpaeDeclaredOn: null, dpaeReference: null, dpaeNote: null };
+  else if (status === "enregistree") {
+    const declaredOn = input.declaredOn?.trim() || "";
+    if (!isCalendarDay(declaredOn)) throw new TeamError("Indiquez la date de la DPAE.");
+    if (declaredOn > today()) throw new TeamError("La date de la DPAE ne peut pas être dans le futur.");
+    values = {
+      dpaeStatus: status,
+      dpaeDeclaredOn: declaredOn,
+      dpaeReference: clean(input.reference, 40),
+      dpaeNote: clean(input.note, 300),
+    };
+  } else if (status === "non_concernee_declaree") {
+    const note = clean(input.note, 300);
+    if (!note) throw new TeamError("Indiquez le motif : « non concerné » est une déclaration de l'établissement.");
+    values = { dpaeStatus: status, dpaeDeclaredOn: null, dpaeReference: null, dpaeNote: note };
+  } else throw new TeamError("Statut de DPAE invalide.");
+  return dbx.transaction(async (tx) => {
+    const [now] = await tx
+      .select()
+      .from(schema.employeeContracts)
+      .where(eq(schema.employeeContracts.id, contractId))
+      .for("no key update");
+    if (!now) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+    // L'accusé de l'URSSAF arrive tout seul : une page ouverte avant lui l'effaçait en enregistrant ses cases vides (C02-144).
+    if (input.vue && input.vue !== dpaeVue(now))
+      throw new TeamError(
+        "La DPAE de ce contrat a changé depuis l'ouverture de cette page (accusé reçu ou saisie d'un collègue). Rien n'est enregistré : rechargez la page pour la voir.",
+      );
+    const [row] = await tx
+      .update(schema.employeeContracts)
+      .set({ ...values, updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.employeeContracts.id, contractId),
+          eq(schema.employeeContracts.organizationId, ctx.organizationId),
+        ),
+      )
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "contract.dpae",
+      entityType: "employee_contract",
+      entityId: contractId,
+      before: {
+        dpaeStatus: now.dpaeStatus,
+        dpaeDeclaredOn: now.dpaeDeclaredOn,
+        dpaeReference: now.dpaeReference,
+        dpaeNote: now.dpaeNote,
+      },
+      after: values,
+    });
+    return row!;
+  });
+}
+
+export const END_REASONS = [
+  { code: "fin_cdd", label: "Fin de CDD" },
+  { code: "demission", label: "Démission" },
+  { code: "rupture_conventionnelle", label: "Rupture conventionnelle" },
+  { code: "licenciement", label: "Licenciement" },
+  { code: "fin_periode_essai", label: "Rupture de la période d'essai" },
+  { code: "retraite", label: "Départ à la retraite" },
+  { code: "mutation_groupe", label: "Mutation dans le groupe" },
+  { code: "autre", label: "Autre" },
+] as const;
+
+/** Fin de contrat : fixe la date de fin et le motif. Le salarié sort des effectifs si plus aucun contrat ne court après cette date. */
+export async function endContract(
+  ctx: AccessContext,
+  contractId: string,
+  input: { endDate: string; endReason: string },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+  const [c] = await dbx
+    .select()
+    .from(schema.employeeContracts)
+    .where(
+      and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)),
+    );
+  const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
+  if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+  const endDate = isoDate.parse(input.endDate);
+  if (!END_REASONS.some((r) => r.code === input.endReason)) throw new TeamError("Motif de fin obligatoire.");
+  if (endDate < c.startDate) throw new TeamError("La fin précède le début du contrat.");
+  // Un avenant à venir continuait seul après la fin de son contrat, ou se superposait à lui : salarié jamais sorti des
+  // effectifs, ou deux contrats le même jour (C02-037).
+  const others = (
+    await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, c.employeeId))
+  ).filter((x) => x.id !== c.id);
+  const amendment = others.find((x) => x.amendsId === c.id);
+  if (amendment)
+    throw new TeamError(
+      `Un avenant prend effet le ${amendment.startDate.split("-").reverse().join("/")} : si le salarié part avant, supprimez d'abord cet avenant ; sinon, terminez l'avenant.`,
+    );
+  const clash = others.find((x) => x.startDate > c.startDate && x.startDate <= endDate);
+  if (clash)
+    throw new TeamError(
+      `Un autre contrat commence le ${clash.startDate.split("-").reverse().join("/")} : la fin doit être avant cette date.`,
+    );
+  // Mois clos : la nouvelle fin ne peut pas retirer ou ajouter des jours payés dans un mois clôturé.
+  const [lo, hi] = [endDate, c.endDate ?? "9999-12-31"].sort() as [string, string];
+  if (lo !== hi)
+    await assertEmployeePeriodOpen(
+      dbx,
+      ctx.organizationId,
+      c.employeeId,
+      { from: addDays(lo, 1), to: hi },
+      [emp.establishmentId],
+      (m) => new TeamError(m),
+    );
+  return dbx.transaction(
+    async (tx): Promise<{ exited: ExitOutcome | null; shiftsLeft: { count: number; first: string } | null }> => {
+      // Le salarié d'abord, puis son contrat : même ordre qu'un transfert, sinon les deux gestes se bloquent (C12-074).
+      await tx
+        .select({ id: schema.employees.id })
+        .from(schema.employees)
+        .where(eq(schema.employees.id, c.employeeId))
+        .for("no key update");
+      const [row] = await tx
+        .update(schema.employeeContracts)
+        .set({ endDate, endReason: input.endReason, updatedAt: new Date() })
+        .where(eq(schema.employeeContracts.id, contractId))
+        .returning();
+      const later = await tx
+        .select({ id: schema.employeeContracts.id })
+        .from(schema.employeeContracts)
+        .where(
+          and(
+            eq(schema.employeeContracts.employeeId, c.employeeId),
+            sql`${schema.employeeContracts.startDate} > ${endDate}`,
+          ),
+        );
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "contract.end",
+        entityType: "employee_contract",
+        entityId: contractId,
+        before: c,
+        after: row,
+      });
+      // Shifts déjà posés après le dernier jour, sans contrat suivant : ils restent au planning, le responsable est prévenu.
+      const [left] = later.length
+        ? []
+        : await tx
+            .select({ count: count(), first: min(schema.shifts.date) })
+            .from(schema.shifts)
+            .where(
+              and(
+                eq(schema.shifts.organizationId, ctx.organizationId),
+                eq(schema.shifts.employeeId, c.employeeId),
+                gt(schema.shifts.date, endDate),
+              ),
+            );
+      const shiftsLeft = left?.count && left.first ? { count: left.count, first: left.first } : null;
+      // Fin passée sans contrat suivant : sortie des effectifs, accès ALTAIR et code PIN retirés (une fin à venir est traitée par le planificateur).
+      if (later.length || endDate >= today()) return { exited: null, shiftsLeft };
+      await tx
+        .update(schema.employees)
+        .set({ archivedAt: new Date(), updatedAt: new Date() })
+        .where(eq(schema.employees.id, c.employeeId));
+      return { exited: emp.archivedAt ? null : await offboardEmployee(tx, ctx, emp), shiftsLeft };
+    },
+  );
+}

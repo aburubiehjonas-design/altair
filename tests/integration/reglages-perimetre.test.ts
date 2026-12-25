@@ -8,7 +8,8 @@ import {
   updateCompany,
 } from "@/lib/services/account/structure";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { createEmployee, teamNames } from "@/lib/services/team/team";
+import { createEmployee } from "@/lib/services/team/team";
+import { teamNames } from "@/lib/services/team/team-lecture";
 import { signatureLog } from "@/lib/services/team/planning-signatures";
 import { suggestionsFromInvoice, suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
 import { makeTenant, resetTestDatabase } from "./helpers";

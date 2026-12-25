@@ -3,6 +3,7 @@ import { FormPending } from "@/components/ui/form-pending";
 import { pluriel } from "@/lib/format/pluriel";
 import { useRef, useState } from "react";
 import { LogOut, X } from "lucide-react";
+import { oublierFichiers } from "@/lib/web/oublier-fichiers";
 import { unpairDeviceAction } from "@/app/tablette/actions";
 
 /**
@@ -133,7 +134,7 @@ export function DeviceLogout({
               : "Attendez le retour du réseau avant de déconnecter : après 24 heures, le responsable devra les saisir à la main."}
           </p>
         )}
-        <form ref={formRef} action={unpairDeviceAction} className="grid gap-2 p-6">
+        <form ref={formRef} action={unpairDeviceAction} onSubmit={oublierFichiers} className="grid gap-2 p-6">
           <FormPending />
           <input type="hidden" name="mode" value={mode} />
           <button

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BASE, PW, acceptNextConfirm } from "../lib.mjs";
+import { BASE, PW, acceptNextConfirm, setCentralPurchasing } from "../lib.mjs";
 
 /** Parcours e2e › RH et mobile : rôles, congés, notifications, 320 px. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
@@ -197,6 +197,21 @@ export default async function parcours({ browser, step, shot, loginAs }) {
         const away = await p.goto(BASE + (code === "commande" ? "/haccp" : "/achats/accueil"));
         assert.equal(new URL(p.url()).pathname, "/hors-application", `${code} : page d'un autre module`);
         assert.ok(away && away.status() < 400, `${code} : /hors-application répond ${away?.status()}`);
+        if (code === "haccp") {
+          // C18-043 : Mon compte n'avait qu'un encadré vide sous « Mon établissement », et plus de fermeture du compte.
+          // Propriétaire ordinaire : le compte de démonstration quitte l'équipe achats ALTAIR le temps du contrôle.
+          await setCentralPurchasing(false);
+          try {
+            await p.goto(BASE + "/profil");
+            await p.locator("[data-my-data-group]").waitFor();
+            assert.equal(await p.locator("[data-establishment-group]").count(), 0, "aucun groupe vide");
+            assert.equal(await p.locator("[data-install-card]").count(), 0, "déjà dans l'application");
+            await p.locator("[data-close-account]").click();
+            await p.waitForURL((u) => u.pathname === "/hors-application" && !!u.searchParams.get("page"));
+          } finally {
+            await setCentralPurchasing(true);
+          }
+        }
         assert.deepEqual(errors, [], `${code} : réponses en erreur`);
         await ctx.close();
       }

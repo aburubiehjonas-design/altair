@@ -68,3 +68,15 @@ export async function loadCodeMap(file = process.env.ALTAIR_CODE_MAP || CODE_MAP
 /** Lien vers un fichier du dépôt public. */
 export const repoUrl = (path: string) =>
   `https://github.com/aburubiehjonas-design/altair/blob/main/${path.split("/").map(encodeURIComponent).join("/")}`;
+
+/** Documents rangés par dossier, la racine d'abord : 71 lignes à la suite ne se lisaient pas. */
+export function docGroups(docs: CodeDoc[]): [string, CodeDoc[]][] {
+  const groups = new Map<string, CodeDoc[]>();
+  for (const d of docs) {
+    const folder = d.path.includes("/") ? d.path.slice(0, d.path.lastIndexOf("/") + 1) : "Racine du projet";
+    groups.set(folder, [...(groups.get(folder) ?? []), d]);
+  }
+  return [...groups].sort(([a], [b]) =>
+    a.startsWith("Racine") ? -1 : b.startsWith("Racine") ? 1 : a.localeCompare(b),
+  );
+}

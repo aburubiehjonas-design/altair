@@ -9,7 +9,7 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { closestWord } from "@/lib/search/suggest";
 import { globalSearch } from "@/lib/services/core/search";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
-import { listEmployees } from "@/lib/services/team/team";
+import { listEmployees } from "@/lib/services/team/team-lecture";
 
 /** Noms lus par famille : au-delà, la proposition reste possible mais sur une partie des noms. */
 const NAMES_MAX = 3000;

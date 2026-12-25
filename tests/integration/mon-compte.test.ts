@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { createSession, login } from "@/lib/services/core/auth";
 import { setPreference } from "@/lib/services/core/notification-center";
-import { PASSWORD_CHECK_MAX, changeLogin, changePassword } from "@/lib/services/account/account";
+import { PASSWORD_CHECK_MAX, changeLogin, changePassword, confirmOwnPassword } from "@/lib/services/account/account";
 import { accountOverview, deleteMyAccount, exportMyAccount, renameAccount } from "@/lib/services/account/my-account";
 import { disconnectDevices, listDevices } from "@/lib/services/account/connected-devices";
 import { completePasswordReset, createResetToken } from "@/lib/services/account/password-reset";
@@ -307,4 +307,52 @@ it("rien de tout cela pendant une assistance ALTAIR", async () => {
   } finally {
     assistance.on = false;
   }
+});
+
+it("C18-039 : en assistance, identifiant et mot de passe restent à la personne, sans user ses essais", async () => {
+  const t = await makeTenant("AssistMdp");
+  const before = await userRow(t.userId);
+  assistance.on = true;
+  try {
+    // Autant de refus que d'essais permis : ALTAIR ne peut pas bloquer le client.
+    for (let i = 0; i <= PASSWORD_CHECK_MAX; i++)
+      await expect(
+        changePassword(t.userId, { current: "Mauvais-Essai-1", next: NEW, keepSessionId: "x" }, meta),
+      ).rejects.toThrow("assistance");
+    await expect(
+      changeLogin(t.userId, { current: PW, email: "pris@exemple.test", username: "" }, meta),
+    ).rejects.toThrow("assistance");
+    await expect(confirmOwnPassword(t.userId, PW)).rejects.toThrow("assistance");
+  } finally {
+    assistance.on = false;
+  }
+  const after = await userRow(t.userId);
+  expect([after.passwordHash, after.email]).toEqual([before.passwordHash, before.email]);
+  await expect(
+    changePassword(t.userId, { current: "Mauvais-Essai-1", next: NEW, keepSessionId: "x" }, meta),
+  ).rejects.toThrow("Mot de passe actuel incorrect");
+});
+
+it("copie des données : année écrite, gestes de l'équipe ALTAIR signalés, coupure annoncée (C18-040 à C18-042)", async () => {
+  const t = await makeTenant("GrosseCopie");
+  const geste = { organizationId: t.org.id, userId: t.userId, entityType: "x", ip: "198.51.100.7" };
+  await db.insert(schema.auditLog).values([
+    { ...geste, action: "account.renamed", source: "assistance", createdAt: new Date("2024-03-05T09:30:00Z") },
+    { ...geste, action: "account.renamed", source: "web", createdAt: new Date("2024-03-05T09:31:00Z") },
+  ]);
+  const journal = (await exportMyAccount(t.userId, meta)).rows.filter((r) => r[3]?.startsWith("05/03/2024"));
+  expect(journal.map((r) => [/fait par l'équipe ALTAIR/.test(r[1]!), r[2]])).toEqual([
+    [false, "198.51.100.7"],
+    [true, null],
+  ]);
+
+  const [conv] = await db
+    .insert(schema.aiConversations)
+    .values({ organizationId: t.org.id, userId: t.userId, title: "Longue" })
+    .returning();
+  await db.execute(sql`insert into ai_messages (organization_id, conversation_id, role, content)
+    select ${t.org.id}, ${conv!.id}, 'user', 'm' || g from generate_series(1, 20001) g`);
+  const copie = (await exportMyAccount(t.userId, meta)).rows.filter((r) => r[0] === "Conversation avec IA.LTAIR");
+  expect(copie).toHaveLength(20_001);
+  expect(copie.at(-1)![1]).toMatch(/Seuls les 20.000 messages les plus récents sont repris/);
 });

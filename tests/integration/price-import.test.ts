@@ -12,6 +12,7 @@ import {
   previewPriceList,
   recentPriceChanges,
 } from "@/lib/services/purchasing/price-import";
+import { fillProductVat, productsWithoutVat } from "@/lib/services/purchasing/product-vat-fill";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -129,6 +130,7 @@ describe("Import de mercuriale", () => {
       increases: 1,
       strongIncreases: 1,
       outdated: 0,
+      vatSet: 2,
       offerIds: [expect.any(String), expect.any(String)],
     });
     const c = (await getProduct(A.ctx, creme))!;
@@ -170,7 +172,14 @@ describe("Import de mercuriale", () => {
       basis: "pack",
       lines: [{ itemId: creme, priceHt: "0.95", offerPriceHt: "5.70", ref: "c35" }],
     });
-    expect(res).toEqual({ applied: 1, increases: 1, strongIncreases: 1, outdated: 0, offerIds: [expect.any(String)] }); // +5,6 % > 5 % (seuil par défaut)
+    expect(res).toEqual({
+      applied: 1,
+      increases: 1,
+      strongIncreases: 1,
+      vatSet: 0,
+      outdated: 0,
+      offerIds: [expect.any(String)],
+    }); // +5,6 % > 5 % (seuil par défaut)
     expect((await offers())[1]).toEqual(["creme", "C35", "5.700000", "6.0000", "L", "import", "2026-11-22"]);
     const [audit] = await db
       .select()
@@ -318,5 +327,88 @@ describe("Import de mercuriale", () => {
       expect(await importer(name)).toMatchObject({ repaired: 0, created: 1 });
       expect((await getProduct(A.ctx, id))!.item.unit).toBe("pièce");
     }
+  });
+
+  // Jonas, 25/12/2026 : « quand j'importe les mercuriale mettre les TVA, fruits légumes 5,5 %, viandes et volailles etc ».
+  describe("TVA à l'import", () => {
+    const vatOfItem = async (id: string) =>
+      (await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, id)))[0]!.vatRate;
+    const base = { fileName: "tva.csv", effectiveDate: "2026-12-20", basis: "unit" as const };
+
+    it("nouveaux produits : taux du fichier d'abord, sinon celui de la famille, sinon à choisir", async () => {
+      const s2 = (await createSupplier(A.ctx, { name: "Grossiste TVA" })).id;
+      const rows = csv(
+        "Désignation;Unité;Prix HT;Taux TVA\nCourgette verte;kg;2,10;\nFilet de poulet;kg;8,90;5,5\nMerlot rouge;Btl;6,20;20\nEssuie-mains;Pce;1,90;\nArticle 88X;Pce;3,00;\nGingembre confit bio;kg;9,00;10\n",
+      );
+      const p = await previewPriceList(A.ctx, s2, rows, "unit");
+      expect(p.map((l) => [l.vat!.rate, l.vat!.from])).toEqual([
+        ["0.0550", "famille"],
+        ["0.0550", "fichier"],
+        ["0.2000", "fichier"],
+        ["0.2000", "famille"],
+        [null, null],
+        ["0.1000", "fichier"],
+      ]);
+      const made = await createItemsFromPriceList(
+        A.ctx,
+        s2,
+        p.map((l) => ({
+          name: l.proposal!.name,
+          unit: l.proposal!.unit,
+          priceHt: l.proposal!.priceHt,
+          ...(l.vat!.from === "fichier" ? { vatRate: l.vat!.rate } : {}),
+        })),
+      );
+      const r = await applyPriceList(A.ctx, s2, { ...base, lines: made.lines });
+      expect(r.vatSet).toBe(0);
+      expect(await Promise.all(made.lines.map((l) => vatOfItem(l.itemId)))).toEqual([
+        "0.0550",
+        "0.0550",
+        "0.2000",
+        "0.2000",
+        null,
+        "0.1000",
+      ]);
+    });
+
+    it("produit connu : le fichier l'emporte, le taux de la fiche reste sinon, une case vide se remplit", async () => {
+      const mk = async (name: string, vatRate: string | null) =>
+        (await createProduct(A.ctx, { name, unit: "kg", category: "food", defaultSupplierId: sup, vatRate })).id;
+      const a = await mk("Carotte fane", "0.20"),
+        b = await mk("Navet boule", "0.10"),
+        c = await mk("Poireau botte", null),
+        d = await mk("Radis rose", null);
+      const line = (itemId: string, x: object = {}) => ({ itemId, priceHt: "2.00", ...x });
+      const r = await applyPriceList(A.ctx, sup, {
+        ...base,
+        lines: [line(a, { vatRate: "0.0550" }), line(b), line(c), line(d, { vatRate: null })],
+      });
+      expect(r.vatSet).toBe(2);
+      expect(await Promise.all([a, b, c, d].map(vatOfItem))).toEqual(["0.0550", "0.1000", "0.0550", null]);
+      await expect(applyPriceList(A.ctx, sup, { ...base, lines: [line(a, { vatRate: "0.22" })] })).rejects.toThrow();
+    });
+
+    it("produits déjà importés : les cases vides se remplissent, rien d'autre ne bouge", async () => {
+      const id = async (name: string, o: { vatRate?: string | null; family?: string | null } = {}) =>
+        (await createProduct(A.ctx, { name, unit: "pièce", category: "food", ...o })).id;
+      const viande = await id("Référence V1", { family: "Viandes et volailles" }),
+        verre = await id("Référence V2", { family: "Vaisselle et verrerie" }),
+        garde = await id("Aubergine graffiti", { vatRate: "0.10" }),
+        inconnu = await id("Référence V3");
+      const other = (await createProduct(B.ctx, { name: "Tomate B", unit: "kg", category: "food" })).id;
+      const before = await productsWithoutVat(A.ctx);
+      const r = await fillProductVat(A.ctx);
+      expect(r).toEqual({ filled: before.known, unknown: before.unknown });
+      expect(await Promise.all([viande, verre, garde, inconnu, other].map(vatOfItem))).toEqual([
+        "0.0550",
+        "0.2000",
+        "0.1000",
+        null,
+        null,
+      ]);
+      expect((await productsWithoutVat(A.ctx)).known).toBe(0);
+      const log = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "product.vat"));
+      expect(log.some((l) => l.organizationId === A.ctx.organizationId)).toBe(true);
+    });
   });
 });

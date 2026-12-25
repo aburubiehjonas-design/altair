@@ -3,7 +3,7 @@
  * « Ajouter un document » → Générer (modèles ALTAIR remplis avec la fiche) ou Importer ; bulletins de paie à part ; dossier numérique.
  */
 import { PhoneTable } from "@/components/ui/phone-table";
-import { seesCivilStatus } from "@/lib/services/team/team";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { trouve } from "@/lib/format/sans-accent";
 import Link from "next/link";
 import { FileText, FolderCheck, Plus, Receipt } from "lucide-react";
@@ -560,7 +560,7 @@ export async function DocumentsTab({
               <Link href={mentions} className="text-accent hover:underline">
                 mentions employeur de l&apos;établissement
               </Link>{" "}
-              (Structure et administration).
+              (Réglages › Mes restaurants).
             </p>
           )}
           <p className="mt-3 text-xs text-muted">

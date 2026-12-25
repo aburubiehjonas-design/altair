@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { draftsToFinish, orderCounts } from "@/lib/services/purchasing/orders";
+import { draftsToFinish, orderCounts } from "@/lib/services/purchasing/orders-lecture";
 import { ordersToTransmit } from "@/lib/services/purchasing/order-mail";
 import { listInventories } from "@/lib/services/purchasing/stock";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";

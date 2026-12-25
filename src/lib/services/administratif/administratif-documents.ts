@@ -233,11 +233,16 @@ export async function editDocument(ctx: AccessContext, id: string, input: Docume
   assertPermission(ctx, "documents.manage");
   const d = await getDocument(ctx, id, todayParis(), dbx);
   pastControl(d.category, input.issuedOn);
+  // Contrat reconduit sans nouveau papier : seule l'échéance change, l'ancien préavis tombe comme au dépôt (C05-085).
+  // Première échéance saisie, ou préavis corrigé à la main : la date indiquée est gardée.
+  const noticeEnded =
+    !!d.expiresOn && (input.noticeOn || null) === d.noticeOn && endedNotice(d, input.expiresOn || null);
   await updateDocumentDetailed(
     ctx,
     id,
     {
       ...input,
+      noticeOn: noticeEnded ? null : input.noticeOn,
       // Case vidée : le délai en place est gardé (0 veut dire « le jour même »).
       reminderDays: String(input.reminderDays).trim() === "" ? d.reminderDays : input.reminderDays,
       establishmentId: d.establishmentId,
@@ -248,6 +253,7 @@ export async function editDocument(ctx: AccessContext, id: string, input: Docume
     dbx,
   );
   await noteControl(ctx, d.establishmentId, d.category, dbx);
+  return { noticeEnded };
 }
 
 export interface DocumentExtra {

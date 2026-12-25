@@ -16,7 +16,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { listReviews } from "@/lib/services/marketing/reputation";
 import { createCustomer, exportCustomers, setConsent } from "@/lib/services/reservations/customers";
 import { createCampaign, sendCampaign } from "@/lib/services/marketing/marketing";
-import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations";
+import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations-services";
 import { saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { saveSettings } from "@/lib/services/marketing/reputation";
 import {

@@ -1,0 +1,320 @@
+import { withVisibleKinds } from "@/lib/team/absence-privacy";
+import { allFor } from "@/lib/db/concurrency";
+import { eq, and, gte, lte, asc, inArray } from "drizzle-orm";
+import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
+import { isActiveOn } from "@/lib/team/hr";
+import { addDays, fmtHours } from "@/lib/team/planning";
+import { chooseDayMinutes, dayMeals } from "@/lib/team/day-hours";
+import { hourBankEnabled, hourBankBalances } from "@/lib/services/team/hour-bank";
+import { renderMonthPlanningXlsx } from "@/lib/team/planning-month-xlsx";
+import { monthSignatures } from "@/lib/services/team/planning-signatures";
+import {
+  type MonthGridCell,
+  gridStyle,
+  type MonthGridRow,
+  type MonthGridGroup,
+  renderMonthPlanningPdf,
+} from "@/lib/team/planning-month-pdf";
+import { monthDeductions, fmtCents } from "@/lib/services/team/payroll-deductions";
+import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
+import { requireEstablishment } from "@/lib/services/core/scope";
+
+/* ───────────── Export du mois pour la comptabilité ───────────── */
+
+/**
+ * Planning d'un mois (AAAA-MM) en PDF pour la ou le comptable : récapitulatif puis une page par salarié, chaque jour avec
+ * heures (validées, sinon pointées, sinon planifiées : comme la préparation de la paie), repos et absences. Exportable avant la fin
+ * du mois : les jours à venir reprennent le planning prévu. Salariés retenus : ceux qui ont un shift ou une absence dans
+ * le mois, et ceux (non archivés) de l'établissement dont un contrat couvre le mois.
+ */
+export async function monthPlanningData(
+  ctx: AccessContext,
+  establishmentId: string,
+  month: string,
+  /** `screen` : vue Mois à l'écran (v0.898), sans les colonnes du comptable (bande d'heures, acomptes, signatures). */
+  opts: { now?: Date; screen?: boolean } = {},
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.view");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Mois invalide");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const first = `${month}-01`;
+  const [yy, mm] = month.split("-").map(Number) as [number, number];
+  const dayCount = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+  const last = `${month}-${String(dayCount).padStart(2, "0")}`;
+  const days = Array.from({ length: dayCount }, (_, i) => addDays(first, i));
+  const [est] = await dbx
+    .select({ name: schema.establishments.name, postalCode: schema.establishments.postalCode })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.id, establishmentId));
+  const department = departmentOf(est?.postalCode);
+  const shifts = await dbx
+    .select()
+    .from(schema.shifts)
+    .where(
+      and(
+        eq(schema.shifts.organizationId, ctx.organizationId),
+        eq(schema.shifts.establishmentId, establishmentId),
+        expectedShift(),
+        gte(schema.shifts.date, first),
+        lte(schema.shifts.date, last),
+      ),
+    )
+    .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime));
+  const events = await dbx
+    .select({
+      employeeId: schema.clockEvents.employeeId,
+      day: schema.clockEvents.day,
+      kind: schema.clockEvents.kind,
+      at: schema.clockEvents.at,
+      status: schema.clockEvents.status,
+      mealTaken: schema.clockEvents.mealTaken,
+    })
+    .from(schema.clockEvents)
+    .where(
+      and(
+        eq(schema.clockEvents.organizationId, ctx.organizationId),
+        eq(schema.clockEvents.establishmentId, establishmentId),
+        eq(schema.clockEvents.status, "ok"),
+        gte(schema.clockEvents.day, first),
+        lte(schema.clockEvents.day, last),
+      ),
+    )
+    .orderBy(asc(schema.clockEvents.at));
+  const local = await dbx
+    .select()
+    .from(schema.employees)
+    .where(
+      and(
+        eq(schema.employees.organizationId, ctx.organizationId),
+        eq(schema.employees.establishmentId, establishmentId),
+      ),
+    );
+  const extraIds = [
+    ...new Set(
+      [...shifts, ...events]
+        .map((s) => s.employeeId)
+        .filter((id): id is string => !!id && !local.some((e) => e.id === id)),
+    ),
+  ];
+  const emps = extraIds.length
+    ? [
+        ...local,
+        ...(await dbx
+          .select()
+          .from(schema.employees)
+          .where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, extraIds)))),
+      ]
+    : local;
+  const ids = emps.map((e) => e.id);
+  const [contracts, allAbsences] = ids.length
+    ? await allFor(dbx, [
+        () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
+        () =>
+          dbx
+            .select()
+            .from(schema.planningAbsences)
+            .where(
+              and(
+                eq(schema.planningAbsences.organizationId, ctx.organizationId),
+                inArray(schema.planningAbsences.employeeId, ids),
+                gte(schema.planningAbsences.date, first),
+                lte(schema.planningAbsences.date, last),
+              ),
+            ),
+      ])
+    : [[], []];
+  const absences = withVisibleKinds(ctx, allAbsences);
+  const fr = (d: string, o: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...o }).format(new Date(`${d}T12:00:00Z`));
+  const now = opts.now ?? new Date();
+  let total = 0;
+  const rows = emps
+    .map((e) => {
+      const own = contracts.filter((c) => c.employeeId === e.id);
+      const mine = shifts.filter((s) => s.employeeId === e.id),
+        clocked = events.filter((x) => x.employeeId === e.id),
+        abs = absences.filter((a) => a.employeeId === e.id);
+      const covering = own
+        .filter((c) => c.startDate <= last && (c.endDate === null || c.endDate >= first))
+        .sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
+      if (!mine.length && !clocked.length && !abs.length && (e.archivedAt || !covering.length)) return null;
+      const inContract = (d: string) => !own.length || own.some((c) => isActiveOn(c, d));
+      let minutes = 0,
+        worked = 0,
+        meals = 0;
+      const cells: MonthGridCell[] = days.map((d) => {
+        const ds = mine.filter((s) => s.date === d),
+          da = abs.filter((a) => a.date === d && a.kind !== "repos_hebdo");
+        const present = ds.filter((s) => !(s.validatedAt && s.noShow));
+        // Mêmes heures que la préparation de la paie : validées, sinon pointées, sinon prévues (v0.855).
+        const ev = clocked.filter((x) => x.day === d);
+        const h = chooseDayMinutes(ds, ev, { plannedFallback: "any" });
+        const m = h.minutes;
+        minutes += m;
+        // Absence de la journée (la journée entière d'abord) : son code, ou la moitié de la case si le salarié a aussi travaillé.
+        const main = da.find((a) => a.part === "journee") ?? da[0];
+        if (present.length || (h.method === "clock" && m > 0)) {
+          worked += 1;
+          const eaten = dayMeals(ds, ev, h);
+          meals += eaten;
+          return {
+            text: fmtHours(m),
+            style: "work",
+            ...(main ? { half: main.kind } : {}),
+            ...(eaten ? { meals: eaten } : {}),
+          };
+        }
+        if (main)
+          return {
+            text: gridStyle(main.kind).code,
+            style: main.kind,
+            ...(main.part !== "journee" && !da.some((a) => a.part === "journee") ? { halfDay: true } : {}),
+          };
+        if (ds.length) return { text: "NV", style: "noshow" };
+        if (!inContract(d)) return { text: "-", style: "off" };
+        return { text: "R", style: "rest" };
+      });
+      total += minutes;
+      const position = covering[0]?.position?.trim() || e.team;
+      return {
+        id: e.id,
+        position,
+        team: e.team,
+        sort: `${e.lastName.toLowerCase()} ${e.firstName.toLowerCase()}`,
+        row: {
+          id: e.id,
+          team: e.team,
+          minutes,
+          bank: undefined as string | undefined,
+          name: `${e.firstName} ${e.lastName}`,
+          contract: covering[0]?.weeklyHours ? `${String(Number(covering[0].weeklyHours)).replace(".", ",")}h` : "",
+          cells,
+          hours: fmtHours(minutes),
+          workedDays: worked,
+          meals,
+        } as MonthGridRow,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => !!x);
+  // Bande d'heures activée : solde du compteur à la fin de la semaine du dernier jour du mois.
+  if (!opts.screen && (await hourBankEnabled(ctx, establishmentId, dbx))) {
+    const bank = new Map((await hourBankBalances(ctx, establishmentId, last, {}, dbx)).map((b) => [b.id, b.balance]));
+    for (const x of rows) {
+      const m = bank.get(x.id) ?? 0;
+      x.row.bank = m === 0 ? "0h" : `${m > 0 ? "+" : "-"}${fmtHours(Math.abs(m))}`;
+    }
+  }
+  // Acomptes et saisies sur salaire du mois (v0.267) : montants individuels, seulement pour la direction et la comptable.
+  if (!opts.screen && hasPermission(ctx, "team.sensitive")) {
+    const ded = await monthDeductions(ctx, [establishmentId], month, dbx);
+    for (const x of rows) {
+      const d = ded.get(x.id);
+      x.row.acompte = d?.acompte ? fmtCents(d.acompte) : "";
+      x.row.saisie = d?.saisie ? fmtCents(d.saisie) : "";
+    }
+  }
+  // v0.323 : signature du mois par salarié (dernière colonne + page de preuve), demande de Jonas du 11/12 (contrôle URSSAF).
+  const sigs: Awaited<ReturnType<typeof monthSignatures>> = opts.screen
+    ? new Map()
+    : await monthSignatures(
+        ctx,
+        rows.map((x) => x.id),
+        month,
+        dbx,
+      );
+  const at = (d: Date) =>
+    d
+      .toLocaleString("fr-FR", {
+        timeZone: "Europe/Paris",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+      .replace(" ", " à ");
+  for (const x of rows) {
+    const g = sigs.get(x.id);
+    if (!g) continue;
+    const label =
+      g.status === "signe"
+        ? `Signé le ${g.signedAt!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" })}`
+        : g.status === "partiel"
+          ? `Partiel ${g.weeksSigned}/${g.weeksTotal} sem.`
+          : g.status === "a_resigner"
+            ? "À re-signer"
+            : g.status === "non_signe"
+              ? "Non signé"
+              : "-";
+    x.row.signature = {
+      status: g.status,
+      label,
+      png: g.png,
+      periods: g.periods.map((q) => ({ label: q.label, signedAt: at(q.signedAt) })),
+    };
+  }
+  // Groupes par poste (intitulé du contrat, sinon l'équipe), rangés par équipe puis par poste.
+  const groups: MonthGridGroup[] = [];
+  for (const x of [...rows].sort(
+    (a, b) =>
+      a.team.localeCompare(b.team, "fr") ||
+      a.position.localeCompare(b.position, "fr") ||
+      a.sort.localeCompare(b.sort, "fr"),
+  )) {
+    const g =
+      groups.find((y) => y.name === x.position) ??
+      (groups.push({ name: x.position, rows: [] }), groups[groups.length - 1]!);
+    g.rows.push(x.row);
+  }
+  const today = now.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+  const isoToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
+  const input = {
+    establishment: est?.name ?? "",
+    monthLabel: fr(first, { month: "long", year: "numeric" }),
+    status: isoToday < last ? `Situation au ${today} : jours à venir selon le planning prévu` : `Situation au ${today}`,
+    generatedAt: `édité le ${now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}`,
+    days: days.map((d) => ({
+      day: Number(d.slice(8)),
+      weekday: "DLMMJVS"[new Date(`${d}T12:00:00Z`).getUTCDay()]!,
+      weekend: [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()),
+      holiday: publicHolidayOn(d, department),
+    })),
+    groups,
+    totalHours: fmtHours(total),
+  };
+  return input;
+}
+
+export async function monthPlanningPdf(
+  ctx: AccessContext,
+  establishmentId: string,
+  month: string,
+  opts: { now?: Date } = {},
+  dbx: DB = defaultDb,
+) {
+  const input = await monthPlanningData(ctx, establishmentId, month, opts, dbx);
+  return {
+    bytes: await renderMonthPlanningPdf(input),
+    fileName: `planning-${month}.pdf`,
+    employees: input.groups.reduce((n, g) => n + g.rows.length, 0),
+  };
+}
+
+/** Même tableau qu'en PDF, en Excel (.xlsx) : pour la comptable ou le cabinet de paie. */
+export async function monthPlanningXlsx(
+  ctx: AccessContext,
+  establishmentId: string,
+  month: string,
+  opts: { now?: Date } = {},
+  dbx: DB = defaultDb,
+) {
+  const input = await monthPlanningData(ctx, establishmentId, month, opts, dbx);
+  return {
+    bytes: renderMonthPlanningXlsx(input),
+    fileName: `planning-${month}.xlsx`,
+    employees: input.groups.reduce((n, g) => n + g.rows.length, 0),
+  };
+}
