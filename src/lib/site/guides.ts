@@ -34,8 +34,8 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
     label: "Logiciel de restaurant tout-en-un",
     module: "haccp",
     shot: {
-      src: "/site/finance-d.webp",
-      alt: "Mon argent dans ALTAIR : chiffre d'affaires, bénéfice avant et après impôt",
+      src: "/site/accueil-d.webp",
+      alt: "Accueil d'ALTAIR : l'essentiel du jour, les chiffres clés, l'équipe et l'hygiène sur un seul écran",
     },
     allModules: true,
     metaTitle: "Logiciel de restaurant tout-en-un : HACCP, planning",
@@ -55,7 +55,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       {
         h2: "Ce que contient ALTAIR aujourd'hui",
         paragraphs: [
-          "Vous choisissez les modules dont vous avez besoin à l'inscription, et vous en ajoutez d'autres quand vous voulez.",
+          "Vous choisissez les modules dont vous avez besoin à la première connexion, et vous en ajoutez d'autres quand vous voulez.",
         ],
         bullets: [
           "HACCP : relevés de température, contrôle à réception, plan de nettoyage, traçabilité par photo d'étiquette, étiquettes de date limite, accès en lecture seule pour l'inspecteur.",

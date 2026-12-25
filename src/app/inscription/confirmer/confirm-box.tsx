@@ -4,7 +4,8 @@ import { useEffect, useState, useTransition } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { confirmAction } from "../actions";
 import { MESSAGE_COUPURE, estCoupureReseau } from "@/lib/web/coupure-reseau";
-import { Button, Input, Label } from "@/components/ui/primitives";
+import { Button, Label, buttonClass } from "@/components/ui/primitives";
+import { PasswordInput } from "@/components/ui/password-input";
 
 /**
  * Le jeton arrive dans le fragment d'URL (#jeton=…) : il n'apparaît jamais dans les journaux du serveur web.
@@ -30,7 +31,7 @@ export function ConfirmBox() {
       <div role="status" className="space-y-3 text-sm" data-confirm-ok>
         <p className="font-medium text-success">Adresse e-mail confirmée : votre compte est actif.</p>
         <p>Connectez-vous avec votre adresse et le mot de passe choisi à l&apos;inscription.</p>
-        <Link href="/login?confirme=1" className="text-accent hover:underline">
+        <Link href="/login?confirme=1" className={`${buttonClass()} w-full`}>
           Se connecter
         </Link>
       </div>
@@ -45,18 +46,12 @@ export function ConfirmBox() {
         <p className="text-muted">
           Si votre adresse est déjà confirmée, connectez-vous simplement. Sinon, demandez un nouveau lien.
         </p>
-        <div className="flex flex-wrap gap-4">
-          <Link
-            href="/login"
-            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
-          >
-            Se connecter
-          </Link>
-          <Link
-            href="/inscription/renvoyer"
-            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
-          >
+        <div className="space-y-3 pt-2">
+          <Link href="/inscription/renvoyer" className={`${buttonClass()} w-full`}>
             Recevoir un nouveau lien
+          </Link>
+          <Link href="/login" className={`${buttonClass("secondary")} w-full`}>
+            Se connecter
           </Link>
         </div>
       </div>
@@ -88,10 +83,9 @@ export function ConfirmBox() {
         <Label htmlFor="password" required>
           Mot de passe choisi à l&apos;inscription
         </Label>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
           maxLength={256}
