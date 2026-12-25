@@ -53,6 +53,8 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     open: "Commandes récurrentes",
     needs: ["purchases.view", "purchases.manage"],
     words: [
+      "arrêter la commande",
+      "commande du lundi",
       "commande préparée à envoyer",
       "commande récurrente",
       "automatique",
@@ -180,6 +182,8 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     open: "Fournisseurs",
     needs: ["purchases.view", "purchases.manage"],
     words: [
+      "adresse mail du fournisseur",
+      "e-mail du fournisseur",
       "fournisseur",
       "grossiste",
       "métro",
@@ -221,6 +225,10 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     open: "Hausses de prix",
     needs: ["purchases.view"],
     words: [
+      "a augmenté",
+      "boucher a augmenté",
+      "augmentation des prix",
+      "plus cher qu'avant",
       "prix du café",
       "prix du lait",
       "prix du beurre",
@@ -249,6 +257,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     open: "Inventaires",
     needs: ["stock.view", "stock.manage"],
     words: [
+      "comptage de fin d'année",
       "produit jamais compté",
       "stock négatif",
       "stock faux",

@@ -167,6 +167,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Mon compte",
     needs: [],
     words: [
+      "oublié mon code",
       "pas à me connecter",
       "me connecter",
       "connecter",
@@ -612,6 +613,8 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Équipe et accès",
     needs: ["members.manage"],
     words: [
+      "vendre mon affaire",
+      "vends mon affaire",
       "transférer la direction",
       "changer de propriétaire",
       "nouveau propriétaire",

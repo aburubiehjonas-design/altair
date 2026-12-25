@@ -335,6 +335,8 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Actions correctives",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "congélateur est à moins",
+      "frigo est à",
       "frigo reste chaud",
       "deuxième alerte",
       "frigo est à",
@@ -364,6 +366,8 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Rappels de produits",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "rappel à la télé",
+      "rappel de fromage",
       "produit rappelé",
       "produit rappelé livré après",
       "rappel conso",
@@ -701,6 +705,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "HACCP",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "tablette n'a plus internet",
       "bloqué sans réseau",
       "relevé sans réseau",
       "saisies en attente d'envoi",

@@ -113,6 +113,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Nouveau salarié",
     needs: ["team.manage"],
     words: [
+      "faire un CDD",
       "carte vitale",
       "numéro de sécu",
       "salarié revient",
@@ -442,6 +443,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Émargement",
     needs: ["clock.manage"],
     words: [
+      "badge n'a pas marché",
       "il manque des heures",
       "manque deux heures",
       "pointage incomplet",

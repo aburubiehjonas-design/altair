@@ -390,5 +390,11 @@ describe("aide : questions dictées", () => {
     ["stories instagram", "publier-sur-instagram"],
     ["donner le planning à signer", "faire-signer-le-planning"],
     ["la hotte est sale", "cocher-le-nettoyage"],
-  ])("contre-audit, 2e série : « %s »", (q, slug) => expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug));
+    ["le congélateur est à moins dix", "traiter-une-action-corrective"],
+    ["le badge n'a pas marché ce matin", "corriger-un-pointage"],
+    ["l'apprenti est tombé dans l'escalier", "imprimer-le-registre-des-accidents"],
+    ["un client dit du mal de nous sur internet", "repondre-a-un-avis"],
+    ["la banque veut mes chiffres", "faire-un-dossier-pour-la-banque"],
+    ["le boucher a augmenté", "voir-les-hausses-de-prix"],
+  ])("contre-audit, 2e et 3e séries : « %s »", (q, slug) => expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug));
 });

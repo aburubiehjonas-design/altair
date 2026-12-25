@@ -365,6 +365,9 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Avis",
     needs: ["reviews.view", "reviews.manage"],
     words: [
+      "dit du mal",
+      "dit du mal de nous",
+      "mal sur internet",
       "avis en anglais",
       "traduire un avis",
       "je m'en occupe",
@@ -508,6 +511,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Nouvel envoi",
     needs: ["marketing.manage"],
     words: [
+      "faire revenir les clients",
+      "anciens clients",
       "newsletter",
       "e-mail",
       "campagne",
@@ -1453,6 +1458,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Contrôles",
     needs: ["compliance.view", "compliance.manage"],
     words: [
+      "banque veut mes chiffres",
+      "chiffres pour la banque",
       "dossier à la carte",
       "dossier pour la banque",
       "dossier pour l'assurance",
@@ -2334,6 +2341,11 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Registre de sécurité",
     needs: ["compliance.view", "compliance.manage"],
     words: [
+      "tombé dans l'escalier",
+      "tombé",
+      "blessé",
+      "coupé",
+      "brûlé",
       "registre des accidents",
       "imprimer les accidents",
       "exporter les accidents",
