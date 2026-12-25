@@ -3,7 +3,7 @@ import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { saveEquipment } from "@/lib/services/haccp/haccp";
-import { saveShiftTemplate } from "@/lib/services/team/planning";
+import { saveShiftTemplate } from "@/lib/services/team/planning-rapide";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { homeSetup } from "@/lib/services/steering/home-setup";
 import { setupNeeded } from "@/lib/home/setup";

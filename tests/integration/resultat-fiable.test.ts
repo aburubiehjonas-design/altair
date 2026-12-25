@@ -18,7 +18,9 @@ import {
   setDoubleCountDecision,
 } from "@/lib/services/finance/expenses";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
-import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";

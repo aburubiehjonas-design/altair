@@ -7,7 +7,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { todayParis } from "@/lib/web/scope";
-import { listServices, upcomingExceptions } from "@/lib/services/reservations/reservations";
+import { listServices, upcomingExceptions } from "@/lib/services/reservations/reservations-services";
 import { getOnlineSettings, isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations, UPCOMING_DAYS } from "@/lib/services/reservations/reservations-google";

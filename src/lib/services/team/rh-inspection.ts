@@ -62,7 +62,8 @@ import {
 } from "@/lib/services/compliance/compliance-share";
 import { postingsPdf } from "@/lib/services/compliance/compliance-postings";
 import { presenceMonths, presenceSheetPdf } from "@/lib/services/team/presence-sheet";
-import { personnelRegister, seesCivilStatus } from "@/lib/services/team/team";
+import { personnelRegister } from "@/lib/services/team/team-lecture";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";

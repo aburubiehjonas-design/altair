@@ -10,7 +10,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { closeMonth } from "@/lib/services/finance/month-close";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { payrollMonth, payrollToConfirm } from "@/lib/services/team/payroll";
-import { getWeek } from "@/lib/services/team/planning";
+import { getWeek } from "@/lib/services/team/planning-semaine";
 import { createEmployee } from "@/lib/services/team/team";
 import * as regles from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";

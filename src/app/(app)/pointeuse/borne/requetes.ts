@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import QRCode from "qrcode";
 import { ZodError } from "zod";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { PlanningError } from "@/lib/services/team/planning";
+import { PlanningError } from "@/lib/services/team/planning-commun";
 import { ClockError, kioskPhotoNeeded, kioskQrToken, punch, punchOffline } from "@/lib/services/team/clock";
 import { publicOrigin } from "@/lib/http/public-origin";
 import type { ClockKind } from "@/lib/team/clock";

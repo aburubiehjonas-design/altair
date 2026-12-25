@@ -5,7 +5,8 @@ import { createCompany, createEstablishment, listEstablishments } from "@/lib/se
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { saveServicePeriod } from "@/lib/services/finance/sales-settings";
-import { addContract, createEmployee } from "@/lib/services/team/team";
+import { addContract } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { createReceptionControl, recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
 import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";

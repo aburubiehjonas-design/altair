@@ -3,7 +3,7 @@
  * 21/12) : un tableau par shift au lieu d'un objet à 18 clés, sans l'établissement (le même pour toute la semaine).
  * La page pèse ~50 Ko de moins ; la grille retrouve exactement les mêmes objets avec `unpackShiftStates`.
  */
-import type { ShiftState } from "@/lib/services/team/planning";
+import type { ShiftState } from "@/lib/services/team/planning-retablir";
 
 export type PackedShiftState = (string | number | null)[];
 
