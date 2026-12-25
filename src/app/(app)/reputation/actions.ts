@@ -32,7 +32,7 @@ export async function replyAction(_p: FormState, f: FormData): Promise<FormState
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    await saveReply(s.ctx, str(f, "id"), str(f, "reply"));
+    await saveReply(s.ctx, str(f, "id"), str(f, "reply"), undefined, undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }

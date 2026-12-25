@@ -1098,3 +1098,16 @@ De 23 h à 7 h (Paris), un push qui peut attendre est gardé et part à 7 h ; la
 toujours : température hors plage, panne, sécurité du compte, et ce dont la personne a choisi l'heure. Activé par défaut,
 parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Rangé dans `notification_preferences`
 (catégorie `nuit`, canal `push`) : aucune migration. La liste des exceptions est dans `src/lib/notify/priority.ts`.
+
+## ADR-430 : la base note chaque modification, les historiques ne sont relus que s'ils ont changé (v0.2211, 25/12/2026)
+- Contexte : Bénéfice, Mon argent, Planning et Commander relisent des mois de pointages, shifts, ventes et achats. Le contrôle « rien n'a changé ? » relisait lui-même tout l'historique (somme des `xmin`).
+- Décision : des déclencheurs posent un témoin par instruction (`change_marks` : table, salarié ou établissement, premier et dernier jour touchés) dans la même transaction que l'écriture. Une lecture gardée en mémoire (`src/lib/cache/empreinte.ts`) vérifie ces lignes à chaque demande. Une lecture vit un jour au plus, un témoin deux.
+- Conséquence : tout ce qu'une lecture gardée lit doit être dans son empreinte, et testé dans `tests/integration/lectures-gardees.test.ts`. Dans une transaction, rien n'est gardé.
+- Écarté : résultats recopiés dans une table (deux vérités à tenir à jour), compteur unique par restaurant (deux écritures simultanées s'attendraient), Redis (ADR-385).
+- Retour arrière : remettre la version d'avant ; les déclencheurs continuent sans effet. Pour les retirer : `DROP FUNCTION altair_mark_change() CASCADE; DROP TABLE change_marks;`.
+
+## ADR-460 : photos et signatures de pointage dans un dossier du serveur (C12-010, 25/12/2026)
+- Contexte : à 1 000 restaurants, elles pèsent 2,2 Go sur données d'essai très légères ; avec de vraies photos (jusqu'à 300 Ko), elles feraient l'essentiel de la base et de chaque sauvegarde.
+- Décision : un volume du serveur, gratuit, plutôt qu'un stockage payant. Éteint par défaut : avec quelques restaurants, tout garder dans la base reste plus simple. À allumer quand la base dépasse environ 10 Go (Admin ALTAIR › Base de données › Santé).
+- Sans migration : la ligne garde un contenu vide. Le retour arrière est un réglage, et les images restent lisibles pendant le déplacement.
+- Limite : avec plusieurs serveurs, ce dossier doit être commun à tous.

@@ -9,7 +9,7 @@
  * - Le brouillon reste modifiable ; publier fige un instantané numéroté (duerp_versions, ajout seul en base) : l'historique
  *   demandé au §15.4 est donc conservé tel qu'il a été publié.
  */
-import { and, asc, desc, eq, gt, isNotNull, isNull, lte, max, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, max, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { allFor } from "@/lib/db/concurrency";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -29,8 +29,10 @@ import {
   riskPriority,
 } from "@/lib/compliance/duerp";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
+import { accidentStops } from "@/lib/services/compliance/accident-stops";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { addDays } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DOUBLE_GESTE_SECONDES, dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
@@ -103,6 +105,57 @@ export type RiskInput = z.input<typeof riskSchema>;
 
 /* ───────────── Lecture ───────────── */
 
+/** Versions notées comme envoyées au service de santé au travail : le dernier geste du journal l'emporte (C06-166). */
+async function sentVersions(
+  organizationId: string,
+  versions: readonly { id: string }[],
+  dbx: Pick<DB, "select">,
+): Promise<Map<string, Date>> {
+  if (!versions.length) return new Map();
+  const G = schema.auditLog;
+  const rows = await dbx
+    .select({ id: G.entityId, action: G.action, at: G.createdAt })
+    .from(G)
+    .where(
+      and(
+        eq(G.organizationId, organizationId),
+        eq(G.entityType, "duerp_version"),
+        inArray(
+          G.entityId,
+          versions.map((v) => v.id),
+        ),
+        inArray(G.action, ["duerp.sent", "duerp.unsent"]),
+      ),
+    )
+    .orderBy(asc(G.createdAt), asc(G.id));
+  const out = new Map<string, Date>();
+  for (const r of rows) {
+    if (r.action === "duerp.sent") out.set(r.id!, r.at);
+    else out.delete(r.id!);
+  }
+  return out;
+}
+
+/** « C'est envoyé » au service de santé au travail, ou l'inverse après une erreur. ALTAIR n'envoie rien lui-même. */
+export async function markDuerpSent(ctx: AccessContext, versionId: string, sent: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  if (!isUuid(versionId)) throw new ComplianceError("Version introuvable.");
+  await dbx.transaction(async (tx) => {
+    const [v] = await tx
+      .select({ id: V.id, versionNo: V.versionNo, establishmentId: V.establishmentId })
+      .from(V)
+      .where(and(eq(V.id, versionId), eq(V.organizationId, ctx.organizationId)));
+    if (!v) throw new ComplianceError("Version introuvable.");
+    await requireEstablishment(ctx, v.establishmentId, tx as unknown as DB);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`duerp-sent:${v.id}`}))`);
+    if ((await sentVersions(ctx.organizationId, [v], tx)).has(v.id) === sent)
+      throw new ComplianceError(
+        sent ? "Cette version est déjà notée comme envoyée." : "Cette version n'est pas notée comme envoyée.",
+      );
+    await audit(tx, ctx, sent ? "duerp.sent" : "duerp.unsent", "duerp_version", v.id, null, { versionNo: v.versionNo });
+  });
+}
+
 export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb, today = todayParis()) {
   assertPermission(ctx, "compliance.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
@@ -127,6 +180,7 @@ export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx:
     .from(V)
     .where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id)))
     .orderBy(desc(V.versionNo));
+  const sent = await sentVersions(ctx.organizationId, versions, dbx);
   const last = versions[0] ?? null;
   const changed = last ? await duerpChangedSince(ctx.organizationId, est.id, last.publishedAt, dbx) : false;
   const withPriority = (r: (typeof risks)[number]) => ({
@@ -141,7 +195,7 @@ export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx:
       ...u,
       risks: all.filter((r) => r.unitId === u.id).sort((a, b) => (b.score ?? -1) - (a.score ?? -1)),
     })),
-    versions,
+    versions: versions.map((v) => ({ ...v, sentAt: sent.get(v.id) ?? null })),
     state: duerpState(last ? todayParis(last.publishedAt) : null, changed, today),
     counts: {
       risks: all.length,
@@ -173,7 +227,7 @@ export async function duerpChangedSince(
 
 /**
  * Dernier accident du travail depuis la version publiée : accident bénin du registre, ou arrêt « accident du travail » noté
- * dans les absences. Seuls les bénins comptaient, les plus graves jamais (C06-139). La suite d'un même arrêt (trois jours
+ * au planning (C06-168). Seuls les bénins comptaient, les plus graves jamais (C06-139). La suite d'un même arrêt (trois jours
  * au plus après la fin du précédent) n'est pas un nouvel accident. Le jour même de la publication, il compte s'il a été noté
  * après elle (C06-150). Une date seulement : ni la personne ni les détails.
  */
@@ -185,9 +239,7 @@ async function accidentSince(
   dbx: DB,
 ): Promise<string | null> {
   const since = todayParis(published);
-  const A = schema.accidentRecords,
-    L = schema.absenceRequests,
-    E = schema.employees;
+  const A = schema.accidentRecords;
   const [minor, stops] = await allFor(dbx, [
     () =>
       dbx
@@ -209,24 +261,13 @@ async function accidentSince(
             ),
           ),
         ),
-    () =>
-      dbx
-        .select({ on: max(L.startDate) })
-        .from(L)
-        .innerJoin(E, eq(E.id, L.employeeId))
-        .where(
-          and(
-            eq(L.organizationId, organizationId),
-            eq(E.establishmentId, establishmentId),
-            eq(L.kind, "accident_travail"),
-            eq(L.status, "acceptee"),
-            or(gt(L.startDate, since), and(eq(L.startDate, since), gt(L.createdAt, published))),
-            lte(L.startDate, today),
-            sql`not exists (select 1 from absence_requests p where p.employee_id = ${L.employeeId} and p.id <> ${L.id} and p.kind = 'accident_travail' and p.status = 'acceptee' and p.start_date < ${L.startDate} and p.end_date >= ${L.startDate} - 4)`,
-          ),
-        ),
+    // Une semaine de marge : un arrêt commencé avant la version n'est pas un nouvel accident.
+    () => accidentStops(organizationId, { establishmentId }, addDays(since, -7), ["accident_travail"], dbx),
   ]);
-  return [minor[0]?.on, stops[0]?.on].reduce<string | null>((a, x) => (x && (!a || x > a) ? x : a), null);
+  const later = stops
+    .filter((x) => x.from <= today && (x.from > since || (x.from === since && x.notedAt > published)))
+    .map((x) => x.from);
+  return [minor[0]?.on, ...later].reduce<string | null>((a, x) => (x && (!a || x > a) ? x : a), null);
 }
 
 /** Un brouillon se finit en plusieurs fois : on ne le rappelle qu'après une semaine sans y toucher. */

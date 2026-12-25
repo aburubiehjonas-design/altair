@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
-import { haccpDashboard } from "@/lib/services/haccp/haccp";
+import { haccpDashboard, temperatureTotals, type ModuleStat } from "@/lib/services/haccp/haccp";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
 import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -47,14 +47,15 @@ export default async function HaccpDailyPage({
   const fin = typeof sp.fin === "string" && isCalendarDay(sp.fin) ? sp.fin : undefined;
   // État des enregistrements de chaque établissement (déplacé de l'accueil, H-01) : dernier enregistrement par registre.
   const all = scope.establishments.map((e) => e.id);
-  const [grid, board, routines, traces] = est
+  const [grid, board, routines, traces, totals] = est
     ? await Promise.all([
         haccpDailyGrid(s.ctx, est.id, { days: 7, endDay: fin }),
         haccpDashboard(s.ctx, all),
         Promise.all(all.map(async (id) => [id, await routineStats(s.ctx, id)] as const)).then((l) => new Map(l)),
         Promise.all(all.map(async (id) => [id, await traceStats(s.ctx, id)] as const)).then((l) => new Map(l)),
+        temperatureTotals(s.ctx, all),
       ])
-    : ([null, [], new Map(), new Map()] as const);
+    : ([null, [], new Map(), new Map(), new Map<string, number>()] as const);
   const last = grid?.days.at(-1);
   const link = (d: string) => `/haccp/suivi?e=${est?.id}&fin=${d}`;
   return (
@@ -206,8 +207,8 @@ export default async function HaccpDailyPage({
                 {board.map((b) => {
                   const r = routines.get(b.establishmentId),
                     t = traces.get(b.establishmentId);
-                  const cells = [
-                    b.temperatures,
+                  const cells: ModuleStat[] = [
+                    { ...b.temperatures, total: totals.get(b.establishmentId) ?? 0 },
                     b.receptions,
                     ...(r && t ? [r.cleaning, r.checklists, r.oils, t.productTemps, t.traces] : []),
                   ];

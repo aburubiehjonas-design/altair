@@ -45,11 +45,13 @@ ARG APT_SEMAINE=local
 # Lecture des bons de livraison sur le serveur (Tesseract, Poppler) et polices libres pour dessiner les images des réseaux sociaux (@napi-rs/canvas).
 # ALTAÏR PDF (v0.664, ADR-362) : qpdf (Apache-2.0) et Ghostscript (AGPL, programme séparé non modifié) en plus, langues
 # de lecture courantes en cuisine ; util-linux (prlimit) borne la mémoire et le temps de chaque traitement.
+# Coréen et thaï dans les documents (C06-165) : NanumGothic, dont seules les deux graisses utilisées restent, et Garuda.
 # v0.665 : LibreOffice sans interface (MPL-2.0, accord de Jonas du 20/12/2026) pour Word, Excel, PowerPoint ↔ PDF.
 RUN echo "correctifs ${APT_SEMAINE}" && apt-get update \
  && apt-get -y upgrade \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng tesseract-ocr-ita tesseract-ocr-spa tesseract-ocr-deu tesseract-ocr-por tesseract-ocr-ara poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core fonts-droid-fallback fontconfig \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng tesseract-ocr-ita tesseract-ocr-spa tesseract-ocr-deu tesseract-ocr-por tesseract-ocr-ara poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core fonts-droid-fallback fonts-nanum fonts-tlwg-garuda-ttf fontconfig \
     libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui \
+ && find /usr/share/fonts/truetype/nanum -type f ! -name 'NanumGothic.ttf' ! -name 'NanumGothicBold.ttf' -delete \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.next/standalone ./
@@ -67,6 +69,8 @@ COPY --from=build --chown=node:node /app/data/aide-mots.bin ./data/aide-mots.bin
 COPY --from=build --chown=node:node /app/drizzle/meta/_journal.json ./drizzle/meta/_journal.json
 # Plusieurs copies du serveur sur le même port (ALTAIR_APP_WORKERS, défaut 2 ; 1 = server.js seul).
 COPY --from=build --chown=node:node /app/scripts/cluster-server.cjs ./cluster.cjs
+# Fichiers gardés hors de la base (C12-010) : le volume du serveur reprend le propriétaire de ce dossier vide.
+RUN install -d -m 700 -o node -g node /data/fichiers
 # Ce que le serveur lance hors du code compilé doit être dans l'image : sans unpdf, plus aucun PDF n'était lu (C12-124).
 RUN node --input-type=module -e 'await (await import("unpdf")).getResolvedPDFJS()'
 USER node

@@ -214,6 +214,8 @@ export async function renameFamily(ctx: AccessContext, input: { from: string; to
     const toKey = familyKey(to);
     const merged =
       toKey !== key && ((await familiesWithKey(tx, ctx, toKey)).length > 0 || !!(await emptyFamily(tx, ctx, toKey)));
+    // Regrouper fait disparaître une catégorie, sans retour possible : même règle que la suppression (C03-238).
+    if (merged) await requireAllEstablishments(ctx, tx as unknown as DB);
     const updated = await tx
       .update(I())
       .set({ family: to, updatedAt: new Date() })

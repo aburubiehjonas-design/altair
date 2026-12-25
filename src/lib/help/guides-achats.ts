@@ -152,6 +152,28 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     pages: ["/achats/avoirs", "/achats/avoirs/*", "/achats/controle", "/achats/receptions"],
   },
   {
+    slug: "mettre-la-tva-des-produits",
+    area: "achats",
+    title: "Mettre la TVA sur les produits",
+    steps: [
+      "Un cadre en haut de la page compte les produits sans TVA. Il disparaît quand tout est rempli.",
+      "Touchez le bouton qui met la TVA sur ces produits : aliments, eaux et sodas à 5,5 %, alcools et matériel à 20 %.",
+      "Il en reste ? Touchez « Choisir la TVA », puis « Sélectionner », et cochez les références.",
+    ],
+    tip: "Les taux déjà choisis ne changent pas. À l'import d'une mercuriale, la TVA se met toute seule.",
+    href: "/achats/mercuriales",
+    open: "Mercuriales",
+    needs: ["stock.manage", "purchases.view"],
+    words: [
+      "TVA des produits",
+      "produits sans TVA",
+      "taux de TVA d'un produit",
+      "choisir la TVA",
+      "TVA manquante",
+      "TVA des achats",
+    ],
+  },
+  {
     slug: "importer-une-mercuriale",
     area: "achats",
     title: "Importer les prix d'un fournisseur",

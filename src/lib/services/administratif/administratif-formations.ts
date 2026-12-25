@@ -135,6 +135,22 @@ const schemaIn = z.object({
     .refine((v) => v === null || isCalendarDay(v), "Date de renouvellement incomplète."),
 });
 
+/** Règles communes à l'ajout et à la correction ; rend la date de renouvellement, proposée pour un secouriste. */
+function checked(
+  d: { category: SafetyTraining; title: string | null; doneOn: string; validUntil: string | null },
+  today: string,
+) {
+  if (d.doneOn > today) throw new DomainError("La date de la formation ne peut pas être dans le futur.");
+  // Un nom écrit sous une formation de la liste serait perdu sans rien dire, comme pour les contrôles (C06-074).
+  if (d.category !== "securite" && d.title)
+    throw new DomainError("Le nom ne s'écrit que pour « Autre formation à la sécurité ».");
+  if (d.category === "securite" && !d.title) throw new DomainError("Écrivez le nom de la formation.");
+  const validUntil = d.validUntil ?? trainingRenewal(d.category, d.doneOn);
+  if (validUntil && validUntil <= d.doneOn)
+    throw new DomainError("La date de renouvellement doit suivre la date de la formation.");
+  return validUntil;
+}
+
 export async function addSafetyTraining(
   ctx: AccessContext,
   input: z.input<typeof schemaIn>,
@@ -144,14 +160,7 @@ export async function addSafetyTraining(
   assertPermission(ctx, "compliance.manage");
   const d = schemaIn.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
-  if (d.doneOn > today) throw new DomainError("La date de la formation ne peut pas être dans le futur.");
-  // Un nom écrit sous une formation de la liste serait perdu sans rien dire, comme pour les contrôles (C06-074).
-  if (d.category !== "securite" && d.title)
-    throw new DomainError("Le nom ne s'écrit que pour « Autre formation à la sécurité ».");
-  if (d.category === "securite" && !d.title) throw new DomainError("Écrivez le nom de la formation.");
-  const validUntil = d.validUntil ?? trainingRenewal(d.category, d.doneOn);
-  if (validUntil && validUntil <= d.doneOn)
-    throw new DomainError("La date de renouvellement doit suivre la date de la formation.");
+  const validUntil = checked(d, today);
   const [person] = await dbx
     .select({ id: E.id })
     .from(E)
@@ -189,6 +198,73 @@ export async function addSafetyTraining(
       after: { employeeId: person.id, category: d.category, doneOn: d.doneOn, validUntil },
     });
     return row!;
+  });
+}
+
+/**
+ * Corrige une formation notée avec une erreur (C06-163), sans l'annuler puis la ressaisir : l'attestation, les heures et le coût
+ * déjà rangés avec elle restent. Le salarié ne change pas. L'ancienne version est au journal.
+ */
+export async function updateSafetyTraining(
+  ctx: AccessContext,
+  id: string,
+  input: Omit<z.input<typeof schemaIn>, "establishmentId" | "employeeId">,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  if (!uuid.safeParse(id).success) throw new NotFoundError("Formation introuvable.");
+  const d = schemaIn.omit({ establishmentId: true, employeeId: true }).parse(input);
+  await dbx.transaction(async (tx) => {
+    const [old] = await tx
+      .select({
+        status: T.status,
+        category: T.category,
+        title: T.title,
+        provider: T.provider,
+        doneOn: T.doneOn,
+        validUntil: T.validUntil,
+        establishmentId: E.establishmentId,
+      })
+      .from(T)
+      .innerJoin(E, eq(E.id, T.employeeId))
+      .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId), inArray(T.category, CODES)))
+      .for("no key update", { of: T });
+    if (!old) throw new NotFoundError("Formation introuvable.");
+    await requireEstablishment(ctx, old.establishmentId, tx);
+    if (old.status !== "realisee") throw new DomainError("Cette formation est annulée : remettez-la d'abord.");
+    // Date proposée par ALTAIR et laissée telle quelle : elle suit la date ou la formation corrigée.
+    const proposed = !!old.doneOn && old.validUntil === trainingRenewal(old.category as SafetyTraining, old.doneOn);
+    const validUntil = checked(
+      { ...d, validUntil: proposed && d.validUntil === old.validUntil ? null : d.validUntil },
+      today,
+    );
+    const next = {
+      category: d.category,
+      title: d.title ?? safetyTrainingLabel(d.category),
+      provider: d.provider,
+      doneOn: d.doneOn,
+      validUntil,
+    };
+    // Une formation venue d'ailleurs garde son nom précis (« SST recyclage ») tant que sa nature ne change pas.
+    if (d.category === old.category && !d.title) next.title = old.title;
+    if ((Object.keys(next) as (keyof typeof next)[]).every((k) => (next[k] ?? null) === (old[k] ?? null)))
+      throw new DomainError("Rien n'a changé : modifiez au moins un champ.");
+    await tx
+      .update(T)
+      .set({ ...next, updatedAt: new Date() })
+      .where(eq(T.id, id));
+    const { status: _s, establishmentId, ...before } = old;
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "safety_training.update",
+      entityType: "employee_training",
+      entityId: id,
+      establishmentId,
+      before,
+      after: next,
+    });
   });
 }
 

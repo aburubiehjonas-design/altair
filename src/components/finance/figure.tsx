@@ -69,6 +69,7 @@ function Compare({
   lowerIsBetter,
   second = false,
   compact = false,
+  incomplete = false,
 }: {
   label: string;
   figure: Figure;
@@ -76,14 +77,15 @@ function Compare({
   lowerIsBetter: boolean;
   second?: boolean;
   compact?: boolean;
+  incomplete?: boolean;
 }) {
   const c = figureChange(figure, previous);
   const good = lowerIsBetter ? "down" : "up";
   const attrs = second ? { "data-year-minus-2": "" } : { "data-last-year": "" };
   const tone =
-    c.direction === good
+    c.direction === good && !incomplete
       ? "bg-success/12 text-success"
-      : c.direction && c.direction !== "flat"
+      : c.direction && c.direction !== "flat" && c.direction !== good
         ? "bg-danger/12 text-danger"
         : "bg-surface-3 text-muted";
   const Arrow = c.direction === "up" ? ArrowUpRight : c.direction === "down" ? ArrowDownRight : Minus;
@@ -128,8 +130,14 @@ export function FigureCard({
   share,
   shareBase = "CA",
   compact = false,
+  incomplete = false,
+  note,
 }: {
   figure: Figure;
+  /** Des factures d'achat manquent sans doute : une évolution favorable s'affiche en gris, jamais en vert (C19-232). */
+  incomplete?: boolean;
+  /** Évolution ou précision courte, lue sous le chiffre, dans la carte. */
+  note?: React.ReactNode;
   share?: Figure | null;
   shareBase?: string;
   /** Téléphone : deux cartes par ligne (audit Finance F-20), chiffres plus petits sous 640 px. */
@@ -193,6 +201,7 @@ export function FigureCard({
           </span>
         )}
       </p>
+      {note && <div className="mt-1.5 text-xs">{note}</div>}
       {(previous || previous2) && (
         <div className="mt-3 space-y-1.5">
           {previous && (
@@ -202,6 +211,7 @@ export function FigureCard({
               previous={previous}
               lowerIsBetter={lowerIsBetter}
               compact={compact}
+              incomplete={incomplete}
             />
           )}
           {previous2 && (
@@ -212,6 +222,7 @@ export function FigureCard({
               lowerIsBetter={lowerIsBetter}
               second
               compact={compact}
+              incomplete={incomplete}
             />
           )}
         </div>

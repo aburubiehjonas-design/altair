@@ -44,6 +44,15 @@ const MESURES: readonly { sujet: Bloc["sujet"]; mots: RegExp; point: string; nom
     mois: "Masse salariale mois par mois",
   },
   {
+    sujet: "achats",
+    mots: new RegExp(
+      `${dit("achats|depenses").source}|(?<= |^)(?:depense|depensons|achete|achetons) (?:plus|moins)(?= |$)`,
+    ),
+    point: "Achats",
+    nom: "Ces achats",
+    mois: "Achats mois par mois",
+  },
+  {
     sujet: "resultat",
     mots: dit("resultat|benefices?|rentabilite"),
     point: "Résultat",
@@ -80,7 +89,7 @@ export function direTendance(question: string, blocs: Bloc[]): Bloc[] {
   if (!mesure || !ecart) return blocs;
   // Un produit ou une famille : la réponse mesure ses ventes, et non le CA.
   const nom = ecart[1] === "Ventes" ? "Ces ventes" : mesure.nom;
-  const verbe = nom.startsWith("Votre") ? "est" : "sont";
+  const verbe = nom.startsWith("Votre ") ? "est" : "sont";
   const sens =
     ecart[3] === "0,0" ? (verbe === "est" ? "stable" : "stables") : ecart[2] === "+" ? "en hausse" : "en baisse";
   const depuis = /(?<= |^)depuis quand(?= |$)/.test(posee)

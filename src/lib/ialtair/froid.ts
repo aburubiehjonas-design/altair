@@ -1,11 +1,13 @@
 import {
   EQUIPMENT_KINDS,
+  OIL_POLAR_MAX,
   RECEPTION_CATEGORIES,
   THRESHOLD_BASIS_LABELS,
   formatRange,
   formatTemperature,
   isConform,
 } from "@/lib/haccp/rules";
+import { toDecimal } from "@/lib/finance";
 import type { Definition } from "./savoir";
 
 /**
@@ -32,10 +34,16 @@ const EQUIPEMENTS: readonly [RegExp, string][] = [
 ];
 const PRODUITS: readonly [RegExp, string][] = [
   [/(?<= |^)(?:viandes? hachees?|steaks? haches?|tartares?)(?= |$)/, "viande_hachee"],
-  [/(?<= |^)(?:poissons?|crustaces?|coquillages?|fruits de mer)(?= |$)/, "poisson"],
-  [/(?<= |^)(?:volailles?|poulets?|canards?|lapins?)(?= |$)/, "volaille"],
+  [
+    /(?<= |^)(?:poissons?|crustaces?|coquillages?|fruits de mer|saumons?|thons?|cabillauds?|bars?|daurades?|soles?|moules|huitres?|crevettes?)(?= |$)/,
+    "poisson",
+  ],
+  [/(?<= |^)(?:volailles?|poulets?|canards?|dindes?|pintades?|lapins?)(?= |$)/, "volaille"],
   [/(?<= |^)abats?(?= |$)/, "abats"],
-  [/(?<= |^)viandes?(?= |$)/, "viande"],
+  [
+    /(?<= |^)(?:viandes?|steaks?|boeufs?|veaux?|porcs?|agneaux?|entrecotes?|bavettes?|rotis?|magrets?)(?= |$)/,
+    "viande",
+  ],
   [/(?<= |^)(?:plats? (?:cuisines?|prepares?)|preparations?)(?= |$)/, "plat_prepare"],
   [/(?<= |^)surgeles?(?= |$)/, "surgele"],
   [/(?<= |^)glaces?(?= |$)/, "glace"],
@@ -54,13 +62,26 @@ const PLAT_TEMOIN: Definition = {
 /** « Que faire si un frigo est à 8 degrés ? », « le poisson est arrivé à 5 °C, je fais quoi ? » */
 const QUE_FAIRE =
   /(?<= |^)(?:que faire|quoi faire|(?:je|on) (?:fais|fait|dois faire) quoi|que dois je faire|qu est ce (?:que je|qu on) fait|c est grave|je (?:refuse|accepte|garde|jette))(?= |$)/;
-const DEGRES = /(?<= )(?:a |de )?(moins |-|−)?(\d{1,2}(?:,\d)?) ?(?:°c?|degres?|c)(?= |$)/;
+const DEGRES =
+  /(?<= )(?:a |de )?(moins |-|−)?(\d{1,2}(?:,\d)?) ?(?:°c?|degres?|c)(?= |$)|(?<= )(?:a |de )(moins )(\d{1,2}(?:,\d)?)(?= je | on | que | quoi |$)/;
+/** « Le poisson est arrivé à 5 degrés » : un fait annoncé, sans « que faire ? » (CA15-57). Une question demande le relevé. */
+const CONSTAT =
+  /^(?!(?:est ce|quel|quand|combien|ou|qui) )(?:.* )?(?:est|sont|etait|etaient|arrive\w*|livre\w*|livraisons?|recue?s?|reception|affiche|indique|monte\w*)(?= ).* (?:a |de )?(?:moins )?\d/;
 
-function horsLimite(texte: string): Definition | null {
-  const lu = DEGRES.exec(texte);
-  if (!lu || !QUE_FAIRE.test(texte)) return null;
-  const degres = `${lu[1] ? "-" : ""}${lu[2]!.replace(",", ".")}`;
-  const recu = /(?<= |^)(?:livraison|livree?s?|arrivee?s?|recue?s?|reception|fournisseur)(?= |$)/.test(texte);
+/** « Le frigo est à 9 » : le mot « degrés » est sous-entendu. Les groupes sont ceux de `DEGRES`. */
+const APPAREIL_A =
+  /^(?:le |la |mon |ma |notre )?(?:frigo|refrigerateur|congelateur|congelo|chambre froide|vitrine)(?: [a-z]+){0,3} (?:est|affiche|indique|monte)(?: monte)? (?:a )?(moins )?(\d{1,2}(?:,\d)?)$/;
+
+/** « Le frigo du bar est à 9 degrés » : un appareil et sa place, et non le poisson de ce nom. */
+const PLACE =
+  /(?<= |^)(frigos?|refrigerateurs?|congelateurs?|chambres? froides?|vitrines?) (?:du|de la|de l|des|au|a cote du) bar(?= |$)/g;
+
+function horsLimite(ecrit: string): Definition | null {
+  const texte = ecrit.replace(PLACE, "$1");
+  const lu = DEGRES.exec(texte) ?? APPAREIL_A.exec(texte);
+  if (!lu || !(QUE_FAIRE.test(texte) || CONSTAT.test(texte)) || MESURE.test(texte)) return null;
+  const degres = `${(lu[1] ?? lu[3]) ? "-" : ""}${(lu[2] ?? lu[4]!).replace(",", ".")}`;
+  const recu = /(?<= |^)(?:livraisons?|livree?s?|arrivee?s?|recue?s?|reception|fournisseur)(?= |$)/.test(texte);
   const produit = PRODUITS.find(([mots]) => mots.test(texte));
   const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
   if (p?.max) {
@@ -95,10 +116,82 @@ function horsLimite(texte: string): Definition | null {
   };
 }
 
+/** « Que faire si la livraison arrive chaude ? » : la règle à l'arrivée, sans degré donné dans la question. */
+const LIVRAISON_CHAUDE =
+  /(?<= |^)(?:livraisons?|marchandises?|produits?|camion|livreur)(?= ).*(?<= )(?:chaude?s?|tiedes?|pas (?:assez )?froide?s?|decongelee?s?|mauvaise temperature)(?= |$)/;
+const limiteDe = (code: string) => {
+  const c = RECEPTION_CATEGORIES.find((x) => x.code === code);
+  return c?.max ? formatTemperature(c.max) : "";
+};
+const RECEPTION_CHAUDE: Definition = {
+  titre: "Livraison trop chaude",
+  texte: `Mesurez la température à l'arrivée. Au plus : ${limiteDe("viande_hachee")} pour la viande hachée et le poisson, ${limiteDe("viande")} pour la viande et la volaille, ${limiteDe("surgele")} pour le surgelé. Au-dessus, refusez le produit ou écrivez une réserve sur le bon de livraison, puis enregistrez la réception avec sa température.`,
+  page: { href: "/haccp/receptions", label: "Noter une réception" },
+};
+
+/** « À quelle température je garde le riz chaud ? », « maintien au chaud, c'est combien ? » : un plat, et non un appareil. */
+const MAINTIEN =
+  /(?<= |^)(?:maintien (?:au )?chaud|(?:garde\w*|garder|tenir|tiens|maintenir|rester?|conserver|servir|sers) (?:\w+ ){0,5}(?:au )?chaude?s?)(?= |$)/;
+const CHAUD = EQUIPMENT_KINDS.find((k) => k.code === "maintien_chaud");
+const AU_CHAUD: Definition = {
+  titre: "Température à respecter",
+  texte: `Un plat servi chaud (riz, sauce, viande, soupe) reste à ${formatTemperature(CHAUD?.min ?? "63")} au moins, du début à la fin du service. Votre plan de maîtrise sanitaire passe avant. Source : arrêté du 21 décembre 2009.`,
+  page: { href: "/haccp/temperatures", label: "Voir les températures" },
+};
+
+/** « À quelle température servir la soupe ? » : un plat chaud. Le vin et les desserts n'ont pas de règle ici. */
+const SERVIR =
+  /(?<= |^)(?:temperature|degres?)(?= |$).*(?<= )(?:servir|sers|servie?s?|envoyer) (?:(?:la|le|les|une?|des|ma|mon|mes) )?(?:soupes?|sauces?|riz|gratins?|plats? chauds?|ragouts?|bouillons?|puree|legumes chauds?|pates)(?= |$)/;
+
+/** « Combien de temps on peut laisser un plat dehors ? » : aucune durée n'est autorisée par la loi, seulement des degrés. */
+const DEHORS =
+  /^(?!.*(?<= |^)(?:terrasse|table|client\w*)(?= |$)).*(?<= |^)(?:laisser|laisse\w*|rester?|sorti\w*|garder|tenir)(?= ).*(?<= )(?:dehors|hors du (?:frigo|froid)|temperature ambiante|sur le (?:plan|passe|comptoir))(?= |$)/;
+const HORS_DU_FROID: Definition = {
+  titre: "Un plat hors du froid",
+  texte: `La règle donne des températures, pas une durée : un plat chaud reste à ${formatTemperature(CHAUD?.min ?? "63")} au moins, un plat froid reste au froid. Entre les deux, les microbes se multiplient vite : sortez les produits juste avant de les travailler, et jetez en cas de doute. Votre plan de maîtrise sanitaire peut fixer une durée. Source : arrêté du 21 décembre 2009.`,
+  page: { href: "/haccp/temperatures", label: "Voir les températures" },
+};
+
+/** « Mon huile est à 26 % polaires, je la change ? » : la mesure donnée face à la limite, et non le dernier contrôle noté. */
+const POLAIRES =
+  /(?<= |^)(?:huiles?|bains?|friture|friteuses?|polaires?)(?= |$).*?(?<= )(\d{1,2}(?:,\d)?) ?(?:%|pour ?cents?)|(?<= |^)(\d{1,2}(?:,\d)?) ?(?:%|pour ?cents?)(?= ).*(?<= )(?:huiles?|polaires?|friture)(?= |$)|(?<= |^)polaires? (?:\w+ ){0,2}(\d{1,2}(?:,\d)?)$/;
+function huileMesuree(texte: string): Definition | null {
+  const lu = POLAIRES.exec(texte);
+  // Un prix ou une quantité d'huile : ce n'est pas une mesure de friture.
+  if (!lu || /(?<= |^)(?:prix|coute\w*|augment\w*|hausse|baisse|achet\w*|remise|litres?|marge)(?= |$)/.test(texte))
+    return null;
+  const dit = (lu[1] ?? lu[2] ?? lu[3])!;
+  const trop = toDecimal(dit.replace(",", ".")).gt(OIL_POLAR_MAX);
+  return {
+    titre: "Huile de friture",
+    texte: trop
+      ? `Oui, changez-la : ${dit} % de composés polaires, c'est au-dessus de la limite de ${OIL_POLAR_MAX} %. Jetez l'huile dans le bac de collecte, nettoyez la friteuse et notez le changement.`
+      : `C'est dans la limite : ${dit} % de composés polaires, pour ${OIL_POLAR_MAX} % au plus. Changez-la tout de même si elle fume, mousse ou sent mauvais, et notez le contrôle.`,
+    page: { href: "/haccp/huiles", label: "Noter le contrôle" },
+  };
+}
+
+/** « Quelle température à cœur pour le poulet ? » : la cuisson, et non la température où il se garde. */
+const CUISSON = /(?<= |^)(?:a coeur|cui(?:t|re|s|sent|sson)|cuite?s?)(?= |$)/;
+
 export function temperatureConseillee(texte: string): Definition | null {
+  const huile = huileMesuree(texte);
+  if (huile) return huile;
+  if (CUISSON.test(texte)) return null;
+  if (LIVRAISON_CHAUDE.test(texte) && /(?<= |^)(?:que|quoi|comment|si)(?= )/.test(texte) && !DEGRES.test(texte))
+    return RECEPTION_CHAUDE;
   const alerte = horsLimite(texte);
   if (alerte) return alerte;
   if (/(?<= |^)(?:plats?|echantillons?|repas) temoins?(?= |$)/.test(texte)) return PLAT_TEMOIN;
+  if (DEHORS.test(texte)) return HORS_DU_FROID;
+  if (SERVIR.test(texte) && !MESURE.test(texte)) return AU_CHAUD;
+  if (
+    MAINTIEN.test(texte) &&
+    !MESURE.test(texte) &&
+    /(?<= |^)(?:combien|quelle?|temperatures?|degres?)(?= |$)/.test(texte) &&
+    !/combien de temps/.test(texte)
+  )
+    return AU_CHAUD;
   if (!DEMANDE_REPERE.test(texte) || MESURE.test(texte)) return null;
   const produit = PRODUITS.find(([mots]) => mots.test(texte));
   const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);

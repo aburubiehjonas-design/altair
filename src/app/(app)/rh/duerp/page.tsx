@@ -3,6 +3,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   DUERP_DISCLAIMER,
+  DUERP_SEND_RULE,
   DUERP_UPDATE_RULE,
   PRIORITY_LABEL,
   PRIORITY_TONE,
@@ -18,6 +19,7 @@ import { loadScope } from "../../scope-data";
 import {
   archiveUnitAction,
   completeAction,
+  duerpSentAction,
   loadTemplateAction,
   publishAction,
   restoreRiskAction,
@@ -36,6 +38,28 @@ export const metadata: Metadata = { title: "DUERP" };
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 type Duerp = Awaited<ReturnType<typeof getDuerp>>;
+
+/** Envoi de la dernière version au service de santé au travail : la date s'y garde, avec un retour en arrière (C06-166). */
+function SentLine({ v, manage }: { v: Duerp["versions"][number]; manage: boolean }) {
+  return (
+    <div className="mt-3 border-t border-border pt-3" data-duerp-sent={v.sentAt ? "oui" : "non"}>
+      <p>
+        {v.sentAt
+          ? `Version ${v.versionNo} envoyée au service de santé au travail, noté le ${v.sentAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`
+          : DUERP_SEND_RULE}
+      </p>
+      {manage && (
+        <ActionForm
+          action={duerpSentAction}
+          hidden={v.sentAt ? { id: v.id, sent: "non" } : { id: v.id }}
+          submit={v.sentAt ? "Annuler cet envoi" : `J'ai envoyé la version ${v.versionNo}`}
+          buttonClass={small}
+          className="mt-2"
+        />
+      )}
+    </div>
+  );
+}
 
 /** Où en est le document : jamais publié, modifié depuis, plus d'un an, ou à jour. Le rythme est celui de service-public. */
 function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
@@ -75,6 +99,7 @@ function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
             </a>
           )}
         </div>
+        {last && <SentLine v={last} manage={manage} />}
       </Alert>
     </div>
   );
@@ -438,7 +463,11 @@ export default async function DuerpPage({
                 <span>
                   <span className="font-medium">Version {v.versionNo}</span> ·{" "}
                   {v.publishedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} · {v.publishedByName} ·{" "}
-                  <span className="text-muted">{v.note}</span>
+                  <span className="text-muted">
+                    {v.note}
+                    {v.sentAt &&
+                      ` · envoyée au service de santé au travail (${v.sentAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })})`}
+                  </span>
                 </span>
                 <a href={`/rh/duerp/pdf?e=${d.establishment.id}&v=${v.versionNo}`} className={small}>
                   PDF

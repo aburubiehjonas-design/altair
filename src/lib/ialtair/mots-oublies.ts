@@ -34,6 +34,7 @@ const NOTIONS: readonly Notion[] = [
     repris: /par (?:jour|couvert|client|semaine)|en moyenne/,
   },
   { mots: mot("couverts?"), repris: /couvert|reserv|table/, dit: true },
+  { mots: /(?<= |^)(?:couverts?|repas|clients|assiettes) (par service)(?= |$)/, repris: /par service/, dit: true },
   { mots: mot("ticket moyen|panier moyen"), repris: /ticket|panier|par couvert/ },
   {
     mots: mot("cuisiniers?|cuisinieres?|barmans?|barmaids?|serveurs?|serveuses?"),
@@ -43,9 +44,9 @@ const NOTIONS: readonly Notion[] = [
   },
   {
     // Ces métiers n'ont pas d'équipe à eux : « 5 personnes prévues » ne répond pas à « combien de commis ».
-    mots: mot("commis|plongeurs?|plongeuses?|plonge|runners?|apprentis?|managers?"),
+    mots: mot("commis|chefs?|plongeurs?|plongeuses?|plonge|runners?|apprentis?|managers?"),
     repris:
-      /commis|plong|runner|apprenti|manager|type de contrat|metier|poste|absen|heures supplementaires a part|financer/,
+      /commis|chef|plong|runner|apprenti|manager|type de contrat|metier|poste|absen|heures supplementaires a part|financer/,
   },
   { mots: mot("extras?"), repris: /extra|contrat|personnes?(?= |$)|renfort|planning|financer|de depense/ },
   { mots: mot("nettoyages?|nettoyee?s?|menage"), repris: /nettoy|menage|plan de travail/, sansTableau: true },
@@ -55,10 +56,17 @@ const NOTIONS: readonly Notion[] = [
   },
   { mots: mot("produits? d entretien"), repris: /entretien/ },
   { mots: mot("smic"), repris: /smic/ },
+  { mots: mot("fetes(?: de fin d annee)?"), repris: /fete|noel/ },
+  { mots: /(?<= |^)clients? (?:\w+ ){0,2}?(malades?|allergiques?)(?= |$)/, repris: /malade|allerg/ },
+  { mots: mot("impots?"), repris: /impot|tva|taxe|cotis|echeance/ },
+  { mots: mot("etiquettes?"), repris: /etiquette|dlc|date limite/ },
   { mots: mot("loyers?"), repris: /loyer|financer/ },
   { mots: mot("electricite|gaz|energie"), repris: /electric|gaz|energie/ },
   { mots: mot("assurances?"), repris: /assurance/ },
-  { mots: mot("charges?|frais"), repris: /charge|frais|depense|loyer|cotisation/ },
+  { mots: mot("charges?|frais"), repris: /charge|frais|depense|loyer|cotisation|pistes de rentabilite/ },
+  { mots: mot("deuxieme service"), repris: /deuxieme service/ },
+  { mots: mot("sans payer|impayee?s?"), repris: /payer|impaye|paye/, dit: true },
+  { mots: mot("cameras?"), repris: /camera/ },
   { mots: mot("fournisseurs?"), repris: /fournisseur|chez |achat|facture|livraison|avoir/ },
   { mots: mot("tva"), repris: /tva/ },
   { mots: mot("marges?"), repris: /marge|cout|resultat/ },
@@ -106,7 +114,7 @@ const nombresDits = (b: Bloc) =>
 export function motsOublies(question: string, blocs: readonly Bloc[], noms: readonly string[] = []): string[] {
   if (!blocs.length || blocs.some((b) => MUETS.has(b.sujet) || b.certitude === "absente")) return [];
   // « Couverts hors café » : ce que la personne écarte n'a pas à être dans la réponse.
-  const voulu = question.replace(/(?<= |^)(?:sans|hors|sauf) (?:le |la |les |l )?\w+/g, " ");
+  const voulu = question.replace(/(?<= |^)(?:sans|hors|sauf) (?!payer)(?:le |la |les |l )?\w+/g, " ");
   const tete = blocs.map((b) => `${normaliser(b.titre)} ${normaliser(b.texte)}`).join(" ");
   const tout = blocs.map((b) => ecrit(b, true)).join(" "),
     seul = blocs.map((b) => ecrit(b, false)).join(" ");

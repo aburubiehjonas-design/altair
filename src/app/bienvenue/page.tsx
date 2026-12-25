@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Bienvenue", robots: { index: false }
 
 export default function WelcomePage() {
   return (
-    <AuthShell title="Bienvenue" subtitle="Votre planning et vos documents.">
+    <AuthShell title="Bienvenue" subtitle="Votre accès à ALTAIR.">
       <WelcomeForm />
     </AuthShell>
   );

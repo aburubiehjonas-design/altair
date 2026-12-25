@@ -428,6 +428,8 @@ export default async function SalesDetailPage({
             aria-label="Indicateurs"
             className="grid items-stretch grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4"
           >
+            <h2 className="sr-only">Chiffres clés</h2>
+
             {(
               [
                 ["revenueHt", false],

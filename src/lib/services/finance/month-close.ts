@@ -148,27 +148,15 @@ const KEPT_YEAR = new LectureGardee<readonly YearDay[]>((v) => v.length, 80_000)
 async function yearDays(ctx: AccessContext, ids: string[], from: string, to: string, dbx: DB) {
   const load = () => yearDaysUncached(ctx, ids, from, to, dbx);
   if (dbx !== defaultDb) return load();
-  const S = schema.shifts,
-    CE = schema.clockEvents,
-    A = schema.planningAbsences,
-    org = ctx.organizationId;
+  const org = ctx.organizationId;
   return KEPT_YEAR.lire(
     `${org}|${[...ids].sort().join(",")}|${from}|${to}`,
     () =>
       empreinteDe(dbx, [
-        {
-          table: S,
-          where: and(eq(S.organizationId, org), inArray(S.employeeId, ids), gte(S.date, from), lte(S.date, to)),
-        },
-        {
-          table: CE,
-          where: and(eq(CE.organizationId, org), inArray(CE.employeeId, ids), gte(CE.day, from), lte(CE.day, to)),
-        },
+        { suivie: "shifts", org, scopes: ids },
+        { suivie: "clock_events", org, scopes: ids },
         // Une absence écarte le service du jour (`expectedShift`).
-        {
-          table: A,
-          where: and(eq(A.organizationId, org), inArray(A.employeeId, ids), gte(A.date, from), lte(A.date, to)),
-        },
+        { suivie: "planning_absences", org, scopes: ids },
       ]),
     load,
   );

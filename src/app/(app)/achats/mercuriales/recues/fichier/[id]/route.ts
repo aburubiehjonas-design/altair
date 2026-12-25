@@ -1,3 +1,4 @@
+import { extensionSure, nomSur } from "@/lib/files/nom-fichier";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { receivedPriceListFile } from "@/lib/services/purchasing/price-list-inbox";
@@ -21,7 +22,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Introuvable", { status: 404 });
   const f = await receivedPriceListFile(s.ctx, id);
   if (!f) return new Response("Introuvable", { status: 404 });
-  const name = f.fileName.replace(/[^\w.\- ]+/g, "_").slice(0, 120) || "mercuriale";
+  // Le type est annoncé par l'expéditeur : il ne sert que si le nom ne dit rien.
+  const type = extensionSure(f.fileName) ? null : f.mime;
+  const name = nomSur(f.fileName.slice(-120), type, "mercuriale").replace(/[^\w.\- ]+/g, "_");
   return new Response(Buffer.from(f.content), {
     headers: {
       // Type annoncé par l'expéditeur de l'e-mail : seuls les types de mercuriale connus passent, le reste en binaire.

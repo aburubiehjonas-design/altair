@@ -442,7 +442,7 @@ describe("aide : recherche comme on parle", () => {
     ["changer les horaires d'un serveur", "faire-le-planning"],
     ["comment les salariés voient leur planning", "donner-un-acces-a-un-salarie"],
     ["salarié a perdu son mot de passe", "changer-son-mot-de-passe"],
-    ["déclarer un accident du travail", "tenir-le-registre-de-securite"],
+    ["déclarer un accident du travail", "declarer-un-accident-du-travail"],
     ["j'ai reçu une facture par mail", "deposer-une-facture"],
     ["je n'ai pas reçu ma marchandise", "recevoir-une-livraison"],
     ["produit abîmé remboursement", "demander-un-avoir"],

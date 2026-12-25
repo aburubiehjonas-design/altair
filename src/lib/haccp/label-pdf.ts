@@ -1,9 +1,11 @@
 /**
  * Étiquettes cuisine en PDF au format exact du rouleau (Brother QL 62 mm ou 102 mm) : une page par étiquette et par
  * exemplaire. Imprimable depuis un iPad ou un iPhone en AirPrint (QL-820NWB, QL-1110NWB) ou depuis un ordinateur
- * (pilote Brother, « taille réelle »). Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
+ * (pilote Brother, « taille réelle »). Polices standard de pdf-lib ; un nom en chinois, en arabe ou en cyrillique s'écrit
+ * avec une police du serveur (C01-264), les autres signes hors WinAnsi sont remplacés.
  */
 import "@/lib/documents/pdf-rapide";
+import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
@@ -60,7 +62,7 @@ function cleaner(font: PDFFont) {
         .replace(/≤/g, "<=")
         .replace(/≥/g, ">="),
     ]
-      .map((c) => (charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
+      .map((c) => (charset.has(c.codePointAt(0)!) || canDraw(font, c) ? c : pdfFallback(c, charset)))
       .join("");
 }
 
@@ -72,7 +74,7 @@ interface Fonts {
 
 /** Texte riche (segments gras / normal) découpé en lignes à la largeur donnée. */
 function wrapRich(f: Fonts, segs: readonly Segment[], width: number, size: number) {
-  const words: { t: string; bold: boolean; space: boolean }[] = [];
+  const words: Word[] = [];
   for (const s of segs) {
     const parts = f.clean(s.text).split(/(\s+)/);
     for (const p of parts) {
@@ -85,7 +87,7 @@ function wrapRich(f: Fonts, segs: readonly Segment[], width: number, size: numbe
       const font = s.bold ? f.bold : f.reg;
       let rest = "";
       for (const c of p) {
-        if (rest && font.widthOfTextAtSize(rest + c, size) > width) {
+        if (rest && textWidth(font, rest + c, size) > width) {
           words.push({ t: rest, bold: s.bold, space: false });
           rest = "";
         }
@@ -94,12 +96,12 @@ function wrapRich(f: Fonts, segs: readonly Segment[], width: number, size: numbe
       words.push({ t: rest, bold: s.bold, space: false });
     }
   }
-  const lines: { t: string; bold: boolean; space: boolean }[][] = [[]];
+  const lines: Word[][] = [[]];
   let w = 0;
   for (const word of words) {
     const font = word.bold ? f.bold : f.reg;
-    const ww = font.widthOfTextAtSize(word.t, size);
-    const sp = f.reg.widthOfTextAtSize(" ", size);
+    const ww = textWidth(font, word.t, size);
+    const sp = textWidth(f.reg, " ", size);
     const cur = lines[lines.length - 1]!;
     const prevSpace = cur.length && cur[cur.length - 1]!.space ? sp : 0;
     if (cur.length && w + prevSpace + ww > width) {
@@ -111,6 +113,22 @@ function wrapRich(f: Fonts, segs: readonly Segment[], width: number, size: numbe
     }
   }
   return lines;
+}
+
+type Word = { t: string; bold: boolean; space: boolean };
+const RTL = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+/** Une ligne en arabe ou en hébreu se trace d'un seul tenant : mot par mot, ses mots sortaient dans l'ordre inverse. */
+function rtlJoined(line: readonly Word[]): readonly Word[] {
+  if (!line.some((w) => RTL.test(w.t))) return line;
+  const out: Word[] = [];
+  for (const w of line) {
+    const last = out.at(-1);
+    if (last?.bold === w.bold) {
+      last.t += (last.space ? " " : "") + w.t;
+      last.space = w.space;
+    } else out.push({ ...w });
+  }
+  return out;
 }
 
 /** Pose un texte riche ; renvoie le nombre de lignes posées (tronque avec « … » si la place manque). */
@@ -129,13 +147,10 @@ function drawRich(
   const shown = lines.slice(0, maxLines);
   if (lines.length > maxLines && shown.length) {
     const last = shown[shown.length - 1]!;
-    const dots = f.reg.widthOfTextAtSize("...", size);
+    const dots = textWidth(f.reg, "...", size);
     const wide = () =>
       last.reduce(
-        (w, x) =>
-          w +
-          (x.bold ? f.bold : f.reg).widthOfTextAtSize(x.t, size) +
-          (x.space ? f.reg.widthOfTextAtSize(" ", size) : 0),
+        (w, x) => w + textWidth(x.bold ? f.bold : f.reg, x.t, size) + (x.space ? textWidth(f.reg, " ", size) : 0),
         dots,
       );
     while (last.length && wide() > width) {
@@ -148,10 +163,10 @@ function drawRich(
   shown.forEach((line, i) => {
     let cx = x;
     const y = yTop - size - i * lh;
-    for (const word of line) {
+    for (const word of rtlJoined(line)) {
       const font = word.bold ? f.bold : f.reg;
-      page.drawText(word.t, { x: cx, y, size, font, color: BLACK });
-      cx += font.widthOfTextAtSize(word.t, size) + (word.space ? f.reg.widthOfTextAtSize(" ", size) : 0);
+      drawText(page, word.t, { x: cx, y, size, font, color: BLACK });
+      cx += textWidth(font, word.t, size) + (word.space ? textWidth(f.reg, " ", size) : 0);
     }
   });
   return shown.length;
@@ -166,8 +181,8 @@ function sizeToFit(f: Fonts, segs: readonly Segment[], width: number, height: nu
 
 function fitText(f: Fonts, text: string, font: PDFFont, size: number, width: number) {
   let t = f.clean(text);
-  if (font.widthOfTextAtSize(t, size) <= width) return t;
-  while (t.length > 1 && font.widthOfTextAtSize(`${t}...`, size) > width) t = t.slice(0, -1);
+  if (textWidth(font, t, size) <= width) return t;
+  while (t.length > 1 && textWidth(font, `${t}...`, size) > width) t = t.slice(0, -1);
   return `${t}...`;
 }
 
@@ -180,7 +195,7 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   const k = wMm >= 100 ? 1.55 : 1;
   let y = H - pad;
   const text = (t: string, size: number, bold = false, x = pad, width = inner) => {
-    page.drawText(fitText(f, t, bold ? f.bold : f.reg, size, width), {
+    drawText(page, fitText(f, t, bold ? f.bold : f.reg, size, width), {
       x,
       y: y - size,
       size,
@@ -212,7 +227,7 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
     // 62 × 29 mm : nom, DLC en gros, lot, allergènes.
     // Un nom long s'écrit un peu plus petit avant d'être coupé.
     let nameSize = 8.5;
-    while (nameSize > 6.5 && f.bold.widthOfTextAtSize(f.clean(l.productLabel), nameSize) > inner) nameSize -= 0.25;
+    while (nameSize > 6.5 && textWidth(f.bold, f.clean(l.productLabel), nameSize) > inner) nameSize -= 0.25;
     text(l.productLabel, nameSize, true);
     text(`${labelDateShort(l.kind, l.originalDateKind)} ${frDay(l.dlc)}`, 12, true);
     text(`${madeLabel} ${l.producedAt}${l.service ? ` (${l.service})` : ""} · ${l.lotNumber}`, 6);
@@ -248,8 +263,8 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   // Bandeau DLC.
   const boxH = 25 * k;
   page.drawRectangle({ x: pad, y: y - boxH, width: inner, height: boxH, borderColor: BLACK, borderWidth: 1.2 });
-  page.drawText(f.clean(dlcTitle), { x: pad + 4, y: y - 7.5 * k, size: 6 * k, font: f.reg, color: BLACK });
-  page.drawText(frDay(l.dlc), { x: pad + 4, y: y - boxH + 4 * k, size: 13 * k, font: f.bold, color: BLACK });
+  drawText(page, f.clean(dlcTitle), { x: pad + 4, y: y - 7.5 * k, size: 6 * k, font: f.reg, color: BLACK });
+  drawText(page, frDay(l.dlc), { x: pad + 4, y: y - boxH + 4 * k, size: 13 * k, font: f.bold, color: BLACK });
   y -= boxH + 4;
   text(`${madeLabel} ${l.producedAt}${l.service ? ` · ${l.service}` : ""}`, 7 * k, true);
   lines(`Lot ${l.lotNumber}${l.supplierLot ? ` · lot fournisseur ${l.supplierLot}` : ""}`, 7 * k, 3);
@@ -298,7 +313,7 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   y -= drawRich(page, f, allergenSegs, pad, y, inner, asz, Math.max(1, room(asz))) * asz * 1.18;
   if (traceSegs.length && room(asz) > 0) y -= drawRich(page, f, traceSegs, pad, y, inner, asz, room(asz)) * asz * 1.18;
   // Pied : auteur et QR code du lot.
-  page.drawText(fitText(f, `Préparé par ${l.printedBy}`, f.reg, 5.5 * k, inner - qrSize - 4), {
+  drawText(page, fitText(f, `Préparé par ${l.printedBy}`, f.reg, 5.5 * k, inner - qrSize - 4), {
     x: pad,
     y: pad,
     size: 5.5 * k,
@@ -319,6 +334,7 @@ export async function renderKitchenLabelsPdf(labels: readonly LabelPrint[], form
   doc.setAuthor("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  await pdfPen(doc, labels, reg, bold);
   const f: Fonts = { reg, bold, clean: cleaner(reg) };
   const small = fmt.heightMm < 40;
   for (const l of labels) {

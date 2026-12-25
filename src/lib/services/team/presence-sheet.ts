@@ -8,6 +8,7 @@
  * Lecture seule : rien n'est modifié ici. Droit « team.view » ; photos et signatures de borne seulement avec
  * « clock.manage » (comme l'émargement).
  */
+import { lirePreuve } from "@/lib/services/team/preuves-pointage";
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { groupBy } from "@/lib/cache/memo";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -594,7 +595,11 @@ export async function presenceSheetPdf(
             inArray(schema.clockEventSignatures.eventId, part),
           ),
         );
-      for (const r of rows) if (r.mime === "image/png") kioskSignatures.set(r.id, new Uint8Array(r.data));
+      for (const r of rows) {
+        if (r.mime !== "image/png") continue;
+        const data = await lirePreuve("signature", ctx.organizationId, r.id, r.data);
+        if (data) kioskSignatures.set(r.id, new Uint8Array(data));
+      }
     }
   }
   const generatedAt = new Intl.DateTimeFormat("fr-FR", {

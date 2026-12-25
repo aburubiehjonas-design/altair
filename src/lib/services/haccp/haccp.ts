@@ -7,7 +7,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { serviceDayBetween, serviceDayIs, serviceDayOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { countsAsRound } from "@/lib/db/reading-rounds";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -371,7 +371,7 @@ export async function deleteEquipment(
 /* ──────────────── Relevés de température ──────────────── */
 
 /** Auteur affiché d'un relevé : la personne, ou « Sonde … » pour une mesure transmise par une sonde (v0.136). */
-const readingAuthor = sql<string>`coalesce(${schema.users.displayName}, 'Sonde « ' || ${schema.temperatureSensors.name} || ' »')`;
+const readingAuthor = sql<string>`coalesce(${schema.users.displayName}, 'Sonde « ' || regexp_replace(${schema.temperatureSensors.name}, '^sonde\\s+', '', 'i') || ' »')`;
 
 export const readingsSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -823,21 +823,24 @@ export async function todayRound(
       ),
     )
     .groupBy(r.equipmentId);
-  // Dernier relevé par équipement (PERF-09) : une lecture d'index par équipement (LIMIT 1) au lieu de trier tout
-  // l'historique des relevés ; même résultat que l'ancien DISTINCT ON.
+  // Dernier relevé par équipement (PERF-09) : la fenêtre des dernières 24 h suffit presque toujours, seuls les équipements
+  // sans relevé récent sont cherchés plus loin. Même résultat que de chercher tout de suite dans tout l'historique : avec le
+  // filtre d'isolation, la base relisait alors tous les relevés de chaque équipement (audit vitesse 360°, tour 29).
+  const mine = and(
+    eq(r.organizationId, ctx.organizationId),
+    eq(r.establishmentId, establishmentId),
+    isNull(r.cancelledAt),
+  );
+  const lastOf = (ids: string[], when: SQL | undefined) =>
+    dbx
+      .selectDistinctOn([r.equipmentId], { id: r.id, equipmentId: r.equipmentId })
+      .from(r)
+      .where(and(mine, inArray(r.equipmentId, ids), when))
+      .orderBy(r.equipmentId, desc(r.readAt));
   const eqIds = eqs.map((e) => e.id);
-  const lastIds = (
-    await dbx.execute(sql`
-      SELECT l.id FROM unnest(ARRAY[${sql.join(
-        eqIds.map((id) => sql`${id}`),
-        sql`, `,
-      )}]::uuid[]) AS e(id)
-      CROSS JOIN LATERAL (
-        SELECT t.id FROM ${r} t
-        WHERE t.equipment_id = e.id AND t.establishment_id = ${establishmentId} AND t.cancelled_at IS NULL
-        ORDER BY t.read_at DESC LIMIT 1
-      ) l`)
-  ).rows.map((x) => String((x as { id: string }).id));
+  const recent = await lastOf(eqIds, gte(r.readAt, new Date(now.getTime() - 86_400_000)));
+  const missing = eqIds.filter((id) => !recent.some((x) => x.equipmentId === id));
+  const lastIds = [...recent, ...(missing.length ? await lastOf(missing, undefined) : [])].map((x) => x.id);
   const last = !lastIds.length
     ? []
     : await dbx
@@ -1637,7 +1640,7 @@ export type ModuleStat = { last: Date | null; total: number; freshness: Freshnes
 export type HaccpEstablishmentStatus = {
   establishmentId: string;
   name: string;
-  temperatures: ModuleStat;
+  temperatures: Omit<ModuleStat, "total">;
   receptions: ModuleStat;
   /** Tournée du jour : relevés attendus et faits (équipements suivis). */
   today: { equipment: number; expected: number; done: number; missing: string[] };
@@ -1645,6 +1648,26 @@ export type HaccpEstablishmentStatus = {
   /** Même total, registre par registre. */
   nonConform: { temperatures: number; receptions: number };
 };
+
+/** Nombre de relevés de chaque établissement depuis le début : lu par le seul Suivi, qui l'affiche. */
+export async function temperatureTotals(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return new Map<string, number>();
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const r = schema.temperatureReadings;
+  const rows = await dbx
+    .select({ id: r.establishmentId, n: sql<number>`count(*)::int` })
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        inArray(r.establishmentId, establishmentIds),
+        isNull(r.cancelledAt),
+      ),
+    )
+    .groupBy(r.establishmentId);
+  return new Map(rows.map((x) => [x.id, x.n]));
+}
 
 export async function haccpDashboard(
   ctx: AccessContext,
@@ -1671,9 +1694,11 @@ export async function haccpDashboard(
   for (const e of ests) {
     await requireEstablishment(ctx, e.id, dbx);
     const [t] = await dbx
-      .select({ last: sql<Date | null>`max(${r.readAt})`, total: sql<number>`count(*)::int` })
+      .select({ last: r.readAt })
       .from(r)
-      .where(and(eq(r.establishmentId, e.id), isNull(r.cancelledAt)));
+      .where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, e.id), isNull(r.cancelledAt)))
+      .orderBy(desc(r.readAt))
+      .limit(1);
     const [rc] = await dbx
       .select({ last: sql<Date | null>`max(${c.receivedAt})`, total: sql<number>`count(*)::int` })
       .from(c)
@@ -1704,12 +1729,12 @@ export async function haccpDashboard(
       );
     const round = await todayRound(ctx, e.id, now, dbx);
     const toDate = (v: Date | string | null) => (v ? new Date(v) : null);
-    const tl = toDate(t!.last),
+    const tl = toDate(t?.last ?? null),
       rl = toDate(rc!.last);
     out.push({
       establishmentId: e.id,
       name: e.name,
-      temperatures: { last: tl, total: Number(t!.total), freshness: freshness(tl, now) },
+      temperatures: { last: tl, freshness: freshness(tl, now) },
       receptions: { last: rl, total: Number(rc!.total), freshness: freshness(rl, now) },
       today: {
         equipment: round.length,

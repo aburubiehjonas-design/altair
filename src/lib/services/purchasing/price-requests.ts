@@ -73,6 +73,11 @@ const price = z
   .refine(
     (v) => v === "" || /^\d{1,9}(\.\d{1,6})?$/.test(v),
     "Prix invalide (ex. 12,50 ; vide si vous ne pouvez pas fournir)",
+  )
+  // « 0 » veut dire « je n'en ai pas » : pris pour un prix, il gagnait le comparatif et passait au catalogue (C03-239).
+  .refine(
+    (v) => !/^0+(\.0+)?$/.test(v),
+    "Un prix à 0 € n'est pas accepté : laissez vide si vous ne pouvez pas fournir.",
   );
 const dup = (e: unknown, name: string) =>
   new RegExp(`${name}|duplicate key`).test(String(e) + String((e as { cause?: unknown }).cause ?? ""));
@@ -788,7 +793,11 @@ export async function getPriceRequest(ctx: AccessContext, id: string, dbx: DB = 
     (
       priceOf.get(o.price_request_suppliers.supplierId) ??
       priceOf.set(o.price_request_suppliers.supplierId, new Map()).get(o.price_request_suppliers.supplierId)!
-    ).set(o.price_request_offers.lineId, o.price_request_offers.unitPriceHt);
+    ).set(
+      o.price_request_offers.lineId,
+      // Réponse à 0 € enregistrée avant ce refus : « ne fournit pas », jamais une offre gratuite.
+      new D(o.price_request_offers.unitPriceHt ?? 0).gt(0) ? o.price_request_offers.unitPriceHt : null,
+    );
   const awarded = new Map(
     offers
       .filter((o) => o.price_request_offers.awarded)

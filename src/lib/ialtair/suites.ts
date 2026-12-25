@@ -31,6 +31,10 @@ type Suite = {
   question: (a: Avant, m: RegExpExecArray) => string | null;
 };
 
+/** « La première semaine de décembre », « 2e quinzaine de mai ». */
+const SEMAINE_DU_MOIS =
+  /(^| )(?:premiere|1ere|deuxieme|seconde|2e|2eme|troisieme|3e|3eme|quatrieme|4e|4eme|derniere) (semaine|quinzaine)(?= (?:de |d |du |des )?(?:mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))/;
+
 const seule = (re: string) => new RegExp(`^(?:(?:et|ok|oui|mais|donc|alors) )*(?:${re})$`);
 /** « pire jour de décembre », et non « pire jour décembre ». */
 const duMois = (quand: string) => (/^(?:ce|cette|la|le|l|du|de|des|en|\d+) |^$/.test(quand) ? quand : `de ${quand}`);
@@ -195,7 +199,7 @@ const SUITES: readonly Suite[] = [
       "(?:a |pour |de |d |celui de |celle de )?(?!(?:jan|fev|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec|lun|mar(?:di)|mer(?:credi)|jeu|ven|sam(?:edi)|dim|noel|demain|hier|midi|soir|toute|tous|chacun|equipe|cette|combien|quand|pourquoi|comment))([a-z]{3,}(?: [a-z]{2,})?)",
     ),
     apres: ["absences"],
-    dite: /(?<= |^)conges?(?= |$).*(?<= )(?:reste|restent|restants?)(?= |$)|(?<= |^)(?:reste|restent|solde|compteurs?)(?= |$).*(?<= )conges?(?= |$)/,
+    dite: /(?<= |^)(?:conges?|vacances)(?= |$).*(?<= )(?:reste|restent|restants?)(?= |$)|(?<= |^)(?:reste|restent|solde|compteurs?)(?= |$).*(?<= )conges?(?= |$)/,
     question: (_, m) => `combien de conges il reste a ${m[1]}`,
   },
   // « Les ventes à emporter ? », puis « et en livraison ? » : le même tableau de ventes, et non les fournisseurs (CA15-48).
@@ -311,6 +315,33 @@ const SUITES: readonly Suite[] = [
     mots: seule("(?:pour |c est |a payer |je (?:la )?paie |on (?:la )?paie )*quand|(?:avant|pour) quelle date"),
     apres: ["tva"],
     question: () => "quand payer la tva",
+  },
+  // « Quels produits se vendent le mieux ? », puis « les 10 premiers ».
+  {
+    mots: seule(
+      "(?:donne moi |montre moi )?(?:les )?(\\d{1,2}) (?:premiers?|meilleurs?|plus vendus?)|(?:le |les )?top (\\d{1,2})",
+    ),
+    apres: ["meilleures_ventes"],
+    question: (a, m) => `top ${m[1] ?? m[2]} des produits les plus vendus ${a.quand}`.trim(),
+  },
+  // « Mes ventes de novembre », puis « par jour », « le meilleur jour » : une date de ce mois.
+  {
+    mots: seule(
+      "(?:quel(?:le)? (?:est |etait )?(?:le |la )?|le |la )?(meilleure?|pire|plus (?:gros|fort|calme|faible)) jour(?:nee)?",
+    ),
+    apres: ["ca"],
+    question: (a, m) =>
+      MOIS.test(a.quand)
+        ? `${/^(?:pire|plus (?:calme|faible))/.test(m[1]!) ? "pire" : "meilleur"} jour ${duMois(a.quand)}`
+        : null,
+  },
+  // « Mes avis », puis « qu'est-ce qu'ils reprochent ? ».
+  {
+    mots: seule(
+      "(?:qu est ce qu(?:e| ils| on nous|e les clients)|que|quoi)(?: ils)? (?:me |nous )?(?:reproch\\w*|critiqu\\w*|dis\\w*)(?: les clients| ils)?|(?:ils|les clients) (?:me |nous )?(?:reproch\\w*|critiqu\\w*|se plaignent de) quoi",
+    ),
+    apres: ["avis"],
+    question: () => "les avis negatifs",
   },
   // « Produit le plus vendu », puis « il représente combien ? », « et le pire ? ».
   {
@@ -468,6 +499,14 @@ const SUITES: readonly Suite[] = [
     apres: ["resultat"],
     question: (a, m) => `resultat ${m[1]} impots ${a.quand}`.trim(),
   },
+  // « Le CA de la première semaine de décembre », puis « la deuxième ? » : l'autre semaine du même mois.
+  {
+    mots: seule(
+      "(?:pour |sur )?(?:la )?(premiere|deuxieme|seconde|troisieme|quatrieme|derniere)(?: semaine| quinzaine)?",
+    ),
+    dite: SEMAINE_DU_MOIS,
+    question: (a, m) => a.question.replace(SEMAINE_DU_MOIS, `$1${m[1]} $2`),
+  },
   // « Meilleure semaine de l'année », puis « la pire ? » : la même réponse donne les deux.
   { mots: ENVERS, apres: VENTES, dite: /semaine par semaine|semaine(?= |$)/, question: pareil },
   // « Heures de Lou en décembre », puis « et en tout ? » : toute l'équipe.
@@ -575,6 +614,20 @@ const SUITES: readonly Suite[] = [
     apres: ["a_payer", "achats"],
     dite: /(?<= |^)factures?(?= |$)/,
     question: pareil,
+  },
+  // « Combien je dois à mes fournisseurs ? », puis « dont en retard ? ».
+  {
+    mots: seule(
+      "(?:dont |et )*(?:combien |lesquel(?:le)?s |quelles |laquelle )?(?:(?:sont|est|de|d) )?(?:factures? )?(?:en retard|en retards|echues?|depassees?)",
+    ),
+    apres: ["a_payer"],
+    question: avec("factures en retard"),
+  },
+  // « Mes plus grosses dépenses », « et le mois d'avant ? », puis « qu'est-ce qui a changé ? ».
+  {
+    mots: seule("(?:qu est ce qui|quoi|ce qui) (?:a |ont )?(?:change|bouge|augmente|monte)(?: le plus)?"),
+    apres: ["charges"],
+    question: avec("quelles charges ont augmente"),
   },
   // « Où est-ce que je perds de l'argent ? », puis « comment corriger ça ? ».
   {

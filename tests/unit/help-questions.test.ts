@@ -379,7 +379,6 @@ const QUESTIONS: Record<string, string[]> = {
   "preparer-un-controle": ["commission de securite", "pompiers"],
   "tenir-le-registre-de-securite": [
     "contrôle du gaz",
-    "accident du travail",
     "trousse de secours perimee",
     "defibrillateur",
     "exercice incendie",

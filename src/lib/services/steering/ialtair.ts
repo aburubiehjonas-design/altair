@@ -8,6 +8,7 @@
  */
 import { calculette } from "@/lib/ialtair/calculette";
 import { direPaiement, signalerOublis } from "@/lib/ialtair/mots-oublies";
+import { direRang } from "@/lib/ialtair/rang";
 import { direTendance } from "@/lib/ialtair/tendance";
 import { and, asc, desc, eq, exists, gte, inArray, lt, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -128,7 +129,12 @@ import {
   type Definition,
   tauxTva,
 } from "@/lib/ialtair/savoir";
+import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
 import { temperatureConseillee } from "@/lib/ialtair/froid";
+import { deuxProduits } from "@/lib/ialtair/familles";
+import { toDecimal } from "@/lib/finance";
+import { demandeUnCompte, gardeSonChiffre, gesteDemande, guidesPour } from "@/lib/ialtair/gestes";
+import type { HelpGuide } from "@/lib/help";
 import { usageDemande } from "@/lib/ialtair/usages";
 import { phraseLue, remplacer } from "@/lib/ialtair/noms";
 import { QUESTION_MAX, majuscule, normaliser } from "@/lib/ialtair/texte";
@@ -144,7 +150,8 @@ import {
 } from "@/lib/ialtair/reponse";
 import { relireSuite, type Avant } from "@/lib/ialtair/suites";
 import { classerSites } from "@/lib/ialtair/classement-sites";
-import { pathHidden, type ModuleView } from "@/lib/modules/packs";
+import { pathHidden, viewOf, type ModuleView } from "@/lib/modules/packs";
+import { loadAccessContext } from "@/lib/services/core/access";
 import { addMonths } from "@/lib/ops/rules";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -418,6 +425,8 @@ export interface Vue {
   isDemo: boolean;
   /** Pages du menu de ce compte qui parlent du sujet (calculées par l'écran, qui connaît le menu). */
   chercherPages?: (q: string) => Lien[];
+  /** Guides de l'Aide que ce compte peut suivre (calculés par l'écran, qui connaît ses droits et son appareil). */
+  guides?: () => Promise<readonly HelpGuide[]>;
 }
 
 /** Ce que cette personne peut demander : droits tenus et module ouvert. */
@@ -493,6 +502,26 @@ function blocDefinition(def: Definition, view: ModuleView): Bloc {
     ],
   });
 }
+
+/** Les étapes d'un guide de l'Aide, telles qu'elles y sont écrites. */
+const blocGuide = (guides: readonly HelpGuide[], sur: boolean): Bloc => {
+  const [g, autre] = guides;
+  return bloc({
+    sujet: "page",
+    titre: g!.title,
+    texte: sur
+      ? "Voici comment faire dans ALTAIR."
+      : "Je ne suis pas certain d'avoir bien compris. Voici le guide de l'Aide le plus proche.",
+    points: g!.steps.map((etape, i) => `${i + 1}. ${etape}`),
+    certitude: sur ? "sure" : "partielle",
+    ...(g!.tip ? { aSavoir: [g!.tip] } : {}),
+    liens: [
+      { href: g!.href, label: g!.open },
+      { href: `/aide/${g!.slug}`, label: "Voir ce guide" },
+      ...(autre ? [{ href: `/aide/${autre.slug}`, label: autre.title }] : []),
+    ],
+  });
+};
 
 const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
   const sujets = INTENTIONS.filter(
@@ -643,10 +672,30 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/ventes", label: "Voir les ventes" },
   },
   {
-    mots: /^(?:c est )?qui (?:me |nous )?coute le (?:plus|moins)(?: cher)?(?= |$)(?! d )|^(?:c est )?(?:qui|quel (?:salarie|employe)) (?:a|gagne|touche|est) (?:le |la |les )?(?:(?:plus|moins)(?: (?:gros|grosse|haut|bas|petit|eleve|bien))?|meilleure?) (?:salaires?|payee?s?|paies?)$/,
+    mots: /^(?:c est )?qui (?:me |nous )?coute le (?:plus|moins)(?: cher)?(?= |$)(?! d | en heures? )|^(?:c est )?(?:qui|quel (?:salarie|employe)) (?:a|gagne|touche|est) (?:le |la |les )?(?:(?:plus|moins)(?: (?:gros|grosse|haut|bas|petit|eleve|bien))?|meilleure?) (?:salaires?|payee?s?|paies?)$/,
     titre: "Qui coûte le plus",
     texte:
       "Je ne classe pas les personnes par salaire : c'est une donnée personnelle. Demandez « Quel est mon plus gros fournisseur ? » ou « Quelle est ma plus grosse charge ? ».",
+  },
+  {
+    mots: /^(?!.*(?<= |^)(?:sign\w*|garder|conserver)(?= |$))(?:.* )?(?:documents?|pieces?|papiers?|dossiers?) (?:\w+ ){0,4}(?:salaries?|employes?|personnel|equipe)(?: (?:incomplete?s?|manquante?s?|complete?s?|a jour|en regle|sont \w+))?$/,
+    titre: "Dossiers des salariés",
+    texte:
+      "Je ne liste pas ici les pièces qui manquent à chaque salarié. La page Contrôle de RH montre, pour chacun, ce qui est prêt et ce qui manque.",
+    lien: { href: "/rh/controle", label: "Ouvrir le contrôle RH" },
+  },
+  {
+    mots: /(?<= |^)(?:cui(?:t|re|s|sent|sson)|cuite?s?)(?= ).*(?<= )(?:a combien|temperatures?|degres?)(?= |$)|(?<= |^)temperatures? (?:\w+ ){0,3}(?:de cuisson|a coeur|(?:pour )?cuire|(?:je |on )?cui[st])(?= |$)/,
+    titre: "Température de cuisson",
+    texte:
+      "Je ne donne pas de température de cuisson : votre plan de maîtrise sanitaire et le guide de bonnes pratiques du restaurateur font foi. ALTAIR suit les relevés de froid, de maintien au chaud et de refroidissement.",
+    lien: { href: "/haccp/temperatures", label: "Voir les températures" },
+  },
+  {
+    mots: /^(?:(?:peux tu|tu peux|pourrais tu) )?(?:rappell?e|rappeler|fais)(?: moi| me)? (?:de |d |penser a |que je dois )(?=\w+)|^(?:mets|ajoute|cree|programme)(?: moi)? un (?:rappel|pense bete)(?= |$)/,
+    titre: "Je ne crée pas de rappel",
+    texte:
+      "Je lis et je calcule, mais je ne programme aucun rappel. ALTAIR affiche déjà ce qui est à payer et à faire : demandez « Qu'est-ce que j'ai à faire ? » ou « Quelles sont mes prochaines échéances ? ».",
   },
   {
     mots: /(?<= |^)combien de temps (?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature)(?= |$)|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
@@ -681,13 +730,13 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "Je ne sais pas qui a servi quelle table. Je peux donner les ventes par personne et par heure de travail : demandez « Quelle est ma productivité ? ».",
   },
   {
-    mots: /(?<= |^)(?:que|a|aux|contre) (?:ceux des |celui des |celle des |les |des )?autres (?:restaurants?|restos?|brasseries?|bistrots?|cafes?)(?: (?:du quartier|de paris|autour|en france|a cote))?$/,
+    mots: /(?<= |^)(?:que|a|aux|contre) (?:ceux des |celui des |celle des |les |des )?autres (?:restaurants?|restos?|brasseries?|bistrots?|cafes?)(?: (?:du quartier|de paris|autour|en france|a cote))?$|(?<= |^)(?:le |les |mon |mes |du |des )?(?:restaurants?|restos?|brasseries?|bistrots?|voisins?|concurrents?) (?:d |du |de )?(?:a cote|en face|du coin|du quartier|voisine?s?)(?= |$)/,
     titre: "Comparer aux autres restaurants",
     texte:
       "Je n'ai pas les chiffres des restaurants qui ne sont pas à vous. Je compare vos ventes à votre passé, et vos coûts à des repères du métier : demandez « Comment être plus rentable ? ».",
   },
   {
-    mots: /^(?:est ce que )?(?:la |ma |notre )?(?:compta|comptabilite) (?:est|sont) (?:bien )?(?:a jour|faite|ok|terminee|finie)$/,
+    mots: /^(?:est ce que )?(?:la |ma |notre )?(?:compta|comptabilite) (?:est|sont) (?:bien )?(?:a jour|faite|ok|terminee|finie)$|^(?:est ce que )?(?:mon |le |notre )?(?:expert comptable|comptable|cabinet) a (?:bien )?(?:tout|tous (?:les|mes) (?:papiers|documents)|toutes (?:les|mes) factures)(?: recue?s?| ce qu il (?:lui )?faut)?$/,
     titre: "Comptabilité à jour",
     texte:
       "Je ne peux pas le vérifier : votre comptabilité officielle est dans Pennylane. Je peux dire si des achats manquent sans doute dans mes calculs : demandez « Y a-t-il des anomalies ? ».",
@@ -732,6 +781,33 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "ALTAIR ne connaît pas la surface de votre salle : je ne peux pas calculer un chiffre au mètre carré. Demandez votre CA, puis divisez-le par la surface.",
   },
   {
+    mots: /^(?!.*(?<= |^)(?:combien|fournisseurs?|avoirs?|total|montant)(?= |$)).*(?<= |^)clients? .*(?<= )rembours\w+(?= |$)|^(?:comment )?rembourser (?:un|le|la|une) clients?e?(?= |$)/,
+    titre: "Rembourser un client",
+    texte:
+      "Un remboursement se fait sur votre caisse, avec le même moyen de paiement que la note : ALTAIR ne touche jamais aux données de la caisse. Le montant sortira ensuite de vos ventes.",
+  },
+  {
+    mots: /(?<= |^)augmenter (?:tout le monde|toute l equipe|l equipe|mes salaries|tous (?:mes|les) \w+|les salaires)(?= |$).*\d/,
+    titre: "Augmenter toute l'équipe",
+    texte:
+      "Je ne calcule pas les cotisations, qui s'ajoutent au brut : votre cabinet de paie vous donne le coût complet. Avec ce coût par personne et par mois, demandez-moi « est-ce que je peux dépenser … € de plus par mois ? » : je dirai combien de ventes il faut en face.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
+  },
+  {
+    mots: /(?<= |^)(?:taux d |mon |d )?endettement(?= |$)/,
+    titre: "Endettement",
+    texte:
+      "Je ne calcule pas de taux d'endettement : il demande vos fonds propres et tous vos emprunts, tenus par votre comptable. Vos emprunts connus sont dans « Chiffres du comptable ».",
+    lien: { href: "/finance/comptable", label: "Chiffres du comptable" },
+  },
+  {
+    mots: /(?<= |^)accidents? (?:(?:d[eu]|au) travail|graves?|benins?)(?= |$)/,
+    titre: "Accidents du travail",
+    texte:
+      "Je ne compte pas les accidents ici. Les accidents bénins se lisent dans le registre de sécurité, les arrêts dans les absences de l'équipe.",
+    lien: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+  },
+  {
     mots: /(?<= |^)(?:retraite|retraites)(?= |$)/,
     titre: "Départs à la retraite",
     texte:
@@ -739,7 +815,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/equipe", label: "Ouvrir l'équipe" },
   },
   {
-    mots: /(?<= |^)(?:salaries?|employes?|serveu(?:r|se)s?|cuisiniers?|personnes?|qui) (?:est |sont )?(?:le |la |les )(?:plus|moins|mieux|mal) (?:chere?s?|payee?s?)(?= |$)|(?<= |^)qui (?:me )?(?:coute|gagne|touche) le (?:plus|moins)(?: d argent)?$/,
+    mots: /(?<= |^)(?:salaries?|employes?|serveu(?:r|se)s?|cuisiniers?|personnes?|qui) (?:est |sont )?(?:le |la |les )(?:plus|moins|mieux|mal) (?:chere?s?|payee?s?)(?= |$)(?! (?:pour|sur) )|(?<= |^)qui (?:me )?(?:coute|gagne|touche) le (?:plus|moins)(?: d argent)?$/,
     titre: "Salaires par personne",
     texte:
       "Je ne classe pas les salaires : ce sont des données personnelles. Chacun est dans sa fiche, ouverte aux comptes qui en ont le droit. Pour le total, demandez « Quelle est ma masse salariale ? ».",
@@ -801,7 +877,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
-    mots: /(?<= |^)(?:licencier|virer|renvoyer|preavis|licenciement)(?= |$)(?!.*(?<= )(?:argent|virement|euros?|compte|banque)(?= |$))/,
+    mots: /(?<= |^)(?:licencier|virer|renvoyer|preavis|licenciement|ruptures? (?:conventionnelles?|de contrat|anticipee))(?= |$)(?!.*(?<= )(?:argent|virement|euros?|compte|banque)(?= |$))/,
     titre: "Fin de contrat",
     texte:
       "Je ne conseille pas sur un licenciement ou un préavis : cela dépend du contrat, de l'ancienneté et du motif, et une erreur coûte cher. Demandez à votre comptable ou à un avocat avant d'agir.",
@@ -1183,7 +1259,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/haccp/personnel", label: "Voir les formations" },
   },
   {
-    mots: /(?<= |^)(?:vues|abonnes|followers|likes|portee|publications?) (?:\w+ ){0,3}(?:instagram|insta|facebook|tiktok|reseaux)(?= |$)|^(?:quels?|quelles?|mon|ma|mes|le|la|les) (?:meilleure?s? )?(?:posts?|publications?|reels?|storys?|stories)(?= |$)|(?<= |^)(?:instagram|insta|facebook|tiktok) (?:\w+ ){0,3}(?:vues|abonnes|followers|likes)(?= |$)/,
+    mots: /(?<= |^)(?:vues|abonnes|followers|likes|portee|publications?) (?:\w+ ){0,3}(?:instagram|insta|facebook|tiktok|reseaux)(?= |$)|^(?:quels?|quelles?|mon|ma|mes|le|la|les) (?:meilleure?s? )?(?:posts?|publications?|reels?|storys?|stories)(?= |$)|(?<= |^)(?:instagram|insta|facebook|tiktok) (?:\w+ ){0,3}(?:vues|abonnes|followers|likes)(?= |$)|^combien (?:de |d )(?:followers|abonnes)(?= |$)(?!.* newsletter)/,
     titre: "Réseaux sociaux",
     texte: "Je ne lis pas encore les chiffres des réseaux sociaux ici. Ils sont dans leur page de statistiques.",
     lien: { href: "/reseaux-sociaux/statistiques", label: "Voir les statistiques" },
@@ -1307,6 +1383,15 @@ export function trouverSite(
   if (/(?:tous|toutes) (?:les |mes )?(?:etablissements|restaurants|adresses)|(?:le |du )?groupe entier/.test(texte))
     return { id: null, tous: true, texte };
   const noms = sites.map((s) => ({ s, nom: normaliser(s.name) }));
+  const portent = (dit: string) => noms.filter((x) => dit.split(" ").every((w) => x.nom.split(" ").includes(w)));
+  // « Le café est-il plus rentable que la brasserie ? » : les deux adresses, l'une à côté de l'autre.
+  const [, un, deuxieme] =
+    /^(?:est ce que )?(?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2}?) (?:est|vend|gagne|marche|rapporte|fait|travaille)(?: t)?(?: il| elle)? (?:plus|moins|mieux)(?: \w+){0,3} que (?:le |la |l )?([a-z]{3,}(?: [a-z]+){0,2})$/.exec(
+      texte,
+    ) ?? [];
+  const cotes = un && deuxieme ? [portent(un), portent(deuxieme)] : [];
+  if (cotes.length && cotes.every((c) => c.length === 1) && cotes[0]![0] !== cotes[1]![0])
+    return { id: null, tous: true, texte: coteACote(texte), plusieurs: cotes.map((c) => c[0]!.s.id) };
   const entier = noms
     .filter((x) => x.nom && ` ${texte} `.includes(` ${x.nom} `))
     .sort((a, b) => b.nom.length - a.nom.length)[0];
@@ -1380,16 +1465,7 @@ export function trouverSite(
     /(?<= |^)([a-z]{3,}) (?:et|ou|contre|vs) (?:celles? |ceux |celui )?(?:de |a |au |du |le |la |les |l )*([a-z]{3,})(?= |$)/.exec(
       texte,
     ) ?? [];
-  const portent = (w: string) => noms.filter((x) => x.nom.split(" ").includes(w));
   const [x, y] = a && b ? [portent(a), portent(b)] : [[], []];
-  // « Le café est-il plus rentable que la brasserie ? » : les deux adresses, l'une à côté de l'autre.
-  const [, un, deuxieme] =
-    /^(?:est ce que )?(?:le|la|l) ([a-z]{3,}) (?:est|vend|gagne|marche|rapporte|fait|travaille)(?: t)?(?: il| elle)? (?:plus|moins|mieux)(?: \w+){0,3} que (?:le|la|l) ([a-z]{3,})$/.exec(
-      texte,
-    ) ?? [];
-  const cotes = un && deuxieme ? [portent(un), portent(deuxieme)] : [];
-  if (cotes.length && cotes.every((c) => c.length === 1) && cotes[0]![0] !== cotes[1]![0])
-    return { id: null, tous: true, texte: coteACote(texte), plusieurs: cotes.map((c) => c[0]!.s.id) };
   if (duo && x!.length === 1 && y!.length === 1 && x![0] !== y![0])
     return {
       id: null,
@@ -1901,6 +1977,20 @@ export async function repondre(
     if (lu.contexte?.sujets.length && !lu.contexte.refus)
       return repondre(ctx, "comment tu calcules", vue, lu.contexte, now);
   }
+  // « Je vends plus de vin que de bière ? » : les ventes de chacun, et lequel passe devant.
+  const paireDeProduits = deuxProduits(normaliser(brut));
+  if (paireDeProduits) {
+    const [a, b, quand] = paireDeProduits;
+    const lus = [];
+    for (const nom of [a, b]) lus.push(await repondre(ctx, `ventes de ${nom} ${quand}`.trim(), vue, null, now));
+    const [x, y] = lus.map((r) => r.blocs[0]!);
+    if (x!.sujet === "ca" && y!.sujet === "ca") {
+      const [u, v] = [x!, y!].map((k) => k.chiffres?.find((c) => c.figure.unit === "EUR")?.figure.value ?? null);
+      const ecart = u && v ? toDecimal(u).comparedTo(toDecimal(v)) : null;
+      const tete = ecart ? `Le plus vendu en euros : ${ecart > 0 ? a : b}. ` : "";
+      return { ...lus[0]!, blocs: [{ ...x!, texte: `${tete}${x!.texte}` }, y!] };
+    }
+  }
   const today = todayParis(now);
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   /** Les mots écrits, avant toute relecture, sans le nom d'un établissement. */
@@ -2278,7 +2368,8 @@ export async function repondre(
           tauxTva(l.texte) ??
           usageDemande(l.texte) ??
           definir(l.texte));
-  if (def) return fin([blocDefinition(def, vue.view)], []);
+  // « Quand Kevin est en repos ? » : une personne est nommée, la règle générale ne lui répond pas.
+  if (def && !personnes?.inconnu) return fin([blocDefinition(def, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
     return fin(
       [
@@ -2308,6 +2399,7 @@ export async function repondre(
     heuresDUnePersonne(l.texte) !== null && !/(?<= |^)(?:sup\w*|max\w*|legal\w*|droit|peut|doit)(?= |$)/.test(l.texte);
   const regle =
     sesHeures ||
+    personnes?.inconnu ||
     demandeRepos(l.texte) ||
     demandeReposDe(l.texte) ||
     demandeAlertesPlanning(l.texte) ||
@@ -2346,6 +2438,13 @@ export async function repondre(
   // Mots cherchés dans les documents : lus tels qu'ils sont écrits, sans correction d'orthographe.
   const ecrit = redite ?? (rel?.genre === "autre" ? rel.question : normaliser(site.texte || brut));
   const dansDocuments = documentDemande(ecrit) !== null;
+  const geste = l.ordre || (gardeSonChiffre(l.intentions) && !personnes?.cites.length) ? null : gesteDemande(ditBrut);
+  const guides = async () =>
+    guidesPour(
+      site.texte || brut,
+      (await vue.guides?.()) ?? [],
+      (mot) => !!personnes?.cites.some((p) => normaliser(presence.nomDe(p)).split(" ").includes(normaliser(mot))),
+    );
   if (l.ordre) {
     const objet = l.texte.slice(l.texte.indexOf(" ") + 1);
     const sujets = l.intentions.filter((i) => INTENTION[i].page && sujetPermis(ctx, vue.view, i) === "oui");
@@ -2367,6 +2466,10 @@ export async function repondre(
     );
   }
   // « Comment exporter mes ventes ? » : aucun fichier ne se crée ici, la limite le dit plus bas.
+  if ((l.ouComment || geste === "comment") && !dansDocuments && !/(?<= |^)exporter(?= |$)/.test(l.texte)) {
+    const pas = geste ? await guides() : [];
+    if (pas.length) return fin([blocGuide(pas, true)], []);
+  }
   if (l.ouComment && !dansDocuments && !/(?<= |^)exporter(?= |$)/.test(l.texte)) {
     const trouves = uniques([
       ...pages(motsUtiles(l.texte)),
@@ -2451,6 +2554,11 @@ export async function repondre(
     const lien = limite.lien && !pathHidden(limite.lien.href, vue.view) ? [limite.lien] : [];
     return refuser(bloc({ sujet: "incompris", titre: limite.titre, texte: limite.texte, liens: lien }), []);
   }
+  // « Un salarié s'est coupé », « je veux donner une prime » : un geste à faire, et non un chiffre à lire.
+  if (geste) {
+    const pas = await guides();
+    if (pas.length) return fin([blocGuide(pas, true)], []);
+  }
   if (donneePersonnelle(l.texte))
     return refuser(
       bloc({
@@ -2471,6 +2579,10 @@ export async function repondre(
     );
   if (
     salaireDUnePersonne(l.texte) ||
+    // « Combien coûte Lou ? », puis « et Alex ? » : le même refus.
+    (avant?.refus?.titre === SALAIRE_DE &&
+      personnes?.cites.length &&
+      /^(?:et )?(?:(?:pour|de|d|celui|celle|le|salaire|combien|a) )*[a-z]+(?: [a-z]+)?$/.test(l.texte)) ||
     // « Que me coûte Yanis cette semaine » : un prénom de l'équipe, et non un fournisseur.
     (personnes?.cites.length === 1 &&
       /^(?:combien|que) (?:(?:me |nous )?coute|(?:je |on |nous )(?:paie|paye|payons|verse)s?(?: a)?) (?!le |la |les |l )/.test(
@@ -2480,7 +2592,7 @@ export async function repondre(
     return refuser(
       bloc({
         sujet: "page",
-        titre: "Salaire d'une personne",
+        titre: SALAIRE_DE,
         texte:
           "Je ne donne pas la rémunération d'une seule personne : c'est une donnée personnelle. Elle est dans sa fiche, ouverte aux comptes qui en ont le droit.",
         liens: [
@@ -2649,6 +2761,12 @@ export async function repondre(
       { sujets: [], periode: null, precision: null, question: null, etablissement: site.id },
     );
   if (!sujets.length) {
+    // Aucun chiffre reconnu : l'Aide a peut-être le geste. Un compte demandé (« combien… ») n'y est jamais.
+    const pas =
+      aPeriode || avant?.sujets.length || demandeUnCompte(ditBrut) || ditBrut.split(" ").length < 4
+        ? []
+        : await guides();
+    if (pas.length) return fin([blocGuide(pas, false)], []);
     const trouvees = pages(motsUtiles(l.texte));
     return fin(
       [
@@ -2694,7 +2812,10 @@ export async function repondre(
       if (vient?.nature === "mois" && vient.entiere.from <= addDaysIso(today, 92) && !/\d{4}|dernier|passe/.test(texte))
         return vient;
     }
-    const futur = INTENTION[sujet].sens === "futur" || AVENIR.test(l.texte) || (reprend && suiteAVenir);
+    // « Qui a travaillé dimanche ? » : le dimanche passé, même pour le planning.
+    const futur =
+      !DEJA_FAIT.test(l.texte) &&
+      (INTENTION[sujet].sens === "futur" || AVENIR.test(l.texte) || (reprend && suiteAVenir));
     const lue = lirePeriode(texte, today, futur);
     // « Solde au 15 novembre » demandé en décembre : le mois passé, et non dans onze mois.
     const passee =
@@ -2855,7 +2976,10 @@ export async function repondre(
   const gardes = sujets.filter((s) => !SANS_SUITE.has(s));
   // « Factures de la boucherie Léa » : un fournisseur, et non la personne.
   const noms = sujets.some((x) => SUR_UNE_PERSONNE.has(x)) ? (personnes?.cites.map((e) => e.firstName) ?? []) : [];
-  const lus = direTendance(motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite)));
+  const lus = direRang(
+    motsEcrits,
+    direTendance(motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite))),
+  );
   return fin(signalerOublis(motsEcrits, lus, noms), suites, {
     sujets: gardes,
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,
@@ -2886,6 +3010,8 @@ export async function repondre(
     contre: contre ?? null,
   });
 }
+
+const SALAIRE_DE = "Salaire d'une personne";
 
 /** La même précision, donnée par la période et par le calcul, n'est dite qu'une fois. */
 const sansRedite = (b: Bloc): Bloc => (b.aSavoir ? { ...b, aSavoir: uniquesTexte(b.aSavoir) } : b);
@@ -3199,6 +3325,43 @@ export async function lireConversation(
     }),
   };
 }
+
+/**
+ * Ses conversations, pour la copie de ses données (Mon compte). Ses questions lui appartiennent ; les réponses sont les chiffres du
+ * restaurant : elles sont relues avec ses accès d'aujourd'hui, comme à l'écran, et rien n'en sort une fois l'accès retiré (C13-155).
+ */
+export async function copieConversations(userId: string, limite: number, dbx: DB = defaultDb) {
+  const O = schema.organizations;
+  const rows = await dbx
+    .select({
+      org: C.organizationId,
+      packs: O.modulePacks,
+      titre: C.title,
+      debut: C.createdAt,
+      role: M.role,
+      texte: M.content,
+      outils: M.tools,
+      le: M.createdAt,
+    })
+    .from(C)
+    .innerJoin(O, eq(O.id, C.organizationId))
+    .leftJoin(M, eq(M.conversationId, C.id))
+    .where(eq(C.userId, userId))
+    .orderBy(desc(C.updatedAt), asc(M.createdAt), desc(M.role))
+    .limit(limite);
+  const acces = new Map<string, AccessContext | null>();
+  for (const { org } of rows) if (!acces.has(org)) acces.set(org, await loadAccessContext(userId, org, dbx));
+  return rows.map((x) => {
+    const ligne = { titre: x.titre, le: x.le ?? x.debut };
+    if (x.role === null) return { ...ligne, texte: null };
+    if (x.role === "user") return { ...ligne, texte: `Vous : ${x.texte}` };
+    const ctx = acces.get(x.org);
+    const r = ctx && peutDemander(ctx) ? relireReponse(x.outils) : null;
+    const lue = ctx && r ? enTexte(relireAvecDroits(ctx, viewOf({ modulePacks: x.packs }), r, x.outils)) : MASQUEE;
+    return { ...ligne, texte: `IA.LTAIR : ${lue}` };
+  });
+}
+const MASQUEE = "Réponse masquée : votre accès à ces chiffres est fermé.";
 
 export async function supprimerConversation(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   verifier(ctx);

@@ -7,7 +7,7 @@ import { LiveSearchInput } from "@/components/purchasing/live-search";
 import Link from "next/link";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { familyKey, productImage } from "@/lib/purchasing/product-images";
-import { ArrowLeft, ArrowRight, Pencil, Search, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, MoreHorizontal, Pencil, Search, Upload } from "lucide-react";
 import { listFamilyIcons } from "@/lib/services/platform/platform-family-icons";
 import { listFamilySettings } from "@/lib/services/purchasing/purchase-families";
 import { familyVisual, orderFamilies } from "@/lib/purchasing/family-settings";
@@ -20,7 +20,7 @@ import { listAllOffers } from "@/lib/services/purchasing/supplier-offers";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
-import { formatEUR, formatQuantity, formatUnitPrice, Money } from "@/lib/finance";
+import { D, formatEUR, formatUnitPrice, Money } from "@/lib/finance";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { Badge, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
@@ -51,7 +51,12 @@ const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date 
 // Tour 12 (v0.859) : au téléphone, une ligne de la vue Références devient un bloc : case, nom (avec prix, fournisseur et
 // date dessous), puis les boutons Masquer et Supprimer sur leur propre ligne.
 const PHONE_ROWS =
-  "max-md:block max-md:[&_thead]:block max-md:[&_tbody]:block max-md:[&_tr]:flex max-md:[&_tr]:flex-wrap max-md:[&_tr]:items-start";
+  "max-md:block max-md:[&_thead]:block max-md:[&_tbody]:block max-md:[&_tr]:flex max-md:[&_tr]:flex-wrap max-md:[&_tr]:items-start max-md:[&_tbody_tr]:relative";
+/** Prix du conditionnement ; rien si c'est « 1 kg » d'un prix au kilo : le même prix s'affichait deux fois. */
+const packPrice = (o: { priceHt: string; contentQuantity: string; contentUnit: string }, base: string) =>
+  o.contentUnit === base && new D(o.contentQuantity).eq(1)
+    ? null
+    : `${formatEUR(Money.of(o.priceHt))} / ${unitCount(o.contentQuantity, o.contentUnit)}`;
 
 const vatText = (rate: string | null) => (rate === null ? vatLabel(null) : `TVA ${vatLabel(rate)}`);
 /** Nom touchable au téléphone : 44 px de haut au moins, pris sur les marges de la ligne, sans allonger la liste. */
@@ -440,7 +445,7 @@ export default async function MercurialesPage({
                               {count > 1 && (
                                 <Link
                                   href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
-                                  className="inline-flex min-h-11 items-center text-xs font-medium text-accent md:hidden"
+                                  className="-mb-3 -mt-2 inline-flex min-h-11 items-center text-xs font-medium text-accent md:hidden"
                                   data-phone-offers-link
                                 >
                                   {count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}
@@ -455,10 +460,7 @@ export default async function MercurialesPage({
                               ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}`
                               : "Donnée manquante"}
                           </span>
-                          <p className="text-xs text-muted">
-                            {formatEUR(Money.of(r.offer.priceHt))} / {formatQuantity(r.offer.contentQuantity)}{" "}
-                            {r.offer.contentUnit}
-                          </p>
+                          <p className="text-xs text-muted">{packPrice(r.offer, r.base.unit)}</p>
                         </td>
                         <td className="px-3 py-3 max-md:hidden">
                           <span className="flex items-center gap-2">
@@ -494,7 +496,7 @@ export default async function MercurialesPage({
                         {/* Largeur minimale : au téléphone le nom tombait à 48 px (« Prod / uit »), audit 23/12. Tour 12
                             (v0.859) : au téléphone, prix, fournisseur, conditionnement et date passent sous le nom, les
                             boutons Masquer et Supprimer restent à l'écran (ils sortaient à droite). */}
-                        <td className="px-4 py-3 max-md:min-w-0 max-md:flex-1 md:min-w-56">
+                        <td className="px-4 py-3 max-md:min-w-0 max-md:flex-1 max-md:pr-14 md:min-w-56">
                           <span className="flex items-center gap-3">
                             <ProductThumb
                               src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))}
@@ -522,8 +524,15 @@ export default async function MercurialesPage({
                                     ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}`
                                     : "Donnée manquante"}
                                 </span>
-                                {` · ${formatEUR(Money.of(r.offer.priceHt))} / ${unitCount(r.offer.contentQuantity, r.offer.contentUnit)}`}
-                                {` · ${r.supplierName} · ${day(r.offer.priceDate)} · ${vatText(r.vatRate)}`}
+                                {[
+                                  "",
+                                  packPrice(r.offer, r.base.unit),
+                                  r.supplierName,
+                                  day(r.offer.priceDate),
+                                  vatText(r.vatRate),
+                                ]
+                                  .filter((x) => x !== null)
+                                  .join(" · ")}
                               </p>
                               {r.offer.hiddenAt && (
                                 <p className="md:hidden">
@@ -539,9 +548,7 @@ export default async function MercurialesPage({
                               ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}`
                               : "Donnée manquante"}
                           </span>
-                          <p className="text-xs text-muted">
-                            {formatEUR(Money.of(r.offer.priceHt))} / {r.offer.contentUnit}
-                          </p>
+                          <p className="text-xs text-muted">{packPrice(r.offer, r.base.unit)}</p>
                         </td>
                         <td className="px-3 py-3 max-md:hidden">
                           <span className="flex items-center gap-2">
@@ -567,45 +574,47 @@ export default async function MercurialesPage({
                           )}
                         </td>
                         {canDelete && (
-                          <td className="px-3 py-3 text-right max-md:basis-full max-md:pt-0 max-md:pl-24">
-                            <div className="flex flex-wrap items-center justify-end gap-3 max-md:justify-start">
-                              {perRestaurant && r.offer.platformOfferId ? (
-                                <OfferHiddenRestaurants
-                                  offerId={r.offer.platformOfferId}
-                                  clients={perRestaurant.clients}
-                                  hidden={perRestaurant.hiddenByOffer.get(r.offer.platformOfferId) ?? []}
-                                  label={r.offer.label ?? r.itemName}
-                                />
-                              ) : (
-                                <ActionForm
-                                  action={setOfferHiddenAction}
-                                  submit={r.offer.hiddenAt ? "Afficher" : "Masquer"}
-                                  hidden={{ id: r.offer.id, hidden: r.offer.hiddenAt ? "0" : "1" }}
-                                  buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline"
-                                  className="space-y-0"
-                                />
-                              )}
-                              {canDeleteShared && (
-                                <ActionForm
-                                  action={archiveOfferAction}
-                                  submit="Supprimer"
-                                  hidden={{ id: r.offer.id }}
-                                  buttonClass="text-xs font-medium text-danger hover:underline"
-                                  confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
-                                  className="space-y-0"
-                                />
-                              )}
-                              {canDeleteShared && (
-                                <ActionForm
-                                  action={deleteProductAction}
-                                  submit="Supprimer le produit"
-                                  hidden={{ itemId: r.offer.itemId }}
-                                  buttonClass="text-xs font-medium text-danger hover:underline"
-                                  confirm={`Supprimer le produit « ${r.itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
-                                  className="space-y-0"
-                                />
-                              )}
-                            </div>
+                          <td className="px-3 py-3 text-right max-md:basis-full max-md:py-0 max-md:pl-24">
+                            <RowActions label={`Masquer ou supprimer ${r.offer.label ?? r.itemName}`}>
+                              <div className="flex flex-wrap items-center justify-end gap-x-3 max-md:justify-start">
+                                {perRestaurant && r.offer.platformOfferId ? (
+                                  <OfferHiddenRestaurants
+                                    offerId={r.offer.platformOfferId}
+                                    clients={perRestaurant.clients}
+                                    hidden={perRestaurant.hiddenByOffer.get(r.offer.platformOfferId) ?? []}
+                                    label={r.offer.label ?? r.itemName}
+                                  />
+                                ) : (
+                                  <ActionForm
+                                    action={setOfferHiddenAction}
+                                    submit={r.offer.hiddenAt ? "Afficher" : "Masquer"}
+                                    hidden={{ id: r.offer.id, hidden: r.offer.hiddenAt ? "0" : "1" }}
+                                    buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline"
+                                    className="space-y-0"
+                                  />
+                                )}
+                                {canDeleteShared && (
+                                  <ActionForm
+                                    action={archiveOfferAction}
+                                    submit="Supprimer"
+                                    hidden={{ id: r.offer.id }}
+                                    buttonClass="text-xs font-medium text-danger hover:underline"
+                                    confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
+                                    className="space-y-0"
+                                  />
+                                )}
+                                {canDeleteShared && (
+                                  <ActionForm
+                                    action={deleteProductAction}
+                                    submit="Supprimer le produit"
+                                    hidden={{ itemId: r.offer.itemId }}
+                                    buttonClass="text-xs font-medium text-danger hover:underline"
+                                    confirm={`Supprimer le produit « ${r.itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
+                                    className="space-y-0"
+                                  />
+                                )}
+                              </div>
+                            </RowActions>
                           </td>
                         )}
                       </tr>
@@ -667,4 +676,22 @@ function MaybeBulk({
   ...p
 }: { on: boolean; children: ReactNode } & Omit<ComponentProps<typeof OfferBulkSelection>, "children">) {
   return on ? <OfferBulkSelection {...p}>{children}</OfferBulkSelection> : <>{children}</>;
+}
+
+/**
+ * Au téléphone, « Masquer », « Supprimer » et « Supprimer le produit » prenaient la moitié de chaque ligne (tour 36) : un
+ * bouton « … » à droite du nom les ouvre dessous. À partir de 768 px ils restent visibles dans leur colonne.
+ */
+function RowActions({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="row-actions" data-row-actions>
+      <summary
+        aria-label={label}
+        className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-full text-muted touch-manipulation max-md:absolute max-md:right-1 max-md:top-2 md:ml-auto"
+      >
+        <MoreHorizontal className="h-5 w-5" aria-hidden />
+      </summary>
+      {children}
+    </details>
+  );
 }
