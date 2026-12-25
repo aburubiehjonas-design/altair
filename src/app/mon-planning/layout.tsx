@@ -33,6 +33,7 @@ import { KeepInput } from "@/components/shell/keep-input";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
 import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
 import { CompanySwitch } from "@/components/team/my-space/company-switch";
+import { KeptPunches } from "@/components/team/my-space/kept-punches";
 import { FreshSpace } from "@/components/team/my-space/fresh-space";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
@@ -169,6 +170,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           {ctx && s && <KeepInput owner={`${s.user.id}:${ctx.organizationId}`} />}
           <OfflinePlanning savedAt={savedAt} />
           {ctx && s && <CompanySwitch key={ctx.organizationId} orgs={s.orgs} current={ctx.organizationId} />}
+          {self && s && !s.assistance && <KeptPunches userId={s.user.id} orgId={ctx.organizationId} />}
           {storeApp && <StoreAppUpdate />}
           {storeApp && <PullToRefresh />}
           {ctx && storeApp && <AppPushBridge />}
