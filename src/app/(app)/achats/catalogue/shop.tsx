@@ -296,6 +296,8 @@ export function CatalogShop({
     else setOffline(true);
   }, [establishmentId, valid, keepLocal]);
   useEffect(() => {
+    // Lecture seule : aucun panier. Demander celui du restaurant est refusé et sortait de la page (audit 360°, C11-074).
+    if (!canManage) return;
     let alive = true;
     early.current = { done: false, gestures: new Map() };
     let local: { lines: CartLine[]; version: number; dirty: boolean; base?: string[] } = {
@@ -360,7 +362,7 @@ export function CatalogShop({
     return () => {
       alive = false;
     };
-  }, [storeKey, establishmentId, valid, noteLost, applyServer, push, items]);
+  }, [canManage, storeKey, establishmentId, valid, noteLost, applyServer, push, items]);
   useEffect(() => {
     if (!loaded) return;
     const fromServer = sync.current.fromServer;
