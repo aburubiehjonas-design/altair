@@ -40,6 +40,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { garder } from "@/lib/web/saisie-fusion";
 import { pluriel } from "@/lib/format/pluriel";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 const P = schema.haccpPmsProfiles;
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -111,7 +112,7 @@ async function loadInput(
           .orderBy(asc(SU.name)),
       () =>
         dbx
-          .select()
+          .select(sansFichiers(PC))
           .from(PC)
           .where(
             and(

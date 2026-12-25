@@ -92,6 +92,10 @@ ALTAIR_FILE_S3_SECRET_KEY=…            # dans .env.local uniquement
 
 Aucun écran ni service ne l'appelle encore ; aucune donnée déplacée. Prochaines étapes (après choix du fournisseur par Jonas) : table de métadonnées `files`, chiffrement, puis déplacement table par table en commençant par les photos d'étiquettes et de pointage. Tests : `tests/unit/file-store.test.ts` (signature vérifiée sur le vecteur officiel AWS, faux S3).
 
+Un `.select()` sans liste rapporte aussi le fichier (`bytea`) de la ligne (C12-094). Pour afficher une fiche ou une liste :
+`.select(sansFichiers(table))` (`src/lib/db/sans-fichiers.ts`), et `colonne is not null` pour savoir si le fichier existe. Une lecture
+qui sert le fichier est déclarée dans le test `lectures-fichiers`.
+
 ## 9. Une saisie envoyée deux fois (C12-001, C12-015)
 
 - Toute création faite par une personne passe par `dejaSaisi` (`src/lib/services/core/double-geste.ts`) avant l'insertion : même personne, mêmes valeurs, moins de 60 secondes = la ligne déjà enregistrée est rendue. Un fichier joint différent compte comme une autre saisie.

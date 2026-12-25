@@ -44,6 +44,10 @@ describe("allergènes pour l'équipe HACCP", () => {
     expect(dishStatusFor(soupe, ["gluten"])).toBe("a_verifier");
     expect(teamAnswer(soupe, ["gluten"])).toMatch(/demander au chef/);
     expect(dishStatusFor(soupe, ["celeri"])).toBe("contient");
+    // C01-211 : des traces déclarées ne dispensent pas de demander quand un produit n'est pas vérifié.
+    expect(teamAnswer({ contains: [], traces: ["lait"], undeclared: ["Bouillon"] }, ["lait"])).toBe(
+      "Traces de Lait, fiche incomplète : demander au chef",
+    );
     expect(dishStatusFor(soupe, [])).toBe("a_verifier");
     expect(dishesToComplete([tarte, salade, soupe]).map((d) => d.name)).toEqual(["Soupe"]);
   });

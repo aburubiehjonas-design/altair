@@ -2,6 +2,7 @@
  * Onglet « Documents » (v0.211) : tous les documents du salarié dans un tableau (filtre par type, recherche), signature,
  * « Ajouter un document » → Générer (modèles ALTAIR remplis avec la fiche) ou Importer ; bulletins de paie à part ; dossier numérique.
  */
+import { seesCivilStatus } from "@/lib/services/team/team";
 import { trouve } from "@/lib/format/sans-accent";
 import Link from "next/link";
 import { FileText, FolderCheck, Plus, Receipt } from "lucide-react";
@@ -75,6 +76,7 @@ export async function DocumentsTab({
     : null;
   const canSign = (kind: string) => !!mail && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);
   const canSensitive = hasPermission(ctx, "team.sensitive");
+  const seesProof = seesCivilStatus(ctx);
   const base = `/equipe/${e.id}?onglet=documents`;
   const type = FILE_CATEGORIES.some((c) => c.code === sp.type_doc) ? sp.type_doc! : "";
   const q = (sp.q_doc ?? "").trim().toLowerCase();
@@ -335,8 +337,9 @@ export async function DocumentsTab({
       {planningLog.length > 0 && (
         <Section icon={<FileText />} title="Signatures de planning">
           <p className="mb-3 text-xs text-muted">
-            Preuve de chaque signature : compte connecté, date et heure, adresse IP, appareil et empreinte des horaires
-            signés.
+            {seesProof
+              ? "Preuve de chaque signature : compte connecté, date et heure, adresse IP, appareil et empreinte des horaires signés."
+              : "Date et heure de chaque signature, et empreinte des horaires signés. Le compte et l'appareil sont réservés à la direction et aux RH."}
           </p>
           <div className="overflow-x-auto" data-planning-signature-log>
             <table className={softTable}>
@@ -344,9 +347,13 @@ export async function DocumentsTab({
                 <tr>
                   <th>Période</th>
                   <th>Signé le</th>
-                  <th>Compte</th>
-                  <th>Adresse IP</th>
-                  <th>Appareil</th>
+                  {seesProof && (
+                    <>
+                      <th>Compte</th>
+                      <th>Adresse IP</th>
+                      <th>Appareil</th>
+                    </>
+                  )}
                   <th>Empreinte</th>
                 </tr>
               </thead>
@@ -361,11 +368,15 @@ export async function DocumentsTab({
                         timeStyle: "medium",
                       })}
                     </td>
-                    <td className="text-xs">{l.account ?? "-"}</td>
-                    <td className="num text-xs">{l.ip ?? "-"}</td>
-                    <td className="max-w-[220px] truncate text-xs" title={l.userAgent ?? undefined}>
-                      {l.userAgent ?? "-"}
-                    </td>
+                    {seesProof && (
+                      <>
+                        <td className="text-xs">{l.account ?? "-"}</td>
+                        <td className="num text-xs">{l.ip ?? "-"}</td>
+                        <td className="max-w-[220px] truncate text-xs" title={l.userAgent ?? undefined}>
+                          {l.userAgent ?? "-"}
+                        </td>
+                      </>
+                    )}
                     <td className="num text-xs" title={l.hash}>
                       {l.hash.slice(0, 12)}…
                     </td>

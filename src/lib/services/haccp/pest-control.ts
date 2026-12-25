@@ -24,6 +24,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { motifSaisi } from "@/lib/format/motif";
 import { REGISTRE_NUISIBLES_JOURS, nextContractVisit, passageTropAncien } from "@/lib/haccp/contrat-passages";
+import { sansFichiers } from "@/lib/db/sans-fichiers";
 
 const C = schema.pestControlContracts,
   V = schema.pestControlVisits,
@@ -425,10 +426,10 @@ export const visitSchema = z.object({
 
 async function openForActivity(
   tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
-  v: typeof V.$inferSelect,
+  v: Omit<typeof V.$inferSelect, "signature">,
   estName: string,
   by: string | null,
-  before: typeof V.$inferSelect | null = null,
+  before: Omit<typeof V.$inferSelect, "signature"> | null = null,
 ) {
   if (!v.activity || v.activity === "aucune") return null;
   // C01-084 : l'équipe avait noté une activité faible, le technicien constate une activité forte en signant. L'écart déjà
@@ -590,7 +591,7 @@ export async function pestOverview(ctx: AccessContext, establishmentId: string, 
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [contract] = await dbx
-    .select({ c: C, hasPlan: C.trapPlanSize })
+    .select({ c: sansFichiers(C), hasPlan: C.trapPlanSize })
     .from(C)
     .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNull(C.archivedAt)))
     .orderBy(desc(C.createdAt))
@@ -611,7 +612,7 @@ export async function pestOverview(ctx: AccessContext, establishmentId: string, 
     .orderBy(desc(C.archivedAt));
   const since = addDays(parisDay(now), -REGISTRE_NUISIBLES_JOURS);
   const visits = await dbx
-    .select({ v: V, by: schema.users.displayName })
+    .select({ v: sansFichiers(V), by: schema.users.displayName })
     .from(V)
     .innerJoin(schema.users, eq(schema.users.id, V.recordedBy))
     .where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, establishmentId), gte(V.visitOn, since)))
@@ -628,11 +629,10 @@ export async function pestOverview(ctx: AccessContext, establishmentId: string, 
     dbx,
   );
   return {
-    contract: c ? { ...c, trapPlan: undefined, hasPlan: !!contract!.hasPlan, documents: docs.get(c.id) ?? [] } : null,
+    contract: c ? { ...c, hasPlan: !!contract!.hasPlan, documents: docs.get(c.id) ?? [] } : null,
     formerContracts: former.map((x) => ({ ...x, documents: docs.get(x.id) ?? [] })),
     visits: visits.map(({ v, by }) => ({
       ...v,
-      signature: undefined,
       documents: docs.get(v.id) ?? [],
       hasSignature: !!v.signedAt,
       signLinkValid: !!v.signTokenHash && !!v.signTokenExpiresAt && v.signTokenExpiresAt > now && !v.signedAt,
@@ -668,7 +668,7 @@ export async function readVisitSignature(ctx: AccessContext, visitId: string, db
 async function visitByToken(token: string, now: Date, dbx: DB) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const [row] = await dbx
-    .select({ v: V, est: schema.establishments.name, c: C })
+    .select({ v: sansFichiers(V), est: schema.establishments.name, c: sansFichiers(C) })
     .from(V)
     .innerJoin(schema.establishments, eq(schema.establishments.id, V.establishmentId))
     .leftJoin(C, eq(C.id, V.contractId))

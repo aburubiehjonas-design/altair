@@ -146,7 +146,7 @@ export default async function SemainePage({
               <p className="mt-4 text-sm" data-rest>
                 {r.restPerDay === null ? (
                   r.daysLeft ? (
-                    <strong>L&apos;objectif du mois est atteint.</strong>
+                    <strong>L&apos;objectif du mois {r.restPast ? "était déjà" : "est"} atteint.</strong>
                   ) : (
                     <>
                       Mois fini, écart à l&apos;objectif : <strong className="num">{euros(minus("0", r.rest))}</strong>.
@@ -154,9 +154,9 @@ export default async function SemainePage({
                   )
                 ) : (
                   <>
-                    Reste à faire à partir du {dayLabel(r.restFrom)} : <strong className="num">{euros(r.rest)}</strong>{" "}
-                    en {pluriel(r.daysLeft, "jour")}, soit <strong className="num">{euros(r.restPerDay)}</strong> par
-                    jour.
+                    {r.restPast ? "Il restait à faire" : "Reste à faire"} à partir du {dayLabel(r.restFrom)} :{" "}
+                    <strong className="num">{euros(r.rest)}</strong> en {pluriel(r.daysLeft, "jour")}, soit{" "}
+                    <strong className="num">{euros(r.restPerDay)}</strong> par jour.
                   </>
                 )}
               </p>

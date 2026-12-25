@@ -23,6 +23,8 @@ import {
   type NapRecord,
 } from "@/lib/seo/consistency";
 import { weeklyTasks, isoWeek, type WeeklyTask } from "@/lib/seo/weekly";
+import { closedStatus, upcomingSpecialDays } from "@/lib/seo/opening-ld";
+import { todayParis } from "@/lib/web/scope";
 import { restaurantSlug, SLUG_RE } from "@/lib/seo/public-page";
 import { isDirectory, openingHours } from "@/lib/seo/rules";
 import type { WeekHours } from "@/lib/google/fiche-edit";
@@ -408,6 +410,8 @@ export async function publicRestaurantPage(slug: string, dbx: DB = defaultDb) {
     cuisines: p.cuisines,
     priceRange: p.priceRange,
     hours,
+    specialDays: upcomingSpecialDays(info?.specialDays, todayParis()),
+    closed: closedStatus(info?.openStatus),
     bookingToken: booking?.enabled && booking.token ? booking.token : null,
     menuUrl: p.menuUrl,
     allergenToken: allergen?.token ?? null,

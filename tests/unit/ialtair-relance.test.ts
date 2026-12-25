@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { relance, relire } from "@/lib/ialtair/relance";
+import { calculNomme, relance, relire } from "@/lib/ialtair/relance";
 import type { Bloc } from "@/lib/ialtair/reponse";
 
 describe("relance : une question courte lue avec la réponse d'avant", () => {
@@ -48,5 +48,35 @@ describe("relance : une question courte lue avec la réponse d'avant", () => {
     const b: Bloc = { sujet: "avis", titre: "Avis", portee: null, texte: "3 avis.", certitude: "sure" };
     expect(relire(b, "juger")).toBe(b);
     expect(relire({ ...b, sources: ["Google"] }, "formule").texte).toContain("Google");
+  });
+});
+
+describe("calculNomme", () => {
+  it("retrouve le chiffre à expliquer", () => {
+    for (const [q, sujet] of [
+      ["comment tu calcules le resultat", "le resultat"],
+      ["comment est calculee la marge", "la marge"],
+      ["explique moi comment est calcule le resultat", "le resultat"],
+      ["comment tu fais le calcul du ticket moyen", "ticket moyen"],
+    ])
+      expect(calculNomme(q!), q).toBe(sujet);
+  });
+  it("laisse la suite sans sujet et le prix de vente", () => {
+    for (const q of [
+      "comment tu calcules",
+      "comment tu calcules ca",
+      "comment tu calcules ce chiffre",
+      "comment on calcule le prix de vente",
+    ])
+      expect(calculNomme(q), q).toBeNull();
+  });
+});
+
+describe("suites après un résultat ou un seuil (tour 24)", () => {
+  it("impôt et couverts par jour", () => {
+    expect(relance("sans les impots", ["resultat"])).toEqual({ genre: "meme" });
+    expect(relance("apres impot", ["resultat"])).toMatchObject({ question: "benefice apres impot" });
+    expect(relance("par jour", ["seuil"])).toMatchObject({ sujets: ["seuil"] });
+    expect(relance("sans les impots", ["ca"])).toBeNull();
   });
 });

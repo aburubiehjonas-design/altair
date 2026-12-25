@@ -357,7 +357,11 @@ async function computeNow(
       )
       .orderBy(E.position, E.name),
     dbx
-      .select({ id: R.equipmentId, n: sql<number>`count(*)::int` })
+      .select({
+        id: R.equipmentId,
+        n: sql<number>`count(*)::int`,
+        times: sql<string[]>`array_agg(${serviceTimeOf(R.readAt)}::text)`,
+      })
       .from(R)
       .where(
         and(
@@ -436,12 +440,13 @@ async function computeNow(
     eveningServiceOn(dbx, organizationId, establishmentId, today),
   ]);
   const count = new Map(readings.map((r) => [r.id, Number(r.n)]));
+  const times = new Map(readings.map((r) => [r.id, r.times]));
   const list = buildNowList({
     nowHHMM,
     query,
     readingTimes: settings.readingTimes,
     defaultDueBy: settings.defaultDueBy,
-    equipment: equip.map((e) => ({ ...e, todayCount: count.get(e.id) ?? 0 })),
+    equipment: equip.map((e) => ({ ...e, todayCount: count.get(e.id) ?? 0, readTimes: times.get(e.id) ?? [] })),
     cleaning: tasks
       .filter((t) => cleaningDueNow(t.freq, t.lastAt, today, nowHHMM, hasEvening))
       .map((t) => ({

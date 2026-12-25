@@ -250,7 +250,7 @@ export default async function ResultPage({
                   {d.missingRate.length > 0 && (
                     <span className="block text-xs text-warning">
                       Sans taux horaire (Donnée manquante) :{" "}
-                      {canTeam
+                      {empName.size
                         ? d.missingRate
                             .map((m) => `${empName.get(m.employeeId) ?? "Salarié"} (${fmtPayrollHours(m.minutes)})`)
                             .join(", ")

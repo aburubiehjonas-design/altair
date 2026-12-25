@@ -72,7 +72,8 @@ const HOURS_AMOUNT =
 const RULES: { key: CheckKey; match: RegExp; not?: RegExp; take: "quantite" | "montant" }[] = [
   {
     key: "repas",
-    match: /\b(avantages?|av|a\.?n)\b[^\d]*\b(nourriture|repas)\b|^(nourriture|repas)\b/,
+    match:
+      /\b(avantages?|av|a\.?n)\b[^\d]*\b(nourriture|repas)\b|^(nourriture|repas)\b|^(nb|nbre|nombre)\.?\s+(de\s+|d')?repas\b/,
     // Reprise en bas de bulletin (« Déduction avantage repas ») : ce qui avait été ajouté au brut est retiré du net.
     not: /indemnite|compensat|deduc|repris|retenue|titre|ticket|panier|prime|frais/,
     take: "quantite",
@@ -111,7 +112,7 @@ const withoutRates = (line: string) =>
 /** Ligne d'heures : « 17h20 » devient « 17,33 », et les rangs (« de 36 à 39h », « 36e à 39e heure ») sont retirés. */
 const withoutHourRanks = (line: string) =>
   line
-    .replace(/\b(\d+)h([0-5]\d)\b(?![,.]\d)/gi, (_, h: string, min: string) =>
+    .replace(/\b(\d+)(\s?)[h:]\2([0-5]\d)\b(?![,.]\d)/gi, (_, h: string, _sep: string, min: string) =>
       toDecimal(min).div(60).plus(toDecimal(h)).toFixed(2).replace(".", ","),
     )
     .replace(
@@ -125,15 +126,19 @@ const MAJORATIONS = ["10", "20", "25", "50", "110", "120", "125", "150"];
 const near = (a: D, b: D) => a.minus(b).abs().lessThanOrEqualTo("0.05");
 
 /**
- * Quantité d'une ligne. Le nombre qui, multiplié par le taux, donne le montant est sûr. Sinon le premier nombre, sans le code
+ * Quantité d'une ligne. Le nombre qui, multiplié par le taux, donne le montant est sûr, quel que
+ * soit l'ordre des colonnes ; un nombre de repas est celui des deux qui est entier. Sinon le premier nombre, sans le code
  * de majoration du libellé (« HS 110 17,33 »). `null` : rien d'assez clair, le point reste « non reconnu ».
  */
 function quantityOf(nums: D[], hours: boolean): D | null {
-  for (let i = 0; i < nums.length - 2; i++)
-    for (let j = i + 1; j < nums.length - 1; j++)
-      for (let k = j + 1; k < nums.length; k++)
-        if (!nums[i]!.isZero() && !nums[k]!.isZero() && near(nums[i]!.times(nums[j]!).abs(), nums[k]!.abs()))
-          return nums[i]!;
+  // Montant cherché de droite à gauche : la dernière colonne d'abord, la première en dernier recours.
+  for (let k = nums.length - 1; k >= 0 && nums.length > 2; k--)
+    for (let i = 0; i < nums.length - 1; i++)
+      for (let j = i + 1; j < nums.length; j++) {
+        const [a, b, amount] = [nums[i]!, nums[j]!, nums[k]!];
+        if (i === k || j === k || a.isZero() || amount.isZero() || !near(a.times(b).abs(), amount.abs())) continue;
+        return !hours && !a.isInteger() && b.isInteger() ? b : a;
+      }
   const rest = hours && nums.length > 1 && MAJORATIONS.includes(nums[0]!.toFixed()) ? nums.slice(1) : nums;
   const q = rest[0]!;
   // Un montant seul n'est pas une quantité : des centimes pour des repas, plus de 100 h supplémentaires dans le mois.
