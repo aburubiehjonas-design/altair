@@ -10,7 +10,10 @@ import {
   frDate,
   legalWording,
   monthlyPay,
+  isPartTime,
   partTimeChanges,
+  partTimeClause,
+  trialRenewalBlocked,
   type ContractData,
   type Employer,
   type Person,
@@ -406,7 +409,9 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
   if (c.trialEndDate) {
     const len = trialLength(c.startDate, c.trialEndDate);
     para("Toutefois cet engagement ne sera définitif qu'à l'issue d'une période d'essai.");
-    para(`La période d'essai sera d'une durée de ${len}, renouvelable 1 fois pour ${len} supplémentaires.`);
+    para(
+      `La période d'essai sera d'une durée de ${len}${trialRenewalBlocked(c) ? "" : `, renouvelable 1 fois pour ${len} supplémentaires`}.`,
+    );
     para(
       "Pendant la période d'essai, il pourra être mis fin au contrat par volonté de l'une ou l'autre des parties, sans indemnité, en observant un préavis :",
     );
@@ -888,6 +893,7 @@ export function hoursAmendmentDoc(
       kind: "list",
       items: [`Ancienne durée du travail : ${dur(prev, pp)}`, `Nouvelle durée du travail : ${dur(next, np)}`],
     },
+    ...(isPartTime(next) ? [{ kind: "para" as const, text: partTimeClause(next, N) }] : []),
     {
       kind: "para",
       text: "Cette nouvelle durée du travail est fixée conformément aux dispositions de la convention collective nationale des Hôtels, Cafés, Restaurants (HCR) du 30 avril 1997, notamment en matière de majoration des heures supplémentaires.",
@@ -1252,11 +1258,11 @@ export function advanceRequestDoc(
     },
     {
       kind: "para",
-      text: `Cet acompte, s'il est accordé, sera déduit de la prochaine échéance de paie ${g(p, "du Salarié", "de la Salariée", "du Salarié")}, conformément aux dispositions légales et conventionnelles applicables.`,
+      text: `Cet acompte, une fois versé, sera déduit de la prochaine échéance de paie ${g(p, "du Salarié", "de la Salariée", "du Salarié")}, conformément aux dispositions légales et conventionnelles applicables.`,
     },
     {
       kind: "para",
-      text: "La présente demande est soumise à l'accord de la Direction et ne constitue pas un droit acquis.",
+      text: "Un salarié mensualisé a droit, sur demande à partir de la seconde quinzaine du mois, à un acompte égal à la moitié de son salaire mensuel (article L3242-1 du Code du travail). Tout autre montant est soumis à l'accord de la Direction.",
     },
     { kind: "space", size: 12 },
     {

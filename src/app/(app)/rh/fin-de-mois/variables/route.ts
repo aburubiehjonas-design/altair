@@ -1,3 +1,4 @@
+import { DomainError } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError, canReadPayroll, hasPermission } from "@/lib/auth/permissions";
 import { closingSnapshot, monthVariables } from "@/lib/services/finance/month-close";
@@ -33,6 +34,8 @@ export async function GET(req: Request) {
       : await monthVariables(s.ctx, est, month);
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
+    // Une panne (base, réseau) n'est pas un mois introuvable : elle remonte au suivi des erreurs.
+    if (!(e instanceof DomainError)) throw e;
     return new Response("Introuvable", { status: 404 });
   }
   const fields = visibleFields(hasPermission(s.ctx, "team.sensitive"));
