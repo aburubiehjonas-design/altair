@@ -554,6 +554,35 @@ export const haccpSealedExports = pgTable(
 );
 
 /**
+ * C01-265 : empreintes des dossiers scellés d'un établissement supprimé (ajout seul). Un contrôleur garde le PDF remis :
+ * son numéro doit rester vérifiable après la suppression du restaurant. Aucune clé vers l'établissement, qui disparaît.
+ */
+export const haccpSealedArchives = pgTable(
+  "haccp_sealed_archives",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sourceEstablishmentId: uuid("source_establishment_id").notNull(),
+    establishmentName: text("establishment_name").notNull(),
+    kind: text("kind").notNull(),
+    periodFrom: date("period_from", { mode: "string" }).notNull(),
+    periodTo: date("period_to", { mode: "string" }).notNull(),
+    verifyToken: text("verify_token").notNull(),
+    sha256: text("sha256").notNull(),
+    bytes: integer("bytes"),
+    /** Date d'édition du PDF (et non de la suppression du restaurant). */
+    sealedAt: timestamp("sealed_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("haccp_sealed_archives_token_uq").on(t.verifyToken),
+    index("haccp_sealed_archives_org_idx").on(t.organizationId),
+  ],
+);
+
+/**
  * HX-24 (v0.612) : historique des changements de plage d'un équipement, avec le motif (obligatoire). Ajout seul.
  */
 export const equipmentThresholdChanges = pgTable(
