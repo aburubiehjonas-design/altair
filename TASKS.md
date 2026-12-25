@@ -270,6 +270,9 @@
 - [x] Audit 360°, chantier 16, notifications, tour 35 (v0.1400) : alertes du navigateur envoyées en priorité haute, longues listes entières dans la cloche et coupées proprement sur le téléphone.
 - [x] Audit 360°, chantier 16, notifications, tour 36 (v0.1411) : sur Android, un canal par niveau (urgences, alertes, résumés) ; une tablette HACCP appairée à nouveau reçoit toujours les alertes.
 - [x] Audit 360°, chantier 16, notifications, tour 37 (v0.1423) : frigo toujours hors plage après une heure, seconde alerte si personne n'a ouvert la première ; sonde muette annoncée tout de suite.
+- [x] Audit 360°, chantier 16, notifications, tour 36 (v0.1457) : sur Android, un canal par niveau (urgences, alertes, résumés) ; une tablette HACCP appairée à nouveau reçoit toujours les alertes.
+- [x] Audit 360°, chantier 16, notifications, tour 37 (v0.1482) : frigo toujours hors plage après une heure, seconde alerte si personne n'a ouvert la première ; sonde muette annoncée tout de suite.
+- [x] Audit 360°, chantier 16, notifications, tour 38 (v0.1438) : avis répondu par un collègue, publication reprogrammée, panne rouverte ou réparée : l'alerte dépassée s'éteint chez tout le monde.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
