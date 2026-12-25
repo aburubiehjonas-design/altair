@@ -1,5 +1,5 @@
 "use client";
-import { GESTE_COUPURE, envoiSansCoupure, estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { GESTE_COUPURE, envoiSansCoupure, estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import { useEffect, useState, useTransition } from "react";
 import { showToast } from "@/components/ui/toast";
 import { useClientValue } from "@/lib/react/use-client-value";
@@ -126,7 +126,9 @@ export function PushActivate({
         if (r.status === "success") setState("on");
       } catch (e) {
         setMsg(
-          estCoupureReseau(e) ? GESTE_COUPURE : `Activation impossible : ${(e as Error).message ?? "erreur inconnue"}.`,
+          estCoupureReseau(e)
+            ? selonPanne(e, GESTE_COUPURE)
+            : `Activation impossible : ${(e as Error).message ?? "erreur inconnue"}.`,
         );
       }
     });
