@@ -231,6 +231,19 @@ export async function isPublicBookingOpen(token: string, dbx: DB = defaultDb) {
 }
 
 /**
+ * Jeton de la page de réservation si elle prend vraiment des réservations, sinon null. À utiliser partout où l'on montre
+ * « Réserver » : le seul réglage « ouverte » mène à une page fermée quand son auteur n'a plus accès (C21-131).
+ */
+export async function openBookingToken(organizationId: string, establishmentId: string, dbx: DB = defaultDb) {
+  const t = schema.reservationSettings;
+  const [r] = await dbx
+    .select({ enabled: t.onlineEnabled, token: t.onlineToken })
+    .from(t)
+    .where(and(eq(t.organizationId, organizationId), eq(t.establishmentId, establishmentId)));
+  return r?.enabled && r.token && (await isPublicBookingOpen(r.token, dbx)) ? r.token : null;
+}
+
+/**
  * Page restée « ouverte » dans les réglages, mais coupée pour les clients : la personne qui l'a ouverte a quitté l'équipe ou perdu
  * son accès (C21-129). Avant, rien ne le disait et le bouton Google menait à une page fermée. Passe du planificateur : un message
  * par coupure aux personnes qui peuvent la rouvrir, réarmé dès que les réglages sont enregistrés de nouveau.

@@ -285,3 +285,23 @@ lignes) n'en a pas besoin.
   personne vérifie chez l'éditeur avant de recommencer.
 - La liste des valeurs présentes dans une très grande table se lit de saut en saut dans un index (`db-cube.ts`), jamais par
   `SELECT DISTINCT` (C12-110).
+
+## 27. Une liste plafonnée (C12-111 à C12-113)
+
+- Un total, une alerte ou un contrôle ne se calcule jamais sur une lecture plafonnée : la base compte (`readingsByEquipment`).
+- Une tâche commune à tous les restaurants ne se plafonne pas d'un bloc : elle lit par lots de restaurants (`runCorrectiveReminders`).
+- Une page qui garde un plafond lit une ligne de plus et dit qu'elle ne montre pas tout (`/haccp/receptions`).
+- Un plafond gardé pour la vitesse a toujours un ordre utile et stable : sans `ORDER BY`, les lignes gardées changent au hasard.
+- Le jour d'une date et heure se lit à Paris (`parisDay`), jamais par `toISOString().slice(0, 10)`.
+
+## 28. Un gros calcul ne bloque pas les autres personnes (C12-115)
+
+Le serveur ne fait qu'une chose à la fois : un calcul d'une seconde fige l'écran de tout le monde, pas seulement de la
+personne qui l'a demandé.
+
+- Un calcul en boucle (tranches, mois, jours, lignes d'un export) appelle `souffleur()` (`src/lib/web/souffleur.ts`) entre
+  deux tours.
+- Jamais de relecture de toute la liste pour chacun de ses éléments : partir de la fin d'une liste triée, ou ranger par clé.
+- `Money` et `Decimal` coûtent cher ligne à ligne : au-delà de quelques milliers de lignes, additionner avec `ExactSum`.
+- Mesurer avec un très gros restaurant fictif (`loadtest/gros-restaurant.sql`), et comparer les résultats au centime avec
+  l'ancien code.

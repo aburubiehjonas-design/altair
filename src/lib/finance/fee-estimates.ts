@@ -67,15 +67,12 @@ export function saleMatchesRule(
 const precision = (r: Pick<FeeRule, "matchChannel" | "matchPayment">) =>
   (r.matchPayment ? 2 : 0) + (r.matchChannel ? 1 : 0);
 
-/** Règles dont la vente entre dans l'assiette : redevances toutes, commissions de plateforme les plus précises du jour. */
-function rulesOfSale(rules: readonly FeeRule[], sale: FeeSale): FeeRule[] {
-  const hit = rules.filter(
-    (r) =>
-      r.establishmentId === sale.establishmentId &&
-      sale.businessDate >= r.validFrom &&
-      (!r.validTo || sale.businessDate <= r.validTo) &&
-      saleMatchesRule(r, sale),
-  );
+/**
+ * Règles dont la vente entre dans l'assiette : redevances toutes, commissions de plateforme les plus précises du jour.
+ * `matches` : la vente correspond à la règle, hors dates (même réponse pour toutes les ventes du même canal et moyen).
+ */
+function rulesOfSale(matches: readonly FeeRule[], sale: FeeSale): FeeRule[] {
+  const hit = matches.filter((r) => sale.businessDate >= r.validFrom && (!r.validTo || sale.businessDate <= r.validTo));
   const best = Math.max(0, ...hit.filter((r) => r.kind === "plateforme").map(precision));
   return hit.filter((r) => r.kind !== "plateforme" || precision(r) === best);
 }
@@ -89,6 +86,19 @@ const PLATFORMS: readonly [string, RegExp][] = [
 /** Plateformes connues citées dans un texte. */
 const platformsIn = (text: string) => PLATFORMS.filter(([, re]) => re.test(text)).map(([name]) => name);
 
+interface NamedRule {
+  id: string;
+  establishmentId: string;
+  category: ExpenseCategory;
+  names: string[];
+  platforms: string[];
+}
+const named = (r: FeeRule): NamedRule => {
+  const names = [r.label, r.matchPayment ?? ""].map((x) => norm(x).trim());
+  const { id, establishmentId, kind } = r;
+  return { id, establishmentId, category: FEE_CATEGORY[kind], names, platforms: platformsIn(names.join(" ")) };
+};
+
 /**
  * Règles remplacées par une charge réelle, parmi celles du même établissement et du même poste ; null : toutes.
  * 1. La charge cite la plateforme d'une règle (« UBER BV » et la règle « Commission Uber Eats »), son nom ou son moyen de
@@ -97,16 +107,12 @@ const platformsIn = (text: string) => PLATFORMS.filter(([, re]) => re.test(text)
  *    compter déjà.
  * 3. Rien de reconnu : toutes, pour ne jamais compter deux fois.
  */
-function replacedRules(rules: readonly FeeRule[], charge: RealCharge): Set<string> | null {
+function replacedRules(rules: readonly NamedRule[], charge: RealCharge): Set<string> | null {
   const text = norm(charge.text ?? "");
   const cited = platformsIn(text);
-  const own = rules
-    .filter((r) => FEE_CATEGORY[r.kind] === charge.category)
-    .filter((r) => !charge.establishmentId || charge.establishmentId === r.establishmentId)
-    .map((r) => {
-      const names = [r.label, r.matchPayment ?? ""].map((x) => norm(x).trim());
-      return { id: r.id, names, platforms: platformsIn(names.join(" ")) };
-    });
+  const own = rules.filter(
+    (r) => r.category === charge.category && (!charge.establishmentId || charge.establishmentId === r.establishmentId),
+  );
   const matched = own.filter((r) =>
     r.platforms.length
       ? r.platforms.some((x) => cited.includes(x))
@@ -142,10 +148,26 @@ export function estimateFees(input: {
   const expenses: ExpenseInput[] = [];
   const detail: FeeEstimateResult["detail"] = [];
   const days = eachDay(input.period);
-  const replacedBy = new Map(input.real.map((r) => [r, replacedRules(input.rules, r)] as const));
+  // PERF (audit 360°, chantier 10, tour 26) : seules les charges d'un poste estimé ici peuvent remplacer une règle. Les noms
+  // étaient relus pour chaque charge de l'année, achats et salaires compris, et pour chaque vente.
+  const categories = new Set(input.rules.map((r) => FEE_CATEGORY[r.kind]));
+  const real = input.real.filter((r) => categories.has(r.category));
+  const names = input.rules.map(named);
+  const replacedBy = new Map(real.map((r) => [r, replacedRules(names, r)] as const));
   const salesOf = new Map<string, Map<string, Money>>(input.rules.map((r) => [r.id, new Map()]));
+  const matching = new Map<string, FeeRule[]>();
+  const matchesOf = (s: FeeSale) => {
+    const key = JSON.stringify([s.establishmentId, s.channel, s.paymentMethod]);
+    let m = matching.get(key);
+    if (!m)
+      matching.set(
+        key,
+        (m = input.rules.filter((r) => r.establishmentId === s.establishmentId && saleMatchesRule(r, s))),
+      );
+    return m;
+  };
   for (const s of input.sales)
-    for (const rule of rulesOfSale(input.rules, s)) {
+    for (const rule of rulesOfSale(matchesOf(s), s)) {
       const byDay = salesOf.get(rule.id)!;
       byDay.set(
         s.businessDate,
@@ -155,15 +177,13 @@ export function estimateFees(input: {
   for (const rule of input.rules) {
     const cat = FEE_CATEGORY[rule.kind];
     const rate = new D(rule.ratePct).div(100);
-    const covered = (d: string) =>
-      input.real.some(
-        (r) =>
-          r.category === cat &&
-          (!r.establishmentId || r.establishmentId === rule.establishmentId) &&
-          (replacedBy.get(r)?.has(rule.id) ?? true) &&
-          r.periodStart <= d &&
-          r.periodEnd >= d,
-      );
+    const replacing = real.filter(
+      (r) =>
+        r.category === cat &&
+        (!r.establishmentId || r.establishmentId === rule.establishmentId) &&
+        (replacedBy.get(r)?.has(rule.id) ?? true),
+    );
+    const covered = (d: string) => replacing.some((r) => r.periodStart <= d && r.periodEnd >= d);
     const byDay = salesOf.get(rule.id)!;
     let base = Money.zero(),
       total = Money.zero(),

@@ -25,6 +25,7 @@ import { searchPages } from "@/lib/search/pages";
 import { EDITOR } from "@/lib/site/legal";
 import { Elsewhere } from "@/components/help/elsewhere";
 import { Fold } from "@/components/help/fold";
+import { UnknownWords } from "@/components/help/unknown-words";
 import { GuideList } from "@/components/help/guide-list";
 import { HelpSearch } from "@/components/help/search-box";
 import { TermText } from "@/components/help/steps";
@@ -126,6 +127,7 @@ export default async function AidePage({
         {!away && hits.guides.length > 0 && (
           <Card>
             <CardTitle>Comment faire</CardTitle>
+            {!other && <UnknownWords words={hits.unknown} />}
             <GuideList guides={hits.guides} />
           </Card>
         )}

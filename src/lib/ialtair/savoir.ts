@@ -209,14 +209,28 @@ export const demandeSmic = (texte: string): boolean =>
   /^(?:quel est )?(?:le )?salaire (?:minimum|minimal)(?: (?:legal|en cuisine|en salle|horaire|en restauration|hcr))*$|^(?:(?:c est quoi|quel est|combien|est|fait|vaut|a|le|du|montant|taux) )*smic(?: (?:horaire|actuel|brut|est|a|combien|quoi|c est|aujourd hui|en ce moment))*$/.test(
     texte,
   );
+/** « Salaire minimum pour 35 heures », « SMIC 24 h » : les heures par semaine demandées. */
+const SMIC_HEURES =
+  /^(?:(?:quel est|c est quoi|combien|est|fait|le|du|un) )*(?:smic|salaire (?:minimum|minimal|mini))(?: (?:mensuel|brut|legal|par mois|horaire))*(?: (?:pour|a|sur|de|au|en) (?:un (?:contrat|temps plein|temps partiel) (?:de |a )?)?)? ?(\d{1,2}) ?h(?:eures?)?(?: (?:par|la) semaine| par mois| combien)*$/;
+const SMIC_MENSUEL =
+  /^(?:(?:quel est|c est quoi|combien|est|fait|le|du) )*(?:smic|salaire (?:minimum|minimal|mini)) (?:brut )?(?:mensuel|par mois)(?: brut)?$/;
+export const heuresDuSmic = (texte: string): number | null =>
+  SMIC_MENSUEL.test(texte) ? 35 : Number(SMIC_HEURES.exec(texte)?.[1] ?? 0) || null;
+
 /** SMIC horaire en vigueur aujourd'hui, avec la date de départ du montant et celle de sa vérification. */
-export function smicDuJour(today: string): Definition | null {
+export function smicDuJour(today: string, heures: number | null = null): Definition | null {
   const smic = SMIC_HISTORY.filter((s) => s.from <= today).at(-1);
   if (!smic) return null;
   const fr = (d: string) => d.split("-").reverse().join("/");
+  // 52 semaines sur 12 mois, comme le SMIC mensuel officiel. Au-delà de 35 h, les heures sont majorées : pas de total.
+  const base = heures ? Math.min(heures, 35) : 0;
+  const mois = base ? Money.of(smic.hourlyGross).mul(toDecimal(base).times(52).div(12)).round() : null;
+  const mensuel = mois
+    ? `Environ ${formatEUR(mois)} brut par mois pour ${base} heures par semaine${heures! > 35 ? ", plus les heures au-delà de 35, qui sont majorées" : ""}. Soit `
+    : "";
   return {
     titre: "SMIC",
-    texte: `${smic.hourlyGross.replace(".", ",")} € brut par heure depuis le ${fr(smic.from)}, pour un salarié majeur en métropole. Montant vérifié le ${fr(SMIC_REFERENCE.verifiedOn)}. Votre convention HCR peut prévoir plus selon le niveau du poste.`,
+    texte: `${mensuel}${smic.hourlyGross.replace(".", ",")} € brut par heure depuis le ${fr(smic.from)}, pour un salarié majeur en métropole. Montant vérifié le ${fr(SMIC_REFERENCE.verifiedOn)}. Votre convention HCR peut prévoir plus selon le niveau du poste.`,
   };
 }
 const MINEURS: Definition = {
@@ -296,6 +310,36 @@ const NOMBRE = "(\\d{1,9}(?:,\\d{1,4})?)";
 const lire = (s: string) => toDecimal(s.replace(",", "."), "nombre");
 const pc = (d: D) => `${d.toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")} %`;
 
+/** Le pourcentage écrit est une marge (« 75 % de marge », « marge de 70 % »), et non un coût matière. */
+const tauxDeMarge = (q: string): boolean =>
+  new RegExp(`${NOMBRE} % de (?:marge|benefice)|marge (?:brute )?(?:de |a |est |= )*${NOMBRE} %`).test(q) ||
+  (/(?<= |^)marges?(?= |$)/.test(q) && !/(?<= |^)(?:cout matiere|matiere|food cost|ratio)(?= |$)/.test(q));
+
+/** « Coûte 9 €, je le vends combien ? », puis « et avec 75 % de marge ? », « et s'il coûte 10 € ? » : le même calcul, refait. */
+export function memeCalcul(avant: string, suite: string): string | null {
+  // « 250 € HT en TTC à 20 % », puis « et à 10 % ? ».
+  if (new RegExp(` a ${NOMBRE} ?%`).test(avant) && / (?:ht|ttc)(?: |$)/.test(avant)) {
+    const autre = new RegExp(`^(?:et |mais )*(?:a |avec )?(?:une tva (?:de |a ))?${NOMBRE} ?%$`).exec(suite);
+    if (autre) return avant.replace(new RegExp(` a ${NOMBRE} ?%`), ` a ${autre[1]} %`);
+  }
+  const taux = new RegExp(
+    `^(?:et |mais )*(?:avec |a |pour |si je (?:veux|vise|fais|garde) )?(?:une? (marge|cout matiere|food cost) (?:de |a ))?${NOMBRE} ?%(?: de (marge|cout matiere|food cost))?$`,
+  ).exec(suite);
+  if (taux) {
+    const nature = taux[1] ?? taux[3] ?? (tauxDeMarge(avant) ? "marge" : "cout matiere");
+    const cout = new RegExp(`(?:cout(?: matiere)?|coute)(?: de| est| a)? ${NOMBRE}|${NOMBRE}(?: €)? de cout`).exec(
+      avant,
+    );
+    return cout ? `prix de vente pour un cout de ${cout[1] ?? cout[2]} € avec ${taux[2]} % de ${nature}` : null;
+  }
+  const cout = new RegExp(
+    `^(?:et |mais )*(?:si |s )?(?:il |elle |ca )?(?:me )?(?:coute |a |pour |avec )${NOMBRE} ?(?:€|euros?)$`,
+  ).exec(suite);
+  return cout
+    ? avant.replace(new RegExp(`((?:cout(?: matiere)?|coute)(?: de| est| a)? )${NOMBRE}`), `$1${cout[1]}`)
+    : null;
+}
+
 export interface Calcul {
   titre: string;
   texte: string;
@@ -342,13 +386,17 @@ export function calculer(texte: string): Calcul | null {
     };
   }
   m = new RegExp(`(?:cout(?: matiere)?|coute)(?: de| est| a)? ${NOMBRE}`).exec(q);
+  // « Un vin acheté 8 €, vendu 32 € » : les deux prix sont là, c'est la marge de ce produit.
+  m ??= new RegExp(
+    `(?:achete\\w*|achat|paye\\w*|paie)(?: a| de| est)? ${NOMBRE}(?=.*(?:vendu\\w*|vente|vends?|revends?|revendu\\w*)(?: a| de| est)? \\d)`,
+  ).exec(q);
   // « Un burger à 4 € de coût ».
   m ??= new RegExp(`${NOMBRE}(?: €)? de cout`).exec(q);
   if (m) {
     const cout = Money.of(lire(m[1]!));
-    const vendu = new RegExp(`(?:vendu|vente|prix de vente|vends)(?: a| de| est)? ${NOMBRE}(?: €)?(?: (ht|ttc))?`).exec(
-      q,
-    );
+    const vendu = new RegExp(
+      `(?:re)?(?:vendu\\w*|vente|prix de vente|vends?)(?: a| de| est)? ${NOMBRE}(?: €)?(?: (ht|ttc))?`,
+    ).exec(q);
     if (vendu && !cout.isZero()) {
       const ttc = vendu[2] === "ttc";
       const prix = Money.of(lire(vendu[1]!));
@@ -372,14 +420,19 @@ export function calculer(texte: string): Calcul | null {
     const p = ratio ? lire(ratio[1]!) : null,
       c = coef ? lire(coef[1]!) : null;
     if ((p && p.gt(0) && p.lt(100)) || (c && c.gt(0))) {
-      const ht = (c ? cout.mul(c) : cout.div(p!.div(100))).round();
+      // « 75 % de marge » : le coût n'est que le quart du prix. « 30 % de coût matière » : il en est 30 %.
+      const enMarge = !c && tauxDeMarge(q);
+      const part = enMarge ? new D(100).minus(p!) : p;
+      const ht = (c ? cout.mul(c) : cout.div(part!.div(100))).round();
       return {
         titre: "Prix de vente conseillé",
         texte: `Prix de vente : ${formatEUR(ht)} HT, soit ${formatEUR(ht.mul(new D("1.1")).round())} TTC avec une TVA de 10 %.`,
         detail: [
           c
             ? `${formatEUR(cout)} × coefficient ${coef![1]} = ${formatEUR(ht)} HT`
-            : `${formatEUR(cout)} ÷ ${ratio![1]} % = ${formatEUR(ht)} HT`,
+            : enMarge
+              ? `${ratio![1]} % de marge laissent ${pc(part!)} pour le coût : ${formatEUR(cout)} ÷ ${pc(part!)} = ${formatEUR(ht)} HT`
+              : `${formatEUR(cout)} ÷ ${ratio![1]} % = ${formatEUR(ht)} HT`,
         ],
       };
     }

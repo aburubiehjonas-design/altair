@@ -35,6 +35,7 @@ import { contactShown, getSeo, googleListingInfo } from "@/lib/services/marketin
 import { getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { openBookingToken } from "@/lib/services/reservations/online-booking";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { DomainError } from "@/lib/errors";
 
@@ -379,17 +380,13 @@ export async function publicRestaurantPage(slug: string, dbx: DB = defaultDb) {
   const org = r.p.organizationId,
     est = r.e.id;
   const RS = schema.reservationServices,
-    SET = schema.reservationSettings,
     AP = schema.allergenPages;
-  const [services, [booking], [allergen], info] = await Promise.all([
+  const [services, bookingToken, [allergen], info] = await Promise.all([
     dbx
       .select()
       .from(RS)
       .where(and(eq(RS.organizationId, org), eq(RS.establishmentId, est), eq(RS.active, true))),
-    dbx
-      .select({ enabled: SET.onlineEnabled, token: SET.onlineToken })
-      .from(SET)
-      .where(and(eq(SET.organizationId, org), eq(SET.establishmentId, est))),
+    openBookingToken(org, est, dbx),
     dbx
       .select({ token: AP.token })
       .from(AP)
@@ -415,7 +412,8 @@ export async function publicRestaurantPage(slug: string, dbx: DB = defaultDb) {
     hours,
     specialDays: upcomingSpecialDays(info?.specialDays, todayParis()),
     closed: closedStatus(info?.openStatus),
-    bookingToken: booking?.enabled && booking.token ? booking.token : null,
+    // Fermé définitivement sur Google : plus de bouton « Réserver ».
+    bookingToken: closedStatus(info?.openStatus) === "definitif" ? null : bookingToken,
     menuUrl: p.menuUrl,
     allergenToken: allergen?.token ?? null,
     links: Object.entries(p.links).filter(

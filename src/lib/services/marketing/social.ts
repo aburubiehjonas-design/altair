@@ -43,7 +43,6 @@ import {
   isPostKind,
   isPostableFormat,
   isRenderFormat,
-  imageLooksWhole,
   mediaCountProblem,
   nextSlot,
   parisDay,
@@ -92,7 +91,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
-import { loadImageSafe } from "@/lib/images/safe-image";
+import { publicPhoto } from "@/lib/images/public-photo";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
 import { DomainError, raisonLisible } from "@/lib/errors";
@@ -1622,21 +1621,8 @@ export async function readPostImage(ctx: AccessContext, id: string, dbx: DB = de
 
 /** Image en JPEG (Instagram n'accepte que le JPEG), réduite à 1 440 px de large au plus. null si illisible. */
 export async function toJpeg(data: Buffer, mime: string): Promise<Buffer | null> {
-  if (!imageLooksWhole(data)) return null;
-  try {
-    const { createCanvas } = await import("@napi-rs/canvas");
-    const img = await loadImageSafe(data);
-    if (mime === "image/jpeg" && img.width <= 1440 && data.length <= MAX_POST_IMAGE_BYTES) return data;
-    const k = Math.min(1, 1440 / img.width);
-    const c = createCanvas(Math.round(img.width * k), Math.round(img.height * k));
-    const g = c.getContext("2d");
-    g.fillStyle = "#ffffff";
-    g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(img, 0, 0, c.width, c.height);
-    return Buffer.from(await c.encode("jpeg", 90));
-  } catch {
-    return null;
-  }
+  const p = await publicPhoto(data, mime, { maxBytes: MAX_POST_IMAGE_BYTES, maxWidth: 1440, quality: 90, png: false });
+  return p?.data ?? null;
 }
 
 /**

@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { currentTenant } from "@/lib/db/tenant";
 import { logged } from "@/lib/fallback";
 import { loadImageSafe, safeToDecode } from "@/lib/images/safe-image";
 import { sansTraits, versPgm } from "@/lib/ocr/sans-traits";
@@ -25,24 +26,36 @@ const TIMEOUT_MS = 90_000;
 /**
  * PERF-23 (audit performance du 19/12/2026) : une seule lecture à la fois par copie du serveur, sur un seul cœur
  * (`OMP_THREAD_LIMIT=1`), les suivantes attendent leur tour. Cinq bons envoyés ensemble ne prennent plus tout le
- * processeur pendant le service ; au-delà de OCR_MAX_WAITING en attente, la lecture est refusée avec un message clair.
+ * processeur pendant le service ; au-delà de OCR_MAX_WAITING en attente pour un même restaurant, la lecture est refusée
+ * avec un message clair. Chaque restaurant passe à son tour (C13-126) : la file était commune, un seul qui envoyait beaucoup
+ * de photos faisait refuser celles de tous les autres.
  */
 export const OCR_MAX_WAITING = 6;
+/** Tous restaurants réunis : chaque lecture en attente garde son fichier en mémoire. */
+export const OCR_MAX_WAITING_ALL = 24;
 let busy = false;
-const waiting: (() => void)[] = [];
-export async function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
+const waiting: { who: string; go: () => void }[] = [];
+/** Restaurants servis depuis que la file n'est plus vide, le plus récent en dernier. */
+let served: string[] = [];
+export async function oneAtATime<T>(job: () => Promise<T>, who = currentTenant() ?? "serveur"): Promise<T> {
   if (busy) {
-    if (waiting.length >= OCR_MAX_WAITING)
+    if (waiting.length >= OCR_MAX_WAITING_ALL || waiting.filter((w) => w.who === who).length >= OCR_MAX_WAITING)
       throw new OcrError("Beaucoup de documents sont en cours de lecture : réessayez dans une minute.");
-    await new Promise<void>((resolve) => waiting.push(resolve));
+    await new Promise<void>((resolve) => waiting.push({ who, go: resolve }));
   }
   busy = true;
+  served = [...served.filter((x) => x !== who), who];
   try {
     return await job();
   } finally {
-    const next = waiting.shift();
-    if (next) next();
-    else busy = false;
+    // Au restaurant servi il y a le plus longtemps ; à égalité, au premier arrivé.
+    const turns = waiting.map((w) => served.indexOf(w.who));
+    const [next] = waiting.splice(turns.indexOf(Math.min(...turns)), 1);
+    if (next) next.go();
+    else {
+      busy = false;
+      served = [];
+    }
   }
 }
 
