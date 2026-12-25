@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PHRASE_SLUGS } from "@/lib/help/guide-phrases";
 import { senseOf } from "@/lib/help/sense";
-import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/help";
+import { SALARIE_ANSWERS, SALARIE_GUIDES, foundText, guidesFor, searchHelp } from "@/lib/help";
 
 /**
  * Tour 39 de l'audit 360° (chantier 17) : questions écrites sans regarder les guides, comme on les dicte au téléphone.
@@ -316,6 +316,66 @@ const GERANT: Record<string, string[]> = {
   "rapprocher-une-facture-de-la-banque": ["j'ai deja payé cette facture"],
 };
 
+/** Tour 44 : deux séries écrites avant les phrases ajoutées pour les salariés. */
+const SALARIE_44: Record<string, string[]> = {
+  "voir-mon-planning": [
+    "c'est quoi mes horaires samedi",
+    "je fais quoi comme horaires cette semaine",
+    "on m'a mis de repos quel jour",
+    "je n'ai pas vu que le planning avait changé",
+  ],
+  "demander-une-absence": [
+    "mes congés de cet été",
+    "je voudrais mon vendredi",
+    "je dois aller chercher mon fils plus tôt",
+    "je me marie en juin il me faut des jours",
+    "mon père est décédé",
+  ],
+  "envoyer-mon-arret-maladie": ["je suis au lit avec de la fièvre", "j'ai une entorse", "mon arrêt est prolongé"],
+  "prevenir-dun-retard": ["je serai là dans vingt minutes", "panne de réveil", "coincé dans les bouchons"],
+  "trouver-ma-fiche-de-paie": [
+    "mon salaire est faux",
+    "bulletin de novembre",
+    "combien je touche ce mois ci",
+    "télécharger mes fiches de paie pour un crédit",
+  ],
+  "demander-un-acompte": ["besoin de 200 euros avant la fin du mois", "on peut m'avancer une partie de ma paye"],
+  "voir-mes-heures": [
+    "mes heures sup sont payées",
+    "combien de jours j'ai travaillé",
+    "je pense avoir fait plus d'heures que ça",
+  ],
+  "signer-mes-heures": ["le patron veut ma signature"],
+  "me-deconnecter": ["j'ai perdu mon téléphone", "c'est le téléphone de quelqu'un d'autre"],
+  "envoyer-mon-justificatif-de-transport": ["j'ai reçu mon titre de transport", "la carte de bus est remboursée"],
+  "etre-prevenu-sur-mon-telephone": ["l'appli ne sonne pas quand mon planning change"],
+  "envoyer-un-papier-a-mon-responsable": ["donner mon rib", "envoyer mon diplôme"],
+  "changer-mes-coordonnees": [
+    "changer mon adresse mail",
+    "j'ai changé de nom de famille",
+    "personne à prévenir en cas d'accident",
+  ],
+  "voir-qui-travaille-avec-moi": ["qui est le chef ce soir", "qui ouvre avec moi demain matin"],
+  "planning-sans-internet": ["il n'y a plus internet au sous-sol", "plus de forfait internet"],
+  "faire-mon-attestation-employeur": ["attestation pour la caf", "mon propriétaire demande si je travaille"],
+  "repondre-au-qcm": ["le questionnaire du chef", "apprendre à vendre les desserts"],
+  "retirer-un-document-envoye": ["retirer la photo que j'ai envoyée", "supprimer un papier envoyé par erreur"],
+  "voir-mon-contrat": ["je suis en cdi ou en cdd", "combien d'heures dans mon contrat"],
+  "pointer-avec-mon-telephone": [
+    "le téléphone dit que je suis trop loin du restaurant",
+    "la localisation ne marche pas pour pointer",
+    "je viens de finir mon service",
+  ],
+  "passer-a-mon-autre-employeur": ["je travaille aussi dans une autre société"],
+  "annuler-mon-acompte": ["je préfère attendre la fin du mois pour être payé"],
+  "donner-mes-disponibilites": ["je suis étudiant je peux seulement le week-end"],
+  "changer-mon-mot-de-passe": ["je veux un code plus simple"],
+  "changer-ma-photo-de-profil": ["changer mon image"],
+  "signer-un-document": ["le contrat est arrivé je fais quoi"],
+  "lire-les-risques-au-travail": ["est-ce que les produits de nettoyage sont dangereux"],
+  "retirer-ma-demande": ["je ne veux plus partir en vacances en août"],
+  "supprimer-mon-compte": ["je pars du restaurant pour de bon"],
+};
 const SALARIE: Record<string, string[]> = {
   "voir-mon-planning": ["je commence a quelle heure demain", "je bosse quand", "mon planning a changé"],
   "envoyer-mon-arret-maladie": ["je suis malade", "le medecin m'a arrêté 3 jours", "photo de mon arret"],
@@ -354,6 +414,17 @@ describe("aide : questions dictées", () => {
   it.each(cases(GERANT))("gérant : « %s »", (q, slug) => {
     expect(searchHelp(q, manager).guides[0]?.slug).toBe(slug);
   });
+  it.each(cases(SALARIE_44))("salarié, tour 44 : « %s »", (q, slug) => {
+    expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).guides[0]?.slug).toBe(slug);
+  });
+
+  it("le nombre de réponses se dit en une phrase, pour les lecteurs d'écran", () => {
+    const say = (q: string) => foundText(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS));
+    expect(say("je suis malade")).toMatch(/^\d+ guides? trouvés?/);
+    expect(say("résultat du loto")).toBe("Aucun guide trouvé.");
+    expect(say("je veux démissionner")).toBe("Une réponse trouvée.");
+  });
+
   it.each(cases(SALARIE))("salarié : « %s »", (q, slug) => {
     expect(searchHelp(q, SALARIE_GUIDES, 8, SALARIE_ANSWERS).guides[0]?.slug).toBe(slug);
   });

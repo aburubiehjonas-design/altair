@@ -507,39 +507,64 @@ const PHRASES: Record<string, string> = {
     "ajouter une visite au client | scanner la carte d'un habitué | ajouter un point à un client | valider un passage | le client montre sa carte | scanner la carte fidélité | donner la récompense",
   "retirer-sa-page-publique":
     "je ne veux plus de page de réservation | enlever mon site | enlever mon restaurant d'internet | cacher ma page | je ne veux plus de page en ligne | supprimer mon site",
-  "voir-mon-planning": "quand est-ce que je travaille | je commence à quelle heure demain | mes jours de repos",
-  "demander-une-absence": "je voudrais mon samedi | prendre des vacances | poser un jour",
+  "voir-mon-planning":
+    "quand est-ce que je travaille | je commence à quelle heure demain | mes jours de repos | mes horaires de samedi | à quelle heure je finis ce soir | est-ce que je travaille dimanche | mon emploi du temps | je suis de service quand | mes jours off | quand est-ce que je reprends | mes horaires de la semaine prochaine | je travaille le midi ou le soir | est-ce que je travaille un jour férié | mon patron a changé mes heures | je finis à quelle heure",
+  "demander-une-absence":
+    "je voudrais mon samedi | prendre des vacances | poser un jour | combien il me reste de congés | mon solde de congés | mes jours de congés restants | il me reste combien de jours | mes congés de cet été | je voudrais partir en vacances | j'ai besoin d'un jour | prendre mon lundi | partir plus tôt vendredi | un mariage dans la famille | un enterrement | un rendez-vous chez le médecin | aller chercher mon enfant plus tôt | mon enfant est malade | congé paternité | congé sans solde | poser des congés | je ne pourrai pas venir ce jour là | demander un jour de repos | naissance de mon bébé | mon père est décédé | un décès dans la famille | je me marie il me faut des jours",
   "envoyer-mon-arret-maladie":
-    "j'ai la grippe | je suis malade et je ne peux pas venir | je suis malade | le médecin m'a arrêté",
-  "retirer-ma-demande": "je ne veux plus de ces congés | annuler mes vacances",
-  "supprimer-mon-compte": "je ne veux plus de mon compte | effacer mon compte | je quitte le restaurant",
-  "signer-mes-heures": "valider ma semaine | confirmer mes heures | il manque des heures | mes heures sont fausses",
-  "trouver-ma-fiche-de-paie": "mon bulletin de salaire | combien je suis payé ce mois",
-  "demander-un-acompte": "une avance sur mon salaire | j'ai besoin d'argent avant la fin du mois",
-  "annuler-mon-acompte": "je n'ai plus besoin de l'avance",
-  "envoyer-mon-justificatif-de-transport": "remboursement de mon navigo | envoyer mon abonnement de métro",
-  "donner-mes-disponibilites": "je ne peux pas travailler le mardi | j'ai cours le lundi",
-  "voir-mes-heures": "combien d'heures j'ai fait | mes heures supplémentaires",
-  "pointer-avec-mon-telephone": "badger avec mon portable | je suis arrivé",
-  "changer-mes-coordonnees": "j'ai déménagé | nouveau rib | mon numéro a changé",
-  "changer-mon-mot-de-passe": "j'ai oublié mon mot de passe | mon code ne marche pas",
-  "changer-ma-photo-de-profil": "mettre une autre photo de moi",
-  "signer-un-document": "signer mon contrat | on m'a envoyé un papier à signer",
-  "etre-prevenu-sur-mon-telephone": "recevoir une alerte quand le planning change",
-  "prevenir-dun-retard": "je vais arriver en retard | mon train est bloqué",
-  "planning-sans-internet": "voir mes horaires dans le métro",
+    "j'ai la grippe | je suis malade et je ne peux pas venir | je suis malade | le médecin m'a arrêté | au lit avec de la fièvre | je suis chez le docteur | je me suis blessé | je me suis cassé le bras | envoyer mon arrêt de travail | arrêt prolongé par le médecin | je suis hospitalisé | je ne me sens pas bien | je tousse | papier du médecin | je suis arrêté une semaine | j'ai le covid | j'ai une entorse | je me suis fait opérer | j'ai mal au dos je ne peux pas travailler",
+  "retirer-ma-demande":
+    "je ne veux plus de ces congés | annuler mes vacances | je ne pars plus en vacances | je me suis trompé de dates de congés | annuler mon jour de congé | changer mes dates de vacances | finalement je travaille ce jour là | enlever ma demande | je ne veux plus partir en août",
+  "supprimer-mon-compte":
+    "je ne veux plus de mon compte | effacer mon compte | je quitte le restaurant | j'ai démissionné | je pars définitivement | effacer mes données | je ne travaille plus ici | mon contrat est fini que devient mon compte | je pars pour de bon",
+  "signer-mes-heures":
+    "valider ma semaine | confirmer mes heures | il manque des heures | mes heures sont fausses | le patron veut ma signature sur les heures | signer ma feuille d'heures | signer mon planning | il manque une heure sur mon relevé | je ne suis pas d'accord avec mes heures | feuille d'émargement",
+  "trouver-ma-fiche-de-paie":
+    "mon bulletin de salaire | combien je suis payé ce mois | mon salaire est faux | bulletin de novembre | mes anciennes fiches de paie | combien j'ai gagné | où est ma paie | mon salaire de ce mois | je n'ai pas reçu ma fiche de paie | télécharger mon bulletin | il me faut mes trois dernières fiches de paie | salaire net",
+  "demander-un-acompte":
+    "une avance sur mon salaire | j'ai besoin d'argent avant la fin du mois | besoin de 200 euros | je n'ai plus d'argent | je suis à découvert | être payé plus tôt | avoir une partie de mon salaire maintenant | avancer ma paie | payer mon loyer avant la paie | demander de l'argent au patron | mon acompte est arrivé | où en est mon acompte | mon acompte est accepté",
+  "annuler-mon-acompte":
+    "je n'ai plus besoin de l'avance | finalement pas besoin d'acompte | je me suis trompé de montant pour l'acompte | retirer ma demande d'avance | je ne veux plus d'avance | je préfère être payé normalement",
+  "envoyer-mon-justificatif-de-transport":
+    "remboursement de mon navigo | envoyer mon abonnement de métro | j'ai mon titre de transport | ma carte de bus | abonnement de train | mon pass navigo | on me rembourse la moitié du transport | justificatif de vélo | facture du navigo",
+  "donner-mes-disponibilites":
+    "je ne peux pas travailler le mardi | j'ai cours le lundi | je suis étudiant | j'ai école | je suis libre seulement le soir | je peux travailler le week-end | je ne suis pas disponible le jeudi | mes jours possibles | je garde mes enfants le mercredi | j'ai un autre travail le matin",
+  "voir-mes-heures":
+    "combien d'heures j'ai fait | mes heures supplémentaires | combien de jours j'ai travaillé | mes heures sup sont payées | total de mes heures | mes heures de la semaine dernière | j'ai travaillé plus que prévu | compter mes heures | le compteur d'heures est faux | heures de nuit",
+  "pointer-avec-mon-telephone":
+    "badger avec mon portable | je suis arrivé | je suis trop loin du restaurant | le téléphone ne trouve pas ma position | le gps ne marche pas | je commence mon service | j'ai fini mon service | pointer ma pause | dire que je suis là | enregistrer mon départ | le bouton arrivée ne marche pas | je suis sur place mais ça refuse",
+  "changer-mes-coordonnees":
+    "j'ai déménagé | nouveau rib | mon numéro a changé | changer mon adresse mail | nouvelle adresse | nouveau portable | je me suis marié | contact d'urgence | changer de numéro | mon adresse est fausse | mettre à jour mes infos | qui prévenir s'il m'arrive quelque chose | personne à prévenir en cas d'accident",
+  "changer-mon-mot-de-passe":
+    "j'ai oublié mon mot de passe | mon code ne marche pas | choisir un autre code | quelqu'un connaît mon mot de passe | mot de passe trop compliqué | je n'arrive plus à me connecter | nouveau mot de passe | on a volé mon téléphone | je veux un code plus simple",
+  "changer-ma-photo-de-profil":
+    "mettre une autre photo de moi | ma photo est moche | changer ma tête | ajouter mon portrait | enlever ma photo | une image de moi | changer mon avatar",
+  "signer-un-document":
+    "signer mon contrat | on m'a envoyé un papier à signer | le patron veut que je signe un document | signer un avenant | j'ai reçu un contrat | je ne trouve pas le papier à signer | signer sur mon téléphone | le code pour signer n'arrive pas | un document m'attend",
+  "etre-prevenu-sur-mon-telephone":
+    "recevoir une alerte quand le planning change | l'appli ne sonne pas | je ne reçois pas d'alerte | activer les notifications | je n'ai pas été prévenu du changement | on a changé mon planning sans me le dire | recevoir un message quand il y a du nouveau | trop de notifications | couper les alertes",
+  "prevenir-dun-retard":
+    "je vais arriver en retard | mon train est bloqué | je serai là dans vingt minutes | j'arrive dans dix minutes | je suis en retard | je n'ai pas entendu mon réveil | bloqué sur la route | il y a des embouteillages | grève des transports | mon métro est en panne | je n'arrive pas à être à l'heure | dites au chef que j'arrive | ma voiture ne démarre pas | j'ai raté mon bus | j'ai oublié de badger en partant | j'ai oublié de pointer | je n'ai pas pointé hier | je n'ai pas badgé",
+  "planning-sans-internet":
+    "voir mes horaires dans le métro | il n'y a plus de réseau | je n'ai plus de forfait | pas de wifi au sous-sol | voir mon planning en avion | internet ne marche pas | plus de connexion",
   "faire-mon-attestation-employeur":
-    "un papier pour mon propriétaire | un papier pour mon logement | prouver que je travaille ici",
-  "envoyer-un-papier-a-mon-responsable": "donner ma carte vitale | envoyer mon titre de séjour",
-  "voir-qui-travaille-avec-moi": "avec qui je suis ce soir | qui est de service",
-  "repondre-au-qcm": "répondre aux questions de service | quiz de vente | quizz",
-  "me-deconnecter": "je quitte altair | sortir de l'application | quitter ma session",
+    "un papier pour mon propriétaire | un papier pour mon logement | prouver que je travaille ici | attestation pour la caf | attestation de travail | un papier pour la banque | justificatif d'emploi | dossier pour louer un appartement | preuve de mon emploi | certificat de travail | pôle emploi me demande un papier | papier pour la préfecture",
+  "envoyer-un-papier-a-mon-responsable":
+    "donner ma carte vitale | envoyer mon titre de séjour | donner mon rib | j'ai changé de banque | donner ma carte d'identité | envoyer un certificat | mon diplôme | mon permis de séjour est renouvelé | le chef veut mes papiers | attestation de sécurité sociale | prendre un papier en photo",
+  "voir-qui-travaille-avec-moi":
+    "avec qui je suis ce soir | qui est de service | qui est le chef ce soir | mes collègues de demain | avec qui je travaille | qui est en cuisine ce soir | qui ouvre demain | qui ferme avec moi | est-ce que paul travaille samedi | l'équipe du soir",
+  "repondre-au-qcm":
+    "répondre aux questions de service | quiz de vente | quizz | le questionnaire du chef | faire le test | quiz sur les vins | mieux vendre en salle | comment proposer un dessert | les étapes du service | ma note au quiz | formation de vente",
+  "me-deconnecter":
+    "je quitte altair | sortir de l'application | quitter ma session | j'ai perdu mon téléphone | je rends le téléphone | ce n'est pas mon téléphone | mon collègue utilise le même téléphone | fermer ma session | changer de compte",
   "retirer-un-document-envoye":
-    "j'ai envoyé le mauvais papier | je me suis trompé de document | j'ai envoyé la mauvaise photo",
-  "passer-a-mon-autre-employeur": "je travaille dans deux restaurants",
-  "voir-mon-contrat": "relire mon contrat | quand finit mon cdd",
+    "j'ai envoyé le mauvais papier | je me suis trompé de document | j'ai envoyé la mauvaise photo | retirer la photo que j'ai envoyée | supprimer un papier envoyé | mauvais fichier envoyé | envoyé par erreur | effacer un document",
+  "passer-a-mon-autre-employeur":
+    "je travaille dans deux restaurants | j'ai deux patrons | j'ai deux employeurs | je travaille aussi ailleurs | voir mon autre restaurant | je travaille aussi dans une autre société | changer de restaurant | mon deuxième travail | mes deux emplois | je ne vois pas mon autre planning",
+  "voir-mon-contrat":
+    "relire mon contrat | quand finit mon cdd | je suis en cdi ou en cdd | combien d'heures dans mon contrat | mon type de contrat | ma période d'essai | copie de mon contrat | mon poste | ma date d'embauche | je suis embauché jusqu'à quand",
   "lire-les-risques-au-travail":
-    "les dangers de mon poste | risques de mon métier | document sur la sécurité au travail | est-ce que mon travail est dangereux | consignes de sécurité pour les salariés",
+    "les dangers de mon poste | risques de mon métier | document sur la sécurité au travail | est-ce que mon travail est dangereux | consignes de sécurité pour les salariés | risque de brûlure | produits dangereux | se protéger au travail | risque de coupure | porter des charges lourdes",
   "informer-apres-un-arret-maladie":
     "il revient après son arrêt | mon salarié reprend le travail | le plongeur est revenu après sa jambe cassée | retour après un accident | elle reprend après sa maladie | lettre pour les congés après maladie | que faire quand un salarié revient d'arrêt | combien de congés après une longue maladie | fin d'un arrêt de travail",
   "retirer-une-absence-notee-par-erreur":
@@ -554,6 +579,8 @@ const PHRASES: Record<string, string> = {
     "j'ai compté le stock sur une feuille excel | mon stock est dans un tableur | reprendre mon ancien stock | charger mon inventaire | envoyer mon fichier de stock | mettre mon fichier excel dans le stock",
   "importer-ses-fiches-techniques":
     "j'ai mes recettes dans un tableur | mes recettes sont dans excel | reprendre mes plats d'un autre logiciel | charger toutes mes recettes d'un coup | ne pas retaper mes recettes | mettre mon fichier de recettes",
+  "noter-un-secouriste":
+    "un salarié a passé son diplôme de secouriste | qui est secouriste chez nous | formation aux premiers secours | formation incendie de l'équipe | habilitation électrique du second",
 };
 
 /** Phrases d'un guide. */

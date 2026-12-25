@@ -18,7 +18,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { canSearch } from "@/lib/shell/navigation";
 import { safePagePath } from "@/lib/feedback/rules";
-import { GLOSSARY, HELP_AREAS, guidesForPage, searchHelp, termsForPage } from "@/lib/help";
+import { GLOSSARY, HELP_AREAS, foundText, guidesForPage, searchHelp, termsForPage, type HelpHits } from "@/lib/help";
 import { elsewhereGuide, guidesOf, lockedGuide, otherModuleGuide } from "@/lib/help/access";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { searchPages } from "@/lib/search/pages";
@@ -33,7 +33,15 @@ import { Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primit
 import { menuCategories } from "../menu-categories";
 import { faqFor } from "./faq";
 
-export const metadata: Metadata = { title: "Aide" };
+/** Le titre suit la question : c'est lui que lit un lecteur d'écran quand la page de réponses s'ouvre. */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const { q } = await searchParams;
+  return { title: typeof q === "string" && q.trim() ? `Réponses à « ${q.trim().slice(0, 100)} »` : "Aide" };
+}
 
 /**
  * Centre d'aide (refait le 23/12/2026, audit 360° chantier 17) : une question en haut, les gestes de la page d'où l'on vient,
@@ -49,6 +57,11 @@ export default async function AidePage({
   const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
   const from = safePagePath(typeof sp.depuis === "string" ? sp.depuis : null);
   const guides = await guidesOf(s);
+  const hits = q ? searchHelp(q, guides) : null;
+  const other = hits && !hits.missing ? await otherModuleGuide(s, q, guides) : null;
+  const away = hits && !hits.missing ? await elsewhereGuide(s, q, guides) : null;
+  const locked = !hits || other || away || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
+  const found = other || away || locked ? "Une réponse trouvée." : hits && foundText(hits);
   const categories = menuCategories(s);
   // Audit du 23/12 (CO-01) : la recherche suit le même droit que la loupe de l'en-tête (sinon « Accès refusé »).
   const search = !s.tablet && canSearch(s.ctx);
@@ -66,14 +79,13 @@ export default async function AidePage({
         </Link>
       )}
       <PageHeader title="Aide" />
-      <HelpSearch q={q} from={from} />
-      {q ? await results() : home()}
+      <HelpSearch q={q} from={from} found={found} />
+      {hits ? await results(hits) : home()}
     </>
   );
 
   /** Réponses à la question : guides, pages du menu, mots du lexique ; sinon, la question part à ALTAIR. */
-  async function results() {
-    const hits = searchHelp(q, guides);
+  async function results(hits: HelpHits) {
     // L'application masque les liens de ses autres modules : sans ce filtre, la carte « Ouvrir une page » restait vide.
     const app = storeAppFromUserAgent((await headers()).get("user-agent"));
     const pages =
@@ -83,11 +95,8 @@ export default async function AidePage({
               ?.items ?? []
           ).filter((p) => !app || storeAppAllows(app, p.href))
         : [];
-    const other = hits.missing ? null : await otherModuleGuide(s, q, guides);
     const chooses =
       other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
-    const away = hits.missing ? null : await elsewhereGuide(s, q, guides);
-    const locked = other || away || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
     const none =
       !other && !away && !locked && !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
     return (

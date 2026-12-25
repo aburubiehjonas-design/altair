@@ -299,7 +299,10 @@ type Answer = {
   text: string;
 };
 const NOT_IN_ALTAIR: readonly Answer[] = [
-  { words: ["pourboire"], text: "ALTAIR ne gère pas les pourboires. Voyez avec votre comptable comment les déclarer." },
+  {
+    words: ["pourboire"],
+    text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",
+  },
   {
     words: ["sms", "texto"],
     text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
@@ -382,6 +385,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["accident", "blessé", "me suis coupé", "me suis brûlé"],
+    unless: ["à prévenir", "contact"],
     text: "Prévenez votre responsable tout de suite, même pour une petite blessure. En cas d'urgence, appelez le 15 ou le 112.",
   },
   {
@@ -578,6 +582,16 @@ export function searchHelp(
     unknown: lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2),
   };
 }
+
+/** Résultat dit en une phrase, sous la recherche : le lecteur d'écran l'annonce, la page se lit d'un coup d'œil. */
+export const foundText = (hits: HelpHits): string =>
+  hits.missing
+    ? "Une réponse trouvée."
+    : hits.guides.length
+      ? `${hits.guides.length} guide${hits.guides.length > 1 ? "s trouvés, le plus proche en premier." : " trouvé."}`
+      : hits.terms.length
+        ? "Aucun guide, mais ce mot est expliqué."
+        : "Aucun guide trouvé.";
 
 /** Groupe « Aide » de la recherche générale (Ctrl K et /recherche) : quelques guides, après les pages et les fiches. */
 export function helpGroup(q: string, guides: readonly HelpGuide[], limit = 3): SearchGroup | null {

@@ -1125,7 +1125,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Donnez un vrai nom à chacune, par exemple « Burger maison ».",
       "ALTAIR les joint ensuite à vos actualités Google.",
     ],
-    tip: "Les mêmes photos servent aussi pour Instagram et Facebook.",
+    tip: "Le réseau a coupé ? Les photos restantes sont gardées : touchez « Renvoyer ». Les mêmes photos servent pour Instagram et Facebook.",
     href: "/reputation/photos",
     open: "Mes photos",
     needs: ["reviews.view", "reviews.manage"],
@@ -2125,7 +2125,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Savoir s'il manque des factures dans le bénéfice",
     steps: [
       "Choisissez la période à vérifier.",
-      "Lisez les avertissements : ils donnent le nombre de livraisons sans facture, leur montant et les fournisseurs.",
+      "Un message s'affiche en haut s'il manque des factures : il donne le montant et les fournisseurs.",
       "Demandez la facture au fournisseur, ou attendez qu'elle arrive de Pennylane.",
       "Vous avez la facture en papier ? Recopiez-la dans Achats, Factures.",
     ],
@@ -2133,6 +2133,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     href: "/finance/resultat",
     open: "Résultat estimé",
     needs: ["finance.view"],
+    pages: ["/finance/mon-argent", "/finance/benefice"],
     words: [
       "livraison sans facture",
       "facture jamais reçue",
