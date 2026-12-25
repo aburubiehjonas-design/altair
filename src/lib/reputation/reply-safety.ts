@@ -14,7 +14,7 @@
  */
 
 import { alarmingEmoji, unusualWords } from "./ordinary-words";
-import { foreignGrave, isForeign } from "./replies-foreign";
+import { foreignGrave } from "./replies-foreign";
 import { detectReviewLanguage, type ReplyLanguage } from "./review-language";
 
 /** Marqueurs restés tels quels : @[…], […] avec des lettres, {{…}}, {…}. */
@@ -208,7 +208,6 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
       "hopital",
       "pompiers",
       "samu",
-      "hospital",
       "emergency",
       "fainted",
       "evanoui",
@@ -227,6 +226,8 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; p
     ],
     // « s'est étouffée », sans retenir « une chaleur étouffante » ni un plat « à l'étouffée ».
     patterns: [
+      // « hospital », « hospitalisé », sans retenir « hospitalité » (« hospitality », « hospitalidad »).
+      /\bhospital(?!it|id|ier)/,
       /(?<!a l')\betouff(?:er|ee?s?)\b/,
       // Morsure, sans retenir « mordu de cuisine italienne ».
       /\bmord(?:ue?s?|re|ait)\b(?! d[e'])/,
@@ -415,10 +416,10 @@ export function checkAutoReply(
   const topics = (low ? sensitiveTopics(whole) : gravesInPraise(whole)).map((t) => t.label);
   const language = reviewLanguage(review.text);
   const written = originalOf(review.text ?? "");
-  if (!topics.length && language && language !== "fr")
+  if (!topics.length && language !== "fr")
     if (
-      alarmingEmoji(written) ||
-      (isForeign(language) ? foreignGrave(written, language, review.rating) : ENGLISH_GRAVE.test(norm(written)))
+      (language && alarmingEmoji(written)) ||
+      (language === "en" ? ENGLISH_GRAVE.test(norm(written)) : foreignGrave(written, review.rating))
     )
       topics.push("fait grave");
   // Une liste de sujets graves est toujours incomplète : un seul mot inhabituel dans un reproche demande une relecture.
