@@ -363,8 +363,7 @@ export default async function PlatformPage({
         </Card>
       )}
       <p className="mt-3 text-center text-xs text-muted" data-clients-count>
-        {pluriel(found.length, "client")}
-        {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
+        {pluriel(num(found.length), "client")}
       </p>
       <Pager page={page} pages={pages} href={(n) => href({ page: n })} label="Pages des clients" className="mt-3" />
     </>
