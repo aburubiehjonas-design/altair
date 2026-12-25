@@ -62,7 +62,7 @@ import {
   type FontVerdict,
 } from "./text-edit";
 import { checkFinancialText, type FinanceReport } from "./finance-check";
-import { PdfEngineError, oneJobAtATime, qpdfArgFile, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
+import { PdfEngineError, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
 import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
 import { canWrite, plainFonts } from "./plain-font";
@@ -116,6 +116,9 @@ import {
   type PreparedPdf,
 } from "./prepare";
 import { checkImage, checkPdf, listFiles, pageInk, pageRuns, qcVerdict, type QcCheck } from "./qc";
+import { joinedContent, joinedFiles } from "./attachments";
+import { onPages } from "./signature-verdict";
+import { compareWithSigned } from "./signed-changes";
 import { verifySignatures, type SignatureReport } from "./signatures";
 import { lineDiff, pairPages, type DiffLine } from "./diff";
 import { OFFICE_RUNNERS } from "./office";
@@ -971,8 +974,11 @@ async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
 /** Au-delà, l'image et son masque restent deux fichiers : les réunir demanderait trop de mémoire. */
 const ALPHA_MAX_PIXELS = 12_000_000;
 
-/** Logo détouré : le PDF range à part les couleurs et la transparence, réunies ici dans un seul PNG. */
-async function withTransparency(dir: string, pdf: string, files: string[]): Promise<string[]> {
+/**
+ * Chaque image une seule fois : un logo répété sur 40 pages n'est rangé qu'une fois dans le PDF, mais Poppler l'écrit à chaque
+ * page. Logo détouré : le PDF range à part les couleurs et la transparence, réunies ici dans un seul PNG.
+ */
+async function separateImages(dir: string, pdf: string, files: string[]): Promise<string[]> {
   const list = await runEngine("pdfimages", ["-list", pdf], { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
   const rows = list.stdout
     .toString("utf8")
@@ -982,7 +988,14 @@ async function withTransparency(dir: string, pdf: string, files: string[]): Prom
   if (rows.filter((r) => r.length > 5).length !== files.length) return files;
   const { createCanvas } = await import("@napi-rs/canvas");
   const out: string[] = [];
+  const seen = new Set<string>();
+  let repeated = false;
   for (const [i, file] of files.entries()) {
+    // Colonnes « object ID » : numéro et génération ; une image écrite dans la page (« [inline] ») n'en a pas.
+    const id = /^\d+$/.test(rows[i]![10]!) ? `${rows[i]![10]} ${rows[i]![11]}` : null;
+    if (rows[i]![2] !== "smask" && rows[i]![2] !== "mask") repeated = id !== null && seen.has(id);
+    if (repeated) continue;
+    if (id) seen.add(id);
     const [mask, type] = [files[i + 1], rows[i + 1]?.[2]];
     if (rows[i]![2] === "smask" && out.at(-1)?.endsWith("-detoure.png")) continue;
     const pixels = Number(rows[i]![3]) * Number(rows[i]![4]);
@@ -1023,41 +1036,46 @@ async function extraireImages(dir: string, inputs: InputFile[]): Promise<ToolRun
   await runEngine("pdfimages", ["-q", "-png", "-j", "-jp2", p.path, join(dir, "img")], { cwd: dir });
   const all = await listFiles(dir, "img-");
   if (!all.length) throw new PdfEngineError("Aucune image n'a pu être extraite.");
-  const files = await withTransparency(dir, p.path, all);
+  const files = await separateImages(dir, p.path, all);
   const data = files.map((f) => ({
     name: `${stem(p.name)}-${basename(f).replace(/^img-/, "")}`,
     read: () => readFile(f),
   }));
   return {
     outputs: [await zipOut(dir, data, `${stem(p.name)}-images.zip`)],
-    notes: [`${pluriel(files.length, "image extraite")} sans perte de qualité.`],
+    notes: [
+      `${pluriel(files.length, "image extraite")} sans perte de qualité. Une image répétée n'est donnée qu'une fois.`,
+    ],
     engines: ["Poppler"],
   };
 }
 
+/** Contenu réuni en mémoire le temps d'écrire l'archive : un petit PDF peut en déplier des gigaoctets. */
+const JOINED_MAX_BYTES = 256 * 1024 * 1024;
+
 async function extrairePiecesJointes(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
-  const j = await runEngine("qpdf", ["--json=2", "--json-key=attachments", p.path], { cwd: dir });
-  const att =
-    (JSON.parse(j.stdout.toString("utf8")) as { attachments?: Record<string, { preferredname?: string }> })
-      .attachments ?? {};
-  const keys = Object.keys(att);
-  if (!keys.length) return { outputs: [], notes: ["Ce PDF ne contient aucune pièce jointe."], engines: ["qpdf"] };
+  const all = await joinedFiles(dir, p.path);
+  if (!all.length) return { outputs: [], notes: ["Ce PDF ne contient aucune pièce jointe."], engines: ["qpdf"] };
   const files: { name: string; read: () => Promise<Uint8Array> }[] = [];
-  for (const k of keys.slice(0, 200)) {
-    const r = await runEngine("qpdf", [p.path, await qpdfArgFile(dir, [`--show-attachment=${k}`])], { cwd: dir });
-    if (r.code === 0 || r.code === 3)
-      files.push({ name: att[k]!.preferredname ?? k, read: () => Promise.resolve(r.stdout) });
+  let room = JOINED_MAX_BYTES;
+  for (const f of all.slice(0, 200)) {
+    const data = await joinedContent(dir, p.path, f);
+    if (!data || data.length > room) continue;
+    room -= data.length;
+    files.push({ name: f.name, read: () => Promise.resolve(data) });
   }
+  const pages = [...new Set(all.flatMap((f) => f.page ?? []))];
   if (!files.length) throw new PdfEngineError("Les pièces jointes de ce PDF sont abîmées : aucune n'a pu être lue.");
   return {
     outputs: [await zipOut(dir, files, `${stem(p.name)}-pieces-jointes.zip`)],
     notes: [
       `${pluriel(files.length, "pièce jointe")}. ALTAÏR ne les ouvre pas : vérifiez leur provenance avant de les ouvrir (elles peuvent contenir un virus).`,
-      ...(files.length < keys.length
+      ...(pages.length ? [`Certaines sont posées sur une page (${onPages(pages)}).`] : []),
+      ...(files.length < all.length
         ? [
-            `${pluriel(keys.length - files.length, "pièce jointe")} de ce PDF ${keys.length - files.length > 1 ? "manquent" : "manque"} dans l'archive (abîmée, ou au-delà de 200).`,
+            `${pluriel(all.length - files.length, "pièce jointe")} de ce PDF ${all.length - files.length > 1 ? "manquent" : "manque"} dans l'archive (abîmée, trop lourde, ou au-delà de 200).`,
           ]
         : []),
     ],
@@ -1524,13 +1542,19 @@ const uncheckedNote = (r: SignatureReport) =>
       ]
     : [];
 
+async function checkedSignatures(dir: string, path: string, password?: string | null): Promise<SignatureReport> {
+  const bytes = await readFile(path);
+  const report = await verifySignatures(bytes);
+  await compareWithSigned(dir, bytes, report, password);
+  return report;
+}
+
 async function analyser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const f = { ...inputs[0]!, password: o.password || inputs[0]!.password };
   const file = await prepareFile(dir, 0, f);
   if (file.format !== "pdf") throw new PdfEngineError(`${f.name} n'est pas un PDF.`);
   const info: PdfInspection = await inspectPdf(dir, file.path, { password: f.password, size: file.size });
-  const sigs: SignatureReport | null =
-    info.locked || !info.active.signatures ? null : await verifySignatures(await readFile(file.path));
+  const sigs = info.locked || !info.active.signatures ? null : await checkedSignatures(dir, file.path, f.password);
   return {
     outputs: [],
     notes: sigs ? uncheckedNote(sigs) : [],
@@ -1798,7 +1822,7 @@ async function metadonnees(dir: string, inputs: InputFile[]): Promise<ToolRun> {
 async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const file = await prepareFile(dir, 0, inputs[0]!);
   if (file.format !== "pdf") throw new PdfEngineError("Ce fichier n'est pas un PDF.");
-  const rep = await verifySignatures(await readFile(file.path));
+  const rep = await checkedSignatures(dir, file.path, inputs[0]!.password);
   return {
     outputs: [],
     notes: rep.signatures.length
@@ -1808,7 +1832,7 @@ async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
         ]
       : ["Aucune signature numérique dans ce PDF. Une image de signature n'est pas une signature numérique."],
     data: { kind: "signatures", report: rep },
-    engines: ["node-forge"],
+    engines: ["node-forge", "Poppler"],
   };
 }
 
