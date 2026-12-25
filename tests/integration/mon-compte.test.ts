@@ -229,6 +229,17 @@ describe("Supprimer mon compte", () => {
   });
 });
 
+it("accès retiré partout : la personne copie encore ses données et supprime son compte, avec une trace (C18-047)", async () => {
+  const staff = await makeTenant("Ancienne", "manager");
+  await db.delete(schema.memberships).where(eq(schema.memberships.userId, staff.userId));
+  expect((await accountOverview(staff.userId)).deletion).toBe("possible");
+  expect((await exportMyAccount(staff.userId, meta)).rows[1]![1]).toBe("E-mail");
+  await deleteMyAccount(staff.userId, { password: PW, confirm: "SUPPRIMER" }, meta);
+  expect((await userRow(staff.userId)).email).toMatch(/@altair\.invalid$/);
+  const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, staff.userId));
+  expect(logs.filter((l) => l.action === "account.deleted")).toMatchObject([{ organizationId: null }]);
+});
+
 it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel accès ouvert par l'employeur", async () => {
   const boss = await makeTenant("Employeur");
   const co = await createCompany(boss.ctx, { legalName: "Société fictive" });

@@ -15,6 +15,15 @@ vi.mock("@/lib/services/platform/platform", () => ({
   SUSPENDED_MESSAGE: "Message de suspension",
   blockedBySuspension: async () => state.suspended,
 }));
+vi.mock("@/lib/services/account/my-account", () => ({
+  DELETE_WORD: "SUPPRIMER",
+  accountOverview: async () => ({ employee: false, deletion: "possible" }),
+}));
+vi.mock("@/app/(app)/profil/compte-formulaires", () => ({
+  DeleteAccountForm: () => "[formulaire de suppression]",
+  NameForm: () => null,
+  PhotoForm: () => null,
+}));
 const { default: Page } = await import("@/app/sans-organisation/page");
 const user = { id: "u", email: "camille@exemple.test", displayName: "Camille" };
 const show = async () => renderToStaticMarkup(await Page());
@@ -32,6 +41,13 @@ describe("page « Votre accès est fermé »", () => {
     expect(html).toContain("Réessayer");
     expect(html).not.toContain("organisation");
     expect(html).toContain("[copie effacée]");
+  });
+  it("laisse copier ses données et supprimer son compte, mais pas quand la société est suspendue (C18-047)", async () => {
+    const html = await show();
+    expect(html).toContain("/profil/mes-donnees");
+    expect(html).toContain("[formulaire de suppression]");
+    state.suspended = true;
+    expect(await show()).not.toContain("[formulaire de suppression]");
   });
   it("laisse entrer dès que l'accès est rouvert", async () => {
     state.session = { user, ctx: {}, org: {} };

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { MyDataGroup } from "../(app)/profil/compte-lignes";
 import { logoutAction } from "../login/actions";
 import { AuthShell } from "../inscription/shell";
 import { ClearOfflineCopy } from "@/components/pwa/offline-planning";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { Button, buttonClass } from "@/components/ui/primitives";
 import { currentSession } from "@/lib/auth/session";
+import { accountOverview } from "@/lib/services/account/my-account";
 import { SUSPENDED_MESSAGE, blockedBySuspension } from "@/lib/services/platform/platform";
 
 export const metadata = { title: "Accès fermé" };
@@ -20,6 +22,8 @@ export default async function NoOrganization() {
   if (s?.ctx && s.org) redirect("/");
   // Organisation suspendue par la plateforme : on l'explique plutôt que de laisser croire à un compte sans organisation.
   const suspended = s ? await blockedBySuspension(s.user.id) : false;
+  // Accès fermé, le compte existe encore : la personne garde la main sur ses données et peut le supprimer (C18-047).
+  const account = s && !s.assistance && !suspended ? await accountOverview(s.user.id) : null;
   const steps = suspended
     ? null
     : ["Demandez à votre responsable de rouvrir votre accès.", "Touchez Réessayer : la page vous laisse entrer."];
@@ -64,6 +68,11 @@ export default async function NoOrganization() {
         <InstalledAppField />
         <Button variant="secondary">Se déconnecter</Button>
       </form>
+      {account && (
+        <div className="mt-10">
+          <MyDataGroup account={account} />
+        </div>
+      )}
     </AuthShell>
   );
 }
