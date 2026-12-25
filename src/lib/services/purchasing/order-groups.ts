@@ -49,6 +49,9 @@ export const GROUP_STATUS: Record<string, string> = { draft: "Brouillon", sent: 
 export const groupStatus = (status: string, liveOrders: number) =>
   status === "sent" && liveOrders === 0 ? "cancelled" : status;
 
+/** Bon déjà parti (envoyé, confirmé ou reçu). */
+const isSent = (status: string) => status !== "draft" && status !== "cancelled";
+
 export const orderGroupSchema = z.object({
   supplierId: z.string().uuid("Fournisseur obligatoire"),
   expectedDate: z
@@ -216,7 +219,9 @@ export async function addGroupEstablishment(
 export async function setOrderGroupDate(ctx: AccessContext, id: string, date: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const expectedDate = orderGroupSchema.shape.expectedDate.parse(date);
-  const { g } = await loadGroup(ctx, id, dbx);
+  const { g, children } = await loadGroup(ctx, id, dbx);
+  if (g.status === "draft" && children.some((c) => isSent(c.status)))
+    throw new OrderError("Un bon est déjà envoyé : la date de la commande groupée ne change plus.");
   await dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(G)
@@ -424,7 +429,7 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
   const filled = drafts.filter((c) => counts.some((x) => x.orderId === c.id && x.n > 0));
   // Audit ChatGPT OPS-15 (v0.563) : après un envoi interrompu, une relance reprend les bons restants et termine le groupe,
   // même si tous les bons sont déjà partis (avant : « Ajoutez des produits », groupe bloqué en brouillon).
-  const alreadySent = children.filter((c) => c.status !== "draft" && c.status !== "cancelled");
+  const alreadySent = children.filter((c) => isSent(c.status));
   if (!filled.length && !alreadySent.length)
     throw new OrderError("Ajoutez des produits dans au moins un établissement avant d'envoyer.");
   // Contrôles avant le premier bon : rien ne part si le groupe entier ne peut pas partir. Minimum du fournisseur vérifié sur
@@ -501,12 +506,26 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
   throw new OrderError("Numérotation impossible, réessayez.");
 }
 
-/** Annule une commande groupée en brouillon : ses bons en brouillon sont supprimés. */
-export async function cancelOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/**
+ * Annule une commande groupée en brouillon : ses bons en brouillon sont supprimés. Envoi interrompu : les bons déjà partis
+ * restent dus par le fournisseur, la commande groupée est donc terminée avec eux au lieu d'être dite « Annulée » (C03-189).
+ * Rend le nombre de bons déjà partis.
+ */
+export async function cancelOrderGroup(
+  ctx: AccessContext,
+  id: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<number> {
   assertPermission(ctx, "purchases.manage");
   const { g, children } = await loadGroup(ctx, id, dbx);
   if (g.status !== "draft") throw new OrderError("Commande déjà envoyée : annulez chaque bon depuis sa page.");
   for (const c of children.filter((x) => x.status === "draft")) await deleteDraftOrder(ctx, c.id, dbx);
+  const kept = children.filter((c) => isSent(c.status)).length;
+  if (kept) {
+    await sendOrderGroup(ctx, id, today, dbx);
+    return kept;
+  }
   await dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(G)
@@ -522,6 +541,7 @@ export async function cancelOrderGroup(ctx: AccessContext, id: string, dbx: DB =
       entityId: id,
     });
   });
+  return 0;
 }
 
 /** Commentaire écrit sur un bon du groupe, sans celui du groupe (déjà transmis en bas de l'e-mail) ; null s'il ne reste rien. */

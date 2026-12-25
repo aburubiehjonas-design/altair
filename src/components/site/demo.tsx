@@ -1,6 +1,7 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
+  ArrowRight,
   CalendarRange,
   Check,
   Minus,
@@ -14,6 +15,7 @@ import {
   Truck,
 } from "lucide-react";
 import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
+import { DAYS, SHIFTS, STAFF, WEEK } from "@/lib/site/demo-semaine";
 import { formatEuros } from "@/lib/site/format";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -33,8 +35,16 @@ const TABS: { id: Tab; label: string; icon: typeof ShieldCheck; color: string; s
 export function DemoSandbox() {
   const [tab, setTab] = useState<Tab>("haccp");
   const [run, setRun] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const suivant = TABS[TABS.findIndex((t) => t.id === tab) + 1];
+  /** Geste suivant : l'onglet s'ouvre et reçoit le focus, la page remonte au début de la démonstration. */
+  const passer = (id: Tab) => {
+    setTab(id);
+    document.getElementById(`demo-tab-${id}`)?.focus({ preventScroll: true });
+    box.current?.scrollIntoView({ block: "start" });
+  };
   return (
-    <div className="st-browser mx-auto max-w-[1080px]">
+    <div ref={box} className="st-browser st-demo mx-auto max-w-[1080px]">
       <div className="st-browser-bar" aria-hidden>
         <i />
         <i />
@@ -104,14 +114,35 @@ export function DemoSandbox() {
           {tab === "achats" && <OrderDemo />}
           {tab === "pointeuse" && <ClockDemo />}
         </div>
-        <button
-          type="button"
-          onClick={() => setRun(run + 1)}
-          className="flex h-12 w-full items-center justify-center gap-2 border-t border-border text-sm font-semibold text-muted sm:hidden"
-        >
-          <RotateCcw className="h-4 w-4" aria-hidden />
-          Recommencer
-        </button>
+        <div className="st-demo-suite border-t border-border">
+          <button
+            type="button"
+            onClick={() => setRun(run + 1)}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-muted sm:hidden"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden />
+            Recommencer
+          </button>
+          {suivant ? (
+            <button
+              type="button"
+              onClick={() => passer(suivant.id)}
+              className="inline-flex items-center gap-2 text-sm font-semibold text-accent"
+            >
+              Suivant : {suivant.label}
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => passer("haccp")}
+              className="inline-flex items-center gap-2 text-sm font-semibold text-accent"
+            >
+              Revenir au premier geste
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -147,12 +178,15 @@ function HaccpDemo() {
   const done = Object.values(saved).filter(Boolean).length + clean.filter(Boolean).length;
   const total = EQUIP.length + CLEAN.length;
   const pct = Math.round((done * 100) / total);
+  /** Le bouton « Enregistrer » disparaît une fois utilisé : le focus passe à la suite, il ne retombe pas en haut de page. */
+  const suivre = (id: string) =>
+    requestAnimationFrame(() => document.getElementById(`demo-releve-${id}`)?.focus({ preventScroll: true }));
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1fr]">
       <div className="lg:col-span-2 flex flex-wrap items-center gap-5 rounded-card border border-border bg-surface p-5 shadow-xs">
         <Ring pct={pct} />
         {/* Texte agrandi : le compte passe sous l'anneau au lieu d'être coupé. */}
-        <div className="min-w-0" style={{ flex: "1 1 10rem" }}>
+        <div className="min-w-0" style={{ flex: "1 1 8.5rem" }} aria-live="polite">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">HACCP du jour · Brasserie Démo</p>
           <p className="mt-1 font-display text-xl font-bold tracking-[-0.02em]">
             {done === total
@@ -200,8 +234,8 @@ function HaccpDemo() {
                       <Minus className="h-4 w-4" aria-hidden />
                     </button>
                     <output
-                      style={{ width: "min(84px, 21vw)" }}
-                      className="num text-center font-display text-lg font-bold"
+                      style={{ width: "min(96px, 27vw)" }}
+                      className="num whitespace-nowrap text-center font-display text-lg font-bold"
                     >
                       {deg(t)}
                     </output>
@@ -221,14 +255,23 @@ function HaccpDemo() {
                     {ok ? "Dans la plage" : isSaved ? `Hors plage · ${actions[e.id]}` : "Hors plage"}
                   </p>
                   {isSaved ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
+                    <span
+                      id={`demo-releve-${e.id}`}
+                      tabIndex={-1}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-success"
+                    >
                       <Check className="h-3.5 w-3.5" aria-hidden />
                       Enregistré, horodaté
                     </span>
                   ) : !ok && asked[e.id] ? null : (
                     <button
                       type="button"
-                      onClick={() => (ok ? setSaved({ ...saved, [e.id]: true }) : setAsked({ ...asked, [e.id]: true }))}
+                      aria-label={`Enregistrer : ${e.name}`}
+                      onClick={() => {
+                        if (ok) setSaved({ ...saved, [e.id]: true });
+                        else setAsked({ ...asked, [e.id]: true });
+                        suivre(e.id);
+                      }}
                       className="h-9 rounded-full bg-accent px-4 text-xs font-semibold text-white"
                     >
                       Enregistrer
@@ -236,7 +279,7 @@ function HaccpDemo() {
                   )}
                 </div>
                 {!ok && !isSaved && asked[e.id] && (
-                  <fieldset className="mt-3" data-demo-action>
+                  <fieldset id={`demo-releve-${e.id}`} tabIndex={-1} className="mt-3" data-demo-action>
                     <legend className="text-sm font-semibold">Qu&apos;avez-vous fait ?</legend>
                     <div className="mt-2 grid gap-2">
                       {ACTIONS.map((a) => (
@@ -246,6 +289,7 @@ function HaccpDemo() {
                           onClick={() => {
                             setActions({ ...actions, [e.id]: a });
                             setSaved({ ...saved, [e.id]: true });
+                            suivre(e.id);
                           }}
                           className="rounded-2xl border border-border-strong px-4 py-2 text-left text-sm font-semibold"
                         >
@@ -326,42 +370,76 @@ function Ring({ pct }: { pct: number }) {
 }
 
 /* ── Planning : un clic pose un shift, les heures se recalculent (minutes entières) ───────────────────────────────── */
-const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
-const STAFF = [
-  { name: "Camille Exemple", team: "Cuisine", contract: 39 },
-  { name: "Alex Démo", team: "Salle", contract: 35 },
-  { name: "Lou Essai", team: "Salle", contract: 24 },
-];
-const SHIFTS = [
-  null,
-  { label: "Matin", hours: "9h30 – 14h30", minutes: 300 },
-  { label: "Soir", hours: "18h30 – 23h00", minutes: 270 },
-  { label: "Repos", hours: "", minutes: 0 },
-] as const;
 const hm = (m: number) => `${Math.trunc(m / 60)}h${String(m % 60).padStart(2, "0")}`;
 
+function ShiftButton({ v, who, day, r, court, onClick }: ShiftButtonProps) {
+  const sh = SHIFTS[v];
+  const tone = !sh
+    ? "border-dashed border-border-strong text-muted"
+    : sh.label === "Repos"
+      ? "border-transparent bg-surface-3 text-muted"
+      : r === 0
+        ? "border-rust-light bg-[var(--mod-achats-soft)]"
+        : "border-sky-3 bg-sky-soft";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${who}, ${day} : ${sh ? [sh.label, ...sh.hours].join(", ") : "vide"}. Changer`}
+      className={`st-shift rounded-xl border text-xs ${tone}`}
+    >
+      {!sh && <span className="block text-center text-lg leading-none">+</span>}
+      {sh && <span className="block font-semibold">{sh.label}</span>}
+      {sh && court && sh.minutes > 0 && <span className="num block">{hm(sh.minutes)}</span>}
+      {!court &&
+        sh?.hours.map((h) => (
+          <span key={h} className="num block whitespace-nowrap">
+            {h}
+          </span>
+        ))}
+    </button>
+  );
+}
+type ShiftButtonProps = { v: number; who: string; day: string; r: number; court?: boolean; onClick: () => void };
+
+function Ecart({ diff }: { diff: number }) {
+  return (
+    <span
+      className={`num mt-1 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${diff === 0 ? "bg-success/12 text-success" : diff > 0 ? "bg-warning/12 text-warning" : "bg-danger/12 text-danger"}`}
+    >
+      {diff === 0 ? "Complet" : `${diff > 0 ? "+" : "−"}${hm(Math.abs(diff))}`}
+    </span>
+  );
+}
+
 function PlanningDemo() {
-  const [grid, setGrid] = useState<number[][]>([
-    [3, 1, 1, 2, 1, 2, 3],
-    [3, 2, 2, 0, 2, 2, 3],
-    [0, 0, 1, 1, 0, 2, 3],
-  ]);
+  const [grid, setGrid] = useState<number[][]>(WEEK);
   const [published, setPublished] = useState(false);
   const cycle = (r: number, d: number) => {
     setPublished(false);
     setGrid(grid.map((row, i) => (i === r ? row.map((v, j) => (j === d ? (v + 1) % SHIFTS.length : v)) : row)));
   };
   const totals = useMemo(() => grid.map((row) => row.reduce((s, v) => s + (SHIFTS[v]?.minutes ?? 0), 0)), [grid]);
+  const diffs = STAFF.map((s, r) => (totals[r] ?? 0) - s.contract * 60);
+  const complet = diffs.every((d) => d === 0);
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2" aria-live="polite">
           <span
             className={`rounded-full px-2.5 py-1 text-xs font-semibold ${published ? "bg-success/12 text-success" : "bg-surface-3 text-muted"}`}
           >
             {published ? "Publié" : "Brouillon"}
           </span>
-          <p className="text-sm text-muted">Touchez une case pour changer le shift.</p>
+          <p className="text-sm text-muted">
+            {published
+              ? "Dans ALTAIR, l'équipe reçoit le planning."
+              : complet
+                ? "Les heures sont justes. Vous pouvez publier."
+                : grid[2]?.[3] === 0
+                  ? "Il manque un shift à Lou : touchez le jeudi."
+                  : "Touchez une case pour changer le shift."}
+          </p>
         </div>
         <button
           type="button"
@@ -371,11 +449,48 @@ function PlanningDemo() {
           Publier la semaine
         </button>
       </div>
-      <div className="mt-4 overflow-x-auto rounded-card border border-border bg-surface shadow-xs">
-        <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+      {/* Téléphone et tablette : les jours en lignes et l'équipe en colonnes, la semaine entière tient sans défilement latéral. */}
+      <div className="mt-4 rounded-card border border-border bg-surface shadow-xs lg:hidden">
+        <table className="st-semaine w-full border-collapse text-sm">
+          <caption className="sr-only">Planning de la semaine, par jour</caption>
+          <thead>
+            <tr className="bg-surface-2 align-top">
+              <td />
+              {STAFF.map((s, r) => (
+                <th key={s.name} scope="col" className="font-normal">
+                  <span className="block font-semibold text-accent">{s.name.split(" ")[0]}</span>
+                  <span className="num block text-xs text-muted">{hm(totals[r] ?? 0)}</span>
+                  <Ecart diff={diffs[r] ?? 0} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {DAYS.map((day, d) => (
+              <tr key={day} className="border-t border-border">
+                <th scope="row" className="text-xs font-semibold">
+                  {day}
+                </th>
+                {STAFF.map((s, r) => (
+                  <td key={s.name}>
+                    <ShiftButton v={grid[r]?.[d] ?? 0} who={s.name} day={day} r={r} court onClick={() => cycle(r, d)} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div
+        className="mt-4 hidden overflow-x-auto rounded-card border border-border bg-surface shadow-xs lg:block"
+        role="region"
+        aria-label="Planning de la semaine"
+        tabIndex={0}
+      >
+        <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-sm">
           <thead>
             <tr className="bg-surface-2">
-              <th scope="col" className="p-3 font-semibold">
+              <th scope="col" className="w-[170px] p-3 font-semibold">
                 Semaine type
               </th>
               {DAYS.map((d) => (
@@ -386,54 +501,29 @@ function PlanningDemo() {
             </tr>
           </thead>
           <tbody>
-            {STAFF.map((s, r) => {
-              const worked = totals[r] ?? 0;
-              const diff = worked - s.contract * 60;
-              return (
-                <tr key={s.name} className="border-t border-border align-top">
-                  <th scope="row" className="w-[190px] p-3 font-normal">
-                    <p className="font-semibold text-accent">{s.name}</p>
-                    <p className="num text-xs text-muted">
-                      {s.team} · {hm(worked)} / {s.contract}h
-                    </p>
-                    {diff !== 0 && (
-                      <span
-                        className={`num mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${diff > 0 ? "bg-warning/12 text-warning" : "bg-danger/12 text-danger"}`}
-                      >
-                        {diff > 0 ? "+" : "−"}
-                        {hm(Math.abs(diff))}
-                      </span>
-                    )}
-                  </th>
-                  {(grid[r] ?? []).map((v, d) => {
-                    const sh = SHIFTS[v];
-                    return (
-                      <td key={d} className="p-1.5">
-                        <button
-                          type="button"
-                          onClick={() => cycle(r, d)}
-                          aria-label={`${s.name}, ${DAYS[d]} : ${sh ? sh.label : "vide"}. Changer`}
-                          className={`h-[58px] w-full rounded-xl border px-2 text-left text-xs transition-all hover:-translate-y-0.5 ${!sh ? "border-dashed border-border text-muted" : sh.label === "Repos" ? "border-transparent bg-muted text-white" : r === 0 ? "border-rust-light bg-[var(--mod-achats-soft)]" : "border-sky-3 bg-sky-soft"}`}
-                        >
-                          {sh ? (
-                            <>
-                              <span className="block font-semibold">{sh.label}</span>
-                              <span className="num block opacity-80">{sh.hours}</span>
-                            </>
-                          ) : (
-                            <span className="block text-center text-lg leading-none">+</span>
-                          )}
-                        </button>
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
+            {STAFF.map((s, r) => (
+              <tr key={s.name} className="border-t border-border align-top">
+                <th scope="row" className="p-3 font-normal">
+                  <span className="block font-semibold text-accent">{s.name}</span>
+                  <span className="num block text-xs text-muted">
+                    {s.team} · {hm(totals[r] ?? 0)} / {s.contract}h
+                  </span>
+                  <Ecart diff={diffs[r] ?? 0} />
+                </th>
+                {DAYS.map((day, d) => (
+                  <td key={day} className="p-1">
+                    <ShiftButton v={grid[r]?.[d] ?? 0} who={s.name} day={day} r={r} onClick={() => cycle(r, d)} />
+                  </td>
+                ))}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
       <p className="mt-4 text-xs text-muted">
+        <span className="lg:hidden">
+          Matin de 9h30 à 14h30, soir de 18h30 à 23h00, coupure de 10h00 à 14h30 puis de 18h30 à 22h30.{" "}
+        </span>
         Dans ALTAIR, vous glissez aussi les shifts d&apos;un jour à l&apos;autre, et chaque salarié signe son planning
         depuis son téléphone.
       </p>
@@ -478,9 +568,8 @@ function OrderDemo() {
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{p.name}</p>
-                  <p className="num text-xs text-muted">
-                    {p.pack} · {formatEuros(p.cents)}
-                  </p>
+                  <p className="text-xs text-muted">{p.pack}</p>
+                  <p className="num whitespace-nowrap text-xs font-semibold">{formatEuros(p.cents)}</p>
                 </div>
                 {n === 0 ? (
                   <button
@@ -517,18 +606,14 @@ function OrderDemo() {
           })}
         </ul>
       </section>
-      <section
-        aria-label="Votre panier"
-        className="rounded-card border border-border bg-surface p-5 shadow-xs"
-        aria-live="polite"
-      >
+      <section aria-label="Votre panier" className="rounded-card border border-border bg-surface p-5 shadow-xs">
         <div className="flex items-center justify-between">
           <h3 className="font-display text-lg font-bold">Votre panier</h3>
           <span className="num rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold">{count}</span>
         </div>
         <div className="mt-4 flex items-baseline justify-between">
           <p className="text-sm text-muted">Total HT</p>
-          <p className="num font-display text-3xl font-extrabold tracking-[-0.03em]">
+          <p className="num font-display text-3xl font-extrabold tracking-[-0.03em]" aria-live="polite">
             {formatEuros(total, { decimals: true })}
           </p>
         </div>
@@ -545,24 +630,26 @@ function OrderDemo() {
         </p>
         <button
           type="button"
-          disabled={count === 0 || sent}
+          disabled={count === 0}
           onClick={() => setSent(true)}
           className="mt-5 h-11 w-full rounded-full bg-accent text-sm font-semibold text-white shadow-accent disabled:opacity-45 disabled:shadow-none"
         >
           Valider la commande
         </button>
-        {sent && (
-          <div className="st-tab-in mt-4 rounded-2xl border border-success/40 bg-success/8 p-4">
-            <p className="flex items-center gap-2 text-sm font-semibold text-success">
-              <Truck className="h-4 w-4" aria-hidden />
-              Commande validée (simulation)
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              Dans ALTAIR, le fournisseur reçoit le bon de commande en PDF par e-mail et la livraison apparaît dans vos
-              réceptions à contrôler.
-            </p>
-          </div>
-        )}
+        <div role="status">
+          {sent && (
+            <div className="st-tab-in mt-4 rounded-2xl border border-success/40 bg-success/8 p-4">
+              <p className="flex items-center gap-2 text-sm font-semibold text-success">
+                <Truck className="h-4 w-4" aria-hidden />
+                Commande validée (simulation)
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Dans ALTAIR, le fournisseur reçoit le bon de commande en PDF par e-mail et la livraison apparaît dans
+                vos réceptions à contrôler.
+              </p>
+            </div>
+          )}
+        </div>
       </section>
     </div>
   );
@@ -623,18 +710,19 @@ function ClockDemo() {
               <dl className="num mt-4 grid grid-cols-2 gap-2 text-sm">
                 <div className="rounded-xl bg-surface-2 p-2.5">
                   <dt className="text-xs text-muted">Arrivée</dt>
-                  <dd className="font-semibold">{st.in ?? "—"}</dd>
+                  <dd className="font-semibold">{st.in ?? "À venir"}</dd>
                 </div>
                 <div className="rounded-xl bg-surface-2 p-2.5">
                   <dt className="text-xs text-muted">Départ</dt>
-                  <dd className="font-semibold">{st.out ?? "—"}</dd>
+                  <dd className="font-semibold">{st.out ?? "À venir"}</dd>
                 </div>
               </dl>
               <button
                 type="button"
-                disabled={!!st.out}
+                aria-disabled={!!st.out}
+                aria-label={`${st.out ? "Journée terminée" : st.in ? "Pointer le départ" : "Pointer l'arrivée"} : ${c.name}`}
                 onClick={() => punch(c.name)}
-                className={`mt-4 h-11 w-full rounded-full text-sm font-semibold text-white disabled:bg-surface-3 disabled:text-muted ${st.in ? "bg-[var(--mod-achats)]" : "bg-accent shadow-accent"}`}
+                className={`mt-4 h-11 w-full rounded-full text-sm font-semibold ${st.out ? "bg-surface-3 text-muted" : st.in ? "bg-[var(--mod-achats)] text-white" : "bg-accent text-white shadow-accent"}`}
               >
                 {st.out ? "Journée terminée" : st.in ? "Pointer le départ" : "Pointer l'arrivée"}
               </button>

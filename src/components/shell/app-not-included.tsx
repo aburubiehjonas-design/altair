@@ -1,3 +1,4 @@
+import { ClearOfflineCopy } from "@/components/pwa/offline-planning";
 import { LogOut } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
@@ -31,6 +32,8 @@ export function AppNotIncluded({
   const others = mine.filter((a) => a.code !== app.code);
   return (
     <div className="w-full max-w-md text-center" data-app-not-included={app.code}>
+      {/* Droit retiré : le planning gardé pour la lecture sans réseau quitte aussi le téléphone (appli Planning, tour 39). */}
+      {app.code === "planning" && <ClearOfflineCopy />}
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">{app.storeName}</p>
       <h1 className="mt-2 text-xl font-semibold">Cette appli n&apos;est pas dans votre accès.</h1>
       <p className="mt-2 text-sm text-muted">

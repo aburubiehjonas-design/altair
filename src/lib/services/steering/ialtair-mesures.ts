@@ -9,6 +9,7 @@ import { correspond } from "@/lib/ialtair/precision";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { cashPosition } from "@/lib/services/finance/cash-position";
+import { profitability } from "@/lib/services/finance/forecast";
 import { salesGrouped } from "@/lib/services/finance/sales";
 import { purchaseLinesOf, signed } from "@/lib/services/purchasing/purchases";
 import {
@@ -241,19 +242,130 @@ export async function prixAchat(d: Demande, c: De<"prix_achat">): Promise<Bloc> 
   });
 }
 
+/** « Quel produit me coûte le plus cher ? » : les lignes des factures d'achat, additionnées par produit. */
+export async function produitsAchetes(d: Demande): Promise<Bloc> {
+  const p = d.periode ?? douzeMois(d);
+  const lignes = await purchaseLinesOf(d.ctx, d.ids, p.period);
+  const parProduit = new Map<string, { nom: string; ht: Money; chez: Set<string> }>();
+  for (const l of lignes) {
+    const nom = (l.item ?? l.label).trim();
+    const x = parProduit.get(normaliser(nom)) ?? { nom, ht: Money.zero(), chez: new Set<string>() };
+    x.chez.add(l.supplier);
+    parProduit.set(normaliser(nom), { ...x, ht: x.ht.add(signed(l.kind, l.lineHt)) });
+  }
+  const xs = [...parProduit.values()].filter((x) => x.ht.amount.gt(0)).sort((a, b) => b.ht.compare(a.ht));
+  const total = Money.sum(lignes.map((l) => signed(l.kind, l.lineHt)));
+  return blocChiffres("achats", d, p, {
+    titre: "Produits les plus achetés",
+    texte: xs[0]
+      ? `${xs[0].nom} : ${formatEUR(xs[0].ht)} HT, sur ${formatEUR(total)} HT d'achats détaillés.`
+      : "Aucune facture d'achat détaillée sur cette période.",
+    chiffres: [],
+    certitude: xs.length ? "partielle" : "absente",
+    sources: ["Achats › factures fournisseurs"],
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: ["Produit", "Achats HT", "Chez qui"],
+            nombres: [1],
+            lignes: xs.slice(0, LIGNES_MAX).map((x) => [x.nom, formatEUR(x.ht), [...x.chez].sort().join(", ")]),
+          },
+        }
+      : {}),
+    aSavoir: xs.length
+      ? ["Seules les factures détaillées ligne par ligne sont comptées. Un avoir diminue le montant du produit."]
+      : [],
+    liens: [lienPeriode(d, "/achats/factures", "Voir les factures", p)],
+  });
+}
+
+/** Les trois derniers mois finis, d'un seul tenant. */
+function troisMoisFinis(today: string): { p: PeriodeLue; mois: PeriodeLue["period"][] } {
+  const debut = addDaysIso(monthOf(today).from, -1);
+  const mois = moisDe({ from: monthOf(addDaysIso(monthOf(debut).from, -40)).from, to: monthOf(debut).to }).slice(-3);
+  const plage = { from: mois[0]!.from, to: mois.at(-1)!.to };
+  return {
+    mois,
+    p: {
+      ...lirePeriode("3 derniers mois", today)!,
+      nature: "plage",
+      period: plage,
+      entiere: plage,
+      enCours: false,
+      parDefaut: false,
+    },
+  };
+}
+
+/** « Si je perds 10 % de CA, je tiens combien de temps ? » : le résultat d'un mois moyen avec ces ventes en moins, puis la banque. */
+export async function tenirSiBaisse(d: Demande, c: De<"tenir_baisse">): Promise<Bloc> {
+  const { p, mois } = troisMoisFinis(d.today);
+  const [soldes, resultats, { breakEven: s }, v] = await Promise.all([
+    Promise.all(d.sites.map((x) => cashPosition(d.ctx, x.id, d.today, 30))),
+    Promise.all(mois.map((m) => getOperatingResult(d.ctx, d.ids, m))),
+    profitability(d.ctx, d.ids, p.period, {}),
+    ventes(d, p.period),
+  ]);
+  const pct = c.pct.replace(".", ",");
+  const complets = resultats.every((r) => !absent(r.chargesHt) && !absent(r.payrollChargesHt) && !achatsIncomplets(r));
+  const connu = complets && !absent(v.ca) && !absent(s.fixedCharges) && !absent(s.variableCharges);
+  const garde = toDecimal(100).minus(toDecimal(c.pct)).div(100);
+  const parMois = connu
+    ? Money.of(v.ca.value!)
+        .sub(Money.of(s.variableCharges.value!))
+        .mul(garde)
+        .sub(Money.of(s.fixedCharges.value!))
+        .div(3)
+        .round()
+    : null;
+  const connus = soldes.flatMap((t) => (absent(t.figures.balance) ? [] : [Money.of(t.figures.balance.value!)]));
+  const solde = Money.sum(connus);
+  const perte = parMois?.amount.lt(0) ? Money.zero().sub(parMois) : null;
+  const duree =
+    perte && connus.length && solde.amount.gt(0)
+      ? solde.amount.div(perte.amount).toDecimalPlaces(0, D.ROUND_DOWN).toNumber()
+      : null;
+  return blocChiffres("tresorerie", d, p, {
+    titre: `Avec ${pct} % de ventes en moins`,
+    texte: !parMois
+      ? "Il manque des ventes ou des charges sur les trois derniers mois finis : je ne peux pas faire ce calcul."
+      : !perte
+        ? `Vous ne perdriez pas d'argent : il resterait environ ${formatEUR(parMois)} de résultat par mois, avant impôt. Votre trésorerie ne baisserait pas à cause de ces ventes en moins.`
+        : `Vous perdriez environ ${formatEUR(perte)} par mois. ${
+            duree === null
+              ? connus.length
+                ? `Votre solde est de ${formatEUR(solde)} : il ne couvre pas cette perte.`
+                : "Aucun solde bancaire n'est connu : je ne peux pas dire combien de temps vous tenez."
+              : duree < 1
+                ? `Avec ${formatEUR(solde)} en banque, vous tenez moins d'un mois.`
+                : `Avec ${formatEUR(solde)} en banque, vous tenez environ ${duree} mois.`
+          }`,
+    chiffres: [],
+    certitude: parMois ? "partielle" : "absente",
+    sources: ["Résultat estimé d'ALTAIR", "Comptes bancaires reliés"],
+    aSavoir: [
+      ...(parMois
+        ? [
+            "Moyenne des trois derniers mois finis. Les marchandises et les commissions baissent avec les ventes ; les salaires et les charges fixes restent les mêmes.",
+            "La TVA et les remboursements d'emprunt n'y sont pas.",
+          ]
+        : []),
+      ...(perte && connus.length && connus.length < d.sites.length
+        ? [
+            `${pluriel(d.sites.length - connus.length, "établissement")} sans solde bancaire connu : le vrai chiffre peut être différent.`,
+          ]
+        : []),
+    ],
+    liens: [
+      { href: "/banque", label: "Voir la banque" },
+      { href: "/finance/simulations", label: "Autres simulations" },
+    ],
+  });
+}
+
 /** « Combien de jours de trésorerie d'avance ? » : le solde, face aux charges d'un jour moyen des trois derniers mois finis. */
 export async function autonomie(d: Demande): Promise<Bloc> {
-  const debut = addDaysIso(monthOf(d.today).from, -1);
-  const trois = lirePeriode("3 derniers mois", d.today)!;
-  const mois = moisDe({ from: monthOf(addDaysIso(monthOf(debut).from, -40)).from, to: monthOf(debut).to }).slice(-3);
-  const p: PeriodeLue = {
-    ...trois,
-    nature: "plage",
-    period: { from: mois[0]!.from, to: mois.at(-1)!.to },
-    entiere: { from: mois[0]!.from, to: mois.at(-1)!.to },
-    enCours: false,
-    parDefaut: false,
-  };
+  const { p, mois } = troisMoisFinis(d.today);
   const [soldes, resultats] = await Promise.all([
     Promise.all(d.sites.map((s) => cashPosition(d.ctx, s.id, d.today, 30))),
     Promise.all(mois.map((m) => getOperatingResult(d.ctx, d.ids, m))),

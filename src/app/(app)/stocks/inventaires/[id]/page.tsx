@@ -42,7 +42,12 @@ export default async function InventoryPage({
   let zones: string[] = [];
   let late: Awaited<ReturnType<typeof lateOrders>> = [];
   if (draft && canManage) {
-    const items = await listItems(s.ctx);
+    // Compté puis archivé : il reste à l'écran, sinon sa valeur entrait dans l'inventaire sans que personne ne la voie.
+    const items = await listItems(
+      s.ctx,
+      undefined,
+      lines.map((l) => l.line.itemId),
+    );
     zones = zoneOptions(items.map((i) => i.storageZone));
     const [prices, levels] = await Promise.all([
       lastPricesUnchecked(
@@ -51,7 +56,7 @@ export default async function InventoryPage({
         inv.countDate,
         items.map((i) => i.id),
       ),
-      stockLevels(s.ctx, inv.establishmentId, { asOf: inv.countDate, theoretical: true }),
+      stockLevels(s.ctx, inv.establishmentId, { asOf: inv.countDate, theoretical: true, includeArchived: true }),
     ]);
     late = await lateOrders(s.ctx, [inv.establishmentId]);
     const theo = new Map(levels.map((l) => [l.item.id, l.quantity]));
@@ -65,7 +70,7 @@ export default async function InventoryPage({
     const counted = new Map(lines.map((l) => [l.line.itemId, l.line.quantity]));
     rows = items.map((i) => ({
       itemId: i.id,
-      name: i.name,
+      name: i.archivedAt ? `${i.name} (archivé)` : i.name,
       unit: i.unit,
       category: inventoryGroupOf(i.category),
       categoryLabel: inventoryGroupLabel(inventoryGroupOf(i.category)),

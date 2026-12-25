@@ -41,6 +41,18 @@ function spread(v: Float32Array, w: number, h: number, r: number, rule: Rule): F
   return pass(pass(v, 1, w, h, w), w, h, w, 1);
 }
 
+/** Dans les carreaux sombres, les lettres sont-elles surtout plus foncées que leur fond ? Le grain ne compte pas. */
+function darkLetters(cells: Float32Array, top: Uint8Array, low: Uint8Array): boolean {
+  let [dark, light] = [0, 0];
+  for (const [i, v] of cells.entries()) {
+    if (v >= DARK) continue;
+    const [up, down] = [top[i]! - v, v - low[i]!];
+    if (down > 0.5 * v && down > 1.3 * up) dark++;
+    if (up > 0.5 * v && up > 1.3 * down) light++;
+  }
+  return dark > light;
+}
+
 /**
  * Clarté du papier par carreau, ou null si la page est éclairée également. `gray` : gris des points, ligne par ligne.
  * Règle pure.
@@ -50,21 +62,24 @@ export function paperMap(gray: Uint8Array, width: number, height: number) {
   const sum = new Float32Array(w * h);
   const count = new Float32Array(w * h);
   const top = new Uint8Array(w * h);
+  const low = new Uint8Array(w * h).fill(255);
   for (let y = 0, k = 0; y < height; y++)
     for (let x = 0; x < width; x++, k++) {
       const c = Math.floor(y / CELL) * w + Math.floor(x / CELL);
       sum[c]! += gray[k]!;
       count[c]!++;
       if (gray[k]! > top[c]!) top[c] = gray[k]!;
+      if (gray[k]! < low[c]!) low[c] = gray[k]!;
     }
   const cells = sum.map((s, i) => s / count[i]!);
   const rank = (v: Float32Array) => {
     const sorted = [...v].sort((a, b) => a - b);
     return (share: number) => sorted[Math.floor(share * (sorted.length - 1))]!;
   };
-  // Carte à fond noir : ce sont ses lettres claires qui changent, pas la lumière.
+  // Carte à fond noir : ce sont ses lettres claires qui changent, pas la lumière. Une page surtout dans l'ombre garde,
+  // elle, des lettres plus foncées que son papier.
   const plain = rank(cells);
-  if (plain(0.5) < DARK && plain(0.1) > UNEVEN * plain(0.4)) return null;
+  if (plain(0.5) < DARK && plain(0.1) > UNEVEN * plain(0.4) && !darkLetters(cells, top, low)) return null;
   // Le plus clair des voisins efface les lettres ; le plus sombre rend ensuite sa place au bord d'une ombre franche.
   const map = spread(spread(spread(cells, w, h, 3, "max"), w, h, 3, "min"), w, h, 1, "mean");
   const at = rank(map);
@@ -77,6 +92,12 @@ export function paperMap(gray: Uint8Array, width: number, height: number) {
   }
   return { map, w, h, band: bright > 0.01 * dark };
 }
+
+/**
+ * Part du blanc à partir de laquelle un point est du papier : éclairci de `gain` fois, le grain de la photo l'est aussi, et
+ * l'OCR y cherchait des lettres pendant des minutes. Règle pure.
+ */
+export const whiteFrom = (gain: number) => Math.max(0.7, Math.min(1, 1 - 0.1 * (gain - 2)));
 
 /** Définition écrite dans un PNG de travail, 0 si elle manque : sans elle, l'OCR lit moins bien. */
 function dpiOf(png: Buffer): number {
@@ -122,8 +143,10 @@ export async function evenLight(path: string): Promise<string[]> {
   }
   const dpi = dpiOf(file);
   const write = async (name: string, most: number) => {
-    for (let k = 0; k < gray.length; k++)
-      px.data.fill(Math.min(255, gray[k]! * Math.min(most, 255 / lights[k]!)), k * 4, k * 4 + 3);
+    for (let k = 0; k < gray.length; k++) {
+      const gain = Math.min(most, 255 / lights[k]!);
+      px.data.fill(Math.min(255, (gray[k]! * gain) / whiteFrom(gain)), k * 4, k * 4 + 3);
+    }
     g.putImageData(px, 0, 0);
     const png = await c.encode("png");
     const out = path.replace(/\.[a-z]+$/i, `-${name}.png`);

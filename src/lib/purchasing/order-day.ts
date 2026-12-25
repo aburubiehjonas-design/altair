@@ -148,12 +148,14 @@ export interface ItemNeed {
 
 /**
  * Quantité à commander pour un produit (FIN-PURCH-010). `consumption` : consommation prévue sur les jours couverts (null = pas
- * de fiche vendue qui l'utilise). La plus grande des deux bases (prévision, stock cible) l'emporte.
+ * de fiche vendue qui l'utilise). La plus grande des deux bases (prévision, stock cible) l'emporte. `incomingInTime` : part de
+ * `incoming` livrée pendant les jours couverts ; une livraison plus lointaine n'évite pas la rupture d'ici là (C03-191).
  */
 export function itemNeed(input: {
   consumption: D | null;
   stock: D | null;
   incoming: D;
+  incomingInTime?: D;
   minStock: D | null;
   targetStock: D | null;
   packSize: D | null;
@@ -164,7 +166,7 @@ export function itemNeed(input: {
       ? input.consumption
           .plus(input.minStock ?? 0)
           .minus(stock)
-          .minus(input.incoming)
+          .minus(input.incomingInTime ?? input.incoming)
       : null;
   const fromTarget =
     input.targetStock && input.stock !== null ? input.targetStock.minus(stock).minus(input.incoming) : null;

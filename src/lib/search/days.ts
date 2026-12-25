@@ -6,7 +6,7 @@ import { sansAccent } from "@/lib/format/sans-accent";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { addDaysIso } from "@/lib/reports/period";
 import { mondayOf } from "@/lib/team/planning";
-import { withoutPeriod } from "@/lib/search/phrase";
+import { isLinkWord, withoutPeriod } from "@/lib/search/phrase";
 import type { SearchGroup } from "@/lib/services/core/search";
 
 const MOIS = [
@@ -54,6 +54,12 @@ export function typedDay(raw: string, today: string): string | null {
   );
 }
 
+/** Ce que la phrase demande à voir, page par page. */
+const SALES = /\b(ventes?|vendus?|ca|chiffre|affaires|resultat|benefice|argent|recettes?|gagne)\b/;
+const PLANNING = /\b(planning|travail\w*|equipe|horaires?|shifts?|absen\w+|repos)\b/;
+const CLOCK = /\b(point\w+|emargement|heures?|retards?)\b/;
+const READINGS = /\b(temperatures?|releves?|frigos?|haccp|hygiene)\b/;
+
 /**
  * Liens de la journée tapée. `phrase` est la recherche entière (tour 25) : « températures d'hier » montre d'abord les
  * relevés. Une phrase qui parle d'autre chose (« avis d'hier ») rend le groupe `weak` : la page citée passe devant.
@@ -73,28 +79,28 @@ export function dayGroup(
       detail: "Finance",
       href: `/finance/mon-argent?from=${d}&to=${d}`,
       ok: past && can("finance.view") && can("sales.view"),
-      words: /\b(ventes?|vendus?|ca|chiffre|resultat|benefice|argent|recettes?|gagne)\b/,
+      words: SALES,
     },
     {
       title: "Planning du jour",
       detail: "RH & Planning",
       href: `/planning?semaine=${mondayOf(d)}&vue=jour&jour=${d}`,
       ok: can("team.view"),
-      words: /\b(planning|travail\w*|equipe|horaires?|shifts?|absen\w+|repos)\b/,
+      words: PLANNING,
     },
     {
       title: "Pointages du jour",
       detail: "RH & Planning",
       href: `/pointeuse/emargement?d=${d}`,
       ok: past && can("clock.manage"),
-      words: /\b(point\w+|emargement|heures?|retards?)\b/,
+      words: CLOCK,
     },
     {
       title: "Relevés de température du jour",
       detail: "HACCP",
       href: `/haccp/historique?from=${d}&to=${d}`,
       ok: past && can("haccp.view"),
-      words: /\b(temperatures?|releves?|frigos?|haccp|hygiene)\b/,
+      words: READINGS,
     },
   ];
   const asked = sansAccent(phrase);
@@ -113,4 +119,127 @@ export function dayGroup(
   return items.length
     ? { key: "jour", label: label[0]!.toUpperCase() + label.slice(1), items, ...(elsewhere ? { weak: true } : {}) }
     : null;
+}
+
+const SEMAINE = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const upper = (v: string) => v[0]!.toUpperCase() + v.slice(1);
+const inFrench = (iso: string, options: Intl.DateTimeFormatOptions) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { ...options, timeZone: "UTC" }).replace(/^1 /, "1er ");
+
+interface TypedPeriod {
+  kind: "jour" | "semaine" | "mois" | "annee";
+  from: string;
+  to: string;
+}
+
+/**
+ * Période dite sans date (tour 29) : « samedi », « semaine dernière », « mois prochain », « décembre », « 2025 ».
+ * `ahead` : la phrase parle du planning, « samedi » est donc celui qui vient ; pour des ventes, c'est le dernier passé.
+ */
+function typedPeriod(text: string, today: string, ahead: boolean | null): TypedPeriod | null {
+  const week = (d: string): TypedPeriod => ({ kind: "semaine", from: mondayOf(d), to: addDaysIso(mondayOf(d), 6) });
+  const first = (index: number) => `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}-01`;
+  const month = (index: number): TypedPeriod => ({
+    kind: "mois",
+    from: first(index),
+    to: addDaysIso(first(index + 1), -1),
+  });
+  const year = (y: number): TypedPeriod => ({ kind: "annee", from: `${y}-01-01`, to: `${y}-12-31` });
+  const m =
+    /^(?:(semaine|mois|annee|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|(?:mois )?([a-z]+)(?: (20\d{2}))?|(?:annee )?(20\d{2}))(?: (derniere?|passee?|prochaine?|cours))?$/.exec(
+      // « La dernière semaine » se lit comme « la semaine dernière ».
+      text.replace(/^(derniere?|prochaine?) (\S+)$/, "$2 $1"),
+    );
+  if (!m) return null;
+  const [, unit, name, nameYear, onlyYear, side] = m;
+  const step = !side || side === "cours" ? 0 : side.startsWith("prochain") ? 1 : -1;
+  const y = Number(today.slice(0, 4));
+  const thisMonth = y * 12 + Number(today.slice(5, 7)) - 1;
+  if (onlyYear) return step ? null : year(Number(onlyYear));
+  if (unit === "semaine") return week(addDaysIso(today, 7 * step));
+  if (unit === "mois") return month(thisMonth + step);
+  if (unit === "annee") return year(y + step);
+  if (unit) {
+    // Écart jusqu'au prochain jour de ce nom : 0 si c'est aujourd'hui.
+    const gap = (SEMAINE.indexOf(unit) - new Date(`${today}T12:00:00Z`).getUTCDay() + 7) % 7;
+    const future = step > 0 || (step === 0 && (ahead ?? gap <= 3));
+    const d = addDaysIso(today, gap === 0 ? 7 * step : future ? gap : gap - 7);
+    return { kind: "jour", from: d, to: d };
+  }
+  const index = MOIS.findIndex((names) => names.includes(name!));
+  if (index < 0 || (nameYear && step)) return null;
+  if (nameYear) return month(Number(nameYear) * 12 + index);
+  // Le mois déjà commencé le plus récent ; pour le planning, le plus proche.
+  const latest = thisMonth - ((((thisMonth - (y * 12 + index)) % 12) + 12) % 12);
+  const next = step > 0 || (step === 0 && ahead && latest + 12 - thisMonth < thisMonth - latest);
+  return month(next ? latest + 12 : step < 0 && latest === thisMonth ? latest - 12 : latest);
+}
+
+/**
+ * « Ventes semaine dernière », « planning samedi », « températures de décembre » ouvrent la page sur la bonne période
+ * (tour 29) : avant, elles ouvraient la page du jour, sans dire que la période était ignorée. Null dès que la phrase nomme
+ * autre chose (« facture Metro décembre ») ou une page que la personne ne peut pas ouvrir.
+ */
+export function periodGroup(phrase: string, today: string, can: (permission: string) => boolean): SearchGroup | null {
+  const words = sansAccent(phrase)
+    .replace(/(?<![a-z])([cdjlmnst]|qu)'/g, "$1 ")
+    .split(/\s+/)
+    .map((w) => w.replace(/[?!.,;:]+$/, ""))
+    .filter((w) => w && !isLinkWord(w) && !/^(?:matin|midi|soir)$/.test(w));
+  const subjects = [SALES, PLANNING, CLOCK, READINGS].filter((r) => words.some((w) => r.test(w)));
+  const rest = words.filter((w) => !subjects.some((r) => r.test(w)));
+  const ahead = subjects.length ? subjects.includes(PLANNING) : null;
+  const p = typedPeriod(rest.join(" "), today, ahead);
+  if (!p) return null;
+  const begun = p.from <= today;
+  // La période en cours s'arrête aujourd'hui : le reste n'a encore ni ventes ni relevés.
+  const until = p.to > today && begun ? today : p.to;
+  if (p.kind === "jour") {
+    const day = dayGroup(p.from, today, can, phrase);
+    return day?.weak ? null : day;
+  }
+  const planning =
+    p.kind === "semaine"
+      ? `/planning?semaine=${p.from}`
+      : p.kind === "mois"
+        ? `/planning?vue=mois&mois=${p.from.slice(0, 7)}`
+        : null;
+  const links = [
+    {
+      title: "Ventes et résultat",
+      detail: "Finance",
+      href: `/finance/mon-argent?from=${p.from}&to=${until}`,
+      ok: begun && can("finance.view") && can("sales.view"),
+      words: SALES,
+    },
+    {
+      title: "Planning",
+      detail: "RH & Planning",
+      href: planning ?? "",
+      ok: !!planning && can("team.view"),
+      words: PLANNING,
+    },
+    {
+      title: "Relevés de température",
+      detail: "HACCP",
+      href: `/haccp/historique?from=${p.from}&to=${until}`,
+      ok: begun && p.kind !== "annee" && can("haccp.view"),
+      words: READINGS,
+    },
+  ].filter((l) => l.ok);
+  const cited = links.filter((l) => subjects.includes(l.words));
+  if (subjects.length && !cited.length) return null;
+  const items = [...cited, ...links.filter((l) => !cited.includes(l))].map(({ title, detail, href }) => ({
+    id: `periode:${href}`,
+    title,
+    detail,
+    href,
+  }));
+  const label =
+    p.kind === "semaine"
+      ? `Semaine du ${inFrench(p.from, { day: "numeric", month: "long" })} au ${inFrench(p.to, { day: "numeric", month: "long", year: "numeric" })}`
+      : p.kind === "mois"
+        ? upper(inFrench(p.from, { month: "long", year: "numeric" }))
+        : `Année ${p.from.slice(0, 4)}`;
+  return items.length ? { key: "jour", label, items } : null;
 }

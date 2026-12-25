@@ -30,6 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   return (
     <>
       <PageHeader title="Statistiques" meta={`${est.name}, ${month}`} actions={picker} />
+      <h2 className="sr-only">Chiffres du mois</h2>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {figures.map((f) => (
           <FigureCard key={f.key} figure={f} compact />

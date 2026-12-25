@@ -5,10 +5,20 @@ import type { Metadata } from "next";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { Money, comparisonPeriod, formatEURRond, figureChange, type Figure, type GroupBreakdown } from "@/lib/finance";
+import {
+  Money,
+  comparisonPeriod,
+  daysInPeriod,
+  formatEURRond,
+  figureChange,
+  type Figure,
+  type GroupBreakdown,
+} from "@/lib/finance";
 import { getSalesDetail } from "@/lib/services/finance/sales-detail";
 import { SalesVolumeError } from "@/lib/services/finance/sales";
+import { lateSalesSeen } from "@/lib/services/finance/forecast";
 import { previousPeriod } from "@/lib/reports/period";
+import { todayParis } from "@/lib/web/scope";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 import {
   Alert,
@@ -224,12 +234,23 @@ export default async function SalesDetailPage({
   const filters = parseDetailFilters(sp);
   const cmp = sp.cmp === "n1" ? "n1" : sp.cmp === "aucune" ? "aucune" : "prec";
   // C19-086 : même règle que Mon argent et Budget (mois entiers : mêmes dates ; sinon mêmes jours de la semaine).
-  const compare =
+  const whole =
     cmp === "n1"
       ? comparisonPeriod(scope.period, yearCompareMode(scope.period))
       : cmp === "prec"
         ? previousPeriod(scope.period)
         : null;
+  // Dernières ventes pas encore reçues (C19-181) : la période de comparaison perd les mêmes jours, sinon fausse baisse.
+  const late = whole ? await lateSalesSeen(s.ctx, scope.establishmentIds, scope.period, todayParis()) : [];
+  const until = late
+    .map((l) => l.until)
+    .sort()
+    .at(-1);
+  const short = !!until && until >= scope.period.from && late.length === scope.establishmentIds.length;
+  const compare =
+    whole && short
+      ? { from: whole.from, to: addDaysIso(whole.to, 1 - daysInPeriod({ from: until, to: scope.period.to })) }
+      : whole;
   const sort: SortKey = typeof sp.tri === "string" && sp.tri in SORTS ? (sp.tri as SortKey) : "ca";
   const d = await getSalesDetail(s.ctx, scope.establishmentIds, scope.period, { compare, filters }).catch(
     (e: unknown) => {
@@ -432,6 +453,14 @@ export default async function SalesDetailPage({
             <p className="mt-2 text-xs text-muted">
               Comparaison : {cmp === "n1" ? "N-1" : "période précédente"} du {fmtDay(compare.from)} au{" "}
               {fmtDay(compare.to)}, mêmes filtres.
+              {until && (
+                <span data-late-sales>
+                  {" "}
+                  {short
+                    ? `Ventes reçues jusqu'au ${fmtDay(until)} : les jours manquants sont retirés de la comparaison.`
+                    : `Les dernières ventes de ${late.map((l) => scope.establishments.find((e) => e.id === l.id)?.name).join(", ")} ne sont pas encore reçues : l'évolution peut paraître trop basse.`}
+                </span>
+              )}
             </p>
           )}
 

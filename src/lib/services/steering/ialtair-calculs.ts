@@ -39,9 +39,12 @@ import {
   servicePalmares,
   ticketDuService,
   ventesDuJour,
+  ventesDuMoment,
 } from "@/lib/services/steering/ialtair-seuils";
 import {
   autonomie,
+  tenirSiBaisse,
+  produitsAchetes,
   parCouvert,
   prixAchat,
   serieDeJours,
@@ -992,7 +995,7 @@ export const sujetDuCalcul = (
   if (c.genre === "financer" || c.genre === "couvrir") return "seuil";
   if (c.genre === "ticket_pour" || c.genre === "couverts_a") return "couverts";
   if (c.genre === "gain") return "resultat";
-  if (c.genre === "achats_par_mois") return "achats";
+  if (c.genre === "achats_par_mois" || c.genre === "produits_achetes") return "achats";
   if (c.genre === "tickets") return "caisse";
   if (c.genre === "limite") return c.mesure === "ca" ? "ca" : "couverts";
   if (c.genre === "semaines") return c.mesure === "ticket" ? "couverts" : c.mesure;
@@ -1003,11 +1006,11 @@ export const sujetDuCalcul = (
   if (c.genre === "points") return c.sujet;
   if (c.genre === "ticket_service") return "couverts";
   if (c.genre === "cout_planning") return "personnel";
-  if (c.genre === "ventes_du_jour") return "meilleures_ventes";
+  if (c.genre === "ventes_du_jour" || c.genre === "ventes_du_service") return "meilleures_ventes";
   if (c.genre === "heures") return "ventes_detail";
   if (c.genre === "par_couvert") return "couverts";
   if (c.genre === "prix_achat") return desSalaires(c.quoi) ? "personnel" : chargeDite(c.quoi) ? "charges" : "achats";
-  if (c.genre === "autonomie") return "tresorerie";
+  if (c.genre === "autonomie" || c.genre === "tenir_baisse") return "tresorerie";
   if (c.genre === "fermer") return "resultat";
   return "ca";
 };
@@ -1032,6 +1035,8 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return ticketDuService(d, c);
     case "cout_planning":
       return coutDuPlanning(d);
+    case "ventes_du_service":
+      return ventesDuMoment(d, c);
     case "ventes_du_jour":
       return ventesDuJour(d, c);
     case "heures":
@@ -1044,6 +1049,10 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return prixAchat(d, c);
     case "autonomie":
       return autonomie(d);
+    case "produits_achetes":
+      return produitsAchetes(d);
+    case "tenir_baisse":
+      return tenirSiBaisse(d, c);
     case "fermer":
       return fermer(d, c);
     case "feries":

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { lineQuantityText, supplierComment, templateNote } from "@/lib/purchasing/order-note";
 import { amountInCurrentPack } from "@/lib/purchasing/pack-count";
+import { searchRank } from "@/lib/purchasing/product-search";
 import { filterProducts } from "@/lib/purchasing/product-filter";
 import { unpricedNote } from "@/lib/purchasing/unpriced-note";
 
@@ -30,6 +31,19 @@ describe("Recherche d'un produit dans un formulaire", () => {
     expect(names("FRAICHE creme")).toEqual(["Crème fraîche 30 %"]);
     expect(names("  ")).toHaveLength(3);
     expect(names("saumon")).toEqual([]);
+  });
+
+  it("comprend le pluriel tapé et l'apostrophe de l'iPhone, et montre le plus proche d'abord (appli Commande, tour 51)", () => {
+    const items = ["Café au lait", "Caillait", "Huile d'olive", "Lait entier", "Tomate cerise"].map((name) => ({
+      name,
+    }));
+    const names = (q: string) => filterProducts(items, q).map((i) => i.name);
+    expect(names("tomates")).toEqual(["Tomate cerise"]);
+    expect(names("huile d\u2019olive")).toEqual(["Huile d'olive"]);
+    expect(names("lait")).toEqual(["Lait entier", "Café au lait", "Caillait"]);
+    expect(searchRank("Tomate cerise", null, "Tomates")).toBe(1);
+    expect(searchRank("Riz basmati", null, "ri")).toBe(0);
+    expect(searchRank("Noix", null, "noix")).toBe(0);
   });
 });
 

@@ -27,6 +27,14 @@ describe("période écrite dans une question", () => {
     ["les 7 derniers jours", "2026-12-16 2026-12-22"],
     ["2025", "2025-01-01 2025-12-31"],
     ["le 14 juillet", "2026-07-14 2026-07-14"],
+    // CA15-20 : plusieurs jours d'une semaine nommée, et non le dernier seul.
+    ["du mardi au jeudi de la semaine dernière", "2026-12-15 2026-12-17"],
+    ["entre mardi et jeudi de la semaine dernière", "2026-12-15 2026-12-17"],
+    ["du lundi au mercredi de cette semaine", "2026-12-21 2026-12-22"],
+    ["la 3ème semaine d'octobre", "2026-10-15 2026-10-21"],
+    ["le dernier week-end de novembre", "2026-11-28 2026-11-29"],
+    ["le 2e week-end de novembre", "2026-11-14 2026-11-15"],
+    ["la même période l'an dernier", "2025-12-01 2025-12-22"],
   ])("%s", (q, attendu) => {
     expect(lire(q)).toBe(attendu);
   });
