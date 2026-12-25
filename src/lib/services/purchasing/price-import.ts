@@ -270,7 +270,11 @@ const applySchema = z.object({
         priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix illisible (ex. 14,50)."),
         /** Unité et colis de la fiche quand ce prix a été lu : un prix au fût ne devient jamais un prix au litre (tour 68). */
         unit: z.string().nullable().optional(),
-        packSize: z.string().nullable().optional(),
+        packSize: z
+          .string()
+          .regex(/^\d{1,13}(\.\d{1,6})?$/)
+          .nullable()
+          .optional(),
         ref: z.string().trim().max(80).nullable().optional(),
         /** Prix du colis lu dans le fichier (base colis). */
         offerPriceHt: z
