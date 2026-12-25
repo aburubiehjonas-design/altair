@@ -3,7 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360°, chantier 11, lot 39 (v0.2223) : un lien vers un autre restaurant ou un autre filtre sur la même page met aussi à jour les listes et les cases ; bloqueur de publicité, contraste élevé et code des pages contrôlés, rien à corriger.
-- [x] Audit 360°, chantier 08, tour 48 (v0.3400) : trésorerie sous le seuil, TVA proche et factures client à relancer dans « À faire » (C08-170).
+- [x] Audit 360°, chantier 08, tour 48 (v0.2266) : trésorerie sous le seuil, TVA proche et factures client à relancer dans « À faire » (C08-170).
 - [x] v0.2226.0 : aide, tour 50. Au téléphone, chaque étape nomme le bloc à ouvrir avant le geste (5 guides), et le test l'impose.
 - [x] v0.2236.0 : aide, tour 51. Blessure d'un salarié, geste sans retour, droit manquant et appareil de la maison : quatre règles de recherche.
 - [x] v0.2238.0 : aide, tour 52. Quatre guides pour les gestes ajoutés de la v0.2187 à la v0.2211.
