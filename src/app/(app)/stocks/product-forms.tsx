@@ -114,7 +114,9 @@ export function ProductForm({
             aria-describedby="p-unit-hint"
           >
             {(units.includes(unit) ? units : [unit, ...units]).map((u) => (
-              <option key={u}>{u}</option>
+              <option key={u} value={u}>
+                {u}
+              </option>
             ))}
           </Select>
           <p
@@ -194,7 +196,9 @@ export function ProductForm({
                 className="w-20"
               >
                 {CONTENT_UNITS.map((u) => (
-                  <option key={u}>{u}</option>
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
                 ))}
               </Select>
             </div>

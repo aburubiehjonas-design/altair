@@ -250,6 +250,7 @@ function CheckSheet({
                   type="button"
                   onClick={() => setPreparer(p.name)}
                   aria-pressed={preparer === p.name}
+                  translate="no"
                   className={cn(
                     "min-h-11 rounded-full border px-4 text-sm font-semibold",
                     preparer === p.name
