@@ -404,7 +404,7 @@ describe("Commandes groupées réparties par établissement", () => {
       establishmentIds: [est, est2],
       prefill: false,
     });
-    await cancelOrderGroup(A.ctx, id);
+    await cancelOrderGroup(A.ctx, id, TODAY);
     const g = await getOrderGroup(A.ctx, id);
     expect(g.group.status).toBe("cancelled");
     expect(g.orders).toEqual([]);

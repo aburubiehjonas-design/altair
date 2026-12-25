@@ -11,6 +11,7 @@ import {
   signReviewSheet,
   startReviewNow,
 } from "@/lib/services/team/team-development";
+import { listEmployeeFilesDetailed, readEmployeeFile } from "@/lib/services/team/employee-space";
 import { reviewReportPdf } from "@/lib/team/review-pdf";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -89,6 +90,14 @@ describe("fiche d'entretien signée à l'écran", () => {
     const fileId = await signer(id);
     expect(await getReview(A.ctx, id)).toMatchObject({ status: "realise", fileId, competences: "Service en salle" });
     expect(await dossier()).toHaveLength(avant + 1);
+    // C02-125 : le compte rendu suit le droit de l'entretien (team.manage), et sa lecture est tracée.
+    const chef = { ...A.ctx, role: "chef" as const };
+    expect(await listEmployeeFilesDetailed(chef, emp)).toMatchObject({ files: [], hiddenCount: avant + 1 });
+    await expect(readEmployeeFile(chef, fileId)).rejects.toThrow(/introuvable/);
+    expect((await readEmployeeFile(A.ctx, fileId)).data.length).toBeGreaterThan(0);
+    expect(await db.select().from(schema.fileDownloads).where(eq(schema.fileDownloads.entityId, fileId))).toMatchObject(
+      [{ sensitivity: "confidentiel" }],
+    );
     await expect(signer(id)).rejects.toThrow(/est signée/);
     await expect(saveReviewSheet(A.ctx, id, fiche)).rejects.toThrow(/est signée/);
     await expect(cancelReview(A.ctx, id)).rejects.toThrow(/prévu/);

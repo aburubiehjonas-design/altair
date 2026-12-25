@@ -3,7 +3,7 @@ import { ArrowDownRight, ArrowUpRight, ChevronDown, Minus, PlugZap } from "lucid
 import { DATA_STATUS_LABEL, type Reliability } from "@/lib/finance";
 import { formatFigure } from "@/components/finance/figure";
 import { cn } from "@/components/ui/cn";
-import { comparedDays, MISSING, tileValue, type BriefLine, type HomeTile } from "@/lib/home/figures";
+import { comparedDays, MISSING, salesStoppedSince, tileValue, type BriefLine, type HomeTile } from "@/lib/home/figures";
 import { frDate } from "@/lib/home/dates";
 import type { HomeFigures } from "@/lib/services/steering/home-figures";
 
@@ -81,11 +81,13 @@ export function KeyFigures({
         >
           <PlugZap className="h-5 w-5 shrink-0 text-accent" aria-hidden />
           <p className="min-w-0 flex-1 basis-56 text-sm text-fg">
-            Vos chiffres s&apos;afficheront ici dès que les ventes de la caisse arriveront dans ALTAIR.
+            {f.lastSale
+              ? `${salesStoppedSince(f.lastSale)}. Vos chiffres reviendront ici dès la prochaine.`
+              : "Vos chiffres s'afficheront ici dès que les ventes de la caisse arriveront dans ALTAIR."}
           </p>
           {connectHref && (
             <Link href={connectHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent">
-              Relier la caisse
+              {f.lastSale ? "Vérifier la caisse" : "Relier la caisse"}
             </Link>
           )}
         </div>

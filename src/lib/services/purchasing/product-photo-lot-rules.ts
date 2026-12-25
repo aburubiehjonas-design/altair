@@ -84,6 +84,10 @@ export function isLotImage(path: string): boolean {
 /** Poids maximal d'une photo (même limite que la médiathèque). */
 export const PHOTO_LOT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const OTHER_IMAGE_EXT = /\.(heic|heif|avif|gif|bmp|tiff?|svg)$/i;
+/** Photo d'un format que le navigateur n'affiche pas partout (iPhone, dessin) : à signaler, jamais à passer sous silence. */
+export const autreFormatDImage = (path: string) =>
+  OTHER_IMAGE_EXT.test(path) && isLotImage(path.replace(OTHER_IMAGE_EXT, ".jpg"));
+export const AUTRE_FORMAT = "format non pris en charge, enregistrez-la en JPEG, PNG ou WebP";
 export type SetAside = { file: string; reason: string };
 
 /**
@@ -94,10 +98,8 @@ export function sortLotFiles(files: readonly { path: string; size: number }[]): 
   const keep: string[] = [],
     aside: SetAside[] = [];
   for (const { path, size } of files) {
-    const base = path.split(/[\\/]/).pop() ?? "";
     if (!isLotImage(path)) {
-      if (OTHER_IMAGE_EXT.test(base) && isLotImage(path.replace(OTHER_IMAGE_EXT, ".jpg")))
-        aside.push({ file: path, reason: "format non pris en charge, enregistrez-la en JPEG, PNG ou WebP" });
+      if (autreFormatDImage(path)) aside.push({ file: path, reason: AUTRE_FORMAT });
     } else if (size > PHOTO_LOT_MAX_IMAGE_BYTES)
       aside.push({
         file: path,

@@ -212,6 +212,8 @@ export const orderLinesSchema = z.object({
         /** Colis si le produit a un conditionnement, sinon quantité en unité de stock. */
         amount: num("Quantité", 4),
         unitPriceHt: num("Prix unitaire HT", 6),
+        /** Unité et colis affichés pendant la saisie : une page restée ouverte pendant leur changement est refusée. */
+        shown: z.object({ unit: z.string().max(40), packSize: z.string().max(30).nullable() }).optional(),
       }),
     )
     .max(300, "300 lignes au maximum"),
@@ -323,6 +325,11 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
     if (!it) throw new OrderError(`Ligne ${i + 1} : produit inconnu.`);
     const pack = orderPack(it, offerPacks.get(it.id));
     const packSize = pack.size ? new D(pack.size) : null;
+    // « 3 fûts à 51 € » enregistrés après un passage en litres devenaient 90 L à 51 € le litre (appli Commande, tour 55).
+    if (l.shown && (l.shown.unit !== it.unit || !new D(l.shown.packSize ?? 1).eq(packSize ?? 1)))
+      throw new OrderError(
+        `« ${it.name} » a changé d'unité ou de colis pendant votre saisie : rechargez la page, puis vérifiez sa quantité et son prix.`,
+      );
     const packLabel = pack.label ?? "Colis";
     const quantity = packSize ? new D(l.amount).times(packSize) : new D(l.amount);
     const lineHt = Money.of(quantity.times(l.unitPriceHt)).round();
@@ -375,6 +382,8 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
 /**
  * Commande groupée (v0.166) : frais de livraison de la commande unique (règle du fournisseur sur le total des bons en
  * brouillon), répartis au centime près au prorata du montant de chaque bon. Appelée dans la transaction de l'écriture.
+ * Envoi interrompu : la règle porte sur le total du groupe, et les bons déjà partis gardent leur part ; les brouillons ne
+ * se partagent que le reste, sinon la livraison unique serait comptée deux fois (C03-188).
  */
 export async function rebalanceGroupFeesUnchecked(
   tx: Tx | DB,
@@ -390,13 +399,25 @@ export async function rebalanceGroupFeesUnchecked(
   const out = new Map<string, Money>();
   if (!g) return out;
   const [sup] = await tx.select().from(schema.suppliers).where(eq(schema.suppliers.id, g.supplierId));
-  const children = await tx
-    .select({ id: schema.purchaseOrders.id, linesHt: schema.purchaseOrders.linesHt })
+  const live = await tx
+    .select({
+      id: schema.purchaseOrders.id,
+      status: schema.purchaseOrders.status,
+      linesHt: schema.purchaseOrders.linesHt,
+      feeHt: schema.purchaseOrders.deliveryFeeHt,
+    })
     .from(schema.purchaseOrders)
-    .where(and(eq(schema.purchaseOrders.groupId, groupId), eq(schema.purchaseOrders.status, "draft")))
+    .where(and(eq(schema.purchaseOrders.groupId, groupId), ne(schema.purchaseOrders.status, "cancelled")))
     .orderBy(asc(schema.purchaseOrders.createdAt));
+  const children = live.filter((c) => c.status === "draft");
+  const gone = live.filter((c) => c.status !== "draft");
   const total = Money.sum(children.map((c) => Money.of(c.linesHt)));
-  const fee = total.isZero() ? Money.zero() : deliveryFee(feeRule(sup!), total);
+  const rest = total.isZero()
+    ? Money.zero()
+    : deliveryFee(feeRule(sup!), total.add(Money.sum(gone.map((c) => Money.of(c.linesHt))))).sub(
+        Money.sum(gone.map((c) => Money.of(c.feeHt))),
+      );
+  const fee = rest.isNegative() ? Money.zero() : rest;
   const shares = total.isZero()
     ? children.map(() => Money.zero())
     : allocate(
@@ -831,6 +852,8 @@ export const receptionSchema = z.object({
   lines: z.array(
     z.object({
       lineId: z.string().uuid(),
+      /** Quantité commandée affichée : différente de celle du bon si le produit a changé d'unité pendant la réception. */
+      orderedQuantity: z.string().max(30).optional(),
       receivedQuantity: num("Quantité reçue", 4),
       receivedUnitPriceHt: num("Prix reçu", 6),
       note: z
@@ -900,6 +923,20 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
   let total = Money.zero();
   await dbx.transaction(async (tx) => {
     const status = await lockOrder(tx, ctx, id, ["sent", "confirmed"]);
+    // Relu sous le verrou du bon : « 3 fûts » reçus après un passage en litres s'enregistraient « 3 L » (appli Commande, tour 55).
+    const current = await tx
+      .select({ id: schema.purchaseOrderLines.id, quantity: schema.purchaseOrderLines.quantity })
+      .from(schema.purchaseOrderLines)
+      .where(eq(schema.purchaseOrderLines.orderId, id));
+    if (
+      current.some((l) => {
+        const seen = given.get(l.id)?.orderedQuantity;
+        return !!seen && !(/^\d+(\.\d+)?$/.test(seen) && new D(seen).eq(l.quantity));
+      })
+    )
+      throw new OrderError(
+        "Un produit de cette commande a changé d'unité pendant votre saisie : rechargez la page, puis vérifiez les quantités et les prix.",
+      );
     for (const l of lines) {
       const g = given.get(l.id)!;
       const ht = Money.of(new D(g.receivedQuantity).times(g.receivedUnitPriceHt)).round();
@@ -1051,7 +1088,10 @@ async function createBackorderUnchecked(
   if (wanted && wanted < receivedDate)
     throw new OrderError("La date de livraison du reliquat ne peut pas précéder la réception.");
   const number = await nextOrderNumberUnchecked(tx, ctx.organizationId);
-  const expectedDate = wanted ?? (await nextDeliveryAfterUnchecked(tx, ctx, order.supplierId, receivedDate));
+  // Réception saisie des jours après : la livraison calculée serait déjà passée, et le reliquat « en retard » dès sa création.
+  let expectedDate = wanted ?? (await nextDeliveryAfterUnchecked(tx, ctx, order.supplierId, receivedDate));
+  if (!wanted && expectedDate < today())
+    expectedDate = await nextDeliveryAfterUnchecked(tx, ctx, order.supplierId, today());
   const rows = rest.map(({ line: l, rest: q }, i) => {
     const packSize = l.packSize ? new D(l.packSize) : null;
     const packs = packSize && q.div(packSize).isInteger() ? q.div(packSize) : null;
@@ -1068,6 +1108,9 @@ async function createBackorderUnchecked(
     };
   });
   const linesHt = Money.sum(rows.map((r) => Money.of(r.lineHt)));
+  // Rien n'est arrivé : les frais de livraison, pas encore dus sur la commande d'origine, suivent le reliquat (C03-186).
+  const nothing = lines.every((l) => new D(given.get(l.id)?.receivedQuantity ?? "0").isZero());
+  const fee = nothing ? Money.of(order.deliveryFeeHt) : Money.zero();
   const [bo] = await tx
     .insert(schema.purchaseOrders)
     .values({
@@ -1079,8 +1122,8 @@ async function createBackorderUnchecked(
       expectedDate,
       comment: `Reliquat de ${order.number ?? "la commande"} (reste non livré le ${receivedDate.split("-").reverse().join("/")}).`,
       linesHt: linesHt.toFixed(),
-      deliveryFeeHt: "0",
-      totalHt: linesHt.toFixed(),
+      deliveryFeeHt: fee.toFixed(),
+      totalHt: linesHt.add(fee).toFixed(),
       orderedAt: order.orderedAt ?? new Date(),
       backorderOfId: order.id,
       // Même poste (budget cuisine, bar…) et même numéro client que la commande d'origine (C03-006).

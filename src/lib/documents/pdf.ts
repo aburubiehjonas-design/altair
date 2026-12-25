@@ -3,7 +3,8 @@
  * listes, tableaux, blocs de signature, sauts de page automatiques et pied de page « page x / y ».
  * Aucun fichier de police embarqué : les caractères hors WinAnsi sont remplacés.
  */
-import { setImmediate as auTourSuivant } from "node:timers/promises";
+import "@/lib/documents/pdf-rapide";
+import { souffleur } from "@/lib/web/souffleur";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { embedPngSafe } from "@/lib/images/safe-image";
@@ -88,12 +89,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
   let y = A4.h - M.top;
   // Appli HACCP, tour 31 : un dossier d'un an (plus de 1 000 pages) figeait le serveur 10 s pour tous les restaurants.
   // La fabrication rend la main toutes les 10 ms : les autres pages répondent pendant ce temps.
-  let reprise = performance.now();
-  const souffler = async () => {
-    if (performance.now() - reprise < 10) return;
-    await auTourSuivant();
-    reprise = performance.now();
-  };
+  const souffler = souffleur();
   const ensure = (h: number) => {
     if (y - h < M.bottom) {
       page = doc.addPage([A4.w, A4.h]);

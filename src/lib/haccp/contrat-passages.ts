@@ -16,3 +16,13 @@ export function nextContractVisit(
   if (startsOn && (!due || due < startsOn)) return after(startsOn);
   return due;
 }
+
+/** Profondeur du registre affiché : un passage plus ancien serait enregistré sans jamais apparaître. */
+export const REGISTRE_LABO_JOURS = 1095;
+export const REGISTRE_NUISIBLES_JOURS = 730;
+
+/** Refus d'une date hors du registre, presque toujours une faute de frappe sur l'année (tour 48). `null` si la date va. */
+export function passageTropAncien(visitOn: string, debutRegistre: string): string | null {
+  if (visitOn >= debutRegistre) return null;
+  return `Le registre commence le ${debutRegistre.split("-").reverse().join("/")} : vérifiez l'année du passage. Pour un historique plus ancien, utilisez « Importer l'historique ».`;
+}

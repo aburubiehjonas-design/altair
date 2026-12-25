@@ -6,6 +6,7 @@
  * commentaire et pied « numéro · établi via ALTAIR » + « page x / y ».
  * Montants : chaînes décimales déjà calculées par le service (aucun flottant).
  */
+import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { readFile } from "node:fs/promises";
 import path from "node:path";

@@ -183,18 +183,33 @@ export type PayrollInjectable = (establishmentId: string, replacedDays: Readonly
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const eur = (m: Money) => `${formatEUR(m)} HT`;
 const DAY_MS = 86_400_000;
-const isoDays = (from: string, to: string) => {
-  const out: string[] = [];
-  for (let t = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`); t <= end; t += DAY_MS)
-    out.push(new Date(t).toISOString().slice(0, 10));
+/**
+ * Jours compris entre deux numéros de jour, bornes incluses. Une charge peut finir en 2199 (« sans fin ») : tenir la liste de
+ * ses jours prenait deux secondes à chaque page de résultat (C13-108).
+ */
+type Span = { from: number; to: number };
+const dayNo = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / DAY_MS;
+const isoOf = (n: number) => new Date(n * DAY_MS).toISOString().slice(0, 10);
+const spanOf = (from: string, to: string): Span => ({ from: dayNo(from), to: dayNo(to) });
+const lengthOf = (s: Span) => s.to - s.from + 1;
+/** La semaine (lundi → dimanche) d'un jour. */
+const weekOf = (iso: string): Span => {
+  const n = dayNo(iso);
+  const monday = n - ((new Date(n * DAY_MS).getUTCDay() + 6) % 7);
+  return { from: monday, to: monday + 6 };
+};
+/** Suites de jours de `whole` que `covered` ne touche pas, dans l'ordre. */
+function gapsIn(whole: Span, covered: readonly Span[]): Span[] {
+  const out: Span[] = [];
+  let next = whole.from;
+  for (const c of [...covered].sort((a, b) => a.from - b.from)) {
+    if (c.from > whole.to) break;
+    if (c.from > next) out.push({ from: next, to: c.from - 1 });
+    next = Math.max(next, c.to + 1);
+  }
+  if (next <= whole.to) out.push({ from: next, to: whole.to });
   return out;
-};
-/** Les 7 jours (lundi → dimanche) de la semaine d'un jour. */
-const weekOf = (iso: string) => {
-  const t = Date.parse(`${iso}T00:00:00Z`);
-  const monday = t - ((new Date(t).getUTCDay() + 6) % 7) * DAY_MS;
-  return Array.from({ length: 7 }, (_, i) => new Date(monday + i * DAY_MS).toISOString().slice(0, 10));
-};
+}
 
 /**
  * FIN-PAYROLL-003 : une charge « salaires et cotisations » du même établissement dont la période couvre des jours
@@ -232,8 +247,8 @@ export function detectPayrollOverlap(
 
   // 1. Jours remplacés par une charge réelle (sans décision) : connus avant de savoir si l'estimation restante est injectée.
   const replacedDays = new Map<string, Set<string>>();
-  /** Jours de la période complète de ces charges réelles : une prévision n'y compte pas non plus. */
-  const realPeriods = new Map<string, Set<string>>();
+  /** Période complète de ces charges réelles : une prévision n'y compte pas non plus. */
+  const realPeriods = new Map<string, Span[]>();
   for (const e of charges) {
     if (!isPayrollCharge(e) || !replaces(e)) continue;
     const dates = datesOf(e);
@@ -241,8 +256,8 @@ export function detectPayrollOverlap(
     const set = replacedDays.get(e.establishmentId) ?? new Set<string>();
     for (const d of dates) set.add(d);
     replacedDays.set(e.establishmentId, set);
-    const real = realPeriods.get(e.establishmentId) ?? new Set<string>();
-    for (const d of isoDays(e.periodStart, e.periodEnd)) real.add(d);
+    const real = realPeriods.get(e.establishmentId) ?? [];
+    real.push(spanOf(e.periodStart, e.periodEnd));
     realPeriods.set(e.establishmentId, real);
   }
   // 2. Estimation injectée par établissement, et jours « couverts » pour une charge prévisionnelle.
@@ -251,14 +266,13 @@ export function detectPayrollOverlap(
     if (!injected.has(est)) injected.set(est, injectable(est, replacedDays.get(est) ?? new Set()));
     return injected.get(est)!;
   };
-  const coverage = new Map<string, Set<string>>();
+  const coverage = new Map<string, Span[]>();
   const coveredOf = (est: string) => {
     let c = coverage.get(est);
     if (c) return c;
     const replaced = replacedDays.get(est) ?? new Set<string>();
-    c = new Set(realPeriods.get(est) ?? []);
-    if (isInjected(est))
-      for (const d of byEst.get(est) ?? []) if (!replaced.has(d)) for (const w of weekOf(d)) c.add(w);
+    c = [...(realPeriods.get(est) ?? [])];
+    if (isInjected(est)) for (const d of byEst.get(est) ?? []) if (!replaced.has(d)) c.push(weekOf(d));
     coverage.set(est, c);
     return c;
   };
@@ -293,37 +307,28 @@ export function detectPayrollOverlap(
       excluded = true;
       keptShare = Money.zero();
     } else if (e.decision === null && e.status === "forecast") {
-      const all = isoDays(e.periodStart, e.periodEnd);
-      const covered = coveredOf(e.establishmentId);
-      const free = all.filter((d) => !covered.has(d));
+      const all = spanOf(e.periodStart, e.periodEnd);
+      const free = gapsIn(all, coveredOf(e.establishmentId));
       if (free.length === 0) {
         excluded = true;
         keptShare = Money.zero();
-      } else if (free.length < all.length) {
+      } else if (free.reduce((n, run) => n + lengthOf(run), 0) < lengthOf(all)) {
         // Suites de jours non couverts : une part de la charge par suite, au prorata des jours (même id : une seule charge).
         excluded = true;
         partial = true;
         keptShare = Money.zero();
-        let run: string[] = [];
-        const flush = () => {
-          if (!run.length) return;
+        for (const run of free) {
           const piece: ExpenseInput = {
             ...plain,
-            periodStart: run[0]!,
-            periodEnd: run.at(-1)!,
-            amountHt: new D(e.amountHt).times(run.length).div(all.length).toFixed(),
+            periodStart: isoOf(run.from),
+            periodEnd: isoOf(run.to),
+            amountHt: new D(e.amountHt).times(lengthOf(run)).div(lengthOf(all)).toFixed(),
           };
           kept.push(piece);
           keptShare = keptShare.add(
             Money.of(piece.amountHt).mul(prorataFactor({ from: piece.periodStart, to: piece.periodEnd }, period)),
           );
-          run = [];
-        };
-        for (const d of all) {
-          if (covered.has(d)) flush();
-          else run.push(d);
         }
-        flush();
       }
     }
     if (!excluded) kept.push(plain);

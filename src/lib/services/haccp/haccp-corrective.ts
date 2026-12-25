@@ -5,6 +5,12 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
+import {
+  fermeturesPassees,
+  reglagesPasses,
+  relevesAttendus,
+  rythmeQuotidien,
+} from "@/lib/services/haccp/reglages-passes";
 import { pluriel } from "@/lib/format/pluriel";
 import { aLieu } from "@/lib/format/lieu";
 import { serviceDayBetween, serviceDayStart } from "@/lib/db/service-day";
@@ -592,6 +598,7 @@ export async function openDaysOf(
       await dbx
         .select({
           est: HS.establishmentId,
+          org: HS.organizationId,
           closed: HS.closedWeekdays,
           openOn: HS.openOn,
           openDays: HS.openDays,
@@ -601,10 +608,17 @@ export async function openDaysOf(
         .where(inArray(HS.establishmentId, [...establishmentIds]))
     ).map((x) => [x.est, x]),
   );
+  const closedAt = await fermeturesPassees(
+    dbx,
+    [...new Set([...settings.values()].map((x) => x.org))],
+    [...settings.keys()],
+    [...days].sort()[0]!,
+  );
   const unset: { est: string; day: string }[] = [];
   for (const est of establishmentIds)
     for (const day of days) {
-      const rule = openFromSettings(settings.get(est) ?? null, day);
+      const st = settings.get(est);
+      const rule = openFromSettings(st ? { ...st, closed: closedAt(est, day, st.closed) } : null, day);
       if (rule) out.add(`${est}|${day}`);
       else if (rule === null) unset.push({ est, day });
     }
@@ -761,11 +775,24 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     })
     .from(E)
     .where(and(isNull(E.archivedAt), eq(E.tempTracked, true), sql`${serviceDayOf(E.createdAt)} < ${yesterday}::date`));
+  // C01-201 : un frigo passé à 2 relevés, ou réactivé, le matin même n'était pas en défaut la veille.
+  const manque = eqs.filter((e) => Number(e.n) < e.per);
+  const eqAt = await reglagesPasses(
+    dbx,
+    [...new Set(manque.map((e) => e.org))],
+    "equipment",
+    manque.map((e) => e.id),
+    yesterday,
+  );
   const missingByEst = new Map<string, { org: string; items: string[] }>();
-  for (const e of eqs) {
-    if (Number(e.n) >= e.per) continue;
+  for (const e of manque) {
+    const per = relevesAttendus(
+      eqAt(e.id, yesterday, { archivedAt: null, readingsPerDay: e.per, tempTracked: true }),
+      yesterday,
+    );
+    if (Number(e.n) >= per) continue;
     const m = missingByEst.get(e.est) ?? { org: e.org, items: [] };
-    m.items.push(`${e.name} (${Number(e.n)}/${e.per})`);
+    m.items.push(`${e.name} (${Number(e.n)}/${per})`);
     missingByEst.set(e.est, m);
   }
   for (const [est, m] of missingByEst) {
@@ -797,6 +824,7 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       name: T.name,
       freq: T.frequency,
       est: Z.establishmentId,
+      zoneId: Z.id,
       zone: Z.name,
       lastBefore: sql<
         string | null
@@ -817,8 +845,26 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       ),
     );
   const cleanByEst = new Map<string, { org: string; items: string[] }>();
-  for (const t of tasks) {
-    const eveningMissing = t.freq === "service" && Number(t.onDay) > 0 && t.eveningShift && Number(t.evening) === 0;
+  const aJuger = tasks.filter((t) => t.freq === "service" || Number(t.onDay) === 0);
+  const cleanOrgs = [...new Set(aJuger.map((t) => t.org))];
+  const [taskAt, zoneAt] = await Promise.all([
+    reglagesPasses(
+      dbx,
+      cleanOrgs,
+      "cleaning_task",
+      aJuger.map((t) => t.id),
+      yesterday,
+    ),
+    reglagesPasses(dbx, cleanOrgs, "cleaning_zone", [...new Set(aJuger.map((t) => t.zoneId))], yesterday),
+  ]);
+  for (const t of aJuger) {
+    const rythme = rythmeQuotidien(
+      taskAt(t.id, yesterday, { archivedAt: null, frequency: t.freq }),
+      zoneAt(t.zoneId, yesterday, { archivedAt: null }),
+      yesterday,
+    );
+    if (!rythme) continue;
+    const eveningMissing = rythme === "service" && Number(t.onDay) > 0 && t.eveningShift && Number(t.evening) === 0;
     if (!eveningMissing && (Number(t.onDay) > 0 || !cleaningDue(t.freq, t.lastBefore, yesterday))) continue;
     const m = cleanByEst.get(t.est) ?? { org: t.org, items: [] };
     m.items.push(`${t.zone} › ${t.name}${eveningMissing ? " (soir)" : ""}`);

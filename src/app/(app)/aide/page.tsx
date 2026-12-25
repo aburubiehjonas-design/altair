@@ -17,7 +17,8 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { canSearch } from "@/lib/shell/navigation";
 import { safePagePath } from "@/lib/feedback/rules";
 import { GLOSSARY, HELP_AREAS, guidesForPage, searchHelp, termsForPage } from "@/lib/help";
-import { guidesOf, lockedGuide } from "@/lib/help/access";
+import { guidesOf, lockedGuide, otherModuleGuide } from "@/lib/help/access";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { searchPages } from "@/lib/search/pages";
 import { EDITOR } from "@/lib/site/legal";
 import { Fold } from "@/components/help/fold";
@@ -73,13 +74,29 @@ export default async function AidePage({
       ? (searchPages(categories, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)?.items ??
         [])
       : [];
-    const locked = hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
-    const none = !locked && !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
+    const other = hits.missing ? null : await otherModuleGuide(s, q, guides);
+    const chooses =
+      other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
+    const locked = other || hits.guides.length || hits.missing ? null : await lockedGuide(s, q);
+    const none = !other && !locked && !hits.guides.length && !hits.terms.length && !hits.missing && !pages.length;
     return (
       <div className="max-w-3xl space-y-6" data-help-results>
         {hits.missing && (
           <Card data-help-missing>
             <p className="text-body text-fg">{hits.missing}</p>
+          </Card>
+        )}
+        {other && (
+          <Card data-help-other-module>
+            <p className="text-body text-fg">
+              « {other.guide.title} » se fait dans le module {other.module}, que votre restaurant n&apos;affiche pas.
+              {!chooses && " Demandez à la direction de l'afficher."}
+            </p>
+            {chooses && (
+              <Link href="/?modules=1#gerer-modules" className={`${buttonClass("secondary")} mt-3`}>
+                Gérer mes modules
+              </Link>
+            )}
           </Card>
         )}
         {locked && (

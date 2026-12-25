@@ -13,7 +13,7 @@ const FIN =
   "ai|as|a|ont|avons|on|je|j|nous|vous|il|ils|est|sont|vend|vends|vendons|vendu|vendus|vendue|vendues|fait|faites|faits|encaisse|servi|servis|achete|achetes|depense|hier|avant|aujourd|demain|en|dans|au|aux|par|pour|sur|depuis|entre|du|ce|cet|cette|ces|la|le|les|l|chez|qui|que|qu|et|ou|avec|pendant|cumule|total|svp|stp|merci|contre|vs|combien|represente|rapporte|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|dernier|derniere|derniers|dernieres|prochain|prochaine|moyen|moyenne|ht|ttc";
 /** Mots qui suivent « ventes de » sans désigner un produit. */
 const PAS_UN_PRODUIT = new Set(
-  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel toussaint paques ete hiver printemps automne ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes cash liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix douze quinze vingt trente pont premier premiere premiers premieres`.split(
+  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel toussaint paques ete hiver printemps automne ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes cash liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix douze quinze vingt trente pont premier premiere premiers premieres deuxieme troisieme quatrieme seconde second eme quinzaine quinzaines meme memes epoque date dates`.split(
     " ",
   ),
 );
@@ -245,6 +245,13 @@ const POSTE =
 const A_QUI = "(?:mon |ma |le |la |un |une |l |notre |ce |cette )?";
 const PAYE = "(?:gagne|touche|percoit|est(?: il| elle)? payee?)";
 const PERSONNE = [
+  // « Quel salarié coûte le plus cher », « le salaire le plus élevé », « coût par salarié ».
+  ici(
+    "(?:quel(?:le)?s?|qui) (?:est (?:le |la )?)?(?:salariee?|employee?|personne|serveu\\w*|cuisinier\\w*|membre)s? (?:de l equipe )?(?:qui )?(?:me |nous )?coute(?:nt)? (?:le |la )?(?:plus|moins)|qui (?:est |me coute )(?:le |la )?(?:plus|mieux|moins bien) (?:cher |chere )?paye?e?s?|qui (?:gagne|touche|me coute) le (?:plus|moins)",
+  ),
+  ici(
+    "salaires? (?:le |les |la )?(?:plus|moins) (?:eleve|haut|gros|bas|faible|fort)s?|(?:plus|moins) (?:gros|haut|bas|petit)s? salaires?|(?:cout|couts|salaires?) par (?:salariee?|employee?|personne|tete)",
+  ),
   // « Mon chef coûte combien » : une seule personne, et non les charges.
   ici(`(?:mon|ma|notre) (${POSTE}) (?:me |nous )?coute`),
   ici(`${PAYE} ${A_QUI}(${POSTE})|(?:un |une |mon |ma |le |la |l )(${POSTE}) (?:\\w+ )?${PAYE}`),
@@ -560,10 +567,28 @@ const CES_JOURS =
   /(?<= |^)(?:(?:tous |toutes )?les |des |\w+ derniers )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s(?: (?:de |d |du |en |depuis |cette |ce )|$)/;
 /** Des jours nommés sur une période écrite : leur total compte autant que leur moyenne. */
 export const cesJoursLa = (texte: string): boolean => CES_JOURS.test(texte);
+const JOURS_NOMMES = "lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche";
+/**
+ * « Le résultat du samedi en novembre » : le jour de la semaine que la réponse sur tout le mois ne sépare pas. Une date
+ * (« lundi 14 ») ou un départ (« depuis lundi ») n'en est pas un.
+ */
+export const jourNonSepare = (texte: string): string | null =>
+  ici(`(?<!depuis )(${JOURS_NOMMES}|week end)s?(?! (?:\\d|1er|dernier|prochain|de paques|de pentecote))`).exec(
+    texte,
+  )?.[1] ?? null;
 export function joursHabituels(texte: string): { dit: string; rangs: readonly number[] } | null {
   const m = ici(
     "(?<!ce )(?:(?:le|les|du|des|en|un|moyens?|jours? de) )(week ends?|semaine(?= |$)|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)(?! (?:dernier|passe|prochain|\\d))",
   ).exec(texte);
+  // « Du mardi au jeudi en novembre » : ces trois jours de chaque semaine du mois.
+  const deA = ici(
+    `(?:du|de|les) (${JOURS_NOMMES})s? (?:au|a) (${JOURS_NOMMES})s? (?:de |d |en )(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\\d\\d)`,
+  ).exec(texte);
+  if (deA) {
+    const [a, b] = [deA[1]!, deA[2]!].map((j) => JOURS_NOMMES.split("|").indexOf(j)) as [number, number];
+    if (a < b)
+      return { dit: `du ${deA[1]} au ${deA[2]}`, rangs: [0, 1, 2, 3, 4, 5, 6].filter((i) => i >= a && i <= b) };
+  }
   // « Les samedis de novembre », « les trois derniers samedis » : ces jours-là, et non toute la période.
   const cesJours = CES_JOURS.exec(texte);
   if (cesJours) {

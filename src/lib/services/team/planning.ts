@@ -86,7 +86,7 @@ import { teamMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { contractForOthers, employeeForOthers } from "@/lib/services/team/team";
 import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finance/period-guard";
-import { DomainError } from "@/lib/errors";
+import { DomainError, seulementRefus } from "@/lib/errors";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
 import { rankReplacements, type ReplacementCandidate } from "@/lib/team/replacement";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
@@ -607,10 +607,12 @@ export async function setPlanningFavoriteAbsence(
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!ABSENCE_KINDS.some((k) => k.code === kind)) throw new PlanningError("Type d'absence inconnu.");
-  const before = await planningFavoriteAbsences(ctx, establishmentId, dbx);
-  const after = ABSENCE_KINDS.map((k) => k.code).filter((c) => (c === kind ? on : before.includes(c)));
-  if (after.length > 12) throw new PlanningError("12 absences en favori au maximum.");
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
+    // C07-078 : deux étoiles touchées au même instant restent toutes les deux.
+    await unSeulGeste(tx, `planning-favoris:${establishmentId}`);
+    const before = await planningFavoriteAbsences(ctx, establishmentId, tx);
+    const after = ABSENCE_KINDS.map((k) => k.code).filter((c) => (c === kind ? on : before.includes(c)));
+    if (after.length > 12) throw new PlanningError("12 absences en favori au maximum.");
     await tx
       .update(schema.establishments)
       .set({ planningFavoriteAbsences: after })
@@ -629,8 +631,8 @@ export async function setPlanningFavoriteAbsence(
       before,
       after,
     });
+    return after;
   });
-  return after;
 }
 
 /**
@@ -653,7 +655,8 @@ export async function prefillWeeklyRest(
   if (monday < mondayOf(isoDate.parse(opts.today))) return 0;
   try {
     await openPeriod(dbx, ctx, establishmentId, { from: monday, to: sunday });
-  } catch {
+  } catch (e) {
+    seulementRefus(e); // mois clos
     return 0;
   }
   const A = schema.employeeAvailabilities;

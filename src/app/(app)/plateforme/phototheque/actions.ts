@@ -33,7 +33,7 @@ export async function addLibraryPhotosAction(f: FormData): Promise<LibraryAddSta
   } catch (e) {
     if (e instanceof PlatformAccessError) return { ok: false, message: "Réservé à l'administration ALTAIR." };
     console.error("[phototheque]", e);
-    return { ok: false, message: "Erreur technique : les photos n'ont pas été ajoutées." };
+    return { ok: false, message: "Erreur technique, envoi arrêté. Relancez : les photos déjà ajoutées sont gardées." };
   }
 }
 

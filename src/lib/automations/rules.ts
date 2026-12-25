@@ -302,7 +302,41 @@ export type Situation = {
 const KEY_MAX = 300;
 /** Clé d'une situation : la même situation n'est signalée qu'une fois par jour et par personne (une fois tout court si `once`). */
 export const situationKey = (s: Pick<Situation, "kind" | "href"> & { occurrenceKey?: string }) =>
-  (s.occurrenceKey ?? `${s.kind}|${s.href}`).slice(0, KEY_MAX);
+  (s.occurrenceKey ?? `${s.kind}|${withoutPeriod(s.href)}`).slice(0, KEY_MAX);
+
+/**
+ * Lien sans sa période (« from », « to ») : ces dates avancent chaque jour, alors que la situation est la même. Gardées dans la
+ * clé, un délai « seulement si cela dure » repartait de zéro chaque jour et l'alerte n'arrivait jamais (C19-191).
+ */
+const withoutPeriod = (href: string) => {
+  const [path, query] = href.split("?", 2);
+  if (!query) return href;
+  const kept = query.split("&").filter((x) => !/^(?:from|to)=/.test(x));
+  return kept.length ? `${path}?${kept.join("&")}` : path!;
+};
+
+const OTHERS_SHOWN = 3;
+/**
+ * Deux situations d'une même page n'ont qu'une clé : une seule partait, l'autre était perdue sans un mot, et une règle avec
+ * délai s'arrêtait en erreur (C19-192). Elles sont réunies : la plus grave donne le titre, les autres sont nommées.
+ */
+export function mergeSituations(found: readonly Situation[]): Situation[] {
+  const byKey = new Map<string, Situation[]>();
+  for (const s of found) {
+    const k = situationKey(s);
+    byKey.set(k, [...(byKey.get(k) ?? []), s]);
+  }
+  return [...byKey.values()].map((same) => {
+    if (same.length === 1) return same[0]!;
+    const main = same.find((s) => s.severity === "danger") ?? same[0]!;
+    const others = same.filter((s) => s !== main).map((s) => s.title);
+    const rest = others.length - OTHERS_SHOWN;
+    return {
+      ...main,
+      detail: `Aussi : ${others.slice(0, OTHERS_SHOWN).join(" ; ")}${rest > 0 ? ` ; et ${rest} de plus` : ""} · ${main.detail}`,
+    };
+  });
+}
 
 /** Situations retenues par une règle (type et gravité). */
 export function matches(rule: { trigger: string; minSeverity: string }, s: Situation): boolean {

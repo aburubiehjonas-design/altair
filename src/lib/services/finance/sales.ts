@@ -577,6 +577,38 @@ export async function salesByDayAndService(
     .groupBy(e.establishmentId, e.businessDate, service, soldTime);
 }
 
+/**
+ * Produits vendus par jour de la semaine (1 = lundi) et par service. Comme ci-dessus, l'heure n'est rendue que sans service
+ * écrit. Regroupé en base par jour de la semaine : une année ne charge pas une ligne par jour.
+ */
+export async function salesProductsByService(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const service = sql<string | null>`nullif(trim(${e.service}), '')`;
+  const soldTime = sql<string | null>`CASE WHEN nullif(trim(${e.service}), '') IS NULL THEN ${e.soldTime}::text END`;
+  const isoDay = sql<number>`extract(isodow from ${e.businessDate})::int`;
+  return dbx
+    .select({
+      establishmentId: e.establishmentId,
+      isoDay,
+      service,
+      soldTime,
+      product: e.product,
+      quantity: sql<string | null>`CASE WHEN bool_and(${e.quantity} IS NOT NULL) THEN sum(${e.quantity})::text END`,
+      amountHt: sql<string>`sum(${e.amountHt})::text`,
+    })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.establishmentId, isoDay, service, soldTime, e.product);
+}
+
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {
   return and(
     eq(schema.salesEntries.organizationId, ctx.organizationId),

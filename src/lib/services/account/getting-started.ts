@@ -182,7 +182,7 @@ export async function gettingStarted(
     {
       key: "etablissement",
       label: "Fiche de l'établissement : SIRET, code APE, convention collective",
-      hint: "Tapez seulement le SIRET dans « Comptes à relier » : adresse, APE et convention se remplissent depuis l'annuaire public.",
+      hint: "Tapez seulement le SIRET sur sa fiche : adresse, APE et convention se remplissent depuis l'annuaire public.",
       href: target ? `/administration/etablissements/${target.id}` : "/administration",
       done: ests.length > 0 && ests.every(complete),
     },

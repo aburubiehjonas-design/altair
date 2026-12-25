@@ -11,6 +11,7 @@ import {
   type LotMatch,
   type SetAside,
 } from "@/lib/services/purchasing/product-photo-lot-rules";
+import { nomDansZip } from "@/lib/files/nom-zip";
 import { applyPhotoLotAction, planPhotoLotAction } from "./actions";
 
 type Img = { path: string; bytes: Uint8Array; url: string; sha: string };
@@ -35,7 +36,7 @@ async function readImages(list: FileList): Promise<{ images: Img[]; aside: SetAs
       const all: { path: string; size: number }[] = [];
       unzipSync(buf, {
         filter: (e) => {
-          all.push({ path: e.name, size: e.originalSize });
+          all.push({ path: nomDansZip(e.name), size: e.originalSize });
           return false;
         },
       });
@@ -43,15 +44,17 @@ async function readImages(list: FileList): Promise<{ images: Img[]; aside: SetAs
       aside.push(...sorted.aside);
       const keep = new Set(sorted.keep);
       const entries = await new Promise<Record<string, Uint8Array>>((ok, ko) =>
-        unzip(buf, { filter: (e) => keep.has(e.name) }, (err, r) => (err ? ko(err) : ok(r))),
+        unzip(buf, { filter: (e) => keep.has(nomDansZip(e.name)) }, (err, r) => (err ? ko(err) : ok(r))),
       );
-      for (const [path, bytes] of Object.entries(entries))
+      for (const [brut, bytes] of Object.entries(entries)) {
+        const path = nomDansZip(brut);
         out.push({
           path,
           bytes,
           sha: await sha256(bytes),
           url: URL.createObjectURL(new Blob([bytes as BlobPart], { type: mimeOf(path) })),
         });
+      }
     } else {
       const sorted = sortLotFiles([{ path: f.name, size: f.size }]);
       aside.push(...sorted.aside);

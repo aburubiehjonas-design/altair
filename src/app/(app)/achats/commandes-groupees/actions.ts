@@ -121,11 +121,17 @@ export async function confirmGroupAction(_p: FormState, f: FormData): Promise<Fo
 export async function cancelGroupAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
+  let kept = 0;
   try {
-    await cancelOrderGroup(s.ctx, str(f, "id"));
+    kept = await cancelOrderGroup(s.ctx, str(f, "id"), todayParis());
   } catch (e) {
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Commande groupée annulée : ses brouillons sont supprimés." };
+  return {
+    status: "success",
+    message: kept
+      ? `Brouillons supprimés. ${pluriel(kept, "bon déjà envoyé reste actif", "bons déjà envoyés restent actifs")} : annulez-les depuis leur page si besoin.`
+      : "Commande groupée annulée : ses brouillons sont supprimés.",
+  };
 }

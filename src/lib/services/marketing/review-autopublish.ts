@@ -318,9 +318,7 @@ export async function saveAutopublish(
       if (await orgIsDemo(ctx.organizationId, tx))
         throw new AutopublishError("Organisation de démonstration : aucune publication sur Google.");
       if (!isConnected(await orgConnection(ctx.organizationId, tx)))
-        throw new AutopublishError(
-          "Reliez d'abord le compte Google (Comptes à relier › « Se connecter avec Google »).",
-        );
+        throw new AutopublishError("Reliez d'abord le compte Google (Réglages › Connexions).");
       if (!locationOf(await establishmentConnection(ctx.organizationId, establishmentId, tx)))
         throw new AutopublishError("Choisissez d'abord l'établissement Google correspondant (Marketing › Google).");
     }
@@ -496,29 +494,32 @@ export const BULK_MAX = 5000;
 
 /** Anciens avis Google d'un établissement sans réponse, pas encore prévus ni publiés (une publication annulée ou abandonnée est reprise). */
 async function unansweredOld(organizationId: string, establishmentId: string, dbx: DB | Tx) {
-  return dbx
-    .select({
-      id: V.id,
-      rating: V.rating,
-      author: V.author,
-      text: V.text,
-      pubStatus: P.status,
-      pubNext: P.nextAttemptAt,
-    })
-    .from(V)
-    .leftJoin(P, eq(P.reviewId, V.id))
-    .where(
-      and(
-        eq(V.organizationId, organizationId),
-        eq(V.establishmentId, establishmentId),
-        eq(V.source, "google"),
-        isNull(V.replyText),
-        isNotNull(V.externalName),
-        or(isNull(P.id), eq(P.status, "cancelled"), and(eq(P.status, "failed"), isNull(P.nextAttemptAt))),
-      ),
-    )
-    .orderBy(desc(V.reviewedOn))
-    .limit(BULK_MAX);
+  return (
+    dbx
+      .select({
+        id: V.id,
+        rating: V.rating,
+        author: V.author,
+        text: V.text,
+        pubStatus: P.status,
+        pubNext: P.nextAttemptAt,
+      })
+      .from(V)
+      .leftJoin(P, eq(P.reviewId, V.id))
+      .where(
+        and(
+          eq(V.organizationId, organizationId),
+          eq(V.establishmentId, establishmentId),
+          eq(V.source, "google"),
+          isNull(V.replyText),
+          isNotNull(V.externalName),
+          or(isNull(P.id), eq(P.status, "cancelled"), and(eq(P.status, "failed"), isNull(P.nextAttemptAt))),
+        ),
+      )
+      // Ordre toujours le même (plusieurs avis le même jour) : ce qui part est ce que l'aperçu a montré.
+      .orderBy(desc(V.reviewedOn), desc(V.id))
+      .limit(BULK_MAX)
+  );
 }
 
 /** Bouton « Répondre à tous les anciens avis » : combien d'avis il reprendrait, et où en sont les réponses déjà demandées. */
@@ -600,7 +601,9 @@ export async function replyToOldReviews(
   ) {
     throw new AutopublishError("Reliez d'abord la fiche Google de cet établissement (Marketing › Google › Connexion).");
   }
-  const rows = await unansweredOld(ctx.organizationId, e.id, dbx);
+  const all = await unansweredOld(ctx.organizationId, e.id, dbx);
+  // Seulement les avis examinés par l'aperçu : la confirmation annonce leur nombre, les suivants se relisent ensuite.
+  const rows = all.slice(0, OLD_PREVIEW_MAX);
   if (!rows.length) throw new AutopublishError("Aucun ancien avis sans réponse : tout est déjà répondu ou en cours.");
   return dbx.transaction(async (tx) => {
     const policy = (await reputationPolicyFor(ctx, [e.id], tx)).get(e.id)!;
@@ -679,7 +682,12 @@ export async function replyToOldReviews(
         },
       );
     }
-    return { scheduled: out.scheduled, blocked: out.blocked, until: out.until };
+    return {
+      scheduled: out.scheduled,
+      blocked: out.blocked,
+      until: out.until,
+      remaining: all.length - rows.length,
+    };
   });
 }
 

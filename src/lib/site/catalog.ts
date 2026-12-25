@@ -838,12 +838,12 @@ export const SECURITY: {
   {
     icon: "Lock",
     title: "Des échanges chiffrés",
-    text: "Le site est servi en HTTPS uniquement. Les sessions utilisent des témoins inaccessibles aux scripts, et les secrets de connexion à des services tiers sont chiffrés en AES-256.",
+    text: "Le site est servi en HTTPS uniquement. Les sessions utilisent des témoins inaccessibles aux scripts, et les secrets de connexion à des services tiers sont chiffrés en AES-256. Seuls les scripts d'ALTAIR s'exécutent dans vos pages, qui ne peuvent pas être affichées dans un autre site.",
   },
   {
     icon: "ShieldCheck",
-    title: "Un navigateur verrouillé",
-    text: "Une politique de sécurité de contenu stricte n'autorise que les scripts d'ALTAIR. Le site ne peut pas être affiché dans une autre page.",
+    title: "Vos appareils sous contrôle",
+    text: "Une connexion depuis un nouvel appareil vous est signalée. Votre profil montre les appareils connectés à votre compte, et vous déconnectez ceux que vous ne reconnaissez pas.",
   },
   {
     icon: "HardDrive",

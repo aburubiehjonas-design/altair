@@ -1,6 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readTracePhoto, readTracePhotoThumb } from "@/lib/services/haccp/haccp-trace";
+import { fileFailure } from "@/lib/http/file-failure";
 
 /**
  * Photo d'étiquette : servie seulement aux personnes qui ont accès à l'établissement. `?taille=miniature` : miniature de
@@ -22,7 +23,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         "Content-Disposition": "inline",
       },
     });
-  } catch {
-    return new Response("Photo introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "haccp/tracabilite/photo", "Photo introuvable");
   }
 }

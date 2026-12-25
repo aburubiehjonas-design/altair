@@ -82,7 +82,8 @@ export default async function BudgetPage({
   const scope = await loadScope(s.ctx, sp);
   const today = todayParis();
   const rawM = typeof sp.m === "string" ? sp.m : "";
-  const month = isMonthKey(rawM) ? rawM : today.slice(0, 7);
+  // Un budget se saisit de 2000 à 2100 : une autre année dans l'adresse ouvre le mois en cours, pas une page d'erreur.
+  const month = isMonthKey(rawM) && /^(20|2100)/.test(rawM) ? rawM : today.slice(0, 7);
   const canEdit = hasPermission(s.ctx, "budget.manage");
   const b = await budgetVsActual(s.ctx, scope.establishmentIds, month, today);
   const single =

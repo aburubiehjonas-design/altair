@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openSearchGroups } from "@/lib/search/visible";
-import { dayGroup, typedDay } from "@/lib/search/days";
+import { dayGroup, periodGroup, typedDay } from "@/lib/search/days";
 
 // Audit 360°, chantier 08, tour 15 : une date tapée dans la recherche ouvre la journée.
 const TODAY = "2026-12-24";
@@ -70,5 +70,75 @@ describe("recherche › date tapée", () => {
     const day = (phrase: string) => dayGroup("hier", TODAY, () => true, phrase)!;
     expect(openSearchGroups([day("avis d'hier"), pages], null, true).map((g) => g.key)).toEqual(["pages", "jour"]);
     expect(openSearchGroups([day("ventes d'hier"), pages], null, true).map((g) => g.key)).toEqual(["jour", "pages"]);
+  });
+});
+
+describe("recherche › période dite sans date (tour 29)", () => {
+  // Jeudi 24 décembre 2026.
+  const first = (q: string, today = TODAY) => periodGroup(q, today, () => true)?.items[0]?.href ?? null;
+  const money = (from: string, to: string) => `/finance/mon-argent?from=${from}&to=${to}`;
+  const plan = (day: string, monday: string) => `/planning?semaine=${monday}&vue=jour&jour=${day}`;
+  it.each([
+    ["ventes samedi", money("2026-12-19", "2026-12-19")],
+    ["ventes de samedi dernier", money("2026-12-19", "2026-12-19")],
+    ["ventes jeudi", money(TODAY, TODAY)],
+    ["ventes jeudi dernier", money("2026-12-17", "2026-12-17")],
+    ["planning samedi", plan("2026-12-26", "2026-12-21")],
+    ["qui travaille lundi ?", plan("2026-12-28", "2026-12-28")],
+    ["planning jeudi prochain", plan("2026-12-31", "2026-12-28")],
+    ["ventes semaine dernière", money("2026-12-14", "2026-12-20")],
+    ["ventes de la dernière semaine", money("2026-12-14", "2026-12-20")],
+    ["ventes du mois de novembre", money("2026-11-01", "2026-11-30")],
+    ["ventes de la semaine", money("2026-12-21", TODAY)],
+    ["planning semaine prochaine", "/planning?semaine=2026-12-28"],
+    ["résultat du mois dernier", money("2026-11-01", "2026-11-30")],
+    ["chiffre d'affaires du mois en cours", money("2026-12-01", TODAY)],
+    ["planning du mois prochain", "/planning?vue=mois&mois=2027-01"],
+    ["ventes décembre", money("2026-12-01", TODAY)],
+    ["ventes de janvier", money("2026-01-01", "2026-01-31")],
+    ["planning janvier", "/planning?vue=mois&mois=2027-01"],
+    ["ventes décembre 2025", money("2025-12-01", "2025-12-31")],
+    ["ventes décembre dernier", money("2025-12-01", "2025-12-31")],
+    ["ventes 2025", money("2025-01-01", "2025-12-31")],
+    ["ventes de l'année dernière", money("2025-01-01", "2025-12-31")],
+    ["températures semaine dernière", "/haccp/historique?from=2026-12-14&to=2026-12-20"],
+  ])("« %s »", (q, href) => expect(first(q)).toBe(href));
+
+  it("autour du 1er janvier, l'année suit", () => {
+    expect(first("ventes mois dernier", "2027-01-01")).toBe(money("2026-12-01", "2026-12-31"));
+    expect(first("ventes décembre", "2027-01-01")).toBe(money("2026-12-01", "2026-12-31"));
+    expect(first("ventes semaine dernière", "2027-01-01")).toBe(money("2026-12-21", "2026-12-27"));
+    expect(first("ventes février", "2028-03-02")).toBe(money("2028-02-01", "2028-02-29"));
+    expect(first("planning mois prochain", "2026-12-31")).toBe("/planning?vue=mois&mois=2027-01");
+  });
+
+  it.each([
+    "facture Metro décembre",
+    "congés août",
+    "avis samedi",
+    "mardi gras",
+    "ventes",
+    "semaine 52",
+    "jour de l'an",
+    "mot de passe",
+    "cours",
+    "ventes prochaines",
+    "planning Alex lundi",
+    "pointages semaine dernière",
+  ])("« %s » garde ses résultats habituels", (q) => expect(first(q)).toBeNull());
+
+  it("droits : pas de lien de remplacement quand la page demandée est refusée", () => {
+    const planner = (p: string) => p === "team.view";
+    expect(periodGroup("ventes semaine dernière", TODAY, planner)).toBeNull();
+    expect(periodGroup("ventes samedi", TODAY, planner)).toBeNull();
+    expect(periodGroup("semaine dernière", TODAY, planner)!.items).toHaveLength(1);
+  });
+
+  it("le titre dit la période comprise", () => {
+    const label = (q: string) => periodGroup(q, TODAY, () => true)!.label;
+    expect(label("ventes semaine dernière")).toBe("Semaine du 14 décembre au 20 décembre 2026");
+    expect(label("ventes novembre")).toBe("Novembre 2026");
+    expect(label("ventes 2025")).toBe("Année 2025");
+    expect(label("planning samedi")).toBe("Samedi 26 décembre 2026");
   });
 });
