@@ -371,7 +371,7 @@
 **25/12/2026 (v0.1473)** : site public (audit 360°, chantier 09, tours 24 et 25) : le site reste affiché quand la base ne répond pas, pages Groupes, Sécurité et Pourquoi ALTAIR revues ; conseils pratiques relus face aux textes en vigueur.
 **25/12/2026 (v0.1508)** : site public (audit 360°, chantier 09, tours 26 et 27) : accueil bien plus léger au téléphone, métier choisi annoncé aux lecteurs d'écran, page Assistance exacte et plus pratique.
 **25/12/2026 (v0.1539)** : site public (audit 360°, chantier 09, tours 28 et 29) : ce qui marche sans Internet, nouveautés récentes présentées.
-**25/12/2026 (v0.1985)** : site public (audit 360°, chantier 09, tours 30 et 31) : pages Fiches techniques, Commandes et Pointeuse complétées, page Groupes exacte.
+**25/12/2026 (v0.1580)** : site public (audit 360°, chantier 09, tours 30 et 31) : pages Fiches techniques, Commandes et Pointeuse complétées, page Groupes exacte.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
