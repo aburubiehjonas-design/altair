@@ -42,6 +42,7 @@
 
 **25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
 
+- v0.3440.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 57. Boutons et tuiles adaptés aux droits de chacun (C06-176, C06-177).
 - v0.3290.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 56. Une seule liste « À faire » et des boutons lisibles au lecteur d'écran (C06-172 à C06-175).
 - v0.2234.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 55. Chaque rappel ouvre le bon formulaire (C06-170, C06-171).
 - v0.2216.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 53. Le rappel d’accident s’ouvre au bon endroit (C06-169).
