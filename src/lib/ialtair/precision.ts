@@ -806,7 +806,7 @@ export function moisAClasser(texte: string): MoisClasses | null {
   const [, nom, sujet] = poste;
   const depense = nom === "charges" || nom === "personnel" || nom === "matiere";
   // « Mes charges mois par mois » : le même tableau. Les autres postes ont déjà le leur.
-  if (nom === "charges" && /(?<= |^)(?:mois par mois|par mois|chaque mois)(?= |$)/.test(texte))
+  if ((nom === "charges" || nom === "couverts") && /(?<= |^)(?:mois par mois|par mois|chaque mois)(?= |$)/.test(texte))
     return /(?<= |^)(?:combien|moyenne?s?|fixes?|variables?|hors|sans|sauf)(?= |$)/.test(texte)
       ? null
       : { poste: nom, sujet, sens: "haut" };
@@ -820,4 +820,37 @@ export function moisAClasser(texte: string): MoisClasses | null {
   const mauvais = /pire|mauvais/.test(mot);
   const bon = /meilleur/.test(mot);
   return { poste: nom, sujet, sens: depense ? (peu || bon ? "bas" : "haut") : peu || mauvais ? "bas" : "haut" };
+}
+
+export type ProduitsQuiBougent = "hausse" | "baisse" | "nouveaux" | "arretes";
+const PRODUITS = "(?:produits?|plats?|articles?|desserts?|boissons?|entrees?|vins?)";
+/** « Quel plat est en baisse ? », « produits qui ne se vendent plus » : l'évolution, et non le classement ni la marge. */
+export function produitsQuiBougentDans(texte: string): ProduitsQuiBougent | null {
+  if (!ici(PRODUITS).test(texte) || ici("prix|fournisseurs?|achats?|stocks?|cout\\w*|marges?|coutent").test(texte))
+    return null;
+  if (
+    ici(`${PRODUITS} (?:qui |que |qu )?(?:on |je |nous )?(?:ne |n )(?:se )?vend(?:s|ent|ons)? plus(?: du tout)?$`).test(
+      texte,
+    )
+  )
+    return "arretes";
+  if (ici(`nouveaux? ${PRODUITS} (?:vendue?s?|a la vente)`).test(texte)) return "nouveaux";
+  const avant = ici(
+    `${PRODUITS} (?:qui )?(?:se )?(?:vend|vendent|marche|marchent) (moins|mieux|plus)(?: bien)? qu\\w*`,
+  ).exec(texte)?.[1];
+  if (avant) return avant === "moins" ? "baisse" : "hausse";
+  // « Quels produits ont augmenté ? » parle des prix d'achat ; « quel plat a baissé ? », des ventes.
+  if (!ici("plats?|desserts?|boissons?|entrees?|ventes?|vend\\w*|progress\\w*").test(texte)) return null;
+  const verbe = (mots: string) =>
+    ici(
+      `${PRODUITS} (?:qui |se |s )*(?:(?:a|ont|est|sont) )?(?:le |les )?(?:plus |mieux |moins bien )?(?:${mots})`,
+    ).test(texte);
+  if (verbe("progress\\w*|augment\\w*|mont(?:e|ent)|en hausse|en progression|gagn\\w* du terrain")) return "hausse";
+  if (
+    verbe(
+      "en baisse|baiss\\w*|recul\\w*|chut\\w*|diminu\\w*|en recul|en perte de vitesse|marche(?:nt)? moins qu\\w* avant",
+    )
+  )
+    return "baisse";
+  return null;
 }
