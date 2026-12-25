@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1641)** : Marketing, tour 29 : statistiques des stories Instagram, totaux des réseaux et nombre de SMS justes.
+**25/12/2026 (v0.1495)** : Marketing, tour 29 : statistiques des stories Instagram, totaux des réseaux et nombre de SMS justes.
 
 **25/12/2026 (v0.1640)** : Marketing, tour 28 : valider une publication en retard demande confirmation, le rapport du mois dit quand plus personne ne le reçoit.
 
