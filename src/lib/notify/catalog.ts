@@ -205,7 +205,7 @@ export const CATEGORIES: readonly Category[] = [
       "page_reservation_coupee",
     ],
     modules: ["reservations-google"],
-    needs: ["reservations.manage"],
+    needs: ["reservations.manage", "reservations.settings"],
     channels: { in_app: on, email: off, push: on, sms: off },
   },
   {
