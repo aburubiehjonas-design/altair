@@ -81,6 +81,18 @@ describe("envoi, rapport et purge", () => {
     expect(await purgeOldClientMeasures()).toBe(126);
   });
 
+  it("un caractère nul ne perd plus tout l'envoi, et la version est celle de la dernière erreur (C14-114, C14-115)", async () => {
+    resetClientMeasureLimits();
+    const erreur = { metric: "error", path: "/nul\0", message: "bo\0um" };
+    const send = (v: string, items: unknown[]) =>
+      recordClientMeasures(items, { userAgent: `AltairApp/haccp AltairAppVersion/${v}`, ip: "192.0.2.44" });
+    expect(await send("1.9.0", [erreur, { metric: "LCP", path: "/nul", value: 900 }])).toBe(2);
+    expect(await send("1.10.0", [erreur])).toBe(1);
+    const r = await clientMeasuresReport(7);
+    expect(r.errors.find((e) => e.route === "/nul")).toMatchObject({ message: "bo um", n: 2, appVersion: "1.10.0" });
+    expect(r.vitals.find((v) => v.route === "/nul")).toMatchObject({ n: 1 });
+  });
+
   it("plafond global par heure, adresses confondues (audit cyber 20/12, CX-01)", async () => {
     resetClientMeasureLimits();
     const one = [{ metric: "FCP", path: "/", value: 500 }];

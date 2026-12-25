@@ -7,6 +7,7 @@ import { listRequests } from "@/lib/services/platform/platform-feedback";
 import { ADMIN_FILTERS, FEEDBACK_KINDS, parseAdminFilter } from "@/lib/feedback/rules";
 import { moduleLabel } from "@/lib/feedback/module";
 import { Badge, EmptyState, Input, Select, buttonClass } from "@/components/ui/primitives";
+import { param } from "@/lib/web/params";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -25,7 +26,7 @@ export default async function RequestsPage({
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const sp = await searchParams;
-  const one = (k: string) => (typeof sp[k] === "string" ? sp[k] : "");
+  const one = (k: string) => param(sp[k]);
   const filter = parseAdminFilter(sp.filtre);
   const [q, kind, client] = [one("q"), one("type"), one("client")];
   const r = await listRequests(s.user.id, {
