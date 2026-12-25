@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 14, tour 33 (v0.1540) : noms accentués des ZIP de photos, catégories en double, photos d'iPhone citées, noms longs gardés, recherche avec apostrophe (C14-120 à C14-124).
 - [x] Audit 360°, chantier 14, tours 31 et 32 (v0.1505) : mesures de vitesse perdues, adresses abîmées, note de qualité datée, textes collés et noms retapés (C14-113 à C14-119).
 - [x] Audit 360°, chantier 06 Sécurité, tour 28 (v0.1414) : lecture des factures de réparation en PDF (C06-123 à C06-126).
 - [x] Audit 360°, chantier 14, tours 29 et 30 (v0.1425) : retrait d'un gérant de groupe, événements des tables, suppressions prévues comptées à part ; connexions retirées, colonnes personnelles et canaux du cube (C14-105 à C14-112).

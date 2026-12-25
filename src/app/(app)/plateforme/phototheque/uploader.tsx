@@ -5,11 +5,14 @@ import { FileArchive } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Alert, buttonClass } from "@/components/ui/primitives";
 import {
+  AUTRE_FORMAT,
   LIBRARY_PHOTO_MAX_BYTES,
   LIBRARY_PHOTO_TOO_HEAVY,
+  autreFormatDImage,
   isLotImage,
   photoBatches,
 } from "@/lib/services/purchasing/product-photo-lot-rules";
+import { nomDansZip } from "@/lib/files/nom-zip";
 import { addLibraryPhotosAction } from "./actions";
 
 const MIME: Record<string, string> = { webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg" };
@@ -33,7 +36,12 @@ export function LibraryUploader() {
     const imgs: { path: string; bytes: Uint8Array }[] = [];
     const failed: { file: string; reason: string }[] = [];
     // Une image trop lourde n'est ni décompressée ni envoyée, mais elle est toujours citée dans le résultat.
+    // Une photo d'iPhone (HEIC) était passée sous silence : elle est citée aussi, avec quoi faire (C14-121).
     const lightEnough = (path: string, size: number) => {
+      if (!isLotImage(path)) {
+        if (autreFormatDImage(path)) failed.push({ file: path, reason: AUTRE_FORMAT });
+        return false;
+      }
       if (size <= LIBRARY_PHOTO_MAX_BYTES) return true;
       failed.push({ file: path, reason: LIBRARY_PHOTO_TOO_HEAVY });
       return false;
@@ -43,12 +51,12 @@ export function LibraryUploader() {
         const buf = new Uint8Array(await f.arrayBuffer());
         if (/\.zip$/i.test(f.name)) {
           const entries = await new Promise<Record<string, Uint8Array>>((ok, ko) =>
-            unzip(buf, { filter: (e) => isLotImage(e.name) && lightEnough(e.name, e.originalSize) }, (err, r) =>
+            unzip(buf, { filter: (e) => lightEnough(nomDansZip(e.name), e.originalSize) }, (err, r) =>
               err ? ko(err) : ok(r),
             ),
           );
-          for (const [path, bytes] of Object.entries(entries)) imgs.push({ path, bytes });
-        } else if (isLotImage(f.name) && lightEnough(f.name, buf.length)) imgs.push({ path: f.name, bytes: buf });
+          for (const [path, bytes] of Object.entries(entries)) imgs.push({ path: nomDansZip(path), bytes });
+        } else if (lightEnough(f.name, buf.length)) imgs.push({ path: nomDansZip(f.name), bytes: buf });
       }
     } catch {
       setBusy(null);
@@ -121,8 +129,8 @@ export function LibraryUploader() {
                   {done.duplicates.length > 1 ? "s" : ""} : voir pourquoi
                 </summary>
                 <ul className="mt-1 list-disc pl-5">
-                  {done.duplicates.slice(0, 50).map((d) => (
-                    <li key={d.file} className="break-words">
+                  {done.duplicates.slice(0, 50).map((d, i) => (
+                    <li key={i} className="break-words">
                       {d.file.split("/").pop()} : {d.reason}
                     </li>
                   ))}
@@ -132,8 +140,8 @@ export function LibraryUploader() {
             ) : null}
             {done.failed.length ? (
               <ul className="mt-1 list-disc pl-5">
-                {done.failed.slice(0, 20).map((f) => (
-                  <li key={f.file}>
+                {done.failed.slice(0, 20).map((f, i) => (
+                  <li key={i}>
                     {f.file.split("/").pop()} : {f.reason}
                   </li>
                 ))}
