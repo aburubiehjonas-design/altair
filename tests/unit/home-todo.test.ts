@@ -7,6 +7,7 @@ import {
   dayMoment,
   fitInTime,
   laterText,
+  sortedByMoment,
   formatMinutes,
   fromHaccpNow,
   foldTasks,
@@ -148,6 +149,14 @@ describe("accueil « À faire » : sources", () => {
       action: "Congés",
     });
     expect(cp).toMatchObject({ minutes: 10, action: "Planifier" });
+    // Sans mot de paie ni « rien n'est bloqué » dans l'urgent (C08-157).
+    const rh = (key: string, title: string, detail = "") =>
+      fromWatchItem({ key, severity: "rouge", title, detail, href: "/rh", action: "Page" });
+    expect(rh("cp-n1", "CP N-1 à solder avant le 31/05").title).toBe("Congés de l'an dernier à solder avant le 31/05");
+    expect(rh("bande", "Bande d'heures ≠ 0 au 31/12").title).toBe("Compteurs d'heures à solder au 31/12");
+    expect(
+      rh("planning-alertes", "Planning de la semaine", "2 alertes (repos, durées…) : à regarder, rien n'est bloqué"),
+    ).toMatchObject({ title: "Alertes sur le planning de la semaine", detail: "2 alertes (repos, durées…)" });
     // Le bouton dit le geste, jamais le nom de la page (C08-135).
     for (const [key, action] of [
       ["planning-alertes", "Regarder"],
@@ -379,6 +388,12 @@ describe("ordre selon le moment de la journée (UX-35)", () => {
     }
   });
 
+  it("le tri du moment n'est annoncé que s'il départage deux modules du même niveau (C08-160)", () => {
+    expect(sortedByMoment([t("a", "rh"), t("b", "finance")])).toBe(true);
+    expect(sortedByMoment([t("a", "rh"), t("b", "rh")])).toBe(false);
+    expect(sortedByMoment([t("a", "rh", "urgent"), t("b", "haccp", "urgent"), t("c", "rh")])).toBe(false);
+  });
+
   it("dans « Urgent », l'hygiène passe avant le reste à toute heure (C08-153)", () => {
     const list = [t("planning", "rh", "urgent"), t("impayé", "finance", "urgent"), t("température", "haccp", "urgent")];
     for (const h of [2, 8, 12, 16, 20])
@@ -471,5 +486,15 @@ describe("accueil « À faire » : rappels, écarts et demandes (tour 11)", () =
       detail: "Ana Test, Bob Test",
       date: "2027-01-10",
     });
+  });
+});
+
+describe("accueil « Aujourd'hui » : réservations", () => {
+  it("aucune réservation se dit comme les livraisons, pas « 0 couvert » (C08-159)", () => {
+    const tile = (bookings: { count: number; covers: number } | null) =>
+      dayTiles({ bookings } as never, null, "/reservations").find((t) => t.key === "bookings");
+    expect(tile({ count: 0, covers: 0 })).toMatchObject({ value: "Aucune ce jour", detail: "rien de réservé" });
+    expect(tile({ count: 2, covers: 7 })).toMatchObject({ value: "7 couverts", detail: "2 réservations" });
+    expect(tile(null)).toMatchObject({ value: "Donnée manquante", detail: null });
   });
 });
