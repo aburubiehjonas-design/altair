@@ -21,7 +21,8 @@ import {
   type DayGoal,
   type DaySales,
 } from "@/lib/administratif/objectives";
-import { heatLevel } from "@/lib/administratif/objective-pdf";
+import { heatLevel, priorities } from "@/lib/administratif/objective-pdf";
+import type { MonthReview, ObjectiveMonth } from "@/lib/services/administratif/administratif-objectifs";
 import { D } from "@/lib/finance";
 
 const sales = (date: string, ttc: string): DaySales => ({ date, ttc, ht: ttc, covers: 10, status: "real_unvalidated" });
@@ -124,6 +125,30 @@ describe("Écarts", () => {
     expect(payrollGap("34.96", "35")).toEqual({ text: "Tenue", good: true });
     expect(payrollGap("37.2", "35")).toEqual({ text: "+2,2 points", good: false });
     expect(payrollGap(null, "35")).toBeNull();
+  });
+});
+
+describe("Priorités du mois suivant (C05-100)", () => {
+  const titles = (average: string | null) =>
+    priorities(
+      {
+        month: "2026-11",
+        average,
+        weeks: [],
+        totals: { sales: null },
+        partial: false,
+        nextGrowth: null,
+      } as unknown as MonthReview,
+      {
+        month: "2026-12",
+        goal: { ttc: "131000", covers: 4300, average: "30.47" },
+        monthHours: null,
+      } as unknown as ObjectiveMonth,
+    ).map((x) => x.title)[1];
+  it("ne demande jamais de viser moins que le mois fini", () => {
+    expect(titles("37.38")).toMatch(/^Garder un couvert moyen de 37,38/);
+    expect(titles("28.10")).toMatch(/^Viser 30,47/);
+    expect(titles(null)).toMatch(/^Viser 30,47/);
   });
 });
 

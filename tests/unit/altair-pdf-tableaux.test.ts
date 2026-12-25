@@ -8,7 +8,8 @@ import { isOddNegative, missingCells } from "@/lib/pdf-engine/excel";
 import { missingAmounts, oneWordPerLine } from "@/lib/pdf-engine/parse";
 import { RESULT_TTL_MS } from "@/lib/pdf-engine/limits";
 import { listOwnerResults, storeResults } from "@/lib/pdf-engine/results";
-import { pageGrid, readAmount, type PlacedWord } from "@/lib/pdf-engine/tables";
+import { findRules } from "@/lib/pdf-engine/ruled";
+import { pageGrid, readAmount, readPercent, type PlacedWord } from "@/lib/pdf-engine/tables";
 import { xlsxBook } from "@/lib/reports/xlsx";
 
 /** Mots posés comme sur une page : une ligne = [abscisse, texte] ; police de 10 points, 5 points par lettre. */
@@ -157,6 +158,63 @@ describe("PDF en Excel : lignes et colonnes", () => {
       "A4",
     ])
       expect(readAmount(s), s).toBeNull();
+    expect(readAmount("+2,5")?.value).toBe("2.5");
+    expect(readAmount("+33")).toBeNull();
+  });
+  it("pourcentages : la fraction est écrite sans calcul, le reste n'est pas un pourcentage", () => {
+    expect(readPercent("5,5 %")).toEqual({ number: "0.055", percent: 1 });
+    expect(readPercent("-10%")).toEqual({ number: "-0.10", percent: 0 });
+    expect(readPercent("+120,25 %")).toEqual({ number: "1.2025", percent: 2 });
+    for (const s of ["%", "35 % MG", "5,5", "1 000 %", "12345 %"]) expect(readPercent(s), s).toBeNull();
+  });
+  it("un titre à gauche rejoint ses montants à droite ; une colonne de texte seule garde la sienne", () => {
+    const rows = [
+      [
+        [50, "Charge"],
+        [150, "Mars"],
+      ],
+      ...["Loyer", "Eau", "Gaz"].map((t) => [
+        [50, t],
+        [190, "143,20"],
+      ]),
+    ] as [number, string][][];
+    expect(pageGrid(page(rows)).grid[0]).toEqual(["Charge", "Mars"]);
+    rows[2]!.splice(1, 0, [150, "ici"]);
+    expect(pageGrid(page(rows)).grid[2]).toEqual(["Eau", "ici", "143,20"]);
+  });
+});
+
+describe("PDF en Excel : traits de la page", () => {
+  /** Page de 100 points sur 200 : `ink` rend le gris de chaque point. */
+  const raster = (ink: (x: number, y: number) => number) => ({
+    width: 100,
+    height: 200,
+    per: 1 as const,
+    data: Buffer.from(Uint8Array.from({ length: 20_000 }, (_, k) => ink(k % 100, Math.floor(k / 100)))),
+  });
+  // Une lettre haute de 14 points toutes les 18, collée au trait.
+  const letter = (x: number, y: number) => x >= 52 && x <= 56 && y % 18 < 14;
+  it("un trait touché par du texte à chaque ligne reste un seul trait", () => {
+    const { down } = findRules(
+      raster((x, y) => (x === 50 || letter(x, y) ? 0 : 255)),
+      15,
+    );
+    expect(down).toHaveLength(1);
+    expect(down[0]!.to - down[0]!.from).toBeGreaterThan(0.9);
+  });
+  it("du texte sans trait, ou le bord d'un aplat, n'en est pas un", () => {
+    expect(
+      findRules(
+        raster((x, y) => (letter(x, y) ? 0 : 255)),
+        15,
+      ).down,
+    ).toEqual([]);
+    expect(
+      findRules(
+        raster((x, y) => (x >= 50 || letter(x + 6, y) ? 0 : 255)),
+        15,
+      ).down,
+    ).toEqual([]);
   });
 });
 

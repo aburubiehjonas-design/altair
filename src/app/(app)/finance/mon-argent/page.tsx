@@ -25,7 +25,7 @@ import { moneyLinks, myMoney, type MoneyLinks, type MyMoney } from "@/lib/servic
 import { todayParis } from "@/lib/web/scope";
 import { totalLine } from "@/lib/services/finance/money-export";
 import { EstablishmentComparison } from "./comparison";
-import { purchasesGap } from "@/lib/finance/purchases-check";
+import { missingCosts, missingCostsText, purchasesGap } from "@/lib/finance/purchases-check";
 import { Alert, Card, CardTitle, Input, PageHeader, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
@@ -247,7 +247,7 @@ export default async function MyMoneyPage({
 }) {
   const s = await requirePage("finance.view");
   const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { closedDays: true });
   const granularity = isProfitGranularity(one(sp.maille))
     ? (one(sp.maille) as "hour" | "day" | "week" | "month")
     : "day";
@@ -285,7 +285,10 @@ export default async function MyMoneyPage({
       : undefined;
   const idle = b ? chargesWithoutSales(b.rows, b.total.line, granularity) : null;
   const afterTax = cur && b ? afterTaxCard(cur, b.total.line, b.total.compare?.line ?? null) : null;
+  // C19-237 : des coûts connus l'an dernier ne le sont pas encore : la hausse du bénéfice n'est pas une bonne nouvelle.
+  const unknown = b ? missingCosts(b.total.line, b.total.compare?.line) : [];
   const brief = cur ? briefOf(cur, y1, afterTax?.cur ?? null) : [];
+  if (brief.length && unknown.length) brief.push(missingCostsText(unknown));
   // C-02 (audit 21/12) : achats bien plus bas que d'habitude = factures sans doute pas encore arrivées.
   const amt = (y: typeof cur, k: string) => y?.cards.find((c) => c.key === k)?.amount.value ?? null;
   const gap =
@@ -295,6 +298,7 @@ export default async function MyMoneyPage({
           { purchasesHt: amt(y1, "purchases"), revenueHt: amt(y1, "revenue") },
         )
       : null;
+  const incomplete = !!gap || unknown.length > 0;
   const empty =
     !!data &&
     !!b &&
@@ -319,6 +323,7 @@ export default async function MyMoneyPage({
         }
         actions={
           <ScopeFilter
+            closedDays
             action="/finance/mon-argent"
             establishments={scope.establishments}
             selected={scope.selection}
@@ -421,7 +426,7 @@ export default async function MyMoneyPage({
                           emphasis={part === "main"}
                           lowerIsBetter={c.lowerIsBetter}
                           compact={part !== "main"}
-                          incomplete={!!gap && c.key !== "revenue" && c.key !== "payroll"}
+                          incomplete={incomplete && c.key !== "revenue" && c.key !== "payroll"}
                           previous={p1?.amount}
                           previousLabel={y1?.label}
                           previous2={p2?.amount}
@@ -433,7 +438,7 @@ export default async function MyMoneyPage({
                             share={afterTax.share}
                             emphasis
                             compact
-                            incomplete={!!gap}
+                            incomplete={incomplete}
                             previous={afterTax.prev ?? undefined}
                             previousLabel={y1?.label}
                           />
@@ -647,7 +652,7 @@ export default async function MyMoneyPage({
                       {b.hourly.current.rows.map((r) => (
                         <tr key={r.hour} data-hour={r.hour}>
                           <Row
-                            incomplete={!!gap}
+                            incomplete={incomplete}
                             label={r.label}
                             line={r.line}
                             prev={b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line}
@@ -658,7 +663,7 @@ export default async function MyMoneyPage({
                       {b.hourly.current.untimedRow && (
                         <tr>
                           <Row
-                            incomplete={!!gap}
+                            incomplete={incomplete}
                             label="Sans heure"
                             line={b.hourly.current.untimedRow}
                             prev={b.hourly.previous?.untimedRow ?? undefined}
@@ -668,7 +673,7 @@ export default async function MyMoneyPage({
                       )}
                       <tr className="font-semibold">
                         <Row
-                          incomplete={!!gap}
+                          incomplete={incomplete}
                           label="Journée"
                           line={b.rows[0]!.line}
                           prev={b.rows[0]!.compare?.line}
@@ -681,7 +686,7 @@ export default async function MyMoneyPage({
                       {b.rows.map((r) => (
                         <tr key={r.key} data-bucket={r.key}>
                           <Row
-                            incomplete={!!gap}
+                            incomplete={incomplete}
                             label={
                               granularity === "day" ? (
                                 <Link
@@ -708,7 +713,7 @@ export default async function MyMoneyPage({
                       ))}
                       <tr className="font-semibold" data-bucket="total">
                         <Row
-                          incomplete={!!gap}
+                          incomplete={incomplete}
                           label="Total"
                           line={totalLine(b.total.line, cur)}
                           prev={b.total.compare?.line}

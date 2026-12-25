@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { KeptSelect } from "@/components/ui/kept-select";
-import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TABLETTE, vide } from "@/components/ui/phone-cards";
 import { Badge, buttonClass, tableClass } from "@/components/ui/primitives";
 import { useStaged } from "@/components/ui/use-staged";
 import { closeExpiryLotAction } from "./actions";
@@ -60,7 +60,7 @@ export function LotTable({
   }, [n]);
   return (
     <div className="overflow-x-auto">
-      <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
+      <table className={`${tableClass} ${PHONE_CARDS_TABLETTE}`}>
         <thead>
           <tr>
             <th>Produit</th>

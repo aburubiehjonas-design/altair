@@ -23,7 +23,8 @@ export function mobilePackage(push) {
     dependencies: { ...deps.dependencies, ...(push ? deps.notifications : {}) },
     devDependencies: deps.devDependencies,
     // AP2 (alertes Dependabot du 21/12/2026, v0.733) : css-what < 8.1.0 tiré par @capacitor/assets → node-html-parser 5.4.2
-    // → css-select 4.3.0. Outil de construction des icônes seulement (rien n'est embarqué dans les applis).
+    // → css-select 4.3.0. Depuis C12-132 (25/12/2026), css-select 7 et domutils 4.1.2 remplacent aussi des versions touchées :
+    // les cinq applis fabriquées avant et après étaient identiques, fichier par fichier. Outil de construction des icônes seulement (rien n'est embarqué dans les applis).
     overrides: deps.overrides,
   };
 }

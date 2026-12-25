@@ -6,7 +6,7 @@ import { findUninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deli
 import { Money, chargesWithoutSales, isProfitGranularity, type Figure, type ProfitLine } from "@/lib/finance";
 import type { MyMoney } from "@/lib/services/team/my-money";
 import type { ExportTable } from "@/lib/purchasing/mercuriale-export";
-import { purchasesGap } from "@/lib/finance/purchases-check";
+import { missingCosts, missingCostsText, purchasesGap } from "@/lib/finance/purchases-check";
 import { fileSlug } from "@/lib/web/csv";
 
 export const MONEY_EXPORT_FORMATS = ["xlsx", "pdf"] as const;
@@ -93,9 +93,14 @@ export function buildMoneyExport(
     : null;
   // C19-220 : les livraisons sans facture aussi, sur la journée montrée ou sur toute la période.
   const shown = opts.granularity === "hour" && b.hourly ? b.rows[0]!.line : b.total.line;
+  // C19-237 : un coût pas encore connu, dit aussi dans le fichier.
+  const shownBefore = opts.granularity === "hour" && b.hourly ? b.rows[0]!.compare : b.total.compare;
+  const unknown = missingCosts(shown, shownBefore?.line);
+  const costs = unknown.length ? missingCostsText(unknown) : null;
   const uninvoiced = findUninvoicedWarning(shown.profitBeforeTax.warnings);
   const note =
-    [cur?.revenueFromBooks ? null : opts.salesNote, purchases, uninvoiced, idle].filter(Boolean).join(" ") || null;
+    [cur?.revenueFromBooks ? null : opts.salesNote, purchases, costs, uninvoiced, idle].filter(Boolean).join(" ") ||
+    null;
   return {
     title: `Mon argent - ${opts.scopeName}`,
     subtitle: `Du ${fr(data.period.from)} au ${fr(data.period.to)}, montants HT. Estimation de gestion : la comptabilité officielle est dans Pennylane.`,

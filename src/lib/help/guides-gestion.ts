@@ -501,7 +501,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "marketing",
     title: "Envoyer un e-mail à vos clients",
     steps: [
-      "Donnez un nom à l'envoi et choisissez à qui écrire.",
+      "Donnez un nom à l'envoi, choisissez à qui écrire, puis tapez l'objet de l'e-mail : c'est la ligne que vos clients voient d'abord.",
       "Écrivez votre message.",
       "Touchez « Enregistrer et relire ».",
       "Touchez « M'envoyer un test » et lisez-le sur votre téléphone avant l'envoi aux clients.",
@@ -822,7 +822,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "administratif",
     title: "Tenir le registre de sécurité",
     steps: [
-      "Touchez « Noter un contrôle ou une visite » ou « Noter un exercice d'évacuation ».",
+      "Un contrôle est à refaire ? Touchez « Noter » sur sa ligne.",
+      "Pour un autre, touchez « Noter un contrôle ou une visite » ou « Noter un exercice d'évacuation ».",
       "Remplissez la date et l'organisme, puis touchez « Ajouter au registre ».",
       "Inscrivez vos extincteurs, alarmes, trousse de secours et défibrillateur avec « Ajouter un moyen de secours ».",
       "Une petite blessure sans arrêt de travail se note dans « Noter un accident bénin ».",
@@ -1157,7 +1158,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "finance",
     title: "Prévoir la TVA à payer",
     steps: [
-      "Dans les réglages en bas de la page, choisissez votre régime de TVA.",
+      "Dans « Réglages », choisissez « Déclaration de TVA » : votre comptable vous dit si c'est chaque mois ou chaque trimestre.",
+      "Écrivez le « Jour de paiement de la TVA », puis touchez « Enregistrer ».",
       "Lisez la prochaine échéance et son montant estimé.",
     ],
     tip: "C'est une estimation : le montant officiel vient de Pennylane ou de votre comptable.",
@@ -1719,7 +1721,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Nouvelle campagne » et donnez-lui un nom.",
       "Écrivez le texte une seule fois, choisissez la photo, les réseaux et les restaurants.",
-      "Touchez « Envoyer aux établissements pour validation ».",
+      "Choisissez la date et l'heure de publication, puis touchez « Envoyer aux établissements pour validation ».",
       "Chaque restaurant relit et valide sa version : rien ne part avant.",
     ],
     tip: "Écrivez {etablissement} dans le texte : ALTAIR met le nom de chaque restaurant.",
@@ -1822,7 +1824,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Ranger les ventes par famille",
     steps: [
       "Touchez « Créer les familles proposées », ou ajoutez les vôtres.",
-      "Dans « Non classés vus ces 90 jours », dites où va chaque produit.",
+      "Lisez la liste « Non classés vus ces 90 jours ». Pour chaque nom : choisissez produit ou catégorie, tapez-le dans « Libellé », puis choisissez sa famille.",
       "Touchez « Enregistrer la correspondance ».",
       "Réglez aussi vos services du midi et du soir dans « Horaires de service ».",
     ],

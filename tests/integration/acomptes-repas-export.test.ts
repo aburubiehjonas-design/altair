@@ -21,6 +21,7 @@ import {
   requestAdvance,
 } from "@/lib/services/team/payroll-deductions";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { testPngDataUrl } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -236,13 +237,7 @@ describe("acomptes et saisies sur salaire", () => {
 describe("signature du planning par semaine ou par mois (v0.272)", () => {
   it("envoi par le responsable, signature tracée une fois puis d'un clic, mois qui couvre la semaine, re-signature, journal de preuve", async () => {
     const S = await import("@/lib/services/team/planning-signatures");
-    const b = Buffer.alloc(33);
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
-    b.writeUInt32BE(13, 8);
-    b.write("IHDR", 12, "ascii");
-    b.writeUInt32BE(200, 16);
-    b.writeUInt32BE(80, 20);
-    const PNG = `data:image/png;base64,${b.toString("base64")}`;
+    const PNG = testPngDataUrl(200, 80);
     const meta = { ip: "203.0.113.7", userAgent: "Test/1.0 (iPhone)" };
     const monday = "2027-01-04";
     const sh = await createShift(A.ctx, {

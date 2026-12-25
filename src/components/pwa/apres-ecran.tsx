@@ -8,7 +8,7 @@ import { ecouterReseauMuet } from "@/lib/web/reseau-muet";
 
 const champs = () => document.querySelectorAll("main :is(input, select, textarea)");
 /** La suite de la page peut arriver après l'adresse. */
-const REPRISES_MS = [0, 150, 600, 2_000, 5_000];
+const REPRISES_MS = [0, 150, 600, 2_000, 5_000, 10_000];
 
 /** Veilles communes à toutes les pages, chargées une fois l'écran affiché (`MiseAJourAuto`) : aucune page n'en porte le poids. */
 export function ApresEcran() {
@@ -22,11 +22,22 @@ export function ApresEcran() {
     const lien = (e: Event) => {
       if (e.target instanceof Element && e.target.closest("a[href]")) suivi.noter(champs());
     };
+    // Restaurant changé dans l'en-tête : la page change sans que son adresse change (C11-087).
+    let reprises: ReturnType<typeof setTimeout>[] = [];
+    const restaurant = (e: Event) => {
+      if (!(e.target instanceof Element) || !e.target.closest("[data-restaurant-switcher]")) return;
+      suivi.noter(champs());
+      reprises.forEach(clearTimeout);
+      reprises = REPRISES_MS.map((ms) => setTimeout(() => suivi.remettre(champs()), ms));
+    };
     suivi.noter(champs());
     document.addEventListener("click", lien, true);
+    document.addEventListener("change", restaurant, true);
     return () => {
       arrets.forEach((arreter) => arreter());
+      reprises.forEach(clearTimeout);
       document.removeEventListener("click", lien, true);
+      document.removeEventListener("change", restaurant, true);
     };
   }, []);
 

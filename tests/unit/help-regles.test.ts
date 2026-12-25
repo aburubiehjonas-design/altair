@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/help";
+import { SALARIE_ANSWERS, SALARIE_GUIDES, foundText, guidesFor, searchHelp } from "@/lib/help";
 import { HURT_GUIDES, NO_RETURN } from "@/lib/help/search-rules";
 
 /** Tour 51 (chantier 17) : règles tirées du contre-audit de la v0.2210, vérifiées sur des phrases différentes des siennes. */
@@ -70,5 +70,31 @@ describe("règles de la recherche d'aide", () => {
     for (const q of ["machine à laver de la maison", "mon frigo à la maison", "la chaudière de chez nous"])
       expect(slugs(q), q).toEqual([]);
     expect(slugs("la machine à glaçons est en panne")[0]).toBe("signaler-une-panne");
+  });
+
+  /** Tour 54 : « j'ai vu une souris en réserve » montrait « Faire l'inventaire » sur le même ton que la bonne réponse. */
+  it("un guide seulement voisin est proposé à part, jamais comme une réponse", () => {
+    const parts = (q: string) => {
+      const h = searchHelp(q, guides);
+      return { sure: h.guides.slice(0, h.sure).map((g) => g.slug), also: h.guides.slice(h.sure).map((g) => g.slug) };
+    };
+    const mouse = parts("j'ai vu une souris en réserve");
+    expect(mouse.sure).toEqual(["suivre-les-nuisibles"]);
+    expect(mouse.also.length).toBeGreaterThan(0);
+    expect(foundText(searchHelp("j'ai vu une souris en réserve", guides))).toBe(
+      "1 guide trouvé. 2 autres sont proposés plus bas.",
+    );
+    // Une blessure garde ses deux guides imposés parmi les réponses.
+    expect(parts("un salarié s'est brûlé").sure).toEqual(expect.arrayContaining([...HURT_GUIDES]));
+    // Deux gestes qui répondent autant l'un que l'autre restent ensemble.
+    expect(parts("le livreur a oublié deux cartons").sure.length).toBeGreaterThan(1);
+  });
+
+  it("questions du tour 54, jamais essayées avant", () => {
+    const top = (q: string) => slugs(q).slice(0, 3);
+    expect(top("où je range la facture d'un artisan")).toContain("deposer-une-facture");
+    expect(top("compter la marchandise de la chambre froide")).toContain("faire-un-inventaire");
+    expect(top("mon apprenti est mineur, il peut finir à quelle heure")).toContain("faire-le-planning");
+    expect(top("j'ai quitté la page sans rien enregistrer")).toContain("retrouver-une-saisie-sans-reseau");
   });
 });

@@ -7,7 +7,7 @@
 import { D, toDecimal } from "./decimal";
 import { Money, formatEUR } from "./money";
 import type { ProfitLine, ProfitRow } from "./profit";
-import { linesPurchasesGap } from "./purchases-check";
+import { linesPurchasesGap, missingCosts, missingCostsText } from "./purchases-check";
 import type { DishProfitResult } from "./dish-profit";
 
 export type ExplainTone = "good" | "bad" | "neutral" | "warning";
@@ -42,13 +42,17 @@ export function explainProfit(input: {
     after = val(t.profitAfterTax),
     before = val(t.profitBeforeTax);
   if (rev === null || rev.isZero()) {
-    out.push({ tone: "warning", text: "Aucune vente sur la période : reliez la caisse." });
+    out.push({
+      tone: "warning",
+      text: "Aucune vente connue sur cette période. Vérifiez les dates, ou importez les ventes de ces jours.",
+    });
     return out;
   }
   // C19-232 : des factures d'achat manquent sans doute. Un bénéfice en hausse ou des marchandises sous le repère ne sont
   // alors pas une bonne nouvelle : la phrase reste, sans pastille verte, et la cause est dite.
   const missing = linesPurchasesGap(t, input.compare?.line);
-  const good: ExplainTone = missing ? "neutral" : "good";
+  const unknown = missingCosts(t, input.compare?.line);
+  const good: ExplainTone = missing || unknown.length ? "neutral" : "good";
   if (after !== null && before !== null) {
     const margin = after.div(rev).times(100);
     out.push(
@@ -57,6 +61,8 @@ export function explainProfit(input: {
         : { tone: good, text: `Bénéfice : ${eur(after)} après impôt, soit ${pct(margin)} du CA HT.` },
     );
   }
+
+  if (unknown.length) out.push({ tone: "warning", text: missingCostsText(unknown) });
 
   // Comparaison : ce qui explique l'écart, du plus fort au plus faible effet sur le bénéfice avant impôt.
   const c = input.compare;

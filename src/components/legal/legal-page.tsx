@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import Link from "next/link";
 import { logged } from "@/lib/fallback";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { LEGAL_VERSION_LABEL } from "@/lib/site/legal";
@@ -48,11 +48,14 @@ const SUMMARY_FROM = 5;
 export async function LegalPage({
   title,
   dated = true,
+  essentials,
   children,
 }: {
   title: string;
   /** Faux pour une page d'aide : la date de version des textes juridiques n'y dit rien d'utile. */
   dated?: boolean;
+  /** L'essentiel en quelques phrases, tiré du texte lui-même : une aide à la lecture, sans valeur juridique propre. */
+  essentials?: readonly string[];
   children: ReactNode;
 }) {
   // Dans une application des stores, aucun lien de création de compte (règle Apple 3.1.1, refus du 16/12/2026).
@@ -80,6 +83,22 @@ export async function LegalPage({
         </p>
       )}
       <div className="rounded-xl border border-border bg-surface p-5 sm:p-8" data-legal-sheet>
+        {essentials && (
+          <section className="mb-6 rounded-lg bg-surface-2 p-4" aria-labelledby="essentiel" data-legal-essentials>
+            <h2 id="essentiel" className="mb-2 text-base font-semibold text-fg">
+              L&apos;essentiel
+            </h2>
+            <ul className="space-y-2 text-sm text-fg">
+              {essentials.map((e) => (
+                <li key={e} className="flex gap-2">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+                  <span>{fr(e)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-muted">Ce résumé aide à lire. Seul le texte complet ci-dessous compte.</p>
+          </section>
+        )}
         {outline.length >= SUMMARY_FROM && (
           <details className="group mb-8 rounded-lg border border-border px-4 py-2" data-legal-summary>
             <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold text-fg">

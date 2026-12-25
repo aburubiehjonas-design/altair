@@ -87,7 +87,7 @@ export async function changeLoginAction(_p: FormState, f: FormData): Promise<For
       const what = [r.emailChanged && "e-mail", r.usernameChanged && "nom d'utilisateur"].filter(Boolean).join(" et ");
       return {
         status: "success",
-        message: `Identifiant enregistré (${what}). Utilisez-le à votre prochaine connexion.`,
+        message: `Identifiant enregistré (${what}). Utilisez-le à votre prochaine connexion.${r.ficheAutreAdresse ? " Vos documents à signer partent encore à l'adresse de votre fiche salarié : demandez à votre responsable de la changer aussi." : ""}`,
       } as FormState;
     },
     { status: "idle", message: null },

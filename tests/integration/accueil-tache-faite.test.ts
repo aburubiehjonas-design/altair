@@ -78,6 +78,9 @@ describe("retour d'arrêt : information donnée au salarié (C08-126)", () => {
     await expect(noteSickReturn(as("viewer"), sam, true)).rejects.toThrow(PermissionDeniedError);
     await expect(noteSickReturn(B.ctx, sam, true)).rejects.toThrow("Salarié introuvable");
     expect((await sickReturnsTold(B.ctx, [sam])).size).toBe(0);
+    // La note dit qu'il y a eu un arrêt : cachée à qui ne voit pas le motif des absences (C13-158).
+    expect((await sickReturnsTold(A.ctx, [sam])).size).toBe(1);
+    expect((await sickReturnsTold(as("chef"), [sam])).size).toBe(0);
   });
 });
 
