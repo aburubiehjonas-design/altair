@@ -887,7 +887,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Reprendre un ancien salarié",
     steps: [
-      "Remplacez « Utilisateurs actifs » par « Utilisateurs sortis » (sur un téléphone, dans « Filtres »), touchez « Filtrer », puis son nom.",
+      "Remplacez « Utilisateurs actifs » par « Utilisateurs sortis » (sur un téléphone, dans « Filtres »), puis touchez son nom.",
       "Ouvrez l'onglet « Accès à ALTAIR » et touchez « Réintégrer dans les effectifs ».",
       "Ouvrez l'onglet « Contrats » et touchez « Nouveau contrat après celui-ci ».",
       "Faites une nouvelle DPAE avant son premier jour.",

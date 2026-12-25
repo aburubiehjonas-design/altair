@@ -290,6 +290,18 @@ describe("aide : sur la page ouverte", () => {
     expect(terms("/menus/allergenes")).toEqual([]);
     expect(terms("/achats/commandes/0b6e1c2a")).toContain("Reliquat de commande");
   });
+  it("un bouton que la page retire (choix appliqué tout de suite) n'est cité par aucun guide (tour 45)", () => {
+    const wrong = HELP_GUIDES.filter((g) => {
+      const page = [`src/app/(app)${g.href}/page.tsx`, `src/app${g.href}/page.tsx`].find((p) => existsSync(p));
+      const src = page ? readFileSync(page, "utf8") : "";
+      const quoted = g.steps.flatMap((x) => quotedLabels(x));
+      return (
+        (src.includes("<SubmitOnChange") && quoted.includes("Afficher")) ||
+        (src.includes("<TeamFiltersForm") && quoted.includes("Filtrer"))
+      );
+    }).map((g) => g.slug);
+    expect(wrong).toEqual([]);
+  });
   it("motifs et chemins", () => {
     expect(pageMatches("/equipe/[id]", "/equipe/0b6e")).toBe(true);
     expect(pageMatches("/equipe/[id]", "/equipe/employeur")).toBe(false);

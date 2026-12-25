@@ -1552,7 +1552,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "finance",
     title: "Comparer les salaires aux ventes",
     steps: [
-      "Choisissez le restaurant et la période, puis touchez « Afficher ».",
+      "Choisissez le restaurant et la période : les chiffres changent tout de suite.",
       "Regardez la masse salariale par rapport au CA : c'est la part de vos ventes qui paie l'équipe.",
       "Comparez le montant prévu (le planning) et le montant réel (les heures faites).",
     ],
@@ -1567,7 +1567,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "finance",
     title: "Préparer son bilan de l'année",
     steps: [
-      "Choisissez l'année et le restaurant, puis touchez « Afficher ».",
+      "Choisissez l'année et le restaurant : les chiffres changent tout de suite.",
       "Lisez « Résultat avant impôt » et « Mois par mois ».",
       "Réglez les points de « Avant la clôture » avant de voir votre comptable.",
     ],
