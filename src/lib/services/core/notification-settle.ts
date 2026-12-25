@@ -267,11 +267,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   },
   {
     // Rappel au salarié seulement : le responsable garde l'information d'une arrivée non pointée à l'heure.
+    // Un jour après l'envoi, le service est fini : « Pensez à pointer » ne peut plus se faire, l'alerte ne compte plus.
     kinds: ["oubli_pointage"],
-    open: sql`select 1 where ${HREF} not like '/mon-planning%' or not exists (
+    open: sql`select 1 where ${HREF} not like '/mon-planning%' or (${N}.created_at > now() - interval '1 day' and not exists (
       select 1 from ${schema.clockEvents} x join ${schema.employees} e on e.id = x.employee_id
       where x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id and x.kind = 'in'
-        and x.status <> 'annule' and x.created_at >= ${N}.created_at)`,
+        and x.status <> 'annule' and x.created_at >= ${N}.created_at))`,
   },
 ];
 
