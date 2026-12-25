@@ -989,6 +989,36 @@ async function couvertsA(d: Demande, c: De<"couverts_a">): Promise<Bloc> {
 }
 
 /** « Masse salariale pour rester sous 35 % » : la somme permise par les ventes de la période, face au réel. */
+/** « Quel CA pour avoir 30 % de masse salariale ? » : le coût connu, divisé par la part voulue. */
+async function caPourPart(d: Demande, c: De<"ca_pour_part">): Promise<Bloc> {
+  const p = periodeDe(d, c.sujet);
+  const r = await getOperatingResult(d.ctx, d.ids, p.period);
+  const f = c.sujet === "personnel" ? r.payrollChargesHt : r.costOfGoods;
+  const quoi = c.sujet === "personnel" ? "personnel" : "marchandises";
+  const titre = `Ventes pour ${pct(toDecimal(c.pct))} de ${quoi}`;
+  if (absent(r.revenueHt)) return { ...sansVente(d, p, titre), sujet: c.sujet };
+  const faut = absent(f) ? null : Money.of(f.value!).div(toDecimal(c.pct)).mul(100).round();
+  const manque = faut?.sub(Money.of(r.revenueHt.value!)).round();
+  return blocChiffres(c.sujet, d, p, {
+    titre,
+    texte:
+      faut && manque
+        ? `Il faudrait ${formatEUR(faut)} HT de ventes pour que vos ${valeur(f)} de ${quoi} pèsent ${pct(toDecimal(c.pct))} du CA. ${manque.amount.gt(0) ? `Il en manque ${formatEUR(manque)}.` : "C'est déjà atteint."}`
+        : `Le coût du poste « ${quoi} » n'est pas connu sur cette période.`,
+    chiffres: [{ figure: r.revenueHt }, ...(absent(f) ? [] : [{ figure: f }])],
+    certitude: faut ? "partielle" : "absente",
+    aSavoir: [
+      c.sujet === "personnel"
+        ? "Calculé avec la même équipe : plus de ventes peuvent demander plus d'heures."
+        : "Les achats montent avec les ventes : pour baisser cette part, il faut surtout acheter mieux ou vendre plus cher.",
+      ...(achatsIncomplets(r) && c.sujet === "matiere"
+        ? ["Des factures d'achat manquent sans doute sur la période."]
+        : []),
+    ],
+    liens: [{ href: "/finance/resultat", label: "Voir le résultat" }],
+  });
+}
+
 async function plafond(d: Demande, c: De<"plafond">): Promise<Bloc> {
   const p = periodeDe(d, c.sujet);
   const r = await getOperatingResult(d.ctx, d.ids, p.period);
@@ -1032,7 +1062,7 @@ export const sujetDuCalcul = (
   | "tresorerie"
   | "charges"
   | "meilleures_ventes" => {
-  if (c.genre === "postes" || c.genre === "plafond") return c.sujet;
+  if (c.genre === "postes" || c.genre === "plafond" || c.genre === "ca_pour_part") return c.sujet;
   if (c.genre === "gagner" || c.genre === "financer" || c.genre === "couvrir") return "seuil";
   if (c.genre === "ticket_pour" || c.genre === "couverts_a") return "couverts";
   if (c.genre === "gain") return "resultat";
@@ -1130,6 +1160,8 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return ticketPour(d, c);
     case "couverts_a":
       return couvertsA(d, c);
+    case "ca_pour_part":
+      return caPourPart(d, c);
     case "plafond":
       return plafond(d, c);
     case "sauf":

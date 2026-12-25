@@ -27,6 +27,7 @@ import {
   verifyPassword,
 } from "@/lib/services/core/auth";
 import { logged } from "@/lib/fallback";
+import { fusionner } from "@/lib/web/saisie-fusion";
 import { DomainError } from "@/lib/errors";
 import { noticeAccountChange } from "@/lib/services/account/security-alerts";
 
@@ -185,12 +186,15 @@ async function changeLoginUnscoped(
   input: { current: string; email: string; username: string },
   meta: Meta,
   dbx: DB = defaultDb,
+  /** Champs non touchés : ils gardent la valeur enregistrée entre-temps depuis un autre onglet ou appareil (C07-080). */
+  inchanges: ReadonlySet<string> = new Set(),
 ): Promise<{ emailChanged: boolean; usernameChanged: boolean; mailOrganizationId: string | null }> {
   const u = await loadUser(userId, dbx);
   await requireCurrentPassword(u, input.current, dbx);
-  const email = input.email.trim().toLowerCase();
+  const saisie = fusionner({ email: input.email, username: input.username }, u, inchanges);
+  const email = saisie.email.trim().toLowerCase();
   if (!estAdresseMail(email)) throw new AccountError("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).");
-  const username = input.username.trim().toLowerCase();
+  const username = saisie.username.trim().toLowerCase();
   if (username && !USERNAME_RE.test(username))
     throw new AccountError(
       "Nom d'utilisateur : 3 à 30 caractères, lettres minuscules sans accent, chiffres, point, tiret ou souligné (pas d'espace ni d'arobase).",

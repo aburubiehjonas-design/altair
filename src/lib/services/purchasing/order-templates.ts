@@ -19,6 +19,7 @@ import {
   otherOrderableItems,
   saveOrderDraft,
 } from "@/lib/services/purchasing/orders";
+import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { dispatchNotification, membersWith, onLeave } from "@/lib/services/core/notification-center";
@@ -43,7 +44,14 @@ export const orderTemplateSchema = z.object({
   name: z.string().trim().min(2, "Nom trop court").max(80),
   weekdays: z.array(z.coerce.number().int().min(1).max(7)).max(7).default([]),
   lines: z
-    .array(z.object({ itemId: z.string().uuid("Produit invalide"), amount: qty }))
+    .array(
+      z.object({
+        itemId: z.string().uuid("Produit invalide"),
+        amount: qty,
+        /** Unité et colis affichés (`packKey`) : une page restée ouverte pendant leur changement est refusée. */
+        pack: z.string().max(80).optional(),
+      }),
+    )
     .max(300, "300 produits au maximum"),
 });
 export type OrderTemplateInput = z.input<typeof orderTemplateSchema>;
@@ -72,7 +80,7 @@ async function canPrepare(
 /** `already` : modèle modifié. Ses produits archivés depuis y restent (la préparation les saute) ; en ajouter un reste refusé. */
 async function checkedLines(
   ctx: AccessContext,
-  lines: { itemId: string; amount: string }[],
+  lines: { itemId: string; amount: string; pack?: string }[],
   already: string | null,
   dbx: DB,
 ) {
@@ -81,7 +89,13 @@ async function checkedLines(
   if (new Set(kept.map((l) => l.itemId)).size !== kept.length)
     throw new OrderTemplateError("Un produit apparaît deux fois.");
   const found = await dbx
-    .select({ id: schema.purchaseItems.id })
+    .select({
+      id: schema.purchaseItems.id,
+      name: schema.purchaseItems.name,
+      unit: schema.purchaseItems.unit,
+      packSize: schema.purchaseItems.packSize,
+      packLabel: schema.purchaseItems.packLabel,
+    })
     .from(schema.purchaseItems)
     .where(
       and(
@@ -105,6 +119,12 @@ async function checkedLines(
       ),
     );
   if (found.length !== kept.length) throw new OrderTemplateError("Un produit est inconnu ou archivé.");
+  const seen = new Map(kept.map((l) => [l.itemId, l.pack]));
+  const moved = found.find((i) => seen.get(i.id) && seen.get(i.id) !== packKey(i.unit, orderPack(i).size));
+  if (moved)
+    throw new OrderTemplateError(
+      `Le colis de « ${moved.name} » a changé pendant votre saisie : rechargez la page, puis vérifiez sa quantité.`,
+    );
   return kept;
 }
 

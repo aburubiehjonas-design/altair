@@ -477,6 +477,8 @@ export async function weekReview(
     daysLeft: left,
     /** Le reste à faire se compte à partir du lendemain des dernières ventes reçues (C19-136). */
     restFrom: addDays(until, 1),
+    /** Semaine ancienne : des ventes plus récentes sont connues, ou le mois est fini. Le reste se lit au passé (C05-075). */
+    restPast: (through !== null && through > until) || today > monthPeriod(m.month).to,
     source: await provenance(ctx, est, sales, through, dbx),
   };
 }

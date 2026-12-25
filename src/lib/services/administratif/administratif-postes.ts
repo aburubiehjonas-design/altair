@@ -265,7 +265,8 @@ export async function saveJobSheet(
     const [row] = before
       ? await tx
           .update(J)
-          .set({ ...data, version: before.version + (changed ? 1 : 0), updatedAt: new Date() })
+          // La date est imprimée à côté du numéro de version : elle ne bouge qu'avec lui, comme sur l'exemplaire signé (C05-074).
+          .set({ ...data, ...(changed ? { version: before.version + 1, updatedAt: new Date() } : {}) })
           .where(and(eq(J.id, before.id), eq(J.organizationId, ctx.organizationId)))
           .returning({ id: J.id, version: J.version })
       : await tx
@@ -406,7 +407,7 @@ export async function archiveJobSheet(ctx: AccessContext, id: string, dbx: DB = 
   await dbx.transaction(async (tx) => {
     await tx
       .update(J)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
+      .set({ archivedAt: new Date() })
       .where(and(eq(J.id, s.id), eq(J.organizationId, ctx.organizationId)));
     const cancelled = await cancelSheetSignatures(ctx, s.id, tx);
     await writeAudit(tx, {

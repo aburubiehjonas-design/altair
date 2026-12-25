@@ -304,7 +304,7 @@ export default async function TeamPage({
                           <span className="text-muted">Sans accès</span>
                         )}
                       </td>
-                      <td className="min-w-[10rem] px-3 py-3.5 [overflow-wrap:anywhere]">
+                      <td className="min-w-40 px-3 py-3.5 [overflow-wrap:anywhere]">
                         {e.email ? (
                           <a href={`mailto:${e.email}`} className="hover:text-accent">
                             {/* Audit total v0.700 AX-22 (v0.702) : coupure après l'arobase plutôt qu'en plein mot. */}

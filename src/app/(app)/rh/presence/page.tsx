@@ -104,7 +104,7 @@ export default async function RhPresencePage({
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </Link>
-          <span className="min-w-[10rem] text-center text-sm font-semibold first-letter:uppercase" data-presence-period>
+          <span className="min-w-40 text-center text-sm font-semibold first-letter:uppercase" data-presence-period>
             {label}
           </span>
           <Link
@@ -250,9 +250,7 @@ function MonthTable({
               >
                 Réalisé
               </th>
-              <th className="min-w-[9rem] border-b border-border px-2 text-left font-semibold">
-                Signature du planning
-              </th>
+              <th className="min-w-36 border-b border-border px-2 text-left font-semibold">Signature du planning</th>
               {dates.map((d) => (
                 <th
                   key={d}
@@ -319,11 +317,11 @@ function WeekTable({
         <table className="w-full border-collapse text-sm" data-presence-week>
           <thead>
             <tr className="text-xs text-muted">
-              <th className="sticky left-0 z-10 min-w-[9rem] border-b border-border bg-surface-2 px-3 py-2 text-left font-semibold">
+              <th className="sticky left-0 z-10 min-w-36 border-b border-border bg-surface-2 px-3 py-2 text-left font-semibold">
                 Salarié
               </th>
               <th className="border-b border-l border-border bg-surface-2/70 px-2 text-right font-semibold">Réalisé</th>
-              <th className="min-w-[9rem] border-b border-border bg-surface-2/70 px-2 text-left font-semibold">
+              <th className="min-w-36 border-b border-border bg-surface-2/70 px-2 text-left font-semibold">
                 Signature de la semaine
               </th>
               {dates.map((d) => (

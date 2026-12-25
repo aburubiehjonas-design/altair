@@ -171,7 +171,7 @@ export function PlanningGrid({
       days,
       publishLabel,
       openCreate: (creating) => live.set({ creating }),
-      setSelecting: (selecting) => live.set(selecting ? { selecting } : { selecting, selected: new Set() }),
+      setSelecting: (on) => live.select(on),
       toggle: (id) => live.toggle(id),
       history: {
         arm: () => latest.current.arm(),
@@ -219,7 +219,7 @@ function CreateHost() {
 /** Bouton « Sélectionner » puis barre « Supprimer N shifts » : suppression de plusieurs shifts cochés sur la grille. */
 export function SelectionBar() {
   const g = useGrid();
-  const selecting = useLive((l) => l.selecting);
+  const selecting = useLive((l) => l.bar);
   const selected = useLive((l) => l.selected);
   const { pending, run } = useRun();
   if (!g.canManage) return null;
@@ -556,18 +556,19 @@ export function GridCell({
     t.types.includes(SHIFT_MIME) ||
     t.types.includes(TEMPLATE_MIME) ||
     (cell.employeeId !== null && (t.types.includes(ABSENCE_MIME) || t.types.includes(FAVORITE_ABSENCE_MIME)));
-  const selecting = useLive((l) => l.selecting);
   const typing = useLive((l) => l.typing === key);
   const canPaste = useLive((l) => l.copied !== null);
-  const canEdit = g.canManage && !disabled && !selecting;
+  const canEdit = g.canManage && !disabled;
+  // « Sélectionner » ne redessine aucune case : les « + » sont cachés par grille.css, les gestes lisent l'état au moment venu.
+  const editing = () => canEdit && !g.live.get().bar;
   return (
     <td
-      onMouseEnter={() => canEdit && (hover.cell = cell)}
+      onMouseEnter={() => editing() && (hover.cell = cell)}
       onMouseLeave={() => hover.cell === cell && (hover.cell = null)}
       onDoubleClick={(e) => {
         // Fond de la case ou son « + » : pas un shift, une absence ni un champ déjà ouvert.
         const t = e.target as HTMLElement;
-        if (canEdit && !t.closest("[data-shift-id], [data-absence], [data-type-hours], a, input, [data-paste]")) {
+        if (editing() && !t.closest("[data-shift-id], [data-absence], [data-type-hours], a, input, [data-paste]")) {
           g.openCreate(null);
           g.setTyping(key);
         }
@@ -581,11 +582,11 @@ export function GridCell({
       )}
       data-drop={key}
       onClick={(e) => {
-        if (canEdit && (e.target === e.currentTarget || (e.target as HTMLElement).dataset.cellBg !== undefined))
+        if (editing() && (e.target === e.currentTarget || (e.target as HTMLElement).dataset.cellBg !== undefined))
           g.openCreate(cell);
       }}
       onDragOver={(e) => {
-        if (!canEdit || !accepts(e.dataTransfer)) return;
+        if (!editing() || !accepts(e.dataTransfer)) return;
         const t = e.dataTransfer.types;
         if (t.includes(TEMPLATE_MIME) || t.includes(FAVORITE_ABSENCE_MIME)) {
           e.preventDefault();
@@ -608,7 +609,7 @@ export function GridCell({
       }}
       onDrop={(e) => {
         setOver(null);
-        if (!canEdit) return;
+        if (!editing()) return;
         const shiftId = e.dataTransfer.getData(SHIFT_MIME),
           templateId = e.dataTransfer.getData(TEMPLATE_MIME),
           abs = e.dataTransfer.getData(ABSENCE_MIME);
@@ -1397,40 +1398,30 @@ export function ShiftCard({
   const copied = useLive((l) => l.copied === shift.id);
   const draggable = g.canManage && !selecting;
   const edge = useEdgeResize(shift);
-  if (selecting && g.canManage)
-    return (
-      <label
-        data-shift-id={shift.id}
-        title={shift.title}
-        className={cn(className, "relative flex cursor-pointer gap-1.5", checked && "ring-2 ring-danger")}
-      >
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={() => g.toggle(shift.id)}
-          aria-label={`Cocher le shift ${shift.title}`}
-          className="mt-0.5 h-3.5 w-3.5 shrink-0"
-        />
-        <span className="min-w-0 flex-1">{children}</span>
-      </label>
-    );
+  // La carte reste la même en passant en sélection : seule la case à cocher s'ajoute (avant, tous les shifts étaient refaits).
+  const picking = selecting && g.canManage;
+  const opens = g.canManage && !picking;
   return (
     <>
       <div
-        role={g.canManage ? "button" : undefined}
-        tabIndex={g.canManage ? 0 : undefined}
+        role={opens ? "button" : undefined}
+        tabIndex={opens ? 0 : undefined}
         draggable={draggable && !edge.active}
         data-shift-id={shift.id}
         data-copied={copied || undefined}
         title={shift.title}
-        onMouseEnter={() => (hover.shift = shift.id)}
+        onMouseEnter={() => !picking && (hover.shift = shift.id)}
         onMouseLeave={() => hover.shift === shift.id && (hover.shift = null)}
         onClick={(e) => {
+          if (picking) {
+            if (!(e.target instanceof HTMLInputElement)) g.toggle(shift.id);
+            return;
+          }
           if (edge.consumeClick()) return;
           if (g.canManage) setOpen(e.currentTarget);
         }}
         onKeyDown={(e) => {
-          if (g.canManage && (e.key === "Enter" || e.key === " ")) {
+          if (opens && (e.key === "Enter" || e.key === " ")) {
             e.preventDefault();
             setOpen(e.currentTarget);
           }
@@ -1450,12 +1441,23 @@ export function ShiftCard({
           className,
           "relative",
           draggable && "pl-drag",
-          g.canManage && "pl-hover",
-          copied && "outline-2 outline-offset-2 outline-dashed outline-accent",
+          opens && "pl-hover",
+          picking && "pl-pick",
+          picking && checked && "ring-2 ring-danger",
+          copied && !picking && "outline-2 outline-offset-2 outline-dashed outline-accent",
           edge.preview && "ring-2 ring-accent",
           edge.pending && "opacity-60",
         )}
       >
+        {picking && (
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={() => g.toggle(shift.id)}
+            aria-label={`Cocher le shift ${shift.title}`}
+            className="absolute left-1.5 top-1.5 h-3.5 w-3.5"
+          />
+        )}
         {children}
         {draggable && (
           <>

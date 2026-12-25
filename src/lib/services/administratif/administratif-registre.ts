@@ -132,17 +132,16 @@ export async function safetyRegister(
 async function duerpBeforeAccident(
   ctx: AccessContext,
   establishmentId: string,
-  accidents: { occurredOn: string; cancelledAt: Date | null }[] | null,
+  accidents: readonly unknown[] | null,
   today: string,
   dbx: DB,
 ): Promise<string | null> {
-  const last = accidents?.reduce((a, x) => (!x.cancelledAt && x.occurredOn > a ? x.occurredOn : a), "");
-  if (!last) return null;
+  if (!accidents) return null;
   const O = schema.organizations;
   const [org] = await dbx.select({ modulePacks: O.modulePacks }).from(O).where(eq(O.id, ctx.organizationId));
   if (!viewOf(org ?? { modulePacks: null }).packs.includes("rh")) return null;
-  const { publishedOn } = await duerpReminders(ctx.organizationId, establishmentId, today, dbx);
-  return publishedOn && last > publishedOn ? publishedOn : null;
+  const { publishedOn, accident } = await duerpReminders(ctx.organizationId, establishmentId, today, dbx);
+  return accident ? publishedOn : null;
 }
 export type SafetyRegister = Awaited<ReturnType<typeof safetyRegister>>;
 

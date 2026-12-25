@@ -94,7 +94,7 @@ export const DIRECTORY_CATALOG: readonly DirectoryDef[] = [
       "Cherchez le nom du restaurant : revendiquez la fiche si elle existe, sinon créez-la (catégorie « Restaurant »).",
       "Collez nom, adresse, téléphone et site exactement comme ci-dessous.",
       "Validez la fiche (vidéo, appel ou courrier selon ce que Google propose).",
-      "Ajoutez horaires, description, lien de réservation et photos, puis reliez le compte Google dans ALTAIR (Comptes à relier).",
+      "Ajoutez horaires, description, lien de réservation et photos, puis reliez le compte Google dans ALTAIR (Réglages › Connexions).",
     ],
     fields: FULL,
     api: {

@@ -1,9 +1,10 @@
 # Feuille de route
 
-**25/12/2026 (v0.1810)** : Aide, audit 360°, tour 35 : « Aide sur cette page » revue page par page, six guides (271), nouveautés 0.1458 à 0.1497 comparées aux guides.
+**25/12/2026 (v0.1860)** : Aide, audit 360°, tour 35 : « Aide sur cette page » revue page par page, six guides (271), nouveautés 0.1458 à 0.1497 comparées aux guides.
 
-**25/12/2026 (v0.1685)** : Aide, audit 360°, tour 34 : réponses « ALTAIR ne gère pas » et questions fréquentes vérifiées, six guides de plus.
+**25/12/2026 (v0.1512)** : Document unique (audit 360°, chantier 06, tour 36) : à relire aussi après un accident avec arrêt (C06-139).
 
+**25/12/2026 (v0.1515)** : Aide, audit 360°, tour 34 : réponses « ALTAIR ne gère pas » et questions fréquentes vérifiées, six guides de plus.
 **25/12/2026 (v0.1476)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 **25/12/2026 (v0.1479)** : Lecture des rapports de sécurité déposés (audit 360°, chantier 06, tour 32) : date du contrôle, prochain passage, pièce d'après le titre (C06-134, C06-135).
 **25/12/2026 (v0.1484)** : Registre de sécurité (audit 360°, chantier 06, tour 33) : le contrôle s'inscrit dès le dépôt du rapport (C06-136).
@@ -14,7 +15,10 @@
 **25/12/2026 (v0.1495)** : Marketing, tour 29 : statistiques des stories Instagram, totaux des réseaux et nombre de SMS justes.
 
 **25/12/2026 (v0.1494)** : Marketing, tour 28 : valider une publication en retard demande confirmation, le rapport du mois dit quand plus personne ne le reçoit.
+**25/12/2026 (v0.1501)** : Export du compte (audit 360°, chantier 06, tour 35) : document unique, registre de sécurité et accidents bénins en PDF (C06-138).
 
+**25/12/2026 (v0.1502)** : Google (audit 360°, chantier 21, tour 30) : jours particuliers et fermetures de la fiche Google sur la page publique, jour fermé encore réservable signalé.
+**25/12/2026 (v0.1505)** : HACCP (audit 360°, chantier 01, tour 25) : relevé du soir compté pour le soir, écarts « à tort » jugés avec les réglages du jour, allergènes et qualité des plats.
 **25/12/2026 (v0.1444)** : Pannes et annuaire (audit 360°, chantier 06, tour 30) : dépanneur retrouvé avec son numéro, sociétés des équipements proposées à l'annuaire.
 **25/12/2026 (v0.1447)** : Export complet (audit 360°, chantier 06, tour 31) : registre des accidents bénins et allergies lisibles dans l'archive.
 **25/12/2026 (v0.1455)** : Achats (audit 360°, tour 26) : une livraison lointaine ne cache plus un produit qui va manquer.
@@ -349,6 +353,7 @@
 **24/12/2026 (v0.1407)** : site public (audit 360°, chantier 09, tour 21) : le site présente les rappels de produits comparés chaque matin et le seuil de rentabilité ; pages des modules plus courtes au téléphone.
 **25/12/2026 (v0.1440)** : site public (audit 360°, chantier 09, tours 22 et 23) : accueil et page Écosystème plus courts au téléphone, sans rien retirer ; démonstration refaite au téléphone.
 **25/12/2026 (v0.1473)** : site public (audit 360°, chantier 09, tours 24 et 25) : le site reste affiché quand la base ne répond pas, pages Groupes, Sécurité et Pourquoi ALTAIR revues ; conseils pratiques relus face aux textes en vigueur.
+**25/12/2026 (v0.1508)** : site public (audit 360°, chantier 09, tours 26 et 27) : accueil bien plus léger au téléphone, métier choisi annoncé aux lecteurs d'écran, page Assistance exacte et plus pratique.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

@@ -69,6 +69,7 @@ import {
 } from "@/lib/services/platform/platform-catalog-suppliers";
 import { todayParis } from "@/lib/services/platform/platform-catalog-common";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { repackTemplatesUnchecked } from "@/lib/services/purchasing/template-packs";
 import { itemHasHistory } from "@/lib/services/purchasing/price-import";
 import { resolveFamily } from "@/lib/purchasing/families";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -203,6 +204,7 @@ async function propagateUpdate(tx: Tx, before: CatalogRow, after: Values, userId
         updatedAt: new Date(),
       })
       .where(eq(I.id, it.id));
+    const templateLines = await repackTemplatesUnchecked(tx, it.organizationId, it.id, it, after);
     await writeAudit(tx, {
       organizationId: it.organizationId,
       userId,
@@ -210,7 +212,7 @@ async function propagateUpdate(tx: Tx, before: CatalogRow, after: Values, userId
       entityType: "purchase_item",
       entityId: it.id,
       before: { name: it.name, unit: it.unit, family: it.family, packLabel: it.packLabel, packSize: it.packSize },
-      after: { ...after, source: "base_achats_altair" },
+      after: { ...after, source: "base_achats_altair", ...(templateLines ? { templateLines } : {}) },
     });
     n++;
   }

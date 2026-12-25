@@ -91,7 +91,7 @@ export function Menu({
         <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div
-        className="absolute right-0 z-20 mt-2 min-w-[15rem] rounded-2xl border border-border bg-surface p-1.5 shadow-float"
+        className="absolute right-0 z-20 mt-2 min-w-60 rounded-2xl border border-border bg-surface p-1.5 shadow-float"
         role="menu"
       >
         {items.map((it) => (

@@ -4,6 +4,7 @@ import {
   documentDemande,
   lieuDemande,
   moisAClasser,
+  produitsQuiBougentDans,
   momentDemande,
   nonPrisEnCompte,
   produitsVendus,
@@ -136,5 +137,28 @@ describe("moisAClasser", () => {
       "quel mois de charges",
     ])
       expect(moisAClasser(q), q).toBeNull();
+  });
+});
+
+describe("produitsQuiBougentDans", () => {
+  it("retrouve l'évolution demandée", () => {
+    for (const [q, sens] of [
+      ["quel plat a progresse", "hausse"],
+      ["quel plat est en baisse", "baisse"],
+      ["quels produits se vendent moins qu avant", "baisse"],
+      ["produits qui ne se vendent plus", "arretes"],
+      ["nouveaux produits vendus ce mois ci", "nouveaux"],
+    ])
+      expect(produitsQuiBougentDans(q!), q).toBe(sens);
+  });
+  it("laisse les prix d'achat et les classements", () => {
+    for (const q of [
+      "quels produits ont augmente",
+      "quel produit a augmente de prix",
+      "les plats les plus vendus",
+      "plats les moins rentables",
+      "mes ventes ont baisse",
+    ])
+      expect(produitsQuiBougentDans(q), q).toBeNull();
   });
 });

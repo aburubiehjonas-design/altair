@@ -9,7 +9,7 @@ Statut des règles : **à valider par l'expert-comptable** avant tout usage déc
 - Stockage : `NUMERIC(19,4)` ; taux de TVA `NUMERIC(6,4)` ; jamais de `real`/`double precision`.
 
 ## 2. Arrondis
-- Aucun arrondi intermédiaire. Arrondi explicite au centime (`round()`), demi vers le haut, symétrique pour les négatifs (−2,345 → −2,35).
+- Aucun arrondi intermédiaire. Arrondi explicite au centime (`round()`), demi vers le haut, symétrique pour les négatifs (−2,345 → −2,35). Le reste d'une division infinie (au-delà de 20 décimales) est retiré juste avant : 3 963,54 × 23 ÷ 92 = 990,885 → 990,89 (C19-203).
 - Affichage toujours à partir d'une valeur arrondie (`formatEUR`).
 
 ## 3. TVA
@@ -274,7 +274,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Heures max = ventes budgétées ÷ productivité minimale (paramètre versionné, aucune valeur par défaut). Productivité = ventes budgétées ÷ heures planifiées. % = coût ÷ ventes budgétées × 100 ; maximum = seuil de FIN-PAYROLL-004. Sans ventes ou sans paramètre : « Donnée manquante », aucun dépassement signalé.
 
 ### FIN-PAYROLL-011 — ventes budgétées d'un jour
-- 1) saisie du jour (`planning_day_budgets`) ; 2) CA prévu de la semaine − jours saisis, réparti (`allocate`, au centime) selon les ventes du même jour de semaine N-1 (J-364) si les jours restants en ont tous, à parts égales sinon ; 3) prévision ALTAIR du jour (FIN-FORECAST-001, rôles avec « finance.view » et « sales.view », jour non fermé) ; 4) budget CA du mois ÷ nombre de jours du mois ; 5) ventes réelles J-364. Semaine = somme des jours si chaque jour en a une, sinon « Donnée manquante ».
+- 1) saisie du jour (`planning_day_budgets`) ; 2) CA prévu de la semaine − jours saisis, réparti (`allocate`, au centime) selon les ventes du même jour de semaine N-1 (J-364) si les jours restants en ont tous, à parts égales sinon ; 3) prévision ALTAIR du jour (FIN-FORECAST-001, rôles avec « finance.view » et « sales.view », jour non fermé) ; 4) budget CA du mois ÷ nombre de jours d'ouverture du mois ; 5) ventes réelles J-364. Un jour de fermeture (noté dans Réservations ou HACCP, ou jour de repos habituel sur les six dernières semaines de vente) vaut 0 € sauf saisie du jour, et ne prend aucune part de la semaine ni du mois (C19-198). Semaine = somme des jours si chaque jour en a une, sinon « Donnée manquante ».
 
 ### FIN-PAYROLL-012 — salaire mensuel ⇄ taux horaire (`src/lib/team/salary.ts`)
 - Heures payées par mois = (min(durée, 35) + heures 36-39 × 1,10 + heures 40-43 × 1,20 + heures au-delà × 1,50) × 52 ÷ 12. Mensuel = taux × heures payées (au centime) ; taux = mensuel ÷ heures payées (4 décimales). Aussi utilisé par `hourlyRateWithMethod` (masse salariale estimée).

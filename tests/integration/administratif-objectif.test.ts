@@ -138,6 +138,9 @@ describe("Objectif du mois", () => {
     const w = await weekReview(A.ctx, est, "2026-12-16", TODAY);
     expect(w).toMatchObject({ from: "2026-12-14", to: "2026-12-20", partial: false, restFrom: "2026-12-21" });
     expect(w.totals.sales).toBe("6600.00");
+    // Une semaine déjà suivie d'autres ventes se lit au passé, la dernière connue au présent (C05-075).
+    expect(w.restPast).toBe(true);
+    expect((await weekReview(A.ctx, est, TODAY, TODAY)).restPast).toBe(false);
     const m = await monthReview(A.ctx, est, "2026-12", TODAY);
     expect(m).toMatchObject({ partial: true, until: "2026-12-21" });
     expect(m.totals.sales).toBe("19800.00");

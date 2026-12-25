@@ -25,6 +25,7 @@ import {
 } from "@/lib/auth/permissions";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { findProfile, profilePermissions } from "@/lib/auth/job-profiles";
+import { withoutOrphans } from "@/lib/auth/permission-catalog";
 import {
   MODULE_ROLES,
   describeModuleRoles,
@@ -965,7 +966,7 @@ export async function setMemberPermissions(
         "Le rôle de cette personne vient de changer : rechargez la page avant de régler ses accès.",
       );
     await assertAccessShown(tx, before.m, shown);
-    const want = new Set(granted.filter((p) => KNOWN.has(p)));
+    const want = withoutOrphans(granted.filter((p) => KNOWN.has(p)));
     const custom = normalizeCustom(
       role,
       [...want],

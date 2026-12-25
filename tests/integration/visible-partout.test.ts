@@ -201,6 +201,21 @@ describe("Visible partout", () => {
     });
     // Le lien « laisser un avis » de la fiche reliée compte, sans le recopier à la main (C04-085).
     expect(seo.checks.find((c) => c.code === "review_link")!.ok).toBe(true);
+    // Jour férié et fermeture temporaire saisis sur Google : la page publique et la réservation suivent (tour 30).
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const info = { week, openStatus: "OPEN", specialDays: [{ date: tomorrow, closed: true, open: "", close: "" }] };
+    const google = (over: object) =>
+      db
+        .update(IC)
+        .set({ publicConfig: { locationName: "accounts/1/locations/10", insights: { info: { ...info, ...over } } } })
+        .where(eq(IC.establishmentId, est));
+    const reserver = () => publicJsonLd(est, A.ctx.organizationId, `${ORIGIN}/reserver/abc`);
+    await google({});
+    expect((await publicRestaurantPage("le-bistrot-lyon"))!.specialDays).toEqual([{ date: tomorrow, slots: [] }]);
+    expect((await reserver())!.specialOpeningHoursSpecification).toHaveLength(1);
+    await google({ openStatus: "CLOSED_TEMPORARILY" });
+    expect((await publicRestaurantPage("le-bistrot-lyon"))!.closed).toBe("temporaire");
+    expect(await reserver()).not.toHaveProperty("openingHoursSpecification");
     // Fiche déliée : retour aux services.
     await db.update(IC).set({ status: "disabled" }).where(eq(IC.establishmentId, est));
     expect(await sat()).toEqual([{ open: "19:00", close: "23:30" }]);

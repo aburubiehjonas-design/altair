@@ -47,6 +47,7 @@ import {
   joursHabituels,
   demandeRecord,
   moisAClasser,
+  produitsQuiBougentDans,
   demandeParDate,
   demandeDeparts,
   demandeFinContrat,
@@ -110,6 +111,7 @@ import { listEmployees } from "@/lib/services/team/team";
 import {
   calculer,
   definir,
+  vacancesScolaires,
   demandeSmic,
   jourFerie,
   regleDuTravail,
@@ -118,7 +120,7 @@ import {
 } from "@/lib/ialtair/savoir";
 import { phraseLue, remplacer } from "@/lib/ialtair/noms";
 import { QUESTION_MAX, majuscule, normaliser } from "@/lib/ialtair/texte";
-import { relance, relire, type Relance } from "@/lib/ialtair/relance";
+import { calculNomme, relance, relire, type Relance } from "@/lib/ialtair/relance";
 import {
   minuscule,
   enTexte,
@@ -156,6 +158,7 @@ import * as rh from "@/lib/services/steering/ialtair-rh";
 import { caisse } from "@/lib/services/steering/ialtair-caisse";
 import * as liaisons from "@/lib/services/steering/ialtair-liaisons";
 import * as hygiene from "@/lib/services/steering/ialtair-hygiene";
+import { produitsQuiBougent } from "@/lib/services/steering/ialtair-produits";
 import * as dehors from "@/lib/services/steering/ialtair-dehors";
 import * as suivi from "@/lib/services/steering/ialtair-suivi";
 import * as presence from "@/lib/services/steering/ialtair-presence";
@@ -601,7 +604,34 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
-    mots: /(?<= |^)coute(?:nt)? (?:un|une|le|mes|les) (?:journee|dimanches?|jours?)(?= |$)(?! (?:ferie|d ouverture))/,
+    mots: /(?<= |^)(?:m2|metres? carres?|au metre|au m)(?= |$)/,
+    titre: "Chiffre d'affaires au mètre carré",
+    texte:
+      "ALTAIR ne connaît pas la surface de votre salle : je ne peux pas calculer un chiffre au mètre carré. Demandez votre CA, puis divisez-le par la surface.",
+  },
+  {
+    mots: /(?<= |^)(?:retraite|retraites)(?= |$)/,
+    titre: "Départs à la retraite",
+    texte:
+      "Je ne calcule pas qui approche de la retraite : cela dépend de l'âge et de la carrière de chacun, des données personnelles. Voyez-le avec la personne ou votre gestionnaire de paie.",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
+  },
+  {
+    mots: /(?<= |^)(?:salaries?|employes?|serveu(?:r|se)s?|cuisiniers?|personnes?|qui) (?:est |sont )?(?:le |la |les )(?:plus|moins|mieux|mal) (?:chere?s?|payee?s?)(?= |$)|(?<= |^)qui (?:me )?(?:coute|gagne|touche) le (?:plus|moins)(?: d argent)?$/,
+    titre: "Salaires par personne",
+    texte:
+      "Je ne classe pas les salaires : ce sont des données personnelles. Chacun est dans sa fiche, ouverte aux comptes qui en ont le droit. Pour le total, demandez « Quelle est ma masse salariale ? ».",
+    lien: { href: "/equipe", label: "Ouvrir l'équipe" },
+  },
+  {
+    mots: /^(?:il (?:me |nous )?faut )?combien (?:il (?:me |nous )?faut |faut il )?(?:de |d )(?:serveu(?:r|se)s?|cuisiniers?|personnes?|salaries?|employes?|gens|extras?) (?:\w+ ){0,4}pour (?:servir )?\d+ (?:couverts?|clients?|personnes?|reservations?)/,
+    titre: "Nombre de personnes pour un service",
+    texte:
+      "Je ne donne pas un nombre de personnes par couvert : il dépend de votre salle et de votre carte. Je peux proposer un planning à partir des ventes prévues : demandez « Propose-moi un planning pour la semaine prochaine ».",
+    lien: { href: "/planning", label: "Ouvrir le planning" },
+  },
+  {
+    mots: /(?<= |^)coute(?:nt)? (?:un|une|le|mes|les) (?:journee|dimanches?|jours?)(?= |$)(?! (?:ferie|d ouverture|(?:en|de) (?:personnel|salaires?|equipe|masse)))/,
     titre: "Coût d'une journée",
     texte:
       "Je ne donne pas le coût d'une seule journée ici. La page Bénéfice montre, jour par jour, les ventes, les achats, le personnel et les charges.",
@@ -1261,6 +1291,8 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
 async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   const mois = moisAClasser(d.texte);
   if (mois?.sujet === id) return [await moisClasses(d, mois)];
+  const bougent = id === "meilleures_ventes" ? produitsQuiBougentDans(d.texte) : null;
+  if (bougent) return [await produitsQuiBougent(d, bougent)];
   const compte = compteDe(d.texte, d.today, d.periode);
   if (compte && calculs.sujetDuCalcul(compte) === id) return [await calculs.calculer(d, compte)];
   const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
@@ -1600,8 +1632,30 @@ export async function repondre(
   avant: Contexte | null = null,
   now: Date = new Date(),
 ): Promise<Reponse> {
+  // « Comment tu calcules le résultat ? » : le chiffre est lu, puis expliqué avec sa formule et ses sources.
+  const aExpliquer = calculNomme(normaliser(brut));
+  if (aExpliquer && !definir(normaliser(brut))) {
+    const lu = await repondre(ctx, aExpliquer, vue, null, now);
+    if (lu.contexte?.sujets.length && !lu.contexte.refus)
+      return repondre(ctx, "comment tu calcules", vue, lu.contexte, now);
+  }
   const today = todayParis(now);
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
+  // « Heures de Yanis », puis « il est là demain ? » : le pronom est la personne de la question d'avant.
+  const pronom =
+    /^(?:et )?(?:est ce qu )?(?:il|elle) (?=(?:est|sera) (?:la|present|absent|en (?:conge|repos))|travaille|bosse|commence|finit|arrive|vient)/;
+  if (avant?.precision && avant.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) && pronom.test(normaliser(brut))) {
+    const d = { ctx, ids: tousSites.map((s) => s.id), today };
+    const cites = (await presence.personnesDites(d, normaliser(avant.precision), true))?.cites ?? [];
+    if (cites.length === 1) brut = normaliser(brut).replace(pronom, `${normaliser(presence.nomDe(cites[0]!))} `);
+  }
+  // « CA du premier semestre », puis « et du second ? » : le même découpage.
+  const decoupage = /(?<= |^)(semestre|trimestre|quinzaine)(?= |$)/.exec(normaliser(avant?.periode ?? ""))?.[1];
+  const ordinal =
+    /^(?:et )?(?:du |le |la |au |de la |pour le |pour la )?((?:premier|second|deuxieme|troisieme|quatrieme|dernier)e?)$/.exec(
+      normaliser(brut),
+    )?.[1];
+  if (decoupage && ordinal) brut = `et le ${ordinal} ${decoupage}`;
   const personnes = await presence.personnesDites(
     { ctx, ids: tousSites.map((s) => s.id), today },
     sansSites(normaliser(brut), tousSites),
@@ -1631,13 +1685,19 @@ export async function repondre(
     rel?.genre === "autre" && rel.question.startsWith("et par rapport a ")
       ? rangDemande(normaliser(site.texte || brut))
       : null;
-  let l = lireQuestion(relireRaccourci(normaliser(rel?.genre === "autre" ? rel.question : site.texte || brut)));
+  const posee = normaliser(rel?.genre === "autre" ? rel.question : site.texte || brut);
+  const relu = relireRaccourci(posee);
+  // « Évolution des salaires sur 6 mois », puis « et la marge » : les six mêmes mois, et non les douze d'une première question.
+  let l = lireQuestion(rel && avant?.periode && / sur les 12 derniers mois$/.test(relu) ? posee : relu);
   // « La différence entre novembre et octobre » : deux périodes comparées, et non onze mois additionnés.
   const ecart = relireEcart(l.texte, today);
   if (ecart !== l.texte) l = { ...l, texte: ecart, ...(l.intentions.length ? {} : { intentions: ["ca" as const] }) };
   // « Quel mois j'ai eu le plus de charges ? » : les charges, et non les ventes de chaque mois.
   const classe = moisAClasser(l.texte);
   if (classe) l = { ...l, intentions: [classe.sujet], autres: [], devine: false };
+  // « Quel plat est en baisse ? » : ses ventes comparées à celles d'avant, et non sa marge.
+  const bougent = produitsQuiBougentDans(l.texte);
+  if (bougent) l = { ...l, intentions: ["meilleures_ventes"], autres: [], devine: false };
   // « Le résultat de novembre par rapport à l'an dernier » : le résultat, que la comparaison faisait lire comme le CA.
   if (l.intentions[0] === "ca" && !/(?<= |^)(?:ca|chiffres?|ventes?|vendu\w*|recettes?)(?= |$)/.test(l.texte)) {
     const { principal, contre } = separerComparaison(l.texte);
@@ -1872,7 +1932,7 @@ export async function repondre(
       ? null
       : demandeSmic(l.texte)
         ? smicDuJour(today)
-        : (jourFerie(l.texte) ?? definir(l.texte));
+        : (jourFerie(l.texte) ?? vacancesScolaires(l.texte, today) ?? definir(l.texte));
   if (def) return fin([blocDefinition(def, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
     return fin(
@@ -2246,7 +2306,9 @@ export async function repondre(
           titre: "IA.LTAIR",
           texte: /merci|super|parfait/.test(l.texte)
             ? "Avec plaisir. Une autre question ?"
-            : "Bonjour. Que voulez-vous savoir sur votre restaurant ?",
+            : /^(?:au revoir|a (?:bientot|demain|plus)|bonne (?:journee|soiree|nuit)|bon service)/.test(l.texte)
+              ? "Bon service, à bientôt."
+              : "Bonjour. Que voulez-vous savoir sur votre restaurant ?",
           certitude: "sure",
         }),
       ],
