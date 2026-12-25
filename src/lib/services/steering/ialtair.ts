@@ -8,6 +8,7 @@
  */
 import { calculette } from "@/lib/ialtair/calculette";
 import { direPaiement, signalerOublis } from "@/lib/ialtair/mots-oublies";
+import { direRang } from "@/lib/ialtair/rang";
 import { direTendance } from "@/lib/ialtair/tendance";
 import { and, asc, desc, eq, exists, gte, inArray, lt, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -128,6 +129,7 @@ import {
   type Definition,
   tauxTva,
 } from "@/lib/ialtair/savoir";
+import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
 import { temperatureConseillee } from "@/lib/ialtair/froid";
 import { usageDemande } from "@/lib/ialtair/usages";
 import { phraseLue, remplacer } from "@/lib/ialtair/noms";
@@ -643,10 +645,30 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/ventes", label: "Voir les ventes" },
   },
   {
-    mots: /^(?:c est )?qui (?:me |nous )?coute le (?:plus|moins)(?: cher)?(?= |$)(?! d )|^(?:c est )?(?:qui|quel (?:salarie|employe)) (?:a|gagne|touche|est) (?:le |la |les )?(?:(?:plus|moins)(?: (?:gros|grosse|haut|bas|petit|eleve|bien))?|meilleure?) (?:salaires?|payee?s?|paies?)$/,
+    mots: /^(?:c est )?qui (?:me |nous )?coute le (?:plus|moins)(?: cher)?(?= |$)(?! d | en heures? )|^(?:c est )?(?:qui|quel (?:salarie|employe)) (?:a|gagne|touche|est) (?:le |la |les )?(?:(?:plus|moins)(?: (?:gros|grosse|haut|bas|petit|eleve|bien))?|meilleure?) (?:salaires?|payee?s?|paies?)$/,
     titre: "Qui coûte le plus",
     texte:
       "Je ne classe pas les personnes par salaire : c'est une donnée personnelle. Demandez « Quel est mon plus gros fournisseur ? » ou « Quelle est ma plus grosse charge ? ».",
+  },
+  {
+    mots: /^(?!.*(?<= |^)(?:sign\w*|garder|conserver)(?= |$))(?:.* )?(?:documents?|pieces?|papiers?|dossiers?) (?:\w+ ){0,4}(?:salaries?|employes?|personnel|equipe)(?: (?:incomplete?s?|manquante?s?|complete?s?|a jour|en regle|sont \w+))?$/,
+    titre: "Dossiers des salariés",
+    texte:
+      "Je ne liste pas ici les pièces qui manquent à chaque salarié. La page Contrôle de RH montre, pour chacun, ce qui est prêt et ce qui manque.",
+    lien: { href: "/rh/controle", label: "Ouvrir le contrôle RH" },
+  },
+  {
+    mots: /(?<= |^)(?:cui(?:t|re|s|sent|sson)|cuite?s?)(?= ).*(?<= )(?:a combien|temperatures?|degres?)(?= |$)|(?<= |^)temperatures? (?:\w+ ){0,3}(?:de cuisson|a coeur|pour cuire)(?= |$)/,
+    titre: "Température de cuisson",
+    texte:
+      "Je ne donne pas de température de cuisson : votre plan de maîtrise sanitaire et le guide de bonnes pratiques du restaurateur font foi. ALTAIR suit les relevés de froid, de maintien au chaud et de refroidissement.",
+    lien: { href: "/haccp/temperatures", label: "Voir les températures" },
+  },
+  {
+    mots: /^(?:(?:peux tu|tu peux|pourrais tu) )?(?:rappell?e|rappeler|fais)(?: moi| me)? (?:de |d |penser a |que je dois )(?=\w+)|^(?:mets|ajoute|cree|programme)(?: moi)? un (?:rappel|pense bete)(?= |$)/,
+    titre: "Je ne crée pas de rappel",
+    texte:
+      "Je lis et je calcule, mais je ne programme aucun rappel. ALTAIR affiche déjà ce qui est à payer et à faire : demandez « Qu'est-ce que j'ai à faire ? » ou « Quelles sont mes prochaines échéances ? ».",
   },
   {
     mots: /(?<= |^)combien de temps (?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature)(?= |$)|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
@@ -681,13 +703,13 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "Je ne sais pas qui a servi quelle table. Je peux donner les ventes par personne et par heure de travail : demandez « Quelle est ma productivité ? ».",
   },
   {
-    mots: /(?<= |^)(?:que|a|aux|contre) (?:ceux des |celui des |celle des |les |des )?autres (?:restaurants?|restos?|brasseries?|bistrots?|cafes?)(?: (?:du quartier|de paris|autour|en france|a cote))?$/,
+    mots: /(?<= |^)(?:que|a|aux|contre) (?:ceux des |celui des |celle des |les |des )?autres (?:restaurants?|restos?|brasseries?|bistrots?|cafes?)(?: (?:du quartier|de paris|autour|en france|a cote))?$|(?<= |^)(?:le |les |mon |mes |du |des )?(?:restaurants?|restos?|brasseries?|bistrots?|voisins?|concurrents?) (?:d |du |de )?(?:a cote|en face|du coin|du quartier|voisine?s?)(?= |$)/,
     titre: "Comparer aux autres restaurants",
     texte:
       "Je n'ai pas les chiffres des restaurants qui ne sont pas à vous. Je compare vos ventes à votre passé, et vos coûts à des repères du métier : demandez « Comment être plus rentable ? ».",
   },
   {
-    mots: /^(?:est ce que )?(?:la |ma |notre )?(?:compta|comptabilite) (?:est|sont) (?:bien )?(?:a jour|faite|ok|terminee|finie)$/,
+    mots: /^(?:est ce que )?(?:la |ma |notre )?(?:compta|comptabilite) (?:est|sont) (?:bien )?(?:a jour|faite|ok|terminee|finie)$|^(?:est ce que )?(?:mon |le |notre )?(?:expert comptable|comptable|cabinet) a (?:bien )?(?:tout|tous (?:les|mes) (?:papiers|documents)|toutes (?:les|mes) factures)(?: recue?s?| ce qu il (?:lui )?faut)?$/,
     titre: "Comptabilité à jour",
     texte:
       "Je ne peux pas le vérifier : votre comptabilité officielle est dans Pennylane. Je peux dire si des achats manquent sans doute dans mes calculs : demandez « Y a-t-il des anomalies ? ».",
@@ -801,7 +823,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
-    mots: /(?<= |^)(?:licencier|virer|renvoyer|preavis|licenciement)(?= |$)(?!.*(?<= )(?:argent|virement|euros?|compte|banque)(?= |$))/,
+    mots: /(?<= |^)(?:licencier|virer|renvoyer|preavis|licenciement|ruptures? (?:conventionnelles?|de contrat|anticipee))(?= |$)(?!.*(?<= )(?:argent|virement|euros?|compte|banque)(?= |$))/,
     titre: "Fin de contrat",
     texte:
       "Je ne conseille pas sur un licenciement ou un préavis : cela dépend du contrat, de l'ancienneté et du motif, et une erreur coûte cher. Demandez à votre comptable ou à un avocat avant d'agir.",
@@ -2278,7 +2300,8 @@ export async function repondre(
           tauxTva(l.texte) ??
           usageDemande(l.texte) ??
           definir(l.texte));
-  if (def) return fin([blocDefinition(def, vue.view)], []);
+  // « Quand Kevin est en repos ? » : une personne est nommée, la règle générale ne lui répond pas.
+  if (def && !personnes?.inconnu) return fin([blocDefinition(def, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
     return fin(
       [
@@ -2308,6 +2331,7 @@ export async function repondre(
     heuresDUnePersonne(l.texte) !== null && !/(?<= |^)(?:sup\w*|max\w*|legal\w*|droit|peut|doit)(?= |$)/.test(l.texte);
   const regle =
     sesHeures ||
+    personnes?.inconnu ||
     demandeRepos(l.texte) ||
     demandeReposDe(l.texte) ||
     demandeAlertesPlanning(l.texte) ||
@@ -2471,6 +2495,10 @@ export async function repondre(
     );
   if (
     salaireDUnePersonne(l.texte) ||
+    // « Combien coûte Lou ? », puis « et Alex ? » : le même refus.
+    (avant?.refus?.titre === SALAIRE_DE &&
+      personnes?.cites.length &&
+      /^(?:et )?(?:(?:pour|de|d|celui|celle|le|salaire|combien|a) )*[a-z]+(?: [a-z]+)?$/.test(l.texte)) ||
     // « Que me coûte Yanis cette semaine » : un prénom de l'équipe, et non un fournisseur.
     (personnes?.cites.length === 1 &&
       /^(?:combien|que) (?:(?:me |nous )?coute|(?:je |on |nous )(?:paie|paye|payons|verse)s?(?: a)?) (?!le |la |les |l )/.test(
@@ -2480,7 +2508,7 @@ export async function repondre(
     return refuser(
       bloc({
         sujet: "page",
-        titre: "Salaire d'une personne",
+        titre: SALAIRE_DE,
         texte:
           "Je ne donne pas la rémunération d'une seule personne : c'est une donnée personnelle. Elle est dans sa fiche, ouverte aux comptes qui en ont le droit.",
         liens: [
@@ -2694,7 +2722,10 @@ export async function repondre(
       if (vient?.nature === "mois" && vient.entiere.from <= addDaysIso(today, 92) && !/\d{4}|dernier|passe/.test(texte))
         return vient;
     }
-    const futur = INTENTION[sujet].sens === "futur" || AVENIR.test(l.texte) || (reprend && suiteAVenir);
+    // « Qui a travaillé dimanche ? » : le dimanche passé, même pour le planning.
+    const futur =
+      !DEJA_FAIT.test(l.texte) &&
+      (INTENTION[sujet].sens === "futur" || AVENIR.test(l.texte) || (reprend && suiteAVenir));
     const lue = lirePeriode(texte, today, futur);
     // « Solde au 15 novembre » demandé en décembre : le mois passé, et non dans onze mois.
     const passee =
@@ -2855,7 +2886,10 @@ export async function repondre(
   const gardes = sujets.filter((s) => !SANS_SUITE.has(s));
   // « Factures de la boucherie Léa » : un fournisseur, et non la personne.
   const noms = sujets.some((x) => SUR_UNE_PERSONNE.has(x)) ? (personnes?.cites.map((e) => e.firstName) ?? []) : [];
-  const lus = direTendance(motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite)));
+  const lus = direRang(
+    motsEcrits,
+    direTendance(motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite))),
+  );
   return fin(signalerOublis(motsEcrits, lus, noms), suites, {
     sujets: gardes,
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,
@@ -2886,6 +2920,8 @@ export async function repondre(
     contre: contre ?? null,
   });
 }
+
+const SALAIRE_DE = "Salaire d'une personne";
 
 /** La même précision, donnée par la période et par le calcul, n'est dite qu'une fois. */
 const sansRedite = (b: Bloc): Bloc => (b.aSavoir ? { ...b, aSavoir: uniquesTexte(b.aSavoir) } : b);

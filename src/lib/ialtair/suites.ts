@@ -31,6 +31,10 @@ type Suite = {
   question: (a: Avant, m: RegExpExecArray) => string | null;
 };
 
+/** « La première semaine de décembre », « 2e quinzaine de mai ». */
+const SEMAINE_DU_MOIS =
+  /(^| )(?:premiere|1ere|deuxieme|seconde|2e|2eme|troisieme|3e|3eme|quatrieme|4e|4eme|derniere) (semaine|quinzaine)(?= (?:de |d |du |des )?(?:mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))/;
+
 const seule = (re: string) => new RegExp(`^(?:(?:et|ok|oui|mais|donc|alors) )*(?:${re})$`);
 /** « pire jour de décembre », et non « pire jour décembre ». */
 const duMois = (quand: string) => (/^(?:ce|cette|la|le|l|du|de|des|en|\d+) |^$/.test(quand) ? quand : `de ${quand}`);
@@ -467,6 +471,14 @@ const SUITES: readonly Suite[] = [
     mots: seule("(avant|sans|apres|hors) (?:les |l )?impots?"),
     apres: ["resultat"],
     question: (a, m) => `resultat ${m[1]} impots ${a.quand}`.trim(),
+  },
+  // « Le CA de la première semaine de décembre », puis « la deuxième ? » : l'autre semaine du même mois.
+  {
+    mots: seule(
+      "(?:pour |sur )?(?:la )?(premiere|deuxieme|seconde|troisieme|quatrieme|derniere)(?: semaine| quinzaine)?",
+    ),
+    dite: SEMAINE_DU_MOIS,
+    question: (a, m) => a.question.replace(SEMAINE_DU_MOIS, `$1${m[1]} $2`),
   },
   // « Meilleure semaine de l'année », puis « la pire ? » : la même réponse donne les deux.
   { mots: ENVERS, apres: VENTES, dite: /semaine par semaine|semaine(?= |$)/, question: pareil },

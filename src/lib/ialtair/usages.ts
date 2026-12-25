@@ -6,14 +6,142 @@ import type { Definition } from "./savoir";
 
 const mots = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
+const CONSERVATION = {
+  label: "Service-Public Entreprendre, durées de conservation",
+  url: "https://entreprendre.service-public.gouv.fr/vosdroits/F10029",
+};
+/** « Combien de temps garder… », « conserver … combien de temps » : un document, et non un aliment. */
+const GARDER = [mots("gard\\w*|conserv\\w*|archiv\\w*"), mots("combien de temps|combien d annees|duree|jusqu a quand")];
+
+/** Un client qui dit avoir été malade, avec ses mots. */
+const SYMPTOMES = "malades?|intoxi\\w*|tiac|vomi\\w*|diarrhees?|nausees?|mal (?:au|a l) (?:ventre|estomac)|mal digere";
+const CONTROLE_HYGIENE: Definition = {
+  titre: "Lors d'un contrôle d'hygiène",
+  texte:
+    "Montrez le plan de maîtrise sanitaire, les relevés de température, la traçabilité des produits, le plan de nettoyage signé, les contrôles d'huile, l'attestation de formation à l'hygiène et la liste des allergènes. ALTAIR les réunit dans un seul dossier.",
+  page: { href: "/administratif/controles", label: "Préparer le contrôle" },
+};
+
 const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }[] = [
   {
     si: [
-      mots("clients?|clientes?|personnes?|table"),
-      mots("malades?|intoxi\\w*|intoxication|tiac|vomi\\w*"),
-      mots("quoi|que faire|comment|dois|grave"),
+      ...GARDER,
+      mots("(?:bulletins?|fiches?)(?: de)? (?:paies?|salaires?)|contrats? de travail|registre du personnel"),
     ],
-    sauf: mots("equipe|salarie\\w*|arrets?|combien|maladie"),
+    dit: {
+      titre: "Garder les papiers de l'équipe",
+      texte:
+        "5 ans pour le double des bulletins de paie, les contrats de travail et le registre du personnel, comptés après le départ pour le registre. Un bulletin remis en version électronique doit rester accessible 50 ans, ou jusqu'aux 75 ans du salarié. Source : Service-Public Entreprendre.",
+      source: CONSERVATION,
+    },
+  },
+  {
+    si: [...GARDER, mots("plannings?|horaires?|pointages?|emargements?|heures")],
+    dit: {
+      titre: "Garder les heures de l'équipe",
+      texte:
+        "1 an au moins pour les heures de travail, 3 ans pour un salarié au forfait en jours. Beaucoup gardent 3 ans, car un salarié peut réclamer des heures pendant ce temps. Source pour les durées de 1 et 3 ans : Service-Public Entreprendre.",
+      source: CONSERVATION,
+    },
+  },
+  {
+    si: [
+      ...GARDER,
+      mots(
+        "factures?|compta\\w*|livres? (?:de caisse|comptables?)|tickets? z|tickets? de caisse|releves? (?:de banque|bancaires?)",
+      ),
+    ],
+    dit: {
+      titre: "Garder les factures",
+      texte:
+        "10 ans après la fin de l'exercice pour les factures d'achat et de vente et les livres comptables. 5 ans pour les relevés de banque et les contrats commerciaux. Source : Service-Public Entreprendre.",
+      source: CONSERVATION,
+    },
+  },
+  {
+    si: [...GARDER, mots("releves?|temperatures?|haccp|tracabilite|bons? de livraison|etiquettes?")],
+    sauf: mots("a quelle|quelle temperature|banque|bancaires?"),
+    dit: {
+      titre: "Garder les relevés d'hygiène",
+      texte:
+        "Suivez la durée écrite dans votre plan de maîtrise sanitaire : je ne connais pas de durée unique fixée pour tous. En cas de doute, demandez à la DDPP de votre département avant de jeter.",
+      page: { href: "/haccp/historique", label: "Voir l'historique HACCP" },
+    },
+  },
+  {
+    si: [
+      mots("periodes? d essai"),
+      mots(
+        "c est quoi|combien de temps|combien de mois|quelle|duree|dure|renouvel\\w*|prolong\\w*|maximum|max|legale?",
+      ),
+    ],
+    sauf: mots("fin(?:it|issent|ir)?|se termine\\w*|qui|en cours|quand"),
+    dit: {
+      titre: "Durée de la période d'essai",
+      texte:
+        "En CDI, 2 mois au plus pour un employé (serveur, cuisinier, plongeur), 3 mois pour un agent de maîtrise, 4 mois pour un cadre. Elle se renouvelle une fois si le contrat le prévoit, par écrit avant la fin ; pas pour une embauche au niveau I, échelon 1. En CDD, 1 jour par semaine de contrat, dans la limite de 2 semaines, ou 1 mois si le contrat dépasse 6 mois. Sources : Code du travail, L1221-19, et fiche du syndicat GHR.",
+      source: {
+        label: "GHR, la période d'essai",
+        url: "https://www.ghr.fr/social/les-obligations-liees-a-l-embauche/le-contrat-de-travail/la-periode-d-essai",
+      },
+    },
+  },
+  {
+    si: [
+      mots("cameras?|video ?surveill\\w*|filmer|filme"),
+      mots("droit|peux|peut|puis|autorise\\w*|interdit\\w*|legal|regles?|salarie\\w*|equipe|employe\\w*|cuisine|salle"),
+    ],
+    sauf: mots("prix|coute\\w*|combien"),
+    dit: {
+      titre: "Caméras et équipe",
+      texte:
+        "Oui pour la sécurité, jamais pour surveiller l'équipe en continu. Pas de caméra sur un poste de travail, sauf la caisse, ni dans les pauses et les toilettes. Prévenez l'équipe et les clients par un panneau, consultez le comité social s'il existe, et gardez les images un mois au plus. Source : CNIL.",
+      source: {
+        label: "CNIL, les caméras au travail",
+        url: "https://cnil.fr/fr/la-videosurveillance-videoprotection-au-travail",
+      },
+    },
+  },
+  {
+    si: [
+      mots("chiens?|animal|animaux|chats?"),
+      mots("refuser|interdire|accepter|droit|peux|peut|autorise\\w*|obligatoire|oblige"),
+    ],
+    dit: {
+      titre: "Un chien au restaurant",
+      texte:
+        "C'est vous qui décidez : vous pouvez accepter ou refuser, et l'afficher à l'entrée. Exception : un chien guide ou d'assistance entre toujours, le refuser est puni d'une amende. Aucun animal en cuisine ni en réserve.",
+    },
+  },
+  {
+    si: [mots("clients?|table|personnes?"), mots("(?:sans|pas|refuse de) (?:payer|paye|regler)|parti\\w* sans")],
+    sauf: mots("combien|factures?|traiteur|equipe|salarie\\w*"),
+    dit: {
+      titre: "Un client part sans payer",
+      texte:
+        "Gardez la note, l'heure, la table, les témoins et les images s'il y en a. Ne retenez pas la personne de force. C'est un délit, la filouterie : jusqu'à 6 mois de prison et 7 500 € d'amende. Vous avez 6 ans pour porter plainte au commissariat, à la gendarmerie, ou en ligne si vous ne connaissez pas la personne. Source : Service-Public.",
+      source: {
+        label: "Service-Public, client parti sans payer",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F1521",
+      },
+    },
+  },
+  {
+    si: [mots("pourboires?"), mots("impos\\w*|impots?|declar\\w*|cotis\\w*|taxe\\w*|charges?|exoner\\w*")],
+    dit: {
+      titre: "Impôt sur les pourboires",
+      texte:
+        "Non jusqu'en 2028, ni impôt ni cotisations, pour un salarié au contact des clients qui gagne moins de 1,6 fois le SMIC : 2 916,85 € brut par mois en 2026. Au-dessus, ils sont imposables. Source : Service-Public Entreprendre, loi de finances pour 2026.",
+      source: {
+        label: "Service-Public Entreprendre, pourboires",
+        url: "https://entreprendre.service-public.gouv.fr/actualites/A18726",
+      },
+    },
+  },
+  {
+    // Sans exiger « que faire ? » : la phrase seule suffit (CA15-57).
+    si: [mots("clients?|clientes?|personnes?|tables?|intoxi\\w*|tiac"), mots(SYMPTOMES)],
+    sauf: mots("equipe|salarie\\w*|serveu\\w*|cuisini\\w*|arrets?|combien|quels?|maladie|qui"),
     dit: {
       titre: "Un client a été malade",
       texte:
@@ -22,13 +150,52 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
     },
   },
   {
-    si: [mots("inspect\\w*|ddpp|controle"), mots("montrer|presenter")],
+    si: [mots("clients?|clientes?"), mots("malaises?|evanoui\\w*|s etouffe|etouffement|brulee?s?|blessee?s?")],
+    sauf: mots("combien|quels?"),
     dit: {
-      titre: "Lors d'un contrôle d'hygiène",
+      titre: "Un client fait un malaise ou se blesse",
       texte:
-        "Montrez le plan de maîtrise sanitaire, les relevés de température, la traçabilité des produits, le plan de nettoyage signé, les contrôles d'huile, l'attestation de formation à l'hygiène et la liste des allergènes. ALTAIR les réunit dans un seul dossier.",
-      page: { href: "/administratif/controles", label: "Préparer le contrôle" },
+        "Appelez le 15 ou le 112 si vous avez un doute, et restez avec la personne. Suivez ce que dit le secours au téléphone. Ensuite, notez l'heure, la table, les témoins et ce qui a été fait, puis prévenez votre assurance.",
     },
+  },
+  {
+    si: [mots("clients?|clientes?"), mots("allergiques?|allergies?"), mots("quoi|que faire|comment|dois|est|a")],
+    sauf: mots("combien|quels?"),
+    dit: {
+      titre: "Un client allergique",
+      texte:
+        "Montrez-lui la liste écrite des allergènes de vos plats : elle est obligatoire. Prévenez la cuisine, qui prépare le plat avec des ustensiles propres. Si vous n'êtes pas sûr d'un ingrédient, dites-le et proposez un autre plat. S'il réagit, appelez le 15 ou le 112.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+    },
+  },
+  {
+    si: [
+      mots("inspect(?:eur|rice|ion)s?|ddpp|services? veterinaires?|controles? (?:d hygiene|sanitaires?)"),
+      mots(
+        "arriv\\w*|debarqu\\w*|vien(?:t|nent)|est (?:la|ici|passee?)|sont la|surprise|en cours|quoi|que faire|comment (?:faire|reagir|me preparer)",
+      ),
+    ],
+    sauf: mots("travail|urssaf|quand|dernier|derniere|combien|note|resultats?|montrer|presenter"),
+    dit: CONTROLE_HYGIENE,
+  },
+  {
+    si: [
+      mots("inspect\\w+ du travail|controle (?:de l )?(?:urssaf|inspection du travail)|urssaf"),
+      mots(
+        "arriv\\w*|debarqu\\w*|vien(?:t|nent)|est (?:la|ici)|controle|surprise|quoi|que faire|montrer|presenter|preparer",
+      ),
+    ],
+    sauf: mots("combien|quand|dpae|declar\\w*|payer|cotis\\w*|du montant"),
+    dit: {
+      titre: "Contrôle du travail",
+      texte:
+        "Préparez le registre du personnel, les contrats, les déclarations d'embauche, les bulletins de paie, les horaires et les heures faites, et le document unique des risques. La page Contrôle de RH dit, pour chaque salarié, ce qui est prêt et ce qui manque.",
+      page: { href: "/rh/controle", label: "Ouvrir le contrôle RH" },
+    },
+  },
+  {
+    si: [mots("inspect\\w*|ddpp|controle"), mots("montrer|presenter")],
+    dit: CONTROLE_HYGIENE,
   },
   {
     si: [mots("extras?"), mots("payer|paye|regler|declarer|declare"), mots("comment")],
@@ -195,6 +362,19 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       source: {
         label: "Code du travail, article L3123-31",
         url: "https://code.travail.gouv.fr/code-du-travail/l3123-31",
+      },
+    },
+  },
+  {
+    si: [mots("etudiante?s?"), mots("combien|max\\w*|limite|droit|peut|peuvent|heures?")],
+    sauf: mots("repas|menus?|reduction|tarifs?|clients?|ventes?"),
+    dit: {
+      titre: "Heures d'un étudiant",
+      texte:
+        "Un étudiant français ou européen suit les mêmes limites que les autres salariés. Un étudiant non européen avec un titre de séjour étudiant peut travailler 964 heures par an au plus, et vous le déclarez à la préfecture au moins 2 jours ouvrables avant l'embauche. Un étudiant algérien a ses propres règles : autorisation de travail avant l'embauche. Source : Service-Public.",
+      source: {
+        label: "Service-Public, travail d'un étudiant non européen",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2713",
       },
     },
   },
