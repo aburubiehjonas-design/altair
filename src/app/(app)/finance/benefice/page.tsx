@@ -4,7 +4,7 @@ import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import { evolutionText } from "@/lib/finance/compare";
-import { purchasesGap } from "@/lib/finance/purchases-check";
+import { linesPurchasesGap } from "@/lib/finance/purchases-check";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -78,12 +78,12 @@ const charge = (f: Figure) => {
   return formatDeducted(Money.of(f.value));
 };
 
-function Delta({ cur, prev }: { cur: Figure; prev: Figure | undefined }) {
+function Delta({ cur, prev, incomplete }: { cur: Figure; prev: Figure | undefined; incomplete?: boolean }) {
   if (!prev) return null;
   const d = profitDelta(cur, prev);
   if (!d) return <span className="text-xs text-muted">—</span>;
   const m = Money.of(d.amount);
-  const tone = m.isZero() ? "text-muted" : m.isNegative() ? "text-danger" : "text-success";
+  const tone = m.isZero() ? "text-muted" : m.isNegative() ? "text-danger" : incomplete ? "text-muted" : "text-success";
   return (
     <span className={`text-xs ${tone}`}>
       {m.isNegative() ? "" : "+"}
@@ -98,7 +98,7 @@ function Delta({ cur, prev }: { cur: Figure; prev: Figure | undefined }) {
 }
 
 /** Appelée comme une fonction (pas un composant) : PhoneTable lit ainsi les cellules et leur met le titre de colonne. */
-function lineCells({ line, prev }: { line: ProfitLine; prev?: ProfitLine }) {
+function lineCells({ line, prev, incomplete }: { line: ProfitLine; prev?: ProfitLine; incomplete?: boolean }) {
   return (
     <>
       <td className="num text-right">
@@ -118,7 +118,7 @@ function lineCells({ line, prev }: { line: ProfitLine; prev?: ProfitLine }) {
         {signed(line.profitAfterTax)}
         {prev && (
           <span className="block font-normal">
-            <Delta cur={line.profitAfterTax} prev={prev.profitAfterTax} />
+            <Delta cur={line.profitAfterTax} prev={prev.profitAfterTax} incomplete={incomplete} />
           </span>
         )}
       </td>
@@ -254,14 +254,7 @@ export default async function ProfitPage({
   const empty =
     !!data && !data.hourly && allMissing([data.total.line, n1, n2].flatMap((l) => (l ? Object.values(l) : [])));
   // C-02 (audit 21/12) : achats bien plus bas que sur la période comparée = factures pas encore arrivées.
-  const abs = (v: string | null) => (v ? v.replace(/^-/, "") : null);
-  const gap =
-    t && t.compare
-      ? purchasesGap(
-          { purchasesHt: abs(t.line.costOfGoods.value), revenueHt: t.line.revenueHt.value },
-          { purchasesHt: abs(t.compare.line.costOfGoods.value), revenueHt: t.compare.line.revenueHt.value },
-        )
-      : null;
+  const gap = t ? linesPurchasesGap(t.line, t.compare?.line) : null;
 
   return (
     <>
@@ -369,6 +362,7 @@ export default async function ProfitPage({
                 <FigureCard
                   compact
                   figure={t.line.profitBeforeTax}
+                  incomplete={!!gap}
                   previous={n1?.profitBeforeTax}
                   previousLabel={n1Label}
                   previous2={n2?.profitBeforeTax}
@@ -377,6 +371,7 @@ export default async function ProfitPage({
                 <FigureCard
                   compact
                   figure={t.line.tax}
+                  incomplete={!!gap}
                   previous={n1?.tax}
                   previousLabel={n1Label}
                   previous2={n2?.tax}
@@ -386,6 +381,7 @@ export default async function ProfitPage({
                 <FigureCard
                   compact
                   figure={t.line.profitAfterTax}
+                  incomplete={!!gap}
                   previous={n1?.profitAfterTax}
                   previousLabel={n1Label}
                   previous2={n2?.profitAfterTax}
@@ -444,7 +440,7 @@ export default async function ProfitPage({
                               return (
                                 <tr key={r.hour} data-hour={r.hour}>
                                   <td className="whitespace-nowrap">{r.label}</td>
-                                  {lineCells({ line: r.line, prev: prev })}
+                                  {lineCells({ incomplete: !!gap, line: r.line, prev: prev })}
                                 </tr>
                               );
                             })}
@@ -459,7 +455,11 @@ export default async function ProfitPage({
                             )}
                             <tr className="font-semibold">
                               <td>Journée complète</td>
-                              {lineCells({ line: data.rows[0]!.line, prev: data.rows[0]!.compare?.line })}
+                              {lineCells({
+                                incomplete: !!gap,
+                                line: data.rows[0]!.line,
+                                prev: data.rows[0]!.compare?.line,
+                              })}
                             </tr>
                           </tbody>
                         </PhoneTable>
@@ -515,12 +515,12 @@ export default async function ProfitPage({
                                     </span>
                                   )}
                                 </td>
-                                {lineCells({ line: r.line, prev: r.compare?.line })}
+                                {lineCells({ incomplete: !!gap, line: r.line, prev: r.compare?.line })}
                               </tr>
                             ))}
                             <tr className="font-semibold">
                               <td>{t.label}</td>
-                              {lineCells({ line: t.line, prev: t.compare?.line })}
+                              {lineCells({ incomplete: !!gap, line: t.line, prev: t.compare?.line })}
                             </tr>
                           </tbody>
                         </PhoneTable>
