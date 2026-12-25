@@ -180,6 +180,22 @@ describe("modifier un document", () => {
     const p = (await adminBoard(A.ctx, est, { only: ["sacem"] })).pieces.find((x) => x.code === "sacem")!;
     expect(p.detail).not.toContain("préavis");
   });
+  it("contrat reconduit sans nouveau papier : l'échéance repoussée retire le préavis passé (C05-085)", async () => {
+    const { id } = await deposit("autre", "reconduit");
+    const edit = (expiresOn: string, noticeOn: string) =>
+      editDocument(A.ctx, id, { title: "Contrat reconduit", expiresOn, noticeOn, reminderDays: 30 });
+    const notice = async () => (await getDocument(A.ctx, id, T)).noticeOn;
+    expect(await edit("", "2025-09-30")).toEqual({ noticeEnded: false });
+    // Première échéance saisie, puis échéance avancée : le préavis reste.
+    expect(await edit("2025-12-31", "2025-09-30")).toEqual({ noticeEnded: false });
+    expect(await edit("2025-12-15", "2025-09-30")).toEqual({ noticeEnded: false });
+    expect(await notice()).toBe("2025-09-30");
+    // Préavis corrigé en même temps : c'est lui qui compte.
+    expect(await edit("2098-12-31", "2025-10-01")).toEqual({ noticeEnded: false });
+    expect(await notice()).toBe("2025-10-01");
+    expect(await edit("2099-12-31", "2025-10-01")).toEqual({ noticeEnded: true });
+    expect(await notice()).toBeNull();
+  });
   it("droits, voisin et délai hors bornes", async () => {
     const { id } = await deposit("autre", "x".repeat(140));
     expect((await getDocument(A.ctx, id, T)).title).toHaveLength(120);
