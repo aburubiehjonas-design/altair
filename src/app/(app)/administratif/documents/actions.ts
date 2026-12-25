@@ -4,6 +4,7 @@ import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { hasRegisterLine } from "@/lib/services/compliance/registers";
 import { MAX_DOC_BYTES, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { readDeposit, type DepositReading } from "@/lib/services/administratif/administratif-lecture";
 import { depositPiece, editDocument } from "@/lib/services/administratif/administratif-documents";
@@ -106,11 +107,18 @@ export async function restoreDocumentAction(_p: FormState, f: FormData): Promise
 export async function archiveDocumentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("documents.manage");
+  let noted: boolean;
   try {
     await setDocumentArchived(s.ctx, str(f, "id"), true);
+    noted = await hasRegisterLine(s.ctx, str(f, "id"));
   } catch (e) {
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Document archivé. Vous pouvez le remettre en place à tout moment." };
+  return {
+    status: "success",
+    message: noted
+      ? "Document archivé. Son contrôle reste au registre de sécurité : s'il était rangé par erreur, annulez aussi sa ligne là-bas."
+      : "Document archivé. Vous pouvez le remettre en place à tout moment.",
+  };
 }

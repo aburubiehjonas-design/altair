@@ -13,15 +13,22 @@ import {
   bookedGap,
   bookedPayroll,
   compareYears,
-  previousYearPeriod,
+  comparisonPeriod,
   type BookedPayrollCharge,
   type DataStatus,
   type Figure,
   type Period,
 } from "@/lib/finance";
 import { addDays } from "@/lib/team/planning";
+import { yearCompareMode } from "@/lib/services/team/my-money";
 import { getPayrollTracking, getPayrollTrackingUntil } from "@/lib/services/team/payroll-tracking";
 import { expenseInputs } from "@/lib/services/finance/expenses";
+
+/**
+ * Même période un an plus tôt, avec la règle des pages Finance (C19-196) : mois entiers face aux mêmes mois, sinon les mêmes
+ * jours de semaine. Aux mêmes dates, un lundi et un mardi étaient comparés à un dimanche et un lundi de l'an dernier.
+ */
+const oneYearBefore = (p: Period) => comparisonPeriod(p, yearCompareMode(p))!;
 
 type Tracking = Awaited<ReturnType<typeof getPayrollTracking>>;
 
@@ -50,7 +57,7 @@ export async function getRhPayroll(
   today: string,
   dbx: DB = defaultDb,
 ) {
-  const previousPeriod = previousYearPeriod(period);
+  const previousPeriod = oneYearBefore(period);
   // Période en cours : journées terminées des deux côtés. Quatre jours de janvier contre le mois entier de l'an dernier
   // annonçaient −85 % (C02-115). `null` : aucune journée terminée, la comparaison démarre demain.
   const running = period.from <= today && today <= period.to;
@@ -60,7 +67,7 @@ export async function getRhPayroll(
     : yesterday < period.from
       ? null
       : { from: period.from, to: yesterday };
-  const comparedPrevious = compared && previousYearPeriod(compared);
+  const comparedPrevious = compared && oneYearBefore(compared);
   // Le suivi vérifie la permission, l'établissement et la longueur de la période. Les journées terminées sortent de la
   // même lecture que la période entière ; l'an dernier est lu en même temps.
   const [{ whole: current, part: done }, previous]: [{ whole: Tracking; part: Tracking }, Tracking] = await Promise.all(

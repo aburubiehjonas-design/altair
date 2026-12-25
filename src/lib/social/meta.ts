@@ -11,7 +11,8 @@
  *   GET /me/accounts?fields=id,name,access_token,instagram_business_account{id,username}
  * - Instagram : POST /{ig}/media (image_url | is_carousel_item | media_type=CAROUSEL + children | media_type=STORIES),
  *   GET /{container}?fields=status_code, POST /{ig}/media_publish ; JPEG seulement ; 100 publications par 24 h ;
- *   statistiques GET /{media}/insights?metric=views,reach,likes,comments,shares,saved (« impressions » retirée)
+ *   statistiques GET /{media}/insights?metric=views,reach,likes,comments,shares,saved (« impressions » retirée ;
+ *   story : views,reach,shares seulement, pendant 24 heures, et refus sous 5 spectateurs ; relu le 25/12/2026)
  * - Facebook : POST /{page}/photos (url, message | published=false), POST /{page}/feed (attached_media) pour plusieurs
  *   photos, POST /{page}/photo_stories (photo_id) ; statistiques GET /{post}/insights?metric=post_total_media_view_unique
  *   (post_impressions_unique supprimée par Meta en juin 2026)
@@ -20,7 +21,7 @@
  *
  * ALTAIR_META_TRANSPORT=mock (tests, e2e, poste de développement) : aucune requête réseau, réponses fictives.
  */
-import { cleanStats } from "./rules";
+import { cleanStats, networkMetrics } from "./rules";
 
 export const META_GRAPH_VERSION = "v25.0";
 const BASE = `https://graph.facebook.com/${META_GRAPH_VERSION}`;
@@ -534,14 +535,20 @@ function insightValues(b: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-/** Statistiques d'une publication Instagram (seuls les entiers rendus par Meta sont gardés). */
+/**
+ * Statistiques d'une publication Instagram (seuls les entiers rendus par Meta sont gardés). Une story ne se demande qu'avec
+ * ses propres indicateurs : avec les j'aime dans la demande, Instagram refuse tout et la story restait sans chiffre (C04-197).
+ */
 export async function instagramStats(
   c: MetaConnection,
   mediaId: string,
   fetcher: MetaFetcher = defaultFetcher(),
+  kind?: string,
 ): Promise<Record<string, string>> {
   const b = await call(fetcher, c.token, "GET", `/${mediaId}/insights`, {
-    metric: "views,reach,likes,comments,shares,saved",
+    metric: networkMetrics("instagram", kind)
+      .map((m) => m.code)
+      .join(","),
   });
   return cleanStats(insightValues(b));
 }
@@ -1066,7 +1073,7 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
           { name: "comments", values: [{ value: 2 }] },
           { name: "shares", values: [{ value: 1 }] },
           { name: "saved", values: [{ value: 3 }] },
-        ],
+        ].filter((x) => url.searchParams.get("metric")!.split(",").includes(x.name)),
       },
     };
   if (method === "GET" && /\/insights$/.test(p))

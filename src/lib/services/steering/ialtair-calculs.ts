@@ -14,6 +14,7 @@ import { purchasesSummary } from "@/lib/services/purchasing/purchases";
 import { normaliser } from "@/lib/ialtair/texte";
 import {
   absent,
+  achatsIncomplets,
   blocChiffres,
   borneDite,
   douzeMois,
@@ -887,6 +888,46 @@ async function financer(d: Demande, c: Omit<De<"financer">, "genre">, dont?: str
   });
 }
 
+/** « Combien de couverts pour gagner 5 000 € ? » : le seuil du dernier mois fini, plus ce qu'il faut vendre pour ce bénéfice. */
+async function pourGagner(d: Demande, c: De<"gagner">): Promise<Bloc> {
+  const p = moisFini(d);
+  const { breakEven, result: r } = await profitability(d.ctx, d.ids, p.period, {});
+  const taux = breakEven.contributionMarginRate,
+    seuil = breakEven.breakEvenRevenue;
+  const cible = Money.of(c.cible);
+  const connu = !absent(taux) && !absent(seuil) && toDecimal(taux.value!).gt(0) && !achatsIncomplets(r);
+  const ca = connu
+    ? Money.of(seuil.value!)
+        .add(Money.of(cible.amount.div(toDecimal(taux.value!).div(taux.unit === "percent" ? 100 : 1)).toFixed(2)))
+        .round()
+    : null;
+  const servis = absent(r.covers) || absent(r.revenueHt) ? null : toDecimal(r.covers.value!);
+  const couverts =
+    ca && servis?.gt(0) && toDecimal(r.revenueHt.value!).gt(0)
+      ? ca.amount.times(servis).div(toDecimal(r.revenueHt.value!)).toDecimalPlaces(0, D.ROUND_UP).toString()
+      : null;
+  return blocChiffres("seuil", d, p, {
+    titre: `Ventes pour gagner ${formatEUR(cible)} en un mois`,
+    texte: ca
+      ? `Il faut environ ${formatEUR(ca)} HT de ventes dans le mois${couverts ? `, soit ${couverts.replace(/\B(?=(\d{3})+$)/g, " ")} couverts` : ""}, avec les charges de ${p.dit}.`
+      : `Je ne peux pas le calculer : il manque des ventes, des achats ou des charges en ${p.dit}.`,
+    points: ca
+      ? [
+          `En ${p.dit} : ${valeur(r.revenueHt)} HT de ventes et ${valeur(r.operatingResult)} de résultat estimé.`,
+          `Pour ne rien perdre, il fallait ${valeur(seuil)} HT.`,
+        ]
+      : [],
+    chiffres: ca ? [{ figure: seuil }, { figure: taux }] : [],
+    certitude: ca ? "partielle" : "absente",
+    aSavoir: [
+      "Avant impôt sur les bénéfices, et avant votre propre rémunération si elle n'est pas dans les charges.",
+      "Marchandises et commissions suivent les ventes ; loyer, énergie et salaires sont comptés comme fixes.",
+      ...(c.couverts && ca && !couverts ? ["Votre caisse ne transmet pas les couverts de ce mois."] : []),
+    ],
+    liens: [{ href: "/finance/simulations", label: "Autres simulations" }],
+  });
+}
+
 /** « Combien je dois vendre pour payer mon loyer ? » : cette charge, lue dans le dernier mois fini. */
 async function couvrir(d: Demande, c: De<"couvrir">): Promise<Bloc> {
   const p = moisFini(d);
@@ -992,7 +1033,7 @@ export const sujetDuCalcul = (
   | "charges"
   | "meilleures_ventes" => {
   if (c.genre === "postes" || c.genre === "plafond") return c.sujet;
-  if (c.genre === "financer" || c.genre === "couvrir") return "seuil";
+  if (c.genre === "gagner" || c.genre === "financer" || c.genre === "couvrir") return "seuil";
   if (c.genre === "ticket_pour" || c.genre === "couverts_a") return "couverts";
   if (c.genre === "gain") return "resultat";
   if (c.genre === "achats_par_mois" || c.genre === "produits_achetes") return "achats";
@@ -1081,6 +1122,8 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return trimestres(d);
     case "part_jours":
       return partJours(d, c);
+    case "gagner":
+      return pourGagner(d, c);
     case "financer":
       return financer(d, c);
     case "ticket_pour":

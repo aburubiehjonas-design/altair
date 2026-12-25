@@ -5,7 +5,7 @@
  * complets dans la charge utile React ; le rendu HTML initial reste identique.
  */
 import Link from "next/link";
-import { ChevronRight, Clock, Mail, Truck } from "lucide-react";
+import { Check, ChevronRight, Clock, Mail, Truck } from "lucide-react";
 import type { ReceptionState } from "@/lib/services/purchasing/order-catalog";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { useStaged } from "@/components/ui/use-staged";
@@ -38,6 +38,14 @@ const CHIP: Record<ReceptionState, string> = {
   aujourdhui: "bg-warning text-white",
   a_venir: "bg-success text-white",
   recue: "bg-surface-2 text-muted",
+};
+
+/** Rond posé sur le fournisseur : une livraison reçue gardait le camion orange des livraisons attendues (C03-193). */
+const MARK: Record<ReceptionState, string> = {
+  en_retard: "bg-danger",
+  aujourdhui: "bg-warning",
+  a_venir: "bg-accent",
+  recue: "bg-success",
 };
 
 export function ReceptionLists({
@@ -76,10 +84,11 @@ export function ReceptionLists({
                     <span className="relative shrink-0">
                       <SupplierAvatar id={o.supplierId} name={o.supplierName} logo={o.logo} size="lg" />
                       <span
-                        className="absolute -bottom-1.5 -right-1.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-warning text-white"
+                        className={`absolute -bottom-1.5 -right-1.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface text-white ${MARK[o.state]}`}
+                        data-reception-mark={o.state}
                         aria-hidden
                       >
-                        <Truck className="h-3.5 w-3.5" />
+                        {o.state === "recue" ? <Check className="h-3.5 w-3.5" /> : <Truck className="h-3.5 w-3.5" />}
                       </span>
                     </span>
                     {/* Au téléphone, montant et date sous le nom : à côté, il ne restait que ~100 px au fournisseur. */}

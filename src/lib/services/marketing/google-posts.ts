@@ -728,11 +728,11 @@ export async function googlePostQueue(ctx: AccessContext, establishmentIds: stri
 }
 
 /* Saisie : contenu d'une actualité (formulaire). */
-const opt = (max: number) =>
+const opt = (max: number, trop?: string) =>
   z
     .string()
     .trim()
-    .max(max)
+    .max(max, trop)
     .optional()
     .nullable()
     .transform((v) => v || null);
@@ -752,7 +752,7 @@ export const contentSchema = z.object({
   eventEndTime: opt(5),
   offerCoupon: opt(100),
   offerUrl: opt(2000),
-  offerTerms: opt(2000),
+  offerTerms: opt(2000, "Conditions trop longues : 2 000 caractères au plus. Rien n'est enregistré."),
 });
 export type GooglePostContent = z.input<typeof contentSchema>;
 

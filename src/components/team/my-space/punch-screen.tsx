@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { ClockError, myPhoneClock, qrPunchInfo } from "@/lib/services/team/clock";
+import { ClockError, myPhoneClock, qrOtherCompany, qrPunchInfo } from "@/lib/services/team/clock";
+import { COMPANY_PARAM, companyKey, companySwitchUrl } from "@/lib/notify/company-link";
 import { CLOCK_KIND_LABEL, CLOCK_SOURCE_LABEL, CLOCK_STATE_LABEL } from "@/lib/team/clock";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { QrPunch } from "@/app/(app)/moi/pointer/punch";
@@ -21,6 +23,16 @@ export async function PunchScreen({
   const est = typeof sp.b === "string" ? sp.b : "",
     token = typeof sp.t === "string" ? sp.t : "";
   if (est || token) {
+    // Borne de son autre société : elle s'ouvre, comme avec une alerte, au lieu d'un refus.
+    const other =
+      s.assistance || s.tablet
+        ? null
+        : await qrOtherCompany({ id: s.user.id, organizationId: s.ctx.organizationId }, est, token);
+    if (other) {
+      // Par la route des alertes : la page est relue en entier, le nom de la société affichée aussi.
+      const q = new URLSearchParams({ b: est, t: token, [COMPANY_PARAM]: `${other}.${companyKey(other)}` });
+      redirect(companySwitchUrl(`${homeHref}/pointer`, q)!);
+    }
     let info: Awaited<ReturnType<typeof qrPunchInfo>> | null = null,
       error: string | null = null;
     try {
@@ -48,11 +60,14 @@ export async function PunchScreen({
           ) : (
             <Card data-qr-punch>
               <p className="text-lg font-semibold">Bonjour {info.firstName}</p>
-              <p className="text-sm text-muted">
-                {info.establishmentName} · {CLOCK_STATE_LABEL[info.state]}
-                {info.since ? ` depuis ${info.since.replace(":", " h ")}` : ""}
-              </p>
-              <QrPunch userId={s.user.id} establishmentId={est} token={token} next={info.next} />
+              <p className="text-sm text-muted">{info.establishmentName}</p>
+              <QrPunch
+                userId={s.user.id}
+                establishmentId={est}
+                token={token}
+                next={info.next}
+                state={`${CLOCK_STATE_LABEL[info.state]}${info.since ? ` depuis ${info.since.replace(":", " h ")}` : ""}`}
+              />
               <p className="mt-4 text-xs text-muted">
                 L&apos;heure enregistrée est celle du serveur ALTAIR, pas celle du téléphone.
               </p>
