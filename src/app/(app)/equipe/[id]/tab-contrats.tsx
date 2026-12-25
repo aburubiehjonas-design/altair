@@ -6,6 +6,7 @@ import { Bus, Eye, FileText, History, MinusCircle, MoreHorizontal, Pencil, Plus,
 import { Money, formatEUR } from "@/lib/finance";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { END_REASONS } from "@/lib/services/team/team-contrats";
+import { shiftsLeftAfterExit } from "@/lib/services/team/team-depart";
 import { RectifyPositionFields } from "../contract-fields";
 import { dpaeVue } from "@/lib/team/dpae";
 import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel, type contractChains } from "@/lib/team/hr";
@@ -17,6 +18,8 @@ import {
   listCoverages,
   listTransport,
 } from "@/lib/services/team/employee-file";
+import { mondayOf } from "@/lib/team/planning";
+import { pluriel } from "@/lib/format/pluriel";
 import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { dpaeOverview, type DpaeOverview } from "@/lib/services/team/dpae";
 import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
@@ -198,6 +201,7 @@ export async function ContratsTab({
         .filter((c) => c.startDate > today && !contracts.some((x) => x.amendsId === c.id))
         .sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ?? null);
   const shown = current ?? upcoming;
+  const shiftsLeft = canManage && !shown && e.archivedAt ? await shiftsLeftAfterExit(ctx, e.id) : null;
   const isLast = (c: Contract) => !contracts.some((x) => x.amendsId === c.id);
   const target =
     win === "corriger" || win === "supprimer" ? (contracts.find((c) => c.id === sp.contrat) ?? null) : null;
@@ -284,13 +288,37 @@ export async function ContratsTab({
       >
         {shown ? (
           <KeyValues rows={contractRows(shown, rootOf(shown).startDate, canSeePay)} />
+        ) : canManage && contracts.length > 0 && e.archivedAt ? (
+          <div className="max-w-3xl space-y-4" data-after-exit>
+            <p className="text-sm text-muted">Le dernier contrat est terminé et le salarié est sorti des effectifs.</p>
+            {shiftsLeft && (
+              <Alert
+                tone="warning"
+                title={`Encore ${pluriel(shiftsLeft.count, "shift prévu", "shifts prévus")} après son départ, à partir du ${day(shiftsLeft.first)}`}
+              >
+                À supprimer ou à confier à quelqu&apos;un d&apos;autre.{" "}
+                <Link href={`/planning?semaine=${mondayOf(shiftsLeft.first)}`} className="font-semibold underline">
+                  Ouvrir cette semaine
+                </Link>
+              </Alert>
+            )}
+            <Link href={`/equipe/${e.id}?onglet=documents&fenetre=generer`} className={pillButton}>
+              <FileText className="h-4 w-4" aria-hidden /> Préparer les documents de sortie
+            </Link>
+            <details data-new-contract>
+              <summary className="cursor-pointer text-sm font-medium text-accent hover:underline">
+                Réembaucher avec un nouveau contrat
+              </summary>
+              <div className="mt-4">
+                <AddContractForm employeeId={e.id} />
+              </div>
+            </details>
+          </div>
         ) : canManage ? (
           <div className="max-w-3xl" data-new-contract>
             <p className="mb-4 text-sm text-muted">
               {contracts.length
-                ? e.archivedAt
-                  ? "Le dernier contrat est terminé et le salarié est sorti des effectifs. Un nouveau contrat le réintègre (réembauche)."
-                  : "Le dernier contrat est terminé. Saisissez un nouveau contrat pour une réembauche."
+                ? "Le dernier contrat est terminé. Saisissez un nouveau contrat pour une réembauche."
                 : "Saisissez le premier contrat : il sert au planning, à la paie, à la DPAE et aux documents."}
             </p>
             <AddContractForm employeeId={e.id} />

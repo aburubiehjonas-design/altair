@@ -18,6 +18,17 @@ export function showFormMessage(form: HTMLElement, message: string | null | unde
 }
 
 /**
+ * Où remettre le curseur après une erreur, avant de vider les secrets : le premier champ signalé, sinon le secret à
+ * retaper. Un numéro de sécurité sociale resté vide n'est pas à retaper : la page sautait dessus, loin de l'erreur (C02-173).
+ */
+export function firstToFix(secrets: Iterable<HTMLInputElement>, invalid: Iterable<HTMLElement>): HTMLElement | null {
+  const [wrong] = invalid;
+  if (wrong) return wrong;
+  const all = [...secrets];
+  return all.find((el) => el.value) ?? all.find((el) => el.required) ?? null;
+}
+
+/**
  * Envoi d'un formulaire à une action serveur sans la remise à zéro automatique de React :
  * en cas d'erreur, la saisie reste à l'écran pour être corrigée (sauf mots de passe, codes à usage unique et champs data-secret, vidés) ; après un succès, le formulaire est remis à zéro comme avant.
  * `offline` : l'action garde elle-même la saisie sur l'appareil, elle est appelée même sans réseau.
@@ -49,11 +60,15 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, 
     const secrets = f.querySelectorAll<HTMLInputElement>(
       'input[type="password"], input[autocomplete="one-time-code"], input[data-secret]',
     );
+    const retaper = firstToFix(secrets, f.querySelectorAll<HTMLElement>('[aria-invalid="true"]'));
+    const typed = [...secrets].filter((el) => el.value && el.type !== "password");
     secrets.forEach((el) => {
       el.value = "";
     });
-    // Un secret est à retaper : le curseur va dessus plutôt que sur le bouton.
-    if (document.activeElement === document.body || document.activeElement === sent.current) secrets[0]?.focus();
+    // Un numéro de sécurité sociale ou un IBAN vidé loin de l'erreur passait inaperçu : la fiche partait sans lui.
+    const names = typed.flatMap((el) => el.labels?.[0]?.textContent?.replace("*", "").trim() || []);
+    if (names.length) showToast(`Par sécurité, à retaper avant d'enregistrer : ${names.join(", ")}.`, "erreur");
+    if (document.activeElement === document.body || document.activeElement === sent.current) retaper?.focus();
   }, [state]);
   return (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

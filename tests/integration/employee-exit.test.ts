@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addContract, endContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
-import { setEmployeeArchived } from "@/lib/services/team/team-depart";
+import { setEmployeeArchived, shiftsLeftAfterExit } from "@/lib/services/team/team-depart";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { punch } from "@/lib/services/team/clock";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
@@ -158,6 +158,34 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     await addContract(A.ctx, e.id, { ...cdi, startDate: "2099-07-01" });
     const again = await endContract(A.ctx, e.contractId, { endDate: "2099-06-30", endReason: "demission" });
     expect(again.shiftsLeft).toBeNull();
+  });
+
+  it("fiche d'un salarié sorti : les shifts posés après son départ restent signalés (C02-175)", async () => {
+    const e = await employee();
+    const shift = (date: string) =>
+      db
+        .insert(schema.shifts)
+        .values({
+          organizationId: A.org.id,
+          establishmentId: est,
+          employeeId: e.id,
+          team: "Cuisine",
+          date,
+          startTime: "10:00",
+          endTime: "15:00",
+          breakMinutes: 0,
+          createdBy: A.ctx.userId,
+        })
+        .returning({ id: schema.shifts.id });
+    await shift("2026-10-30");
+    const [late] = await shift("2099-07-02");
+    expect(await shiftsLeftAfterExit(A.ctx, e.id)).toBeNull(); // encore dans l'équipe
+    await endContract(A.ctx, e.contractId, { endDate: "2026-10-31", endReason: "demission" });
+    expect(await shiftsLeftAfterExit(A.ctx, e.id)).toEqual({ count: 1, first: "2099-07-02" });
+    expect(await shiftsLeftAfterExit(B.ctx, e.id)).toBeNull();
+    await expect(shiftsLeftAfterExit(as("accountant"), e.id)).rejects.toThrow();
+    await db.delete(schema.shifts).where(eq(schema.shifts.id, late!.id));
+    expect(await shiftsLeftAfterExit(A.ctx, e.id)).toBeNull();
   });
 
   it("planificateur : le lendemain de la fin, la fiche sort et l'accès et le PIN sont retirés (audit sans auteur), une seule fois", async () => {

@@ -21,6 +21,7 @@ import {
   isUuid,
   isoDate,
 } from "@/lib/services/team/team-commun";
+import { shiftsAfter } from "@/lib/services/team/team-depart";
 
 /** Masse salariale estimée d'un établissement sur une plage (brut, chargé), lue dans la transaction en cours. */
 async function payrollTotals(
@@ -703,19 +704,7 @@ export async function endContract(
         after: row,
       });
       // Shifts déjà posés après le dernier jour, sans contrat suivant : ils restent au planning, le responsable est prévenu.
-      const [left] = later.length
-        ? []
-        : await tx
-            .select({ count: count(), first: min(schema.shifts.date) })
-            .from(schema.shifts)
-            .where(
-              and(
-                eq(schema.shifts.organizationId, ctx.organizationId),
-                eq(schema.shifts.employeeId, c.employeeId),
-                gt(schema.shifts.date, endDate),
-              ),
-            );
-      const shiftsLeft = left?.count && left.first ? { count: left.count, first: left.first } : null;
+      const shiftsLeft = later.length ? null : await shiftsAfter(tx, ctx.organizationId, c.employeeId, endDate);
       // Fin passée sans contrat suivant : sortie des effectifs, accès ALTAIR et code PIN retirés (une fin à venir est traitée par le planificateur).
       if (later.length || endDate >= today()) return { exited: null, shiftsLeft };
       await tx
