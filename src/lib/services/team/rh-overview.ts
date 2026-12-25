@@ -15,7 +15,7 @@ import { mondaysOfMonth } from "@/lib/team/payroll";
 import { workPermitPending } from "@/lib/team/work-permits";
 import { allFor, isTransaction } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
-import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { addDays, ageOn, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
 import {
   SICKNESS_KINDS,
@@ -327,6 +327,7 @@ export async function rhWatch(
       workPermitPending: sensitive && workPermitPending(e.workPermits ?? [], today),
       medicalVisitDate: sensitive ? e.medicalVisitDate : null,
       medicalVisitNextDue: sensitive ? e.medicalVisitNextDue : null,
+      birthDate: sensitive ? e.birthDate : null,
       lastProfessionalReview:
         reviews
           .filter((r) => r.employeeId === e.id && r.doneOn)
@@ -344,7 +345,21 @@ export async function rhWatch(
   for (const e of emps) {
     const own = contracts.filter((c) => c.employeeId === e.id);
     if (currentOf(own, today)) continue;
-    const next = nextHireWithoutDpae(own, today);
+    const undeclared = nextHireWithoutDpae(own, today);
+    // Moins de 18 ans au premier jour : la visite médicale passe avant l'embauche (C02-150).
+    const first = own
+      .filter((c) => !c.amendsId && c.startDate > today && c.kind !== "extra")
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+    const minor =
+      sensitive &&
+      first &&
+      e.birthDate &&
+      ageOn(e.birthDate, first.startDate) < 18 &&
+      !e.medicalVisitDate &&
+      !e.medicalVisitNextDue
+        ? first
+        : null;
+    const next = undeclared ?? minor;
     if (next)
       list.push({
         id: e.id,
@@ -352,8 +367,9 @@ export async function rhWatch(
         position: next.position || null,
         contract: null,
         hiredOn: null,
-        dpaeMissing: true,
-        dpaeHireDate: next.startDate,
+        dpaeMissing: undeclared !== null,
+        dpaeHireDate: undeclared?.startDate ?? null,
+        minorStartsOn: minor?.startDate ?? null,
         workPermitExpiry: null,
         medicalVisitDate: null,
         medicalVisitNextDue: null,

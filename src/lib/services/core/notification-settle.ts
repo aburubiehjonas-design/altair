@@ -1,8 +1,9 @@
-import { sql, type SQL } from "drizzle-orm";
+import { inArray, sql, type SQL } from "drizzle-orm";
 import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import type { CorrectiveSource } from "@/lib/haccp/automation";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { dropWaiting } from "@/lib/services/core/notification-waiting";
 
 /**
  * Alertes dont le problème est réglé (audit 360°, chantier 16, tour 9) : elles passent à « lue » chez tous ceux qui les ont
@@ -174,6 +175,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         when ${HREF} like '/groupes%' then 'club_groupes' when ${HREF} like '/marketing-aujourdhui%' then 'meta_ads' else 'pennylane' end`,
   },
   {
+    // Page de réservation coupée (C21-129) : réglée dès que ses réglages sont enregistrés de nouveau, ou la page fermée exprès.
+    kinds: ["page_reservation_coupee"],
+    open: sql`select 1 from ${schema.reservationSettings} x where x.organization_id = ${N}.organization_id and x.online_enabled
+      and x.updated_at < ${N}.created_at and ${HREF} = '/reservations-google?e=' || x.establishment_id::text`,
+  },
+  {
     // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».
     kinds: ["entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
     open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id
@@ -219,5 +226,25 @@ export async function settleSolvedAlerts(dbx: DB = defaultDb): Promise<number> {
   // Heure de lecture = heure d'arrivée : « réglée sans être lue » (même repère que `settleNotifications`).
   const res = await dbx.execute(sql`update ${schema.notifications} n set read_at = n.created_at
     where n.read_at is null and n.created_at > now() - interval '60 days' and (${sql.join([...solved, PLACE_GONE], sql` or `)})`);
+  // Cloche coupée par la personne (C16-123) : mêmes règles, lues sur l'envoi qui attend.
+  const waiting = await dbx.execute<{ id: string }>(sql`with n as (
+      select d.id, d.organization_id, d.user_id, d.title, d.created_at, d.payload ->> 'kind' as kind,
+        d.payload ->> 'href' as href, d.payload ->> 'body' as body
+      from ${schema.notificationDeliveries} d
+      where d.channel in ('push', 'email') and d.status = 'en_attente' and d.notification_id is null
+        and d.payload ->> 'kind' is not null and d.created_at > now() - interval '1 day'
+    ) select n.id from n where (${sql.join([...solved, PLACE_GONE], sql` or `)})`);
+  if (waiting.rows.length)
+    await dbx.transaction((tx) =>
+      dropWaiting(
+        tx,
+        null,
+        inArray(
+          schema.notificationDeliveries.id,
+          waiting.rows.map((r) => r.id),
+        ),
+        "Réglée avant l'envoi.",
+      ),
+    );
   return res.rowCount ?? 0;
 }

@@ -20,7 +20,7 @@ export class SameProductInUnitError extends ProductError {}
  *
  * - fiche : unité de stock L (ou kg), conditionnement = la contenance (« Fût » de 30 L) : 3 fûts commandés = 90 L ;
  * - offres : un prix pour 1 fût devient le même prix pour 30 L (1,70 €/L pour 51 € le fût) ;
- * - commandes pas encore reçues : quantité × 30, prix ÷ 30, même montant ;
+ * - commandes pas encore reçues et demandes de prix en cours : quantité × 30, prix ÷ 30, même montant ;
  * - prix de la fiche (÷ 30, daté du jour), seuils de stock et lignes de fiches techniques (× 30), prix passés des offres (C03-077).
  *
  * Une offre ou une ligne déjà au colis de 30 (le nombre de litres saisi comme nombre de fûts) était déjà juste en litres :
@@ -198,6 +198,41 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
       linesDone++;
     }
 
+    // Demandes de prix en cours : attribuées après la conversion, « 2 fûts à 51 € » devenaient 30 L à 51 € le litre, et
+    // l'offre du fournisseur gardait ce prix. Mêmes calculs que pour une commande ouverte, réponses déjà reçues comprises.
+    const Q = schema.priceRequestLines,
+      A = schema.priceRequestOffers,
+      R = schema.priceRequests;
+    const asked = await tx
+      .select({ l: Q, establishmentId: R.establishmentId })
+      .from(Q)
+      .innerJoin(R, eq(R.id, Q.requestId))
+      .where(
+        and(
+          eq(Q.organizationId, org),
+          eq(Q.itemId, item.id),
+          eq(Q.unit, item.unit),
+          inArray(R.status, ["brouillon", "envoyee"]),
+        ),
+      )
+      .for("update");
+    if (asked.some((x) => !canAccessEstablishment(ctx, x.establishmentId)))
+      throw new SharedSettingError(
+        "Un autre établissement attend des prix pour ce produit : demandez à un responsable de tous les établissements.",
+      );
+    for (const { l } of asked) {
+      const already = l.packSize !== null && new D(l.packSize).eq(f);
+      await tx
+        .update(Q)
+        .set({ unit: plan.to, packSize: newPack(l.packSize).toString(), packLabel: l.packLabel ?? label })
+        .where(eq(Q.id, l.id));
+      if (!already)
+        await tx
+          .update(A)
+          .set({ unitPriceHt: sql`round(${A.unitPriceHt} / ${f.toString()}::numeric, 6)` })
+          .where(and(eq(A.organizationId, org), eq(A.lineId, l.id)));
+    }
+
     // Même règle pour les seuils de stock réglés par un autre restaurant.
     const thresholds = await tx
       .select({ establishmentId: S.establishmentId })
@@ -255,6 +290,7 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
         price: newPrice,
         offers: offers.length,
         openLines: linesDone,
+        priceRequestLines: asked.length,
         recipeLines: doses,
         draftCounts: counts.length,
       },

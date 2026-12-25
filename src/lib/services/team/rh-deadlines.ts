@@ -13,7 +13,12 @@ import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { chacun } from "@/lib/ops/chacun";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  reachedSomeone,
+} from "@/lib/services/core/notification-center";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { rhDeadlines, rhReminderText, type RhDeadline } from "@/lib/team/rh-deadlines";
 import { todayParis } from "@/lib/web/scope";
@@ -142,7 +147,7 @@ async function remindEstablishment(p: { org: string; est: string; name: string }
         establishmentId: p.est,
       });
       // Sujet coupé par tous : rien n'est noté, le rappel partira s'il est rallumé.
-      if (r.inApp + r.email + r.push) for (const d of fresh) told.set(idOf(d), d);
+      if (reachedSomeone(r)) for (const d of fresh) told.set(idOf(d), d);
     }
     for (const d of told.values())
       await writeAudit(tx, {

@@ -733,6 +733,20 @@ async function equipeParJour(d: Demande, p: PeriodeLue): Promise<Bloc> {
   );
 }
 
+/** Qui prend son service le premier, ou finit le dernier ; une fin après minuit passe après 23 h. */
+function bord(
+  rows: readonly { firstName: string | null; s: { startTime: string; endTime: string } }[],
+  tot: boolean,
+): string {
+  const heure = (r: (typeof rows)[number]) =>
+    tot ? r.s.startTime.slice(0, 5) : `${r.s.endTime <= r.s.startTime ? "1" : "0"}${r.s.endTime.slice(0, 5)}`;
+  const tri = rows.map(heure).sort();
+  const visee = tot ? tri[0] : tri.at(-1);
+  if (!visee) return "";
+  const noms = [...new Set(rows.filter((r) => heure(r) === visee).map((r) => r.firstName ?? ""))].filter(Boolean);
+  return `${noms.join(", ").replace(/, ([^,]+)$/, " et $1")} ${tot ? (noms.length > 1 ? "commencent" : "commence") : noms.length > 1 ? "finissent" : "finit"} ${tot ? "en premier" : "en dernier"}, à ${visee.slice(-5)}. `;
+}
+
 export const equipeJour: Reponseur = async (d) => {
   const p = periodeDe(d, "equipe_jour");
   const n = nbJours(p.entiere);
@@ -749,6 +763,16 @@ export const equipeJour: Reponseur = async (d) => {
   );
   const filtre = [moment, equipeConnue ? lieu : null].filter((x) => x !== null).join(", ");
   const pourvus = rows.filter((r) => r.s.employeeId);
+  // « Qui commence le plus tôt ? », « qui finit en dernier ? » : les noms d'abord.
+  const tot =
+      /^(?:et )?qui (?:ouvre|fait l ouverture)(?= |$)|(?<= |^)(?:commence|arrive|ouvre|embauche)\w* (?:\w+ ){0,2}(?:tot|premiere?)(?= |$)/.test(
+        d.texte,
+      ),
+    tard =
+      /^(?:et )?qui (?:ferme|fait la fermeture)(?= |$)|(?<= |^)(?:finit|finissent|termine\w*|ferme|part|sort|debauche)\w* (?:\w+ ){0,2}(?:tard|derniere?)(?= |$)/.test(
+        d.texte,
+      );
+  const extreme = tot || tard ? bord(pourvus, tot) : "";
   const personnes = new Set(pourvus.map((r) => r.s.employeeId)).size;
   const vides = rows.length - pourvus.length;
   const lue: PeriodeLue = {
@@ -760,7 +784,7 @@ export const equipeJour: Reponseur = async (d) => {
   };
   return blocChiffres("equipe_jour", d, lue, {
     texte: rows.length
-      ? `${pluriel(personnes, "personne prévue", "personnes prévues")}${filtre ? ` (${filtre})` : ""}${vides ? ` et ${pluriel(vides, "poste sans personne", "postes sans personne")}` : ""}.`
+      ? `${extreme}${pluriel(personnes, "personne prévue", "personnes prévues")}${filtre ? ` (${filtre})` : ""}${vides ? ` et ${pluriel(vides, "poste sans personne", "postes sans personne")}` : ""}.`
       : tous.length
         ? `Aucun horaire prévu (${filtre}). Sur toute la journée : ${pluriel(tous.length, "horaire")}.`
         : "Aucun horaire prévu ce jour-là dans le planning.",
@@ -1187,8 +1211,15 @@ export const avis: Reponseur = async (d) => {
       .sort((a, b) => b.positive - a.positive)
       .slice(0, 3);
   // « Combien d'avis négatifs » : le nombre demandé d'abord.
-  const etoiles = /(?<= |^)([1-5]) etoiles?(?= |$)/.exec(d.texte)?.[1];
-  const sens = /negati|mauvais|mecontent/.test(d.texte) ? "mauvais" : /positi|bons? avis/.test(d.texte) ? "bons" : null;
+  // « À 1 ou 2 étoiles » : les mauvais avis ; « à 4 ou 5 étoiles » : les bons.
+  const deuxNotes = /(?<= |^)([1-5]) (?:ou|et|a) ([1-5]) etoiles?(?= |$)/.exec(d.texte)?.slice(1, 3).join("");
+  const etoiles = deuxNotes ? undefined : /(?<= |^)([1-5]) etoiles?(?= |$)/.exec(d.texte)?.[1];
+  const sens =
+    deuxNotes === "12" || /negati|mauvais|mecontent/.test(d.texte)
+      ? "mauvais"
+      : deuxNotes === "45" || /positi|bons? avis/.test(d.texte)
+        ? "bons"
+        : null;
   const nombre = s.distribution
     .filter((x) => (etoiles ? x.stars === Number(etoiles) : sens === "mauvais" ? x.stars <= 2 : x.stars >= 4))
     .reduce((n, x) => n + x.count, 0);
@@ -1222,7 +1253,12 @@ export const avis: Reponseur = async (d) => {
     : [];
   const [recus] = d.periode
     ? await db
-        .select({ n: sql<number>`count(*)::int` })
+        .select({
+          n: sql<number>`count(*)::int`,
+          mauvais: sql<number>`count(*) filter (where ${V.rating} <= 2)::int`,
+          bons: sql<number>`count(*) filter (where ${V.rating} >= 4)::int`,
+          note: sql<number>`count(*) filter (where ${V.rating} = ${Number(etoiles ?? 0)})::int`,
+        })
         .from(V)
         .where(
           and(
@@ -1233,7 +1269,7 @@ export const avis: Reponseur = async (d) => {
         )
     : [];
   const surPeriode = recus
-    ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit}). Depuis le début : `
+    ? `${recus.n ? pluriel(recus.n, "avis reçu", "avis reçus") : "Aucun avis reçu"} (${d.periode!.dit})${sens && recus.n ? `, dont ${pluriel(recus[sens], sens === "mauvais" ? "mauvais" : "bon", sens === "mauvais" ? "mauvais" : "bons")}` : etoiles && recus.n ? `, dont ${recus.note} à ${pluriel(Number(etoiles), "étoile")}` : ""}. Depuis le début : `
     : "";
   const vide = d.periode ? "Aucun avis sur cette période. " : "";
   const tete =

@@ -19,7 +19,7 @@ describe("fiche modifiée par une autre personne : noms du journal", () => {
       ].flatMap((m) => [...m[2]!.matchAll(/"([^"]+)"/g)].map((a) => ({ type: m[1]!, action: a[1]! }))),
     );
 
-  it("couvre chaque fiche gardée", () => expect(asked).toHaveLength(48));
+  it("couvre chaque fiche gardée", () => expect(asked).toHaveLength(49));
   it.each(asked)("$action est écrit avec le type $type", ({ type, action }) => {
     // Forme courte du DUERP : `audit(tx, ctx, "action", "type", …)`, qui appelle `writeAudit` avec ces deux valeurs.
     const short = new RegExp(`\\baudit\\(\\s*tx,\\s*ctx,\\s*"${action.replace(".", "\\.")}",\\s*"${type}"`);

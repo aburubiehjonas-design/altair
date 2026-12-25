@@ -6,6 +6,7 @@ import { todayParis } from "@/lib/web/scope";
 import { getClubConnection, listGroupBookings, type GroupListItem } from "@/lib/services/marketing/group-bookings";
 import { GROUP_SOURCE_LABEL, serviceLabel, type GroupService } from "@/lib/groups/club";
 import { Money, formatEUR } from "@/lib/finance";
+import { Ailleurs } from "@/components/ui/ailleurs";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { listLeads } from "@/lib/services/marketing/commercial";
@@ -79,6 +80,15 @@ export default async function GroupesPage({
         actions={<EstablishmentPicker action="/groupes" establishments={scope.establishments} selected={est.id} />}
       />
 
+      {canLeads && (
+        <Ailleurs
+          here={est.id}
+          restaurants={scope.establishments}
+          count={async (id) => (await listLeads(s.ctx, id)).filter((l) => l.stage === "nouveau").length}
+          label={(n) => `${pluriel(n, "nouvelle demande")} de groupe`}
+          href={(id) => `/groupes?e=${id}`}
+        />
+      )}
       {canLeads && (leads.length > 0 || (online.enabled && online.groups)) && (
         <GroupRequests
           leads={leads}

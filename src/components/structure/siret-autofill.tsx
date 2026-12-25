@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Building2, Loader2 } from "lucide-react";
 import { lookupSiretAction, type SiretLookupResult } from "@/app/(app)/administration/siret-actions";
 import type { CompanyFacts } from "@/lib/structure/company-facts";
-import { estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 
 /** Champs de la fiche que l'annuaire peut remplir. */
 export type FillKey =
@@ -101,7 +101,7 @@ export function SiretAutofill({
           if (!estCoupureReseau(e)) throw e;
           return {
             ok: false as const,
-            error: "Pas de connexion : retapez le SIRET plus tard ou remplissez à la main.",
+            error: selonPanne(e, "Pas de connexion : retapez le SIRET plus tard ou remplissez à la main."),
           };
         });
         if (!r.ok) {

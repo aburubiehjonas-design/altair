@@ -359,7 +359,7 @@ function VigilanceCard({ v, est, today }: { v: SupplierVigilance; est: string; t
                   <p className="break-words font-medium">{r.name}</p>
                   <p className="text-xs text-muted">
                     {r.performedOn
-                      ? `Attestation du ${fr(r.performedOn)}${r.dueOn ? `, à redemander le ${fr(r.dueOn)}` : ""}`
+                      ? `Attestation du ${fr(r.performedOn)}${r.elsewhere ? ", notée dans un autre établissement" : ""}${r.dueOn ? `, à redemander le ${fr(r.dueOn)}` : ""}`
                       : "Plus de 5 000 € HT d'achats sur 12 mois, aucune attestation notée"}
                   </p>
                 </div>

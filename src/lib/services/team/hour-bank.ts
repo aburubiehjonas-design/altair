@@ -17,6 +17,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { isActiveOn } from "@/lib/team/hr";
+import { visibleAbsenceKind } from "@/lib/team/absence-privacy";
 import { contractWeek, paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
 import { dayMinutesAcross } from "@/lib/team/day-hours";
 import { CONTRACT_EXEMPT_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDates } from "@/lib/team/planning";
@@ -38,7 +39,7 @@ export interface HourBankDay {
   date: string;
   /** Minutes réalisées ce jour-là (shifts + absence qui dispense du contrat). */
   done: number;
-  /** Code court de l'absence du jour (« CP », « RB »…), s'il y en a une. */
+  /** Code court de l'absence du jour (« CP », « RB »…), s'il y en a une ; « absent » sans droit sur les motifs (C13-121). */
   absence: string | null;
 }
 export interface HourBankWeek {
@@ -432,7 +433,11 @@ async function computeHourBank(
         const w = dayMinutes(d);
         const a = abs.find((x) => x.date === d);
         const credit = Math.round(week.credit(d, tenths.get(d) ?? 0));
-        return { date: d, done: inWeek(d) ? w + credit : 0, absence: a ? absenceShortCode(a.kind) : null };
+        return {
+          date: d,
+          done: inWeek(d) ? w + credit : 0,
+          absence: a ? absenceShortCode(visibleAbsenceKind(ctx, a.kind)) : null,
+        };
       });
       weeks.push({
         monday: m,

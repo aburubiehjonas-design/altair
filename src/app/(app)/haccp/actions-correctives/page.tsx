@@ -6,6 +6,7 @@ import { correctiveCounts, listCorrectiveActions } from "@/lib/services/haccp/ha
 import { gapEquipment } from "@/lib/services/compliance/maintenance-gaps";
 import { falseReadingGaps } from "@/lib/services/haccp/haccp-false-gaps";
 import { correctiveSourceHref, correctiveSourceLabel } from "@/lib/haccp/automation";
+import { Ailleurs } from "@/components/ui/ailleurs";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -87,6 +88,13 @@ export default async function CorrectivePage({
               {tab("ouvertes", counts.ouvertes ? `À traiter (${counts.ouvertes})` : "À traiter")}
               {tab("closes", counts.closes ? `Closes (${counts.closes})` : "Closes")}
             </div>
+            <Ailleurs
+              here={est.id}
+              restaurants={scope.establishments}
+              count={async (id) => (await correctiveCounts(s.ctx, id)).ouvertes}
+              label={(n) => `${pluriel(n, "écart")} à traiter`}
+              href={(id) => `/haccp/actions-correctives?e=${id}`}
+            />
             {falseGaps.size > 0 && (
               <Card data-false-gaps>
                 <CardTitle>{pluriel(falseGaps.size, "écart ouvert", "écarts ouverts")} à tort</CardTitle>

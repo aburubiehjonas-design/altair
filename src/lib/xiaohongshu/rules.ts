@@ -393,20 +393,23 @@ const TOPICS: readonly [Topic, RegExp][] = [
     "sante",
     /拉肚子|食物中毒|吃坏|吃壞|吐了|生病|腹泻|腹瀉|intoxi|\bmalades?\b|\bvomi|food poison|\b(?:got|felt|was) sick\b/i,
   ],
-  ["allergie", /过敏|過敏|花生|麸质|麩質|无麸|allerg|gluten|arachide|cacahu|peanut/i],
+  ["allergie", /过敏|過敏|花生|坚果|堅果|乳糖|麸质|麩質|无麸|allerg|gluten|arachide|cacahu|peanut/i],
   [
     "plainte",
-    /难吃|難吃|不(?:太|怎么|怎麼|是很)?(?:好吃|喜欢|喜歡|推荐|推薦|新鲜|新鮮)|(?:没|沒)(?:有|那么|那麼|想象中)[^，。！？]{0,6}好吃|失望|太差|很差|太慢|态度|態度|冷的|被坑|déçue?s?|decue?s?\b|mauvais|\bfroide?s?\b|\blente?s?\b|\bsales?\b|arnaque|horrible|dégo[uû]t|immangeable|\bpas (?:du tout |très |vraiment |trop |si )?(?:bon(?:ne)?s?|super|excellente?s?|délicieu\w*|aimé|apprécié|frais|fraîche)(?![\p{L}])|disappoint|terrible|awful|disgusting|\bnot (?:very |that |so |really )?(?:good|great|tasty|fresh)\b|\b(?:didn|don)['’]t like\b|\bwas (?:cold|slow|rude|bad)\b/iu,
+    /难吃|難吃|避雷|(?:^|[^不没沒会會])踩雷|(?:^|[^值])不值|宰客|差评|差評|恶心|噁心|(?:骗|騙)|不会再|不會再|不卫生|不衛生|头发|頭髮|蟑螂|虫子|蟲子|太(?:贵|貴|咸|鹹|久|腻|膩|硬)|有点(?:贵|咸|腻|硬)|有點(?:貴|鹹|膩|硬)|服务差|服務差|\btrop (?:chère?s?|salée?s?|cuite?s?|longs?|longue)(?![\p{L}])|\bplus jamais\b|\bcafards?\b|\bcheveux?\b|不(?:太|怎么|怎麼|是很)?(?:好吃|喜欢|喜歡|推荐|推薦|新鲜|新鮮)|(?:没|沒)(?:有|那么|那麼|想象中)[^，。！？]{0,6}好吃|失望|太差|很差|太慢|态度|態度|冷的|被坑|déçue?s?|decue?s?\b|mauvais|\bfroide?s?\b|\blente?s?\b|\bsales?\b|arnaque|horrible|dégo[uû]t|immangeable|\bpas (?:du tout |très |vraiment |trop |si )?(?:bon(?:ne)?s?|super|excellente?s?|délicieu\w*|aimé|apprécié|frais|fraîche)(?![\p{L}])|disappoint|terrible|awful|disgusting|\bnot (?:very |that |so |really )?(?:good|great|tasty|fresh)\b|\b(?:didn|don)['’]t like\b|\bwas (?:cold|slow|rude|bad)\b/iu,
   ],
-  ["resa", /预约|預約|预订|預訂|订位|訂位|订座|留位|réserv|reserv|\bbook/i],
+  ["resa", /预约|預約|预订|預訂|订位|訂位|订座|留位|预定|預定|(?:提前|需要|要)[订訂]|有位|réserv|reserv|\bbook/i],
   [
     "paiement",
-    /支付宝|支付寶|微信支付|刷卡|付款|信用卡|alipay|wechat pay|carte (?:bancaire|bleue)|\bpayer\b|\bpaiement/i,
+    /支付宝|支付寶|微信支付|刷卡|现金|現金|付款|信用卡|alipay|wechat pay|carte (?:bancaire|bleue)|\bpayer\b|\bpaiement/i,
   ],
   ["carte", /菜单|菜單|\bmenus?\b|\bla carte\b/i],
   ["prix", /多少钱|多少錢|价格|價格|价钱|人均|贵吗|貴嗎|\bprix\b|combien|\bprice/i],
-  ["horaires", /几点|幾點|营业|營業|开门|開門|关门|關門|horaire|\bouvert|\bheures?\b|\bopen\b/i],
-  ["adresse", /在哪|哪里|哪裡|地址|怎么走|怎麼走|地铁|地鐵|adresse|métro|(?:^|[^\p{L}])où(?:[^\p{L}]|$)|\bwhere\b/iu],
+  ["horaires", /几点|幾點|营业|營業|开门|開門|关门|關門|开吗|開嗎|horaire|\bouvert|\bheures?\b|\bopen\b/i],
+  [
+    "adresse",
+    /在哪|哪里|哪裡|几区|幾區|哪个区|哪個區|地址|怎么走|怎麼走|地铁|地鐵|adresse|métro|(?:^|[^\p{L}])où(?:[^\p{L}]|$)|\bwhere\b/iu,
+  ],
   ["merci", /好吃|喜欢|喜歡|不错|不錯|赞|讚|想去|délicieu|excellent|\bbravo\b|\bsuper\b|\bmerci\b|\bthanks?\b/i],
 ];
 const HEAD: Record<Topic | "autre", string> = {
@@ -436,9 +439,11 @@ export function answerComment(comment: string, f: XhsFacts, today: string): Answ
   if (!t) return null;
   const chinese = /\p{Script=Han}/u.test(t);
   const question = /[吗嗎？?]/.test(t);
-  let found: (Topic | "autre")[] = TOPICS.filter(([k, re]) => re.test(t) && !(k === "merci" && question)).map(
-    ([k]) => k,
-  );
+  // « 不错，但是… », « bon mais… » : un compliment avec une réserve ne reçoit pas un simple merci.
+  const reserve = /但|可是|不过|不過|就是|\bmais\b|\bbut\b/i.test(t);
+  let found: (Topic | "autre")[] = TOPICS.filter(
+    ([k, re]) => re.test(t) && !(k === "merci" && (question || reserve)),
+  ).map(([k]) => k);
   const serious = (["sante", "allergie", "plainte"] as const).find((k) => found.includes(k));
   if (serious) found = [serious];
   else {

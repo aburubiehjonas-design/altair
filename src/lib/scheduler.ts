@@ -8,6 +8,7 @@ import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders"
 import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupees";
+import { signalerPagesCoupees } from "@/lib/services/reservations/online-booking";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { deliverPendingPush, purgeOldDeliveries, purgeOldNotifications } from "@/lib/services/core/notification-center";
@@ -716,6 +717,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
           info(`résumé haccp du lundi : ${wh.recipients} destinataire(s), ${wh.organizations} organisation(s)`);
       },
     },
+    // Avant les e-mails et les push : une alerte réglée pendant la nuit ne part plus au matin (C16-125).
+    {
+      name: "alertes réglées",
+      run: async () => {
+        const n = await settleSolvedAlerts();
+        if (n) info(`alertes réglées : ${n}`);
+      },
+    },
     {
       name: "file d'e-mails",
       run: async () => {
@@ -730,12 +739,11 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (n) info(`connexions coupées signalées : ${n}`);
       },
     },
-    // Avant les push : une alerte réglée pendant la nuit ne sonne pas au matin.
     {
-      name: "alertes réglées",
+      name: "pages de réservation coupées",
       run: async () => {
-        const n = await settleSolvedAlerts();
-        if (n) info(`alertes réglées : ${n}`);
+        const n = await signalerPagesCoupees();
+        if (n) info(`pages de réservation coupées signalées : ${n}`);
       },
     },
     {

@@ -279,6 +279,13 @@ export function monthAmount(
 /** Titres qui se remplacent l'un l'autre : tous les Navigo et Imagine R ; sinon, le même type. */
 const passFamily = (kind: string) => (kind.startsWith("navigo") || kind === "imagine_r" ? "idf" : kind);
 
+/** Jours couverts par les deux titres à la fois. */
+const commonDays = (a: TransportPass, b: TransportPass) => {
+  const from = a.coverStart > b.coverStart ? a.coverStart : b.coverStart,
+    to = a.coverEnd < b.coverEnd ? a.coverEnd : b.coverEnd;
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+};
+
 export interface PassIssue {
   passId: string;
   duplicateId: string;
@@ -287,7 +294,7 @@ export interface PassIssue {
 
 /**
  * Titres en double : même fichier déposé deux fois, ou deux titres du même type qui couvrent une même période (un
- * Navigo mois de mars saisi deux fois). Le plus récent est le doublon. Un Navigo et un abonnement de train, ou un Navigo
+ * Navigo mois de mars saisi deux fois, la même semaine photographiée deux fois : C02-145). Le plus récent est le doublon. Un Navigo et un abonnement de train, ou un Navigo
  * annuel et un Vélib', sont deux titres différents : chacun compte (C02-036).
  */
 export function duplicates(passes: readonly TransportPass[]): PassIssue[] {
@@ -302,9 +309,10 @@ export function duplicates(passes: readonly TransportPass[]): PassIssue[] {
         out.push({ passId: a.id, duplicateId: b.id, reason: "meme_fichier" });
       else if (
         passKindPeriod(a.kind) === passKindPeriod(b.kind) &&
-        passKindPeriod(a.kind) !== "semaine" &&
         passFamily(a.kind) === passFamily(b.kind) &&
-        overlaps(a.coverStart, a.coverEnd, b.coverStart, b.coverEnd)
+        overlaps(a.coverStart, a.coverEnd, b.coverStart, b.coverEnd) &&
+        // Hebdomadaires : deux semaines qui se touchent d'un jour ou deux sont deux titres, la même semaine en est un seul.
+        (passKindPeriod(a.kind) !== "semaine" || commonDays(a, b) > 3)
       )
         out.push({ passId: a.id, duplicateId: b.id, reason: "meme_periode" });
     }
@@ -450,8 +458,9 @@ export function employeeMonthState(input: {
   );
   for (const p of current) {
     const soon = addDays(today, EXPIRY_NOTICE_DAYS);
+    // Le suivant commence souvent quelques jours avant la fin du précédent : il compte aussi (C02-146).
     const hasNext = live.some(
-      (q) => q.id !== p.id && q.coverStart > p.coverEnd && q.coverStart <= addDays(p.coverEnd, 7),
+      (q) => q.id !== p.id && q.coverEnd > p.coverEnd && q.coverStart <= addDays(p.coverEnd, 7),
     );
     if (p.coverEnd <= soon && !hasNext)
       return {

@@ -132,6 +132,27 @@ describe("transport : montant du mois", () => {
       });
     expect(duplicates([a, b])[0]?.reason).toBe("meme_fichier");
   });
+  it("C02-145 : la même semaine photographiée deux fois n'est payée qu'une fois", () => {
+    const week = (id: string, coverStart: string, coverEnd: string, kind: TransportPass["kind"] = "navigo_semaine") =>
+      pass({ id, kind, amount: "32.40", coverStart, coverEnd, fileHash: id });
+    const a = week("a", "2026-12-07", "2026-12-13");
+    const twice = [a, week("b", "2026-12-07", "2026-12-13")];
+    expect(duplicates(twice)[0]?.reason).toBe("meme_periode");
+    expect(monthAmount(twice, "2026-12", 35 * H).employer.toFixed()).toBe("16.20");
+    // Semaines qui se suivent, ou qui se touchent d'un jour : deux titres.
+    for (const next of [week("c", "2026-12-14", "2026-12-20"), week("d", "2026-12-13", "2026-12-19")]) {
+      expect(duplicates([a, next])).toEqual([]);
+      expect(monthAmount([a, next], "2026-12", 35 * H).employer.toFixed()).toBe("32.40");
+    }
+  });
+  it("C02-146 : annuel déjà renouvelé quelques jours avant la fin du précédent, plus de rappel", () => {
+    const old = pass({ kind: "navigo_annuel", amount: "960", coverStart: "2026-01-05", coverEnd: "2027-01-04" });
+    const next = pass({ kind: "navigo_annuel", amount: "980", coverStart: "2027-01-01", coverEnd: "2027-12-31" });
+    const at = (passes: TransportPass[]) =>
+      employeeMonthState({ passes, month: "2026-12", today: "2026-12-20", active: true });
+    expect(at([old])).toMatchObject({ status: "expire_bientot", needsUpload: true });
+    expect(at([old, next])).toMatchObject({ status: "valide", needsUpload: false });
+  });
   it("C02-035 : un doublon encore à vérifier n'annule pas le titre validé, quel que soit l'ordre de lecture", () => {
     const pending = { ...navigo, id: "p", review: "a_verifier" as const };
     for (const list of [

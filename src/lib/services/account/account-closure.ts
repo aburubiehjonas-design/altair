@@ -14,6 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
+import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
@@ -167,7 +168,7 @@ export async function runAccountClosures(
       failed = 0;
     for (const { id } of due) {
       try {
-        await dbx.transaction(async (tx) => {
+        const googleCards = await dbx.transaction(async (tx) => {
           const [org] = await tx
             .select()
             .from(schema.organizations)
@@ -180,10 +181,17 @@ export async function runAccountClosures(
               ),
             )
             .for("no key update");
-          if (!org) return;
-          await eraseOrganization(tx, org, { userId: org.closureRequestedBy, action: "organization.closed", ip: null });
-          closed++;
+          if (!org) return null;
+          const r = await eraseOrganization(tx, org, {
+            userId: org.closureRequestedBy,
+            action: "organization.closed",
+            ip: null,
+          });
+          return r.googleCards;
         });
+        if (!googleCards) continue;
+        closed++;
+        await closeGoogleCards({ organizationId: id, userId: null }, googleCards, dbx);
       } catch (e) {
         failed++;
         console.error("[fermeture de compte] échec", id, e);

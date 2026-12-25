@@ -47,7 +47,7 @@ import { monthPace } from "@/lib/ialtair/regles";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
-import { listSalesTotals } from "@/lib/services/finance/sales";
+import { listSalesTotals, salesGrouped } from "@/lib/services/finance/sales";
 import { profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
@@ -65,6 +65,7 @@ import {
   ACHATS_INCOMPLETS,
   TROP_BEAU,
   avecDates,
+  nombreFr,
   dernieresVentes,
   LIGNES_MAX,
   achatsIncomplets,
@@ -825,25 +826,42 @@ export const meilleuresVentes: Reponseur = async (d) => {
       d.texte,
     );
   const n = Math.min(20, Math.max(3, Number(/(?:top|flop) (\d+)/.exec(d.texte)?.[1] ?? 5)));
+  const enQuantite = !moins && /(?<= |^)(?:quantites?|nombre|unites?|volume)(?= |$)/.test(d.texte);
+  // Des ventes sans nom de produit manquent au classement : la part et le restaurant sont dits (CA15-31).
+  const nomme = m.topProducts.coverage.value;
+  const incomplet = nomme !== null && toDecimal(nomme).lt(90);
+  const sansNom = incomplet
+    ? (
+        await Promise.all(
+          d.sites.map(async (s) => {
+            const xs = await salesGrouped(d.ctx, [s.id], p.period, "article");
+            return xs.length && xs.every((x) => !x.nom) ? [s.name] : [];
+          }),
+        )
+      ).flat()
+    : [];
   // La fin de la liste se lit sur tous les produits : la page Ventes n'en garde que les vingt premiers.
   const liste = moins
     ? (await moinsVendus(d, p.period, n)).map((x) => [x.nom, x.quantite, x.ht, x.part])
     : m.topProducts.rows
         .filter((r) => r.ht.value !== null)
+        .sort((a, b) =>
+          enQuantite ? toDecimal(b.quantity?.value ?? "0").comparedTo(toDecimal(a.quantity?.value ?? "0")) : 0,
+        )
         .slice(0, n)
         .map((r) => [r.label, r.quantity ? valeur(r.quantity) : "—", valeur(r.ht), valeur(r.sharePct)]);
   return blocChiffres("meilleures_ventes", d, p, {
     titre: moins ? "Produits les moins vendus" : "Produits les plus vendus",
     texte: liste.length
-      ? `${moins ? "En bas de la liste" : "En tête"} : ${liste[0]![0]}, ${liste[0]![2]} HT.`
+      ? `${moins ? "En bas de la liste" : "En tête"} : ${liste[0]![0]}, ${enQuantite ? `${liste[0]![1]} vendus` : `${liste[0]![2]} HT`}.${incomplet ? ` Attention : ${nombreFr(toDecimal("100").minus(nomme))} % des ventes n'ont pas de nom de produit${sansNom.length ? ` (${sansNom.join(", ")})` : ""}.` : ""}`
       : "Aucun produit vendu n'est connu sur cette période.",
     chiffres: [],
-    certitude: liste.length ? "sure" : "absente",
+    certitude: !liste.length ? "absente" : incomplet ? "partielle" : "sure",
     sources: m.topProducts.rows[0]?.ht.sources ?? [],
     ...(liste.length
       ? { tableau: { colonnes: ["Produit", "Quantité", "CA HT", "Part"], nombres: [1, 2, 3], lignes: liste } }
       : {}),
-    aSavoir: ["Classement par chiffre d'affaires HT."],
+    aSavoir: [enQuantite ? "Classement par quantité vendue." : "Classement par chiffre d'affaires HT."],
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
   });
 };
@@ -1617,7 +1635,7 @@ export const charges: Reponseur = async (d) => {
       : "";
   // « Quelle charge a le plus augmenté ? » : l'écart en euros avec la période d'avant.
   const hausse =
-    /(?<= |^)(?:plus (?:augmente|monte|grimpe)|(?:quelles? )?(?:charges|depenses|frais) (?:\w+ ){0,3}(?:augmente|monte|grimpe|hausse|derape)\w*)(?= |$)/.test(
+    /(?<= |^)(?:plus (?:augmente|monte|grimpe)|(?:quelles? )?(?:charges?|depenses?|frais) (?:\w+ ){0,3}(?:augment|monte|grimpe|hausse|derape)\w*)(?= |$)/.test(
       d.texte,
     ) && !dite;
   // « Quelle charge a baissé ? » : la même liste, dans l'autre sens.
@@ -2011,6 +2029,24 @@ export const tresorerie: Reponseur = async (d) => {
   const prevu = visee && ceJour.every((b) => b !== null) ? Money.sum(ceJour.map((b) => Money.of(b!))) : null;
   const alertes = connus.filter((x) => x.t.breach);
   const manquants = d.sites.length - connus.length;
+  // « Est-ce que je peux me verser 3 000 € ? » : ce qu'il resterait, sans décider à sa place (CA15-36).
+  const retire =
+    /(?<= |^)(?:(?:me |nous )(?:verser?|prendre|payer|sortir|retirer)|achet\w*|depenser?|investir|mettre|financer) (?:\w+ ){0,6}?(\d{3,7})(?= |$)/.exec(
+      d.texte,
+    )?.[1];
+  const reste = retire && fin.value !== null ? Money.of(fin.value).sub(Money.of(retire)) : null;
+  // « Quand serai-je à découvert ? » : le premier jour prévu sous zéro.
+  const decouvert = /(?<= |^)decouvert(?= |$)/.test(d.texte)
+    ? connus.map((x) => ({ s: x.s, jour: x.t.series.find((j) => Money.of(j.balance).isNegative())?.date ?? null }))
+    : [];
+  const sousZero = decouvert.filter((x) => x.jour);
+  const decision = reste
+    ? `Je ne peux pas décider pour vous. Avec ${formatEUR(Money.of(retire!))} de moins, il resterait environ ${formatEUR(reste)} dans ${horizon} jours. `
+    : decouvert.length
+      ? sousZero.length
+        ? `${sousZero.map((x) => `${x.s.name} passerait sous zéro le ${frDate(x.jour!)}`).join(", ")}. `
+        : `Aucun découvert prévu dans les ${horizon} jours${manquants ? ", sur les comptes connus" : ""}. `
+      : "";
   const tenir =
     TENIR.test(d.texte) && hasPermission(d.ctx, "finance.view")
       ? await autonomie(
@@ -2019,7 +2055,7 @@ export const tresorerie: Reponseur = async (d) => {
         )
       : [];
   return blocChiffres("tresorerie", d, null, {
-    texte: `${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
+    texte: `${decision}${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
     points: alertes.map(
       (x) =>
         `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
@@ -2155,6 +2191,15 @@ export const prevision: Reponseur = async (d) => {
   const total = f.total;
   const partiel = absent(total) && f.knownTotal !== null;
   const montre = f.days.slice(0, 14);
+  // Un restaurant noté fermé fait baisser le total, ou le met à zéro : il est nommé (CA15-33).
+  const nomDuSite = (id: string) => d.sites.find((s) => s.id === id)?.name;
+  const fermes = f.days.flatMap((j) => {
+    const noms = j.byEstablishment
+      .flatMap((e) => (e.closed ? [nomDuSite(e.establishmentId) ?? ""] : []))
+      .filter(Boolean);
+    return noms.length ? [{ date: j.date, noms, tous: noms.length === j.byEstablishment.length }] : [];
+  });
+  const tousFermes = f.days.length > 0 && fermes.filter((x) => x.tous).length === f.days.length;
   // « Quel jour sera le plus fort ? » : le jour d'abord, le total ensuite.
   const classes = QUEL_JOUR_SERA.test(d.texte)
     ? f.days
@@ -2163,16 +2208,29 @@ export const prevision: Reponseur = async (d) => {
     : [];
   const dire = (j: (typeof classes)[number]) =>
     `le ${nomJour(j.date)} ${frDate(j.date)}, ${valeur(j.revenue)} HT prévus`;
+  // « On est fermés quand ? » : les jours notés d'abord.
+  const notes =
+    /(?<= |^)fermeture(?= |$)/.test(d.texte) && fermes.length && !tousFermes
+      ? `Fermé : ${fermes
+          .slice(0, 5)
+          .map((x) => `${nomJour(x.date)} ${frDate(x.date)}${x.tous ? "" : ` (${x.noms.join(", ")})`}`)
+          .join(", ")}${fermes.length > 5 ? ` et ${pluriel(fermes.length - 5, "autre jour", "autres jours")}` : ""}. `
+      : "";
   const rang =
     classes.length > 1
       ? `Le plus fort devrait être ${dire(classes[0]!)}. Le plus calme : ${dire(classes.at(-1)!)}. En tout : `
       : "";
   return blocChiffres("prevision_ca", d, lue, {
-    texte: absent(total)
-      ? partiel
-        ? `Prévision incomplète : ${formatEUR(Money.of(f.knownTotal!))} HT sur ${pluriel(f.knownDays, "jour connu", "jours connus")} de la période. Les autres jours n'ont pas assez de ventes passées.`
-        : "Il n'y a pas assez de ventes passées pour prévoir cette période."
-      : `${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.`,
+    ...(/(?<= |^)fermeture(?= |$)/.test(d.texte) ? { titre: "Ouvert ou fermé" } : {}),
+    texte: tousFermes
+      ? `${f.days.length === 1 ? `Fermé le ${nomJour(f.days[0]!.date)} ${frDate(f.days[0]!.date)}` : "Fermé sur toute la période"} : aucune vente prévue.`
+      : /(?<= |^)fermeture(?= |$)/.test(d.texte) && !fermes.length
+        ? `Aucune fermeture n'est notée ${f.days.length === 1 ? "ce jour-là" : "sur cette période"} dans ALTAIR.${absent(total) ? "" : ` Environ ${valeur(total)} HT prévus.`}`
+        : absent(total)
+          ? partiel
+            ? `Prévision incomplète : ${formatEUR(Money.of(f.knownTotal!))} HT sur ${pluriel(f.knownDays, "jour connu", "jours connus")} de la période. Les autres jours n'ont pas assez de ventes passées.`
+            : "Il n'y a pas assez de ventes passées pour prévoir cette période."
+          : `${notes}${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.`,
     chiffres: absent(total) ? [] : [{ figure: total }],
     certitude: absent(total) ? (partiel ? "partielle" : "absente") : "partielle",
     ...(montre.length > 1
@@ -2191,6 +2249,11 @@ export const prevision: Reponseur = async (d) => {
         }
       : {}),
     aSavoir: [
+      ...(tousFermes
+        ? []
+        : fermes
+            .slice(0, 5)
+            .map((x) => `${x.noms.join(", ")} : fermé le ${nomJour(x.date)} ${frDate(x.date)}, compté à zéro.`)),
       "C'est une prévision, pas un résultat : elle part des mêmes jours de la semaine un an plus tôt, des réservations, des jours fériés et des vacances.",
       ...(p.entiere.to > max ? [`Prévision limitée à ${FORECAST_MAX_DAYS} jours.`] : []),
     ],
@@ -2207,6 +2270,13 @@ export const objectif: Reponseur = async (d) => {
       : p.entiere.to.slice(0, 7);
   const b = await budgetVsActual(d.ctx, d.ids, mois, d.today);
   const lue: PeriodeLue = { ...p, nature: "mois", period: b.period, entiere: monthOf(`${mois}-01`), enCours: false };
+  // Les ventes s'arrêtent au 23, les charges d'hier comprises : le taux de coût paraissait trop haut (CA15-32).
+  const jusqua = d.ids.reduce((m, id) => ((d.ventesAu?.get(id) ?? "") > m ? d.ventesAu!.get(id)! : m), "");
+  const arrete =
+    b.current && jusqua >= b.period.from && jusqua < addDaysIso(d.today, -1)
+      ? await budgetVsActual(d.ctx, d.ids, mois, addDaysIso(jusqua, 1))
+      : null;
+  const lignes = b.lines.map((x) => (x.unit === "percent" && arrete?.lines.find((y) => y.key === x.key)) || x);
   const l = b.lines.find((x) => x.key === "revenueHt");
   if (!l?.target)
     return blocChiffres("objectif", d, lue, {
@@ -2242,7 +2312,7 @@ export const objectif: Reponseur = async (d) => {
     tableau: {
       colonnes: ["", "Objectif", "Réalisé"],
       nombres: [1, 2],
-      lignes: b.lines
+      lignes: lignes
         .filter((x) => x.target !== null)
         .map((x) => [
           x.label,

@@ -27,6 +27,10 @@ describe("n° de lot écrits de plusieurs façons (C01-215, C01-218)", () => {
     for (const v of ["Lot A4512", "LOT: A-4512", "lot n° A4512", "N° de lot A4512", "Numéro de lot A4512", "A4512"])
       expect(sameLotKey(normalizeLot(v)!)).toBe("A4512");
     expect(sameLotKey(normalizeLot("N° de lot 4512")!)).toBe("4512");
+    // C01-226 : étiquette étrangère, lot nommé par sa date.
+    for (const v of ["Batch 4512", "BATCH N° 4512"]) expect(sameLotKey(normalizeLot(v)!)).toBe("4512");
+    expect(sameLotKey(normalizeLot("Lot du 12/03/2026")!)).toBe("12032026");
+    expect(sameLotKey("LOTDUR45")).toBe("DUR45");
     expect(sameLotKey("L24")).toBe("L24");
     expect(sameLotKey("LOTUS1")).toBe("LOTUS1");
     expect(sameLotKey("NA1234")).toBe("NA1234");
@@ -50,6 +54,9 @@ describe("n° de lot écrits de plusieurs façons (C01-215, C01-218)", () => {
       true,
     );
     expect(["B4512", "XA4512", "4512"].some((v) => lettre.test(v))).toBe(false);
+    const jour = new RegExp(lotPattern("12/03/2026")!);
+    expect(["12032026", "LOTDU12032026", "BATCH12032026"].every((v) => jour.test(v))).toBe(true);
+    expect(jour.test("13032026")).toBe(false);
     expect(lotPattern("Crème fraîche")).toBeNull();
     expect(lotPattern("L-1")).toBeNull();
   });

@@ -449,3 +449,33 @@ describe("Produit archivé pendant un comptage (appli Commande, tour 50)", () =>
     expect((await listItems(B.ctx, undefined, [compte])).map((i) => i.id)).not.toContain(compte);
   });
 });
+
+describe("Pertes au colis (appli Commande, tour 71)", () => {
+  const loss = (itemId: string, packShown?: string) =>
+    recordLoss(A.ctx, {
+      establishmentId: est,
+      itemId,
+      lossDate: "2026-11-10",
+      quantity: "2",
+      unit: "colis",
+      reason: "casse",
+      packShown,
+    });
+
+  it("produit compté au colis : la perte s'enregistre, avec ou sans contenu de colis", async () => {
+    for (const packSize of [undefined, "6"]) {
+      const name = `Tour71 colis ${packSize ?? "seul"}`;
+      const { id } = await createProduct(A.ctx, { name, unit: "colis", category: "food", packSize });
+      expect((await loss(id)).quantity).toBe("2.0000");
+    }
+  });
+
+  it("perte gardée sans réseau, colis changé depuis : refusée avec l'ancien et le nouveau colis", async () => {
+    const product = { name: "Tour71 eau", unit: "bouteille" as const, category: "food" as const, packLabel: "Pack" };
+    const { id } = await createProduct(A.ctx, { ...product, packSize: "6" });
+    expect((await loss(id, "pack de 6")).quantity).toBe("12.0000");
+    await updateProduct(A.ctx, id, { ...product, packSize: "12" });
+    await expect(loss(id, "pack de 6")).rejects.toThrow(/\(pack de 6, maintenant pack de 12\)/);
+    expect((await loss(id, "pack de 12")).quantity).toBe("24.0000");
+  });
+});

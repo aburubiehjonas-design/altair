@@ -11,6 +11,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import {
   deliverPendingPush,
   dispatchNotification,
+  settleNotifications,
   getPreferences,
   keepPushDevice,
   purgeOldNotifications,
@@ -32,6 +33,7 @@ import {
 import { groupNotifications } from "@/lib/notifications/group";
 import * as push from "@/lib/notify/push";
 import { sentPushLog } from "@/lib/notify/push";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { deliverOutbox } from "@/lib/services/core/mail";
 import { seal } from "@/lib/auth/secret-box";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -1001,6 +1003,48 @@ describe("e-mails de la nuit (tour 18)", () => {
     await alert("Écart ouvert", "ecart_en_retard");
     vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
     expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
+  });
+  it("cloche coupée : réglée dans la nuit, ni e-mail ni téléphone au matin, et pas de doublon (C16-123)", async () => {
+    await savePushSubscription(staff, web("sanscloche"));
+    await setPreference(staff, { category: "hygiene", channel: "in_app", enabled: false });
+    at("2026-12-23T01:10:00Z");
+    const ask = (body: string) =>
+      dispatchNotification(db, A.org.id, [staff.userId], {
+        category: "hygiene",
+        kind: "essai_demande",
+        title: "Demande",
+        body,
+        href: "/haccp/actions-correctives",
+      });
+    expect(await ask("Four")).toMatchObject({ inApp: 0, email: 1, push: 1 });
+    expect(await ask("Four")).toMatchObject({ email: 0, push: 0 });
+    expect(await ask("Frigo")).toMatchObject({ email: 1, push: 1 });
+    await settleNotifications(db, A.org.id, { kinds: ["essai_demande"], title: "Demande", body: "Four" });
+    // Même demande renvoyée après réponse : annoncée de nouveau, puis réglée.
+    expect(await ask("Four")).toMatchObject({ email: 1, push: 1 });
+    await settleNotifications(db, A.org.id, { kinds: ["essai_demande"], title: "Demande", body: "Four" });
+    // Écart refermé par un collègue : la passe du planificateur l'arrête aussi.
+    await alert("Écart fermé", "ecart_en_retard");
+    await settleSolvedAlerts();
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
+    expect((await mails()).map((m) => m.text).join()).toContain("Frigo");
+    expect(await deliverPendingPush()).toEqual({ sent: 1, failed: 0 });
+    expect(sentPushLog.map((x) => x.payload.body)).toEqual(["Frigo"]);
+  });
+  it("sujet coupé pendant qu'un envoi attend : il ne part plus (C16-124)", async () => {
+    await savePushSubscription(staff, web("coupe"));
+    at("2026-12-23T01:10:00Z");
+    await alert("Écart gardé", "acces_conserve");
+    await setPreference(staff, { category: "hygiene", channel: "push", enabled: false });
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 0 });
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
+    vi.setSystemTime(new Date("2026-12-24T01:10:00Z"));
+    await alert("Écart gardé 2", "acces_conserve");
+    await setPreference(staff, { category: "hygiene", channel: "email", enabled: false });
+    vi.setSystemTime(new Date("2026-12-24T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 0 });
   });
   it("silence de nuit arrêté par la personne : l'e-mail part tout de suite", async () => {
     await setPreference(staff, { category: "nuit", channel: "push", enabled: false });

@@ -20,7 +20,12 @@ import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { chacun } from "@/lib/ops/chacun";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
+import {
+  dispatchNotification,
+  membersWith,
+  settleNotifications,
+  reachedSomeone,
+} from "@/lib/services/core/notification-center";
 import { cashPosition } from "@/lib/services/finance/cash-position";
 import { overduePayables } from "@/lib/services/finance/payables";
 import { todayParis } from "@/lib/web/scope";
@@ -133,7 +138,7 @@ async function remind(p: { org: string; est: string; name: string }, today: stri
       establishmentId: p.est,
     });
     // Sujet coupé par tous : rien n'est noté, l'alerte partira s'il est rallumé.
-    if (!(r.inApp + r.email + r.push)) return false;
+    if (!reachedSomeone(r)) return false;
     await writeAudit(tx, {
       organizationId: p.org,
       userId: null,
