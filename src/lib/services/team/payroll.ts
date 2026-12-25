@@ -14,7 +14,7 @@ import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { payrollSpan } from "@/lib/team/payroll-span";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
-import { chooseDayMinutes, dayMinutesAfterMidnight, dayNightMinutes } from "@/lib/team/day-hours";
+import { chooseDayMinutes, dayMeals, dayMinutesAfterMidnight, dayNightMinutes } from "@/lib/team/day-hours";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { serviceDay } from "@/lib/team/clock";
 import {
@@ -420,12 +420,12 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         for (let i = 0; i < 7; i++) {
           const day = addDays(monday, i);
           const mine = shiftsBy.get(cell(establishmentId, p.id, day)) ?? [];
-          row.meals += mine.reduce((t, s) => t + (s.validatedAt ? s.meals : 0), 0);
           row.noShows += mine.filter((s) => s.validatedAt && s.noShow).length;
           const ev = eventsBy.get(cell(establishmentId, p.id, day)) ?? [];
           // Même choix que la masse salariale estimée (FIN-PAYROLL-001), planning pris même non publié ici (préparation, signalé).
           const h = chooseDayMinutes(mine, ev, { plannedFallback: "any" });
           row.plannedMin += h.plannedMin;
+          row.meals += dayMeals(mine, ev, h);
           row.pendingClock += h.pendingClock;
           const worked = h.minutes;
           // RH-16 : période ouverte (arrivée ou pause sans départ) sur une journée non validée.
