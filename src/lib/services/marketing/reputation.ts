@@ -469,13 +469,17 @@ function withinLimit(text: string, max: number, what: string): string {
   return t;
 }
 
-/** Réponse publiée sur la plateforme (copiée depuis ALTAIR) : on la garde avec sa date. Vide = réponse retirée. */
+/**
+ * Réponse publiée sur la plateforme (copiée depuis ALTAIR) : on la garde avec sa date. Vide = réponse retirée.
+ * `vue` : empreinte de la réponse affichée ; celle qu'un collègue vient d'enregistrer n'est jamais remplacée sans être lue.
+ */
 export async function saveReply(
   ctx: AccessContext,
   id: string,
   replyText: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  vue = "",
 ) {
   assertPermission(ctx, "reviews.manage");
   const before = await load(ctx, id, dbx);
@@ -508,6 +512,9 @@ export async function saveReply(
       throw new ReviewError(
         "Une réponse automatique est en cours de publication sur Google : rechargez la page dans une minute.",
       );
+    const [actuel] = await tx.select({ replyText: V.replyText }).from(V).where(eq(V.id, id)).for("update");
+    if (vue && ![vue, versionTexte(text)].includes(versionTexte(actuel?.replyText ?? null)))
+      throw new ReviewError(CHANGE_AVANT_SAISIE);
     await tx
       .update(V)
       .set({

@@ -1,5 +1,6 @@
 import { ReponseVue } from "../reponse-vue";
 import { versionTexte } from "@/lib/marketing/version-vue";
+import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -203,7 +204,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                       : "Réponse prévue sur Google"}
               </CardTitle>
               {manage ? (
-                <div className="space-y-3">
+                <div className="space-y-3" id="reponse-prevue">
                   <ActionForm
                     action={editScheduledAction}
                     hidden={{ id: r.id }}
@@ -229,10 +230,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     {pub.status === "scheduled" && !leaving && (
                       <ActionForm
                         action={publishNowAction}
-                        hidden={{ id: r.id }}
+                        hidden={{ id: r.id, vue: versionTexte(pub.text) }}
                         submit="Publier au prochain passage"
                         buttonClass={btn}
-                      />
+                      >
+                        <EnregistrerDabord zone="reponse-prevue" vue={versionTexte(pub.text)} texte={pub.text} />
+                      </ActionForm>
                     )}
                     <ActionForm
                       action={cancelScheduledAction}
@@ -328,6 +331,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"}
                   buttonClass={primary}
                 >
+                  <ReponseVue vue={versionTexte(r.replyText)} texte={r.replyText ?? ""} />
                   <ReplyBox
                     key={r.replyText ?? ""}
                     name="reply"

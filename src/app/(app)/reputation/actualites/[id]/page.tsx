@@ -1,3 +1,4 @@
+import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
 import { versionActualite } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
@@ -85,7 +86,9 @@ export default async function GooglePostPage({
                   pending="Validation…"
                   buttonClass={small}
                   className="space-y-0"
-                />
+                >
+                  <EnregistrerDabord zone="modifier-actualite" vue={versionActualite(p)} />
+                </ActionForm>
               )}
               {(p.status === "brouillon" || p.status === "planifie") &&
                 (ready.ready ? (
@@ -96,7 +99,9 @@ export default async function GooglePostPage({
                     pending="…"
                     buttonClass={small}
                     className="space-y-0"
-                  />
+                  >
+                    <EnregistrerDabord zone="modifier-actualite" vue={versionActualite(p)} />
+                  </ActionForm>
                 ) : (
                   <button type="button" disabled className={small} title={ready.text} data-disabled-reason={ready.code}>
                     Publier maintenant
@@ -120,7 +125,9 @@ export default async function GooglePostPage({
                   pending="…"
                   buttonClass={small}
                   className="space-y-0"
-                />
+                >
+                  <EnregistrerDabord zone="modifier-actualite" vue={versionActualite(p)} />
+                </ActionForm>
               )}
               {editable && (
                 <ActionForm
@@ -190,7 +197,7 @@ export default async function GooglePostPage({
         </div>
       ) : null}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
+        <Card id="modifier-actualite">
           <CardTitle>{editable ? "Modifier" : "Contenu"}</CardTitle>
           {editable ? (
             <ActionForm
