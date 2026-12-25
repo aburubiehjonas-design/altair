@@ -365,6 +365,8 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         membersWith(dbx, e.org, "documents.manage", e.id),
         membersWith(dbx, e.org, "compliance.manage", e.id),
       ]);
+      // La liste de cette semaine remplace celle d'avant, encore non lue (C16-141).
+      await settleNotifications(dbx, e.org, { kinds: ["securite_a_jour"], title });
       const both = papers.filter((u) => safety.includes(u));
       let any = false;
       for (const [who, documents, compliance] of [
