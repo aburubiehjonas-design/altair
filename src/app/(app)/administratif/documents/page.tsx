@@ -477,10 +477,11 @@ export default async function DocumentsPage({
                   code: x.code,
                   label: x.label,
                   many: !!pieceByCode(x.code)?.many,
+                  ages: !!pieceByCode(x.code)?.maxAgeDays,
                   replace: x.docs.some((d) => d.id === due?.id) ? due?.id : undefined,
                   docs: x.docs.map((d) => ({
                     id: d.id,
-                    label: `${d.fileName ?? d.title}, ${d.expiresOn ? `échéance ${fr(d.expiresOn)}` : `du ${fr(d.issuedOn ?? d.createdOn)}`}`,
+                    label: `${d.fileName ?? d.title}, ${d.expiresOn ? `échéance ${fr(d.expiresOn)}` : d.issuedOn ? `du ${fr(d.issuedOn)}` : `déposé le ${fr(d.createdOn)}`}`,
                   })),
                 })),
             })).filter((f) => f.pieces.length),

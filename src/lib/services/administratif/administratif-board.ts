@@ -6,7 +6,7 @@
  * Droits : compliance.view pour ouvrir ; chaque pièce garde en plus le droit de son module (documents.view et niveau de
  * confidentialité, haccp.view, team.view) : sans lui elle est « Réservé », jamais « Manquant ».
  */
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -49,6 +49,7 @@ export interface AdminDoc {
   fileName: string | null;
   issuedOn: string | null;
   expiresOn: string | null;
+  /** Jour où le fichier en place a été déposé, et non son tout premier dépôt (C05-093). */
   createdOn: string;
   checklistCode: string | null;
   sensitivity: string;
@@ -207,7 +208,8 @@ export async function loadDocs(
       fileName: B.fileName,
       issuedOn: B.issuedOn,
       expiresOn: B.expiresOn,
-      createdAt: B.createdAt,
+      createdAt: sql`coalesce((select max(v.replaced_at) from business_document_versions v
+        where v.document_id = business_documents.id), business_documents.created_at)`.mapWith(B.createdAt),
       checklistCode: B.checklistCode,
       sensitivity: B.sensitivity,
       size: B.size,
