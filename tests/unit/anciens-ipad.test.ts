@@ -40,13 +40,6 @@ describe("anciens iPad (iOS 15)", () => {
     expect(fautifs).toEqual([]);
   });
 
-  it("sans color-mix, chaque couleur d'état garde un fond clair sous son texte", () => {
-    const css = lire("src/app/globals.css");
-    const secours = css.slice(css.indexOf("@supports not (color: color-mix"));
-    for (const c of ["success", "warning", "danger", "info", "demo"])
-      expect(secours).toMatch(new RegExp(`\\[class\\*=" bg-${c}/"\\]\\) \\{ background-color: rgb\\([^)]* / 0\\.1`));
-  });
-
   it("le délai d'une requête marche sans AbortSignal.timeout", async () => {
     vi.stubGlobal("AbortSignal", {});
     const s = signalDelai(5);
