@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.2260.0 Administration ALTAIR, tour 42 (C14-140 à 142) : pages techniques et Faire connaître refaites, journal en clair avec recherche en français, heures de l'aperçu à l'heure de Paris.
 - [x] Audit 360°, chantier 14, tour 40 (v0.2225) : code des cartes de fidélité retiré des mesures de vitesse, une ligne par type de page publique (C14-137) ; tour 41 : une source publique en panne ne cache plus la suivante (C14-138), erreurs de tâches masquées dans Santé du site (C14-139).
 - [x] Audit 360°, chantier 14, tour 39 (v0.2063) : les gestes de personnes extérieures et les messages classés par ALTAIR ne comptent plus comme de l'activité d'un restaurant (C14-135, C14-136).
 - [x] Audit 360°, chantier 18, contre-audit (v0.2064) : gestes simultanés sur un même compte (C18-023 à C18-025).

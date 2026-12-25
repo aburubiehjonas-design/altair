@@ -25,8 +25,8 @@ export default async function NotorieteReseauxPage() {
   const weeks = [...new Set(POSTS.map((p) => p.week))];
   return (
     <div className="grid gap-6">
-      <div className="grid items-start gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
-        <Card data-promo-socials>
+      <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <Card data-promo-socials className="lg:sticky lg:top-4">
           <CardTitle hint="Affichés en bas du site public et annoncés à Google, qui relie ainsi la marque à ses comptes.">
             Comptes d&apos;ALTAIR
           </CardTitle>
@@ -61,11 +61,14 @@ export default async function NotorieteReseauxPage() {
             </span>
             <CopyButton text={HANDLE} label="Copier le nom" />
           </div>
-          <ul className="divide-y divide-border">
+          <ul className="grid items-stretch gap-3 xl:grid-cols-2">
             {NETWORKS.map((n) => {
               const linked = promo.socials[n.key];
               return (
-                <li key={n.key} className="grid gap-2 py-3 first:pt-0 last:pb-0">
+                <li
+                  key={n.key}
+                  className="flex flex-col gap-2 rounded-lg border border-border p-3 xl:last:odd:col-span-2"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-2">
                       <span className="text-sm font-semibold text-fg">{n.label}</span>
@@ -81,7 +84,7 @@ export default async function NotorieteReseauxPage() {
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                     </a>
                   </div>
-                  <div className="flex items-start gap-2 rounded-lg bg-surface-2 p-3">
+                  <div className="flex flex-1 items-start gap-2 rounded-lg bg-surface-2 p-3">
                     <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-fg">{n.bio}</p>
                     <CopyButton text={n.bio} label="Copier la bio" />
                   </div>
