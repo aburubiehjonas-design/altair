@@ -104,7 +104,7 @@ export default async function IssuesPage({
             </Link>
           )}
           {can("maintenance.report") && (
-            <Link href={`/maintenance/panne?e=${est.id}`} className={linkButton()}>
+            <Link href={`/maintenance/panne?e=${est.id}`} className={linkButton("primary")}>
               <Wrench className="h-4 w-4" aria-hidden />
               Signaler une panne
             </Link>

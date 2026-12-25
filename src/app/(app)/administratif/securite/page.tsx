@@ -530,12 +530,6 @@ export default async function SafetyPage({
               <GearCard gear={gear} est={est.id} today={today} />
             </PeopleProvider>
           )}
-          {(names.length > 0 || trainings.length > 0) && (
-            <PeopleProvider people={names}>
-              <TrainingsCard rows={trainings} est={est.id} today={today} />
-            </PeopleProvider>
-          )}
-          {vigilance && <VigilanceCard v={vigilance} est={est.id} today={today} />}
         </div>
         <div className="min-w-0">
           <DevicesCard r={r} retired={retired} est={est.id} manage={manage} today={today} />
@@ -550,6 +544,12 @@ export default async function SafetyPage({
               />
             </PeopleProvider>
           )}
+          {(names.length > 0 || trainings.length > 0) && (
+            <PeopleProvider people={names}>
+              <TrainingsCard rows={trainings} est={est.id} today={today} />
+            </PeopleProvider>
+          )}
+          {vigilance && <VigilanceCard v={vigilance} est={est.id} today={today} />}
         </div>
       </div>
       <Card data-safety-history>

@@ -196,7 +196,13 @@ describe("registre de sécurité", () => {
         .where(eq(schema.registerEntries.documentId, id));
     // Sans date, rien n'est supposé ; la date ajoutée ensuite suffit.
     expect(await lines()).toEqual([]);
-    expect(await todo()).toHaveLength(1);
+    // Le contrôle reste à refaire, et l'accueil dit quoi faire : donner sa date au rapport (C05-091).
+    expect(await todo()).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/extincteurs : à refaire$/),
+        expect.stringMatching(/date à indiquer$/),
+      ]),
+    );
     await setDocumentDates(A.ctx, id, { issuedOn: T });
     expect(await lines()).toEqual([{ on: T }]);
     expect(await todo()).toEqual([]);

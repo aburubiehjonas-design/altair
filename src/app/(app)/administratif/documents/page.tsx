@@ -42,7 +42,20 @@ type Extras = Map<string, DocumentExtra>;
 const file = (id: string, version?: string) =>
   `/administratif/documents/fichier/${id}${version ? `?v=${version}` : ""}`;
 
-function DocRow({ d, extra, est, manage }: { d: AdminDoc; extra?: DocumentExtra; est: string; manage: boolean }) {
+function DocRow({
+  d,
+  extra,
+  est,
+  manage,
+  date,
+}: {
+  d: AdminDoc;
+  extra?: DocumentExtra;
+  est: string;
+  manage: boolean;
+  /** « Dater » mène ici : la fiche s'ouvre sur ses dates. */
+  date?: boolean;
+}) {
   const about = [
     d.party,
     d.reference && `réf. ${d.reference}`,
@@ -98,6 +111,7 @@ function DocRow({ d, extra, est, manage }: { d: AdminDoc; extra?: DocumentExtra;
         <div className="mt-1 flex flex-wrap items-start gap-x-3">
           <EditDocument
             est={est}
+            start={date}
             d={{
               id: d.id,
               title: d.title,
@@ -229,7 +243,14 @@ function Piece({
           {p.docs.length > 0 && (
             <ul className="divide-y divide-border">
               {p.docs.map((d) => (
-                <DocRow key={d.id} d={d} extra={extras.get(d.id)} est={est} manage={manage} />
+                <DocRow
+                  key={d.id}
+                  d={d}
+                  extra={extras.get(d.id)}
+                  est={est}
+                  manage={manage}
+                  date={open && p.undated === d.id}
+                />
               ))}
             </ul>
           )}
@@ -248,7 +269,7 @@ function Piece({
               manage &&
               p.state !== "reserve" && (
                 <Link
-                  href={def ? p.href : `/administratif/documents?e=${est}&piece=${p.code}#deposer`}
+                  href={def && !p.undated ? p.href : `/administratif/documents?e=${est}&piece=${p.code}#deposer`}
                   className={linkButton()}
                 >
                   {!p.docs.length ? "Déposer" : def?.many ? "Ajouter un fichier" : "Remplacer"}
