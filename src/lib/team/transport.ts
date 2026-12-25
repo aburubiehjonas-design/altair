@@ -389,7 +389,8 @@ export interface EmployeeMonthState {
  * expire bientôt, valide, non concerné. « Transmis » et « À régulariser » sont posés par le service, d'après l'envoi.
  *
  * - Non concerné : aucun titre connu, ou le salarié a déclaré ne pas utiliser les transports publics.
- * - Manquant : un titre a déjà été pris en charge, mais aucun ne couvre ce mois (Navigo mois non redemandé, etc.).
+ * - Manquant : un titre a déjà été pris en charge, mais aucun ne couvre ce mois (Navigo mois non redemandé, etc.), ou le
+ *   seul justificatif déposé pour ce mois a été refusé.
  * - Expiré : le dernier titre était un titre long (annuel), terminé avant ce mois.
  * - Expire bientôt : le titre validé qui couvre aujourd'hui finit dans moins de 30 jours et aucun suivant n'est déposé.
  */
@@ -435,6 +436,16 @@ export function employeeMonthState(input: {
     const before = live
       .filter((p) => p.review === "valide" && p.coverEnd < first)
       .sort((a, b) => (a.coverEnd < b.coverEnd ? 1 : -1));
+    // Premier justificatif refusé (photo illisible) : le salarié a bien un abonnement, il en doit un autre. Sans cette règle,
+    // il passait « non concerné », sortait de la liste à traiter et n'était jamais remboursé (C02-164).
+    const refused = passes.some((p) => p.review === "refuse" && monthTouched(p, month));
+    if (refused)
+      return {
+        status: "manquant",
+        issues: [...issues, "Justificatif refusé : un nouveau est attendu"],
+        needsUpload: first <= today,
+        coveredUntil,
+      };
     if (!before.length) return { status: "non_concerne", issues, needsUpload: false, coveredUntil };
     const prev = before[0]!;
     const long = passKindPeriod(prev.kind) === "annuel";

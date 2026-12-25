@@ -115,7 +115,12 @@ function ActionsCard({ d, manage }: { d: Duerp; manage: boolean }) {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {manage && (
-                <ActionForm action={completeAction} hidden={{ id: r.id }} submit="Terminée" buttonClass={small} />
+                <ActionForm
+                  action={completeAction}
+                  hidden={{ id: r.id }}
+                  submit="Marquer terminée"
+                  buttonClass={small}
+                />
               )}
             </div>
           </li>
