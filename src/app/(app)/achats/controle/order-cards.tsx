@@ -110,7 +110,8 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
   const doc = bothMissing ? `${DOC} max-md:hidden` : DOC;
   return (
     <li className="rounded-xl border border-border bg-surface p-4 max-md:p-3" data-order-control={r.status}>
-      <div className="mb-3 max-md:mb-2">
+      {/* Dès la tablette, le bon, sa date et son état tiennent sur une ligne (C03-246). */}
+      <div className="mb-3 max-md:mb-2 md:flex md:items-center md:justify-between md:gap-4">
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <Link
             href={`/achats/commandes/${r.orderId}`}
@@ -124,7 +125,7 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
           </Link>
         </div>
         {/* L'état sur la ligne de la date : une ligne de moins par commande au téléphone. */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 md:max-w-[60%] md:shrink-0">
           <p className="min-w-0 flex-1 text-xs text-muted">{r.sub}</p>
           {r.gap && (
             <span

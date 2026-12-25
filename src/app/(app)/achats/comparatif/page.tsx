@@ -24,6 +24,7 @@ import {
   tableClass,
 } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
+import { francoLabel, francoOf } from "@/lib/purchasing/franco";
 import { pluriel } from "@/lib/format/pluriel";
 import { trouveMots } from "@/lib/format/sans-accent";
 
@@ -200,6 +201,7 @@ export default async function OffersComparisonPage({
                   <tbody>
                     {data.suppliers.map((r) => {
                       const sup = r.supplier;
+                      const franco = francoOf(sup);
                       const fee = feeText(sup);
                       const share = r.compared ? Math.round((r.cheapest / r.compared) * 100) : 0;
                       return (
@@ -272,12 +274,8 @@ export default async function OffersComparisonPage({
                           <td data-label="Livraison" className="case-large">
                             <div className="space-y-1 text-xs text-muted min-w-40">
                               <p>Frais : {fee ?? "donnée manquante"}</p>
-                              <p>
-                                Franco :{" "}
-                                <span className="num">
-                                  {sup.minOrderHt ? eur0(new D(sup.minOrderHt)) : "donnée manquante"}
-                                </span>
-                              </p>
+                              {/* Même lecture que Fournisseurs : bouteilles et litres compris, vide = sans franco (C03-248). */}
+                              <p className="num">{franco ? francoLabel(franco).replace(/ HT$/, "") : "Sans franco"}</p>
                               <span
                                 className="flex gap-0.5"
                                 aria-label={
