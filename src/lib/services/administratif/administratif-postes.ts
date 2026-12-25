@@ -12,7 +12,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import {
   JOB_SHEET_KIND,
   JOB_SHEET_LABEL,
-  SHEET_FOOTER,
+  sheetFooter,
   SHEET_SECTIONS,
   positionKey,
   sheetFor,
@@ -479,7 +479,7 @@ async function sheetPdf(
   employee: { firstName: string; lastName: string } | null,
   dbx: DB,
 ) {
-  const { employer, company } = await loadEmployer(ctx, s.establishmentId, dbx);
+  const { employer, company, establishment } = await loadEmployer(ctx, s.establishmentId, dbx);
   const fileName = `fiche-de-poste-${nomFichier(s.title)}${employee ? `-${nomFichier(`${employee.firstName}-${employee.lastName}`)}` : ""}.pdf`;
   if (s.pdfName) {
     const [f] = await dbx
@@ -509,7 +509,7 @@ async function sheetPdf(
         : [];
     }),
     { kind: "space", size: 6 },
-    { kind: "para", text: SHEET_FOOTER, size: 8 },
+    { kind: "para", text: sheetFooter(establishment.idcc), size: 8 },
     {
       kind: "signatures",
       left: ["L'Employeur", employer.representativeName ?? "", employer.representativeTitle ?? ""],

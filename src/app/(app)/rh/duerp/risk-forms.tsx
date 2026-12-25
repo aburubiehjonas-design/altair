@@ -107,7 +107,12 @@ function RiskFields({ k, r }: { k: string; r?: Risk }) {
 export function RiskEdit({ r, unitId }: { r: Risk; unitId: string }) {
   const loadedAt = useLoadedAt(r);
   return (
-    <LazyDetails className="mt-1" summary="Évaluer ou modifier" summaryClassName={opener}>
+    <LazyDetails
+      className="mt-1"
+      summary="Évaluer ou modifier"
+      summaryLabel={`Évaluer ou modifier : ${r.situation}`}
+      summaryClassName={opener}
+    >
       {() => (
         <div className="mt-2 grid gap-3 lg:grid-cols-[1fr_auto]">
           <ActionForm action={saveRiskAction} hidden={{ id: r.id, unitId }} submit="Enregistrer" className={box}>
@@ -127,9 +132,9 @@ export function RiskEdit({ r, unitId }: { r: Risk; unitId: string }) {
   );
 }
 
-export function RiskAdd({ unitId }: { unitId: string }) {
+export function RiskAdd({ unitId, unit }: { unitId: string; unit: string }) {
   return (
-    <LazyDetails summary="Ajouter un risque" summaryClassName={opener}>
+    <LazyDetails summary="Ajouter un risque" summaryLabel={`Ajouter un risque : ${unit}`} summaryClassName={opener}>
       {() => (
         <ActionForm action={saveRiskAction} hidden={{ unitId }} submit="Ajouter" reset className={`mt-2 ${box}`}>
           <RiskFields k={`new-${unitId}`} />

@@ -30,7 +30,7 @@ import {
   orgConnection,
   safeError,
 } from "@/lib/services/marketing/google-connection";
-import { photoImage } from "@/lib/services/marketing/google-posts";
+import { photoImage } from "@/lib/services/marketing/google-posts-visuels";
 import { automationState } from "@/lib/services/steering/automations";
 
 export class ListingPhotoError extends DomainError {}

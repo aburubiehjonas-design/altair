@@ -10,7 +10,7 @@ import {
   confirmInvoiceLabel,
   createItemFromInvoiceLabel,
 } from "@/lib/services/finance/pennylane-prices";
-import { ProductError } from "@/lib/services/purchasing/products";
+import { ProductError } from "@/lib/services/purchasing/products-commun";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 

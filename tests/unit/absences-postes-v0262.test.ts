@@ -57,9 +57,12 @@ describe("codes d'absence de l'export comptable", () => {
 
 describe("postes HCR", () => {
   it("liste du porteur sans poste cadre", () => {
-    expect(HCR_POSITIONS).toHaveLength(21);
+    expect(HCR_POSITIONS).toHaveLength(23);
     expect(HCR_POSITIONS.some((p) => (p.category as string) === "cadre")).toBe(false);
     expect(hcrPosition("Serveur")).toMatchObject({ pole: "Salle", level: "I", step: "2", category: "employe" });
+    expect(hcrPosition("Commis de cuisine")).toMatchObject({ pole: "Cuisine", level: "I", step: "2" });
+    // CAP cuisine : au minimum niveau II échelon 1 (avenant n° 30, annexe 3).
+    expect(hcrPosition("Commis de cuisine diplômé")).toMatchObject({ pole: "Cuisine", level: "II", step: "1" });
     expect(hcrPosition("Sous-chef")).toMatchObject({ level: "IV", step: "1", category: "agent_maitrise" });
   });
   it("un poste de la liste impose sa classification, un poste hors liste garde la saisie", () => {

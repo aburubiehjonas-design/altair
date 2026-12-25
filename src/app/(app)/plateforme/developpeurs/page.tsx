@@ -84,7 +84,7 @@ export default async function PlatformDevelopersPage() {
 
         <Card data-quality>
           <CardTitle
-            hint={`Évaluation du ${dayFr(last.date)} (v${last.version}), mêmes dix axes que l'audit.`}
+            hint={`Évaluation du ${dayFr(last.date)} (v${last.version}), pas refaite depuis. Mêmes dix axes que l'audit.`}
             action={
               <Badge tone={last.total >= 85 ? "success" : last.total >= 70 ? "warning" : "danger"}>
                 {last.total}/100
@@ -248,7 +248,7 @@ export default async function PlatformDevelopersPage() {
                 </PhoneFold>
               </Card>
               <Card>
-                <CardTitle hint="Les plus gros fichiers de src/lib/services : premiers candidats au découpage (lot 4).">
+                <CardTitle hint="Les plus gros fichiers de src/lib/services, les premiers à découper.">
                   Plus gros services
                 </CardTitle>
                 <table className={tableClass}>

@@ -176,6 +176,7 @@ délai de 5 minutes. Vérifié le 20/12/2026 (29 outils, `tests/pdf-engine/`) av
 Écartés sans accord du porteur (payants) : Apryse, Nutrient (PSPDFKit), ABBYY FineReader Engine, Google Document AI,
 Azure Document Intelligence, AWS Textract. LibreOffice 24.2 (MPL-2.0, sans interface) : Word, Excel, PowerPoint, OpenDocument, RTF, texte et CSV ↔ PDF, installé en v0.665
 après accord du porteur (20/12/2026), vérifié le 20/12/2026 (`tests/pdf-engine/`), aucun appel réseau (liens externes désactivés).
+libheif (LGPL-3, paquet Debian `libheif-examples`, programme `heif-convert` séparé) : photos HEIC en JPEG, v0.2350, vérifié le 25/12/2026.
 
 ## Pour chaque futur connecteur, documenter
 

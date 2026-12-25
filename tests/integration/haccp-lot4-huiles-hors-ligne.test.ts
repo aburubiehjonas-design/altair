@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp";
-import { listOilChecks, recordOilCheck } from "@/lib/services/haccp/haccp-routines";
+import { listOilChecks, recordOilCheck } from "@/lib/services/haccp/haccp-huiles";
 import { oilFromForm } from "@/lib/haccp/offline-actions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

@@ -6,7 +6,7 @@ import type { AccessContext, Permission } from "@/lib/auth/permissions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { repondre } from "@/lib/services/steering/ialtair";
 import type { Reponse } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";

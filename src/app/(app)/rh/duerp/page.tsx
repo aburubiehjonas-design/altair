@@ -332,9 +332,11 @@ export default async function DuerpPage({
             )}
             {manage && (
               <div className={`mt-3 ${rowActions}`}>
-                <RiskAdd unitId={u.id} />
+                <RiskAdd unitId={u.id} unit={u.name} />
                 <details>
-                  <summary className={opener}>Modifier ou supprimer l&apos;unité</summary>
+                  <summary className={opener} aria-label={`Modifier ou supprimer l'unité : ${u.name}`}>
+                    Modifier ou supprimer l&apos;unité
+                  </summary>
                   <div className="mt-2 space-y-2">
                     <ActionForm
                       action={saveUnitAction}

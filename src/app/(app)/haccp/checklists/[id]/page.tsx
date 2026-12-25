@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { HaccpError } from "@/lib/haccp/errors";
-import { checklistDoneToday, getChecklistTemplate } from "@/lib/services/haccp/haccp-routines";
+import { checklistDoneToday, getChecklistTemplate } from "@/lib/services/haccp/haccp-listes-controle";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { heureParis } from "@/lib/format/heure-paris";
 import { ChecklistFillForm } from "../fill-form";

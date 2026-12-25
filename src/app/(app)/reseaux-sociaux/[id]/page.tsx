@@ -15,14 +15,11 @@ import {
   parisTime,
   type SocialStatus,
 } from "@/lib/social/rules";
-import {
-  AWAITING_ACCESS,
-  SocialError,
-  getPost,
-  getMetaStatus,
-  postsNeedingImage,
-  sourceText,
-} from "@/lib/services/marketing/social";
+import { AWAITING_ACCESS } from "@/lib/services/marketing/social-envoi";
+import { SocialError } from "@/lib/services/marketing/social-commun";
+import { getPost, sourceText } from "@/lib/services/marketing/social";
+import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
+import { postsNeedingImage } from "@/lib/services/marketing/social-images";
 import { formatOf } from "@/lib/studio/rules";
 import { todayParis } from "@/lib/web/scope";
 import { requestNow } from "@/lib/request-now";

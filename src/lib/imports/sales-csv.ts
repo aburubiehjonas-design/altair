@@ -20,6 +20,7 @@ import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { createHash } from "node:crypto";
 import { D, Money, fromTTC, parseVatRate, FinancialInputError } from "@/lib/finance";
 import { valeurDe } from "@/lib/format/dictionnaire";
+import { LIGNES_PAR_ETAPE, dUnTrait, type Etapes } from "./par-etapes";
 
 export const SALES_TEMPLATE_HEADERS = [
   "date",
@@ -168,6 +169,11 @@ export function v1RowHash(r: {
 }
 
 export function parseSalesCsv(content: string, opts: { today?: string } = {}): ParseResult {
+  return dUnTrait(etapesSalesCsv(content, opts));
+}
+
+/** La même lecture, en étapes : voir `par-etapes`. */
+export function* etapesSalesCsv(content: string, opts: { today?: string } = {}): Etapes<ParseResult> {
   const errors: ImportIssue[] = [];
   const warnings: ImportIssue[] = [];
   const text = content.replace(/^﻿/, "");
@@ -216,7 +222,7 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
     ttc = Money.zero(),
     vat = Money.zero();
 
-  parsed.data.forEach((r, idx) => {
+  const lireLigne = (r: (typeof parsed.data)[number], idx: number) => {
     const line = idx + 2;
     const rowErrors: ImportIssue[] = [];
     const get = (k: string) => (r[k] ?? "").toString().trim();
@@ -321,7 +327,11 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
       paymentMethod,
       rowHash,
     });
-  });
+  };
+  for (const [idx, r] of parsed.data.entries()) {
+    if (idx % LIGNES_PAR_ETAPE === LIGNES_PAR_ETAPE - 1) yield;
+    lireLigne(r, idx);
+  }
 
   return {
     rows: errors.length ? [] : rows,

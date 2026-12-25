@@ -182,6 +182,14 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
               {r.bl.gap && <p className="num text-xs text-warning">livré plus cher : +{r.bl.gap} HT</p>}
             </div>
           )}
+          {r.bl.state !== "absent" && (
+            <Link
+              href={`/achats/commandes/${r.orderId}#bon-de-livraison`}
+              className="mt-1 inline-block text-xs font-medium text-accent underline"
+            >
+              Voir la photo
+            </Link>
+          )}
         </div>
         <div className={doc}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Facture Pennylane</p>

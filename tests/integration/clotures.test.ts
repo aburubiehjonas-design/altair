@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createExpense, deleteExpense, setDoubleCountDecision } from "@/lib/services/finance/expenses";
-import { addManualEvent, approveEvent, cancelEvent, ClockError } from "@/lib/services/team/clock";
+import { addManualEvent, approveEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
+import { ClockError } from "@/lib/services/team/clock-commun";
 import { createInventory, StockError } from "@/lib/services/purchasing/stock";
 import {
   PennylaneMatchError,

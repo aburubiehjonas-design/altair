@@ -23,7 +23,7 @@ import { fmtMinutes, serviceDay } from "@/lib/team/clock";
 import { getOperatingResult, ratioAlertPeriod } from "@/lib/services/steering/reporting";
 import { revenueSplit } from "@/lib/services/team/my-money";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
-import { clockDayRowsUnchecked } from "@/lib/services/team/clock";
+import { clockDayRowsUnchecked } from "@/lib/services/team/clock-tableaux";
 import { closedDaysPeriod } from "@/lib/web/scope";
 
 export type ComputedResult = { items: Situation[]; notes: string[] };

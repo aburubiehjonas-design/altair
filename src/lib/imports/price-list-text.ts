@@ -63,20 +63,57 @@ const splitUnit = (name: string, unit: string | null): { name: string; unit: str
 
 /** « 12,50 €/kg », « 0,55 € HT / pièce » : l'unité écrite juste après le prix. */
 const PRICE_UNIT = /^\s{0,3}(?:€\s{0,3})?(?:HT\s{0,3})?(?:\/|par\s)\s{0,3}((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})/i;
+const MEASURE = "kgs?|gr?|litres?|l|cl|ml";
 /**
- * De quoi le prix est le prix (C19-234) : l'unité écrite après lui, sinon la contenance de la ligne, nombre compris. Sans ce
- * nombre, « Vin rouge 75 cl 4,20 € » devenait 4,20 € le centilitre et « Farine 25 kg 22,50 € » 22,50 € le kilo. « Saumon
+ * Contenance écrite avant le prix, collée ou non, multipliée ou non : « 250g », « 4 x 5 kg », « 24x33cl », « 75 cl x 6 ». Un
+ * calibre (« 4/5 kg », « 200 g à 300 g ») n'en est pas une.
+ */
+const CONTENT = new RegExp(
+  `(?<![\\w.,])(?<!\\d\\s?(?:${MEASURE})?\\s?[/àx×*–-]\\s?)(?:(\\d{1,4})\\s?[x×*]\\s?)?(\\d{1,5}(?:[.,]\\d{1,3})?)\\s?(${MEASURE})` +
+    `(?:\\s?[x×*]\\s?(\\d{1,4})(?![\\d.,])|(?![a-zà-ÿ\\d]|\\s?[/à–-]\\s?\\d))`,
+  "gi",
+);
+const MEASURED = new RegExp(`^(?:${MEASURE})$`, "i");
+/** Contenance multipliée que `CONTENT` n'a pas su lire (« 2 x 24 x 33 cl »). */
+const NESTED = new RegExp(`\\d\\s?[x×*]\\s?\\d{1,5}(?:[.,]\\d{1,3})?\\s?(?:${MEASURE})(?![a-zà-ÿ])`, "i");
+
+/** Contenance de la ligne ; « colis » si plusieurs se contredisent ; null s'il n'y en a pas. */
+function writtenContent(head: string): string | null {
+  const found = [...head.matchAll(CONTENT)].map((m) => {
+    const times = m[1] ?? m[4];
+    return { times, text: `${times ? `${times} x ` : ""}${m[2]} ${m[3]}` };
+  });
+  // « Lait 1L 6x1L » : le colis entier.
+  const packs = found.some((f) => f.times) ? found.filter((f) => f.times) : found;
+  const texts = [...new Set(packs.map((f) => f.text.toLowerCase()))];
+  if (texts.length > 1 || (!texts.length && NESTED.test(head))) return "colis";
+  return packs[0]?.text ?? null;
+}
+
+/**
+ * De quoi le prix est le prix (C19-234, C19-239) : l'unité écrite après lui, sinon la contenance de la ligne, nombre compris.
+ * Sans elle, « Vin rouge 75 cl 4,20 € » devenait 4,20 € le centilitre et « Sucre 4 x 5 kg 28,00 € » 28 € le kilo. « Saumon
  * 4/5 kg » est un calibre : le prix reste au kilo.
  */
 function pricedUnit(raw: string, pick: Found | undefined, p: TextNoteLine): string | null {
   const own = pick ? PRICE_UNIT.exec(raw.slice(pick.index + pick.raw.length))?.[1] : undefined;
   if (own && readFileUnit(own)) return own;
-  if (!p.unit || !p.quantity || new D(p.quantity).lte(0) || new D(p.quantity).eq(1)) return p.unit;
+  // « Steak haché 150g kg 12,50 » : la colonne « Unité » dit de quoi est le prix.
+  if (!p.unit && TRAILING_UNIT.test(p.label)) return null;
+  // Le nombre lu devant l'unité est parfois le prix lui-même (« Tomates 12,50 kg ») : seul ce qui le précède compte.
+  if (!p.unit || MEASURED.test(p.unit)) {
+    const content = writtenContent(pick ? raw.slice(0, pick.index) : raw);
+    if (content || !p.unit) return content;
+    // « Filet 200 g à 300 g » : les grammes du calibre ne sont pas l'unité du prix ; « Safran 12,50 g » si.
+    const priced = pick && p.quantity && new D(pick.price).eq(p.quantity);
+    return priced || /^(?:k|l)/i.test(p.unit) ? p.unit : null;
+  }
+  if (!p.quantity || new D(p.quantity).lte(0) || new D(p.quantity).eq(1)) return p.unit;
   const at = [
     ...raw.matchAll(
       /(?<![\d.,])(\d{1,6}(?:[.,]\d{1,4})?\s?(?:\/|-|–|à)\s?)?(\d{1,6}(?:[.,]\d{1,4})?)\s?([a-zà-ÿ]{1,12})/gi,
     ),
-  ].find((m) => m[3] === p.unit && new D(m[2]!.replace(",", ".")).eq(p.quantity!));
+  ].find((m) => m[3] === p.unit && m.index !== pick?.index && new D(m[2]!.replace(",", ".")).eq(p.quantity!));
   return at && !at[1] ? `${at[2]} ${p.unit}` : p.unit;
 }
 

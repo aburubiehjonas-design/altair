@@ -2,6 +2,7 @@
  * Signatures tracées à l'écran (v0.101) : image PNG envoyée par le navigateur (data URL), vérifiée côté serveur
  * avant d'être reproduite sur un PDF. Fonctions pures, testées.
  */
+import { safePngForPdf } from "@/lib/images/safe-image";
 import type { Block, Offset } from "./pdf";
 
 export const MAX_DRAWN_BYTES = 100 * 1024;
@@ -17,6 +18,34 @@ export function pngSize(b: Uint8Array): { width: number; height: number } | null
   return { width: u32(16), height: u32(20) };
 }
 
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+
+/**
+ * Vrai si le PNG est arrivé entier : chaque bloc a la somme de contrôle écrite par l'appareil, avec des points et un bloc
+ * de fin. Un envoi coupé gardait un en-tête juste : la signature était acceptée, puis absente du document (C12-130).
+ */
+export function pngIntact(b: Uint8Array): boolean {
+  if (!pngSize(b)) return false;
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let points = false;
+  for (let at = 8; at + 12 <= b.length;) {
+    const end = at + 12 + view.getUint32(at);
+    if (end > b.length) return false;
+    let crc = 0xffffffff;
+    for (let i = at + 4; i < end - 4; i++) crc = CRC_TABLE[(crc ^ b[i]!) & 0xff]! ^ (crc >>> 8);
+    if ((crc ^ 0xffffffff) >>> 0 !== view.getUint32(end - 4)) return false;
+    const type = String.fromCharCode(...b.subarray(at + 4, at + 8));
+    if (type === "IEND") return points;
+    points ||= type === "IDAT";
+    at = end;
+  }
+  return false;
+}
+
 /** Data URL « data:image/png;base64,… » → octets PNG vérifiés. Chaîne vide : aucune signature tracée (null). */
 export function parseDrawnSignature(raw: string | null | undefined): Uint8Array | null {
   const v = (raw ?? "").trim();
@@ -29,6 +58,7 @@ export function parseDrawnSignature(raw: string | null | undefined): Uint8Array 
   const size = pngSize(bytes);
   if (!size || size.width < 40 || size.height < 20 || size.width > 2000 || size.height > 1000)
     throw new DrawnSignatureError("Signature tracée illisible : recommencez le tracé.");
+  if (!pngIntact(bytes)) throw new DrawnSignatureError("Signature tracée arrivée incomplète : recommencez le tracé.");
   return bytes;
 }
 
@@ -134,6 +164,11 @@ export function parseStampImage(
   const isPng = !!pngSize(bytes),
     isJpeg = bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
   if (!isPng && !isJpeg) throw new DrawnSignatureError("Tampon illisible : choisissez une image PNG ou JPEG.");
+  if (isPng && !pngIntact(bytes))
+    throw new DrawnSignatureError("Tampon arrivé incomplet : choisissez l'image à nouveau.");
+  // Au-delà, l'image n'est jamais dessinée sur un PDF : le tampon enregistré manquait sur tous les contrats.
+  if (isPng && !safePngForPdf(bytes))
+    throw new DrawnSignatureError("Tampon trop grand : réduisez l'image (600 px de large suffisent).");
   return { bytes, mime: isPng ? "image/png" : "image/jpeg" };
 }
 

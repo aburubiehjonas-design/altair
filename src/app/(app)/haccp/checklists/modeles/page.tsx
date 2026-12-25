@@ -2,7 +2,7 @@ import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
+import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../../scope-data";

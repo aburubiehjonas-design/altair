@@ -4,11 +4,13 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { CATEGORIES } from "@/lib/notify/catalog";
 import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 // Audit cyber, tour 15. Données fictives uniquement.
 const session = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock("@/lib/auth/session", () => ({ requirePage: async () => session.value }));
+vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -71,6 +73,23 @@ describe("IBAN d'un salarié changé (C13-059)", () => {
     expect((await recues())[0]!.title).toBe("L'IBAN de votre fiche salarié a été retiré");
   });
 
+  it("alertes « Mon espace » coupées : l'e-mail d'IBAN changé part quand même (C18-049)", async () => {
+    const e = await createEmployee(A.ctx, { ...base(), firstName: "Nora", iban: IBAN });
+    const userId = await createUser({ email: "nora@test.local", displayName: "Nora", password: PW });
+    await db
+      .insert(schema.memberships)
+      .values({ userId, organizationId: A.org.id, role: "staff", allEstablishments: true });
+    await db.update(schema.employees).set({ userId }).where(eq(schema.employees.id, e.id));
+    for (const { code: category } of CATEGORIES)
+      for (const channel of ["email", "in_app"])
+        await db
+          .insert(schema.notificationPreferences)
+          .values({ organizationId: A.org.id, userId, category, channel, enabled: false });
+    await updateEmployee(A.ctx, e.id, { ...base(), firstName: "Nora", iban: AUTRE });
+    const recus = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.toEmail, "nora@test.local"));
+    expect(recus.map((m) => m.subject).join()).toMatch(/IBAN/);
+  });
+
   it("sans accès : e-mail à l'adresse d'avant, même si elle change dans le même enregistrement", async () => {
     const e = await createEmployee(A.ctx, { ...base(), birthName: "Durand", email: "vraie@test.local", iban: IBAN });
     await updateEmployee(A.ctx, e.id, { ...base(), birthName: "Durand", email: "fausse@test.local", iban: AUTRE });
@@ -109,5 +128,51 @@ describe("Effacer un restaurant ou une société redemande le mot de passe (C13-
     );
     expect(await restants()).toHaveLength(0);
     await expect(deleteCompanyAction(idle, form({ ...c, password: PW }))).rejects.toThrow(/redirect:.*societe/);
+  });
+});
+
+describe("Fermer le compte ou transférer la direction redemande le mot de passe (C18-048)", () => {
+  const form = (x: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(x)) f.set(k, v);
+    return f;
+  };
+  const idle = { status: "idle", message: null } as const;
+
+  it("fermeture : refusée sans le bon mot de passe, puis programmée ; l'annulation n'en demande pas", async () => {
+    const { requestClosureAction, cancelClosureAction } = await import("@/app/(app)/administration/fermer/actions");
+    const B = await makeTenant("Fermeture");
+    session.value = { ctx: B.ctx, user: { id: B.userId } };
+    await markArchivesTaken();
+    const prevue = async () =>
+      (await db.select().from(schema.organizations).where(eq(schema.organizations.id, B.org.id)))[0]!
+        .closureRequestedAt;
+    const f = { confirmName: B.org.name };
+    expect((await requestClosureAction(idle, form(f))).message).toMatch(/mot de passe/);
+    expect((await requestClosureAction(idle, form({ ...f, password: "faux" }))).message).toMatch(/incorrect/);
+    expect(await prevue()).toBeNull();
+    expect(await requestClosureAction(idle, form({ ...f, password: PW }))).toMatchObject({ status: "success" });
+    expect(await prevue()).not.toBeNull();
+    expect(await cancelClosureAction(idle, form({}))).toMatchObject({ status: "success" });
+    expect(await prevue()).toBeNull();
+  });
+
+  it("direction : reste au propriétaire sans le bon mot de passe, puis passe à la personne choisie", async () => {
+    const { transferOwnershipAction } = await import("@/app/(app)/administration/member-actions");
+    const B = await makeTenant("Passation");
+    session.value = { ctx: B.ctx, user: { id: B.userId } };
+    const userId = await createUser({ email: "suite@test.local", displayName: "Suite", password: PW });
+    await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, userId));
+    const [m] = await db
+      .insert(schema.memberships)
+      .values({ userId, organizationId: B.org.id, role: "manager", allEstablishments: true })
+      .returning();
+    const role = async () =>
+      (await db.select().from(schema.memberships).where(eq(schema.memberships.id, m!.id)))[0]!.role;
+    expect((await transferOwnershipAction(idle, form({ id: m!.id }))).message).toMatch(/mot de passe/);
+    expect((await transferOwnershipAction(idle, form({ id: m!.id, password: "faux" }))).message).toMatch(/incorrect/);
+    expect(await role()).toBe("manager");
+    await expect(transferOwnershipAction(idle, form({ id: m!.id, password: PW }))).rejects.toThrow(/redirect:/);
+    expect(await role()).toBe("owner");
   });
 });

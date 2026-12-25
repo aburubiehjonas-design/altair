@@ -33,11 +33,11 @@ import {
 } from "@/lib/social/meta";
 import {
   META_FLOW_TTL_MS,
-  SocialError,
   readMetaFlow,
   requireMetaApp,
   type MetaFlow,
-} from "@/lib/services/marketing/social";
+} from "@/lib/services/marketing/social-connexion";
+import { SocialError } from "@/lib/services/marketing/social-commun";
 import { DomainError } from "@/lib/errors";
 import { todayParis } from "@/lib/web/scope";
 

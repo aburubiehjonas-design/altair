@@ -22,26 +22,28 @@ import {
 } from "@/lib/services/account/google-account";
 import { setEstablishmentLocation } from "@/lib/services/marketing/google-business";
 import { previewEstablishmentDeletion } from "@/lib/services/account/establishment-deletion";
+import { AWAITING_API, AWAITING_GOOGLE, SETTINGS_RHYTHM_CHANGED } from "@/lib/services/marketing/google-posts-commun";
 import {
-  AWAITING_API,
-  AWAITING_GOOGLE,
-  SETTINGS_RHYTHM_CHANGED,
   approveGooglePost,
   cancelGooglePost,
   createGooglePost,
-  expireGoogleDrafts,
-  generateGooglePostDrafts,
-  getGooglePostSettings,
   listGooglePosts,
-  publishDueGooglePosts,
   publishGooglePostNow,
-  readPublicGooglePostImage,
-  regenerateSuggestion,
   retryGooglePost,
-  saveGooglePostSettings,
-  setGooglePostAutopublish,
   updateGooglePost,
 } from "@/lib/services/marketing/google-posts";
+import {
+  expireGoogleDrafts,
+  generateGooglePostDrafts,
+  regenerateSuggestion,
+} from "@/lib/services/marketing/google-posts-brouillons";
+import {
+  getGooglePostSettings,
+  saveGooglePostSettings,
+  setGooglePostAutopublish,
+} from "@/lib/services/marketing/google-posts-reglages";
+import { publishDueGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
+import { readPublicGooglePostImage } from "@/lib/services/marketing/google-posts-visuels";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
