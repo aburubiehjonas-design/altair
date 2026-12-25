@@ -43,7 +43,12 @@ export function sourcesEnPanne(states: readonly SourceState[], now: Date) {
   const out: { label: string; lastSuccessAt: Date | null }[] = [];
   for (const [key, list] of groups) {
     if (list.some((s) => !s.lastError)) continue;
-    const last = Math.max(0, ...list.map((s) => s.lastSuccessAt?.getTime() ?? 0));
+    // Dernière réussite de toute la source : un seul restaurant en échec la disait muette alors que les autres étaient lus il y a
+    // quelques jours (C14-126).
+    const last = Math.max(
+      0,
+      ...states.filter((s) => s.source.split(":")[0] === key).map((s) => s.lastSuccessAt?.getTime() ?? 0),
+    );
     const def = SOURCES[key] ?? { label: key, every: DAY };
     if (now.getTime() - last > def.every + MARGE)
       out.push({ label: def.label, lastSuccessAt: last ? new Date(last) : null });

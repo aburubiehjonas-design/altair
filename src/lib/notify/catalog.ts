@@ -60,7 +60,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "absences",
     label: "Congés, absences et acomptes",
     description:
-      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande, demande d'acompte et sa réponse, document déposé, fiche complétée par un salarié ou correction demandée.",
+      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation) et un seul rappel si elle reste sans réponse, réponse à votre demande, demande d'acompte et sa réponse, document déposé, fiche complétée par un salarié ou correction demandée.",
     kinds: [
       "absence_demande",
       "absence_reponse",

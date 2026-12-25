@@ -18,14 +18,20 @@ import { asText } from "@/lib/web/action-args";
 
 /**
  * Recherche rapide (Ctrl K, UX-05) : mêmes droits que la page /recherche (`canSearch`, organisation et
- * établissements de la personne). Rien pour une tablette, un compte « Mon planning seulement » ou une session expirée.
+ * établissements de la personne). Rien pour une tablette ou un compte « Mon planning seulement » ; une session expirée est
+ * dite (`expired`), jamais « Aucun résultat » (tour 32).
  */
-export async function quickSearchAction(
-  raw: string,
-): Promise<{ groups: SearchGroup[]; incomplete: boolean; suggestion?: string | null; answer?: string | null }> {
+export async function quickSearchAction(raw: string): Promise<{
+  groups: SearchGroup[];
+  incomplete: boolean;
+  expired?: boolean;
+  suggestion?: string | null;
+  answer?: string | null;
+}> {
   raw = asText(raw);
   const s = await currentSession();
-  if (!s?.ctx || !s.org || s.tablet || !canSearch(s.ctx)) return { groups: [], incomplete: false };
+  if (!s) return { groups: [], incomplete: false, expired: true };
+  if (!s.ctx || !s.org || s.tablet || !canSearch(s.ctx)) return { groups: [], incomplete: false };
   const ctx = s.ctx;
   const { q, groups, incomplete } = await globalSearch(ctx, typeof raw === "string" ? raw : "", todayParis());
   // Tour 2 (pages communes 100/100) : comme /recherche, les pages qui ne sont pas dans la colonne du menu (onglets RH,

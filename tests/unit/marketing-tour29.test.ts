@@ -1,18 +1,22 @@
 /** Tour 29 (Google) : phrases de la page « Anciens avis sans réponse ». */
 import { describe, expect, it } from "vitest";
-import { oldReviewsLabels } from "@/lib/reputation/rules";
+import { oldReviewsAsk } from "@/lib/reputation/anciens-avis";
 import { checkAutoReply } from "@/lib/reputation/reply-safety";
+
+/** Tous les anciens avis sont dans l'aperçu. */
+const ask = (ready: number, held: number) =>
+  oldReviewsAsk({ ready, held, examined: ready + held, total: ready + held });
 
 describe("anciens avis : bouton et confirmation", () => {
   it("une seule réponse, aucun avis à relire", () => {
-    expect(oldReviewsLabels(1, 0)).toEqual({
+    expect(ask(1, 0)).toMatchObject({
       submit: "Publier la réponse prête",
       confirm: "Publier sur Google 1 réponse ?",
     });
   });
   it("un seul avis à relire, puis plusieurs", () => {
-    expect(oldReviewsLabels(12, 1).confirm).toBe("Publier sur Google 12 réponses ? L'avis à relire attendra.");
-    expect(oldReviewsLabels(12, 3)).toEqual({
+    expect(ask(12, 1).confirm).toBe("Publier sur Google 12 réponses ? L'avis à relire attendra.");
+    expect(ask(12, 3)).toMatchObject({
       submit: "Publier les 12 réponses prêtes",
       confirm: "Publier sur Google 12 réponses ? Les 3 avis à relire attendront.",
     });

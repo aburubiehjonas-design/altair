@@ -9,6 +9,7 @@ import { euroCents } from "@/lib/format/nombre-saisi";
 import { MEASURE_UNITS } from "@/lib/finance/stock";
 import { D } from "@/lib/finance";
 import { PriceListError, normalizeLabel, readTable, scientificCell } from "./price-list";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const MAX_RECIPE_FILE_ROWS = 5000;
 export class RecipeFileError extends Error {}
@@ -129,7 +130,7 @@ const UNIT_ALIASES: Record<string, string> = {
 export function normalizeUnit(raw: string): string | null {
   const t = raw.trim();
   if ((MEASURE_UNITS as readonly string[]).includes(t)) return t;
-  return UNIT_ALIASES[normalizeLabel(t)] ?? null;
+  return valeurDe(UNIT_ALIASES, normalizeLabel(t)) ?? null;
 }
 
 /** Repère la ligne d'en-tête (au moins « Fiche » et « Ingrédient ») et regroupe les lignes par fiche. */
