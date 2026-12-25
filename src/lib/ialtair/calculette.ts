@@ -59,7 +59,37 @@ function coutHeures(q: string): Calcul | null {
   };
 }
 
+/** Un taux donné par la question, jugé avec les repères d'ALTAIR ; le loyer suit l'usage courant de la profession. */
+const TAUX_JUGES: readonly [RegExp, string, D][] = [
+  [/personnel|salari|salaires|equipe/, "le personnel", BENCHMARKS.laborPct],
+  [/matiere|food cost|marchandises/, "les marchandises", BENCHMARKS.materialPct],
+  [/loyer/, "le loyer", new D(10)],
+];
+
 const REGLES: readonly Regle[] = [
+  // « C'est normal 38 % de masse salariale ? », « 32 % de coût matière c'est bien ? », « un loyer à 12 % du chiffre »
+  [
+    new RegExp(
+      `^(?=.*(?<= |^)(?:normal|bien|bon|correct|trop|eleve|raisonnable|beaucoup|mauvais)(?= |$))(?:c est |est ce que c est |est ce que )?(?:normal |bien |bon |correct |trop |beaucoup |raisonnable )?(?:d avoir |que |un |une |mon |ma |le |la )?(?:(loyer|masse salariale|personnel|cout matiere|food cost|ratio (?:matiere|personnel)) (?:est |represente |fait )?(?:a |de )?)?${N} ?%(?: de | d | en )?(loyer|masse salariale|(?:charges de |cout du |frais de )?personnel|salaires|cout (?:de )?matieres?|matieres?|food cost|marchandises)?(?: (?:du |de |mon |sur |le )*(?:ca|chiffre(?: d affaires)?|ventes))?(?: (?:c est|est ce que c est|ca va|est|trop|normal|bien|bon|correct|eleve|raisonnable|beaucoup|mauvais))*$`,
+    ),
+    (m) => {
+      const quoi = m[1] ?? m[3];
+      const juge = quoi && TAUX_JUGES.find(([re]) => re.test(quoi));
+      if (!juge) return null;
+      const [, nom, repere] = juge;
+      const taux = lire(m[2]!);
+      const ecart = taux.minus(repere);
+      return {
+        titre: `${dit(taux)} % pour ${nom}`,
+        texte: ecart.isZero()
+          ? `C'est juste le repère courant : ${dit(repere)} % des ventes HT.`
+          : ecart.gt(0)
+            ? `C'est ${ecart.gt(5) ? "nettement " : ""}au-dessus du repère courant de ${dit(repere)} % des ventes HT : ${dit(ecart)} ${ecart.gte(2) ? "points" : "point"} de trop, soit ${eur(ecart.times(10))} pour 1 000 € de ventes.`
+            : `C'est en dessous du repère courant de ${dit(repere)} % des ventes HT : c'est bien, si toutes les ${nom === "les marchandises" ? "factures" : "charges"} sont comptées.`,
+        detail: ["Un repère de la profession, pas une norme : un quartier cher ou un service à table le font monter."],
+      };
+    },
+  ],
   // « Combien de litres pour 80 verres de 12 cl ? », « … de bouteilles … »
   [
     new RegExp(

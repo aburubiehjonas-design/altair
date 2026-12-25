@@ -91,6 +91,66 @@ function relireQuotidien(texte: string): string | null {
   )
     return `gaspillage ${jours(texte) || quand(texte)}`.trim();
 
+  // « Quel jour de la semaine je fais le moins de chiffre ? » : tous les jours de la semaine, et non la semaine en cours.
+  const jourFort =
+    /^quels? (?:est le )?jours?(?: de la semaine)? (?:est ce que |ou |que )?(?:(?:je|on|nous) (?:fais|fait|faisons|vends|vend|vendons|encaisse)|(?:j|on) (?:ai|a)|ca (?:marche|travaille)) (?:le )?(plus|moins|mieux|pire)(?: bien)?(?: (?:de |d )(?:chiffre(?: d affaires)?|ca|ventes|recettes|argent|monde|clients))?$/.exec(
+      texte,
+    )?.[1];
+  if (jourFort) return `quel jour est le plus ${/moins|pire/.test(jourFort) ? "calme" : "fort"}`;
+
+  // « Mes achats de viande ont augmenté ? », « je dépense plus en boissons qu'avant ? » : ces achats, comparés.
+  const achatDe =
+    /^(?:est ce que )?(?:mes |les |nos )?(?:achats?|depenses?) (?:de |d |en )([a-z]{3,}) (?:ont |a |sont |est )?(?:en )?(?:augment|baiss|mont|diminu|hausse|explos|grimp|recul)\w*(?= |$)/.exec(
+      texte,
+    )?.[1] ??
+    /^(?:est ce que )?(?:je|on|nous) (?:depense|depensons|achete|achetons) (?:plus|moins) (?:en |de |d )([a-z]{3,}) (?:qu avant|que d habitude|que le mois dernier|en ce moment)$/.exec(
+      texte,
+    )?.[1];
+  if (achatDe && !/^(?:personnel|loyer|energie|electricite|gaz)$/.test(achatDe))
+    return avec(`combien j ai depense en ${achatDe}`, texte);
+
+  // « Mes ventes de vin ont baissé ? » : ses ventes, le sens est dit par `direTendance`.
+  const vendu = new RegExp(
+    `^(?:est ce que )?(?:mes |les |nos )?ventes (?:de |d |du |des )(${PRODUIT}) (?:ont |sont |est )?(?:en )?(?:augment|baiss|mont|diminu|hausse|chut|recul|progress)\\w*(?= |$)`,
+  ).exec(texte)?.[1];
+  if (vendu) return avec(`mes ventes de ${vendu}`, texte);
+
+  // « Mon produit le plus cher », « avec 10 % de remise il faut combien de clients en plus ? »
+  if (
+    /^(?:quels? est |c est quoi )?(?:mon |le )?(?:produit|article|vin|dessert|cocktail|biere|boisson|menu|formule|entree) le (?:plus|moins) cher(?: a la carte| en ce moment)?$/.test(
+      texte,
+    )
+  )
+    return `quel est le plat le ${/moins/.test(texte) ? "moins" : "plus"} cher de ma carte`;
+  const remise =
+    /^(?:avec|si je fais|pour) (\d{1,2}(?:,\d+)? ?%) de (?:remise|reduction|rabais|promo\w*) .*combien de (?:clients|couverts|ventes)(?= |$)/.exec(
+      texte,
+    )?.[1];
+  if (remise) return `si je baisse mes prix de ${remise} combien de clients en plus`;
+
+  // « Comment je fais pour baisser mes charges de personnel ? » : des pistes, et non l'adresse d'une page.
+  if (
+    /^comment (?:est ce que )?(?:je |on |nous )?(?:(?:fais|fait|peux|peut|dois) )?(?:pour )?(?:baiss|redui|diminu|optimis|maitris)\w* (?:mes |mon |ma |le |la |les )?(?:charges?|couts?|frais|depenses?|masse salariale|food cost|ratio)(?: (?:de |d )?(?:personnel|matieres?|salaires?|salariales?|marchandises?|achats?))?$/.test(
+      texte,
+    )
+  )
+    return "ou est ce que je perds de l argent";
+
+  // « Combien de repas par service on fait en moyenne ? »
+  if (
+    /^(?:on fait |je fais )?combien (?:de |d )(?:repas|couverts|clients|assiettes) (?:par|a chaque) service(?: (?:on fait|je fais|en moyenne|on sert|je sers))*$/.test(
+      texte,
+    )
+  )
+    return "combien de couverts en moyenne par jour";
+
+  // « Le deuxième trimestre était meilleur ? » : ses ventes, comparées, et non un classement.
+  const trimestre =
+    /^(?:est ce que )?(?:le |mon )?((?:premier|deuxieme|second|troisieme|quatrieme|dernier) (?:trimestre|semestre)) (?:etait|est|a ete|a) (?:il )?(?:meilleur|mieux|bon|bien|pire|moins bon|mauvais|marche|mieux marche|bien marche)$/.exec(
+      texte,
+    )?.[1];
+  if (trimestre) return `chiffre d affaires du ${trimestre}`;
+
   // « Combien de cuisiniers j'ai », « combien j'ai de serveurs » : l'effectif, et non le service du jour.
   const effectif =
     /^combien (?:(?:j ai|on a|nous avons|ai je) )?(?:de |d )?(cuisiniers?|cuisinieres?|serveurs?|serveuses?|personnes en (?:cuisine|salle))(?: (?:j ai|on a|nous avons|ai je|a t on|est ce que j ai|dans (?:mon|l) equipe|en tout|au total))*$/.exec(

@@ -8,6 +8,7 @@
  */
 import { calculette } from "@/lib/ialtair/calculette";
 import { direPaiement, signalerOublis } from "@/lib/ialtair/mots-oublies";
+import { direRang } from "@/lib/ialtair/rang";
 import { direTendance } from "@/lib/ialtair/tendance";
 import { and, asc, desc, eq, exists, gte, inArray, lt, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -801,7 +802,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
-    mots: /(?<= |^)(?:licencier|virer|renvoyer|preavis|licenciement)(?= |$)(?!.*(?<= )(?:argent|virement|euros?|compte|banque)(?= |$))/,
+    mots: /(?<= |^)(?:licencier|virer|renvoyer|preavis|licenciement|ruptures? (?:conventionnelles?|de contrat|anticipee))(?= |$)(?!.*(?<= )(?:argent|virement|euros?|compte|banque)(?= |$))/,
     titre: "Fin de contrat",
     texte:
       "Je ne conseille pas sur un licenciement ou un préavis : cela dépend du contrat, de l'ancienneté et du motif, et une erreur coûte cher. Demandez à votre comptable ou à un avocat avant d'agir.",
@@ -2855,7 +2856,10 @@ export async function repondre(
   const gardes = sujets.filter((s) => !SANS_SUITE.has(s));
   // « Factures de la boucherie Léa » : un fournisseur, et non la personne.
   const noms = sujets.some((x) => SUR_UNE_PERSONNE.has(x)) ? (personnes?.cites.map((e) => e.firstName) ?? []) : [];
-  const lus = direTendance(motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite)));
+  const lus = direRang(
+    motsEcrits,
+    direTendance(motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite))),
+  );
   return fin(signalerOublis(motsEcrits, lus, noms), suites, {
     sujets: gardes,
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,

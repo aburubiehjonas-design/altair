@@ -6,7 +6,129 @@ import type { Definition } from "./savoir";
 
 const mots = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
+const CONSERVATION = {
+  label: "Service-Public Entreprendre, durées de conservation",
+  url: "https://entreprendre.service-public.gouv.fr/vosdroits/F10029",
+};
+/** « Combien de temps garder… », « conserver … combien de temps » : un document, et non un aliment. */
+const GARDER = [mots("gard\\w*|conserv\\w*|archiv\\w*"), mots("combien de temps|combien d annees|duree|jusqu a quand")];
+
 const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }[] = [
+  {
+    si: [
+      ...GARDER,
+      mots("(?:bulletins?|fiches?)(?: de)? (?:paies?|salaires?)|contrats? de travail|registre du personnel"),
+    ],
+    dit: {
+      titre: "Garder les papiers de l'équipe",
+      texte:
+        "5 ans pour le double des bulletins de paie, les contrats de travail et le registre du personnel, comptés après le départ pour le registre. Un bulletin remis en version électronique doit rester accessible 50 ans, ou jusqu'aux 75 ans du salarié. Source : Service-Public Entreprendre.",
+      source: CONSERVATION,
+    },
+  },
+  {
+    si: [...GARDER, mots("plannings?|horaires?|pointages?|emargements?|heures")],
+    dit: {
+      titre: "Garder les heures de l'équipe",
+      texte:
+        "1 an au moins pour les heures de travail, 3 ans pour un salarié au forfait en jours. Beaucoup gardent 3 ans, car un salarié peut réclamer des heures pendant ce temps. Source pour les durées de 1 et 3 ans : Service-Public Entreprendre.",
+      source: CONSERVATION,
+    },
+  },
+  {
+    si: [
+      ...GARDER,
+      mots(
+        "factures?|compta\\w*|livres? (?:de caisse|comptables?)|tickets? z|tickets? de caisse|releves? (?:de banque|bancaires?)",
+      ),
+    ],
+    dit: {
+      titre: "Garder les factures",
+      texte:
+        "10 ans après la fin de l'exercice pour les factures d'achat et de vente et les livres comptables. 5 ans pour les relevés de banque et les contrats commerciaux. Source : Service-Public Entreprendre.",
+      source: CONSERVATION,
+    },
+  },
+  {
+    si: [...GARDER, mots("releves?|temperatures?|haccp|tracabilite|bons? de livraison|etiquettes?")],
+    sauf: mots("a quelle|quelle temperature|banque|bancaires?"),
+    dit: {
+      titre: "Garder les relevés d'hygiène",
+      texte:
+        "Suivez la durée écrite dans votre plan de maîtrise sanitaire : je ne connais pas de durée unique fixée pour tous. En cas de doute, demandez à la DDPP de votre département avant de jeter.",
+      page: { href: "/haccp/historique", label: "Voir l'historique HACCP" },
+    },
+  },
+  {
+    si: [
+      mots("periodes? d essai"),
+      mots(
+        "c est quoi|combien de temps|combien de mois|quelle|duree|dure|renouvel\\w*|prolong\\w*|maximum|max|legale?",
+      ),
+    ],
+    sauf: mots("fin(?:it|issent|ir)?|se termine\\w*|qui|en cours|quand"),
+    dit: {
+      titre: "Durée de la période d'essai",
+      texte:
+        "En CDI, 2 mois au plus pour un employé (serveur, cuisinier, plongeur), 3 mois pour un agent de maîtrise, 4 mois pour un cadre. Elle se renouvelle une fois si le contrat le prévoit, par écrit avant la fin ; pas pour une embauche au niveau I, échelon 1. En CDD, 1 jour par semaine de contrat, dans la limite de 2 semaines, ou 1 mois si le contrat dépasse 6 mois. Sources : Code du travail, L1221-19, et fiche du syndicat GHR.",
+      source: {
+        label: "GHR, la période d'essai",
+        url: "https://www.ghr.fr/social/les-obligations-liees-a-l-embauche/le-contrat-de-travail/la-periode-d-essai",
+      },
+    },
+  },
+  {
+    si: [
+      mots("cameras?|video ?surveill\\w*|filmer|filme"),
+      mots("droit|peux|peut|puis|autorise\\w*|interdit\\w*|legal|regles?|salarie\\w*|equipe|employe\\w*|cuisine|salle"),
+    ],
+    sauf: mots("prix|coute\\w*|combien"),
+    dit: {
+      titre: "Caméras et équipe",
+      texte:
+        "Oui pour la sécurité, jamais pour surveiller l'équipe en continu. Pas de caméra sur un poste de travail, sauf la caisse, ni dans les pauses et les toilettes. Prévenez l'équipe et les clients par un panneau, consultez le comité social s'il existe, et gardez les images un mois au plus. Source : CNIL.",
+      source: {
+        label: "CNIL, les caméras au travail",
+        url: "https://cnil.fr/fr/la-videosurveillance-videoprotection-au-travail",
+      },
+    },
+  },
+  {
+    si: [
+      mots("chiens?|animal|animaux|chats?"),
+      mots("refuser|interdire|accepter|droit|peux|peut|autorise\\w*|obligatoire|oblige"),
+    ],
+    dit: {
+      titre: "Un chien au restaurant",
+      texte:
+        "C'est vous qui décidez : vous pouvez accepter ou refuser, et l'afficher à l'entrée. Exception : un chien guide ou d'assistance entre toujours, le refuser est puni d'une amende. Aucun animal en cuisine ni en réserve.",
+    },
+  },
+  {
+    si: [mots("clients?|table|personnes?"), mots("(?:sans|pas|refuse de) (?:payer|paye|regler)|parti\\w* sans")],
+    sauf: mots("combien|factures?|traiteur|equipe|salarie\\w*"),
+    dit: {
+      titre: "Un client part sans payer",
+      texte:
+        "Gardez la note, l'heure, la table, les témoins et les images s'il y en a. Ne retenez pas la personne de force. C'est un délit, la filouterie : jusqu'à 6 mois de prison et 7 500 € d'amende. Vous avez 6 ans pour porter plainte au commissariat, à la gendarmerie, ou en ligne si vous ne connaissez pas la personne. Source : Service-Public.",
+      source: {
+        label: "Service-Public, client parti sans payer",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F1521",
+      },
+    },
+  },
+  {
+    si: [mots("pourboires?"), mots("impos\\w*|impots?|declar\\w*|cotis\\w*|taxe\\w*|charges?|exoner\\w*")],
+    dit: {
+      titre: "Impôt sur les pourboires",
+      texte:
+        "Non jusqu'en 2028, ni impôt ni cotisations, pour un salarié au contact des clients qui gagne moins de 1,6 fois le SMIC : 2 916,85 € brut par mois en 2026. Au-dessus, ils sont imposables. Source : Service-Public Entreprendre, loi de finances pour 2026.",
+      source: {
+        label: "Service-Public Entreprendre, pourboires",
+        url: "https://entreprendre.service-public.gouv.fr/actualites/A18726",
+      },
+    },
+  },
   {
     si: [
       mots("clients?|clientes?|personnes?|table"),

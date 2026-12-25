@@ -204,4 +204,13 @@ describe("tour 37 : verres, salaires du mois et ventes répétées", () => {
     dire(`3 extras 6 heures à 14 € ${`${motRepete} `.repeat(40)}!x`);
     expect(performance.now() - debut).toBeLessThan(1_000);
   });
+
+  // Audit 360°, tour 38 (C15-322) : un taux donné se juge avec le repère, sans lire les chiffres du restaurant.
+  it.each([
+    ["C'est normal 38 % de masse salariale ?", /au-dessus du repère courant de 35 %.*3 points de trop, soit 30,00 €/],
+    ["32 % de coût matière c'est bien ?", /au-dessus du repère courant de 30 %.*2 points de trop, soit 20,00 €/],
+    ["C'est normal un loyer à 12 % du chiffre ?", /repère courant de 10 %/],
+    ["30 % de food cost, c'est correct ?", /^C'est juste le repère courant/],
+    ["Mon personnel est à 34 %, c'est bien ?", /^C'est en dessous du repère courant de 35 %/],
+  ])("%s", (q, attendu) => expect(dire(q)).toMatch(attendu));
 });
