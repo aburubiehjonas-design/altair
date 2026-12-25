@@ -13,7 +13,7 @@ import {
   workGearPdf,
 } from "@/lib/services/administratif/administratif-remises";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
-import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";
+import { addRegisterEntry, cancelRegisterEntry, correctRegisterEntry } from "@/lib/services/compliance/registers";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -75,6 +75,33 @@ describe("équipements remis", () => {
     // Salarié parti : plus rien à remplacer.
     await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, cook));
     expect((await handoversDue(A.ctx.organizationId, est, T, db)).gear).toEqual([]);
+  });
+
+  it("C06-162 : corriger seulement la pointure, même si le salarié a changé d'établissement", async () => {
+    const [co] = await db
+      .select({ id: schema.establishments.companyId })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, est));
+    const other = (await createEstablishment(A.ctx, { companyId: co!.id, name: "Annexe" })).id;
+    const lou = (
+      await createEmployee(A.ctx, { establishmentId: est, team: "salle", firstName: "Lou", birthName: "Fictif" })
+    ).id;
+    const line = { topic: "chaussures", employeeId: lou, performedOn: ago(1), size: "41", quantity: 1 };
+    const g = await addRegisterEntry(A.ctx, { ...line, establishmentId: est, kind: "epi" }, T);
+    await expect(correctRegisterEntry(A.ctx, g.id, line, T)).rejects.toThrow(/Rien n'a changé/);
+    // Un nom écrit sous un équipement de la liste serait perdu.
+    await expect(correctRegisterEntry(A.ctx, g.id, { ...line, title: "Casque" }, T)).rejects.toThrow(
+      /Autre équipement/,
+    );
+    await db.update(schema.employees).set({ establishmentId: other }).where(eq(schema.employees.id, lou));
+    const fixed = await correctRegisterEntry(A.ctx, g.id, { ...line, size: "42" }, T);
+    const again = await correctRegisterEntry(A.ctx, fixed.id, { ...line, size: "42", quantity: 2 }, T);
+    const rows = (await workGear(A.ctx, est, T)).filter((x) => x.employeeId === lou);
+    expect(rows.filter((x) => !x.cancelledAt)).toMatchObject([{ id: again.id, size: "42", quantity: 2 }]);
+    expect(rows).toHaveLength(3);
+    // Une nouvelle remise reste refusée : ce salarié n'est plus ici.
+    await expect(addRegisterEntry(A.ctx, { ...line, establishmentId: est, kind: "epi" }, T)).rejects.toThrow();
+    await expect(correctRegisterEntry(B.ctx, again.id, line, T)).rejects.toThrow(/introuvable/);
   });
 
   it("noms réservés à la gestion de la conformité, jamais lus par une autre organisation", async () => {

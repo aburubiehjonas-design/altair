@@ -2,7 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.2600.0 : audit 360° Sécurité, tour 48 (C06-159 à C06-161).
+- [x] v0.2785.0 : audit 360° Sécurité, tour 49 (C06-162 à C06-164).
+- [x] v0.2780.0 : audit 360° Sécurité, tour 48 (C06-159 à C06-161).
 - [x] v0.2129.0 Administration ALTAIR, suppression définitive immédiate d'un client (demande de Jonas) et tour 42 (C14-140 à 142) : pages techniques et Faire connaître refaites, journal en clair avec recherche en français, heures de l'aperçu à l'heure de Paris.
 - [x] Audit 360°, chantier 13, tour 53 : saisies effacées à la déconnexion (C13-142), date d'un arrêt pour accident (C13-143). v0.2139.0
 - [x] v0.2145.0 : audit 360° Sécurité, tour 47 (C06-157, C06-158).

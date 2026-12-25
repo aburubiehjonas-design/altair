@@ -106,6 +106,8 @@ export async function addRegisterEntry(
   dbx: DB = defaultDb,
   /** Ligne écrite avec une intervention d'entretien : annulée avec elle, sauf si un rapport l'a rejointe. */
   sourceRef: string | null = null,
+  /** Salarié déjà sur la ligne corrigée : il a pu changer d'établissement depuis. */
+  known: string | null = null,
 ) {
   assertPermission(ctx, "compliance.manage");
   const d = registerEntrySchema.parse(input);
@@ -122,9 +124,9 @@ export async function addRegisterEntry(
   // Un nom écrit sous un autre type était perdu : le monte-charge devenait un contrôle des extincteurs (C06-074).
   if (d.kind === "controle" && d.topic === "autre" && !d.title)
     throw new RegisterError("Écrivez le nom de ce contrôle : ascenseur, monte-charge…");
-  if (d.kind === "controle" && d.topic !== "autre" && d.title && d.title !== topic.label)
+  if ((d.kind === "controle" || d.kind === "epi") && d.topic !== "autre" && d.title && d.title !== topic.label)
     throw new RegisterError(
-      `Vous avez écrit « ${d.title} » mais choisi « ${topic.label} ». Choisissez « Autre contrôle », ou videz le nom.`,
+      `Vous avez écrit « ${d.title} » mais choisi « ${topic.label} ». Choisissez « ${d.kind === "epi" ? "Autre équipement" : "Autre contrôle"} », ou videz le nom.`,
     );
   if (d.employeeId) {
     const [e] = await dbx
@@ -134,7 +136,7 @@ export async function addRegisterEntry(
         and(
           eq(schema.employees.id, d.employeeId),
           eq(schema.employees.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, d.establishmentId),
+          d.employeeId === known ? undefined : eq(schema.employees.establishmentId, d.establishmentId),
         ),
       );
     if (!e) throw new RegisterError("Salarié introuvable dans cet établissement.", { code: "introuvable" });
@@ -294,6 +296,9 @@ export async function correctRegisterEntry(
     const same = (
       [
         "topic",
+        "employeeId",
+        "quantity",
+        "size",
         "organism",
         "performedOn",
         "nextDueOn",
@@ -317,6 +322,7 @@ export async function correctRegisterEntry(
       today,
       tx as unknown as DB,
       `${correctionRef(id)}#${randomUUID()}`,
+      old.employeeId,
     );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
