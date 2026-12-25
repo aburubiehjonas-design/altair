@@ -231,6 +231,14 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
         text: "Sur la tablette de l'établissement, sans code à retenir : une signature, et l'heure est enregistrée. La photo de contrôle se règle, et les écarts avec le planning ressortent jour par jour.",
       },
       {
+        title: "Pointage au téléphone",
+        text: "Une option que vous activez : le salarié pointe depuis son téléphone. Vous pouvez l'exiger sur place, dans une zone autour du restaurant : ALTAIR garde la distance, jamais sa position.",
+      },
+      {
+        title: "Embauche en huit champs",
+        text: "Vous saisissez l'essentiel du contrat. Le salarié complète sa fiche depuis son téléphone, et la déclaration d'embauche se prépare avec ces informations.",
+      },
+      {
         title: "Fiche salarié et contrats",
         text: "Contrat, mutuelle, transport, documents : le dossier de chacun au même endroit, avec signature en ligne.",
       },
