@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2160)** : Achats (audit 360°, tour 33) : quantités justes à l'import des inventaires et des fiches, bon de commande imprimé en entier.
+**25/12/2026 (v0.2082)** : Achats (audit 360°, tour 33) : quantités justes à l'import des inventaires et des fiches, bon de commande imprimé en entier.
 
 **25/12/2026 (v0.2047)** : Google (audit 360°, chantier 21, tours 32 et 33) : page de réservation coupée signalée, carte Google Wallet d'un client effacé désactivée, robots non comptés comme des clics.
 **25/12/2026 (v0.2048.0)** : cybersécurité, tour 45 : motifs d'absence, preuves de signature et salaires notés en charge montrés selon les droits (C13-121 à C13-123).
