@@ -1,8 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createProduct, setProductContent, updateProduct } from "@/lib/services/purchasing/products";
-import { getRecipe, recipeItemOptions, saveRecipe } from "@/lib/services/purchasing/recipes";
+import {
+  createProduct,
+  setProductArchived,
+  setProductContent,
+  updateProduct,
+} from "@/lib/services/purchasing/products";
+import { getRecipe, recipeItemOptions, recipesUsingItem, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -94,5 +99,55 @@ describe("Fiche technique en L, cl et ml (v0.327)", () => {
     expect([row.netQuantity, row.netUnit]).toEqual(["1.5000", "L"]);
     row = await updateProduct(A.ctx, sirop, { ...base, netQuantity: "", netUnit: "cl" });
     expect([row.netQuantity, row.netUnit]).toEqual([null, null]);
+  });
+
+  it("changer l'unité d'un produit garde le coût des plats qui l'utilisent (« bouteille » devient « fût »)", async () => {
+    const base = { name: "Bière de garde", category: "beverage" as const, catalogPriceHt: "8" };
+    const biere = (await createProduct(A.ctx, { ...base, unit: "bouteille" })).id;
+    const id = (
+      await saveRecipe(A.ctx, null, {
+        name: "Carbonade",
+        course: "plat",
+        portions: "1",
+        lines: [{ itemId: biere, quantity: "0.5", unit: "bouteille" }],
+      })
+    ).id;
+    expect((await getRecipe(A.ctx, id))!.cost.totalCost!.toFixed()).toBe("4.00");
+    await updateProduct(A.ctx, biere, { ...base, unit: "fût" });
+    expect((await getRecipe(A.ctx, id))!.cost.totalCost?.toFixed()).toBe("4.00");
+    // La composition datée (ventes passées, stock théorique) suit aussi, et la fiche s'enregistre de nouveau.
+    const { rows } = await pool.query("SELECT lines FROM recipe_versions WHERE recipe_id = $1", [id]);
+    expect(rows.flatMap((r) => r.lines.map((l: { unit: string }) => l.unit))).toEqual(rows.map(() => "fût"));
+    await saveRecipe(A.ctx, id, {
+      name: "Carbonade",
+      course: "plat",
+      portions: "1",
+      lines: [{ itemId: biere, quantity: "0.25", unit: "fût" }],
+    });
+    expect((await getRecipe(A.ctx, id))!.cost.totalCost!.toFixed()).toBe("2.00");
+  });
+
+  it("produit archivé : la fiche garde son nom et son coût, et dit quelles fiches l'utilisent", async () => {
+    const sel = (await createProduct(A.ctx, { name: "Sel fumé", unit: "kg", category: "food", catalogPriceHt: "10" }))
+      .id;
+    const id = (
+      await saveRecipe(A.ctx, null, {
+        name: "Saumon fumé maison",
+        course: "entree",
+        portions: "1",
+        lines: [{ itemId: sel, quantity: "100", unit: "g" }],
+      })
+    ).id;
+    expect((await recipesUsingItem(A.ctx, sel)).map((r) => r.name)).toEqual(["Saumon fumé maison"]);
+    expect(await recipesUsingItem(B.ctx, sel)).toEqual([]);
+    await setProductArchived(A.ctx, sel, true);
+    const r = (await getRecipe(A.ctx, id))!;
+    expect(r.lines[0]).toMatchObject({ name: "Sel fumé", archived: true });
+    expect(r.cost.totalCost!.toFixed()).toBe("1.00");
+    expect((await recipeItemOptions(A.ctx)).some((o) => o.id === sel)).toBe(false);
+    const kept = (await recipeItemOptions(A.ctx, undefined, [sel])).find((o) => o.id === sel);
+    expect(kept?.name).toBe("Sel fumé (archivé)");
+    expect(kept?.price).toMatch(/^10(\.0+)?$/);
+    expect((await recipeItemOptions(B.ctx, undefined, [sel])).some((o) => o.id === sel)).toBe(false);
   });
 });
