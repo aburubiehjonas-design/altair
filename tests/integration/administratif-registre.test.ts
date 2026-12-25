@@ -370,6 +370,11 @@ describe("accident et document unique", () => {
     await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "coupure", situation: "Couteaux" });
     const v = await publishDuerp(A.ctx, e, { note: "Création", authorName: "Direction Fictive" });
     expect(await before()).toBeNull();
+    // Le même jour, mais noté après la publication : à relire (C06-150).
+    const after = await addAccident(A.ctx, { ...accident, establishmentId: e, circumstances: "Le soir (fictif)" }, T);
+    expect(await before()).toBe(T);
+    await cancelAccident(A.ctx, after.id, "Essai");
+    expect(await before()).toBeNull();
     const piece = async () => (await adminBoard(A.ctx, e, { only: ["duerp"] })).pieces[0]!;
     expect((await piece()).state).toBe("pret");
     await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "brulure", situation: "Friteuse" });

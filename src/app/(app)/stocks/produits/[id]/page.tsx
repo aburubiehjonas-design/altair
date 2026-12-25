@@ -381,7 +381,7 @@ export default async function ProductPage({
           {!moves.length ? (
             <p className="text-sm text-muted">Aucun mouvement.</p>
           ) : (
-            <div className="max-h-[28rem] overflow-auto">
+            <div className="max-h-112 overflow-auto">
               <table className={`${tableClass} ${PHONE_CARDS}`}>
                 <thead>
                   <tr>

@@ -627,11 +627,10 @@ export async function pdfVersOffice(
   const scanned = !p.info.textPages.length && !p.info.textChars.some((n) => n >= 20);
   let scans = 0;
   const refuse = () => {
-    if (scanned && !scans)
+    // Une page de photo, même sans un mot, fait une diapositive : elle n'est pas refusée.
+    if (scanned && target === "docx")
       throw new PdfEngineError(
-        target === "docx"
-          ? "Ce PDF est scanné (aucun texte) : choisissez « Facile à modifier », qui lit le texte de l'image."
-          : "Aucun texte n'a pu être lu sur ce scan : vérifiez qu'il est net et droit.",
+        "Ce PDF est scanné (aucun texte) : choisissez « Facile à modifier », qui lit le texte de l'image.",
       );
   };
   let sourceText = p.seenText.join("\n");
@@ -712,6 +711,11 @@ export async function pdfVersOffice(
         : texte
           ? `${long ? `Plus de ${WORD_LAYOUT_MAX_PAGES} pages : t` : "T"}exte modifiable en paragraphes suivis (gras et italique gardés). La mise en page exacte et les images ne sont pas reprises.${long ? " Pour les garder, divisez le document." : ""}`
           : "Texte modifiable, mise en page approchée : chaque bloc du PDF devient un cadre de texte. Les tableaux ne sont pas reconstruits.",
+      ...(target === "pptx" && !/[\p{L}\d]{2}/u.test(sourceText)
+        ? [
+            "Aucun texte n'a été trouvé : seuls les images et les dessins sont repris. Si c'est un scan, vérifiez qu'il est net.",
+          ]
+        : []),
       ...(scans
         ? [
             `${pluriel(scans, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,

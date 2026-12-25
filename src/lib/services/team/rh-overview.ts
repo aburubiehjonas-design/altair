@@ -16,11 +16,13 @@ import { workPermitPending } from "@/lib/team/work-permits";
 import { allFor, isTransaction } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, ageOn, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { sickReturnsTold } from "@/lib/services/team/sick-return";
 import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
 import {
   SICKNESS_KINDS,
   absenteeismRate,
   cpMonthRow,
+  frShort,
   monthEndOf,
   sortWatchItems,
   watchItems,
@@ -253,6 +255,7 @@ export async function rhWatch(
         () => hourBankEnabled(ctx, establishmentId, dbx),
       ] as const)
     : [[], [], [], [], [], "ouvrables" as LeaveUnit, false];
+  const told = seesAbsenceReason(ctx) ? await sickReturnsTold(ctx, ids, dbx) : null;
   const bank = bankOn ? await hourBankBalances(ctx, establishmentId, today, { includePlanned: true }, dbx) : [];
 
   const gone = await archivedContracts(ctx, establishmentId, monthStart, monthEnd, dbx);
@@ -303,6 +306,7 @@ export async function rhWatch(
       today,
     });
     const b = bank.find((x) => x.id === e.id);
+    const back = cp.eligible && told ? sickReturnOf(ownAbs, today) : null;
     // L'embauche déjà faite passe avant la prochaine : c'est elle qui est en retard.
     const undeclared =
       !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -90)
@@ -338,7 +342,8 @@ export async function rhWatch(
       cpPrevBalance: cp.eligible ? cp.balancePrev : null,
       cpToConfirm: cp.eligible && cp.toConfirm,
       bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,
-      sickReturn: cp.eligible && seesAbsenceReason(ctx) ? sickReturnOf(ownAbs, today) : null,
+      // Information déjà donnée pour ce retour : plus rien à faire.
+      sickReturn: back && told?.get(e.id)?.returnOn !== back.returnOn ? back : null,
     });
   }
   // Upcoming contracts (embauche à venir) : DPAE à faire avant le premier jour.
@@ -448,6 +453,19 @@ async function planningAndHoursItems(
       title: "Heures à confirmer",
       detail: `${days} journée${days > 1 ? "s" : ""} passée${days > 1 ? "s" : ""} sans shift validé ni pointage (${names.slice(0, 4).join(", ")}${names.length > 4 ? "…" : ""})`,
       href: `/pointeuse/emargement${e}${firstDay ? `&d=${firstDay}` : ""}`,
+      action: "Émargement",
+    });
+  const came = p.filter((r) => r.absentClocked?.length);
+  if (came.length)
+    out.push({
+      key: "absent-pointe",
+      severity: "orange",
+      title: "Marqué absent, mais pointé",
+      detail: `${came
+        .slice(0, 4)
+        .map((r) => `${r.name} (${r.absentClocked!.map(frShort).join(", ")})`)
+        .join(", ")}${came.length > 4 ? "…" : ""} : aucune heure comptée pour la paie`,
+      href: `/pointeuse/emargement${e}&d=${came.flatMap((r) => r.absentClocked!).sort()[0]}`,
       action: "Émargement",
     });
   const pending = p.reduce((t, r) => t + r.pendingClock, 0);

@@ -176,7 +176,7 @@ export default async function PennylanePricesPage({
                                   : "prix illisible"}
                             </span>
                           </td>
-                          <td className="md:min-w-[20rem]">
+                          <td className="md:min-w-80">
                             {canEdit ? (
                               <>
                                 <form action={linkLabelAction} className="flex flex-wrap items-center gap-2">

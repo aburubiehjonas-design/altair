@@ -179,6 +179,44 @@ describe("Consommation entre deux inventaires (AC-09)", () => {
     await avoir("manquant", "AV-MANQUANT");
     await validateInventory(A.ctx, i3);
     expect(await achats()).toBe("40.00"); // 50 € livrés − 10 € rendus (avant : −20 €)
+
+    // CA19-02 : livraison du 03/12, inventaire le 04/12, facture du 05/12 : elle compte avec la livraison, une seule fois.
+    const o2 = (await createOrder(A.ctx, { establishmentId: e, supplierId: sup, expectedDate: "2026-12-03" })).id;
+    await saveOrderDraft(A.ctx, o2, {
+      expectedDate: "2026-12-03",
+      lines: [{ itemId: tomate, amount: "10", unitPriceHt: "2" }],
+    });
+    await sendOrder(A.ctx, o2);
+    await receiveOrder(A.ctx, o2, {
+      receivedDate: "2026-12-03",
+      lines: [
+        {
+          lineId: (await getOrder(A.ctx, o2))!.lines[0]!.line.id,
+          receivedQuantity: "10",
+          receivedUnitPriceHt: "2",
+        },
+      ],
+    });
+    const compte = async (countDate: string) => {
+      const i = (await createInventory(A.ctx, { establishmentId: e, countDate })).id;
+      await saveInventoryCounts(A.ctx, i, [{ itemId: tomate, quantity: "5" }]);
+      await validateInventory(A.ctx, i);
+      return i;
+    };
+    const i4 = await compte("2026-12-04");
+    const entre = async (x: string, y: string) => (await consumptionBetween(A.ctx, x, y)).total.purchases.toFixed();
+    expect(await entre(i3, i4)).toBe("20.00");
+    await createInvoice(A.ctx, {
+      establishmentId: e,
+      supplierId: sup,
+      invoiceNumber: "ROT-2",
+      invoiceDate: "2026-12-05",
+      purchaseOrderId: o2,
+      lines: [{ label: "Tomate", category: "food", quantity: "10", unit: "kg", unitPriceHt: "2.10", vatRate: "5.5" }],
+    });
+    const i5 = await compte("2026-12-06");
+    expect(await entre(i3, i4)).toBe("21.00"); // prix de la facture, au jour de la livraison
+    expect(await entre(i4, i5)).toBe("0.00");
   });
 
   it("produit créé puis livré plus cher le même jour : le prix payé l'emporte, sauf nouveau prix saisi ensuite (C03-038)", async () => {

@@ -278,7 +278,7 @@ export default async function RhMonthClosePage({
                   <tr>
                     <th>Salarié</th>
                     {fields.map((f) => (
-                      <th key={f.key} className="min-w-[5.5rem] align-bottom">
+                      <th key={f.key} className="min-w-22 align-bottom">
                         {f.label}
                       </th>
                     ))}

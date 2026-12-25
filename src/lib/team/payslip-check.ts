@@ -49,15 +49,29 @@ const plain = (t: string) =>
 export const numbersOf = (line: string): D[] => numbersRead(line).map((n) => n.v);
 
 /** Les mêmes, avec le nombre de décimales écrites : « 13,3430 » en a quatre, ce que la valeur seule ne dit plus. */
-function numbersRead(line: string): { v: D; decimals: number }[] {
-  const out: { v: D; decimals: number }[] = [];
+type Read = {
+  v: D;
+  decimals: number;
+  /** Deux colonnes collées par une espace : « 12 187,65 » peut être 12 187,65 ou 12 puis 187,65 (CA02-18). */
+  split?: [D, D];
+};
+function numbersRead(line: string): Read[] {
+  const out: Read[] = [];
   const re =
     /(-?)\s?(?:(\d{1,3}(?:\.\d{3})+)(?=,\d)|(\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d))|(\d+))(?:[,.](\d+)(-(?=\s|$))?)?/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(line))) {
     const int = (m[2] ?? m[3] ?? m[4])!.replace(/[ .\u00a0\u202f]/g, "");
     const raw = `${m[1] === "-" || m[6] ? "-" : ""}${int}${m[5] ? `.${m[5]}` : ""}`;
-    out.push({ v: toDecimal(raw, "nombre du bulletin"), decimals: m[5]?.length ?? 0 });
+    const cols =
+      m[3] && !m[1] && !m[6] ? /^(\d{1,3})[ \u00a0\u202f](\d{3}(?:[ \u00a0\u202f]\d{3})*)$/.exec(m[3]) : null;
+    out.push({
+      v: toDecimal(raw, "nombre du bulletin"),
+      decimals: m[5]?.length ?? 0,
+      ...(cols && {
+        split: [toDecimal(cols[1]!), toDecimal(`${cols[2]!.replace(/\D/g, "")}${m[5] ? `.${m[5]}` : ""}`)] as [D, D],
+      }),
+    });
   }
   return out;
 }
@@ -134,7 +148,7 @@ const near = (a: D, b: D) => a.minus(b).abs().lessThanOrEqualTo("0.05");
  * horaire, pas des heures (CA02-17). Sinon le premier nombre, sans le code
  * de majoration du libellé (« HS 110 17,33 »). `null` : rien d'assez clair, le point reste « non reconnu ».
  */
-function quantityOf(read: { v: D; decimals: number }[], hours: boolean): D | null {
+function quantityOf(read: Read[], hours: boolean): D | null {
   const nums = read.map((n) => n.v);
   const isRate = (i: number) => read[i]!.decimals >= 4;
   // Montant cherché de droite à gauche : la dernière colonne d'abord, la première en dernier recours.
@@ -145,8 +159,15 @@ function quantityOf(read: { v: D; decimals: number }[], hours: boolean): D | nul
         if (i === k || j === k || a.isZero() || amount.isZero() || !near(a.times(b).abs(), amount.abs())) continue;
         return (hours ? isRate(i) && !isRate(j) : !a.isInteger() && b.isInteger()) ? b : a;
       }
+  // Taux suivi du nombre et du montant collés : « 15,63750 12 187,65 » = 12 heures à 15,6375 € (CA02-18).
+  for (let i = 1; i < read.length; i++) {
+    const cols = read[i]!.split;
+    if (cols && !cols[0].isZero() && near(cols[0].times(nums[i - 1]!), cols[1])) return cols[0];
+  }
   const rest = hours && nums.length > 1 && MAJORATIONS.includes(nums[0]!.toFixed()) ? nums.slice(1) : nums;
   const q = rest[0]!;
+  // Un taux horaire à côté d'autres nombres sans calcul qui le confirme : « non reconnu » plutôt que des heures fausses.
+  if (hours && rest.length > 1 && isRate(nums.length - rest.length)) return null;
   // Un montant seul n'est pas une quantité : des centimes pour des repas, plus de 100 h supplémentaires dans le mois.
   if (rest.length === 1 && (hours ? q.abs().greaterThan(100) : !q.isInteger())) return null;
   return q;

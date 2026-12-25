@@ -7,6 +7,7 @@ import { SearchHits, type SearchOption } from "@/components/purchasing/search-hi
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { applyInventoryImportAction, previewInventoryImportAction, type ApplyState, type ImportState } from "./actions";
 import type { ApplyImportInput, ImportPreviewRow, ImportStatus } from "@/lib/services/purchasing/inventory-import";
+import { importedStock, type ImportedItem } from "@/lib/purchasing/imported-stock";
 import { useChanged } from "@/lib/react/use-changed";
 import { pluriel } from "@/lib/format/pluriel";
 import { MESSAGE_COUPURE, envoiSansCoupure, sansCoupure } from "@/lib/web/coupure-reseau";
@@ -34,6 +35,8 @@ const LABEL: Record<ImportStatus, string> = {
   doublon: "Additionné",
 };
 const fr = (v: string | null) => (v === null ? "—" : v.replace(".", ","));
+const CATEGORY = { food: "alimentaire", beverage: "boisson", cleaning_maintenance: "entretien" } as const;
+type PickItem = ImportedItem & { id: string };
 type Choice = { include: boolean; itemId: string | null; create: boolean };
 
 export function InventoryImportForm({
@@ -45,7 +48,7 @@ export function InventoryImportForm({
   establishments: { id: string; name: string }[];
   defaultEstablishmentId: string;
   today: string;
-  items: { id: string; name: string; unit: string }[];
+  items: PickItem[];
 }) {
   const [s, a, p] = useActionState(previewSansCoupure, { status: "idle" } as ImportState);
   const aSubmit = useKeptSubmit(s, a);
@@ -148,7 +151,7 @@ function RowProduct({
         <option value="">Ne pas importer</option>
         {row.create && (
           <option value="__create">
-            Créer « {row.label} » ({row.create.unit}, {row.create.category === "beverage" ? "boisson" : "alimentaire"})
+            Créer « {row.label} » ({row.create.unit}, {CATEGORY[row.create.category]})
           </option>
         )}
         {item && (
@@ -184,7 +187,7 @@ function Preview({
   establishments: { id: string; name: string }[];
   defaultEstablishmentId: string;
   today: string;
-  items: { id: string; name: string; unit: string }[];
+  items: PickItem[];
 }) {
   const [s, a, p] = useActionState(sansCoupure(applyInventoryImportAction), {
     status: "idle",
@@ -203,17 +206,19 @@ function Preview({
   const byId = useMemo(() => new Map(items.map((x) => [x.id, x])), [items]);
   const options = useMemo(() => items.map((x) => ({ value: x.id, name: x.name, hint: x.unit })), [items]);
   const set = (i: number, c: Partial<Choice>) => setChoices((x) => x.map((y, k) => (k === i ? { ...y, ...c } : y)));
+  /** Quantité à enregistrer : un produit choisi à la main la reçoit convertie dans sa propre unité de stock. */
+  const stockOf = (r: ImportPreviewRow, c: Choice): { quantity: string | null; why: string | null } => {
+    const it = c.itemId && c.itemId !== r.itemId ? byId.get(c.itemId) : null;
+    if (it && r.readQuantity !== null) return importedStock(it, r.readQuantity, r.rawUnit);
+    return { quantity: r.quantity, why: null };
+  };
   const usable = (r: ImportPreviewRow, c: Choice) =>
-    c.include &&
-    r.quantity !== null &&
-    r.status !== "unite_incompatible" &&
-    (c.itemId !== null || (c.create && r.create !== null));
+    c.include && stockOf(r, c).quantity !== null && (c.itemId !== null || (c.create && r.create !== null));
   const lines = state.rows.flatMap<ApplyImportInput["lines"][number]>((r, i) => {
     const c = choices[i]!;
     if (!usable(r, c)) return [];
-    // Produit choisi à la main : la quantité est prise telle quelle, dans l'unité de stock de ce produit.
     return c.itemId
-      ? [{ itemId: c.itemId, quantity: r.quantity! }]
+      ? [{ itemId: c.itemId, quantity: stockOf(r, c).quantity! }]
       : [
           {
             create: { name: r.label, unit: r.create!.unit, category: r.create!.category, priceHt: r.create!.priceHt },
@@ -252,6 +257,8 @@ function Preview({
             {state.rows.map((r, i) => {
               const c = choices[i]!;
               const it = c.itemId ? byId.get(c.itemId) : null;
+              const chosen = c.itemId && c.itemId !== r.itemId ? stockOf(r, c) : null;
+              const stock = chosen ?? { quantity: r.quantity, why: null };
               return (
                 <tr key={i} className={usable(r, c) ? "" : "bg-surface-2/40 text-muted"}>
                   <td className="px-3 py-2">
@@ -259,7 +266,7 @@ function Preview({
                       type="checkbox"
                       aria-label={`Garder ${r.label}`}
                       checked={c.include}
-                      disabled={r.quantity === null}
+                      disabled={stock.quantity === null}
                       onChange={(e) => set(i, { include: e.target.checked })}
                       className="h-5 w-5"
                     />
@@ -278,15 +285,24 @@ function Preview({
                     )}
                   </td>
                   <td className="num px-3 py-2 text-right">
-                    {c.itemId && c.itemId !== r.itemId
-                      ? `${fr(r.quantity)} ${it?.unit ?? ""}`
-                      : r.quantity !== null
-                        ? `${fr(r.quantity)} ${r.itemUnit ?? r.create?.unit ?? ""}`
-                        : "—"}
+                    {stock.quantity === null
+                      ? "—"
+                      : `${fr(stock.quantity)} ${(chosen ? it?.unit : (r.itemUnit ?? r.create?.unit)) ?? ""}`}
                   </td>
                   <td className="px-3 py-2">
-                    <Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge>
-                    {r.note && <span className="block text-xs text-muted">{r.note}</span>}
+                    {chosen ? (
+                      <>
+                        <Badge tone={chosen.quantity === null ? "danger" : "success"}>
+                          {chosen.quantity === null ? "Unité incompatible" : "Choisi à la main"}
+                        </Badge>
+                        {chosen.why && <span className="block text-xs text-muted">{chosen.why}</span>}
+                      </>
+                    ) : (
+                      <>
+                        <Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge>
+                        {r.note && <span className="block text-xs text-muted">{r.note}</span>}
+                      </>
+                    )}
                   </td>
                 </tr>
               );
