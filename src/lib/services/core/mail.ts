@@ -659,6 +659,26 @@ function explain(e: unknown): string {
 }
 
 /**
+ * Un client qui se désabonne (ou dont l'accord est retiré) après la mise en file ne reçoit plus la newsletter encore en attente :
+ * une campagne part par lots, et un e-mail refusé est réessayé pendant des heures, voire renvoyé à la main (C04-187).
+ * Seulement un refus plus récent que l'e-mail, sans aucune fiche d'accord à la même adresse.
+ */
+async function dropRefusedCampaigns(organizationId: string, dbx: DB) {
+  const o = schema.emailOutbox;
+  await dbx.delete(o).where(
+    and(
+      eq(o.organizationId, organizationId),
+      eq(o.kind, "campagne"),
+      eq(o.status, "en_attente"),
+      sql`exists (select 1 from customers c where c.organization_id = ${organizationId}
+        and lower(c.email) = lower(${o.toEmail}) and not c.consent_email and c.consent_email_at >= ${o.createdAt})`,
+      sql`not exists (select 1 from customers c where c.organization_id = ${organizationId}
+        and lower(c.email) = lower(${o.toEmail}) and c.consent_email)`,
+    ),
+  );
+}
+
+/**
  * Envoie les e-mails en attente d'une organisation (5 essais au plus par e-mail, avec une attente croissante
  * entre deux essais : voir RETRY_DELAYS_MIN). Ne lève jamais d'erreur. Chaque e-mail est réservé avant l'envoi
  * (SELECT … FOR UPDATE SKIP LOCKED, puis prochain essai repoussé de CLAIM_MIN minutes) : deux passes simultanées ne l'envoient pas deux fois.
@@ -712,6 +732,7 @@ export async function deliverOutbox(
       .limit(1);
     // Boîte d'envoi d'ALTAIR elle-même : ses e-mails partent au nom « ALTAIR » (v0.346), quel que soit le nom saisi dans les réglages.
     const isPlatformOrg = (await platformOrgId()) === organizationId;
+    await dropRefusedCampaigns(organizationId, dbx);
     // Les e-mails sont réservés avant l'envoi (verrou de ligne sans attente, puis prochain essai repoussé) :
     // deux envois lancés en même temps (planificateur, action d'un utilisateur) n'envoient jamais le même e-mail deux fois.
     const pending = await dbx.transaction(async (tx) => {
