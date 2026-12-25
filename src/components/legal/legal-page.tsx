@@ -2,6 +2,7 @@ import { Children, cloneElement, isValidElement, type ReactElement, type ReactNo
 import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import Link from "next/link";
+import { logged } from "@/lib/fallback";
 import { ChevronDown } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
@@ -56,7 +57,11 @@ export async function LegalPage({
 }) {
   // Dans une application des stores, aucun lien de création de compte (règle Apple 3.1.1, refus du 16/12/2026).
   const inStoreApp = !!storeAppFromUserAgent((await headers()).get("user-agent"));
-  const home = inStoreApp ? "/login" : "/decouvrir";
+  // Personne connectée, venue de Mon compte › Confidentialité : « Retour à la connexion » laissait croire à une déconnexion.
+  const { currentSession } = await import("@/lib/auth/session");
+  const session = await currentSession().catch(logged("textes juridiques", null));
+  const account = !!session && !session.tablet;
+  const home = account ? "/profil" : inStoreApp ? "/login" : "/decouvrir";
   const { outline, body } = legalOutline(frNode(children, fr));
   return (
     <main className="texte-courant mx-auto max-w-3xl px-4 py-10">
@@ -65,7 +70,7 @@ export async function LegalPage({
           <AltairWordmark />
         </Link>
         <Link href={home} className={`text-sm ${FOOT_LINK}`}>
-          {inStoreApp ? "Retour à la connexion" : "Retour au site"}
+          {account ? "Retour à Mon compte" : inStoreApp ? "Retour à la connexion" : "Retour au site"}
         </Link>
       </div>
       <h1 className={`text-2xl font-semibold text-fg ${dated ? "mb-1" : "mb-6"}`}>{title}</h1>
@@ -113,14 +118,16 @@ export async function LegalPage({
         <Link href="/assistance" className={FOOT_LINK}>
           Assistance
         </Link>
-        {!inStoreApp && (
+        {!inStoreApp && !account && (
           <Link href="/inscription" className={FOOT_LINK}>
             Créer un compte
           </Link>
         )}
-        <Link href="/login" className={FOOT_LINK}>
-          Connexion
-        </Link>
+        {!account && (
+          <Link href="/login" className={FOOT_LINK}>
+            Connexion
+          </Link>
+        )}
       </p>
       <p className="mt-3 text-xs text-muted" data-brand-origin>
         {ALTAIR_COPYRIGHT} · {ALTAIR_ORIGIN}

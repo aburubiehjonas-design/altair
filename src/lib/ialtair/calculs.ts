@@ -2,6 +2,7 @@
  * Questions d'IA.LTAIR qui demandent un calcul et non un total : « combien de jours au-dessus de 9 000 € », « semaine par
  * semaine », « il me manque combien pour faire 200 000 ». Sans cette lecture, le total du mois répondrait à la place.
  */
+import { relireFamille } from "./familles";
 import { addDaysIso } from "@/lib/reports/period";
 import { NOMBRE, borneEcrite, ici, montant } from "./bornes";
 import { lirePeriode, MOTS_DE_PERIODE, type PeriodeLue } from "./periode";
@@ -55,6 +56,7 @@ export type Calcul =
   | { genre: "familles"; parClient: boolean; alcool: boolean }
   | { genre: "manque"; cible: string }
   | { genre: "gain"; montant: string; sens: 1 | -1 }
+  | { genre: "unites"; nombre: string; produit: string; sens: 1 | -1; par: "jour" | "semaine" | "mois" | null }
   | { genre: "achats_par_mois" };
 
 const SEMAINE = "lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ");
@@ -292,6 +294,19 @@ export function calculDemande(
     const poste = POSTES.find(([, re]) => re.test(texte));
     if (poste && !/nettes?|par (?:couvert|plat|produit|heure)/.test(texte)) return { genre: "postes", sujet: poste[0] };
   }
+  // « Si je vends 10 cafés de plus par jour » : une quantité, et non 10 € (CA15-27).
+  const unites =
+    /(?<= |^)si (?:je |on |nous )?(?:vends?|vendais|vendait|fais|faisais) (\d{1,5}) (?!euros?(?= |$)|(?:de|en) (?:plus|moins)|%|pour ?cent|couverts?|clients?|personnes?|balles?|tickets?|heures?|jours?)([a-z]{3,}(?: (?!de plus|de moins|en plus|en moins|par )[a-z]+){0,3}?) (?:(?:de |en )(plus|moins)|supplementaires?)(?: (?:par|chaque|tous les|toutes les) (jour|semaine|mois)s?)?(?= |$)/.exec(
+      texte,
+    );
+  if (unites && /[1-9]/.test(unites[1]!))
+    return {
+      genre: "unites",
+      nombre: unites[1]!,
+      produit: unites[2]!,
+      sens: unites[3] === "moins" ? -1 : 1,
+      par: (unites[4] as "jour" | "semaine" | "mois" | undefined) ?? null,
+    };
   const si = ici(
     `si (?:je |on |nous )?(?:fais|faisais|fait|faisait|vends?|vendais|realise|gagne) ${NOMBRE} (?:\\w+ ){0,3}?(?:de |en )(plus|moins)`,
   ).exec(texte);
@@ -342,7 +357,7 @@ export function calculDemande(
 
 /** « CA desserts novembre », comme on l'écrit au téléphone : « CA des desserts ». Sans le « des », le total répondrait. */
 export const relireRaccourci = (texte: string): string =>
-  texte
+  relireFamille(texte)
     // « Si je réduis mes achats de 10 % je gagne combien » : la même question que « si mes achats baissent de 10 % ».
     .replace(
       /^(?:(?:mon |le )?(?:benefice|resultat|gain) |(?:combien )?(?:j |je |on )?(?:economis\w*|gagn\w*)(?: combien)? )?si (?:je |on |nous )(baiss\w*|redui\w*|diminu\w*|coup\w*|augment\w*) (?:(?:de )?(\d{1,2}(?:,\d+)? ?%) )?((?:les |la |le |l |mes |ma |mon |des |du |de la |d |de mes )?(?:masse salariale|charges?|depenses?|frais|achats?|marchandises?|personnel|salaires?|loyer|energie|electricite|gaz|nourriture))(?: (?:de )?(\d{1,2}(?:,\d+)? ?%))?( .*)?$/,
@@ -360,6 +375,132 @@ export const relireRaccourci = (texte: string): string =>
           : tout;
       },
     )
+    // « Que se passe-t-il si je perds 15 % de clients » : la simulation des ventes en moins.
+    .replace(
+      /^(?:(?:que|qu est ce qui|qu est ce qu il) (?:se )?(?:passe|passerait|arrive|arriverait)(?: t il)? |(?:ca|cela) (?:fait|donne|donnerait|ferait) quoi )?si (?:je |on |nous )(per[dt]\w*|gagn\w*) (\d{1,2}(?:,\d+)? ?(?:%|pour ?cents?)) (?:de |d |des )?(?:mes |mon )?(?:clients?|clientele|couverts?|ventes?|ca|chiffre(?: d affaires)?)$/,
+      (_, verbe: string, pct: string) => `si je vends ${pct} de ${verbe.startsWith("per") ? "moins" : "plus"}`,
+    )
+    // « Combien de temps pour amortir un four à 8 000 € » : les ventes qu'il faut pour le payer.
+    .replace(
+      /^(?:en |dans )?combien (?:de temps|de mois|d annees)(?: (?:faut il|il faut|me faut il))? pour (?:amortir|rentabiliser) (?!.*(?:prets?|emprunts?|credit))(?=.*\d{3})/,
+      "combien de ca pour amortir ",
+    )
+    // « Combien j'ai jeté cette semaine » : les pertes notées, et non les achats.
+    .replace(
+      /^(?:combien |qu est ce que |ce que )?(?:j ai|on a|a t on|ai je|nous avons) (?:jete|gaspille|perdu en stock)(?! combien)(?= |$)/,
+      "pertes",
+    )
+    // « Combien on fait par serveur » : la limite est dite, au lieu des ventes par service.
+    .replace(
+      /^combien (?:on |je |nous )?(?:fait|fais|faisons|vend|vends)(?: on)? par (?:serveuse|serveur|employe|salarie|personne en salle)$/,
+      "ventes par serveur",
+    )
+    // « Le café vend combien par mois », l'adresse déjà lue ; « combien se vend le café », le produit.
+    .replace(/^(?:(?:le|la|l) )?(?:vend|fait) combien par (mois|semaine|jour)$/, "ca moyen par $1")
+    .replace(/^combien (?:vend|fait) par (mois|semaine|jour)$/, "ca moyen par $1")
+    .replace(/^(?:a )?combien se vend(?:ent)? (?:le |la |les |l |mon |ma |mes )?(?=\w)/, "ventes de ")
+    // « Je dois payer double ? » : la règle des jours fériés, et non les factures.
+    .replace(
+      /^(?:et )?(?:est ce que |est ce qu )?(?:je dois |on doit |il faut |dois je |faut il )(?:les |le )?payer (?:en )?double$/,
+      "majoration jour ferie",
+    )
+    // « Est-ce que tout le monde est venu ? » : les pointages qui manquent.
+    .replace(
+      /^(?:est ce que |est ce qu )?tout le monde (?:est|etait) (?:bien )?(?:venu|la|present|arrive)(?= |$)/,
+      "qui n a pas pointe",
+    )
+    // « Donne-moi trois idées pour vendre plus » : les pistes de rentabilité.
+    .replace(
+      /^(?:donne moi |as tu |tu as |j aimerais )?(?:une?|des|deux|trois|quatre|cinq|\d{1,2}|quelques) (?:idees?|conseils?|pistes?|astuces?) pour (?:vendre|gagner|ameliorer|augmenter|etre).*$/,
+      "comment etre plus rentable",
+    )
+    // « CA du mois de décembre », en décembre : les ventes faites, comme « CA de décembre », et non la prévision.
+    .replace(
+      /^((?:(?:quel est |c est quoi )?(?:le |mon |notre )?)(?:ca|chiffre(?: d affaires)?)|(?:mes |les )?ventes) (?:du |le |pour le |au |sur le )?mois (?:de |d )(?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/,
+      "$1 de ",
+    )
+    // « Jeudi 17 au soir », « ca de samedi 12 » : le jour du mois, et non le mois entier (CA15-34).
+    .replace(
+      /(?<= |^)(?:(?:du |de |le )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)) (\d{1,2})(?= (?:au |le )?(?:soir|midi|matin)(?= |$)| par (?:rapport|restaurant)|$)/,
+      "du $1",
+    )
+    // « Quel jour de la semaine je vends le plus de vin » : les jours comparés, et non cette semaine (CA15-29).
+    .replace(
+      /^(quels? jours?) de la semaine (?=(?:est ce que |est ce qu )?(?:je |on |nous )(?:vends?|vendons) (?:le )?(?:plus|moins) (?:de |d ))/,
+      "$1 ",
+    )
+    // « Une température anormale cette semaine », « le frigo a eu un problème » : les relevés (CA15-28).
+    .replace(
+      /^(?:est ce qu |est ce que )?(?:il y a eu|il y a|y a t il eu|y a t il|y a eu|j ai eu|on a eu|des|une|un|quelles?|y a|avons nous eu) (?:une |des |un |les )?(?:temperatures?|releves?) (?:anormales?|anormaux|hors limites?|trop (?:hautes?|elevees?|basses?)|mauvaises?)(?= |$)/,
+      "temperatures relevees",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:le |la |les |un |une |mon |mes )?(frigos?|congelateurs?|chambres? froides?)((?: (?:de|du|d) (?:la |l )?\w+){0,2}) (?:a|ont|avait|avaient) (?:eu )?(?:un |des |une )?(?:problemes?|soucis?|pannes?|alertes?)(?= |$)/,
+      "temperature $1$2 des 7 derniers jours",
+    )
+    // « Le tiramisu marche bien ? » : ses ventes.
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:le |la |les |l |mon |ma |mes )(?!(?:restaurants?|restos?|brasseries?|bistrots?|affaires?|terrasse|midi|soir|matin|semaine|mois|annee|site|page|application|connexion|caisse|sonde|frigos?|promotions?|offres?|equipe|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week|livraison|emporter|service|carte|menu|publicite|pub)(?= |$))([a-z]{4,}(?: [a-z]{4,})?) (?:marche|marchent|se vend|se vendent|part|partent) (?:bien|mal|encore)$/,
+      "ventes de $1",
+    )
+    // « Combien coûte un client » : son coût, et non le ticket moyen.
+    .replace(/^combien (?:me |ca |nous )?(?:coute|revient) (?:un |chaque )client(?= |$)/, "combien me coute un couvert")
+    .replace(
+      /^combien (?:me |ca |nous )?coute une heure (?:de |en |d )(?:cuisine|salle|service|serveur|cuisinier|travail|equipe)$/,
+      "cout d une heure de travail",
+    )
+    // « Le temps joue sur mes ventes ? » : la pluie et le chiffre d'affaires.
+    .replace(
+      /^(?:est ce que )?(?:le temps|la meteo|la pluie|le mauvais temps) (?:joue|influence|change|impacte|a un impact|a un effet)(?: beaucoup| vraiment)? (?:sur )?(?:mes |les |mon |le )?(?:ventes?|ca|chiffre(?: d affaires)?|clients?|frequentation)$/,
+      "est ce que la pluie fait baisser mon chiffre",
+    )
+    // « Mon loyer est-il trop cher ? » : sa part des ventes.
+    .replace(
+      /^(?:est ce que )?(?:mon |le |notre )?loyer (?:est|c est)(?: il)? (?:trop )?(?:cher|eleve|lourd|haut|normal|correct)$/,
+      "le loyer represente combien",
+    )
+    // « Combien de serveurs samedi soir » : la salle, et non toute l'équipe (CA15-37).
+    .replace(
+      /^combien (?:de |d )(serveu(?:rs?|ses?)|cuisiniers?) (?:(?:travaillent|travaillaient|il y a|j ai|on a|sont prevus|sont la) )?(?=(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|hier|aujourd hui|ce soir|ce midi)(?= |$))/,
+      (_, m: string) => `qui travaille en ${m.startsWith("s") ? "salle" : "cuisine"} `,
+    )
+    // « Fermé le 31 décembre ? », « on est ouvert le 1er janvier ? » : les fermetures notées, que la prévision connaît.
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:(?:on |je |nous |(?:le |la |mon |ma )(?:restaurant|resto|cafe|brasserie|bistrot|bar) )?(?:est |suis |sera |serai |sommes )?(?:ouverts?|fermes?)|(?:suis je|est on|sommes nous) (?:ouverts?|fermes?)) (?=(?:le \d{1,2}(?:er)?(?: [a-z]{3,})?|demain|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?)$)/,
+      "prevision fermeture ",
+    )
+    // « Prépare-moi le mois de janvier » : ce qui est prévu, et non le mois de janvier passé.
+    .replace(
+      /^(?:prepare|anticipe|preparer|anticiper)(?: moi| nous)? (?=(?:le mois |la semaine |les vacances |janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))(?!.*(?:planning|commandes?|dossier|paies?|compta\w*))/,
+      "prevision du ca de ",
+    )
+    // « Si j'embauche un serveur à 2 500 € » : ce qu'il faut vendre en plus pour le payer.
+    .replace(
+      /^si (?:j |je |on |nous )?(?:embauche\w*|recrute\w*|prends?) (?:quelqu un|(?:une? |\d )?(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|apprenti\w*|extra|salariee?|employee?|personne)) (?:\w+ ){0,3}?a (\d{3,5})(?: ?(?:€|euros?))?(?: net| brut)?(?: par mois)?(?: (?:ca (?:donne|fait|change) quoi|combien (?:il faut|je dois) .*))?$/,
+      "combien de ventes pour payer un salarie a $1 euros",
+    )
+    // « À quelle date mon seuil est atteint » : le seuil, et non l'objectif de vente.
+    .replace(
+      /^(?:quand|quel jour|a quelle date) (?:est ce que )?(?:mon |le )?seuil (?:de rentabilite )?(?:est|sera|a ete) (?:t il )?atteint/,
+      "seuil de rentabilite",
+    )
+    // « Quel est mon meilleur dessert » : les desserts les plus vendus, et non le meilleur service (CA15-26).
+    .replace(
+      /^(?:quel(?:le)?s? (?:est |sont |a ete |etait )?)?(?:mon |ma |mes |le |la |les |notre |nos )?(meilleur|pire)e?s? (desserts?|entrees?|vins?|boissons?|bieres?|cocktails?|cafes?|pizzas?|burgers?|viandes?|poissons?|fromages?|menus?|formules?)(?= |$)/,
+      (_, m: string, f: string) => `${f} ${m === "pire" ? "le moins vendu" : "le plus vendu"}`,
+    )
+    // « Quel est mon jour le plus rentable » : le résultat de chaque jour, et non ses ventes.
+    .replace(
+      /^(?:quel (?:est )?(?:mon |le )?jour(?: de la semaine)? (?:est )?(?:le |la )?|(?:le |mon )?jour (?:de la semaine )?(?:est )?le )(plus|moins) rentable(?= |$)/,
+      "quel jour je gagne le $1 d argent",
+    )
+    // « Il me reste combien si je paie tout » : la banque une fois les sorties prévues payées.
+    .replace(
+      /^(?:combien il me reste(?:ra|rait)?|il me reste(?:ra|rait)? combien) si je paie tout(?: le monde)?$/,
+      "combien il me restera en banque",
+    )
+    // « Combien de salariés embauchés cette année » : les arrivées.
+    .replace(/(?<= |^)(?:salaries?|employes?|personnes?) (?=(?:embauchee?s|recrutee?s)(?= |$))/, "")
     // « Heures prévues samedi » : celles du planning, et non le coût du personnel.
     .replace(
       /^(?:combien d |les |nombre d )?heures? (?:prevues?|planifiees?)(?: au planning)? (?=\w)/,
@@ -992,6 +1133,8 @@ export function phraseDuCalcul(c: Calcul): string {
       return c.parClient ? "boissons par client" : c.alcool ? "part de l alcool" : "boissons contre nourriture";
     case "manque":
       return `combien il manque pour ${ecrit(c.cible)}`;
+    case "unites":
+      return `si je vends ${c.nombre} ${c.produit} de ${c.sens > 0 ? "plus" : "moins"}${c.par ? ` par ${c.par}` : ""}`;
     case "gain":
       return `si je fais ${ecrit(c.montant)} de ${c.sens > 0 ? "plus" : "moins"}`;
     case "achats_par_mois":

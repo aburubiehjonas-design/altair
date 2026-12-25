@@ -13,6 +13,7 @@ import {
   periodeDe,
   nombreFr,
   references,
+  ventesEnRetard,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
 
@@ -46,9 +47,16 @@ async function parProduit(d: Demande, period: Period, famille: string | null = n
 const familleDite = (texte: string) => /(?<= |^)(desserts?|boissons?|entrees?|vins?)(?= |$)/.exec(texte)?.[1] ?? null;
 const signe = (m: Money) => `${m.isNegative() ? "−" : "+"}${formatEUR(m.isNegative() ? m.negate() : m)}`;
 
+/** Les 30 derniers jours sans période dite, arrêtés au dernier jour de ventes reçu : 29 jours ne se comparent pas à 30. */
+const periodeProduits = (d: Demande): PeriodeLue =>
+  periodeDe(
+    d.periode ? d : { ...d, periode: { ...lirePeriode("30 derniers jours", d.today)!, parDefaut: true } },
+    "meilleures_ventes",
+  );
+
 /** « Quels produits se vendent moins ? » : chaque produit comparé à la période d'avant, de même durée. */
 async function ecarts(d: Demande, sens: "hausse" | "baisse"): Promise<Bloc> {
-  const p: PeriodeLue = d.periode ?? { ...lirePeriode("30 derniers jours", d.today)!, parDefaut: true };
+  const p = periodeProduits(d);
   const { avant, avantDit } = references(d, p);
   const famille = familleDite(d.texte);
   const [ici, la] = (await Promise.all([p.period, avant].map((q) => parProduit(d, q, famille)))) as [
@@ -65,6 +73,8 @@ async function ecarts(d: Demande, sens: "hausse" | "baisse"): Promise<Bloc> {
           return { nom: (ici.get(cle) ?? la.get(cle))!.nom, a, b, ecart: b.sub(a) };
         })
         .filter((x) => (sens === "baisse" ? x.ecart.isNegative() : x.ecart.amount.gt(0)))
+        // Moins de 1 % d'écart : le produit est stable, il n'est ni en hausse ni en baisse.
+        .filter((x) => x.ecart.amount.abs().times(100).gte(x.a.amount.abs()))
         .sort((x, y) => (sens === "baisse" ? x.ecart.compare(y.ecart) : y.ecart.compare(x.ecart)));
   const premier = liste[0];
   return blocChiffres("meilleures_ventes", d, p, {
@@ -75,7 +85,7 @@ async function ecarts(d: Demande, sens: "hausse" | "baisse"): Promise<Bloc> {
         ? `${premier.nom} : ${signe(premier.ecart)} HT par rapport ${article(minuscule(avantDit))} (${formatEUR(premier.b)} contre ${formatEUR(premier.a)}). ${pluriel(liste.length, "produit")} en ${sens} en tout.`
         : `Aucun produit en ${sens} par rapport ${article(minuscule(avantDit))}.`,
     chiffres: [],
-    certitude: connus ? "sure" : "absente",
+    certitude: !connus ? "absente" : ventesEnRetard(d, p).length ? "partielle" : "sure",
     sources: SOURCES,
     ...(premier
       ? {
@@ -87,14 +97,17 @@ async function ecarts(d: Demande, sens: "hausse" | "baisse"): Promise<Bloc> {
           },
         }
       : {}),
-    aSavoir: ["Un produit renommé dans la caisse compte comme un autre produit."],
+    aSavoir: [
+      "Un écart de moins de 1 % compte comme stable.",
+      "Un produit renommé dans la caisse compte comme un autre produit.",
+    ],
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
   });
 }
 
 /** « Produits qui ne se vendent plus », « nouveaux produits » : présents d'un côté seulement. */
 async function presence(d: Demande, sens: "arretes" | "nouveaux"): Promise<Bloc> {
-  const p: PeriodeLue = d.periode ?? { ...lirePeriode("30 derniers jours", d.today)!, parDefaut: true };
+  const p = periodeProduits(d);
   const recul = sens === "arretes" ? 90 : 365;
   const avant = { from: addDaysIso(p.period.from, -recul), to: addDaysIso(p.period.from, -1) };
   const famille = familleDite(d.texte);
@@ -120,7 +133,7 @@ async function presence(d: Demande, sens: "arretes" | "nouveaux"): Promise<Bloc>
           ? `${pluriel(liste.length, "produit")} jamais vendu${liste.length > 1 ? "s" : ""} dans ${dit}. Le plus gros : ${liste[0]!.nom}, ${formatEUR(liste[0]!.ht)} HT.`
           : `Aucun nouveau produit : tout se vendait déjà dans ${dit}.`,
     chiffres: [],
-    certitude: connus ? "sure" : "absente",
+    certitude: !connus ? "absente" : ventesEnRetard(d, p).length ? "partielle" : "sure",
     sources: SOURCES,
     ...(liste.length
       ? {
@@ -204,6 +217,42 @@ export async function tauxDePrise(d: Demande, famille: string): Promise<Bloc> {
           "Je compte les produits vendus, pas les clients : une personne peut en prendre deux, et une formule compte pour un seul produit.",
         ]
       : [],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
+/** « Si je vends 10 cafés de plus par jour » : les quantités au prix moyen vendu des 4 dernières semaines (CA15-27). */
+export async function unitesEnPlus(
+  d: Demande,
+  c: { nombre: string; produit: string; sens: 1 | -1; par: "jour" | "semaine" | "mois" | null },
+): Promise<Bloc> {
+  const p = { ...lirePeriode("28 derniers jours", d.today)!, parDefaut: false };
+  const vendus = [...(await parProduit(d, p.period, c.produit)).values()].filter((x) => x.ht.amount.gt(0));
+  const connues = vendus.length > 0 && vendus.every((x) => x.quantite !== null);
+  const quantite = vendus.reduce((t, x) => t.plus(x.quantite ?? 0), new D(0));
+  const prix = connues && quantite.gt(0) ? Money.sum(vendus.map((x) => x.ht)).div(quantite) : null;
+  const plus = c.sens > 0 ? "de plus" : "de moins";
+  const rythme = c.par ? ` par ${c.par}` : "";
+  const gain = prix?.mul(toDecimal(c.nombre)).round();
+  const nom = vendus.length === 1 ? vendus[0]!.nom : c.produit;
+  const quoi = `${c.nombre} « ${nom} » ${plus}${rythme}`;
+  return blocChiffres("ca", d, p, {
+    titre: "Simulation",
+    texte: gain
+      ? `${quoi}, c'est environ ${formatEUR(gain)} HT de ventes ${plus}${rythme}.`
+      : `Je ne peux pas le calculer : le prix de vente de « ${c.produit} » n'est pas connu dans vos ventes des 4 dernières semaines.`,
+    points: prix
+      ? [
+          `Prix moyen vendu : ${formatEUR(prix.round())} HT, sur ${pluriel(vendus.length, "produit")} de ce nom ou de cette famille.`,
+          ...(c.par === "semaine" ? [`En 4 semaines : ${formatEUR(gain!.mul(new D(4)))} HT ${plus}.`] : []),
+        ]
+      : [],
+    chiffres: [],
+    certitude: prix ? "partielle" : "absente",
+    sources: SOURCES,
+    aSavoir: prix
+      ? ["C'est un calcul, pas une prévision. Les achats et le personnel en plus ne sont pas comptés."]
+      : ["Donnez le montant : « Si je fais 100 € de plus par jour ? »."],
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
   });
 }

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { HELP_AREAS, guideBySlug } from "@/lib/help";
-import { guidesOf } from "@/lib/help/access";
+import { HELP_AREAS, RENAMED, guideBySlug } from "@/lib/help";
+import { elsewhere, guidesOf } from "@/lib/help/access";
 import { GuideList } from "@/components/help/guide-list";
+import { Elsewhere } from "@/components/help/elsewhere";
 import { GuideSteps } from "@/components/help/steps";
 import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 
@@ -18,10 +19,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** Un guide : ses étapes, le bouton qui ouvre la bonne page, et une issue si cela ne marche pas. */
 export default async function GuidePage({ params }: Props) {
   const s = await requirePage();
-  const guide = guideBySlug((await params).slug);
+  const { slug } = await params;
+  const guide = guideBySlug(slug);
+  if (!guide && RENAMED[slug]) redirect(`/aide/${RENAMED[slug]}`);
   if (!guide) notFound();
   const mine = await guidesOf(s);
   const allowed = mine.some((g) => g.slug === guide.slug);
+  const place = allowed ? null : await elsewhere(s, guide);
   const area = HELP_AREAS.find((a) => a.code === guide.area)!;
   const others = mine.filter((g) => g.area === guide.area && g.slug !== guide.slug);
   // Les guides voisins : ceux qui suivent dans l'ordre du module, puis le début.
@@ -46,10 +50,12 @@ export default async function GuidePage({ params }: Props) {
               Ouvrir « {guide.open} »
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
+          ) : place ? (
+            <Elsewhere place={place} />
           ) : (
             <Alert tone="info" title="Votre compte n'ouvre pas cette page">
-              Votre rôle ne l&apos;ouvre pas, ou le module est masqué pour ce restaurant. Demandez à la personne qui
-              gère le restaurant.
+              Votre rôle ne l&apos;ouvre pas, ou ce geste n&apos;existe pas pour votre restaurant. Demandez à la
+              personne qui gère le restaurant.
             </Alert>
           )}
         </div>

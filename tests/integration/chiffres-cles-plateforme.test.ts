@@ -4,11 +4,12 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
-import { dataRoom, dataRoomCsv, moduleOfAction } from "@/lib/services/platform/data-room";
+import { OUTSIDE_ACTIONS, dataRoom, dataRoomCsv, moduleOfAction } from "@/lib/services/platform/data-room";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { insertUser } from "@/lib/services/core/auth";
 import { runCube } from "@/lib/services/platform/db-cube";
+import { dbSources } from "@/lib/services/platform/db-explorer";
 import { clientUsage } from "@/lib/services/platform/platform-accounts";
 import { tabletDeviceEmail, tabletPersonEmail } from "@/lib/services/account/tablet-people";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -66,6 +67,34 @@ describe("chiffres clés (lot A rachat)", () => {
     expect(csv).toContain("Comptes ouverts;2");
     expect(csv).toContain("Donnée manquante");
     expect(csv).not.toContain("Bistrot");
+  });
+
+  it("un rappel envoyé à heure fixe n'est pas de l'activité, et se lit « Automatique » (C14-134)", async () => {
+    const before = await dataRoom(A.userId);
+    await act(C.org.id, C.userId, "treasury.reminder", "planificateur");
+    await act(C.org.id, null, "stock.recompute", "systeme");
+    const after = await dataRoom(A.userId);
+    expect(after.active.orgs7).toBe(before.active.orgs7);
+    expect(after.weekly.at(-1)!.orgs).toBe(before.weekly.at(-1)!.orgs);
+
+    const cube = await runCube(A.userId, { sujet: "activite", lignes: "canal", org: C.org.id });
+    const labels = cube.rows.map((r) => r.label);
+    expect(labels.filter((l) => l === "Automatique")).toHaveLength(1);
+    expect(labels).not.toContain("planificateur");
+
+    const { channels } = await dbSources(A.userId);
+    const sources = channels.map((c) => c.source);
+    expect(sources).not.toContain("planificateur");
+    expect(new Set(sources).size).toBe(sources.length);
+  });
+
+  it("le geste d'un client, d'un fournisseur ou d'un capteur ne rend pas le restaurant actif (C14-135)", async () => {
+    const before = await dataRoom(A.userId);
+    for (const action of OUTSIDE_ACTIONS) await act(C.org.id, null, action);
+    await act(C.org.id, A.userId, "feedback.close_without_answer"); // ALTAIR classe un message (C14-136)
+    expect((await dataRoom(A.userId)).active.orgs7).toBe(before.active.orgs7);
+    await act(C.org.id, C.userId, "reservation.status"); // le même geste, fait par l'équipe
+    expect((await dataRoom(A.userId)).active.orgs7).toBe(before.active.orgs7 + 1);
   });
 
   it("une tablette n'est pas une personne ; un salarié sur deux tablettes compte une fois (C14-128)", async () => {

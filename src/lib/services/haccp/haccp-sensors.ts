@@ -6,24 +6,20 @@
  * - Aucun fabricant intégré ni vérifié : point d'entrée générique (INTEGRATION_REGISTRY.md). Une mesure de démonstration
  *   n'est possible que dans une organisation de démonstration (is_demo).
  */
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isConform, parseTemperature, formatRange, formatTemperature } from "@/lib/haccp/rules";
-import {
-  hashSensorToken,
-  keepSensorReading,
-  newSensorToken,
-  sensorMeasuredAt,
-  sensorSilent,
-} from "@/lib/haccp/automation";
+import { hashSensorToken, keepSensorReading, newSensorToken, sensorMeasuredAt } from "@/lib/haccp/automation";
+import { aMoment } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith, pushToHaccpTablets } from "@/lib/services/core/notification-center";
+import { silentSensorIds } from "@/lib/services/haccp/sensor-watch";
 import { DomainError } from "@/lib/errors";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -75,18 +71,23 @@ export async function listSensors(
       equipmentName: schema.equipment.name,
       tempMin: schema.equipment.tempMin,
       tempMax: schema.equipment.tempMax,
+      refused: sql<boolean>`(${schema.equipment.archivedAt} is not null or not ${schema.equipment.tempTracked})`,
     })
     .from(s)
     .innerJoin(schema.equipment, eq(schema.equipment.id, s.equipmentId))
     .where(and(eq(s.organizationId, ctx.organizationId), eq(s.establishmentId, establishmentId)))
     .orderBy(asc(s.archivedAt), asc(schema.equipment.position), asc(s.name));
+  const watched = rows.filter((r) => !r.sensor.archivedAt && !r.refused).map((r) => r.sensor);
+  const silent = await silentSensorIds(dbx, watched, now);
   return rows.map((r) => {
     const { tokenHash: _h, ...sensor } = r.sensor;
     return {
       sensor,
       equipmentName: r.equipmentName,
       range: formatRange(r.tempMin, r.tempMax),
-      silent: !sensor.archivedAt && sensorSilent(sensor.lastSeenAt, sensor.createdAt, now),
+      /** Frigo archivé ou suivi coupé : ses mesures sont refusées. */
+      refused: r.refused,
+      silent: silent.has(sensor.id),
       lastConform: sensor.lastTemperature === null ? null : isConform(sensor.lastTemperature, r.tempMin, r.tempMax),
     };
   });
@@ -186,6 +187,9 @@ export type IngestResult = {
   correctiveActionId: string | null;
 };
 
+/** Au-delà, une mesure est « reçue en retard » : la passerelle renvoie ce qu'elle a gardé pendant une coupure. */
+const LATE_MS = 15 * 60_000;
+
 /** Une heure hors plage sans que personne n'ait ouvert l'alerte : elle est redonnée. */
 const STILL_OUT_MS = 3_600_000;
 
@@ -201,7 +205,7 @@ async function warnStillOutTx(
   q: typeof schema.equipment.$inferSelect,
   o: { caId: string; detectedAt: Date; at: Date; now: Date; t: string },
 ) {
-  if (o.now.getTime() - o.at.getTime() > 15 * 60_000 || o.at.getTime() - o.detectedAt.getTime() < STILL_OUT_MS) return;
+  if (o.now.getTime() - o.at.getTime() > LATE_MS || o.at.getTime() - o.detectedAt.getTime() < STILL_OUT_MS) return;
   const R = schema.temperatureReadings,
     CA = schema.haccpCorrectiveActions,
     N = schema.notifications;
@@ -340,10 +344,12 @@ async function ingestForSensor(
         .limit(1);
       if (same) return { stored: false, conform, readingId: same.id, correctiveActionId: null };
     }
+    // Dernière mesure avant celle-ci, pas la plus récente : une passerelle revenue en ligne envoie d'abord l'heure actuelle,
+    // puis ses mesures gardées. Comparées à la plus récente, elles étaient toutes jetées et la coupure restait un trou (C01-222).
     const [last] = await tx
       .select({ at: r.readAt, conform: r.conform })
       .from(r)
-      .where(and(eq(r.sensorId, s.id), isNull(r.cancelledAt)))
+      .where(and(eq(r.sensorId, s.id), isNull(r.cancelledAt), lte(r.readAt, at)))
       .orderBy(desc(r.readAt))
       .limit(1);
     const keep = keepSensorReading({
@@ -421,9 +427,11 @@ async function ingestForSensor(
         // Début d'écart : les responsables HACCP de l'établissement sont prévenus tout de suite (cloche, e-mail, téléphone selon leurs préférences),
         // une seule fois par épisode (pas une alerte par mesure tant que l'action corrective est ouverte).
         const who = await membersWith(tx, s.organizationId, "haccp.manage", s.establishmentId);
+        // Mesure reçue en retard : l'heure est dite, pour ne pas faire croire à une panne en cours (C01-223).
+        const late = now.getTime() - at.getTime() > LATE_MS ? aMoment(at, now) : null;
         const alert = {
-          title: `${q.name} : ${formatTemperature(t)} hors plage`,
-          body: `Mesure de la sonde « ${s.name} » (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid.`,
+          title: `${q.name} : ${formatTemperature(t)} hors plage${late ? ` ${late}` : ""}`,
+          body: `${late ? "Mesure reçue en retard, après une coupure. " : ""}Mesure de la sonde « ${s.name} » (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid.`,
           href: `/haccp/actions-correctives?e=${s.establishmentId}`,
         };
         await dispatchNotification(tx, s.organizationId, who, {

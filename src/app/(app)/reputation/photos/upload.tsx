@@ -1,5 +1,5 @@
 "use client";
-import { estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { PHOTO_COUPEE, photoCoupee } from "@/lib/images/photo-coupee";
 import { useRouter } from "next/navigation";
@@ -31,6 +31,7 @@ export function GooglePhotoUpload({
     const errors: string[] = [];
     const added: string[] = [];
     const list = [...files];
+    let cut = false;
     for (const [i, file] of list.entries()) {
       setMsg({ tone: "ok", text: `Envoi ${i + 1} sur ${list.length}…` });
       // Avant la retouche : le navigateur réenregistre une photo coupée comme une image normale, le bas en gris.
@@ -56,9 +57,13 @@ export function GooglePhotoUpload({
       } catch (e) {
         if (estCoupureReseau(e)) {
           // Inutile d'essayer les suivantes une à une : on dit combien il en reste à reprendre.
+          cut = true;
           const left = list.length - i;
           errors.push(
-            `Pas de connexion : ${left} photo${left > 1 ? "s" : ""} non envoyée${left > 1 ? "s" : ""}. Vérifiez le réseau, puis réessayez.`,
+            selonPanne(
+              e,
+              `Pas de connexion : ${left} photo${left > 1 ? "s" : ""} non envoyée${left > 1 ? "s" : ""}. Vérifiez le réseau, puis réessayez.`,
+            ),
           );
           break;
         }
@@ -77,7 +82,7 @@ export function GooglePhotoUpload({
         : { tone: "ok", text: `${ok} photo${ok > 1 ? "s" : ""} ajoutée${ok > 1 ? "s" : ""}.` },
     );
     // Sans réseau, rafraîchir quittait la page (écran d'erreur du téléphone) et perdait la publication en cours.
-    if (ok) router.refresh();
+    if (ok && !cut) router.refresh();
   }
   const button = (main: boolean) =>
     `h-11 cursor-pointer items-center rounded-btn px-4 text-sm font-semibold focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 lg:h-10 ${main ? "bg-accent text-white shadow-accent hover:bg-accent-strong" : "border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2"} ${busy ? "pointer-events-none opacity-50" : ""}`;

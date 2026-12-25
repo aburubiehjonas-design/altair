@@ -137,10 +137,48 @@ describe("Les ventes d'hier ne sont pas encore reçues", () => {
       "stable par rapport à la semaine dernière (du 14 au 16 décembre 2026)",
     );
   });
+  it("l'objectif compare les coûts et les ventes aux mêmes dates (CA15-32)", async () => {
+    // Un salaire du 1er au 24 décembre, 24 € : 23 € face aux ventes reçues jusqu'au 23.
+    await createExpense(A.ctx, {
+      establishmentId: brasserie,
+      category: "payroll",
+      label: "Extra fictif",
+      periodStart: "2026-12-24",
+      periodEnd: "2026-12-24",
+      amountHt: "1000",
+      vatRate: "0",
+      dataStatus: "real_unvalidated",
+    });
+    for (const establishmentId of [cafe, brasserie])
+      await db.insert(schema.monthlyBudgets).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId,
+        month: "2026-12-01",
+        revenueHt: "9000",
+        laborCostPct: "35",
+      } as never);
+    const personnel = await un("masse salariale de décembre");
+    const b = await repondre(A.ctx, "où en est mon objectif du mois", vue, null, NOW);
+    const ligne = b.blocs[0]!.tableau!.lignes.find((x) => x[0] === "Coût du personnel")!;
+    expect(personnel.texte).toContain(plat(ligne[2]!));
+  });
   it("nomme l'adresse dont les ventes s'arrêtent plus tôt", async () => {
     expect((await un("CA de la semaine")).aSavoir).toContain(
       "Brasserie Rivoli : ventes reçues jusqu'au 22/12/2026 seulement.",
     );
+  });
+  it("compare les produits sur la même durée, sans annoncer une fausse baisse (CA15-25)", async () => {
+    // Du 25 novembre au 23 décembre : 29 jours dont 4 dimanches, 2 700 €. Les 29 jours d'avant : autant.
+    const c = await un("quel plat est en baisse au café");
+    expect([c.titre, c.certitude]).toEqual(["Produits en baisse", "sure"]);
+    expect(c.texte).toMatch(/^Aucun produit en baisse/);
+    expect(c.portee).toContain("du 25 novembre au 23 décembre 2026");
+    expect(c.aSavoir.join(" ")).toContain("Aucune vente reçue après le 23/12/2026");
+    expect(c.aSavoir).toContain("Un écart de moins de 1 % compte comme stable.");
+    // La brasserie s'arrête un jour plus tôt : la réponse le dit, et n'est plus donnée pour sûre.
+    const t = await un("quel plat est en baisse");
+    expect(t.certitude).toBe("partielle");
+    expect(t.aSavoir).toContain("Brasserie Rivoli : ventes reçues jusqu'au 22/12/2026 seulement.");
   });
   it("donne le dernier jour reçu quand on demande hier", async () => {
     expect((await un("combien le café a fait hier")).texte).toContain(

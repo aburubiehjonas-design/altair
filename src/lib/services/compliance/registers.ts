@@ -832,8 +832,10 @@ export async function vigilanceOverview(
   for (const a of attests) if (a.supplierId && !latest.has(a.supplierId)) latest.set(a.supplierId, a);
   // Une attestation demandée avant la première facture restait invisible : le prestataire est suivi dès qu'elle est notée ici.
   const billed = new Set(totals.map((t) => t.supplierId));
+  // Suivi ici, il le reste quand l'attestation suivante est notée dans un autre établissement (C06-147).
+  const followed = new Set(attests.filter((a) => a.establishmentId === establishmentId).map((a) => a.supplierId));
   const early = [...latest.values()]
-    .filter((a) => a.establishmentId === establishmentId && !billed.has(a.supplierId!))
+    .filter((a) => followed.has(a.supplierId) && !billed.has(a.supplierId!))
     .map((a) => ({ supplierId: a.supplierId!, name: a.name, siret: a.siret, totalHt: "0", invoices: 0 }));
   const rows = [...totals, ...early]
     .map((t) => ({

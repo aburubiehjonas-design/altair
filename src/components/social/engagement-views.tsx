@@ -1,6 +1,7 @@
 /**
  * Réseaux sociaux, lot 4 du Marketing complet (v0.699) : Commentaires (Instagram et Facebook) et Comparer (Instagram).
  */
+import { Suspense } from "react";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
 import type { requirePage } from "@/lib/auth/session";
@@ -36,9 +37,6 @@ const when = (iso: string) => {
 export async function NetworkComments({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
   const { est, filter } = await oneEstablishment(s, sp, `/${network}/commentaires`);
   const meta = await getMetaStatus(s.ctx, est.id);
-  const r = await listRecentComments(s.ctx, est.id, network, requestNow());
-  const manage = hasPermission(s.ctx, "marketing.manage");
-  const showAll = sp.tous === "1";
   return (
     <>
       <PageHeader
@@ -48,6 +46,36 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
         actions={filter}
       />
       <NotLinked network={network} state={meta.state} manque="aucun commentaire à lire" />
+      {/* L'écran s'ouvre tout de suite ; les commentaires, lus en direct chez Meta, arrivent ensuite (tour 38). */}
+      <Suspense
+        key={est.id}
+        fallback={
+          <p role="status" className="text-sm text-muted" data-comments-loading>
+            Lecture des commentaires sur {LABEL[network]}…
+          </p>
+        }
+      >
+        <CommentList s={s} network={network} establishmentId={est.id} showAll={sp.tous === "1"} />
+      </Suspense>
+    </>
+  );
+}
+
+async function CommentList({
+  s,
+  network,
+  establishmentId,
+  showAll,
+}: {
+  s: Session;
+  network: SocialNetwork;
+  establishmentId: string;
+  showAll: boolean;
+}) {
+  const r = await listRecentComments(s.ctx, establishmentId, network, requestNow());
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  return (
+    <>
       {r?.error && (
         <div className="mb-4">
           <Alert tone="warning" title={r.error} />
@@ -66,7 +94,7 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
             </Badge>
           )}
           <Link
-            href={`/${network}/commentaires?e=${est.id}${showAll ? "" : "&tous=1"}`}
+            href={`/${network}/commentaires?e=${establishmentId}${showAll ? "" : "&tous=1"}`}
             className="text-accent underline"
           >
             {showAll ? "Seulement ceux sans réponse" : "Voir aussi ceux déjà répondus"}

@@ -590,6 +590,7 @@ export type SocialComment = {
   answered: boolean;
 };
 export const COMMENT_MAX_CHARS = 2200;
+export const COMMENT_WITHOUT_TEXT = "(photo, GIF ou autocollant, sans texte)";
 const commentId = (v: unknown): v is string => typeof v === "string" && /^[\d_]{3,60}$/.test(v);
 
 /**
@@ -652,9 +653,10 @@ export async function readComments(
         : (r.from as { id?: unknown } | undefined)?.id === c.pageId
     )
       continue;
-    const text = str(ig ? r.text : r.message, COMMENT_MAX_CHARS);
+    // Photo, GIF ou autocollant seul : montré quand même, sinon l'écran annonçait « Tout est répondu » (tour 38).
+    const text = str(ig ? r.text : r.message, COMMENT_MAX_CHARS) || COMMENT_WITHOUT_TEXT;
     const at = typeof (ig ? r.timestamp : r.created_time) === "string" ? String(ig ? r.timestamp : r.created_time) : "";
-    if (!text || !/^\d{4}-\d{2}-\d{2}/.test(at)) continue;
+    if (!/^\d{4}-\d{2}-\d{2}/.test(at)) continue;
     const sub = ((ig ? r.replies : r.comments) as { data?: unknown } | undefined)?.data;
     const replies = Array.isArray(sub) ? (sub as Record<string, unknown>[]) : [];
     const answered = replies.some((x) =>

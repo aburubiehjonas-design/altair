@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Settings2 } from "lucide-react";
@@ -271,50 +272,56 @@ export default async function CoolingPage({
                       </tr>
                     </thead>
                     <tbody>
-                      {history.map(({ row: p, by, curve }) => (
-                        <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
-                          <td className="num whitespace-nowrap">
-                            <Link href={`/haccp/refroidissement/${p.id}${q}`} className="underline underline-offset-2">
-                              {fmtDateTime(p.startAt)}
-                            </Link>
-                          </td>
-                          <td data-label="Produit, méthode" className="min-w-44">
-                            {p.productLabel}
-                            <p className="text-xs text-muted">{coolingSummaryText(p)}</p>
-                          </td>
-                          <td data-label="Courbe mesurée" className="min-w-28 text-xs leading-relaxed">
-                            {curve.map((x, i) => (
-                              <span key={i} className="num block whitespace-nowrap">
-                                {fmtTime(x.at)} · {x.temp.replace(".", ",")} °C
-                                {x.note ? <span className="text-muted"> · {x.note}</span> : null}
-                              </span>
-                            ))}
-                          </td>
-                          <td data-label="Zone de danger quittée" className="min-w-36 text-xs font-medium">
-                            {dangerExitText(p)}
-                          </td>
-                          <td data-label="Conformité">
-                            {p.conform === null ? (
-                              <Badge>Non terminé</Badge>
-                            ) : p.conform ? (
-                              <Badge tone="success">Conforme</Badge>
-                            ) : (
-                              <Badge tone="danger">Non conforme</Badge>
-                            )}
-                            {p.correctiveAction && (
-                              <p className="text-xs text-muted">Action&nbsp;: {p.correctiveAction}</p>
-                            )}
-                            {p.cancelledAt && (
-                              <p className="text-xs">
-                                <Badge>Annulé</Badge> {p.cancelReason}
-                              </p>
-                            )}
-                          </td>
-                          <td data-label="Par" className="text-xs">
-                            {by}
-                          </td>
-                        </tr>
-                      ))}
+                      <StagedRows
+                        first={30}
+                        rows={history.map(({ row: p, by, curve }) => (
+                          <tr key={p.id} className={p.cancelledAt ? "ligne-annulee" : undefined}>
+                            <td className="num whitespace-nowrap">
+                              <Link
+                                href={`/haccp/refroidissement/${p.id}${q}`}
+                                className="underline underline-offset-2"
+                              >
+                                {fmtDateTime(p.startAt)}
+                              </Link>
+                            </td>
+                            <td data-label="Produit, méthode" className="min-w-44">
+                              {p.productLabel}
+                              <p className="text-xs text-muted">{coolingSummaryText(p)}</p>
+                            </td>
+                            <td data-label="Courbe mesurée" className="min-w-28 text-xs leading-relaxed">
+                              {curve.map((x, i) => (
+                                <span key={i} className="num block whitespace-nowrap">
+                                  {fmtTime(x.at)} · {x.temp.replace(".", ",")} °C
+                                  {x.note ? <span className="text-muted"> · {x.note}</span> : null}
+                                </span>
+                              ))}
+                            </td>
+                            <td data-label="Zone de danger quittée" className="min-w-36 text-xs font-medium">
+                              {dangerExitText(p)}
+                            </td>
+                            <td data-label="Conformité">
+                              {p.conform === null ? (
+                                <Badge>Non terminé</Badge>
+                              ) : p.conform ? (
+                                <Badge tone="success">Conforme</Badge>
+                              ) : (
+                                <Badge tone="danger">Non conforme</Badge>
+                              )}
+                              {p.correctiveAction && (
+                                <p className="text-xs text-muted">Action&nbsp;: {p.correctiveAction}</p>
+                              )}
+                              {p.cancelledAt && (
+                                <p className="text-xs">
+                                  <Badge>Annulé</Badge> {p.cancelReason}
+                                </p>
+                              )}
+                            </td>
+                            <td data-label="Par" className="text-xs">
+                              {by}
+                            </td>
+                          </tr>
+                        ))}
+                      />
                     </tbody>
                   </table>
                 </div>

@@ -51,12 +51,15 @@ export function contractWarnings(c: CheckedContract): string[] {
         out.push(
           `Période d'essai jusqu'au ${fr(c.trialEndDate)} : plus de ${months} mois pour ce statut (art. L1221-19, hors renouvellement prévu par écrit).`,
         );
-    } else if (c.kind === "cdd" && c.endDate) {
-      const span = days(c.startDate, c.endDate) + 1;
-      const maxDays = span > 6 * 30.4 ? 30 : Math.min(14, Math.ceil(span / 7));
+    } else if ((c.kind === "cdd" || c.kind === "saisonnier") && c.endDate) {
+      // Mois du calendrier (C02-147) : du 1er juillet au 31 décembre font 6 mois, donc 2 semaines d'essai au plus, pas un mois.
+      const long = c.endDate >= addMonths(c.startDate, 6);
+      const maxDays = long
+        ? days(c.startDate, addMonths(c.startDate, 1))
+        : Math.min(14, Math.ceil((days(c.startDate, c.endDate) + 1) / 7));
       if (days(c.startDate, c.trialEndDate) + 1 > maxDays)
         out.push(
-          `Période d'essai de CDD trop longue : ${pluriel(maxDays, "jour")} au plus pour ce contrat (1 jour par semaine, art. L1242-10).`,
+          `Période d'essai de CDD trop longue : ${long ? "1 mois au plus pour un contrat de plus de 6 mois" : `${pluriel(maxDays, "jour")} au plus pour ce contrat (1 jour par semaine, 2 semaines au plus jusqu'à 6 mois)`} (art. L1242-10).`,
         );
     }
   }

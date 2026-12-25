@@ -48,6 +48,11 @@ const ABREGES: Record<string, string> = {
   jvoudrais: "je voudrais",
   cmb: "combien",
   cbien: "combien",
+  cbn: "combien",
+  cb1: "combien",
+  slt: "bonjour",
+  bjr: "bonjour",
+  fai: "fait",
   bcp: "beaucoup",
   chifre: "chiffre",
 };

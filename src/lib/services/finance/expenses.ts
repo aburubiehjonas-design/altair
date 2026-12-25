@@ -32,6 +32,7 @@ import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { seesLaborCost } from "@/lib/team/labor-cost-privacy";
 import type { AltairPurchaseDoc } from "@/lib/pennylane/categories";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError, NotFoundError } from "@/lib/errors";
@@ -274,6 +275,8 @@ export async function listExpenses(
         eq(x.organizationId, ctx.organizationId),
         inArray(x.establishmentId, establishmentIds),
         isNull(x.deletedAt),
+        // Salaires et cotisations : à qui lit le coût du travail (C13-112, C13-123), ou à la personne qui les a notés.
+        seesLaborCost(ctx) ? undefined : or(ne(x.category, "payroll"), eq(x.createdBy, ctx.userId)),
         lte(x.periodStart, period.to),
         or(
           gte(x.periodEnd, period.from),
@@ -510,7 +513,8 @@ export async function setDoubleCountDecision(
     .select()
     .from(x)
     .where(and(eq(x.id, input.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)));
-  if (!before) throw new DoubleCountDecisionError("Charge introuvable.", { code: "introuvable" });
+  if (!before || (before.category === "payroll" && before.createdBy !== ctx.userId && !seesLaborCost(ctx)))
+    throw new DoubleCountDecisionError("Charge introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, before.establishmentId, dbx);
   await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, {
     from: before.periodStart,

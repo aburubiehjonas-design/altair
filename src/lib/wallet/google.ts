@@ -127,3 +127,31 @@ export async function updateObject(card: WalletCard, cfg: GoogleWalletConfig, fe
   if (r.status === 401) tokens.get(fetchFn)?.delete(cfg.clientEmail);
   if (!r.ok && r.status !== 404) throw new Error(`Google Wallet : mise à jour refusée (${r.status}).`);
 }
+
+/**
+ * Carte supprimée dans ALTAIR (client effacé, fiches fusionnées, compte fermé). Google ne permet pas de supprimer un objet
+ * (FAQ Google Wallet, relue le 25/12/2026) : il est désactivé et vidé du prénom, du numéro de carte et du QR. Le client
+ * peut ensuite le retirer lui-même de son téléphone. 404 : jamais enregistré chez Google, rien à faire.
+ */
+export async function closeObject(cardId: string, cfg: GoogleWalletConfig, fetchFn: typeof fetch = walletFetch) {
+  const token = await cachedToken(cfg, fetchFn);
+  const r = await fetchFn(
+    `https://walletobjects.googleapis.com/walletobjects/v1/loyaltyObject/${encodeURIComponent(objectId(cfg, cardId))}`,
+    {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        state: "INACTIVE",
+        accountId: CLOSED_LABEL,
+        accountName: CLOSED_LABEL,
+        loyaltyPoints: { label: "Tampons", balance: { string: "0" } },
+        secondaryLoyaltyPoints: { label: "Récompenses", balance: { int: 0 } },
+        textModulesData: [{ id: "recompense", header: "Carte supprimée", body: "Cette carte n'est plus valable." }],
+        barcode: { type: "QR_CODE", value: CLOSED_LABEL, alternateText: CLOSED_LABEL },
+      }),
+    },
+  );
+  if (r.status === 401) tokens.get(fetchFn)?.delete(cfg.clientEmail);
+  if (!r.ok && r.status !== 404) throw new Error(`Google Wallet : désactivation refusée (${r.status}).`);
+}
+const CLOSED_LABEL = "Carte supprimée";

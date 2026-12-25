@@ -49,6 +49,7 @@ function introuvable(d: Demande, p: PeriodeLue, mot: string, total: Money | null
   });
 }
 
+const QUEL_JOUR = /^quels? jours?(?= )/;
 /** Les ventes de ce produit, une ligne par jour de vente, et son meilleur jour de la semaine en moyenne. */
 async function repartiesParJour(d: Demande, p: PeriodeLue, mot: string) {
   const toutes = await salesGroupedByDay(d.ctx, d.ids, p.period);
@@ -76,11 +77,14 @@ async function repartiesParJour(d: Demande, p: PeriodeLue, mot: string) {
       moyenne: xs.reduce((n, j) => n.plus(mesure(j)), toDecimal("0")).div(xs.length),
     }))
     .sort((a, b) => b.moyenne.comparedTo(a.moyenne));
+  // « Quel jour j'en vends le moins » : le jour demandé, et non le meilleur.
+  const pire = QUEL_JOUR.test(d.texte) && /(?<= )moins(?= )/.test(d.texte);
+  if (pire) semaine.reverse();
   const total = jours.reduce((n, j) => n.plus(mesure(j)), toDecimal("0"));
   const dit = (n: typeof total) =>
     connues ? n.toDecimalPlaces(1).toString().replace(".", ",") : `${formatEUR(Money.of(n.toFixed(2)))} HT`;
   return {
-    texte: `En moyenne ${dit(total.div(jours.length))} par jour ouvert${semaine.length > 1 && semaine[0]!.moyenne.gt(semaine[1]!.moyenne) ? `, et ${dit(semaine[0]!.moyenne)} le ${semaine[0]!.nom}, votre meilleur jour` : ""}.${semaine.length > 1 && !semaine[0]!.moyenne.gt(semaine[1]!.moyenne) ? " Aucun jour ne se détache." : ""}`,
+    texte: `En moyenne ${dit(total.div(jours.length))} par jour ouvert${semaine.length > 1 && !semaine[0]!.moyenne.eq(semaine[1]!.moyenne) ? `, et ${dit(semaine[0]!.moyenne)} le ${semaine[0]!.nom}, votre ${pire ? "jour le plus calme" : "meilleur jour"}` : ""}.${semaine.length > 1 && !!semaine[0]!.moyenne.eq(semaine[1]!.moyenne) ? " Aucun jour ne se détache." : ""}`,
     tableau: {
       colonnes: ["Jour", "Quantité", "CA HT"],
       nombres: [1, 2],
@@ -307,7 +311,11 @@ export async function prixDeVente(d: Demande, mot: string): Promise<Bloc> {
 }
 
 export async function ventesDe(d: Demande, mot: string, par: "article" | "endroit"): Promise<Bloc> {
-  const p = periodeDe(d, "ca");
+  // « Quel jour je vends le plus de vin » : un jour ne se juge pas sur une seule semaine.
+  const p =
+    par === "article" && QUEL_JOUR.test(d.texte) && !d.periode
+      ? { ...lirePeriode("8 dernieres semaines", d.today)!, parDefaut: true }
+      : periodeDe(d, "ca");
   const c = references(d, p);
   const lire = async (period: Period) => {
     const tout = await salesGrouped(d.ctx, d.ids, period, par);

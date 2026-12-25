@@ -291,6 +291,23 @@ export async function accessState(
 }
 
 /** Bandeau : peut-on publier, et sinon pourquoi (texte, lien). */
+/** Restaurants qui ne peuvent pas publier, réunis par message : 12 restaurants montraient 12 fois la même alerte (C04-201). */
+export function groupBlocked<T extends { name: string; r: { ready: boolean; text: string } }>(
+  states: readonly T[],
+): { first: T; who: string | null }[] {
+  const byText = new Map<string, T[]>();
+  for (const x of states) if (!x.r.ready) byText.set(x.r.text, [...(byText.get(x.r.text) ?? []), x]);
+  return [...byText.values()].map((xs) => ({
+    first: xs[0]!,
+    who:
+      states.length < 2
+        ? null
+        : xs.length === states.length
+          ? "Tous les restaurants"
+          : xs.map((x) => x.name).join(", "),
+  }));
+}
+
 export function publishReadiness(s: GoogleAccessState): {
   ready: boolean;
   code: string;
@@ -2234,6 +2251,12 @@ export async function publishDueGooglePosts(
   return res;
 }
 
+/** Même texte, aux espaces près (doubles, insécables, retours à la ligne) : mal reconnue, l'actualité partait une seconde fois. */
+const sameText = (a: string | null | undefined, b: string) => {
+  const n = (t: string) => t.normalize("NFC").replace(/\s+/g, " ").trim();
+  return n(a ?? "") === n(b);
+};
+
 /** Publication interrompue (processus arrêté pendant l'envoi) : retrouvée chez Google (même texte, créée après la réservation) ou nouvel essai. Jamais de doublon. */
 async function reconcile(
   p: DuePost,
@@ -2249,7 +2272,7 @@ async function reconcile(
     const since = p.updatedAt.getTime() - 5 * 60_000;
     found =
       list.find(
-        (x) => x.name && x.summary?.trim() === p.summary.trim() && (!x.createTime || x.createTime.getTime() >= since),
+        (x) => x.name && sameText(x.summary, p.summary) && (!x.createTime || x.createTime.getTime() >= since),
       ) ?? null;
   } catch (e) {
     console.error("[actualités Google] rapprochement", p.id, safeError(e));

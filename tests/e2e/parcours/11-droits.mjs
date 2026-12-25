@@ -118,6 +118,35 @@ export default async function parcours({ browser, step, loginAs }) {
     await g.ctx.close();
   });
 
+  await step("accueil au clavier : le curseur suit les liens, l'enregistrement et le choix du restaurant", async () => {
+    const d = await loginAs("demo.direction@altair.local");
+    await d.page.waitForURL(BASE + "/");
+    const cursorOn = (selector) =>
+      d.page.waitForFunction((s) => document.activeElement?.matches(s), selector, { timeout: 15_000 });
+    // « Personnaliser » : le curseur entre dans le bloc ouvert, puis revient sur « Enregistrer » après l'envoi.
+    await d.page.locator("[data-home-display]").press("Enter");
+    await cursorOn("#affichage");
+    await d.page.locator('#affichage button[type="submit"]').press("Enter");
+    await d.page.locator("#affichage").getByText("Affichage enregistré.").waitFor();
+    await cursorOn('#affichage button[type="submit"]');
+    // Restaurant : une flèche ouvre la liste sans rien changer, Entrée choisit, et le curseur reste sur la liste.
+    await d.page.goto(BASE + "/");
+    const place = '[data-restaurant-switcher] select[name="restaurant"]';
+    const list = d.page.locator(place).filter({ visible: true });
+    const before = await list.inputValue();
+    await list.press("ArrowDown");
+    await d.page.waitForTimeout(800);
+    assert.equal(await list.inputValue(), before, "la première flèche ne change pas de restaurant");
+    await d.page.keyboard.press("ArrowDown");
+    await d.page.keyboard.press("Enter");
+    await d.page.waitForFunction(
+      ([s, v]) => document.activeElement?.matches(s) && document.activeElement.value !== v,
+      [place, before],
+      { timeout: 15_000 },
+    );
+    await d.ctx.close();
+  });
+
   await step(
     "console de la plateforme : introuvable (404) pour un compte qui n'en est pas administrateur",
     async () => {

@@ -32,7 +32,8 @@ export default async function SignInMySpace({ params }: { params: Promise<{ id: 
           data-quick-sign
         >
           <p className="mb-2 text-sm text-fg">
-            Lisez le document ci-dessous, puis signez en un clic avec votre signature enregistrée.
+            Lisez le document ci-dessous, puis signez en un clic avec votre signature enregistrée : sans code par
+            e-mail.
           </p>
           <Img src={onFile.dataUrl} alt="Ma signature" className="mb-3 h-14 rounded-lg bg-white object-contain px-2" />
           <ActionForm

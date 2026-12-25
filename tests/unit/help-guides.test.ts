@@ -73,6 +73,7 @@ const NEXT_PAGE: Record<string, string> = {
   "voir-les-hausses-de-prix": "/achats/reglages",
   "envoyer-une-newsletter": "/marketing/[id]",
   "lancer-une-carte-de-fidelite": "/carte/[code]",
+  "tamponner-une-carte-de-fidelite": "/carte/[code]",
   "faire-un-dossier-pour-la-banque": "/administratif/controles/[code]",
   "suivre-une-panne": "/maintenance/pannes/[id]",
 };
@@ -105,6 +106,44 @@ describe("aide : contenu exact", () => {
       if (!labels.length) return [];
       const text = screen(g.href) + (NEXT_PAGE[g.slug] ? screen(NEXT_PAGE[g.slug]!) : "");
       return labels.filter((l) => !text.includes(plain(l))).map((l) => `${g.slug} (${g.href}) : « ${l} »`);
+    });
+    expect(missing).toEqual([]);
+  }, 60_000);
+
+  it("tour 38 : un geste rangé dans un bloc replié au téléphone nomme ce bloc", () => {
+    // `PhoneFold` : ouvert sur ordinateur, replié au téléphone. Sans son nom, l'étape cite un bouton que l'on ne voit pas.
+    const split = (file: string) => {
+      const raw = withoutComments(readFileSync(file, "utf8"));
+      const { imports } = load(file);
+      const inside: { name: string; text: string }[] = [];
+      const outside = raw.replace(/<PhoneFold[^>]*?label="([^"]+)"[\s\S]*?<\/PhoneFold>/g, (block, name: string) => {
+        const parts = [...block.matchAll(/<([A-Z]\w+)/g)].map((m) => m[1]!).filter((c) => c !== "PhoneFold");
+        const made = new RegExp(`export (async )?function (${parts.join("|")})\\b`);
+        const used = parts.length
+          ? imports.filter((f) => !/components\/ui\//.test(f) && made.test(readFileSync(f, "utf8")))
+          : [];
+        inside.push({ name, text: plain(block) + used.map((f) => load(f).text).join(" ") });
+        return "";
+      });
+      return { inside, outside: plain(outside) };
+    };
+    // Le bouton « Noter un passage » de l'en-tête ouvre lui-même le bloc ; l'accueil regroupe tous les modules.
+    const known = new Set(["suivre-les-nuisibles", "personnaliser-laccueil"]);
+    const missing = HELP_GUIDES.filter((g) => !known.has(g.slug)).flatMap((g) => {
+      const files = new Set(pagesUnder(dirname(pageFile(g.href)!)).flatMap((f) => [f, ...load(f).imports]));
+      const all = [...g.steps, g.tip ?? ""].flatMap(quotedLabels);
+      return [...files]
+        .filter((f) => readFileSync(f, "utf8").includes("<PhoneFold"))
+        .flatMap((file) => {
+          const { inside, outside } = split(file);
+          return inside
+            .filter((f) => !all.includes(f.name))
+            .flatMap((f) =>
+              all
+                .filter((l) => l.length > 9 && f.text.includes(plain(l)) && !outside.includes(plain(l)))
+                .map((l) => `${g.slug} (${file}) : « ${l} » est dans « ${f.name} »`),
+            );
+        });
     });
     expect(missing).toEqual([]);
   }, 60_000);
@@ -230,7 +269,7 @@ describe("aide : sur la page ouverte", () => {
       const base = page.startsWith("/mon-planning") ? "src/app" : "src/app/(app)";
       const dir = parts.reduce<string | null>((d, part) => {
         if (d === null) return null;
-        const name = part === "*" ? readdirSync(d).find((x) => /^\[\w+\]$/.test(x)) : part;
+        const name = part === "[id]" ? readdirSync(d).find((x) => /^\[\w+\]$/.test(x)) : part;
         return name && existsSync(`${d}/${name}`) ? `${d}/${name}` : null;
       }, base);
       expect(dir && existsSync(`${dir}/page.tsx`), `page introuvable : ${page}`).toBe(true);
@@ -244,7 +283,16 @@ describe("aide : sur la page ouverte", () => {
     expect(termsForPage("/finance/previsions").map((t) => t.slug)).toContain("seuil-de-rentabilite");
     expect(termsForPage("/page-inconnue")).toEqual([]);
   });
+  it("les mots d'une fiche ne débordent pas sur les pages voisines", () => {
+    const terms = (p: string) => termsForPage(p).map((t) => t.term);
+    expect(terms("/equipe/0b6e1c2a")).toContain("RQTH");
+    expect(terms("/equipe/demandes")).not.toContain("RQTH");
+    expect(terms("/menus/allergenes")).toEqual([]);
+    expect(terms("/achats/commandes/0b6e1c2a")).toContain("Reliquat de commande");
+  });
   it("motifs et chemins", () => {
+    expect(pageMatches("/equipe/[id]", "/equipe/0b6e")).toBe(true);
+    expect(pageMatches("/equipe/[id]", "/equipe/employeur")).toBe(false);
     expect(pageMatches("/menus/*", "/menus")).toBe(false);
     expect(pageMatches("/menus/*", "/menus/12")).toBe(true);
     expect(cleanPath("/haccp/?e=1#x")).toBe("/haccp");
@@ -301,7 +349,7 @@ describe("aide : recherche comme on parle", () => {
     ["donner un accès à ma comptable", "inviter-un-collegue"],
     ["le frigo est trop chaud", "traiter-une-action-corrective"],
     ["température du frigo", "relever-les-temperatures"],
-    ["frigo en panne", "suivre-une-panne"],
+    ["frigo en panne", "signaler-une-panne"],
     ["imprimer une étiquette", "imprimer-une-etiquette-dlc"],
     ["date limite de consommation", "imprimer-une-etiquette-dlc"],
     ["changer l'huile de la friteuse", "controler-lhuile-de-friture"],
@@ -440,14 +488,14 @@ describe("aide : recherche comme on parle", () => {
     ["rupture de stock", "faire-un-inventaire"],
     ["passer un salarié à temps partiel", "faire-un-avenant"],
     ["frigoriste", "trouver-un-numero-utile"],
-    ["fuite d'eau", "suivre-une-panne"],
+    ["fuite d'eau", "signaler-une-panne"],
     ["cafards en cuisine", "suivre-les-nuisibles"],
     ["faire une facture client", "faire-une-facture-client"],
     ["stagiaire", "ajouter-un-salarie"],
   ])("« %s »", (q, slug) => {
     expect(first(q)).toBe(slug);
   });
-  it.each(["xylophone", "climatisation", "météo"])("aucun guide plutôt qu'un guide à côté : « %s »", (q) => {
+  it.each(["xylophone", "trampoline", "météo"])("aucun guide plutôt qu'un guide à côté : « %s »", (q) => {
     expect(searchHelp(q, manager).guides).toEqual([]);
   });
   it.each([

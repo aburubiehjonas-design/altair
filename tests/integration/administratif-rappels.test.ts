@@ -12,10 +12,15 @@ import {
   setDocumentDates,
 } from "@/lib/services/administratif/administratif-documents";
 import { readDeposit } from "@/lib/services/administratif/administratif-lecture";
+import { setPreference } from "@/lib/services/core/notification-center";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
 import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { renderPdf } from "@/lib/documents/pdf";
-import { documentsContaining, indexDocumentContents } from "@/lib/services/administratif/administratif-contenu";
+import {
+  documentsContaining,
+  indexDocumentContents,
+  wordsInDocuments,
+} from "@/lib/services/administratif/administratif-contenu";
 import { purchaseTotals } from "@/lib/services/administratif/administratif-achats";
 import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
 import { controlByCode } from "@/lib/administratif/catalogue";
@@ -106,6 +111,28 @@ describe("rappels d'échéance", () => {
     await set({ suspendedAt: null });
     expect((await runDocumentReminders(NOW)).reminders).toBe(1);
   });
+
+  it("sujet coupé par tous : rien n'est noté, un seul essai par jour, le rappel part une fois rallumé (C16-127, C16-128)", async () => {
+    await depositPiece(B.ctx, { establishmentId: estB, piece: "kbis", expiresOn: "2026-12-30" }, pdf("muet"));
+    const set = async (enabled: boolean) => {
+      for (const channel of ["in_app", "email", "push"] as const)
+        await setPreference(B.ctx, { category: "papiers", channel, enabled });
+    };
+    await set(false);
+    const lines = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notificationDeliveries)
+          .where(eq(schema.notificationDeliveries.organizationId, B.ctx.organizationId))
+      ).length;
+    expect((await runDocumentReminders(NOW)).reminders).toBe(0);
+    const once = await lines();
+    await runDocumentReminders(NOW);
+    expect(await lines()).toBe(once);
+    await set(true);
+    expect((await runDocumentReminders(new Date("2026-12-24T10:00:00Z"))).reminders).toBeGreaterThan(0);
+  });
 });
 
 describe("modifier un document", () => {
@@ -137,6 +164,21 @@ describe("modifier un document", () => {
     expect(old.fileName).toBe("assur-1.pdf");
     await setDocumentDates(A.ctx, id, { expiresOn: "2027-06-01" });
     expect((await getDocument(A.ctx, id, T)).noticeOn).toBeNull();
+  });
+  it("contrat renouvelé : le préavis déjà passé de l'ancien contrat ne reste pas (C05-080)", async () => {
+    const { id } = await deposit("sacem", "sacem-1", { expiresOn: "2025-12-31" });
+    const edit = (noticeOn: string) =>
+      editDocument(A.ctx, id, { title: "Contrat Sacem", expiresOn: "2025-12-31", noticeOn, reminderDays: 30 });
+    await edit("2025-09-30");
+    // Même échéance, fichier mieux scanné : rien ne change.
+    const same = await deposit("sacem", "sacem-2", { expiresOn: "2025-12-31", mode: "remplacer" });
+    expect(same.noticeEnded).toBe(false);
+    expect((await getDocument(A.ctx, id, T)).noticeOn).toBe("2025-09-30");
+    const renewed = await deposit("sacem", "sacem-3", { expiresOn: "2099-12-31", mode: "remplacer" });
+    expect(renewed).toMatchObject({ id, noticeEnded: true });
+    expect((await getDocument(A.ctx, id, T)).noticeOn).toBeNull();
+    const p = (await adminBoard(A.ctx, est, { only: ["sacem"] })).pieces.find((x) => x.code === "sacem")!;
+    expect(p.detail).not.toContain("préavis");
   });
   it("droits, voisin et délai hors bornes", async () => {
     const { id } = await deposit("autre", "x".repeat(140));
@@ -432,6 +474,18 @@ describe("recherche dans le contenu", () => {
       expect(await ids(["ramonage"])).toEqual([two.id]);
       expect(await ids(["ramonage", "negative"])).toEqual([]);
       expect(await ids(["100%"])).toEqual([]);
+      // « papier » est dans le nom, « ramonage » dans le fichier : la page réunit les deux (C05-081).
+      const has = await wordsInDocuments(A.ctx, site, ["papier", "ramonage"]);
+      expect([...has].map(([id, w]) => [id, [...w]])).toEqual([[two.id, ["ramonage"]]]);
+      const mixed = (await globalSearch(A.ctx, "deux ramonage", T)).groups.flatMap((g) => g.items);
+      expect(mixed.find((x) => x.id === two.id)?.detail).toContain("trouvé dans le texte du document");
+      expect(
+        (await globalSearch(A.ctx, "piscine ramonage", T)).groups.flatMap((g) => g.items.map((x) => x.id)),
+      ).not.toContain(two.id);
+      await editDocument(A.ctx, two.id, { title: "Papier deux", reminderDays: 30, notes: "Rangé chez Martin" });
+      expect((await globalSearch(A.ctx, "martin", T)).groups.flatMap((g) => g.items.map((x) => x.id))).toContain(
+        two.id,
+      );
       expect(await ids(["ramonage"], as("staff"))).toEqual([]);
       await expect(documentsContaining(B.ctx, site, ["ramonage"])).rejects.toThrow();
       expect((await globalSearch(A.ctx, "ramonage", T)).groups.flatMap((g) => g.items.map((x) => x.id))).toContain(

@@ -10,10 +10,10 @@ import { GESTION_GUIDES } from "./guides-gestion";
 import { HACCP_GUIDES } from "./guides-haccp";
 import { RH_GUIDES } from "./guides-rh";
 import { GLOSSARY } from "./glossary";
-import { chosenFor } from "./page-guides";
+import { chosenFor, pageMatches } from "./page-guides";
 import type { GlossaryTerm, HelpGuide } from "./types";
 
-export { GLOSSARY, SALARIE_GUIDES };
+export { GLOSSARY, SALARIE_GUIDES, pageMatches };
 export * from "./types";
 
 export const HELP_GUIDES: readonly HelpGuide[] = [
@@ -24,6 +24,11 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
   ...GESTION_GUIDES,
   ...SALARIE_GUIDES,
 ];
+
+/** Guides réunis avec un autre : leur ancienne adresse mène au guide qui reste. */
+export const RENAMED: Readonly<Record<string, string>> = {
+  "preparer-une-campagne-du-groupe": "lancer-une-campagne-de-groupe",
+};
 
 export const guideBySlug = (slug: string): HelpGuide | null => HELP_GUIDES.find((g) => g.slug === slug) ?? null;
 
@@ -41,11 +46,6 @@ export const guidesFor = (a: HelpAccess, guides: readonly HelpGuide[] = HELP_GUI
       a.open(g.href) &&
       (g.area !== "salarie" || guides === SALARIE_GUIDES || !a.can("team.view")),
   );
-
-/** « /menus/* » : les pages en dessous de /menus, mais pas /menus. */
-export function pageMatches(pattern: string, path: string): boolean {
-  return pattern.endsWith("/*") ? path.startsWith(pattern.slice(0, -1)) : pattern === path;
-}
 
 /** Chemin seul : sans paramètres, sans ancre, sans barre finale. */
 export const cleanPath = (path: string) => path.split(/[?#]/)[0]!.replace(/(.)\/+$/, "$1");
@@ -78,7 +78,7 @@ export function termsForPage(path: string, limit = 6): GlossaryTerm[] {
 /** Mots vides d'une question tapée comme on parle : « comment je fais pour ajouter un frigo ? ». */
 const EMPTY = new Set(
   searchKey(
-    "a ai altair au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mis mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle quelqu qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y",
+    "a ai altair au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mis mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle quelqu qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y jai cest jarrive qu peux peut pouvoir pourrai pourra tout toute tous toutes temps toujours encore jamais deja vient viennent ete etait la-bas alors tres bien chose quelqu'un quelque tellement vraiment juste as avez avons ont sera ca lui eux week end weekend matin midi apre midi doit doivent finalement debarque rentrer nos vos notre votre rien besoin aimerais voudrais sais arrive arrivent",
   ).split(" "),
 );
 
@@ -97,13 +97,22 @@ const keyed = (o: Record<string, string>) =>
 const ALIASES = keyed({
   collègue: "associé associée manager directeur directrice gérant gérante responsable patron",
   salarié:
-    "employé employée serveur serveuse cuisinier cuisinière plongeur plongeuse barman barmaid commis chef équipier équipière personnel saisonnier apprenti apprentie stagiaire",
+    "employé employée serveur serveuse cheffe cuisto extra runner cuisinier cuisinière plongeur plongeuse barman barmaid commis chef équipier équipière personnel saisonnier apprenti apprentie stagiaire",
   pointage: "badger badgé badgeage pointé",
-  marchandise: "poisson viande légume fruit boisson vin bière pain café épicerie",
+  panne: "bruit chauffe fuit grince éteint disjoncte bouché bouchée courant électricité dégivre givre",
+  perte: "renversé jeté pourri moisi",
+  nuisible: "moucheron mouche fourmi",
+  groupe: "banquet séminaire mariage baptême anniversaire",
+  refroidissement: "refroidir refroidis",
+  facture: "ticket",
+  marchandise:
+    "tomate salade fromage beurre lait œuf farine huître soda bouteille cagette poisson viande légume fruit boisson vin bière pain café épicerie",
   départ: "virer viré licencier licencié démissionner démissionne partir parti part",
   absence: "malade absent absente",
   loyer: "crédit leasing",
   restaurant: "resto",
+  fournisseur: "grossiste",
+  relier: "connecter brancher raccorder",
   étiquette: "étiqueter",
   contrôleur: "inspecteur inspectrice sanitaire vétérinaire",
 });
@@ -111,19 +120,29 @@ const ALIASES = keyed({
 /** Verbes passe-partout : ils départagent deux guides, mais ne suffisent pas à en choisir un. */
 const VERBS = new Set(
   searchKey(
-    "ajouter créer supprimer enlever retirer effacer changer modifier corriger voir trouver chercher poser noter envoyer imprimer mettre donner demander lancer ouvrir activer enregistrer gérer suivre avoir obtenir savoir marche marquer inscrire client cuisine nouveau nouvelle",
+    "ajouter créer supprimer enlever retirer effacer changer modifier corriger voir trouver chercher poser noter envoyer imprimer mettre donner demander lancer ouvrir activer enregistrer gérer suivre avoir obtenir savoir marche marquer inscrire client cuisine nouveau nouvelle demande prendre prend recevoir reçois appeler",
   ).split(" "),
 );
 
 /** Mots pris en entier : début ou voisins d'un autre (« prime » n'est pas « primeur », « météo » n'est pas « métro ») : jamais complétés. */
 const WHOLE = new Set(["prime", "meteo", "retard", "pause", "repas"]);
 
-type Indexed = { title: string[]; words: string[]; body: string[]; phrases: string[] };
+const usefulWords = (key: string) => key.split(" ").filter((x) => x && !EMPTY.has(x));
+
+/** Même famille de mot : « livré », « livreur » et « livraison » donnent « livr » ; il doit rester quatre lettres. */
+const stem = (w: string) =>
+  w.replace(
+    /^(.{4,}?)(?:issement|ation|ement|ment|aison|euse|eur|erai|era|ion|iez|ons|ait|ent|ant|er|ir|ee|ez|e|i|u)$/,
+    "$1",
+  );
+
+type Indexed = { title: string[]; words: string[]; body: string[]; phrases: string[]; groups: string[][] };
 const indexed = (title: string, words: readonly string[], body = ""): Indexed => ({
   title: searchKey(title).split(" "),
   words: words.map(searchKey).join(" ").split(" "),
   body: searchKey(body).split(" "),
   phrases: words.map(searchKey).filter((x) => x.includes(" ")),
+  groups: words.map((x) => usefulWords(searchKey(x))).filter((g) => g.length > 1),
 });
 
 /** Préparés une seule fois : sans cela, chaque lettre tapée relisait les mots de tous les guides (tour 15). */
@@ -134,18 +153,24 @@ const once = <T extends object>(x: T, make: (x: T) => Indexed): Indexed => {
   return d;
 };
 
-/** Un mot de la question dans un guide : 10 dans le titre, puis mots-clés, début de mot, faute de frappe, étapes. */
-function wordScore(x: string, d: Indexed): number {
+/**
+ * Trois lettres suffisent au mot en train d'être tapé ; ailleurs, « bar » n'est pas le début de « barquette ».
+ * Un mot de la question dans un guide : 10 dans le titre, puis mots-clés, début de mot, faute de frappe, étapes.
+ */
+function wordScore(x: string, d: Indexed, typing = true, known = false): number {
   const whole = WHOLE.has(x);
-  const start = (list: readonly string[]) => x.length >= 3 && !whole && list.some((y) => y.startsWith(x));
+  const start = (list: readonly string[]) =>
+    x.length >= (typing ? 3 : 4) && !whole && list.some((y) => y.startsWith(x));
   // Même première lettre : « acompte » n'est pas une faute de frappe pour « compte » (C08-085).
-  const near = (list: readonly string[]) => !whole && list.some((y) => y[0] === x[0] && nearWord(x, y));
+  const near = (list: readonly string[]) => !whole && !known && list.some((y) => y[0] === x[0] && nearWord(x, y));
   if (d.title.includes(x)) return 10;
   if (d.words.includes(x)) return 9;
   if (start(d.title)) return 8;
   if (start(d.words)) return 7;
   if (near(d.title)) return 6;
   if (near(d.words)) return 5;
+  if (!whole && x.length >= 5 && [d.title, d.words].some((l) => l.some((y) => y.length >= 5 && stem(y) === stem(x))))
+    return 5;
   return d.body.includes(x) ? 2 : 0;
 }
 
@@ -224,7 +249,15 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
   {
-    words: ["échanger", "échange", "remplacer", "me remplace"],
+    words: [
+      "échanger",
+      "échange",
+      "remplacer",
+      "me remplace",
+      "changer de shift",
+      "changer mon shift",
+      "changer mes horaires",
+    ],
     text: "Les échanges entre collègues ne se font pas dans ALTAIR. Demandez à votre responsable, qui peut changer le planning.",
   },
   {
@@ -261,6 +294,30 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   ...NOT_IN_ALTAIR,
 ];
+/**
+ * Aide d'un salarié selon son accès : un compte « Mon planning » seul n'ouvre pas le planning de l'équipe. Le guide y menait
+ * quand même, et le bouton ramenait sans un mot à ses propres horaires (tour 48 de l'appli PLANNING).
+ */
+export const salarieHelp = (teamOpen: boolean): { guides: readonly HelpGuide[]; answers: readonly Answer[] } =>
+  teamOpen
+    ? { guides: SALARIE_GUIDES, answers: SALARIE_ANSWERS }
+    : {
+        guides: SALARIE_GUIDES.filter((g) => !g.href.startsWith("/mon-planning/equipe")),
+        answers: [
+          ...SALARIE_ANSWERS,
+          {
+            words: [
+              "qui travaille",
+              "travaille avec moi",
+              "mon collègue",
+              "mes collègues",
+              "mon équipe",
+              "planning des autres",
+            ],
+            text: "Votre accès montre seulement vos horaires. Pour savoir qui travaille avec vous, demandez à votre responsable.",
+          },
+        ],
+      };
 /** Demande qu'ALTAIR ne couvre pas (« pourboire ») : la recherche générale le dit aussi, au lieu de « Aucun résultat ». */
 export const missingAnswer = (q: string): string | null => missingFor(` ${searchKey(q)} `, NOT_IN_ALTAIR);
 const missingFor = (asked: string, answers: readonly Answer[]) =>
@@ -299,11 +356,14 @@ export function searchHelp(
     const docs = items.map((x) => once(x, of));
     const scores = main.map((x) => {
       const alias = ALIASES.get(x);
-      const s = docs.map((d) => Math.max(wordScore(x, d), alias ? wordScore(alias, d) - 2 : 0));
+      const known = docs.some((d) => d.title.includes(x) || d.words.includes(x));
+      const s = docs.map((d) =>
+        Math.max(wordScore(x, d, x === all.at(-1), known), alias ? wordScore(alias, d) - 2 : 0),
+      );
       // « salarié » est partout, « retard » presque nulle part : le mot rare dit de quoi on parle. Un mot inconnu de
       // tous les guides pèse peu : « combien il me reste en banque » parle de la banque.
-      const known = s.filter((v) => v >= 5).length;
-      return { s, weight: known ? 1 / Math.sqrt(known) : 0.4 };
+      const hit = s.filter((v) => v >= 5).length;
+      return { s, weight: hit ? 1 / Math.sqrt(Math.max(hit, 2)) : 0.25 };
     });
     const total = scores.reduce((n, w) => n + w.weight, 0);
     const hits = items
@@ -317,8 +377,11 @@ export function searchHelp(
         const share = found / total;
         for (const v of verbs) points += wordScore(v, docs[i]!) * 0.15;
         // Expression entière (« fin de CDD », « prix de revient ») : c'est ce guide.
-        if (docs[i]!.phrases.some((p) => asked.includes(` ${p} `))) points += 6;
-        return { x, i, points, share };
+        const said = docs[i]!.phrases.some((p) => asked.includes(` ${p} `));
+        if (said) points += 6;
+        // Même expression, dite autrement : « j'ai jeté trois kilos de tomates » dit « jeté tomates ».
+        else if (docs[i]!.groups.some((g) => g.every((w) => useful.includes(w)))) points += 4;
+        return { x, i, points, share: said ? 1 : share };
       })
       // Une question longue peut contenir un mot inconnu : une bonne part du sens doit être là.
       .filter((r) => r.share >= 0.35)

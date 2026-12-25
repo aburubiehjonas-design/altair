@@ -1441,7 +1441,16 @@ const readNote = (p: OrderState, f: FormData): Promise<OrderState> =>
     return scanDeliveryNoteAction(p, f);
   });
 
-export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasScan: boolean }) {
+export function DeliveryNoteForm({
+  orderId,
+  hasScan,
+  nextPage = false,
+}: {
+  orderId: string;
+  hasScan: boolean;
+  /** Ajoute une page au bon déjà lu au lieu de le remplacer. */
+  nextPage?: boolean;
+}) {
   const [s, a, p] = useActionState(sansCoupure(readNote, { uneFois: true }), idle);
   const [busy, setBusy] = useState(false);
   const onFile = async (f: File) => {
@@ -1449,6 +1458,7 @@ export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasSca
     const blob = f.type.startsWith("image/") ? await shrinkPhoto(f, NOTE_PHOTO) : f;
     const fd = new FormData();
     fd.set("id", orderId);
+    if (nextPage) fd.set("page", "suivante");
     fd.set(
       "file",
       blob === f ? f : new File([blob], "bon-de-livraison.jpg", { type: blob.type, lastModified: f.lastModified }),
@@ -1459,18 +1469,28 @@ export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasSca
   return (
     <div className="space-y-2" data-delivery-note-form>
       <PhotoButtons
-        main
+        main={!hasScan}
         onFile={(f) => void onFile(f)}
         busy={p || busy ? "Lecture en cours…" : null}
         message={s.message}
-        take={hasScan ? "Reprendre une photo du bon" : "Photographier le bon de livraison"}
-        choose="Choisir une photo ou un PDF"
+        take={
+          nextPage
+            ? "Photographier la page suivante"
+            : hasScan
+              ? "Reprendre le bon depuis le début"
+              : "Photographier le bon de livraison"
+        }
+        choose={
+          nextPage ? "Ajouter une page" : hasScan ? "Remplacer par un autre fichier" : "Choisir une photo ou un PDF"
+        }
         accept="image/jpeg,image/png,image/webp,application/pdf"
       />
-      <p className="text-xs text-muted">
-        Photo à plat, en entier et nette, ou PDF. ALTAIR lit chaque ligne et la compare à la commande : manquants,
-        quantités et prix au centime.
-      </p>
+      {!hasScan && (
+        <p className="text-xs text-muted">
+          Photo à plat, en entier et nette, ou PDF. ALTAIR lit chaque ligne et la compare à la commande : manquants,
+          quantités et prix au centime. Un bon de plusieurs pages se photographie page après page.
+        </p>
+      )}
       <Result s={s} />
     </div>
   );

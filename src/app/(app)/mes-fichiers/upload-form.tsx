@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
@@ -12,7 +12,23 @@ import {
   isFileKind,
   type FileKind,
 } from "@/lib/fichiers/rules";
+import {
+  ecouterFichiers,
+  etatFichiers,
+  etatFichiersServeur,
+  noterFichiers,
+  quitterFichiers,
+} from "@/lib/web/envoi-fichiers";
 import { finishFileUploadAction, putFileChunkAction, startFileUploadAction } from "./actions";
+
+/** Laisse dans le champ les seuls fichiers donnés. */
+function keepChosen(form: HTMLFormElement, files: File[]) {
+  const field = form.elements.namedItem("files");
+  if (!(field instanceof HTMLInputElement)) return;
+  const dt = new DataTransfer();
+  for (const f of files) dt.items.add(f);
+  field.files = dt.files;
+}
 
 /**
  * Dépôt d'un ou plusieurs fichiers finis (PDF ou image). Chaque fichier part en morceaux de 3 Mo pour passer les limites
@@ -26,9 +42,19 @@ export function UploadForm({
   defaultKind: FileKind | null;
 }) {
   const router = useRouter();
-  const [step, setStep] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const zone = useRef<HTMLFormElement>(null);
+  // Gardé hors de l'écran : l'envoi continue si l'on change d'onglet, et le résultat attend au retour.
+  const { step, done, error, left } = useSyncExternalStore(
+    ecouterFichiers,
+    () => etatFichiers(establishmentId),
+    etatFichiersServeur,
+  );
+  const setStep = (s: string) => noterFichiers(establishmentId, { step: s });
+
+  useEffect(() => () => quitterFichiers(establishmentId), [establishmentId]);
+  useEffect(() => {
+    if (left.length && zone.current) keepChosen(zone.current, left);
+  }, [left]);
 
   async function sendOne(file: File, kind: FileKind, fileDate: string, label: string): Promise<string | null> {
     if (file.size > MAX_FILE_BYTES) return `${file.name} : ${frSize(file.size)}, ${frSize(MAX_FILE_BYTES)} au plus.`;
@@ -49,7 +75,7 @@ export function UploadForm({
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (step) return;
+    if (etatFichiers(establishmentId).step) return;
     const formEl = e.currentTarget;
     const form = new FormData(formEl);
     const chosen = form.getAll("files").filter((f): f is File => f instanceof File && !!f.name);
@@ -57,21 +83,23 @@ export function UploadForm({
     const empty = chosen.filter((f) => !f.size).map((f) => `${f.name} : fichier vide, choisissez-en un autre.`);
     const choice = String(form.get("kind") ?? "");
     const fileDate = String(form.get("fileDate") ?? "");
-    setError(null);
-    setDone(null);
     if (!files.length) {
-      setError(empty.join(" ") || "Choisissez un ou plusieurs fichiers.");
+      noterFichiers(establishmentId, { error: empty.join(" ") || "Choisissez un ou plusieurs fichiers." });
       return;
     }
     const errors: string[] = [...empty];
     let ok = 0;
     let place = "";
+    // Fichiers pas encore envoyés : ils restent choisis, pour reprendre sans renvoyer ceux qui sont déjà arrivés.
+    const rest = new Set(files);
+    let interrupted = false;
     try {
       for (const [n, file] of files.entries()) {
         const label = files.length > 1 ? `Envoi ${n + 1} / ${files.length}…` : "Envoi…";
         setStep(label);
         const kind = isFileKind(choice) ? choice : guessKind(file.name, "autre");
         const err = await sendOne(file, kind, fileDate, label);
+        rest.delete(file);
         if (err) errors.push(err);
         else {
           ok++;
@@ -79,20 +107,28 @@ export function UploadForm({
         }
       }
     } catch {
-      errors.push("L'envoi a été interrompu : vérifiez votre connexion et réessayez.");
-    } finally {
-      setStep(null);
+      interrupted = true;
+      errors.push(
+        rest.size > 1
+          ? `Envoi interrompu : ${rest.size} fichiers restent choisis. Vérifiez votre connexion, puis touchez « Ranger ».`
+          : `Envoi interrompu : « ${[...rest][0]!.name} » reste choisi. Vérifiez votre connexion, puis touchez « Ranger ».`,
+      );
     }
-    if (ok) {
-      setDone(ok > 1 ? `${ok} fichiers rangés.` : `Fichier rangé dans « ${place} ».`);
+    noterFichiers(establishmentId, {
+      done: !ok ? null : ok > 1 ? `${ok} fichiers rangés.` : `Fichier rangé dans « ${place} ».`,
+      error: errors.join(" · ") || null,
+      left: interrupted ? [...rest] : [],
+    });
+    // Sans réseau, rafraîchir quittait la page (écran d'erreur du téléphone) et perdait les fichiers restants.
+    if (ok && !interrupted) {
       formEl.reset();
       router.refresh();
     }
-    if (errors.length) setError(errors.join(" · "));
   }
 
   return (
     <form
+      ref={zone}
       onSubmit={submit}
       className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4"
       data-files-upload
@@ -135,6 +171,7 @@ export function UploadForm({
           {step ?? "Ranger"}
         </button>
         <div aria-live="polite" className="mt-3 space-y-2">
+          {step && <p className="text-sm text-muted">Vous pouvez changer d&apos;écran, sans fermer l&apos;appli.</p>}
           {done && <Alert tone="success" title={done} />}
           {error && <Alert tone="danger" title={error} />}
         </div>

@@ -4,6 +4,8 @@
  */
 import { and, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
+import { hasPermission } from "@/lib/auth/permissions";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { suggestedPrice } from "@/lib/finance/recipe-graph";
 import { addDaysIso } from "@/lib/reports/period";
@@ -660,6 +662,12 @@ export async function allergenes(d: Demande): Promise<Bloc> {
   });
 }
 
+const BOISSONS = /^(?:boissons?|vins?|bieres?|alcools?|spiritueux|sodas?|softs?|jus|sirops?|cafes?)$/;
+const NOURRITURE =
+  /^(?:nourriture|alimentaires?|alimentation|viandes?|poissons?|legumes?|fruits?|fromages?|epicerie|cremerie|boulangerie|pains?|volailles?|surgeles?)$/;
+const familleDeCharge = (mot: string) => (BOISSONS.test(mot) ? "beverage" : NOURRITURE.test(mot) ? "food" : null);
+const estTouteLaFamille = (mot: string) => /^(?:boissons?|nourriture|alimentaires?|alimentation)$/.test(mot);
+
 export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
   if (f.inconnu) return fournisseurInconnu("achats", d, f.inconnu);
   const p = periodeDe(d, "achats");
@@ -698,6 +706,21 @@ export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
     prec = figure(avant.lignes, c.avant);
   const base = { titre: `Achats ${dit}`, liens: [lienPeriode(d, "/achats/factures", "Voir les factures", p)] };
   const famille = f.mot !== null && estFamille(f.mot);
+  // Sans facture détaillée, les charges du mois connaissent souvent le total de la famille (CA15-30).
+  const poste = !chez && f.mot ? familleDeCharge(f.mot) : null;
+  const enCharges =
+    !ici.tout.length && poste && hasPermission(d.ctx, "finance.view")
+      ? (await getOperatingResult(d.ctx, d.ids, p.period)).chargesByCategory.filter((x) => x.category === poste)
+      : [];
+  if (enCharges.length)
+    return blocChiffres("achats", d, p, {
+      ...base,
+      texte: `${formatEUR(Money.sum(enCharges.map((x) => Money.of(x.amountHt))))} HT ${poste === "beverage" ? "d'achats de boissons" : "d'achats alimentaires"} dans vos charges. Aucune facture détaillée dans ALTAIR sur cette période${estTouteLaFamille(f.mot!) ? "" : ` : je ne peux pas isoler ${dit}`}.`,
+      chiffres: [],
+      certitude: "partielle",
+      sources: ["Charges saisies — module ALTAIR Finance"],
+      liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
+    });
   if (!ici.lignes.length)
     return blocChiffres("achats", d, p, {
       ...base,

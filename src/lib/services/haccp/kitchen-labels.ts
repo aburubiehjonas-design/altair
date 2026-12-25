@@ -12,6 +12,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { fmtLabelTime, isCalendarDay } from "@/lib/format/date-heure";
 import { contient } from "@/lib/db/contient";
+import { lotContient } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -619,7 +620,7 @@ export async function listKitchenLabels(
         opts.kind ? eq(K.kind, opts.kind) : undefined,
         gte(K.producedAt, new Date(now.getTime() - (opts.days ?? (q ? 3 * 365 : 30)) * 86_400_000)),
         q
-          ? or(contient(K.productLabel, like(q)), contient(K.lotNumber, like(q)), contient(K.supplierLot, like(q)))
+          ? or(contient(K.productLabel, like(q)), lotContient(K.lotNumber, q), lotContient(K.supplierLot, q))
           : undefined,
       ),
     )

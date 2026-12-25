@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/help";
+import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, salarieHelp, searchHelp } from "@/lib/help";
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "recevoir-les-prix-par-email": ["mercuriale par e-mail", "mon fournisseur envoie ses prix par mail"],
+  "changer-les-acces-dun-collegue": ["changer les droits d'un membre", "droit de voir les stocks"],
+  "demander-un-acces": ["je n'ai pas le droit", "accès refusé", "pourquoi je ne peux pas modifier"],
+  // Tour 39 : une chose cassée se signale d'abord ; « Suivre une panne » vient après.
+  "signaler-une-panne": [
+    "ampoule grillee",
+    "signaler une panne",
+    "prévenir d'une panne",
+    "fuite d'eau",
+    "la porte est cassee",
+    "panne du four",
+    "la chambre froide est en panne",
+    "le frigo marche plus",
+    "le frigo est en panne",
+    "le lave vaisselle est cassé",
+  ],
   "compter-un-produit-en-litres": [
     "passer un produit en litres",
     "changer l'unité",
@@ -93,7 +109,7 @@ const QUESTIONS: Record<string, string[]> = {
   "rouvrir-une-panne": ["rouvrir une panne", "devis mal saisi", "panne pas réparée"],
   "comparer-son-instagram": ["comparer mon instagram"],
   "valider-une-publication": ["publication en retard", "publication à valider"],
-  "preparer-une-campagne-du-groupe": ["campagne du groupe"],
+  "lancer-une-campagne-de-groupe": ["campagne du groupe"],
   "ajouter-une-hotte": ["ajouter une hotte"],
   "personnaliser-laccueil": ["personnaliser l'accueil", "masquer mise en place"],
   "retrouver-un-lot": ["clore un lot"],
@@ -202,6 +218,8 @@ const QUESTIONS: Record<string, string[]> = {
   "repondre-aux-commentaires": ["repondre a un commentaire instagram"],
   "choisir-ses-mots-cles": ["etre premier sur google"],
   "changer-ses-horaires-google": [
+    "jour férié google",
+    "horaires de réveillon",
     "ouvrir exceptionnellement un dimanche",
     "ferme le 25 decembre google",
     "modifier horaires google noel",
@@ -223,10 +241,7 @@ const QUESTIONS: Record<string, string[]> = {
     "numéro du dépanneur",
     "facture de réparation montant faux",
     "détacher une facture",
-    "panne du four",
-    "la chambre froide est en panne",
-    "le frigo marche plus",
-    "le lave vaisselle est cassé",
+    "le réparateur est passé",
   ],
   "relever-les-temperatures": ["temperature du congelateur", "j'ai oublié de relever la température ce matin"],
   "imprimer-une-etiquette-dlc": [
@@ -326,7 +341,7 @@ const QUESTIONS: Record<string, string[]> = {
     "avoir plus d'etoiles",
   ],
   "prendre-des-reservations-en-ligne": ["liste d'attente", "reservation pour 4"],
-  "lancer-une-carte-de-fidelite": ["ajouter un tampon", "points fidelite", "carte de fidelite"],
+  "lancer-une-carte-de-fidelite": ["points fidelite", "carte de fidelite"],
   "envoyer-une-newsletter": ["campagne noel", "faire une promo", "newsletter"],
   "modifier-un-pdf": [
     "corriger un texte dans un pdf",
@@ -441,8 +456,13 @@ const QUESTIONS: Record<string, string[]> = {
   "programmer-une-commande-habituelle": ["refaire la meme commande chaque lundi"],
   "annuler-une-commande": ["j'ai trop commandé"],
   "comparer-les-prix": ["fournisseur trop cher"],
-  "importer-une-mercuriale": ["mercuriale par e-mail", "prix du saumon"],
-  "voir-les-factures-a-payer": ["est-ce que j'ai payé metro", "payer un fournisseur", "je dois combien"],
+  "importer-une-mercuriale": ["prix du saumon"],
+  "voir-les-factures-a-payer": [
+    "facture annulée dans pennylane",
+    "est-ce que j'ai payé metro",
+    "payer un fournisseur",
+    "je dois combien",
+  ],
   "faire-un-inventaire": ["stock négatif", "compter le stock"],
   "creer-une-fiche-technique": [
     "fiche technique mauvais coût",
@@ -455,9 +475,22 @@ const QUESTIONS: Record<string, string[]> = {
     "calculer la marge d'un burger",
   ],
   "simuler-un-changement-de-prix": ["changer le prix de la carte"],
-  "montrer-les-allergenes": ["menu allergenes", "gluten"],
+  "repondre-a-un-client-allergique": [
+    "client allergique aux arachides",
+    "il y a du gluten dedans ?",
+    "plat sans gluten",
+  ],
+  "tamponner-une-carte-de-fidelite": [
+    "ajouter un tampon",
+    "scanner la carte du client",
+    "tamponner la carte",
+    "remettre la recompense",
+  ],
+  "retirer-sa-page-publique": ["enlever ma page publique", "remettre ma page en ligne"],
+  "montrer-les-allergenes": ["menu allergenes"],
   "savoir-si-je-gagne-de-largent": ["est ce que je gagne des sous", "bénéfice du mois"],
   "demander-un-chiffre": [
+    "quel plat est en baisse",
     "comparer deux périodes",
     "qu'est-ce qui se vend le mieux le soir",
     "quel produit me coûte le plus cher",
@@ -474,7 +507,13 @@ const QUESTIONS: Record<string, string[]> = {
     "chiffre du mois",
   ],
   "ajouter-une-charge-fixe": ["mon loyer", "electricité"],
-  "suivre-la-tresorerie": ["relevé bancaire", "découvert", "l'argent sur le compte en banque"],
+  "suivre-la-tresorerie": [
+    "être prévenu si le solde passe sous le seuil",
+    "prévenir trésorerie basse",
+    "relevé bancaire",
+    "découvert",
+    "l'argent sur le compte en banque",
+  ],
   "relier-pennylane": ["relier ma banque"],
   "prevoir-la-tva": ["déclarer la tva", "tva"],
   "relier-la-caisse": ["la caisse n'envoie plus", "relier ma caisse"],
@@ -573,5 +612,16 @@ describe("aide : questions tapées en plein service", () => {
     expect(missing("accepter les tickets restaurant")).toMatch(/Référencement/);
     expect(missing("combien coûte altair")).toMatch(/Écrire à ALTAIR/);
     expect(missing("combien coûte une bouteille")).toBeNull();
+  });
+  it("appli PLANNING, tour 48 : photo de profil, changement de shift, et l'équipe selon l'accès", () => {
+    const ask = (q: string, team: boolean) => {
+      const h = salarieHelp(team);
+      return searchHelp(q, h.guides, 4, h.answers);
+    };
+    expect(ask("photo de profil", false).guides[0]?.slug).toBe("changer-ma-photo-de-profil");
+    expect(ask("changer de shift", true).missing).toMatch(/votre responsable/);
+    expect(ask("qui travaille demain", true).guides[0]?.slug).toBe("voir-qui-travaille-avec-moi");
+    expect(ask("qui travaille demain", false).missing).toMatch(/seulement vos horaires/);
+    expect(ask("qui travaille demain", false).guides).toEqual([]);
   });
 });

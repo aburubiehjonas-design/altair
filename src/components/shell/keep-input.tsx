@@ -5,7 +5,7 @@ import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
 import { showToast } from "@/components/ui/toast";
 import { CLE_SAISIE, oublierSaisie } from "@/lib/web/cle-saisie";
 import { META_COMPTE } from "@/lib/web/meta-compte";
-import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
+import { ENVOI_COUPURE, ENVOI_MUET, MESSAGE_COUPURE, MESSAGE_MUET } from "@/lib/web/coupure-reseau";
 import {
   DELAI_REFUS_MS,
   DUREE_SAISIE_MS,
@@ -275,8 +275,10 @@ export function KeepInput({
         }
         showToast(
           form
-            ? MESSAGE_COUPURE + fichier
-            : "Pas de connexion : l'envoi n'a pas abouti. Vérifiez le réseau, puis réessayez.",
+            ? (detail === "muet" ? MESSAGE_MUET : MESSAGE_COUPURE) + fichier
+            : detail === "muet"
+              ? ENVOI_MUET
+              : ENVOI_COUPURE,
           "erreur",
         );
       };

@@ -11,7 +11,7 @@ import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/
 import { GoogleReadingAlert } from "@/components/google/reading-alert";
 import { loadScope } from "../../scope-data";
 import { nombre } from "@/lib/format/nombre";
-import { RestaurantLink } from "@/components/ui/restaurant-link";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 
 export const metadata: Metadata = { title: "Ma fiche Google" };
 export const dynamic = "force-dynamic";
@@ -37,8 +37,6 @@ const dec = (n: number) => n.toLocaleString("fr-FR", { minimumFractionDigits: 1,
 const fmtAt = (iso: string) =>
   new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
-const tab = (on: boolean) =>
-  `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
 
 function Trend({ pct }: { pct: number | null }) {
   if (pct === null) return null;
@@ -105,20 +103,7 @@ export default async function GoogleFichePage({
         title="Ma fiche Google"
         description="Ce que votre fiche Google donne : vues, appels, itinéraires, recherches, avis du mois et nombre d'avis 5 ★ pour passer à la note suivante."
       />
-      {scope.establishments.length > 1 && (
-        <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {scope.establishments.map((e) => (
-            <RestaurantLink
-              key={e.id}
-              href={`/reputation/fiche?e=${e.id}`}
-              aria-current={e.id === est.id ? "page" : undefined}
-              className={tab(e.id === est.id)}
-            >
-              {e.name}
-            </RestaurantLink>
-          ))}
-        </nav>
-      )}
+      <ChoixRestaurant page="/reputation/fiche" establishments={scope.establishments} selected={est.id} />
       <GoogleReadingAlert problems={problems} />
       {!f.insights && !problems.length && (
         <div className="mb-4" data-fiche-waiting>

@@ -14,7 +14,7 @@ import {
   listOrderGroups,
   sendOrderGroup,
 } from "@/lib/services/purchasing/order-groups";
-import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
 import { saveStockSettings } from "@/lib/services/purchasing/products";
 import { D } from "@/lib/finance";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
@@ -34,6 +34,7 @@ import {
   sendPriceRequest,
   supplierLink,
 } from "@/lib/services/purchasing/price-requests";
+import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
 import { offerPricesForSuppliers } from "@/lib/services/purchasing/supplier-offers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -82,6 +83,28 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
   it("catalogue : fournisseurs qui vendent chaque produit, proposés seuls", async () => {
     const c = await priceRequestCatalog(A.ctx, est);
     expect(c.items.find((i) => i.itemId === boeuf)).toMatchObject({ packSize: "5.0000", supplierIds: [s1] });
+    // C19-213 : une facture annulée (saisie chez le mauvais fournisseur) ne fait pas de lui un vendeur du produit.
+    const f = await createInvoice(A.ctx, {
+      establishmentId: est,
+      supplierId: s3,
+      invoiceNumber: "ERR-1",
+      invoiceDate: "2026-11-20",
+      lines: [
+        {
+          label: "Bœuf",
+          category: "food",
+          quantity: "5",
+          unit: "kg",
+          unitPriceHt: "9",
+          vatRate: "5.5",
+        },
+      ],
+    });
+    const vendeurs = async () =>
+      (await priceRequestCatalog(A.ctx, est))!.items.find((i) => i.itemId === boeuf)!.supplierIds;
+    expect(await vendeurs()).toContain(s3);
+    await cancelInvoice(A.ctx, { id: f.id, reason: "essai" });
+    expect(await vendeurs()).toEqual([s1]);
     expect(c.suppliers.find((s) => s.id === s2)).toMatchObject({ items: 1 });
     await expect(priceRequestCatalog({ ...A.ctx, role: "viewer" }, est)).rejects.toBeInstanceOf(PermissionDeniedError);
   });
@@ -285,6 +308,34 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
       awardPriceRequest(A.ctx, id2, { plan: "un_fournisseur", expectedDate: "2026-12-05" }, TODAY),
     ).rejects.toThrow(/envoyée/);
     expect((await getPriceRequest(A.ctx, id2)).request.number).toBe("DP-2026-0003");
+  });
+
+  it("produit passé au litre pendant la demande : quantité et prix suivent, sans multiplier la commande (C03-208)", async () => {
+    const fut = (
+      await createProduct(A.ctx, {
+        name: "Fût bière 30L",
+        unit: "fût",
+        category: "beverage",
+        defaultSupplierId: s2,
+      })
+    ).id;
+    const rid = await createPriceRequest(
+      A.ctx,
+      { establishmentId: est, replyBy: "2026-12-03", supplierIds: [s2], lines: [{ itemId: fut, amount: "2" }] },
+      TODAY,
+    );
+    const [sent] = await sendPriceRequest(A.ctx, rid, "https://altair.test", { email: false });
+    const [line] = (await getPriceRequest(A.ctx, rid)).lines;
+    await recordPriceAnswer(A.ctx, rid, s2, { [line!.id]: "51" });
+    await convertItemToContentUnit(A.ctx, fut);
+    const seen = await publicPriceRequest(token(sent!.link));
+    expect(seen.lines.map((l) => [l.unit, l.quantity, l.unitPriceHt])).toEqual([["L", "60", "1.700000"]]);
+    const won = await awardPriceRequest(A.ctx, rid, { plan: "par_ligne", expectedDate: "2026-12-05" }, TODAY);
+    expect(
+      (await getOrder(A.ctx, won.orders[0]!))!.lines.map(({ line: l }) => [l.packs, l.quantity, l.lineHt]),
+    ).toEqual([["2.0000", "60.0000", "102.0000"]]);
+    const offer = (await offerPricesForSuppliers(A.ctx, [s2], [{ id: fut, unit: "L", supplierRef: null }])).get(s2)!;
+    expect(offer.get(fut)!.price).toBe("1.700000");
   });
 });
 
