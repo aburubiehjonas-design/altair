@@ -19,6 +19,7 @@ type Session = Awaited<ReturnType<typeof requirePage>>;
 import {
   POST_KINDS,
   SOCIAL_NETWORKS,
+  LATE_APPROVAL_CONFIRM,
   SOCIAL_STATUSES,
   STAT_METRICS,
   addDaysIso,
@@ -317,6 +318,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
                       hidden={{ id: p.id, vue: versionPublication(p) }}
                       submit="Valider"
                       pending="…"
+                      confirm={isLate(p) ? LATE_APPROVAL_CONFIRM : undefined}
                       buttonClass={small}
                       className="space-y-0"
                     />

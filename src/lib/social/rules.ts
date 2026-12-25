@@ -25,6 +25,9 @@ export const SOCIAL_SOURCES = {
 } as const;
 export type SocialSource = keyof typeof SOCIAL_SOURCES;
 
+/** Publication à valider dont l'heure est passée : la valider la publie aussitôt, même si elle date de plusieurs semaines. */
+export const LATE_APPROVAL_CONFIRM =
+  "L'heure prévue est passée : une fois validée, cette publication part dans les minutes qui viennent. Pour la publier plus tard, changez d'abord sa date.";
 export const SOCIAL_STATUSES = {
   a_valider: { label: "À valider", tone: "warning" },
   planifie: { label: "Planifiée", tone: "info" },
