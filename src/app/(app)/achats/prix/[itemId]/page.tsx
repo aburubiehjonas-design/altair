@@ -1,5 +1,5 @@
 import { unitCount } from "@/lib/format/quantite";
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS, PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,7 +15,7 @@ import {
   PRICE_KIND_LABELS,
   type PriceKind,
 } from "@/lib/services/purchasing/supplier-offers";
-import { D, fmtThreshold, formatUnitPrice } from "@/lib/finance";
+import { D, fmtThreshold, formatUnitPrice, type RisePoint } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import {
   Badge,
@@ -29,6 +29,7 @@ import {
   Select,
   tableClass,
 } from "@/components/ui/primitives";
+import { PriceCurve } from "@/components/purchases/price-curve";
 import { ChangeBadge } from "@/components/purchases/change-badge";
 import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
@@ -38,42 +39,44 @@ import { pluriel } from "@/lib/format/pluriel";
 export const metadata: Metadata = { title: "Prix d'un article" };
 const day = (d: string) => d.split("-").reverse().join("/");
 
-/** Courbe SVG simple (positions calculées en décimal puis arrondies au pixel pour le dessin). */
-function Sparkline({ points }: { points: { unitPriceHt: string }[] }) {
-  if (points.length < 2) return null;
-  const vals = points.map((p) => new D(p.unitPriceHt));
-  const min = D.min(...vals),
-    max = D.max(...vals);
-  const span = max.minus(min).isZero() ? new D(1) : max.minus(min);
-  const W = 600,
-    H = 120,
-    P = 8;
-  const xy = vals.map(
-    (v, i) =>
-      [
-        P + Math.round((i * (W - 2 * P)) / (vals.length - 1)),
-        H -
-          P -
-          v
-            .minus(min)
-            .div(span)
-            .times(H - 2 * P)
-            .round()
-            .toNumber(),
-      ] as const,
-  );
+const src = (x: string) =>
+  x === "catalogue"
+    ? "mercuriale ou prix catalogue"
+    : x === "reception"
+      ? "réception"
+      : x === "pennylane"
+        ? "facture Pennylane"
+        : x;
+
+/** Un prix clé : montant, puis sa date et sa source ; inconnu : « Donnée manquante ». */
+function PriceFact({
+  label,
+  point,
+  unit,
+  big,
+}: {
+  label: string;
+  point: RisePoint | null;
+  unit: string;
+  big?: boolean;
+}) {
   return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      className="h-32 w-full"
-      role="img"
-      aria-label={`Évolution du prix : de ${formatUnitPrice(vals[0]!)} à ${formatUnitPrice(vals.at(-1)!)}`}
-    >
-      <polyline fill="none" stroke="var(--accent)" strokeWidth="2" points={xy.map(([x, y]) => `${x},${y}`).join(" ")} />
-      {xy.map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r="3" fill="var(--accent)" />
-      ))}
-    </svg>
+    <div>
+      <dt className="text-meta text-muted">{label}</dt>
+      {point ? (
+        <dd className="mt-0.5">
+          <span className={big ? "num text-h2 font-bold leading-tight" : "num font-semibold"}>
+            {formatUnitPrice(point.price)}
+          </span>{" "}
+          <span className="text-xs text-muted">/ {unit}</span>
+          <span className="block text-xs text-muted">
+            {day(point.date || "")} · {src(point.source)}
+          </span>
+        </dd>
+      ) : (
+        <dd className="mt-0.5 text-sm">Donnée manquante</dd>
+      )}
+    </div>
   );
 }
 
@@ -95,14 +98,6 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
   const SOURCE: Record<string, string> = { manual: "saisie", import: "mercuriale", migration: "reprise" };
   const threshold = rises.control.riseThresholdPct;
   const rise = rises.byItem.get(itemId) ?? null;
-  const src = (x: string) =>
-    x === "catalogue"
-      ? "mercuriale ou prix catalogue"
-      : x === "reception"
-        ? "réception"
-        : x === "pennylane"
-          ? "facture Pennylane"
-          : x;
   return (
     <>
       <PageHeader
@@ -130,57 +125,54 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
           {!rise ? (
             <p className="text-sm text-muted">Hausse : Donnée manquante (aucun prix connu).</p>
           ) : (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm" data-rise>
-              <dt className="text-muted">Prix de référence</dt>
-              <dd>
-                {rise.measure.reference ? (
-                  <>
-                    <span className="num">
-                      {formatUnitPrice(rise.measure.reference.price)} / {h.item.unit}
-                    </span>{" "}
-                    <span className="text-xs text-muted">
-                      {day(rise.measure.reference.date || "")} · {src(rise.measure.reference.source)}
-                      {rise.measure.referenceInsideWindow ? " · premier prix de la fenêtre" : ""}
-                    </span>
-                  </>
-                ) : (
-                  "Donnée manquante"
-                )}
-              </dd>
-              <dt className="text-muted">Dernier prix</dt>
-              <dd>
-                {rise.measure.current ? (
-                  <>
-                    <span className="num">
-                      {formatUnitPrice(rise.measure.current.price)} / {h.item.unit}
-                    </span>{" "}
-                    <span className="text-xs text-muted">
-                      {day(rise.measure.current.date || "")} · {src(rise.measure.current.source)}
-                    </span>
-                  </>
-                ) : (
-                  "Donnée manquante"
-                )}
-              </dd>
-              <dt className="text-muted">Hausse</dt>
-              <dd>
-                <ChangeBadge pct={rise.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} />{" "}
-                {rise.alert && <Badge tone="danger">alerte</Badge>}
-              </dd>
-              <dt className="text-muted">Acheté sur 12 mois</dt>
-              <dd>
-                <span className="num">{unitCount(rise.quantity12m, h.item.unit)}</span>{" "}
-                <span className="text-xs text-muted">
-                  factures hors commande et réceptions, avoirs déduits, sans les transferts
-                </span>
-              </dd>
-              <dt className="text-muted">Méthode</dt>
-              <dd className="text-xs text-muted">{rise.measure.method}</dd>
-            </dl>
+            <div data-rise>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-5">
+                <PriceFact label="Dernier prix" point={rise.measure.current} unit={h.item.unit} big />
+                <div>
+                  <dt className="text-meta text-muted">Hausse</dt>
+                  <dd className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <ChangeBadge pct={rise.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} />
+                    {rise.alert && <Badge tone="danger">alerte</Badge>}
+                  </dd>
+                </div>
+                <PriceFact
+                  label={rise.measure.referenceInsideWindow ? "Premier prix de la période" : "Prix de référence"}
+                  point={rise.measure.reference}
+                  unit={h.item.unit}
+                />
+                <div>
+                  <dt className="text-meta text-muted">Acheté sur 12 mois</dt>
+                  <dd className="num mt-0.5 font-semibold">{unitCount(rise.quantity12m, h.item.unit)}</dd>
+                </div>
+              </dl>
+              <details className="mt-4 border-t border-border pt-3 text-xs text-muted">
+                <summary className="cursor-pointer font-medium text-accent">Comment c&apos;est calculé</summary>
+                <p className="mt-2">{rise.measure.method}</p>
+                <p className="mt-1">
+                  Acheté sur 12 mois : factures hors commande et réceptions, avoirs déduits, sans les transferts.
+                </p>
+              </details>
+            </div>
           )}
         </Card>
         {rise && <FigureCard figure={rise.impact} />}
       </div>
+      <Card className="mb-6">
+        <CardTitle
+          hint={
+            pts.length
+              ? `${pluriel(pts.length, "achat")} du ${day(pts[0]!.date)} au ${day(pts.at(-1)!.date)}`
+              : undefined
+          }
+        >
+          Évolution du prix unitaire HT
+        </CardTitle>
+        {pts.length < 2 ? (
+          <p className="text-sm text-muted">Au moins deux achats sont nécessaires pour tracer une évolution.</p>
+        ) : (
+          <PriceCurve points={pts} unit={h.item.unit} />
+        )}
+      </Card>
       <Card className="mb-6">
         <CardTitle hint={cmp ? `Comparaison ${cmp.base.label} · estimation de gestion` : undefined}>
           Offres fournisseurs
@@ -403,22 +395,6 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
           </details>
         )}
       </Card>
-      <Card className="mb-6">
-        <CardTitle
-          hint={
-            pts.length
-              ? `${pluriel(pts.length, "achat")} du ${day(pts[0]!.date)} au ${day(pts.at(-1)!.date)}`
-              : undefined
-          }
-        >
-          Évolution du prix unitaire HT
-        </CardTitle>
-        {pts.length < 2 ? (
-          <p className="text-sm text-muted">Au moins deux achats sont nécessaires pour tracer une évolution.</p>
-        ) : (
-          <Sparkline points={pts} />
-        )}
-      </Card>
       <Card>
         <CardTitle>Relevés</CardTitle>
         {!pts.length ? (
@@ -427,7 +403,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${PHONE_CARDS}`}>
+            <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
               <thead>
                 <tr>
                   <th>Date</th>
@@ -440,14 +416,14 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
               <tbody>
                 {[...pts].reverse().map((p, i) => (
                   <tr key={`${p.invoiceId}-${i}`}>
-                    <td className="num">{day(p.date)}</td>
-                    <td data-label="Fournisseur">
-                      <div className="max-md:text-right">
+                    <td className="num case-large -order-2">{day(p.date)}</td>
+                    <td data-label="Fournisseur" className="case-large">
+                      <div>
                         {p.supplier}
                         <p className="text-xs text-muted">{p.establishment}</p>
                       </div>
                     </td>
-                    <td data-label="Pièce">
+                    <td data-label="Pièce" className="case-large">
                       {p.source === "reception" ? (
                         <Link href={`/achats/commandes/${p.invoiceId}`} className="hover:text-accent">
                           {p.invoiceNumber} <span className="text-xs text-muted">(réception)</span>
@@ -464,10 +440,10 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                         <span>n° {p.invoiceNumber}</span>
                       )}
                     </td>
-                    <td className="num text-right whitespace-nowrap" data-label="Prix unitaire HT">
+                    <td className="num text-right whitespace-nowrap" data-label="Prix HT">
                       {formatUnitPrice(p.unitPriceHt)}
                     </td>
-                    <td className="text-right" data-label="Variation">
+                    <td className="-order-1 text-right" data-label="Variation">
                       <ChangeBadge pct={p.changePct} thresholdPct={threshold} />
                     </td>
                   </tr>
