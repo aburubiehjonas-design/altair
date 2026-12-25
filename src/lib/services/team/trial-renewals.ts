@@ -2,7 +2,7 @@
  * Renouvellements d'essai signés par le salarié (C02-155). Le contrat garde sa fin d'essai d'origine ; un renouvellement
  * signé avant cette date la repousse, un renouvellement refusé, annulé ou en attente ne change rien.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { jourParis } from "@/lib/format/date-heure";
 import { effectiveTrialEnd } from "@/lib/team/templates";
@@ -48,4 +48,32 @@ export async function renewedTrialEnds(
     if (end) out.set(c.id, end);
   }
   return out;
+}
+
+/**
+ * Lettres de rupture d'essai envoyées depuis `since`, par contrat d'origine : jour du dernier envoi (C02-158). Une demande
+ * annulée ne compte pas ; un refus de signer compte, la rupture n'a pas besoin de l'accord du salarié.
+ */
+export async function trialBreakLetters(
+  organizationId: string,
+  contractIds: readonly string[],
+  since: string,
+  dbx: Pick<DB, "select"> = defaultDb,
+): Promise<Map<string, string>> {
+  if (!contractIds.length) return new Map();
+  const S = schema.signatureRequests;
+  const rows = await dbx
+    .select({ contractId: S.contractId, at: S.createdAt })
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, organizationId),
+        eq(S.kind, "fin_essai"),
+        ne(S.status, "annule"),
+        inArray(S.contractId, [...contractIds]),
+        gte(S.createdAt, new Date(`${since}T00:00:00Z`)),
+      ),
+    )
+    .orderBy(S.createdAt);
+  return new Map(rows.map((r) => [r.contractId!, jourParis(r.at)]));
 }

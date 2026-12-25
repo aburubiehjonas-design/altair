@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee } from "@/lib/services/team/team";
+import { createEmployee, endContract } from "@/lib/services/team/team";
 import { availableDocuments, generateHrDocument, updateEmployer } from "@/lib/services/team/hr-documents";
 import { myProfile } from "@/lib/services/team/employee-space";
 import { rhWatch } from "@/lib/services/team/rh-overview";
@@ -111,4 +111,25 @@ it("signé à temps : rupture possible, second renouvellement refusé, rappel et
   expect((await myProfile(A.ctx))!.trialEndDate).toBe(renewedEnd);
   const watch = (await rhWatch(A.ctx, est, addDays(renewedEnd, -5))).items.find((i) => i.key === `essai-${emp}`);
   expect(watch?.date).toBe(renewedEnd);
+});
+
+it("lettre de rupture envoyée sans date de fin au contrat : rappel, jusqu'à la fin saisie ou l'annulation (C02-158)", async () => {
+  await db
+    .update(schema.signatureRequests)
+    .set({ kind: "fin_essai", status: "refuse", signedAt: null })
+    .where(eq(schema.signatureRequests.employeeId, emp));
+  const key = `rupture-essai-${emp}`;
+  const flagged = async (role = A.ctx.role) =>
+    (await rhWatch({ ...A.ctx, role }, est, today)).items.some((i) => i.key === key);
+  expect(await flagged()).toBe(true);
+  expect(await flagged("chef")).toBe(false);
+  await sign("annule", null);
+  expect(await flagged()).toBe(false);
+  await sign("en_attente", null);
+  await db
+    .update(schema.employeeContracts)
+    .set({ trialEndDate: renewedEnd })
+    .where(eq(schema.employeeContracts.id, contractId));
+  await endContract(A.ctx, contractId, { endDate: today, endReason: "fin_periode_essai" });
+  expect(await flagged()).toBe(false);
 });

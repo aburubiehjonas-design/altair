@@ -381,12 +381,12 @@ export async function echeancesRh(d: Demande): Promise<Bloc | null> {
   const cles = sejour
     ? /^(?:sejour|autorisation)-/
     : essai
-      ? /^essai-/
+      ? /^(?:rupture-)?essai-/
       : signature
         ? /^signatures$/
         : visite
           ? /^visites/
-          : /^(?:cdd|essai)-/;
+          : /^(?:cdd|(?:rupture-)?essai)-/;
   const xs = items.filter((x) => cles.test(x.key)).sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
   const cache = (sejour || visite) && !hasPermission(d.ctx, "team.sensitive");
   return blocChiffres("equipe_jour", d, null, {

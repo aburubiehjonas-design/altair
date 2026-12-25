@@ -31,7 +31,7 @@ import {
   type WatchItem,
 } from "@/lib/team/rh";
 import { hourBankBalances, hourBankEnabled, hourBankYearEndAlert } from "@/lib/services/team/hour-bank";
-import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
+import { renewedTrialEnds, trialBreakLetters } from "@/lib/services/team/trial-renewals";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 type Contract = typeof schema.employeeContracts.$inferSelect;
@@ -262,6 +262,15 @@ export async function rhWatch(
   const gone = await archivedContracts(ctx, establishmentId, monthStart, monthEnd, dbx);
 
   const renewals = await renewedTrialEnds(ctx.organizationId, contracts, dbx);
+  // Le renvoi d'un salarié ne se montre qu'à ceux qui gèrent les contrats.
+  const breaks = hasPermission(ctx, "team.manage")
+    ? await trialBreakLetters(
+        ctx.organizationId,
+        contracts.map((c) => c.id),
+        addDays(today, -60),
+        dbx,
+      )
+    : new Map<string, string>();
   const list: WatchEmployee[] = [];
   let entries = 0,
     exits = 0,
@@ -314,6 +323,8 @@ export async function rhWatch(
       !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -90)
         ? root
         : nextHireWithoutDpae(own, today);
+    const trialEnd = renewals.get(root.id) ?? root.trialEndDate ?? cur.trialEndDate;
+    const broken = breaks.get(root.id);
     const followed = !!cur.endDate && !!currentOf(own, addDays(cur.endDate, 1));
     list.push({
       id: e.id,
@@ -324,7 +335,7 @@ export async function rhWatch(
         startDate: cur.startDate,
         // Contrat suivant ou avenant dès le lendemain : rien à renouveler (C02-044).
         endDate: followed ? null : cur.endDate,
-        trialEndDate: renewals.get(root.id) ?? root.trialEndDate ?? cur.trialEndDate,
+        trialEndDate: trialEnd,
       },
       hiredOn: root.startDate,
       dpaeMissing: undeclared !== null,
@@ -341,6 +352,7 @@ export async function rhWatch(
           .sort()
           .at(-1) ?? null,
       pendingSignatures: pendingSigs.filter((s) => s.employeeId === e.id).length,
+      trialBrokenOn: broken && (!cur.endDate || (trialEnd && cur.endDate > trialEnd)) ? broken : null,
       cpPrevBalance: cp.eligible ? cp.balancePrev : null,
       cpToConfirm: cp.eligible && cp.toConfirm,
       bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,
