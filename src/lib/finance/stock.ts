@@ -1,6 +1,7 @@
 import { D, toDecimal, FinancialInputError, type DecimalInput } from "./decimal";
 import { Money } from "./money";
 import { assertKnownVatRate } from "./vat";
+import { connu } from "@/lib/format/dictionnaire";
 
 /**
  * Stocks et fiches techniques (FINANCIAL_RULES §10).
@@ -20,7 +21,7 @@ export const MEASURE_UNITS = ["kg", "g", "L", "cl", "ml"] as const;
 /** Unités possibles pour la contenance d'une unité achetée (ex. 1 bouteille = 75 cl). */
 export const CONTENT_UNITS = ["L", "cl", "ml", "kg", "g"] as const;
 
-export const isMeasureUnit = (u: string) => u in FACTORS;
+export const isMeasureUnit = (u: string) => connu(FACTORS, u);
 
 /** Unités dans lesquelles on peut exprimer une quantité d'un article acheté dans `itemUnit`. */
 export function compatibleUnits(itemUnit: string): string[] {

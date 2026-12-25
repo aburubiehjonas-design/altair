@@ -1,8 +1,10 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowRight, Clock3, FileText, Keyboard, Search, X } from "lucide-react";
 import { quickSearchAction } from "@/app/(app)/recherche/actions";
+import { loginUrlFor } from "@/lib/auth/return-path";
+import { latestOnly } from "@/lib/react/latest-only";
 import { parseStringList, useStored } from "@/lib/react/use-stored";
 import type { NavCategory } from "@/lib/shell/categories";
 import { GO_KEYS, matchPages, recentPages, type QuickPage } from "@/lib/shell/quick";
@@ -35,6 +37,7 @@ export function QuickSearchDialogs({
   ctrl: string;
 }) {
   const router = useRouter();
+  const path = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
   const help = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -44,6 +47,7 @@ export function QuickSearchDialogs({
     q: string;
     groups: SearchGroup[];
     failed: boolean;
+    expired?: boolean;
     suggestion?: string | null;
     answer?: string | null;
   }>({
@@ -51,7 +55,8 @@ export function QuickSearchDialogs({
     groups: [],
     failed: false,
   });
-  const [active, setActive] = useState(0);
+  /** Ligne choisie aux flèches ou à la souris, par son nom : les résultats qui arrivent ne changent pas le choix. */
+  const [active, setActive] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const listId = useId();
 
@@ -110,38 +115,50 @@ export function QuickSearchDialogs({
       });
     return out;
   }, [query, found, pages, recent]);
-  const current = Math.min(active, Math.max(rows.length - 1, 0));
+  const current = Math.max(
+    rows.findIndex((r) => r.id === active),
+    0,
+  );
   // Réponse arrivée pour ce qui est tapé : panne ou coupure dite, liste vide dite (jamais une liste vide sans explication).
   const answered = query.trim().length >= 2 && found.q === query.trim();
   const notice = !answered
     ? null
-    : found.failed
-      ? "Une partie de la recherche n'a pas répondu. Vérifiez le réseau, puis relancez."
-      : found.answer
-        ? found.answer
-        : rows.every((r) => r.kind === "all")
-          ? "Aucun résultat. Vérifiez l'orthographe ou essayez une partie du nom."
-          : null;
+    : found.expired
+      ? "Votre session est terminée. Reconnectez-vous pour chercher."
+      : found.failed
+        ? "Une partie de la recherche n'a pas répondu. Vérifiez le réseau, puis réessayez."
+        : found.answer
+          ? found.answer
+          : rows.every((r) => r.kind === "all")
+            ? "Aucun résultat. Vérifiez l'orthographe ou essayez une partie du nom."
+            : null;
 
+  const [search] = useState(() =>
+    latestOnly(async (q: string) => {
+      const r = await quickSearchAction(q).catch(() => ({
+        groups: [] as SearchGroup[],
+        incomplete: true,
+        expired: false,
+        suggestion: null,
+        answer: null,
+      }));
+      setFound({
+        q,
+        groups: r.groups,
+        failed: r.incomplete,
+        expired: r.expired,
+        suggestion: r.suggestion,
+        answer: r.answer,
+      });
+    }),
+  );
   const onQuery = (v: string) => {
     setQuery(v);
-    setActive(0);
+    setActive(null);
     if (timer.current) clearTimeout(timer.current);
     const q = v.trim();
     if (q.length < 2) return;
-    timer.current = setTimeout(
-      () =>
-        startTransition(async () => {
-          const r = await quickSearchAction(q).catch(() => ({
-            groups: [] as SearchGroup[],
-            incomplete: true,
-            suggestion: null,
-            answer: null,
-          }));
-          setFound({ q, groups: r.groups, failed: r.incomplete, suggestion: r.suggestion, answer: r.answer });
-        }),
-      200,
-    );
+    timer.current = setTimeout(() => startTransition(() => search(q)), 200);
   };
   useEffect(() => {
     if (ask.kind === "help") {
@@ -159,11 +176,13 @@ export function QuickSearchDialogs({
 
   /** La ligne choisie aux flèches reste visible quand la liste défile. */
   const move = (i: number) => {
-    setActive(i);
     const row = rows[i];
+    setActive(row?.id ?? null);
     if (row) document.getElementById(`${listId}-${row.id}`)?.scrollIntoView({ block: "nearest" });
   };
   const onListKey = (e: React.KeyboardEvent) => {
+    // Entrée valide d'abord le mot en cours de composition (clavier chinois, japonais).
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       move((current + 1) % Math.max(rows.length, 1));
@@ -179,6 +198,7 @@ export function QuickSearchDialogs({
     }
   };
 
+  const retry = "inline-flex min-h-11 items-center text-sm font-semibold text-accent";
   const box =
     "m-auto rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm";
   return (
@@ -231,11 +251,33 @@ export function QuickSearchDialogs({
           role="status"
           data-quick-notice
           className={
-            notice ? `px-5 pt-3 text-sm ${found.failed ? "font-medium text-danger" : "text-muted"}` : "sr-only"
+            notice
+              ? `px-5 pt-3 text-sm ${found.failed || found.expired ? "font-medium text-danger" : "text-muted"}`
+              : "sr-only"
           }
         >
           {notice}
         </p>
+        {answered && (found.failed || found.expired) && (
+          <p className="px-5 pt-1">
+            {found.expired ? (
+              // Vraie navigation : la connexion ramène ensuite à la page où l'on était.
+              <a href={loginUrlFor(path)} data-quick-retry className={retry}>
+                Se reconnecter
+              </a>
+            ) : (
+              <button
+                type="button"
+                data-quick-retry
+                disabled={pending}
+                className={retry}
+                onClick={() => startTransition(() => search(query.trim()))}
+              >
+                Réessayer
+              </button>
+            )}
+          </p>
+        )}
         <ul
           id={listId}
           role="listbox"
@@ -277,7 +319,7 @@ export function QuickSearchDialogs({
                     go(row.href);
                   }}
                   onMouseMove={() => {
-                    if (i !== current) setActive(i);
+                    if (i !== current) setActive(row.id);
                   }}
                   className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 ${i === current ? "bg-surface-2" : ""}`}
                 >

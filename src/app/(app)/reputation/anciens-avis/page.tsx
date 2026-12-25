@@ -6,7 +6,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { replyToOldReviewsAction } from "../google-actions";
-import { oldReviewsLabels } from "@/lib/reputation/rules";
+import { oldReviewsAsk } from "@/lib/reputation/anciens-avis";
 import { Stars } from "@/components/ui/stars";
 
 export const metadata: Metadata = { title: "Anciens avis : aperçu" };
@@ -50,7 +50,7 @@ export default async function OldReviewsPreviewPage({
       </>
     );
   const p = await oldReviewsPreview(s.ctx, est.id);
-  const bulk = oldReviewsLabels(p.ready, p.held);
+  const ask = oldReviewsAsk(p);
   const sample = [...p.items.filter((i) => i.hold), ...p.items.filter((i) => !i.hold)].slice(0, SHOWN);
   return (
     <>
@@ -78,13 +78,13 @@ export default async function OldReviewsPreviewPage({
                 ? ` (sur les ${p.examined.toLocaleString("fr-FR")} plus récents ; ${p.total.toLocaleString("fr-FR")} au total)`
                 : ""}
             </p>
-            {p.ready > 0 && (
+            {ask.show && (
               <ActionForm
                 action={replyToOldReviewsAction}
                 hidden={{ establishmentId: est.id }}
-                submit={bulk.submit}
+                submit={ask.submit}
                 pending="Envoi en cours…"
-                confirm={bulk.confirm}
+                confirm={ask.confirm}
                 className="mt-3"
                 buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
               />

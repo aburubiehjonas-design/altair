@@ -172,6 +172,7 @@ import {
   sujetOuvert,
   type DemandeVue,
 } from "@/lib/services/steering/ialtair-synthese";
+import { connu } from "@/lib/format/dictionnaire";
 
 export class IaltairError extends DomainError {}
 /** Modèle inscrit dans l'historique : des règles, pas une IA. */
@@ -1346,17 +1347,15 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
   // La réponse peut venir d'un autre sujet (« combien de personnes demain midi » : les réservations, lues par service).
   const dit = blocs[0]?.sujet;
   // « Frais bancaires » : la réponse donne déjà cette charge à part, sous ce nom (C19-165).
-  const ignores = nonPrisEnCompte(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id).filter(
+  const ignores = nonPrisEnCompte(d.texte, dit && connu(INTENTION, dit) ? dit : id).filter(
     (m) => dit !== "charges" || !finance.chargeDite(m)?.[1].test(m),
   );
   if (ignores.length) return blocs.map((b, i) => (i ? b : sansPrecision(b, ignores)));
   // Les factures appliquent la leur.
   const limite =
-    blocs[0]?.titre === "Factures d'achat"
-      ? null
-      : limiteIgnoree(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id);
+    blocs[0]?.titre === "Factures d'achat" ? null : limiteIgnoree(d.texte, dit && connu(INTENTION, dit) ? dit : id);
   if (limite) return blocs.map((b, i) => (i ? b : motsInconnus(b, [limite])));
-  const inconnus = nonCompris(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id, !!d.periode);
+  const inconnus = nonCompris(d.texte, dit && connu(INTENTION, dit) ? dit : id, !!d.periode);
   return inconnus.length ? blocs.map((b, i) => (i ? b : motsInconnus(b, inconnus))) : blocs;
 }
 /** Sujets donnés pour toute la période : un jour de la semaine nommé à côté du mois n'y est pas séparé. */
@@ -2731,7 +2730,7 @@ function relireAvecDroits(ctx: AccessContext, view: ModuleView, r: Reponse, outi
   return {
     ...r,
     blocs: r.blocs.map((b) =>
-      b.sujet in INTENTION && masque(b.sujet as IntentionId)
+      connu(INTENTION, b.sujet) && masque(b.sujet)
         ? bloc({
             sujet: "refus",
             titre: b.titre,

@@ -9,6 +9,7 @@
 import { strFromU8, strToU8, zipSync, type Zippable } from "fflate";
 import { openZip } from "@/lib/files/unzip";
 import { PdfEngineError } from "./exec";
+import { valeurDe } from "@/lib/format/dictionnaire";
 
 /** Contenu décompressé lu ou réécrit au plus : un document plus gros est refusé plutôt que de remplir la mémoire. */
 export const MAX_REWRITE_BYTES = 200 * 1024 * 1024;
@@ -19,8 +20,9 @@ function decoded(v: string): string | null {
   let unknown = false;
   const out = v.replace(/&(#x?[0-9a-f]{1,8}|\w{1,20});?/gi, (_m, e: string) => {
     if (e[0] !== "#") {
-      if (!(e in ENTITY)) unknown = true;
-      return ENTITY[e] ?? "";
+      const char = valeurDe(ENTITY, e);
+      if (char === undefined) unknown = true;
+      return char ?? "";
     }
     const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
     return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "";

@@ -9,6 +9,7 @@ import { suggestedPreset, type PresetCode } from "@/lib/dashboard/layouts";
 import { visibleModules } from "@/lib/modules/registry";
 import { moduleVisible, pathHidden, type ModuleView } from "@/lib/modules/packs";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
+import { connu } from "@/lib/format/dictionnaire";
 
 /**
  * Droit(s) exigé(s) par la page d'entrée de chaque module du menu (le même que son `requirePage`, vérifié par un test).
@@ -215,7 +216,7 @@ export function navigationFor(
           ? "achats"
           : suggestedPreset(ctx.role);
   // Accueil « / » : centre de commande, ou accueil des modules quand le pilotage est masqué (toujours ouvert).
-  const pick = (set: readonly string[]) => set.filter((h) => h in TAB_ENTRY && can(TAB_ENTRY[h]!) && open(h));
+  const pick = (set: readonly string[]) => set.filter((h) => connu(TAB_ENTRY, h) && can(TAB_ENTRY[h]!) && open(h));
   let tabs = pick(TAB_SETS[fn] ?? TAB_SETS.complet!);
   // Fonction sans assez d'onglets accessibles : complétée par les écrans du quotidien accessibles.
   if (tabs.length < 4)

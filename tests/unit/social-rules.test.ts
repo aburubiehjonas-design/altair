@@ -129,6 +129,24 @@ describe("statistiques", () => {
       status: "missing",
     });
   });
+  it("un chiffre que Facebook ne donne jamais ne rend pas le total « partiel » (C04-196)", () => {
+    const rows = [
+      {
+        id: "a",
+        networks: ["instagram", "facebook"],
+        publishedAt: at,
+        statsAt: at,
+        stats: { instagram: { views: "40", reach: "30", saved: "3" }, facebook: { reach: "9" } },
+      },
+    ];
+    const f = statFigures(rows, { from: "2026-12-01", to: "2026-12-31" }, "all", at);
+    for (const [key, value] of [
+      ["social.views", "40"],
+      ["social.saved", "3"],
+      ["social.reach", "39"],
+    ])
+      expect(f.find((x) => x.key === key)).toMatchObject({ value, reliability: "high", warnings: [] });
+  });
   it("seuls les entiers positifs de Meta sont gardés", () => {
     expect(cleanStats({ views: 30, reach: 12, likes: "4", comments: 1.5, shares: -1, saved: "abc", other: 3 })).toEqual(
       { views: "30", reach: "12", likes: "4" },
@@ -283,6 +301,20 @@ describe("client Meta (requêtes simulées)", () => {
       ]),
     );
     expect(ig).toEqual({ reach: "50", likes: "7" });
+    // Story : Instagram refuse toute la demande si elle contient les j'aime, commentaires ou enregistrements (C04-197).
+    calls.length = 0;
+    const story = await instagramStats(
+      conn,
+      "445",
+      reply((x) =>
+        /likes|comments|saved/.test(x.searchParams.get("metric") ?? "")
+          ? [400, { error: { code: 100, message: "metric not supported" } }]
+          : [200, { data: [{ name: "views", values: [{ value: 61 }] }] }],
+      ),
+      "story",
+    );
+    expect(story).toEqual({ views: "61" });
+    expect(new URL(calls[0]!.url).searchParams.get("metric")).toBe("views,reach,shares");
     const fb = await facebookStats(
       conn,
       "111_555",
