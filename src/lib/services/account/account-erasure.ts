@@ -6,12 +6,43 @@
  */
 import { randomBytes } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { schema, type DB } from "@/lib/db/pool";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /** Adresse d'un compte effacé : plus personne ne s'y connecte, la fiche salarié peut recevoir un nouveau compte. */
 export const isErasedEmail = (email: string) => /^supprime-[0-9a-f-]{36}@altair\.invalid$/.test(email);
+
+/**
+ * Inscription jamais confirmée (C14-131) : l'organisation vide est renommée et sa fiche vidée. Son nom seul l'était : société,
+ * SIREN, représentant, adresse, e-mail et téléphone du restaurant restaient pour toujours. Les lignes sont gardées, le journal
+ * pointe dessus. À appeler dans une transaction, une fois vérifié que personne d'autre n'est membre.
+ */
+export async function eraseSignupDetails(tx: Pick<DB, "update">, organizationId: string): Promise<void> {
+  const { organizations: O, companies: C, establishments: E } = schema;
+  await tx.update(O).set({ name: PURGED_SIGNUP_NAME }).where(eq(O.id, organizationId));
+  await tx
+    .update(C)
+    .set({ legalName: PURGED_SIGNUP_NAME, legalForm: null, siren: null, vatNumber: null, hrSettings: null })
+    .where(eq(C.organizationId, organizationId));
+  await tx
+    .update(E)
+    .set({
+      name: PURGED_SIGNUP_NAME,
+      addressLine: null,
+      postalCode: null,
+      city: null,
+      siret: null,
+      contactEmail: null,
+      contactPhone: null,
+      apeCode: null,
+      idcc: null,
+      weatherPlace: null,
+      weatherAddress: null,
+    })
+    .where(eq(E.organizationId, organizationId));
+}
 
 /** À appeler dans une transaction, avec des comptes dont l'appelant a vérifié qu'ils n'ont plus d'autre société. */
 export async function anonymizeAccounts(

@@ -16,6 +16,7 @@ import {
   resendVerification,
   signupAvailability,
 } from "@/lib/services/account/signup";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { chooserSummary, setModulePacks } from "@/lib/services/account/module-packs";
 import { dismissGettingStarted, gettingStarted } from "@/lib/services/account/getting-started";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -516,6 +517,16 @@ describe("inscriptions jamais confirmées (C12-067)", () => {
 
   it("le lien se renvoie, puis le compte jamais confirmé est effacé et son adresse redevient libre", async () => {
     await inscrit("oublie@test.local", "Oublié SAS");
+    const { orgId } = await compte("oublie@test.local");
+    // Fiche remplie depuis le SIRET : tout doit partir avec le compte (C14-131).
+    await db
+      .update(schema.companies)
+      .set({ siren: "123456789", hrSettings: { representativeName: "Camille Essai" } })
+      .where(eq(schema.companies.organizationId, orgId));
+    await db
+      .update(schema.establishments)
+      .set({ addressLine: "1 rue Fictive", contactEmail: "contact@test.local", contactPhone: "0100000000" })
+      .where(eq(schema.establishments.organizationId, orgId));
     const avant = await outboxTo("oublie@test.local");
     expect(await resendVerification("oublie@test.local", META)).toMatchObject({ ok: true, sent: true });
     expect(await outboxTo("oublie@test.local")).toBe(avant + 1);
@@ -526,6 +537,14 @@ describe("inscriptions jamais confirmées (C12-067)", () => {
     expect(c.u.disabledAt).not.toBeNull();
     expect(c.u.email).not.toContain("oublie");
     expect(c.org).not.toBe("Oublié SAS");
+    const [societe] = await db.select().from(schema.companies).where(eq(schema.companies.organizationId, orgId));
+    expect(societe).toMatchObject({ legalName: PURGED_SIGNUP_NAME, siren: null, hrSettings: null });
+    const [resto] = await db
+      .select()
+      .from(schema.establishments)
+      .where(eq(schema.establishments.organizationId, orgId));
+    expect(resto).toMatchObject({ name: PURGED_SIGNUP_NAME, city: null, addressLine: null, contactEmail: null });
+    expect(resto!.contactPhone).toBeNull();
     expect(await purgeUnverifiedSignups()).toBe(0);
     expect(await registerRestaurant(input("oublie@test.local"), META, guard())).toMatchObject({ ok: true });
   });
