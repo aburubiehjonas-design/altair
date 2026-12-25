@@ -97,7 +97,7 @@ export function inventoryChain(
   if (!first && !last)
     return {
       chain: null,
-      reason: `aucun inventaire validé avant le ${fr(period.from)} ni le ${fr(period.to)} ou après`,
+      reason: `aucun inventaire validé avant le ${fr(period.from)}, ni à partir du ${fr(period.to)}`,
     };
   if (!first) return { chain: null, reason: `aucun inventaire validé avant le ${fr(period.from)}` };
   if (!last) return { chain: null, reason: `aucun inventaire validé le ${fr(period.to)} ou après` };
