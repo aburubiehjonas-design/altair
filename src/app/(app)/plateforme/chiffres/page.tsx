@@ -4,6 +4,7 @@ import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { RETENTION_OFFSETS, dataRoom } from "@/lib/services/platform/data-room";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { dateTimeFr, iconButton } from "../tabs";
+import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Chiffres clés");
@@ -186,7 +187,7 @@ export default async function PlatformDataRoomPage() {
           </ul>
         </Card>
         <Card data-chiffres-departs>
-          <CardTitle hint="Fermetures demandées ou comptes supprimés, rapportés aux comptes ouverts au 1er du mois.">
+          <CardTitle hint="Fermetures demandées ou comptes supprimés, rapportés aux comptes ouverts au 1er du mois. Un compte inscrit et parti le même mois est compté à part.">
             Résiliations
           </CardTitle>
           <div className="overflow-x-auto">
@@ -213,7 +214,14 @@ export default async function PlatformDataRoomPage() {
                       {c === d.churn.at(-1) && <span className="block text-xs text-muted">en cours</span>}
                     </td>
                     <td className="num text-right">{nf.format(c.openAtStart)}</td>
-                    <td className="num text-right">{nf.format(c.left)}</td>
+                    <td className="num text-right">
+                      {nf.format(c.left)}
+                      {c.sameMonth > 0 && (
+                        <span className="block text-xs text-muted">
+                          + {pluriel(nf.format(c.sameMonth), "inscrit")} le même mois
+                        </span>
+                      )}
+                    </td>
                     <td className={c.rate === null ? "text-right text-xs text-muted" : "num text-right"}>
                       {c.rate === null ? MANQUANTE : `${String(c.rate).replace(".", ",")} %`}
                     </td>

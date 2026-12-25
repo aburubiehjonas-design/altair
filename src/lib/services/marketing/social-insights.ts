@@ -200,7 +200,10 @@ export async function socialInsights(
     addDaysIso(today, 30),
     dbx,
   );
-  const live = planned.filter((p) => p.status !== "annule");
+  // Un échec, ou un accord jamais donné avant la date prévue, n'est pas une publication parue : l'idée reste proposée.
+  const live = planned.filter(
+    (p) => p.status !== "annule" && p.status !== "echec" && !(p.status === "a_valider" && p.day < today),
+  );
   // Sujet déjà traité : titre du visuel, ou nom du plat / du moment écrit dans la légende d'une photo.
   const recent = live.filter((p) => p.day >= addDaysIso(today, -repeatDays));
   const alreadyTold = (subject: string) =>
@@ -332,7 +335,7 @@ export async function socialInsights(
         sql`${M.source} <> 'produit'`,
         sql`${M.mime} IN ('image/jpeg', 'image/png', 'image/webp')`,
         sql`(${M.establishmentId} IS NULL OR ${M.establishmentId} = ${e.id})`,
-        sql`NOT EXISTS (SELECT 1 FROM social_posts sp WHERE ${M.id} = ANY(sp.media_ids) AND sp.establishment_id = ${e.id} AND sp.status <> 'annule')`,
+        sql`NOT EXISTS (SELECT 1 FROM social_posts sp WHERE ${M.id} = ANY(sp.media_ids) AND sp.establishment_id = ${e.id} AND sp.status NOT IN ('annule', 'echec'))`,
       ),
     );
   if (unused && unused.n > 0)

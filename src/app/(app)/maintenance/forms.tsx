@@ -313,6 +313,7 @@ export function InterventionForm({
   equipment,
   kinds,
   issueId,
+  repaired = false,
   today,
   defaultKind = "preventive",
   defaultProvider,
@@ -326,6 +327,8 @@ export function InterventionForm({
   registerTopics?: readonly Opt[];
   kinds: readonly Opt[];
   issueId?: string;
+  /** Panne déjà réparée : la visite lui reste reliée, sinon son coût compte en plus de la facture (C06-118). */
+  repaired?: boolean;
   today: string;
   defaultKind?: string;
   defaultProvider?: string | null;
@@ -451,7 +454,7 @@ export function InterventionForm({
           </Select>
         </div>
       )}
-      {(issueId || issue) && (
+      {((issueId && !repaired) || issue) && (
         <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-8">
           <input type="checkbox" name="resolveIssue" defaultChecked />
           La panne est réparée

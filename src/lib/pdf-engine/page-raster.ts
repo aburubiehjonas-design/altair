@@ -2,6 +2,7 @@
  * Page rendue en image par Poppler sans passer par son PNG : il est compressé au maximum, 16 s pour une page scannée contre
  * 0,2 s pour le rendu lui-même. Serveur seulement.
  */
+import { paperLevel } from "./ocr-variants";
 import type { Image } from "@napi-rs/canvas";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
@@ -87,6 +88,9 @@ export async function renderPages(
   return found;
 }
 
+/** Poussières admises sur une page blanche rendue à 72 points par pouce : bien moins que le plus petit mot. */
+const SPECKS = 8;
+
 /** Part des points qui changent nettement entre deux images ; 1 si leur taille diffère, null si l'une manque. Règle pure. */
 export function changedShare(a: Raster | undefined, b: Raster | undefined): number | null {
   if (!a || !b) return null;
@@ -110,6 +114,26 @@ export function hasInk(page: Raster, scale: number, b: { x0: number; y0: number;
       high = Math.max(high, v);
     }
   return high - low > 60;
+}
+
+/**
+ * Page scannée sans rien d'écrit ? Le bord noir du scanner et les trous de classeur sont hors du cadre regardé ; le verso
+ * qui transparaît reste trop pâle pour compter. Au moindre doute, la page est dite écrite. Règle pure.
+ */
+export function isBlankScan({ width, height, per, data }: Raster): boolean {
+  const [side, edge] = [Math.ceil(width * 0.06), Math.ceil(height * 0.025)];
+  const [w, h] = [width - 2 * side, height - 2 * edge];
+  if (w < 1 || h < 1) return false;
+  const inside = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const at = ((y + edge) * width + x + side) * per;
+      inside[y * w + x] = per === 3 ? Math.min(data[at]!, data[at + 1]!, data[at + 2]!) : data[at]!;
+    }
+  const { paper, ink } = paperLevel(inside, w);
+  let dark = 0;
+  for (const v of inside) if (v < ink) dark++;
+  return paper > 150 && dark <= SPECKS;
 }
 
 /** Points d'une image décodée (quatre octets chacun). */

@@ -171,8 +171,11 @@ export const TOOLS: ToolDef[] = [
     hint: "Retirer les pages choisies",
     icon: "FileMinus",
     ...PDF1,
-    options: [{ key: "pages", label: "Pages à retirer", type: "pages" }],
-    keywords: "enlever retirer effacer pages",
+    options: [
+      { key: "pages", label: "Pages à retirer", type: "pages" },
+      { key: "blanches", label: "Retirer les pages blanches (scan recto verso)", type: "checkbox", default: false },
+    ],
+    keywords: "enlever retirer effacer pages blanches vides scan recto verso",
   },
   {
     id: "organiser",

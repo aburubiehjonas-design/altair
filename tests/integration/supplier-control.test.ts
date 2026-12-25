@@ -250,6 +250,9 @@ describe("Bon de livraison photographié", () => {
   it("alerte « écart fournisseur », déclencheur d'automatisation, écarts vus et traités", async () => {
     const gaps = await supplierGaps(A.ctx, [est]);
     expect(gaps.map((g) => [g.source, g.gapCount])).toEqual([["bon_de_livraison", 4]]);
+    // Un produit manquant ne vient pas en déduction de ce qui est facturé en trop (C03-172).
+    expect(gaps[0]!.impactHt.toFixed()).toBe("-5.70");
+    expect(gaps[0]!.overchargedHt.toFixed()).toBe("2.20"); // +1,00 tomates +1,20 persil
     const alerts = (await listAlerts(A.ctx, [est], TODAY)).filter((a) => a.kind === "ecart_fournisseur");
     expect(alerts).toHaveLength(1);
     expect(alerts[0]!.detail).toMatch(/1 manquant, 1 quantité différente, 1 prix différent, 1 produit non commandé/);
@@ -299,6 +302,11 @@ describe("Facture Pennylane comparée à la commande", () => {
     expect(gaps.find((g) => g.source === "pennylane")!.summary).toBe(
       "Facture PF-77 : 1 prix différent · incidence +1,00 € HT",
     );
+    // La facture fait foi : le surcoût n'est pas compté une deuxième fois par le bon de livraison (C03-173).
+    expect(gaps.map((g) => [g.source, g.overchargedHt.toFixed()]).sort()).toEqual([
+      ["bon_de_livraison", "0.00"],
+      ["pennylane", "1.00"],
+    ]);
   });
 
   it("demande d'avoir préremplie : écart de prix repris de la facture Pennylane, jamais en double", async () => {

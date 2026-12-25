@@ -260,4 +260,31 @@ describe("comparer les établissements (lot 6 Achats)", () => {
     expect(p).toMatchObject({ value: "120.00", status: "estimated" });
     expect(p.warnings[0]).toContain("Aucune facture détaillée");
   });
+
+  // En dernier : un bon reçu est figé en base, il ne peut pas être retiré ensuite.
+  it("livraisons reçues sans facture : signalées à côté du montant facturé, jamais ignorées (C03-166)", async () => {
+    const [est] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, sud));
+    const [sup] = await db
+      .select()
+      .from(schema.suppliers)
+      .where(and(eq(schema.suppliers.organizationId, A.ctx.organizationId), eq(schema.suppliers.name, "Primeur Test")));
+    await db.insert(schema.purchaseOrders).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est!.id,
+      supplierId: sup!.id,
+      status: "received",
+      expectedDate: "2026-12-05",
+      receivedDate: "2026-12-05",
+      receivedHt: "300.00",
+      createdBy: A.ctx.userId,
+    });
+    const c = await compareEstablishments(A.ctx, WEEK, "2026-12-07");
+    const row = (id: string) => c.rows.find((r) => r.establishmentId === id)!;
+    // 40 € facturés pour 300 € livrés : le montant facturé reste, mais n'est plus dit fiable.
+    expect(row(sud).figures.purchases).toMatchObject({ value: "40.00", status: "estimated", reliability: "low" });
+    expect(row(sud).figures.purchases.warnings.join(" ")).toMatch(/300,00\s€ HT/);
+    expect(row(sud).receivedAhead!.toFixed()).toBe("300.00");
+    expect(row(nord)).toMatchObject({ receivedAhead: null });
+    expect(row(nord).figures.purchases.reliability).toBe("high");
+  });
 });

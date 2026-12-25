@@ -49,4 +49,26 @@ describe("recherche › date tapée", () => {
     expect(openSearchGroups(groups, null, true).map((g) => g.key)).toEqual(["jour", "tickets"]);
     expect(openSearchGroups(groups.slice(0, 2), null, true)).toHaveLength(2);
   });
+
+  it("la phrase dit quel lien de la journée vient d'abord", () => {
+    const first = (phrase: string) => dayGroup("hier", TODAY, () => true, phrase)!;
+    expect(first("températures d'hier").items[0]!.title).toBe("Relevés de température du jour");
+    expect(first("pointages d'hier").items[0]!.title).toBe("Pointages du jour");
+    expect(first("qui travaillait hier").items[0]!.title).toBe("Planning du jour");
+    expect(first("ventes d'hier").items[0]!.title).toBe("Ventes et résultat du jour");
+    expect(first("ventes d'hier").weak).toBeUndefined();
+    expect(first("hier").weak).toBeUndefined();
+    expect(first("avis d'hier").weak).toBe(true);
+  });
+
+  it("« avis d'hier » : la page Avis d'abord, la journée ensuite", () => {
+    const pages = {
+      key: "pages",
+      label: "Pages",
+      items: [{ id: "a", title: "Google", detail: "", href: "/reputation" }],
+    };
+    const day = (phrase: string) => dayGroup("hier", TODAY, () => true, phrase)!;
+    expect(openSearchGroups([day("avis d'hier"), pages], null, true).map((g) => g.key)).toEqual(["pages", "jour"]);
+    expect(openSearchGroups([day("ventes d'hier"), pages], null, true).map((g) => g.key)).toEqual(["jour", "pages"]);
+  });
 });

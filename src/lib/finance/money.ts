@@ -94,6 +94,11 @@ export function formatEUR(m: Money): string {
   return `${negative ? "−" : ""}${grouped},${frac ?? "00"} €`;
 }
 
+/** Montant à l'euro près (graphiques, cases étroites) : 12 160,92 € s'écrit « 12 161 € », jamais tronqué (C03-165). */
+export function formatEURRond(m: Money): string {
+  return formatEUR(Money.of(m.amount.toDecimalPlaces(0, D.ROUND_HALF_UP))).replace(/,\d\d(?=\s€)/, "");
+}
+
 /** Montant retranché : « −x » ; un montant négatif (avoir) s'affiche « +x », un montant nul « 0,00 € », sans signe. */
 export function formatDeducted(m: Money): string {
   if (m.round().isZero()) return formatEUR(m);

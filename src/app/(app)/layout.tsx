@@ -37,6 +37,7 @@ import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
 import { Suspense } from "react";
 import {
+  FocusOnScreen,
   FloatingDetails,
   KeepFolds,
   RestaurantWatch,
@@ -519,6 +520,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <KeepFolds />
               <ShowReply />
               <SearchOnTop />
+              <FocusOnScreen />
               <BackCloses />
               <KeepInput owner={`${s.user.id}:${s.org.id}`} />
               {/* Applis des stores : session de 30 à 90 jours, et pas d'onglet à côté pour se reconnecter. */}

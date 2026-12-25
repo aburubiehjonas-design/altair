@@ -298,4 +298,77 @@ describe("Navigo et transports", () => {
     await reviewPass(A.ctx, second.id, { accept: true });
     await expect(withdrawMyPass(linaCtx, second.id)).rejects.toThrow(/en vérification/);
   });
+
+  it("demande de décembre ouverte en janvier : le formulaire propose décembre, et tout se ferme (C02-121)", async () => {
+    const mia = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Mia",
+        birthName: "Fictif",
+        email: "mia@exemple.test",
+        contract: { ...contract, position: "Serveuse" },
+      })
+    ).id;
+    const g = await grantEmployeeAccess(A.ctx, mia);
+    const s = await acceptInvite(g.token!, "MotDePasse-Mia-1", { ip: "203.0.113.9", userAgent: "vitest" });
+    const ctx = (await loadAccessContext(s.userId, A.org.id))!;
+    const mois = (m: string, fin: string) =>
+      ({ kind: "navigo_mois", amount: "90,80", coverStart: `${m}-01`, coverEnd: `${m}-${fin}` }) as const;
+    await addPass(A.ctx, mia, { ...mois("2026-10", "31"), verified: true }, pdf("mia-10"));
+    const R = schema.employeeTransportRequests;
+    const demande = (month: string, reason: string) =>
+      db.insert(R).values({ organizationId: A.org.id, employeeId: mia, month, reason, sentBy: null });
+    await demande("2026-11", "manquant");
+    await demande("2026-12", "manquant");
+    expect(await myTransport(ctx, "2027-01-02")).toMatchObject({
+      askedMonth: "2026-12",
+      openRequest: { month: "2026-12" },
+    });
+    // Justificatif de décembre remis à la direction : la page ne le redemande plus.
+    await addPass(A.ctx, mia, { ...mois("2026-12", "31"), verified: true }, pdf("mia-12"));
+    expect((await myTransport(ctx, "2027-01-02")).askedMonth).toBe("2026-11");
+    // « Je n'ai plus d'abonnement » : plus aucune demande, celle de novembre comprise.
+    await declareNoPass(ctx, "2027-01");
+    const fin = await myTransport(ctx, "2027-01-02");
+    expect([fin.openRequest, fin.state.needsUpload, fin.askedMonth]).toEqual([null, false, "2027-01"]);
+  });
+
+  it("annuel bientôt fini : le formulaire propose le mois qui suit, puis le mois en cours une fois fini (C02-121)", async () => {
+    const leo = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Léo",
+        birthName: "Fictif",
+        email: "leo@exemple.test",
+        contract: { ...contract, position: "Serveur" },
+      })
+    ).id;
+    const g = await grantEmployeeAccess(A.ctx, leo);
+    const s = await acceptInvite(g.token!, "MotDePasse-Leo-1", { ip: "203.0.113.9", userAgent: "vitest" });
+    const ctx = (await loadAccessContext(s.userId, A.org.id))!;
+    await addPass(
+      A.ctx,
+      leo,
+      { kind: "navigo_annuel", amount: "1000", coverStart: "2026-01-01", coverEnd: "2026-12-31", verified: true },
+      pdf("leo-annuel"),
+    );
+    await db.insert(schema.employeeTransportRequests).values({
+      organizationId: A.org.id,
+      employeeId: leo,
+      month: "2026-12",
+      reason: "expire_bientot",
+      sentBy: null,
+    });
+    expect(await myTransport(ctx, "2026-12-10")).toMatchObject({
+      state: { status: "expire_bientot" },
+      askedMonth: "2027-01",
+    });
+    expect(await myTransport(ctx, "2027-02-02")).toMatchObject({
+      state: { status: "expire" },
+      askedMonth: "2027-02",
+      openRequest: null,
+    });
+  });
 });

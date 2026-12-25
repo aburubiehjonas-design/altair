@@ -1,7 +1,7 @@
 "use client";
 import { Img } from "@/components/ui/img";
 import { SiteLink as Link } from "@/components/site/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { ROLES, type RoleGroup } from "@/lib/site/roles";
 import type { ExplorerModule, RoleModule } from "@/lib/site/explorer-data";
@@ -169,8 +169,19 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
 
 const GROUPS: RoleGroup[] = ["Direction", "Salle et cuisine", "Gestion", "Groupe"];
 
-/** « Quel est votre métier ? » : la présentation s'adapte au métier choisi, avec les seules fonctions en service. */
-export function RoleExplorer({ compact = false, modules }: { compact?: boolean; modules: readonly RoleModule[] }) {
+/**
+ * « Quel est votre métier ? » : la présentation s'adapte au métier choisi, avec les seules fonctions en service.
+ * `ecrans` : la capture de chaque métier, dessinée par la page (composants serveur, rien de plus à télécharger en script).
+ */
+export function RoleExplorer({
+  compact = false,
+  modules,
+  ecrans,
+}: {
+  compact?: boolean;
+  modules: readonly RoleModule[];
+  ecrans?: Record<string, ReactNode>;
+}) {
   const moduleBySlug = (slug: string) => modules.find((m) => m.slug === slug);
   const [id, setId] = useState("patron");
   const fiche = useRef<HTMLDivElement>(null);
@@ -183,7 +194,7 @@ export function RoleExplorer({ compact = false, modules }: { compact?: boolean; 
   const role = ROLES.find((r) => r.id === id) ?? ROLES[0]!;
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_1.3fr] lg:items-start">
-      <div className="space-y-5">
+      <div className={`space-y-5 ${ecrans ? "lg:sticky lg:top-24" : ""}`}>
         {GROUPS.map((g) => (
           <fieldset key={g}>
             <legend className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{g}</legend>
@@ -203,35 +214,42 @@ export function RoleExplorer({ compact = false, modules }: { compact?: boolean; 
           </fieldset>
         ))}
       </div>
-      <div ref={fiche} key={role.id} className="st-tab-in st-card st-spot scroll-mt-24 p-6 sm:p-9" aria-live="polite">
-        <p className="st-eyebrow">{role.label}</p>
-        <p className="st-h3 mt-3 font-display">{role.headline}</p>
-        <ul className="mt-7 space-y-4">
-          {role.day.map((d, k) => {
-            const mod = moduleBySlug(d.module)!;
-            return (
-              <li key={k} className="flex gap-4">
-                <span
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl"
-                  style={{ background: mod.soft, color: mod.color }}
-                >
-                  <SiteIcon name={mod.icon} className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.1em]" style={{ color: mod.color }}>
-                    {mod.name}
-                  </p>
-                  <p className="mt-0.5 text-body leading-relaxed">{d.text}</p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        {compact && (
-          <Link href="/decouvrir/metiers" className="st-link mt-8">
-            Tous les métiers
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
+      <div>
+        <div ref={fiche} key={role.id} className="st-tab-in st-card st-spot scroll-mt-24 p-6 sm:p-9" aria-live="polite">
+          <p className="st-eyebrow">{role.label}</p>
+          <p className="st-h3 mt-3 font-display">{role.headline}</p>
+          <ul className="mt-7 space-y-4">
+            {role.day.map((d, k) => {
+              const mod = moduleBySlug(d.module)!;
+              return (
+                <li key={k} className="flex gap-4">
+                  <span
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl"
+                    style={{ background: mod.soft, color: mod.color }}
+                  >
+                    <SiteIcon name={mod.icon} className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.1em]" style={{ color: mod.color }}>
+                      {mod.name}
+                    </p>
+                    <p className="mt-0.5 text-body leading-relaxed">{d.text}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {compact && (
+            <Link href="/decouvrir/metiers" className="st-link mt-8">
+              Tous les métiers
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          )}
+        </div>
+        {ecrans?.[role.id] && (
+          <div key={`ecran-${role.id}`} className="st-tab-in mt-8">
+            {ecrans[role.id]}
+          </div>
         )}
       </div>
     </div>

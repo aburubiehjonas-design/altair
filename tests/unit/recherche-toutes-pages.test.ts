@@ -18,6 +18,7 @@ const subs = Object.values(SUB_PAGES).flat();
 /** Pages volontairement absentes de la recherche, avec la raison. */
 const LEFT_OUT: Record<string, string> = {
   "/recherche": "la recherche elle-même",
+  "/rh/entretiens": "rubrique fermée à la demande du porteur (15/12/2026), renvoie au suivi RH",
   "/idees": "même page que /ialtair",
   "/produits/credits": "mentions des photos, liées depuis les produits",
   "/rh/masse-salariale": "même sujet que /finance/masse-salariale, onglet du planning",
@@ -195,5 +196,28 @@ describe("toutes les pages se trouvent par la recherche", () => {
       "fermer le restaurant",
     )!.items.map((i) => i.href);
     expect(found[0]).toBe("/haccp/heures");
+  });
+
+  it.each([
+    ["mot de passe", "/profil"],
+    ["embaucher quelqu'un", "/equipe/nouveau"],
+    ["document unique", "/administratif/securite"],
+    ["répondre aux avis", "/reputation"],
+    ["rupture conventionnelle", "/equipe"],
+    ["vitrine qui fuit", "/administratif/pannes"],
+    ["poster une photo", "/instagram/programmer"],
+    ["congés d'août", "/rh/conges"],
+  ])("tour 26 : « %s » ouvre %s en premier", (q, href) => {
+    const settings = settingsFor(
+      () => true,
+      () => true,
+      { console: false, owner: true },
+    );
+    const groups = withSettings(
+      searchPages(fullMenu, q, () => true),
+      searchSettings(settings, q),
+      [],
+    );
+    expect(groups[0]?.items[0]?.href).toBe(href);
   });
 });
