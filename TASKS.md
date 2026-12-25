@@ -7,7 +7,6 @@
 - [x] Audit 360°, chantier 06 Sécurité, tour 29 (v0.1431) : registre de sécurité lu par IA.LTAIR, recherche et export d'accident (C06-127 à C06-129).
 - [x] Audit 360°, chantier 07, Réglages, tour 23 (v0.1432) : accès d'un salarié réglé par deux responsables, rien n'est écrasé (C07-072) ; phrases au singulier (C07-073).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
-- [x] **25/12/2026 (v0.1440)** : Aide, audit 360°, tour 29 : 5 guides, nouveautés 0.1371 à 0.1390 relues.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
 - [x] Administration ALTAIR, tour 28 (v0.1397) : journal qui dit sur quoi porte chaque geste, comptes bloqués tous listés, départs et usage par module complets (C14-101 à C14-104).
@@ -270,8 +269,6 @@
 - [x] Audit 360°, chantier 16, notifications, tour 35 (v0.1400) : alertes du navigateur envoyées en priorité haute, longues listes entières dans la cloche et coupées proprement sur le téléphone.
 - [x] Audit 360°, chantier 16, notifications, tour 36 (v0.1411) : sur Android, un canal par niveau (urgences, alertes, résumés) ; une tablette HACCP appairée à nouveau reçoit toujours les alertes.
 - [x] Audit 360°, chantier 16, notifications, tour 37 (v0.1423) : frigo toujours hors plage après une heure, seconde alerte si personne n'a ouvert la première ; sonde muette annoncée tout de suite.
-- [x] Audit 360°, chantier 16, notifications, tour 36 (v0.1457) : sur Android, un canal par niveau (urgences, alertes, résumés) ; une tablette HACCP appairée à nouveau reçoit toujours les alertes.
-- [x] Audit 360°, chantier 16, notifications, tour 37 (v0.1482) : frigo toujours hors plage après une heure, seconde alerte si personne n'a ouvert la première ; sonde muette annoncée tout de suite.
 - [x] Audit 360°, chantier 16, notifications, tour 38 (v0.1438) : avis répondu par un collègue, publication reprogrammée, panne rouverte ou réparée : l'alerte dépassée s'éteint chez tout le monde.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.

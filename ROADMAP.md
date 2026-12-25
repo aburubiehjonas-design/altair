@@ -17,7 +17,6 @@
 **25/12/2026 (v0.1433)** : Google (audit 360°, chantier 21, tours 27 et 28) : réponses aux avis qui ne confondent plus compliment et reproche, avis anglais compris, actualités sans avis critique ni nom d'un autre restaurant.
 
 **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
-**25/12/2026 (v0.1440)** : Aide, audit 360°, tour 29 : 5 guides, nouveautés 0.1371 à 0.1390 relues.
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 
 **24/12/2026 (v0.1388)** : Pannes et factures (audit 360°, chantier 06, tour 25) : facture tardive jamais rattachée seule à une vieille panne, visite après réparation comptée une fois.
