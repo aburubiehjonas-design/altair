@@ -1,5 +1,5 @@
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
-import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
+import { CARDS_TROIS_TABLETTE, vide } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -193,7 +193,7 @@ export default async function GapPage({
           <p className="text-sm text-muted">Aucun produit compté ni mouvement sur la période.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
+            <table className={`${tableClass} ${CARDS_TROIS_TABLETTE}`}>
               <thead>
                 <tr>
                   <th>Produit</th>

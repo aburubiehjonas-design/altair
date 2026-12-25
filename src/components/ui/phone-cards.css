@@ -30,6 +30,16 @@
     .cartes-tel.cartes-tel-trois td.case-ligne[data-label] { grid-column: span 3 / span 3; flex-direction: row; align-items: baseline; }
     .cartes-tel.cartes-tel-trois td > div { flex-direction: column; align-items: flex-start; gap: 0.125rem; }
   }
+  /* Tableau trop large pour une tablette, droite ou couchée (tour 89) : mêmes cartes, six cases par ligne, jusqu'à 1280 px. */
+  @media (min-width: 48rem) and (max-width: 79.98rem) {
+    .cartes-tablette { display: block; width: 100%; }
+    .cartes-tablette thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+    .cartes-tablette tbody { display: block; }
+    .cartes-tablette tbody tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 0.75rem; padding-block: 0.625rem; border-bottom: 1px solid var(--border); }
+    .cartes-tablette td { display: block; min-width: 0; max-width: none; padding-inline: 0; padding-block: 0.25rem; border-width: 0; text-align: left; }
+    .cartes-tablette td:first-child, .cartes-tablette td.case-pleine { grid-column: 1 / -1; }
+    .cartes-tablette td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.125rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 400; color: var(--text-muted); }
+  }
   /* `data-vide` : case à « — », utile dans un tableau à colonnes, à passer sur une carte de `PhoneTable` (plus de 7 colonnes).
      Même seuil que lui : la place du tableau, pas l'appareil. */
   @container not (min-width: 64rem) {
