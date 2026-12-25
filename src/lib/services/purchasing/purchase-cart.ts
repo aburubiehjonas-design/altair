@@ -97,3 +97,33 @@ export async function saveSharedCart(
     return { saved: true, cart: { lines, version: now.getTime(), updatedBy: null } };
   });
 }
+
+/**
+ * Panier validé (tour 98) : ses lignes quittent le panier partagé dans la même transaction que les bons. Avant, c'est
+ * l'appareil qui le vidait une seconde plus tard : appli fermée juste après « Valider », les produits déjà commandés
+ * revenaient sur la tablette et pouvaient partir deux fois. Les lignes ajoutées ailleurs entre-temps restent.
+ */
+export async function removeOrderedLines(
+  tx: DB | Parameters<Parameters<DB["transaction"]>[0]>[0],
+  ctx: AccessContext,
+  establishmentId: string,
+  ordered: readonly { itemId: string; supplierId: string }[],
+): Promise<void> {
+  assertPermission(ctx, "purchases.manage");
+  const C = schema.purchaseCarts;
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`purchase-cart:${establishmentId}`}))`);
+  const [cur] = await tx
+    .select()
+    .from(C)
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId)))
+    .for("update")
+    .limit(1);
+  if (!cur) return;
+  const gone = new Set(ordered.map((l) => `${l.itemId}:${l.supplierId}`));
+  const lines = cur.lines.filter((l) => !gone.has(`${l.itemId}:${l.supplierId}`));
+  if (lines.length === cur.lines.length) return;
+  await tx
+    .update(C)
+    .set({ lines, updatedBy: ctx.userId, updatedAt: new Date(Math.max(Date.now(), cur.updatedAt.getTime() + 1)) })
+    .where(eq(C.id, cur.id));
+}

@@ -6,6 +6,8 @@ import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { orderingCatalog, submitCart } from "@/lib/services/purchasing/order-catalog";
 import { getSharedCart, saveSharedCart } from "@/lib/services/purchasing/purchase-cart";
 import { establishmentOrderHabits } from "@/lib/services/purchasing/order-habits";
+import { receptionNeverCounted } from "@/lib/services/purchasing/orders-reception";
+import { createInventory } from "@/lib/services/purchasing/stock";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -114,6 +116,45 @@ describe("Panier partagé par établissement (A-16)", () => {
     const forced = await saveSharedCart(A.ctx, { establishmentId: est, baseVersion: 0, force: true, lines: [] });
     expect(forced.saved).toBe(true);
     expect((await getSharedCart(A.ctx, est)).lines).toEqual([]);
+  });
+
+  it("panier validé : ses lignes quittent le panier partagé tout de suite, celles ajoutées ailleurs restent (tour 98)", async () => {
+    const autre = (await createProduct(A.ctx, { name: "Citron", unit: "kg", category: "food" })).id;
+    const cur = await getSharedCart(A.ctx, est);
+    const before = await saveSharedCart(A.ctx, {
+      establishmentId: est,
+      baseVersion: cur.version,
+      lines: [
+        { itemId: tomate, supplierId: sup, amount: "3" },
+        { itemId: autre, supplierId: sup, amount: "1" },
+      ],
+    });
+    await submitCart(
+      A.ctx,
+      { establishmentId: est, send: true, lines: [{ itemId: tomate, supplierId: sup, amount: "3" }] },
+      "Test",
+    );
+    const after = await getSharedCart(A.ctx, est);
+    expect(after.lines).toEqual([{ itemId: autre, supplierId: sup, amount: "1" }]);
+    expect(after.version).toBeGreaterThan(before.cart.version);
+    // Bon refusé : rien n'est commandé, rien ne quitte le panier.
+    await expect(
+      submitCart(
+        A.ctx,
+        { establishmentId: est, send: true, lines: [{ itemId: autre, supplierId: sup, amount: "1" }] },
+        "Test",
+      ),
+    ).rejects.toThrow();
+    expect((await getSharedCart(A.ctx, est)).lines).toHaveLength(1);
+  });
+
+  it("première livraison sans aucun inventaire : le stock n'est pas annoncé à jour (tour 98)", async () => {
+    const [o] = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.establishmentId, est));
+    await db.update(schema.purchaseOrders).set({ status: "received" }).where(eq(schema.purchaseOrders.id, o!.id));
+    expect(await receptionNeverCounted(A.ctx, o!.id)).toBe(true);
+    const inv = await createInventory(A.ctx, { establishmentId: est, countDate: "2026-11-01" });
+    await db.update(schema.inventories).set({ status: "validated" }).where(eq(schema.inventories.id, inv.id));
+    expect(await receptionNeverCounted(A.ctx, o!.id)).toBe(false);
   });
 
   it("un autre compte ne lit ni n'écrit ce panier", async () => {

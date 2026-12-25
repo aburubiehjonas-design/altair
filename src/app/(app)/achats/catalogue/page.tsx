@@ -9,6 +9,8 @@ import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory"
 import { suppliersWithCustomerRef } from "@/lib/services/purchasing/supplier-customer-refs";
 import { EmptyState, Select, buttonClass } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
+import { FirstProducts } from "@/components/purchasing/first-products";
+import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { loadScope } from "../../scope-data";
 import { listFamilyIcons } from "@/lib/services/platform/platform-family-icons";
 import { listFamilySettings } from "@/lib/services/purchasing/purchase-families";
@@ -74,6 +76,9 @@ export default async function CataloguePage({
   const families = orderFamilies(cat.families, familySettings);
   const familyImages = Object.fromEntries(families.map((f) => [f, familyVisual(f, familySettings, familyIcons)]));
   const canManage = hasPermission(s.ctx, "purchases.manage");
+  // Compte neuf (tour 98) : d'abord un fournisseur, ensuite ses prix ; rien à créer pour qui n'en a pas le droit.
+  const canSetUp = canManage && hasPermission(s.ctx, "stock.manage");
+  const noSupplier = !cat.items.length && !(await listSuppliers(s.ctx)).length;
   return (
     <>
       <ModuleHeader title="Commander">
@@ -98,18 +103,18 @@ export default async function CataloguePage({
         <EmptyState
           title="Aucun produit à commander pour l'instant"
           action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Link href="/achats/mercuriales" className={buttonClass("primary", "sm")}>
-                Importer une mercuriale
+            !canSetUp ? undefined : noSupplier ? (
+              <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("primary", "sm")}>
+                Ajouter un fournisseur
               </Link>
-              <Link href="/fournisseurs" className={buttonClass("secondary", "sm")}>
-                Fournisseurs
-              </Link>
-            </div>
+            ) : (
+              <FirstProducts center />
+            )
           }
         >
-          Un produit apparaît ici dès qu&apos;un fournisseur a un prix pour lui : mercuriale importée, offre saisie ou
-          dernier prix payé chez son fournisseur habituel.
+          {noSupplier
+            ? "Commencez par votre premier fournisseur, puis ajoutez ses prix : ses produits apparaîtront ici."
+            : "Un produit apparaît ici dès qu'un fournisseur a un prix pour lui : liste de prix importée, prix saisi sur le produit ou dernier prix payé."}
         </EmptyState>
       ) : (
         <CatalogShop

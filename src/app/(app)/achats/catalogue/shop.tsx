@@ -2049,7 +2049,7 @@ function SupplierDrawer({
 const MAIL_REASON: Record<string, string> = {
   sans_adresse: "Pas d'e-mail de commande sur sa fiche.",
   adresse_invalide: "Adresse e-mail invalide sur sa fiche.",
-  sans_boite: "Aucune boîte d'envoi reliée.",
+  sans_boite: "Aucune boîte d'envoi reliée. À relier sur le site ALTAIR : Connexions, Boîte Gmail d'envoi.",
   limite_envoi: "Limite d'envoi d'e-mails du jour atteinte.",
   erreur: "L'e-mail n'a pas pu être préparé.",
   aucun: "Envoi par e-mail non demandé.",
@@ -2090,7 +2090,16 @@ function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">
                   {r.supplierName}
-                  {r.number ? ` · ${r.number}` : r.pendingApproval ? "" : " · brouillon"}
+                  {r.number ? (
+                    <>
+                      {" · "}
+                      <span className="whitespace-nowrap">{r.number}</span>
+                    </>
+                  ) : r.pendingApproval ? (
+                    ""
+                  ) : (
+                    " · brouillon"
+                  )}
                 </p>
                 <p className="text-xs text-muted">
                   Livraison {dayLabel(r.expectedDate)} · {formatEUR(Money.of(r.totalHt))} HT
@@ -2116,6 +2125,14 @@ function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
             {r.number && !r.mail?.emailed && (
               <div className="mt-2 flex flex-wrap items-center gap-2 px-1" data-cart-transmit-actions>
                 <span className="text-xs text-muted">{MAIL_REASON[r.mail?.reason ?? "aucun"]}</span>
+                {(r.mail?.reason === "sans_adresse" || r.mail?.reason === "adresse_invalide") && (
+                  <Link
+                    href={`/fournisseurs/${r.supplierId}`}
+                    className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold"
+                  >
+                    Compléter sa fiche
+                  </Link>
+                )}
                 {r.supplierPhone && (
                   <a
                     href={`tel:${r.supplierPhone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`}
