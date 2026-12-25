@@ -54,6 +54,7 @@ export default async function PayrollPage({
   const label = `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
   const planned = p?.rows.reduce((t, r) => t + r.days.planned, 0) ?? 0;
   const pending = p?.rows.reduce((t, r) => t + r.pendingClock, 0) ?? 0;
+  const absentClocked = p?.rows.flatMap((r) => r.absentClocked).sort() ?? [];
   const incomplete = p?.rows.reduce((t, r) => t + r.incompleteDays.length, 0) ?? 0;
   return (
     <>
@@ -127,7 +128,7 @@ export default async function PayrollPage({
               .
             </Alert>
           )}
-          {(planned > 0 || pending > 0 || incomplete > 0) && (
+          {(planned > 0 || pending > 0 || incomplete > 0 || absentClocked.length > 0) && (
             <Alert tone="warning" title="À vérifier avant l'envoi">
               {planned > 0 && (
                 <>
@@ -152,6 +153,16 @@ export default async function PayrollPage({
                     href={`/pointeuse/emargement?e=${est.id}&d=${p.rows.flatMap((r) => r.incompleteDays).sort()[0]}`}
                     className="underline"
                   >
+                    Émargement
+                  </Link>
+                  .{" "}
+                </>
+              )}
+              {absentClocked.length > 0 && (
+                <>
+                  {pluriel(absentClocked.length, "absence validée", "absences validées")} alors que l&apos;arrivée est
+                  pointée (aucune heure comptée) : à trancher dans{" "}
+                  <Link href={`/pointeuse/emargement?e=${est.id}&d=${absentClocked[0]}`} className="underline">
                     Émargement
                   </Link>
                   .
