@@ -444,7 +444,7 @@ export function RolesComparison({ packs }: { packs: readonly PackCode[] }) {
         le Responsable gère l&apos;équipe sans voir les données sensibles).
       </p>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[34rem] text-left text-xs">
+        <table className="w-full min-w-136 text-left text-xs">
           <thead>
             <tr className="border-b border-border text-muted">
               <th className="py-2 pr-3 font-medium">Rôle</th>

@@ -69,6 +69,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { GESTE_COUPURE, envoiSansCoupure } from "@/lib/web/coupure-reseau";
 import { pluriel } from "@/lib/format/pluriel";
 import { Alert, Badge, Button, Card, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { optionShown, searchTools, type OptionSpec, type ToolCategory, type ToolDef } from "@/lib/pdf-engine/catalog";
@@ -914,7 +915,7 @@ function ToolPanel({
       {files.length === 0 ? (
         <div
           {...dropProps}
-          className={`grid min-h-[26rem] place-items-center p-8 text-center transition ${over ? "bg-accent-soft" : "bg-surface-2"}`}
+          className={`grid min-h-104 place-items-center p-8 text-center transition ${over ? "bg-accent-soft" : "bg-surface-2"}`}
           data-pdf-drop
         >
           <div>
@@ -1060,7 +1061,7 @@ function ToolPanel({
             className={`border-t border-border p-5 ${tool.reader ? "" : "xl:border-l xl:border-t-0"}`}
             data-pdf-options
           >
-            <div className={`flex flex-col gap-4 xl:sticky xl:top-24 ${tool.reader ? "" : "xl:min-h-[28rem]"}`}>
+            <div className={`flex flex-col gap-4 xl:sticky xl:top-24 ${tool.reader ? "" : "xl:min-h-112"}`}>
               <div className="flex-1 space-y-3">
                 {tool.editor && (
                   <div data-pdf-edits>
@@ -1215,6 +1216,13 @@ async function readImage(file: File): Promise<Omit<EditorImage, "uploadId"> | nu
     return null;
   }
 }
+
+/** Geste d'un bouton : réseau coupé ou panne du serveur, il rend un message ; sans cela, le bouton restait éteint sans rien dire. */
+const sansBlocage = <R extends { ok: boolean }>(envoi: Promise<R>) =>
+  envoiSansCoupure<R | { ok: false; message: string }>(envoi, { ok: false, message: GESTE_COUPURE }).catch(() => ({
+    ok: false as const,
+    message: "Erreur technique : réessayez dans un instant.",
+  }));
 
 type JobEnd = { ok: true; result: PdfToolResult } | { ok: false; message: string; reason?: string | null };
 
@@ -1596,7 +1604,7 @@ function SaveToFiles({
         disabled={state === "…" || state === "Rangé"}
         onClick={async () => {
           setState("…");
-          const r = await saveToFilesAction({ token, index, establishmentId: est, kind });
+          const r = await sansBlocage(saveToFilesAction({ token, index, establishmentId: est, kind }));
           setState(r.ok ? "Rangé" : r.message);
         }}
       >
@@ -1914,7 +1922,7 @@ function CompareView({
 
 /** « Effacer maintenant » : supprime tout de suite du serveur les fichiers déposés et produits de l'utilisateur. */
 function EraseNow({ onErased }: { onErased?: () => void }) {
-  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  const [state, setState] = useState("idle");
   return (
     <div className="flex items-center gap-2">
       <Button
@@ -1925,15 +1933,15 @@ function EraseNow({ onErased }: { onErased?: () => void }) {
         data-pdf-erase
         onClick={async () => {
           setState("busy");
-          const r = await eraseMyPdfFilesAction();
-          setState(r.ok ? "done" : "error");
+          const r = await sansBlocage(eraseMyPdfFilesAction());
+          setState(r.ok ? "done" : r.message);
           if (r.ok) onErased?.();
         }}
       >
         <Trash2 className="h-4 w-4" aria-hidden /> Effacer maintenant
       </Button>
       <span className="text-xs text-muted" role="status">
-        {state === "done" ? "Vos fichiers sont effacés." : state === "error" ? "Échec : réessayez." : ""}
+        {state === "done" ? "Vos fichiers sont effacés." : state === "idle" || state === "busy" ? "" : state}
       </span>
     </div>
   );

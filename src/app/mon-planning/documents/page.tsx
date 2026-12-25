@@ -12,6 +12,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { myEstablishmentPostings } from "@/lib/services/compliance/compliance-postings";
+import { myDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
 import { uploadMyFileAction, withdrawMyFileAction } from "../actions";
 import { ownAttestationBlocker } from "@/lib/services/team/hr-documents";
 import { logged } from "@/lib/fallback";
@@ -123,11 +124,12 @@ export default async function MyDocuments() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
   if (!me) return <NotLinked title="Mes documents" />;
-  const [files, signatures, profile, postings, blocker] = await Promise.all([
+  const [files, signatures, profile, postings, duerp, blocker] = await Promise.all([
     myFiles(s.ctx),
     mySignatures(s.ctx),
     myProfile(s.ctx),
     myEstablishmentPostings(s.ctx),
+    myDuerpVersion(s.ctx),
     // AP2-08 (v0.741) : raison en clair si l'attestation ne peut pas encore être générée (bouton grisé).
     ownAttestationBlocker(s.ctx).catch(logged("mes-documents", null)),
   ]);
@@ -238,6 +240,24 @@ export default async function MyDocuments() {
             ))}
           </ul>
         </details>
+      )}
+
+      {duerp && (
+        <a
+          href="/moi/document-unique"
+          target="_blank"
+          rel="noopener"
+          className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:bg-surface-2"
+          data-my-duerp
+        >
+          <span className="min-w-0">
+            <span className="block text-body font-bold text-fg">Risques au travail</span>
+            <span className="block text-xs text-muted">
+              Document unique du restaurant (DUERP), version du {day(duerp.publishedAt)}
+            </span>
+          </span>
+          <Eye className="h-4 w-4 shrink-0" aria-hidden />
+        </a>
       )}
 
       <section className="mb-6" data-generate>

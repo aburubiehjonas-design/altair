@@ -110,6 +110,9 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Plan de nettoyage",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "hotte sale",
+      "sale",
+      "lavage de la hotte",
       "qui a nettoyé",
       "nettoyé",
       "nettoyer",
@@ -226,7 +229,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     href: "/haccp/tracabilite",
     open: "Traçabilité",
     needs: ["haccp.view", "haccp.record"],
-    words: ["traçabilité", "étiquette", "photo", "lot", "origine", "viande", "numéro de lot"],
+    words: ["traçabilité", "étiquette", "photo", "lot", "origine", "viande", "numéro de lot", "tampon sur la viande"],
     pages: ["/haccp"],
   },
   {
@@ -288,7 +291,16 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     href: "/haccp/temperatures-produit",
     open: "Températures produit",
     needs: ["haccp.view", "haccp.record"],
-    words: ["cuisson", "à cœur", "réchauffer", "plat chaud", "bain-marie", "sonde"],
+    words: [
+      "cuisson",
+      "à cœur",
+      "réchauffer",
+      "plat chaud",
+      "bain-marie",
+      "sonde",
+      "température d'un plat",
+      "température du bœuf",
+    ],
     pages: ["/haccp"],
   },
   {
@@ -323,6 +335,8 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Actions correctives",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "congélateur est à moins",
+      "frigo est à",
       "frigo reste chaud",
       "deuxième alerte",
       "frigo est à",
@@ -352,6 +366,8 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Rappels de produits",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "rappel à la télé",
+      "rappel de fromage",
       "produit rappelé",
       "produit rappelé livré après",
       "rappel conso",
@@ -689,6 +705,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "HACCP",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "tablette n'a plus internet",
       "bloqué sans réseau",
       "relevé sans réseau",
       "saisies en attente d'envoi",

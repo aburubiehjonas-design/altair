@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -430,6 +430,45 @@ describe("Mercuriales reçues par e-mail", () => {
       fileName: "catalogue.pdf",
       hasFile: false,
     });
+    await db.delete(schema.priceListInboxes).where(eq(schema.priceListInboxes.id, box!.id));
+  });
+
+  it("e-mail trop long à lire : la suite est signalée, puis l'adresse attend sans gêner les autres (C13-125)", async () => {
+    const [box] = await db
+      .insert(schema.priceListInboxes)
+      .values({ establishmentId: estB, token: "lent2345" })
+      .returning();
+    const now = new Date("2027-01-10T08:00:00Z");
+    const tarif = (fileName: string) => ({ ...csv(`Produit;Prix HT\nArticle ${fileName};5,00\n`), fileName });
+    // Chaque regard sur l'horloge avance de deux minutes : trois pièces dépassent les cinq minutes d'un e-mail.
+    let t = 0;
+    const horloge = vi.spyOn(performance, "now").mockImplementation(() => (t += 120_000));
+    let lus = 0;
+    try {
+      for (; lus < 20; lus++) {
+        const m = mail("boite+m-lent2345@gmail.com", {
+          date: now,
+          attachments: ["1.csv", "2.csv", "3.csv", "4.csv"].map(tarif),
+        });
+        if (!(await mailsToRead([{ messageId: m.messageId, tokens: ["lent2345"] }], now))[0]) break;
+        await processPriceListMail(m, now);
+      }
+    } finally {
+      horloge.mockRestore();
+    }
+    expect(lus).toBeGreaterThan(1);
+    expect(lus).toBeLessThan(5);
+    const seen = (await receivedPriceLists(B.ctx, 200)).filter((x) => x.receivedAt.getTime() === now.getTime());
+    // Rien ne se perd en silence : la première pièce laissée de côté est signalée, avec son fichier.
+    expect(seen.filter((x) => x.mailError === "trop_long")).toHaveLength(lus);
+    expect(seen.find((x) => x.mailError === "trop_long")).toMatchObject({ status: "erreur", hasFile: true });
+    // L'e-mail suivant n'est pas enregistré : il sera lu le lendemain. L'autre adresse n'attend pas.
+    const suite = [
+      { messageId: "<suite@x>", tokens: ["lent2345"] },
+      { messageId: "<autre@x>", tokens: [groupToken] },
+    ];
+    expect(await mailsToRead(suite, now)).toEqual([false, true]);
+    expect(await mailsToRead(suite, new Date(now.getTime() + 25 * 3_600_000))).toEqual([true, true]);
     await db.delete(schema.priceListInboxes).where(eq(schema.priceListInboxes.id, box!.id));
   });
 

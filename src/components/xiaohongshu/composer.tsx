@@ -1,4 +1,5 @@
 "use client";
+import { StagedRows } from "@/components/ui/staged-rows";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -443,36 +444,39 @@ export function XhsComposer({
           </CardTitle>
           {shownPhotos.length ? (
             <div className="grid max-h-96 grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2 overflow-y-auto p-0.5">
-              {shownPhotos.map((p, i) => {
-                const rank = media.indexOf(p.id);
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={rank >= 0}
-                    aria-label={`${p.title ?? `Photo ${i + 1}`}${p.used ? ", déjà utilisée" : ""}`}
-                    title={p.title ?? undefined}
-                    disabled={rank < 0 && media.length >= PHOTOS_MAX}
-                    onClick={() => setMedia(rank >= 0 ? media.filter((x) => x !== p.id) : [...media, p.id])}
-                    className={cn(
-                      "relative aspect-3/4 overflow-hidden rounded-lg border-2 bg-surface-3 disabled:opacity-50",
-                      rank >= 0 ? "border-accent" : "border-transparent hover:border-border-strong",
-                    )}
-                  >
-                    <Img
-                      src={`/media/${p.id}?vignette=1`}
-                      alt=""
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
-                    {rank >= 0 && (
-                      <span className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-bold text-white">
-                        {rank + 1}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              <StagedRows
+                first={40}
+                rows={shownPhotos.map((p, i) => {
+                  const rank = media.indexOf(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-pressed={rank >= 0}
+                      aria-label={`${p.title ?? `Photo ${i + 1}`}${p.used ? ", déjà utilisée" : ""}`}
+                      title={p.title ?? undefined}
+                      disabled={rank < 0 && media.length >= PHOTOS_MAX}
+                      onClick={() => setMedia(rank >= 0 ? media.filter((x) => x !== p.id) : [...media, p.id])}
+                      className={cn(
+                        "relative aspect-3/4 overflow-hidden rounded-lg border-2 bg-surface-3 disabled:opacity-50",
+                        rank >= 0 ? "border-accent" : "border-transparent hover:border-border-strong",
+                      )}
+                    >
+                      <Img
+                        src={`/media/${p.id}?vignette=1`}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                      {rank >= 0 && (
+                        <span className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-bold text-white">
+                          {rank + 1}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              />
             </div>
           ) : (
             <p className="text-sm">
