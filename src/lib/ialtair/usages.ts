@@ -4,9 +4,13 @@
  */
 import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
+import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
 import type { Definition } from "./savoir";
 
 const mots = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
+
+/** La dernière valeur connue d'un repas : elle change avec le SMIC. */
+const REPAS = MINIMUM_GARANTI.at(-1)!;
 
 const CONSERVATION = {
   label: "Service-Public Entreprendre, durées de conservation",
@@ -72,12 +76,12 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   },
   {
     si: [
-      mots("periodes? d essai"),
+      mots("(?:periodes?|jours?|semaines?|mois|duree) d essai"),
       mots(
-        "c est quoi|combien de temps|combien de mois|quelle|duree|dure|renouvel\\w*|prolong\\w*|maximum|max|legale?",
+        "combien de (?:jours|semaines)|c est quoi|combien de temps|combien de mois|quelle|duree|dure|renouvel\\w*|prolong\\w*|maximum|max|legale?",
       ),
     ],
-    sauf: mots("fin(?:it|issent|ir)?|se termine\\w*|qui|en cours|quand"),
+    sauf: mots("fin(?:it|issent|ir)?|se termine\\w*|qui|en cours|quand|preavis|prevenir"),
     dit: {
       titre: "Durée de la période d'essai",
       texte:
@@ -318,6 +322,172 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   },
   {
     si: [
+      mots("(?:[34]\\d|chaude?s?|chaleur|canicule|brulante?) ?(?:°c?|degres?|c)?"),
+      mots("cuisine|equipe|salariee?s?|travailler|bosser|service"),
+      mots("legale?|droit|interdit|normal|maximum|max|limite|obliges?|que faire|je fais quoi|autorise|trop"),
+    ],
+    sauf: mots("plats?|frigos?|chambres?|huile|soupe|h|heures?|euros?|€|%|clients?|ventes?|heures? par"),
+    dit: {
+      titre: "Chaleur en cuisine",
+      texte:
+        "La loi ne fixe aucune température maximale. Vous devez quand même protéger l'équipe : de l'eau fraîche près des postes, un air renouvelé, des pauses plus longues, les travaux durs aux heures fraîches, et ce risque écrit dans le document unique (DUERP). Un salarié qui se sent mal s'arrête tout de suite. Source : INRS.",
+      source: { label: "INRS, travail à la chaleur", url: "https://www.inrs.fr/risques/chaleur/reglementation.html" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon",
+      ),
+      mots(
+        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre)|tourne|moisie?s?|gonflee?s?|collante?s?|gluante?s?",
+      ),
+    ],
+    sauf: mots("combien|avis|ventes?|vendu\\w*|prix|marge"),
+    dit: {
+      titre: "Un produit douteux",
+      texte:
+        "Dans le doute, ne le servez pas et ne le goûtez pas : jetez-le, même si la date est bonne. Notez la perte. S'il vient d'être livré, prenez une photo avec l'étiquette et demandez un avoir au fournisseur. Vérifiez aussi la température du frigo et les autres produits du même lot.",
+      page: { href: "/stocks", label: "Noter la perte" },
+    },
+  },
+  {
+    si: [
+      mots("combien de fois|a quelle frequence|quelle frequence|tous les combien|combien de releves"),
+      mots("relev\\w*|temperatures?"),
+      mots("frigos?|chambres? froides?|congelateurs?|temperatures?|par jour"),
+      mots("dois|doit|faut|obligatoires?|legale?|frequence|par jour|tous les combien"),
+    ],
+    sauf: mots(
+      "hier|aujourd|semaine|mois|a t on|on a|j ai|ete|nettoy\\w*|degivr\\w*|depass\\w*|manqu\\w*|oubli\\w*|en retard|reste\\w*",
+    ),
+    dit: {
+      titre: "Relever les frigos",
+      texte:
+        "Aucun texte n'impose un nombre unique : c'est votre plan de maîtrise sanitaire qui le fixe. Beaucoup de restaurants relèvent deux fois par jour, au début de chaque service. Vous choisissez les heures dans les réglages HACCP, et ALTAIR prévient quand un relevé manque.",
+      page: { href: "/haccp", label: "Ouvrir HACCP" },
+    },
+  },
+  {
+    si: [
+      mots("combien de fois|a quelle frequence|quelle frequence|tous les combien|quand faut il|quand dois je"),
+      mots("nettoy\\w*|nettoie\\w*|laver|degraiss\\w*|desinfect\\w*|degivr\\w*|ramon\\w*"),
+    ],
+    sauf: mots("hier|semaine derniere|ete|a t on|on a|j ai"),
+    dit: {
+      titre: "Fréquence de nettoyage",
+      texte:
+        "Votre plan de nettoyage la fixe, poste par poste : plans de travail et ustensiles à chaque service, sols chaque jour, frigos chaque semaine, à titre d'usage. Pour la hotte, les filtres se lavent souvent, et le conduit se fait ramoner par un professionnel : gardez son certificat, votre assurance peut le demander.",
+      page: { href: "/haccp/nettoyage", label: "Voir le plan de nettoyage" },
+    },
+  },
+  {
+    si: [
+      mots("comment|quelle methode|formule"),
+      mots("calcul\\w*|fixer|trouver|determiner|definir"),
+      mots(
+        "prix (?:de vente )?(?:d |de |du |des )(?:un |une |mes |mon |la |le |les )?(?:plats?|menus?|desserts?|carte|vente|boissons?)",
+      ),
+    ],
+    dit: {
+      titre: "Calculer le prix d'un plat",
+      texte: `Additionnez le coût HT des ingrédients, divisez par ${BENCHMARKS.materialPct.toString()} %, puis ajoutez la TVA. Exemple : 4 € d'ingrédients donnent 13,33 € HT, soit 14,66 € TTC avec 10 % de TVA. Posez-moi la question avec votre coût : « Prix de vente d'un plat qui coûte 4 € ». C'est un repère, pas une règle.`,
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|table"),
+      mots(
+        "(?:part\\w*|sorti\\w*|file|enfui\\w*) (?:\\w+ )?sans payer|(?:paie|paye|payer|regle) (?:pas|jamais)|refuse\\w* (?:de |la )?(?:payer|regler)|grivelerie|resto basket",
+      ),
+    ],
+    sauf: mots("combien|facture|impayee?s?|acompte|traiteur|mois"),
+    dit: {
+      titre: "Un client ne paie pas",
+      texte:
+        "Restez calme et ne le retenez pas de force. Demandez son nom et proposez une solution : revenir payer, laisser ses coordonnées par écrit. S'il refuse ou s'enfuit, appelez le 17 et portez plainte, avec la note, l'heure et les témoins. Commander en sachant qu'on ne peut pas payer est un délit, la filouterie. Source : Service-Public.",
+      source: {
+        label: "Service-Public, partir sans payer",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F1521",
+      },
+    },
+  },
+  {
+    si: [
+      mots("voisins?|voisinage|riverains?|mairie|police"),
+      mots("bruits?|bruyante?s?|musique|nuisances?|plain\\w*|tapage"),
+    ],
+    dit: {
+      titre: "Un voisin se plaint du bruit",
+      texte:
+        "Allez le voir et demandez les heures et la source du bruit : musique, terrasse, livraisons ou extraction. Essayez une solution simple d'abord : baisser le son, rentrer la terrasse plus tôt, faire vérifier le moteur de la hotte. Notez l'échange et la date. Si vous passez de la musique amplifiée, demandez à votre mairie si une étude de bruit est obligatoire.",
+    },
+  },
+  {
+    si: [
+      mots("comment|reduire|eviter|limiter|diminuer|que faire|idees?|astuces?"),
+      mots(
+        "no shows?|noshows?|lapins?|absents?|ne viennent pas|(?:reservations?|tables?) (?:non honorees?|pas honorees?|perdues?)",
+      ),
+      mots("no shows?|noshows?|lapins?|clients?|reservations?|tables?"),
+    ],
+    dit: {
+      titre: "Réduire les tables non venues",
+      texte:
+        "Rappelez les grandes tables la veille, et demandez un message en cas d'empêchement. Pour un groupe ou un soir de fête, demandez un acompte annoncé à la réservation. Notez « non venue » à chaque fois : vous verrez les jours et les heures touchés, et vous pourrez prendre une ou deux tables de plus.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+    },
+  },
+  {
+    si: [
+      mots("comment|reduire|baisser|diminuer|economiser|astuces?|conseils?"),
+      mots("electricite|energie|gaz|note d eau|facture d eau|consommation"),
+    ],
+    sauf: mots("combien|si (?:je|on)|\\d+"),
+    dit: {
+      titre: "Baisser la note d'énergie",
+      texte:
+        "Commencez par le froid, qui tourne jour et nuit : joints propres, porte fermée, grille dépoussiérée, givre retiré. Allumez fours, plaques et hotte juste avant le service, pas à l'arrivée. Coupez tout à la fermeture avec une liste à cocher. Puis comparez les offres avant la fin du contrat. Demandez-moi « Mes charges d'énergie ce mois-ci » pour suivre l'effet.",
+      page: { href: "/finance/charges", label: "Voir les charges" },
+    },
+  },
+  {
+    si: [
+      mots("quand|quelle heure|quel jour|combien de fois"),
+      mots("poster|publier|publication"),
+      mots("instagram|insta|facebook|reseaux?|tiktok|reseaux sociaux|publication|poster"),
+    ],
+    sauf: mots("derniere?|ai je|j ai|prevue?s?|prochaine?"),
+    dit: {
+      titre: "Quand publier",
+      texte:
+        "Juste avant que vos clients choisissent où manger : en fin de matinée pour le midi, en fin d'après-midi pour le soir. Deux ou trois publications régulières par semaine valent mieux que sept d'un coup. C'est un usage, pas une règle : regardez vos statistiques et gardez l'heure qui marche chez vous.",
+      page: { href: "/marketing", label: "Ouvrir Marketing" },
+    },
+  },
+  {
+    si: [
+      mots("ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu"),
+      mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|quelqu un"),
+    ],
+    dit: {
+      titre: "Un salarié ivre au travail",
+      texte:
+        "Ne le laissez ni travailler ni conduire : éloignez-le des couteaux et du feu, et mettez-le au calme avec quelqu'un. Appelez un proche, ou le 15 s'il va mal. Notez l'heure, les faits et les témoins. Voyez la suite le lendemain, à froid, avec votre cabinet de paie ou un avocat avant toute sanction.",
+    },
+  },
+  {
+    si: [mots("rembourser|geste commercial|dedommager|offrir un avoir"), mots("clients?|clientes?|table|repas|plat")],
+    sauf: mots("combien|hier|mois|semaine|salariee?s?|fournisseurs?"),
+    dit: {
+      titre: "Rembourser un client",
+      texte:
+        "Rien n'oblige à rembourser un plat conforme et mangé. Si le plat est froid, brûlé ou n'est pas celui commandé, remplacez-le ou retirez-le de la note. Pour un simple mécontentement, un café ou un dessert offert suffit souvent, et évite un mauvais avis. Notez le geste en caisse, pour le retrouver dans vos offerts.",
+    },
+  },
+  {
+    si: [
       mots("frigos?|refrigerateurs?|congelateurs?|chambres? froides?|vitrines? (?:froides?|refrigerees?)"),
       mots("en panne|(?:marche|refroidit|fonctionne)(?:nt)? (?:plus|pas)|a lache|coupure de courant"),
     ],
@@ -326,7 +496,7 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
       titre: "Un appareil froid en panne",
       texte:
         "Gardez la porte fermée et déplacez vite les produits dans un autre appareil froid. Mesurez-les : jetez les produits fragiles trop chauds, ou si vous ne savez pas depuis combien de temps. Un produit décongelé ne se recongèle pas. Signalez la panne, appelez le dépanneur, et notez ce que vous avez fait.",
-      page: { href: "/maintenance", label: "Signaler la panne" },
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
     },
   },
   {
@@ -377,12 +547,14 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
   {
     // Le client mineur passe devant le salarié mineur : « à un mineur » désigne celui qu'on sert.
     si: [
-      mots("alcools?|vins?|bieres?|cocktails?|aperitifs?"),
       mots(
-        "(?:servir|sert|serve|vendre|vend|donner|offrir) (?:\\w+ ){0,5}(?:a|aux) (?:\\w+ ){0,2}(?:mineure?s?|1\\d ans|enfants?|ados?|jeunes?)|mineure?s? (?:\\w+ ){0,2}accompagnee?s?|clients? mineure?s?|mineure?s? (?:\\w+ ){0,3}(?:boire|commander?|acheter|avec ses parents)",
+        "alcools?|vins?|bieres?|pintes?|cocktails?|aperitifs?|aperos?|mojitos?|spritz|champagnes?|kirs?|whiskys?|vodkas?|rhums?|pastis|digestifs?|shots?|cidres?",
+      ),
+      mots(
+        "(?:clients?|clientes?|filles?|garcons?|gamine?s?|jeunes?|enfants?|table) (?:\\w+ ){0,3}1[0-7] ans|(?:pour|a|aux?) (?:une?|des|mes|les?|la|l)? ?(?:ados?|adolescente?s?|mineure?s?|enfants?|gamine?s?)|(?:ados?|adolescente?s?|gamine?s?|enfants?|mineure?s?) (?:\\w+ ){0,2}(?:veut|veulent|demande\\w*|commande\\w*|boit|boivent|boire)|(?:servir|sert|serve|vendre|vend|donner|offrir) (?:\\w+ ){0,5}(?:a|aux) (?:\\w+ ){0,2}(?:mineure?s?|1[0-7] ans|enfants?|ados?|jeunes?)|mineure?s? (?:\\w+ ){0,2}accompagnee?s?|clients? mineure?s?|mineure?s? (?:\\w+ ){0,3}(?:boire|commander?|acheter|avec ses parents)",
       ),
     ],
-    sauf: mots("combien|vendus?|salariee?s?|apprentie?s?|serveu\\w+|embauch\\w*"),
+    sauf: mots("combien|vendus?|salariee?s?|apprentie?s?|serveu\\w+|embauch\\w*|sans alcool"),
     dit: {
       titre: "Alcool et client mineur",
       texte:
@@ -598,14 +770,34 @@ const USAGES: readonly { si: readonly RegExp[]; sauf?: RegExp; dit: Definition }
         "Occupez-vous d'abord de la personne, et appelez le 15 ou le 18 si c'est grave. Notez ensuite l'heure, le lieu, ses coordonnées et celles des témoins, et prenez une photo. Prévenez votre assurance responsabilité civile sans attendre, puis corrigez la cause (sol mouillé, marche, plat trop chaud).",
     },
   },
+  {
+    si: [
+      mots(
+        "nourrir|nourris|nourri|(?:donner|offrir|fournir|donne|offre|fournis) (?:a manger|(?:le |un |les |des )?repas)|(?:primes?|indemnites?|paniers?|tickets?|avantages?)(?: en nature| compensatrices?)? (?:de |du |des |pour |d )?(?:les? )?(?:repas|paniers?|nourriture)|repas (?:du|de l|des|de mes|pour (?:le|l|les|mes)) ?(?:personnel|equipe|salariee?s?|employee?s?)",
+      ),
+      mots(
+        "equipe|personnel|salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|extras?|apprentis?|dois|doit|obligatoires?|oblige",
+      ),
+    ],
+    sauf: mots(
+      "tickets? moyens?|titres? restaurant|coute\\w*|coutent?|depens\\w*|total|mois|semaine|hier|aujourd|combien de (?:repas|primes?)|clients?|animaux|chiens?|chats?",
+    ),
+    dit: {
+      titre: "Les repas de l'équipe",
+      texte: `Dans un hôtel, un café ou un restaurant, le salarié présent à l'heure du repas, quand vous êtes ouvert aux clients, est nourri ou reçoit une indemnité. Un repas compte pour ${REPAS.value.replace(".", ",")} € depuis le ${REPAS.from.split("-").reverse().join("/")} (le minimum garanti). Fourni, c'est un avantage en nature à mettre sur la fiche de paie ; non fourni, c'est cette somme que vous versez. Sources : convention HCR et ${REPAS.source}.`,
+      page: { href: "/rh/masse-salariale", label: "Voir la masse salariale" },
+    },
+  },
   // Tour 39 : ce qui arrive dans l'équipe. Règles relues à la source le 25/12/2026.
   {
     si: [
       mots(
-        "accidents? (?:d[eu] travail|au travail|en cuisine)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?)|(?:salariee?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
+        "accidents? (?:d[eu] travail|au travail|en cuisine)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|quelqu un|employee?)(?: \\w+)? (?:s est|a ete) (?:\\w+ )?(?:coupee?|brulee?|blessee?|fait mal|tordue?|ouverte?|entaillee?|cassee?|foulee?|electrocutee?)|(?:salariee?|serveu\\w+|cuisini\\w+|cuistots?|barmaids?|barmans?|pizzaiolos?|patissi\\w+|livreurs?|runners?|managers?|seconde?|gars|commis|plongeu\\w+|chef|equipier|equipiere|quelqu un|employee?|apprentie?|extra)(?: \\w+)? (?:est tombee?(?! (?:malade|enceinte|d accord|sur))|(?:a|vient de) (?:gliss\\w+|chut\\w+|tomber|fait un malaise|recu un choc)|s est (?:ouverte?|evanouie?|electrocutee?|coincee?|cassee?|foulee?))|est tombee? (?:en cuisine|en salle|au travail|dans l escalier)",
       ),
     ],
-    sauf: mots("delais?|combien|quels?|quelles?|liste|qui|nombre|dernier"),
+    sauf: mots(
+      "delais?|combien|quels?(?! (?:papiers?|documents?))|quelles?(?! (?:sont les )?(?:demarches?|formalites?))|liste|qui|nombre|dernier",
+    ),
     dit: {
       titre: "Accident au travail",
       texte:
