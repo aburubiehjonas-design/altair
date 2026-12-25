@@ -9,6 +9,7 @@ import {
   unmatchInvoiceFromTransaction,
 } from "@/lib/services/finance/pennylane-write";
 import { listOperations, operationDetail } from "@/lib/services/finance/bank-operations";
+import { invoiceDetail } from "@/lib/services/finance/invoice-detail";
 import { clearPennylaneLists, pennylaneAllCategories } from "@/lib/services/finance/pennylane-lists";
 import { type Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -161,6 +162,10 @@ describe("Pennylane dans ALTAIR, lot 3 : la banque", () => {
     const refund = (await operationDetail(A.ctx, id("8810"), db, fake))!;
     expect(refund.candidates.map((c) => c.id).sort()).toEqual([id("4710"), id("4711")].sort());
     expect(refund.candidates.every((c) => c.credit && c.exact)).toBe(true);
+    // C19-204 : même règle depuis la facture ; l'avoir attend une entrée, l'achat une sortie.
+    for (const x of ["4710", "4711"])
+      expect((await invoiceDetail(A.ctx, id(x), db))!.candidates.map((c) => c.id)).toEqual([id("8810")]);
+    expect((await invoiceDetail(A.ctx, sup, db))!.candidates.map((c) => c.id)).toEqual([txOut]);
     calls.length = 0;
     await expect(matchInvoiceToTransaction(A.ctx, txOut, id("4712"), db, fake)).rejects.toThrow(/annulée/);
     expect(calls).toEqual([]);

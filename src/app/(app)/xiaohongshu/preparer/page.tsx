@@ -45,6 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         dishes={data.dishes}
         menus={data.menus}
         photos={data.photos}
+        photosTotal={data.photosTotal}
         nowIso={now.toISOString()}
         today={today}
         initial={

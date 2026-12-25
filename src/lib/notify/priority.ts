@@ -112,6 +112,7 @@ const TEAM_WORK = new Set([
   "reservations",
   "avis",
   "publications",
+  "publicite",
   "presence",
   "papiers",
   "echeances_rh",

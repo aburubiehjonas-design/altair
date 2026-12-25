@@ -11,6 +11,7 @@ import { Money, addDays } from "@/lib/finance";
 import { PennylaneError, cancelledInPennylane, pennylaneGet, safeFileUrl, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { connection, defaultFileFetcher, type FileFetcher } from "@/lib/services/finance/pennylane";
+import { isCreditNote } from "@/lib/pennylane/categories";
 import { invoiceBoard, type InvoiceRow } from "@/lib/services/finance/invoice-board";
 import { getOrder, orderPdf } from "@/lib/services/purchasing/orders";
 import { parisDate } from "@/lib/team/clock";
@@ -65,6 +66,7 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
   if (r.amount && r.date && !cancelledInPennylane(raw)) {
     const abs = (m: Money) => (m.isNegative() ? m.negate() : m);
     const due = abs(Money.of(r.amount));
+    const credit = isCreditNote(raw, r.amount);
     const from = addDays(r.date, -MATCH_WINDOW.before),
       to = addDays(r.date, MATCH_WINDOW.after);
     const txs = await dbx
@@ -82,7 +84,8 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
         ),
       );
     candidates = txs
-      .filter((t) => t.amount && Money.of(t.amount).isNegative())
+      // Une facture se paie par une sortie, un avoir par une entrée : l'achat du même montant était proposé (C19-204).
+      .filter((t) => t.amount && Money.of(t.amount).isNegative() !== credit)
       .filter((t) => !matched.has(t.externalId))
       .map((t) => {
         const a = abs(Money.of(t.amount!));
