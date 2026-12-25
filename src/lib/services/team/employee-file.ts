@@ -21,7 +21,8 @@ import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosit
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
 import { myEmployee, uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { signatureFileCategory } from "@/lib/services/team/signatures";
-import { cancelPendingSignatures, seesCivilStatus, syncTeamsFromContracts } from "@/lib/services/team/team";
+import { cancelPendingSignatures, syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
+import { seesCivilStatus } from "@/lib/services/team/team-commun";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { connu } from "@/lib/format/dictionnaire";

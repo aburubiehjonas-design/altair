@@ -7,7 +7,7 @@ import { chiffresLatins, euroCents, typedNumber, type TypedUnits } from "@/lib/f
 import { parsePriceCell } from "@/lib/imports/price-list";
 import { parseAmount } from "@/lib/bank/statement";
 import { parseTemperature } from "@/lib/haccp/rules";
-import { contractSchema } from "@/lib/services/team/team";
+import { contractSchema } from "@/lib/services/team/team-commun";
 
 const cases: [string, TypedUnits, string][] = [
   ["12,50", "€", "12.50"],

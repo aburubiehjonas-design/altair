@@ -316,7 +316,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Accepter ou refuser une absence",
     steps: [
-      "Lisez la demande : les dates, le motif et le compteur de congés.",
+      "Lisez la demande : les dates, le motif, le compteur de congés et les collègues de la même équipe déjà absents.",
       "Touchez « Accepter » ou « Refuser ».",
       "Une absence acceptée se pose toute seule sur le planning, et le salarié est prévenu.",
     ],
@@ -649,7 +649,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Pour chaque lieu de travail, gardez ce qui vous concerne et retirez le reste.",
       "Touchez « Publier une nouvelle version » : elle est gardée avec sa date.",
       "Vous avez 11 salariés ou plus ? Envoyez-la à votre service de santé au travail, puis touchez « J'ai envoyé la version ».",
-      "Une action de prévention est faite ? Touchez « Terminée » dans « Actions à mener ».",
+      "Une action de prévention est faite ? Touchez « Marquer terminée » dans « Actions à mener ».",
     ],
     tip: "Le document unique est obligatoire dès le premier salarié. Votre équipe ouvre la dernière version publiée dans Mon espace, Documents.",
     href: "/rh/duerp",
@@ -888,7 +888,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     area: "rh",
     title: "Reprendre un ancien salarié",
     steps: [
-      "Remplacez « Utilisateurs actifs » par « Utilisateurs sortis » (sur un téléphone, dans « Filtres »), touchez « Filtrer », puis son nom.",
+      "Remplacez « Utilisateurs actifs » par « Utilisateurs sortis » (sur un téléphone, dans « Filtres »), puis touchez son nom.",
       "Ouvrez l'onglet « Accès à ALTAIR » et touchez « Réintégrer dans les effectifs ».",
       "Ouvrez l'onglet « Contrats » et touchez « Nouveau contrat après celui-ci ».",
       "Faites une nouvelle DPAE avant son premier jour.",

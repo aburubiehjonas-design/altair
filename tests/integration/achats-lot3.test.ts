@@ -8,13 +8,13 @@ import { createProduct, setProductArchived } from "@/lib/services/purchasing/pro
 import {
   approveOrder,
   createOrder,
-  getOrder,
-  receiveOrder,
   rejectOrder,
   saveOrderDraft,
   sendOrRequestApproval,
   sendOrder,
 } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
 import {

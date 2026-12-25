@@ -3,7 +3,8 @@ import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { postedAbsencesText } from "@/lib/team/planning";
-import { createShift, setAbsence, validateShift } from "@/lib/services/team/planning";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import {
   decideAbsenceRequest,
   holidaysInRequest,
@@ -324,5 +325,51 @@ describe("compteurs de congés payés", () => {
       .orderBy(desc(schema.auditLog.createdAt))
       .limit(1);
     expect(JSON.stringify(log!.before)).toContain("maladie");
+  });
+
+  it("demande à décider : les collègues de la même équipe déjà absents sont nommés, pas ceux d'une autre équipe (C02-169)", async () => {
+    const hire = (firstName: string, team: string, position: string) =>
+      createEmployee(A.ctx, {
+        establishmentId: est,
+        team,
+        firstName,
+        birthName: "Croisé",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-05",
+          position,
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      });
+    const [asker, mate, chef] = [
+      (await hire("Zoé", "Salle", "Serveur")).id,
+      (await hire("Milo", "Salle", "Serveur")).id,
+      (await hire("Iris", "Cuisine", "Commis de cuisine")).id,
+    ];
+    for (const employeeId of [mate, chef])
+      await setAbsence(A.ctx, {
+        employeeId,
+        date: "2027-09-07",
+        until: "2027-09-08",
+        kind: "maladie",
+        part: "journee",
+      });
+    await setAbsence(A.ctx, { employeeId: mate, date: "2027-09-09", kind: "repos_hebdo", part: "journee" });
+    await db.insert(schema.absenceRequests).values(
+      [asker, chef].map((employeeId) => ({
+        kind: "conge_paye" as const,
+        startDate: "2027-09-06",
+        endDate: "2027-09-10",
+        organizationId: A.org.id,
+        employeeId,
+        createdBy: A.ctx.userId,
+      })),
+    );
+    const { pending } = await listAbsenceRequests(A.ctx, [est]);
+    expect(pending.find((p) => p.r.employeeId === asker)!.away).toEqual([
+      { name: "Milo Croisé", from: "2027-09-07", to: "2027-09-08", waiting: false },
+    ]);
+    expect(pending.find((p) => p.r.employeeId === chef)!.away).toEqual([]);
   });
 });

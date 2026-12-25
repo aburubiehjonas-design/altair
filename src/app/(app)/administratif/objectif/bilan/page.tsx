@@ -92,7 +92,7 @@ function MonthsChart({ r }: { r: MonthReview }) {
       </ul>
       <ol className="flex h-52 gap-2 border-b border-border-strong sm:gap-4" data-months-chart>
         {r.history.map((h) => (
-          <li key={h.month} className="flex min-w-0 flex-1 items-end justify-center gap-0.5 sm:gap-1">
+          <li key={h.month} className="flex min-w-0 flex-1 items-end justify-center gap-1">
             {bar(h.sales, "bg-[var(--mod-administratif)]", `${monthTitle(h.month)}, réalisé`)}
             {bar(h.goal, "bg-border-strong", `${monthTitle(h.month)}, objectif`)}
             {h.sales === null && h.goal === null && (

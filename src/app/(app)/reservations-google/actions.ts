@@ -9,14 +9,16 @@ import { GoogleError } from "@/lib/google/business";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { getOnlineSettings, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
+import { ReservationError } from "@/lib/services/reservations/reservations-commun";
 import {
-  ReservationError,
   closeDays,
   createDefaultServices,
-  createReservation,
-  getReservation,
   removeException,
   saveService,
+} from "@/lib/services/reservations/reservations-services";
+import {
+  createReservation,
+  getReservation,
   setReservationStatus,
   updateReservation,
 } from "@/lib/services/reservations/reservations";

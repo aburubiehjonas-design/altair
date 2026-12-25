@@ -2,15 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { TeamError } from "@/lib/services/team/team-commun";
 import {
-  TeamError,
   addContract,
   correctContract,
-  createEmployee,
   deleteContract,
   endContract,
   recordDpae,
-} from "@/lib/services/team/team";
+} from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -164,7 +164,7 @@ describe("corriger la saisie d'un contrat (v0.289)", () => {
 
 describe("l'équipe suit le poste du contrat en cours (v0.291)", () => {
   it("nouveau contrat Serveur après un contrat en Cuisine : l'équipe passe en Salle ; avenant futur appliqué le jour venu ; poste hors liste : équipe gardée", async () => {
-    const { endContract, syncTeamsFromContracts } = await import("@/lib/services/team/team");
+    const { endContract, syncTeamsFromContracts } = await import("@/lib/services/team/team-contrats");
     const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
     const id = (
       await createEmployee(A.ctx, {

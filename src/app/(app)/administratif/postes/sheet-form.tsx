@@ -2,15 +2,20 @@
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { FileText, Upload } from "lucide-react";
-import { SHEET_SECTIONS, positionKey, type SheetSections } from "@/lib/administratif/job-sheets";
+import { SHEET_SECTIONS, SHEET_TEMPLATES, positionKey, type SheetSections } from "@/lib/administratif/job-sheets";
 import { IDLE } from "@/components/ui/action-form";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { Alert, Card, CardTitle, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { saveSheetAction } from "./actions";
 
+/** La case suit le texte : vide, elle reste courte ; le navigateur qui ne sait pas l'agrandir garde le nombre de lignes. */
 const area =
-  "w-full rounded-btn border border-border bg-field px-3 py-2 text-sm leading-relaxed text-fg shadow-xs placeholder:text-muted";
+  "block w-full field-sizing-content min-h-20 rounded-btn border border-border bg-field px-3 py-2 text-sm leading-relaxed text-fg shadow-xs placeholder:text-muted";
+
+/** Un exemple tiré du modèle « Chef de rang » dans chaque case vide : on voit tout de suite quoi écrire. */
+const EXAMPLE = SHEET_TEMPLATES.find((t) => t.title === "Chef de rang")?.sections;
+const linesOf = (l: readonly string[] | undefined) => Math.max(2, l?.length ?? 0);
 
 export interface SheetDraft {
   id: string | null;
@@ -78,6 +83,7 @@ export function SheetForm({
         <input key={c} type="hidden" name="positions" value={c} />
       ))}
       <Card>
+        <CardTitle>Le poste</CardTitle>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="title" required>
@@ -111,11 +117,11 @@ export function SheetForm({
           <p className="mb-2 text-xs text-muted">
             ALTAIR retrouve tout seul les salariés qui ont ce poste sur leur contrat.
           </p>
-          <div className="flex flex-wrap gap-2">{first.map(chip)}</div>
+          {first.length > 0 && <div className="flex flex-wrap gap-2">{first.map(chip)}</div>}
           {rest.length > 0 && (
-            <details className="mt-1">
+            <details className="-mb-2">
               <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
-                Autres postes
+                {first.length ? "Autres postes" : "Choisir les postes"}
               </summary>
               <div className="mt-1 flex flex-wrap gap-2">{rest.map(chip)}</div>
             </details>
@@ -150,25 +156,28 @@ export function SheetForm({
         </Card>
       ) : (
         <Card>
+          <CardTitle hint="Une tâche par ligne. Une case vide n'apparaît pas sur la fiche.">
+            Le texte de la fiche
+          </CardTitle>
           <Label htmlFor="mission">Mission</Label>
           <textarea
             id="mission"
             name="mission"
-            rows={3}
+            rows={2}
             maxLength={1200}
             defaultValue={draft.mission}
             className={area}
             placeholder="En une ou deux phrases, à quoi sert ce poste."
           />
-          <p className="mt-4 text-xs text-muted">Une tâche par ligne.</p>
-          <div className="mt-2 grid gap-4 lg:grid-cols-2">
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
             {SHEET_SECTIONS.map((x) => (
               <div key={x.code}>
                 <Label htmlFor={x.code}>{x.label}</Label>
                 <textarea
                   id={x.code}
                   name={x.code}
-                  rows={5}
+                  rows={linesOf(draft.sections[x.code])}
+                  placeholder={EXAMPLE?.[x.code][0] && `Ex. : ${EXAMPLE[x.code][0]}`}
                   defaultValue={(draft.sections[x.code] ?? []).join("\n")}
                   className={area}
                 />

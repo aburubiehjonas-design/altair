@@ -31,11 +31,8 @@ import { Money } from "@/lib/finance";
 import { adminCalendar, saveCalendarSettings } from "@/lib/services/finance/admin-calendar";
 import { saveCashSettings } from "@/lib/services/finance/cash-position";
 import { dishStats, listDishChecks, recordDishCheck, setDishTarget } from "@/lib/services/compliance/dish-quality";
-import {
-  createDefaultServices,
-  createReservation,
-  setReservationStatus,
-} from "@/lib/services/reservations/reservations";
+import { createDefaultServices } from "@/lib/services/reservations/reservations-services";
+import { createReservation, setReservationStatus } from "@/lib/services/reservations/reservations";
 import {
   addToWaitlist,
   convertWaitlist,

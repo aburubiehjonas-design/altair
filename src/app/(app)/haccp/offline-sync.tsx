@@ -21,7 +21,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { attenteReprise, envoiRedirige, etatEnvoi, limiteEnvoi, suiteDe } from "@/lib/haccp/offline-suite";
 import { heureParis } from "@/lib/format/heure-paris";
 import { pluriel } from "@/lib/format/pluriel";
-import { avecDelai } from "@/lib/web/coupure-reseau";
+import { avecDelai, enFond } from "@/lib/web/coupure-reseau";
 
 export { useEnvoiGarde };
 
@@ -192,14 +192,15 @@ export async function flushReadings(): Promise<{
       if (b.error) continue;
       let r: Awaited<ReturnType<typeof syncOfflineReadingsAction>>;
       try {
-        r = await avecDelai(
-          syncOfflineReadingsAction({
-            establishmentId: b.establishmentId,
-            readAt: b.readAt,
-            entries: b.entries,
-            person: b.person,
-            sentAt: new Date().toISOString(),
-          }),
+        r = await enFond(
+          () =>
+            syncOfflineReadingsAction({
+              establishmentId: b.establishmentId,
+              readAt: b.readAt,
+              entries: b.entries,
+              person: b.person,
+              sentAt: new Date().toISOString(),
+            }),
           HACCP_WAIT_MS,
         );
       } catch (e) {
@@ -275,7 +276,7 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
           if (a.error || (suite && retenues.has(suite))) continue;
           let r: Awaited<ReturnType<typeof syncOfflineHaccpAction>>;
           try {
-            r = await avecDelai(syncOfflineHaccpAction(a, new Date().toISOString()), HACCP_WAIT_MS);
+            r = await enFond(() => syncOfflineHaccpAction(a, new Date().toISOString()), HACCP_WAIT_MS);
           } catch (e) {
             if (envoiRedirige(e)) return;
             coupe = true;

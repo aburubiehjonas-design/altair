@@ -258,6 +258,25 @@ describe("Mes heures : mois, bande d'heures, congés (v0.395)", () => {
     await expect(myMonthHours(eva, "2026-13")).rejects.toThrow();
   });
 
+  it("heures du contrat : seulement les jours sous contrat (embauche, départ)", async () => {
+    const eva = await ctxOf(ids.eva!);
+    const C = schema.employeeContracts;
+    const mine = eq(C.employeeId, ids.eva!);
+    const month = async (ym: string) => {
+      const m = (await myMonthHours(eva, ym))!;
+      return [m.contractMonth, m.contractPartial, m.weeklyHours && Number(m.weeklyHours)];
+    };
+    const plein = (h: number) => (h * 60 * 52) / 12;
+    // Juin : 30 jours. Embauche le 21, 10 jours sous contrat.
+    await db.update(C).set({ startDate: "2025-06-21", endDate: "2025-08-31" }).where(mine);
+    expect(await month("2025-05")).toEqual([null, false, null]);
+    expect(await month("2025-06")).toEqual([Math.round(plein(35) / 3), true, 35]);
+    expect(await month("2025-07")).toEqual([Math.round(plein(35)), false, 35]);
+    expect(await month("2025-09")).toEqual([null, false, null]);
+    await db.update(C).set({ startDate: contract.startDate, endDate: null }).where(mine);
+    expect(await month("2026-03")).toEqual([Math.round(plein(35)), false, 35]);
+  });
+
   it("bande d'heures : absente si non activée, son compteur seul si activée ; congés disponibles", async () => {
     const eva = await ctxOf(ids.eva!);
     expect((await myCounters(eva, { today }))!.bank).toBeNull();

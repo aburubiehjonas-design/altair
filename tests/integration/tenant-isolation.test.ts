@@ -47,7 +47,7 @@ import {
   saveRegulatoryProfile,
   setComplianceItem,
 } from "@/lib/services/compliance/compliance";
-import { recordDpae } from "@/lib/services/team/team";
+import { recordDpae } from "@/lib/services/team/team-contrats";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. A : organisation malveillante ; B : vrai restaurant.

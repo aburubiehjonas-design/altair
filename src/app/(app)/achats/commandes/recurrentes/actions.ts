@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { OrderError } from "@/lib/services/purchasing/orders";
+import { OrderError } from "@/lib/services/purchasing/orders-commun";
 import {
   OrderTemplateError,
   prepareFromTemplate,

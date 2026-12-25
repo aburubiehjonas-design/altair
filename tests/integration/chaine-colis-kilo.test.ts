@@ -4,14 +4,9 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct, stockLevels } from "@/lib/services/purchasing/products";
 import { applyPriceList, previewPriceList } from "@/lib/services/purchasing/price-import";
-import {
-  createOrder,
-  getOrder,
-  orderCatalog,
-  receiveOrder,
-  saveOrderDraft,
-  sendOrder,
-} from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder, orderCatalog } from "@/lib/services/purchasing/orders-lecture";
+import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { createInventory, getInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";

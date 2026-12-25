@@ -1,15 +1,11 @@
 import { requirePage } from "@/lib/auth/session";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { hasPermission } from "@/lib/auth/permissions";
-import {
-  backorderLinks,
-  getOrder,
-  orderCatalog,
-  orderEmailText,
-  otherOrderableItems,
-  receptionControl,
-  type OrderStatus,
-} from "@/lib/services/purchasing/orders";
+import { backorderLinks } from "@/lib/services/purchasing/orders-reception";
+import { getOrder, orderCatalog, otherOrderableItems } from "@/lib/services/purchasing/orders-lecture";
+import { orderEmailText } from "@/lib/services/purchasing/orders-envoi";
+import { receptionControl } from "@/lib/services/purchasing/orders-controle";
+import { type OrderStatus } from "@/lib/services/purchasing/orders-commun";
 import { type D as Dec } from "@/lib/finance";
 import { D } from "@/lib/finance";
 import { orderVat } from "@/lib/purchasing/product-vat";

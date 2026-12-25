@@ -8,19 +8,18 @@ import { saveMailSettings } from "@/lib/services/core/mail";
 import {
   addShiftFromTemplate,
   clockedTimesForWeek,
-  createShift,
-  cumulativeBalances,
   deleteShiftTemplate,
   deleteShifts,
-  getWeek,
   listShiftTemplates,
   moveShift,
   saveShiftTemplate,
-  setWeekPublished,
   suggestShiftTemplates,
-  validateShift,
-  weekPlanningPdf,
-} from "@/lib/services/team/planning";
+} from "@/lib/services/team/planning-rapide";
+import { createShift, setWeekPublished } from "@/lib/services/team/planning";
+import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
+import { getWeek } from "@/lib/services/team/planning-semaine";
+import { validateShift } from "@/lib/services/team/planning-validation";
+import { weekPlanningPdf } from "@/lib/services/team/planning-impression";
 import { shiftColor, teamColor } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -201,7 +200,8 @@ describe("shifts prédéfinis", () => {
 
 describe("fin de contrat (v0.283)", () => {
   it("plus de shift après la fin du contrat ; un nouveau contrat les rouvre", async () => {
-    const { addContract, endContract, getEmployee } = await import("@/lib/services/team/team");
+    const { addContract, endContract } = await import("@/lib/services/team/team-contrats");
+    const { getEmployee } = await import("@/lib/services/team/team-lecture");
     const id = (
       await createEmployee(A.ctx, {
         establishmentId: est,

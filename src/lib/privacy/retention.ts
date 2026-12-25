@@ -27,6 +27,12 @@ export interface RetentionRule {
 const CNIL_RH = "CNIL, référentiel gestion des ressources humaines (02/04/2026)";
 const CNIL_COM = "CNIL, référentiel gestion des activités commerciales";
 
+/**
+ * Bulletins de paie remis en ligne : l'employeur garantit au salarié d'y accéder 50 ans, ou jusqu'à 6 ans après l'âge de la
+ * retraite d'office (Code du travail D3243-8, vérifié le 25/12/2026). ALTAIR tient la première, à compter du dépôt.
+ */
+export const PAYSLIP_MONTHS = 600;
+
 export const RETENTION_RULES: readonly RetentionRule[] = [
   {
     key: "salarie_identite",
@@ -36,8 +42,8 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     months: 60,
     action: "anonymiser",
     effect:
-      "Nom, naissance, adresse, coordonnées, titre de séjour, santé et contact d'urgence retirés ; documents, contrats signés en ligne, candidature, entretiens, mutuelle et signature effacés ; compte de connexion anonymisé s'il ne sert plus ailleurs. Matricule, poste, dates et heures restent.",
-    source: `${CNIL_RH} ; Code du travail R1221-26 (registre unique du personnel)`,
+      "Nom, naissance, adresse, coordonnées, titre de séjour, santé et contact d'urgence retirés ; documents, contrats signés en ligne, candidature, entretiens, mutuelle et signature effacés ; compte de connexion anonymisé s'il ne sert plus ailleurs. Matricule, poste, dates et heures restent. Bulletins de paie déposés dans ALTAIR gardés 50 ans, avec le nom et la date de naissance pour pouvoir les rendre au salarié.",
+    source: `${CNIL_RH} ; Code du travail R1221-26 (registre unique du personnel) et D3243-8 (bulletins)`,
   },
   {
     key: "salarie_banque",

@@ -12,6 +12,8 @@ import { valeurDe } from "@/lib/format/dictionnaire";
 const RULES: ReadonlyArray<readonly [string, string]> = [
   // Couverts d'abord (bug porteur 19/12, v0.619) : « Cuillère à café » montrait une tasse de café.
   ["cuillere|fourchette|couteau|couvert", "fork-and-knife-with-plate"],
+  // « Chocolat au lait » était rangé en crèmerie, à cause du mot « lait » (25/12/2026).
+  ["chocolat au lait|chocolat lait", "chocolate-bar"],
   ["glacon|glace pilee", "ice"],
   ["glace|sorbet|creme glacee", "soft-ice-cream"],
   ["champagne|cremant|prosecco|cava|mousseux", "bottle-with-popping-cork"],

@@ -1,7 +1,8 @@
 import { D, formatEUR, Money } from "@/lib/finance";
 import { DAY_LABELS, fmtHours, shortDate } from "@/lib/team/planning";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
-import { Card, CardTitle } from "@/components/ui/primitives";
+import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { BudgetForm, ValidateDayButton } from "./editors";
 import { pluriel } from "@/lib/format/pluriel";
 import type { PlanningView } from "./view-data";
@@ -22,7 +23,7 @@ export function HoursView({ v }: { v: PlanningView }) {
   const missingSales = perf.canSales ? "Aucune vente importée" : "Ventes non visibles avec votre rôle";
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {
             label: "Chiffre d'affaires HT",
@@ -72,11 +73,11 @@ export function HoursView({ v }: { v: PlanningView }) {
           />
         </Card>
       )}
-      <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="Jour par jour (défilement horizontal)">
+      <Card>
         <CardTitle hint="Coût brut estimé = heures × taux horaire du contrat, hors charges, majorations et primes. Estimation de gestion, pas la paie.">
           Jour par jour
         </CardTitle>
-        <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-surface-2/50">
+        <PhoneTable className={tableClass} data-hours-days>
           <thead>
             <tr>
               <th>Jour</th>
@@ -99,7 +100,7 @@ export function HoursView({ v }: { v: PlanningView }) {
                   </td>
                   <td className="num text-right">{fmtHours(d.plannedMinutes)}</td>
                   <td className="num text-right">{d.realMinutes !== null ? fmtHours(d.realMinutes) : "—"}</td>
-                  <td className="text-xs">
+                  <td className="col-span-full text-xs">
                     {!d.shiftCount ? (
                       <span className="text-muted">Aucun shift</span>
                     ) : d.allValidated ? (
@@ -133,7 +134,7 @@ export function HoursView({ v }: { v: PlanningView }) {
               );
             })}
           </tbody>
-        </table>
+        </PhoneTable>
         <MotsDuTableau
           mots={{
             Planifié: "Les heures prévues au planning.",
@@ -144,9 +145,9 @@ export function HoursView({ v }: { v: PlanningView }) {
           }}
         />
       </Card>
-      <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="Par salarié (défilement horizontal)">
+      <Card>
         <CardTitle>Par salarié</CardTitle>
-        <table className="w-full min-w-[720px] border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-surface-2/50">
+        <PhoneTable className={tableClass} data-hours-staff>
           <thead>
             <tr>
               <th>Salarié</th>
@@ -176,7 +177,7 @@ export function HoursView({ v }: { v: PlanningView }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </PhoneTable>
       </Card>
     </div>
   );

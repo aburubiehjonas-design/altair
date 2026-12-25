@@ -49,6 +49,7 @@ import {
   parseNativeEndpoint,
   sendNativePush,
 } from "@/lib/notify/native-push";
+import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { cutText } from "@/lib/format/couper";
 import {
   BODY_MAX,
@@ -85,7 +86,6 @@ import {
   mailLimitReached,
   teamMailConfig,
   type MailConfig,
-  ADDRESS_REFUSED,
 } from "@/lib/services/core/mail";
 import { aLieu } from "@/lib/format/lieu";
 import { DomainError } from "@/lib/errors";

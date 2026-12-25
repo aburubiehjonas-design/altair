@@ -10,7 +10,8 @@ vi.mock("@/lib/web/request-meta", () => ({
 
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee, getEmployee, updateEmployee } from "@/lib/services/team/team";
+import { createEmployee, updateEmployee } from "@/lib/services/team/team";
+import { getEmployee } from "@/lib/services/team/team-lecture";
 import { suspendOrganization } from "@/lib/services/platform/platform";
 import { inviteMember } from "@/lib/services/account/members";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -8,13 +8,9 @@ import { anonymizeCustomer, createCustomer, setConsent, updateCustomer } from "@
 import { acceptInvite, grantEmployeeAccess, revokeEmployeeAccess } from "@/lib/services/team/employee-space";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { requestSignature } from "@/lib/services/team/signatures";
-import {
-  addContract,
-  correctContract,
-  createEmployee,
-  deleteContract,
-  setEmployeeArchived,
-} from "@/lib/services/team/team";
+import { addContract, correctContract, deleteContract } from "@/lib/services/team/team-contrats";
+import { createEmployee } from "@/lib/services/team/team";
+import { setEmployeeArchived } from "@/lib/services/team/team-depart";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 vi.mock("server-only", () => ({}));
