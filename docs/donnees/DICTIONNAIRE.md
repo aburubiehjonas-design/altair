@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-321 tables, 4271 colonnes, 1445 clés étrangères, 1526 index, 590 contrôles, 141 déclencheurs.
+321 tables, 4272 colonnes, 1445 clés étrangères, 1526 index, 590 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -4459,7 +4459,7 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [purchase_items](#t-purchase_items) | — | 31 | RLS par organisation |
 | [purchase_order_groups](#t-purchase_order_groups) | Commande groupée (v0.166) : une seule commande chez un fournisseur pour plusieurs établissements, répartie en un bon par établissement (lignes, réception, facture et stock propres à chacun). | 11 | RLS par organisation |
 | [purchase_order_lines](#t-purchase_order_lines) | — | 16 | RLS par organisation |
-| [purchase_orders](#t-purchase_orders) | Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (ou annulée). | 44 | RLS par organisation |
+| [purchase_orders](#t-purchase_orders) | Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (ou annulée). | 45 | RLS par organisation |
 | [purchasing_weekly_digests](#t-purchasing_weekly_digests) | Résumé Achats du lundi (lot 6, 13/12/2026) : une ligne par organisation et par semaine écoulée (lundi), pour n'envoyer qu'une fois. | 5 | RLS par organisation |
 | [recipe_categories](#t-recipe_categories) | Catégories des fiches techniques (v0.221) : Entrées, Pizzas, Sauces et condiments… avec une icône. | 8 | RLS par organisation |
 | [recipe_lines](#t-recipe_lines) | — | 10 | RLS par organisation |
@@ -5607,6 +5607,7 @@ Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (
 | `delivery_late_alert_at` | timestamptz | oui |  |  |
 | `email_outbox_ids` | uuid[] | oui |  | personnel |
 | `sent_customer_ref` | text | oui |  |  |
+| `supplier_gaps_ack_invoice` | text | oui |  |  |
 
 Clés étrangères : `approval_requested_by` → users(id), suppression aucune action ; `approved_by` → users(id), suppression aucune action ; `backorder_of_id` → purchase_orders(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `group_id` → purchase_order_groups(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, backorder_of_id` → purchase_orders(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, group_id` → purchase_order_groups(organization_id, id), suppression aucune action ; `organization_id, price_request_id` → price_requests(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `organization_id, template_id` → order_templates(organization_id, id), suppression aucune action ; `price_request_id` → price_requests(id), suppression refusée ; `received_by` → users(id), suppression aucune action ; `rejected_by` → users(id), suppression aucune action ; `supplier_gaps_ack_by` → users(id), suppression aucune action ; `supplier_id` → suppliers(id), suppression refusée ; `template_id` → order_templates(id), suppression aucune action.
 
