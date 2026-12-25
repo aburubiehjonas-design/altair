@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1665)** : HACCP (audit 360°, chantier 01, tour 25) : relevé du soir compté pour le soir, écarts « à tort » jugés avec les réglages du jour, allergènes et qualité des plats.
+**25/12/2026 (v0.1505)** : HACCP (audit 360°, chantier 01, tour 25) : relevé du soir compté pour le soir, écarts « à tort » jugés avec les réglages du jour, allergènes et qualité des plats.
 **25/12/2026 (v0.1444)** : Pannes et annuaire (audit 360°, chantier 06, tour 30) : dépanneur retrouvé avec son numéro, sociétés des équipements proposées à l'annuaire.
 **25/12/2026 (v0.1447)** : Export complet (audit 360°, chantier 06, tour 31) : registre des accidents bénins et allergies lisibles dans l'archive.
 **25/12/2026 (v0.1455)** : Achats (audit 360°, tour 26) : une livraison lointaine ne cache plus un produit qui va manquer.
