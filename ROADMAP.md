@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2415)** : Achats (audit 360°, tour 34) : unité des mercuriales importées vérifiée, treize pages plus courtes et plus lisibles au téléphone.
+**25/12/2026 (v0.2124)** : Achats (audit 360°, tour 34) : unité des mercuriales importées vérifiée, treize pages plus courtes et plus lisibles au téléphone.
 **25/12/2026 (v0.2080)** : Google (audit 360°, chantier 21, tours 34 à 36) : avis à 4 et 5 étoiles qui racontent un fait grave retenus pour relecture, photos publiques sans lieu de prise de vue, plus de bouton « Réserver » vers une page fermée.
 **25/12/2026 (v0.2082)** : Achats (audit 360°, tour 33) : quantités justes à l'import des inventaires et des fiches, bon de commande imprimé en entier.
 
