@@ -204,6 +204,32 @@ export function endAfterAmendments<
   return { endDate: last.endDate, endReason: last.endReason, next };
 }
 
+/**
+ * Contrat entier derrière une version : début de la première version de même nature, fin de la dernière (C02-190). La durée
+ * d'un CDD et celle de l'essai se comptent depuis l'embauche, pas depuis le dernier avenant.
+ */
+export function wholeContract<
+  C extends {
+    id: string;
+    amendsId: string | null;
+    kind: string;
+    startDate: string;
+    endDate: string | null;
+    endReason: string | null;
+  },
+>(contracts: readonly C[], c: C): C {
+  let first = c;
+  for (let i = 0; i < 100; i++) {
+    const before = contracts.find((x) => x.id === first.amendsId);
+    if (!before || before.kind !== c.kind) break;
+    first = before;
+  }
+  const { next, ...end } = endAfterAmendments(contracts, c);
+  // Un avenant qui change la nature du contrat (CDD devenu CDI) termine bien la durée du CDD.
+  const same = !next || next.kind === c.kind;
+  return { ...c, startDate: first.startDate, ...(same ? end : {}) };
+}
+
 /** Contrat à montrer en tête de fiche : celui en cours, sinon le dernier, sinon le prochain, et le début de l'embauche. */
 export function contractToShow<C extends { id: string; startDate: string; endDate: string | null }>(
   chains: { root: C; versions: C[] }[],
