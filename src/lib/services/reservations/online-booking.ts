@@ -525,8 +525,17 @@ async function enregistrerReservation(
     return { ...twin, emailed: await mailPossible(p, d.email, dbx) };
   }
   const times = await openTimes(p, d.day, d.covers, now, dbx);
-  if (!times.some((t) => t.time === d.time))
-    throw new PublicBookingError("Cette heure vient d'être prise ou n'est plus disponible : choisissez-en une autre.");
+  if (!times.some((t) => t.time === d.time)) {
+    // Deux envois presque en même temps : le premier a pu être enregistré depuis la vérification du haut, et c'est lui
+    // qui occupe la dernière table. Le client apprenait alors que sa propre heure « vient d'être prise ».
+    const first = await twinBooking(p, d, dbx);
+    if (!first)
+      throw new PublicBookingError(
+        "Cette heure vient d'être prise ou n'est plus disponible : choisissez-en une autre.",
+      );
+    await rendre();
+    return { ...first, emailed: await mailPossible(p, d.email, dbx) };
+  }
   const status = p.s.onlineAutoConfirm ? ("confirmee" as const) : ("en_attente" as const);
   const made = await dbx.transaction(async (tx) => {
     // Deux envois au même instant : le second attend, puis retrouve la réservation du premier.
