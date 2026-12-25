@@ -144,7 +144,7 @@ export default async function ModulePage({ params }: Props) {
             lead="Chaque fonction ci-dessous est en service aujourd'hui."
           />
           <ul
-            className={`st-fonctions mt-14 grid gap-4 sm:grid-cols-2 ${m.features.length % 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
+            className={`st-bloc st-fonctions mt-14 grid gap-4 sm:grid-cols-2 ${m.features.length % 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
           >
             {m.features.map((f, i) => (
               <li key={f.title} className="st-card st-spot st-tilt p-6" data-reveal style={delay((i % 3) * 90)}>

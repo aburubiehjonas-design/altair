@@ -111,7 +111,7 @@ export default async function SiteHome() {
             Zéro double saisie.
           </span>
         </p>
-        <ul className="mx-auto mt-16 grid max-w-5xl gap-4 sm:grid-cols-3">
+        <ul className="st-bloc st-icones mx-auto mt-16 grid max-w-5xl gap-4 sm:grid-cols-3">
           {[
             {
               icon: HeartHandshake,
@@ -288,7 +288,7 @@ export default async function SiteHome() {
             title="Vos données restent les vôtres."
             lead="Ce qui suit décrit ce qui est réellement en place. Aucune certification n'est revendiquée."
           />
-          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="st-bloc st-icones mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {SECURITY.slice(0, 4).map((s, i) => (
               <li key={s.title} className="st-card st-spot p-6" data-reveal style={delay(i * 90)}>
                 <span className="grid h-11 w-11 place-items-center rounded-2xl bg-accent-soft text-accent">

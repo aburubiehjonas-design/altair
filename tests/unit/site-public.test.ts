@@ -760,7 +760,10 @@ describe("conseils pratiques illustrés (audit 360°, tour 20)", () => {
 describe("pages des modules au téléphone (audit 360°, tour 21)", () => {
   it("fonctions en une carte, écrans à glisser, zone accessible au clavier", () => {
     const page = readFileSync("src/app/decouvrir/modules/[slug]/page.tsx", "utf8");
-    expect(page).toContain("st-fonctions");
+    expect(page).toContain("st-bloc st-fonctions");
+    // Accueil et Écosystème (tour 22) : mêmes cartes réunies, écrans coupés en haut.
+    expect(readFileSync("src/app/decouvrir/page.tsx", "utf8").match(/st-bloc st-icones/g)).toHaveLength(2);
+    expect(readFileSync("src/app/decouvrir/ecosysteme/page.tsx", "utf8")).toContain("st-coupe");
     expect(page).toMatch(/st-ecrans[\s\S]{0,120}tabIndex=\{0\}[\s\S]{0,80}aria-label="Écrans du module"/);
     expect(readFileSync("src/app/decouvrir/site.css", "utf8")).toMatch(
       /\.st-ecrans \{[^}]*scroll-snap-type: x mandatory/,
