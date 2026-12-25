@@ -201,6 +201,19 @@ describe("calculs", () => {
       expect(relireRaccourci(dit!), dit).toBe(lu);
   });
 
+  it("relit les questions courantes de direction (tour 24)", () => {
+    for (const [dit, lu] of [
+      ["combien j ai en banque ce matin", "combien j ai en banque"],
+      ["combien me coute un dimanche en personnel", "cout du personnel le dimanche"],
+      ["quel est le meilleur creneau du samedi", "meilleur service par service le samedi"],
+      ["quel service marche le mieux le samedi", "ventes par service mieux le samedi"],
+      ["si je baisse mes achats de 3 points", "si je baisse mon cout matiere de 3 points"],
+      ["comment on calcule le prix de vente", "c est quoi le coefficient multiplicateur"],
+      ["ca de ce matin", "ca de ce matin"],
+    ])
+      expect(relireRaccourci(dit!), dit).toBe(lu);
+  });
+
   it("relit les raccourcis du téléphone", () => {
     expect(relireRaccourci("ca desserts novembre")).toBe("ca des desserts novembre");
     expect(relireRaccourci("ca novembre")).toBe("ca novembre");

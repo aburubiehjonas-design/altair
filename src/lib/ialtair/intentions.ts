@@ -1592,7 +1592,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         3,
-        "^(?:bonjour|bonsoir|salut|coucou|hello|merci|merci beaucoup|super|parfait|ok|ok merci|d accord|au revoir|non|non merci|autre chose|rien|c est bon|c est tout|laisse tomber)(?: ialtair| ia ltair| altair)?$",
+        "^(?:bonjour|bonsoir|salut|coucou|hello|merci|merci beaucoup|super|parfait|ok|ok merci|d accord|au revoir|a bientot|a demain|a plus|bonne (?:journee|soiree|nuit)|bon service|non|non merci|autre chose|rien|c est bon|c est tout|laisse tomber)(?: ialtair| ia ltair| altair)?$",
       ],
     ],
     exemples: [],
