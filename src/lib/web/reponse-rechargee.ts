@@ -1,4 +1,4 @@
-import { showToast } from "@/components/ui/toast";
+import { joindreToast } from "@/components/ui/toast";
 import { REPONSE_FORMULAIRE } from "@/lib/web/coupure-reseau";
 import { SAISIE_A_GARDER } from "@/lib/web/saisie-gardee";
 
@@ -31,7 +31,7 @@ export function garderReponse(): () => void {
   try {
     const r = lireReponse(sessionStorage.getItem(CLE), location.pathname, Date.now());
     sessionStorage.removeItem(CLE);
-    if (r) showToast(r.message, r.erreur ? "erreur" : "ok");
+    if (r) joindreToast(r.message, r.erreur ? "erreur" : "ok", true);
   } catch {
     // stockage refusé par le navigateur : comme avant, sans message
   }

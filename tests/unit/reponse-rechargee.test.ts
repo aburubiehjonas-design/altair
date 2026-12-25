@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REPONSE_FORMULAIRE, sansCoupure } from "@/lib/web/coupure-reseau";
 import { SUITE_MS, garderReponse, lireReponse } from "@/lib/web/reponse-rechargee";
 import { SAISIE_A_GARDER } from "@/lib/web/saisie-gardee";
-import { showToast } from "@/components/ui/toast";
+import { joindreToast } from "@/components/ui/toast";
 
-vi.mock("@/components/ui/toast", () => ({ showToast: vi.fn() }));
+vi.mock("@/components/ui/toast", () => ({ joindreToast: vi.fn() }));
 
 describe("Premier enregistrement après une mise en ligne (audit 360°, C11-083)", () => {
   let onglet: Map<string, string>;
@@ -16,7 +16,7 @@ describe("Premier enregistrement après une mise en ligne (audit 360°, C11-083)
   beforeEach(() => {
     onglet = new Map();
     vi.useFakeTimers();
-    vi.mocked(showToast).mockClear();
+    vi.mocked(joindreToast).mockClear();
     vi.stubGlobal("sessionStorage", {
       getItem: (k: string) => onglet.get(k) ?? null,
       setItem: (k: string, v: string) => void onglet.set(k, v),
@@ -38,9 +38,9 @@ describe("Premier enregistrement après une mise en ligne (audit 360°, C11-083)
     window.dispatchEvent(new Event("pagehide"));
     expect(saisie).toHaveBeenCalledOnce();
     ouvrir("/reglages");
-    expect(showToast).toHaveBeenCalledExactlyOnceWith("Réglages enregistrés.", "ok");
+    expect(joindreToast).toHaveBeenCalledExactlyOnceWith("Réglages enregistrés.", "ok", true);
     ouvrir("/reglages");
-    expect(showToast).toHaveBeenCalledOnce();
+    expect(joindreToast).toHaveBeenCalledOnce();
   });
 
   it("un refus reste un refus", async () => {
@@ -48,7 +48,7 @@ describe("Premier enregistrement après une mise en ligne (audit 360°, C11-083)
     await enregistrer("error", "Nom obligatoire");
     window.dispatchEvent(new Event("pagehide"));
     ouvrir("/reglages");
-    expect(showToast).toHaveBeenCalledExactlyOnceWith("Nom obligatoire", "erreur");
+    expect(joindreToast).toHaveBeenCalledExactlyOnceWith("Nom obligatoire", "erreur", true);
   });
 
   it("rien après une lecture du message, sur une autre page, ou sans réponse", async () => {
@@ -61,7 +61,7 @@ describe("Premier enregistrement après une mise en ligne (audit 360°, C11-083)
     await enregistrer();
     window.dispatchEvent(new Event("pagehide"));
     ouvrir("/planning");
-    expect(showToast).not.toHaveBeenCalled();
+    expect(joindreToast).not.toHaveBeenCalled();
     expect(onglet.size).toBe(0);
   });
 
