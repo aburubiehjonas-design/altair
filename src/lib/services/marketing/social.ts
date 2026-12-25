@@ -936,23 +936,42 @@ export function pageHoursFrom(days: Record<string, string>): PageHours {
   return out;
 }
 
-/** Modifie les infos de la page Facebook (droit marketing.manage), avec trace. */
+/**
+ * Modifie les infos de la page Facebook (droit marketing.manage), avec trace. `inchanges` : champs que la personne n'a pas
+ * touchés (« about », « h_mon »…). Ils ne partent pas : ce qu'un collègue, Google ou Facebook a changé depuis l'ouverture
+ * reste en ligne (tour 55 de l'appli Marketing). Rend false quand rien n'a été touché.
+ */
 export async function saveFacebookPage(
   ctx: AccessContext,
   establishmentId: string,
   input: PageInput,
   dbx: DB = defaultDb,
   fetcher?: MetaFetcher,
-) {
+  inchanges: ReadonlySet<string> = new Set(),
+): Promise<boolean> {
   assertPermission(ctx, "marketing.manage");
   const conn = await requireConnection(ctx, establishmentId, dbx);
-  const v = pageSchema.parse(input);
+  const TEXTES = ["about", "phone", "website", "email"] as const;
+  // Un ancien numéro mal écrit sur Facebook n'empêche pas de changer autre chose : seul ce qui part est vérifié.
+  const v = pageSchema.parse({
+    ...input,
+    ...Object.fromEntries(TEXTES.filter((k) => inchanges.has(k)).map((k) => [k, ""])),
+  });
+  const envoi: Partial<Pick<PageInput, (typeof TEXTES)[number]>> & { hours?: PageHours } = {};
+  for (const k of TEXTES) if (!inchanges.has(k)) envoi[k] = v[k];
+  const jours = Object.values(FB_DAY).filter((d) => inchanges.has(`h_${d}`));
   try {
-    await updatePageInfo(
-      conn,
-      { about: v.about, phone: v.phone, website: v.website, email: v.email, ...(v.hours ? { hours: v.hours } : {}) },
-      fetcher,
-    );
+    if (v.hours && jours.length < 7) {
+      // Facebook remplace toute la semaine : les jours non touchés sont repris tels qu'ils sont en ligne maintenant.
+      const enLigne = jours.length ? (await readPageInfo(conn, fetcher)).hours : {};
+      const garde = (k: string) => jours.includes(k.slice(0, 3));
+      envoi.hours = Object.fromEntries([
+        ...Object.entries(enLigne).filter(([k]) => garde(k)),
+        ...Object.entries(v.hours).filter(([k]) => !garde(k)),
+      ]) as PageHours;
+    }
+    if (!Object.keys(envoi).length) return false;
+    await updatePageInfo(conn, envoi, fetcher);
   } catch (err) {
     throw metaMessage(err);
   }
@@ -962,8 +981,9 @@ export async function saveFacebookPage(
     action: "social.page_update",
     entityType: "integration",
     entityId: establishmentId,
-    after: { about: v.about, phone: v.phone, website: v.website, email: v.email, hours: v.hours ?? null },
+    after: envoi,
   });
+  return true;
 }
 
 /** Jours Google → préfixes des clés d'horaires de la page Facebook. */

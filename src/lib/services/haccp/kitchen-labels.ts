@@ -6,6 +6,7 @@
  * Droits : haccp.record pour imprimer (comptes cuisine compris, sans accès aux coûts), haccp.manage pour annuler et régler
  * les durées de conservation. Filtrage organization_id, établissement contrôlé, audit de chaque écriture.
  */
+import { groupBy } from "@/lib/cache/memo";
 import { DLC_TROP_LOIN, dlcTropLoin } from "@/lib/haccp/rules";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
@@ -128,7 +129,8 @@ async function labelSourcesUnchecked(ctx: AccessContext, dbx: DB) {
         .where(eq(I.organizationId, ctx.organizationId)),
   ]);
   const itemMap = new Map(items.map((i) => [i.id, i]));
-  const raw = new Map(recipes.map((r) => [r.id, { ...r, lines: lines.filter((l) => l.recipeId === r.id) }]));
+  const linesOf = groupBy(lines, (l) => l.recipeId);
+  const raw = new Map(recipes.map((r) => [r.id, { ...r, lines: linesOf.get(r.id) ?? [] }]));
   const memo = new Map<string, { contains: string[]; traces: string[] }>();
   const allergensOf = (rid: string, seen: Set<string> = new Set()): { contains: string[]; traces: string[] } => {
     const m = memo.get(rid);

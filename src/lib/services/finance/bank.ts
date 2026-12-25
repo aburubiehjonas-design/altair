@@ -35,6 +35,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export class BankError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -242,7 +243,8 @@ export async function listRules(ctx: AccessContext, dbx: DB = defaultDb) {
     .orderBy(asc(schema.bankRules.keyword));
 }
 
-export async function addRule(
+export const addRule = recommenceSiDoublon(addRuleUneFois);
+async function addRuleUneFois(
   ctx: AccessContext,
   input: z.input<typeof ruleSchema>,
   opts: { applyToExisting?: boolean } = {},

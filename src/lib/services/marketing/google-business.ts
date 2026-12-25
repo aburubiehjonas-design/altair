@@ -71,6 +71,7 @@ import {
 } from "@/lib/services/marketing/google-review-cleanup";
 import { recheckPublished } from "@/lib/services/marketing/google-moderation";
 import { recordGoogleRating } from "@/lib/services/marketing/review-platforms";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export { GoogleError, GOOGLE_PROVIDER };
 const C = schema.integrationConnections,
@@ -187,7 +188,8 @@ async function assertListingFree(organizationId: string, establishmentId: string
  * Relie un établissement ALTAIR à un établissement Google (choisi dans la liste relue chez Google, aucune valeur libre) ou le
  * délie (null). Changer d'établissement Google efface les avis lus de l'ancien (ils ne correspondent plus à la fiche suivie).
  */
-export async function setEstablishmentLocation(
+export const setEstablishmentLocation = recommenceSiDoublon(setEstablishmentLocationUneFois);
+async function setEstablishmentLocationUneFois(
   ctx: AccessContext,
   establishmentId: string,
   locationName: string | null,

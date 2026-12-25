@@ -15,6 +15,7 @@ import { HACCP_GUIDES } from "./guides-haccp";
 import { RH_GUIDES } from "./guides-rh";
 import { GLOSSARY } from "./glossary";
 import { chosenFor, pageMatches } from "./page-guides";
+import { HURT_GUIDES, NO_RETURN, atHome, erasesAccount, someoneHurt } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
 
 export { GLOSSARY, SALARIE_GUIDES, pageMatches };
@@ -454,6 +455,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   {
     words: ["accident", "blessé", "me suis coupé", "me suis brûlé"],
+    // « J'ai une entorse » : il s'agit de l'arrêt, pas d'un accident en cuisine.
+    when: (asked) => someoneHurt(asked) !== null && !asked.includes(" ai une "),
     unless: ["à prévenir", "contact"],
     text: "Prévenez votre responsable tout de suite, même pour une petite blessure. En cas d'urgence, appelez le 15 ou le 112.",
   },
@@ -519,6 +522,21 @@ const missingFor = (asked: string, answers: readonly Answer[]) =>
     return (m.words.some(said) || !!m.when?.(asked)) && !m.unless?.some(said);
   });
 
+/**
+ * Tour 51 : ordre imposé par une règle, ou `null`. Une blessure donne la déclaration (48 heures) et le registre ; un geste
+ * sans retour passe derrière les autres quand la question ne nomme pas ce qu'il efface.
+ */
+function byRules(asked: string, found: readonly HelpGuide[], guides: readonly HelpGuide[]): HelpGuide[] | null {
+  const first = (slugs: readonly string[]) => {
+    const top = slugs.map((x) => guides.find((g) => g.slug === x)).filter((g) => g !== undefined);
+    return top.length ? [...top, ...found.filter((g) => !top.includes(g))] : null;
+  };
+  const hurt = someoneHurt(asked);
+  if (hurt) return first(hurt === "petit" ? [...HURT_GUIDES].reverse() : HURT_GUIDES);
+  if (erasesAccount(asked)) return first(["fermer-son-compte"]);
+  return null;
+}
+
 /** Recherche dans l'aide : accents, pluriels, fautes de frappe, mots de tous les jours et phrases entières acceptés. */
 export function searchHelp(
   raw: string,
@@ -543,6 +561,7 @@ export function searchHelp(
   // La réponse est « non » : pas de guide voisin à côté.
   if (missing)
     return { guides: guides.filter((g) => g.slug === missing.guide), terms: [], missing: missing.text, unknown: [] };
+  if (atHome(asked)) return { ...NOTHING, offTopic: true };
   const rank = <T extends object>(
     items: readonly T[],
     of: (x: T) => Indexed,
@@ -635,6 +654,8 @@ export function searchHelp(
     // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
     .filter((r, i, l) => i < 3 || r.points >= l[0]!.points * 0.55)
     .map((r) => r.g);
+  const ruled = byRules(asked, found, guides);
+  if (ruled) return { guides: ruled.slice(0, limit), terms, missing: null, unknown: [] };
   // « réserver un hôtel » : les guides trouvés répondent à « réserver » seulement. La page le dit, au lieu de faire croire.
   const covers = (d: Indexed) =>
     d.phrases.some((p) => asked.includes(` ${p} `)) || d.groups.some((g) => g.every((w) => useful.includes(w)));
@@ -660,7 +681,7 @@ export function searchHelp(
       ? { ...NOTHING, offTopic: true }
       : { ...NOTHING, offTopic: true, maybe: found.slice(0, 3) };
   return {
-    guides: found.slice(0, limit),
+    guides: saferFirst(asked, found).slice(0, limit),
     terms,
     missing: null,
     unknown: lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2),
@@ -693,6 +714,13 @@ export function searchTerms(raw: string): GlossaryTerm[] {
     .map((r) => ({ ...r, sum: r.points.reduce((a, b) => a + b, 0) }))
     .sort((a, b) => b.sum - a.sum || a.i - b.i)
     .map((r) => r.t);
+}
+
+/** « Effacer définitivement » : tant que l'on ne dit pas quoi, un guide sans retour ne vient pas en premier. */
+function saferFirst(asked: string, found: readonly HelpGuide[]): readonly HelpGuide[] {
+  const vague = (g: HelpGuide) => !!NO_RETURN[g.slug] && !NO_RETURN[g.slug]!.test(asked);
+  if (!found[0] || !vague(found[0])) return found;
+  return [...found.filter((g) => !vague(g)), ...found.filter(vague)];
 }
 
 /** Résultat dit en une phrase, sous la recherche : le lecteur d'écran l'annonce, la page se lit d'un coup d'œil. */
