@@ -260,9 +260,11 @@ export async function homeTodo(
             haccpDay.late += controlsIn(r.tasks.filter((t) => t.state === "en_retard"));
           }
           return r.open && act
-            ? fromHaccpNow(r.tasks, today, { establishment: where(e.name), homeHref: `/haccp?e=${e.id}` }).map((t) =>
-                multi ? { ...t, place: e.name } : t,
-              )
+            ? fromHaccpNow(r.tasks, today, {
+                establishment: where(e.name),
+                homeHref: `/haccp?e=${e.id}`,
+                eve: haccpDay.eve,
+              }).map((t) => (multi ? { ...t, place: e.name } : t))
             : [];
         }),
       );

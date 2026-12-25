@@ -389,6 +389,7 @@ const EXACT: Record<string, string> = {
   "xiaohongshu.post_auto": "Xiaohongshu : publication préparée par ALTAIR",
   "xiaohongshu.post_published": "Xiaohongshu : publication notée comme publiée",
   "xiaohongshu.post_scheduled_there": "Xiaohongshu : programmée sur le site officiel",
+  "xiaohongshu.post_reopen": "Xiaohongshu : remise à publier",
   "xiaohongshu.post_snooze": "Xiaohongshu : rappel repoussé d'une heure",
   "xiaohongshu.comments_seen": "Xiaohongshu : commentaires regardés",
   "xiaohongshu.stats": "Xiaohongshu : chiffres recopiés",

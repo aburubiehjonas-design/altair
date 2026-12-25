@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
+  reopenXhsPost,
   approveXhsPost,
   cancelXhsPost,
   getXhsFacts,
@@ -137,6 +138,31 @@ describe("liaison par établissement (v0.791)", () => {
 });
 
 describe("préparer, publier, suivre", () => {
+  it("« C'est publié » touché trop tôt se rattrape (tour 33) : à publier de nouveau, sans rappel de commentaires", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    await expect(reopenXhsPost(A.ctx, id, NOW)).rejects.toThrow(/déjà changé/);
+    await markXhsPublished(A.ctx, id, NOW);
+    await expect(reopenXhsPost(as("viewer"), id, NOW)).rejects.toThrow(PermissionDeniedError);
+    await expect(reopenXhsPost(B.ctx, id, NOW)).rejects.toThrow(/introuvable/);
+    await reopenXhsPost(A.ctx, id, NOW);
+    const at = new Date("2026-12-22T17:30:00Z");
+    expect(await getXhsPost(A.ctx, id)).toMatchObject({
+      status: "prete",
+      publishedAt: null,
+      remindAt: at,
+      commentsAt: null,
+      commentsDue: false,
+    });
+    // Le site officiel ne l'a pas fait paraître : à publier, sans sonner pour une heure passée.
+    await markXhsScheduledThere(A.ctx, id, NOW);
+    await reopenXhsPost(A.ctx, id, new Date("2026-12-22T18:00:00Z"));
+    expect(await getXhsPost(A.ctx, id)).toMatchObject({ status: "prete", remindAt: null, commentsAt: null });
+    // Des chiffres recopiés prouvent qu'elle est parue.
+    await markXhsPublished(A.ctx, id, at);
+    await saveXhsStats(A.ctx, id, { views: "12" }, at);
+    await expect(reopenXhsPost(A.ctx, id, at)).rejects.toThrow(/bien parue/);
+  });
   it("retirer une photo encore attendue prévient avant (tour 29) : tous les réseaux, seulement ce qui va paraître", async () => {
     const id = await saveXhsPost(A.ctx, draft(), NOW);
     const at = new Date("2026-12-23T18:00:00Z");

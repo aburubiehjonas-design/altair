@@ -11,6 +11,7 @@ import {
   linkXhsAccount,
   markXhsPublished,
   markXhsScheduledThere,
+  reopenXhsPost,
   saveXhsPost,
   saveXhsSettings,
   saveXhsStats,
@@ -80,7 +81,17 @@ export async function cancelXhsAction(_p: FormState, f: FormData): Promise<FormS
     return "Publication annulée.";
   });
 }
-export async function xhsDoneAction(id: string, what: "publiee" | "programmee" | "plus_tard"): Promise<FormState> {
+export async function reopenXhsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(async (s) => {
+    await reopenXhsPost(s.ctx, str(f, "id"));
+    return "Remise à publier.";
+  });
+}
+export async function xhsDoneAction(
+  id: string,
+  what: "publiee" | "programmee" | "plus_tard" | "pas_parue",
+): Promise<FormState> {
   id = asText(id);
   return run(async (s) => {
     if (what === "publiee") {
@@ -90,6 +101,10 @@ export async function xhsDoneAction(id: string, what: "publiee" | "programmee" |
     if (what === "programmee") {
       await markXhsScheduledThere(s.ctx, id);
       return "C'est noté. Xiaohongshu la publiera seul à l'heure prévue.";
+    }
+    if (what === "pas_parue") {
+      await reopenXhsPost(s.ctx, id);
+      return "Remise à publier : elle vous attend dans la liste.";
     }
     await snoozeXhsPost(s.ctx, id);
     return "D'accord, nouveau rappel dans une heure.";

@@ -570,7 +570,7 @@ export function XhsComposer({
         </Card>
       </div>
 
-      <aside className="grid min-w-0 gap-4 lg:sticky lg:top-20">
+      <div className="grid min-w-0 gap-4 lg:sticky lg:top-20">
         <Card aria-label="Aperçu">
           <CardTitle>Aperçu</CardTitle>
           <div className="mx-auto flex aspect-3/4 max-h-96 max-w-full items-center justify-center overflow-hidden rounded-lg bg-surface-3">
@@ -610,7 +610,7 @@ export function XhsComposer({
             {error && <Alert tone="danger" title={error} />}
           </div>
         </Card>
-      </aside>
+      </div>
     </div>
   );
 }

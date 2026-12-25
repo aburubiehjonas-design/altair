@@ -4,6 +4,9 @@
 
 - [x] Audit 360°, chantier 14, tours 31 et 32 (v0.1441) : mesures de vitesse perdues, adresses abîmées, note de qualité datée, textes collés et noms retapés (C14-113 à C14-119).
 - [x] Audit 360°, chantier 06 Sécurité, tour 30 (v0.1444) : qui appeler sur une panne, annuaire relié aux équipements et au registre (C06-130 à C06-132).
+- [x] Audit 360°, chantier 06 Sécurité, tour 31 (v0.1447) : registre des accidents en clair dans l'export complet (C06-133).
+- [x] **25/12/2026 (v0.1457)** : Aide, audit 360°, tour 32 : les phrases « En clair » disent exactement ce que chaque chiffre calcule.
+- [x] **25/12/2026 (v0.1456)** : Aide, audit 360°, tour 31 : le module d'un geste masqué est dit, guides revus avec 12 rôles.
 - [x] Audit 360°, chantier 06 Sécurité, tour 28 (v0.1414) : lecture des factures de réparation en PDF (C06-123 à C06-126).
 - [x] Audit 360°, chantier 14, tours 29 et 30 (v0.1425) : retrait d'un gérant de groupe, événements des tables, suppressions prévues comptées à part ; connexions retirées, colonnes personnelles et canaux du cube (C14-105 à C14-112).
 - [x] Audit 360°, chantier 06 Sécurité, tour 29 (v0.1431) : registre de sécurité lu par IA.LTAIR, recherche et export d'accident (C06-127 à C06-129).
@@ -22,6 +25,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tour 23 (v0.1380) : 9 défauts des clients, des commentaires, du rapport et des idées (C04-162 à C04-170).
 - [x] Audit 360°, chantier 04 Marketing, tour 22 (v0.1421) : 6 défauts de la fidélité, de la newsletter et des campagnes de groupe (C04-156 à C04-161).
 - [x] Audit 360°, chantier 08, tours 27 et 28 (v0.1415) : relevés de banque importés dans la recherche, « facture n° », mots courts, jours comparés dits (C08-100, C08-101, CA08-01, CA08-02).
+- [x] Audit 360°, chantier 08, tour 29 (v0.1452) : ventes arrêtées dites avec leur date, DPAE d'un salarié déjà en poste, dates au changement de mois et de nuit, « Administratif » entier, périodes dans la recherche (C08-102 à C08-106).
 - [x] Audit 360°, chantier 08, tours 25 et 26 (v0.1385) : recherche avec une période, mots courants ajoutés, liens du jour triés selon la phrase, Administratif dans « Mes modules » (C08-096 à C08-099).
 - [x] Audit 360°, chantier 17, Aide, lot 26 (v0.1340) : guides alignés sur les notes 0.1290 à 0.1314.
 - [x] Audit 360°, chantier 06 Sécurité, tour 23 (v0.1342) : actions du document unique et moyens de secours jamais contrôlés rappelés (C06-112, C06-113).
@@ -125,6 +129,9 @@
 - [x] Audit 360°, chantier 13, tour 8 (v0.1104) : limites par connexion tenues sous une rafale, tables communes en lecture seule pour les restaurants (C13-035, C13-036).
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
+- [x] Audit 360°, chantier 03, tour 26 (v0.1455) : quantités proposées selon la date d'arrivée, premier panier à deux appareils.
+- [x] Audit 360°, chantier 03, tour 25 (v0.1454) : commandes groupées, envoi interrompu.
+- [x] Audit 360°, chantier 03, tour 24 (v0.1453) : frais et date des reliquats.
 - [x] Audit 360°, chantier 03, tour 23 (v0.1422) : frais de livraison comptés jusqu'à la réception.
 - [x] Audit 360°, chantier 03, tour 22 (v0.1421) : commandes récurrentes sans doublon pour une même livraison.
 - [x] Audit 360°, chantier 03, tour 21 (v0.1420) : manquant réclamé mais jamais facturé signalé sur la demande d'avoir.
@@ -308,6 +315,7 @@
 - [x] Chantier appli Planning, tours 23 et 24 (v0.1267) : pointage sans réseau ni position refusé tout de suite, reconnexion depuis Pointer, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
 - [x] Chantier appli Planning, tours 23 et 24 (v0.1292) : pointage sans réseau ni position refusé tout de suite, reconnexion depuis Pointer, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
 - [x] Chantier appli Planning, tours 25 et 26 (v0.1289) : titres lisibles dans Mes documents sur téléphone, bande d'heures et cadre de signature entiers sur tablette.
+- [x] Chantier appli Planning, tours 37 à 40 (v0.1451) : accès retiré dit clairement et planning gardé effacé du téléphone, lien d'invitation qui survit à un rechargement, compteurs lisibles à 320 px.
 - [x] Chantier appli Planning, tours 34 à 36 (v0.1413) : anciennes demandes repliées, demandes en attente en tête, salarié de deux sociétés, barre du téléphone de la couleur de l'en-tête.
 - [x] Chantier appli Planning, tours 30 à 33 (v0.1370) : « Mes autres outils » sans impasse, demande de congés qui prévient avant l'envoi, numéro de sécurité sociale corse saisissable au téléphone, saisie gardée quand la connexion expire.
 - [x] Chantier appli Planning, tours 27 à 29 (v0.1325) : contrat terminé ou à venir dit clairement, retours identiques, alerte de connexion qui ouvre Mon compte, bande d'heures en très grand texte.

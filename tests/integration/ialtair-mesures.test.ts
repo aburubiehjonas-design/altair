@@ -1,4 +1,5 @@
 /** IA.LTAIR : heures, séries de jours, produits par couvert, prix qui bougent, trésorerie d'avance. Attendus posés à la main. */
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
@@ -284,5 +285,58 @@ describe("équipe, réservations et vacances scolaires", () => {
     // Du 17 octobre au 1er novembre : 16 jours à 300 €.
     expect((await un("CA pendant les vacances de la toussaint")).texte).toContain("4 800,00 € HT");
     expect((await un("qui est en vacances à noël")).sujet).toBe("absences");
+  });
+});
+
+describe("questions de direction (tour 21)", () => {
+  // De septembre à novembre : 30 000 € de ventes, 6 000 € d'achats et 15 570 € de charges qui ne bougent pas.
+  it.each([
+    // (30 000 − 6 000) × 0,9 − 15 570 = 6 030 € sur trois mois.
+    ["si je perds 10 % de CA je tiens combien de temps", "il resterait environ 2 010,00 € de résultat par mois"],
+    // (30 000 − 6 000) × 0,5 − 15 570 = − 3 570 €, soit 1 190 € par mois : 10 000 € couvrent 8 mois.
+    ["combien je tiens si mes ventes baissent de 50 %", "Vous perdriez environ 1 190,00 € par mois."],
+    ["combien je tiens si mes ventes baissent de 50 %", "10 000,00 € en banque, vous tenez environ 8 mois."],
+    ["quel produit me coûte le plus cher", "Farine : 4 500,00 € HT, sur 6 000,00 € HT d'achats détaillés."],
+    ["charges hors salaires en novembre", "2 210,00 € HT de charges hors salaires."],
+    ["est-ce que j'ai payé METRO", "Aucune facture à payer au nom de « metro » n'est connue."],
+    ["est-ce que mon CA baisse depuis septembre", "HT en novembre 2026"],
+    ["quel salarié coûte le plus cher", "Je ne donne pas la rémunération d'une seule personne"],
+  ])("« %s »", async (q, attendu) => {
+    expect((await un(q)).texte).toContain(attendu);
+  });
+
+  it("sans ventes ni charges connues, ne chiffre rien", async () => {
+    const b = await un("si je perds 10 % de CA je tiens combien de temps", B.ctx);
+    expect(b.certitude).toBe("absente");
+    expect(b.texte).not.toContain("0,00 €");
+    expect((await un("quel produit me coûte le plus cher", B.ctx)).certitude).toBe("absente");
+  });
+
+  it("ce qui se vend le soir, sans compter les ventes dont le service est inconnu", async () => {
+    const [site] = await db
+      .select({ id: schema.establishments.id })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.organizationId, A.ctx.organizationId));
+    expect((await un("qu'est-ce qui se vend le mieux le soir en novembre")).certitude).toBe("absente");
+    for (const [name, startTime, endTime] of [
+      ["Midi", "11:00", "15:00"],
+      ["Soir", "18:00", "23:30"],
+    ] as const)
+      await db.insert(schema.salesServicePeriods).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: site!.id,
+        name,
+        startTime,
+        endTime,
+        createdBy: A.ctx.userId,
+      });
+    // Novembre : 29 soirs à 100 €, et trois privatisations de 1 000 € à 1 h du matin.
+    const soir = await un("qu'est-ce qui se vend le mieux le soir en novembre");
+    expect(soir.texte).toContain("En tête le soir : Tarte au citron, 2 900,00 € HT.");
+    expect(soir.texte).toContain("3 000,00 € HT de ventes n'ont pas d'heure ou pas de nom de produit");
+    // Quatre samedis en novembre, dont un fermé.
+    expect((await un("ce qui se vend le mieux le samedi midi en novembre")).texte).toContain(
+      "En tête le samedi midi : Plat du jour, 600,00 € HT",
+    );
   });
 });

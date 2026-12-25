@@ -93,6 +93,7 @@ import {
   heuresDUnePersonne,
   lieuDemande,
   motDePasseDemande,
+  jourNonSepare,
   limiteIgnoree,
   nonCompris,
   nonPrisEnCompte,
@@ -1166,9 +1167,21 @@ const compteDe = (texte: string, today: string, periode?: PeriodeLue | null) => 
     const p = periode ?? lirePeriode(texte, today);
     if (p && p.period.to >= today) return null;
   }
-  return c && (c.genre === "couverts_a" || !simulationDemandee(texte)) ? c : null;
+  return c && (c.genre === "couverts_a" || c.genre === "tenir_baisse" || !simulationDemandee(texte)) ? c : null;
 };
 async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
+  const blocs = await repondreSujetBrut(id, d);
+  // « Le résultat du samedi en novembre » : la réponse porte sur tout le mois, elle le dit.
+  const jour = d.periode && nbJours(d.periode.entiere) > 7 && TOUT_LE_MOIS.has(id) ? jourNonSepare(d.texte) : null;
+  // « Quel dessert se vend le mieux le soir » : les ventes d'un produit ne sont pas séparées par service.
+  const service = blocs[0]?.titre.startsWith("Ventes : ") ? serviceDemande(d.texte) : null;
+  if (service && !blocs[0]!.texte.toLowerCase().includes(service))
+    return blocs.map((b, i) => (i ? b : sansPrecision(b, [service])));
+  return jour && blocs[0] && !JSON.stringify(blocs[0]).toLowerCase().includes(jour.replace(" ", "-"))
+    ? blocs.map((b, i) => (i ? b : sansPrecision(b, [jour])))
+    : blocs;
+}
+async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   const compte = compteDe(d.texte, d.today, d.periode);
   if (compte && calculs.sujetDuCalcul(compte) === id) return [await calculs.calculer(d, compte)];
   const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
@@ -1219,6 +1232,19 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   const inconnus = nonCompris(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id, !!d.periode);
   return inconnus.length ? blocs.map((b, i) => (i ? b : motsInconnus(b, inconnus))) : blocs;
 }
+/** Sujets donnés pour toute la période : un jour de la semaine nommé à côté du mois n'y est pas séparé. */
+const TOUT_LE_MOIS = new Set<IntentionId>([
+  "ca",
+  "couverts",
+  "personnel",
+  "matiere",
+  "marge",
+  "prime_cost",
+  "resultat",
+  "paiements",
+  "meilleures_ventes",
+  "achats",
+]);
 /** Sujets qui se répondent aussi pour un seul produit, avec la tournure qui le demande. */
 const MEME_QUESTION: Partial<Record<IntentionId, string>> = {
   ca: "ventes de",

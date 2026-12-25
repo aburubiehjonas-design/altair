@@ -30,7 +30,7 @@ const TEXTS: readonly [RegExp, string][] = [
     /^(coût d'achat|coût des marchandises)/i,
     "Ce que vous ont coûté la nourriture et les boissons sur ces jours, sans la TVA.",
   ],
-  [/^boissons \(coût\)/i, "Ce que vous ont coûté les boissons servies sur ces jours."],
+  [/^boissons \(coût\)/i, "Ce que vous ont coûté les boissons sur ces jours, sans la TVA."],
   [
     /^coût boissons/i,
     "Sur 100 € de boissons vendues, ce que vous ont coûté ces boissons. Plus c'est bas, plus vous gagnez.",
@@ -39,7 +39,11 @@ const TEXTS: readonly [RegExp, string][] = [
     /^charges d'exploitation/i,
     "Les dépenses connues d'ALTAIR sur ces jours : achats, loyer, énergie, salaires saisis. Une facture qui couvre plusieurs mois est partagée entre eux.",
   ],
-  [/^(charges fixes|autres charges)/i, "Ce que vous payez même sans client : loyer, énergie, assurances, abonnements."],
+  [/^charges fixes/i, "Ce que vous payez même sans client : loyer, énergie, assurances, abonnements."],
+  [
+    /^autres charges/i,
+    "Toutes vos dépenses en dehors des marchandises et de l'équipe : loyer, énergie, assurances, abonnements, commissions.",
+  ],
   [/^charges variables/i, "Ce qui augmente quand vous vendez plus : marchandises et commissions."],
   [
     /^taux de marge brute/i,
@@ -103,7 +107,11 @@ const TEXTS: readonly [RegExp, string][] = [
   ],
   [/^coût du personnel/i, "Sur 100 € vendus, ce que coûte votre équipe. Plus c'est bas, plus il vous reste."],
   [
-    /^(salaires et cotisations|paie déclarée)/i,
+    /^salaires et cotisations/i,
+    "Les salaires et les cotisations comptés dans vos dépenses. Sans vrai montant de paie, ALTAIR prend son estimation.",
+  ],
+  [
+    /^paie déclarée/i,
     "Ce que disent vos vrais bulletins de paie, sur ces jours. À comparer avec l'estimation d'ALTAIR.",
   ],
   [
@@ -118,20 +126,31 @@ const TEXTS: readonly [RegExp, string][] = [
     /^coefficient de charges patronales/i,
     "Ce que le patron paie en plus du salaire brut. Votre comptable connaît le vôtre.",
   ],
-  [/^primes et avantages en nature/i, "Les primes et les repas de l'équipe, ajoutés au coût des heures."],
+  [
+    /^primes et avantages en nature/i,
+    "Les primes de l'équipe et les cotisations du patron sur ses repas. Elles s'ajoutent au coût des heures.",
+  ],
 
   // Banque
   [/^solde bancaire/i, "L'argent sur votre compte, d'après les dernières opérations reçues."],
   [
-    /^solde prévu dans 30 jours/i,
-    "L'argent que vous devriez avoir dans un mois, une fois les factures payées et les ventes encaissées. C'est une prévision.",
+    /^solde prévu dans \d+ jours/i,
+    "L'argent que vous devriez avoir ce jour-là, une fois les factures payées et les ventes encaissées. C'est une prévision.",
   ],
   [
     /^point le plus bas/i,
-    "Le jour où votre compte devrait être le plus bas. En dessous de zéro, prévoyez de l'argent avant cette date.",
+    "Ce qu'il devrait rester sur votre compte le jour où il sera le plus bas. En dessous de zéro, prévoyez de l'argent avant.",
   ],
   [
-    /^(fournisseurs à payer|factures fournisseurs à payer|reste à payer fournisseurs)/i,
+    /^(fournisseurs à payer sous|factures fournisseurs à payer)/i,
+    "Ce que vous devrez payer à vos fournisseurs sur la période affichée, TVA comprise. Les factures en retard sont dedans.",
+  ],
+  [
+    /^clients à encaisser sous/i,
+    "Ce que vos clients doivent vous payer sur la période affichée, TVA comprise. Les factures en retard sont dedans.",
+  ],
+  [
+    /^(fournisseurs à payer|reste à payer fournisseurs)/i,
     "Ce que vous devez encore à vos fournisseurs, TVA comprise. Les factures en retard sont dedans.",
   ],
   [
@@ -139,7 +158,7 @@ const TEXTS: readonly [RegExp, string][] = [
     "Ce que vos clients vous doivent encore, TVA comprise. Les factures en retard sont dedans.",
   ],
   [
-    /^prochaine tva/i,
+    /^(prochaine tva|tva estimée au)/i,
     "La TVA à mettre de côté pour l'État. C'est une estimation : le vrai montant est dans votre déclaration.",
   ],
   [/^tva/i, "La TVA payée par vos clients. Elle n'est pas à vous : vous la reversez à l'État."],
@@ -147,6 +166,7 @@ const TEXTS: readonly [RegExp, string][] = [
   // Ventes
   [/^nombre de tickets|^tickets$/i, "Le nombre d'additions encaissées sur ces jours."],
   [/^tickets par heure/i, "Le nombre d'additions encaissées pour une heure de travail."],
+  [/^ticket moyen (ttc )?par couvert/i, "Ce que dépense une personne en moyenne, TVA comprise."],
   [/^ticket moyen/i, "Ce que rapporte une addition en moyenne. Une addition peut compter plusieurs personnes."],
   [
     /^(dépense moyenne par couvert|panier moyen ttc par couvert|couvert moyen)/i,
@@ -161,7 +181,7 @@ const TEXTS: readonly [RegExp, string][] = [
     /^chiffre d'affaires ttc|^ca ttc/i,
     "Tout ce que vos clients ont payé, TVA comprise. La TVA n'est pas à vous : vous la reversez à l'État.",
   ],
-  [/^rotation moyenne des tables/i, "Combien de fois une table a servi, en moyenne."],
+  [/^rotation moyenne des tables/i, "Combien de fois une table a servi pendant un même service, en moyenne."],
 
   // Simulations
   [
@@ -228,15 +248,16 @@ const TEXTS: readonly [RegExp, string][] = [
     /^note des 90 derniers jours/i,
     "Votre note avec les avis récents seulement : elle montre si vous montez ou descendez.",
   ],
-  [/^note moyenne/i, "Votre note avec tous vos avis, sur tous les sites."],
+  [/^note moyenne, tous sites/i, "Votre note avec tous vos avis, sur tous les sites."],
+  [/^note moyenne/i, "Votre note avec les avis reçus sur ces jours seulement."],
   [/^taux de réponse/i, "Sur 100 avis, ceux à qui vous avez répondu."],
   [
     /^fiche complète/i,
-    "La part de votre fiche Google déjà remplie. Une fiche complète aide les clients à vous trouver.",
+    "La part des informations utiles déjà remplies dans Référencement. Une fiche complète aide les clients à vous trouver.",
   ],
   [
     /^infos exactes en ligne/i,
-    "La part des sites où votre téléphone, votre adresse et vos horaires sont justes. Une erreur peut vous coûter un client.",
+    "La part des informations justes (téléphone, adresse, horaires…) sur Google, Facebook et les autres sites. Une erreur peut vous coûter un client.",
   ],
   [
     /^score seo local/i,
@@ -248,7 +269,7 @@ const TEXTS: readonly [RegExp, string][] = [
 
   // Clients
   [/^clients venus sur 12 mois/i, "Les clients avec une réservation, vraiment venus au moins une fois en un an."],
-  [/^nouveaux clients/i, "Les clients venus pour la première fois en un an, d'après vos réservations."],
+  [/^nouveaux clients/i, "Les clients dont la première visite date de moins d'un an, d'après vos réservations."],
   [/^taux de retour/i, "Sur 100 clients, ceux qui sont revenus au moins une fois en un an."],
   [/^visites par client/i, "Combien de fois un client vient en un an, en moyenne."],
   [/^jours entre deux visites/i, "Le temps qu'un client met à revenir, en moyenne."],
