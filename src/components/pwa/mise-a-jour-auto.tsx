@@ -13,7 +13,17 @@ export function MiseAJourAuto() {
     const onRejection = (e: PromiseRejectionEvent) => void rechargerSiNouvelleVersion(e.reason);
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
+    let arreter = () => {};
+    let fini = false;
+    import("@/lib/web/reponse-rechargee").then(
+      (m) => {
+        if (!fini) arreter = m.garderReponse();
+      },
+      () => {},
+    );
     return () => {
+      fini = true;
+      arreter();
       window.removeEventListener("error", onError);
       window.removeEventListener("unhandledrejection", onRejection);
     };
