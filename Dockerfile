@@ -67,6 +67,8 @@ COPY --from=build --chown=node:node /app/data/aide-mots.bin ./data/aide-mots.bin
 COPY --from=build --chown=node:node /app/drizzle/meta/_journal.json ./drizzle/meta/_journal.json
 # Plusieurs copies du serveur sur le même port (ALTAIR_APP_WORKERS, défaut 2 ; 1 = server.js seul).
 COPY --from=build --chown=node:node /app/scripts/cluster-server.cjs ./cluster.cjs
+# Fichiers gardés hors de la base (C12-010) : le volume du serveur reprend le propriétaire de ce dossier vide.
+RUN install -d -m 700 -o node -g node /data/fichiers
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

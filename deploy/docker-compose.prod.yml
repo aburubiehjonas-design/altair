@@ -113,6 +113,9 @@ services:
       # sinon la ligne est absente et l'application garde le planificateur comme avant.
       ALTAIR_SCHEDULER: ${ALTAIR_APP_SCHEDULER:-${ALTAIR_SCHEDULER:-on}}
       ALTAIR_WORKER: ${ALTAIR_WORKER:-}
+      # Photos et signatures de pointage (C12-010) : « dossier » les sort de la base, « base » (défaut) les y remet la nuit.
+      ALTAIR_FILE_STORAGE: ${ALTAIR_FILE_STORAGE:-base}
+      ALTAIR_FILE_DIR: /data/fichiers
       ALTAIR_HEARTBEAT_URL: ${ALTAIR_HEARTBEAT_URL:-}
       ALTAIR_MAIL_TRANSPORT: ${ALTAIR_MAIL_TRANSPORT:-}
       ALTAIR_PUSH_TRANSPORT: ${ALTAIR_PUSH_TRANSPORT:-}
@@ -158,6 +161,8 @@ services:
     networks: [internal]
     read_only: true
     tmpfs: [/tmp, /app/.next/cache]
+    # Fichiers gardés hors de la base (C12-010) : photos et signatures de pointage si ALTAIR_FILE_STORAGE=dossier.
+    volumes: ["fichiers:/data/fichiers"]
     security_opt: ["no-new-privileges:true"]
     # Audit cyber du 20/12/2026 (CX-04) : aucun privilège du noyau (l'application tourne sous « node », port 3000).
     cap_drop: [ALL]
@@ -187,6 +192,7 @@ services:
     networks: [internal]
     read_only: true
     tmpfs: [/tmp, /app/.next/cache]
+    volumes: ["fichiers:/data/fichiers"]
     security_opt: ["no-new-privileges:true"]
     # Audit cyber du 20/12/2026 (CX-04) : aucun privilège du noyau (l'application tourne sous « node », port 3000).
     cap_drop: [ALL]
@@ -219,6 +225,7 @@ services:
 
 volumes:
   pgdata:
+  fichiers:
   caddy_data:
   caddy_config:
 

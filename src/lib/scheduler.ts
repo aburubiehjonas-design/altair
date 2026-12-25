@@ -37,6 +37,7 @@ import { runRecallWatch } from "@/lib/services/haccp/product-recalls";
 import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
+import { deplacerPreuves, nettoyerDossierPreuves } from "@/lib/services/team/preuves-pointage";
 import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
 import { runObjectiveSendings } from "@/lib/services/administratif/administratif-objectifs-envois";
 import { indexDocumentContents } from "@/lib/services/administratif/administratif-contenu";
@@ -476,6 +477,10 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await purgeExpiredPunchProofs();
         if (n) info(`preuves de pointage : ${n} photo(s) ou signature(s) de plus de 31 jours effacée(s)`);
+        const d = await deplacerPreuves();
+        if (d) info(`preuves de pointage : ${d} fichier(s) déplacé(s) entre la base et le dossier`);
+        const o = await nettoyerDossierPreuves(now);
+        if (o) info(`preuves de pointage : ${o} fichier(s) sans pointage effacé(s) du dossier`);
       },
     },
     // QCM des étapes de vente : notes effacées après 12 mois, comme l'annonce la note d'information (v0.804).

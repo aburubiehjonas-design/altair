@@ -3,9 +3,10 @@
  * présences du jour, écarts avec le planning, corrections tracées et report des heures dans le planning.
  * L'heure d'un pointage en ligne est celle du serveur ; hors ligne, celle de l'appareil, marquée « à valider ».
  */
+import { lirePreuve, rangerPreuve } from "@/lib/services/team/preuves-pointage";
 import { chacun } from "@/lib/ops/chacun";
 import { pluriel } from "@/lib/format/pluriel";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -163,6 +164,10 @@ async function record(
   const day = await punchDay(ctx, establishmentId, e.id, now, kind, dbx);
   // Mois clos (FIN-004) : la nuit du 1er, la journée de service peut encore appartenir au mois clôturé.
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, day, (m) => new ClockError(m));
+  // Fichiers rangés avant la transaction (C12-010) : s'ils ne passent pas, rien n'est enregistré et la borne le dit.
+  const id = randomUUID();
+  const signature = await rangerPreuve("signature", ctx.organizationId, id, proofs.signature);
+  const photo = proofs.photo ? await rangerPreuve("photo", ctx.organizationId, id, proofs.photo) : null;
   return dbx.transaction(async (tx) => {
     // Course au pointage (TEC-006) : verrou par salarié, puis relecture du dernier pointage DANS la transaction.
     // Deux appuis simultanés (borne + téléphone, réseau lent) passent l'un après l'autre : le second voit le premier.
@@ -176,6 +181,7 @@ async function record(
     const [row] = await tx
       .insert(schema.clockEvents)
       .values({
+        id,
         organizationId: ctx.organizationId,
         establishmentId,
         employeeId: e.id,
@@ -205,8 +211,8 @@ async function record(
       },
     });
     const proof = { eventId: row!.id, organizationId: ctx.organizationId };
-    await tx.insert(schema.clockEventSignatures).values({ ...proof, ...proofs.signature });
-    if (proofs.photo) await tx.insert(schema.clockEventPhotos).values({ ...proof, ...proofs.photo });
+    await tx.insert(schema.clockEventSignatures).values({ ...proof, ...signature });
+    if (photo) await tx.insert(schema.clockEventPhotos).values({ ...proof, ...photo });
     if (proofs.photoMissing)
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -324,7 +330,8 @@ export async function clockEventSignature(ctx: AccessContext, eventId: string, d
     );
   if (!r) return null;
   await requireEstablishment(ctx, r.est, dbx);
-  return { mime: r.p.mime, data: r.p.data };
+  const data = await lirePreuve("signature", ctx.organizationId, eventId, r.p.data);
+  return data && { mime: r.p.mime, data };
 }
 
 /* ───────────── Photo au pointage (facultative, borne appairée) ───────────── */
@@ -375,7 +382,8 @@ export async function clockEventPhoto(ctx: AccessContext, eventId: string, dbx: 
     );
   if (!r) return null;
   await requireEstablishment(ctx, r.est, dbx);
-  return { mime: r.p.mime, data: r.p.data };
+  const data = await lirePreuve("photo", ctx.organizationId, eventId, r.p.data);
+  return data && { mime: r.p.mime, data };
 }
 
 /* ───────────── Pointage par QR code (téléphone du salarié) ───────────── */
@@ -776,7 +784,7 @@ async function recordOfflineEvent(
     if (sign)
       await tx
         .insert(schema.clockEventSignatures)
-        .values({ eventId: row!.id, organizationId: ctx.organizationId, mime: sign.mime, data: sign.data });
+        .values({ eventId: row!.id, organizationId: ctx.organizationId, ...sign });
     return { id: row!.id, duplicate: false };
   });
 }
