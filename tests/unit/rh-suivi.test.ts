@@ -106,6 +106,18 @@ const emp = (o: Partial<WatchEmployee>): WatchEmployee => ({
 });
 
 describe("À surveiller", () => {
+  it("DPAE oubliée : déjà en poste ou embauche à venir, la phrase le dit (chantier 08, tour 29)", () => {
+    const detail = (dpaeHireDate: string | null) =>
+      watchItems([emp({ dpaeMissing: true, dpaeHireDate })], "2026-12-08", {
+        sensitive: false,
+        yearEndBank: false,
+      }).find((i) => i.key === "dpae-e1")!.detail;
+    expect(detail("2026-11-08")).toContain("en poste depuis le 08/11 · à déclarer, ou à noter si c'est déjà fait");
+    expect(detail("2026-12-08")).toContain("en poste depuis le 08/12");
+    expect(detail("2026-12-20")).toContain("à déclarer avant l'embauche du 20/12");
+    expect(detail(null)).toContain("à déclarer avant l'embauche");
+  });
+
   it("fin d'essai, titre de séjour, fin de CDD, entretien, CP N-1, bande ≠ 0, rangés par urgence", () => {
     const items = watchItems(
       [

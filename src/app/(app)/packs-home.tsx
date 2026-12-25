@@ -1,3 +1,4 @@
+import { cn } from "@/components/ui/cn";
 import { FreshHome } from "@/components/home/fresh-home";
 import Link from "next/link";
 import {
@@ -61,6 +62,10 @@ const MODULE_ICON: Record<TodoModule, LucideIcon> = {
   administratif: FileText,
 };
 const timeHref = (m: number | null) => (m === null ? "/" : `/?temps=${m}`);
+
+/** Tuile de « Mes modules » : serrée au téléphone et dans la colonne de droite, pour ne jamais couper un nom au milieu. */
+const MODULE_TILE =
+  "flex min-h-14 items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-2.5 text-meta font-semibold text-fg hover:border-[var(--tone)] max-[359px]:gap-1 max-[359px]:px-1.5 max-[359px]:[&>span:first-child]:w-6 sm:max-xl:gap-2.5 sm:max-xl:px-3";
 
 /**
  * Accueil (audit 360°, v0.891) : l'état du restaurant en moins de 10 secondes. Dans l'ordre : « En bref », les chiffres
@@ -320,7 +325,12 @@ export function PacksHome({
               {/* Audit design D-17 (v0.754) : à partir de la tablette, les modules se partagent toute la largeur sur une ligne
           (3, 4 ou 5 tuiles), sans case vide au bout. */}
               <div
-                className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(max(9rem,30%),1fr))] md:grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] xl:grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))]"
+                className={cn(
+                  "mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(max(9rem,30%),1fr))] xl:grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))]",
+                  // Six tuiles sur une ligne coupaient « Administratif » en deux : deux lignes de trois.
+                  mine.length + (administratifHref ? 1 : 0) < 6 &&
+                    "md:max-xl:grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))]",
+                )}
                 data-packs-home
               >
                 {mine.map((p) => {
@@ -353,7 +363,7 @@ export function PacksHome({
                       href={main.href}
                       data-pack={p.code}
                       style={toneStyle(p.code)}
-                      className="flex min-h-14 items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-2.5 sm:gap-2.5 sm:px-3 text-meta font-semibold text-fg hover:border-[var(--tone)]"
+                      className={MODULE_TILE}
                     >
                       {body}
                     </Link>
@@ -374,7 +384,7 @@ export function PacksHome({
                     href={administratifHref}
                     data-pack="administratif"
                     style={toneStyle("administratif")}
-                    className="flex min-h-14 items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-2.5 text-meta font-semibold text-fg hover:border-[var(--tone)] sm:gap-2.5 sm:px-3"
+                    className={MODULE_TILE}
                   >
                     <span
                       aria-hidden

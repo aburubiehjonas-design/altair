@@ -50,6 +50,7 @@ export function XhsPublishSteps({
   const [busy, start] = useTransition();
   const files = useRef<File[]>([]);
   const [share, setShare] = useState(false);
+  const [showText, setShowText] = useState(false);
 
   // Les photos sont chargées d'avance : le téléphone n'accepte d'ouvrir le partage que juste après le toucher.
   const list = photos.join("|");
@@ -80,7 +81,11 @@ export function XhsPublishSteps({
       mark(k);
       setMsg({ ok: true, text: done });
     } catch {
-      setMsg({ ok: false, text: "Copie bloquée par le navigateur : restez appuyé sur le texte pour le copier." });
+      setShowText(true);
+      setMsg({
+        ok: false,
+        text: "Copie bloquée par le téléphone : restez appuyé sur le texte affiché pour le copier.",
+      });
     }
   };
   const sharePhotos = async () => {
@@ -97,7 +102,7 @@ export function XhsPublishSteps({
         setMsg({ ok: false, text: "Le partage n'a pas marché : enregistrez les photos ci-dessous." });
     }
   };
-  const finish = (what: "publiee" | "programmee" | "plus_tard") =>
+  const finish = (what: "publiee" | "programmee" | "plus_tard" | "pas_parue") =>
     start(async () => {
       const r = await envoiSansCoupure(xhsDoneAction(id, what), {
         status: "error" as const,
@@ -168,7 +173,20 @@ export function XhsPublishSteps({
     {
       k: "texte",
       title: "Coller le texte et les hashtags",
-      hint: "Touchez ensuite chaque hashtag dans la liste proposée, pour qu'il compte.",
+      hint: (
+        <>
+          Touchez ensuite chaque hashtag dans la liste proposée, pour qu&apos;il compte.
+          {showText && (
+            <span
+              lang="zh"
+              data-xhs-text
+              className="mt-2 block rounded-lg bg-surface-2 p-3 whitespace-pre-line text-fg select-text"
+            >
+              {text}
+            </span>
+          )}
+        </>
+      ),
       action: (
         <Button type="button" variant="secondary" onClick={() => void copy(text, "texte", "Texte copié.")}>
           Copier le texte
@@ -236,6 +254,11 @@ export function XhsPublishSteps({
         <Button type="button" disabled={busy} onClick={() => finish("publiee")}>
           C&apos;est publié
         </Button>
+        {confirmOnly && (
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => finish("pas_parue")}>
+            Non, pas encore
+          </Button>
+        )}
         {!confirmOnly && canSchedule && (
           <Button type="button" variant="secondary" disabled={busy} onClick={() => finish("programmee")}>
             C&apos;est programmé là-bas

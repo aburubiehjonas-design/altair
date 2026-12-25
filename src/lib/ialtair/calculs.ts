@@ -347,6 +347,12 @@ export const relireRaccourci = (texte: string): string =>
       /^(?:le |mon )?(?:ca|chiffre(?: d affaires)?|ventes) (?:des|tous les|de tous les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s$/,
       "ca moyen des $1s",
     )
+    // « Ticket moyen du samedi en novembre » : ces samedis-là.
+    .replace(
+      /^(?:le |mon |les |mes |combien de |nombre de )?(ticket moyen|panier moyen|couverts|clients) (?:des|les|du|le|de tous les|tous les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s? (?=(?:de |d |en |au mois |cette annee|l an|depuis |ce mois|le mois))(?!(?:de |d )?(?:la semaine|cette semaine|avant|apres))/,
+      "$1 moyen des $2s ",
+    )
+    .replace(/^(ticket|panier) moyen moyen /, "$1 moyen ")
     .replace(
       /^combien (?:je|on) (?:fais|fait|vends|vend) (?:le|les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s?$/,
       "ca moyen le $1",
@@ -429,6 +435,53 @@ export const relireRaccourci = (texte: string): string =>
     .replace(
       /^comment (?:\w+ ){0,2}(?:faire|gagner|vendre) (?:\w+ )?\d+ ?(?:%|pour cent) de plus(?: .*)?$/,
       "comment augmenter mon ca",
+    )
+    // « Est-ce que j'ai payé METRO ? » : ses factures qui restent à payer.
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:j ai|ai je|on a|a t on)(?: bien| deja)* (?:paye|regle) (?:bien |deja )?(?:la |le |les |l )?(?!(?:la|le|les|l|mes|mon|ma|tous?|toutes?|trop|combien|plus|moins|assez|un|une|du|des|de|pour|en|cher|ce|cette|quoi|hier)(?= |$)|(?:salaires?|salariee?s?|paies?|equipe|employes?|urssaf|tva|impots?|cotisations?|charges?|taxes?|factures?|fournisseurs?|loyers?|electricite|eau|gaz|energie|edf|engie|assurances?|telephone|internet|comptable|credits?|emprunts?|prets?)(?= |$))([a-z]{3,}(?: [a-z]{3,}){0,2})$/,
+      "factures a payer chez $1",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:j ai|ai je|on a|a t on)(?: bien| deja)* (?:paye|regle) (?:bien |deja )?(?:tou(?:s|tes) )?(?:les |mes |nos )(?:fournisseurs|factures)(?: fournisseurs| d achat)?$/,
+      "factures a payer",
+    )
+    .replace(
+      /^(?:a partir de |depuis )?(?:quand|quel(?:le)? (?:jour|date|moment))(?: du mois| dans le mois)? (?:est ce que |est ce qu )?(?:je |on |nous )?(?:suis|est|sommes|deviens|devient|serai) (?:je |on )?rentables?(?= |$)/,
+      "seuil de rentabilite",
+    )
+    .replace(
+      /^(?:combien |que )?(?:j ai |on a |ai je |ca m a |m ont )?(?:perdu|coute|coutent)(?: \w+){0,2} (?:avec |a cause de |a cause des |en |sur |par )?(?:les |des |mes |nos )?(offerts|remises|reductions|ristournes)(?= |$)/,
+      "remises et offerts",
+    )
+    .replace(
+      /^(?:(?:quel|c est quoi) (?:est )?)?(?:mon |le |notre )?(?:plus (?:gros|grand) )?(?:poste|budget) (?:de |d )?(?:depenses?|charges?|couts?) (?:le plus (?:gros|important|eleve) )?(?=(?:hors|sans|sauf|en dehors) |$)/,
+      "mes plus grosses charges ",
+    )
+    .replace(
+      /^(?:sur |dans )(?:quoi|quel sujet|quels sujets) (?:est ce que |est ce qu )?(?:je |on |nous )?(?:dois |doit |devons |devrais |faut )?(?:je |on |il )?(?:me |se |nous )?(?:concentre\w*|focalise\w*|mobilise\w*)/,
+      "mes priorites",
+    )
+    .replace(
+      /^(?:(?:mes |les |total des |combien de )?(?:charges|depenses|frais))(?= (?:hors|sans|sauf) (?:les |mes |des )?(?:salaires?|personnel|masse salariale)(?= |$))/,
+      "mes plus grosses charges",
+    )
+    // « Burgers vendus le midi » : ce produit-là, et non le classement de tous.
+    .replace(
+      /^(?:les |mes |des )?(?!(?:plus|moins|mieux|produits?|plats?|articles?|boissons|couverts|tickets?|menus?|formules?|ventes?|quoi|bien|jamais|pas|non|top|meilleure?s?|pires?|tout|tous|ont|est|sont|a|total)(?= |$))([a-z]{4,}s) vendue?s(?= |$)/,
+      "combien de $1 vendus",
+    )
+    // « Est-ce que mon CA baisse depuis l'été ? » : mois par mois, et non le total depuis cette date.
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:mon |mes |le |les |notre |nos )?(?:ca|chiffre(?: d affaires)?|ventes) (?:est |sont |il |elles |a |ont )?(?:en )?(?:baisse|baissent|monte|montent|augmente|augmentent|diminue|diminuent|recule|reculent|progresse|progressent|stagne|stagnent|chute|chutent|hausse) depuis (?=(?:l |le )?(?:ete|hiver|automne|printemps|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre))/,
+      "ventes par mois depuis ",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:je |on |nous )?(?:peux|peut|puis|pouvons)(?: je| on| nous)? (?:embaucher|recruter|prendre) ((?:\w+ ){0,5}?)(?:a |paye |payee )(\d{4})(?: net| brut)?(?: par mois)?$/,
+      "combien de ca pour financer un salaire de $2 euros",
+    )
+    .replace(
+      /^combien (?:me |ca |va me )?(?:coute|couterait|coutera) (?:l embauche (?:d |de )?|d embaucher |de recruter )(?:\w+ ){0,4}?a (\d{4})(?: ?(?:€|euros?))?(?: net| brut)?(?: par mois)?$/,
+      "combien de ca pour financer un salaire de $1 euros",
     )
     // « Est-ce que je peux embaucher à 2 000 € ? » : ce qu'il faudrait vendre en plus.
     .replace(
@@ -600,12 +653,15 @@ export function phraseDuCalcul(c: Calcul): string {
     case "ticket_service":
     case "cout_planning":
     case "ventes_du_jour":
+    case "ventes_du_service":
       return phraseDuSeuil(c);
     case "heures":
     case "serie":
     case "par_couvert":
     case "prix_achat":
     case "autonomie":
+    case "tenir_baisse":
+    case "produits_achetes":
     case "fermer":
     case "feries":
     case "battre":

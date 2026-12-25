@@ -53,7 +53,7 @@ export function PrinterPanel({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="max-h-[75vh] space-y-4 overflow-y-auto px-5 py-4 text-sm">
+        <div className="max-h-[min(75vh,calc(100dvh-7.5rem))] space-y-4 overflow-y-auto px-5 py-4 text-sm">
           <div className="space-y-2" role="radiogroup" aria-label="Mode d'impression">
             <button
               type="button"

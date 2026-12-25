@@ -205,6 +205,7 @@ describe("nuisibles", () => {
     await cancelVisit(A.ctx, visit.id, "Saisi en double");
     expect(await publicVisitForSigning(fresh, now)).toBeNull();
     await expect(recordVisit(A.ctx, { establishmentId: est, visitOn: "2027-01-01" }, { now })).rejects.toThrow(/futur/);
+    await expect(recordVisit(A.ctx, { establishmentId: est, visitOn: "2016-11-29" }, { now })).rejects.toThrow(/année/);
   });
 
   it("vue d'ensemble : prochain passage, statistiques ; isolée par organisation", async () => {
