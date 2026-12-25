@@ -255,3 +255,14 @@ Une connexion commune à tous les établissements (`establishment_id` vide : bo�
 PostgreSQL refuse une requête de plus de 65 535 valeurs. Une écriture dont le nombre de lignes dépend de l'historique ou d'un
 fichier se fait par paquets de 500, dans la même transaction. Une liste venue d'un formulaire ou d'un import plafonné (2 000
 lignes) n'en a pas besoin.
+
+## 24. Le journal est réservé jusqu'à la fin de la transaction (C12-097, C12-101)
+
+- `writeAudit` réserve le journal de l'entreprise jusqu'à la fin de la transaction. Avant la première ligne de journal : calculer, puis
+  tenir toutes les lignes dont on aura besoin. Attendre une ligne après avoir écrit au journal bloque deux gestes l'un contre l'autre.
+- Des lignes de commande se comptent dans l'unité du produit : le tenir d'abord (`holdItemsUnchecked`), lire l'unité ensuite.
+- Une fusion champ par champ (`champsInchanges`) relit la fiche une fois tenue, jamais avant (C12-100).
+- Une écriture et le compte rendu qui l'annonce vont dans la même transaction. Un travail abandonné après plusieurs essais prévient
+  la personne au lieu de s'arrêter en silence (C12-101).
+- Un élément mis de côté parce qu'il échoue l'est seulement pour son propre défaut, pas pour une coupure de la base, et il revient
+  dès qu'il est corrigé (C12-098).

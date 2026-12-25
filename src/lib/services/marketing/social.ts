@@ -15,23 +15,7 @@ import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { createHash, randomBytes } from "node:crypto";
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  exists,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lte,
-  lt,
-  ne,
-  notInArray,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, lt, gt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -1752,9 +1736,12 @@ export async function postsNeedingImage(ctx: AccessContext, establishmentIds: st
     }));
 }
 
-/** Images que le serveur n'a pas su dessiner : laissées de côté quelques heures, elles prenaient les places des autres (C12-092). */
-const dessinsRates = new Map<string, number>();
-const DESSIN_REESSAI_MS = 6 * 3_600_000;
+/**
+ * Images que le serveur n'a pas su dessiner : laissées de côté une heure, elles prenaient les places des autres (C12-092).
+ * Seul un dessin raté compte, pas une coupure de la base, et un visuel corrigé depuis est redessiné tout de suite (C12-098).
+ */
+const dessinsRates = new Map<string, { le: number; visuel: number }>();
+const DESSIN_REESSAI_MS = 3_600_000;
 
 /**
  * Dessine côté serveur les images manquantes (publications automatiques ou programmées non encore dessinées).
@@ -1764,8 +1751,8 @@ export async function renderPendingImages(
   dbx: DB = defaultDb,
   opts: { postId?: string; limit?: number } = {},
 ): Promise<number> {
-  for (const [id, at] of dessinsRates) if (Date.now() - at > DESSIN_REESSAI_MS) dessinsRates.delete(id);
-  const rates = opts.postId ? [] : [...dessinsRates.keys()];
+  for (const [id, { le }] of dessinsRates) if (Date.now() - le > DESSIN_REESSAI_MS) dessinsRates.delete(id);
+  const rates = opts.postId ? [] : [...dessinsRates];
   const rows = await dbx
     .select({
       id: P.id,
@@ -1775,6 +1762,7 @@ export async function renderPendingImages(
       template: V.template,
       content: V.content,
       photo: V.photo,
+      visuel: V.updatedAt,
     })
     .from(P)
     .innerJoin(V, eq(V.id, P.visualId))
@@ -1783,7 +1771,7 @@ export async function renderPendingImages(
         isNull(P.image),
         inArray(P.status, [...EDITABLE_STATUSES]),
         opts.postId ? eq(P.id, opts.postId) : undefined,
-        rates.length ? notInArray(P.id, rates) : undefined,
+        ...rates.map(([id, { visuel }]) => or(ne(P.id, id), gt(V.updatedAt, new Date(visuel + 1)))),
       ),
     )
     .orderBy(asc(P.scheduledAt))
@@ -1799,18 +1787,24 @@ export async function renderPendingImages(
             .from(schema.studioBrands)
             .where(eq(schema.studioBrands.establishmentId, r.establishmentId))
         : [];
-      const png = await renderVisualPng({
-        template: r.template,
-        format: r.format,
-        content: r.content,
-        brand,
-        photo: r.photo ?? null,
-        logo: b?.logo ?? null,
-      });
-      if (!png) return n; // dessin serveur indisponible : inutile d'essayer les suivantes
-      const size = pngSize(png),
-        f = formatOf(r.format);
-      if (!size || size.w !== f.w || size.h !== f.h) throw new Error(`taille ${size?.w}x${size?.h}`);
+      let png: Awaited<ReturnType<typeof renderVisualPng>>;
+      try {
+        png = await renderVisualPng({
+          template: r.template,
+          format: r.format,
+          content: r.content,
+          brand,
+          photo: r.photo ?? null,
+          logo: b?.logo ?? null,
+        });
+        if (!png) return n; // dessin serveur indisponible : inutile d'essayer les suivantes
+        const size = pngSize(png),
+          f = formatOf(r.format);
+        if (!size || size.w !== f.w || size.h !== f.h) throw new Error(`taille ${size?.w}x${size?.h}`);
+      } catch (e) {
+        dessinsRates.set(r.id, { le: Date.now(), visuel: r.visuel.getTime() });
+        throw e;
+      }
       const done = await dbx
         .update(P)
         .set({ image: png, imageMime: "image/png", updatedAt: new Date() })
@@ -1829,7 +1823,6 @@ export async function renderPendingImages(
       }
       dessinsRates.delete(r.id);
     } catch (e) {
-      dessinsRates.set(r.id, Date.now());
       console.error("[réseaux sociaux] dessin de l'image", r.id, e);
     }
   }

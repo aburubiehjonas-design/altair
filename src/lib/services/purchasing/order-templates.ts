@@ -14,7 +14,8 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
   createOrder,
-  orderCatalog,
+  holdItemsUnchecked,
+  supplierCatalogUnchecked,
   orderPacksUnchecked,
   otherOrderableItems,
   saveOrderDraft,
@@ -312,38 +313,31 @@ export async function prepareFromTemplate(
     )[0];
   const existing = await existingDraft(dbx);
   if (existing) return { id: existing.id, created: false, skipped: 0 };
-  const activeRows = await dbx
-    .select({
-      id: schema.purchaseItems.id,
-      name: schema.purchaseItems.name,
-      unit: schema.purchaseItems.unit,
-      supplierRef: schema.purchaseItems.supplierRef,
-      packSize: schema.purchaseItems.packSize,
-      packLabel: schema.purchaseItems.packLabel,
-    })
-    .from(schema.purchaseItems)
-    .where(
-      and(
-        eq(schema.purchaseItems.organizationId, ctx.organizationId),
-        isNull(schema.purchaseItems.archivedAt),
-        t.lines.length
-          ? inArray(
-              schema.purchaseItems.id,
-              t.lines.map((l) => l.itemId),
-            )
-          : sql`false`,
-      ),
-    );
-  const active = new Set(activeRows.map((r) => r.id));
-  const names = new Map(activeRows.map((r) => [r.id, r.name]));
-  const kept = t.lines.filter((l) => active.has(l.itemId));
-  if (!kept.length) throw new OrderTemplateError("Aucun produit de cette commande récurrente n'est encore actif.");
   return dbx.transaction(async (tx) => {
     const x = tx;
     // Double tap, ou bouton pendant le passage du planificateur : le deuxième attend puis rouvre le même brouillon.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`order-template:${t.id}`}))`);
     const meanwhile = await existingDraft(tx);
     if (meanwhile) return { id: meanwhile.id, created: false, skipped: 0 };
+    // Produits tenus dans leur unité et prix lus avant la première ligne de journal (C12-097).
+    const held = await holdItemsUnchecked(
+      tx,
+      ctx.organizationId,
+      t.lines.map((l) => l.itemId),
+    );
+    const activeRows = held.filter((i) => !i.archivedAt);
+    const active = new Set(activeRows.map((r) => r.id));
+    const names = new Map(activeRows.map((r) => [r.id, r.name]));
+    const kept = t.lines.filter((l) => active.has(l.itemId));
+    if (!kept.length) throw new OrderTemplateError("Aucun produit de cette commande récurrente n'est encore actif.");
+    const known = new Map(
+      [
+        ...(
+          await supplierCatalogUnchecked(ctx, { supplierId: t.supplierId, establishmentId: t.establishmentId }, x)
+        ).map((c) => [c.itemId, c.price?.price ?? null] as const),
+        ...(await otherOrderableItems(ctx, [], x, t.supplierId)).map((r) => [r.id, r.price] as const),
+      ].reverse(),
+    );
     const o = await createOrder(
       ctx,
       {
@@ -355,12 +349,6 @@ export async function prepareFromTemplate(
       x,
     );
     await tx.update(O).set({ templateId: t.id }).where(eq(O.id, o.id));
-    const known = new Map(
-      [
-        ...(await orderCatalog(ctx, o.id, x)).map((c) => [c.itemId, c.price?.price ?? null] as const),
-        ...(await otherOrderableItems(ctx, [], x, t.supplierId)).map((r) => [r.id, r.price] as const),
-      ].reverse(),
-    );
     // La quantité du modèle est comptée dans le colis montré à l'écran du modèle (fiche ou nom) ; ce fournisseur peut avoir le
     // sien (C03-001) : même quantité en unités de stock, arrondie au colis supérieur.
     const supplierPacks = await orderPacksUnchecked(ctx, t.supplierId, activeRows, x);
