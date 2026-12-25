@@ -58,7 +58,7 @@ export default async function TransferPage({
       )}
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Card>
-          <CardTitle action={tr.cancelledAt ? <Badge>annulé</Badge> : <Badge tone="success">actif</Badge>}>
+          <CardTitle action={tr.cancelledAt ? <Badge>Annulé</Badge> : <Badge tone="success">Fait</Badge>}>
             Produits
           </CardTitle>
           <div className="overflow-x-auto">

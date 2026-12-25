@@ -126,6 +126,7 @@ export const GUARDED_REGISTRIES = [
   "stock_expiry_lots",
   "haccp_pms_versions",
   "haccp_establishment_archives",
+  "haccp_sealed_archives",
   "equipment_threshold_changes",
   "haccp_import_batches",
   "haccp_imported_records",

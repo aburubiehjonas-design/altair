@@ -13,6 +13,7 @@ import {
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ContractFields, type ContractValues } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { showToast } from "@/components/ui/toast";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
@@ -114,6 +115,13 @@ export function CorrectContractForm({
   );
 }
 
+/** Le salarié sort des effectifs : la fenêtre se ferme avec son message, qui passe donc en bas de l'écran. */
+const endContractAndSay = async (s: ActionState, f: FormData) => {
+  const r = await endContractAction(s, f);
+  if (r.status === "success" && r.message) showToast(r.message);
+  return r;
+};
+
 export function EndContractForm({
   contractId,
   reasons,
@@ -123,7 +131,7 @@ export function EndContractForm({
   reasons: readonly { code: string; label: string }[];
   defaultDate?: string;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(endContractAction), init);
+  const [s, a, p] = useActionState(sansCoupure(endContractAndSay), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">

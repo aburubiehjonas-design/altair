@@ -20,7 +20,7 @@ type YearDone = { byWeek: Map<string, number>; first: string | null };
  * avec ses témoins de modification (`change_marks`, posés par la base) : une ligne ajoutée, modifiée ou supprimée en pose
  * un, et ce salarié est recalculé. Aucune durée de validité, aucun chiffre ancien affiché.
  */
-const YEAR_DONE = new LectureParPortee<YearDone>(["shifts", "clock_events", "planning_absences"], 3000);
+const YEAR_DONE = new LectureParPortee<YearDone>(["shifts", "clock_events", "planning_absences"], 3000, true);
 const yearDone = (ctx: AccessContext, ids: string[], from: string, to: string, dbx: DB) =>
   YEAR_DONE.lire(dbx, ctx.organizationId, `${from}|${to}`, ids, (stale) => yearDoneUncached(ctx, stale, from, to, dbx));
 

@@ -9,6 +9,7 @@
  * - Préparée au plus deux jours avant, une par jour au plus, jamais en démonstration ni pendant l'arrêt d'urgence.
  * Droits : `marketing.view` (voir), `marketing.manage` (régler). Chaque écriture est auditée.
  */
+import { ALCOHOL_HOLD, mentionsAlcohol } from "@/lib/marketing/alcohol";
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -255,8 +256,9 @@ async function preparerCtx(st: Settings, dbx: DB): Promise<AccessContext | null>
 }
 
 /** Première photo lisible de la file (jamais publiée d'abord), ou null. */
-async function nextPhoto(st: Settings, dbx: DB) {
+async function nextPhoto(st: Settings, dbx: DB, sober = false) {
   for (const ph of await socialPhotoQueue(st.organizationId, st.establishmentId, dbx, PHOTOS_ESSAYEES)) {
+    if (sober && mentionsAlcohol(ph.title)) continue;
     const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(eq(M.id, ph.id));
     if (m && (await toJpeg(m.data, m.mime))) return ph;
   }
@@ -338,8 +340,8 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
   );
   for (const slot of free) {
     const day = parisDay(slot);
-    const photo = await nextPhoto(st, dbx);
-    if (!photo) break; // sans photo, rien ne se publie sur Instagram : la page le dit
+    const next = await nextPhoto(st, dbx);
+    if (!next) break; // sans photo, rien ne se publie sur Instagram : la page le dit
     const facts = await gatherCommonFacts(
       ctx,
       {
@@ -359,10 +361,10 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
       used,
     );
     // Une photo n'est le sujet que si elle n'est pas parue depuis `repeatDays` jours ; sinon elle illustre un autre sujet.
-    const rested = !photo.lastUse || addDaysIso(parisDay(new Date(photo.lastUse)), st.repeatDays) <= day;
+    const rested = !next.lastUse || addDaysIso(parisDay(new Date(next.lastUse)), st.repeatDays) <= day;
     const closed = await closedDays(st.organizationId, st.establishmentId, day, day, dbx);
     if (st.srcPhotos && rested && !closed.length)
-      facts.push({ source: "photo", key: `${photo.id}:${day}`, title: photoSubject(photo.title), mediaId: photo.id });
+      facts.push({ source: "photo", key: `${next.id}:${day}`, title: photoSubject(next.title), mediaId: next.id });
     const recent = await dbx
       .select({ source: P.source })
       .from(P)
@@ -375,12 +377,16 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
     );
     if (!f) continue; // aucune donnée réelle pour ce créneau : rien n'est inventé
     used.add(`${f.source}|${f.key}`);
+    // Un verre de vin n'illustre pas une fermeture : la photo suivante, s'il y en a une.
+    const photo =
+      f.source !== "photo" && mentionsAlcohol(next.title) ? ((await nextPhoto(st, dbx, true)) ?? next) : next;
     const caption = withHashtags(templateDraft(f, { ...info, publishDay: day }).summary, parseHashtags(st.hashtags));
     const bad = findForbiddenWords(caption, words);
+    const alcohol = mentionsAlcohol(caption) || mentionsAlcohol(photo.title);
     const source = sourceOf(f.source);
     // Un avis client repris sur les réseaux est toujours relu par une personne (audit Marketing MK-06).
     const status: SocialStatus =
-      alone && source !== "avis" && !bad.length && !captionProblems(caption, st.autoNetworks).length
+      alone && source !== "avis" && !bad.length && !alcohol && !captionProblems(caption, st.autoNetworks).length
         ? "planifie"
         : "a_valider";
     const done = await dbx.transaction(async (tx) => {
@@ -399,7 +405,9 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
           mediaIds: [photo.id],
           lastError: bad.length
             ? `Mot interdit dans le texte : « ${bad.join(" », « ")} ». Corrigez-le, puis validez.`
-            : null,
+            : alcohol
+              ? ALCOHOL_HOLD
+              : null,
           ...(status === "planifie" ? { approvedAt: now } : {}),
         })
         .onConflictDoNothing()

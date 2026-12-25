@@ -79,6 +79,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
+import { controleDesAlertes } from "@/lib/services/core/alerte-permise";
 import { listUserOrganizations, loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import {
   deliverOutbox,
@@ -887,8 +888,8 @@ async function deliverOnePush(
       .where(eq(D.id, d.id));
     return "plus_tard";
   }
-  // Accès retiré ou compte fermé entre-temps (alerte de nuit gardée jusqu'à 8 h) : plus rien de la société n'arrive.
-  if (!(await stillReachable(dbx, d.organizationId, s.userId))) {
+  // Accès retiré ou réduit, ou compte fermé entre-temps (alerte de nuit gardée jusqu'à 8 h) : plus rien de la société n'arrive.
+  if (!(await stillReachable(dbx, d.organizationId, s.userId)) || !(await controleDesAlertes(dbx)(d))) {
     await dbx
       .update(D)
       .set({ status: "echec", error: "Accès retiré avant l'envoi.", payload: null, nextAttemptAt: null })
@@ -996,9 +997,14 @@ async function groupPush(dbx: DB, now: Date, mode: "night" | "grouped") {
       rows.filter((r) => r.readAt).map((r) => r.d.id),
       "Déjà lue dans ALTAIR avant l'envoi.",
     );
+    // Avant le résumé : il reprend les titres.
+    const permise = controleDesAlertes(tx as unknown as DB);
+    const refused = new Set<string>();
+    for (const { d, readAt } of rows) if (!readAt && !(await permise(d))) refused.add(d.id);
+    await drop([...refused], "Accès retiré avant l'envoi.");
     const byDevice = new Map<string, (typeof D.$inferSelect)[]>();
     for (const { d, readAt } of rows)
-      if (!readAt && d.pushSubscriptionId)
+      if (!readAt && !refused.has(d.id) && d.pushSubscriptionId)
         byDevice.set(d.pushSubscriptionId, [...(byDevice.get(d.pushSubscriptionId) ?? []), d]);
     for (const list of byDevice.values()) {
       if (list.length <= (day ? GROUP_OVER : NIGHT_SUMMARY_OVER)) continue;
