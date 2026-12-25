@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.2162.0",
+  "version": "0.2163.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
@@ -69,6 +69,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@eslint-community/regexpp": "4.12.4",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^24.19.5",
     "@types/node-forge": "1.3.14",

@@ -591,4 +591,4 @@ export function helpGroup(q: string, guides: readonly HelpGuide[], limit = 3): S
 }
 
 /** Libellés de l'écran cités dans une étape : « Enregistrer » → Enregistrer. */
-export const quotedLabels = (text: string): string[] => [...text.matchAll(/«\s*([^»]+?)\s*»/g)].map((m) => m[1]!);
+export const quotedLabels = (text: string): string[] => [...text.matchAll(/«([^»]+)»/g)].map((m) => m[1]!.trim());

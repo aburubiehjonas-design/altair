@@ -445,7 +445,7 @@ export interface UnitPack {
  * → unité de stock, colis de commande (en unités de stock). Null si le conditionnement n'a pas cette forme.
  */
 export function readEquivalence(cond: string, ordered: string, perPack: string): UnitPack | null {
-  const m = /^\s*(\d+(?:[.,]\d+)?)?\s*(.*?)\s*=\s*(.+?)\s*$/.exec(cond.trim().slice(0, 200));
+  const m = /^(\d+(?:[.,]\d+)?)?([^=]*)=(.+)$/.exec(cond.slice(0, 200).replace(/\s+/g, " ").trim());
   if (!m) return null;
   const left = (m[2] ?? "").trim(),
     right = m[3]!.trim();
