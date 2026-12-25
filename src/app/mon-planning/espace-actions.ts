@@ -14,7 +14,7 @@ import { CONTACT_FIELDS, readShownContact } from "@/lib/team/contact-shown";
 import { readShownAvailability } from "@/lib/team/availability";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { SELF_FILL_FIELDS, completeMyFile } from "@/lib/services/account/onboarding";
-import { TeamError } from "@/lib/services/team/team";
+import { TeamError } from "@/lib/services/team/team-commun";
 import { EmployeeFileError, saveMyAvailability } from "@/lib/services/team/employee-file";
 import type { FormState } from "@/components/ui/action-form";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";

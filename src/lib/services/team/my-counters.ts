@@ -13,7 +13,7 @@ import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { absenceLabel, addDays, isoWeekNumber, mondayOf, realWorkedMinutes, weekDates } from "@/lib/team/planning";
-import { weekDue } from "@/lib/services/team/planning";
+import { weekDue } from "@/lib/services/team/planning-commun";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { myEmployee, todayParis } from "@/lib/services/team/employee-space";
 import { myHourBank } from "@/lib/services/team/hour-bank";
@@ -59,8 +59,10 @@ export interface MyMonthHours {
   /** Heures prévues, ni validées ni pointées (passées ou à venir). */
   planned: number;
   total: number;
-  /** Heures du contrat mensualisées (base × 52 / 12), null sans contrat horaire. */
+  /** Heures du contrat mensualisées (base × 52 / 12) au prorata des jours sous contrat, null sans contrat horaire ce mois-là. */
   contractMonth: number | null;
+  /** Contrat commencé ou terminé en cours de mois. */
+  contractPartial: boolean;
   weeklyHours: string | null;
   workedDays: number;
   absences: { kind: string; label: string; days: number }[];
@@ -205,12 +207,20 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     if (a.date < from || a.date > to || !shown(a.date)) continue;
     absByKind.set(a.kind, (absByKind.get(a.kind) ?? 0) + (a.part === "journee" ? 1 : 0.5));
   }
-  const ref =
-    contractOn(to) ??
-    contractOn(from) ??
-    contracts.filter((c) => c.startDate <= to).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ??
-    null;
-  const weekly = ref?.weeklyHours ? Math.round(Number(ref.weeklyHours) * 60) : null;
+  // Jour par jour, au prorata des jours calendaires comme le planning : embauché le 22, un salarié à 39 h lisait « 169 h »
+  // pour décembre ; parti en octobre, il les lisait encore pour les mois suivants (tour 57).
+  let weeklySum = 0,
+    monthDays = 0,
+    contractDays = 0,
+    weeklyHours: string | null = null;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    monthDays++;
+    const hours = contractOn(d)?.weeklyHours;
+    if (!hours) continue;
+    contractDays++;
+    weeklySum += Math.round(Number(hours) * 60);
+    weeklyHours = hours;
+  }
 
   const weekRows: MyWeekHours[] = [];
   let unpublished = 0;
@@ -241,8 +251,9 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     validated,
     planned,
     total: validated + planned + clocked,
-    contractMonth: weekly === null ? null : Math.round((weekly * 52) / 12),
-    weeklyHours: ref?.weeklyHours ?? null,
+    contractMonth: contractDays ? Math.round((weeklySum * 52) / (12 * monthDays)) : null,
+    contractPartial: contractDays > 0 && contractDays < monthDays,
+    weeklyHours,
     workedDays,
     absences: [...absByKind]
       .map(([kind, days]) => ({ kind, label: absenceLabel(kind), days }))

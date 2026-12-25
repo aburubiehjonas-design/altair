@@ -36,7 +36,7 @@ import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
-import { validateShift } from "@/lib/services/team/planning";
+import { validateShift } from "@/lib/services/team/planning-validation";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listUserOrganizations, loadAccessContext } from "@/lib/services/core/access";
 import { sniffMime } from "@/lib/services/team/employee-space";
@@ -1750,7 +1750,12 @@ export async function punchPhone(
 
 const phoneOfflineSchema = phonePunchSchema.extend({
   at: z.string().datetime({ offset: true, message: "Heure incomplète : écrivez-la comme 14:30." }),
+  /** Avance (+) ou retard (-) de l'heure d'ALTAIR sur celle du téléphone, mesuré à l'envoi. */
+  ecartMs: z.number().finite().default(0),
 });
+
+/** En dessous, l'écart vient de la durée d'envoi : l'heure du téléphone est gardée telle quelle. */
+const ECART_MIN_MS = 60_000;
 
 /**
  * Audit performance PERF-17 (v0.643) : pointage du téléphone fait sans réseau, envoyé au retour du réseau. Mêmes
@@ -1769,8 +1774,12 @@ export async function punchPhoneOffline(
   const v = phoneOfflineSchema.parse(input);
   const sign = punchSignature(signature);
   if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
+  // Téléphone mal réglé : en avance, son pointage était refusé (« dans le futur ») et perdu ; en retard, gardé à une
+  // heure fausse. La borne corrigeait déjà la sienne (tour 58).
+  const ecart = Math.abs(v.ecartMs) >= ECART_MIN_MS ? Math.round(v.ecartMs) : 0;
+  const at = new Date(new Date(v.at).getTime() + ecart);
   // Salarié prêté : le shift du jour du geste, pas du jour où le téléphone retrouve le réseau.
-  const found = await myEmployeeFor(ctx, v.establishmentId, new Date(v.at), dbx);
+  const found = await myEmployeeFor(ctx, v.establishmentId, at, dbx);
   if (!found)
     throw new ClockError(
       "Votre compte n'est relié à aucune fiche salarié de cet établissement, et vous n'y aviez pas de shift ce jour-là : voyez votre responsable.",
@@ -1790,11 +1799,15 @@ export async function punchPhoneOffline(
     e,
     v.establishmentId,
     v.kind as ClockKind,
-    new Date(v.at),
+    at,
     now,
     dbx,
     sign,
-    { via: "telephone", ...(geo ? { distanceM: geo.distanceM } : {}) },
+    {
+      via: "telephone",
+      ...(geo ? { distanceM: geo.distanceM } : {}),
+      ...(ecart ? { heureTelephone: v.at, ecartMs: ecart } : {}),
+    },
   );
 }
 

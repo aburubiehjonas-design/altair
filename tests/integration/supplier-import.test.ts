@@ -12,7 +12,7 @@ import { previewPriceList } from "@/lib/services/purchasing/price-import";
 import { suppliersFromWorkbook, articlesFromTable, type CatalogueFile } from "@/lib/imports/supplier-file";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { orderingCatalog, submitCart } from "@/lib/services/purchasing/order-catalog";
-import { getOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { supplierLogo } from "@/lib/services/purchasing/supplier-directory";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

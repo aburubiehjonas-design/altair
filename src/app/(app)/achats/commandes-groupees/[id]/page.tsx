@@ -7,7 +7,7 @@ import { Mail, Phone } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { formatEUR, Money } from "@/lib/finance";
-import { ORDER_STATUS_LABELS, OrderError, type OrderStatus } from "@/lib/services/purchasing/orders";
+import { ORDER_STATUS_LABELS, OrderError, type OrderStatus } from "@/lib/services/purchasing/orders-commun";
 import { GROUP_STATUS, getOrderGroup, groupEmailText } from "@/lib/services/purchasing/order-groups";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { ActionForm } from "@/components/ui/action-form";

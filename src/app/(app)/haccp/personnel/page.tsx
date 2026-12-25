@@ -93,7 +93,7 @@ export default async function HaccpPersonnelPage({
           <section
             aria-label="État du personnel"
             data-personnel-tone={st.tone}
-            className={`flex items-start gap-4 rounded-2xl border p-4 shadow-xs ${st.tone === "danger" ? "border-danger/40 bg-danger/[0.06]" : st.tone === "warning" ? "border-warning/40 bg-warning/[0.06]" : "border-success/35 bg-success/[0.06]"}`}
+            className={`flex items-start gap-4 rounded-2xl border p-4 shadow-xs ${st.tone === "danger" ? "border-danger/40 bg-danger/6" : st.tone === "warning" ? "border-warning/40 bg-warning/6" : "border-success/35 bg-success/6"}`}
           >
             {st.tone === "success" ? (
               <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-success" aria-hidden />

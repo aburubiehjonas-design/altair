@@ -90,7 +90,7 @@ import {
 } from "@/lib/purchasing/cost-centers";
 import { logged } from "@/lib/fallback";
 import { noteEarlyGesture, replayEarlyGestures, type EarlyGestures } from "@/lib/purchasing/cart-early-gestures";
-import { avecDelai, sansCoupure } from "@/lib/web/coupure-reseau";
+import { avecDelai, enFond, sansCoupure } from "@/lib/web/coupure-reseau";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 import { amountAt, fromUnits, packKey, packOf, proposedFor, qtyOf, repack } from "@/lib/purchasing/cart-packs";
 import { mergeCarts, sameCart } from "@/lib/purchasing/cart-sync";
@@ -304,7 +304,7 @@ export function CatalogShop({
     const save = (lines: CartLine[], baseVersion: number, f: boolean) => {
       // Reçu par le serveur même si la réponse se perd : retiré ensuite ici, un produit ne doit pas revenir (OPS-09).
       for (const l of lines) sync.current.base.add(l.itemId);
-      return avecDelai(saveSharedCartAction({ establishmentId, lines, baseVersion, force: f }), SYNC_WAIT_MS).catch(
+      return enFond(() => saveSharedCartAction({ establishmentId, lines, baseVersion, force: f }), SYNC_WAIT_MS).catch(
         () => null,
       );
     };
@@ -355,7 +355,9 @@ export function CatalogShop({
     setCart(valid(local.lines));
     noteLost(local.lines);
     void (async () => {
-      const server = await avecDelai(loadSharedCartAction(establishmentId), SYNC_WAIT_MS).catch(logged("shop", null));
+      const server = await enFond(() => loadSharedCartAction(establishmentId), SYNC_WAIT_MS).catch(
+        logged("shop", null),
+      );
       if (!alive) return;
       let lines = valid(local.lines);
       if (!server) setOffline(true);
@@ -418,7 +420,9 @@ export function CatalogShop({
         await push();
         return;
       }
-      const server = await avecDelai(loadSharedCartAction(establishmentId), SYNC_WAIT_MS).catch(logged("shop", null));
+      const server = await enFond(() => loadSharedCartAction(establishmentId), SYNC_WAIT_MS).catch(
+        logged("shop", null),
+      );
       if (!server) {
         setOffline(true);
         return;

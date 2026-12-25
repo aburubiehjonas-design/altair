@@ -8,7 +8,8 @@ import { createInvoice, createSupplier, getInvoice } from "@/lib/services/purcha
 import { createProduct, deleteProduct, getProduct } from "@/lib/services/purchasing/products";
 import { listOffers } from "@/lib/services/purchasing/supplier-offers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { createOrder, getOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import { getPurchaseControl, savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { offerPriceHistory, saveOffer } from "@/lib/services/purchasing/supplier-offers";

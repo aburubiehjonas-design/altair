@@ -52,7 +52,10 @@ async function pointer(ctx: AccessContext, body: Record<string, unknown>, qr: bo
  * Pointages gardés sans réseau (PERF-17, v0.643) : « à valider » par un responsable. Rend les pointages acceptés
  * (doublons compris) et le motif de chaque refus ; une panne d'ALTAIR laisse le pointage sur le téléphone.
  */
-async function file(ctx: AccessContext, items: unknown): Promise<EnvoiGarde> {
+async function file(ctx: AccessContext, items: unknown, maintenant: unknown): Promise<EnvoiGarde> {
+  // Heure du téléphone à l'envoi, comparée à celle d'ALTAIR. Absente d'une page ouverte avant cette version.
+  const heure = Date.parse(asText(maintenant));
+  const ecartMs = Number.isNaN(heure) ? 0 : Date.now() - heure;
   const done: string[] = [];
   const rejected: EnvoiGarde["rejected"] = [];
   for (const raw of (Array.isArray(items) ? items : []).slice(0, 20)) {
@@ -61,7 +64,7 @@ async function file(ctx: AccessContext, items: unknown): Promise<EnvoiGarde> {
     try {
       await punchPhoneOffline(
         ctx,
-        { ...champs(it), at: asText(it.at) },
+        { ...champs(it), at: asText(it.at), ecartMs },
         new Date(),
         undefined,
         signature(it.signature),
@@ -101,6 +104,6 @@ export async function POST(req: Request) {
   if (asText(body.userId) !== s.user.id) return json({ error: "session" }, 401);
   if (body.demande === "pointer") return json(await pointer(s.ctx, body, false));
   if (body.demande === "qr") return json(await pointer(s.ctx, body, true));
-  if (body.demande === "file") return json(await file(s.ctx, body.items));
+  if (body.demande === "file") return json(await file(s.ctx, body.items, body.maintenant));
   return json({ error: "demande" }, 400);
 }

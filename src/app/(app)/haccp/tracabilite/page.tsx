@@ -6,7 +6,7 @@ import { UNIDENTIFIED_TRACE_LABEL, tracePage } from "@/lib/services/haccp/haccp-
 import { TRACE_USAGES, traceUsageLabel } from "@/lib/haccp/rules";
 import { ALLERGENS, allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
-import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, SEARCH_INPUT } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { Pager } from "@/components/ui/pager";
 import { loadScope } from "../../scope-data";
@@ -150,6 +150,7 @@ export default async function TracePage({
               <input type="hidden" name="e" value={est.id} />
               <input
                 name="q"
+                {...SEARCH_INPUT}
                 defaultValue={q}
                 maxLength={80}
                 aria-label="Rechercher un produit ou un lot"

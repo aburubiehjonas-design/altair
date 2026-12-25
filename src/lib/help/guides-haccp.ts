@@ -362,10 +362,13 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "Pour vérifier tout de suite, touchez « Vérifier maintenant ».",
       "Si un produit est concerné, retirez-le de la vente et notez « Ce qui a été fait ».",
     ],
+    tip: "Un doute sur un emballage ? Tapez son numéro de lot dans la recherche : elle remonte sur un an.",
     href: "/haccp/rappels",
     open: "Rappels de produits",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "numéro de lot",
+      "lot sur l'emballage",
       "rappel à la télé",
       "rappel de fromage",
       "produit rappelé",

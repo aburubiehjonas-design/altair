@@ -1,4 +1,4 @@
-import { type OrderLinePrice } from "@/lib/services/purchasing/orders";
+import { type OrderLinePrice } from "@/lib/services/purchasing/orders-lecture";
 
 /** Petits formats du bon de commande (sortis de page.tsx, ARC-03, v0.621). */
 export const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
