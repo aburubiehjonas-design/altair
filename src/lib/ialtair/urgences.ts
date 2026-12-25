@@ -392,6 +392,10 @@ const MAL = mots(
 const CORPS = mots(
   "(?:l |la |le |les |sa |son |ses |ma |mon |mes |au |aux |un |une |deux |d )(?:mains?|doigts?|pouces?|paume|poignets?|bras|avant bras|coudes?|epaules?|cou|gorge|tete|crane|front|visage|nez|oreilles?|oeil|yeux|dents?|machoire|dos|ventre|thorax|poitrine|hanches?|jambes?|cuisses?|genoux?|tibia|mollets?|chevilles?|pieds?|orteils?|peau)",
 );
+/** « La plonge a un doigt coincé » : un corps abîmé suffit, sans que la personne soit nommée. */
+const ABIME = mots(
+  "(?:doigts?|mains?|bras|pouces?|poignets?|jambes?|chevilles?|genoux?|tete|crane|nez|dents?|visage|peau) (?:\\w+ )?(?:coince\\w*|bloque\\w*|casse\\w*|coupe\\w*|ecrase\\w*|gonfle\\w*|brule\\w*|ouverte?s?|tordue?s?|demis\\w*)",
+);
 const PAS_UNE_BLESSURE = mots(
   "combien|quels?|quelles?|piercings?|bijoux?|bagues?|ongles?|tatou\\w*|gants|autorisee?s?|droit|obligatoires?|financ\\w*|loyer|argent|lave\\w*(?= ).*(?<= )mains|chiffres?|ventes?|vendue?s?|recettes?|cuisson|fiche technique|main d oeuvre|(?:en|coup de|donn\\w+ un coup de|prendre en|main) main|mains? (?:lourde|courante|legere)|(?:lave\\w*|laver|lavage)(?: \\w+)? (?:les |des |ses |leurs )?mains|lave mains|mise a pied|sur pied|verres? a pied|pieds? (?:dans le plat|de (?:porc|cochon|veau|table))|bras droit|(?:prend|prise de|casse|en) (?:la )?tete|tete (?:de|d) (?:veau|liste|gondole)|a l oeil|coup d oeil|yeux (?:fermes|plus gros)|dos (?:de|d) \\w+|(?:cuisses?|poitrine|epaule|gorge|jambes?|oreilles?|joue) (?:de|d) (?:poulet|canard|porc|veau|agneau|boeuf|dinde|grenouille|cochon|lapin)|mal (?:au portefeuille|aux finances|a la caisse|a la marge)|(?:budget|marge|caisse|tresorerie|resultat|affaires?|commerce|restaurant|resto|service|cuisine|salle) (?:va|vont|souffre\\w*)|chez le (?:medecin|dentiste)|mal a l aise|mal (?:pointe|paye|note|range|forme)\\w*",
 );
@@ -401,7 +405,7 @@ const PAS_UNE_BLESSURE = mots(
  * consigne générale, jamais un chiffre. Lue après les définitions, qui connaissent des cas plus précis.
  */
 export function blessureDite(texte: string, nommee = false): Definition | null {
-  if (PAS_UNE_BLESSURE.test(texte) || (!nommee && !PERSONNE.test(texte))) return null;
+  if (PAS_UNE_BLESSURE.test(texte) || (!nommee && !PERSONNE.test(texte) && !ABIME.test(texte))) return null;
   if (!MAL.test(texte) && !CORPS.test(texte)) return null;
   return {
     titre: "Une personne blessée ou qui va mal",

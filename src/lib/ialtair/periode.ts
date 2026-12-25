@@ -67,8 +67,13 @@ const NOMBRES: Record<string, number> = {
   sept: 7,
   huit: 8,
   dix: 10,
+  onze: 11,
   douze: 12,
+  treize: 13,
+  quatorze: 14,
   quinze: 15,
+  seize: 16,
+  vingt: 20,
   trente: 30,
 };
 const NB = `\\d{1,3}|${Object.keys(NOMBRES).join("|")}`;

@@ -3,7 +3,7 @@ import { D, Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { publicHolidays } from "@/lib/forecast/calendar";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Mesure } from "@/lib/ialtair/mesures";
-import { nbJours, nomJour, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, nomJour, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
 import { valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";
 import { profitability } from "@/lib/services/finance/forecast";
@@ -24,14 +24,19 @@ const UN_AN = 364;
 /** « Si je ferme une semaine en août, je perds combien ? » : les ventes de ces jours-là la dernière fois, moins les achats évités. */
 export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>): Promise<Bloc> {
   const titre = "Si vous fermez";
-  if (!d.periode)
+  if (!d.periode && !c.jours)
     return blocChiffres("resultat", d, null, {
       titre,
       texte: "Quels jours voulez-vous fermer ? Écrivez par exemple « si je ferme une semaine en août ».",
       chiffres: [],
       certitude: "absente",
     });
-  const { from, to } = d.periode.entiere;
+  // Aucune date : les quatre dernières semaines donnent la vente moyenne d'un jour.
+  const dite = d.periode ?? lirePeriode("4 dernieres semaines", d.today)!;
+  const from = dite.entiere.from;
+  // « 3 jours à Noël », « 8 jours à partir du 2 janvier » : la durée écrite passe avant la date, qui n'est que le début.
+  const allonge = !!c.jours && c.jours > nbJours(dite.entiere) && !(c.jours === 30 && nbJours(dite.entiere) >= 28);
+  const to = allonge ? addDaysIso(from, c.jours! - 1) : dite.entiere.to;
   // Des jours pas encore finis n'ont pas toutes leurs ventes : les mêmes, un an avant, servent de repère.
   const avant = to >= d.today;
   // Un jour férié se compare au même férié : Noël à Noël, et non au vendredi d'après.
@@ -42,12 +47,14 @@ export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>
     : memeFerie
       ? { from: memeFerie, to: memeFerie }
       : { from: addDaysIso(from, -UN_AN), to: addDaysIso(to, -UN_AN) };
-  const p: PeriodeLue = { ...d.periode, period: lu, entiere: lu, enCours: false, parDefaut: false };
+  const p: PeriodeLue = { ...dite, period: lu, entiere: lu, enCours: false, parDefaut: false };
   const base = moisFini(d);
   const [v, { breakEven }] = await Promise.all([ventes(d, lu), profitability(d.ctx, d.ids, base.period, {})]);
   const total = absent(v.ca) ? null : Money.of(v.ca.value!);
-  const part = c.jours && c.jours < nbJours(lu) ? c.jours : null;
-  const perdu = total && part ? total.mul(part).div(nbJours(lu)).round() : total;
+  const n = nbJours(lu);
+  // « Un mois en août » vaut les 31 jours, et non 30.
+  const part = c.jours && c.jours < n && !(c.jours === 30 && n === 31) ? c.jours : null;
+  const perdu = total && part ? total.mul(part).div(n).round() : total;
   const taux = breakEven.contributionMarginRate;
   // Aucun achat connu : la marge vaudrait 100 % des ventes, ce qui n'est jamais vrai dans un restaurant.
   const achatsConnus = !absent(breakEven.variableCharges) && !toDecimal(breakEven.variableCharges.value!).isZero();
@@ -63,7 +70,7 @@ export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>
     titre,
     texte: !perdu
       ? `Aucune vente n'est importée pour ces jours-là (${dates}) : je ne peux pas chiffrer cette fermeture.`
-      : `Environ ${formatEUR(perdu)} HT de ventes en moins${part ? ` pour ${pluriel(part, "jour")}, d'après la moyenne de la période` : ""}. ${
+      : `${c.flou ? "Vous n'avez pas écrit combien de jours : voici pour toute la période. " : ""}Environ ${formatEUR(perdu)} HT de ventes en moins${part ? ` pour ${pluriel(part, "jour")}, d'après la moyenne de la période` : n > 1 ? ` pour ${pluriel(n, "jour")}` : ""}. ${
           reste
             ? `Une fois retirées les marchandises que vous n'achetez pas, il manquerait environ ${formatEUR(reste)} pour payer les salaires et les charges.`
             : "Je ne connais pas assez vos achats pour dire ce qu'il manquerait après les économies de marchandises."
@@ -81,6 +88,10 @@ export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>
     sources: [...new Set([...v.ca.sources, ...(reste ? taux.sources : [])])],
     aSavoir: perdu
       ? [
+          ...(allonge ? [`J'ai compté ${pluriel(n, "jour")} à partir du ${frDate(from)}.`] : []),
+          ...(d.periode
+            ? []
+            : ["Pas de date dans votre question : j'ai pris la vente moyenne des 4 dernières semaines."]),
           "C'est un calcul, pas une prévision : des clients peuvent venir un autre jour, et des congés posés pendant la fermeture en réduisent le coût.",
         ]
       : [],

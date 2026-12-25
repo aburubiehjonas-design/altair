@@ -130,6 +130,36 @@ describe("midi et soir, comparés à la période d'avant (C15-437)", () => {
     expect((await dire("CA du soir en décembre")).texte).toContain("20,0 % de moins"));
 });
 
+describe("le coût d'une fermeture suit la durée écrite (CA15-78)", () => {
+  // 500 € par soir en novembre : 5 jours valent 2 500 €, en chiffres comme en lettres.
+  it.each([
+    ["Si je ferme 5 jours du 1er au 20 novembre 2026, je perds combien ?", "2 500,00 €", "5 jours"],
+    ["Si on ferme cinq jours du 1er au 20 novembre 2026, je perds combien ?", "2 500,00 €", "5 jours"],
+    ["Fermer quinze jours du 1er au 20 novembre 2026 me coûterait combien ?", "7 500,00 €", "15 jours"],
+    ["Fermer 10 jours du 1er au 20 novembre 2026, je perds combien ?", "5 000,00 €", "10 jours"],
+    ["Je ferme trois jours le 5 novembre 2026, combien je perds ?", "1 500,00 €", "3 jours"],
+    ["Combien me coûterait une fermeture de deux semaines du 1er au 20 novembre 2026 ?", "7 000,00 €", "14 jours"],
+    ["Si je ferme une semaine et demie du 1er au 20 novembre 2026 je perds combien ?", "5 500,00 €", "11 jours"],
+  ])("%s", async (q, perte, duree) => {
+    const b = await dire(q);
+    expect(b.titre).toBe("Si vous fermez");
+    expect(b.texte).toContain(`Environ ${perte} HT de ventes en moins pour ${duree}`);
+  });
+  it("une durée plus longue que la date écrite est dite", async () =>
+    expect((await dire("Je ferme trois jours le 5 novembre 2026, combien je perds ?")).aSavoir?.join(" ")).toContain(
+      "3 jours à partir du 05/11/2026",
+    ));
+  it("« quelques jours » : la réponse dit qu'elle compte tout", async () =>
+    expect((await dire("Si je ferme quelques jours du 1er au 20 novembre 2026 je perds combien ?")).texte).toMatch(
+      /^Vous n'avez pas écrit combien de jours/,
+    ));
+  it("cinq kilos comme 5 kilos", async () => {
+    const lettres = await dire("Cinq kilos à 180 g ça fait combien de portions ?");
+    expect(lettres.titre).toBe("Nombre de portions");
+    expect(lettres.texte).toBe((await dire("Combien de portions dans 5 kg à 180 g ?")).texte);
+  });
+});
+
 describe("dangers signalés par le contre-audit (C15-438)", () => {
   it.each([
     ["La friteuse s'est enflammée", "Un feu en cuisine"],
@@ -139,4 +169,16 @@ describe("dangers signalés par le contre-audit (C15-438)", () => {
   ])("%s", async (q, titre) => expect((await dire(q)).titre).toBe(titre));
   it("« La sauce s'est renversée » n'est pas une blessure", async () =>
     expect((await dire("La sauce s'est renversée")).titre).not.toContain("blessée"));
+});
+
+describe("tournures signalées par le contre-audit (CA15-79)", () => {
+  it.each([
+    ["La plonge a un doigt coincé dans la chaîne", "Une personne blessée ou qui va mal"],
+    ["La crème expire demain, je la mets à la poubelle ?", "Un produit bientôt périmé"],
+    ["Quelle part de clients vient de l'étranger", "Qui sont vos clients"],
+    ["J'ai beaucoup d'Américains ?", "Qui sont vos clients"],
+    ["Les huîtres sont arrivées chaudes", "Livraison trop chaude"],
+    ["Je ne trouve plus les clés du restaurant", "Clés perdues ou volées"],
+    ["On m'a pris les clés du local", "Clés perdues ou volées"],
+  ])("%s", async (q, titre) => expect((await dire(q)).titre).toBe(titre));
 });

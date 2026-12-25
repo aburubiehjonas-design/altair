@@ -45,13 +45,15 @@ const CONTROLE_HYGIENE: Definition = {
 const USAGES: readonly RegleDite[] = [
   {
     si: [
-      mots("perim\\w*|dlc|dates? (?:limites?|courtes?)|a consommer"),
+      mots("perim\\w*|expir\\w*|dlc|dates? (?:limites?|courtes?)|a consommer"),
       mots("demain|bientot|dans|ce soir|aujourd hui|apres demain|courtes?"),
       mots(
-        "que faire|quoi faire|(?:je|on|en) fais quoi|(?:on|en) fait quoi|j en fais quoi|comment|utilis\\w*|ecouler|jette|jeter|congel\\w*|garder",
+        "que faire|quoi faire|(?:je|on|en) fais quoi|(?:on|en) fait quoi|j en fais quoi|poubelle|comment|utilis\\w*|ecouler|jette|jeter|congel\\w*|garder",
       ),
     ],
-    sauf: mots("combien|quels?|liste|documents?|contrats?|titres?"),
+    sauf: mots(
+      "combien|quels?|liste|documents?|contrats?|titres?|assurances?|licences?|permis|badges?|cartes?|mots? de passe",
+    ),
     dit: {
       titre: "Un produit bientôt périmé",
       texte:
@@ -780,7 +782,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("cles?|trousseau|badge"),
-      mots("perdu\\w*|egare\\w*|vole\\w*|disparu\\w*|retrouve (?:plus|pas)|oublie\\w*"),
+      mots("perdu\\w*|egare\\w*|vole\\w*|disparu\\w*|(?:re)?trouve (?:plus|pas)|(?:a|ont) pris|pique\\w*|oublie\\w*"),
       mots("restaurant|resto|clefs?|cles?|local|locaux|porte|reserve|bureau"),
     ],
     sauf: mots("clients?|clientes?|combien|bouteille|cle usb"),

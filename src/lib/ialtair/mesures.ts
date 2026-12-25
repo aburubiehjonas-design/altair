@@ -2,6 +2,7 @@
  * Questions d'IA.LTAIR qui demandent une part ou un rapport : « entre 12 h et 14 h », « combien de jours d'affilée à plus de
  * 5 000 € », « desserts par couvert », « si le saumon augmente de 10 % », « combien de jours de trésorerie ».
  */
+import { enChiffres } from "./nombres";
 import { NOMBRE, borneEcrite, ici, montant } from "./bornes";
 
 export type Mesure =
@@ -19,8 +20,8 @@ export type Mesure =
   | { genre: "autonomie" }
   /** « Si je perds 10 % de CA, je tiens combien de temps ». */
   | { genre: "tenir_baisse"; pct: string }
-  /** « Si je ferme une semaine en août, je perds combien ». `jours` : la durée écrite, quand ce n'est pas toute la période. */
-  | { genre: "fermer"; jours?: number }
+  /** « Si je ferme une semaine en août, je perds combien ». `jours` : la durée écrite ; `flou` : une durée non chiffrée. */
+  | { genre: "fermer"; jours?: number; flou?: true }
   /** « Quel jour férié marche le mieux ». */
   | { genre: "feries" }
   /** « Il me reste combien à faire pour battre novembre ». */
@@ -106,20 +107,27 @@ const AUTONOMIE = ici(
 );
 
 const FERMER = ici(
-  "(?:si (?:je |on |nous )?(?:\\w+ )?|(?:interet|coute|perds?|perdre|perte|rentable|vaut le coup) (?:\\w+ ){0,3})ferm(?:e|er|ais|ait|ons|eture)|(?:je |on |nous )ferm(?:e|ons)(?= .*(?:coute|perds?|perdre|manqu\\w*)(?= |$))",
+  "(?:si (?:je |on |nous )?(?:\\w+ )?|(?:interet|coute\\w*|perds?|perdre|perte|rentable|vaut le coup) (?:\\w+ ){0,3})ferm(?:e|er|ais|ait|ons|eture)|(?:je |on |nous )?(?:ferm(?:e|er|ons)|fermeture)(?= .*(?:coute\\w*|perds?|perdre|perdrais|manqu\\w*)(?= |$))",
 );
 /** « Si je ferme le lundi » parle de tous les lundis : le jour type de la semaine y répond déjà. */
 const FERMER_CHAQUE = ici(
   "(?:(?:le |les |tous les )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s)(?! \\d)",
 );
-const DUREES: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4 };
-const FERMER_DUREE = ici("(?:pendant )?(un|une|deux|trois|quatre|\\d{1,2}) (jours?|semaines?)");
-function fermetureDemandee(texte: string): Mesure | null {
+const FERMER_DUREE = ici("(?:pendant )?(une?|\\d{1,3}) (jours?|semaines?|mois)( et demie?)?");
+/** « Quelques jours », « plusieurs semaines » : une durée sans nombre, à dire plutôt qu'à deviner. */
+const FERMER_FLOU = ici("(?:quelques|plusieurs|des) (?:jours|semaines)");
+const EN_JOURS = { j: 1, s: 7, m: 30 } as const;
+/** « Une semaine et demie » : arrondie au jour entier. */
+const ET_DEMI = { j: 1, s: 4, m: 15 } as const;
+function fermetureDemandee(dit: string): Mesure | null {
+  const texte = enChiffres(dit);
   if (!FERMER.test(texte) || FERMER_CHAQUE.test(texte) || ici("midis?|soirs?|heures?|\\d{1,2} ?h").test(texte))
     return null;
-  const [, n, unite] = FERMER_DUREE.exec(texte) ?? [];
-  const jours = n ? (DUREES[n] ?? Number(n)) * (unite!.startsWith("sem") ? 7 : 1) : 0;
-  return { genre: "fermer", ...(jours > 0 && jours <= 62 ? { jours } : {}) };
+  const [, n, unite, demi] = FERMER_DUREE.exec(texte) ?? [];
+  const u = (unite?.[0] ?? "j") as keyof typeof EN_JOURS;
+  const jours = n ? (/^une?$/.test(n) ? 1 : Number(n)) * EN_JOURS[u] + (demi ? ET_DEMI[u] : 0) : 0;
+  if (jours > 0 && jours <= 366) return { genre: "fermer", jours };
+  return { genre: "fermer", ...(n || FERMER_FLOU.test(texte) ? { flou: true } : {}) };
 }
 const FERIES = ici("(?:jours? )?feries?");
 const feriesDemandes = (texte: string): boolean =>
@@ -258,7 +266,7 @@ export function sansMotsDeLaMesure(texte: string, c: { genre: string }): string 
     case "tenir_baisse":
       return "";
     case "fermer":
-      return reste(texte.replace(FERMER, " ").replace(FERMER_DUREE, " "));
+      return reste(enChiffres(texte).replace(FERMER, " ").replace(FERMER_DUREE, " ").replace(FERMER_FLOU, " "));
     case "feries":
       return reste(texte.replace(FERIES, " "));
     case "battre":
