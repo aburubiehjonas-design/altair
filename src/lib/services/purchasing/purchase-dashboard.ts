@@ -42,7 +42,7 @@ export async function purchaseDashboard(
     .from(schema.organizations)
     .where(eq(schema.organizations.id, ctx.organizationId));
   const isDemo = !!org?.isDemo;
-  if (!establishmentIds.length) return build(periods, [], [], [], null, Money.zero(), 0, isDemo);
+  if (!establishmentIds.length) return build(periods, [], [], [], null, null, Money.zero(), 0, isDemo);
 
   const received = and(
     eq(schema.purchaseOrders.organizationId, ctx.organizationId),
@@ -55,12 +55,13 @@ export async function purchaseDashboard(
     and(gte(schema.purchaseOrders.receivedDate, p.from), lte(schema.purchaseOrders.receivedDate, p.to));
   // Deux ans de réceptions, c'est des milliers de lignes : les totaux n'ont besoin que de la somme de chaque jour. Le détail
   // (fournisseur, famille, produit) ne sert qu'au mois en cours et au même mois N-1.
-  const [[first], dayRows, lineRows, feeRows, [pending]] = await allFor(dbx, [
+  const [firsts, dayRows, lineRows, feeRows, [pending]] = await allFor(dbx, [
     () =>
       dbx
         .select({ d: min(schema.purchaseOrders.receivedDate) })
         .from(schema.purchaseOrders)
-        .where(received),
+        .where(received)
+        .groupBy(schema.purchaseOrders.establishmentId),
     () =>
       dbx
         .select({ date: schema.purchaseOrders.receivedDate, lineHt: sql<string>`SUM(${lines.receivedLineHt})::text` })
@@ -120,6 +121,8 @@ export async function purchaseDashboard(
           ),
         ),
   ]);
+  // Première réception de chaque établissement : le groupe n'est comparable que depuis la dernière d'entre elles (C03-237).
+  const starts = firsts.flatMap((r) => (r.d ? [r.d] : [])).sort();
   const days: DayTotal[] = dayRows.map((r) => ({ date: r.date!, lineHt: r.lineHt }));
   const monthLines: ReceivedLine[] = lineRows.map((r) => ({
     ...r,
@@ -133,7 +136,8 @@ export async function purchaseDashboard(
     days,
     monthLines,
     fees,
-    first?.d ?? null,
+    starts[0] ?? null,
+    starts.at(-1) ?? null,
     Money.of(pending?.total ?? "0"),
     pending?.count ?? 0,
     isDemo,
@@ -151,13 +155,15 @@ function build(
   lines: ReceivedLine[],
   fees: ReceivedFee[],
   firstReception: string | null,
+  /** Tous les établissements reçoivent leurs commandes dans ALTAIR depuis ce jour. */
+  fullSince: string | null,
   pendingHt: Money,
   pendingCount: number,
   isDemo: boolean,
 ) {
   const computedAt = new Date().toISOString();
   const fig = (key: string, label: string, p: Period, formula: string): Figure => {
-    const covered = periodCovered(p, firstReception);
+    const covered = periodCovered(p, fullSince);
     const started = !!firstReception && firstReception <= p.to;
     const value = started ? totalIn(days, fees, p).toFixed() : null;
     const warnings = !firstReception
@@ -168,9 +174,15 @@ function build(
         ? [
             `Aucune réception dans ALTAIR à cette date (première réception le ${firstReception.split("-").reverse().join("/")}).`,
           ]
-        : !covered
-          ? [`Période incomplète : première réception dans ALTAIR le ${firstReception.split("-").reverse().join("/")}.`]
-          : [];
+        : !covered && periodCovered(p, firstReception)
+          ? [
+              `Un établissement ne reçoit ses commandes dans ALTAIR que depuis le ${fullSince!.split("-").reverse().join("/")} : total incomplet avant cette date.`,
+            ]
+          : !covered
+            ? [
+                `Période incomplète : première réception dans ALTAIR le ${firstReception.split("-").reverse().join("/")}.`,
+              ]
+            : [];
     return {
       key,
       label,
@@ -198,11 +210,11 @@ function build(
     "Σ HT des lignes reçues (quantité livrée × prix livré) + frais de livraison HT des bons réceptionnés sur la période";
   // Une comparaison n'a de sens que sur une période entièrement couverte : sinon « Donnée manquante » (jamais un faux 0).
   const previous = (f: Figure) =>
-    periodCovered(f.period, firstReception)
+    periodCovered(f.period, fullSince)
       ? f
       : { ...f, value: null, status: "missing" as const, reliability: "none" as const };
   // Comparaison du mois par fournisseur, famille et produit : seulement si le même mois N-1 est entièrement couvert.
-  const n1 = periodCovered(periods.monthLastYear, firstReception);
+  const n1 = periodCovered(periods.monthLastYear, fullSince);
   return {
     periods,
     firstReception,

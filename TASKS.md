@@ -5,6 +5,7 @@
 - [x] **Administration ALTAIR à grande échelle (v0.2198.0, C14-146 à C14-149)** : recherche de la photothèque fluide, coût sous le centime dit tel quel, comptes sur deux lignes, journal rangé par jour, suppression immédiate menée au bout même en plein service.
 - [x] Audit 360°, chantier 11, lot 38 (v0.2199) : premier enregistrement après une mise en ligne, le message et le texte commencé reviennent après le rechargement ; Listes de contrôle archivées sans erreur d'affichage ; mise en ligne rejouée sur les pages du logiciel.
 - [x] **Administration ALTAIR : photothèque, groupes, demandes, développeurs (v0.2155.0, C14-143 à C14-145)** : grandes catégories repliées, documents par dossier, notes visibles au téléphone, doublons retirés.
+- [x] Audit 360°, chantier 03, tour 36 (v0.2204) : Achats au téléphone, panier de deux postes, comparaison du groupe (C03-233 à C03-240).
 - [x] Audit 360°, chantier 13, tour 56 (v0.2163.0) : essai automatique contre les lectures de texte lentes (C13-149 à C13-151).
 - [x] Audit 360°, chantier 13, tour 55 (v0.2167.0) : bulletins de paie gardés 50 ans (C13-147, K-818), fichiers gardés par le navigateur effacés à la déconnexion (C13-148).
 - [x] **25/12/2026 (v0.2169)** : Aide, tour 45 : la recherche connaît les mots du métier, et un responsable trouve aussi ses propres gestes de salarié.

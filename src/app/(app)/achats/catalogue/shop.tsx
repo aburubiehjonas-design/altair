@@ -1920,9 +1920,10 @@ const ShopRow = memo(function ShopRow({
                   </p>
                 )}
               </div>
-              <span className="@2xl:hidden">{heart}</span>
+              <span className="relative z-10 -mb-5 @2xl:hidden">{heart}</span>
             </div>
-            <div className="mt-1.5 @2xl:mt-3">{supplierLine}</div>
+            {/* Le cœur déborde sur cette ligne : elle s'arrête avant lui, et la fiche perd 20 px de vide. */}
+            <div className="mt-1.5 pr-12 @2xl:mt-3 @2xl:pr-0">{supplierLine}</div>
             {it.suggested && !line && (
               <p className="mt-1 text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>
                 {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {proposedLabel(it, chosen)}

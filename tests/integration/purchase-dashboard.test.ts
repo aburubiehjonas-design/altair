@@ -155,6 +155,15 @@ describe("Tableau de bord des achats", () => {
     expect((await purchaseDashboard(A.ctx, [est, est2], TODAY)).month.value).toBe("243.50");
   });
 
+  // C03-237 : le second restaurant n'utilise ALTAIR que depuis le 9/12, le groupe paraissait dépenser beaucoup plus que l'an dernier.
+  it("groupe : pas de comparaison tant qu'un établissement n'y était pas", async () => {
+    const d = await purchaseDashboard(A.ctx, [est, est2], TODAY);
+    expect([d.monthLastYear.value, d.monthLastYear.status, d.previousWeek.value]).toEqual([null, "missing", null]);
+    expect(d.month.warnings[0]).toMatch(/que depuis le 09\/12\/2026/);
+    expect(d.month.reliability).toBe("low");
+    expect(d.bySupplier.every((r) => r.previous === null)).toBe(true);
+  });
+
   it("sans réception : « Donnée manquante », jamais 0 ; N-1 non couvert : manquant", async () => {
     const d = await purchaseDashboard(A.ctx, [est2], TODAY);
     expect(d.firstReception).toBe("2026-12-09");

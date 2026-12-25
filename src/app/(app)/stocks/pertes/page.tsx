@@ -204,7 +204,8 @@ export default async function LossesPage({
                   <td className="num px-3 py-3 text-right max-md:hidden!" data-label="Quantité">
                     {unitCount(loss.quantity, unit)}
                   </td>
-                  <td className="num px-3 py-3 case-large text-right font-semibold" data-label="Valeur HT">
+                  <td className="num px-3 py-3 case-large text-right font-semibold max-md:-my-2 max-md:self-center">
+                    <span className="font-normal text-muted md:hidden">Valeur HT : </span>
                     {loss.value ? (
                       formatEUR(Money.of(loss.value))
                     ) : (
@@ -216,7 +217,7 @@ export default async function LossesPage({
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-3 text-right">
+                  <td className="px-3 py-3 text-right max-md:-my-2">
                     {canManage && !loss.cancelledAt && <CancelLossForm id={loss.id} name={name} />}
                   </td>
                 </tr>
