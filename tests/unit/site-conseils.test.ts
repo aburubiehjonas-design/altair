@@ -41,8 +41,8 @@ describe("site public : conseils pratiques", () => {
     expect(rows.some(([k, v]) => /pêche frais/.test(k) && v.includes("2"))).toBe(true);
   });
 
-  it("un nombre reste collé à son unité", () => {
-    expect(fr("au moins 1,5 cm, 11 h 30 et +2 °C")).toBe("au moins 1,5\u00a0cm, 11\u00a0h 30 et +2\u00a0°C");
+  it("un nombre reste collé à son unité, et une heure à ses minutes", () => {
+    expect(fr("au moins 1,5 cm, 11 h 30 et +2 °C")).toBe("au moins 1,5\u00a0cm, 11\u00a0h\u00a030 et +2\u00a0°C");
     expect(fr("3 heures")).toBe("3 heures");
   });
 

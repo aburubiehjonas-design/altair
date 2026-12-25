@@ -9,8 +9,9 @@ export const fr = (s: string): string =>
   s
     .replace(/ ([:;?!»])/g, `${NBSP}$1`)
     .replace(/« /g, `«${NBSP}`)
-    // Un nombre ne se sépare jamais de son unité (« 1,5 cm », « 11 h »).
-    .replace(/(\d) (?=(?:h|cm|mg|kg|°C|%|€)(?!\p{L}))/gu, `$1${NBSP}`);
+    // Un nombre ne se sépare jamais de son unité (« 1,5 cm », « 11 h »), ni une heure de ses minutes (« 11 h 30 »).
+    .replace(/(\d) (?=(?:h|cm|mg|kg|°C|%|€)(?!\p{L}))/gu, `$1${NBSP}`)
+    .replace(/(\d[ \u00a0]h) (?=\d)/g, `$1${NBSP}`);
 
 /** Applique `fr` à tous les textes d'un contenu (objets et listes), sans changer sa forme. */
 export function frDeep<T>(v: T): T {
