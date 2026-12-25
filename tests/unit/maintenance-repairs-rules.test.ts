@@ -66,6 +66,57 @@ describe("lecture d'une facture de réparation", () => {
       consistent: null,
     });
   });
+  it("C06-123 : un acompte ou une facture déjà réglée ne change pas le prix de la réparation", () => {
+    const base = "Total HT 100,00\nTVA 20 % 20,00\n";
+    for (const end of [
+      "Total TTC 120,00\nAcompte versé 50,00\nReste à payer 70,00",
+      "Total TTC 120,00\nDéjà réglé 120,00\nNet à payer 0,00 €",
+      "Acompte versé 50,00\nNet à payer 70,00",
+      "Acompte versé 50,00\nReste à payer 70,00",
+      "Net à payer TTC : 120,00 EUR",
+    ])
+      expect(parseInvoiceText(base + end), end).toMatchObject({ totalTtc: "120.00", consistent: true });
+    // Sans HT ni TVA lisibles, un reste à payer n'est pas pris pour le total.
+    expect(parseInvoiceText("Acompte 50,00\nNet à payer 70,00").totalTtc).toBeNull();
+    expect(parseInvoiceText("Reste à payer 70,00").totalTtc).toBeNull();
+    expect(parseInvoiceText("Net à payer 70,00").totalTtc).toBe("70.00");
+    expect(parseInvoiceText("Total HT 100,00\nNet à payer 70,00").totalTtc).toBeNull();
+  });
+  it("C06-124 : TVA avec sa base, ou plusieurs taux", () => {
+    expect(parseInvoiceText("Total HT 100,00\nTVA 20,00 % 100,00 20,00")).toMatchObject({
+      totalVat: "20.00",
+      totalTtc: "120.00",
+    });
+    expect(parseInvoiceText("Total HT 150,00\nTVA (10 %) 5,00\nTVA (20 %) 20,00")).toMatchObject({
+      totalVat: "25.00",
+      totalTtc: "175.00",
+    });
+    // Le même taux répété en récapitulatif ne compte qu'une fois.
+    expect(parseInvoiceText("Total HT 100,00\nTVA 20 % 20,00\nTVA 20 % 20,00\nTotal TTC 120,00").consistent).toBe(true);
+  });
+  it("C06-125 : libellés puis montants, chacun retrouve le sien", () => {
+    const labels = "Total HT\nTotal TVA\nTotal TTC\n";
+    expect(parseInvoiceText(`Froid\n${labels}100,00 €\n20,00 €\n120,00 €\nMerci`)).toMatchObject({
+      totalHt: "100.00",
+      totalVat: "20.00",
+      totalTtc: "120.00",
+      consistent: true,
+    });
+    // Un montant de trop : rien n'est deviné.
+    expect(parseInvoiceText(`${labels}100,00\n20,00\n120,00\n50,00`)).toMatchObject({ totalHt: null, totalTtc: null });
+    expect(parseInvoiceText("Total TTC\n120,00").totalTtc).toBe("120.00");
+    expect(parseInvoiceText("Total TTC en € 120,00").totalTtc).toBe("120.00");
+  });
+  it("C06-126 : un avoir est reconnu, une facture qui cite un avoir reste une facture", () => {
+    expect(parseInvoiceText("AVOIR n° A-3 sur la facture n° F-2\nTotal TTC 120,00").creditNote).toBe(true);
+    expect(parseInvoiceText("Remboursement\nTotal TTC : -120,00").creditNote).toBe(true);
+    expect(parseInvoiceText("Facture n° F-4\nAvoir n° A-3 déduit\nTotal TTC 120,00").creditNote).toBe(false);
+    expect(parseInvoiceText("Facture n° F-4\nMerci d'avoir choisi Froid\nTotal TTC 120,00").creditNote).toBe(false);
+    const xml = (code: string) =>
+      `<CrossIndustryInvoice><ExchangedDocument><ID>A</ID><TypeCode>${code}</TypeCode></ExchangedDocument><GrandTotalAmount>12.00</GrandTotalAmount></CrossIndustryInvoice>`;
+    expect(parseFacturX(xml("381"))!.creditNote).toBe(true);
+    expect(parseFacturX(xml("380"))!.creditNote).toBe(false);
+  });
   it("facture électronique Factur-X", () => {
     const xml = `<rsm:CrossIndustryInvoice xmlns:rsm="x" xmlns:ram="y" xmlns:udt="z"><rsm:ExchangedDocument><ram:ID>F-900</ram:ID><ram:IssueDateTime><udt:DateTimeString format="102">20261205</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument>
       <ram:SellerTradeParty><ram:Name>Cuisines Pro &amp; Co</ram:Name><ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">98765432100011</ram:ID></ram:SpecifiedLegalOrganization></ram:SellerTradeParty>
