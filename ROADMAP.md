@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2320)** : Mon compte, audit 360°, chantier 18, tour 3 : écrans Moi, Mes notifications, Fermer mon compte et accès fermé refaits (C18-031 à C18-034).
+**25/12/2026 (v0.2117)** : Mon compte, audit 360°, chantier 18, tour 3 : écrans Moi, Mes notifications, Fermer mon compte et accès fermé refaits (C18-031 à C18-034).
 
 **25/12/2026 (v0.2175)** : Mon compte, audit 360°, chantier 18, tour 2 : appareils nommés, mot de passe et copie des données (C18-026 à C18-030).
 
