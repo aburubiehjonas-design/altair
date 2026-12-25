@@ -272,6 +272,12 @@ describe("HX-11 : relances des écarts ouverts", () => {
     const at = (h: number) => new Date(t0.getTime() + h * 3_600_000);
     const dirBefore = await notes(director.userId, "ecart_en_retard");
     expect(await runCorrectiveReminders(at(1))).toEqual({ sent: 0, establishments: 0 });
+    // C16-126 : rien n'est noté pendant une suspension, la relance part à la réouverture.
+    const pause = (suspendedAt: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt }).where(eq(schema.organizations.id, A.org.id));
+    await pause(new Date());
+    expect(await runCorrectiveReminders(at(2.5))).toEqual({ sent: 0, establishments: 0 });
+    await pause(null);
     expect(await runCorrectiveReminders(at(2.5))).toEqual({ sent: 1, establishments: 1 });
     expect(await notes(chef.userId, "ecart_en_retard")).toBe(1);
     expect(await notes(director.userId, "ecart_en_retard")).toBe(dirBefore + 1); // le directeur a aussi haccp.manage

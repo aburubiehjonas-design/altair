@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
-import { dataRoom, dataRoomCsv, moduleOfAction } from "@/lib/services/platform/data-room";
+import { OUTSIDE_ACTIONS, dataRoom, dataRoomCsv, moduleOfAction } from "@/lib/services/platform/data-room";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { insertUser } from "@/lib/services/core/auth";
@@ -86,6 +86,15 @@ describe("chiffres clés (lot A rachat)", () => {
     const sources = channels.map((c) => c.source);
     expect(sources).not.toContain("planificateur");
     expect(new Set(sources).size).toBe(sources.length);
+  });
+
+  it("le geste d'un client, d'un fournisseur ou d'un capteur ne rend pas le restaurant actif (C14-135)", async () => {
+    const before = await dataRoom(A.userId);
+    for (const action of OUTSIDE_ACTIONS) await act(C.org.id, null, action);
+    await act(C.org.id, A.userId, "feedback.close_without_answer"); // ALTAIR classe un message (C14-136)
+    expect((await dataRoom(A.userId)).active.orgs7).toBe(before.active.orgs7);
+    await act(C.org.id, C.userId, "reservation.status"); // le même geste, fait par l'équipe
+    expect((await dataRoom(A.userId)).active.orgs7).toBe(before.active.orgs7 + 1);
   });
 
   it("une tablette n'est pas une personne ; un salarié sur deux tablettes compte une fois (C14-128)", async () => {

@@ -124,7 +124,12 @@ export async function saveModulePacksAction(_p: FormState, form: FormData): Prom
   form = asForm(form);
   const s = await requirePage("structure.manage");
   try {
-    const packs = await setModulePacks(s.ctx, form.getAll("packs").map(String).slice(0, 10));
+    const packs = await setModulePacks(
+      s.ctx,
+      form.getAll("packs").map(String).slice(0, 10),
+      undefined,
+      form.has("packsVus") ? String(form.get("packsVus")).split(",") : null,
+    );
     revalidatePath("/", "layout");
     return { status: "success", message: `Modules enregistrés : ${packs.map((p) => PACK_LABEL[p]).join(", ")}.` };
   } catch (e) {

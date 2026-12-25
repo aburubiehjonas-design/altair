@@ -172,7 +172,7 @@ export default async function SensorsPage({
                       </tr>
                     </thead>
                     <tbody>
-                      {sensors.map(({ sensor: x, equipmentName, range, silent, lastConform }) => (
+                      {sensors.map(({ sensor: x, equipmentName, range, refused, silent, lastConform }) => (
                         <tr key={x.id} className={x.archivedAt ? "ligne-annulee" : undefined}>
                           <td className="font-medium">
                             {x.name}
@@ -197,6 +197,8 @@ export default async function SensorsPage({
                           <td data-label="État">
                             {x.archivedAt ? (
                               <Badge>Archivée</Badge>
+                            ) : refused ? (
+                              <Badge tone="warning">Équipement plus suivi, mesures refusées</Badge>
                             ) : silent ? (
                               <Badge tone="danger">Muette</Badge>
                             ) : lastConform === false ? (
@@ -229,7 +231,7 @@ export default async function SensorsPage({
                                   action={rotateSensorAction}
                                   hidden={{ id: x.id }}
                                   submit="Nouvelle clé"
-                                  confirm="Créer une nouvelle clé ? L'ancienne cesse aussitôt de fonctionner : la sonde n'enverra plus de température tant que la nouvelle n'y sera pas réglé."
+                                  confirm="Créer une nouvelle clé ? L'ancienne cesse aussitôt de fonctionner : la sonde n'enverra plus de température tant que la nouvelle n'y sera pas réglée."
                                   buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                                 />
                               )}
