@@ -97,6 +97,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "safety_training",
       "duerp",
       "accident",
+      "accident_stop",
       "regulatory_obligation",
       "regulatory_profile",
       "administratif",
@@ -608,6 +609,7 @@ const EXACT: Record<string, string> = {
   "contract.rectify": "Contrat : rectification",
   "haccp.trace_photos_expired": "Photos de traçabilité effacées (durée dépassée)",
   "safety_training.add": "Formation à la sécurité : ajoutée",
+  "safety_training.update": "Formation à la sécurité : corrigée",
   "safety_training.cancel": "Formation à la sécurité : annulée",
   "safety_training.restore": "Formation à la sécurité : remise au registre",
   "haccp.hygiene_training.renewal": "Formation hygiène renouvelée",
@@ -653,6 +655,8 @@ const EXACT: Record<string, string> = {
   "duerp.risk_archive": "Document unique : risque retiré",
   "duerp.risk_restore": "Document unique : risque remis",
   "duerp.publish": "Document unique : version publiée",
+  "duerp.sent": "Document unique : version notée comme envoyée au service de santé au travail",
+  "duerp.unsent": "Document unique : envoi au service de santé au travail annulé",
   "safety_device.add": "Moyen de secours ajouté",
   "safety_device.update": "Moyen de secours corrigé",
   "safety_device.archive": "Moyen de secours retiré",
@@ -812,6 +816,7 @@ const SUBJECT: Record<string, string> = {
   duerp_risk: "Risque (document unique)",
   duerp_version: "Version du document unique",
   accident: "Accident bénin",
+  accident_stop: "Accident avec arrêt",
   regulatory_obligation: "Obligation réglementaire",
   regulatory_profile: "Profil réglementaire",
   report: "Rapport",
@@ -1214,3 +1219,25 @@ export function journalSummary(r: { action: string; before: unknown; after: unkn
   if (!names.length) return capitalize(label);
   return `${capitalize(label)} · Modifié : ${names.join(", ")}${more ? ` et ${more} autre${more > 1 ? "s" : ""}` : ""}`;
 }
+
+/** Motifs écrits sous forme de code par un traitement automatique : le journal les montre en français, la ligne reste intacte. */
+const REASON_CODES: Record<string, string> = {
+  already_installed: "Déjà installé",
+  closed: "Fermé",
+  disabled: "Compte désactivé",
+  duplicate_invoice: "Facture déjà enregistrée",
+  existing: "Existe déjà",
+  expired: "Délai dépassé",
+  invalid: "Identifiants refusés",
+  late: "Créneau dépassé",
+  locked: "Trop d'essais",
+  outdated: "Date passée",
+  rights: "Droits insuffisants",
+  suspended: "Compte suspendu",
+  throttled: "Trop de demandes",
+  unknown_user: "Compte introuvable",
+  unvalidated: "Pas validé à temps",
+  unverified: "Adresse non vérifiée",
+};
+export const reasonLabel = (reason: string | null): string | null =>
+  reason === null ? null : Object.hasOwn(REASON_CODES, reason) ? REASON_CODES[reason]! : reason;

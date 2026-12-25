@@ -291,6 +291,10 @@ describe("Navigo et transports", () => {
     // Deux envois pour le même mois : retirer le premier laisse la demande répondue et l'alerte du second.
     const first = await send("908");
     const second = await send("90,80");
+    // Le même, renvoyé après une coupure ou avec les dates oubliées : dit franchement, pas de titre en double (tour 61).
+    await expect(send("90,80")).rejects.toThrow(
+      /déjà envoyé ce justificatif, du 01\/12\/2027 au 31\/12\/2027.*retirez/,
+    );
     await withdrawMyPass(linaCtx, first.id);
     expect(await answer()).toBe("depose");
     expect(await unread()).toBeGreaterThan(0);

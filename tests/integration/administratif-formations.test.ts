@@ -10,6 +10,7 @@ import {
   addSafetyTraining,
   safetyTrainings,
   setSafetyTrainingCancelled,
+  updateSafetyTraining,
 } from "@/lib/services/administratif/administratif-formations";
 import { safetyRegisterPdf } from "@/lib/services/administratif/administratif-registre";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
@@ -121,5 +122,39 @@ describe("formations à la sécurité (C06-153)", () => {
     expect((await list()).every((r) => r.employeeName === "Noa Fictif")).toBe(true);
     expect(await todo()).toEqual([]);
     await expect(add()).rejects.toThrow(/introuvable/);
+  });
+
+  it("C06-163 : une formation se corrige sur place, l'ancienne version reste au journal", async () => {
+    const t = await add({ employeeId: noa, doneOn: "2025-02-01", provider: "Centre fictif" });
+    const line = {
+      category: "sst" as const,
+      provider: "Centre fictif",
+      doneOn: "2025-02-01",
+      validUntil: "2027-02-01",
+    };
+    const fix = (o: Partial<Parameters<typeof updateSafetyTraining>[2]>, ctx = A.ctx) =>
+      updateSafetyTraining(ctx, t.id, { ...line, ...o }, T);
+    await expect(fix({})).rejects.toThrow(/Rien n'a changé/);
+    await expect(fix({ doneOn: "2026-12-24" })).rejects.toThrow(/futur/);
+    await expect(fix({ category: "securite" })).rejects.toThrow(/nom de la formation/);
+    await expect(fix({ provider: "X" }, B.ctx)).rejects.toThrow(/introuvable/);
+    await expect(fix({ provider: "X" }, { ...A.ctx, role: "viewer" as const })).rejects.toThrow(PermissionDeniedError);
+    // La date proposée suit la date corrigée ; une date choisie reste.
+    await fix({ doneOn: "2025-03-01" });
+    const read = async () => (await list()).find((r) => r.id === t.id)!;
+    expect(await read()).toMatchObject({ doneOn: "2025-03-01", validUntil: "2027-03-01", provider: "Centre fictif" });
+    await fix({ doneOn: "2025-03-01", validUntil: "2026-09-01" });
+    await fix({ doneOn: "2025-03-02", validUntil: "2026-09-01" });
+    expect(await read()).toMatchObject({ doneOn: "2025-03-02", validUntil: "2026-09-01" });
+    await fix({ category: "securite", title: "Gestes et postures", doneOn: "2025-03-02", validUntil: "" });
+    expect(await read()).toMatchObject({ category: "securite", title: "Gestes et postures", validUntil: null });
+    const logs = await db
+      .select({ before: schema.auditLog.before })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, t.id), eq(schema.auditLog.action, "safety_training.update")));
+    expect(logs).toHaveLength(4);
+    expect(logs.map((l) => (l.before as { doneOn: string }).doneOn)).toContain("2025-02-01");
+    await setSafetyTrainingCancelled(A.ctx, t.id, true);
+    await expect(fix({ provider: "X" })).rejects.toThrow(/annulée/);
   });
 });

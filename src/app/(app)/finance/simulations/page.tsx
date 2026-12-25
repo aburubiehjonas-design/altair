@@ -61,12 +61,15 @@ function Field({
 
 function Figures({
   figures,
+  noSales,
   waiting,
 }: {
   figures: Figure[];
+  noSales: boolean;
   waiting?: { keys: readonly string[]; ask: string } | null;
 }) {
-  const shown = waiting ? figures.filter((f) => !waiting.keys.includes(f.key)) : figures;
+  // Sans aucune vente, l'encadré du haut dit déjà quoi faire : seuls les chiffres connus restent (C19-229).
+  const shown = figures.filter((f) => (noSales ? f.value !== null : !waiting?.keys.includes(f.key)));
   return (
     <>
       {waiting && (
@@ -257,7 +260,7 @@ export default async function SimulationsPage({
             {hire.value.verdict}
           </p>
         )}
-        <Figures figures={hire.value.figures} waiting={awaitingInput.hire(hireIn)} />
+        <Figures noSales={base.revenueHt === null} figures={hire.value.figures} waiting={awaitingInput.hire(hireIn)} />
       </Card>
 
       <Card className="mt-6" data-sim-site>
@@ -307,7 +310,7 @@ export default async function SimulationsPage({
             {site.value.verdict}
           </p>
         )}
-        <Figures figures={site.value.figures} waiting={awaitingInput.site(siteIn)} />
+        <Figures noSales={base.revenueHt === null} figures={site.value.figures} waiting={awaitingInput.site(siteIn)} />
       </Card>
 
       <Card className="mt-6" data-sim-goal>
@@ -337,7 +340,7 @@ export default async function SimulationsPage({
             Calculer
           </button>
         </form>
-        <Figures figures={goal.value.figures} />
+        <Figures noSales={base.revenueHt === null} figures={goal.value.figures} />
         <p className="mt-3 text-sm text-muted">
           Pour passer à l&apos;action : le{" "}
           <Link className="text-accent hover:underline" href="/finance/previsions">

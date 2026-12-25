@@ -854,9 +854,10 @@ describe("site : ce qui marche sans Internet", () => {
 describe("site : la page Groupes dit vrai sur la comparaison des restaurants", () => {
   it("la comparaison est présentée en service, et les deux tableaux existent dans l'application", () => {
     const page = readFileSync("src/app/decouvrir/groupes/page.tsx", "utf8");
-    const [today, soon] = page.split("const SOON");
+    const [today, soon] = page.split("Bientôt</span>");
     expect(today).toContain("Comparaison des établissements");
     expect(soon).not.toContain("Comparaison des établissements");
+    expect(readFileSync("src/app/(app)/finance/mon-argent/comparison.tsx", "utf8")).toContain("Par restaurant");
     for (const p of ["haccp/groupe", "achats/etablissements"])
       expect(readFileSync(`src/app/(app)/${p}/page.tsx`, "utf8").length).toBeGreaterThan(0);
   });
@@ -901,5 +902,16 @@ describe("site : chaque page Solutions montre deux écrans", () => {
       for (const f of [shots[0]!.src, shots[0]!.src.replace("-d.webp", "-m.webp")])
         expect(existsSync(`public${f}`), f).toBe(true);
     }
+  });
+});
+
+// Tour 37 (25/12) : l'Écosystème listait jusqu'à quinze fonctions par module, sans accès direct ; un « e-mail » s'y coupait.
+describe("site : l'Écosystème se parcourt vite", () => {
+  const page = readFileSync("src/app/decouvrir/ecosysteme/page.tsx", "utf8");
+  it("un lien mène à chaque module, et les textes gardent leurs mots composés entiers", () => {
+    expect(page).toContain("href={`#m-${m.slug}`}");
+    expect(page).toContain("id={`m-${m.slug}`}");
+    expect(page).toContain("frShown(m.tagline)");
+    expect(page).toContain("frShown(m.intro)");
   });
 });

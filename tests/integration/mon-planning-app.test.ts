@@ -247,9 +247,11 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
       (await db.select().from(schema.notifications).where(eq(schema.notifications.organizationId, A.org.id))).filter(
         (x) => x.title.startsWith("Document déposé par Léo") && !x.readAt,
       ).length;
-    const send = () => uploadMyFile(leo, { category: "autre", fileName: "x.pdf", bytes: pdf("erreur") });
+    const send = (text = "erreur") => uploadMyFile(leo, { category: "autre", fileName: "x.pdf", bytes: pdf(text) });
     const first = await send(),
-      second = await send();
+      second = await send("autre erreur");
+    // Le même papier renvoyé après une coupure : dit franchement, le responsable ne le reçoit pas deux fois.
+    await expect(send()).rejects.toThrow(/déjà dans vos documents/);
     expect(await alerts()).toBeGreaterThan(0);
     await expect(withdrawMyFile(eva, first)).rejects.toThrow(/ne peut plus/);
     await withdrawMyFile(leo, first);

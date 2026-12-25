@@ -39,25 +39,12 @@ export const isWord = (w: string) => load()?.ids.has(w) ?? false;
 
 /** Ressemblance de deux mots, de 0 (sans rapport) à 1 (le même). En dessous de 0,2, c'est du bruit. */
 const FLOOR = 0.2;
-function alike(t: Table, a: string, b: string): number {
-  if (a === b) return 1;
-  const i = t.ids.get(a);
-  const j = t.ids.get(b);
-  if (i === undefined || j === undefined) return 0;
-  const x = t.rows[i]! * t.dims;
-  const y = t.rows[j]! * t.dims;
-  let dot = 0;
-  let xx = 0;
-  let yy = 0;
-  for (let k = 0; k < t.dims; k++) {
-    const u = t.vectors[x + k]!;
-    const v = t.vectors[y + k]!;
-    dot += u * v;
-    xx += u * u;
-    yy += v * v;
-  }
-  return Math.max(0, (dot / Math.sqrt(xx * yy) - FLOOR) / (1 - FLOOR));
-}
+/** Longueur du vecteur d'un mot. */
+const sizeOf = (t: Table, at: number) => {
+  let n = 0;
+  for (let k = 0; k < t.dims; k++) n += t.vectors[at + k]! ** 2;
+  return n;
+};
 
 /** Un mot très courant (« prendre ») dit moins de choses qu'un mot rare (« grippe »). */
 const weight = (t: Table, w: string) => {
@@ -65,20 +52,73 @@ const weight = (t: Table, w: string) => {
   return i === undefined ? 1 : t.weights[i]! / 255;
 };
 
-/** Mots d'une phrase, avec leur poids. Préparés une seule fois par guide. */
-type Phrase = { words: string[]; weights: number[]; total: number };
-const READY = new WeakMap<object, Phrase[]>();
-const ready = (t: Table, phrases: readonly (readonly string[])[]): Phrase[] => {
+/** Chaque mot des guides a un numéro : comparer des nombres est bien plus rapide que chercher du texte (tour 46). */
+const NUMBERS = new Map<string, number>();
+/** Par numéro : où commence le vecteur du mot (-1 : mot inconnu du dictionnaire), et sa longueur. */
+const PLACES: number[] = [];
+const SIZES: number[] = [];
+const numberOf = (t: Table, w: string) => {
+  let n = NUMBERS.get(w);
+  if (n === undefined) {
+    NUMBERS.set(w, (n = PLACES.length));
+    const i = t.ids.get(w);
+    const at = i === undefined ? -1 : t.rows[i]! * t.dims;
+    PLACES.push(at);
+    SIZES.push(at < 0 ? 0 : sizeOf(t, at));
+  }
+  return n;
+};
+
+/** Phrases d'un guide mises bout à bout : `starts` dit où chacune commence. Préparées une seule fois. */
+type Phrases = { words: Int32Array; weights: Float64Array; starts: number[]; totals: number[]; all: Set<string> };
+const READY = new WeakMap<object, Phrases>();
+const ready = (t: Table, phrases: readonly (readonly string[])[]): Phrases => {
   let l = READY.get(phrases);
   if (!l) {
-    l = phrases.map((words) => {
-      const weights = words.map((w) => weight(t, w));
-      return { words: [...words], weights, total: weights.reduce((n, w) => n + w, 0) };
-    });
+    const flat = phrases.flat();
+    const starts = [0];
+    for (const p of phrases) starts.push(starts.at(-1)! + p.length);
+    l = {
+      words: Int32Array.from(flat, (w) => numberOf(t, w)),
+      weights: Float64Array.from(flat, (w) => weight(t, w)),
+      starts,
+      totals: phrases.map((p) => p.reduce((n, w) => n + weight(t, w), 0)),
+      all: new Set(flat),
+    };
     READY.set(phrases, l);
   }
   return l;
 };
+
+/**
+ * Un mot de la question comparé à tous les mots des guides. Les derniers sont gardés : une question se tape lettre à
+ * lettre, et « facture » ou « salarié » reviennent dans presque toutes.
+ */
+const NEARNESS = new Map<string, Float64Array>();
+const KEPT = 200;
+function nearnessOf(t: Table, w: string): Float64Array {
+  let l = NEARNESS.get(w);
+  if (l?.length !== PLACES.length) {
+    l = new Float64Array(PLACES.length);
+    const i = t.ids.get(w);
+    if (i !== undefined) {
+      const x = t.rows[i]! * t.dims;
+      const size = sizeOf(t, x);
+      for (let j = 0; j < l.length; j++) {
+        const y = PLACES[j]!;
+        if (y < 0) continue;
+        let dot = 0;
+        for (let k = 0; k < t.dims; k++) dot += t.vectors[x + k]! * t.vectors[y + k]!;
+        l[j] = Math.max(0, (dot / Math.sqrt(size * SIZES[j]!) - FLOOR) / (1 - FLOOR));
+      }
+    }
+    const same = NUMBERS.get(w);
+    if (same !== undefined) l[same] = 1;
+    if (NEARNESS.size >= KEPT) NEARNESS.delete(NEARNESS.keys().next().value!);
+    NEARNESS.set(w, l);
+  }
+  return l;
+}
 
 /**
  * Pour chaque groupe de phrases (un guide), la ressemblance de sa phrase la plus proche de la question. `null` sans le
@@ -88,38 +128,30 @@ export function senseOf(question: readonly string[], groups: readonly (readonly 
   const t = load();
   if (!t) return null;
   const lists = groups.map((g) => ready(t, g));
-  const unique = [...new Set(question)];
-  const strange = unique.filter((w) => !t.ids.has(w));
-  const asked = unique.filter(
-    (w) => !strange.includes(w) || lists.some((l) => l.some((phrase) => phrase.words.includes(w))),
-  );
+  const asked = [...new Set(question)].filter((w) => t.ids.has(w) || lists.some((l) => l.all.has(w)));
   if (!asked.length) return null;
   const weights = asked.map((a) => weight(t, a));
   const all = weights.reduce((n, w) => n + w, 0);
-  /** Pour un mot des guides : sa ressemblance avec chaque mot de la question, puis la meilleure. */
-  const close = new Map<string, number[]>();
-  const closeTo = (w: string) => {
-    let s = close.get(w);
-    if (!s) {
-      s = asked.map((a) => alike(t, a, w));
-      s.push(Math.max(...s));
-      close.set(w, s);
-    }
-    return s;
-  };
-  const mine = new Float64Array(asked.length);
-  return lists.map((phrases) => {
+  const near = asked.map((w) => nearnessOf(t, w));
+  const n = asked.length;
+  const mine = new Float64Array(n);
+  return lists.map(({ words, weights: own, starts, totals }) => {
     let best = 0;
-    for (const { words, weights: own, total } of phrases) {
-      mine.fill(0);
+    for (let p = 0; p < totals.length; p++) {
+      for (let i = 0; i < n; i++) mine[i] = 0;
       let sum = 0;
-      for (let k = 0; k < words.length; k++) {
-        const s = closeTo(words[k]!);
-        sum += own[k]! * s[asked.length]!;
-        for (let i = 0; i < asked.length; i++) if (s[i]! > mine[i]!) mine[i] = s[i]!;
+      for (let k = starts[p]!; k < starts[p + 1]!; k++) {
+        const word = words[k]!;
+        let top = 0;
+        for (let i = 0; i < n; i++) {
+          const x = near[i]![word]!;
+          if (x > top) top = x;
+          if (x > mine[i]!) mine[i] = x;
+        }
+        sum += own[k]! * top;
       }
-      for (let i = 0; i < asked.length; i++) sum += mine[i]! * weights[i]!;
-      const score = sum / (all + total);
+      for (let i = 0; i < n; i++) sum += mine[i]! * weights[i]!;
+      const score = sum / (all + totals[p]!);
       if (score > best) best = score;
     }
     return best;

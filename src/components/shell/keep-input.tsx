@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
-import { showToast } from "@/components/ui/toast";
+import { joindreToast, showToast } from "@/components/ui/toast";
 import { CLE_SAISIE, oublierSaisie } from "@/lib/web/cle-saisie";
 import { META_COMPTE } from "@/lib/web/meta-compte";
 import { ENVOI_COUPURE, ENVOI_MUET, MESSAGE_COUPURE, MESSAGE_MUET } from "@/lib/web/coupure-reseau";
@@ -321,7 +321,7 @@ export function KeepInput({
       if (fenetre && !fenetre.open) fenetre.showModal();
       for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
       remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
-      showToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
+      joindreToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
       return true;
     };
     let obs: MutationObserver | null = null;

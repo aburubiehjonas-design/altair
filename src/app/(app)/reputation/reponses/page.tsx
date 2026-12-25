@@ -5,13 +5,9 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getReputationPolicy } from "@/lib/services/marketing/reputation-policy";
-import {
-  LEVEL_KEYS,
-  NEVER_AUTO_LEVELS,
-  brokenPublishedReplies,
-  correctionProgress,
-  getAutopublish,
-} from "@/lib/services/marketing/review-autopublish";
+import { LEVEL_KEYS, NEVER_AUTO_LEVELS } from "@/lib/services/marketing/avis-auto-commun";
+import { brokenPublishedReplies, correctionProgress } from "@/lib/services/marketing/avis-auto-anciens";
+import { getAutopublish } from "@/lib/services/marketing/review-autopublish";
 import { correctPublishedRepliesAction, saveReplyRulesAction } from "@/app/(app)/reputation/google-actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";

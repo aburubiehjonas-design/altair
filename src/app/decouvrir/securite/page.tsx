@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
 import { SiteIcon } from "@/components/site/icons";
-import { FinalCta, PageHero, delay } from "@/components/site/parts";
+import { AdaptiveShot, Captured, FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
 import { SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 import { frShown } from "@/lib/site/typo";
@@ -12,6 +12,11 @@ export const metadata: Metadata = sitePageMeta({
     "Données cloisonnées, mots de passe hachés, rôles par module, journal d'audit, sauvegardes chaque nuit : ce qui protège réellement vos données dans ALTAIR.",
   path: "/decouvrir/securite",
 });
+
+const JOURNAL = {
+  src: "/site/journal-d.webp",
+  alt: "Journal d'ALTAIR : date, auteur et action de chaque événement, contrôle d'intégrité et téléchargement des données",
+};
 
 export default async function SecurityPage() {
   const signupOpen = await siteSignupOpen();
@@ -52,6 +57,19 @@ export default async function SecurityPage() {
           </a>{" "}
           détaille les traitements et vos droits.
         </p>
+      </section>
+      <section className="border-y border-border bg-bg st-serre py-24 sm:py-32">
+        <div className="st-wrap">
+          <SectionHead
+            eyebrow="La preuve à l'écran"
+            title="Qui a fait quoi, et quand."
+            lead="Le journal est dans vos réglages. Vous vérifiez vous-même qu'aucune ligne n'a été touchée, et vous téléchargez toutes vos données quand vous le voulez."
+          />
+          <div className="mx-auto mt-12 max-w-5xl" data-reveal="scale">
+            <AdaptiveShot shot={JOURNAL} />
+            <Captured />
+          </div>
+        </div>
       </section>
       <FinalCta signupOpen={signupOpen} />
     </>

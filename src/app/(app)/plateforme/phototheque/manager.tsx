@@ -1,6 +1,6 @@
 "use client";
 import { Img } from "@/components/ui/img";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { FolderInput, FolderPlus, ImagePlus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Select, buttonClass } from "@/components/ui/primitives";
@@ -81,6 +81,8 @@ function FolderOptions({ folders, except }: { folders: ManagedFolder[]; except?:
 
 /** Photos montrées par catégorie avant « Voir les autres » : une rangée sur ordinateur, trois au téléphone. */
 const FIRST = 8;
+/** Pendant une recherche : assez pour trouver, sans redessiner des centaines d'images à chaque lettre. */
+const FIRST_FOUND = 24;
 
 type Open =
   | { kind: "photo"; photo: ManagedPhoto }
@@ -109,8 +111,11 @@ export function LibraryManager({
   // Une photo supprimée depuis sa fiche ne reste pas comptée parmi les cochées.
   const selected = new Set(photos.filter((p) => checked.has(p.id)).map((p) => p.id));
   const [search, setSearch] = useState("");
-  const searching = search.trim() !== "";
-  const shown = searching ? photos.filter((p) => photoMatchesSearch(p, search)) : photos;
+  // La lettre tapée s'affiche tout de suite, les photos suivent.
+  const query = useDeferredValue(search);
+  const searching = query.trim() !== "";
+  const shown = searching ? photos.filter((p) => photoMatchesSearch(p, query)) : photos;
+  const first = searching ? FIRST_FOUND : FIRST;
   const [open, setOpen] = useState<Open>(null);
   // Catégories dépliées. Avec des centaines de photos, tout montrer d'un coup faisait près de vingt écrans au téléphone.
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
@@ -235,9 +240,9 @@ export function LibraryManager({
           .map((f) => {
             const list = shown.filter((p) => p.folder === f.folder);
             const allOn = list.length > 0 && list.every((p) => selected.has(p.id));
-            const full = searching || unfolded.has(f.folder);
+            const full = unfolded.has(f.folder) || list.length <= first;
             // Une photo cochée reste toujours visible, même catégorie repliée.
-            const visible = full ? list : list.filter((p, i) => i < FIRST || selected.has(p.id));
+            const visible = full ? list : list.filter((p, i) => i < first || selected.has(p.id));
             return (
               <Card key={f.folder} className="mb-4" data-library-folder={f.folder}>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -336,7 +341,7 @@ export function LibraryManager({
                     ))}
                   </ul>
                 )}
-                {!searching && list.length > FIRST && (visible.length < list.length || full) && (
+                {list.length > first && (visible.length < list.length || full) && (
                   <button
                     type="button"
                     aria-expanded={full}

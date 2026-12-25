@@ -11,6 +11,7 @@ import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addReview, saveReply } from "@/lib/services/marketing/reputation";
 import { saveReputationPolicy } from "@/lib/services/marketing/reputation-policy";
+import { CHANGE_AVANT_ENVOI, versionTexte } from "@/lib/marketing/version-vue";
 import { setPaused } from "@/lib/services/steering/automations";
 import {
   GOOGLE_ACCOUNT_PROVIDER,
@@ -29,15 +30,10 @@ import {
   setEstablishmentLocation,
   syncGoogleReviews,
 } from "@/lib/services/marketing/google-business";
-import {
-  cancelScheduledReply,
-  editScheduledReply,
-  getAutopublish,
-  publishDueReplies,
-  publishNow,
-  saveAutopublish,
-  scheduleAutoReplies,
-} from "@/lib/services/marketing/review-autopublish";
+import { cancelScheduledReply, editScheduledReply, publishNow } from "@/lib/services/marketing/avis-auto-actions";
+import { getAutopublish, saveAutopublish } from "@/lib/services/marketing/review-autopublish";
+import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
+import { scheduleAutoReplies } from "@/lib/services/marketing/avis-auto-programmation";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
@@ -686,7 +682,14 @@ describe("publication automatique", () => {
     await expect(publishNow({ ...A.ctx, role: "viewer" }, ida)).rejects.toThrow(PermissionDeniedError);
     await expect(publishNow({ ...A.ctx, establishmentIds: [est2] }, ida)).rejects.toThrow(PermissionDeniedError);
     await cancelScheduledReply(A.ctx, ida);
-    await publishNow(A.ctx, idb, at("2026-12-10T09:02:00Z"));
+    // Texte réécrit par un collègue depuis l'affichage : rien ne part sans relecture.
+    const lue = versionTexte(
+      (await db.select().from(schema.reviewPublications).where(eq(schema.reviewPublications.reviewId, idb)))[0]!.text,
+    );
+    await expect(publishNow(A.ctx, idb, at("2026-12-10T09:02:00Z"), db, versionTexte("ancien texte"))).rejects.toThrow(
+      CHANGE_AVANT_ENVOI,
+    );
+    await publishNow(A.ctx, idb, at("2026-12-10T09:02:00Z"), db, lue);
     await publishDueReplies(B.ctx.organizationId, at("2026-12-10T09:03:00Z"), db, fake);
     expect(puts()).toBe(0);
     await publishDueReplies(A.ctx.organizationId, at("2026-12-10T09:03:00Z"), db, fake);

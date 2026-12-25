@@ -3,7 +3,13 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCanvas } from "@napi-rs/canvas";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { cancelPost, runSocialPublisher, saveMetaConnection, updatePost } from "@/lib/services/marketing/social";
+import {
+  approvePost,
+  cancelPost,
+  runSocialPublisher,
+  saveMetaConnection,
+  updatePost,
+} from "@/lib/services/marketing/social";
 import {
   generateAutoPosts,
   getSocialAuto,
@@ -177,6 +183,89 @@ describe("publications automatiques Instagram et Facebook, comme Google", () => 
     await db.delete(P);
     expect(await generateAutoPosts(NOW)).toBe(0);
     await setPaused(A.ctx, false, "essai");
+  });
+
+  it("calendrier changé après la préparation : retenue avec sa raison, puis libre d'être validée (C04-211)", async () => {
+    const X = schema.reservationExceptions;
+    const at = new Date("2026-10-07T10:05:00Z");
+    const send = () => runSocialPublisher(at, "https://altair.test", db, meta);
+    const closure = (day: string) => ({
+      organizationId: A.org.id,
+      establishmentId: est,
+      day,
+      closed: true,
+      createdBy: A.ctx.userId,
+    });
+    // Fermeture annoncée, puis retirée du calendrier.
+    await db.insert(X).values(closure("2026-10-10"));
+    await save();
+    await generateAutoPosts(NOW);
+    expect((await posts())[0]).toMatchObject({ source: "fermeture", status: "planifie" });
+    await db.delete(X);
+    expect(await send()).toMatchObject({ published: 0, waiting: 1 });
+    expect((await posts())[0]).toMatchObject({
+      status: "a_valider",
+      lastError: expect.stringMatching(/n'est plus dans le calendrier/),
+    });
+    // Un jour ajouté : les dates du texte sont fausses.
+    await db.delete(P);
+    await db.insert(X).values(closure("2026-10-10"));
+    await generateAutoPosts(NOW);
+    await db.insert(X).values(closure("2026-10-11"));
+    await send();
+    expect((await posts())[0]!.lastError).toMatch(/dates de fermeture ont changé/);
+    // Invitation à venir, et le restaurant ferme ce jour-là.
+    await db.delete(P);
+    await db.delete(X);
+    await generateAutoPosts(NOW);
+    expect((await posts())[0]!.source).toBe("photo");
+    await db.insert(X).values(closure("2026-10-07"));
+    await send();
+    expect((await posts())[0]).toMatchObject({
+      status: "a_valider",
+      lastError: expect.stringMatching(/fermé ce jour/),
+    });
+    // Validée en connaissance de cause : elle n'est plus retenue.
+    await approvePost(A.ctx, (await posts())[0]!.id);
+    await send();
+    expect((await posts())[0]!.status).not.toBe("a_valider");
+  });
+
+  it("photo retirée de la photothèque après la préparation : retenue, jamais partie seule (C04-216)", async () => {
+    const M = schema.mediaAssets;
+    await save();
+    await generateAutoPosts(NOW);
+    const photo = eq(M.id, (await posts())[0]!.mediaIds[0]!);
+    await db.update(M).set({ archivedAt: NOW }).where(photo);
+    const sent = await runSocialPublisher(new Date("2026-10-07T10:05:00Z"), "https://altair.test", db, meta);
+    await db.update(M).set({ archivedAt: null }).where(photo);
+    expect(sent).toMatchObject({ published: 0, waiting: 1 });
+    expect((await posts())[0]).toMatchObject({
+      status: "a_valider",
+      lastError: expect.stringMatching(/photo a été retirée/),
+    });
+  });
+
+  it("jamais d'invitation un jour fermé, ni pour une fête où le restaurant est fermé (C04-211)", async () => {
+    const X = schema.reservationExceptions;
+    const day = (d: string) => ({
+      organizationId: A.org.id,
+      establishmentId: est,
+      day: d,
+      closed: true,
+      createdBy: A.ctx.userId,
+    });
+    await db.insert(X).values(day("2026-10-07"));
+    await save({ srcClosures: false, srcSeasonal: true });
+    expect(await generateAutoPosts(NOW)).toBe(0);
+    // Saint-Valentin : préparée quand c'est ouvert, jamais quand le 14 février est fermé.
+    const feb = new Date("2027-02-09T08:00:00Z");
+    await save({ srcPhotos: false, srcSeasonal: true });
+    expect(await generateAutoPosts(feb)).toBe(1);
+    await db.delete(P);
+    await db.insert(X).values(day("2027-02-14"));
+    await save({ srcPhotos: false, srcClosures: false, srcSeasonal: true });
+    expect(await generateAutoPosts(feb)).toBe(0);
   });
 
   it("réglages refusés avec une phrase claire, et écriture tracée", async () => {

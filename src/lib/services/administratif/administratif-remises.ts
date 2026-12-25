@@ -28,6 +28,7 @@ export async function workGear(ctx: AccessContext, establishmentId: string, toda
   const { entries } = await listRegister(ctx, establishmentId, "epi", today, dbx);
   return entries.map((e) => ({
     id: e.id,
+    topic: e.topic,
     title: e.title,
     employeeId: e.employeeId,
     employeeName: e.employeeName,

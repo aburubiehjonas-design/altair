@@ -35,6 +35,25 @@ $DB_EXEC sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner -Fc --c
 # Le statut de pg_dump, vérifié juste au-dessus, couvre l'écriture incomplète (disque plein) ; restore-test.sh restaure chaque semaine.
 $DB_EXEC sh -c 'pg_restore -f /dev/null' < "$FILE" > /dev/null || { rm -f "$FILE"; fail "Sauvegarde corrompue : échec"; }
 chmod 600 "$FILE"
+# Fichiers gardés hors de la base (C12-010), copiés APRÈS elle : tout ce que la base désigne est dans l'archive (un fichier devenu
+# inutile reste 36 h). Pas avant une mise en ligne : elle ne touche pas à ce dossier. Une archive contient tous les fichiers
+# encore utiles, les 2 dernières suffisent.
+FILES=""
+if [ "$LABEL" != pre-deploy ]; then
+  APP_EXEC="docker compose -f docker-compose.prod.yml --env-file .env exec -T app"
+  HAS=$($APP_EXEC sh -c '[ -d /data/fichiers/pointage ] && echo oui || echo non') || HAS=inconnu
+  if [ "$HAS" = oui ]; then
+    FILES="backups/altair-$STAMP-$LABEL.fichiers.tar"
+    # Code 1 de tar : un fichier a été ajouté ou effacé pendant la copie, sans conséquence.
+    $APP_EXEC sh -c "tar -C /data/fichiers --exclude='*.tmp' -cf - pointage || [ \$? -eq 1 ]" > "$FILES" || { rm -f "$FILES"; fail "Copie des fichiers en échec"; }
+    tar -tf "$FILES" > /dev/null || { rm -f "$FILES"; fail "Copie des fichiers illisible : échec"; }
+    chmod 600 "$FILES"
+    { ls -1t backups/altair-*.fichiers.tar 2>/dev/null || true; } | tail -n +3 | xargs -r rm -f --
+    echo "Fichiers : $FILES"
+  elif [ "$HAS" != non ] && [ "$(env_get ALTAIR_FILE_STORAGE)" = dossier ]; then
+    fail "Application arrêtée : fichiers de pointage non sauvegardés"
+  fi
+fi
 # Conservation (test de charge 18 restaurants, 2026-12-13) : une sauvegarde complète par mise en ligne gardée 14 jours
 # remplissait le disque (22 Go pour une base de 0,5 Go). Désormais : les 3 dernières d'avant mise en ligne, les quotidiennes
 # 7 jours, les manuelles et anciennes (.sql.gz) 14 jours.
@@ -61,10 +80,16 @@ if [ -n "$REMOTE_TYPE" ] && [ "$LABEL" != "pre-deploy" ]; then
   }
   encrypt "$FILE" "base.dump"
   encrypt .env "env"
-  { sha256sum "$FILE" | awk '{print $1"  base.dump"}'; sha256sum .env | awk '{print $1"  env"}'; } > "$WORK/SHA256SUMS"
+  PARTS="base.dump.enc base.dump.key.enc base.dump.mac env.enc env.key.enc env.mac"
+  if [ -n "$FILES" ]; then
+    encrypt "$FILES" "fichiers.tar"
+    PARTS="$PARTS fichiers.tar.enc fichiers.tar.key.enc fichiers.tar.mac"
+  fi
+  { sha256sum "$FILE" | awk '{print $1"  base.dump"}'; sha256sum .env | awk '{print $1"  env"}'; if [ -n "$FILES" ]; then sha256sum "$FILES" | awk '{print $1"  fichiers.tar"}'; fi; } > "$WORK/SHA256SUMS"
   date -u +%Y-%m-%dT%H:%M:%SZ > "$WORK/CREATED_AT"
   ARCHIVE="altair-$STAMP-$LABEL.tar"
-  tar -C "$WORK" -cf "backups/$ARCHIVE" base.dump.enc base.dump.key.enc base.dump.mac env.enc env.key.enc env.mac SHA256SUMS CREATED_AT
+  # shellcheck disable=SC2086 (liste de noms fixes)
+  tar -C "$WORK" -cf "backups/$ARCHIVE" $PARTS SHA256SUMS CREATED_AT
   chmod 600 "backups/$ARCHIVE"
   BUCKET=$(env_get BACKUP_REMOTE_BUCKET)
   [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9._/-]{1,200}$ ]] || fail "BACKUP_REMOTE_BUCKET invalide"

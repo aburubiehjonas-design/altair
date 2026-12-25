@@ -39,6 +39,38 @@ export interface HomeTile {
   href: string;
 }
 
+/**
+ * Ce que dit chaque case, en une phrase de tous les jours (C08-151). La formule exacte, la source et la fiabilité restent
+ * dans « Voir le calcul exact » : personne n'a besoin de lire « Σ montant HT » pour comprendre son chiffre.
+ */
+export const TILE_MEANING: Record<HomeTileKey, string> = {
+  "ca-jour": "Tout ce que la caisse a vendu ce jour-là, sans la TVA.",
+  "ca-mois":
+    "Toutes vos ventes depuis le 1er du mois, sans la TVA. Aujourd'hui n'est pas compté : la journée n'est pas finie.",
+  resultat: "Vos ventes, moins vos achats, vos salaires et vos autres frais connus sur les mêmes jours.",
+  "prevu-jour":
+    "Ce que vous vendiez le même jour de la semaine à la même période l'an dernier, ajusté des jours fériés, des vacances et de vos événements.",
+  salaires: "La part de vos ventes qui paie l'équipe, cotisations comprises.",
+  achats: "La part de vos ventes qui paie la nourriture et les boissons.",
+  prime: "La part de vos ventes qui paie la nourriture, les boissons et l'équipe réunies.",
+  "fin-mois": "Vos ventes déjà reçues ce mois-ci, plus ce qui est prévu pour chaque jour restant.",
+};
+
+/**
+ * Ce qui rend la journée différente, sous « Prévu aujourd'hui » : le jour férié d'abord, sinon l'événement noté dans les
+ * Prévisions s'il concerne tous les restaurants affichés. Les vacances scolaires durent des semaines : elles ne sont pas dites.
+ */
+export function dayOccasion(
+  places: readonly { context: { publicHoliday: string | null; events: readonly { label: string }[] } }[],
+): string | null {
+  const holiday = places.map((p) => p.context.publicHoliday).find(Boolean);
+  if (holiday) return holiday;
+  const event = places[0]?.context.events
+    .map((e) => e.label.trim())
+    .find((l) => l && places.every((p) => p.context.events.some((e) => e.label.trim() === l)));
+  return !event ? null : event.length > 40 ? `${event.slice(0, 39).trimEnd()}…` : event;
+}
+
 /** « 48 231 € » : arrondi à l'euro pour une lecture en un coup d'œil ; le montant exact reste dans le détail. */
 export function wholeEuros(value: string): string {
   const v = toDecimal(value, "montant").toDecimalPlaces(0, D.ROUND_HALF_UP);

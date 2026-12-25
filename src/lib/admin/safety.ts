@@ -53,7 +53,7 @@ export const resultLabel = (c: string | null) => RESULTS.find((r) => r.code === 
  * de l'INRS. Le registre ne remplace jamais la déclaration quand il y a un arrêt ou des soins remboursables.
  */
 export const ACCIDENT_NOTE =
-  "Seulement pour un accident sans arrêt de travail ni soins remboursés. Sinon, déclarez-le sous 48 heures sur net-entreprises.fr. Chaque année du registre se garde 5 ans après sa fin. Ce modèle est à faire valider par un professionnel.";
+  "Notez l'accident dans les 48 heures. Seulement pour un accident sans arrêt de travail ni soins remboursés. Sinon, déclarez-le sous 48 heures sur net-entreprises.fr. Chaque année du registre se garde 5 ans après sa fin. Ce modèle est à faire valider par un professionnel.";
 
 /**
  * Formations à la sécurité suivies au registre. Seul le certificat de secouriste a une durée proposée : deux ans, relu le

@@ -36,5 +36,16 @@ read -r ORGS ESTS USERS MIGS <<< "$COUNTS"
 POLICIES="SELECT (SELECT count(*) FROM pg_policies) || ' ' || (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relrowsecurity AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid) AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped));"
 read -r POL OPEN <<< "$(echo "$POLICIES" | $COMPOSE exec -T db sh -c "psql -At -U \"\$POSTGRES_USER\" -d $TEST_DB")"
 [ "${POL:-0}" -ge 1 ] && [ "${OPEN:-1}" = 0 ] || fail "séparation des restaurants incomplète (règles ${POL:-0}, tables sans règle ${OPEN:-?})"
+# Preuves de pointage gardées hors de la base (C12-010) : l'archive prise avec cette sauvegarde doit les contenir (5 % de marge
+# pour celles effacées après 31 jours pendant la copie).
+HORS_BASE=$(echo "SELECT (SELECT count(*) FROM clock_event_photos WHERE octet_length(data) = 0) + (SELECT count(*) FROM clock_event_signatures WHERE octet_length(data) = 0);" \
+  | $COMPOSE exec -T db sh -c "psql -At -U \"\$POSTGRES_USER\" -d $TEST_DB") || fail "lecture des preuves de pointage"
+if [ "${HORS_BASE:-0}" -gt 0 ]; then
+  FILES="${LATEST%.dump}.fichiers.tar"
+  [ -s "$FILES" ] || fail "$HORS_BASE preuves de pointage hors de la base, sans archive $FILES"
+  LISTE=$(tar -tf "$FILES") || fail "archive illisible : $FILES"
+  N=$(grep -vc '/$' <<< "$LISTE" || true)
+  [ $((N * 100)) -ge $((HORS_BASE * 95)) ] || fail "archive $FILES incomplète ($N fichiers sur $HORS_BASE)"
+fi
 echo "$(date -u +%FT%TZ) OK : $LATEST restaurée (organisations $ORGS, établissements $ESTS, comptes $USERS, migrations $MIGS, règles $POL)" | tee -a backups/restore-test.log
 ping_hb ""

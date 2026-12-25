@@ -47,7 +47,9 @@ const fix = (x: PieceView) =>
     ? "Préparer"
     : x.source === "document" && !x.href.startsWith("/administratif/securite")
       ? x.docs.length
-        ? "Renouveler"
+        ? x.undated
+          ? "Dater"
+          : "Renouveler"
         : "Déposer"
       : "Ouvrir";
 const DURATION: Record<number, string> = { 1: "1 h", 4: "4 h", 24: "24 h", 72: "3 jours" };

@@ -98,6 +98,35 @@ describe("sécurité (audit 360°, chantier 06)", () => {
     // Date d'expiration saisie : c'est elle qui compte (contrôle triennal, par exemple).
     expect(documentVerdict(ext, [old({ expiresOn: "2028-01-01" })], T).state).toBe("pret");
   });
+  it("un rapport ou un Kbis déposé sans sa date n'est jamais « Prêt » (C05-091)", () => {
+    const blank = old({ id: "sans-date", issuedOn: null, createdOn: T });
+    expect(documentVerdict(ext, [blank], T)).toMatchObject({
+      state: "verifier",
+      detail: "Date du rapport à indiquer",
+      available: true,
+      undated: "sans-date",
+    });
+    // Un autre rapport récent, ou une échéance écrite, suffit à connaître l'âge du contrôle.
+    expect(documentVerdict(ext, [blank, old({ id: "2", issuedOn: "2026-10-01" })], T).state).toBe("pret");
+    expect(documentVerdict(ext, [old({ issuedOn: null, expiresOn: "2028-01-01" })], T).state).toBe("pret");
+    // L'ancien rapport daté ne répond pas à la place du nouveau.
+    expect(documentVerdict(ext, [old(), blank], T).undated).toBe("sans-date");
+    const kbis = PIECES.find((p) => p.code === "kbis")!;
+    expect(documentVerdict(kbis, [doc({ createdOn: T })], T).detail).toBe("Date du document à indiquer");
+    // Une pièce sans limite d'âge reste prête, mais le jour du dépôt n'est plus présenté comme sa date.
+    expect(documentVerdict({}, [doc({ createdOn: T })], T)).toMatchObject({
+      state: "pret",
+      detail: "Déposé le 22/12/2026",
+    });
+    expect(oldControls([blank], "e1", T)).toEqual([
+      expect.objectContaining({
+        key: "date-ext",
+        label: expect.stringContaining("date à indiquer"),
+        href: "/administratif/documents?e=e1&doc=sans-date",
+        action: "Dater",
+      }),
+    ]);
+  });
   it("un Kbis de plus de trois mois reste à vérifier, même avec une date d'expiration", () => {
     const kbis = PIECES.find((p) => p.code === "kbis")!;
     expect(kbis.recurring).toBeFalsy();
@@ -343,6 +372,8 @@ describe("mot du bouton d'une pièce à traiter (C05-072)", () => {
       { source: "haccp", state: "manquant" },
     ] as const;
     expect(pieces.map((p) => pieceAction(p, all))).toEqual(["Ajouter", "Renouveler", "Préparer", "Voir"]);
+    const undated = { source: "document" as const, state: "verifier" as const, undated: "x" };
+    expect([pieceAction(undated, all), pieceAction(undated, none)]).toEqual(["Dater", "Voir"]);
     expect(pieces.map((p) => pieceAction(p, none))).toEqual(["Voir", "Voir", "Voir", "Voir"]);
   });
 });

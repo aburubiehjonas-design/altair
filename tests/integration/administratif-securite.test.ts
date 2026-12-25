@@ -122,7 +122,7 @@ describe("rappels de sécurité", () => {
     const accountant = await createUser({
       email: "compta@test.local",
       displayName: "Compta",
-      password: "MotDePasse-123",
+      password: "MotDePasseTest-123",
     });
     await db
       .insert(schema.memberships)

@@ -123,6 +123,20 @@ function TableauReponse({ t }: { t: Tableau }) {
   );
 }
 
+/** « 1. Touchez… » : les étapes d'un guide portent déjà leur numéro, sans puce devant. */
+const ETAPE = /^\d+\. /;
+function Points({ points }: { points: readonly string[] }) {
+  const etapes = points.every((p) => ETAPE.test(p));
+  const Liste = etapes ? "ol" : "ul";
+  return (
+    <Liste className={cn("mt-2 space-y-1 pl-5 text-sm leading-relaxed text-fg", etapes ? "list-decimal" : "list-disc")}>
+      {points.map((p, i) => (
+        <li key={i}>{etapes ? p.replace(ETAPE, "") : p}</li>
+      ))}
+    </Liste>
+  );
+}
+
 function BlocReponse({ b, appli }: { b: Bloc; appli: Appli }) {
   const chiffree = !!b.chiffres?.length || !!b.sources?.length;
   return (
@@ -141,13 +155,7 @@ function BlocReponse({ b, appli }: { b: Bloc; appli: Appli }) {
         {chiffree && b.certitude === "absente" && <Badge>Donnée manquante</Badge>}
       </header>
       <p className="mt-2.5 text-body font-medium leading-relaxed text-fg">{b.texte}</p>
-      {!!b.points?.length && (
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-fg">
-          {b.points.map((p, i) => (
-            <li key={i}>{p}</li>
-          ))}
-        </ul>
-      )}
+      {!!b.points?.length && <Points points={b.points} />}
       {!!b.chiffres?.length && (
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3 max-xl:[&>:last-child:nth-child(odd)]:col-span-2">
           {b.chiffres.map((c) => (
