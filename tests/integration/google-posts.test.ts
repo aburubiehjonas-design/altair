@@ -546,7 +546,8 @@ describe("validation et publication", () => {
     store.set(LOC2, [
       {
         name: `${LOC2}/localPosts/x1`,
-        summary: "Actualité interrompue retrouvée chez Google.",
+        // Espaces changés par Google : la même actualité quand même, jamais envoyée une seconde fois (appli MARKETING, tour 42).
+        summary: "Actualité interrompue\u00a0retrouvée  chez Google.",
         createTime: new Date(claimed.getTime() + 1000).toISOString(),
       },
     ]);

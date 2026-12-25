@@ -128,13 +128,20 @@ export async function saveShelfLifeAction(_p: FormState, f: FormData): Promise<F
   f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
-    await saveShelfLife(s.ctx, {
-      target: str(f, "target") as "recipe",
-      id: str(f, "id"),
-      days: str(f, "days"),
-      storageNote: str(f, "storageNote"),
-    });
+    await saveShelfLife(
+      s.ctx,
+      {
+        target: str(f, "target") as "recipe",
+        id: str(f, "id"),
+        days: str(f, "days"),
+        storageNote: str(f, "storageNote"),
+      },
+      undefined,
+      f.has("vuDays") ? { days: str(f, "vuDays"), storageNote: str(f, "vuNote") } : null,
+    );
   } catch (e) {
+    // La ligne reprend la valeur de l'autre personne : un second OK garde alors la sienne en connaissance de cause.
+    revalidatePath("/haccp/etiquettes", "layout");
     return toError(e);
   }
   revalidatePath("/haccp/etiquettes", "layout");

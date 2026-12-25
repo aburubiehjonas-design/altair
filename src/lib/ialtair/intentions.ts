@@ -737,6 +737,11 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: null,
     sens: "futur",
     motifs: [
+      // « Je peux acheter un piano à 12 000 € ? »
+      [
+        15,
+        "(?:peux|peut|puis|pouvons)(?: je| on)? (?:me |m |nous )?(?:acheter|investir|financer|changer) (?:\\w+ ){0,6}\\d{3,7}",
+      ],
       [
         16,
         "assez (?:d argent |de tresorerie )?(?:en banque |sur le compte )?pour (?:payer|verser|sortir) (?:les |mes |nos )?(?:salaires?|paies?|equipe|loyer|charges|factures|fournisseurs?|tva)",

@@ -46,7 +46,13 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { hashPassword, hashToken, insertUser, validatePasswordPolicy, createSession } from "@/lib/services/core/auth";
+import {
+  hashPassword,
+  hashToken,
+  insertUser,
+  validatePasswordPolicy,
+  createVerifiedSession,
+} from "@/lib/services/core/auth";
 import { setAbsence, type PostedAbsence } from "@/lib/services/team/planning";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { hasActiveAccount } from "@/lib/services/team/planning-notices";
@@ -1905,6 +1911,7 @@ export async function setEmployeePassword(
       .where(eq(schema.users.id, u.id));
     await closeInvites(tx, u.id);
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, u.id));
+    await tx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, u.id));
     await forgetPushAfterPassword(u.id, null, tx as unknown as DB);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -2187,7 +2194,10 @@ export async function acceptInvite(
       ip: meta.ip,
     });
   });
-  return createSession(u.id, meta, dbx);
+  const session = await createVerifiedSession({ id: u.id, passwordHash }, meta, dbx);
+  if (!session)
+    throw new SpaceError("Votre mot de passe vient d'être changé ailleurs. Connectez-vous avec le nouveau.");
+  return session;
 }
 
 export async function inviteInfo(token: string, dbx: DB = defaultDb) {

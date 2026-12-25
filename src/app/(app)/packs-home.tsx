@@ -413,6 +413,7 @@ export function PacksHome({
           <CardTitle hint="Cochez les modules à afficher.">Modules de votre compte</CardTitle>
           <ActionForm
             action={saveModulePacksAction}
+            hidden={{ packsVus: packs.join(",") }}
             submit="Enregistrer les modules"
             buttonClass={buttonClass("primary", "md")}
             className="flex flex-wrap items-center gap-x-4 gap-y-3 space-y-0 [&>div:last-child]:basis-full"

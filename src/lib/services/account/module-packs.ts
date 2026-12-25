@@ -17,22 +17,36 @@ export async function getModulePacks(ctx: AccessContext, dbx: DB = defaultDb): P
   return normalizePacks(o?.p);
 }
 
-/** Change les packs de l'organisation (direction : structure.manage). Au moins un pack ; tracé dans l'audit. */
+/**
+ * Change les packs de l'organisation (direction : structure.manage). Au moins un pack ; tracé dans l'audit.
+ * `vus` : modules cochés à l'ouverture de la page. Seules les cases touchées changent alors, et un module qu'une autre
+ * personne vient d'activer n'est pas coupé pour toute l'équipe (C07-095).
+ */
 export async function setModulePacks(
   ctx: AccessContext,
   packs: readonly string[],
   dbx: DB = defaultDb,
+  vus: readonly string[] | null = null,
 ): Promise<PackCode[]> {
   assertPermission(ctx, "structure.manage");
   await requireAllEstablishments(ctx, dbx);
-  const next = PACK_CODES.filter((c) => packs.includes(c));
-  if (!next.length || packs.some((p) => !isPackCode(p)))
+  const coches = PACK_CODES.filter((c) => packs.includes(c));
+  if (!coches.length || packs.some((p) => !isPackCode(p)))
     throw new ModulePacksError("Choisissez au moins un module : HACCP, RH & Planning, Achats, Marketing ou Finance.");
   return dbx.transaction(async (tx) => {
     const [before] = await tx
       .select({ p: schema.organizations.modulePacks })
       .from(schema.organizations)
-      .where(eq(schema.organizations.id, ctx.organizationId));
+      .where(eq(schema.organizations.id, ctx.organizationId))
+      .for("no key update");
+    const actuels = normalizePacks(before?.p);
+    const next = vus
+      ? PACK_CODES.filter((c) => (vus.includes(c) === packs.includes(c) ? actuels.includes(c) : packs.includes(c)))
+      : coches;
+    if (!next.length)
+      throw new ModulePacksError(
+        "Une autre personne vient de changer les modules : rechargez la page, puis choisissez.",
+      );
     await tx
       .update(schema.organizations)
       .set({ modulePacks: [...next], modulesChosenAt: new Date() })
@@ -44,7 +58,7 @@ export async function setModulePacks(
       action: "organization.module_packs",
       entityType: "organization",
       entityId: ctx.organizationId,
-      before: { packs: normalizePacks(before?.p) },
+      before: { packs: actuels },
       after: { packs: next },
     });
     return next;

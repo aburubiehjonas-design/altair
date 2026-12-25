@@ -22,9 +22,11 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { correctiveTextProblem, immediateActionLabel, isImmediateAction } from "@/lib/haccp/corrective-text";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { cleaningDue, SERVICE_SPLIT } from "@/lib/haccp/rules";
-import { previousDay, sensorSilent, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
+import { silentSensorIds } from "@/lib/services/haccp/sensor-watch";
+import { previousDay, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
 import { HaccpError } from "@/lib/haccp/errors";
 import { openFromSettings } from "@/lib/haccp/opening";
 import { countsAsRound } from "@/lib/db/reading-rounds";
@@ -699,13 +701,25 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     .from(schema.temperatureSensors)
     .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.temperatureSensors.establishmentId))
-    .where(and(isNull(schema.temperatureSensors.archivedAt), isNull(schema.equipment.archivedAt)));
+    .where(
+      and(
+        isNull(schema.temperatureSensors.archivedAt),
+        isNull(schema.equipment.archivedAt),
+        // Frigo dont le suivi est coupé : ses mesures sont refusées, sa sonde n'est pas en panne (C01-224).
+        eq(schema.equipment.tempTracked, true),
+      ),
+    );
+  const silentIds = await silentSensorIds(
+    dbx,
+    sensors.map((x) => x.s),
+    now,
+  );
   const silentByEst = new Map<string, { org: string; estName: string; items: string[] }>();
   for (const { s, eqName, estName } of sensors) {
     await suite.essayer(
       `sonde ${s.id}`,
       async () => {
-        if (!sensorSilent(s.lastSeenAt ? new Date(s.lastSeenAt) : null, new Date(s.createdAt), now)) return;
+        if (!silentIds.has(s.id)) return;
         // C01-173 : une sonde en panne une semaine ouvrait sept écarts à clore. Le premier suffit tant qu'il est ouvert.
         const [waiting] = await dbx
           .select({ id: CA.id })
@@ -979,6 +993,8 @@ export async function runCorrectiveReminders(
     .where(
       and(
         isNull(CA.closedAt),
+        // Société suspendue (C16-126) : la relance partira à sa réouverture au lieu d'être notée sans être partie.
+        organisationOuverte(CA.organizationId),
         gte(CA.detectedAt, since),
         lt(CA.detectedAt, new Date(now.getTime() - REMINDER_STEPS[0].hours * 3_600_000)),
       ),

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { HELP_AREAS, guideBySlug } from "@/lib/help";
+import { HELP_AREAS, RENAMED, guideBySlug } from "@/lib/help";
 import { elsewhere, guidesOf } from "@/lib/help/access";
 import { GuideList } from "@/components/help/guide-list";
 import { Elsewhere } from "@/components/help/elsewhere";
@@ -19,7 +19,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** Un guide : ses étapes, le bouton qui ouvre la bonne page, et une issue si cela ne marche pas. */
 export default async function GuidePage({ params }: Props) {
   const s = await requirePage();
-  const guide = guideBySlug((await params).slug);
+  const { slug } = await params;
+  const guide = guideBySlug(slug);
+  if (!guide && RENAMED[slug]) redirect(`/aide/${RENAMED[slug]}`);
   if (!guide) notFound();
   const mine = await guidesOf(s);
   const allowed = mine.some((g) => g.slug === guide.slug);
@@ -52,8 +54,8 @@ export default async function GuidePage({ params }: Props) {
             <Elsewhere place={place} />
           ) : (
             <Alert tone="info" title="Votre compte n'ouvre pas cette page">
-              Votre rôle ne l&apos;ouvre pas, ou le module est masqué pour ce restaurant. Demandez à la personne qui
-              gère le restaurant.
+              Votre rôle ne l&apos;ouvre pas, ou ce geste n&apos;existe pas pour votre restaurant. Demandez à la
+              personne qui gère le restaurant.
             </Alert>
           )}
         </div>

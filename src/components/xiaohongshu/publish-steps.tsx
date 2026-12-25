@@ -57,20 +57,25 @@ export function XhsPublishSteps({
   useEffect(() => {
     if (!phone || confirmOnly || typeof navigator.canShare !== "function") return;
     const stop = new AbortController();
-    void Promise.all(
-      list.split("|").map(async (u, i) => {
-        const r = await fetch(u, { signal: stop.signal });
-        if (!r.ok) throw new Error(`photo ${i + 1} : ${r.status}`);
-        return new File([await r.blob()], `xiaohongshu-${i + 1}.jpg`, { type: "image/jpeg" });
-      }),
-    )
-      .then((f) => {
-        files.current = f;
-        setShare(navigator.canShare({ files: f }));
-      })
-      .catch((e: unknown) => {
-        if (!stop.signal.aborted) console.warn("[xiaohongshu] photos à partager", e);
-      });
+    const load = () =>
+      Promise.all(
+        list.split("|").map(async (u, i) => {
+          const r = await fetch(u, { signal: stop.signal });
+          if (!r.ok) throw new Error(`photo ${i + 1} : ${r.status}`);
+          return new File([await r.blob()], `xiaohongshu-${i + 1}.jpg`, { type: "image/jpeg" });
+        }),
+      )
+        .then((f) => {
+          files.current = f;
+          setShare(navigator.canShare({ files: f }));
+        })
+        .catch((e: unknown) => {
+          if (stop.signal.aborted) return;
+          console.warn("[xiaohongshu] photos à partager", e);
+          // Coupure pendant le chargement : sans nouvel essai, « Partager les photos » n'apparaissait plus de la visite.
+          window.addEventListener("online", () => void load(), { once: true, signal: stop.signal });
+        });
+    void load();
     return () => stop.abort();
   }, [phone, confirmOnly, list]);
 
