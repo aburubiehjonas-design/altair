@@ -113,7 +113,7 @@ beforeAll(async () => {
   await uploadEmployeeFile(A.ctx, karim, {
     category: "identite",
     title: "Titre fictif",
-    fileName: "titre.pdf",
+    fileName: "titre.xyz",
     bytes: pdf("titre"),
   });
   await uploadEmployeeFile(A.ctx, ana, {
@@ -181,7 +181,8 @@ describe("dossier contrôle URSSAF", () => {
     expect(names).toContain(`04 Feuilles de presence/feuille-de-presence-${PREV}.pdf`);
     expect(names.some((n) => n.startsWith("02 DPAE/Ana EXEMPLE/"))).toBe(true);
     expect(names.some((n) => n.startsWith("03 Contrats signes/Ana EXEMPLE/"))).toBe(true);
-    expect(names.some((n) => n.startsWith("05 Titres de travail/Karim FICTIF/"))).toBe(true);
+    // Déposé sous « titre.xyz » : l'extension remise dit le vrai type (C13-154).
+    expect(names).toContain("05 Titres de travail/Karim FICTIF/Titre fictif.pdf");
     expect(names).toContain("06 Affichage obligatoire/affiches-salaries.pdf");
     expect(names.join(" ")).not.toMatch(/bulletin/i);
     const csv = strFromU8(z[names.find((n) => n.endsWith(".csv"))!]!);

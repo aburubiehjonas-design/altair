@@ -113,13 +113,11 @@ describe("« À faire » reprend ce que les modules attendent", () => {
     const [p] = await db.select().from(schema.employees).where(eq(schema.employees.establishmentId, est));
     const at = new Date();
     const today = at.toISOString().slice(0, 10);
-    await db.insert(schema.absenceRequests).values({
+    await db.insert(schema.planningAbsences).values({
       organizationId: A.ctx.organizationId,
       employeeId: p!.id,
+      date: today,
       kind: "accident_travail",
-      startDate: today,
-      endDate: today,
-      status: "acceptee",
       createdBy: A.ctx.userId,
     });
     const { tasks, failed } = await homeTodo(A.ctx, ["haccp", "rh"], at);

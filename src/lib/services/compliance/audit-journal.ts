@@ -21,6 +21,7 @@ import {
   journalSummary,
   moduleLabel,
   moduleOfAction,
+  reasonLabel,
   nameFromData,
   type JournalModule,
 } from "@/lib/compliance/journal-labels";
@@ -174,7 +175,12 @@ export function readableAuditData<
       after: r.after === null ? null : { info: RESERVED_AUDIT_DATA },
       reason: null,
     };
-  return { ...r, before: maskPersonalData(r.entityType, r.before), after: maskPersonalData(r.entityType, r.after) };
+  return {
+    ...r,
+    before: maskPersonalData(r.entityType, r.before),
+    after: maskPersonalData(r.entityType, r.after),
+    reason: reasonLabel(r.reason),
+  };
 }
 
 function select(dbx: DB) {

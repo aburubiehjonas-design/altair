@@ -42,22 +42,43 @@ export function validatePasswordPolicy(pw: string, email?: string): string | nul
   if (pw.length < MIN_PASSWORD_LENGTH)
     return `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`;
   if (pw.length > 256) return "Mot de passe trop long.";
-  if (isTooCommon(pw)) return "Mot de passe trop facile à deviner. Ajoutez un mot ou quelques chiffres de plus.";
+  if (isTooCommon(pw))
+    return "Mot de passe trop facile à deviner. Choisissez plutôt trois mots sans rapport entre eux.";
   const debut = email?.split("@")[0]!.trim().toLowerCase() ?? "";
   if (debut.length >= ADRESSE_MIN && pw.toLowerCase().includes(debut))
     return "Le mot de passe ne doit pas contenir votre adresse e-mail.";
   return null;
 }
 
+/** Mots français ou de clavier à la base des mots de passe les plus essayés, en plus de la liste des plus courants. */
+const MOTS_USES = new Set(
+  "monmotdepasse motdepasse administrateur administrator azertyuiop qsdfghjklm qwertyuiop asdfghjkl wxcvbn bienvenue altair".split(
+    " ",
+  ),
+);
+/** Au-delà, les chiffres ajoutés comptent eux-mêmes comme un secret. */
+const CHIFFRES_HABILLAGE = 6;
+
 /**
  * Refuse les mots de passe trop courants (v0.412, audit SEC-001, CNIL délibération 2022-100) : liste des plus utilisés,
- * un seul caractère répété (« aaaaaa ») et les suites simples (« 123456789 », « abcdef », « 987654 »). La longueur minimale
- * est celle choisie par le porteur (12 caractères depuis le 17/12/2026).
+ * un même morceau répété (« aaaaaa », « altairaltair »), les suites simples (« 123456789012 », « abcdef ») et un mot usé
+ * complété par des chiffres ou des signes (« MotDePasse2026! », C18-046). La longueur minimale est celle choisie par le
+ * porteur (12 caractères depuis le 17/12/2026), sans règle de composition.
  */
 export function isTooCommon(pw: string): boolean {
   const p = pw.toLowerCase();
   if (COMMON_PASSWORDS.has(p)) return true;
-  if (/^(.)\1+$/.test(p)) return true;
+  if (/^(.{1,6})\1+$/u.test(p)) return true;
+  if (/^\d+$/.test(p) && ("0123456789".repeat(26).includes(p) || "9876543210".repeat(26).includes(p))) return true;
+  // Le mot sans ce qui l'habille (accents, espaces, signes, chiffres), « altair-2026-altair » ramené à « altair ».
+  if (p.replace(/\D/g, "").length <= CHIFFRES_HABILLAGE) {
+    const lettres = p
+      .normalize("NFD")
+      .replace(/(?<=[a-z])0(?=[a-z])/g, "o")
+      .replace(/[^a-z]/g, "");
+    const mot = /^(.+?)\1*$/.exec(lettres)?.[1] ?? "";
+    if (MOTS_USES.has(mot) || COMMON_PASSWORDS.has(mot)) return true;
+  }
   const codes = [...p].map((c) => c.codePointAt(0)!);
   const steps = new Set(codes.slice(1).map((c, i) => c - codes[i]!));
   return steps.size === 1 && (steps.has(1) || steps.has(-1));

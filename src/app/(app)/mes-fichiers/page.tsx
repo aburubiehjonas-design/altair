@@ -58,7 +58,7 @@ export default async function MesFichiersPage({
       <PageHeader
         eyebrow="Marketing · Mes fichiers"
         title="Mes fichiers"
-        description="Menus et affiches prêts à réimprimer. Photos à publier : Avis › Mes photos."
+        description="Menus et affiches prêts à réimprimer. Photos à publier : Avis › Mes photos."
         actions={<EstablishmentPicker action="/mes-fichiers" establishments={scope.establishments} selected={est.id} />}
       />
 
@@ -114,20 +114,20 @@ export default async function MesFichiersPage({
       ) : (
         <ul
           id="fichiers"
-          className="grid scroll-mt-20 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          className="grid scroll-mt-20 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"
           data-files-list
         >
           {items.map((f) => (
             <li
               key={f.id}
-              className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface shadow-xs"
+              className="flex min-w-0 overflow-hidden rounded-card sm:flex-col border border-border bg-surface shadow-xs"
               data-file
             >
               <a
                 href={`/mes-fichiers/${f.id}`}
                 target="_blank"
                 rel="noopener"
-                className="grid aspect-[4/3] place-items-center overflow-hidden bg-surface-2"
+                className="grid h-32 w-24 shrink-0 place-items-center overflow-hidden bg-surface-2 sm:aspect-[4/3] sm:h-auto sm:w-auto"
                 aria-label={`Ouvrir ${f.title}`}
               >
                 {f.mime.startsWith("image/") ? (

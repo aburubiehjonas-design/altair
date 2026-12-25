@@ -60,7 +60,7 @@ import { safetyTodos } from "@/lib/services/administratif/administratif-securite
 import { overduePayables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
 import { listReviews } from "@/lib/services/marketing/reputation";
-import { brokenPublishedReplies } from "@/lib/services/marketing/review-autopublish";
+import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { failedPosts, failedPostsAlert, postsToApprove } from "@/lib/services/marketing/social-suivi";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu";

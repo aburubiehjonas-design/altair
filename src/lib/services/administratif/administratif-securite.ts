@@ -309,7 +309,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
         // Un accident se déclare aussi dans un restaurant qui n'a encore rien rangé dans ALTAIR.
         has(
-          sql`select 1 from absence_requests l join employees p on p.id = l.employee_id where p.establishment_id = ${E.id} and l.kind in ('accident_travail', 'accident_trajet') and l.created_at > ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}::timestamptz`,
+          sql`select 1 from planning_absences l join employees p on p.id = l.employee_id where p.establishment_id = ${E.id} and l.kind in ('accident_travail', 'accident_trajet') and l.created_at > ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}::timestamptz`,
         ),
       ),
     );

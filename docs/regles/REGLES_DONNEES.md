@@ -77,7 +77,17 @@ DROP INDEX IF EXISTS "purchase_order_lines_order_idx";
 
 `drizzle/meta` garde tous ses instantanés (rien retiré). Piste : une ligne de base (baseline) figée pour les bases neuves, les migrations historiques restant pour la production ; ne garder que le dernier instantané. À décider avec Jonas (change la façon de créer une base de test).
 
-## 8. Fichiers hors de la base (ARC-01) : prêt mais éteint
+## 8. Fichiers hors de la base (ARC-01, C12-010) : prêt mais éteint
+
+Photos et signatures de pointage : `src/lib/services/team/preuves-pointage.ts`, dossier du serveur, éteint par défaut (RUNBOOK).
+
+- Le fichier s'écrit avant la ligne ; un contenu vide en base veut dire « dans le dossier ». Toute lecture passe par `lirePreuve`, jamais
+  par la colonne `data` seule. Un fichier absent rend `null` et une ligne au journal, un fichier abîmé (empreinte) est refusé.
+- Rien n'est effacé d'un côté avant d'avoir été relu, identique, de l'autre. Le ménage n'efface que ce que la base ne désigne plus depuis
+  36 h : une sauvegarde de la nuit retrouve toujours ses fichiers.
+- Une autre table suivra le même chemin ; `trace_label_photos` a une garde d'immuabilité, il lui faut une migration.
+
+### Stockage S3
 
 `src/lib/storage/file-store.ts` : mode `base` par défaut (les fichiers restent dans PostgreSQL, rien ne change). Mode `s3` seulement si :
 
@@ -90,7 +100,7 @@ ALTAIR_FILE_S3_ACCESS_KEY=…            # dans .env.local uniquement
 ALTAIR_FILE_S3_SECRET_KEY=…            # dans .env.local uniquement
 ```
 
-Aucun écran ni service ne l'appelle encore ; aucune donnée déplacée. Prochaines étapes (après choix du fournisseur par Jonas) : table de métadonnées `files`, chiffrement, puis déplacement table par table en commençant par les photos d'étiquettes et de pointage. Tests : `tests/unit/file-store.test.ts` (signature vérifiée sur le vecteur officiel AWS, faux S3).
+Aucun écran ni service n'appelle ce mode S3 ; aucune donnée déplacée. Prochaines étapes (après choix du fournisseur par Jonas) : table de métadonnées `files`, chiffrement, puis déplacement table par table en commençant par les photos d'étiquettes et de pointage. Tests : `tests/unit/file-store.test.ts` (signature vérifiée sur le vecteur officiel AWS, faux S3).
 
 Un `.select()` sans liste rapporte aussi le fichier (`bytea`) de la ligne (C12-094). Pour afficher une fiche ou une liste :
 `.select(sansFichiers(table))` (`src/lib/db/sans-fichiers.ts`), et `colonne is not null` pour savoir si le fichier existe. Une lecture

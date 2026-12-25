@@ -1584,7 +1584,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Préparer son bilan de l'année",
     steps: [
       "Choisissez l'année et le restaurant : les chiffres changent tout de suite.",
-      "Lisez « Résultat avant impôt » et « Mois par mois ».",
+      "Lisez « Résultat avant impôt » dans « Mois par mois ». Au téléphone, touchez « Voir les mois ».",
       "Réglez les points de « Avant la clôture » avant de voir votre comptable.",
     ],
     tip: "Ce n'est pas le bilan officiel : votre expert-comptable le fait.",

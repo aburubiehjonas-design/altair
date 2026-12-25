@@ -95,7 +95,17 @@ export function WelcomeForm() {
         <Label htmlFor="password" required>
           Mot de passe (12 caractères minimum)
         </Label>
-        <PasswordInput id="password" name="password" required minLength={12} autoComplete="new-password" />
+        <PasswordInput
+          id="password"
+          name="password"
+          required
+          minLength={12}
+          autoComplete="new-password"
+          aria-describedby="pw-aide"
+        />
+        <p id="pw-aide" className="mt-1 text-xs text-muted">
+          Par exemple trois mots sans rapport entre eux.
+        </p>
       </div>
       <div>
         <Label htmlFor="confirm" required>

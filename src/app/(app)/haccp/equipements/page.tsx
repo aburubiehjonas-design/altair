@@ -125,12 +125,18 @@ export default async function EquipmentPage({
                         </td>
                         <td data-label="Plage (repère)" className="whitespace-nowrap text-sm">
                           {e.tempTracked ? (
-                            formatRange(e.tempMin, e.tempMax)
+                            <>
+                              {formatRange(e.tempMin, e.tempMax)}
+                              <span className="text-muted sm:hidden">
+                                {" "}
+                                · {pluriel(e.readingsPerDay, "relevé")} / jour
+                              </span>
+                            </>
                           ) : (
                             <span className="text-muted">non suivi</span>
                           )}
                         </td>
-                        <td data-label="Relevés / jour" className="num">
+                        <td data-label="Relevés / jour" data-vide className="num">
                           {e.tempTracked ? e.readingsPerDay : "—"}
                         </td>
                         <td className="text-right whitespace-nowrap">

@@ -63,3 +63,7 @@ export interface Figure<T = string> {
   warnings: string[];
   isDemo: boolean;
 }
+
+/** Vrai si aucun de ces chiffres n'est connu (un zéro connu compte comme un chiffre). */
+export const allMissing = (figures: readonly (Pick<Figure, "value"> | null | undefined)[]): boolean =>
+  figures.every((f) => !f || f.value === null);
