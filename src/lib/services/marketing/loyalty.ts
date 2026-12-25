@@ -25,6 +25,7 @@ import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export class LoyaltyError extends DomainError {}
 const isoDate = z
@@ -75,7 +76,8 @@ export async function getProgram(
   return row ?? null;
 }
 
-export async function saveProgram(ctx: AccessContext, input: ProgramInput, dbx: DB = defaultDb): Promise<Program> {
+export const saveProgram = recommenceSiDoublon(saveProgramUneFois);
+async function saveProgramUneFois(ctx: AccessContext, input: ProgramInput, dbx: DB = defaultDb): Promise<Program> {
   assertPermission(ctx, "customers.manage");
   const v = programSchema.parse(input);
   await requireEstablishment(ctx, v.establishmentId, dbx);

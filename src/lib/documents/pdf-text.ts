@@ -55,8 +55,20 @@ export const WINANSI: ReadonlySet<number> = new Set([
   ...[..."€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ"].map((c) => c.codePointAt(0)!),
 ]);
 
-/** Lettres d'un autre alphabet (chinois, arabe, cyrillique…) qui s'imprimeraient « ? » ; "" si tout s'imprime. */
-export const lettresIllisibles = (t: string) =>
-  [...pdfCompose(t)]
-    .filter((c) => c !== "?" && !WINANSI.has(c.codePointAt(0)!) && pdfFallback(c, WINANSI) === "?")
-    .join("");
+/** Écritures que les polices du serveur savent tracer (`FILES` de `pdf-scripts.ts`), ponctuation chinoise et trait long japonais compris. */
+const POLICES_DU_SERVEUR =
+  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\u3000-\u30ff\uff00-\uffef]/u;
+
+/** Lettres d'un autre alphabet (bengali, tamoul, hindi…) qui s'imprimeraient « ? » ; "" si tout s'imprime. */
+export function lettresIllisibles(t: string): string {
+  let out = "";
+  let vue = false;
+  for (const c of pdfCompose(t)) {
+    // Une voyelle ou un signe accroché suit le sort de sa lettre : le mot montré reste entier.
+    vue =
+      (vue && /\p{M}/u.test(c)) ||
+      (c !== "?" && !WINANSI.has(c.codePointAt(0)!) && !POLICES_DU_SERVEUR.test(c) && pdfFallback(c, WINANSI) === "?");
+    if (vue) out += c;
+  }
+  return out;
+}

@@ -30,6 +30,10 @@ describe("publication Xiaohongshu commencée (appli MARKETING, tour 14)", () => 
     expect(lireBrouillon(JSON.stringify({ at: T, b: { ...b, event: null } }), T, "2026-12-24")).toBeNull();
     expect(lireBrouillon(ecrireBrouillon(b, T), T, "2026-12-27")).toBeNull();
   });
+  it("garde la version de départ : un collègue a pu réécrire la publication entre-temps (tour 54)", () => {
+    expect(lireBrouillon(ecrireBrouillon({ ...b, vue: "a1" }, T), T, "2026-12-24")?.vue).toBe("a1");
+    expect(lireBrouillon(JSON.stringify({ at: T, b: { ...b, vue: 3 } }), T, "2026-12-24")).toBeNull();
+  });
   it("ne passe jamais d'un établissement ou d'une publication à l'autre", () => {
     expect(new Set([cleBrouillon("x", null), cleBrouillon("y", null), cleBrouillon("x", "1")]).size).toBe(3);
   });

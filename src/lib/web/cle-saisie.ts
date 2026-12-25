@@ -1,5 +1,7 @@
 /** Saisie coupée par la fin de la session, gardée dans l'onglet en attendant le retour de la même personne. */
 export const CLE_SAISIE = "altair:saisie-gardee";
+/** Une saisie retrouvée dit à `<OpenedSince />` de quand elle date. */
+export const OUVERTE_LE = "altair:ouverte-le";
 
 export function oublierSaisie(): void {
   try {

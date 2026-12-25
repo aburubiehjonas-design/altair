@@ -48,6 +48,7 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
   "/achats/prix/[id]": ["comparer-les-prix", "voir-les-hausses-de-prix", "negocier-un-prix"],
   "/administratif/pannes/[id]": [
     "suivre-une-panne",
+    "corriger-un-signalement-de-panne",
     "signaler-une-panne",
     "rouvrir-une-panne",
     "voir-ce-que-coutent-les-reparations",

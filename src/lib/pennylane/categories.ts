@@ -289,15 +289,17 @@ const normRef = (v: string | null | undefined) => (v ? refKey(v) : "");
 /** Jour « AAAA-MM-JJ » en millisecondes UTC (les mêmes jours reviennent pour des milliers de factures). */
 const dayMs = memoize((day: string): number => Date.parse(`${day}T00:00:00Z`));
 const LEGAL = /\b(sas|sasu|sarl|eurl|sa|snc|sci|ets|etablissements|societe|ste|groupe|france)\b/g;
-const normName = (v: string | null | undefined) =>
-  (v ?? "")
+const nameKey = memoize((v: string): string =>
+  v
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9 ]/g, " ")
     .replace(LEGAL, " ")
     .replace(/\s+/g, " ")
-    .trim();
+    .trim(),
+);
+const normName = (v: string | null | undefined) => (v ? nameKey(v) : "");
 export const sameSupplier = (a: string | null, b: string | null) => {
   const x = normName(a),
     y = normName(b);

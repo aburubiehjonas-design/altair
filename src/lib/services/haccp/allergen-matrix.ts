@@ -15,6 +15,7 @@ import { COURSES, loadRecipeGraphUnchecked } from "@/lib/services/purchasing/rec
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export type MatrixDish = {
   id: string;
@@ -138,7 +139,8 @@ export async function getAllergenPage(ctx: AccessContext, establishmentId: strin
 }
 
 /** Active la page publique (crée l'adresse au premier appel), la désactive, ou change d'adresse (l'ancien QR ne marche plus). */
-export async function setAllergenPage(
+export const setAllergenPage = recommenceSiDoublon(setAllergenPageUneFois);
+async function setAllergenPageUneFois(
   ctx: AccessContext,
   establishmentId: string,
   action: "activer" | "desactiver" | "nouvelle_adresse",

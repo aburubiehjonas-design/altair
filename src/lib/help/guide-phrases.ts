@@ -496,7 +496,7 @@ const PHRASES: Record<string, string> = {
   "remettre-un-pdf-a-lendroit":
     "page à l'envers | tourner un scan | document de travers | tourner une page | scan couché",
   "delier-facebook-et-instagram":
-    "déconnecter mon compte facebook | enlever instagram | déconnecter instagram | altair ne doit plus publier | enlever ma page facebook | changer de compte instagram",
+    "déconnecter mon compte facebook | enlever instagram | déconnecter instagram | altair ne doit plus publier | enlever ma page facebook | changer de compte instagram | supprimer mon compte instagram | enlever facebook de altair | ne plus publier sur facebook depuis altair",
   "noter-une-depense-a-venir":
     "je vais acheter un four le mois prochain | gros achat prévu | travaux prévus dans deux mois | achat d'un four le mois prochain | grosse facture qui arrive | prévoir une dépense | impôt à payer en décembre | acheter un four neuf l'année prochaine",
   "savoir-si-un-email-est-parti":
@@ -570,7 +570,7 @@ const PHRASES: Record<string, string> = {
   "retirer-une-absence-notee-par-erreur":
     "elle était notée absente mais elle a travaillé | effacer des vacances posées au mauvais endroit | je l'ai mis absent par erreur | finalement il est venu travailler | effacer un congé du planning | enlever un arrêt maladie noté par erreur | il est venu alors qu'il était absent | je me suis trompé de jour pour son congé | annuler les vacances d'un salarié | ses heures ne comptent pas car il est marqué absent",
   "remplacer-un-papier-expire":
-    "mon attestation n'est plus valable | mon kbis est trop vieux | mon assurance est finie | j'ai reçu la nouvelle attestation | un document n'est plus à jour | mettre à jour mon assurance | on me dit que mon document est expiré | renouveler ma licence | la licence de débit de boissons arrive à la fin | un papier à renouveler | mon permis d'exploitation n'est plus valable",
+    "mon attestation n'est plus valable | mon kbis est trop vieux | mon assurance est finie | j'ai reçu la nouvelle attestation | un document n'est plus à jour | mettre à jour mon assurance | on me dit que mon document est expiré | renouveler ma licence | la licence de débit de boissons arrive à la fin | un papier à renouveler | mon permis d'exploitation n'est plus valable | mon kbis est périmé | le contrat de la hotte est périmé | l'attestation d'assurance est dépassée",
   "nettoyer-un-pdf-avant-envoi":
     "enlever mon nom d'auteur d'un pdf | envoyer un pdf sans traces | on voit qui a écrit le pdf | enlever les commentaires d'un pdf | pdf propre avant envoi",
   "trouver-les-livraisons-sans-facture":
@@ -587,6 +587,14 @@ const PHRASES: Record<string, string> = {
     "quel taux de tva pour le vin | mes produits n'ont pas de tva | la tva n'est pas remplie | mettre 5,5 sur les légumes | tva des boissons | corriger la tva d'un produit",
   "preparer-xiaohongshu-automatiquement":
     "est-ce que xiaohongshu publie tout seul | programmer xiaohongshu chaque semaine",
+  "corriger-un-signalement-de-panne":
+    "je me suis trompé de photo pour la panne | j'ai signalé la panne avec une faute | la panne est plus grave que ce que j'ai mis | enlever une photo floue de la panne | modifier un signalement",
+  "dater-un-papier-a-verifier":
+    "mon kbis est marqué à vérifier | il manque la date sur un document | le rapport de la hotte n'a pas de date | pourquoi mon papier est à vérifier | mettre la date d'un certificat | renseigner la date de mon attestation | écrire la date du contrôle sur le papier déposé",
+  "envoyer-le-duerp-a-la-medecine-du-travail":
+    "à qui envoyer le document unique | la médecine du travail veut le duerp | on est douze, que faire du duerp | noter que le duerp est envoyé",
+  "masquer-un-produit-dun-fournisseur":
+    "je ne veux plus voir cet article quand je commande | cacher les produits que je n'achète jamais chez metro | l'équipe commande un produit trop cher, je veux le cacher | remettre un article caché | trop d'articles dans la mercuriale",
 };
 
 /** Phrases d'un guide. */

@@ -14,8 +14,8 @@
  */
 
 import { alarmingEmoji, unusualWords } from "./ordinary-words";
-import { foreignGrave } from "./replies-foreign";
-import { detectReviewLanguage, type ReplyLanguage } from "./review-language";
+import { foreignGrave, otherGrave } from "./replies-foreign";
+import { detectReviewLanguage, isOtherLanguage, type ReplyLanguage } from "./review-language";
 
 /** Marqueurs restés tels quels : @[…], […] avec des lettres, {{…}}, {…}. */
 const MARKER_RE = /@\[[^\]\n]{0,40}\]|\[[^\]\n]*[A-Za-zÀ-ÿ][^\]\n]{0,38}\]|\{\{[^}\n]{0,40}\}\}|\{[^{}\n]{0,40}\}/g;
@@ -345,7 +345,8 @@ export function draftLanguage(
 ): { language: ReplyLanguage; template: string | null } {
   const written = reviewLanguage(template);
   const own = template && (written === "fr" || written === "en") ? written : fallback;
-  const language = reviewLanguage(original) ?? own;
+  // Langue étrangère sans textes de réponse (suédois, grec, turc…) : l'anglais, jamais le modèle français.
+  const language = reviewLanguage(original) ?? (original && isOtherLanguage(originalOf(original)) ? "en" : own);
   return { language, template: language === own ? template : null };
 }
 
@@ -410,21 +411,26 @@ export function checkAutoReply(
   const markers = leftoverMarkers(reply);
   const wrongRatings = ratingMismatch(reply, review.rating);
   // Un avis en espagnol ou en japonais se comprend par la traduction jointe par Google : elle est contrôlée aussi.
-  const whole = `${review.text ?? ""}\n${review.translation ?? ""}`;
+  // « rất » veut dire « très » en vietnamien : ce n'est pas un rat.
+  const own = (review.text ?? "").replace(/\brất(?=\s)/giu, " ");
+  const whole = `${own}\n${review.translation ?? ""}`;
   const low = review.rating <= 3;
   // CA21-06 : « Super cuisine, mais le serveur a fait une remarque raciste » (4 ★) ne reçoit pas un remerciement tout prêt.
   const topics = (low ? sensitiveTopics(whole) : gravesInPraise(whole)).map((t) => t.label);
   const language = reviewLanguage(review.text);
-  const written = originalOf(review.text ?? "");
+  const written = originalOf(own);
+  // Suédois, grec, turc… : la réponse part en anglais ; les faits graves sont lus dans le texte et dans sa traduction.
+  const other = isOtherLanguage(written);
   if (!topics.length && language !== "fr")
     if (
-      (language && alarmingEmoji(written)) ||
-      (language === "en" ? ENGLISH_GRAVE.test(norm(written)) : foreignGrave(written, review.rating))
+      ((language || other) && alarmingEmoji(written)) ||
+      (language === "en" ? ENGLISH_GRAVE.test(norm(written)) : foreignGrave(written, review.rating)) ||
+      (other && (otherGrave(written) || ENGLISH_GRAVE.test(norm(review.translation ?? ""))))
     )
       topics.push("fait grave");
   // Une liste de sujets graves est toujours incomplète : un seul mot inhabituel dans un reproche demande une relecture.
   // Avis dans une autre langue que le français : la réponse part sans relecture (Jonas, 25/12/2026), sauf fait grave.
-  const read = language === null || language === "fr" ? review.translation || review.text : null;
+  const read = !other && (language === null || language === "fr") ? review.translation || review.text : null;
   const unusual = topics.length || !read ? [] : low ? unusualWords(read) : unusualInPraise(read);
   const hold: string[] = [];
   if (markers.length) hold.push(`marqueur non remplacé (${markers.slice(0, 2).join(", ")})`);
@@ -433,6 +439,9 @@ export function checkAutoReply(
       `la réponse parle de ${wrongRatings[0]} étoile${wrongRatings[0]! > 1 ? "s" : ""} sur un avis ${review.rating} ★`,
     );
   if (topics.length) hold.push(`avis sensible (${topics.join(", ")}) : à relire`);
+  // Un reproche que rien ne permet de lire (ni langue connue, ni traduction) n'est jamais remercié à l'aveugle.
+  if (other && low && !topics.length && !review.translation?.trim())
+    hold.push("avis dans une langue qu'ALTAIR ne sait pas lire, sans traduction : à relire");
   if (unusual.length)
     hold.push(
       `${low ? `avis ${review.rating === 3 ? "mitigé" : "négatif"}` : "avis positif qui contient peut-être un reproche"}, mots inhabituels (« ${unusual.slice(0, 3).join(" », « ")} »), une personne doit le lire`,
