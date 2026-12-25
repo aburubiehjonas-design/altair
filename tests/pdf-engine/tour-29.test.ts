@@ -3,30 +3,63 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { PDFDocument, StandardFonts, degrees } from "pdf-lib";
+import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renderPage } from "@/lib/pdf-engine/preview";
 import { readResult } from "@/lib/pdf-engine/results";
 import { runPdfTool } from "@/lib/pdf-engine/run";
+import { viaLibreOffice } from "./corpus";
 
 const owner = { organizationId: "org-t29", userId: "u1" };
-const HTML = `<html><head><meta charset="utf-8"><style>body{font-family:"Liberation Serif";font-size:11pt}p{width:15cm}</style></head><body>
-<p style="text-align:justify">Entre la société <b>Maison Modèle</b>, au capital de 1 000 €, et le <i>fournisseur</i> désigné ci-après, il est convenu ce qui suit pour une durée de douze mois à compter du premier janvier, renouvelable par tacite reconduction.</p>
-<table><tr><td>Tomates grappe</td><td align="right">12,50 €</td></tr><tr><td>Beurre doux</td><td align="right">148,00 €</td></tr></table>
-<p>Livraison : mardi et vendredi, avant 9 h 30.</p></body></html>`;
+const run = (text: string, look = "") =>
+  `<w:r><w:rPr><w:rFonts w:ascii="Liberation Serif" w:hAnsi="Liberation Serif"/>${look}<w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">${text}</w:t></w:r>`;
+const par = (body: string, align = "left") =>
+  `<w:p><w:pPr><w:spacing w:after="160"/><w:jc w:val="${align}"/></w:pPr>${body}</w:p>`;
+const cell = (text: string, align?: string) =>
+  `<w:tc><w:tcPr><w:tcW w:w="2600" w:type="dxa"/></w:tcPr>${par(run(text), align)}</w:tc>`;
+const row = (name: string, price: string) => `<w:tr>${cell(name)}${cell(price, "right")}</w:tr>`;
+/** Document Word : paragraphe justifié à plusieurs styles, tableau de prix. */
+function word(): Uint8Array {
+  const body = [
+    par(
+      [
+        run("Entre la société "),
+        run("Maison Modèle", "<w:b/>"),
+        run(", au capital de 1 000 €, et le "),
+        run("fournisseur", "<w:i/>"),
+        run(
+          " désigné ci-après, il est convenu ce qui suit pour une durée de douze mois à compter du premier janvier, renouvelable par tacite reconduction.",
+        ),
+      ].join(""),
+      "both",
+    ),
+    `<w:tbl><w:tblPr><w:tblW w:w="5200" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="2600"/><w:gridCol w:w="2600"/></w:tblGrid>${row("Tomates grappe", "12,50 €")}${row("Beurre doux", "148,00 €")}</w:tbl>`,
+    par(run("Livraison : mardi et vendredi, avant 9 h 30.")),
+  ].join("");
+  const types = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
+  const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return zipSync({
+    "[Content_Types].xml": strToU8(
+      `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${types}"/></Types>`,
+    ),
+    "_rels/.rels": strToU8(
+      `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
+    ),
+    "word/document.xml": strToU8(
+      `${head}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`,
+    ),
+  });
+}
 
 let dir = "";
 const pdfs: Record<string, Uint8Array> = {};
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "t29-"));
-  const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: dir, stdio: "ignore" });
-  writeFileSync(join(dir, "doc.html"), HTML);
-  const office = [`-env:UserInstallation=file://${dir}/profil`, "--headless", "--convert-to"];
-  run("soffice", ...office, "odt:writer8", "doc.html");
-  run("soffice", ...office, "pdf", "doc.odt");
-  run("pdftocairo", "-pdf", "doc.pdf", "cairo.pdf");
-  run("gs", "-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", "-sOutputFile=gs.pdf", "doc.pdf");
+  const start = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: dir, stdio: "ignore" });
+  writeFileSync(join(dir, "doc.pdf"), viaLibreOffice("doc.docx", word(), "pdf"));
+  start("pdftocairo", "-pdf", "doc.pdf", "cairo.pdf");
+  start("gs", "-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", "-sOutputFile=gs.pdf", "doc.pdf");
   for (const [name, file] of [
     ["LibreOffice", "doc.pdf"],
     ["Cairo", "cairo.pdf"],
@@ -49,27 +82,32 @@ async function edit(bytes: Uint8Array, modifs: unknown[]) {
 const text = async (bytes: Uint8Array) =>
   ((await runPdfTool(owner, "pdf-vers-texte", [file(bytes)], {})).data as { text: string } | undefined)?.text ??
   execFileSync("pdftotext", ["-layout", "-", "-"], { input: bytes }).toString("utf8");
-/** Gris de la page affichée, à 100 ppp. */
-async function gray(bytes: Uint8Array) {
-  const img = await loadImage(execFileSync("pdftoppm", ["-r", "100", "-png", "-singlefile", "-"], { input: bytes }));
-  const c = createCanvas(img.width, img.height);
-  c.getContext("2d").drawImage(img, 0, 0);
-  const { data } = c.getContext("2d").getImageData(0, 0, img.width, img.height);
-  return Array.from({ length: img.width * img.height }, (_, i) => data[i * 4]!);
-}
+/** Mots de la page et leur place, en points. */
+const places = (bytes: Uint8Array) =>
+  [
+    ...execFileSync("pdftotext", ["-bbox", "-", "-"], { input: bytes })
+      .toString("utf8")
+      .matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)"[^>]*>([^<]*)</g),
+  ].map((m) => ({ text: m[4]!, at: [m[1], m[2], m[3]].map(Number) }));
 
 describe.each(["LibreOffice", "Cairo", "Ghostscript"])("PDF écrit par %s", (maker) => {
-  it("chaque ligne réécrite telle quelle : la page ne change pas, l'ancien texte est parti", async () => {
+  it("chaque ligne réécrite telle quelle : chaque mot reste à sa place, l'ancien texte est parti", async () => {
     const { lines } = await renderPage(file(pdfs[maker]!), 1);
+    expect(lines.length).toBeGreaterThan(8);
     const r = await edit(
       pdfs[maker]!,
       lines.map((l) => change(l)),
     );
     expect(r.notes).not.toContain("qui reste dessous");
-    const [a, b] = [await gray(pdfs[maker]!), await gray(r.bytes)];
-    const ink = a.reduce((n, v) => n + (255 - v), 0);
-    const gap = a.reduce((n, v, i) => n + Math.abs(v - b[i]!), 0);
-    expect(gap / ink).toBeLessThan(0.15);
+    // À un point près (un tiers de millimètre), chaque mot est resté à sa place.
+    const [a, b] = [places(pdfs[maker]!), places(r.bytes)];
+    expect(b.map((w) => w.text).sort()).toEqual(a.map((w) => w.text).sort());
+    for (const w of a) {
+      const gap = Math.min(
+        ...b.filter((v) => v.text === w.text).map((v) => Math.max(...v.at.map((x, i) => Math.abs(x - w.at[i]!)))),
+      );
+      expect(gap, w.text).toBeLessThan(1);
+    }
   });
 
   it("prix d'un tableau et mot en gras corrigés : rien d'autre ne bouge ni ne disparaît", async () => {
