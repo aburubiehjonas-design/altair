@@ -21,7 +21,7 @@ import { FILE_SEAL_MAGIC, isSealedFile, openFileData } from "@/lib/team/file-cry
 import { asc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, ROLE_LABEL, type AccessContext, type Role } from "@/lib/auth/permissions";
-import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
+import { assertNotAssistance, lecteurReel } from "@/lib/services/core/assistance-guard";
 import { open } from "@/lib/auth/secret-box";
 import { SEALED_TEXT_COLUMNS, openText } from "@/lib/db/sealed-text";
 import { csvCell, csvTable } from "@/lib/web/csv";
@@ -329,7 +329,7 @@ export async function exportOrganizationData(
   const taken = async () => {
     await dbx.insert(schema.fileDownloads).values({
       organizationId: org.id,
-      userId: ctx.userId,
+      userId: lecteurReel(ctx),
       source: "organization_export",
       fileName,
       sensitivity: "confidentiel",

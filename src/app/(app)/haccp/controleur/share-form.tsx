@@ -71,7 +71,7 @@ export function HaccpShareForm({
         <input
           name="label"
           maxLength={120}
-          placeholder="Ex. DDPP, nom du contrôleur, date de visite"
+          placeholder="Ex. DDPP, nom du contrôleur"
           className={`${input} mt-1.5 font-normal`}
         />
       </label>

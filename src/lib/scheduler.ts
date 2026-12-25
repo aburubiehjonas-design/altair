@@ -11,7 +11,12 @@ import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupee
 import { signalerPagesCoupees } from "@/lib/services/reservations/online-booking";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
-import { deliverPendingPush, purgeOldDeliveries, purgeOldNotifications } from "@/lib/services/core/notification-center";
+import {
+  deliverPendingPush,
+  purgeOldDeliveries,
+  purgeOldNotifications,
+  resumePushFlush,
+} from "@/lib/services/core/notification-center";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
@@ -66,12 +71,8 @@ import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaoh
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import { runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
 import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
-import {
-  generateAutoPosts,
-  refreshSocialStats,
-  renderPendingImages,
-  runSocialPublisher,
-} from "@/lib/services/marketing/social";
+import { generateAutoPosts } from "@/lib/services/marketing/social-auto";
+import { refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/marketing/social";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
 export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -751,6 +752,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       name: "notifications push",
       run: async () => {
         const pp = await deliverPendingPush(undefined, now);
+        resumePushFlush();
         if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`);
       },
     },

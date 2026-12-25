@@ -136,3 +136,72 @@ describe("calculette", () => {
     },
   );
 });
+
+describe("tour 36 : tournures des prix, des heures et du crédit (CA15-52)", () => {
+  it("ce que le plat me revient, ce que je veux gagner, le coefficient seul", () => {
+    expect(prix("un burger me revient à 4,20 €, je veux 72 % de marge")).toContain("15,00 € HT");
+    expect(prix("mon plat me revient à 5 € et je veux gagner 70 %")).toContain("16,67 € HT");
+    for (const q of ["coefficient 4 sur 11 €", "si je multiplie par 4 un coût de 11 €", "11 € multiplié par 4"])
+      expect(prix(q), q).toContain("44,00 € HT, soit 48,40 € TTC");
+  });
+  it("un cocktail se vend avec 20 % de TVA", () => {
+    for (const q of [
+      "un cocktail me revient à 2,40 €, je veux 65 % de marge",
+      "marge de 65 % sur un cocktail à 2,40 €",
+    ])
+      expect(prix(q), q).toBe("Prix de vente : 6,86 € HT, soit 8,23 € TTC avec une TVA de 20 %.");
+  });
+  it("les trois nombres d'un coût d'extras, dans tous les ordres", () => {
+    for (const q of [
+      "13 € de l'heure pendant 7 heures pour 3 extras",
+      "3 extras à 13 € de l'heure pendant 7 heures",
+      "7 heures à 13 € de l'heure pour 3 extras",
+    ])
+      expect(dire(q), q).toContain("273,00 € pour 21 h");
+    // Il manque un nombre, ou la question parle d'autre chose : rien n'est deviné.
+    expect(calculette(normaliser("13 € de l'heure pour 3 extras"))).toBeNull();
+    expect(calculette(normaliser("3 extras 7 heures à 13 € de l'heure hier soir au bar"))).toBeNull();
+  });
+  it("crédit, quantité à vendre, fraction", () => {
+    expect(dire("Un crédit de 30 000 € sur 5 ans, ça fait combien par mois ?")).toContain(
+      "500,00 € par mois sans compter",
+    );
+    expect(dire("crédit de 30 000 € sur 5 ans à 4 %")).toContain("552,50 € par mois");
+    expect(dire("Combien de burgers à 16 € pour faire 2 000 € ?")).toContain("125 burgers");
+    expect(dire("Le quart de 3 200 €")).toBe("800,00 €.");
+    expect(dire("4 € fois 3,5")).toBe("4,00 € × 3,5 = 14,00 €.");
+  });
+});
+
+describe("tour 37 : verres, salaires du mois et ventes répétées", () => {
+  it("bouteille au verre et quantité à prévoir", () => {
+    // 8 ÷ 6 = 1,33 ; ÷ 30 % = 4,44 HT ; × 1,2 = 5,33 TTC.
+    expect(dire("Une bouteille à 8 € vendue au verre, quel prix ?")).toMatch(/1,33 €.*4,44 € HT, soit 5,33 € TTC/);
+    expect(dire("Combien de litres pour 80 verres de 12 cl ?")).toBe("9,6 litres, soit 13 bouteilles de 75 cl.");
+  });
+  it("un salaire du mois : 35 × 52 ÷ 12 × 13,50", () => {
+    expect(dire("35 heures à 13,50 € ça fait combien par mois ?")).toContain("2 047,50 € par mois");
+    expect(dire("39 heures à 13,50 € ça fait combien par mois ?")).toContain("plus les heures au-delà de 35");
+    expect(dire("Je paie 3 extras 6 heures à 14 €")).toContain("252,00 € pour 18 h");
+  });
+  it("des ventes par jour, ramenées au mois ou à la semaine", () => {
+    expect(dire("Je vends 40 burgers par jour à 15 €, ça fait combien par mois ?")).toMatch(
+      /^600,00 € par jour, soit 15 600,00 € par mois avec 26 jours ouverts, ou 18 000,00 €/,
+    );
+    expect(dire("Si je fais 60 couverts à 35 € par jour, combien par mois ?")).toContain("54 600,00 €");
+    // Sans « par jour », le rythme n'est pas connu.
+    expect(calculette(normaliser("40 burgers à 15 € ça fait combien par mois"))).toBeNull();
+  });
+  it("rembourser une dépense, ticket d'un service, menu rentable, tartare", () => {
+    expect(dire("Combien de pizzas à 13 € pour rembourser un four de 8000 € ?")).toMatch(/^616 pizzas.*davantage/);
+    expect(dire("J'ai fait 4500 € avec 120 couverts, ça fait quel ticket ?")).toContain("37,50 €");
+    expect(prix("Mon menu à 22 € est-il rentable s'il coûte 7 € ?")).toContain("13,00 € HT par portion, soit 65 %");
+    expect(prix("Un tartare à 6,50 € de matière, je le vends combien ?")).toContain("21,67 € HT, soit 23,84 € TTC");
+  });
+
+  it.each(["paye", "payes", "et", "ca fait", "au total"])("un mot répété se lit d'un trait : « %s »", (motRepete) => {
+    const debut = performance.now();
+    dire(`3 extras 6 heures à 14 € ${`${motRepete} `.repeat(40)}!x`);
+    expect(performance.now() - debut).toBeLessThan(1_000);
+  });
+});

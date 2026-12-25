@@ -120,6 +120,9 @@ services:
       ALTAIR_RAPPELCONSO: ${ALTAIR_RAPPELCONSO:-}
       # Délai maximal d'une requête SQL de l'application (TEC-004), en millisecondes.
       ALTAIR_DB_STATEMENT_TIMEOUT_MS: ${ALTAIR_DB_STATEMENT_TIMEOUT_MS:-30000}
+      # Plusieurs serveurs sur la même base (RUNBOOK) : « on », et un dossier monté sur tous. Vides = un seul serveur.
+      ALTAIR_PLUSIEURS_SERVEURS: ${ALTAIR_PLUSIEURS_SERVEURS:-}
+      ALTAIR_DOSSIER_PARTAGE: ${ALTAIR_DOSSIER_PARTAGE:-}
       ALTAIR_PLATFORM_MAIL_ORG: ${ALTAIR_PLATFORM_MAIL_ORG:-}
       # Adresse publique (liens des e-mails, retour de la connexion Google) et application Google d'ALTAIR.
       ALTAIR_DOMAIN: ${ALTAIR_DOMAIN:-}

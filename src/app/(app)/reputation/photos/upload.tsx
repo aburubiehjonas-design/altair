@@ -1,4 +1,6 @@
 "use client";
+import { compteOuvert } from "@/lib/web/compte-ouvert";
+import { autreCompteOuvert, cleEnvoi } from "@/lib/web/envoi-par-compte";
 import { estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { PHOTO_COUPEE, photoCoupee } from "@/lib/images/photo-coupee";
@@ -29,16 +31,22 @@ export function GooglePhotoUpload({
 }) {
   const router = useRouter();
   // Gardé hors de l'écran, comme Mes fichiers : l'envoi continue si l'on change d'onglet, et le résultat attend au retour.
-  const envoi = `photos:${establishmentId}`;
+  // Rangé par compte : sur un téléphone partagé, les photos d'une personne ne partent pas au nom de la suivante (tour 50).
+  const lieu = `photos:${establishmentId}`;
   const { step, done, error, left } = useSyncExternalStore(
     ecouterFichiers,
-    () => etatFichiers(envoi),
+    () => etatFichiers(cleEnvoi(lieu)),
     etatFichiersServeur,
   );
   const busy = step !== null;
-  useEffect(() => () => quitterFichiers(envoi), [envoi]);
+  useEffect(() => {
+    const envoi = cleEnvoi(lieu);
+    return () => quitterFichiers(envoi);
+  }, [lieu]);
   const [retouch, setRetouch] = useState(true);
   async function send(files: readonly File[]) {
+    const compte = compteOuvert();
+    const envoi = cleEnvoi(lieu, compte);
     if (!files.length || etatFichiers(envoi).step !== null) return;
     const errors: string[] = [];
     const added: string[] = [];
@@ -61,6 +69,11 @@ export function GooglePhotoUpload({
       if (refus) {
         errors.push(refus);
         continue;
+      }
+      if (autreCompteOuvert(compte)) {
+        rest = list.slice(i);
+        errors.push("Envoi arrêté : un autre compte est ouvert.");
+        break;
       }
       try {
         const r = await uploadGooglePhotoAction(f);

@@ -153,7 +153,7 @@ export default async function SalesPage({
                 <code>canal</code> : sur place, à emporter, livraison, click and collect, autre.
               </li>
               <li>
-                Colonne absente : information non fournie (« Donnée manquante »). Cellule vide de remise ou
+                Colonne absente : information non fournie («&nbsp;Donnée manquante&nbsp;»). Cellule vide de remise ou
                 d&apos;offert : 0,00 €.
               </li>
             </ul>

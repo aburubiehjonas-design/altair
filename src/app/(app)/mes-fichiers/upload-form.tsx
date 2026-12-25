@@ -3,7 +3,9 @@ import { useEffect, useRef, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
+import { avecReprises, estCoupureReseau, serveurMuet } from "@/lib/web/coupure-reseau";
 import {
+  ENVOI_EXPIRE,
   FILE_ACCEPT,
   FILE_KINDS,
   MAX_FILE_BYTES,
@@ -60,14 +62,21 @@ export function UploadForm({
     if (left.length && zone.current) keepChosen(zone.current, left);
   }, [left]);
 
-  async function sendOne(
+  async function sendOne(...envoi: Parameters<typeof sendParts>): Promise<string | null> {
+    const [file] = envoi;
+    if (file.size > MAX_FILE_BYTES) return `${file.name} : ${frSize(file.size)}, ${frSize(MAX_FILE_BYTES)} au plus.`;
+    const err = await sendParts(...envoi);
+    // Morceaux perdus par un redémarrage d'ALTAIR : un nouveau départ, sans rien demander. Pas de doublon côté serveur.
+    return err?.endsWith(ENVOI_EXPIRE) ? sendParts(...envoi) : err;
+  }
+
+  async function sendParts(
     file: File,
     kind: FileKind,
     fileDate: string,
     compte: string | null,
     setPercent: (percent: number) => void,
   ): Promise<string | null> {
-    if (file.size > MAX_FILE_BYTES) return `${file.name} : ${frSize(file.size)}, ${frSize(MAX_FILE_BYTES)} au plus.`;
     exigerMemeCompte(compte);
     const start = await startFileUploadAction({ size: file.size, fileName: file.name });
     if (!start.ok) return `${file.name} : ${start.message}`;
@@ -77,8 +86,10 @@ export function UploadForm({
       part.set("uploadId", start.uploadId);
       part.set("index", String(i));
       part.set("chunk", file.slice(i * start.chunkBytes, Math.min(file.size, (i + 1) * start.chunkBytes)), "part");
-      exigerMemeCompte(compte);
-      const r = await putFileChunkAction(part);
+      const r = await avecReprises(async () => {
+        exigerMemeCompte(compte);
+        return putFileChunkAction(part);
+      });
       if (!r.ok) return `${file.name} : ${r.message}`;
     }
     exigerMemeCompte(compte);
@@ -121,12 +132,14 @@ export function UploadForm({
           place = FILE_KINDS.find((k) => k.code === kind)!.label;
         }
       }
-    } catch {
+    } catch (e) {
+      if (!estCoupureReseau(e)) console.error("[mes-fichiers]", e);
+      const conseil = serveurMuet(e) ? "Attendez une minute" : "Vérifiez votre connexion";
       interrupted = true;
       errors.push(
         rest.size > 1
-          ? `Envoi interrompu : ${rest.size} fichiers restent choisis. Vérifiez votre connexion, puis touchez « Ranger ».`
-          : `Envoi interrompu : « ${[...rest][0]!.name} » reste choisi. Vérifiez votre connexion, puis touchez « Ranger ».`,
+          ? `Envoi interrompu : ${rest.size} fichiers restent choisis. ${conseil}, puis touchez « Ranger ».`
+          : `Envoi interrompu : « ${[...rest][0]!.name} » reste choisi. ${conseil}, puis touchez « Ranger ».`,
       );
     }
     noterFichiers(cle, {

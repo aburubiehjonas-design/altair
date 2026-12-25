@@ -19,3 +19,11 @@ export function inAssistance(): boolean {
 export function assertNotAssistance(make: (message: string) => Error): void {
   if (inAssistance()) throw make(ASSISTANCE_BLOCKED);
 }
+
+/**
+ * Qui agit vraiment : la personne connectée ou, pendant une assistance, l'administrateur ALTAIR. À écrire dans les traces de
+ * lecture (téléchargements, pages sensibles) : sinon un bulletin ouvert par ALTAIR s'affichait « Lu » par le salarié (C13-135).
+ */
+export function lecteurReel(ctx: { userId: string }): string | null {
+  return inAssistance() ? (currentRequestMeta().assistanceAdminId ?? null) : ctx.userId;
+}
