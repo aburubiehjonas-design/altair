@@ -5,15 +5,19 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { TheoreticalStockError, saveRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { asForm } from "@/lib/web/action-args";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 
 export async function saveRotationAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
-    const r = await saveRotationSettings(s.ctx, String(f.get("establishmentId") ?? ""), {
-      overstockDays: String(f.get("overstockDays") ?? ""),
-      lookbackDays: String(f.get("lookbackDays") ?? ""),
-    });
+    const r = await saveRotationSettings(
+      s.ctx,
+      String(f.get("establishmentId") ?? ""),
+      { overstockDays: String(f.get("overstockDays") ?? ""), lookbackDays: String(f.get("lookbackDays") ?? "") },
+      undefined,
+      champsInchanges(f),
+    );
     revalidatePath("/stocks", "layout");
     revalidatePath("/alertes");
     return {
