@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.2640.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
+
 **25/12/2026 (v0.2139.0)** : audit 360°, chantier 13 (cybersécurité), tour 53 : déconnexion qui efface tout ce qui était commencé, date d'un arrêt pour accident réservée à la gestion de l'équipe.
 
 **25/12/2026 (v0.2143)** : HACCP, audit 360°, tours 30 à 32 : plusieurs lots dans un même rappel, reprise visuelle des pages archives, contrôle des plats, lot, alerte, sondes, refroidissement (C01-230 à C01-247).
