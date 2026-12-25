@@ -1,5 +1,8 @@
 # Feuille de route
 
+**25/12/2026 (v0.1512)** : Document unique (audit 360°, chantier 06, tour 36) : à relire aussi après un accident avec arrêt (C06-139).
+
+**25/12/2026 (v0.1515)** : Aide, audit 360°, tour 34 : réponses « ALTAIR ne gère pas » et questions fréquentes vérifiées, six guides de plus.
 **25/12/2026 (v0.1476)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 **25/12/2026 (v0.1479)** : Lecture des rapports de sécurité déposés (audit 360°, chantier 06, tour 32) : date du contrôle, prochain passage, pièce d'après le titre (C06-134, C06-135).
 **25/12/2026 (v0.1484)** : Registre de sécurité (audit 360°, chantier 06, tour 33) : le contrôle s'inscrit dès le dépôt du rapport (C06-136).
@@ -348,7 +351,7 @@
 **24/12/2026 (v0.1407)** : site public (audit 360°, chantier 09, tour 21) : le site présente les rappels de produits comparés chaque matin et le seuil de rentabilité ; pages des modules plus courtes au téléphone.
 **25/12/2026 (v0.1440)** : site public (audit 360°, chantier 09, tours 22 et 23) : accueil et page Écosystème plus courts au téléphone, sans rien retirer ; démonstration refaite au téléphone.
 **25/12/2026 (v0.1473)** : site public (audit 360°, chantier 09, tours 24 et 25) : le site reste affiché quand la base ne répond pas, pages Groupes, Sécurité et Pourquoi ALTAIR revues ; conseils pratiques relus face aux textes en vigueur.
-**25/12/2026 (v0.1680)** : site public (audit 360°, chantier 09, tours 26 et 27) : accueil bien plus léger au téléphone, métier choisi annoncé aux lecteurs d'écran, page Assistance exacte et plus pratique.
+**25/12/2026 (v0.1508)** : site public (audit 360°, chantier 09, tours 26 et 27) : accueil bien plus léger au téléphone, métier choisi annoncé aux lecteurs d'écran, page Assistance exacte et plus pratique.
 **25/12/2026 (v0.1810)** : site public (audit 360°, chantier 09, tours 28 et 29) : ce qui marche sans Internet, nouveautés récentes présentées.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.

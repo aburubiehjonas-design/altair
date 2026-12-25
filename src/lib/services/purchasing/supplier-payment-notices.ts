@@ -578,17 +578,22 @@ export async function runPaymentNoticesFor(
           toEmail: extra.toEmail ?? null,
           emailOutboxId: extra.emailOutboxId ?? null,
         });
-        // Première passe de cet établissement depuis l'activation : l'historique est rangé, sans aucun e-mail.
-        if (!baseline.has(est.id)) {
-          if (found.length)
+        // Par paquets : PostgreSQL refuse plus de 65 535 valeurs dans une requête, soit environ 4 300 factures. Un restaurant
+        // avec quelques années d'historique échouait chaque nuit, et aucun fournisseur n'était jamais prévenu (C12-095).
+        const ranger = async (lignes: ReturnType<typeof row>[]) => {
+          for (let i = 0; i < lignes.length; i += 500)
             await tx
               .insert(N)
-              .values(
-                found.map((f) =>
-                  row(f, { status: "historique", supplierId: matchSupplier(f.supplierName, usable)?.id ?? null }),
-                ),
-              )
+              .values(lignes.slice(i, i + 500))
               .onConflictDoNothing();
+        };
+        // Première passe de cet établissement depuis l'activation : l'historique est rangé, sans aucun e-mail.
+        if (!baseline.has(est.id)) {
+          await ranger(
+            found.map((f) =>
+              row(f, { status: "historique", supplierId: matchSupplier(f.supplierName, usable)?.id ?? null }),
+            ),
+          );
           await tx
             .update(schema.supplierPaymentNoticeSettings)
             .set({
@@ -635,7 +640,7 @@ export async function runPaymentNoticesFor(
           g.items.push(f);
           groups.set(sup.id, g);
         }
-        if (settled.length) await tx.insert(N).values(settled).onConflictDoNothing();
+        await ranger(settled);
         let e = 0,
           n = 0;
         if (groups.size) {

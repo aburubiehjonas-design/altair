@@ -820,6 +820,7 @@ it("accueil : une capture n'est demandée qu'au premier regard sur son onglet, e
   expect(ex).toMatch(/role="status">\s*\{choisi && `\$\{role\.label\}/);
   expect(ex).toContain("prefers-reduced-motion: reduce");
 });
+<<<<<<< HEAD
 
 // Tour 28 (25/12) : la question « et si Internet coupe ? » n'avait pas de réponse sur le site.
 describe("site : ce qui marche sans Internet", () => {
@@ -832,3 +833,5 @@ describe("site : ce qui marche sans Internet", () => {
     expect(readFileSync("src/app/(app)/pointeuse/actions.ts", "utf8")).toContain("kioskOfflineAction");
   });
 });
+=======
+>>>>>>> origin/main

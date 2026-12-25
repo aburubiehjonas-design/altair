@@ -51,6 +51,8 @@ const CALCULS: Calcul[] = [
   { genre: "duree", cible: "50000" },
   { genre: "financer", montant: "2500", salaire: true },
   { genre: "gagner", cible: "5000", couverts: true },
+  { genre: "ca_pour_part", sujet: "personnel", pct: "30" },
+  { genre: "ca_pour_part", sujet: "matiere", pct: "27.5" },
   { genre: "gagner", cible: "3000", couverts: false },
   { genre: "financer", montant: "800", salaire: false },
   { genre: "ticket_pour", cible: "10000" },
@@ -210,6 +212,19 @@ describe("calculs", () => {
       ["si je baisse mes achats de 3 points", "si je baisse mon cout matiere de 3 points"],
       ["comment on calcule le prix de vente", "c est quoi le coefficient multiplicateur"],
       ["ca de ce matin", "ca de ce matin"],
+    ])
+      expect(relireRaccourci(dit!), dit).toBe(lu);
+  });
+
+  it("relit les évolutions et les parts (tour 25)", () => {
+    for (const [dit, lu] of [
+      ["evolution du ticket moyen", "ticket moyen mois par mois sur les 12 derniers mois"],
+      ["evolution des couverts sur 6 mois", "couverts mois par mois sur les 6 derniers mois"],
+      ["quelle categorie se vend le mieux", "ventes par categorie"],
+      ["les 3 meilleurs jours de novembre", "meilleure journee de novembre"],
+      ["objectif de food cost a 28 %", "achats pour rester a 28 %"],
+      ["combien rapporte le dimanche", "ca vaut le coup d ouvrir le dimanche"],
+      ["evolution du ca", "evolution du ca"],
     ])
       expect(relireRaccourci(dit!), dit).toBe(lu);
   });

@@ -87,6 +87,17 @@ describe("rôles et accès personnalisés", () => {
     await expect(setMemberPermissions(A.ctx, self.id, [])).rejects.toThrow(/propre accès/);
   });
 
+  // C11-075 : « Voir les stocks » décoché avec « Gérer les stocks » laissé coché fermait l'accueil d'Achats.
+  it("un geste sans son « Voir » n'est pas gardé, le reste de l'accès ne bouge pas", async () => {
+    const m = await member("resp3@test.local", "manager");
+    const r = await setMemberPermissions(
+      A.ctx,
+      m.id,
+      ROLE_PERMISSIONS.manager.filter((p) => p !== "stock.view"),
+    );
+    expect(r).toEqual({ added: [], removed: ["stock.manage", "stock.view"] });
+  });
+
   it("un droit retiré est refusé côté serveur", async () => {
     const m = await member("resp2@test.local", "manager");
     const defaults = ROLE_PERMISSIONS.manager.filter((p) => p !== "team.view" && p !== "team.manage");

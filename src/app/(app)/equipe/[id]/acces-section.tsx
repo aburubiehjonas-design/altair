@@ -31,7 +31,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                 className="flex flex-wrap items-end gap-2 space-y-0"
                 buttonClass="inline-flex h-10 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
               >
-                <div className="min-w-[16rem]">
+                <div className="min-w-64">
                   <Label htmlFor="mgr">Responsable</Label>
                   <Select id="mgr" name="managerId" defaultValue={hierarchy.manager?.id ?? ""}>
                     <option value="">Aucun</option>

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ROLE_PERMISSIONS, type Permission } from "@/lib/auth/permissions";
 import { fieldLabel, UNKNOWN_FIELD } from "@/lib/compliance/journal-fields";
 import { changedFields } from "@/lib/compliance/journal-labels";
-import { searchPages } from "@/lib/search/pages";
+import { searchKey, searchPages } from "@/lib/search/pages";
 import { holdingProblem } from "@/lib/services/account/structure";
 import { MODULE_SETTINGS } from "@/lib/shell/module-settings";
 import { SETTINGS, searchSettings, settingsFor, withSettings } from "@/lib/shell/settings-index";
@@ -106,6 +106,29 @@ describe("C07-001 : chaque réglage courant se trouve par son mot", () => {
     expect(withSettings(pages, settings, []).map((g) => g.key)).toEqual(["reglages"]);
     expect(withSettings(pages, null, []).map((g) => g.key)).toEqual(["pages"]);
     expect(withSettings(null, null, [])).toEqual([]);
+  });
+
+  it("une fiche au nom tapé passe avant une page qui lui ressemble seulement (« camille » et « Familles »)", () => {
+    const menu = [
+      {
+        code: "achats",
+        label: "Achats",
+        icon: "x",
+        href: "/achats",
+        entries: [{ href: "/stocks/categories", label: "Familles de produits", icon: "x", also: [] }],
+      },
+    ] as never;
+    const team = (title: string) => [
+      { key: "equipe", label: "Équipe", items: [{ id: "1", title, detail: "", href: "/equipe/1" }] },
+    ];
+    const order = (q: string, title: string) =>
+      withSettings(searchPages(menu, q), searchSettings(owner, q), team(title), q).map((g) => g.key);
+    expect(order("camille", "Zoé Camille")[0]).toBe("equipe");
+    expect(order("camille", "Zoé Camille")).toContain("pages");
+    expect([searchKey("Alex"), searchKey("Travaux"), searchKey("lots")]).toEqual(["alex", "travau", "lot"]);
+    // Une vraie page reste devant, et une ressemblance aussi quand aucune fiche ne porte le mot.
+    expect(order("familles", "Familles Martin")[0]).toBe("pages");
+    expect(order("camille", "Zoé Martin")[0]).toBe("pages");
   });
 });
 

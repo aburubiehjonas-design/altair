@@ -2,6 +2,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail";
+import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders";
 import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupees";
@@ -507,6 +508,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await runRequestReminders(now, { hour: parisHour(now) });
         if (n) info(`demandes sans réponse : ${n} rappel(s)`);
+      },
+    },
+    // Trésorerie (C16-114) : seuil d'alerte, TVA proche, factures en retard, une notification par restaurant quand c'est nouveau.
+    {
+      name: "alertes de trésorerie",
+      run: async () => {
+        const n = await runTreasuryReminders(now, { hour: parisHour(now) });
+        if (n) info(`alertes de trésorerie : ${n} établissement(s) prévenu(s)`);
       },
     },
     // Contenu des documents cherchable (C05-016) : quelques fichiers par passage.

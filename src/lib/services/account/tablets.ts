@@ -17,8 +17,10 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { tabletPersonEmail } from "@/lib/services/account/tablet-people";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { countRecent, insertUser, recordFailure } from "@/lib/services/core/auth";
 import { ensureDeviceUser } from "@/lib/services/haccp/haccp-access";
@@ -161,7 +163,32 @@ export async function createTablet(
   assertPermission(ctx, TABLET_MANAGE_PERMISSION[v.mode]);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const code = newPairingCode();
+  const pairing = {
+    pairingCodeHash: sha(code),
+    pairingExpiresAt: new Date(now.getTime() + PAIRING_MINUTES * 60_000),
+  };
   const id = await dbx.transaction(async (tx) => {
+    // Nouvel essai après une coupure : le premier envoi était passé. Même appareil avec un code neuf, pas un second (C07-082).
+    const same = await dejaSaisi(tx, schema.tabletDevices, `appareil:${v.establishmentId}:${ctx.userId}`, {
+      organizationId: ctx.organizationId,
+      establishmentId: v.establishmentId,
+      mode: v.mode,
+      name: v.name,
+      createdBy: ctx.userId,
+      tokenHash: null,
+      revokedAt: null,
+    });
+    if (same) {
+      await tx.update(schema.tabletDevices).set(pairing).where(eq(schema.tabletDevices.id, same.id));
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "tablet.pairing_code",
+        entityType: "tablet_device",
+        entityId: same.id,
+      });
+      return same.id;
+    }
     const [d] = await tx
       .insert(schema.tabletDevices)
       .values({
@@ -171,8 +198,7 @@ export async function createTablet(
         name: v.name,
         photoOnPunch: v.mode === "pointeuse" && v.photoOnPunch,
         signatureOnPunch: v.mode === "pointeuse" && v.signatureOnPunch,
-        pairingCodeHash: sha(code),
-        pairingExpiresAt: new Date(now.getTime() + PAIRING_MINUTES * 60_000),
+        ...pairing,
         createdBy: ctx.userId,
       })
       .returning({ id: schema.tabletDevices.id });
@@ -653,7 +679,7 @@ async function haccpPersonUser(
   const name = personNames(same).get(employeeId);
   if (!name) return null;
   const label = `${name} · ${TABLET_MODE_LABEL.haccp} ${d.name}`;
-  const email = `personne-${d.id}-${employeeId}@tablettes.altair.invalid`;
+  const email = tabletPersonEmail(d.id, employeeId);
   return withoutTenant(async () => {
     const [u] = await dbx
       .select({ id: schema.users.id, displayName: schema.users.displayName })

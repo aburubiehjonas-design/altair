@@ -233,3 +233,21 @@ describe("garde-fous des réservations", () => {
     ).rejects.toThrow(/pas disponible/);
   });
 });
+
+it("C07-081 : le même service ajouté deux fois (renvoi après une coupure) n'existe qu'une fois", async () => {
+  const brunch = {
+    establishmentId: est,
+    name: "Brunch",
+    weekdays: [7],
+    firstTime: "11:00",
+    lastTime: "13:00",
+    slotMinutes: 30,
+    slotCapacity: null,
+    serviceCapacity: 20,
+    durationMinutes: 90,
+  };
+  const [a, b] = await Promise.all([saveService(A.ctx, null, brunch), saveService(A.ctx, null, brunch)]);
+  expect(b.id).toBe(a.id);
+  // Mêmes horaires un autre jour : un vrai second service.
+  expect((await saveService(A.ctx, null, { ...brunch, weekdays: [6] })).id).not.toBe(a.id);
+});

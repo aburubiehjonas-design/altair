@@ -84,7 +84,7 @@ function serieDemandee(texte: string): Mesure | null {
 }
 
 const PAR_COUVERT = ici(
-  "(?:combien|nombre) (?:de |d |des )((?!(?:ca|chiffres?|ventes?|euros?|boissons?|alcools?|temps|fois|personnes?|heures?|marge|benefice|tickets?|salarie\\w*|serveu\\w*)(?= |$))[a-z]{3,}(?: (?:de |du )?(?!par |vendu)[a-z]+)?) (?:(?:vendue?s?|je|on|vends?|vendons|en moyenne) )*par (?:couverts?|clients?|personnes?)",
+  "(?:combien|nombre) (?:de |d |des )((?!(?:ca|charges?|couts?|chiffres?|ventes?|euros?|boissons?|alcools?|temps|fois|personnes?|heures?|marge|benefice|tickets?|salarie\\w*|serveu\\w*)(?= |$))[a-z]{3,}(?: (?:de |du )?(?!par |vendu)[a-z]+)?) (?:(?:vendue?s?|je|on|vends?|vendons|en moyenne) )*par (?:couverts?|clients?|personnes?)",
 );
 
 /** Ce qui se vend ou se paie autrement qu'à un fournisseur : une autre réponse existe, ou aucune. */
