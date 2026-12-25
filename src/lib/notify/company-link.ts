@@ -29,9 +29,13 @@ export function companyKeyValid(organizationId: string, key: string | null): boo
   return want.length === got.length && timingSafeEqual(want, got);
 }
 
-const linkWith = (link: string, param: string): string => `${link}${link.includes("?") ? "&" : "?"}${param}`;
+/** Paramètre ajouté avant l'ancre (« #interventions ») : après elle, il ne partirait jamais au serveur. */
+const linkWith = (link: string, param: string): string => {
+  const [page = "", ...anchor] = link.split("#");
+  return `${page}${page.includes("?") ? "&" : "?"}${param}${anchor.length ? `#${anchor.join("#")}` : ""}`;
+};
 
-/** Récrit les adresses d'ALTAIR d'un texte ; accueil et liens à jeton (« # ») laissés tels quels. */
+/** Récrit les adresses d'ALTAIR d'un texte ; accueil et liens à jeton (« #jeton= ») laissés tels quels. */
 function eachLink(text: string, appUrl: string, param: (link: string) => string | null): string {
   if (!appUrl) return text;
   const base = appUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -39,7 +43,7 @@ function eachLink(text: string, appUrl: string, param: (link: string) => string 
     // Ponctuation de la phrase, pas de l'adresse.
     const end = /[.,;:!?)»]*$/.exec(url)![0];
     const link = url.slice(0, url.length - end.length);
-    const add = link.includes("#") || link.length <= appUrl.length + 1 ? null : param(link);
+    const add = link.includes("#jeton=") || link.length <= appUrl.length + 1 ? null : param(link);
     return add ? linkWith(link, add) + end : url;
   });
 }
@@ -52,7 +56,7 @@ export const linksToCompany = (text: string, appUrl: string, organizationId: str
 export const NOTICE_PARAM = "avis";
 export function linksToNotice(text: string, appUrl: string, href: string, noticeId: string): string {
   const page = appUrl + href.split(/[?#]/)[0]!;
-  return eachLink(text, appUrl, (link) => (link.split("?")[0] === page ? `${NOTICE_PARAM}=${noticeId}` : null));
+  return eachLink(text, appUrl, (link) => (link.split(/[?#]/)[0] === page ? `${NOTICE_PARAM}=${noticeId}` : null));
 }
 const NOTICE = new RegExp(`^${UUID}$`, "i");
 

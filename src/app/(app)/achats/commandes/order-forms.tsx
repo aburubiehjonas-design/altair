@@ -3,7 +3,7 @@ import { HolidayDelivery } from "./holiday-delivery";
 import { stillToMeasure } from "@/lib/purchasing/reception-temperatures";
 import { pluriel } from "@/lib/format/pluriel";
 import { unitCount } from "@/lib/format/quantite";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
@@ -334,7 +334,8 @@ export function OrderEditor({
       })),
   });
   const shown = rows.filter(
-    (r) => (!q || trouve(r.name, q) || trouve(r.supplierRef, q)) && (!onlyFilled || lineHt(r) || faulty.includes(r)),
+    (r) =>
+      (!q || trouveMots(`${r.name} ${r.supplierRef ?? ""}`, q)) && (!onlyFilled || lineHt(r) || faulty.includes(r)),
   );
   // Liste ouverte par pas (appli Commande) : 40 produits, les autres à la demande ; une ligne remplie reste toujours visible.
   const drawn = shown.filter((r, i) => i < limit || !!values[r.itemId]?.amount);
@@ -813,6 +814,7 @@ export function ReceptionForm({
     return okNum(v.q) && new D(norm(v.q)).lt(l.quantity);
   });
   const [backorder, setBackorder] = useState(false);
+  const [backorderDate, setBackorderDate] = useState("");
   const [visual, setVisual] = useState("");
   const [temps, setTemps] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<Record<string, Extra>>({});
@@ -1300,7 +1302,16 @@ export function ReceptionForm({
           {backorder && (
             <div className="mt-2 pl-8">
               <Label htmlFor="r-bo-date">Livraison du reliquat prévue le</Label>
-              <Input id="r-bo-date" type="date" name="backorderDate" min={today} className="h-11 w-44! lg:h-9" />
+              <Input
+                id="r-bo-date"
+                type="date"
+                name="backorderDate"
+                min={today}
+                value={backorderDate}
+                onChange={(e) => setBackorderDate(e.target.value)}
+                className="h-11 w-44! lg:h-9"
+              />
+              <HolidayDelivery date={backorderDate} />
               <p className="mt-1 text-xs text-muted">Sans date : le prochain jour de livraison du fournisseur.</p>
             </div>
           )}

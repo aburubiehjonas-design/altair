@@ -16,4 +16,10 @@ describe("archiver un produit encore utilisé", () => {
     );
     expect(archiveWarning("Beurre", [])).toBeNull();
   });
+  it("prévient quand il en reste en stock, avec ou sans fiche", () => {
+    expect(archiveWarning("Beurre", [], false, "4 kg en stock (Paris)")).toBe(
+      "Archiver « Beurre » ? Il en reste 4 kg en stock (Paris) : ce stock ne comptera plus dans la valeur du stock ni dans les prochains inventaires.",
+    );
+    expect(archiveWarning("Beurre", ["Purée"], false, "4 kg en stock")).toMatch(/cette fiche\. Il en reste 4 kg/);
+  });
 });

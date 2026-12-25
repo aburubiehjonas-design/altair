@@ -38,7 +38,7 @@ export function TemplateForm({
     supplierId: string;
     name: string;
     weekdays: number[];
-    lines: { itemId: string; amount: string }[];
+    lines: { itemId: string; amount: string; name?: string; archived?: boolean }[];
   };
 }) {
   const [s, a, p] = useActionState(sansCoupure(saveTemplateAction, { uneFois: true }), IDLE);
@@ -51,6 +51,12 @@ export function TemplateForm({
   const [days, setDays] = useState<number[]>(initial.weekdays);
   const [lines, setLines] = useState(initial.lines.map((l) => ({ itemId: l.itemId, amount: frNum(l.amount) })));
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  /** Produits du modèle archivés depuis : ils gardent leur nom, sans être proposés à nouveau. */
+  const archived = useMemo(
+    () => new Map(initial.lines.filter((l) => l.archived).map((l) => [l.itemId, l])),
+    [initial.lines],
+  );
+  const nameOf = (itemId: string) => byId.get(itemId)?.name ?? archived.get(itemId)?.name ?? "Produit archivé";
   const free = useMemo(() => {
     const taken = new Set(lines.map((l) => l.itemId));
     return items
@@ -147,13 +153,17 @@ export function TemplateForm({
             <li key={l.itemId} data-ligne={l.itemId} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
               {/* Nom sur toute la largeur au téléphone (il se coupait en « Prod uit », audit 23/12, tour 10). */}
               <div className="min-w-0 max-sm:basis-full sm:flex-1">
-                <p className="font-medium">{it?.name ?? "Produit archivé"}</p>
+                <p className="font-medium">{nameOf(l.itemId)}</p>
                 <p className="text-xs text-muted">
-                  {it?.packSize ? `${it.packLabel ?? "colis"} de ${unitCount(it.packSize, it.unit)}` : it?.unit}
+                  {!it
+                    ? "Archivé : laissé de côté à la préparation"
+                    : it.packSize
+                      ? `${it.packLabel ?? "colis"} de ${unitCount(it.packSize, it.unit)}`
+                      : it.unit}
                 </p>
               </div>
               <Stepper
-                label={`Quantité ${it?.name ?? ""}`}
+                label={`Quantité ${nameOf(l.itemId)}`}
                 value={l.amount}
                 onChange={(v) => setLines((x) => x.map((y, k) => (k === i ? { ...y, amount: v } : y)))}
                 invalid={!isNum(l.amount) || undefined}
@@ -187,7 +197,7 @@ export function TemplateForm({
       {faulty[0] && (
         <NumberFault
           id={faulty[0].itemId}
-          name={byId.get(faulty[0].itemId)?.name ?? "Produit archivé"}
+          name={nameOf(faulty[0].itemId)}
           why={numberFault(faulty[0].amount, "quantité")}
           others={faulty.length - 1}
         />

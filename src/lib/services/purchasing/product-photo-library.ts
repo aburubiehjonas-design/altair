@@ -7,6 +7,7 @@
  * Doublons jamais ajoutés : même image (empreinte) ou même nom (mots triés) qu'une photo déjà dans la photothèque.
  * Écritures : administrateur ALTAIR seulement, journal d'audit. Lecture : tout utilisateur connecté (photos de produits génériques).
  */
+import { uneLigne } from "@/lib/platform/texte";
 import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -287,7 +288,7 @@ export async function deleteLibraryPhoto(adminUserId: string, id: string, dbx: D
 export class LibraryError extends DomainError {}
 
 const MAX_ALIASES = 20;
-const cleanLabel = (v: string) => v.replace(/\s+/g, " ").trim().slice(0, 60);
+const cleanLabel = (v: string) => uneLigne(v).slice(0, 60);
 /** Clé d'une catégorie tirée de son nom : « Fruits et légumes » → « fruits-et-legumes » (comme les dossiers du ZIP). */
 export function folderKey(label: string) {
   return label

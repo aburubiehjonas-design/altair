@@ -38,7 +38,7 @@ const VERDICT = {
 } as const;
 const ITEM_STATUS = {
   ecart: "différent",
-  absent: "absent du bulletin",
+  absent: "non reconnu sur le bulletin",
   en_plus: "pas dans les variables",
   ok: "identique",
 };

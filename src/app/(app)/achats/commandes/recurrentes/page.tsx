@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { pluriel } from "@/lib/format/pluriel";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { listOrderTemplates, templateItemOptions } from "@/lib/services/purchasing/order-templates";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
@@ -58,15 +59,17 @@ export default async function OrderTemplatesPage({
                     {t.name}
                   </LienOuTexte>{" "}
                   {!t.active && <Badge tone="neutral">en pause</Badge>}
+                  {t.supplierArchived && <Badge tone="warning">Fournisseur archivé : plus préparée</Badge>}
                   <p className="text-xs text-muted">
-                    {t.supplierName} · {t.lineCount} produit{t.lineCount > 1 ? "s" : ""} ·{" "}
+                    {t.supplierName} · {t.lineCount} produit{t.lineCount > 1 ? "s" : ""}
+                    {t.archivedCount > 0 && `, dont ${pluriel(t.archivedCount, "archivé")}`} ·{" "}
                     {t.weekdays.length
                       ? `préparée le ${t.weekdays.map((d) => WEEKDAYS[d - 1]!.short.toLowerCase()).join(", ")}`
                       : "sur demande seulement"}{" "}
                     · dernière préparation : {day(t.lastPreparedOn)}
                   </p>
                 </div>
-                {canManage && (
+                {canManage && !t.supplierArchived && (
                   <ActionForm
                     action={prepareTemplateAction}
                     uneFois

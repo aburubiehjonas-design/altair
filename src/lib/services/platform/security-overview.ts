@@ -11,7 +11,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { countAll } from "@/lib/services/core/auth";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
-import { cleanAssistanceReason } from "@/lib/platform/assistance";
+import { cleanAssistanceReason } from "@/lib/platform/texte";
 
 /** Événements suivis, dans l'ordre d'affichage : [action du journal, libellé, à surveiller si plus de N en 7 jours]. */
 const SECURITY_EVENTS: readonly [string, string, number][] = [
