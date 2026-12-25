@@ -115,6 +115,7 @@ const TEAM_WORK = new Set([
   "presence",
   "papiers",
   "echeances_rh",
+  "tresorerie",
   "courrier",
   "connexions",
   "automatisations",

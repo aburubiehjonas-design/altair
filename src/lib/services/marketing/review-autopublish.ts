@@ -318,9 +318,7 @@ export async function saveAutopublish(
       if (await orgIsDemo(ctx.organizationId, tx))
         throw new AutopublishError("Organisation de démonstration : aucune publication sur Google.");
       if (!isConnected(await orgConnection(ctx.organizationId, tx)))
-        throw new AutopublishError(
-          "Reliez d'abord le compte Google (Comptes à relier › « Se connecter avec Google »).",
-        );
+        throw new AutopublishError("Reliez d'abord le compte Google (Réglages › Connexions).");
       if (!locationOf(await establishmentConnection(ctx.organizationId, establishmentId, tx)))
         throw new AutopublishError("Choisissez d'abord l'établissement Google correspondant (Marketing › Google).");
     }

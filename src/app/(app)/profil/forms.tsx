@@ -1,5 +1,6 @@
 "use client";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { useActionState, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRouter } from "next/navigation";
@@ -83,6 +84,7 @@ export function LoginForm({ email, username }: { email: string; username: string
   const round = useSuccessRound(s);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3" data-login-form key={round}>
+      <input type="hidden" name={CHAMPS_LUS} value={champsLus({ email, username })} />
       <div>
         <Label htmlFor="lg-email" required>
           E-mail de connexion

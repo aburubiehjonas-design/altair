@@ -149,6 +149,17 @@ async function remindersOf(
       href,
       action: "Publier",
     });
+  // Relu de toute façon s'il a plus d'un an, ou déjà en cours de mise à jour : un seul rappel.
+  if (duerp?.accident && !duerp.old && !duerp.draft)
+    out.push({
+      key: "duerp-accident",
+      label: "Document unique (DUERP) à relire après un accident",
+      detail: `dernière version du ${fr(duerp.publishedOn!)}, avant l'accident`,
+      late: false,
+      date: null,
+      href,
+      action: "Relire",
+    });
   if (duerp?.old)
     out.push({
       key: "duerp-relire",

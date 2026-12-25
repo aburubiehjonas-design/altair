@@ -38,7 +38,7 @@ function ReopenForm({ establishmentId, month }: { establishmentId: string; month
       buttonClass={buttonClass("secondary", "sm")}
       className="mt-3 flex flex-wrap items-end gap-2 space-y-0"
     >
-      <label className="block min-w-[16rem] flex-1 text-xs">
+      <label className="block min-w-64 flex-1 text-xs">
         Motif de la réouverture (obligatoire, inscrit au journal)
         <Input
           name="reason"

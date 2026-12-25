@@ -199,7 +199,7 @@ export function DirectoryList({
                   className={buttonClass("secondary", "md") + " max-w-full"}
                 >
                   <Plus className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="min-w-0 max-w-[16rem] truncate">{l.name}</span>
+                  <span className="min-w-0 max-w-64 truncate">{l.name}</span>
                 </button>
               </li>
             ))}
