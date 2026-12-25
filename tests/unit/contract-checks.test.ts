@@ -40,6 +40,14 @@ describe("contrôles de contrat (RHP-08)", () => {
     expect(contractWarnings({ ...longer, trialEndDate: "2026-07-31" })).toEqual([]);
     expect(contractWarnings({ ...longer, trialEndDate: "2026-08-01" })[0]).toMatch(/1 mois au plus/);
   });
+  it("contrat commencé un 31 : le délai finit au dernier jour du mois (C02-153)", () => {
+    const c = { ...base, kind: "cdd", startDate: "2026-08-31", trialEndDate: "2026-09-29" };
+    expect(contractWarnings({ ...c, endDate: "2027-02-28" })[0]).toMatch(/14 jours/);
+    expect(contractWarnings({ ...c, endDate: "2027-03-01" })).toEqual([]);
+    const cdi = { ...base, kind: "cdi", category: "employe", startDate: "2026-12-31" };
+    expect(contractWarnings({ ...cdi, trialEndDate: "2027-02-28" })).toEqual([]);
+    expect(contractWarnings({ ...cdi, trialEndDate: "2027-03-01" })[0]).toMatch(/plus de 2 mois/);
+  });
   it("temps partiel sous 24 h, sauf extra et stage", () => {
     expect(contractWarnings({ ...base, weeklyHours: "20" })[0]).toMatch(/24 h/);
     expect(contractWarnings({ ...base, weeklyHours: "24" })).toEqual([]);

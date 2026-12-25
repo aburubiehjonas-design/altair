@@ -30,13 +30,23 @@ function addMonths(iso: string, n: number): string {
   t.setUTCDate(Math.min(d, last));
   return t.toISOString().slice(0, 10);
 }
+/**
+ * Premier jour qui suit n mois : sans quantième équivalent, le délai finit au dernier jour du mois (31 août + 6 mois = fin
+ * février, donc le 1er mars est le premier jour d'après, C02-153).
+ */
+function afterMonths(iso: string, n: number): string {
+  const same = addMonths(iso, n);
+  return same.slice(8) === iso.slice(8)
+    ? same
+    : new Date(Date.parse(`${same}T12:00:00Z`) + DAY).toISOString().slice(0, 10);
+}
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 export const CDI_TRIAL_MONTHS: Record<string, number> = { employe: 2, agent_maitrise: 3, cadre: 4 };
 
 export function contractWarnings(c: CheckedContract): string[] {
   const out: string[] = [];
-  if (c.kind === "cdd" && c.endDate && c.endDate >= addMonths(c.startDate, 18))
+  if (c.kind === "cdd" && c.endDate && c.endDate >= afterMonths(c.startDate, 18))
     out.push(
       `CDD de plus de 18 mois (du ${fr(c.startDate)} au ${fr(c.endDate)}) : au-delà, risque de requalification en CDI (art. L1242-8-1).`,
     );
@@ -44,7 +54,7 @@ export function contractWarnings(c: CheckedContract): string[] {
     if (c.kind === "cdi") {
       const months = CDI_TRIAL_MONTHS[c.category] ?? 2;
       // Dernier jour permis : la veille du même quantième, n mois plus tard.
-      const lastDay = new Date(Date.parse(`${addMonths(c.startDate, months)}T12:00:00Z`) - DAY)
+      const lastDay = new Date(Date.parse(`${afterMonths(c.startDate, months)}T12:00:00Z`) - DAY)
         .toISOString()
         .slice(0, 10);
       if (c.trialEndDate > lastDay)
@@ -53,9 +63,9 @@ export function contractWarnings(c: CheckedContract): string[] {
         );
     } else if ((c.kind === "cdd" || c.kind === "saisonnier") && c.endDate) {
       // Mois du calendrier (C02-147) : du 1er juillet au 31 décembre font 6 mois, donc 2 semaines d'essai au plus, pas un mois.
-      const long = c.endDate >= addMonths(c.startDate, 6);
+      const long = c.endDate >= afterMonths(c.startDate, 6);
       const maxDays = long
-        ? days(c.startDate, addMonths(c.startDate, 1))
+        ? days(c.startDate, afterMonths(c.startDate, 1))
         : Math.min(14, Math.ceil((days(c.startDate, c.endDate) + 1) / 7));
       if (days(c.startDate, c.trialEndDate) + 1 > maxDays)
         out.push(
