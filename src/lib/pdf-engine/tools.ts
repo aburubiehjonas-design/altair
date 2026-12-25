@@ -48,6 +48,7 @@ import {
   type PDFFont,
   type PDFObject,
 } from "pdf-lib";
+import { settleLayer } from "./ocr-layer";
 import { openPdf } from "./open-pdf";
 import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
 import {
@@ -88,6 +89,7 @@ import {
   tiffPages,
   uprightCanvas,
   uprightForOcr,
+  type UprightImage,
   withPdfLib,
   type OcrWord,
   type Opts,
@@ -1388,12 +1390,12 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   // Couche de texte seule (textonly_pdf), posée ensuite sur la page d'origine : l'image ne change pas.
   const layers: string[] = [];
   const words: OcrWord[] = [];
-  const turns: number[] = [];
+  const turns: UprightImage[] = [];
   for (const [i, pg] of toOcr.entries()) {
     reportStep(`Lecture de la page ${i + 1} sur ${toOcr.length}`);
     const prefix = join(dir, `ocr-${pg}`);
     const img = await uprightForOcr(dir, await hideOwnText(dir, p, pg, await pageImage(dir, p, pg)));
-    turns.push(img.turn);
+    turns.push(img);
     const r = await runEngine(
       "tesseract",
       [img.path, `${prefix}-texte`, "-l", lang, "--psm", "3", "-c", "textonly_pdf=1", "pdf", "tsv"],
@@ -1413,10 +1415,11 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   // La couche est mise à l'échelle de chaque page d'origine (pages de tailles différentes) par pdf-lib.
   const out = await withPdfLib(dir, p, async (doc) => {
     const src = await openPdf(await readFile(layer));
+    turns.forEach(({ tilt }, i) => tilt && settleLayer(src, i, tilt));
     const embedded = await doc.embedPdf(src, src.getPageIndices());
     toOcr.forEach((pg, i) => {
       const page = doc.getPage(pg - 1);
-      page.drawPage(embedded[i]!, fullPagePlacement(page, turns[i]));
+      page.drawPage(embedded[i]!, fullPagePlacement(page, turns[i]!.turn));
     });
   });
   const res = await pdfOut(dir, out, `${stem(p.name)}-cherchable.pdf`, p, {

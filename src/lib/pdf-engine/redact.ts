@@ -52,7 +52,8 @@ import {
   type ToolRun,
 } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
-import { evenLight } from "./ocr-light";
+import { evenLight, strokesOnly } from "./ocr-light";
+import { tiltOfImage, tiltedSize, untilt } from "./skew";
 import { unreadIn, whereOn } from "./ocr-unread";
 import { variants } from "./ocr-variants";
 import { embedPixels, rasterRgba, renderPage } from "./page-raster";
@@ -464,11 +465,22 @@ async function readBoxes(
   // Photo prise avec une ombre : un nom de la zone sombre échappait à toutes les lectures.
   const clear = await evenLight(image);
   for (const c of clear) await read(c, "3", "fra+eng", share(width, height));
-  if (sure < UPRIGHT_WORDS) {
-    const { path, turn } = await uprightForOcr(dir, clear[0] ?? image);
+  // Mot traversé par le bord d'une ombre : moitié clair, moitié sombre, il échappait même à l'image éclaircie.
+  const strokes = clear.length ? await strokesOnly(image) : null;
+  if (strokes) await read(strokes, "3", "fra+eng", share(width, height));
+  const seenBest = clear.at(-1) ?? image;
+  const lean = await loadImageSafe(await readFile(seenBest));
+  const tilted = tiltOfImage(lean) !== 0;
+  const upright = tilted ? [seenBest, strokes] : sure < UPRIGHT_WORDS ? [clear[0] ?? image] : [];
+  for (const file of upright) {
+    if (!file) continue;
+    // Page posée de travers : redressée en entier, sinon un mot sur six échappait à la lecture à 5°, quatre sur six à 15°.
+    const { path, turn, tilt } = await uprightForOcr(dir, file, true);
     const side = turn === 90 || turn === 270;
-    const back = share(side ? height : width, side ? width : height);
-    if (turn) await read(path, "3", "fra+eng", (b) => unturn(back(b), turn));
+    const flat = tilt ? tiltedSize(width, height, tilt) : { w: width, h: height };
+    const back = share(side ? flat.h : flat.w, side ? flat.w : flat.h);
+    const place = (b: Box) => (tilt ? untilt(unturn(back(b), turn), width, height, tilt) : unturn(back(b), turn));
+    if (turn || tilt) await read(path, "3", "fra+eng", place);
   }
   for await (const v of variants(clear.at(-1) ?? image, thorough ? [] : [...known]))
     await read(v.path, "11", "fra", v.back);
@@ -506,10 +518,11 @@ async function hiddenInImages(dir: string, copy: string, images: StoredImage[], 
 
 const DPI = 200;
 
-/** Nombre de mots différents : un même mot trouvé par le texte et par l'OCR ne compte qu'une fois. Règle pure. */
+/** Nombre de mots différents : un même mot trouvé par le texte et par l'OCR ne compte qu'une fois, un morceau de mot non plus. Règle pure. */
 export function distinct(boxes: Box[]): number {
   const kept: Box[] = [];
-  for (const b of boxes) {
+  const area = (b: Box) => (b.x1 - b.x0) * (b.y1 - b.y0);
+  for (const b of [...boxes].sort((p, q) => area(q) - area(p))) {
     const [x, y] = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
     if (!kept.some((k) => x > k.x0 && x < k.x1 && y > k.y0 && y < k.y1)) kept.push(b);
   }
@@ -614,7 +627,6 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
         return n ? `rgb(${sum.map((v) => Math.round(v / n)).join(",")})` : "#fff";
       };
       const done = [...t.boxes];
-      masked += distinct(done);
       // L'image qui sera livrée est relue : un mot encore lisible est noirci à son tour, sinon rien n'est livré.
       const thorough = inImages.found.includes(t.page);
       for (let pass = 0; thorough || toRead.includes(t.page); pass++) {
@@ -630,6 +642,8 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
           );
         done.push(...left);
       }
+      // Compté après les relectures : un mot trouvé seulement là manquait au nombre annoncé.
+      masked += distinct(done);
       cover(done, () => "#000");
       const { data } = ctx.getImageData(0, 0, img.width, img.height);
       // Ombre presque noire : un nom invisible à l'écran y revenait en éclaircissant la photo.
