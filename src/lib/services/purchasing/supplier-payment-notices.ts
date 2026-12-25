@@ -540,10 +540,15 @@ export async function runPaymentNoticesFor(
       orderEmail: S.orderEmail,
       enabled: S.paymentNoticeEnabled,
       deletedAt: S.deletedAt,
+      archivedAt: S.archivedAt,
     })
     .from(S)
     .where(eq(S.organizationId, organizationId));
   const usable = suppliers.filter((s) => !s.deletedAt);
+  const active = usable.filter((s) => !s.archivedAt);
+  // Fiche en service d'abord : une ancienne fiche archivée au même nom rendait le nom ambigu, et le fournisseur n'était
+  // jamais prévenu (« absent d'ALTAIR »).
+  const supplierOf = (name: string | null) => matchSupplier(name, active) ?? matchSupplier(name, usable);
   let emails = 0,
     invoices = 0,
     archived = 0;
@@ -592,9 +597,7 @@ export async function runPaymentNoticesFor(
         // Première passe de cet établissement depuis l'activation : l'historique est rangé, sans aucun e-mail.
         if (!baseline.has(est.id)) {
           await ranger(
-            found.map((f) =>
-              row(f, { status: "historique", supplierId: matchSupplier(f.supplierName, usable)?.id ?? null }),
-            ),
+            found.map((f) => row(f, { status: "historique", supplierId: supplierOf(f.supplierName)?.id ?? null })),
           );
           await tx
             .update(schema.supplierPaymentNoticeSettings)
@@ -616,7 +619,7 @@ export async function runPaymentNoticesFor(
         const settled: ReturnType<typeof row>[] = [];
         for (const f of found) {
           const key = `${normalizeName(f.supplierName)}|${(f.number ?? "").trim().toLowerCase()}`;
-          const sup = matchSupplier(f.supplierName, usable);
+          const sup = supplierOf(f.supplierName);
           if (f.historic || (f.number && sentKeys.has(key))) {
             settled.push(row(f, { status: "historique", supplierId: sup?.id }));
             continue;

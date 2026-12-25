@@ -74,10 +74,13 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "Comparez avec le bon de livraison et corrigez les quantités ou les prix différents.",
       "Validez : le stock est à jour et les écarts sont notés.",
     ],
+    tip: "Le bon a plusieurs pages ? Après la première photo, touchez « Photographier la page suivante ».",
     href: "/achats/receptions",
     open: "Réceptions",
     needs: ["purchases.view", "purchases.manage"],
     words: [
+      "bon de plusieurs pages",
+      "deuxième page du bon",
       "coche verte",
       "camion orange",
       "camion rouge",
