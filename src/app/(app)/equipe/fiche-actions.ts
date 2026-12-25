@@ -229,8 +229,9 @@ export async function generateDocumentAction(_p: FormState, f: FormData): Promis
     } catch (e) {
       return fail(e);
     }
-    // À l'embauche, la fiche du poste part à signer avec le contrat (v0.801) ; sans fiche, rien ne change.
-    if (kind === "contrat")
+    // La fiche du poste part à signer avec le contrat d'embauche (v0.801) ou l'avenant qui change de poste (C05-103) ;
+    // sans fiche, rien ne change.
+    if (kind === "contrat" || kind === "avenant")
       await sendSheetWithContract(s.ctx, id, undefined, modelContract || null).catch(
         logged("fiche-de-poste-embauche", null),
       );
