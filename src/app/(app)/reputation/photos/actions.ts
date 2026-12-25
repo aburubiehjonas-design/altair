@@ -8,6 +8,7 @@ import {
   removePhotoFromListing,
   sendPhotoToListing,
 } from "@/lib/services/marketing/google-listing-photos";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -30,7 +31,7 @@ export async function uploadGooglePhotoAction(
   try {
     const title = (file.name || "Photo").replace(/\.[a-z0-9]+$/i, "").slice(0, 120) || "Photo";
     const { id } = await uploadMedia(s.ctx, {
-      bytes: new Uint8Array(await file.arrayBuffer()),
+      bytes: await octetsRecus(file),
       title,
       tags: "google",
       establishmentId: str(f, "establishmentId") || null,

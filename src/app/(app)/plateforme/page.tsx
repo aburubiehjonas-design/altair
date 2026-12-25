@@ -19,7 +19,7 @@ import {
   parseClientSort,
   sortClients,
 } from "@/lib/platform/client-filters";
-import { Badge, Card, EmptyState, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, EmptyState, tableClass } from "@/components/ui/primitives";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
 import { pageParam, param } from "@/lib/web/params";
@@ -145,6 +145,17 @@ export default async function PlatformPage({
     );
   return (
     <>
+      {param(sp.supprime) === "1" && (
+        <div className="mb-6" role="status" data-client-supprime>
+          <Alert tone="success" title="Client supprimé définitivement">
+            Ses données sont effacées. La trace de la suppression est dans{" "}
+            <Link href="/plateforme/journal" className="inline-flex min-h-6 items-center underline">
+              Technique › Journal
+            </Link>
+            .
+          </Alert>
+        </div>
+      )}
       <section aria-label="ALTAIR en chiffres" className="mb-6" data-founder-summary>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((x) => {

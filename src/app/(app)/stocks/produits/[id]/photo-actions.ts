@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { MediaError, removeItemPhoto, setItemPhoto } from "@/lib/services/marketing/media";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -19,7 +20,7 @@ export async function setItemPhotoAction(_p: FormState, f: FormData): Promise<Fo
     else {
       const file = f.get("photo");
       if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez une photo." };
-      await setItemPhoto(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+      await setItemPhoto(s.ctx, id, await octetsRecus(file));
     }
   } catch (e) {
     if (e instanceof MediaError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };

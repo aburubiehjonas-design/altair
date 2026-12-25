@@ -153,6 +153,20 @@ describe("Présence (v0.697)", () => {
     expect(await at("2026-12-28T09:00:00Z")).toBe(1);
     expect(await at("2026-12-28T09:15:00Z")).toBe(0);
     expect(await at("2026-12-28T17:00:00Z")).toBe(0);
+    // C16-135 : corrigé depuis, l'alerte d'un lundi passé ne reste pas « non lue ».
+    const N = schema.notifications;
+    await db.insert(N).values(
+      [two, one].map((e) => ({
+        organizationId: A.ctx.organizationId,
+        userId: A.userId,
+        kind: "presence_a_corriger",
+        title: "2 informations à corriger en ligne",
+        href: `/referencement/presence?e=${e}`,
+        createdAt: new Date("2026-12-28T09:00:00Z"),
+      })),
+    );
     expect(await at("2027-01-04T09:00:00Z")).toBe(1);
+    const left = (await db.select().from(N)).filter((n) => !n.readAt).map((n) => n.href);
+    expect(left).toEqual([`/referencement/presence?e=${one}`]);
   });
 });

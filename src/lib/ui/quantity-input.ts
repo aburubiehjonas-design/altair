@@ -13,6 +13,11 @@ export const normNum = (v: string) =>
 export const isNum = (v: string) => /^\d+(\.\d+)?$/.test(normNum(v));
 /** Décimal affiché à la française, sans zéros inutiles (2.5000 → « 2,5 »). */
 export const frNum = (v: string | D) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
+/** Prix dans une case : centimes toujours écrits (4.2 → « 4,20 »), jusqu'à quatre décimales si elles comptent (0,0125). */
+export const frPrice = (v: string | D) => {
+  const d = new D(v).toDecimalPlaces(4);
+  return d.toFixed(Math.max(2, d.decimalPlaces())).replace(".", ",");
+};
 
 /** Fraction gardée en base (0.0350) vers une saisie en % : en décimal exact (0,035 × 100 en flottant donne 3,5000000000000004). */
 export const frPct = (fraction: string | D) => frNum(new D(fraction).times(100));

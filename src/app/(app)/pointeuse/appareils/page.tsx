@@ -21,6 +21,7 @@ export default async function DevicesPage({
       <PageHeader
         eyebrow="RH & Planning"
         title="Tablettes et téléphones de pointage"
+        description="Un appareil relié ici ouvre directement la borne, sans mot de passe ni accès au reste d'ALTAIR."
         actions={
           <EstablishmentPicker
             action="/pointeuse/appareils"

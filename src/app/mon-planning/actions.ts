@@ -15,6 +15,7 @@ import { monthLabel } from "@/lib/services/finance/period-guard";
 import { PlanningSignatureError, saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
 import { SignatureError, signWithMySignature } from "@/lib/services/team/signatures";
 import { TransportError, declareNoPass, submitMyPass, withdrawMyPass } from "@/lib/services/team/transport";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { mergeReadPass, passKindLabel, readPassText } from "@/lib/team/transport";
 import { asForm } from "@/lib/web/action-args";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -35,7 +36,7 @@ export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<Fo
         category: String(f.get("category") ?? ""),
         title: String(f.get("title") ?? ""),
         fileName: file.name,
-        bytes: new Uint8Array(await file.arrayBuffer()),
+        bytes: await octetsRecus(file),
       });
     } catch (e) {
       if (e instanceof SpaceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
@@ -204,7 +205,7 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
     const file = f.get("file");
     if (!(file instanceof File) || !file.size)
       return { status: "error", message: "Prenez une photo ou choisissez le PDF." };
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const bytes = await octetsRecus(file);
     const v = (k: string) => String(f.get(k) ?? "").trim();
     let read: ReturnType<typeof readPassText> = {};
     if (bytes[0] === 0x25 && bytes[1] === 0x50) {

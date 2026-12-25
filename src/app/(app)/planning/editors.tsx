@@ -626,7 +626,7 @@ export function BudgetForm({
 /** Palette : « couleur de l'équipe » par défaut, ou une couleur choisie. */
 export function ColorPicker({ name, value }: { name: string; value: string | null }) {
   return (
-    <fieldset className="sm:col-span-3">
+    <fieldset className="col-span-full">
       <legend className="mb-1.5 text-meta font-medium text-fg">Couleur</legend>
       <div className="flex flex-wrap gap-2 text-meta font-medium text-fg">
         <label className="flex h-10 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 shadow-xs has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0">
@@ -787,7 +787,7 @@ export function TemplateForm({
       <Hidden c={c} />
       {template && <input type="hidden" name="id" value={template.id} />}
       {template && <OpenedSince />}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div>
           <Label htmlFor={`${pre}-name`} required>
             Nom
@@ -840,7 +840,7 @@ export function TemplateForm({
       </div>
       {/* v0.273 : coupure, second service du même jour (laisser vide sans coupure). */}
       <fieldset
-        className="grid gap-3 rounded-xl border border-dashed border-border p-3 sm:grid-cols-3"
+        className="grid grid-cols-2 gap-3 rounded-xl border border-dashed border-border p-3 sm:grid-cols-3"
         data-template-coupure
       >
         <legend className="px-1 text-xs font-semibold text-muted">Coupure (facultatif)</legend>
@@ -852,7 +852,9 @@ export function TemplateForm({
           <Label htmlFor={`${pre}-rend`}>Fin</Label>
           <Input id={`${pre}-rend`} name="resumeEnd" type="time" defaultValue={template?.resumeEnd ?? ""} />
         </div>
-        <p className="self-end text-xs text-muted sm:pb-2">Posé sur le planning en deux shifts le même jour.</p>
+        <p className="col-span-2 self-end text-xs text-muted sm:col-span-1 sm:pb-2">
+          Posé sur le planning en deux shifts le même jour.
+        </p>
       </fieldset>
       {/* v0.318 : repas pris sur place compris (avantage en nature), reporté sur chaque shift posé avec ce modèle. */}
       <label className="flex cursor-pointer items-center gap-2 text-sm" data-template-meal>

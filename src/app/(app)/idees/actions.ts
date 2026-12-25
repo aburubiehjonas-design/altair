@@ -5,6 +5,7 @@ import { ZodError } from "zod";
 import { requirePage, requestMeta } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FeedbackError, addComment, submitFeedback, withdrawFeedback } from "@/lib/services/core/feedback";
+import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -24,7 +25,7 @@ export async function submitFeedbackAction(_p: FormState, f: FormData): Promise<
   const file = f.get("screenshot");
   let id: string;
   try {
-    const shot = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+    const shot = file instanceof File && file.size > 0 ? await octetsRecus(file) : null;
     const r = await submitFeedback(
       s.ctx,
       {

@@ -223,6 +223,8 @@ export interface WatchEmployee {
   lastProfessionalReview: string | null;
   /** Documents envoyés pour signature, en attente. */
   pendingSignatures: number;
+  /** Lettre de rupture d'essai envoyée, sans date de fin au contrat (C02-158) : jour de l'envoi. */
+  trialBrokenOn?: string | null;
   /** Solde CP N-1 (jours) ; null si pas de droit. */
   cpPrevBalance: string | null;
   /** Reliquat invraisemblable, sans reprise saisie : à confirmer avec le bulletin, jamais annoncé comme « à solder ». */
@@ -272,7 +274,18 @@ export function watchItems(
   for (const e of list) {
     const c = e.contract,
       who = { id: e.id, name: e.name };
-    if (c?.trialEndDate && c.trialEndDate >= today) {
+    if (e.trialBrokenOn)
+      out.push({
+        key: `rupture-essai-${e.id}`,
+        severity: "rouge",
+        title: "Rupture d'essai : date de fin à saisir",
+        date: e.trialBrokenOn,
+        detail: `${e.name} · lettre envoyée le ${frShort(e.trialBrokenOn)}, contrat toujours ouvert : planning et paie le comptent encore`,
+        who: [who],
+        href: `${fiche(e.id)}?onglet=contrats`,
+        action: "Contrat",
+      });
+    else if (c?.trialEndDate && c.trialEndDate >= today) {
       const n = daysBetween(today, c.trialEndDate);
       if (n <= 15)
         out.push({

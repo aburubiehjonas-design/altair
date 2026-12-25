@@ -21,7 +21,7 @@ import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { requireAllEstablishments } from "@/lib/services/core/scope";
+import { isUuid, requireAllEstablishments } from "@/lib/services/core/scope";
 import { Money, addDays, formatEUR } from "@/lib/finance";
 import { enqueueMailId, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
 import { untilMorning } from "@/lib/services/core/notification-center";
@@ -252,6 +252,7 @@ export async function setSupplierPaymentNotice(
 ) {
   assertPermission(ctx, "pennylane.write");
   await requireAllEstablishments(ctx, dbx);
+  if (!isUuid(supplierId)) throw new PaymentNoticeError("Fournisseur introuvable.", { code: "introuvable" });
   const S = schema.suppliers;
   const [s] = await dbx
     .select({ id: S.id, enabled: S.paymentNoticeEnabled })

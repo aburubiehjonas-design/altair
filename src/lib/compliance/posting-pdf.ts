@@ -4,6 +4,7 @@
  * v0.409 : texte long sur plusieurs pages (rien n'est coupé), références légales, QR codes vers le texte officiel à jour et
  * ligne « Date et signature » quand la loi la demande.
  */
+import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
@@ -26,7 +27,7 @@ export function cleaner(font: PDFFont) {
   // Les retours à la ligne des champs longs sont gardés (découpés ensuite par wrap) : ils ne font pas partie du jeu de la police.
   return (t: string) =>
     [...pdfCompose(t).replace(/\r\n?/g, "\n").replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"')]
-      .map((c) => (c === "\n" || charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
+      .map((c) => (c === "\n" || charset.has(c.codePointAt(0)!) || canDraw(font, c) ? c : pdfFallback(c, charset)))
       .join("");
 }
 
@@ -36,16 +37,16 @@ export function wrap(text: string, font: PDFFont, size: number, width: number) {
     let line = "";
     for (const word of raw.split(/ +/)) {
       const t = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(t, size) <= width) {
+      if (textWidth(font, t, size) <= width) {
         line = t;
         continue;
       }
       if (line) out.push(line);
       line = word;
       // Mot plus large que la ligne (adresse de site) : coupé, sinon il sortait de la feuille (C05-070).
-      while (font.widthOfTextAtSize(line, size) > width && line.length > 1) {
+      while (textWidth(font, line, size) > width && line.length > 1) {
         let n = line.length - 1;
-        while (n > 1 && font.widthOfTextAtSize(line.slice(0, n), size) > width) n -= 1;
+        while (n > 1 && textWidth(font, line.slice(0, n), size) > width) n -= 1;
         out.push(line.slice(0, n));
         line = line.slice(n);
       }
@@ -106,13 +107,13 @@ async function drawPoster(
     pg.drawRectangle({ x: m / 2, y: m / 2, width: W - m, height: H - m, borderColor: INK, borderWidth: 2 * scale });
     let fy = m + 10 * scale;
     for (const l of [...footLines].reverse()) {
-      pg.drawText(l, { x: m, y: fy, size: 8 * scale, font: reg, color: GREY });
+      drawText(pg, l, { x: m, y: fy, size: 8 * scale, font: reg, color: GREY });
       fy += 8 * scale * 1.35;
     }
   };
   const center = (t: string, font: PDFFont, sz: number) => {
     for (const l of wrap(clean(t), font, sz, w)) {
-      page.drawText(l, { x: m + (w - font.widthOfTextAtSize(l, sz)) / 2, y: y - sz, size: sz, font, color: INK });
+      drawText(page, l, { x: m + (w - textWidth(font, l, sz)) / 2, y: y - sz, size: sz, font, color: INK });
       y -= sz * 1.3;
     }
   };
@@ -132,7 +133,7 @@ async function drawPoster(
         page = doc.addPage([W, H]);
         head(true);
       }
-      page.drawText(l, { x: m, y: y - bs, size: bs, font: reg, color: INK });
+      drawText(page, l, { x: m, y: y - bs, size: bs, font: reg, color: INK });
       y -= bs * 1.45;
     }
     y -= 8 * scale;
@@ -143,7 +144,7 @@ async function drawPoster(
       head(true);
     }
     y -= 10 * scale;
-    page.drawText(clean("Date : ____ / ____ / ________        Signature de l'employeur :"), {
+    drawText(page, clean("Date : ____ / ____ / ________        Signature de l'employeur :"), {
       x: m,
       y: y - 12 * scale,
       size: 12 * scale,
@@ -165,8 +166,8 @@ async function drawPoster(
       page.drawImage(q.img, { x, y: top - qrSize, width: qrSize, height: qrSize });
       const lines = wrap(clean(q.label), reg, 8 * scale, qrSize + gap - 6 * scale);
       lines.forEach((l, i) =>
-        page.drawText(l, {
-          x: x + (qrSize - reg.widthOfTextAtSize(l, 8 * scale)) / 2,
+        drawText(page, l, {
+          x: x + (qrSize - textWidth(reg, l, 8 * scale)) / 2,
           y: top - qrSize - 10 * scale - i * 9 * scale,
           size: 8 * scale,
           font: reg,
@@ -187,6 +188,7 @@ export async function renderPosters(posters: PosterInput[], paper: Paper, title:
   doc.setProducer("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  await pdfPen(doc, [posters, title], reg, bold);
   const size = PAPER[paper];
   const scale = paper === "A3" ? Math.SQRT2 : 1;
   for (const p of posters) await drawPoster(doc, size, p, reg, bold, scale);

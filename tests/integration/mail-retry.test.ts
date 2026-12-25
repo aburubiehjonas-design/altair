@@ -10,6 +10,7 @@ import {
   enqueueMail,
   getMailSettings,
   nextAttempt,
+  recentMails,
   retryFailedMails,
   saveMailSettings,
   testMail,
@@ -97,6 +98,23 @@ describe("renvoi des e-mails en échec", () => {
     expect(audit).toHaveLength(1);
   });
 
+  it("code de signature refusé par Gmail : effacé de la base, jamais montré au directeur", async () => {
+    await enqueueMail(db, A.org.id, {
+      kind: "signature_code",
+      to: "noe@refus-definitif.invalid",
+      subject: "Votre code de signature : 654321",
+      text: "Votre code : 654321",
+    });
+    const id = (await lastOf("noe@refus-definitif.invalid")).id;
+    const seen = async () => JSON.stringify(await recentMails(A.ctx));
+    expect(await seen()).not.toContain("654321");
+    await deliverOutbox(A.org.id);
+    const r = await row(id);
+    expect(r.status).toBe("echec");
+    expect(`${r.subject} ${r.text}`).not.toContain("654321");
+    expect(await seen()).not.toContain("654321");
+  });
+
   it("codes de signature et e-mails de plus de 7 jours ne sont pas renvoyés ; boîte coupée : refusé", async () => {
     const [code] = await db
       .insert(schema.emailOutbox)
@@ -124,6 +142,9 @@ describe("renvoi des e-mails en échec", () => {
       })
       .returning();
     expect(canResend(code!)).toBe(false);
+    // Le directeur ne lit jamais le code du salarié : il pourrait signer à sa place (audit 360°, C02-161).
+    const seen = (await recentMails(A.ctx)).find((m) => m.id === code!.id)!;
+    expect(seen.subject).toBe("Votre code de signature");
     expect(canResend(old!)).toBe(false);
     await expect(retryFailedMails(A.ctx, null)).rejects.toThrow(/Aucun e-mail/);
     const [ok] = await db

@@ -14,6 +14,7 @@ import {
   cancelClientDeletion,
   clientDeletionPreview,
   deleteClient,
+  deleteClientNow,
   endAssistance,
   assistanceHistory,
   getPlatformClient,
@@ -243,6 +244,41 @@ describe("suppression définitive d'un client", () => {
     // Les autres clients ne sont pas touchés.
     expect((await getPlatformClient(A.userId, R.org.id)).members).toHaveLength(1);
   }, 120_000);
+
+  it("suppression immédiate : tout est effacé sans attendre, trace au journal, mêmes refus que la suppression à 30 jours", async () => {
+    const N = await makeTenant("Pressé");
+    await populateDemoOrganization(N.ctx, todayParis(), () => {});
+    const now = (userId: string, organizationId: string, confirmName: string) =>
+      deleteClientNow(userId, { organizationId, confirmName }, META);
+    await expect(now(R.userId, N.org.id, "Pressé")).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(now(A.userId, N.org.id, "Presse")).rejects.toThrow(/ne correspond pas/);
+    await expect(now(A.userId, A.org.id, "ALTAIR")).rejects.toThrow(/test/);
+    expect((await getPlatformClient(A.userId, N.org.id)).suspendedAt).toBeNull(); // rien n'a bougé
+
+    const r = await now(A.userId, N.org.id, "Pressé");
+    expect(r.rows).toBeGreaterThan(0);
+    expect(r.accountsAnonymized).toBeGreaterThanOrEqual(1);
+    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, N.org.id));
+    expect(org?.deletedAt).not.toBeNull();
+    const left = await db.select().from(schema.employees).where(eq(schema.employees.organizationId, N.org.id));
+    expect(left).toEqual([]);
+    const [trace] = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, N.org.id), eq(schema.auditLog.action, "platform.client_delete")));
+    expect(trace).toMatchObject({ userId: A.userId, before: { name: "Pressé" } });
+    // Deuxième clic ou page restée ouverte : rien d'autre n'est touché.
+    await expect(now(A.userId, N.org.id, "Pressé")).rejects.toThrow(/introuvable/);
+    expect((await getPlatformClient(A.userId, R.org.id)).members).toHaveLength(1);
+  }, 120_000);
+
+  it("suppression immédiate d'un client dont l'effacement était déjà prévu", async () => {
+    const P = await makeTenant("Prévu");
+    await deleteClient(A.userId, { organizationId: P.org.id, confirmName: "Prévu" }, META);
+    expect((await clientDeletionPreview(A.userId, P.org.id)).blocker).toBeNull();
+    await deleteClientNow(A.userId, { organizationId: P.org.id, confirmName: "Prévu" }, META);
+    await expect(getPlatformClient(A.userId, P.org.id)).rejects.toThrow(/introuvable/);
+  });
 
   it("un membre qui a une autre société garde son compte", async () => {
     const D = await makeTenant("Cave");

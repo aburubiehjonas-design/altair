@@ -10,7 +10,7 @@ import { D, addDays } from "@/lib/finance";
 import { categoryKey, isUncategorized, pennylaneChargeLines, suggestTarget } from "@/lib/pennylane/categories";
 import { COGS_CATEGORIES } from "@/lib/finance";
 import { pennylaneChargeInputs } from "@/lib/services/steering/reporting";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { isUuid, requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
@@ -165,8 +165,6 @@ export async function pennylaneMatchReview(
   };
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * Tranche une quasi-jumelle : « same » (même pièce) ou « distinct » (pièce distincte). Remplace une décision précédente.
  * Relevé mensuel (NEW-006) : « same » enregistre toutes les livraisons couvertes (coveredInvoiceIds), chacune vérifiée.
@@ -189,13 +187,16 @@ export async function decidePennylaneMatch(
     recordId: input.recordId.trim().toLowerCase(),
     purchaseInvoiceId: input.purchaseInvoiceId.trim().toLowerCase(),
   };
+  if (!isUuid(input.recordId)) throw new PennylaneMatchError("Facture Pennylane introuvable.", { code: "introuvable" });
+  if (!isUuid(input.purchaseInvoiceId))
+    throw new PennylaneMatchError("Facture d'achat ALTAIR introuvable.", { code: "introuvable" });
   const covered =
     input.decision === "same" && input.coveredInvoiceIds?.length
       ? [...new Set(input.coveredInvoiceIds.map((id) => id.trim().toLowerCase()))]
       : null;
   if (
     covered &&
-    (covered.length > 200 || !covered.every((id) => UUID.test(id)) || !covered.includes(input.purchaseInvoiceId))
+    (covered.length > 200 || !covered.every((id) => isUuid(id)) || !covered.includes(input.purchaseInvoiceId))
   )
     throw new PennylaneMatchError("Livraisons couvertes invalides.");
   const R = schema.pennylaneRecords,
@@ -297,6 +298,7 @@ export async function decidePennylaneMatch(
 /** Annule une décision : la facture Pennylane redevient « à confirmer » (ou jumelle exacte) au prochain calcul. */
 export async function undoPennylaneMatch(ctx: AccessContext, recordId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "budget.manage");
+  if (!isUuid(recordId)) throw new PennylaneMatchError("Aucune décision à annuler.");
   const X = schema.pennylaneMatchDecisions;
   const [d] = await dbx
     .select()
