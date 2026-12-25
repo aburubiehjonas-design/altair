@@ -2220,6 +2220,13 @@
       "when": 1798183963547,
       "tag": "0319_ecarts_factures_vues",
       "breakpoints": true
+    },
+    {
+      "idx": 317,
+      "version": "7",
+      "when": 1798201569726,
+      "tag": "0320_publications_automatiques",
+      "breakpoints": true
     }
   ]
 }
