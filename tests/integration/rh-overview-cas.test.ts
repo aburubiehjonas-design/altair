@@ -155,3 +155,27 @@ describe("suivi RH : cas limites", () => {
     await expect(rhWatch(B.ctx, est, TODAY)).rejects.toThrow();
   });
 });
+
+describe("salarié parti depuis (C02-188)", () => {
+  it("reste dans les absences et les congés des mois où il était là, sans ce qui suit son départ", async () => {
+    const add = (date: string, kind: "conge_paye" | "maladie") =>
+      db
+        .insert(schema.planningAbsences)
+        .values({ organizationId: A.org.id, employeeId: omar, date, kind, part: "journee", createdBy: A.ctx.userId });
+    await add("2026-11-10", "conge_paye");
+    await add("2026-11-12", "maladie");
+    await add("2026-12-07", "conge_paye");
+    await add("2026-12-09", "conge_paye"); // resté au planning après son dernier jour, le 8 décembre
+    const seen = async (month: string) => ({
+      absences: (await absencesOfMonth(A.ctx, est, month)).lines.find((l) => l.id === omar)?.byKind,
+      cp: (await cpMonthly(A.ctx, est, month, TODAY)).lines.find((l) => l.id === omar)?.row.takenInMonth,
+    });
+    const before = await seen("2026-11");
+    expect(before).toEqual({ absences: { conge_paye: 2, maladie: 2 }, cp: "1.00" });
+    await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, omar));
+    expect(await seen("2026-11")).toEqual(before);
+    expect(await seen("2026-12")).toEqual({ absences: { conge_paye: 2 }, cp: "1.00" });
+    expect(await seen("2027-01")).toEqual({ absences: undefined, cp: undefined });
+    await db.update(schema.employees).set({ archivedAt: null }).where(eq(schema.employees.id, omar));
+  });
+});
