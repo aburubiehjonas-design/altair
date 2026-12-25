@@ -15,6 +15,11 @@ const DEJA: Record<string, string> = {
   annule: "est déjà annulée",
   expire: "a expiré",
   retire: "est déjà retirée de Google",
+  // Xiaohongshu (tour 50) : une personne publie, ALTAIR le note.
+  prete: "est validée et reste à publier",
+  programmee: "est déjà notée comme programmée dans Xiaohongshu",
+  publiee: "est déjà notée comme publiée",
+  annulee: "est déjà annulée",
 };
 
 export const dejaFait = (sujet: "publication" | "actualité", status: string) =>

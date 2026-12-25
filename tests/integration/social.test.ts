@@ -1013,6 +1013,8 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     expect(await purgeSocialVideos(new Date(NOW.getTime() + 86_400_000))).toBe(0);
     expect(await purgeSocialVideos(new Date(Date.now() + 3 * 86_400_000))).toBe(1);
     expect(await readPublicVideo(v!.token, null)).toBeNull();
+    // Reprise d'un envoi effacé entre-temps : le message dit quoi faire (tour 47).
+    await expect(putVideoPart(A.ctx, up.id, 0, file.subarray(0, VIDEO_PART_BYTES))).rejects.toThrow(/trop ancien/);
     await expect(
       scheduleVideoPost(
         A.ctx,

@@ -121,6 +121,8 @@ export function storeAppRedirect(app: StoreAppDef, path: string): string | null 
   const p = path.split(/[?#]/)[0] || "/";
   // Fichiers (logo, icônes, polices, images de /brand ou /media…) : jamais redirigés.
   if (/\.[a-z0-9]+$/i.test(p) || p.startsWith("/_next/")) return null;
+  // Images lues par une publication dessinée dans l'application : la page Studio, elle, reste sur ordinateur (tour 49).
+  if (/^\/studio\/(photo|logo)\/[^/]+$/.test(p) && app.paths.includes("/studio")) return null;
   if (storeAppDesktopOnly(app, p)) return desktopPageUrl(path);
   if (storeAppAllows(app, path)) return null;
   return p === "/" ? app.startUrl : "/hors-application";

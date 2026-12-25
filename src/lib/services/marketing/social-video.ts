@@ -68,6 +68,7 @@ export async function startVideoUpload(
 export async function putVideoPart(ctx: AccessContext, id: string, idx: number, data: Uint8Array, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.manage");
   const v = await ownVideo(ctx, id, dbx);
+  if (v.status === "efface") throw new VideoError("Envoi trop ancien : choisissez de nouveau la vidéo.");
   if (v.status !== "envoi") throw new VideoError("Cette vidéo est déjà envoyée.");
   if (!Number.isInteger(idx) || idx < 0 || idx >= v.parts) throw new VideoError("Morceau inattendu.");
   const expected = idx < v.parts - 1 ? VIDEO_PART_BYTES : v.size - VIDEO_PART_BYTES * (v.parts - 1);
