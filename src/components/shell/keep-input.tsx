@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
 import { showToast } from "@/components/ui/toast";
 import { CLE_SAISIE, oublierSaisie } from "@/lib/web/cle-saisie";
+import { META_COMPTE } from "@/lib/web/meta-compte";
 import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 import {
   DELAI_REFUS_MS,
@@ -334,5 +335,6 @@ export function KeepInput({
       obs?.disconnect();
     };
   }, [owner, path, router, changements]);
-  return null;
+  // Lu par les saisies gardées sans réseau : chacune part au nom de la personne qui l'a faite.
+  return <meta name={META_COMPTE} content={owner} />;
 }

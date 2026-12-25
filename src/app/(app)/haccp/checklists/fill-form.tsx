@@ -19,7 +19,8 @@ import { heureParis } from "@/lib/format/heure-paris";
 import { pluriel } from "@/lib/format/pluriel";
 import { checklistFromForm } from "@/lib/haccp/offline-actions";
 import { TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
-import { MESSAGE_COUPURE, avecDelai, estCoupureReseau, isRedirect, sansCoupure } from "@/lib/web/coupure-reseau";
+import { MESSAGE_COUPURE, avecDelai, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
+import { isRedirect } from "@/lib/web/envoi-reussi";
 
 const idle: FormState = { status: "idle", message: null };
 type A = "oui" | "non" | "na";
