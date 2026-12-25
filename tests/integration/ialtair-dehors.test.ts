@@ -327,6 +327,9 @@ describe("registres d'hygiène", () => {
     const b = await un("température des frigos ce matin");
     expect(plat(b.texte)).toBe("2 appareils relevés aujourd'hui sur 2. Derniers relevés : 1 hors limites.");
     expect(b.tableau!.lignes[0]!.slice(0, 2)).toEqual(["Frigo bar", "7,5 °C"]);
+    // « Température anormale », « le frigo a eu un problème » : l'appareil hors limites est nommé (CA15-28).
+    for (const q of ["il y a eu une température anormale cette semaine", "le frigo a eu un problème"])
+      expect(plat((await un(q)).texte)).toMatch(/hors limites\. Le dernier : Frigo bar, 7,5 °C/);
     expect((await un("température de la chambre froide")).texte).toMatch(
       /^Chambre froide positive : 2,0 °C, relevé le mercredi 23\/12\/2026 à 09:05\. C'est dans les limites\.$/,
     );
