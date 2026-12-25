@@ -167,10 +167,17 @@ export async function removePushAction(_p: FormState, f: FormData): Promise<Form
   }, "/notifications/preferences");
 }
 
-export async function clearNotificationsAction(_p: FormState): Promise<FormState> {
+/** Heure d'affichage de la page, posée par le serveur dans le formulaire ; absente sur une page ouverte avant la mise à jour. */
+function shownAt(f: FormData): Date | undefined {
+  const at = new Date(String(f.get("vu") ?? ""));
+  return Number.isNaN(at.getTime()) ? undefined : at;
+}
+
+export async function clearNotificationsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   return guard(async () => {
-    const n = await clearNotifications(s.ctx);
+    const n = await clearNotifications(s.ctx, shownAt(f));
     return n ? `${n} notification${n > 1 ? "s" : ""} supprimée${n > 1 ? "s" : ""}.` : "Rien à supprimer.";
   }, "/notifications");
 }
@@ -196,10 +203,11 @@ export async function readNotificationsAction(ids: string[]): Promise<void> {
   await markNotificationsRead(s.ctx, ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 2000));
 }
 
-export async function readAllNotificationsAction(_p: FormState): Promise<FormState> {
+export async function readAllNotificationsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   return guard(async () => {
-    await markNotificationsRead(s.ctx);
+    await markNotificationsRead(s.ctx, undefined, undefined, shownAt(f));
     return "Tout est marqué comme lu.";
   }, "/notifications");
 }

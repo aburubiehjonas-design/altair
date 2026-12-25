@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, type RefObject } from "react";
 import { REPONSE_RECUE } from "@/lib/web/coupure-reseau";
+import { OUVERTE_LE } from "@/lib/web/cle-saisie";
 
 /**
  * À poser dans le formulaire d'une fiche existante : envoie le temps passé depuis son ouverture, pour prévenir si une autre
@@ -18,18 +19,30 @@ export function OpenedSince({ loadedAt }: { loadedAt?: RefObject<number> }) {
     let sentAt = since;
     // Gardée à part : React vide le champ après l'envoi.
     let sent = "";
+    const dater = (at: number) => {
+      since = at;
+      input.dataset.ouvertLe = String(at);
+    };
+    dater(since);
+    // Saisie retrouvée après un détour (`saisie-gardee.ts`) : elle date de la première ouverture, pas du retour.
+    const retrouvee = (e: Event) => {
+      const at = Number((e as CustomEvent<unknown>).detail);
+      if (at > 0 && at < since) dater(at);
+    };
     const stamp = () => {
       sentAt = Date.now();
       sent = String(Math.max(0, sentAt - since));
       input.value = sent;
     };
     const answered = (e: Event) => {
-      if ((e as CustomEvent<unknown>).detail === sent) since = sentAt;
+      if ((e as CustomEvent<unknown>).detail === sent) dater(sentAt);
     };
     form.addEventListener("submit", stamp, true);
+    form.addEventListener(OUVERTE_LE, retrouvee);
     window.addEventListener(REPONSE_RECUE, answered);
     return () => {
       form.removeEventListener("submit", stamp, true);
+      form.removeEventListener(OUVERTE_LE, retrouvee);
       window.removeEventListener(REPONSE_RECUE, answered);
     };
   }, [loadedAt]);

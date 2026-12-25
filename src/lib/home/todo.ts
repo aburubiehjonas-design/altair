@@ -390,12 +390,12 @@ export function fromHaccpNow(
           .map((t) => t.dueBy)
           .filter(Boolean)
           .sort()[0] ?? null;
-      const what = one
-        ? one.title
-        : list
-            .slice(0, 3)
-            .map((t) => t.title)
-            .join(", ") + (list.length > 3 ? "…" : "");
+      const short = (names: readonly string[]) => names.slice(0, 3).join(", ") + (names.length > 3 ? "…" : "");
+      // « Températures 11 h 00 · prévu à 11:00 » disait deux fois l'heure : une tournée nomme ses appareils (C08-164).
+      const round = kind === "releve";
+      const what = round
+        ? short([...new Set(list.flatMap((t) => t.detail?.split(", ") ?? []))])
+        : short(list.map((t) => t.title));
       const tally = {
         key: `haccp-${kind}`,
         n: list.length,
@@ -411,10 +411,10 @@ export function fromHaccpNow(
         tally,
         // Plusieurs : l'heure et le restaurant d'abord, la liste des noms peut être coupée au téléphone.
         detail: [
-          one ? what : null,
+          one && !round ? what : null,
           due ? (late ? `prévu ${opts.eve && due >= "04:00" ? "hier " : ""}à ${due}` : `avant ${due}`) : null,
           opts.establishment,
-          one ? null : what,
+          one && !round ? null : what,
         ]
           .filter(Boolean)
           .join(" · "),
@@ -491,6 +491,16 @@ const FOOD_AT_RISK = new Set([
   "tiac",
 ]);
 
+/** « Nettoyage non enregistré le 22/12, Nettoyage non enregistré le 23/12… » : la même phrase, avec le nombre de jours. */
+function sameGaps(titles: readonly string[]): string[] {
+  const groups = new Map<string, Set<string>>();
+  for (const t of titles) {
+    const base = t.replace(/ le \d\d\/\d\d(\/\d{4})?$/, "");
+    groups.set(base, (groups.get(base) ?? new Set()).add(t));
+  }
+  return [...groups].map(([base, set]) => (set.size > 1 ? `${base} (${set.size} jours)` : [...set][0]!));
+}
+
 /**
  * Rappels de produits et écarts encore ouverts d'un restaurant, même un jour de fermeture : l'accueil disait « Rien à faire »
  * avec un produit rappelé en réserve. Une ligne par sorte. Pour qui ne peut pas clore (`manage` faux), un écart déjà expliqué
@@ -506,12 +516,11 @@ export function fromOpenGaps(
   const verify = recalls.filter((r) => strengthOfTitle(r.title) === "a_verifier");
   const gaps = open.filter((r) => r.source !== "rappel_produit");
   const toValidate = gaps.filter((r) => r.proposed).length;
-  const names = (list: readonly GapRow[]) =>
-    list
-      .slice(0, 2)
-      // « Rappel produit (concerné) : Fromage » : le titre de la tâche dit déjà que c'est un rappel.
-      .map((r) => r.title.replace(/^Rappel produit[^:]*:\s*/, ""))
-      .join(", ") + (list.length > 2 ? "…" : "");
+  const names = (list: readonly GapRow[]) => {
+    // « Rappel produit (concerné) : Fromage » : le titre de la tâche dit déjà que c'est un rappel.
+    const all = sameGaps(list.map((r) => r.title.replace(/^Rappel produit[^:]*:\s*/, "")));
+    return all.slice(0, 2).join(", ") + (all.length > 2 ? "…" : "");
+  };
   const task = (
     kind: string,
     list: readonly GapRow[],

@@ -69,6 +69,9 @@ export async function NotificationList({
   linkFor: (href: string) => string | null;
   search: { page?: string | string[]; filtre?: string | string[] };
 }) {
+  // Avant la lecture : ce qui arrive ensuite n'est pas touché par « Tout supprimer » ni « Tout marquer comme lu ».
+  const now = new Date();
+  const vu = { vu: now.toISOString() };
   const onlyUnread = search.filtre === "non-lues";
   const l = await listNotifications(ctx, {
     page: onlyUnread ? 1 : Number(search.page) || 1,
@@ -76,7 +79,6 @@ export async function NotificationList({
   });
   const fresh = l.items.filter((n) => !n.readAt).map((n) => n.id);
   const left = l.unread - fresh.length;
-  const now = new Date();
   const days = new Map<string, ReturnType<typeof groupNotifications<(typeof l.items)[number]>>>();
   for (const g of groupNotifications(l.items)) {
     const d = notificationDay(g.first.createdAt, now);
@@ -98,6 +100,7 @@ export async function NotificationList({
               {left > 0 && (
                 <ActionForm
                   action={readAllNotificationsAction}
+                  hidden={vu}
                   submit="Tout marquer comme lu"
                   pending="Un instant…"
                   className="space-y-0"
@@ -106,6 +109,7 @@ export async function NotificationList({
               )}
               <ActionForm
                 action={clearNotificationsAction}
+                hidden={vu}
                 submit="Tout supprimer"
                 pending="Suppression…"
                 confirm="Supprimer toutes vos notifications ? Elles ne pourront pas être retrouvées."

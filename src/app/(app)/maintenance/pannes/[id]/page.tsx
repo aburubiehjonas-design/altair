@@ -275,7 +275,7 @@ export default async function IssuePage({
         </div>
         {costs && (
           <div className="min-w-0 space-y-6">
-            <Card className="min-w-0" data-quotes>
+            <Card id="devis" className="min-w-0 scroll-mt-24" data-quotes>
               <CardTitle
                 hint={
                   validated
@@ -357,7 +357,7 @@ export default async function IssuePage({
               )}
             </Card>
 
-            <Card className="min-w-0" data-invoice>
+            <Card id="facture" className="min-w-0 scroll-mt-24" data-invoice>
               <CardTitle hint="La facture fait foi pour le coût de la panne">Facture</CardTitle>
               {active ? (
                 <div className="text-sm" data-invoice-attached={active.source}>

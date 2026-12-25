@@ -488,7 +488,7 @@ function CheckSheet({
   const preparer = pickedPreparer ?? lastPreparer;
   const [allPreparers, setAllPreparers] = useState(false);
   const [copies, setCopies] = useState(1);
-  // Tour 70 : un nom en chinois ou en arabe sortait « ???? » sur l'étiquette, sans que l'écran prévienne.
+  // Tours 70 et 77 : un nom en bengali ou en tamoul sort « ???? » sur l'étiquette ; le chinois et l'arabe s'impriment.
   const [nom, setNom] = useState(choice.name);
   const illisible = lettresIllisibles(`${nom} ${preparer || (me ?? "")}`);
   // Préparation sans fiche : l'équipe déclare les allergènes, ou dit qu'il n'y en a aucun.
@@ -572,7 +572,7 @@ function CheckSheet({
           <div role="status" data-label-alphabet>
             <Alert
               tone="warning"
-              title={`« ${illisible.slice(0, 20)} » ne s'imprime pas : l'étiquette n'écrit que l'alphabet latin.`}
+              title={`« ${illisible.slice(0, 20)} » ne s'imprime pas : l'étiquette ne connaît pas cet alphabet.`}
             >
               Écrivez aussi ce nom en lettres latines, pour que toute l&apos;équipe le lise.
             </Alert>
