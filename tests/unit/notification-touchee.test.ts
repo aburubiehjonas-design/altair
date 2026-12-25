@@ -48,6 +48,12 @@ describe("alerte touchée", () => {
     expect(opened).toEqual([`${ORIGIN}/haccp`]);
   });
 
+  it("déconnecté : l'alerte reste dans l'adresse, pour être lue après la connexion (C16-132)", async () => {
+    expect(await click({ title: "a", href: "/haccp?e=1#x", notice: "abc" }, async () => ({ status: 401 }))).toEqual([
+      `${ORIGIN}/haccp?e=1&avis=abc#x`,
+    ]);
+  });
+
   it("sans réseau ou sans réponse : la page s'ouvre quand même", async () => {
     expect(
       await click({ title: "a", href: "/haccp", notice: "abc" }, () => Promise.reject(new Error("coupé"))),

@@ -59,6 +59,7 @@ const statusOf = (
   prix_illisible: { label: "Prix illisible", tone: "neutral" },
   doublon: { label: "Déjà lu plus haut", tone: "neutral" },
   sans_colis: { label: "Colis non renseigné", tone: "neutral" },
+  unite_differente: { label: "Unité à vérifier", tone: "warning" },
 });
 const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 
@@ -292,6 +293,7 @@ const PriceRow = memo(function PriceRow({
         {x.ref && x.name && <span className="ml-1.5 text-xs text-muted">{x.ref}</span>}
         <span className="block text-xs text-muted">
           ligne {x.line} · {x.rawPrice || "sans prix"}
+          {x.fileUnit && ` · ${x.fileUnit}`}
         </span>
       </td>
       <td data-label="Produit ALTAIR">
@@ -361,11 +363,12 @@ function Preview({
 }) {
   const STATUS = useMemo(() => statusOf(thresholdPct), [thresholdPct]);
   const [shown, setShown] = useState(PAGE);
-  // Les fortes hausses d'abord : ce sont elles qu'il faut vérifier avant d'appliquer.
+  // Les unités à vérifier et les fortes hausses d'abord : ce sont elles qu'il faut vérifier avant d'appliquer.
   const rows = useMemo(
     () => [
+      ...state.rows.filter((x) => x.status === "unite_differente"),
       ...state.rows.filter((x) => x.status === "hausse_forte"),
-      ...state.rows.filter((x) => x.status !== "hausse_forte"),
+      ...state.rows.filter((x) => x.status !== "hausse_forte" && x.status !== "unite_differente"),
     ],
     [state.rows],
   );
@@ -373,13 +376,19 @@ function Preview({
   const [r, a, p] = useActionState(sansCoupure(applyPriceListAction), applyIdle);
   const aSubmit = useKeptSubmit(r, a);
   const [checked, setChecked] = useState<Set<number>>(
-    () => new Set(state.rows.filter((x) => applicable(x) && x.status !== "identique").map((x) => x.line)),
+    () =>
+      new Set(
+        state.rows
+          .filter((x) => applicable(x) && x.status !== "identique" && x.status !== "unite_differente")
+          .map((x) => x.line),
+      ),
   );
   const counts = useMemo(() => {
-    const c = { strong: 0, up: 0, down: 0, unknown: 0 };
+    const c = { strong: 0, up: 0, down: 0, unknown: 0, unit: 0 };
     for (const x of state.rows) {
       if (x.status === "hausse_forte") c.strong++;
       if (x.status === "hausse") c.up++;
+      if (x.status === "unite_differente") c.unit++;
       if (x.status === "baisse") c.down++;
       if (!applicable(x) && !x.proposal) c.unknown++;
     }
@@ -484,8 +493,22 @@ function Preview({
           Tout décocher
         </button>
       </div>
+      {counts.unit > 0 && (
+        <Alert
+          tone="warning"
+          title={`${pluriel(counts.unit, "prix", "prix")} dans une autre unité que la fiche produit`}
+        >
+          <p className="text-sm" data-price-unit-doubt>
+            Exemple : prix au carton pour un produit suivi au kilo. Ces lignes sont décochées. Cochez-les seulement si
+            le nouveau prix affiché est le bon.
+          </p>
+        </Alert>
+      )}
       {counts.strong > 0 && (
-        <Alert tone="danger" title={`${pluriel(counts.strong, "produit")} augmentent de plus de ${t} %`}>
+        <Alert
+          tone="danger"
+          title={`${pluriel(counts.strong, "produit augmente", "produits augmentent")} de plus de ${t} %`}
+        >
           Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.
         </Alert>
       )}

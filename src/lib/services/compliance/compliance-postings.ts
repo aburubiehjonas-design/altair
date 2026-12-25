@@ -299,7 +299,18 @@ export async function savePosting(
   const m = modelOrThrow(input.code);
   if (!inScope(m, scope)) throw new ComplianceError("Affiche inconnue du catalogue.");
   const est = await requireEstablishment(ctx, input.establishmentId, dbx);
-  const pre = await prefillValues(ctx, est.id, dbx, !scope.rh);
+  return savePostingWith(ctx, est.id, input, await prefillValues(ctx, est.id, dbx, !scope.rh), dbx);
+}
+
+/** Écriture seule : les valeurs automatiques, qui interrogent l'annuaire public, sont lues avant toute transaction (C12-122). */
+async function savePostingWith(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: Omit<PostingInput, "establishmentId">,
+  pre: Record<Prefill, string | null>,
+  dbx: DB,
+) {
+  const m = modelOrThrow(input.code);
   const values: Record<string, string> = {};
   const norm = (t: string) => t.replace(/\r\n?/g, "\n").trim();
   for (const f of m.fields) {
@@ -313,7 +324,7 @@ export async function savePosting(
     const [before] = await tx
       .select({ values: P.values, location: P.location, installedOn: P.installedOn, validatedAt: P.validatedAt })
       .from(P)
-      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id), eq(P.code, m.code)))
+      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId), eq(P.code, m.code)))
       .for("update");
     const sameText = !!before && m.fields.every((f) => (before.values[f.key]?.trim() ?? "") === (values[f.key] ?? ""));
     const set = {
@@ -333,7 +344,7 @@ export async function savePosting(
     };
     const [row] = await tx
       .insert(P)
-      .values({ organizationId: ctx.organizationId, establishmentId: est.id, code: m.code, ...set })
+      .values({ organizationId: ctx.organizationId, establishmentId, code: m.code, ...set })
       .onConflictDoUpdate({
         target: [P.establishmentId, P.code],
         set,
@@ -383,6 +394,7 @@ export async function fillPostingFields(
     byCode.set(e.code, { ...(byCode.get(e.code) ?? {}), [e.key]: v });
   }
   if (!byCode.size) throw new ComplianceError("Rien à enregistrer : remplissez au moins un champ.");
+  const pre = await prefillValues(ctx, est.id, dbx, !scope.rh);
   await dbx.transaction(async (tx) => {
     // Un envoi à la fois par établissement (C12-053) : deux personnes qui complètent la même affiche ne s'effacent pas.
     await tx
@@ -397,16 +409,12 @@ export async function fillPostingFields(
       .for("update");
     for (const [code, added] of byCode) {
       const r = rows.find((x) => x.code === code);
-      await savePosting(
+      await savePostingWith(
         ctx,
-        {
-          establishmentId: est.id,
-          code,
-          values: { ...(r?.values ?? {}), ...added },
-          location: r?.location ?? null,
-        },
+        est.id,
+        { code, values: { ...(r?.values ?? {}), ...added }, location: r?.location ?? null },
+        pre,
         tx as unknown as DB,
-        scope,
       );
     }
   });

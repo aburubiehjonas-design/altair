@@ -41,10 +41,10 @@ export function ArchiveStep({ archivedAt }: { archivedAt: string | null }) {
         href="/administration/donnees/export"
         download
         onClick={() => setStartedAt(Date.now())}
-        className="inline-flex h-10 items-center gap-2 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2"
+        className="inline-flex min-h-10 items-center gap-2 rounded-btn border border-border bg-surface px-4 py-2 text-sm font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2"
         data-archive-download
       >
-        <Download className="h-4 w-4" aria-hidden />
+        <Download className="h-4 w-4 shrink-0" aria-hidden />
         {archivedAt ? "Télécharger à nouveau" : "Télécharger toutes mes données (ZIP)"}
       </a>
     </div>

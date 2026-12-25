@@ -132,6 +132,30 @@ const SUITES: readonly Suite[] = [
     apres: ["reservations"],
     question: pareil,
   },
+  // « Combien de congés il reste à Lou ? », puis « et pour Alex ? » : son compteur, et non ses absences à venir (CA15-47).
+  {
+    mots: seule(
+      "(?:a |pour |de |d |celui de |celle de )?(?!(?:jan|fev|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec|lun|mar(?:di)|mer(?:credi)|jeu|ven|sam(?:edi)|dim|noel|demain|hier|midi|soir|toute|tous|chacun|equipe|cette|combien|quand|pourquoi|comment))([a-z]{3,}(?: [a-z]{2,})?)",
+    ),
+    apres: ["absences"],
+    dite: /(?<= |^)conges?(?= |$).*(?<= )(?:reste|restent|restants?)(?= |$)|(?<= |^)(?:reste|restent|solde|compteurs?)(?= |$).*(?<= )conges?(?= |$)/,
+    question: (_, m) => `combien de conges il reste a ${m[1]}`,
+  },
+  // « Les ventes à emporter ? », puis « et en livraison ? » : le même tableau de ventes, et non les fournisseurs (CA15-48).
+  {
+    mots: seule("(?:(?:en|la|les|pour la|a|sur) )?(livraisons?|emporter|place)"),
+    apres: VENTES,
+    dite: /(?<= |^)(?:emporter|sur place|livraisons?|canal|canaux)(?= |$)/,
+    question: (a, m) =>
+      `ventes ${m[1] === "emporter" ? "a emporter" : m[1] === "place" ? "sur place" : "en livraison"} ${a.quand}`.trim(),
+  },
+  // « Si je fais 20 couverts de plus par jour ? », puis « et 30 ? » : la même simulation, avec cet autre nombre.
+  {
+    mots: seule("(?:a |de |avec |pour |si c est )?(\\d{1,7}(?:,\\d{1,2})?) ?(?:€|euros?|%|couverts?)?"),
+    apres: ["ca", "couverts", "personnel", "achats", "charges"],
+    dite: /^(?:et )?si \D*\d+(?:,\d+)?\D*$/,
+    question: (a, m) => a.question.replace(/\d+(?:,\d+)?/, m[1]!),
+  },
   // « Qui était en salle samedi soir ? », puis « et en cuisine ? ».
   {
     mots: seule("(?:en |au |a la )(salle|cuisine|bar|plonge)"),

@@ -150,6 +150,8 @@ services:
       ALTAIR_APNS_KEY_ID: ${ALTAIR_APNS_KEY_ID:-}
       ALTAIR_APNS_TEAM_ID: ${ALTAIR_APNS_TEAM_ID:-}
       ALTAIR_ENV: production
+      # Antivirus des fichiers reçus (K-703) : écrit par deploy/antivirus.sh on ; vide = éteint, rien n'est appelé.
+      ALTAIR_ANTIVIRUS_HOST: ${ALTAIR_ANTIVIRUS_HOST:-}
       # Copies du serveur (scripts/cluster-server.cjs) et mémoire de chacune : 2 × 700 Mo tiennent dans le conteneur de 2 Go (700 recommandés par le test de charge, audit OPS-06) (marge pour la mémoire hors tas : photos, rendu).
       ALTAIR_APP_WORKERS: ${ALTAIR_APP_WORKERS:-2}
       ALTAIR_APP_WORKER_HEAP_MB: ${ALTAIR_APP_WORKER_HEAP_MB:-700}
@@ -198,6 +200,35 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Antivirus des fichiers reçus (K-703, audit 360° chantier 13, tour 50) : ClamAV, gratuit. Démarré seulement avec
+  # ALTAIR_ANTIVIRUS=on dans .env (deploy/antivirus.sh on|off). Les fichiers lui arrivent en mémoire par le réseau interne :
+  # aucun port publié, aucun dossier d'ALTAIR partagé. Il sort seulement pour télécharger ses signatures, une fois par jour.
+  antivirus:
+    image: clamav/clamav:stable@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    restart: unless-stopped
+    profiles: [antivirus]
+    environment:
+      # Une vidéo fait 100 Mo au plus (src/lib/files/antivirus.ts) ; 20 s d'analyse au plus par fichier.
+      CLAMD_CONF_StreamMaxLength: 115M
+      CLAMD_CONF_MaxScanSize: 400M
+      CLAMD_CONF_MaxFileSize: 115M
+      CLAMD_CONF_MaxScanTime: "20000"
+      # Signatures relues sans garder l'ancien jeu à côté : 1 Go de mémoire au lieu de 2 pendant la mise à jour.
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    volumes:
+      - clamav_db:/var/lib/clamav
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    mem_limit: ${ALTAIR_ANTIVIRUS_MEM:-1536m}
+    cpus: ${ALTAIR_ANTIVIRUS_CPUS:-1.0}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   caddy:
     image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
@@ -219,6 +250,7 @@ services:
 
 volumes:
   pgdata:
+  clamav_db:
   caddy_data:
   caddy_config:
 

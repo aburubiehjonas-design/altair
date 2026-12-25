@@ -105,6 +105,14 @@ describe("Admin ALTAIR › Base de données", () => {
     expect(all.orgs.some((o) => o.id === client.org.id)).toBe(true);
   });
 
+  it("qui a fait quoi : la recherche comprend les mots affichés, accents compris ou non (C14-141)", async () => {
+    for (const q of ["Société", "societe", "company"]) {
+      const { events } = await dbActivity(admin.userId, { org: client.org.id, q });
+      expect(events.some((e) => e.entityType === "company")).toBe(true);
+    }
+    expect((await dbActivity(admin.userId, { q: "mot introuvable" })).events).toEqual([]);
+  });
+
   it("sources : connecteur débranché exprès, client suspendu ou supprimé jamais comptés en erreur (C14-056)", async () => {
     const IC = schema.integrationConnections;
     const read = async () => (await dbSources(admin.userId)).connectors.find((c) => c.provider === "pennylane");

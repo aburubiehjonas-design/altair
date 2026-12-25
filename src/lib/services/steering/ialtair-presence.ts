@@ -56,10 +56,10 @@ export function nommees(equipe: readonly Fiche[], texte: string): Fiche[] {
 
 /** Une question sur quelqu'un : planning, congés, heures, contrat. */
 const SUR_QUELQU_UN =
-  /(?<= |^)(?:travail\w*|boss\w*|plannings?|horaires?|shifts?|conges?|absen\w*|heures?|contrats?|cdd|cdi|retards?|repos|malad\w*|pointe\w*|present\w*|salaire|numero|anciennete|qui est|est la|commence\w*|finit)(?= |$)/;
+  /(?<= |^)(?:travail\w*|boss\w*|plannings?|horaires?|shifts?|conges?|absen\w*|heures?|contrats?|cdd|cdi|retards?|repos|malad\w*|pointe\w*|present\w*|salaire|numero|anciennete|essai|qui est|est la|commence\w*|finit)(?= |$)/;
 /** « Planning de Kevin », « congés d'Alexandre » : le mot après « de » ne peut être qu'une personne. */
 const NOM_ATTENDU =
-  /(?<= |^)(?:plannings?|horaires?|shifts?|conges?|absences?|retards?|repos) (?:de |d )([a-z]{3,})(?= |$)/;
+  /(?<= |^)(?:plannings?|horaires?|shifts?|conges?|absences?|retards?|repos|essai)(?: (?:payes?|restants?|qui restent))* (?:de |d |pour )([a-z]{3,})(?= |$)|(?<= |^)conges?(?: \w+){0,4} (?:reste|restent)(?: t il)? a ([a-z]{3,})$/;
 /** « Les heures sup pour Camille » : son compte, même sans période écrite. */
 export const supDe = (texte: string): boolean => {
   const nom = /heures? sup\w* (?:pour |de |d )?([a-z]{3,})$/.exec(texte)?.[1];
@@ -89,7 +89,8 @@ export async function personnesDites(
   const cites = nommees(equipe, relu);
   // « Planning de Yanis », puis « et Kevin ? » : le mot seul est aussi un nom.
   const attendu =
-    NOM_ATTENDU.exec(relu)?.[1] ?? (suite ? /^et (?:de |d |pour )?([a-z]{3,})$/.exec(relu)?.[1] : undefined);
+    NOM_ATTENDU.exec(relu)?.slice(1).find(Boolean) ??
+    (suite ? /^et (?:de |d |pour )?([a-z]{3,})$/.exec(relu)?.[1] : undefined);
   const inconnu =
     !cites.length && attendu && motsPropres(attendu).length && !lirePeriode(attendu, d.today) ? attendu : null;
   // « Planning d'Alex et Kevin » : le nom qui n'est pas trouvé est dit, et non passé sous silence.
@@ -938,6 +939,8 @@ export const reservations: Reponseur = async (d) => {
   const absents = /(?<= |^)(?:no shows?|pas (?:venue?s?|presentee?s?|honoree?s?))(?= |$)/.test(d.texte);
   // « Des groupes cette semaine ? » : les grandes tables seulement.
   const groupes = /(?<= |^)(?:groupes?|(?<!plus )grandes? tables?)(?= |$)/.test(d.texte);
+  const dePlus = groupes ? /(?<= )de plus de (\d{1,3})(?= |$)/.exec(d.texte)?.[1] : undefined;
+  const mini = dePlus ? parseInt(dePlus, 10) + 1 : GRANDE_TABLE;
   const lue = d.periode
     ? d.periode
     : cherche || groupes
@@ -965,7 +968,7 @@ export const reservations: Reponseur = async (d) => {
     )
     .orderBy(R.day, R.time);
   const duNom = (r: { name: string }) => cherche!.split(" ").every((w) => normaliser(r.name).includes(w));
-  const duGroupe = groupes ? lues.filter((r) => r.covers >= GRANDE_TABLE) : lues;
+  const duGroupe = groupes ? lues.filter((r) => r.covers >= mini) : lues;
   const toutes = cherche ? duGroupe.filter(duNom) : duGroupe;
   const service = serviceDemande(d.texte) ?? (momentDemande(d.texte) === "soir" ? "soir" : null);
   const xs = (service ? toutes.filter((r) => r.time.slice(0, 5) < "17:00" === (service === "midi")) : [...toutes]).sort(
@@ -976,7 +979,7 @@ export const reservations: Reponseur = async (d) => {
   const nom = new Map(d.sites.map((s) => [s.id, s.name]));
   return blocChiffres("reservations", d, p, {
     ...(annulees && !absents ? { titre: "Réservations annulées" } : {}),
-    ...(groupes ? { titre: `Tables de ${GRANDE_TABLE} couverts et plus` } : {}),
+    ...(groupes ? { titre: `Tables de ${mini} couverts et plus` } : {}),
     ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
       ? `${grosse ? `La plus grosse : ${pluriel(xs[0]!.covers, "couvert")}, le ${frDate(xs[0]!.day)} à ${xs[0]!.time.slice(0, 5)}. ` : ""}${pluriel(xs.length, absents ? "table réservée non venue" : annulees ? "réservation annulée" : "réservation", absents ? "tables réservées non venues" : annulees ? "réservations annulées" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.`
@@ -987,7 +990,7 @@ export const reservations: Reponseur = async (d) => {
           : annulees
             ? "Aucune réservation notée annulée sur cette période."
             : groupes
-              ? `Aucune table de ${GRANDE_TABLE} couverts ou plus réservée sur cette période, sur ${pluriel(lues.length, "réservation")}.`
+              ? `Aucune table de ${mini} couverts ou plus réservée sur cette période, sur ${pluriel(lues.length, "réservation")}.`
               : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.`,
     chiffres: [],
     certitude: xs.length ? "sure" : "partielle",

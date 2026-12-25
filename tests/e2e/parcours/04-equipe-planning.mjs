@@ -262,6 +262,13 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       assert.ok((await p.locator("[data-hour-bank-row]").count()) > 0, "soldes de la bande d'heures");
       await p.locator("[data-hour-bank-toggle] button[aria-checked=true]").click();
       await p.locator("[data-hour-bank-toggle] button[aria-checked=false]").waitFor();
+      // Envoyer à signer (C02-160) : sans adresse e-mail, la page n'annonce plus que tout le monde a signé.
+      await p.goto(`${BASE}/planning/signatures?e=${est}&periode=semaine&debut=2026-11-23`);
+      assert.equal(await p.locator("[data-period-pick] select[name=debut]").inputValue(), "2026-11-23");
+      if (await p.locator("[data-signature-none]").count())
+        assert.match(await p.locator("[data-signature-none]").innerText(), /Aucun envoi possible/);
+      await p.getByRole("link", { name: "Semaine précédente" }).click();
+      await p.waitForURL(/debut=2026-11-16/);
       // Dépublier : le planning n'est plus visible des salariés.
       await p.goto(BASE + "/planning?semaine=2026-11-23");
       await p.waitForLoadState("networkidle");

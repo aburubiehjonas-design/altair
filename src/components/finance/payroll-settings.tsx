@@ -2,6 +2,7 @@ import { PhoneTable } from "@/components/ui/phone-table";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, Input, Label, Select, tableClass } from "@/components/ui/primitives";
 import { Money, formatEUR } from "@/lib/finance";
+import { monthLabel } from "@/lib/finance/fixed-charges";
 import type { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import type { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
 import type { listEmployees } from "@/lib/services/team/team-lecture";
@@ -20,6 +21,9 @@ import { PhoneFold } from "@/components/ui/phone-fold";
  */
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 const pct = (v: string | null) => (v === null ? "Donnée manquante" : `${v.replace(/\.?0+$/, "").replace(".", ",")} %`);
+/** Les mois d'une origine déjà enregistrée (« 2026-09 ») s'écrivent en toutes lettres. */
+const sourceText = (note: string | null) =>
+  note?.replace(/\b20\d{2}-(?:0[1-9]|1[0-2])\b(?!-)/g, (m) => monthLabel(m)) ?? null;
 const eur = (v: string | null | undefined) =>
   v === null || v === undefined ? "Donnée manquante" : formatEUR(Money.of(v));
 
@@ -53,10 +57,10 @@ export function PayrollSettings({
             tone="info"
             title={`Coefficient de charges patronales en vigueur : ${pct(current.employerChargePct)} (à valider par l'expert-comptable)`}
           >
-            {current.sourceNote ?? "Origine du taux non précisée."}
+            {sourceText(current.sourceNote) ?? "Origine du taux non précisée."}
           </Alert>
         ) : (
-          <Alert tone="warning" title="Coefficient de charges patronales : Donnée manquante — à renseigner">
+          <Alert tone="warning" title="Coefficient de charges patronales : donnée manquante, à renseigner">
             Sans coefficient, la masse salariale chargée n&apos;est pas calculée et rien n&apos;est injecté dans le
             résultat estimé. ALTAIR ne propose aucun taux par défaut.
           </Alert>
@@ -179,7 +183,7 @@ export function PayrollSettings({
 
       <Card className="mt-6" data-section="payroll-versions">
         <CardTitle hint="Une version s'applique à partir de sa date d'effet jusqu'à la suivante : les mois passés (N-1, N-2) gardent le taux de leur époque.">
-          Paramètres — {est.name}
+          Paramètres de {est.name}
         </CardTitle>
         {versions.length === 0 ? (
           <p className="text-sm text-muted">Aucune version enregistrée.</p>
@@ -205,7 +209,9 @@ export function PayrollSettings({
               <tbody>
                 {versions.map((v) => (
                   <tr key={v.id} data-version={v.effectiveFrom}>
-                    <td className="font-medium">{frDate(v.effectiveFrom)}</td>
+                    <td className="font-medium">
+                      {v.effectiveFrom <= "2000-01-01" ? "Depuis le début" : frDate(v.effectiveFrom)}
+                    </td>
                     <td className="num text-right" data-label="Charges patronales">
                       {v.employerChargePct !== null ? (
                         pct(v.employerChargePct)
@@ -231,7 +237,7 @@ export function PayrollSettings({
                       {v.mealValue ? eur(v.mealValue) : <span className="text-muted">Version précédente</span>}
                     </td>
                     <td className="text-xs" data-label="Origine du taux">
-                      {v.sourceNote ?? "—"}
+                      {sourceText(v.sourceNote) ?? "—"}
                     </td>
                     <td className="text-xs text-muted" data-label="Saisi par">
                       {v.author}

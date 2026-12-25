@@ -42,6 +42,7 @@ import { supplierAccounts } from "@/lib/services/platform/platform-catalog";
 import { formatPhone } from "@/lib/contact";
 import { RowHistory } from "@/components/ui/row-history";
 import { pluriel } from "@/lib/format/pluriel";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { AskForm } from "@/components/ui/ask-form";
 import { supplierUsage } from "@/lib/services/purchasing/supplier-usage";
 import { supplierArchiveWarning } from "@/lib/purchasing/supplier-archive-warning";
@@ -57,11 +58,11 @@ export default async function SupplierPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ cree?: string }>;
+  searchParams: Promise<{ cree?: string; modifier?: string }>;
 }) {
   const s = await requirePage("purchases.view");
   const { id } = await params;
-  const { cree } = await searchParams;
+  const { cree, modifier } = await searchParams;
   const sup = await getSupplier(s.ctx, id);
   if (!sup) notFound();
   // Mercuriale d'un fournisseur de la Base Achats (v0.302) : établissements à cocher.
@@ -117,6 +118,7 @@ export default async function SupplierPage({
       normalized: n.value ? `${formatUnitPrice(n.value)} ${base.label}` : null,
       missing: n.value ? null : n.reason,
       date: offer.priceDate ? day(offer.priceDate) : "—",
+      normalizedSame: !!n.value && formatUnitPrice(n.value) === formatUnitPrice(offer.priceHt),
     };
   });
   return (
@@ -129,7 +131,7 @@ export default async function SupplierPage({
           "Coordonnées non renseignées"
         }
         actions={
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <Link href="/fournisseurs" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Fournisseurs
             </Link>
@@ -213,6 +215,12 @@ export default async function SupplierPage({
             <InvoiceTable rows={invoiceRows} first={INVOICES_SHOWN} linked={central} />
           )}
         </Card>
+        <Card data-supplier-rating>
+          <CardTitle hint="Commandes, réceptions, factures et avoirs des 6 derniers mois">
+            Note du fournisseur
+          </CardTitle>
+          <SupplierScoreDetail rating={rating} />
+        </Card>
         <Card className="xl:col-span-2" data-supplier-customer-refs>
           <CardTitle hint="Imprimé sur le bon de commande de l'établissement qui commande, jamais celui d'un autre">
             Numéros client
@@ -253,16 +261,12 @@ export default async function SupplierPage({
             </dl>
           )}
         </Card>
-        <Card className="xl:col-span-2" data-supplier-rating>
-          <CardTitle hint="Commandes, réceptions, factures et avoirs des 6 derniers mois">
-            Note du fournisseur
-          </CardTitle>
-          <SupplierScoreDetail rating={rating} />
-        </Card>
-        <Card id="modifier" className="scroll-mt-20">
+        <Card id="modifier" className="scroll-mt-20 xl:col-span-2">
           <CardTitle>Fiche</CardTitle>
           {canManage ? (
-            <SupplierForm supplier={sup} families={families} />
+            <PhoneFold label="Modifier la fiche" open={!!modifier}>
+              <SupplierForm supplier={sup} families={families} />
+            </PhoneFold>
           ) : (
             <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-sm">
               <dt className="text-muted">SIRET</dt>

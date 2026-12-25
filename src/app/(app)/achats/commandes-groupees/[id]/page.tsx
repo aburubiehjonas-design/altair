@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
@@ -173,7 +173,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
           Bons par établissement
         </CardTitle>
         <div className="overflow-x-auto">
-          <table className={`${tableClass} ${PHONE_CARDS}`}>
+          <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
             <thead>
               <tr>
                 <th>Établissement</th>
@@ -200,7 +200,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
                   <td data-label="Total HT" className="num text-right font-medium">
                     {formatEUR(Money.of(o.totalHt))}
                   </td>
-                  <td>
+                  <td className="case-large">
                     <Link href={`/achats/commandes/${o.id}`} className="text-accent">
                       {o.number ?? (draft && manage ? "Compléter" : "Brouillon")}
                     </Link>{" "}

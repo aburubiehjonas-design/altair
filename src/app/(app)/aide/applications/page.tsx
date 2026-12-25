@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { ArrowUpRight, KeyRound, QrCode, Tablet } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Globe, KeyRound, QrCode, Tablet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { STORE_APPS, type StoreAppDef } from "@/lib/pwa/store-apps";
+import { fr, frNode } from "@/lib/site/typo";
 import { STORES } from "@/lib/site/stores";
 import { storeAppIcon } from "@/components/site/stores";
 import { InstallSteps } from "@/components/shell/install-hint";
@@ -88,7 +89,7 @@ export default async function AppsPage() {
   if (base)
     for (const a of apps) qrs.set(a.code, await QRCode.toString(`${base}/appli/${a.code}`, { type: "svg", margin: 1 }));
 
-  return (
+  return frNode(
     <>
       <PageHeader
         eyebrow="Aide"
@@ -102,7 +103,7 @@ export default async function AppsPage() {
             const qr = qrs.get(a.code);
             return (
               <li key={a.code} data-store-card={a.code}>
-                <Card className="flex h-full flex-col gap-4">
+                <Card className="flex h-full flex-col gap-3 sm:gap-4">
                   <div className="flex items-start gap-3">
                     <Img
                       src={storeAppIcon(a.code)}
@@ -150,6 +151,40 @@ export default async function AppsPage() {
               </li>
             );
           })}
+          {/* Sixième case de la grille : la même chose sans rien installer. */}
+          <li>
+            <Card className="flex h-full flex-col gap-3" data-guide="navigateur">
+              <div className="flex items-start gap-3">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-surface-2 text-accent">
+                  <Globe className="h-6 w-6" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-lead font-semibold leading-snug text-fg">Sans rien installer</h2>
+                  <p className="mt-0.5 text-meta text-muted">Dans le navigateur du téléphone</p>
+                </div>
+              </div>
+              <ul className="space-y-1 text-sm text-muted">
+                <li>
+                  Responsable : <span className="font-medium text-fg">altair.paris</span>
+                </li>
+                <li>
+                  Salarié : <span className="font-medium text-fg">altair.paris/mon-planning</span>
+                </li>
+                <li>
+                  Tablette : <span className="font-medium text-fg">altair.paris/tablette</span>
+                </li>
+              </ul>
+              <details className="group mt-auto">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold text-accent">
+                  Mettre l&apos;icône sur l&apos;écran d&apos;accueil
+                  <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
+                <div className="text-sm text-muted">
+                  <InstallSteps />
+                </div>
+              </details>
+            </Card>
+          </li>
         </ul>
 
         <div className="grid gap-4 lg:grid-cols-2">
@@ -233,25 +268,8 @@ export default async function AppsPage() {
             </li>
           </ul>
         </Card>
-
-        <details
-          className="group rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-6"
-          data-guide="navigateur"
-        >
-          <summary className="cursor-pointer text-sm font-semibold text-fg">
-            Sans les boutiques : depuis le navigateur
-          </summary>
-          <div className="mt-3 space-y-3 text-sm text-muted">
-            <p>
-              ALTAIR marche aussi dans le navigateur du téléphone : <span className="font-mono">altair.paris</span> (ou{" "}
-              <span className="font-mono">altair.paris/mon-planning</span> pour un salarié,{" "}
-              <span className="font-mono">altair.paris/tablette</span> pour une tablette). Pour l&apos;icône sur
-              l&apos;écran d&apos;accueil :
-            </p>
-            <InstallSteps />
-          </div>
-        </details>
       </div>
-    </>
+    </>,
+    fr,
   );
 }
