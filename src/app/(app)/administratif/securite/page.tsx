@@ -242,7 +242,7 @@ function AccidentsCard({
   today,
 }: {
   accidents: NonNullable<SafetyRegister["accidents"]>;
-  toDeclare: string | null;
+  toDeclare: SafetyRegister["toDeclare"];
   duerpBefore: string | null;
   est: string;
   today: string;
@@ -257,9 +257,9 @@ function AccidentsCard({
         <div className="mb-3" data-accident-declare>
           <Alert tone="warning" title="Accident avec arrêt : à déclarer sous 48 heures">
             <p>
-              Un arrêt pour accident du travail ou de trajet, à partir du {fr(toDeclare)}, vient d&apos;être noté dans
-              les absences. ALTAIR ne fait pas la déclaration. Dimanches et jours fériés ne comptent pas dans les 48
-              heures. Déjà déclaré ? Ce rappel s&apos;éteint seul en quelques jours.
+              Un arrêt pour accident du travail ou de trajet{toDeclare.on ? `, à partir du ${fr(toDeclare.on)},` : ""}{" "}
+              vient d&apos;être noté dans les absences. ALTAIR ne fait pas la déclaration. Dimanches et jours fériés ne
+              comptent pas dans les 48 heures. Déjà déclaré ? Ce rappel s&apos;éteint seul en quelques jours.
             </p>
             <a
               href="https://www.net-entreprises.fr/"
