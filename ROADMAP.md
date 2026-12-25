@@ -1,5 +1,6 @@
 # Feuille de route
 
+**25/12/2026 (v0.1476)** : Aide, audit 360°, tour 33 : huit guides de plus sur les nouveautés, 40 questions qui restaient sans bonne réponse.
 **25/12/2026 (v0.1444)** : Pannes et annuaire (audit 360°, chantier 06, tour 30) : dépanneur retrouvé avec son numéro, sociétés des équipements proposées à l'annuaire.
 **25/12/2026 (v0.1447)** : Export complet (audit 360°, chantier 06, tour 31) : registre des accidents bénins et allergies lisibles dans l'archive.
 **25/12/2026 (v0.1455)** : Achats (audit 360°, tour 26) : une livraison lointaine ne cache plus un produit qui va manquer.

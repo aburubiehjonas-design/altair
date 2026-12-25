@@ -888,4 +888,26 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "renvoyer le contrat",
     ],
   },
+  {
+    slug: "supprimer-un-acompte-non-verse",
+    area: "rh",
+    title: "Supprimer un acompte qui n'a pas été versé",
+    steps: [
+      "Trouvez l'acompte accepté qui reste « à verser ».",
+      "Touchez « Supprimer », puis confirmez.",
+      "Il ne sera plus déduit de la paie du mois.",
+    ],
+    tip: "Le salarié qui l'avait demandé est prévenu dans son espace.",
+    href: "/rh/acomptes",
+    open: "Acomptes",
+    needs: ["team.view", "team.sensitive"],
+    words: [
+      "supprimer un acompte",
+      "acompte accordé",
+      "acompte jamais versé",
+      "acompte pas versé",
+      "acompte non versé",
+      "annuler un acompte accepté",
+    ],
+  },
 ];
