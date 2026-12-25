@@ -254,7 +254,7 @@ export default async function PennylanePage({
               {(o.settings.hasToken || o.counts.suppliers + o.counts.customers + o.counts.transactions > 0) && (
                 <div className="mt-4 space-y-2 border-t border-border pt-4">
                   <p className="text-xs text-muted">
-                    Déconnecter efface le jeton <strong>et tout ce qu&apos;ALTAIR a lu dans Pennylane</strong> pour cet
+                    Déconnecter efface la clé <strong>et tout ce qu&apos;ALTAIR a lu dans Pennylane</strong> pour cet
                     établissement (factures fournisseurs, factures clients, transactions). Rien n&apos;est supprimé dans
                     Pennylane. Vous pourrez reconnecter Pennylane plus tard : tout sera relu.
                   </p>
