@@ -25,6 +25,7 @@
     /* Une pastille longue (« Sous le minimum ») passe sur deux lignes au lieu d'être coupée au bord. */
     .cartes-tel.cartes-tel-trois td > .rounded-full { white-space: normal; }
     .cartes-tel.cartes-tel-trois td.case-large { grid-column: span 2 / span 2; }
+    .cartes-tel.cartes-tel-trois td.case-ligne[data-label] { grid-column: span 3 / span 3; flex-direction: row; align-items: baseline; }
     .cartes-tel.cartes-tel-trois td > div { flex-direction: column; align-items: flex-start; gap: 0.125rem; }
   }
 }

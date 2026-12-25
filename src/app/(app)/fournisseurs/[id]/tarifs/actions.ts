@@ -47,6 +47,8 @@ export type PreviewRow = {
   ref: string | null;
   name: string | null;
   rawPrice: string;
+  /** Unité écrite dans le fichier, telle quelle. */
+  fileUnit: string | null;
   itemId: string | null;
   itemName: string | null;
   unit: string | null;
@@ -182,6 +184,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
         ref: l.ref,
         name: l.name,
         rawPrice: l.rawPrice,
+        fileUnit: l.fileUnit,
         itemId: l.item?.id ?? null,
         itemName: l.item?.name ?? null,
         unit: l.item?.unit ?? null,

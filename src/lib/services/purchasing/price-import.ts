@@ -15,6 +15,7 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { pickOffer, recordOfferPriceUnchecked } from "@/lib/services/purchasing/supplier-offers";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
+import { newProductPrice, priceInItemUnit } from "@/lib/purchasing/file-unit";
 import { PURCHASE_UNITS, restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -31,6 +32,7 @@ export type PreviewStatus =
   | "non_reconnu"
   | "prix_illisible"
   | "sans_colis"
+  | "unite_differente"
   | "doublon";
 export interface PreviewLine {
   line: number;
@@ -227,21 +229,24 @@ export async function previewPriceList(
     if (!it) {
       const label = (r.name ?? "").trim();
       const g = guessProductSheet(label, r.unit);
+      const read = basis === "pack" ? { unit: "colis", price: r.price } : newProductPrice(r.price, r.unit, g.unit);
       const proposal =
         label.length >= 2 && label.length <= 120
           ? {
               name: label,
               family: g.family,
               category: g.category,
-              unit: basis === "pack" ? "colis" : g.unit,
-              priceHt: new D(r.price).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed(),
+              unit: read.unit,
+              priceHt: new D(read.price).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed(),
             }
           : null;
       return { ...base, newPrice: r.price, oldPrice: null, variation: null, status: "non_reconnu", proposal };
     }
     if (basis === "pack" && !it.packSize)
       return { ...base, newPrice: null, oldPrice, variation: null, status: "sans_colis" };
-    const newPrice = (basis === "pack" ? new D(r.price).div(it.packSize!) : new D(r.price))
+    // Au colis, le contenu de la fiche donne le prix à l'unité ; à l'unité, celle écrite dans le fichier est comparée à la fiche.
+    const read = basis === "pack" ? null : priceInItemUnit(r.price, r.unit, it, oldPrice);
+    const newPrice = (read ? new D(read.price) : new D(r.price).div(it.packSize!))
       .toDecimalPlaces(6, D.ROUND_HALF_UP)
       .toFixed();
     const variation = variationPct(oldPrice, newPrice);
@@ -250,7 +255,7 @@ export async function previewPriceList(
       newPrice,
       oldPrice,
       variation,
-      status: priceRiseStatus(oldPrice, newPrice, variation, threshold),
+      status: read?.doubt ? "unite_differente" : priceRiseStatus(oldPrice, newPrice, variation, threshold),
     };
   });
 }

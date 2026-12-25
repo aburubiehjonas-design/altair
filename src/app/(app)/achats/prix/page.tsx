@@ -115,7 +115,7 @@ export default async function PricesPage({
               placeholder="Article ou fournisseur"
               aria-label="Rechercher un article"
             />
-            <Button type="submit" variant="secondary">
+            <Button type="submit" variant="secondary" className="shrink-0">
               Rechercher
             </Button>
           </form>
@@ -191,7 +191,7 @@ export default async function PricesPage({
                           <span className="text-xs text-muted">Donnée manquante</span>
                         )}
                       </td>
-                      <td className="text-right whitespace-nowrap" data-label="Impact annuel">
+                      <td className="case-ligne text-right whitespace-nowrap" data-label="Impact annuel">
                         {r ? (
                           <FigureInline figure={r.impact} prefix="+" />
                         ) : (

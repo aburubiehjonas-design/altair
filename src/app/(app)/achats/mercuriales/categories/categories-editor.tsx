@@ -159,7 +159,8 @@ export function CategoriesEditor({
       {suggestions.length > 0 && (
         <div className="mb-5" data-category-suggestions>
           <p className="mb-2 text-xs font-medium text-muted">Catégories proposées : un clic pour l&apos;ajouter</p>
-          <div className="flex flex-wrap gap-2">
+          {/* Au téléphone, une seule ligne qui défile : les catégories du restaurant restent en haut de l'écran. */}
+          <div className="flex flex-wrap gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1">
             {suggestions.map((sg) => (
               <button
                 key={sg.family}
@@ -167,7 +168,7 @@ export function CategoriesEditor({
                 disabled={pending}
                 onClick={() => addPreset(sg.family)}
                 data-category-suggestion={sg.family}
-                className="flex h-10 items-center gap-2 rounded-full border border-dashed border-border bg-surface pl-1.5 pr-3 text-meta font-semibold hover:border-accent disabled:opacity-50 touch-manipulation"
+                className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-dashed border-border bg-surface pl-1.5 pr-3 text-meta font-semibold hover:border-accent disabled:opacity-50 touch-manipulation"
               >
                 <ProductThumb src={sg.visual} size="sm" />
                 <Plus className="h-3.5 w-3.5 text-muted" aria-hidden />
