@@ -15,7 +15,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { shownHours } from "@/lib/seo/consistency";
 import { googleListingWeek } from "@/lib/services/marketing/seo";
 import { mentionsAlcohol } from "@/lib/marketing/alcohol";
-import { closedDays, PHOTO_REMOVED, photoRemoved } from "@/lib/services/marketing/post-facts";
+import { closedDays, PHOTO_REMOVED, photoRemoved, menuDrinks } from "@/lib/services/marketing/post-facts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -942,8 +942,9 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
     return null;
   };
   const queue = await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx);
+  const drinks = await menuDrinks(org, dbx);
   // Photo d'un verre : jamais pour illustrer une fermeture ou un menu.
-  const fallback = (queue.find((q) => !mentionsAlcohol(q.title)) ?? queue[0])?.id ?? null;
+  const fallback = (queue.find((q) => !mentionsAlcohol(q.title, drinks)) ?? queue[0])?.id ?? null;
   let n = 0,
     held = 0;
   const add = async (source: string, key: string, subject: Subject, media: string[], day: string, time: string) => {
@@ -969,8 +970,8 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
     // Alcool dans le texte ou la photo : une personne relit avant la sonnerie (C04-217).
     const ready =
       f.autoReady &&
-      !mentionsAlcohol(t.fr) &&
-      !media.some((id) => mentionsAlcohol(queue.find((q) => q.id === id)?.title));
+      !mentionsAlcohol(t.fr, drinks) &&
+      !media.some((id) => mentionsAlcohol(queue.find((q) => q.id === id)?.title, drinks));
     const done = await dbx.transaction(async (tx) => {
       const [r] = await tx
         .insert(P)

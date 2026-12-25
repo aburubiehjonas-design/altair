@@ -337,7 +337,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       label: "Lien « laisser un avis »",
       ok: !!a.reviewUrl,
       weight: 1,
-      advice: "Renseignez le lien d'avis Google dans Réputation.",
+      advice: "Renseignez le lien d'avis Google dans Google › Avis.",
       href: "/reputation",
     },
     {
@@ -353,7 +353,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       label: "Réponse à au moins 80 % des avis récents",
       ok: a.recentReviews > 0 && a.repliedRecentReviews * 5 >= a.recentReviews * 4,
       weight: 2,
-      advice: "Répondez aux avis : les réponses préparées sont dans Réputation.",
+      advice: "Répondez aux avis : les réponses préparées sont dans Google › Avis.",
       href: "/reputation",
     },
     {
