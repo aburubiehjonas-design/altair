@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.2540.0)** : audit 360°, chantier 13 (cybersécurité), tour 54 : bibliothèques d'e-mail à jour sans faille connue, expéditeur d'une mercuriale vérifié plus strictement.
+**25/12/2026 (v0.2146.0)** : audit 360°, chantier 13 (cybersécurité), tour 54 : bibliothèques d'e-mail à jour sans faille connue, expéditeur d'une mercuriale vérifié plus strictement.
 
 **25/12/2026 (v0.2111.0)** : audit 360°, chantier 13 (cybersécurité), tour 52 : une question répétitive à IA.LTAIR ne ralentit plus le site.
 
