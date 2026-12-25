@@ -1,3 +1,4 @@
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { cache } from "react";
 import { and, desc, eq, getTableColumns, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -408,8 +409,17 @@ export async function listSalesTotals(
 
 const salesTotalsMemo = cache(
   (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
-    salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
+    KEPT_TOTALS.lire(
+      `${ctx.organizationId}|${ests}|${from}|${to}`,
+      () =>
+        empreinteDe(defaultDb, [
+          { suivie: "sales_entries", org: ctx.organizationId, scopes: ests.split(","), jours: { from, to } },
+        ]),
+      () => salesTotalsUncached(ctx, ests.split(","), { from, to }, defaultDb),
+    ),
 );
+/** Totaux relus seulement quand une vente de ces établissements a changé (vitesse, tour 29). */
+const KEPT_TOTALS = new LectureGardee<Awaited<ReturnType<typeof salesTotalsUncached>>>((v) => v.length, 80_000);
 
 async function salesTotalsUncached(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) {
   const e = schema.salesEntries;

@@ -8,6 +8,7 @@
  * Droits : lecture « recipes.view » ; écriture « recipes.manage » réservée aux membres sans restriction d'établissement.
  * Les montants de vente ne sont renvoyés qu'avec « sales.view » (le chef voit libellés et quantités, pas le CA).
  */
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { allFor, mapLimit } from "@/lib/db/concurrency";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
@@ -66,6 +67,30 @@ export async function soldQuantitiesUnchecked(
   from: string,
   to: string,
   dbx: DB = defaultDb,
+) {
+  const org = ctx.organizationId,
+    read = () => soldQuantitiesUncached(ctx, establishmentIds, from, to, dbx);
+  if (dbx !== defaultDb || !establishmentIds.length || from > to) return read();
+  const B = schema.salesImportBatches;
+  return KEPT_SOLD.lire(
+    `${org}|${[...establishmentIds].sort().join()}|${from}|${to}`,
+    () =>
+      empreinteDe(dbx, [
+        { suivie: "sales_entries", org, scopes: establishmentIds, jours: { from, to } },
+        { table: B, where: and(eq(B.organizationId, org), inArray(B.establishmentId, [...establishmentIds])) },
+      ]),
+    read,
+  );
+}
+/** Relues seulement quand une vente ou un import a changé (vitesse, tour 29). */
+const KEPT_SOLD = new LectureGardee<Awaited<ReturnType<typeof soldQuantitiesUncached>>>((v) => v.sold.length, 60_000);
+
+async function soldQuantitiesUncached(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  from: string,
+  to: string,
+  dbx: DB,
 ) {
   if (!establishmentIds.length || from > to)
     return {
