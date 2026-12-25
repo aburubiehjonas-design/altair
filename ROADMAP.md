@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.1595)** : Lecture des rapports de sécurité déposés (audit 360°, chantier 06, tour 32) : date du contrôle, prochain passage, pièce d'après le titre (C06-134, C06-135).
+
 **25/12/2026 (v0.1444)** : Pannes et annuaire (audit 360°, chantier 06, tour 30) : dépanneur retrouvé avec son numéro, sociétés des équipements proposées à l'annuaire.
 
 **24/12/2026 (v0.1409)** : HACCP, audit 360°, tour 22 : nuit du 31 décembre, refroidissement oublié daté, deux personnes sur le même résultat ou le même thermomètre.
@@ -62,7 +64,6 @@
 **24/12/2026 (v0.1309)** : Achats (audit 360°, tours 15 et 16) : photos de bons de livraison penchées ou à cases lues, références confirmées par deux bons, hausses de prix plus claires, explications entières au téléphone.
 **24/12/2026 (v0.1310)** : Google : choix de la destination du QR code d'avis, lien du bon restaurant dans une nouvelle actualité, avis, réservations et référencement à plusieurs sans écrasement.
 **24/12/2026 (v0.1319)** : Dossier de sécurité (audit 360°, chantier 06, tour 21) : registre déposé et registre ALTAIR remis ensemble, alertes d'un équipement retiré éteintes.
-
 
 **24/12/2026 (v0.1279)** : HACCP, audit 360°, tours 17 et 18 : changement de prestataire sans réécrire les visites passées, lot rappelé livré plus tard signalé, retards de nettoyage et écarts plus justes.
 **24/12/2026 (v0.1280)** : Marketing (audit 360°, chantier 04, tour 19) : newsletters sans prénom, commentaires Instagram et Facebook, comparaison de comptes et fiche client au téléphone.

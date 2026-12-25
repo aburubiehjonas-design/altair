@@ -204,6 +204,72 @@ describe("lecture d'un document déposé", () => {
       ),
     ).toEqual({ piece: "assur", issuedOn: "2026-01-05", expiresOn: "2026-12-31" });
   });
+  it("rapport de sécurité : date du contrôle et prochain passage lus (C06-134)", () => {
+    const read = (t: string) => {
+      const g = guessDocument(t, "scan.pdf");
+      return [g.piece, g.issuedOn, g.expiresOn];
+    };
+    const [done, next] = ["2026-03-12", "2027-03-12"];
+    expect(read("Vérification des extincteurs effectuée le 12/03/2026. Prochain contrôle avant le 12/03/2027")).toEqual(
+      ["ext", done, next],
+    );
+    expect(read("Extincteurs. Date d'intervention : 12/03/2026. Technicien")).toEqual(["ext", done, null]);
+    expect(read("Dégraissage de la hotte. Intervention du 12 mars 2026. Prochain passage : 12/03/2027")).toEqual([
+      "hotte",
+      done,
+      next,
+    ]);
+    expect(read("Certificat de ramonage réalisé le 12/03/2026. Prochain ramonage : 12/03/2027")).toEqual([
+      "hotte",
+      done,
+      next,
+    ]);
+    expect(read("Alarme incendie vérifiée le 12/03/2026. À vérifier avant le 12/03/2027")).toEqual([
+      "alarme",
+      done,
+      next,
+    ]);
+    expect(read("Appareils de cuisson gaz. Date : 12/03/2026. Prochain entretien le 12/03/2027")).toEqual([
+      "gaz",
+      done,
+      next,
+    ]);
+    // La visite passe avant la date du rapport ; sur deux jours, c'est le dernier.
+    expect(
+      read(
+        "Installations électriques. Date du rapport : 15/03/2026. Fait le 15/03/2026. Visite du 10/03/2026 au 12/03/2026",
+      ),
+    ).toEqual(["elec", done, null]);
+    // Ni la vérification précédente, ni la fabrication, ni le règlement de la facture, ni la prochaine visite seule.
+    expect(
+      read("Extincteurs. Date de votre dernière vérification : 12/03/2025. Date de vérification : 12/03/2026"),
+    ).toEqual(["ext", done, null]);
+    expect(read("Extincteurs. Dernière vérification effectuée le 12/03/2025")).toEqual(["ext", null, null]);
+    expect(read("Extincteurs. Date de fabrication : 01/01/2019. Date limite de paiement : 12/04/2026")).toEqual([
+      "ext",
+      null,
+      null,
+    ]);
+    expect(read("Extincteurs. Date de la prochaine visite : 12/03/2027")).toEqual(["ext", null, next]);
+    // Les autres papiers gardent leur lecture.
+    expect(read("Attestation d'assurance. Visite du 01/02/2026. Fait le 05/01/2026")).toEqual([
+      "assur",
+      "2026-01-05",
+      null,
+    ]);
+  });
+  it("la pièce est celle du titre, pas celles que le rapport cite en passant (C06-135)", () => {
+    const piece = (t: string) => guessDocument(t, "scan.pdf").piece;
+    const cite = "Extincteurs, alarme incendie, désenfumage, éclairage de sécurité. Registre de sécurité tenu.";
+    expect(piece("Rapport de vérification des extincteurs. À annexer au registre de sécurité.")).toBe("ext");
+    expect(piece("Vérification des extincteurs. Rapport n° 12. À annexer au registre de sécurité.")).toBe("ext");
+    expect(piece("Démo Extincteurs et désenfumage SARL. Certificat de dégraissage du conduit de hotte.")).toBe("hotte");
+    expect(piece(`Rapport de vérification des installations électriques. Salle, terrasse. ${cite}`)).toBe("elec");
+    expect(piece(`Procès-verbal de visite de la commission de sécurité. ${cite}`)).toBe("avis");
+    expect(piece(`Document unique d'évaluation des risques. ${cite}`)).toBe("duerp");
+    expect(piece(`Registre de sécurité. Installations électriques, hotte et ramonage. ${cite}`)).toBe("secu");
+    expect(piece("Bon d'intervention extincteurs. Le preneur et le bailleur sont informés.")).toBe("ext");
+  });
   it("une date isolée n'est jamais prise pour une échéance ; une photo ne donne que son nom", () => {
     expect(guessDocument("Vérification des extincteurs 12/03/2026", "scan.pdf")).toMatchObject({
       piece: "ext",
