@@ -314,6 +314,20 @@ function weekNotes(days: readonly DayGoal[], est: Est) {
   return [...dated, ...[...school].map((label) => ({ date: null, label }))];
 }
 
+/** Objectif du mois seul (accueil Administratif) : même calcul que `objectiveMonth`, sans heures ni masse salariale. */
+export async function monthGoal(
+  ctx: AccessContext,
+  establishmentId: string,
+  month: string,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  checkMonth(month);
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  return (await loadMonths(ctx, est, [month], today, dbx)).data[0]!.goal;
+}
+
 /** Onglet Objectif : le mois, la semaine type, les créneaux, les semaines et les heures de planning. */
 export async function objectiveMonth(
   ctx: AccessContext,

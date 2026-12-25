@@ -7,7 +7,7 @@ import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchas
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
-import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
+import { alertingPriceRises, priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -116,6 +116,10 @@ describe("Alertes de hausse de prix (lot Achats 5)", () => {
 
   it("chiffre le surcoût annuel, les plats touchés, le fournisseur moins cher et prépare un brouillon", async () => {
     const { alerts, total } = await priceRiseAlerts(A.ctx, TODAY);
+    // L'accueil ne lit que la liste : mêmes produits, même ordre (C10-056).
+    expect((await alertingPriceRises(A.ctx, TODAY)).rising.map((r) => r.item.id)).toEqual(
+      alerts.map((a) => a.row.item.id),
+    );
     expect(alerts.map((a) => a.row.item.name)).toEqual(["Saumon"]);
     const a = alerts[0]!;
     expect(a.row.impact.value).toBe("120.00"); // (26 − 20) × 20 kg

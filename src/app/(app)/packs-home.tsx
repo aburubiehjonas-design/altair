@@ -17,7 +17,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
-import { RecentPagesStrip } from "@/components/shell/recent-pages";
+import { isCentralPurchasingPath } from "@/lib/purchasing/central";
+import { RecentPagesStrip } from "@/components/shell/recent-pages-strip";
 import { Alert, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import {
   LEVELS,

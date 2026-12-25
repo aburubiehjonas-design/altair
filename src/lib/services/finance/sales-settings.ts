@@ -279,9 +279,18 @@ export async function listUnmappedLabels(
     inArray(S.establishmentId, establishmentIds),
     gte(S.businessDate, since),
   );
-  const [cats, prods, rules] = await Promise.all([
-    dbx.selectDistinct({ v: S.category }).from(S).where(where).orderBy(asc(S.category)).limit(2000),
-    dbx.selectDistinct({ v: S.product }).from(S).where(where).orderBy(asc(S.product)).limit(2000),
+  const [labels, rules] = await Promise.all([
+    // Catégories et produits en une seule lecture des ventes (deux avant, C10-056).
+    dbx
+      .select({
+        category: S.category,
+        product: S.product,
+        isProduct: sql<boolean>`grouping(${S.category}) = 1`,
+      })
+      .from(S)
+      .where(where)
+      .groupBy(sql`grouping sets ((${S.category}), (${S.product}))`)
+      .orderBy(asc(S.category), asc(S.product)),
     // C19-055 : une correspondance vers une famille archivée ne classe plus rien, le libellé redevient à classer.
     dbx
       .select({ kind: R.matchKind, key: R.matchKey })
@@ -299,7 +308,16 @@ export async function listUnmappedLabels(
     }
     return [...out.values()].sort((a, b) => a.localeCompare(b, "fr"));
   };
-  return { categories: pick("category", cats), products: pick("product", prods) };
+  return {
+    categories: pick(
+      "category",
+      labels.filter((l) => !l.isProduct).map((l) => ({ v: l.category })),
+    ),
+    products: pick(
+      "product",
+      labels.filter((l) => l.isProduct).map((l) => ({ v: l.product })),
+    ),
+  };
 }
 
 export const since90Days = (today: string) => addDays(today, -90);
