@@ -558,7 +558,11 @@ export function PdfEditor({
       {mode === "corriger" && r && !r.lines.length && (
         <Alert
           tone="warning"
-          title="Aucune ligne de texte sur cette page : c'est sans doute une image (scan). Passez d'abord par « Rendre un scan cherchable », ou ajoutez du texte par-dessus."
+          title={
+            r.sideways
+              ? "Le texte de cette page est affiché couché : passez d'abord par « Pivoter », puis corrigez-le ici."
+              : "Aucune ligne de texte sur cette page : c'est sans doute une image (scan). Passez d'abord par « Rendre un scan cherchable », ou ajoutez du texte par-dessus."
+          }
         />
       )}
       <FontSummary edits={edits} verdicts={verdicts} />
