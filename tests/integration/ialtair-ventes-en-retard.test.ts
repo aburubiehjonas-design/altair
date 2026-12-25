@@ -142,6 +142,19 @@ describe("Les ventes d'hier ne sont pas encore reçues", () => {
       "Brasserie Rivoli : ventes reçues jusqu'au 22/12/2026 seulement.",
     );
   });
+  it("compare les produits sur la même durée, sans annoncer une fausse baisse (CA15-25)", async () => {
+    // Du 25 novembre au 23 décembre : 29 jours dont 4 dimanches, 2 700 €. Les 29 jours d'avant : autant.
+    const c = await un("quel plat est en baisse au café");
+    expect([c.titre, c.certitude]).toEqual(["Produits en baisse", "sure"]);
+    expect(c.texte).toMatch(/^Aucun produit en baisse/);
+    expect(c.portee).toContain("du 25 novembre au 23 décembre 2026");
+    expect(c.aSavoir.join(" ")).toContain("Aucune vente reçue après le 23/12/2026");
+    expect(c.aSavoir).toContain("Un écart de moins de 1 % compte comme stable.");
+    // La brasserie s'arrête un jour plus tôt : la réponse le dit, et n'est plus donnée pour sûre.
+    const t = await un("quel plat est en baisse");
+    expect(t.certitude).toBe("partielle");
+    expect(t.aSavoir).toContain("Brasserie Rivoli : ventes reçues jusqu'au 22/12/2026 seulement.");
+  });
   it("donne le dernier jour reçu quand on demande hier", async () => {
     expect((await un("combien le café a fait hier")).texte).toContain(
       "Dernières ventes reçues : 100,00 € HT, le mercredi 23/12/2026.",

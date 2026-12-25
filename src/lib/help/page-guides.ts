@@ -1,9 +1,8 @@
 /**
  * Guides choisis à la main pour « Aide sur cette page », dans l'ordre d'utilité (tour 35). À remplir quand la règle
  * générale (`href`, `pages`, puis la page au-dessus) propose les mauvais gestes ou les met dans le mauvais ordre : une
- * page de détail, une vue d'ensemble. « * » remplace l'identifiant d'une fiche (un morceau d'adresse avec un chiffre), jamais
- * une page fixe : « /equipe/* » ne couvre pas « /equipe/employeur ». Un guide que la personne n'a pas le
- * droit d'ouvrir est sauté ; s'il n'en reste aucun, la règle générale reprend.
+ * page de détail, une vue d'ensemble. Un guide que la personne n'a pas le droit d'ouvrir est sauté ; s'il n'en reste
+ * aucun, la règle générale reprend.
  */
 export const PAGE_GUIDES: Record<string, readonly string[]> = {
   "/achats/accueil": [
@@ -13,30 +12,46 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "voir-les-factures-a-payer",
     "faire-un-inventaire",
   ],
-  "/achats/commandes/*": [
+  "/achats/commandes": [
+    "passer-une-commande",
+    "verifier-que-la-commande-est-partie",
+    "recevoir-une-livraison",
+    "annuler-une-commande",
+    "programmer-une-commande-habituelle",
+  ],
+  "/achats/commandes/[id]": [
     "recevoir-une-livraison",
     "verifier-que-la-commande-est-partie",
     "annuler-une-commande",
     "reclamer-un-ecart-au-fournisseur",
     "demander-un-avoir",
   ],
-  "/achats/commandes/*/bon": ["verifier-que-la-commande-est-partie", "recevoir-une-livraison"],
+  "/achats/commandes/[id]/bon": ["verifier-que-la-commande-est-partie", "recevoir-une-livraison"],
   "/achats/commandes/nouvelle": [
     "passer-une-commande",
     "programmer-une-commande-habituelle",
     "verifier-que-la-commande-est-partie",
   ],
   "/achats/commandes/recurrentes": ["programmer-une-commande-habituelle"],
-  "/achats/commandes/recurrentes/*": ["programmer-une-commande-habituelle", "annuler-une-commande"],
+  "/achats/commandes/recurrentes/[id]": ["programmer-une-commande-habituelle", "annuler-une-commande"],
   "/achats/factures": [
     "voir-les-factures-a-payer",
     "retrouver-une-facture",
     "saisir-une-facture-a-la-main",
     "demander-un-avoir",
   ],
-  "/achats/factures/*": ["voir-les-factures-a-payer", "demander-un-avoir", "mettre-a-jour-les-prix-avec-les-factures"],
-  "/achats/prix/*": ["comparer-les-prix", "voir-les-hausses-de-prix", "negocier-un-prix"],
-  "/administratif/pannes/*": ["suivre-une-panne", "rouvrir-une-panne", "voir-ce-que-coutent-les-reparations"],
+  "/achats/factures/[id]": [
+    "voir-les-factures-a-payer",
+    "demander-un-avoir",
+    "mettre-a-jour-les-prix-avec-les-factures",
+  ],
+  "/achats/prix/[id]": ["comparer-les-prix", "voir-les-hausses-de-prix", "negocier-un-prix"],
+  "/administratif/pannes/[id]": [
+    "suivre-une-panne",
+    "signaler-une-panne",
+    "rouvrir-une-panne",
+    "voir-ce-que-coutent-les-reparations",
+  ],
   "/administration": [
     "inviter-un-collegue",
     "changer-la-fiche-du-restaurant",
@@ -44,12 +59,12 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "changer-la-signature-du-gerant",
     "supprimer-un-restaurant",
   ],
-  "/administration/etablissements/*/supprimer": ["supprimer-un-restaurant", "telecharger-ses-donnees"],
+  "/administration/etablissements/[id]/supprimer": ["supprimer-un-restaurant", "telecharger-ses-donnees"],
   "/administration/journal": ["savoir-qui-a-fait-un-changement", "telecharger-ses-donnees"],
-  "/administration/membres/*": ["inviter-un-collegue", "retirer-un-acces", "renvoyer-une-invitation"],
-  "/administration/societes/*/supprimer": ["supprimer-un-restaurant", "telecharger-ses-donnees"],
+  "/administration/membres/[id]": ["changer-les-acces-dun-collegue", "retirer-un-acces", "renvoyer-une-invitation"],
+  "/administration/societes/[id]/supprimer": ["supprimer-un-restaurant", "telecharger-ses-donnees"],
   "/banque/mouvements": ["rapprocher-une-facture-de-la-banque", "suivre-la-tresorerie"],
-  "/banque/mouvements/*": ["rapprocher-une-facture-de-la-banque", "suivre-la-tresorerie"],
+  "/banque/mouvements/[id]": ["rapprocher-une-facture-de-la-banque", "suivre-la-tresorerie"],
   "/equipe": [
     "ajouter-un-salarie",
     "donner-un-acces-a-un-salarie",
@@ -57,7 +72,7 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "faire-un-avenant",
     "enregistrer-un-depart",
   ],
-  "/equipe/*": [
+  "/equipe/[id]": [
     "faire-signer-un-contrat",
     "faire-un-avenant",
     "donner-un-acces-a-un-salarie",
@@ -65,7 +80,7 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "enregistrer-un-depart",
   ],
   "/equipe/conges": ["corriger-un-solde-de-conges", "convertir-les-heures-sup-en-repos", "repondre-a-une-absence"],
-  "/equipe/conges/*": ["corriger-un-solde-de-conges", "convertir-les-heures-sup-en-repos", "repondre-a-une-absence"],
+  "/equipe/conges/[id]": ["corriger-un-solde-de-conges", "convertir-les-heures-sup-en-repos", "repondre-a-une-absence"],
   "/equipe/demandes": ["repondre-a-une-absence", "poser-une-absence"],
   "/equipe/emails": ["savoir-si-un-email-est-parti", "envoyer-les-emails-depuis-votre-adresse"],
   "/equipe/importer": ["importer-son-equipe", "ajouter-un-salarie"],
@@ -76,7 +91,11 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "retrouver-une-facture",
     "relier-pennylane",
   ],
-  "/finance/factures/*": ["voir-les-factures-a-payer", "corriger-le-classement-des-factures", "retrouver-une-facture"],
+  "/finance/factures/[id]": [
+    "voir-les-factures-a-payer",
+    "corriger-le-classement-des-factures",
+    "retrouver-une-facture",
+  ],
   "/haccp": [
     "relever-les-temperatures",
     "controler-une-livraison",
@@ -113,11 +132,12 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "envoyer-un-papier-a-mon-responsable",
     "faire-mon-attestation-employeur",
   ],
-  "/mon-planning/documents/signer/*": ["signer-un-document"],
+  "/mon-planning/documents/signer/[id]": ["signer-un-document"],
+  "/maintenance/panne": ["signaler-une-panne", "suivre-une-panne"],
   "/pointeuse": ["corriger-un-pointage", "installer-la-pointeuse", "accepter-les-pointages-hors-ligne"],
   "/reputation/actualites": ["publier-une-actualite-google", "ajouter-des-photos"],
-  "/reputation/actualites/*": ["publier-une-actualite-google", "ajouter-des-photos"],
-  "/reseaux-sociaux/*": ["publier-sur-instagram", "valider-une-publication", "relancer-une-publication"],
+  "/reputation/actualites/[id]": ["publier-une-actualite-google", "ajouter-des-photos"],
+  "/reseaux-sociaux/[id]": ["publier-sur-instagram", "valider-une-publication", "relancer-une-publication"],
   "/rh": [
     "envoyer-la-paie-a-la-comptable",
     "repondre-a-une-absence",
@@ -144,7 +164,7 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "compter-un-produit-en-litres",
     "comprendre-un-stock-qui-ne-bouge-pas",
   ],
-  "/stocks/produits/*": [
+  "/stocks/produits/[id]": [
     "compter-un-produit-en-litres",
     "retirer-un-produit",
     "comprendre-un-stock-qui-ne-bouge-pas",
@@ -152,10 +172,17 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
   ],
 };
 
-const PATTERNS = Object.entries(PAGE_GUIDES)
-  .filter(([page]) => page.includes("*"))
-  .map(([page, slugs]) => ({ re: new RegExp(`^${page.replaceAll("*", "[^/]*\\d[^/]*")}$`), slugs }));
+/**
+ * « /menus/* » : les pages en dessous de /menus, mais pas /menus. « /equipe/[id] » : la fiche seulement (un morceau
+ * d'adresse avec un chiffre), jamais une page fixe comme « /equipe/employeur ».
+ */
+export function pageMatches(pattern: string, path: string): boolean {
+  if (pattern.endsWith("/*")) return path.startsWith(pattern.slice(0, -1));
+  const parts = pattern.split("/"),
+    got = path.split("/");
+  return parts.length === got.length && parts.every((x, i) => (x === "[id]" ? /\d/.test(got[i]!) : x === got[i]));
+}
 
 /** Guides choisis pour cette adresse (sans paramètres), ou aucun. */
 export const chosenFor = (page: string): readonly string[] =>
-  (Object.hasOwn(PAGE_GUIDES, page) ? PAGE_GUIDES[page] : PATTERNS.find((p) => p.re.test(page))?.slugs) ?? [];
+  Object.entries(PAGE_GUIDES).find(([k]) => pageMatches(k, page))?.[1] ?? [];

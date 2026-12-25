@@ -45,14 +45,17 @@ export default async function NotorieteAdsPage() {
             Choisir un budget et télécharger
           </CardTitle>
           <p className="-mt-1 mb-3">
-            <Badge tone="neutral">
+            <Badge tone="neutral" className="max-w-full whitespace-normal!">
               {CAMPAIGNS.length} campagnes · {groups} groupes · {keywords} mots-clés
             </Badge>
           </p>
           <ul className="grid gap-2 sm:grid-cols-2">
             {DAILY_BUDGETS_CENTS.map((b) => (
-              <li key={b} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
-                <span>
+              <li
+                key={b}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"
+              >
+                <span className="min-w-0 flex-1 basis-40">
                   <span className="block text-sm font-semibold text-fg">{formatEuros(b)} par jour en tout</span>
                   <span className="block text-xs text-muted">
                     {formatEuros(perCampaignCents(b))} par campagne · au plus{" "}
