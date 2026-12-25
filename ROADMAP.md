@@ -1,11 +1,8 @@
 # Feuille de route
 
-<<<<<<< HEAD
 **25/12/2026 (v0.3290)** : Mon compte, audit 360°, chantier 18, tour 9 : fermeture du compte et transfert de la direction confirmés par le mot de passe, mots de passe déguisés refusés (C18-048 à C18-052).
-=======
 **25/12/2026 (v0.2211.1)** : HACCP, audit 360°, tour 37 : un dossier scellé remis à un contrôleur reste vérifiable après la suppression du restaurant (C01-265, migration 0322), réglages HACCP en pleine largeur sur tablette (C01-266).
 
->>>>>>> origin/main
 **25/12/2026 (v0.2179.0)** : HACCP, audit 360°, tours 33 à 35 : produits rappelés et entamés réunis par produit, listes, étiquettes, visite blanche et registres plus lisibles (C01-248 à C01-260).
 **25/12/2026 (v0.2183)** : Marketing, tour 35 : publications automatiques relues avec le calendrier avant l'envoi, listes plus claires au téléphone.
 **25/12/2026 (v0.2184)** : Mon compte, audit 360°, chantier 18, tour 7 : mots de passe les plus devinés refusés, page de bienvenue (C18-045, C18-046).
