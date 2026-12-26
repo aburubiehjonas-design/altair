@@ -12,8 +12,9 @@
  *
  * Fonctions pures (aucune base) : écriture et lecture contrôlée du paquet. Montants : chaînes décimales, jamais de flottant.
  */
-import { strFromU8, strToU8, zipSync } from "fflate";
+import { strFromU8, strToU8 } from "fflate";
 import { openZip } from "@/lib/files/unzip";
+import { zipHorsDuFil } from "@/lib/files/zip-hors-du-fil";
 import { z } from "zod";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { WEEKDAYS } from "./order-day";
@@ -273,13 +274,16 @@ export function mercurialeSheet(data: SupplierPackageData): { head: string[]; ro
 }
 
 /** Écrit le paquet .zip. `images` : chemin (logos/…, categories/…) → octets, chaque chemin cité par les données. */
-export function buildSupplierPackage(data: SupplierPackageData, images: ReadonlyMap<string, Uint8Array>): Uint8Array {
+export async function buildSupplierPackage(
+  data: SupplierPackageData,
+  images: ReadonlyMap<string, Uint8Array>,
+): Promise<Uint8Array> {
   const parsed = packageSchema.parse(data);
   const sheet = suppliersSheet(parsed),
     merc = mercurialeSheet(parsed);
   const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = {
     [PACKAGE_JSON]: strToU8(JSON.stringify(parsed, null, 1)),
-    "fournisseurs.xlsx": xlsxDoc("Fournisseurs", sheet.head, sheet.rows),
+    "fournisseurs.xlsx": await xlsxDoc("Fournisseurs", sheet.head, sheet.rows),
     "LISEZ-MOI.txt": strToU8(
       [
         "Mes fournisseurs ALTAIR",
@@ -293,9 +297,9 @@ export function buildSupplierPackage(data: SupplierPackageData, images: Readonly
     ),
   };
   if (merc.rows.length)
-    files["mercuriale.xlsx"] = xlsxDoc("Mercuriale", merc.head, merc.rows, { moneyColumns: ["Prix HT"] });
+    files["mercuriale.xlsx"] = await xlsxDoc("Mercuriale", merc.head, merc.rows, { moneyColumns: ["Prix HT"] });
   for (const [path, bytes] of images) files[path] = [bytes, { level: 0 }];
-  return zipSync(files, { level: 6 });
+  return zipHorsDuFil(files);
 }
 
 /** Lit un paquet déposé : format reconnu, données contrôlées, images citées présentes et de type reconnu. */

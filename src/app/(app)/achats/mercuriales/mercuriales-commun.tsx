@@ -5,8 +5,6 @@ import { D, formatEUR, Money } from "@/lib/finance";
 import { OfferBulkSelection } from "@/components/purchasing/offer-bulk";
 import { vatLabel } from "@/lib/purchasing/product-vat";
 
-/** Lignes par page (v0.257, demande du porteur) : 50, avec Précédent · n / N · Suivant. */
-export const PAGE = 50;
 export const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date inconnue");
 
 /**

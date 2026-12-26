@@ -37,8 +37,8 @@ function rawWorkbook(cells: { r: string; v: string; s?: number; t?: string }[][]
 }
 
 describe("import des ventes en Excel (v0.657.0)", () => {
-  it("un export Excel au modèle ALTAIR passe par le même contrôle qu'un CSV", () => {
-    const bytes = xlsxDoc(
+  it("un export Excel au modèle ALTAIR passe par le même contrôle qu'un CSV", async () => {
+    const bytes = await xlsxDoc(
       "Ventes",
       ["date", "reference", "categorie", "montant_ttc", "taux_tva"],
       [
@@ -94,8 +94,8 @@ describe("import des ventes en Excel (v0.657.0)", () => {
     ]);
   });
 
-  it("cellule avec ; ou guillemet protégée dans le CSV ; classeur sans tableau refusé", () => {
-    const csv = salesXlsxToCsv(xlsxDoc("V", ["date", "categorie"], [["02/11/2026", 'Vin "maison"; carafe']]));
+  it("cellule avec ; ou guillemet protégée dans le CSV ; classeur sans tableau refusé", async () => {
+    const csv = salesXlsxToCsv(await xlsxDoc("V", ["date", "categorie"], [["02/11/2026", 'Vin "maison"; carafe']]));
     expect(csv.split("\n")[1]).toBe('02/11/2026;"Vin ""maison""; carafe"');
     expect(() => salesXlsxToCsv(rawWorkbook([[{ r: "A1", v: "Seul", t: "inlineStr" }]]))).toThrow(SalesXlsxError);
   });

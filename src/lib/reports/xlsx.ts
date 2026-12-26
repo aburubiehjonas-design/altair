@@ -4,7 +4,7 @@
  * par un point, sans passer par un nombre JavaScript (aucun arrondi possible). Les colonnes de montants désignées s'affichent
  * en euros (« 1 234,56 € ») ; les dates « JJ/MM/AAAA » deviennent de vraies dates Excel (tri et filtres). Filtres sur l'en-tête.
  */
-import { strToU8, zipSync } from "fflate";
+import { strToU8 } from "fflate";
 import { compteur, parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { zipHorsDuFil } from "@/lib/files/zip-hors-du-fil";
 
@@ -78,12 +78,22 @@ const withFormats = (codes: string[]) =>
         )
     : STYLES;
 
-export function xlsxDoc(
+type DocRow = (string | number | null)[];
+
+/** Une feuille avec sa ligne d'en-tête, écrite par morceaux et compressée hors du fil principal, comme `xlsxBook` (C13-204). */
+export const xlsxDoc = async (
   sheetName: string,
   head: string[],
-  rows: (string | number | null)[][],
+  rows: DocRow[],
   opts: { moneyColumns?: readonly string[] } = {},
-): Uint8Array {
+): Promise<Uint8Array> => zipHorsDuFil(await parMorceaux(docFiles(sheetName, head, rows, opts)));
+
+function* docFiles(
+  sheetName: string,
+  head: string[],
+  rows: DocRow[],
+  opts: { moneyColumns?: readonly string[] },
+): Morceaux<Record<string, Uint8Array>> {
   const money = new Set(head.flatMap((h, j) => (opts.moneyColumns?.includes(h) ? [j] : [])));
   const cell = (v: string | number | null, ref: string, bold = false, col = -1) => {
     const num = bold ? null : numericCell(v);
@@ -93,15 +103,29 @@ export function xlsxDoc(
     if (v === null || v === "") return "";
     return `<c r="${ref}" t="inlineStr"${bold ? ' s="1"' : ""}><is><t xml:space="preserve">${esc(String(v))}</t></is></c>`;
   };
-  const line = (r: (string | number | null)[], i: number, bold = false) =>
-    `<row r="${i + 1}">${r.map((v, j) => cell(v, `${colName(j)}${i + 1}`, bold, j)).join("")}</row>`;
+  const letters: string[] = [];
+  const tired = compteur();
+  const written: Buffer[] = [];
+  let part = "";
+  for (const [i, r] of [head, ...rows].entries()) {
+    part += `<row r="${i + 1}">`;
+    for (const [j, v] of r.entries()) {
+      part += cell(v, `${(letters[j] ??= colName(j))}${i + 1}`, i === 0, j);
+      if (tired(typeof v === "string" ? v.length : 10)) yield;
+    }
+    part += "</row>";
+    if (part.length < 100_000) continue;
+    written.push(Buffer.from(part, "utf8"));
+    part = "";
+  }
   const widths = head.map((h, j) =>
     Math.min(60, Math.max(h.length, ...rows.slice(0, 500).map((r) => String(r[j] ?? "").length)) + 2),
   );
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${[line(head, 0, true), ...rows.map((r, i) => line(r, i + 1))].join("")}</sheetData>${head.length ? `<autoFilter ref="A1:${colName(head.length - 1)}${rows.length + 1}"/>` : ""}</worksheet>`;
+  const before = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>`;
+  const after = `${part}</sheetData>${head.length ? `<autoFilter ref="A1:${colName(head.length - 1)}${rows.length + 1}"/>` : ""}</worksheet>`;
   const name = esc(sheetName.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Export");
-  return zipSync({
+  return {
     "[Content_Types].xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`),
     "_rels/.rels": strToU8(ROOT_RELS),
@@ -110,8 +134,8 @@ export function xlsxDoc(
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
     "xl/styles.xml": strToU8(STYLES),
-    "xl/worksheets/sheet1.xml": strToU8(sheet),
-  });
+    "xl/worksheets/sheet1.xml": Buffer.concat([Buffer.from(before, "utf8"), ...written, Buffer.from(after, "utf8")]),
+  };
 }
 
 /** Case d'un classeur : texte, nombre (écriture décimale « 1234.56 ») ou date (numéro de série Excel). */

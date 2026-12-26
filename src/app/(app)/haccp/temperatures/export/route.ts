@@ -11,6 +11,7 @@ import { serviceDay } from "@/lib/haccp/service-time";
 import { parseScope, todayParis } from "@/lib/web/scope";
 import { csvCell as cell, csvNum as num, EXPORT_MAX_ROWS, exportCutLine, fileScope } from "@/lib/web/csv";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { souffleur } from "@/lib/web/souffleur";
 import { lateEntryText } from "@/lib/haccp/offline-time";
 
 export async function GET(req: Request) {
@@ -54,25 +55,30 @@ export async function GET(req: Request) {
     "Reçu le",
     "Saisi en retard",
   ];
-  const lines = rows.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) =>
-    [
-      fmtDateTime(r.readAt),
-      cell(establishmentName),
-      cell(equipmentName),
-      cell(equipmentKindLabel(equipmentKind)),
-      num(r.temperature),
-      num(r.tempMin),
-      num(r.tempMax),
-      r.conform ? "oui" : "non",
-      cell(r.correctiveAction),
-      cell(r.comment),
-      cell(by),
-      r.cancelledAt ? fmtDateTime(r.cancelledAt) : "",
-      cell(r.cancelReason),
-      fmtDateTime(r.createdAt),
-      cell(lateEntryText(r.readAt, r.createdAt)),
-    ].join(";"),
-  );
+  const lines: string[] = [];
+  const souffler = souffleur();
+  for (const { reading: r, equipmentName, equipmentKind, establishmentName, by } of rows) {
+    await souffler();
+    lines.push(
+      [
+        fmtDateTime(r.readAt),
+        cell(establishmentName),
+        cell(equipmentName),
+        cell(equipmentKindLabel(equipmentKind)),
+        num(r.temperature),
+        num(r.tempMin),
+        num(r.tempMax),
+        r.conform ? "oui" : "non",
+        cell(r.correctiveAction),
+        cell(r.comment),
+        cell(by),
+        r.cancelledAt ? fmtDateTime(r.cancelledAt) : "",
+        cell(r.cancelReason),
+        fmtDateTime(r.createdAt),
+        cell(lateEntryText(r.readAt, r.createdAt)),
+      ].join(";"),
+    );
+  }
   const body = "﻿" + [head.join(";"), ...lines, ...exportCutLine(rows.length)].join("\r\n");
   const lieu = fileScope(
     scope.selection,
