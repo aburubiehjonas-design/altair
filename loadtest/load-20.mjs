@@ -167,11 +167,7 @@ async function chefAchats(r) {
           }),
         },
       );
-    await hit(
-      "chef › suivi",
-      pick(["/achats/commandes", "/achats/receptions", "/achats/commandes/du-jour"]),
-      r.chefToken,
-    );
+    await hit("chef › suivi", pick(["/achats/commandes", "/achats/receptions"]), r.chefToken);
     await think(20);
   }
 }

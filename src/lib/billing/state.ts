@@ -37,7 +37,7 @@ export type BillingState =
   /** Abonnement en place et à jour. */
   | { kind: "abonne" }
   /** À régler avant `until`, sinon l'accès se ferme. */
-  | { kind: "impaye"; until: Date; why: "facture" | "etablissement" }
+  | { kind: "impaye"; until: Date; daysLeft: number; why: "facture" | "etablissement" }
   /** Accès fermé : seules la page Abonnement et la récupération des données restent ouvertes. */
   | { kind: "coupe"; reason: "fin-gratuite" | "deja-utilisee" | "impaye" | "etablissement" | "resilie" };
 
@@ -72,6 +72,15 @@ export function missingStart(reminders: Readonly<Record<string, string>>, now: D
   return { since: new Date(Math.max(known.getTime(), short)), first: false };
 }
 
+/**
+ * Fermeture d'un compte dont un restaurant n'a pas d'abonnement : quatorze jours, et jamais avant la fin de la période
+ * gratuite. Abonner un premier restaurant en avance ne doit pas raccourcir la période promise à tout le compte.
+ */
+export const missingUntil = (since: Date, freeUntil: Date): Date =>
+  new Date(Math.max(since.getTime() + GRACE_DAYS * DAY, freeUntil.getTime()));
+
+const daysTo = (until: Date, now: Date): number => Math.max(0, Math.ceil((until.getTime() - now.getTime()) / DAY));
+
 /** Le membre a été prévenu avant la fermeture : rappel envoyé, prolongation déjà donnée, ou essai déjà pris ailleurs. */
 export const warnedOfEnd = (f: Pick<BillingFacts, "freeUntil" | "reminders">): boolean =>
   !!f.reminders[MARK.extended] ||
@@ -89,17 +98,19 @@ export function billingState(f: BillingFacts | null, now: Date, open: boolean): 
   if (open && f.blocksFrom)
     return now >= f.blocksFrom
       ? { kind: "coupe", reason: "impaye" }
-      : { kind: "impaye", until: f.blocksFrom, why: "facture" };
+      : { kind: "impaye", until: f.blocksFrom, daysLeft: daysTo(f.blocksFrom, now), why: "facture" };
   if (f.live) {
     if (!open || !f.missingSince) return { kind: "abonne" };
-    const until = new Date(f.missingSince.getTime() + GRACE_DAYS * DAY);
-    return now < until ? { kind: "impaye", until, why: "etablissement" } : { kind: "coupe", reason: "etablissement" };
+    const until = missingUntil(f.missingSince, f.freeUntil);
+    return now < until
+      ? { kind: "impaye", until, daysLeft: daysTo(until, now), why: "etablissement" }
+      : { kind: "coupe", reason: "etablissement" };
   }
   if (now < f.freeUntil || !open || (!f.ended && !warnedOfEnd(f)))
     return {
       kind: "gratuit",
       until: f.freeUntil,
-      daysLeft: Math.max(0, Math.ceil((f.freeUntil.getTime() - now.getTime()) / DAY)),
+      daysLeft: daysTo(f.freeUntil, now),
     };
   if (f.ended) return { kind: "coupe", reason: "resilie" };
   return { kind: "coupe", reason: f.reminders[MARK.reused] ? "deja-utilisee" : "fin-gratuite" };

@@ -149,11 +149,11 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
       )}
 
       {b.blockedByDebt && !live.length ? (
-        <Alert tone="warning" title="Votre société doit encore une facture d'un ancien compte ALTAIR.">
+        <Alert tone="warning" title="Nous devons vérifier un point avant d'abonner cette société.">
           <Link href="/assistance" className="underline">
             Écrivez à l&apos;assistance
           </Link>{" "}
-          pour la régler et vous abonner.
+          pour vous abonner.
         </Alert>
       ) : offer && contract ? (
         <Card data-souscription>

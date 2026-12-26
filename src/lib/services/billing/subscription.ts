@@ -1,11 +1,12 @@
 /** Abonnement côté membre : ce qu'il va signer, sa signature, son compte bancaire, l'arrêt, ses factures. */
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
 import { isValidSiren } from "@/lib/structure/identifiers";
 import { checkIban } from "@/lib/billing/sepa";
@@ -240,7 +241,10 @@ function readDebtor(name: string, i: SignInput): Debtor {
   return d;
 }
 
-/** Enregistre un mandat signé et ferme le précédent. */
+/** Documents signés par un compte en 24 heures au plus : chacun part par e-mail, à une adresse tapée librement (C13-165). */
+export const MAX_SIGNATURES_A_DAY = 10;
+
+/** Enregistre un mandat signé, ferme le précédent et prévient les propriétaires. */
 async function saveMandate(
   tx: Tx,
   ctx: AccessContext,
@@ -255,6 +259,12 @@ async function saveMandate(
   meta: Meta,
   now: Date,
 ): Promise<Mandate> {
+  const [recent] = await tx
+    .select({ n: count() })
+    .from(M)
+    .where(and(eq(M.organizationId, ctx.organizationId), gt(M.signedAt, new Date(now.getTime() - 86_400_000))));
+  if ((recent?.n ?? 0) >= MAX_SIGNATURES_A_DAY)
+    throw new BillingError("Trop de documents signés aujourd'hui. Réessayez demain, ou écrivez à l'assistance.");
   const rum = newRum(parisDay(now));
   const text = contractText({
     ...a.contract,
@@ -300,6 +310,15 @@ async function saveMandate(
     entityId: m!.id,
     after: { rum, iban: m!.ibanLast4, places: a.contract.places.map((p) => p.name) },
     ip: meta.ip,
+  });
+  // Le document part à l'adresse tapée dans le formulaire : une session laissée ouverte engagerait la société pour un an sans
+  // que le propriétaire l'apprenne (C13-164).
+  const subscribed = a.contract.places.length > 0;
+  await noticeOwners(tx, ctx.organizationId, {
+    kind: "mandat_signe",
+    title: subscribed ? "Abonnement à ALTAIR signé" : "Compte bancaire des prélèvements ALTAIR changé",
+    body: `${a.debtor.name} : prélèvements sur le compte qui se termine par ${m!.ibanLast4}. Si ce n'était pas vous, changez votre mot de passe et prévenez tout de suite l'équipe ALTAIR.`,
+    href: "/administration/abonnement",
   });
   return m!;
 }
@@ -438,7 +457,8 @@ export async function subscribe(
   if (done === "dette") {
     await noteFormerDebt(org, now, dbx);
     throw new BillingError(
-      "Votre société doit encore une facture d'un ancien compte ALTAIR. Écrivez à l'assistance pour la régler et vous abonner.",
+      // Le SIREN est tapé librement : dire pourquoi apprendrait à n'importe qui qu'une autre société a une facture impayée (C13-167).
+      "Nous devons vérifier un point avant d'abonner cette société. Écrivez à l'assistance.",
     );
   }
   return done;

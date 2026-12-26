@@ -12,6 +12,8 @@ const WHY = {
 
 export function BillingBanner({ state }: { state: BillingState }) {
   const late = state.kind === "impaye";
+  // Restaurant sans abonnement pendant la période gratuite : la fermeture peut être loin, pas d'alerte rouge des semaines avant.
+  if (late && state.why === "etablissement" && state.daysLeft > SHOWN_DAYS) return null;
   if (!late && !(state.kind === "gratuit" && state.daysLeft > 0 && state.daysLeft <= SHOWN_DAYS)) return null;
   return (
     <div
