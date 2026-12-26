@@ -6,6 +6,10 @@
 - [x] Audit 360°, chantier 13, tour 72 (v0.4120.0) : lecture des tarifs par e-mail comptée (C13-172), classeurs immenses en PDF (C13-173).
 - [x] v0.2321.0 (Administration ALTAIR, tour 52) : premier contrôle des pages Abonnements : panne de facturation signalée (C14-157), client supprimé (C14-158), somme à recevoir et ordre de la liste (C14-159), verrou partagé avec les avis Google (C14-160), affichage (C14-161).
 - [x] v0.2322.0 : e-mails, un serveur trop lent ne bloque plus les envois (audit 360°, chantier 13, tour 68).
+- [x] v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAIR (audit 360°, chantier 13, tour 69).
+- [x] v0.2328.0 : Aide, audit 360°, tour 58 : guides de l'abonnement, du remplaçant et du relevé faux, quatre remarques du contre-audit de la v0.2312.
+- [x] Audit 360°, chantier 13, tour 71 (v0.2330.0) : lecture des classeurs Excel bornée (C13-171).
+- [x] Audit 360°, chantier 13, tour 70 (v0.2331.0) : vérification d'une facture bornée pour tout le document (C13-170).
 - [x] v0.2306.0 (Administration ALTAIR, tour 51) : interrupteurs d'urgence oubliés signalés (C14-155), sauvegardes et test de restauration visibles (C14-156).
 - [x] Audit 360°, chantier 03, tours 39 et 40 (v0.2307) : mercuriales Excel lues en entier, produits courants reconnus, fiches fournisseur, prix et Stocks plus lisibles (C03-251 à C03-255).
 - [x] Audit 360°, chantier 13, tour 65 (v0.2309.0) : AltairPDF, un traitement annulé ou trop long s'arrête vraiment, espace disque plafonné (C13-161, C13-162).
@@ -406,6 +410,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 41 (v0.2290) : captures téléchargées à la taille exacte de l'écran, espacement régulier de la page Inscription.
 - [x] Audit 360°, chantier 09, site vitrine, tour 42 (v0.2291) : un fichier de moins avant l'affichage de chaque écran, grand titre de l'accueil aéré.
 - [x] Audit 360°, chantier 09, site vitrine, tour 43 (v0.2316) : après l'inscription, une adresse e-mail mal tapée se corrige sans tout retaper ; tour 44 : page Tarifs complète et offre plus claire à l'inscription.
+- [x] Audit 360°, chantier 09, site vitrine, tour 45 (v0.2332) : réponses sur le prix alignées sur les conditions générales.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.

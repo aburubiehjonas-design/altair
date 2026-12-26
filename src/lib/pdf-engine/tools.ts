@@ -65,7 +65,7 @@ import {
   textWidth,
   type FontVerdict,
 } from "./text-edit";
-import { checkFinancialText, type FinanceReport } from "./finance-check";
+import { checkFinancialText, financeTries, INVOICE_MAX_TEXT, type FinanceReport } from "./finance-check";
 import { PdfEngineError, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
 import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
@@ -1567,16 +1567,24 @@ async function textByRows(dir: string, r: ReadResult): Promise<string> {
   return r.pdf.pages.map((page, i) => (r.ocrPages.includes(i + 1) ? read(i + 1) : (rows[i] ?? page))).join("\n");
 }
 
-async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
-  const r = await readDocument(dir, inputs[0]!, o.lang || "fra+eng");
-  let text = r.text.replace(/\f/g, "");
-  if (text.length > 1_000_000)
+function refuseTooLong(text: string): void {
+  if (text.length > INVOICE_MAX_TEXT)
     throw new PdfEngineError(
       "Ce document contient trop de texte pour une facture : gardez seulement ses pages, puis réessayez.",
     );
-  let report: FinanceReport = checkFinancialText(text);
-  const byRows = await textByRows(dir, r);
-  const other = byRows ? checkFinancialText(byRows) : report;
+}
+
+async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
+  const r = await readDocument(dir, inputs[0]!, o.lang || "fra+eng");
+  let text = r.text.replace(/\f/g, "");
+  refuseTooLong(text);
+  // Les deux lectures se partagent les mêmes essais : c'est un seul document (C13-170).
+  const left = financeTries();
+  let report: FinanceReport = checkFinancialText(text, left);
+  // Lu rangée par rangée, un petit PDF rend jusqu'à 128 Mo, surtout des espaces de mise en page.
+  const byRows = (await textByRows(dir, r)).replace(/ {4,}/g, "   ");
+  refuseTooLong(byRows);
+  const other = byRows ? checkFinancialText(byRows, left) : report;
   if (understood(other) > understood(report)) [text, report] = [byRows, other];
   const doubtful = r.words.filter((w) => w.conf < LOW_CONFIDENCE && /\d/.test(w.text));
   return {

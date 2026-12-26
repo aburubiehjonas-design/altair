@@ -24,7 +24,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Que se passe-t-il à la fin de la période gratuite ?",
-    a: "Si vous vous abonnez, rien ne change pour votre équipe. Sinon, l'accès se ferme et aucun paiement n'est demandé. Vos données restent conservées et vous pouvez les télécharger.",
+    a: "Si vous vous abonnez, rien ne change pour votre équipe. Sinon, l'accès se ferme et aucun paiement n'est demandé. Vos données sont gardées au moins 90 jours et vous pouvez les télécharger.",
   },
   {
     q: "Comment s'abonner et payer ?",
@@ -36,7 +36,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Que se passe-t-il si un paiement est refusé ?",
-    a: "Vous êtes prévenu par e-mail et vous réglez par virement. Sans paiement, l'accès se ferme au début du mois impayé. Rien n'est effacé, et tout rouvre dès que le paiement est reçu.",
+    a: "Vous êtes prévenu par e-mail et vous réglez par virement. Sans paiement, l'accès se ferme au début du mois impayé. Rien n'est effacé, et tout rouvre dès que le paiement est reçu. Les mois de l'engagement en cours restent dus.",
   },
   {
     q: "J'ai plusieurs restaurants, y a-t-il une remise ?",

@@ -321,6 +321,16 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     expect(tarifs).not.toContain("modules/packs");
     expect(readFileSync("src/app/inscription/page.tsx", "utf8")).not.toMatch(/Ensuite, \{TRIAL_MONTHS\}/);
   });
+  it("questions sur le prix : durée de garde et mois dus, comme dans les conditions générales (tour 45)", () => {
+    const faq = readFileSync("src/lib/site/pricing-faq.ts", "utf8");
+    const cgu = readFileSync("src/app/cgu/page.tsx", "utf8")
+      .replace(/&apos;/g, "'")
+      .replace(/\s+/g, " ");
+    expect(faq).toContain("gardées au moins 90 jours");
+    expect(cgu).toContain("garde les données au moins 90 jours");
+    expect(faq).toContain("Les mois de l'engagement en cours restent dus");
+    expect(cgu).toContain("Les mois de l'engagement restent dus");
+  });
   it("aucune promesse de gratuité permanente ; prix et offre tirés du module de tarifs (offre payante du 21/12)", () => {
     // L'offre de lancement et l'essai sont gratuits pour une durée annoncée : jamais « à vie », « jamais payant » ni « 0 € ».
     const PROMISE =

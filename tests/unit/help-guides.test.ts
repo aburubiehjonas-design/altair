@@ -401,7 +401,7 @@ describe("aide : recherche comme on parle", () => {
     ["visite médicale", "suivre-les-visites-medicales"],
     ["mutuelle", "ajouter-une-mutuelle"],
     ["résiliation", "fermer-son-compte"],
-    ["résilier mon abonnement", "fermer-son-compte"],
+    ["résilier mon abonnement", "gerer-son-abonnement"],
     ["un salarié est malade", "poser-une-absence"],
     ["accepter une demande de congé", "repondre-a-une-absence"],
     ["embaucher un serveur", "ajouter-un-salarie"],
