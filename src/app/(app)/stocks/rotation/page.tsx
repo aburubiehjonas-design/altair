@@ -111,6 +111,7 @@ export default async function RotationPage({
           />
         )}
       </div>
+      <h2 className="sr-only">Vue d&apos;ensemble</h2>
       <div className="my-6 grid gap-4 sm:grid-cols-3">
         <FigureCard figure={r.coverage} />
         <Card>

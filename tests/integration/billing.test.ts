@@ -737,6 +737,17 @@ describe("engagement d'un an", () => {
     expect((await sub(keep)).engagedUntil).toBe("2029-04-30");
     expect((await sub(stop)).endedAt).not.toBeNull();
     expect(await state(stop, "2028-05-01")).toEqual({ kind: "coupe", reason: "resilie" });
+    // L'autorisation s'arrête avec l'abonnement, une fois tout réglé : le délai d'effacement de l'IBAN démarre (C07-118).
+    const M = schema.billingMandates;
+    const mandateEnd = async (m: Tenant) =>
+      (await db.select({ e: M.endedAt }).from(M).where(eq(M.organizationId, m.org.id)))[0]!.e;
+    await db.update(I).set({ status: "a-regler" }).where(eq(I.accountRef, stop.org.id));
+    await runBilling(at("2028-05-02"));
+    expect(await mandateEnd(stop)).toBeNull();
+    await db.update(I).set({ status: "payee" }).where(eq(I.accountRef, stop.org.id));
+    await runBilling(at("2028-05-02"));
+    expect(await mandateEnd(stop)).toEqual(at("2028-05-02"));
+    expect(await mandateEnd(keep)).toBeNull();
     // Se réabonner : premier mois par virement, nouvel engagement.
     await sign(stop, "2028-05-03", { iban: IBANS[1]! });
     expect((await state(stop, "2028-05-03"))?.kind).toBe("coupe");
