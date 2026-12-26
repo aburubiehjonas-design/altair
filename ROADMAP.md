@@ -1,5 +1,7 @@
 # Feuille de route
 
+**26/12/2026 (v0.9300.0)** : HACCP, audit 360°, tours 55 à 58 : dossier de contrôle, photos et lots, rappels de produits, attestations, accès contrôleur, anciens historiques importés relus (C01-299 à 317, 319 et 320).
+
 **26/12/2026 (v0.2574)** : Marketing, tours 45 et 46 : alerte quand un groupe du Club arrive, change ou s'annule, historique lisible, « 1er janvier » dans les e-mails de réservation, alertes éteintes une fois réglées.
 
 **26/12/2026 (v0.2584.0)** : Google, audit 360°, chantier 21, tour 50 : mots-clés et carte d'avis plus justes. Reste : essais avec le vrai compte Google.
