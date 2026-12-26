@@ -54,6 +54,83 @@ describe("valeurs d'un export HACCP", () => {
     expect(checklistConform("2 Oui 1 Non 0 Non évalué")).toBe(false);
   });
 
+  it("« non renseigné » et une phrase ne sont pas une réponse (C01-297)", () => {
+    for (const v of ["Non renseigné", "Non applicable", "Non évalué", "Non contrôlé", "1 Oui 1 Non"])
+      expect(parseConform(v), v).toBeNull();
+    expect(["0", "1", "C", "C - Conforme", "Pas conforme"].map(parseConform)).toEqual([false, true, true, true, false]);
+  });
+
+  it("une colonne « Non conforme » ou « Refusé » se lit à l'envers (C01-298)", () => {
+    const lire = (head: string[], cells: string[]) => {
+      const rows = [
+        ["Date", "Fournisseur", "Produit", "Température", ...head],
+        ["07/11/2026 08:42", "Primeur", "Tomates", "4", ...cells],
+      ];
+      return parseHaccpHistory("receptions.csv", [{ name: "", rows }], null, NOW).rows[0]!;
+    };
+    expect(lire(["Non conforme"], ["Oui"]).conform).toBe(false);
+    expect(lire(["Non conforme"], ["Non"]).conform).toBe(true);
+    expect(lire(["Non-conformité"], ["Aucune"]).conform).toBe(true);
+    expect(lire(["Non conforme"], [""]).conform).toBeNull();
+    expect(lire(["Conforme"], ["Oui"]).conform).toBe(true);
+    // Un texte libre est gardé avec son titre, sans décider à la place du fichier.
+    const texte = lire(["Non-conformité"], ["Carton mouillé"]);
+    expect(texte.conform).toBeNull();
+    expect(texte.detail).toContain("Non-conformité : Carton mouillé");
+    // Deux colonnes côte à côte : la croix dit laquelle est cochée.
+    expect(lire(["Conforme", "Non conforme"], ["X", ""]).conform).toBe(true);
+    expect(lire(["Conforme", "Non conforme"], ["", "X"]).conform).toBe(false);
+    const refus = lire(["Refusé"], ["Oui"]);
+    expect(refus.conform).toBe(false);
+    expect(refus.detail).toContain("Refusé : Oui");
+    expect(lire(["Accepté"], ["Oui"]).conform).toBe(true);
+  });
+
+  it("tous les titres qui annoncent un écart se lisent à l'envers (C01-318)", () => {
+    const lire = (titre: string, valeur: string) =>
+      parseHaccpHistory(
+        "receptions.csv",
+        [
+          {
+            name: "",
+            rows: [
+              ["Date", "Fournisseur", "Produit", "Température", titre],
+              ["07/11/2026 08:42", "Primeur", "Tomates", "4", valeur],
+            ],
+          },
+        ],
+        null,
+        NOW,
+      ).rows[0]!;
+    for (const t of [
+      "Non conforme",
+      "Non-conforme ?",
+      "NON CONFORMES",
+      "Non-conformité",
+      "Non-conformités",
+      "Produit non conforme",
+      "Non conforme (O/N)",
+      "Pas conforme",
+      "NC",
+      "Écart",
+      "Anomalie",
+    ]) {
+      expect(lire(t, "Oui").conform, `${t} : Oui`).toBe(false);
+      expect(lire(t, "Non").conform, `${t} : Non`).toBe(true);
+      expect(lire(t, "").conform, `${t} : vide`).toBeNull();
+      expect(lire(t, "Conforme").conform, `${t} : Conforme`).toBe(true);
+    }
+    expect(["0", "1", "3"].map((v) => lire("Nombre de non-conformités", v).conform)).toEqual([true, false, false]);
+    // Différence de température, titre à double sens, écart déjà corrigé : gardé, jamais jugé à la place du fichier.
+    expect(lire("Écart", "2").conform).toBeNull();
+    expect(lire("Écart", "2").detail).toContain("Écart : 2");
+    expect(lire("Non-conformité corrigée", "Non").conform).toBeNull();
+    expect(lire("Non-conformité corrigée", "Non").detail).toContain("Non-conformité corrigée : Non");
+    // Ces titres restent dans le sens habituel.
+    for (const t of ["Conforme", "Conformité", "Conforme / Non conforme", "Sans non-conformité"])
+      expect([lire(t, "Oui").conform, lire(t, "Non").conform], t).toEqual([true, false]);
+  });
+
   it("reconnaît le registre et les colonnes", () => {
     expect(kindFromTitle("Export_nettoyage_novembre.xls")).toBe("nettoyage");
     expect(kindFromTitle("Contrôle des huiles")).toBe("huiles");
