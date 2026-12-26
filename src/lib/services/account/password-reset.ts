@@ -27,6 +27,7 @@ import {
   isThrottled,
   recordFailure,
   validatePasswordPolicy,
+  verifyPassword,
 } from "@/lib/services/core/auth";
 import { PLATFORM_RESET_KIND, activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { platformMail } from "@/lib/services/core/mail";
@@ -374,6 +375,9 @@ export async function resetInfo(token: string, dbx: DB = defaultDb) {
   return r ? { name: r.user.displayName, email: r.user.email } : null;
 }
 
+export const SAME_PASSWORD =
+  "C'est déjà votre mot de passe actuel : connectez-vous avec, ou choisissez-en un autre ici.";
+
 export async function completePasswordReset(
   token: string,
   password: string,
@@ -386,6 +390,12 @@ export async function completePasswordReset(
   if (!r) throw new ResetError("Ce lien n'est plus valable. Refaites une demande de nouveau mot de passe.");
   const policy = validatePasswordPolicy(password, r.user.email);
   if (policy) throw new ResetError(policy);
+  // Même règle que Mon compte (C18-065) : après une alerte, reprendre le mot de passe volé ne protégerait de rien.
+  const [now] = await dbx
+    .select({ hash: schema.users.passwordHash })
+    .from(schema.users)
+    .where(eq(schema.users.id, r.user.id));
+  if (now && (await verifyPassword(now.hash, password))) throw new ResetError(SAME_PASSWORD);
   const passwordHash = await hashPassword(password);
   return dbx.transaction(async (tx) => {
     // Le compte d'abord, puis ses liens : même ordre que Mon compte, sinon deux gestes simultanés se bloquent.

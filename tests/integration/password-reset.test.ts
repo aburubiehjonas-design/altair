@@ -72,6 +72,8 @@ describe("mot de passe oublié", () => {
     expect(await inviteInfo(token)).toBeNull();
     await expect(acceptInvite(token, PW, META)).rejects.toThrow(/plus valable/);
     await expect(completePasswordReset(token, "court", META)).rejects.toThrow(/12 caractères/);
+    // C18-065 : l'ancien mot de passe n'est pas repris, et le lien sert encore.
+    await expect(completePasswordReset(token, PW, META)).rejects.toThrow(/déjà votre mot de passe actuel/);
     await completePasswordReset(token, "NouveauMotDePasse-2026", META);
     await expect(completePasswordReset(token, "NouveauMotDePasse-2026", META)).rejects.toThrow(/plus valable/);
     const u = (await db.select().from(schema.users).where(eq(schema.users.email, "oubli@test.local")))[0]!;

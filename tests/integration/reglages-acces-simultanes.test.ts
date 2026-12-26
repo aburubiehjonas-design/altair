@@ -6,6 +6,7 @@ import { ROLE_PERMISSIONS } from "@/lib/auth/permissions";
 import {
   MemberError,
   accessFingerprint,
+  getMemberAccess,
   inviteMember,
   listMembers,
   removeMember,
@@ -119,6 +120,23 @@ const avis = async (userId: string) =>
   (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, userId))).filter(
     (n) => n.kind === "acces_change",
   );
+
+describe("C18-066 : droits réglés page par page", () => {
+  it("la personne est prévenue une fois, et pas quand rien ne change", async () => {
+    const m = await invite("page-par-page@test.local");
+    const userId = (await db.select().from(schema.memberships).where(eq(schema.memberships.id, m.id)))[0]!.userId;
+    const avant = (await avis(userId)).length;
+    const acces = await getMemberAccess(A.ctx, m.id);
+    await setMemberPermissions(A.ctx, m.id, acces.roleDefaults);
+    expect(await avis(userId)).toHaveLength(avant);
+    const moins = acces.roleDefaults.slice(0, -1);
+    await setMemberPermissions(A.ctx, m.id, moins);
+    await setMemberPermissions(A.ctx, m.id, moins);
+    const recus = await avis(userId);
+    expect(recus).toHaveLength(avant + 1);
+    expect(recus.some((n) => n.title === "Vos accès ont changé" && n.body!.includes("page par page"))).toBe(true);
+  });
+});
 
 describe("C07-059 : page d'accès restée ouverte pendant qu'un autre responsable change l'accès", () => {
   it("l'ancien accès n'est pas rendu, et la page à jour enregistre normalement", async () => {
