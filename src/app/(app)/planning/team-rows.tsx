@@ -32,6 +32,7 @@ function rowData(v: PlanningView, r: PlanningView["w"]["rows"][number]): WeekRow
     diffMinutes: r.diffMinutes,
     contractMinutes: r.contractMinutes,
     dueMinutes: r.dueMinutes,
+    ...(r.contract?.timeMeasure === "jours" && { inDays: true }),
     absences: r.absences.map((a) => ({ id: a.id, date: a.date, kind: a.kind, part: a.part })),
     shifts: r.shifts.map(card),
     ...(balance && { balance: { minutes: balance.minutes, since: balance.since, bank: !!hourBank } }),

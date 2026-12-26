@@ -2,6 +2,7 @@
  * Alerte de connexion depuis un nouvel appareil (P0 §24, ADR-181).
  *
  * Chaque navigateur reçoit, à la connexion, un cookie « appareil » (jeton aléatoire de 32 octets, 400 jours, httpOnly) ;
+ * un par personne qui s'y connecte, cinq au plus : l'ordinateur du bureau partagé reste reconnu pour chacun (C18-074) ;
  * seule son empreinte SHA-256 est gardée dans known_devices, avec le navigateur et le système lus dans l'en-tête
  * User-Agent et la dernière adresse IP. Aucune géolocalisation, aucune empreinte matérielle.
  *
@@ -15,7 +16,7 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { hashToken } from "@/lib/services/core/auth";
+import { cookieAppareil, hashToken, jetonsAppareil } from "@/lib/services/core/auth";
 import { societeDuCompte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
@@ -67,7 +68,7 @@ const parisDateTime = (d: Date) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full", timeStyle: "short" }).format(d);
 
 export interface DeviceCheck {
-  /** Jeton à (re)poser dans le cookie « appareil ». */
+  /** Contenu à (re)poser dans le cookie « appareil » : le jeton de cette personne, puis ceux des autres. */
   token: string;
   /** Appareil dans known_devices, relié à la session (page « Appareils connectés »). */
   deviceId: string;
@@ -91,16 +92,25 @@ export async function noteLoginDevice(
   now: Date = new Date(),
 ): Promise<DeviceCheck> {
   const label = deviceLabel(meta.userAgent);
-  if (cookieToken && /^[A-Za-z0-9_-]{20,100}$/.test(cookieToken)) {
-    const known = await dbx
+  const jetons = jetonsAppareil(cookieToken);
+  for (const jeton of jetons) {
+    const [known] = await dbx
       .update(K)
       .set({ lastSeenAt: now, lastIp: meta.ip, label })
-      .where(and(eq(K.userId, userId), eq(K.tokenHash, hashToken(cookieToken))))
+      .where(and(eq(K.userId, userId), eq(K.tokenHash, hashToken(jeton))))
       .returning({ id: K.id });
-    if (known[0])
-      return { token: cookieToken, deviceId: known[0].id, isNew: false, alerted: false, mailOrganizationId: null };
+    if (known)
+      return {
+        token: cookieAppareil(jeton, jetons),
+        deviceId: known.id,
+        isNew: false,
+        alerted: false,
+        mailOrganizationId: null,
+      };
   }
-  const token = randomBytes(32).toString("base64url");
+  // Jamais le jeton d'une autre personne : elle pourrait se faire passer ensuite pour l'appareil de celle-ci.
+  const jeton = randomBytes(32).toString("base64url");
+  const token = cookieAppareil(jeton, jetons);
   return dbx.transaction(async (tx) => {
     // Verrou du compte : deux connexions simultanées depuis deux nouveaux appareils ne sont pas toutes deux « le premier ».
     // « no key » : le journal d'audit (clé étrangère vers users) écrit pendant ce temps n'attend pas ce verrou, sinon les deux
@@ -115,7 +125,7 @@ export async function noteLoginDevice(
       .insert(K)
       .values({
         userId,
-        tokenHash: hashToken(token),
+        tokenHash: hashToken(jeton),
         label,
         lastIp: meta.ip,
         firstSeenAt: now,
@@ -187,7 +197,7 @@ export async function linkSessionDevice(sessionToken: string, deviceId: string, 
 
 /** Appareils connus du compte (Profil › Appareils), le plus récent en premier. */
 export async function listKnownDevices(userId: string, currentToken: string | null, dbx: DB = defaultDb) {
-  const current = currentToken ? hashToken(currentToken) : null;
+  const current = new Set(jetonsAppareil(currentToken).map(hashToken));
   const rows = await dbx.select().from(K).where(eq(K.userId, userId)).orderBy(desc(K.lastSeenAt));
   return rows.map((r) => ({
     id: r.id,
@@ -195,7 +205,7 @@ export async function listKnownDevices(userId: string, currentToken: string | nu
     lastIp: r.lastIp,
     firstSeenAt: r.firstSeenAt,
     lastSeenAt: r.lastSeenAt,
-    current: r.tokenHash === current,
+    current: current.has(r.tokenHash),
   }));
 }
 

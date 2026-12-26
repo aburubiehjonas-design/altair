@@ -28,6 +28,8 @@ export interface CostEmployee {
   rate: string | null;
   /** Durée hebdomadaire du contrat en minutes, null = extra ou inconnue. */
   weeklyMinutes: number | null;
+  /** Forfait en jours ou dirigeant : heures au taux normal, jamais majorées (C02-215). */
+  flatRate?: boolean;
 }
 /** « reel » : ventes réelles importées de la caisse (vue Réel du planning, v0.361). « ferme » : jour de fermeture, 0 € (C19-198). */
 export type BudgetSource = "jour" | "semaine" | "prevision" | "mois" | "n-1" | "reel" | "ferme";
@@ -151,12 +153,15 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
   for (const s of input.shifts)
     if (s.minutes > 0 && perDay.has(s.date)) byEmp.set(s.employeeId, [...(byEmp.get(s.employeeId) ?? []), s]);
   for (const [id, list] of byEmp) {
-    const e = emp.get(id) ?? { id, rate: null, weeklyMinutes: null };
+    const e = emp.get(id) ?? { id, rate: null, weeklyMinutes: null, flatRate: false };
     list.sort((a, b) => (a.date === b.date ? (a.startTime < b.startTime ? -1 : 1) : a.date < b.date ? -1 : 1));
     let pos = 0;
     for (const s of list) {
       const day = perDay.get(s.date)!;
-      for (const seg of premiumSegments(pos, pos + s.minutes, e.weeklyMinutes)) {
+      const segments: ReturnType<typeof premiumSegments> = e.flatRate
+        ? [{ minutes: s.minutes, pct: "0", extra: false }]
+        : premiumSegments(pos, pos + s.minutes, e.weeklyMinutes);
+      for (const seg of segments) {
         for (const a of [day, week]) {
           a.minutes += seg.minutes;
           if (seg.extra) a.extra += seg.minutes;

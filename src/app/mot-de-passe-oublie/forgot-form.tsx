@@ -27,7 +27,7 @@ export function ForgotForm() {
           </Link>
         }
       >
-        <p>Si un compte existe avec cette adresse, un lien vient de partir (valable 1 heure).</p>
+        <p>Si ce compte existe, un lien vient de partir à son adresse e-mail (valable 1 heure).</p>
         <p>Rien reçu ? Regardez les indésirables ou demandez un lien à votre responsable.</p>
       </AuthResult>
     );
@@ -35,11 +35,16 @@ export function ForgotForm() {
     <form action={action} onSubmit={actionSubmit} className="space-y-4">
       <p className="text-center text-sm text-muted">Recevez un lien pour en choisir un nouveau.</p>
       <div>
-        <Label htmlFor="email">E-mail</Label>
+        <Label htmlFor="email">E-mail ou identifiant</Label>
         <Input
           id="email"
           name="email"
-          type="email"
+          type="text"
+          inputMode="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={200}
           autoComplete="username"
           enterKeyHint="send"
           required

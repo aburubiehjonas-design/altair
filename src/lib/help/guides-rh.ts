@@ -1260,4 +1260,20 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     needs: ["team.view"],
     words: ["feuille de présence", "qui était présent", "heures prévues et réalisées", "présence du mois"],
   },
+  {
+    slug: "verifier-les-durees-de-travail",
+    area: "rh",
+    title: "Vérifier que personne n'a trop travaillé",
+    steps: [
+      "Choisissez le mois et le restaurant.",
+      "Cherchez la ligne « Durée maximale ou repos non respecté » : elle donne le nom et les jours.",
+      "Touchez « Émargement » au bout de la ligne pour voir les heures, et corrigez-les si elles sont fausses.",
+      "Les heures sont justes ? Allégez ses prochaines semaines dans le planning.",
+    ],
+    tip: "La ligne ne s'affiche que s'il y a un dépassement. ALTAIR prévient, il ne bloque rien.",
+    href: "/rh/fin-de-mois",
+    open: "Fin de mois",
+    needs: ["team.view"],
+    words: ["plus de 48 heures", "trop d'heures", "durée maximale", "repos de 11 heures"],
+  },
 ];
