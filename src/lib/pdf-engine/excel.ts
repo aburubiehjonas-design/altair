@@ -12,6 +12,7 @@ import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { assertLang, eraseImages, ocrImageFile, pageForOcr, stem, type Opts, type ToolRun } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
+import { wholeWords } from "./rows";
 import type { QcCheck } from "./qc";
 import { parseBbox } from "./redact";
 import { renderPages, type Raster } from "./page-raster";
@@ -71,7 +72,9 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     cwd: dir,
     maxOutputBytes: 256 * 1024 * 1024,
   });
-  const pages: PlacedWord[][] = parseBbox(bbox.stdout.toString("utf8")).map((x) => readablePlaces(x.words));
+  const pages: PlacedWord[][] = parseBbox(bbox.stdout.toString("utf8")).map((x, i) =>
+    wholeWords(readablePlaces(x.words), p.seenText[i] ?? ""),
+  );
   const scanned = pages.flatMap((w, i) => (w.length ? [] : [i + 1]));
   if (scanned.length > OCR_MAX_PAGES_PER_JOB)
     throw new PdfEngineError(

@@ -2,6 +2,7 @@
  * Structure d'un PDF vérifiée par qpdf. `--check` décode chaque image puis la recompresse pour rien : 50 s pour 40 pages
  * scannées. Au-delà d'un certain poids d'images, la même lecture complète est faite sans recompression (2 s). Serveur seulement.
  */
+import { parseQpdfJson } from "./qpdf-json";
 import { runEngine } from "./exec";
 import { parseCheckOutput } from "./parse";
 
@@ -41,7 +42,7 @@ export async function checkStructure(dir: string, file: string, pw: string[]): P
   });
   let pages: PageJson[] = [];
   try {
-    pages = (JSON.parse(list.stdout.toString("utf8")) as { pages?: PageJson[] }).pages ?? [];
+    pages = parseQpdfJson<{ pages?: PageJson[] }>(list.stdout).pages ?? [];
   } catch {
     // Liste illisible : contrôle complet, qui dira pourquoi.
   }

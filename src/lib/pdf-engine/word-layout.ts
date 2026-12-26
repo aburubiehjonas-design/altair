@@ -9,7 +9,7 @@ import { readablePlaces } from "./right-to-left";
 import { numeric, toRows, type Grid, type GridRow, type PlacedWord, type Row } from "./rows";
 import { plainXml } from "./parse";
 import type { Panel } from "./drawings";
-import { ruledTables, type Rule, type Rules } from "./ruled";
+import { findRules, ruledTables, type Rule, type Rules } from "./ruled";
 import { columnOf, columnsOf, rowGroups } from "./tables";
 import type { Align, Item, Para, Picture, Run, Table, TableCell } from "./docx";
 
@@ -186,6 +186,8 @@ function shadeOf(
 export const paperOf = (page: Raster | undefined) =>
   page ? shadeOf(page, 1, { x0: 0, y0: 0, x1: page.width, y1: page.height }) : null;
 
+/** Part d'un trait qui peut manquer : un navigateur interrompt le soulignement autour d'un « p » ou d'un « g ». */
+const MOST_HOLES = 0.2;
 /**
  * Le trait `r` se voit d'un bout à l'autre sur `image`, la page rendue SANS son texte : la barre d'un « 4 » ou le bas de
  * « 000 » passeraient sinon pour un trait, et un prix juste sortirait barré.
@@ -200,13 +202,29 @@ export function solidLine(image: Raster, scale: number, r: Rule): boolean {
     const paper = Math.max(at(x, y - 3), at(x, y + 3));
     if (Math.min(at(x, y - 1), at(x, y), at(x, y + 1)) > paper - 40) holes++;
   }
-  return holes <= (x1 - x0) * 0.02;
+  return holes <= (x1 - x0) * MOST_HOLES;
+}
+
+/** Traits couchés d'une page large de `w` et haute de `h`, rendue SANS son texte : même courts, ce sont de vrais traits. */
+export function bareLines(image: Raster, w: number, h: number): Rule[] {
+  const lines = findRules(image, 5)
+    .across.map((r) => ({ at: r.at * h, from: r.from * w, to: r.to * w }))
+    .filter((r) => solidLine(image, image.width / w, r))
+    .sort((a, b) => a.from - b.from);
+  // Un navigateur coupe le soulignement autour des jambages (« prévenir ») : ses morceaux n'en font qu'un.
+  const out: Rule[] = [];
+  for (const r of lines) {
+    const same = out.find((o) => Math.abs(o.at - r.at) < 1 && r.from - o.to < 8);
+    if (same) same.to = Math.max(same.to, r.to);
+    else out.push({ ...r });
+  }
+  return out;
 }
 
 /** Lignes tirées sous des mots (soulignés) ou à travers (barrés) : elles commencent et finissent avec eux. */
-export function markedWords(words: PlacedWord[], rules: Rules | undefined, solid: (r: Rule) => boolean) {
+export function markedWords(words: PlacedWord[], lines: Rule[]) {
   const out: Marks = new Map();
-  for (const r of rules?.across ?? []) {
+  for (const r of lines) {
     const on = words.filter((w) => {
       const h = w.y1 - w.y0;
       const share = (Math.min(w.x1, r.to) - Math.max(w.x0, r.from)) / Math.max(1, w.x1 - w.x0);
@@ -214,7 +232,7 @@ export function markedWords(words: PlacedWord[], rules: Rules | undefined, solid
     });
     if (!on.length) continue;
     const b = boxOf(on);
-    if (Math.abs(b.x0 - r.from) > 4 || Math.abs(b.x1 - r.to) > 4 || !solid(r)) continue;
+    if (Math.abs(b.x0 - r.from) > 4 || Math.abs(b.x1 - r.to) > 4) continue;
     for (const w of on) {
       const depth = (r.at - w.y0) / (w.y1 - w.y0);
       if (depth < 0.72) out.set(w, "strike");
@@ -229,10 +247,81 @@ function liftOf(w: PlacedWord, beside: PlacedWord | undefined): "up" | "down" | 
   if (!beside) return null;
   const [h, tall] = [w.y1 - w.y0, beside.y1 - beside.y0];
   const gap = w.x0 >= beside.x0 ? w.x0 - beside.x1 : beside.x0 - w.x1;
-  if (h > 0.8 * tall || h < 0.3 * tall || Math.abs(gap) > 0.12 * tall || w.text.length > 4) return null;
+  if (h > 0.9 * tall || h < 0.3 * tall || Math.abs(gap) > 0.12 * tall || w.text.length > 4) return null;
   const off = (cy(w) - cy(beside)) / tall;
-  return off < -0.08 ? "up" : off > 0.08 ? "down" : null;
+  if (Math.abs(off) > 0.6) return null;
+  // Un navigateur ne rapetisse que d'un sixième : le signe doit alors être franchement plus haut ou plus bas.
+  const least = h > 0.75 * tall ? 0.12 : 0.08;
+  return off < -least ? "up" : off > least ? "down" : null;
 }
+
+/** Mot qui finit juste avant chaque exposant ou indice, même rangé dans une autre ligne ou une autre case. */
+function basesOf(words: PlacedWord[]): Map<PlacedWord, PlacedWord> {
+  const STEP = 4;
+  const ends = new Map<number, PlacedWord[]>();
+  for (const w of words) {
+    const at = Math.floor(w.x1 / STEP);
+    const here = ends.get(at);
+    if (here) here.push(w);
+    else ends.set(at, [w]);
+  }
+  const out = new Map<PlacedWord, PlacedWord>();
+  for (const w of words) {
+    if (w.text.length > 4) continue;
+    const at = Math.floor(w.x0 / STEP);
+    for (const near of [at - 1, at, at + 1]) {
+      const base = ends.get(near)?.find((o) => o !== w && o.x0 < w.x0 && liftOf(w, o));
+      if (base) out.set(w, base);
+    }
+  }
+  return out;
+}
+
+/**
+ * Exposants et indices posés à la hauteur de leur mot, et remis après lui quand Poppler les a rangés dans une ligne à part ;
+ * la suite de la phrase, coupée au même endroit, revient avec eux. Sans cela, « 45 m² et la hotte » donnait trois morceaux
+ * de texte, et le « 2 » tout seul.
+ */
+export function gatherSigns(blocks: PlacedWord[][][]): PlacedWord[][][] {
+  const lines = blocks.flat();
+  const bases = basesOf(lines.flat());
+  if (!bases.size) return blocks;
+  const lifts = [...bases].map(([w, base]) => [w, { lift: liftOf(w, base)!, base }] as const);
+  const lineOf = new Map(lines.flatMap((l) => l.map((w) => [w, l] as const)));
+  const move = (words: PlacedWord[], to: PlacedWord[], at: number) => {
+    to.splice(at, 0, ...words);
+    for (const w of words) lineOf.set(w, to);
+    words.length = 0;
+  };
+  const alone = lines.filter((l) => l.every((w) => bases.has(w))).sort((a, b) => a[0]!.x0 - b[0]!.x0);
+  for (const signs of alone)
+    for (const w of [...signs]) {
+      const base = bases.get(w)!;
+      const line = lineOf.get(base)!;
+      if (line === signs) continue;
+      signs.splice(signs.indexOf(w), 1);
+      const at = line.indexOf(base) + 1;
+      move([w], line, at);
+      if (at + 1 < line.length) continue;
+      const tall = base.y1 - base.y0;
+      const follows = (l: PlacedWord[]) => {
+        const gap = l.length && l !== line ? l[0]!.x0 - w.x1 : Infinity;
+        return gap > -1 && gap < 0.6 * tall && Math.abs(cy(l[0]!) - cy(base)) < 0.2 * tall;
+      };
+      const next = lines.find(follows);
+      if (next) move(next, line, line.length);
+    }
+  for (const [w, sign] of lifts) Object.assign(w, { y0: sign.base.y0, y1: sign.base.y1, sign });
+  return blocks.map((b) => b.filter((l) => l.length)).filter((b) => b.length);
+}
+
+/** Nombres suivis d'un exposant (« 24,91² ») : [collé, séparé]. Relu collé, « 24,912 » passerait pour un autre montant. */
+export const signedNumbers = (words: PlacedWord[]): [string, string][] =>
+  words.flatMap((w) =>
+    w.sign && /\d$/.test(w.sign.base.text) && /^\d/.test(w.text)
+      ? [[`${w.sign.base.text}${w.text}`, `${w.sign.base.text} ${w.text}`] as [string, string]]
+      : [],
+  );
 
 /** Puce ou numéro de liste en tête d'un texte. */
 export const startsList = (text: string) => PICTOS.test(text.split(" ")[0] ?? "");
@@ -268,14 +357,12 @@ export function pageItems(
   const styles = new Map(words.map((w) => [w, styleAt(w)]));
   if (!page.scan) {
     for (const [w, mark] of page.marks ?? []) if (styles.has(w)) styles.set(w, { ...styles.get(w)!, mark });
-    for (const line of page.blocks.flat())
-      line.forEach((w, i) => {
-        const base = [line[i - 1], line[i + 1]].find((o) => o && liftOf(w, o));
-        if (!base) return;
-        const { size, mark } = styles.get(base)!;
-        // Word rapetisse lui-même le signe : il garde la taille du mot voisin.
-        styles.set(w, { ...styles.get(w)!, size, lift: liftOf(w, base)!, ...(mark ? { mark } : {}) });
-      });
+    for (const w of words) {
+      if (!w.sign) continue;
+      const { size, mark } = styles.get(w.sign.base) ?? styles.get(w)!;
+      // Word rapetisse lui-même le signe : il garde la taille du mot voisin.
+      styles.set(w, { ...styles.get(w)!, size, lift: w.sign.lift, ...(mark ? { mark } : {}) });
+    }
   }
   const usual = median(words.map((w) => styles.get(w)!.size));
   const shade = (b: { x0: number; y0: number; x1: number; y1: number }) => {
@@ -295,7 +382,9 @@ export function pageItems(
         const last = runs.at(-1);
         let glue = "";
         // Changement de taille ou de police au milieu d'un mot : rien ne sépare « m » de « 2 » dans « m² ».
-        const near = wi && !page.scan ? Math.abs(w.x0 - line[wi - 1]!.x1) < 0.06 * (w.y1 - w.y0) : false;
+        // Chiffres posés un par un : leurs places se recouvrent même un peu (« 12,9 »).
+        const gap = wi && !page.scan ? (w.x0 - line[wi - 1]!.x1) / (w.y1 - w.y0) : 1;
+        const near = gap < 0.06 && gap > -0.8;
         if (last && wi) glue = near ? "" : " ";
         else if (last && li) {
           const j = joinLines(last.text, w.text);

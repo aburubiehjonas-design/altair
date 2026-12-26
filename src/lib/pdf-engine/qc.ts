@@ -118,6 +118,8 @@ export interface PdfExpectations {
   mustBeEncrypted?: boolean;
   /** Le fichier produit ne doit plus être chiffré (déverrouillage). */
   mustBeDecrypted?: boolean;
+  /** Copie dont lire le texte à la place du fichier produit : la même, pages remises droites. */
+  readBack?: string;
   /** Le texte est volontairement retiré (caviardage, aplatissement) : pas de contrôle de conservation. */
   textMayChange?: boolean;
 }
@@ -233,7 +235,7 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
     const map = expect.pageMap ?? Array.from({ length: pages }, (_, i) => i + 1);
     const before = map.map((p) => srcAll[p - 1] ?? "").join("\n");
     if (before.replace(/\s+/g, "").length >= 20) {
-      const t = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", readable, "-"], {
+      const t = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", expect.readBack ?? readable, "-"], {
         cwd: dir,
         maxOutputBytes: 128 * 1024 * 1024,
       });

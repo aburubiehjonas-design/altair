@@ -7,7 +7,7 @@
  * lit tout le texte, et dit page par page ce qui doit être lu à l'œil (OCR) et ce qui est masqué.
  */
 import { randomBytes } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import {
@@ -22,7 +22,7 @@ import {
   type PDFObject,
   type PDFPage,
 } from "pdf-lib";
-import { openPdf } from "./open-pdf";
+import { openFile } from "./open-pdf";
 import { PdfEngineError, runEngine } from "./exec";
 import { ensureSize } from "./geometry";
 import { renderPage, writeWorkPng } from "./page-raster";
@@ -303,7 +303,7 @@ export interface Exposed {
 
 /** Lit tout le texte d'un PDF, y compris ce qu'aucun lecteur n'affiche. Le fichier d'origine n'est pas modifié. */
 export async function exposeText(dir: string, path: string): Promise<Exposed> {
-  const doc = await openPdf(await readFile(path), { updateMetadata: false });
+  const doc = await openFile(dir, path);
   if (tooManyAnnots(doc)) throw tooRepeated();
   const off = layersOff(doc);
   const blocks = new Map<string, Block>();
