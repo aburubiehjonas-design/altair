@@ -1,5 +1,7 @@
-import { Mail, Phone } from "lucide-react";
+import { Phone } from "lucide-react";
+import { MailLink } from "./mail-link";
 import { buttonClass } from "@/components/ui/primitives";
+import type { PrefilledMail } from "@/lib/purchasing/mail-link";
 import type { OrderMailState } from "@/lib/purchasing/order-mail-state";
 
 const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
@@ -18,7 +20,7 @@ export function OrderMailNotice({
 }: {
   state: OrderMailState;
   phone: string | null;
-  mailto: string | null;
+  mailto: PrefilledMail | null;
   canManage: boolean;
 }) {
   if (state.kind === "parti")
@@ -56,11 +58,7 @@ export function OrderMailNotice({
             <Phone className="h-4 w-4" aria-hidden /> Appeler {phone}
           </a>
         )}
-        {mailto && (
-          <a href={mailto} className={buttonClass("secondary", "sm")}>
-            <Mail className="h-4 w-4" aria-hidden /> E-mail depuis ma messagerie
-          </a>
-        )}
+        {mailto && <MailLink mail={mailto} label="E-mail depuis ma messagerie" />}
       </div>
     </div>
   );
