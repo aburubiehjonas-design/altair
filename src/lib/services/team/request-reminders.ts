@@ -66,6 +66,8 @@ export async function runRequestReminders(
   const notYet = (id: typeof R.id | typeof P.id, action: string) =>
     sql`not exists (select 1 from ${L} l where l.organization_id = ${E.organizationId} and l.entity_type = 'employee'
       and l.entity_id = ${E.id}::text and l.action = ${action} and l.after->>'id' = ${id}::text)`;
+  // Demande du matin même (C16-188) : douze heures après, à 20 h, le rappel la disait « sans réponse depuis hier ».
+  const beforeToday = sql`(${R.createdAt} at time zone 'Europe/Paris')::date < ${today}::date`;
   const absences = await dbx
     .select({ r: R, e: E })
     .from(R)
@@ -79,7 +81,7 @@ export async function runRequestReminders(
         gte(R.createdAt, ago(MAX_AGE_MS)),
         or(
           lte(R.createdAt, ago(WAIT_MS)),
-          and(lte(R.startDate, addDays(today, SOON_DAYS)), lte(R.createdAt, ago(SOON_WAIT_MS))),
+          and(lte(R.startDate, addDays(today, SOON_DAYS)), lte(R.createdAt, ago(SOON_WAIT_MS)), beforeToday),
         ),
         notYet(R.id, "absence_request.reminder"),
       ),
