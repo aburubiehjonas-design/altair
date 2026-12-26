@@ -28,7 +28,7 @@ describe("prénom choisi sur la tablette HACCP : retour à la page demandée", (
   });
 
   it("l'écran « Qui êtes-vous ? » reçoit la page avec ses paramètres", () => {
-    const page = readFileSync("src/app/(app)/layout.tsx", "utf8");
+    const page = readFileSync("src/app/(app)/cadre-tablette.tsx", "utf8");
     expect(page).toContain("const back = await requestPathAndSearch();");
     expect(page).toMatch(/<HaccpWhoGate[^>]*back=\{back\}/);
   });
