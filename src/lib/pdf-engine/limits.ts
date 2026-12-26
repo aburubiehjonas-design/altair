@@ -43,6 +43,11 @@ export const IMAGE_MAX_PIXELS = 80_000_000;
 /** Côté le plus long d'une page rendue pour être lue ou masquée : une affiche ou un plan reste sous le plafond de pixels. */
 export const RENDER_MAX_SIDE = 10_000;
 export const RENDER_MAX_PIXELS = 48_000_000;
+/**
+ * Mots au plus d'un PDF repris un par un dans Word (environ 600 pages ordinaires) ou Excel (environ 1 000). Au-delà,
+ * le document est à diviser (C13-202).
+ */
+export const REBUILT_MAX_WORDS = { word: 300_000, excel: 500_000 } as const;
 /** Pages au plus d'une image TIFF (télécopie, scanner). */
 export const TIFF_MAX_PAGES = 100;
 /** Tentatives au plus d'une compression avec taille cible (évite les boucles). */

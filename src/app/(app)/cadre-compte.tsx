@@ -14,6 +14,7 @@ import type { organizationSwitchGroups } from "./switch-groups";
 import { logoutAction } from "../login/actions";
 import { Avatar, photoUrl } from "@/components/shell/avatar";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
+import { FormPending } from "@/components/ui/form-pending";
 import { peutDemander } from "@/lib/ialtair/droits";
 import type { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { NotificationBell } from "@/components/notifications/bell";
@@ -99,6 +100,7 @@ export function CompteEnTete({
         pagesOpen={!planningOnly}
         logout={
           <form action={logoutAction}>
+            <FormPending />
             <InstalledAppField />
             <button
               type="submit"
@@ -138,6 +140,7 @@ export function CompteDuTiroir({ s }: { s: Session }) {
         </span>
       </Link>
       <form action={logoutAction} className="shrink-0">
+        <FormPending />
         <InstalledAppField />
         <button
           type="submit"

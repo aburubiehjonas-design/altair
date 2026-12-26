@@ -8,7 +8,7 @@ import { absencesDe } from "@/lib/services/steering/ialtair-presence";
 import { pluriel } from "@/lib/format/pluriel";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso, weekOf } from "@/lib/reports/period";
-import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
 import {
   avisDemandes,
@@ -21,6 +21,7 @@ import {
   motsPropres,
   nomDeProduit,
   platDemande,
+  joursPresents,
 } from "@/lib/ialtair/precision";
 import { estFamille, ligneCorrespond } from "@/lib/ialtair/filtres";
 import { MOMENTS, travailleAu } from "@/lib/ialtair/regles";
@@ -775,7 +776,11 @@ export const equipeJour: Reponseur = async (d) => {
   const p = periodeDe(d, "equipe_jour");
   const n = nbJours(p.entiere);
   if (d.periode && n > 1 && n <= 14 && !lieuDemande(d.texte)) return equipeParJour(d, p);
-  const jour = p.entiere.from <= d.today && p.entiere.to >= d.today ? d.today : p.entiere.from;
+  const debut = p.entiere.from <= d.today && p.entiere.to >= d.today ? d.today : p.entiere.from;
+  // « Qui travaille le samedi ce mois-ci ? » : le prochain samedi de la période, et non le jour même.
+  const rangs = d.periode && n > 14 ? joursPresents(d.texte)?.rangs : undefined;
+  const jour =
+    [0, 1, 2, 3, 4, 5, 6].map((i) => addDaysIso(debut, i)).find((j) => rangs?.includes(rangJour(j))) ?? debut;
   const tous = (await whoWorks(d.ctx, d.ids, jour)).filter((r) => !r.s.noShow);
   // « Samedi soir », « en cuisine » : seulement les horaires de ce moment et de cette équipe.
   const moment = momentDemande(d.texte),
@@ -806,14 +811,17 @@ export const equipeJour: Reponseur = async (d) => {
     entiere: { from: jour, to: jour },
     enCours: false,
   };
+  // « Qui travaille en janvier ? » : plus de deux semaines ne tiennent pas dans la réponse, elle le dit.
+  const unSeul = d.periode && n > 14 ? `Je montre un seul jour à la fois : voici le ${frDate(jour)}. ` : "";
+  const phrase = rows.length
+    ? `${extreme}${pluriel(personnes, "personne prévue", "personnes prévues")}${filtre ? ` (${filtre})` : ""}${vides ? ` et ${pluriel(vides, "poste sans personne", "postes sans personne")}` : ""}.`
+    : tous.length
+      ? `Aucun horaire prévu (${filtre}). Sur toute la journée : ${pluriel(tous.length, "horaire")}.`
+      : "Aucun horaire prévu ce jour-là dans le planning.";
   return blocChiffres("equipe_jour", d, lue, {
-    texte: rows.length
-      ? `${extreme}${pluriel(personnes, "personne prévue", "personnes prévues")}${filtre ? ` (${filtre})` : ""}${vides ? ` et ${pluriel(vides, "poste sans personne", "postes sans personne")}` : ""}.`
-      : tous.length
-        ? `Aucun horaire prévu (${filtre}). Sur toute la journée : ${pluriel(tous.length, "horaire")}.`
-        : "Aucun horaire prévu ce jour-là dans le planning.",
+    texte: `${unSeul}${phrase}`,
     chiffres: [],
-    certitude: lieu && !equipeConnue && tous.length ? "partielle" : "sure",
+    certitude: unSeul || (lieu && !equipeConnue && tous.length) ? "partielle" : "sure",
     sources: ["Planning"],
     ...(rows.length
       ? {
@@ -836,7 +844,7 @@ export const equipeJour: Reponseur = async (d) => {
       ...(lieu && !equipeConnue && tous.length
         ? [`Aucune équipe du planning ne s'appelle « ${lieu} » : je montre toutes les équipes.`]
         : []),
-      ...(p.entiere.from !== p.entiere.to
+      ...(p.entiere.from !== p.entiere.to && !unSeul
         ? [`Je montre une journée à la fois : ${nomJour(jour)} ${frDate(jour)}.`]
         : []),
     ],

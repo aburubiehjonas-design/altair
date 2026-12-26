@@ -5,9 +5,11 @@ import {
   activeInMonth,
   costCategoryLabel,
   costPerRestaurant,
+  monthBalances,
   monthTotal,
   monthlyCost,
   monthlyRate,
+  restaurantsToCover,
   underOneCent,
 } from "@/lib/platform/costs";
 
@@ -81,5 +83,33 @@ describe("coûts d'ALTAIR", () => {
     expect(underOneCent(costPerRestaurant(Money.of("5.16"), 2120)!)).toBe(true);
     expect(underOneCent(Money.of("0"))).toBe(false);
     expect(underOneCent(Money.of("0.01"))).toBe(false);
+  });
+});
+
+describe("ce que les abonnements paient (C14-177)", () => {
+  it("nombre de restaurants arrondi au-dessus, inconnu sans coût", () => {
+    const price = Money.of("249");
+    expect(restaurantsToCover(null, price)).toBeNull();
+    expect(restaurantsToCover(Money.zero(), price)).toBe(0);
+    expect(restaurantsToCover(Money.of("0.01"), price)).toBe(1);
+    expect(restaurantsToCover(Money.of("249"), price)).toBe(1);
+    expect(restaurantsToCover(Money.of("249.01"), price)).toBe(2);
+    expect(restaurantsToCover(Money.of("10"), Money.zero())).toBeNull();
+  });
+  it("reste du mois : reçu moins coût, inconnu quand le coût l'est", () => {
+    const rows = monthBalances(
+      [
+        { month: "2027-04", total: null },
+        { month: "2027-05", total: Money.of("310.50") },
+      ],
+      [
+        { month: "2027-04", receivedTtc: 29880 },
+        { month: "2027-05", receivedTtc: 29880 },
+      ],
+    );
+    expect(rows.map((r) => [r.received.toFixed(), r.left?.toFixed() ?? null])).toEqual([
+      ["298.80", null],
+      ["298.80", "-11.70"],
+    ]);
   });
 });

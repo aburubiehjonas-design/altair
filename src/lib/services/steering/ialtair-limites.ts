@@ -794,7 +794,7 @@ export const LIMITES: readonly {
       "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation ni ce que rapporte une table. Je sais donner les couverts et le ticket moyen.",
   },
   {
-    mots: /(?<= |^)coute(?:nt)? (?:un |une |les |mes )?extras?(?= |$)|(?<= |^)(?:cout|prix) d un extra(?= |$)/,
+    mots: /(?<= |^)coute(?:nt)? (?:un |une |les |mes )?extras?(?= |$)|(?<= |^)(?:cout|prix) d un extra(?= |$)|(?<= |^)combien (?:je |on )?(?:dois |doit |faut il )?(?:payer|paye|paie|verser) (?:un |une |a un |l )extra(?= |$)|(?<= |^)extra (?:.+ )?(?:ca |cela )?(?:coute|revient)(?: a)? combien(?= |$)/,
     titre: "Coût d'un extra",
     texte:
       "Je n'ai pas le coût d'un extra à part : il dépend du taux écrit dans son contrat. Demandez « Combien coûte une heure de travail ? » pour la moyenne de l'équipe.",

@@ -62,7 +62,10 @@ export default async function NotorieteGooglePage() {
             {GOOGLE_ACTIONS.map((a) => {
               const doneOn = doneOf(a);
               return (
-                <li key={a.id} className="flex flex-wrap items-start gap-3 py-3 first:pt-0 last:pb-0">
+                <li
+                  key={a.id}
+                  className="flex flex-col items-start gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-3"
+                >
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-fg">{a.title}</span>

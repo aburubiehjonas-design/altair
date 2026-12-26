@@ -93,6 +93,20 @@ export function parseNumberCell(raw: string): string | null {
   return /\.\d{7,}$/.test(v) ? new D(v).toDecimalPlaces(6).toFixed() : v.replace(/^0+(?=\d)/, "");
 }
 
+const GLYPHS: Record<string, string> = { "½": "1/2", "¼": "1/4", "¾": "3/4", "⅓": "1/3", "⅔": "2/3", "⅛": "1/8" };
+/**
+ * « 1/2 », « ½ botte », « 1 1/2 kg » : écritures courantes d'une recette, ramenées en décimal (C03-278). Une ligne ainsi écrite
+ * bloquait la fiche entière. « 2/3 carottes » peut dire deux ou trois : seul le signe « ⅔ » est sûr, le reste est à corriger
+ * par la personne, comme une date (« 1/2/2026 »).
+ */
+function withFraction(raw: string): string {
+  const m = /^\s*(?:(\d{1,4})\s*(?:et\s+)?)?([½¼¾⅓⅔⅛]|(?<!\d)1\s?[/⁄]\s?[23458](?![\d/⁄.,]))(.*)$/.exec(raw);
+  if (!m) return raw;
+  const [over, under] = (valeurDe(GLYPHS, m[2]!) ?? m[2]!).split(/[/⁄]/);
+  const value = new D(over!.trim()).div(under!.trim()).plus(m[1] ?? 0);
+  return `${value.toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed()}${m[3]}`;
+}
+
 const UNIT_ALIASES: Record<string, string> = {
   kg: "kg",
   kilo: "kg",
@@ -210,25 +224,27 @@ export function extractRecipes(table: string[][]): {
       cur.issues = [`portions « ${cell(r, "portions").slice(0, 40)} » illisibles : écrivez un nombre`];
     cur.sellingPriceTtc ??= parseNumberCell(cell(r, "price").replace(/ttc/i, ""));
     cur.category ??= cell(r, "category") || null;
-    const made = numberAndWord(cell(r, "yield")),
+    const yieldText = withFraction(cell(r, "yield"));
+    const made = numberAndWord(yieldText),
       madeMeasure = made && readMeasure(made.number, made.word);
     if (madeMeasure?.unit && cur.yieldQuantity === null) {
       cur.yieldQuantity = madeMeasure.quantity;
       cur.yieldUnit = madeMeasure.unit;
     }
     if (cur.yieldQuantity === null) {
-      const read = readMeasure(parseNumberCell(cell(r, "yield")), cell(r, "yieldUnit"));
+      const read = readMeasure(parseNumberCell(yieldText), cell(r, "yieldUnit"));
       cur.yieldQuantity = read.quantity;
       cur.yieldUnit ??= read.unit;
     } else cur.yieldUnit ??= normalizeUnit(cell(r, "yieldUnit"));
     if (!ingredient) continue;
     const rawQ = cell(r, "quantity"),
+      amount = withFraction(rawQ),
       rawU = cell(r, "unit"),
       rawW = cell(r, "waste");
     // « 150 g » dans la colonne Quantité : la ligne était refusée, unité ou non.
-    const mixed = numberAndWord(rawQ),
+    const mixed = numberAndWord(amount),
       mixedRead = mixed && readMeasure(mixed.number, mixed.word);
-    const { quantity, unit } = mixedRead?.unit ? mixedRead : readMeasure(parseNumberCell(rawQ), rawU);
+    const { quantity, unit } = mixedRead?.unit ? mixedRead : readMeasure(parseNumberCell(amount), rawU);
     const waste = rawW ? parseNumberCell(rawW) : null;
     const problem =
       !quantity || new D(quantity).isZero()

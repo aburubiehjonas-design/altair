@@ -579,7 +579,8 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 ### FIN-BUDGET-003 — objectif annuel (v0.899)
 - Objectif de l'année = somme des 12 objectifs mensuels de CA HT de tous les établissements choisis ; un seul mois sans objectif : « Donnée manquante ».
-- Objectif à ce jour = mois écoulés entiers + mois en cours × jours terminés (jusqu'à hier) ÷ jours du mois ; le réalisé s'arrête au même jour (C19-130). Même règle pour le budget du mois. Atteint = réalisé estimé ÷ objectif à ce jour × 100.
+- Objectif à ce jour = mois écoulés entiers + part du mois en cours attendue jusqu'à hier ; le réalisé s'arrête au même jour (C19-130). Même règle pour le budget du mois.
+- Part attendue (C19-267, `goalPace`) = poids des jours terminés ÷ poids de tous les jours du mois, comme Administratif › Objectif : poids d'un jour = vente moyenne de ce jour de semaine sur les 8 semaines d'avant, 0 un jour fermé d'habitude ou noté fermé, × effet des événements saisis. Moins de 14 jours de ventes : tous les jours ouverts comptent pareil. Chaque restaurant a ses propres poids. Vaut pour le chiffre d'affaires et les couverts ; les charges restent au prorata des jours terminés, comme le loyer compté en face. Atteint = réalisé estimé ÷ objectif à ce jour × 100.
 - Ventes en retard d'au moins 2 jours d'ouverture (C19-131) : le budget le dit et n'affiche en rouge ni le chiffre d'affaires, ni les couverts, ni un ratio de coût.
 - Un mois écoulé avec un objectif mais sans chiffre d'affaires connu est nommé, et aucun pourcentage d'atteinte n'est affiché (C19-095).
 
