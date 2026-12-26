@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.4890.0)** : Aide, audit 360°, tour 60 : les 8 questions ratées du contre-audit corrigées, 3 guides de plus (plat témoin, congés restants, facture en double), guides remis à jour après les v0.2364 à v0.2394. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
+**26/12/2026 (v0.2419.0)** : Aide, audit 360°, tour 60 : les 8 questions ratées du contre-audit corrigées, 3 guides de plus (plat témoin, congés restants, facture en double), guides remis à jour après les v0.2364 à v0.2394. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 
 **26/12/2026 (v0.2371.0)** : HACCP, audit 360°, tour 43 : registres plus courts au téléphone, listes de contrôle alignées sur ordinateur (C01-276, C01-277).
 **26/12/2026 (v0.2372.0)** : Aide, audit 360°, tour 59 : 15 guides pour des gestes qui n'en avaient pas (mise en place, dates limites, prix et photo d'un plat, QR des allergènes, dépenses par fournisseur, qui travaille, données d'un salarié ou d'un client…), recherche corrigée. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
