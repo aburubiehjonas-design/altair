@@ -1,7 +1,7 @@
 import { sansAccent } from "@/lib/format/sans-accent";
 
 /** Lettres à changer, ajouter, retirer ou inverser pour passer d'un mot à l'autre ; s'arrête dès que `max` est dépassé. */
-function editDistance(a: string, b: string, max: number): number {
+export function editDistance(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   let before: number[] = [];
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);

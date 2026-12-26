@@ -79,6 +79,15 @@ const NEXT_PAGE: Record<string, string> = {
   "relier-une-tablette": "/login",
   "relier-une-tablette-de-commande": "/login",
   "installer-la-pointeuse": "/login",
+  "annuler-un-depot-de-bulletins": "/rh/bulletins/[id]",
+  "supprimer-une-societe": "/administration/societes/[id]/supprimer",
+  "refuser-un-devis-de-reparation": "/maintenance/pannes/[id]",
+  "annuler-une-intervention": "/maintenance/pannes/[id]",
+  "corriger-une-livraison-controlee": "/haccp/receptions/[id]",
+  "supprimer-un-comptage-en-cours": "/stocks/inventaires/[id]",
+  "annuler-un-transfert": "/stocks/transferts/[id]",
+  "retirer-une-actualite-de-google": "/reputation/actualites/[id]",
+  "arreter-une-reponse-a-un-avis": "/reputation/[id]",
   "signer-un-document": "/mon-planning/documents/signer/[id]",
 };
 

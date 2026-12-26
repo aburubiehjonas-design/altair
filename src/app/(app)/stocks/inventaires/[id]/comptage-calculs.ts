@@ -1,6 +1,7 @@
 "use client";
 /** Comptage d'inventaire : totaux, chiffrage estimé et produits affichés. */
 import { trouveMots } from "@/lib/format/sans-accent";
+import { closeNames } from "@/lib/purchasing/product-search";
 import { useMemo } from "react";
 import { D } from "@/lib/finance";
 import { INVENTORY_GROUPS } from "@/lib/stock/inventory-groups";
@@ -56,11 +57,20 @@ export function useCalculs({ id, rows, entries, setEntries, setTouched, byZone, 
     keepOnDevice(id, (kept) => ({ ...kept, ...emptied }));
   };
   const needle = q.trim().toLowerCase();
+  const matches = (r: CountRow) => trouveMots(`${r.name} ${r.family ?? ""}`, needle);
+  // Rien trouvé (« mozarella ») : les noms les plus proches, annoncés comme tels (C03-301).
+  const close =
+    needle && !rows.some(matches)
+      ? closeNames(
+          rows.map((r) => r.name),
+          needle,
+        )
+      : null;
   const shown = rows.filter(
     (r) =>
       (!cat || chipOf(r) === cat) &&
       (!onlyTodo || totalOf(r) === null) &&
-      (!needle || trouveMots(`${r.name} ${r.family ?? ""}`, needle)),
+      (!needle || (close ? close.has(r.name) : matches(r))),
   );
   const groups = new Map<string, CountRow[]>();
   for (const r of shown) {
@@ -72,5 +82,5 @@ export function useCalculs({ id, rows, entries, setEntries, setTouched, byZone, 
     ([x], [y]) =>
       (byZone && !cat ? compareZones(x.split(" · ")[0]!, y.split(" · ")[0]!) : 0) || x.localeCompare(y, "fr"),
   );
-  return { totalOf, counted, faulty, invalid, chipOf, chips, estimate, clearUnpriced, shown, ordered };
+  return { totalOf, counted, faulty, invalid, chipOf, chips, estimate, clearUnpriced, shown, close, ordered };
 }

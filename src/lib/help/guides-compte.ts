@@ -559,7 +559,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Rouvrez la même page, sur le même appareil et avec le même navigateur.",
       "Fiche technique, commande, facture, avoir, comptage : un message propose de reprendre la saisie. Acceptez.",
-      "Réponse à un avis, texte Instagram ou Facebook : il revient seul pendant 30 minutes, si l'onglet est resté ouvert.",
+      "Réponse à un avis, texte Instagram ou Facebook, visite nuisibles, équipement HACCP : il revient seul pendant 30 minutes, si l'onglet est resté ouvert.",
       "Rien ne revient ? Le texte n'a pas été gardé : il faut l'écrire de nouveau.",
       "Vérifiez la saisie retrouvée, puis enregistrez-la.",
     ],

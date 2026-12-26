@@ -77,7 +77,11 @@ export function repondreSansContexte(e: Echange, c: Cloture): Reponse | null {
       propose(),
     );
   // « Lequel est le plus rentable ? » sans rien avant : rien à départager.
-  if (!avant?.sujets.length && !site.plusieurs && /^(?:lequel|laquelle|qui en)(?= )/.test(l.texte))
+  if (
+    !avant?.sujets.length &&
+    !site.plusieurs &&
+    /^(?:lequel|laquelle|qui en(?! (?:cuisine|salle|plonge|terrasse)))(?= )/.test(l.texte)
+  )
     return fin(
       [
         bloc({

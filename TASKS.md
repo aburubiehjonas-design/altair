@@ -6,6 +6,11 @@
 - [x] v0.2595.0 (audit 360°, chantier 11, tour 66) : contrats et courriers relus mot à mot (accords, « d' », « qu' », « au »), feuille de présence du mois sur une page avec sa signature.
 - [x] v0.2567.0 : audit 360°, chantier 11, tour 65 : noms accordés avec « de » dans les pages, contrats et e-mails (C11-106) ; écart nul sans signe (C11-107).
 - [x] v0.2592.0 : audit 360°, chantier 03, tour 47 : cinq pages Achats et Stocks plus lisibles au téléphone (C03-279 à C03-283).
+- [x] v0.2622.0 : audit 360°, chantier 13, tours 94 et 95 : gros calculs de Finance et de planning par morceaux (C13-209, C13-210, C13-212).
+- [x] v0.9580.0 : audit 360°, chantier 13, tour 93 : gros exports et grands tableaux par morceaux (C13-204 à C13-208).
+- [x] v0.8790.0 : audit 360°, chantier 13, tour 92 : gros classeurs Excel écrits par morceaux (C13-203).
+- [x] v0.2625.0 : audit 360°, chantier 14, tours 62 à 64 : réseau coupé et session expirée, saisie gardée partout (C14-193 à C14-196) ; fiche client longue, Comptes et Journal au téléphone, sécurité comparée à l'habitude (C14-197 à C14-201).
+- [x] v0.2567.0 : audit 360°, chantier 11, tour 65 : noms accordés avec « de » dans les pages, contrats et e-mails (C11-106) ; écart nul sans signe (C11-107).
 - [x] v0.2545.0 : audit 360°, chantier 11, tour 63 : une période en perte se compare en euros, jamais en pourcentage (C11-104) ; même signe moins partout (C11-105).
 - [x] v0.2563.0 : audit 360°, chantier 18, tour 16 : appareil retenu dès l'invitation, ordinateur partagé, mot de passe oublié par identifiant (C18-073 à 075).
 - [x] v0.2570.0 : audit 360°, chantier 13, tour 92 : gros classeurs Excel écrits par morceaux (C13-203).
@@ -16,6 +21,8 @@
 - [x] v0.2603.0 : Aide, tour 66 (guides pour réparer une erreur, plats archivés au téléphone).
 - [x] v0.2613.0 : audit 360°, chantier 18, tours 18 et 19 : alertes sur le code de connexion, consultations dans la copie des données (C18-078 à C18-081).
 - [x] v0.8956.0 : audit 360°, chantier 18, tour 17 : adresse masquée dans le journal, anciens liens effacés au changement d'e-mail (C18-076, C18-077).
+- [x] v0.2619.0 : Aide, audit 360°, tours 67 et 68 : vingt-quatre guides de plus.
+- [x] v0.9607.0 : Aide, tour 66 (guides pour réparer une erreur, plats archivés au téléphone).
 - [x] v0.2545.0 : audit 360°, chantier 11, tour 63 : une période en perte se compare en euros, jamais en pourcentage (C11-104) ; même signe moins partout (C11-105).
 - [x] v0.2563.0 : audit 360°, chantier 18, tour 16 : appareil retenu dès l'invitation, ordinateur partagé, mot de passe oublié par identifiant (C18-073 à 075).
 - [x] v0.2516.0 : audit 360°, chantier 11, tours 61 et 62 : avec plusieurs restaurants, les boutons des pages gardent le restaurant regardé (C11-102, CA11-10) ; huit pages disent quel restaurant elles montrent (C11-103).
@@ -174,6 +181,7 @@
 - [x] v0.2417.0 : audit 360° Sécurité, tour 59, rapport à déposer depuis le registre (C06-180, C06-181).
 - [x] v0.2591.0 : audit 360° Sécurité, tour 64, périodicité au premier entretien et équipements remis ensemble (C06-188, C06-189).
 - [x] v0.2600.0 : audit 360° Sécurité, tour 65, équipements courants et moyens de secours ajoutés en une fois (C06-190, C06-191).
+- [x] v0.2621.0 : audit 360° Sécurité, tours 66 et 67, document unique (C06-192 à C06-196).
 - [x] v0.2546.0 : audit 360° Sécurité, tour 63, un entretien noté pour plusieurs équipements à la fois (C06-187).
 - [x] v0.2518.0 : audit 360° Sécurité, tour 62, une saisie pour toute une visite ou tout un groupe formé (C06-185, C06-186).
 - [x] v0.2463.0 : audit 360° Sécurité, tour 60, pannes prises en charge par qui (C06-182, C06-183).
@@ -697,6 +705,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lots 51 et 52 (v0.2624.0) : heures réservables, adresses, recherches, page de réservation et fiche Google (C21-167 à C21-174).
 - [x] Audit 360°, chantier 21 Google, lot 50 (v0.2584.0) : mots-clés proposés, contrôle de la fiche et carte d'avis (C21-162 à C21-166).
 - [x] Audit 360°, chantier 21 Google, lot 49 (v0.2551.0) : phrases courantes des avis français, avis étrangers graves mieux retenus, petits défauts au téléphone (C21-160, C21-161, CA21-11).
 - [x] Audit 360°, chantier 21 Google, lots 47 et 48 (v0.2513.0) : les avis étrangers graves attendent une personne (C21-158, C21-159, CA21-10).

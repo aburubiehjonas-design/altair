@@ -142,9 +142,17 @@ export function plainProfile(i: SeoInput): string {
     i.website ? `Site : ${i.website}` : "",
     i.menuUrl ? `Carte : ${i.menuUrl}` : "",
     i.bookingUrl ? `Réservation en ligne : ${i.bookingUrl}` : "",
-    i.hours.length
-      ? `Horaires :\n${hoursText(i.hours)
-          .map((l) => `- ${l}`)
+    // Fiche Google fermée : les horaires habituels ne valent plus, comme sur la page publique et dans le balisage.
+    i.closed
+      ? `Horaires : fermé ${i.closed === "definitif" ? "définitivement" : "temporairement"}`
+      : i.hours.length
+        ? `Horaires :\n${hoursText(i.hours)
+            .map((l) => `- ${l}`)
+            .join("\n")}`
+        : "",
+    !i.closed && i.hours.length && i.specialDays?.length
+      ? `Jours particuliers :\n${i.specialDays
+          .map((d) => `- ${d.date.split("-").reverse().join("/")} : ${d.slots.map(slotLabel).join(", ") || "fermé"}`)
           .join("\n")}`
       : "",
     ...Object.entries(i.links)
@@ -200,8 +208,13 @@ export const restaurantWord = (cuisine: string) =>
 export function cuisineKeywords(cuisine: string): { restaurant: string; dish: string } | null {
   const x = cuisineWord(cuisine);
   if (!x) return null;
+  // On cherche « brasserie paris », pas « restaurant brasserie paris ».
+  if (placeOf(x)) return { restaurant: x, dish: x };
   const r = restaurantWord(cuisine);
-  return { restaurant: `restaurant ${r}`, dish: r === x ? x : `cuisine ${x.replace(/^cuisine /, "")}` };
+  // « Vietnamien » ou « Gastronomique » se cherchent aussi en « cuisine vietnamienne », « cuisine gastronomique ».
+  const f = cuisineStyle(x);
+  const style = r !== x || f !== x || /(?:ique|aire|erne)$/.test(x);
+  return { restaurant: `restaurant ${r}`, dish: style ? `cuisine ${f.replace(/^cuisine /, "")}` : x };
 }
 
 /**

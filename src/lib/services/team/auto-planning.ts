@@ -225,7 +225,7 @@ export async function autoPlanningProposal(
   const weeksWithShifts = new Set(history.map((s) => mondayOf(s.date))).size;
   const minProd = objectifEnVigueur(params, "minProductivityHt");
 
-  const result = proposePlanning({
+  const result = await proposePlanning({
     monday,
     days: days.map((d) => ({
       date: d,

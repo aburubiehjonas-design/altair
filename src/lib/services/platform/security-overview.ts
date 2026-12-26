@@ -13,7 +13,13 @@ import { countAll } from "@/lib/services/core/auth";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { cleanAssistanceReason } from "@/lib/platform/texte";
 
-/** Événements suivis, dans l'ordre d'affichage : [action du journal, libellé, à surveiller si plus de N en 7 jours]. */
+/** Semaines d'avant auxquelles la semaine en cours est comparée. */
+const HABIT_WEEKS = 4;
+
+/**
+ * Événements suivis, dans l'ordre d'affichage : [action du journal, libellé, à surveiller si plus de N en 7 jours]. À partir
+ * de `COURANT`, l'événement est normal en soi et grandit avec le nombre de restaurants : il faut aussi deux fois l'habitude.
+ */
 const SECURITY_EVENTS: readonly [string, string, number][] = [
   ["auth.login_burst", "Rafales d'échecs de connexion sur la plateforme", 0],
   ["auth.account_targeted", "Comptes visés par des essais répétés", 0],
@@ -31,11 +37,22 @@ const SECURITY_EVENTS: readonly [string, string, number][] = [
   ["platform.assistance_start", "Assistances ALTAIR ouvertes", 20],
 ];
 
+const COURANT = 20;
+export const securityWatch = (count: number, limit: number, usual: number) =>
+  count > limit && (limit < COURANT || count > 2 * usual);
+
 type SecurityOverview = {
   failedLogins: { hour: number; day: number };
   failedMfa: { day: number };
-  events: { action: string; label: string; count: number; watch: boolean }[];
-  assistances: { at: Date; organization: string; admin: string; reason: string | null }[];
+  /** `usual` : moyenne par semaine sur les 4 semaines d'avant. */
+  events: { action: string; label: string; count: number; usual: number; watch: boolean }[];
+  assistances: {
+    at: Date;
+    organizationId: string | null;
+    organization: string;
+    admin: string;
+    reason: string | null;
+  }[];
   nextVersion: string | null;
 };
 
@@ -51,11 +68,15 @@ export async function securityOverview(adminUserId: string, dbx: DB = defaultDb)
     const l = schema.auditLog;
     const since = new Date(Date.now() - 7 * 86_400_000);
     const counts = await dbx
-      .select({ action: l.action, n: sql<number>`count(*)::int` })
+      .select({
+        action: l.action,
+        n: sql<number>`count(*) FILTER (WHERE ${l.createdAt} > ${since})::int`,
+        before: sql<number>`count(*) FILTER (WHERE ${l.createdAt} <= ${since})::int`,
+      })
       .from(l)
       .where(
         and(
-          gt(l.createdAt, since),
+          gt(l.createdAt, new Date(since.getTime() - HABIT_WEEKS * 7 * 86_400_000)),
           inArray(
             l.action,
             SECURITY_EVENTS.map((e) => e[0]),
@@ -63,10 +84,13 @@ export async function securityOverview(adminUserId: string, dbx: DB = defaultDb)
         ),
       )
       .groupBy(l.action);
-    const by = new Map(counts.map((c) => [c.action, c.n]));
+    const by = new Map(counts.map((c) => [c.action, c]));
     const rows = await dbx
       .select({
         at: l.createdAt,
+        organizationId: sql<
+          string | null
+        >`CASE WHEN ${schema.organizations.deletedAt} IS NULL THEN ${schema.organizations.id} END`,
         organization: schema.organizations.name,
         admin: schema.users.displayName,
         after: l.after,
@@ -81,11 +105,13 @@ export async function securityOverview(adminUserId: string, dbx: DB = defaultDb)
       failedLogins: { hour, day },
       failedMfa: { day: mfa },
       events: SECURITY_EVENTS.map(([action, label, limit]) => {
-        const count = by.get(action) ?? 0;
-        return { action, label, count, watch: count > limit };
+        const count = by.get(action)?.n ?? 0;
+        const usual = Math.round((by.get(action)?.before ?? 0) / HABIT_WEEKS);
+        return { action, label, count, usual, watch: securityWatch(count, limit, usual) };
       }),
       assistances: rows.map((r) => ({
         at: r.at,
+        organizationId: r.organizationId,
         organization: r.organization ?? "Compte supprimé",
         admin: r.admin ?? "Administrateur ALTAIR",
         reason: cleanAssistanceReason((r.after as { motif?: unknown } | null)?.motif),

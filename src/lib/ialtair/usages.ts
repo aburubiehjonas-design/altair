@@ -87,6 +87,55 @@ const EMBAUCHER_UN_MINEUR: RegleDite["dit"] = {
 
 const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
+  // Tour 75.
+  {
+    si: [
+      mots("servir|sert|serve|vendre|bar|barman|barmaid"),
+      mots("alcools?|vins?|bieres?|cocktails?|bar|barman|barmaid"),
+      mots("quel age|age (?:minimum|minimal|legal)"),
+    ],
+    sauf: mots("combien|vendus?|ivres?|amendes?|clients?|clientes?|table|parents?|avec (?:son|sa|ses)|terrasse"),
+    dit: {
+      titre: "L'âge et l'alcool",
+      texte:
+        "Pour un client : 18 ans, et vous pouvez demander une pièce d'identité. Pour un salarié : pas de service du bar avant 18 ans. À 16 et 17 ans, un apprenti ou un élève en stage obligatoire peut y être affecté si le restaurant a l'agrément du préfet. En salle ou en cuisine, un mineur peut travailler sans cet agrément, mais par prudence ne lui confiez pas l'alcool. Source : ministère du Travail (DREETS Normandie, page mise à jour en février 2025).",
+      source: {
+        label: "DREETS Normandie, moins de 18 ans dans les débits de boissons",
+        url: "https://normandie.dreets.gouv.fr/Emploi-et-accueil-de-jeunes-ages-de-moins-de-18-ans-dans-les-debits-de-boissons-18202",
+      },
+    },
+  },
+  {
+    si: [mots("preavis"), mots("demission\\w*|part|partir|quitte\\w*")],
+    sauf: mots("licenci\\w*|virer|retraite|essai"),
+    dit: {
+      titre: "Le préavis d'une démission",
+      texte:
+        "En CDI, la convention des hôtels, cafés et restaurants prévoit, selon l'ancienneté. Employé (serveur, cuisinier, plongeur) : 8 jours avant 6 mois, 15 jours de 6 mois à 2 ans, 1 mois à partir de 2 ans. Agent de maîtrise : 15 jours, 1 mois, puis 2 mois. Cadre : 1 mois avant 6 mois, 3 mois ensuite. Un contrat plus favorable au salarié passe avant. Un CDD ou une période d'essai suit d'autres règles.",
+      source: {
+        label: "Code du travail numérique, préavis de démission (HCR)",
+        url: "https://code.travail.gouv.fr/contribution/1979-quelle-est-la-duree-du-preavis-en-cas-de-demission",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("cameras?|video ?surveill\\w*|videos?|enregistrements?"),
+      mots("gard\\w*|conserv\\w*|effac\\w*|supprim\\w*"),
+      mots("combien de temps|duree|quand|jusqu a quand|combien de jours|un mois"),
+    ],
+    sauf: mots("tiktok|instagram|facebook"),
+    dit: {
+      titre: "Garder les images des caméras",
+      texte:
+        "Un mois au plus. Le plus souvent, quelques jours suffisent. Si une procédure est ouverte (vol, agression), sortez les images utiles, notez-le dans un cahier et gardez-les le temps de la procédure.",
+      source: {
+        label: "CNIL, les caméras au travail",
+        url: "https://cnil.fr/fr/la-videosurveillance-videoprotection-au-travail",
+      },
+    },
+  },
   // Tour 74.
   {
     si: [
@@ -2625,7 +2674,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("mineure?s?|1[67] ans|apprentie?s?|stagiaires?"),
-      mots("alcools?|vins?|bieres?|bar|cocktails?"),
+      mots("alcools?|vins?|bieres?|bar|barman|barmaid|cocktails?"),
       mots("peut|peuvent|droit|servir|serve|sert|autorise\\w*|interdit"),
     ],
     sauf: mots("combien|vend\\w*|vente|boire|acheter|(?:un|une|le|la|des) client\\w*"),

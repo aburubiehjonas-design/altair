@@ -354,48 +354,130 @@ async function audit(
   });
 }
 
-/** Charge le modèle restaurant (unités et dangers proposés, sans cotation). Refusé si le DUERP contient déjà des unités. */
-export async function loadDuerpTemplate(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+/**
+ * Charge le modèle restaurant (unités et dangers proposés, sans cotation). Refusé si le DUERP contient déjà des unités.
+ * `units` : celles que le restaurant a vraiment ; sans bar ni livraisons, il fallait les supprimer après coup (C06-193).
+ */
+export async function loadDuerpTemplate(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  units: readonly string[] = DUERP_TEMPLATE.map((t) => t.unit),
+) {
   assertPermission(ctx, "compliance.manage");
+  const template = DUERP_TEMPLATE.filter((t) => units.includes(t.unit));
+  if (!template.length) throw new ComplianceError("Cochez au moins une unité de travail.");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   return dbx.transaction(async (tx) => {
-    await unSeulGeste(tx, `duerp-modele:${est.id}`);
-    const [{ n }] = (await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(U)
-      .where(and(eq(U.organizationId, ctx.organizationId), eq(U.establishmentId, est.id), isNull(U.archivedAt)))) as [
-      { n: number },
-    ];
-    if (Number(n) > 0)
-      throw new ComplianceError(
-        "Le DUERP contient déjà des unités de travail : le modèle ne se charge que sur un DUERP vide.",
-      );
-    let risks = 0;
-    for (const [i, t] of DUERP_TEMPLATE.entries()) {
-      const [u] = await tx
-        .insert(U)
-        .values({
-          organizationId: ctx.organizationId,
-          establishmentId: est.id,
-          name: t.unit,
-          description: t.description,
-          position: i,
-        })
-        .returning();
-      await tx.insert(R).values(
-        t.risks.map((r) => ({
-          organizationId: ctx.organizationId,
-          establishmentId: est.id,
-          unitId: u!.id,
-          hazard: r.hazard,
-          situation: r.situation,
-          fromTemplate: true,
-        })),
-      );
-      risks += t.risks.length;
-    }
-    await audit(tx, ctx, "duerp.template_load", "establishment", est.id, null, { units: DUERP_TEMPLATE.length, risks });
-    return { units: DUERP_TEMPLATE.length, risks };
+    const risks = await fillEmptyDuerp(
+      ctx,
+      est.id,
+      template.map((t) => ({ name: t.unit, description: t.description, risks: t.risks })),
+      true,
+      tx,
+    );
+    await audit(tx, ctx, "duerp.template_load", "establishment", est.id, null, { units: template.length, risks });
+    return { units: template.length, risks };
+  });
+}
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** Unités et risques sans cotation, écrits dans un document unique encore vide. */
+async function fillEmptyDuerp(
+  ctx: AccessContext,
+  establishmentId: string,
+  units: readonly {
+    name: string;
+    description: string | null;
+    risks: readonly { hazard: string; situation: string }[];
+  }[],
+  fromTemplate: boolean,
+  tx: Tx,
+): Promise<number> {
+  await unSeulGeste(tx, `duerp-modele:${establishmentId}`);
+  const [some] = await tx
+    .select({ id: U.id })
+    .from(U)
+    .where(and(eq(U.organizationId, ctx.organizationId), eq(U.establishmentId, establishmentId), isNull(U.archivedAt)))
+    .limit(1);
+  if (some)
+    throw new ComplianceError(
+      "Le DUERP contient déjà des unités de travail : le modèle ne se charge que sur un DUERP vide.",
+    );
+  let risks = 0;
+  for (const [i, t] of units.entries()) {
+    const [u] = await tx
+      .insert(U)
+      .values({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        name: t.name,
+        description: t.description,
+        position: i,
+      })
+      .returning();
+    if (!t.risks.length) continue;
+    await tx.insert(R).values(
+      t.risks.map((r) => ({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        unitId: u!.id,
+        hazard: r.hazard,
+        situation: r.situation,
+        fromTemplate,
+      })),
+    );
+    risks += t.risks.length;
+  }
+  return risks;
+}
+
+/** Autres restaurants dont le document unique peut servir de départ : ceux de la personne, avec au moins un risque. */
+export async function duerpSources(
+  ctx: AccessContext,
+  establishments: readonly { id: string; name: string }[],
+  dbx: DB = defaultDb,
+): Promise<{ id: string; name: string; risks: number }[]> {
+  assertPermission(ctx, "compliance.manage");
+  if (!establishments.length) return [];
+  for (const e of establishments) await requireEstablishment(ctx, e.id, dbx);
+  const rows = await dbx
+    .select({ id: R.establishmentId, risks: sql<number>`count(*)::int` })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        inArray(
+          R.establishmentId,
+          establishments.map((e) => e.id),
+        ),
+        isNull(R.archivedAt),
+      ),
+    )
+    .groupBy(R.establishmentId);
+  return establishments.flatMap((e) => {
+    const risks = rows.find((r) => r.id === e.id)?.risks ?? 0;
+    return risks ? [{ id: e.id, name: e.name, risks }] : [];
+  });
+}
+
+/**
+ * Reprend les unités et les risques d'un autre restaurant : le deuxième repartait du modèle, sans ce qui avait été ajouté au
+ * premier (C06-196). Ni notes, ni mesures, ni actions : elles se décident sur place.
+ */
+export async function copyDuerp(ctx: AccessContext, fromId: string, toId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const from = await requireEstablishment(ctx, fromId, dbx);
+  const to = await requireEstablishment(ctx, toId, dbx);
+  if (from.id === to.id) throw new ComplianceError("Choisissez un autre restaurant.");
+  return dbx.transaction(async (tx) => {
+    const { units } = await getDuerp(ctx, from.id, tx as unknown as DB);
+    if (!units.some((u) => u.risks.length))
+      throw new ComplianceError("Le document unique de ce restaurant ne contient aucun risque.");
+    const risks = await fillEmptyDuerp(ctx, to.id, units, false, tx);
+    await audit(tx, ctx, "duerp.copy", "establishment", to.id, null, { from: from.name, units: units.length, risks });
+    return { units: units.length, risks };
   });
 }
 
@@ -515,9 +597,14 @@ export async function saveDuerpRisk(
         !!v.actionDue &&
         v.actionDue !== before.actionDue &&
         v.plannedAction !== before.plannedAction;
+      // Un texte de mesures écrit en même temps par la personne l'emporte.
+      const existingMeasures =
+        v.actionStatus === "faite" && before.actionStatus !== "faite" && v.existingMeasures === before.existingMeasures
+          ? withDoneAction(v.existingMeasures, v.plannedAction!)
+          : v.existingMeasures;
       const [row] = await tx
         .update(R)
-        .set({ ...v, actionStatus: reopened ? "a_faire" : v.actionStatus, updatedAt: new Date() })
+        .set({ ...v, existingMeasures, actionStatus: reopened ? "a_faire" : v.actionStatus, updatedAt: new Date() })
         .where(and(eq(R.id, before.id), eq(R.organizationId, ctx.organizationId)))
         .returning();
       const pick = (r: typeof before) => ({
@@ -544,15 +631,27 @@ export async function saveDuerpRisk(
   });
 }
 
-/** Action de prévention terminée, en un geste depuis la liste des actions : le reste du risque ne change pas. */
+/**
+ * Une action faite devient une mesure existante : la version publiée ensuite disait encore « Mesures existantes : à
+ * compléter » (C06-192). Trop long pour le champ, ou déjà écrit : le texte ne change pas.
+ */
+export function withDoneAction(measures: string | null, action: string): string | null {
+  if (!measures) return action;
+  if (measures.toLowerCase().includes(action.toLowerCase())) return measures;
+  const next = `${measures.replace(/[.;\s]+$/, "")}. ${action}`;
+  return next.length <= 1000 ? next : measures;
+}
+
+/** Action de prévention terminée, en un geste depuis la liste des actions. La cotation reste à revoir par la personne. */
 export async function completeDuerpAction(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   return dbx.transaction(async (tx) => {
     const r = await loadRisk(ctx, id, tx);
     if (!r.plannedAction) throw new ComplianceError("Ce risque n'a pas d'action prévue.");
+    const existingMeasures = withDoneAction(r.existingMeasures, r.plannedAction);
     const [row] = await tx
       .update(R)
-      .set({ actionStatus: "faite", updatedAt: new Date() })
+      .set({ actionStatus: "faite", existingMeasures, updatedAt: new Date() })
       .where(and(eq(R.id, r.id), eq(R.organizationId, ctx.organizationId), ne(R.actionStatus, "faite")))
       .returning({ id: R.id });
     // Déjà terminée (double appui, deux personnes) : rien à refaire ni à journaliser.
@@ -563,8 +662,8 @@ export async function completeDuerpAction(ctx: AccessContext, id: string, dbx: D
         "duerp.risk_update",
         "duerp_risk",
         r.id,
-        { actionStatus: r.actionStatus },
-        { actionStatus: "faite" },
+        { actionStatus: r.actionStatus, existingMeasures: r.existingMeasures },
+        { actionStatus: "faite", existingMeasures },
       );
   });
 }

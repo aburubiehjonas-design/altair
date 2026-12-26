@@ -18,6 +18,9 @@ import {
   publishDuerp,
   saveDuerpRisk,
   saveDuerpUnit,
+  withDoneAction,
+  duerpSources,
+  copyDuerp,
   type DuerpSnapshot,
 } from "@/lib/services/compliance/compliance-duerp";
 import { sosDossier } from "@/lib/services/compliance/compliance-sos";
@@ -371,6 +374,80 @@ describe("DUERP, audit 360° tour 19", () => {
     const risks = (v.snapshot as DuerpSnapshot).units.flatMap((u) => u.risks);
     expect(risks.filter((x) => !x.fromTemplate).map((x) => x.situation)).toEqual([situation]);
     expect(risks.length).toBeGreaterThan(5);
+  });
+});
+
+describe("DUERP : tours 66 et 67", () => {
+  const read = async (id: string) =>
+    (await getDuerp(A.ctx, lyon)).units.flatMap((u) => u.risks).find((r) => r.id === id)!;
+  it("C06-192 : une action terminée devient une mesure existante, une seule fois", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Unité mesures" });
+    const base = { unitId: u.id, hazard: "chute", situation: "Marche haute", plannedAction: "Poser une bande" };
+    const one = await saveDuerpRisk(A.ctx, { ...base, existingMeasures: "Éclairage renforcé." });
+    await completeDuerpAction(A.ctx, one.id);
+    await completeDuerpAction(A.ctx, one.id);
+    expect((await read(one.id)).existingMeasures).toBe("Éclairage renforcé. Poser une bande");
+    // Depuis le formulaire du risque : même résultat, sauf si la personne écrit elle-même les mesures.
+    const two = await saveDuerpRisk(A.ctx, { ...base, situation: "Marche basse" });
+    await saveDuerpRisk(A.ctx, { ...base, situation: "Marche basse", id: two.id, actionStatus: "faite" });
+    expect((await read(two.id)).existingMeasures).toBe("Poser une bande");
+    const three = await saveDuerpRisk(A.ctx, { ...base, situation: "Seuil" });
+    const mine = { ...base, situation: "Seuil", id: three.id, actionStatus: "faite", existingMeasures: "Bande jaune" };
+    await saveDuerpRisk(A.ctx, mine);
+    expect((await read(three.id)).existingMeasures).toBe("Bande jaune");
+    expect(withDoneAction("a".repeat(995), "Poser une bande")).toBe("a".repeat(995));
+  });
+
+  it("C06-193 : le modèle ne charge que les unités cochées", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Sans Bar SAS" });
+    const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot sans bar" })).id;
+    await expect(loadDuerpTemplate(A.ctx, est, db, [])).rejects.toThrow(/au moins une unité/);
+    const r = await loadDuerpTemplate(A.ctx, est, db, ["Cuisine", "Plonge", "Inconnue"]);
+    expect(r.units).toBe(2);
+    expect((await getDuerp(A.ctx, est)).units.map((u) => u.name)).toEqual(["Cuisine", "Plonge"]);
+  });
+
+  it("C06-196 : un restaurant reprend les risques d'un autre, sans notes, mesures ni actions", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Deux Salles SAS" });
+    const make = async (name: string) => (await createEstablishment(A.ctx, { companyId: co.id, name })).id;
+    const first = await make("Première salle");
+    const second = await make("Deuxième salle");
+    await expect(copyDuerp(A.ctx, first, second)).rejects.toThrow(/aucun risque/);
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: first, name: "Cave à vin", headcount: "2" });
+    const kept = { unitId: u.id, hazard: "chute", situation: "Escalier raide" };
+    await saveDuerpRisk(A.ctx, {
+      ...kept,
+      gravity: 3,
+      probability: 2,
+      existingMeasures: "Rampe",
+      plannedAction: "Bande",
+    });
+    const gone = await saveDuerpRisk(A.ctx, { ...kept, situation: "Retiré" });
+    await archiveDuerpRisk(A.ctx, gone.id);
+    const others = [
+      { id: first, name: "Première salle" },
+      { id: second, name: "Deuxième salle" },
+    ];
+    expect(await duerpSources(A.ctx, others)).toEqual([{ id: first, name: "Première salle", risks: 1 }]);
+    await expect(duerpSources(B.ctx, others)).rejects.toThrow();
+    await expect(copyDuerp(B.ctx, first, estB)).rejects.toThrow();
+    await expect(copyDuerp({ ...A.ctx, role: "viewer" }, first, second)).rejects.toThrow(PermissionDeniedError);
+    await expect(copyDuerp(A.ctx, first, first)).rejects.toThrow(/autre restaurant/);
+    // Double appui : une seule copie.
+    const both = await Promise.allSettled([copyDuerp(A.ctx, first, second), copyDuerp(A.ctx, first, second)]);
+    expect(both.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const d = await getDuerp(A.ctx, second);
+    expect(d.units.map((x) => [x.name, x.headcount])).toEqual([["Cave à vin", null]]);
+    expect(d.units[0]!.risks).toHaveLength(1);
+    expect(d.units[0]!.risks[0]).toMatchObject({
+      situation: "Escalier raide",
+      gravity: null,
+      existingMeasures: null,
+      plannedAction: null,
+      fromTemplate: false,
+      priority: "a_evaluer",
+    });
+    expect((await getDuerp(A.ctx, first)).units[0]!.risks[0]).toMatchObject({ gravity: 3, plannedAction: "Bande" });
   });
 });
 

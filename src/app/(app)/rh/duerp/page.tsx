@@ -3,6 +3,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   DUERP_DISCLAIMER,
+  DUERP_TEMPLATE,
   DUERP_SEND_RULE,
   DUERP_UPDATE_RULE,
   PRIORITY_LABEL,
@@ -10,7 +11,7 @@ import {
   actionStatusLabel,
   hazardLabel,
 } from "@/lib/compliance/duerp";
-import { getDuerp, removedFromDuerp } from "@/lib/services/compliance/compliance-duerp";
+import { duerpSources, getDuerp, removedFromDuerp } from "@/lib/services/compliance/compliance-duerp";
 import { ShieldAlert } from "lucide-react";
 import { AddFold, rowActions } from "@/components/ui/add-fold";
 import { ActionForm } from "@/components/ui/action-form";
@@ -19,6 +20,7 @@ import { loadScope } from "../../scope-data";
 import {
   archiveUnitAction,
   completeAction,
+  copyDuerpAction,
   duerpSentAction,
   loadTemplateAction,
   publishAction,
@@ -225,6 +227,13 @@ export default async function DuerpPage({
       </EmptyState>
     );
   const [d, removed] = await Promise.all([getDuerp(s.ctx, est.id), manage ? removedFromDuerp(s.ctx, est.id) : null]);
+  const sources =
+    manage && !d.units.length
+      ? await duerpSources(
+          s.ctx,
+          scope.establishments.filter((e) => e.id !== est.id),
+        )
+      : [];
   return (
     <RhShell
       ctx={s.ctx}
@@ -298,15 +307,46 @@ export default async function DuerpPage({
               hidden={{ establishmentId: d.establishment.id }}
               submit="Charger le modèle restaurant"
             >
-              <p className="text-sm text-muted">
-                Cuisine, plonge, salle et terrasse, bar, réserve et livraisons, administration. Vous pourrez ensuite
-                modifier, supprimer ou ajouter chaque ligne.
-              </p>
+              <fieldset className="min-w-0" data-template-units>
+                <legend className="mb-1 text-sm text-muted">
+                  Décochez ce que vous n&apos;avez pas. Chaque ligne se modifie ensuite.
+                </legend>
+                <div className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {DUERP_TEMPLATE.map((t) => (
+                    <label key={t.unit} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-8">
+                      <input type="checkbox" name="units" value={t.unit} defaultChecked className="h-5 w-5 shrink-0" />
+                      <span>
+                        {t.unit} <span className="text-muted">· {pluriel(t.risks.length, "risque")}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </ActionForm>
           ) : (
             <p className="text-sm text-muted">
               Aucune unité de travail. Demandez au responsable de l&apos;établissement de commencer le DUERP.
             </p>
+          )}
+          {sources.length > 0 && (
+            <div className="mt-4 border-t border-border pt-3" data-duerp-sources>
+              <h3 className="text-sm font-semibold">Ou reprendre un de vos restaurants</h3>
+              <p className="mb-2 text-xs text-muted">
+                Ses unités et ses risques sont copiés, sans ses notes ni ses mesures : elles se décident sur place.
+              </p>
+              <ul className="space-y-2">
+                {sources.map((x) => (
+                  <li key={x.id}>
+                    <ActionForm
+                      action={copyDuerpAction}
+                      hidden={{ establishmentId: d.establishment.id, from: x.id }}
+                      submit={`Reprendre ${x.name} (${pluriel(x.risks, "risque")})`}
+                      buttonClass={small}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </Card>
       )}
