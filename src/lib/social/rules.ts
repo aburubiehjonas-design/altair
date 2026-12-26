@@ -83,6 +83,17 @@ export const MAX_HASHTAGS = 30;
 export const MAX_MENTIONS = 20;
 /** Largeur ÷ hauteur acceptée par le fil Instagram : de 4:5 à 1,91:1 (documentation Meta relue le 26/12/2026). */
 export const IG_FEED_RATIO = { min: 4 / 5, max: 1.91 };
+/**
+ * Rangs (à partir de 1) des photos qu'Instagram recadrera dans un carrousel : il donne à toutes le format de la première
+ * (guide « Content Publishing », relu le 26/12/2026). `ratios` : largeur ÷ hauteur, null si pas encore connue. Une
+ * différence de moins de 3 % ne se voit pas.
+ */
+export function carouselCrops(ratios: readonly (number | null)[]): number[] {
+  const inFeed = (r: number) => Math.min(IG_FEED_RATIO.max, Math.max(IG_FEED_RATIO.min, r));
+  const first = ratios[0];
+  if (!first) return [];
+  return ratios.flatMap((r, i) => (i && r && Math.abs(inFeed(r) / inFeed(first) - 1) > 0.03 ? [i + 1] : []));
+}
 export const MAX_ATTEMPTS = 3;
 
 /* ──────────────── Heure de Paris ──────────────── */

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_CAPTION,
   captionProblems,
+  carouselCrops,
   cleanStats,
   closureEventContent,
   countHashtags,
@@ -490,5 +491,18 @@ describe("imageLooksWhole : jamais de décodage natif d'une image tronquée", ()
     expect(imageLooksWhole(png.subarray(0, 40))).toBe(false);
     expect(imageLooksWhole(jpg.subarray(0, jpg.length - 2))).toBe(false);
     expect(imageLooksWhole(new Uint8Array([1, 2, 3, 4]))).toBe(false);
+  });
+});
+
+describe("carrousel Instagram : photos recadrées sur la première (tour 77)", () => {
+  it("mêmes formats : rien ; format différent : son rang", () => {
+    expect(carouselCrops([1.5, 1.5, 1.49])).toEqual([]);
+    expect(carouselCrops([0.75, 1.5, 0.8, 1])).toEqual([2, 4]); // 3:4 est déjà ramené à 4:5
+    expect(carouselCrops([2.2, 1.91])).toEqual([]);
+  });
+  it("photo pas encore chargée : aucune fausse alerte", () => {
+    expect(carouselCrops([null, 1.5])).toEqual([]);
+    expect(carouselCrops([1.5, null, 1])).toEqual([3]);
+    expect(carouselCrops([])).toEqual([]);
   });
 });
