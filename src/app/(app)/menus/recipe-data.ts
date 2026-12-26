@@ -7,7 +7,7 @@ import {
 } from "@/lib/services/purchasing/recipes";
 import { listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";
 import { D, FR_VAT_RATES } from "@/lib/finance";
-import type { RecipeInitial } from "./recipe-form";
+import type { RecipeInitial } from "./recipe-form-commun";
 
 /** Décimal stocké → saisie française sans zéros inutiles (2.5000 → « 2,5 »). */
 export const frDecimal = (v: string) =>

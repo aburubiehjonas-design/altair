@@ -16,7 +16,7 @@ import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-
 import { pickOffer, recordOfferPricesUnchecked } from "@/lib/services/purchasing/supplier-offers";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { guessVat } from "@/lib/purchasing/import-vat";
-import { productVatField } from "@/lib/purchasing/product-vat";
+import { productVatField } from "@/lib/purchasing/product-vat-field";
 import { newProductPrice, priceInItemUnit } from "@/lib/purchasing/file-unit";
 import { contentInName } from "@/lib/purchasing/written-content";
 import { PURCHASE_UNITS, restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases-commun";

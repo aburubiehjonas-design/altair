@@ -281,7 +281,7 @@ export async function brokenConnections(
   establishmentIds: readonly string[],
   packs: readonly PackCode[],
   dbx: DB = defaultDb,
-): Promise<{ key: string; name: string; stops: string; places: string[] }[]> {
+): Promise<{ key: string; name: string; stops: string; places: string[]; establishmentId: string | null }[]> {
   assertPermission(ctx, "connect.manage");
   const watched = HOME_WATCH.filter(
     (w) =>
@@ -304,7 +304,9 @@ export async function brokenConnections(
   return watched.flatMap(({ key, providers, name, stops }) => {
     const mine = down.filter((r) => providers.includes(r.provider));
     const places = mine.flatMap((r) => (r.establishmentId ? [names.get(r.establishmentId) ?? ""] : [])).filter(Boolean);
-    return mine.length ? [{ key, name, stops, places: [...new Set(places)] }] : [];
+    // Le premier restaurant touché : le lien de l'accueil ouvre sa page, pas celle d'un restaurant qui marche.
+    const establishmentId = mine.find((r) => r.establishmentId)?.establishmentId ?? null;
+    return mine.length ? [{ key, name, stops, places: [...new Set(places)], establishmentId }] : [];
   });
 }
 

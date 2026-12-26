@@ -4,8 +4,6 @@
  * le navigateur les peint sur un <canvas> puis exporte un PNG. Aucun service externe, rien n'est publié par ALTAIR.
  * Les prix sont des chaînes décimales formatées par `Money` (jamais de flottant).
  */
-import { typedNumber } from "@/lib/format/nombre-saisi";
-import { z } from "zod";
 import { Money, formatEUR } from "@/lib/finance/money";
 import { connu } from "@/lib/format/dictionnaire";
 
@@ -87,84 +85,37 @@ export function alpha(hex: string, a: number): string {
 
 /* ──────────────── Contenus ──────────────── */
 
-const line = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `Texte trop long (${max} caractères au plus)`)
-    .optional()
-    .nullable()
-    .transform((v) => v || null);
-/** Prix saisi « 12,50 » ou « 12.50 » : chaîne décimale positive, jamais de flottant. */
-export const priceField = z
-  .string()
-  .trim()
-  .max(12)
-  .optional()
-  .nullable()
-  .transform((v) => (v ? typedNumber(v) : null))
-  .refine((v) => v === null || /^\d{1,6}(\.\d{1,2})?$/.test(v), "Prix invalide (ex. 14,50)");
-
 /** Affichage d'un prix sur un visuel : « 14,50 € », « 18 € » pour un prix rond. */
 export function formatPrice(v: string | null | undefined): string | null {
   if (!v) return null;
   return formatEUR(Money.of(v)).replace(/,00(\s€)$/u, "$1");
 }
 
-export const menuSchema = z.object({
-  heading: line(40),
-  date: line(60),
-  items: z
-    .array(z.object({ label: line(30), name: line(80), description: line(140), price: priceField }))
-    .max(8, "8 lignes au plus")
-    .default([]),
-  offers: z
-    .array(z.object({ label: line(50), price: priceField }))
-    .max(3, "3 formules au plus")
-    .default([]),
-  note: line(140),
-});
-export const platSchema = z.object({ name: line(80), description: line(240), price: priceField, badge: line(30) });
-export const eventSchema = z.object({ title: line(80), when: line(80), description: line(300), cta: line(80) });
-export const reviewSchema = z.object({
-  text: line(600),
-  author: line(60),
-  rating: z
-    .union([z.number(), z.string()])
-    .transform(Number)
-    .refine((n) => Number.isInteger(n) && n >= 1 && n <= 5, "Note invalide")
-    .default(5),
-  source: line(40),
-});
-
-export type MenuContent = z.output<typeof menuSchema>;
-export type PlatContent = z.output<typeof platSchema>;
-export type EventContent = z.output<typeof eventSchema>;
-export type ReviewContent = z.output<typeof reviewSchema>;
+export type MenuContent = {
+  heading: string | null;
+  date: string | null;
+  items: { label: string | null; name: string | null; description: string | null; price: string | null }[];
+  offers: { label: string | null; price: string | null }[];
+  note: string | null;
+};
+export type PlatContent = {
+  name: string | null;
+  description: string | null;
+  price: string | null;
+  badge: string | null;
+};
+export type EventContent = {
+  title: string | null;
+  when: string | null;
+  description: string | null;
+  cta: string | null;
+};
+export type ReviewContent = { text: string | null; author: string | null; rating: number; source: string | null };
 export type StudioContent =
   | { template: "menu_du_jour"; data: MenuContent }
   | { template: "plat"; data: PlatContent }
   | { template: "evenement"; data: EventContent }
   | { template: "avis"; data: ReviewContent };
-
-const SCHEMAS = { menu_du_jour: menuSchema, plat: platSchema, evenement: eventSchema, avis: reviewSchema } as const;
-
-/** Contenu validé ; les lignes de menu entièrement vides sont retirées. */
-export function parseContent(template: StudioTemplate, raw: unknown): StudioContent {
-  const data = SCHEMAS[template].parse(raw ?? {});
-  if (template === "menu_du_jour") {
-    const m = data as MenuContent;
-    return {
-      template,
-      data: {
-        ...m,
-        items: m.items.filter((i) => i.name || i.label || i.price),
-        offers: m.offers.filter((o) => o.label || o.price),
-      },
-    };
-  }
-  return { template, data } as StudioContent;
-}
 
 /** Ce qu'il manque pour publier : un visuel incomplet ne s'exporte pas (jamais de « 0 » ni de texte inventé). */
 export function missingFields(c: StudioContent, hasPhoto: boolean): string[] {

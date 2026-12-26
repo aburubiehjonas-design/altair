@@ -28,6 +28,21 @@ const typedWords = (v: string) =>
 
 /** Mots courants qui ne sont pas dans le titre de la page (chemin de la page → mots). */
 export const PAGE_WORDS: Record<string, readonly string[]> = {
+  "/administration/abonnement": [
+    "abonnement altair",
+    "facture altair",
+    "prélèvement altair",
+    "prix altair",
+    "tarif altair",
+    "payer altair",
+    "combien coûte altair",
+    "période gratuite",
+    "essai gratuit",
+    "mandat sepa",
+    "iban",
+    "résilier",
+    "arrêter altair",
+  ],
   "/planning": ["horaires", "shift", "emploi du temps", "jours fériés", "météo", "repos", "pause"],
   "/equipe": [
     "salarié",
@@ -45,6 +60,8 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "stagiaire",
     "apprenti",
     "saisonnier",
+    "fin de cdd",
+    "renouveler un cdd",
     "médecine du travail",
     "visite médicale",
     "titre de séjour",

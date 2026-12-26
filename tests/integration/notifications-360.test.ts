@@ -1005,6 +1005,28 @@ describe("e-mails de la nuit (tour 18)", () => {
     expect(m!.text.match(/avis=/g)).toHaveLength(1);
     expect(await markTouchedNotification(staff.userId, n!.id)).toBe(1);
   });
+  it("accès retiré alors qu'un e-mail de la journée attend un nouvel essai : il ne part plus, la sécurité du compte si (C18-058)", async () => {
+    at("2026-12-23T10:00:00Z");
+    await alert("Chambre froide hors plage");
+    await dispatchNotification(db, A.org.id, [staff.userId], { category: "securite", title: "Mot de passe changé" });
+    await db.update(O).set({ attempts: 1, nextAttemptAt: new Date("2026-12-23T10:30:00Z") });
+    const M = schema.memberships;
+    const mine = and(eq(M.userId, staff.userId), eq(M.organizationId, A.org.id));
+    const [m] = await db.select().from(M).where(mine);
+    await db.delete(M).where(mine);
+    try {
+      vi.setSystemTime(new Date("2026-12-23T10:31:00Z"));
+      expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
+      expect((await mails()).map((x) => [x.subject.includes("Mot de passe"), x.status])).toEqual([[true, "envoye"]]);
+      const [d] = await db
+        .select()
+        .from(D)
+        .where(and(eq(D.title, "Chambre froide hors plage"), eq(D.channel, "email")));
+      expect(d).toMatchObject({ status: "desactive", error: "Accès retiré avant l'envoi." });
+    } finally {
+      await db.insert(M).values(m!);
+    }
+  });
   it("au matin : ni ce qui est lu, ni ce qui est supprimé", async () => {
     at("2026-12-23T01:10:00Z");
     for (const x of ["Lue", "Supprimée", "Restée"]) await alert(x, "acces_conserve");

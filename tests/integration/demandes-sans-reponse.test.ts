@@ -59,6 +59,28 @@ afterAll(async () => {
 });
 
 describe("demandes sans réponse", () => {
+  it("accès arrêté ou société suspendue : le rappel attend la reprise et la demande reste non lue (C16-161)", async () => {
+    const O = schema.organizations;
+    const set = (v: Partial<typeof O.$inferInsert>) => db.update(O).set(v).where(eq(O.id, A.ctx.organizationId));
+    const id = await ask(80, 20);
+    await db.insert(N).values({
+      organizationId: A.ctx.organizationId,
+      userId: A.ctx.userId,
+      kind: "absence_demande",
+      title: "Demande d'absence : Paul Fictif",
+      href: "/equipe/demandes",
+    });
+    for (const v of [{ serviceStoppedAt: now }, { serviceStoppedAt: null, suspendedAt: now }]) {
+      await set(v);
+      expect(await run()).toBe(0);
+      expect(await bell()).toHaveLength(1);
+    }
+    await set({ suspendedAt: null });
+    expect(await run()).toBe(1);
+    await decideAbsenceRequest(A.ctx, id, false);
+    await db.delete(N).where(eq(N.organizationId, A.ctx.organizationId));
+  });
+
   it("absence : un rappel après trois jours, une seule fois, réglé par la réponse", async () => {
     const id = await ask(73, 20);
     await ask(48, 40);

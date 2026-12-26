@@ -57,7 +57,7 @@ describe("le bon sujet (C15-476 à 480)", () => {
     ["Est-ce que je gagne assez pour embaucher un cuisinier ?", "personnel"],
     ["Combien d'avis négatifs ?", "avis"],
     ["Combien de TVA sur mes ventes ?", "tva"],
-    ["Le lave-vaisselle est en panne", "pannes"],
+    ["Quelles pannes sont en cours ?", "pannes"],
   ])("%s", async (question, sujet) => {
     expect((await dire(question)).sujet).toBe(sujet);
   });
