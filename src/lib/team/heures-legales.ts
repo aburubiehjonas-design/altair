@@ -155,14 +155,6 @@ export function averageOvers(
   });
 }
 
-/** Une semaine sous ce seuil ne peut pas faire dépasser une moyenne qui était encore bonne la semaine d'avant. */
-export const mayExceedAverage = (days: readonly DoneDay[]): boolean => {
-  const weeks = new Map<string, number>();
-  for (const d of days)
-    if (d.regime === "heures") weeks.set(mondayOf(d.date), (weeks.get(mondayOf(d.date)) ?? 0) + d.minutes);
-  return [...weeks.values()].some((m) => m > HCR_NIGHT_12_WEEKS_AVG_MIN);
-};
-
 /** Une limite dépassée, en mots courts. */
 export function overText(o: LegalOver): string {
   const day = `${o.date.slice(8, 10)}/${o.date.slice(5, 7)}`,
