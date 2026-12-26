@@ -1,4 +1,5 @@
 "use client";
+import { useActionGardee } from "@/components/ui/action-gardee";
 import { useActionState, useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, Thermometer, X } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
@@ -356,10 +357,7 @@ export function AddThermometerForm({ establishmentId }: { establishmentId: strin
 
 /** Retirer un thermomètre de la liste (cassé, perdu) : ses vérifications restent au registre. */
 export function RetireButton({ id, name }: { id: string; name: string }) {
-  const [s, a, p] = useActionState(sansCoupure(retireThermometerAction), {
-    status: "idle",
-    message: null,
-  } as FormState);
+  const [s, a, p] = useActionGardee(retireThermometerAction);
   if (s.status === "success")
     return (
       <p role="status" className="text-xs text-success">
