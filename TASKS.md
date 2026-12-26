@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 13, tour 74 (v0.4280.0) : textes, styles et liens d'un classeur comptés pendant la lecture (C13-176).
 - [x] Audit 360°, chantier 20, tour 39 (v0.2335) : AltairPDF, quantité seule dans sa case relue à part (CA20-64).
 - [x] Audit 360°, chantier 13, tour 72 (v0.2338.0) : lecture des tarifs par e-mail comptée (C13-172), classeurs immenses en PDF (C13-173).
 - [x] v0.2321.0 (Administration ALTAIR, tour 52) : premier contrôle des pages Abonnements : panne de facturation signalée (C14-157), client supprimé (C14-158), somme à recevoir et ordre de la liste (C14-159), verrou partagé avec les avis Google (C14-160), affichage (C14-161).
