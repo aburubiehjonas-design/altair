@@ -219,7 +219,11 @@ export default async function MyProfilePage() {
                   {p.nextAmendment && <Row label="Avenant à partir du">{day(p.nextAmendment.startDate)}</Row>}
                   {p.trialEndDate && <Row label="Fin d'essai">{day(p.trialEndDate)}</Row>}
                   <Row label="Durée">
-                    {c.weeklyHours ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine` : null}
+                    {c.timeMeasure === "jours"
+                      ? "Forfait en jours"
+                      : c.weeklyHours
+                        ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine`
+                        : null}
                   </Row>
                 </dl>
               ) : (

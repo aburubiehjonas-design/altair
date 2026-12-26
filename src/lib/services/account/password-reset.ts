@@ -14,6 +14,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
+import { estAdresseReservee } from "@/lib/format/adresse-mail";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
 import { passwordResetMail } from "@/lib/mail/messages";
@@ -183,23 +184,29 @@ export async function createResetToken(
 /**
  * Demande publique. Renvoie toujours « ok » : l'appelant affiche le même message dans tous les cas.
  * `sent` sert seulement aux tests et au journal (jamais montré à l'utilisateur).
+ * `identifiant` : l'e-mail ou le nom d'utilisateur, comme à la connexion (C18-075). Le lien part toujours à l'e-mail du compte ;
+ * un compte de tablette n'en a pas de vrai, rien ne lui est envoyé.
  */
 export async function requestPasswordReset(
-  email: string,
+  identifiant: string,
   meta: Meta,
   dbx: DB = defaultDb,
 ): Promise<{ ok: true; sent: boolean; organizationId?: string }> {
   if (await isThrottled(meta.ip, dbx)) return { ok: true, sent: false };
-  const normalized = email.trim().toLowerCase().slice(0, 200);
+  const normalized = identifiant.trim().toLowerCase().slice(0, 200);
   const [user] = normalized
     ? await dbx
         .select(userColumns)
         .from(schema.users)
-        .where(sql`lower(${schema.users.email}) = ${normalized}`)
+        .where(
+          normalized.includes("@")
+            ? sql`lower(${schema.users.email}) = ${normalized}`
+            : sql`lower(${schema.users.username}) = ${normalized}`,
+        )
         .limit(1)
     : [];
   // Compte inconnu : compté comme un échec pour la limitation par IP (empêche de tester des adresses en masse).
-  if (!user || user.disabledAt) {
+  if (!user || user.disabledAt || estAdresseReservee(user.email)) {
     await recordFailure(meta.ip, "login", dbx);
     return { ok: true, sent: false };
   }

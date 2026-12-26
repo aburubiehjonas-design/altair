@@ -1,9 +1,11 @@
 # Feuille de route
 
-**26/12/2026 (v0.9350.0)** : audit 360°, chantier 13, tour 93 : très gros restaurant ouvert page par page ; exports, comparaison, mercuriales et clôtures n'arrêtent plus le site.
+**26/12/2026 (v0.9500.0)** : audit 360°, chantier 13, tour 93 : très gros restaurant ouvert page par page ; exports, comparaison, mercuriales et clôtures n'arrêtent plus le site.
 **26/12/2026 (v0.8790.0)** : AltairPDF, audit 360°, chantier 13, tour 92 : très gros classeurs Excel écrits et relus par morceaux.
 **26/12/2026 (v0.2531.0)** : HACCP, audit 360°, tours 48 et 49 : plan de maîtrise et réponse à un écart relus avant validation s'ils viennent de changer, réponses des collègues gardées (C01-289 à C01-291).
 **26/12/2026 (v0.2534)** : Marketing, tour 44 : noms accordés dans les textes à marqueurs, horaires estimés jamais donnés pour vrais.
+**26/12/2026 (v0.2565.0)** : Aide, audit 360°, tour 65 : guides des durées de travail, de la conversion et de la protection d'un PDF.
+
 
 **26/12/2026 (v0.2535.0)** : Mon compte, copie des données en mots clairs, appareils plus courts (audit 360°, chantier 18, tour 15).
 **26/12/2026 (v0.2538.0)** : mercuriale au colis lue avec le contenu du fichier, stock exporté réimportable, fractions dans l'import de recettes (audit 360°, chantier 03, tour 46).
@@ -11,6 +13,8 @@
 
 **26/12/2026 (v0.2544.0)** : AltairPDF, audit 360°, chantier 13, tour 90 : longs PDF comparés, caviardés et contrôlés par morceaux ; limite claire pour Word et Excel. Reste : écrire le très gros classeur Excel par morceaux.
 **26/12/2026 (v0.2551.0)** : Google, audit 360°, chantier 21, tour 49 : phrases courantes des avis français reconnues, avis étrangers graves mieux retenus. Reste : essais avec le vrai compte Google.
+**26/12/2026 (v0.2557.0)** : HACCP, audit 360°, tour 50 : rappel de produit étendu à un autre lot signalé de nouveau (C01-292).
+**26/12/2026 (v0.2563.0)** : alerte de nouvel appareil dès l'invitation, ordinateur partagé reconnu, mot de passe oublié par identifiant (audit 360°, chantier 18, tour 16).
 **26/12/2026 (v0.2496.0)** : Aide, audit 360°, tour 63 : aide relue sur les 429 pages, six guides pour les pages qui n'en avaient pas, 37 questions neuves dont 29 dictées ou avec des fautes. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 **26/12/2026 (v0.2498)** : Marketing, tour 43 : publications et conseils de référencement qui ne promettent rien de faux.
 

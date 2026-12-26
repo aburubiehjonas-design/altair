@@ -12,7 +12,7 @@ import { viewOf } from "@/lib/modules/packs";
 import { quickActionsFor } from "@/lib/shell/quick-actions";
 import { annonceErreursUtile, COOKIE_ANNONCE_ERREURS } from "@/lib/site/legal";
 import { organizationSwitchGroups } from "./switch-groups";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import {
   BackCloses,
   FocusOnScreen,
@@ -172,7 +172,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
             <NavCategoriesProvider value={categories}>
               <Breadcrumbs />
-              {children}
+              {/* Autre restaurant (ou société) choisi en haut : la page repart de zéro. Un texte commencé pour le premier restait
+                  à l'écran du second et s'y enregistrait (audit 360°, C07-130). */}
+              <Fragment key={`${s.org.id}:${chosenRestaurant}`}>{children}</Fragment>
             </NavCategoriesProvider>
             {/* Audit 360° (chantier 17) : au téléphone, l'en-tête est plein ; l'aide de la page est au bout de la page. */}
             {!planningOnly && (
