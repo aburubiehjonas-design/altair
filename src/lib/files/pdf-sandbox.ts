@@ -31,6 +31,11 @@ const MAX_WAITING_ALL = 24;
  * `lotMs` : temps de lecture d'un lot au plus, attente non comprise ; 120 bulletins ordinaires en prennent quelques secondes.
  */
 const PACE = { turnMs: 3_000, lotMs: 120_000 };
+/**
+ * Réponses gardées pour un lot au plus, en caractères : 120 bulletins en prennent environ 20 millions. Sans ce plafond, un lot
+ * de petits PDF fabriqués remplissait la mémoire du serveur (C13-185).
+ */
+const MAX_ANSWER = 60_000_000;
 
 const PRLIMIT = ["/usr/bin/prlimit", "/bin/prlimit"].find((p) => existsSync(p)) ?? null;
 
@@ -100,7 +105,8 @@ for (let off = 0, i = 0; off + 4 <= all.length; i++) {
   off += 4 + n;
   let line;
   try { line = JSON.stringify({ i, ok: await readOne(bytes) }); } catch { line = JSON.stringify({ i, err: 1 }); }
-  process.stdout.write(line + "\\n");
+  // Attendre que la réponse soit partie : \`process.exit\` coupait celle d'un gros PDF, déclaré illisible (C13-184).
+  await new Promise((sent) => process.stdout.write(line + "\\n", sent));
   if (Date.now() - start >= opts.turnMs) break;
 }
 process.exit(0);
@@ -165,7 +171,8 @@ function runChild(
   opts: Required<PdfSandboxOptions>,
   as: number | null,
   turnMs: number,
-): Promise<{ results: (Raw | null)[]; crashed: boolean }> {
+  room: number,
+): Promise<{ results: (Raw | null)[]; crashed: boolean; size: number }> {
   const node = process.execPath;
   // --disable-wasm-trap-handler : pdf.js charge du WebAssembly, qui sinon réserve des Go d'adresses et bute sur le plafond.
   const nodeArgs = [
@@ -194,7 +201,7 @@ function runChild(
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (c: string) => {
       size += c.length;
-      if (size > 50_000_000 * Math.max(1, files.length)) return void child.kill("SIGKILL");
+      if (size > room) return void child.kill("SIGKILL");
       let from = 0;
       for (let nl = c.indexOf("\n"); nl >= 0; nl = c.indexOf("\n", from)) {
         const line = parts.join("") + c.slice(from, nl);
@@ -211,7 +218,7 @@ function runChild(
     });
     const done = (crashed: boolean) => {
       clearTimeout(timer);
-      resolve({ results, crashed: crashed || !results.length });
+      resolve({ results, crashed: crashed || !results.length, size });
     };
     child.on("error", () => done(true));
     child.on("close", (code) => done(code !== 0));
@@ -234,22 +241,24 @@ async function runBatch(
   files: readonly Uint8Array[],
   opts: Required<PdfSandboxOptions>,
   as: number | null,
-  { turnMs, lotMs }: typeof PACE,
+  { turnMs, lotMs, room }: typeof PACE & { room?: number },
 ): Promise<(Raw | null)[]> {
   const out: (Raw | null)[] = [];
   let spent = 0;
-  while (out.length < files.length && spent < lotMs) {
-    const { results, crashed } = await tour(
+  let left = room ?? MAX_ANSWER;
+  while (out.length < files.length && spent < lotMs && left > 0) {
+    const { results, crashed, size } = await tour(
       async () => {
         const start = Date.now();
         try {
-          return await runChild(files.slice(out.length), opts, as, turnMs);
+          return await runChild(files.slice(out.length), opts, as, turnMs, left);
         } finally {
           spent += Date.now() - start;
         }
       },
       { suite: out.length > 0 },
     );
+    left -= size;
     out.push(...results);
     if (crashed && out.length < files.length) out.push(null);
   }
@@ -289,7 +298,7 @@ const fullOptions = (o: PdfSandboxOptions): Required<PdfSandboxOptions> => ({
 export async function readPdfsSandboxed(
   files: readonly Uint8Array[],
   options: PdfSandboxOptions = {},
-  pace: Partial<typeof PACE> = {},
+  pace: Partial<typeof PACE & { room: number }> = {},
 ): Promise<(PdfSandboxRead | null)[]> {
   if (!files.length) return [];
   const as = await limit();

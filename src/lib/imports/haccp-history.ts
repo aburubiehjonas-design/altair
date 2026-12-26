@@ -439,6 +439,9 @@ export function* etapesHaccpHistory(
   return { kinds, rows, unreadable };
 }
 
+/** Comparaisons de deux lignes du même instant au plus, dans « sansJumeaux ». */
+const MAX_TWIN_PAIRS = 1_000_000;
+
 /** Texte d'identité d'une ligne : la même ligne exportée deux fois (ou en Excel puis en PDF) donne le même texte. */
 export const dedupText = (r: ImportedRow): string =>
   [
@@ -474,6 +477,18 @@ export function sansJumeaux(
   for (const [k, here] of group(rows)) {
     const left = (there.get(k) ?? []).map((o) => normalizeLabel(o.item));
     if (left.length >= here.length) continue;
+    // Des milliers de lignes au même instant : même nom exact seulement, les comparer deux à deux bloquait le serveur (C13-179).
+    if (left.length * here.length > MAX_TWIN_PAIRS) {
+      const count = new Map<string, number>();
+      for (const o of left) count.set(o, (count.get(o) ?? 0) + 1);
+      for (const r of here) {
+        const name = normalizeLabel(r.item);
+        const n = count.get(name) ?? 0;
+        if (n) count.set(name, n - 1);
+        else out.add(r);
+      }
+      continue;
+    }
     for (const r of here) {
       const name = normalizeLabel(r.item);
       const i = left.findIndex((o) => o === name || (!!o && !!name && (o.startsWith(name) || name.startsWith(o))));
@@ -539,8 +554,16 @@ const strip = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** Cases d'un faux Excel au plus : un fichier de 5 Mo ordinaire en compte quelques centaines de milliers (C13-178). */
+const MAX_MARKUP_CELLS = 1_000_000;
+
 /** Beaucoup de logiciels nomment « .xls » un tableau HTML : lu directement, sans conversion (dates laissées telles quelles). */
 export function readMarkupTable(text: string): ImportTable[] {
+  let cases = 0;
+  const count = (n: number) => {
+    if ((cases += n) > MAX_MARKUP_CELLS)
+      throw new HaccpImportError("Ce fichier contient trop de cases : exportez une période plus courte.");
+  };
   if (/<Workbook\b/i.test(text)) {
     return text
       .split(/<Worksheet\b/i)
@@ -558,6 +581,7 @@ export function readMarkupTable(text: string): ImportTable[] {
               const data = contenuDe(part, "Data", true) ?? "";
               cells.push(strip(data));
             }
+            count(cells.length);
             return cells;
           }),
       }));
@@ -566,17 +590,18 @@ export function readMarkupTable(text: string): ImportTable[] {
   const rows = text
     .split(/<tr\b/i)
     .slice(1)
-    .map((row) =>
-      row
+    .map((row) => {
+      const cells = row
         .split(/<\/tr>/i)[0]!
         .split(/<t[dh]\b/i)
-        .slice(1)
-        .map((cell) => {
-          const inner = cell.slice(cell.indexOf(">") + 1).split(/<\/t[dh]>/i)[0]!;
-          // Conformité donnée par une icône ou une image : son texte de remplacement.
-          return strip(inner) || unescapeMarkup(/\b(?:alt|title)="([^"]*)"/i.exec(inner)?.[1] ?? "").trim();
-        }),
-    );
+        .slice(1);
+      count(cells.length);
+      return cells.map((cell) => {
+        const inner = cell.slice(cell.indexOf(">") + 1).split(/<\/t[dh]>/i)[0]!;
+        // Conformité donnée par une icône ou une image : son texte de remplacement.
+        return strip(inner) || unescapeMarkup(/\b(?:alt|title)="([^"]*)"/i.exec(inner)?.[1] ?? "").trim();
+      });
+    });
   return rows.length ? [{ name: title, rows }] : [];
 }
 
@@ -584,6 +609,8 @@ export function readMarkupTable(text: string): ImportTable[] {
 
 /** Textes comparés deux à deux au plus : 200 pages de 1 000 textes passent. */
 const MAX_PDF_PAIRS = 200_000_000;
+/** Cases d'un tableau de PDF au plus (lignes × colonnes) : 200 pages de 100 lignes et 40 colonnes passent (C13-177). */
+const MAX_PDF_CELLS = 1_000_000;
 
 /**
  * Tableau d'un PDF, d'après la position des textes : l'en-tête donne le début de chaque colonne, chaque texte va dans la
@@ -596,6 +623,7 @@ export function tableFromPdfItems(pages: { str: string; x: number; y: number }[]
   const out: string[][] = [];
   const titles: string[][] = [];
   let room = MAX_PDF_PAIRS;
+  let cells = MAX_PDF_CELLS;
   for (const page of pages) {
     const items = page.filter((i) => i.str.trim());
     // Document qui n'est pas un registre (des dizaines de milliers de textes par page) : gardé tel quel.
@@ -641,6 +669,8 @@ export function tableFromPdfItems(pages: { str: string; x: number; y: number }[]
       .map((i) => i.y)
       .sort((a, b) => b - a);
     if (!anchors.length) continue;
+    cells -= anchors.length * cols.length;
+    if (cells < 0) return [];
     const step = anchors.length > 1 ? Math.min(...anchors.slice(1).map((a, i) => anchors[i]! - a)) : 24;
     const grid = anchors.map(() => cols.map(() => [] as typeof items));
     for (const it of body) {

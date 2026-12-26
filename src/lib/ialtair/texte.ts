@@ -6,6 +6,8 @@ import { nearWord } from "@/lib/search/pages";
 
 /** Longueur maximale d'une question. */
 export const QUESTION_MAX = 500;
+/** Dit sous chaque conversation et sur chaque PDF : aucune IA ne répond. */
+export const HONNETE = "Réponses calculées par ALTAIR avec vos données, sans service d'intelligence artificielle.";
 
 const ABREGES: Record<string, string> = {
   auj: "aujourd hui",

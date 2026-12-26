@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { strFromU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -153,5 +153,21 @@ describe("trames de contrat de l'établissement (v0.656)", () => {
     expect(doc.docx).toBeFalsy();
     const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "contract_trame.delete"));
     expect(logs).toHaveLength(1);
+  });
+
+  it("un lot de contrats laisse passer les autres demandes entre deux lectures (C13-180)", async () => {
+    const lourd = zipSync({ "word/document.xml": strToU8("<w:p></w:p>".repeat(29_000)) });
+    let tours = 0;
+    let fini = false;
+    const compter = () => {
+      tours++;
+      if (!fini) setImmediate(compter);
+    };
+    setImmediate(compter);
+    const files = Array.from({ length: 12 }, (_, i) => ({ name: `${i}.docx`, bytes: lourd }));
+    const r = await uploadTrames(A.ctx, est, files);
+    fini = true;
+    expect(r.rejected).toHaveLength(12);
+    expect(tours).toBeGreaterThan(6);
   });
 });

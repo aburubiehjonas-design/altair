@@ -10,6 +10,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, s
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { pluriel } from "@/lib/format/pluriel";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 import { DomainError } from "@/lib/errors";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { shownHours } from "@/lib/seo/consistency";
@@ -96,7 +97,9 @@ export async function getXhsProfile(ctx: AccessContext, establishmentId: string,
   return loadProfile(ctx.organizationId, e.id, dbx);
 }
 
-export async function linkXhsAccount(
+/** Deux personnes au même instant : la clé du compte refuse la seconde, qui relit alors la ligne de la première. */
+export const linkXhsAccount = recommenceSiDoublon(linkXhsAccountUneFois);
+async function linkXhsAccountUneFois(
   ctx: AccessContext,
   input: { establishmentId: string; name: string; profile: string },
   dbx: DB = defaultDb,

@@ -2007,6 +2007,135 @@ const USAGES: readonly RegleDite[] = [
       page: { href: "/banque", label: "Voir la banque" },
     },
   },
+  {
+    si: [
+      mots(
+        "(?:changer|echanger|echangent|echange|permuter|inverser|troquer) (?:\\w+ ){0,3}(?:jours?|horaires?|shifts?|services?|creneaux?|repos)",
+      ),
+      mots("avec|entre|leurs?|veut|veulent|peut|peuvent"),
+    ],
+    sauf: mots("combien|ouverture|restaurant|fournisseurs?|livraisons?|livreu\\w*|comment"),
+    dit: {
+      titre: "Deux salariés échangent leurs jours",
+      texte:
+        "C'est à vous de l'accepter. Vérifiez trois choses : chacun sait tenir le poste, le repos entre deux jours et le repos de la semaine sont gardés, et personne ne dépasse ses heures. Puis changez les deux horaires dans le planning et publiez-le : il fait foi. Gardez leur accord écrit, un message suffit.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+    },
+  },
+  {
+    si: [
+      mots("augment(?:er|e|ation)|(?:donner|donne|payer|paye) (?:\\w+ ){0,3}de plus"),
+      mots("\\d{2,4} ?(?:€|euros?|%)|combien (?:ca )?(?:me )?coute"),
+      mots("(?:je veux|je voudrais|j aimerais|je peux|si j|combien coute|cout d|on veut) .*"),
+    ],
+    sauf: mots(
+      "prix|cartes?|menus?|plats?|cafes?|tarifs?|ventes?|ca|chiffre|marge|ticket|couverts?|loyer|tout le monde|equipe|mes salaries|les salaires|budget|stock|objectif|benefice|resultat|clients?|reservations?|commandes?|portions?|factures?",
+    ),
+    dit: {
+      titre: "Le coût d'une augmentation",
+      texte:
+        "Je ne calcule pas les cotisations, qui s'ajoutent au brut : le coût pour vous est plus élevé que ce que touche la personne. Demandez le coût complet à votre cabinet de paie, avec le montant voulu en net ou en brut. Ensuite, demandez-moi « Est-ce que je peux dépenser … € de plus par mois ? » : je dirai combien de ventes il faut en face.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("retraits?|retire\\w*|sorti\\w*|preleve\\w*|pris"),
+      mots("(?:de |dans |en )(?:la |ma |notre )?caisse|especes"),
+    ],
+    sauf: mots("banque|bancaire|distributeur|ventes?|carte"),
+    dit: {
+      titre: "Les espèces retirées de la caisse",
+      texte:
+        "Je ne donne pas ce total ici : il se lit sur votre logiciel de caisse, dans la clôture du jour, si chaque retrait y est noté. Notez toujours le montant, l'heure, la raison et la personne. Je peux donner les ventes payées en espèces : demandez « Combien en espèces ce mois-ci ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("differences?|ecarts?|rapprocher|rapprochement|correspond\\w*|compare\\w*"),
+      mots("caisse|encaissements?|ventes"),
+      mots("banque|bancaires?|releves?"),
+    ],
+    sauf: mots("combien de|solde"),
+    dit: {
+      titre: "La caisse et la banque ne donnent pas le même montant",
+      texte:
+        "C'est normal au jour le jour : les paiements par carte arrivent un à trois jours après, la commission de la banque est déjà enlevée, les titres-restaurant arrivent plus tard et les espèces seulement quand vous les déposez. Comparez sur un mois entier, moyen de paiement par moyen de paiement. Un écart qui reste se cherche dans la commission, un dépôt oublié ou un ticket annulé.",
+      page: { href: "/banque", label: "Voir la banque" },
+    },
+  },
+  {
+    si: [
+      mots("assurances?|assureur"),
+      mots("couvre\\w*|couvert|rembourse\\w*|prend en charge|declar\\w*|sinistre|garantie?s?"),
+    ],
+    sauf: mots("combien|prix|cout\\w*|salarie|mutuelle|maladie|vie|chomage|quand|echeance|reconduction"),
+    dit: {
+      titre: "Ce que couvre votre assurance",
+      texte:
+        "Je ne lis pas votre contrat : les garanties, la franchise et les exclusions y sont écrites. Après un dégât, prenez des photos, gardez les objets abîmés et les factures, et déclarez vite : vous avez au moins 5 jours ouvrés pour un dégât des eaux (source : justice.fr), moins pour un vol : lisez votre contrat. Demandez une réponse écrite avant de faire réparer.",
+      page: { href: "/administratif/documents", label: "Voir vos documents" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("(?:grand livre|fec|balance comptable|journal des (?:ventes|achats)|bilan comptable|liasse fiscale)")],
+    sauf: mots("combien|c est quoi|definition|veut dire"),
+    dit: {
+      titre: "Un document de comptabilité",
+      texte:
+        "Ce document se sort de votre logiciel de comptabilité, Pennylane, et non d'ALTAIR : la comptabilité officielle reste là-bas. Donnez à votre comptable un accès à Pennylane, il le prendra lui-même. ALTAIR peut lui fournir les ventes, les achats et les heures de l'équipe, qui sont des chiffres de gestion.",
+    },
+  },
+  {
+    si: [
+      mots("besoin(?: de| d| urgent)?|manque|trouver|emprunter|avoir"),
+      mots("\\d{3,6} ?(?:€|euros?)|argent|tresorerie|cash"),
+      mots("vite|rapidement|urgence|urgent|tout de suite|emprunter|pret|avance"),
+    ],
+    sauf: mots("combien|caisse|client me doit|remboursement"),
+    dit: {
+      titre: "Trouver de l'argent rapidement",
+      texte:
+        "Regardez d'abord ce qui peut rentrer ou attendre : factures clients à relancer, acomptes sur les groupes, délai demandé à un fournisseur ou à l'URSSAF avant l'échéance. Demandez ensuite à votre banque une autorisation de découvert ou un prêt court, avec le solde prévu des prochaines semaines. Méfiez-vous d'un prêt promis en ligne contre des frais à l'avance : c'est souvent une arnaque.",
+      page: { href: "/banque", label: "Voir la banque" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "quels? (?:plats?|prix|produits?|tarifs?) (?:(?:je|on) )?(?:dois |doit |peux |peut |faut il |est ce que je peux )?(?:augmenter|monter)(?! en gamme)",
+      ),
+    ],
+    sauf: mots("fournisseurs?|combien|salaires?|achats?|commander|de \\d+"),
+    dit: {
+      titre: "Quel prix augmenter en premier",
+      texte:
+        "Commencez par un plat très vendu dont la marge est faible : quelques centimes y rapportent plus qu'un euro sur un plat rare. Évitez les prix que vos habitués connaissent par cœur, comme le café ou la formule du midi. Montez par petites étapes et regardez les ventes pendant trois semaines. Pour voir la marge de chaque plat, reliez-le à sa fiche technique, puis demandez « Quels plats rapportent le plus ? ».",
+      page: { href: "/ventes", label: "Voir les ventes" },
+    },
+  },
+  // « Le cuisinier tousse, il peut travailler ? »
+  {
+    si: [
+      mots("cuisini\\w*|commis|chef|plongeu\\w*|serveu\\w*|salariee?s?|employee?s?|quelqu un|personnel|equipier"),
+      mots("touss\\w*|enrhumee?|rhume|grippe|gastro|diarrhee|vomi\\w*|fievre|malade|angine|plaie infectee"),
+      mots("peut|peux|doit|droit|laisser|venir"),
+      mots("travaill\\w*|bosser|venir|cuisin(?:e|er)|service|rester|travail"),
+    ],
+    sauf: mots("combien|arret|paye\\w*|salaire|remplac\\w*|clients?|cliente"),
+    dit: {
+      titre: "Un salarié malade en cuisine",
+      texte:
+        "Avec une diarrhée, une gastro, des vomissements ou une plaie infectée, il ne doit pas toucher aux aliments ni entrer en cuisine s'il y a un risque de les contaminer : c'est la règle d'hygiène européenne. Il doit vous le dire tout de suite. Pour un rhume ou une toux : masque, mains lavées souvent, et plutôt un poste loin des plats prêts à servir. En cas de doute, demandez un avis médical avant de le remettre en cuisine.",
+      source: {
+        label: "Règlement européen 852/2004, annexe II, chapitre VIII",
+        url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
+      },
+    },
+  },
 ];
 
 /** La règle demandée, ou rien : la question porte alors sur les données du restaurant. */

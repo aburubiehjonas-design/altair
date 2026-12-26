@@ -4,7 +4,7 @@ import { isAppFileRoute } from "@/lib/pwa/app-files";
 
 /** Tour 107 de l'appli Commande : dans une appli de téléphone, `window.print()` ne fait rien du tout. */
 describe("imprimer dans l'appli Commande", () => {
-  const pages = globSync("src/app/(app)/{achats,stocks,menus,fournisseurs}/**/*.tsx");
+  const pages = globSync("src/app/(app)/{achats,stocks,menus,fournisseurs,ialtair}/**/*.tsx");
 
   it("aucun appel direct à l'impression du navigateur", () => {
     expect(pages.length).toBeGreaterThan(50);
@@ -25,6 +25,7 @@ describe("imprimer dans l'appli Commande", () => {
       "/menus/allergenes/pdf?e=1",
       "/menus/mise-en-place/pdf",
       "/achats/avoirs/x/pdf",
+      "/ialtair/x/pdf/y",
     ])
       expect(isAppFileRoute(p)).toBe(true);
     for (const p of ["/menus/x", "/menus/x/fabrication", "/menus/allergenes", "/achats/avoirs/x"])

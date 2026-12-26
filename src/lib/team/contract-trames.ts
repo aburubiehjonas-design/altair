@@ -35,6 +35,8 @@ const decode = (s: string) =>
 const encode = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 /** Un passage de même mise en forme n'est jamais plus long : au-delà, fichier fabriqué (C13-031). */
 const RUN_MAX = 20_000;
+/** Paragraphes et passages d'un contrat au plus : une trame réelle en a quelques centaines (C13-180). */
+const MAX_PARTS = 30_000;
 
 export interface TrameRun {
   text: string;
@@ -107,6 +109,9 @@ export interface ParsedTrame {
   unknown: string[];
 }
 
+/** Parties d'un Word où le texte est écrit. */
+const WRITTEN_PART = /^word\/(document|header\d*|footer\d*)\.xml$/;
+
 /** Ouvre un .docx et rend son document principal (et en-têtes / pieds de page). */
 function openDocx(bytes: Uint8Array): Record<string, Uint8Array> {
   let files: Record<string, Uint8Array>;
@@ -126,6 +131,14 @@ function openDocx(bytes: Uint8Array): Record<string, Uint8Array> {
     throw new TrameError("Fichier Word illisible.");
   }
   if (!files["word/document.xml"]) throw new TrameError("Ce fichier n'est pas un document Word (.docx).");
+  let parts = 0;
+  for (const [name, data] of Object.entries(files)) {
+    if (!WRITTEN_PART.test(name)) continue;
+    const xml = strFromU8(data);
+    const open = /<w:(?:p|r|sectPr)\b/g;
+    while (open.test(xml))
+      if (++parts > MAX_PARTS) throw new TrameError("Fichier Word trop chargé pour une trame de contrat.");
+  }
   return files;
 }
 
@@ -469,7 +482,7 @@ export function trameDocx(bytes: Uint8Array, input: TrameFillInput): Uint8Array 
   const files = openDocx(bytes);
   const out: Record<string, Uint8Array> = {};
   for (const [name, data] of Object.entries(files)) {
-    if (!/^word\/(document|header\d*|footer\d*)\.xml$/.test(name)) {
+    if (!WRITTEN_PART.test(name)) {
       out[name] = data;
       continue;
     }

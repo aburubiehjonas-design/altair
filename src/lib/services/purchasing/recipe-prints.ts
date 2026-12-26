@@ -2,10 +2,11 @@
  * Fiches techniques en PDF (tour 107 de l'appli Commande) : les mêmes documents que les pages imprimées depuis un
  * navigateur, pour les applications des stores où la commande d'impression n'existe pas.
  */
+import QRCode from "qrcode";
 import { type DB, db as defaultDb } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { allergenMatrix } from "@/lib/services/haccp/allergen-matrix";
+import { allergenMatrix, getAllergenPage } from "@/lib/services/haccp/allergen-matrix";
 import { COURSES, getRecipe, productionPlan } from "@/lib/services/purchasing/recipes";
 import {
   D,
@@ -272,6 +273,39 @@ export async function allergenMatrixPdf(
     { title: "Allergènes", author: est.name, footer: est.name },
   );
   return { bytes, fileName: named("Allergènes", est.name) };
+}
+
+/** Affichette à poser en salle : le QR de la page des clients. `null` tant que la page n'est pas activée. */
+export async function allergenPosterPdf(
+  ctx: AccessContext,
+  establishmentId: string,
+  origin: string,
+  dbx: DB = defaultDb,
+): Promise<PrintedFile | null> {
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const page = await getAllergenPage(ctx, est.id, dbx);
+  if (!page?.enabled) return null;
+  const url = `${origin}/allergenes/${page.token}`;
+  const bytes = await renderPdf(
+    [
+      { kind: "space", size: 60 },
+      { kind: "para", bold: true, align: "center", size: 30, text: "Allergènes" },
+      { kind: "para", align: "center", size: 16, text: est.name },
+      { kind: "space", size: 20 },
+      { kind: "qr", png: new Uint8Array(await QRCode.toBuffer(url, { margin: 1, width: 900 })), side: 260 },
+      {
+        kind: "para",
+        align: "center",
+        size: 14,
+        text: "Scannez ce code avec votre téléphone pour voir les allergènes de nos plats.",
+      },
+      { kind: "para", align: "center", size: 11, text: "En cas d'allergie, signalez-le aussi à notre équipe." },
+      { kind: "space", size: 10 },
+      { kind: "para", align: "center", size: 9, text: url },
+    ],
+    { title: `QR allergènes · ${est.name}`, author: est.name, footer: est.name },
+  );
+  return { bytes, fileName: named("QR allergènes", est.name) };
 }
 
 /** Couverts prévus lus dans l'adresse (« q_<fiche>=<couverts> »), pour la page et pour son PDF. */
