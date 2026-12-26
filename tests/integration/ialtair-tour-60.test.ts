@@ -79,3 +79,35 @@ describe("questions neuves (C15-513 à 521)", () => {
     expect((await dire("La pâte à pain gonfle pas")).titre).not.toBe("Un produit douteux");
   });
 });
+
+describe("ce que la personne annonce passe avant les chiffres notés (CA15-96)", () => {
+  it.each([
+    ["Mon découvert dépasse la limite", "Le compte est à découvert"],
+    ["La banque refuse mon découvert", "Le compte est à découvert"],
+    ["Deux serveurs absents ce soir", "Plusieurs personnes manquent"],
+    ["J'ai deux absents en cuisine demain", "Plusieurs personnes manquent"],
+    ["Il me manque deux serveurs ce soir", "Une personne manque aujourd'hui"],
+    ["Plus de tomates pour ce soir", "Un produit est fini"],
+    ["Un rat est passé en salle", "Un nuisible au restaurant"],
+    ["Un plat est parti avec le mauvais allergène", "Un plat avec un allergène pour ce client"],
+    ["Il y a des noix dans le dessert et la cliente est allergique", "Un plat avec un allergène pour ce client"],
+    ["Le livreur est arrivé avec 3 heures de retard", "Une livraison arrivée en retard"],
+    ["Plus de papier dans la caisse", "Plus de papier dans la caisse"],
+    ["La date de l'étiquette est effacée", "Une étiquette illisible"],
+    ["Le gras est tout noir", "Une huile de friture à changer"],
+    ["Le stagiaire a 15 ans et utilise la trancheuse", "Un mineur et une machine dangereuse"],
+    ["Mon cuisinier a la gale", "La gale dans l'équipe"],
+    ["Mon commis a la gastro", "Un salarié malade en cuisine"],
+    ["Le vin est bouchonné", "Un vin bouchonné"],
+  ])("%s", async (question, titre) => {
+    expect((await dire(question)).titre).toBe(titre);
+  });
+  it.each([
+    ["Est-ce que je vais être à découvert ?", "tresorerie"],
+    ["Qui est absent ce soir ?", "absences"],
+    ["Plus de réservations pour ce soir ?", "reservations"],
+    ["Combien de livraisons en retard ce mois-ci ?", "livraisons"],
+  ])("une question reste une question : %s", async (question, sujet) => {
+    expect((await dire(question)).sujet).toBe(sujet);
+  });
+});
