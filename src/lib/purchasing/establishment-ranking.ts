@@ -179,6 +179,9 @@ export function weekChange(cur: Figure, prev: Figure): string {
   return ` (${c.gt(0) ? "+" : c.lt(0) ? "−" : ""}${c.abs().toFixed(0)} % sur une semaine)`;
 }
 
+/** Objet du résumé : sert aussi à reconnaître qui l'a déjà reçu cette semaine. */
+export const weeklyDigestTitle = (week: Period) => `Résumé Achats : semaine du ${day(week.from)}`;
+
 /**
  * Texte du résumé Achats du lundi : semaine écoulée, par établissement, puis ce qui demande une action (écarts de
  * livraison, hausses de prix, avoirs). Chiffres estimés, jamais présentés comme la comptabilité.
@@ -235,5 +238,5 @@ export function weeklyDigestText(d: DigestInput, firstName: string): { subject: 
     "",
     "Vous recevez ce résumé parce que vous l'avez demandé. Pour l'arrêter : ALTAIR › Notifications › Préférences › Résumé Achats du lundi.",
   );
-  return { subject: `Résumé Achats : semaine du ${day(d.week.from)}`, text: lines.join("\n") };
+  return { subject: weeklyDigestTitle(d.week), text: lines.join("\n") };
 }
