@@ -126,7 +126,14 @@ describe("PDF", () => {
     }));
     expect(await pages(await salesPosterPdf({ ...p, steps: long }))).toBeLessThanOrEqual(3);
     const r = { establishment: "Brasserie Démo", day: "2026-12-21", size: 10, answers: 1, expected: 2 };
-    const row = { name: "Lina Fictif", position: "Serveuse", mark: 14, before: null, review: ["Accueil"] };
+    const row = {
+      name: "Lina Fictif",
+      position: "Serveuse",
+      mark: 14,
+      before: null,
+      waiting: null,
+      review: ["Accueil"],
+    };
     expect(
       await pages(
         await quizResultsPdf({

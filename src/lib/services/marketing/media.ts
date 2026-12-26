@@ -5,6 +5,7 @@
  * Droits : voir = `marketing.view` ou `recipes.view` ; gérer = `marketing.manage` ; photo d'une fiche = `recipes.manage`.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { anyUuid } from "@/lib/db/uuid-list";
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -343,7 +344,7 @@ export async function recipePhotos(
   const rows = await dbx
     .select({ id: M.id, recipeId: M.recipeId })
     .from(M)
-    .where(and(eq(M.organizationId, ctx.organizationId), inArray(M.recipeId, ids), isNull(M.archivedAt)))
+    .where(and(eq(M.organizationId, ctx.organizationId), anyUuid(M.recipeId, ids), isNull(M.archivedAt)))
     .orderBy(desc(M.createdAt));
   const out = new Map<string, string>();
   for (const r of rows) if (r.recipeId && !out.has(r.recipeId)) out.set(r.recipeId, r.id);

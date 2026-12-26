@@ -105,16 +105,16 @@ export function bareWords(gray: Uint8Array, w: number, h: number): Uint8Array {
   return out;
 }
 
-/** Bandes d'écriture non lues d'une image de page ; `single` : aussi les mots isolés, comme un montant dans sa case. */
-export async function unreadIn(path: string, words: Box[], single = false): Promise<Box[]> {
-  const img = await loadImageSafe(await readFile(path)).catch(() => null);
-  if (!img) return [];
+type Img = NonNullable<Awaited<ReturnType<typeof loadImageSafe>>>;
+
+/** Image réduite à `width` points de large au plus, en gris : chaque point garde sa composante la plus foncée. */
+export async function reducedGray(img: Img, width: number): Promise<{ gray: Uint8Array; w: number; h: number }> {
   const { createCanvas } = await import("@napi-rs/canvas");
   // Réduction par moitiés : d'un seul coup, des lettres entières seraient sautées.
   let [w, h] = [img.width, img.height];
   let from: Parameters<ReturnType<ReturnType<typeof createCanvas>["getContext"]>["drawImage"]>[0] = img;
-  while (w > WIDTH) {
-    const to = Math.max(WIDTH, Math.ceil(w / 2));
+  while (w > width) {
+    const to = Math.max(width, Math.ceil(w / 2));
     h = Math.max(1, Math.round((h * to) / w));
     w = to;
     const c = createCanvas(w, h);
@@ -129,6 +129,14 @@ export async function unreadIn(path: string, words: Box[], single = false): Prom
   g.drawImage(from, 0, 0);
   const { data } = g.getImageData(0, 0, w, h);
   const gray = Uint8Array.from({ length: w * h }, (_, i) => Math.min(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!));
+  return { gray, w, h };
+}
+
+/** Bandes d'écriture non lues d'une image de page ; `single` : aussi les mots isolés, comme un montant dans sa case. */
+export async function unreadIn(path: string, words: Box[], single = false): Promise<Box[]> {
+  const img = await loadImageSafe(await readFile(path)).catch(() => null);
+  if (!img) return [];
+  const { gray, w, h } = await reducedGray(img, WIDTH);
   return single ? unreadLines(bareWords(gray, w, h), w, h, words, SHORT) : unreadLines(gray, w, h, words);
 }
 

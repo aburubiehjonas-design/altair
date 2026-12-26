@@ -818,7 +818,7 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
         and(
           eq(schema.employeeContracts.organizationId, ctx.organizationId),
           eq(schema.employeeContracts.employeeId, e.id),
-          lte(schema.employeeContracts.startDate, today),
+          lte(schema.employeeContracts.startDate, monthLast(month)),
         ),
       )
       .orderBy(asc(schema.employeeContracts.startDate)),
@@ -834,7 +834,8 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
     active: true,
     optedOutFrom: optOut ? monthFirst(optOut.month) : null,
   });
-  const current = contracts.filter((c) => !c.endDate || c.endDate >= today).at(-1) ?? contracts.at(-1) ?? null;
+  // Même contrat que le tableau de la direction et la paie : le dernier du mois, pas celui du jour (C02-197).
+  const current = contracts.filter((c) => !c.endDate || c.endDate >= monthFirst(month)).at(-1) ?? contracts.at(-1);
   const perMonth = monthAmount(tp, month, weekMinutes(current?.weeklyHours ?? null)).employer.toFixed();
   // Demande encore utile (C02-121) : pas celle d'un mois déjà couvert (justificatif ajouté par la direction), ni celle d'un
   // abonnement bientôt fini, que l'état du mois suit seul.

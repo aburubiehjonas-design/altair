@@ -7,7 +7,7 @@ import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/component
 import { requirePage } from "@/lib/auth/session";
 import { creditReasonLabel, getCreditRequest, listCreditPhotos } from "@/lib/services/finance/credit-requests";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
-import { PrintButton } from "../../../commandes/order-forms";
+import { PrintButton } from "@/components/ui/print-button";
 
 export const metadata: Metadata = { title: "Demande d'avoir" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -29,7 +29,7 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
         <Link href={`/achats/avoirs/${id}`} className="text-sm text-gray-600 hover:underline">
           ← Retour à la demande
         </Link>
-        <PrintButton />
+        <PrintButton pdf={`/achats/avoirs/${id}/pdf`} />
       </div>
       <header className="flex justify-between gap-6 border-b border-gray-300 pb-4">
         <div>

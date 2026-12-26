@@ -1,10 +1,9 @@
-import { typedNumber } from "@/lib/format/nombre-saisi";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { COURSES, getRecipe } from "@/lib/services/purchasing/recipes";
-import { D, PORTION_UNIT, convertQuantity, formatQuantity, grossQuantity } from "@/lib/finance";
+import { productionSheet } from "@/lib/services/purchasing/recipe-prints";
+import { D, formatQuantity } from "@/lib/finance";
 import { kitchenQty } from "@/lib/recipes/kitchen-quantity";
 import { KeepAwake } from "@/components/pwa/keep-awake";
 import { SheetCheck, SheetReset } from "./sheet-check";
@@ -25,40 +24,10 @@ export default async function ProductionSheetPage({
   const s = await requirePage("recipes.view");
   const { id } = await params;
   const sp = await searchParams;
-  const data = await getRecipe(s.ctx, id);
-  if (!data) notFound();
-  const { recipe: r, lines, allergens } = data;
-  const base = new D(r.portions);
-  const raw = typeof sp.portions === "string" ? typedNumber(sp.portions, "") : "";
-  const wanted = /^\d{1,5}(\.\d{1,2})?$/.test(raw) && new D(raw).gt(0) ? new D(raw) : base;
-  /** Nombre demandé mais illisible : le dire, au lieu d'afficher la recette de base comme si c'était la bonne. */
-  const unread = raw !== "" && wanted === base;
-  const factor = wanted.div(base);
+  const made = await productionSheet(s.ctx, id, typeof sp.portions === "string" ? sp.portions : null);
+  if (!made) notFound();
+  const { recipe: r, allergens, rows, base, wanted, factor, unread, course } = made;
   const sheet = `${r.id}|${wanted.toString()}`;
-  const course = COURSES.find((c) => c.code === r.course)?.label ?? r.course;
-
-  // Portions de la préparation à produire pour une ligne (lien vers sa propre fiche de fabrication).
-  const subPortions = async (subId: string, q: D, unit: string): Promise<string | null> => {
-    if (unit === PORTION_UNIT) return q.toDecimalPlaces(2, D.ROUND_UP).toString();
-    const sub = await getRecipe(s.ctx, subId);
-    if (!sub?.recipe.yieldQuantity || !sub.recipe.yieldUnit) return null;
-    try {
-      return convertQuantity(q, unit, sub.recipe.yieldUnit)
-        .div(sub.recipe.yieldQuantity)
-        .times(sub.recipe.portions)
-        .toDecimalPlaces(2, D.ROUND_UP)
-        .toString();
-    } catch {
-      return null;
-    }
-  };
-  const rows = await Promise.all(
-    lines.map(async (l) => {
-      const q = new D(grossQuantity(l.line.quantity, l.line.wastePct)).times(factor);
-      const net = l.line.wastePct ? new D(l.line.quantity).times(factor) : null;
-      return { l, q, net, link: l.kind === "recipe" ? await subPortions(l.line.subRecipeId!, q, l.line.unit) : null };
-    }),
-  );
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -70,7 +39,7 @@ export default async function ProductionSheetPage({
           meta={`${course} · recette de base pour ${frDecimal(r.portions)} portion${base.gt(1) ? "s" : ""}`}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <PrintButton />
+              <PrintButton pdf={`/menus/${r.id}/fabrication/pdf?portions=${wanted.toString()}`} />
               <Link href={`/menus/${r.id}`} className="text-sm text-muted hover:text-fg">
                 ← Fiche technique
               </Link>
