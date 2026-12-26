@@ -18,6 +18,7 @@ import { createPrintToken } from "@/lib/haccp/print-link";
 import { publicOrigin } from "@/lib/http/public-origin";
 import type { LabelFormat } from "@/lib/haccp/kitchen-labels";
 import { asForm, asTexts } from "@/lib/web/action-args";
+import { str } from "@/app/(app)/haccp/champ";
 
 /** Résultat d'impression : PDF pour AirPrint, et lien signé pour l'impression directe Brother (Smooth Print). */
 export type LabelPrintState = FormState & {
@@ -40,7 +41,6 @@ function toError(e: unknown): FormState {
     message: "Erreur technique : aucune étiquette n'a été enregistrée. Réessayez dans un instant.",
   };
 }
-const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 
 /**

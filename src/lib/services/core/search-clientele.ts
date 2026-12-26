@@ -1,0 +1,145 @@
+/** Recherche générale : restaurants, réservations, devis et demandes de groupe. */
+import { pluriel } from "@/lib/format/pluriel";
+import { and, desc, eq, or, sql } from "drizzle-orm";
+import { contientMots } from "@/lib/db/contient";
+import { schema } from "@/lib/db/pool";
+import { listEstablishments } from "@/lib/services/account/structure";
+import { searchKey } from "@/lib/search/pages";
+import { leadHref } from "@/lib/commercial/rules";
+import { frDate, type Recherche } from "@/lib/services/core/search-commun";
+
+/** Restaurants, réservations, devis et demandes de groupe. */
+export function chercherClientele(r: Recherche) {
+  const { ctx, today, dbx, q, can, org, estIn, telephone, siret, memeCode, chercher } = r;
+  // Un de ses restaurants, par son nom, sa ville ou son SIRET : son accueil, ou sa fiche quand il n'y en a qu'un.
+  chercher("restaurants", (max) =>
+    listEstablishments(ctx, dbx).then((rows) => ({
+      key: "restaurants",
+      label: "Restaurants",
+      items: rows
+        .filter(({ e }) => {
+          // Début d'un mot seulement : « sel » ne donne pas tous les restaurants de Marseille.
+          const text = ` ${searchKey(`${e.name} ${e.city ?? ""} ${e.siret ?? ""}`)}`;
+          const words = searchKey(siret ?? q).split(" ");
+          return q.length > 2 && words.every((w) => text.includes(` ${w}`));
+        })
+        .flatMap(({ e }) => {
+          const home = rows.length > 1 && can("dashboard.view");
+          if (!home && !can("structure.manage")) return [];
+          return {
+            id: e.id,
+            title: e.name,
+            detail: [home ? "Son accueil" : "Sa fiche", e.city].filter(Boolean).join(" · "),
+            href: home ? `/?e=${e.id}` : `/administration/etablissements/${e.id}`,
+          };
+        })
+        .slice(0, max),
+    })),
+  );
+
+  if (can("reservations.view")) {
+    const r = schema.reservations;
+    // Réservations à venir d'abord, puis les plus récentes.
+    chercher("reservations", (max) =>
+      dbx
+        .select({
+          id: r.id,
+          est: r.establishmentId,
+          name: r.name,
+          day: r.day,
+          time: r.time,
+          covers: r.covers,
+          status: r.status,
+        })
+        .from(r)
+        .where(
+          and(
+            eq(r.organizationId, org),
+            estIn(r.establishmentId),
+            // Le client rappelle : son numéro ou son e-mail suffit, même s'il n'a pas de fiche client.
+            or(
+              contientMots([r.name, r.email], q),
+              telephone.length >= 4
+                ? sql`regexp_replace(${r.phone}, '\\D', '', 'g') LIKE ${`%${telephone}%`}`
+                : undefined,
+            ),
+          ),
+        )
+        .orderBy(sql`${r.day} < ${today}`, sql`case when ${r.day} >= ${today} then ${r.day} end asc`, desc(r.day))
+        .limit(max)
+        .then((rows) => ({
+          key: "reservations",
+          label: "Réservations",
+          items: rows.map((x) => ({
+            id: x.id,
+            title: x.name,
+            detail: `${frDate(x.day)} à ${x.time} · ${pluriel(x.covers, "couvert")}`,
+            href: `/reservations/${x.id}`,
+            est: x.est,
+          })),
+        })),
+    );
+  }
+
+  if (can("quotes.view")) {
+    const d = schema.quotes;
+    chercher("devis", (max) =>
+      dbx
+        .select({
+          id: d.id,
+          est: d.establishmentId,
+          number: d.number,
+          title: d.title,
+          client: d.clientName,
+          company: d.clientCompany,
+        })
+        .from(d)
+        .where(
+          and(
+            eq(d.organizationId, org),
+            estIn(d.establishmentId),
+            or(contientMots([d.number, d.title, d.clientName, d.clientCompany], q), memeCode(d.number)),
+          ),
+        )
+        .orderBy(desc(d.issuedOn))
+        .limit(max)
+        .then((rows) => ({
+          key: "devis",
+          label: "Devis",
+          items: rows.map((x) => ({
+            id: x.id,
+            title: `${x.number} · ${x.title}`,
+            detail: [x.client, x.company].filter(Boolean).join(" · "),
+            href: `/devis/${x.id}`,
+            est: x.est,
+          })),
+        })),
+    );
+    const l = schema.leads;
+    chercher("commercial", (max) =>
+      dbx
+        .select({ id: l.id, est: l.establishmentId, title: l.title, contact: l.contactName, company: l.company })
+        .from(l)
+        .where(
+          and(
+            eq(l.organizationId, org),
+            estIn(l.establishmentId),
+            contientMots([l.title, l.contactName, l.company], q),
+          ),
+        )
+        .orderBy(desc(l.createdAt))
+        .limit(max)
+        .then((rows) => ({
+          key: "commercial",
+          label: "Demandes de groupe",
+          items: rows.map((x) => ({
+            id: x.id,
+            title: x.title,
+            detail: [x.contact, x.company].filter(Boolean).join(" · "),
+            href: leadHref(x.est, x.id),
+            est: x.est,
+          })),
+        })),
+    );
+  }
+}

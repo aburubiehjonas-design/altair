@@ -115,7 +115,7 @@ export default async function PlanningProposalPage({
             <span className="text-muted">
               {" "}
               (paramètre « productivité minimale » de la{" "}
-              <Link className="text-accent hover:underline" href="/rh/masse-salariale">
+              <Link className="text-accent hover:underline" href={`/rh/masse-salariale?e=${est.id}`}>
                 masse salariale
               </Link>
               )
@@ -125,7 +125,7 @@ export default async function PlanningProposalPage({
             <span className="text-muted">
               {" "}
               (votre productivité des 8 dernières semaines ; fixez un objectif dans la{" "}
-              <Link className="text-accent hover:underline" href="/rh/masse-salariale">
+              <Link className="text-accent hover:underline" href={`/rh/masse-salariale?e=${est.id}`}>
                 masse salariale
               </Link>
               )

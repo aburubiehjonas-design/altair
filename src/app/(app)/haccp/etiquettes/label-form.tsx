@@ -14,6 +14,7 @@ import {
   THAW_STORAGE,
   labelDateTitle,
   labelDlc,
+  MAX_LABEL_DAYS,
   labelStartTitle,
   type KitchenLabelKind,
   type LabelFormat,
@@ -511,6 +512,8 @@ function CheckSheet({
     originalDlc: originalDlc || null,
     originalDateKind: originalDlc ? dateKind : null,
   });
+  // C01-284 : « 95 » répondait « Indiquez la durée », et « 120 » devenait « 12 » sans le dire.
+  const tropLong = n !== null && n > MAX_LABEL_DAYS;
   const originPassed = !!originalDlc && originalDlc < today;
   const listed = allPreparers ? preparers : preparers.filter((p) => p.today || p.name === preparer).slice(0, 12);
   const needPreparer = !me && !preparer;
@@ -603,7 +606,11 @@ function CheckSheet({
               )}
             </p>
           ) : (
-            <p className="mt-1 text-sm font-semibold text-warning">Indiquez la durée de conservation ci-dessous.</p>
+            <p className="mt-1 text-sm font-semibold text-warning" data-label-days-needed>
+              {tropLong
+                ? `${MAX_LABEL_DAYS} jours au plus : corrigez la durée ci-dessous.`
+                : "Indiquez la durée de conservation ci-dessous."}
+            </p>
           )}
           {kind !== "temoin" && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -620,7 +627,7 @@ function CheckSheet({
                 inputMode="numeric"
                 pattern="[0-9]*"
                 value={days}
-                onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 3))}
                 placeholder="Ex. 3"
                 className="h-11 w-20 text-center text-base"
               />
@@ -922,7 +929,9 @@ function CheckSheet({
             : originPassed && dateKind === "dlc"
               ? "DLC passée"
               : !preview
-                ? "Indiquez la durée"
+                ? tropLong
+                  ? `${MAX_LABEL_DAYS} jours au plus`
+                  : "Indiquez la durée"
                 : needPreparer
                   ? "Touchez le préparateur"
                   : needAllergens

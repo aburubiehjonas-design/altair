@@ -209,6 +209,8 @@ export const precise = (texte: string): boolean =>
   /(?<= |^)(?:evolution|moins vendus?|pires? ventes?|flops?)(?= |$)/.test(texte);
 /** Un angle du sujet que la question suivante ne redit pas : « combien de démissions ? », puis « et l'année dernière ? ». */
 const FACETTES = [
+  // « Quel jour de la semaine marche le moins ? », puis « et chez Café Démo ? ».
+  (t: string) => /(?<= |^)jours? de la semaine(?= |$)/.test(t),
   (t: string) => priseDemandee(t) !== null || produitsQuiBougentDans(t) !== null,
   // « Ce qui va sortir la semaine prochaine », puis « et la semaine d'après ? ».
   (t: string) => finance.SORTIES_PREVUES.test(t) || finance.RENTREES_PREVUES.test(t),

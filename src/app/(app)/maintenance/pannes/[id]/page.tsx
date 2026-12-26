@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { AddFold } from "@/components/ui/add-fold";
 import { Img } from "@/components/ui/img";
@@ -9,6 +10,7 @@ import {
   MaintenanceError,
   canCorrectIssue,
   equipmentForCorrection,
+  issuesTakenBy,
   listInterventions,
 } from "@/lib/services/compliance/maintenance";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
@@ -114,10 +116,11 @@ export default async function IssuePage({
   const canManage = hasPermission(s.ctx, "maintenance.manage"),
     canApprove = hasPermission(s.ctx, "maintenance.approve");
   const canCorrect = canCorrectIssue(s.ctx, issue);
-  const [interventions, others, callable] = await Promise.all([
+  const [interventions, others, callable, taken] = await Promise.all([
     listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id }),
     canCorrect ? equipmentForCorrection(s.ctx, issue.id) : [],
     issue.status !== "resolu" && !issue.retired ? whoToCall(s.ctx, issue, validated?.repairer ?? null) : [],
+    issuesTakenBy(s.ctx, [issue]).then((m) => m.get(issue.id)),
   ]);
   const active = invoices.find((i) => !i.cancelledAt) ?? null;
   const today = todayParis();
@@ -126,6 +129,7 @@ export default async function IssuePage({
   const pending = quotes.filter((q) => q.status === "a_valider");
   return (
     <>
+      <RestaurantFiche id={issue.establishmentId} />
       {!hasPermission(s.ctx, "compliance.view") && (
         // L'équipe n'a pas le menu Administratif, donc pas de fil d'Ariane.
         <Link
@@ -186,6 +190,11 @@ export default async function IssuePage({
               </Badge>
               <Badge tone={issue.status === "resolu" ? "success" : "neutral"}>{issueStatusLabel(issue.status)}</Badge>
             </p>
+            {taken && (
+              <p className="mb-3 text-sm" data-taken-by>
+                Prise en charge par {taken.by} le {fmtDateTime(taken.at)}
+              </p>
+            )}
             {issue.description && <p className="mb-3 whitespace-pre-line text-sm">{issue.description}</p>}
             {issue.hasPhoto && (
               <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener">

@@ -222,7 +222,7 @@ const CHIFFRES = new Set<IntentionId>([
   "prime_cost",
 ]);
 const CONNUS_DES_CHIFFRES = new Set(
-  "ht ttc sa excel export exports variables fixes couvert ferme fermes economise economiser atteignable atteindre celui mediane pourcent pourcents croissance salaire semestre million millions glissant glissants cumul cumule cumulee gerant patron merci stp svp please bonjour bonsoir salut hello coucou quoi donc alors calcul rapide vite infos info resume point bilan stats statistique statistiques exercice comptable courant".split(
+  "tot simplement simple ht ttc sa excel export exports variables fixes couvert ferme fermes economise economiser atteignable atteindre celui mediane pourcent pourcents croissance salaire semestre million millions glissant glissants cumul cumule cumulee gerant patron merci stp svp please bonjour bonsoir salut hello coucou quoi donc alors calcul rapide vite infos info resume point bilan stats statistique statistiques exercice comptable courant".split(
     " ",
   ),
 );
@@ -312,12 +312,12 @@ export const motsPropres = (texte: string): string[] =>
       (w) => w.length > 2 && !NI_UN_NOM.has(w) && !PAS_UN_PRODUIT.has(w) && !SANS_PORTEE.has(w) && !VOCABULAIRE.has(w),
     );
 
-/** « Quel serveur vend le plus ? » : la caisse importée ne dit pas qui a fait chaque vente. */
 /** « Le plongeur est rentable ? » : une personne de la cuisine ne vend rien, le classement des serveurs n'y répond pas. */
 export const rapportDUnPoste = (texte: string): boolean =>
-  /(?<= |^)(?:plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?)(?= |$)/.test(texte) &&
+  /(?<= |^)(?:plongeu\w+|cuisinier\w*|chef)(?= |$)/.test(texte) &&
   /(?<= |^)(?:rentables?|rapporte\w*)(?= |$)/.test(texte) &&
   ventesParServeur(texte);
+/** « Quel serveur vend le plus ? » : une question sur les ventes de chaque personne. */
 export const ventesParServeur = (texte: string): boolean =>
   // « Le plongeur est rentable ? », « ce que rapporte un serveur » : aucune vente n'est liée à une personne.
   /^(?:est ce que )?(?:le |la |mon |ma |un |une )?(?:serveu\w+|plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?) (?:est (?:il |elle )?rentable|rapporte (?:combien|quoi|assez))$|^(?:combien |ce que )?rapporte (?:un |une |mon |ma |le |la )(?:serveu\w+|plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?)$/.test(
@@ -558,7 +558,9 @@ export function prixDeVenteDemande(texte: string): string | null {
     /(?<= |^)(?:prix (?:de |a la )?vente (?:du |de la |de l |des |d un |d une )|(?:a combien (?:je |on |nous )(?:vends?|vendons)|(?:je |on |nous )(?:vends?|vendons) combien) (?:le |la |les |l |mon |ma |mes ))(.+)$/.exec(
       texte,
     )?.[1] ?? /^(?:le |la |les |l )(.+?) (?:je |on )(?:le |la |les |l )?vends? combien$/.exec(texte)?.[1];
-  return suite ? nomDeProduit(suite) : null;
+  // « Le plat du jour » est un nom de la carte, et non une date.
+  const nomme = suite && /^plats? du (?:jour|midi|soir)(?= |$)/.exec(suite)?.[0];
+  return nomme || (suite ? nomDeProduit(suite) : null);
 }
 /** « Prix de revient du café » : ce que coûte le plat, lu dans sa fiche technique. */
 export function prixDeRevientDemande(texte: string): string | null {

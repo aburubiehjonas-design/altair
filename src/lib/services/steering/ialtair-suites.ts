@@ -61,6 +61,23 @@ export function suiteDe(ecrit: string, avant: Contexte, today: string): Relance 
       question: `et par rapport a ${avant.periodeAvant}`,
       sujets: a("compte_rendu") ? ["ca"] : [],
     };
+  // « Le CA jour par jour cette semaine », « et la semaine d'avant ? », puis « compare les deux » : les deux totaux.
+  if (
+    avant.periodeAvant &&
+    a("ventes_detail") &&
+    /^(?:tu peux |peux tu )?compare(?:r|z)?(?: moi)? (?:les deux|les 2)$/.test(ecrit)
+  ) {
+    // La plus récente face à la plus ancienne : trois jours face à trois jours, et non à une semaine entière.
+    const debut = (q: string | null) => (q && lirePeriode(q, today)?.entiere.from) || "";
+    const recente = debut(avant.periodeAvant) > debut(avant.periode);
+    return {
+      genre: "autre",
+      question: recente
+        ? `ca ${motsDePeriode(avant.periodeAvant, today)} par rapport a ${motsDePeriode(avant.periode ?? "", today)}`
+        : `et par rapport a ${avant.periodeAvant}`,
+      sujets: ["ca"],
+    };
+  }
   const dit = avant.precision ?? avant.question ?? "";
   const derniere = avant.derniere ?? dit;
   // « Comment s'est passé hier ? », puis « et le midi ? » : les ventes du service, et non le compte rendu entier.

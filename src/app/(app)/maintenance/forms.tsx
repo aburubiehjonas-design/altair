@@ -410,7 +410,7 @@ export function IssueStatusForm({ id, status }: { id: string; status: string }) 
             Réparée : ce qui a été fait
           </Label>
           <Input id="iss-r" name="resolution" required maxLength={2000} placeholder="Ex. joint changé par nos soins" />
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" variant={status === "ouvert" ? "secondary" : "primary"} disabled={pending}>
             Marquer réparée
           </Button>
         </form>

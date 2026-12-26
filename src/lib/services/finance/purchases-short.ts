@@ -4,7 +4,7 @@
  */
 import type { DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
-import type { Period } from "@/lib/finance";
+import { addDays, addMonthsClamped, type Period } from "@/lib/finance";
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { goodsHt, purchasesGap, type PurchasesGap } from "@/lib/finance/purchases-check";
 import { getOperatingResult, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
@@ -29,6 +29,33 @@ export async function yearPurchasesGap(
   const before = comparisonPeriod(period, yearCompareMode(period));
   if (!before || !now.purchasesHt || !now.revenueHt) return null;
   return purchasesGap(now, goodsOf(await getOperatingResult(ctx, establishmentIds, before, dbx)));
+}
+
+/**
+ * Achats d'un mois qui sert de base à des objectifs (C19-257) : face à l'an dernier, sinon aux trois mois d'avant. Aucun achat
+ * compte pour 0 : sans factures, l'objectif de coût nourriture serait absurde (1 % du chiffre d'affaires).
+ */
+export async function basePurchasesGap(
+  ctx: AccessContext,
+  establishmentId: string,
+  period: Period,
+  current: Result,
+  dbx?: DB,
+): Promise<PurchasesGap | null> {
+  const now = goodsOf(current);
+  if (!now.revenueHt) return null;
+  const month = `${period.from.slice(0, 7)}-01`;
+  const references = [
+    comparisonPeriod(period, yearCompareMode(period)),
+    { from: addMonthsClamped(month, -3), to: addDays(month, -1) },
+  ];
+  for (const r of references) {
+    if (!r) continue;
+    const usual = goodsOf(await getOperatingResult(ctx, [establishmentId], r, dbx));
+    if (usual.purchasesHt && usual.revenueHt)
+      return purchasesGap({ ...now, purchasesHt: now.purchasesHt ?? "0" }, usual);
+  }
+  return null;
 }
 
 /** Mois où la part des achats tombe sous la moitié de celle de tous les mois donnés réunis ; aucun achat compte pour 0. */

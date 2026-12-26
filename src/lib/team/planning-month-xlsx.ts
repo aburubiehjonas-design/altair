@@ -13,7 +13,7 @@ import {
   gridStyle,
   gridSummary,
   type MonthGridInput,
-} from "./planning-month-pdf";
+} from "./planning-month-grille";
 
 const esc = (s: string) =>
   s

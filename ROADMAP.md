@@ -1,8 +1,17 @@
 # Feuille de route
 
+**26/12/2026 (v0.2496.0)** : Aide, audit 360°, tour 63 : aide relue sur les 429 pages, six guides pour les pages qui n'en avaient pas, 37 questions neuves dont 29 dictées ou avec des fautes. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
+
 **26/12/2026 (v0.2456.0)** : le contrôle automatique refuse un filtre de lecture comparé à lui-même (audit 360°, chantier 13, tour 84).
 **26/12/2026 (v0.2457)** : Marketing, tour 42 : une année de campagnes clients simulée, cinq défauts corrigés.
 
+**26/12/2026 (v0.2467.0)** : HACCP, audit 360°, tour 46 : durées de conservation trop longues signalées, longs textes gardés entiers, anciennes corrections couvertes par un test (C01-284 à C01-286).
+**26/12/2026 (v0.2469.0)** : Achats, avoirs au montant exact et factures comparées à la bonne commande (audit 360°, chantier 03, tour 44).
+**26/12/2026 (v0.2476.0)** : audit 360°, chantier 21 (Google), tour 46 : réponses plus sûres aux avis en cinq langues (C21-157).
+**26/12/2026 (v0.2479.0)** : mot de passe oublié et droits réglés page par page, mieux expliqués (audit 360°, chantier 18, tour 13).
+**26/12/2026 (v0.2486.0)** : Aide, audit 360°, tour 62 : trois guides de plus (factures ALTAIR, publication annulée, consommation entre deux inventaires), trois réponses pour les imprévus du service, 101 questions neuves. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
+
+**26/12/2026 (v0.2487.0)** : mot de passe oublié et connexion, même réponse pour toutes les adresses ; 612 tableaux exportés contrôlés (audit 360°, chantier 13, tour 87).
 **26/12/2026 (v0.2424.0)** : Mon compte, alertes en attente envoyées à la nouvelle adresse, copie de ses données complétée (audit 360°, chantier 18, tour 12).
 **26/12/2026 (v0.2431.0)** : Aide, audit 360°, tour 61 : tous les guides rejoués au téléphone et à l'ordinateur, quatre corrigés, un guide de plus (borne de pointage), trois réponses franches. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 
@@ -117,6 +126,8 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
 
+- v0.2463.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 60. Le nom de la personne qui s'occupe de chaque panne (C06-182, C06-183).
+- v0.2493.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 61. Risques du document unique évalués un par un (C06-184).
 - v0.2417.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 59. Du contrôle noté au dépôt de son rapport, en un geste (C06-180, C06-181).
 - v0.2380.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 58. Le registre, le dossier de contrôle et l'accueil disent la même chose (C06-178, C06-179).
 - v0.2274.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 57. Boutons et tuiles adaptés aux droits de chacun (C06-176, C06-177).
@@ -309,9 +320,6 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 **24/12/2026 (v0.1310)** : Google : choix de la destination du QR code d'avis, lien du bon restaurant dans une nouvelle actualité, avis, réservations et référencement à plusieurs sans écrasement.
 **24/12/2026 (v0.1319)** : Dossier de sécurité (audit 360°, chantier 06, tour 21) : registre déposé et registre ALTAIR remis ensemble, alertes d'un équipement retiré éteintes.
 
-**24/12/2026 (v0.1279)** : HACCP, audit 360°, tours 17 et 18 : changement de prestataire sans réécrire les visites passées, lot rappelé livré plus tard signalé, retards de nettoyage et écarts plus justes.
-**24/12/2026 (v0.1280)** : Marketing (audit 360°, chantier 04, tour 19) : newsletters sans prénom, commentaires Instagram et Facebook, comparaison de comptes et fiche client au téléphone.
-
 **24/12/2026 (v0.1255)** : Registre de sécurité (audit 360°, chantier 06, tour 16) : accident corrigé sans tout ressaisir, moyen de secours retiré par erreur remis.
 **24/12/2026 (v0.1257)** : Cybersécurité (audit 360°, chantier 13, tour 18) : un afflux de fichiers, d'e-mails ou de réponses ne peut plus gêner les restaurants.
 
@@ -341,10 +349,6 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 **24/12/2026 (v0.1287)** : Document unique (audit 360°, chantier 06, tour 19) : version publiée qui reste à jour, nouvelle action suivie, échéance passée notable au registre.
 
 **24/12/2026 (v0.1300)** : Coûts et devis des pannes (audit 360°, chantier 06, tour 18) : entretien facturé compté une seule fois, factures Pennylane suivies, devis mal saisi retiré.
-
-**24/12/2026 (v0.1295)** : Pannes et rappels de sécurité (audit 360°, chantier 06, tour 17) : date de réparation juste, panne oubliée rappelée, chaque rappel à la bonne personne.
-
-**24/12/2026 (v0.1255)** : Registre de sécurité (audit 360°, chantier 06, tour 16) : accident corrigé sans tout ressaisir, moyen de secours retiré par erreur remis.
 
 **24/12/2026 (v0.1221)** : Google : lien de réservation toujours à jour dans les actualités, réglages à plusieurs sans écrasement, fiche refusée dite « En erreur » dans Connexions.
 
@@ -589,6 +593,8 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 **26/12/2026 (v0.2405)** : site public (audit 360°, chantier 09, tour 47) : cases facultatives de l'inscription plus claires, aperçu de partage du lien.
 
 **26/12/2026 (v0.2438)** : site public (audit 360°, chantier 09, tour 48) : la démonstration mène à la création du compte.
+
+**26/12/2026 (v0.2488)** : site public (audit 360°, chantier 09, tour 49) : à l'inscription, une faute de frappe est dite sur sa case, avant l'envoi.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
@@ -603,14 +609,10 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 **23/12/2026 (v0.911)** : Achats (audit 360°) : quantités commandées justes quel que soit le colis, stock « Non compté » au lieu d'une fausse rupture, prix et factures rattachés au bon fournisseur et à la bonne livraison.
 **23/12/2026 (v0.912)** : notifications, audit 360° : cloche en direct, silence de la nuit, plus de doublons, réglages lisibles au téléphone, cloche dans Mon espace.
 **23/12/2026 (v0.913)** : IA.LTAIR répond aux questions de la direction avec les chiffres d'ALTAIR, leur calcul et leur source ; ni clé payante ni envoi à un service d'IA.
-**23/12/2026 (v0.911)** : Achats (audit 360°) : quantités commandées justes quel que soit le colis, stock « Non compté » au lieu d'une fausse rupture, prix et factures rattachés au bon fournisseur et à la bonne livraison.
-**23/12/2026 (v0.916)** : Google : photos ajoutées à la fiche en un appui, réponse déjà en ligne modifiable, photos des clients affichées avec leur avis.
 **23/12/2026 (v0.931)** : Marketing, audit 360° (chantier 04), tour 3 : fiche client certaine à l'inscription fidélité et accessibilité.
 
-**23/12/2026 (v0.904)** : Marketing, audit 360° (chantier 04), tour 1 : publications vues par mois, idées qui préparent le texte et la photo, reprise d'un seul réseau, story modifiable, recherche des membres fidélité, doublons de clients justes.
 **23/12/2026 (v0.929.0)** : centre d'aide (audit 360°, chantier 17) : 94 guides pas à pas, 36 mots expliqués, aide sur chaque page, tablette et Mon espace compris. Règle : un bouton renommé doit l'être aussi dans `src/lib/help/` (un test le dit).
 
-**23/12/2026 (v0.902)** : base de données : effacer un client fonctionne aussi après la restauration d'une sauvegarde.
 **23/12/2026 (v0.895)** : base de données : envois jamais enregistrés deux fois, données de deux restaurants impossibles à mélanger, tâches de nuit prêtes pour 1 000 restaurants.
 **23/12/2026 (v0.910)** : audit 360°, chantier 13 (cybersécurité) : accès individuels appliqués partout, état civil réservé aux personnes qui gèrent les dossiers, limite d'essais de connexion tenue même sous une rafale.
 **23/12/2026 (v0.891)** : appli Planning (Mon espace) : planning gardé à l'écran sans réseau, envois jamais en double, liens plus grands au doigt.
@@ -743,7 +745,6 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **21/12/2026 (v0.745)** : audit complet de la vitesse (21/12) : la page HACCP Durées de conservation passe de 2,7 Mo à 290 Ko (premier affichage 1,08 → 0,41 s sur téléphone lent), contenu identique.
 
-**21/12/2026 (v0.741)** : audit des 5 applis v0.705, lot 1 « plus d'impasse » : la mauvaise appli dit laquelle est la vôtre, attestation expliquée avant de cliquer, notification d'essai, borne et barre Commande corrigées.
 **21/12/2026 (v0.744)** : audit 100/100 HACCP, Finance et pages communes, lot 3 : salaires et cotisations lus dans les charges sur Masse salariale (même chiffre que Mon argent), taux de charges demandé une fois, « Tous les établissements » ; abonnements sans loyer ni assurance ; prévisions « 12 jours sur 14 » ; fréquence exacte des charges fixes.
 
 **21/12/2026 (v0.737)** : Marketing 100/100, lot 2 : Référencement 4 fois plus court sur téléphone (fiche publique et annuaires repliés), réservations lisibles avec le numéro du client qui s'appelle d'un toucher.
@@ -753,7 +754,6 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **21/12/2026 (v0.732)** : site vitrine 100/100 : captures refaites au design actuel, captures téléphone lisibles, contrastes et zones de toucher ; HTTP/2 attend l'accord de Jonas.
 
-**21/12/2026 (v0.731)** : audit rôles et réglages : plus d'escalade de droits par la gestion des membres, rôle Achats qui arrive sur Achats, rôles lisibles module par module (comparaison des rôles, Mes accès), gérant de groupe verrouillé.
 **21/12/2026 (v0.736)** : audit 100/100 HACCP, Finance et pages communes, lot 1 : le HACCP ne croit plus le restaurant fermé un jour où l'on a travaillé (relevé, nettoyage, pointage, vente) ; une semaine pas encore planifiée reste ouverte. Message RappelConso en français.
 
 **21/12/2026 (v0.706)** : accueil du site raccourci d'environ 15 % (sections resserrées, démonstration sur sa page), accord de Jonas.

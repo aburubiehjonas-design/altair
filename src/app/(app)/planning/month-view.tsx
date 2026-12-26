@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, FileSpreadsheet, Printer } from "lucide-reac
 import { buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { pluriel } from "@/lib/format/pluriel";
-import { gridStyle } from "@/lib/team/planning-month-pdf";
+import { gridStyle } from "@/lib/team/planning-month-grille";
 import { shiftColor } from "@/lib/team/planning";
 import { addMonths } from "@/lib/team/transport";
 import type { MonthViewCell, MonthViewRow, PlanningMonthView } from "@/lib/services/team/planning-month";

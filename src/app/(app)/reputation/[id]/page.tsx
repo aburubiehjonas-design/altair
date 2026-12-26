@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { SensReponse } from "../sens-reponse";
 import { ReponseVue } from "../reponse-vue";
 import { versionTexte } from "@/lib/marketing/version-vue";
@@ -77,6 +78,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const cancelled = manage ? cancelledReplyText(pub, r.replyText, requestNow()) : null;
   return (
     <>
+      <RestaurantFiche id={r.establishmentId} />
       <PageHeader
         eyebrow={`Marketing · Google · ${g.establishmentName}`}
         title={`Avis de ${r.author ?? "un client anonyme"}`}

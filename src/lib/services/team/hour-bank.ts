@@ -21,7 +21,7 @@ import { visibleAbsenceKind } from "@/lib/team/absence-privacy";
 import { contractWeek, paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
 import { dayMinutesAcross } from "@/lib/team/day-hours";
 import { CONTRACT_EXEMPT_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDates } from "@/lib/team/planning";
-import { gridStyle } from "@/lib/team/planning-month-pdf";
+import { gridStyle } from "@/lib/team/planning-month-grille";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";

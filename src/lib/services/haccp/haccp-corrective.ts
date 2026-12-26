@@ -229,7 +229,8 @@ const NO_RANGE_NEEDED = new Set(["jetes", "deplaces"]);
 
 function parseTreat(input: TreatInput | string) {
   const raw = typeof input === "string" ? { actionTaken: input } : input;
-  const text = (raw.actionTaken ?? "").trim();
+  // Le navigateur envoie chaque retour à la ligne sur deux caractères : un texte plein perdait sa fin (C01-286).
+  const text = (raw.actionTaken ?? "").replace(/\r\n/g, "\n").trim();
   const immediate = raw.immediateAction ? String(raw.immediateAction) : null;
   if (immediate && !isImmediateAction(immediate))
     throw new HaccpError("Mesure immédiate inconnue : rechargez la page.");
@@ -286,7 +287,7 @@ async function assertBackInRange(dbx: DB, row: typeof CA.$inferSelect, immediate
 
 const composeAction = (immediate: string | null, text: string) => {
   const label = immediateActionLabel(immediate);
-  return (label ? `${label} : ${text}` : text).slice(0, 1000);
+  return label ? `${label} : ${text}` : text;
 };
 
 /**
@@ -359,7 +360,7 @@ export async function closeCorrectiveAction(
         category: "hygiene",
         kind: "ecart_a_valider",
         title: `Écart à valider : ${row.title}`.slice(0, 200),
-        body: composeAction(immediate, text),
+        body: composeAction(immediate, text).slice(0, 1000),
         href: `/haccp/actions-correctives?e=${row.establishmentId}`,
       });
     }
