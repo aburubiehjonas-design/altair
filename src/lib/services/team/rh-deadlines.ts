@@ -11,7 +11,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission } from "@/lib/auth/permissions";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { chacun } from "@/lib/ops/chacun";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
@@ -49,7 +49,7 @@ export async function runRhDeadlineReminders(
     .from(E)
     .innerJoin(O, eq(O.id, E.organizationId))
     .innerJoin(schema.establishments, eq(schema.establishments.id, E.establishmentId))
-    .where(and(isNull(E.archivedAt), eq(O.isDemo, false), isNull(O.suspendedAt), isNull(O.deletedAt)));
+    .where(and(isNull(E.archivedAt), eq(O.isDemo, false), organisationOuverte(E.organizationId)));
   const suite = chacun("échéances RH");
   for (const p of places) {
     if (!opts.force && checked.get(p.est) === today) continue;

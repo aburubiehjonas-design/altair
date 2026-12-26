@@ -41,7 +41,9 @@ export default async function HaccpRegistersPage({
   // « Tous les établissements » (OPS-07) : pire état par registre parmi les sites (6 au plus, comme l'accueil).
   const sites = all ? scope.establishments.slice(0, 6) : [];
   const statuses: Promise<{ statuses: Record<string, HubStatus>; notEvaluated: string[] } | null> = all
-    ? Promise.all(sites.map(async (e) => ({ name: e.name, statuses: await one(e.id) }))).then(mergeHubStatuses)
+    ? Promise.all(sites.map(async (e) => ({ id: e.id, name: e.name, statuses: await one(e.id) }))).then(
+        mergeHubStatuses,
+      )
     : est
       ? one(est.id).then((r) => (r ? { statuses: r, notEvaluated: [] } : null))
       : Promise.resolve(null);

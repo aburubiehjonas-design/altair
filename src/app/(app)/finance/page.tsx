@@ -1,3 +1,4 @@
+import { suiteIci } from "@/lib/web/suite-ici";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -11,7 +12,7 @@ export default async function FinanceHome() {
   const s = await requirePage("finance.view");
   if (hasPermission(s.ctx, "bank.view")) {
     // FIN-17 : une seule requête (et non une par établissement).
-    if (!(await pennylaneAnswers(s.ctx))) redirect("/banque/pennylane");
+    if (!(await pennylaneAnswers(s.ctx))) redirect(await suiteIci("/banque/pennylane"));
   }
-  redirect("/finance/mon-argent");
+  redirect(await suiteIci("/finance/mon-argent"));
 }

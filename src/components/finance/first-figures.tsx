@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { EmptyState } from "@/components/ui/primitives";
 
 /**
@@ -17,9 +18,9 @@ export function FirstFigures({ children }: { children?: React.ReactNode }) {
           importer les ventes
         </Link>
         ,{" "}
-        <Link href="/banque/pennylane" className={link}>
+        <LienIci href="/banque/pennylane" className={link}>
           relier Pennylane
-        </Link>{" "}
+        </LienIci>{" "}
         ou{" "}
         <Link href="/finance/charges" className={link}>
           saisir une charge

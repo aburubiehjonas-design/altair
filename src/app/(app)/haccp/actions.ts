@@ -76,6 +76,7 @@ import { addCoolingPoint, finishCooling } from "@/lib/services/haccp/haccp-cooli
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm, asOptionalText, asText } from "@/lib/web/action-args";
+import { str } from "@/app/(app)/haccp/champ";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -85,7 +86,6 @@ function toError(e: unknown): FormState {
   console.error("[haccp]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
-const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 /**
  * Tournée envoyée en direct, avec les identifiants créés sur l'appareil : si la réponse se perd (réseau coupé), l'appareil

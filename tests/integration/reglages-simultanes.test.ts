@@ -67,6 +67,23 @@ describe("réglages enregistrés en même temps (C12-053)", () => {
       .where(and(eq(P.establishmentId, est), eq(P.code, "medecine_travail")));
     expect(r!.values).toMatchObject(champs);
   });
+
+  it("champ déjà rempli par un collègue : sa réponse est gardée et signalée (C05-115)", async () => {
+    const code = "medecine_travail";
+    const out = await fillPostingFields(A.ctx, est, [
+      { code, key: "telephone", value: "01 99 00 00 99" },
+      { code: "mediation", key: "mediateur", value: "Médiateur fictif" },
+    ]);
+    expect(out).toEqual({ saved: 1, kept: [expect.stringMatching(/Téléphone/)] });
+    const again = await fillPostingFields(A.ctx, est, [{ code, key: "telephone", value: "01 99 00 00 99" }]);
+    expect(again).toMatchObject({ saved: 0 });
+    const P = schema.postingRecords;
+    const [r] = await db
+      .select()
+      .from(P)
+      .where(and(eq(P.establishmentId, est), eq(P.code, code)));
+    expect(r!.values).toMatchObject({ telephone: "01 00 00 00 01" });
+  });
 });
 
 describe("saisie faite pendant une réponse extérieure (C12-053)", () => {
