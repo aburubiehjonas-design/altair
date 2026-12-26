@@ -566,7 +566,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **26/12/2026 (v0.2378)** : site public (audit 360°, chantier 09, tour 46) : texte agrandi à 200 % jamais coupé au téléphone.
 
-**26/12/2026 (v0.5170)** : site public (audit 360°, chantier 09, tour 47) : cases facultatives de l'inscription plus claires, aperçu de partage du lien.
+**26/12/2026 (v0.2405)** : site public (audit 360°, chantier 09, tour 47) : cases facultatives de l'inscription plus claires, aperçu de partage du lien.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
