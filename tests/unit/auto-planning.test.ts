@@ -69,8 +69,8 @@ const base = (over: Partial<AutoPlanningInput> = {}): AutoPlanningInput => {
 };
 
 describe("planning proposé (TEAM-AUTO-001)", () => {
-  it("reprend la forme habituelle quand la prévision égale les heures habituelles", () => {
-    const r = proposePlanning(base());
+  it("reprend la forme habituelle quand la prévision égale les heures habituelles", async () => {
+    const r = await proposePlanning(base());
     expect(r.productivity).toEqual({ value: "100.00", source: "parametre" });
     const tue = r.days[1]!;
     expect(tue.usualMinutes).toBe(12 * 60 + 30);
@@ -87,8 +87,8 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     ).toEqual(["c1", "s1", "s2"]);
   });
 
-  it("ajoute du monde quand le CA prévu monte (vacances, événement) et respecte les contrats", () => {
-    const r = proposePlanning(
+  it("ajoute du monde quand le CA prévu monte (vacances, événement) et respecte les contrats", async () => {
+    const r = await proposePlanning(
       base({
         days: weekDates(MONDAY).map((d, i) => ({
           date: d,
@@ -116,10 +116,10 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
       ).toEqual([]);
   });
 
-  it("jour fermé, shifts déjà posés, absence : rien en double, personne d'absent", () => {
+  it("jour fermé, shifts déjà posés, absence : rien en double, personne d'absent", async () => {
     const tue = plus(MONDAY, 1),
       wed = plus(MONDAY, 2);
-    const r = proposePlanning(
+    const r = await proposePlanning(
       base({
         days: weekDates(MONDAY).map((d, i) => ({
           date: d,
@@ -149,8 +149,8 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     expect(r.days[2]!.note).toMatch(/fermé/);
   });
 
-  it("personne de disponible : shift à pourvoir ; sans prévision : heures habituelles", () => {
-    const r = proposePlanning(
+  it("personne de disponible : shift à pourvoir ; sans prévision : heures habituelles", async () => {
+    const r = await proposePlanning(
       base({
         targetProductivityHt: null,
         days: weekDates(MONDAY).map((d) => ({ date: d, forecastHt: null, closed: false, labels: [] })),
@@ -167,22 +167,22 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     expect(new Set(r.shifts.filter((s) => s.employeeId === "s1").map((s) => s.date)).size).toBeLessThanOrEqual(5);
   });
 
-  it("productivité habituelle depuis les ventes et le planning passés", () => {
-    const r = proposePlanning(base({ targetProductivityHt: null, historyRevenueHt: String(8 * 5 * 1250) }));
+  it("productivité habituelle depuis les ventes et le planning passés", async () => {
+    const r = await proposePlanning(base({ targetProductivityHt: null, historyRevenueHt: String(8 * 5 * 1250) }));
     expect(r.productivity).toEqual({ value: "100.00", source: "habituelle" });
   });
 
-  it("les heures faites dans un autre restaurant ne couvrent pas le besoin d'ici (C02-024)", () => {
+  it("les heures faites dans un autre restaurant ne couvrent pas le besoin d'ici (C02-024)", async () => {
     const tue = plus(MONDAY, 1);
     const away = { id: "o", employeeId: "s1", team: "Salle", date: tue, startTime: "11:00", endTime: "19:00" };
-    const r = proposePlanning(base({ elsewhere: [{ ...away, breakMinutes: 0 }] }));
+    const r = await proposePlanning(base({ elsewhere: [{ ...away, breakMinutes: 0 }] }));
     expect(r.days[1]!.existingMinutes).toBe(0);
     const here = r.shifts.filter((s) => s.date === tue);
     expect(here).toHaveLength(3);
     expect(here.some((s) => s.employeeId === "s1")).toBe(false);
   });
 
-  it("11 h de repos avant le lundi suivant (C02-024)", () => {
+  it("11 h de repos avant le lundi suivant (C02-024)", async () => {
     const sun = plus(MONDAY, 6);
     const night = Array.from({ length: 8 }, (_, w) => ({
       employeeId: "s1",
@@ -195,42 +195,44 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     }));
     const only = base().employees.filter((e) => e.id === "s1");
     const next = { id: "n", employeeId: "s1", team: "Salle", date: plus(MONDAY, 7), breakMinutes: 0 };
-    const who = (startTime: string) =>
-      proposePlanning(
-        base({
-          history: night,
-          employees: only,
-          nextDay: [{ ...next, startTime, endTime: "15:00" }],
-        }),
+    const who = async (startTime: string) =>
+      (
+        await proposePlanning(
+          base({
+            history: night,
+            employees: only,
+            nextDay: [{ ...next, startTime, endTime: "15:00" }],
+          }),
+        )
       ).shifts.find((s) => s.date === sun)!.employeeId;
-    expect(who("09:00")).toBeNull();
-    expect(who("11:00")).toBe("s1");
+    expect(await who("09:00")).toBeNull();
+    expect(await who("11:00")).toBe("s1");
   });
 
-  it("personne n'est proposé contre ses propres règles : disponibilités, âge, titre, temps partiel (C02-025)", () => {
+  it("personne n'est proposé contre ses propres règles : disponibilités, âge, titre, temps partiel (C02-025)", async () => {
     const tue = plus(MONDAY, 1);
     const withChecks = (checks: NonNullable<AutoPlanningInput["employees"][number]["checks"]>) =>
       proposePlanning(base({ employees: base().employees.map((e) => (e.id === "s1" ? { ...e, checks } : e)) }));
-    const days = (r: ReturnType<typeof proposePlanning>) =>
+    const days = (r: Awaited<ReturnType<typeof proposePlanning>>) =>
       r.shifts.filter((s) => s.employeeId === "s1").map((s) => s.date);
-    expect(days(withChecks({}))).toContain(tue);
+    expect(days(await withChecks({}))).toContain(tue);
     const slot = (status: string, fromTime: string | null, toTime: string | null) => ({
       availability: [{ weekday: 2, status, fromTime, toTime }],
     });
-    expect(days(withChecks(slot("indisponible", null, null)))).not.toContain(tue);
-    expect(days(withChecks(slot("indisponible", null, null)))).toContain(plus(MONDAY, 2));
-    expect(days(withChecks(slot("partiel", "17:00", "23:00")))).not.toContain(tue);
-    expect(days(withChecks(slot("partiel", "10:00", "16:00")))).toContain(tue);
+    expect(days(await withChecks(slot("indisponible", null, null)))).not.toContain(tue);
+    expect(days(await withChecks(slot("indisponible", null, null)))).toContain(plus(MONDAY, 2));
+    expect(days(await withChecks(slot("partiel", "17:00", "23:00")))).not.toContain(tue);
+    expect(days(await withChecks(slot("partiel", "10:00", "16:00")))).toContain(tue);
     // Titre valable jusqu'au mercredi : rien après.
-    expect(days(withChecks({ workPermitExpiry: plus(MONDAY, 2) })).every((d) => d <= plus(MONDAY, 2))).toBe(true);
-    expect(days(withChecks({ workPermitExpiry: "" }))).toEqual([]);
+    expect(days(await withChecks({ workPermitExpiry: plus(MONDAY, 2) })).every((d) => d <= plus(MONDAY, 2))).toBe(true);
+    expect(days(await withChecks({ workPermitExpiry: "" }))).toEqual([]);
     // 17 ans : deux jours de repos d'affilée et 35 h au plus, aucune alerte.
     const birthDate = "2009-06-01";
-    const minor = withChecks({ birthDate });
+    const minor = await withChecks({ birthDate });
     const plan = minor.shifts.map((s) => ({ ...s, id: s.key }));
     expect(checkEmployeeWeek("s1", "Salle", MONDAY, plan, [], { birthDate })).toEqual([]);
     // Temps partiel de 10 h : jamais plus du dixième en plus.
-    const part = proposePlanning(
+    const part = await proposePlanning(
       base({
         employees: [
           { ...base().employees[0]!, contractMinutes: 600, checks: { partTime: true, contractMinutes: 600 } },
@@ -239,5 +241,48 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     );
     const minutes = part.shifts.filter((s) => s.employeeId).reduce((n, s) => n + workedMinutes(s), 0);
     expect(minutes).toBe(8 * 60);
+  });
+
+  it("120 salariés : le site répond aux autres personnes pendant la proposition (C13-209)", async () => {
+    const days = weekDates(MONDAY);
+    const employees = Array.from({ length: 120 }, (_, i) => ({
+      id: `e${i}`,
+      name: `Personne ${i}`,
+      team: "Salle",
+      contractMinutes: 35 * 60,
+      activeDays: days,
+      checks: { birthDate: "1990-01-01" },
+    }));
+    const past = employees.flatMap((e) =>
+      [1, 2, 3, 4, 5].map((n) => ({
+        employeeId: e.id,
+        team: "Salle",
+        date: plus(MONDAY, n - 7),
+        startTime: "11:00",
+        endTime: "15:00",
+        breakMinutes: 0,
+        tag: "Midi",
+      })),
+    );
+    let tours = 0;
+    let fini = false;
+    const compter = () => {
+      tours++;
+      if (!fini) setImmediate(compter);
+    };
+    setImmediate(compter);
+    const r = await proposePlanning(
+      base({
+        days: days.map((date) => ({ date, forecastHt: null, closed: false, labels: [] })),
+        targetProductivityHt: null,
+        history: past,
+        historyWeeks: 1,
+        employees,
+      }),
+    );
+    fini = true;
+    expect(r.shifts).toHaveLength(600);
+    expect(r.unassigned).toBe(0);
+    expect(tours).toBeGreaterThan(2);
   });
 });
