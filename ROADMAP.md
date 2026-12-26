@@ -3,7 +3,7 @@
 **26/12/2026 (v0.2574)** : Marketing, tours 45 et 46 : alerte quand un groupe du Club arrive, change ou s'annule, historique lisible, « 1er janvier » dans les e-mails de réservation, alertes éteintes une fois réglées.
 
 **26/12/2026 (v0.2584.0)** : Google, audit 360°, chantier 21, tour 50 : mots-clés et carte d'avis plus justes. Reste : essais avec le vrai compte Google.
-**26/12/2026 (v0.9260.0)** : HACCP, audit 360°, tour 54 : conformité mieux lue à l'import d'un ancien historique (C01-297, 298 et 318).
+**26/12/2026 (v0.2614.0)** : HACCP, audit 360°, tour 54 : conformité mieux lue à l'import d'un ancien historique (C01-297, 298 et 318).
 
 **26/12/2026 (v0.2531.0)** : HACCP, audit 360°, tours 48 et 49 : plan de maîtrise et réponse à un écart relus avant validation s'ils viennent de changer, réponses des collègues gardées (C01-289 à C01-291).
 **26/12/2026 (v0.2534)** : Marketing, tour 44 : noms accordés dans les textes à marqueurs, horaires estimés jamais donnés pour vrais.
