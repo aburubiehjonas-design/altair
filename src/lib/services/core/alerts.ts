@@ -13,7 +13,7 @@ import { closedDaysPeriod } from "@/lib/web/scope";
 import { getOperatingResult, ratioAlertPeriod } from "@/lib/services/steering/reporting";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { fmtPayrollHours } from "@/lib/finance";
-import { treasuryAlerts } from "@/lib/services/finance/cash-position";
+import { treasuryAlerts } from "@/lib/services/finance/cash-position-alertes";
 import {
   haccpAlerts,
   tasksMaintenanceAlerts,

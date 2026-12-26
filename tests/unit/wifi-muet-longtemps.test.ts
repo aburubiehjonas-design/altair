@@ -53,8 +53,8 @@ describe("Wi-Fi sans internet pendant une heure (audit 360°, C11-081)", () => {
 
   it("panier partagé et saisies gardées hors ligne passent par cette file", () => {
     for (const [fichier, action] of [
-      ["src/app/(app)/achats/catalogue/shop.tsx", "loadSharedCartAction"],
-      ["src/app/(app)/achats/catalogue/shop.tsx", "saveSharedCartAction"],
+      ["src/app/(app)/achats/catalogue/panier-partage.ts", "loadSharedCartAction"],
+      ["src/app/(app)/achats/catalogue/panier-partage.ts", "saveSharedCartAction"],
       ["src/app/(app)/haccp/offline-sync.tsx", "syncOfflineHaccpAction"],
       ["src/app/(app)/haccp/offline-sync.tsx", "syncOfflineReadingsAction"],
       ["src/components/purchasing/kept-losses.tsx", "recordLossAction"],

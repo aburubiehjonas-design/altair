@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { LectureParPortee, TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldMarks } from "@/lib/cache/empreinte";
-import { dailySales } from "@/lib/services/finance/cash-position";
+import { dailySales } from "@/lib/services/finance/cash-position-ventes";
 import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
 import { listSalesTotals } from "@/lib/services/finance/sales";

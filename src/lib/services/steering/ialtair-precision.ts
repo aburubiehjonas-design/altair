@@ -2,7 +2,7 @@
  * Réponses d'IA.LTAIR à une question de ventes qui précise un produit, un endroit ou un service (« combien de vin vendu
  * hier », « le CA de la terrasse », « hier soir »). Ce qui ne se retrouve pas dans les ventes est dit, avec le total à côté.
  */
-import { NOT_PROVIDED, UNCLASSIFIED } from "@/lib/finance/sales-metrics";
+import { NOT_PROVIDED, UNCLASSIFIED } from "@/lib/finance/sales-metrics-commun";
 import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import {
   LIGNES_MAX,

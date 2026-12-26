@@ -113,7 +113,7 @@ export default async function CorrectivePage({
               <EmptyState title={status === "closes" ? "Aucune action close" : "Aucun écart à traiter"}>
                 {status === "closes"
                   ? "Les actions closes apparaîtront ici avec l'action menée."
-                  : "Tout est en ordre pour cet établissement."}
+                  : "Le prochain écart détecté ou signalé arrivera ici."}
               </EmptyState>
             ) : (
               rows.map(({ action: a, closedByName, createdByName, proposedByName }, i) => (
@@ -283,7 +283,7 @@ export default async function CorrectivePage({
                     name="title"
                     required
                     maxLength={200}
-                    placeholder="Ex. colis de viande ouvert à la réception"
+                    placeholder="Ex. colis ouvert à la livraison"
                   />
                 </div>
                 <div>

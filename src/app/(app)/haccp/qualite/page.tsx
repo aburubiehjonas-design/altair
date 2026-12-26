@@ -4,8 +4,10 @@ import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -46,6 +48,7 @@ export default async function QualitePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
+  const dansAppli = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -75,13 +78,13 @@ export default async function QualitePage({
           title="Aucune fiche technique"
           action={
             canTarget && !pathHidden("/menus", viewOf(s.org!)) ? (
-              <Link href="/menus" className="text-sm text-accent hover:underline">
+              <Link href="/menus" data-par-le-site className="text-sm text-accent hover:underline">
                 Créer les fiches techniques
               </Link>
             ) : undefined
           }
         >
-          {sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"))}
+          {sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"), dansAppli)}
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">

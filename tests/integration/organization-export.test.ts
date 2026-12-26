@@ -86,6 +86,29 @@ afterAll(async () => {
 });
 
 describe("Export complet du compte (AUTONOMIE-001)", () => {
+  it("la dernière connexion d'une personne qui vient d'une autre organisation n'est pas dans l'archive (C13-186)", async () => {
+    const vu = (jour: string) => new Date(`${jour}T10:00:00Z`);
+    await db
+      .update(schema.users)
+      .set({ lastLoginAt: vu("2026-10-05") })
+      .where(eq(schema.users.id, A.userId));
+    await db
+      .update(schema.users)
+      .set({ lastLoginAt: vu("2026-10-06"), createdByOrganizationId: B.org.id })
+      .where(eq(schema.users.id, B.userId));
+    await db.insert(schema.memberships).values({ organizationId: A.org.id, userId: B.userId, role: "staff" });
+    try {
+      const csv = strFromU8((await unzip(A)).files["Compte/Membres.csv"]!);
+      expect(csv).toContain("voisine-");
+      expect(csv).toContain("2026-10-05");
+      expect(csv).not.toContain("2026-10-06");
+    } finally {
+      await db
+        .delete(schema.memberships)
+        .where(and(eq(schema.memberships.userId, B.userId), eq(schema.memberships.organizationId, A.org.id)));
+    }
+  });
+
   it("donne un ZIP lisible : lisez-moi, membres, CSV par thème, fichiers ; rien d'une autre organisation ni aucun secret", async () => {
     const { fileName, files } = await unzip(A);
     expect(fileName).toMatch(/^altair-export-exportee-.*\.zip$/);
