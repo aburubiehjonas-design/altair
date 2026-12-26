@@ -254,6 +254,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tour 52 : changer de restaurant en haut fait repartir chaque page de zéro (C07-130).
 - [x] Audit 360°, chantier 07, Réglages, tour 53 : motif de la photo de pointage affiché seulement s'il est demandé (C07-131), enregistrement de chaque réglage relu.
 - [x] Audit 360°, chantier 07, Réglages, tours 54 à 56 : réglage commencé gardé quand la page est quittée (C07-132), texte à 200 % au téléphone (C07-133), aide du paraphe (C07-134) ; 12 rôles, session expirée et clavier vérifiés.
+- [x] Audit 360°, chantier 07, Réglages, tours 57 à 59 : mentions de l'employeur fantaisistes refusées (C07-135), réglage changé nommé au journal (C07-136) ; valeurs extrêmes et compte tout neuf vérifiés.
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
