@@ -274,6 +274,14 @@ describe("aide : sur la page ouverte", () => {
     expect(slugs("/haccp/releves")[0]).toBe("relever-les-temperatures");
     expect(slugs("/planning?semaine=2026-12-21").slice(0, 2)).toEqual(["faire-le-planning", "publier-le-planning"]);
   });
+  it("tour 63 : six pages qui n'avaient pas leur guide", () => {
+    expect(slugs("/rh/presence")[0]).toBe("voir-la-feuille-de-presence");
+    expect(slugs("/stocks/ecarts")[0]).toBe("comprendre-un-ecart-de-stock");
+    expect(slugs("/banque/import")[0]).toBe("importer-un-releve-de-banque");
+    expect(slugs("/reputation/actualites/reglages")[0]).toBe("publier-automatiquement-sur-google");
+    expect(slugs("/reputation/anciens-avis")[0]).toBe("repondre-aux-anciens-avis");
+    expect(slugs("/referencement/presence")[0]).toBe("verifier-ses-infos-en-ligne");
+  });
   it("une page de détail reprend la page au-dessus", () => {
     expect(slugs("/achats/avoirs/0b6e")).toContain("demander-un-avoir");
     expect(slugs("/stocks/pertes/12/photo")).toContain("declarer-une-perte");

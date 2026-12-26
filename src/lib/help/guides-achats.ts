@@ -1282,4 +1282,20 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     needs: ["stock.view"],
     words: ["comparer deux inventaires", "consommation réelle", "consommé entre deux inventaires"],
   },
+  {
+    slug: "comprendre-un-ecart-de-stock",
+    area: "achats",
+    title: "Trouver ce qui disparaît du stock",
+    steps: [
+      "Il faut deux inventaires validés du même restaurant.",
+      "Choisissez « Inventaire initial » et « Inventaire final », puis touchez « Comparer ».",
+      "Regardez « Écart inexpliqué » : ce qui est sorti du stock sans vente ni perte notée.",
+      "Commencez par les premiers produits : l'écart coûte le plus cher. Vérifiez les portions, les pertes oubliées et le comptage.",
+    ],
+    tip: "Le calcul est juste si vos plats vendus sont reliés à leurs fiches techniques.",
+    href: "/stocks/ecarts",
+    open: "Théorique / réel",
+    needs: ["stock.view"],
+    words: ["écart de stock", "écart inexpliqué", "stock qui disparaît", "théorique et réel"],
+  },
 ];
