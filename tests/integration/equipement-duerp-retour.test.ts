@@ -65,6 +65,8 @@ describe("équipement", () => {
         .map((n) => n.href);
     expect((await unread()).sort()).toEqual([gone, still].map((x) => `/maintenance/pannes/${x.id}`).sort());
     await setEquipmentArchived(A.ctx, id, true);
+    // Page restée ouverte chez un collègue : rien ne s'enregistre sur un équipement retiré (C05-119).
+    await expect(saveEquipmentDetails(A.ctx, id, { serviceEveryMonths: "6" })).rejects.toThrow(/retiré du suivi/);
     expect(await unread()).toEqual([`/maintenance/pannes/${still.id}`]);
     await setEquipmentArchived(A.ctx, id, false);
   });
