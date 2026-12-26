@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.2372)** : Marketing, tour 39 : textes des publications automatiques variés, photos du lieu bien décrites.
+
 **26/12/2026 (v0.2352.0)** : gros PDF lus en entier, fichiers démesurés refusés tout de suite (audit 360°, chantier 13, tour 75).
 **26/12/2026 (v0.2356.0)** : archives de données, la photo de profil et les connexions faites ailleurs restent à la personne (audit 360°, chantier 13, tour 76).
 **26/12/2026 (v0.2357.0)** : déconnecter Google efface aussi les notes relevées chez Google (audit 360°, chantier 13, tour 77).

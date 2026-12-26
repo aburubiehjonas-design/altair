@@ -592,7 +592,9 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       const subject = f.title ? photoSubject(f.title) : null;
       summary = subject
         ? end(
-            `${foodEmoji(subject) ?? "📸"} ${cap(subject)} : à découvrir dès maintenant chez ${where} !\n\n${variant(f.key, ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋"])}`,
+            isPlacePhoto(subject)
+              ? `📸 ${cap(subject)}, chez ${where}.\n\n${variant(f.key, ["Une bonne raison de passer nous voir ! 😊", "Venez partager un bon moment avec nous ! 😊", "Réservez votre table, nous vous attendons ! 😊"])}`
+              : `${foodEmoji(subject) ?? "📸"} ${cap(subject)}${variant(`${f.key}:debut`, [" : à découvrir dès maintenant chez", ", à savourer chez", ", à partager ou à garder pour vous, chez"])} ${where} !\n\n${variant(f.key, ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋", "Alors, on vous garde une table ? 😋", "Et vous, avec qui viendrez-vous y goûter ? 😋"])}`,
           )
         : end(
             `📸 ${variant(f.key, ["Un petit aperçu de ce qui vous attend", "Une envie de bonne table ? Voici ce qui vous attend", "Petit avant-goût de votre prochaine visite"])} chez ${where} !\n\n🍽️ Venez découvrir notre carte et partager un bon moment à table.\n📅 Réservez votre table dès maintenant, nous vous attendons ! 😊`,
@@ -699,6 +701,16 @@ export function photoSubject(title: string | null | undefined): string | null {
   if (/^[0-9a-f-]{16,}$/i.test(t) || /\d{6,}/.test(t)) return null;
   return t;
 }
+
+/**
+ * Photo du lieu ou de l'équipe (« Terrasse », « Brigade au passe », « Salle un soir de jazz ») : rien à y « goûter » (C04-226).
+ * Un plat nommé dans le titre l'emporte (« Burger en terrasse »).
+ */
+export const isPlacePhoto = (subject: string): boolean =>
+  !foodEmoji(subject) &&
+  /(?:^|[^\p{L}])(?:terrasses?|salles?|brigades?|[ée]quipes?|fa[çc]ades?|devantures?|vitrines?|enseignes?|comptoirs?|bar|cuisines?|cuisiniers?|cuisini[èe]res?|chefs?|serveurs?|serveuses?|vues?|d[ée]co(?:rations?)?|tables?|jardins?|patios?|cours?|chemin[ée]es?|concerts?|jazz|musiciens?|soir[ée]es?|ambiances?|int[ée]rieurs?|entr[ée]e du restaurant|restaurant)(?!\p{L})/iu.test(
+    subject,
+  );
 
 /* ──────────────── Moments de l'année (calendrier fixe, K-232) ──────────────── */
 
