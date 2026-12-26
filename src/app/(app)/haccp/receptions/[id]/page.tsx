@@ -1,4 +1,4 @@
-import { RestaurantFiche } from "@/components/ui/lien-ici";
+import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import { ReceptionDraftDone } from "../reception-form";
 import { RetourApresReception } from "@/components/haccp/retour-apres-reception";
 import { Img } from "@/components/ui/img";
@@ -65,12 +65,12 @@ export default async function ReceptionPage({
         actions={
           <>
             <PrintButton pdf={`/haccp/receptions/${c.id}/pdf`} />
-            <Link
+            <LienIci
               href="/haccp/receptions"
               className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"
             >
               Tous les contrôles
-            </Link>
+            </LienIci>
           </>
         }
       />

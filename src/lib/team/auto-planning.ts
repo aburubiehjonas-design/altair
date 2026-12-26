@@ -194,6 +194,12 @@ export function proposePlanning(input: AutoPlanningInput): AutoPlanningResult {
     const after = [...before, { ...p, id: "essai", employeeId: e.id, date }];
     const check = (shifts: PlannedShift[], opts: WeekCheckOptions) =>
       checkEmployeeWeek(e.id, e.team, input.monday, shifts, [], opts);
+    // Repos hebdomadaire de 35 h d'affilée : deux jours de repos séparés, entre une fermeture tardive et une ouverture,
+    // ne suffisent pas. Le planning proposé donnait l'alerte aussitôt ajouté (C02-212).
+    const rests = (shifts: PlannedShift[]) =>
+      check(shifts, e.checks!).filter((a) => a.rule === "repos_hebdo" && a.message.startsWith("Plus long repos"));
+    const had = new Set(rests(before).map((a) => a.message));
+    if (rests(after).some((a) => !had.has(a.message))) return true;
     // Titre de travail manquant ou expiré : jamais proposé, même si un shift posé à la main porte déjà l'alerte.
     const known = new Set(
       [...check(before, e.checks).filter((a) => a.rule !== "titre_travail"), ...check(after, {})].map((a) => a.message),

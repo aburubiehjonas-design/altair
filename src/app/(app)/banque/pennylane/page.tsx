@@ -1,6 +1,7 @@
 import { InvoiceLink } from "@/components/purchasing/invoice-link";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -352,9 +353,9 @@ export default async function PennylanePage({
             {o.supplierRows.length > 100 && (
               <li className="py-2 text-xs text-muted">
                 Les 100 plus récentes sont affichées, sur {o.supplierRows.length}.{" "}
-                <Link href="/finance/factures" className="font-medium text-accent hover:underline">
+                <LienIci href="/finance/factures" className="font-medium text-accent hover:underline">
                   Voir toutes les factures
-                </Link>
+                </LienIci>
               </li>
             )}
           </ul>

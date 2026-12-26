@@ -1,6 +1,7 @@
 import { fr } from "@/lib/site/typo";
 import type { Metadata } from "next";
 import { Fragment } from "react";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
@@ -78,9 +79,9 @@ export default async function PresencePage({
                   ) : (
                     <>
                       Pas relié.{" "}
-                      <Link href="/administration/connexions" className="text-accent underline underline-offset-2">
+                      <LienIci href="/administration/connexions" className="text-accent underline underline-offset-2">
                         Relier
-                      </Link>
+                      </LienIci>
                     </>
                   )}
                 </p>

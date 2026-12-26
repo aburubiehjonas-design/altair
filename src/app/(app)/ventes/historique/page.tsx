@@ -1,6 +1,7 @@
 import { pourquoiManque } from "@/lib/help/manques";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import type { Figure } from "@/lib/finance";
@@ -157,9 +158,9 @@ export default async function SalesHistoryPage({
             <button className={buttonClass("secondary")}>Afficher</button>
           </form>
         )}
-        <Link href="/ventes" className={buttonClass("secondary")}>
+        <LienIci href="/ventes" className={buttonClass("secondary")}>
           Importer un export Cashpad
-        </Link>
+        </LienIci>
       </div>
       {!months.length ? (
         <div data-history-empty>
