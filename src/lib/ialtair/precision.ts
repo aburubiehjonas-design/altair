@@ -157,6 +157,11 @@ function choisi(choix: Choix, texte: string) {
   const xs = Object.entries(choix).filter(([, [demande]]) => ici(demande.source).test(texte));
   return xs.length === 1 ? { dit: xs[0]![0], libelle: xs[0]![1][1] } : null;
 }
+/** « Combien de CB et combien d'espèces ? » : les moyens nommés quand il y en a au moins deux. */
+export const paiementsDemandes = (texte: string) => {
+  const xs = Object.entries(PAIEMENTS).filter(([, [demande]]) => ici(demande.source).test(texte));
+  return xs.length > 1 ? xs.map(([dit, [, libelle]]) => ({ dit, libelle })) : [];
+};
 export const paiementDemande = (texte: string) => choisi(PAIEMENTS, texte);
 export const canalDemande = (texte: string) => choisi(CANAUX, texte);
 
@@ -631,6 +636,11 @@ export function joursHabituels(texte: string): { dit: string; rangs: readonly nu
     if (a < b)
       return { dit: `du ${deA[1]} au ${deA[2]}`, rangs: [0, 1, 2, 3, 4, 5, 6].filter((i) => i >= a && i <= b) };
   }
+  // « CA en semaine en novembre » : du lundi au vendredi de ce mois, et non tout le mois.
+  const enSemaine = ici(
+    "en semaine (?:(?:en|de|d|du|sur|pour) )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\\d\\d|ce mois|cette annee|le mois dernier|l annee derniere|l an dernier)",
+  );
+  if (enSemaine.test(texte)) return { dit: "en semaine (du lundi au vendredi)", rangs: [0, 1, 2, 3, 4] };
   // « Les samedis de novembre », « les trois derniers samedis » : ces jours-là, et non toute la période.
   const cesJours = CES_JOURS.exec(texte);
   if (cesJours) {

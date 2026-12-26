@@ -19,7 +19,7 @@ const ORDER_STATE: Record<string, string> = {
 };
 /** Documents, tickets de caisse, factures d'achat et bons de commande. */
 export function chercherPieces(r: Recherche) {
-  const { ctx, dbx, q, like, can, org, estIn, memeCode, montant, chercher } = r;
+  const { ctx, today, dbx, q, like, can, org, estIn, memeCode, montant, chercher } = r;
   // La page Documents demande aussi « Voir la conformité » : sans ce droit, le résultat mènerait à un refus.
   if (can("documents.view") && can("compliance.view")) {
     const b = schema.businessDocuments;
@@ -52,7 +52,14 @@ export function chercherPieces(r: Recherche) {
             ),
           ),
         )
-        .orderBy(sql`coalesce(${fiche}, false) desc`, asc(b.title))
+        // Le document qui vaut encore avant ses anciennes versions, la plus récente d'abord (C08-197).
+        .orderBy(
+          sql`coalesce(${fiche}, false) desc`,
+          sql`coalesce(${b.expiresOn} < ${today}, false)`,
+          asc(b.title),
+          sql`${b.expiresOn} desc nulls last`,
+          desc(b.createdAt),
+        )
         .limit(max)
         .then((rows) => ({
           key: "documents",
@@ -62,7 +69,9 @@ export function chercherPieces(r: Recherche) {
             title: x.title,
             detail: [
               x.party,
-              x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : "",
+              x.expiresOn
+                ? `${x.expiresOn < today ? "échéance dépassée depuis le" : "échéance"} ${frDate(x.expiresOn)}`
+                : "",
               x.parFiche ? "" : "trouvé dans le texte du document",
             ]
               .filter(Boolean)

@@ -8,6 +8,8 @@ import { searchKey } from "@/lib/search/pages";
 import { leadHref } from "@/lib/commercial/rules";
 import { frDate, type Recherche } from "@/lib/services/core/search-commun";
 
+const CLOSED_LEAD: Record<string, string> = { gagne: "gagnée", perdu: "perdue" };
+
 /** Restaurants, réservations, devis et demandes de groupe. */
 export function chercherClientele(r: Recherche) {
   const { ctx, today, dbx, q, can, org, estIn, telephone, siret, memeCode, chercher } = r;
@@ -118,7 +120,14 @@ export function chercherClientele(r: Recherche) {
     const l = schema.leads;
     chercher("commercial", (max) =>
       dbx
-        .select({ id: l.id, est: l.establishmentId, title: l.title, contact: l.contactName, company: l.company })
+        .select({
+          id: l.id,
+          est: l.establishmentId,
+          title: l.title,
+          contact: l.contactName,
+          company: l.company,
+          stage: l.stage,
+        })
         .from(l)
         .where(
           and(
@@ -127,7 +136,8 @@ export function chercherClientele(r: Recherche) {
             contientMots([l.title, l.contactName, l.company], q),
           ),
         )
-        .orderBy(desc(l.createdAt))
+        // Demandes à traiter d'abord ; une demande gagnée ou perdue le dit (C08-195).
+        .orderBy(sql`${l.stage} in ('gagne', 'perdu')`, desc(l.createdAt))
         .limit(max)
         .then((rows) => ({
           key: "commercial",
@@ -135,7 +145,7 @@ export function chercherClientele(r: Recherche) {
           items: rows.map((x) => ({
             id: x.id,
             title: x.title,
-            detail: [x.contact, x.company].filter(Boolean).join(" · "),
+            detail: [x.contact, x.company, CLOSED_LEAD[x.stage]].filter(Boolean).join(" · "),
             href: leadHref(x.est, x.id),
             est: x.est,
           })),
