@@ -67,4 +67,52 @@ describe("idées de publication", () => {
     const rythme = (await socialInsights(A.ctx, est, now)).ideas.find((i) => i.key === "rythme");
     expect(rythme!.detail).toMatch(/^2 publications/);
   });
+
+  it("photos jamais publiées : une publication annulée, en échec ou d'un autre restaurant ne compte pas (C10-068)", async () => {
+    const now = new Date("2026-11-30T12:00:00Z");
+    const co = await createCompany(A.ctx, { legalName: "Autre SAS" });
+    const autre = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Voisin" })).id;
+    const photo = async (n: number) =>
+      (
+        await db
+          .insert(schema.mediaAssets)
+          .values({
+            organizationId: A.ctx.organizationId,
+            establishmentId: est,
+            title: `Photo ${n}`,
+            source: "upload",
+            mime: "image/jpeg",
+            data: Buffer.from([n]),
+            size: 1,
+            sha256: String(n).repeat(64),
+          })
+          .returning({ id: schema.mediaAssets.id })
+      )[0]!.id;
+    const [p1, p2, p3, p4] = [await photo(1), await photo(2), await photo(3), await photo(4)];
+    let jeton = 0;
+    const post = (establishmentId: string, status: string, mediaIds: string[]) =>
+      db.insert(schema.socialPosts).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId,
+        source: "manuel",
+        kind: "post",
+        mediaIds,
+        networks: ["instagram"],
+        caption: "Essai",
+        scheduledAt: new Date("2026-11-20T10:00:00Z"),
+        status,
+        publicToken: `jeton-photo-${++jeton}`,
+      });
+    const jamais = async () => (await socialInsights(A.ctx, est, now)).ideas.find((i) => i.key === "photos")?.title;
+    expect(await jamais()).toBe("4 photos jamais publiées");
+    await post(est, "annule", [p1]);
+    await post(est, "echec", [p2]);
+    await post(autre, "publie", [p3]);
+    expect(await jamais()).toBe("4 photos jamais publiées");
+    await post(est, "publie", [p1, p2]);
+    await post(est, "publie", [p2, p4]);
+    expect(await jamais()).toBe("1 photo jamais publiée");
+    await post(est, "publie", [p3]);
+    expect(await jamais()).toBeUndefined();
+  });
 });

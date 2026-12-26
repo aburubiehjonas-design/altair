@@ -22,7 +22,8 @@ import { focusKeyword } from "@/lib/seo/keyword-plan";
 import { establishmentConnection, type GoogleEstConfig } from "@/lib/services/marketing/google-connection";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { addDaysIso, parisDay } from "@/lib/social/rules";
-import { formatPrice, parseContent } from "@/lib/studio/rules";
+import { formatPrice } from "@/lib/studio/rules";
+import { parseContent } from "@/lib/studio/content-schema";
 
 const V = schema.studioVisuals;
 

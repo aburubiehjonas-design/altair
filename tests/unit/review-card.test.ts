@@ -8,13 +8,12 @@ import {
   defaultCard,
   hasVerso,
   layoutCard,
-  parseCard,
   qrPath,
   reporterChangements,
-  reviewCardSchema,
   textOps,
   type CardOp,
 } from "@/lib/reputation/review-card";
+import { parseCard, reviewCardSchema } from "@/lib/reputation/review-card-schema";
 import { textWidth } from "@/lib/typo/rules";
 import { reviewCardPdf } from "@/lib/reputation/review-card-pdf";
 
