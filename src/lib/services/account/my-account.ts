@@ -9,6 +9,9 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
 import { withoutTenant } from "@/lib/db/tenant";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
+import { CATEGORIES, CHANNELS } from "@/lib/notify/catalog";
+import { LEAVE_PREF, NIGHT_PREF } from "@/lib/notify/priority";
+import { MODULES } from "@/lib/modules/registry";
 import { describeAction } from "@/lib/compliance/journal-labels";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -111,6 +114,14 @@ const JOUR_HEURE = new Intl.DateTimeFormat("fr-FR", {
 /** Une cellule Excel s'arrête à 32 767 caractères : au-delà, le fichier s'ouvrirait avec une erreur. */
 const CELLULE_MAX = 32_000;
 
+/** Les mots des pages, pas ceux du code : « Planning, e-mail » et non « planning · email » (C18-069). */
+function choixLisible(categorie: string, canal: string): string {
+  if (categorie === NIGHT_PREF) return "La nuit, seulement les urgences";
+  if (categorie === LEAVE_PREF) return "Pendant mes congés, seulement les urgences";
+  const sujet = CATEGORIES.find((c) => c.code === categorie)?.label ?? "Sujet retiré";
+  return `${sujet}, ${(CHANNELS.find((c) => c.code === canal)?.label ?? "autre").toLocaleLowerCase("fr").replace("altair", "ALTAIR")}`;
+}
+
 /** Copie lisible de ce qu'ALTAIR garde sur le compte lui-même (les données du restaurant ne sont pas les siennes). */
 export async function exportMyAccount(
   userId: string,
@@ -145,7 +156,12 @@ export async function exportMyAccount(
         .orderBy(desc(S.createdAt)),
       dbx.select().from(K).where(eq(K.userId, userId)).orderBy(desc(K.lastSeenAt)),
       dbx.select({ label: P.label, at: P.createdAt }).from(P).where(eq(P.userId, userId)).orderBy(desc(P.createdAt)),
-      dbx.select().from(N).where(eq(N.userId, userId)).orderBy(asc(N.category), asc(N.channel)),
+      dbx
+        .select({ category: N.category, channel: N.channel, enabled: N.enabled, org: schema.organizations.name })
+        .from(N)
+        .innerJoin(schema.organizations, eq(schema.organizations.id, N.organizationId))
+        .where(eq(N.userId, userId))
+        .orderBy(asc(schema.organizations.name), asc(N.category), asc(N.channel)),
       copieConversations(userId, EXPORT_MAX + 1, dbx),
       dbx
         .select({ action: L.action, at: L.createdAt, ip: L.ip, source: L.source })
@@ -205,14 +221,24 @@ export async function exportMyAccount(
       ...sessions.map((x) => ["Connexion ouverte", deviceLabel(x.ua), x.ip, d(x.at)]),
       ...devices.map((x) => ["Appareil connu", x.label, x.lastIp, d(x.lastSeenAt)]),
       ...pushes.map((x) => ["Notifications sur appareil", x.label, null, d(x.at)]),
-      ...prefs.map((x) => ["Choix de notification", `${x.category} · ${x.channel}`, x.enabled ? "Oui" : "Non", null]),
+      ...prefs.map((x) => [
+        "Choix de notification",
+        choixLisible(x.category, x.channel),
+        `${x.enabled ? "Oui" : "Non"} (${x.org})`,
+        null,
+      ]),
       ...talks
         .slice(0, EXPORT_MAX)
         .map((x) => ["Conversation avec IA.LTAIR", x.titre, x.texte && x.texte.slice(0, CELLULE_MAX), d(x.le)]),
       ...coupe("Conversation avec IA.LTAIR", talks.length, "messages"),
       ...asks.map((x) => ["Demande à ALTAIR", x.title, x.body && x.body.slice(0, CELLULE_MAX), d(x.at)]),
       ...replies.map((x) => ["Message sur une demande", x.title, x.body && x.body.slice(0, CELLULE_MAX), d(x.at)]),
-      ...opinions.map((x) => ["Avis sur ALTAIR", x.module, [x.answer, x.comment].filter(Boolean).join(" · "), d(x.at)]),
+      ...opinions.map((x) => [
+        "Avis sur ALTAIR",
+        MODULES.find((m) => m.slug === x.module)?.label ?? "Module retiré",
+        [x.answer === "oui" ? "Oui" : "Non", x.comment].filter(Boolean).join(" : "),
+        d(x.at),
+      ]),
       // Fait par l'équipe ALTAIR pendant une assistance : ce n'est ni le geste ni l'adresse de la personne (C18-042).
       ...logs.slice(0, EXPORT_MAX).map((x) => {
         const aide = x.source === "assistance";

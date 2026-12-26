@@ -34,6 +34,8 @@ describe("RG-09 : menu Réglages en entrées claires", () => {
     expect(activeEntry("/administration/etablissements/x", cats)?.href).toBe("/administration");
     expect(activeEntry("/administration/membres/x", cats)?.href).toBe("/administration/membres");
     expect(activeEntry("/administration/donnees/conservation", cats)?.href).toBe("/administration/journal");
+    // Fermer le compte s'ouvre depuis Mon compte et y revient (C18-071).
+    expect(activeEntry("/administration/fermer", cats)?.href).toBe("/profil");
     expect(categoryOfPath("/profil", cats)).toBe("reglages");
   });
 

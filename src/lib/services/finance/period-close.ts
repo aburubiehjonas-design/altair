@@ -289,7 +289,7 @@ export async function periodCloseOverview(
   const short = new Set<string>();
   for (const id of establishmentIds) {
     if (months.every((m) => isClosed.has(`${id}:${m}`))) continue;
-    const inputs = await loadOperatingInputs(ctx, [id], period, dbx);
+    const inputs = await loadOperatingInputs(ctx, [id], period, dbx, { sansSalaires: true });
     for (const m of monthsShortOfPurchases(inputs, [id], months.map(monthBounds))) short.add(`${id}:${m}`);
   }
   const open = establishmentIds.flatMap((e) =>

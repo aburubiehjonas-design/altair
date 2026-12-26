@@ -122,7 +122,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 
 ### FIN-SALES-007 — indicateurs détaillés et comparaison
 - Ticket moyen TTC = CA TTC ÷ tickets ; dépense par couvert = CA TTC ÷ couverts (tickets sans couverts inclus au numérateur, avertissement) ; articles par ticket = Σ quantités ÷ tickets (seulement si toutes les lignes ont une quantité). Arrondis au centime (Money) ou au centième.
-- Comparaison : période précédente de même durée (de 2 à 6 jours : les mêmes jours, la semaine d'avant, C19-175) ou même période N-1 (mois entiers : mêmes dates ; sinon mêmes jours de la semaine, 364 jours avant, comme Mon argent, C19-086), avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
+- Comparaison : période précédente de même durée (de 2 à 6 jours : les mêmes jours, la semaine d'avant, C19-175 ; mois entiers : autant de mois entiers juste avant, C19-265) ou même période N-1 (mois entiers : mêmes dates ; sinon mêmes jours de la semaine, 364 jours avant, comme Mon argent, C19-086), avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
 - Filtres (service, jour de semaine ISO, canal, serveur, table) appliqués ligne à ligne : un ticket partagé est réparti entre les groupes. Le filtre et le détail serveur exigent « team.view » (K-114).
 
 ### FIN-SALES-008 — produits
@@ -429,7 +429,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Fermeture exceptionnelle d'une journée entière (exceptions de réservation) : prévision 0 € pour l'établissement.
 - Plusieurs établissements : somme ; un établissement sans jour de référence rend le jour « Donnée manquante ». Total de la période = somme des jours, « Donnée manquante » si un jour manque (la somme des jours connus est montrée à part) ; fourchette totale = somme des bornes (prudent, les écarts ne se compensent pas). Horizon : 92 jours au plus.
 
-- Fermeture habituelle (v0.899) : aucun jour de référence n'a de vente alors que chacun a des ventes à ±3 jours, aucune vente ce jour de semaine dans les 60 jours précédant la période et aucun couvert réservé → 0 €, signalé « Fermé d'habitude ». Sinon « Donnée manquante ».
+- Fermeture habituelle (v0.899) : aucun jour de référence n'a de vente alors que chacun a des ventes à ±3 jours, aucune vente ce jour de semaine dans les 60 jours qui finissent à la dernière vente reçue (C19-266) et aucun couvert réservé → 0 €, signalé « Fermé d'habitude ». Sinon « Donnée manquante ».
 - Ouverture exceptionnelle (C19-152) : un seul jour vendu ne change pas le jour de fermeture, ni dans les 60 jours récents, ni parmi les jours de référence (sauf la date J − 364 elle-même). Même règle pour les ventes en retard : une seule vente ce jour de semaine en six semaines.
 - Jour de fermeture changé (C19-154) : aucune vente ce jour de semaine (une au plus) sur les 6 dernières semaines vendues, alors que les mêmes semaines de l'an dernier en avaient au moins 3 → 0 €. Une fermeture de saison déjà présente l'an dernier, une semaine récente sans vente ou un couvert réservé : la prévision reste.
 - Fin de période dans IA.LTAIR (C19-153) : ventes reçues + prévision des jours passés dont les ventes ne sont pas arrivées + prévision des jours à venir, comme la tuile « Fin du mois » de l'accueil.
@@ -537,7 +537,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Deux règles de même nom, mêmes ventes et mêmes dates sont refusées (C19-141). Créer, modifier, archiver ou rétablir une règle est refusé si un jour dont le montant change est dans un mois clôturé (FIN-004, C19-140).
 
 ### FIN-PROFIT-004 — comparaisons
-- Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant (de 2 à 6 jours : les mêmes jours, la semaine d'avant, C19-175), ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
+- Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant (de 2 à 6 jours : les mêmes jours, la semaine d'avant, C19-175), ou autant de mois complets juste avant pour des mois complets (un trimestre face au trimestre d'avant, C19-265). Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
 
 ### FIN-PROFIT-005 — bénéfice par plat vendu (v0.141)
 - Coût matière = coût d'une portion de la fiche (version en vigueur à la date de vente, derniers prix d'achat) × portions vendues ; « Donnée manquante » si un ingrédient n'a pas de prix.

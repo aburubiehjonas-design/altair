@@ -1,5 +1,6 @@
 /** Règles des campagnes e-mail : segments, personnalisation, limites d'envoi (Gmail). */
 import { segmentTag } from "@/lib/customers/tags";
+import { placerNom } from "@/lib/format/lieu";
 
 export const SEGMENTS = [
   { code: "accord", label: "Tous les clients d'accord", hint: "Toutes les fiches avec un accord e-mail." },
@@ -183,7 +184,7 @@ export function greetingName(raw: string | null | undefined): string | null {
 
 /** Remplace {restaurant} par le nom de l'établissement : un SMS ne dit pas de lui-même qui écrit (C04-240). */
 const nameRestaurant = (text: string, establishment: string | null | undefined) =>
-  establishment ? text.replace(/\{restaurant\}/gi, () => establishment.trim()) : text;
+  establishment ? placerNom(text, "{restaurant}", establishment) : text;
 
 /**
  * Remplace {prénom} ; sans prénom connu, le mot disparaît proprement : « Bonjour {prénom}, » → « Bonjour, » et, en tête de
