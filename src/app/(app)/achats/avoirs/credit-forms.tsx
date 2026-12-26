@@ -35,7 +35,7 @@ const Titre = ({ children }: { children: string }) => (
     {children}
   </span>
 );
-const GRID = "lg:grid-cols-4 xl:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
+const GRID = "xl:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
 
 export type CreditLineInit = {
   itemId: string | null;
@@ -312,7 +312,7 @@ export function CreditRequestForm({
         </div>
         <ul className="divide-y divide-border/60">
           {lines.map((l, i) => (
-            <li key={l.key} className={`${GRID} grid grid-cols-2 items-start gap-x-2 gap-y-2 px-3 py-2.5`}>
+            <li key={l.key} className={`${GRID} grid grid-cols-2 items-start lg:grid-cols-4 gap-x-2 gap-y-2 px-3 py-2.5`}>
               <div className="col-span-2 xl:col-span-1">
                 <Titre>Produit</Titre>
                 <Input
