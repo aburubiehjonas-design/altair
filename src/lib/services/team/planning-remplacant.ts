@@ -5,6 +5,7 @@ import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { isActiveOn } from "@/lib/team/hr";
+import { workRegime } from "@/lib/team/heures-legales";
 import { mondayOf, addDays } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { type ReplacementCandidate, rankReplacements } from "@/lib/team/replacement";
@@ -92,6 +93,7 @@ export async function suggestReplacements(ctx: AccessContext, shiftId: string, d
       team: e.team,
       loanFrom: e.establishmentId === shift.establishmentId ? null : estName,
       opts: {
+        regime: workRegime(c),
         birthDate: e.birthDate,
         partTime: contractMinutes !== null && contractMinutes < 35 * 60,
         contractMinutes,

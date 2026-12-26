@@ -6,6 +6,8 @@
  * n'empêche l'envoi ni la modification du planning après l'envoi : une modification est seulement tracée et montrée.
  */
 import { pluriel } from "@/lib/format/pluriel";
+import type { LegalOver } from "@/lib/team/heures-legales";
+import { fmtHours } from "@/lib/team/planning";
 
 /** Colonnes d'une ligne de variables, dans l'ordre du tableau et du fichier Excel. `sensitive` : montants réservés (team.sensitive). */
 export const VARIABLE_FIELDS = [
@@ -127,6 +129,8 @@ export type CheckInput = {
   absentClocked?: { name: string; days: string[] }[];
   /** Semaines à deux durées de contrat, avec des heures complémentaires (C02-182). */
   mixedWeeks?: { name: string; days: string[] }[];
+  /** Durées maximales et repos non respectés dans les heures faites (C02-210). */
+  legalOvers?: { name: string; overs: LegalOver[] }[];
   noShows: { name: string; count: number }[];
   withoutContract: { id: string; name: string }[];
   /** Services passés ni pointés ni validés, après la fin du dernier contrat : hors du compte (C02-181). */
@@ -158,6 +162,14 @@ const names = (l: { name: string }[]) =>
     .slice(0, 6)
     .map((x) => x.name)
     .join(", ") + (l.length > 6 ? ` et ${pluriel(l.length - 6, "autre")}` : "");
+
+/** Une limite dépassée, en mots courts. */
+const overText = (o: LegalOver) =>
+  o.kind === "semaine"
+    ? `${fmtHours(o.minutes)} la semaine du ${fr(o.date)} (${fmtHours(o.limit)} au plus)`
+    : o.kind === "jour"
+      ? `${fmtHours(o.minutes)} le ${fr(o.date)} (${fmtHours(o.limit)} au plus)`
+      : `${fmtHours(o.minutes)} de repos avant le ${fr(o.date)} (${fmtHours(o.limit)} au moins)`;
 
 /**
  * Contrôle avant l'envoi : ce qui rend les variables incomplètes ou à confirmer. Rouge : à corriger avant d'envoyer ;
@@ -268,6 +280,21 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
         )}${mixed.length > 6 ? ` et ${pluriel(mixed.length - 6, "autre")}` : ""} : heures complémentaires comptées au prorata des deux contrats, à vérifier`,
       href: `/pointeuse/paie${e}`,
       action: "Paie",
+    });
+  const over = (i.legalOvers ?? []).filter((x) => x.overs.length);
+  if (over.length)
+    out.push({
+      key: "durees-legales",
+      severity: "orange",
+      title: "Durée maximale ou repos non respecté",
+      detail: `${over
+        .slice(0, 6)
+        .map((x) => `${x.name} : ${x.overs.slice(0, 3).map(overText).join(", ")}${x.overs.length > 3 ? "…" : ""}`)
+        .join(
+          " ; ",
+        )}${over.length > 6 ? ` ; et ${pluriel(over.length - 6, "autre")}` : ""}. Vérifiez les heures ; si elles sont justes, allégez les prochaines semaines`,
+      href: `/pointeuse/emargement${e}&d=${over.flatMap((x) => x.overs.map((o) => o.date)).sort()[0]}`,
+      action: "Émargement",
     });
   if (i.idle?.length)
     out.push({
