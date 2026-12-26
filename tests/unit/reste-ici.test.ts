@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { lirePage } from "../lire-page";
 import { describe, expect, it, vi } from "vitest";
 import { choixDepuisFiche, resteIci, restaurantAffiche } from "@/lib/web/establishment-choice";
 
@@ -44,7 +45,7 @@ describe("page ouverte sur un restaurant précis : les liens y restent (C11-099)
       "src/components/finance/never-read.tsx",
       "src/app/(app)/reservations-google/page.tsx",
     ])
-      expect(readFileSync(f, "utf8"), f).not.toMatch(/<(Link|a)\b[^>]*href="\/(banque\/pennylane|whatsapp)"/);
+      expect(lirePage(f), f).not.toMatch(/<(Link|a)\b[^>]*href="\/(banque\/pennylane|whatsapp)"/);
   });
 });
 

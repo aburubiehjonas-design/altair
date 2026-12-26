@@ -1,0 +1,251 @@
+/** Réservations, étape 1 : services, réglages et adresse de la page de réservation en ligne. */
+import Link from "next/link";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
+import type { upcomingExceptions } from "@/lib/services/reservations/reservations-services";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Card, Input, Label } from "@/components/ui/primitives";
+import { ServiceForm } from "./service-form";
+import type { googleListingInfo } from "@/lib/services/marketing/seo";
+import { closedButBookable, closedStatus } from "@/lib/seo/opening-ld";
+import { ClosedDays } from "./closed-days";
+import { openPageAction, servicesAction } from "./actions";
+import type { Reglages as ReglagesPage, Services } from "./commun";
+
+const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+
+/** La carte entière : ce qui manque, les services, les réglages, les fermetures et l'adresse. */
+export function PagePublique({
+  est,
+  today,
+  services,
+  online,
+  exceptions,
+  listing,
+  closedOnGoogle,
+  pageCut,
+  pageUrl,
+  canSettings,
+  canManage,
+  canGroups,
+}: {
+  est: { id: string };
+  today: string;
+  services: Services;
+  online: ReglagesPage;
+  exceptions: Awaited<ReturnType<typeof upcomingExceptions>>;
+  listing: Awaited<ReturnType<typeof googleListingInfo>>;
+  /** Jours fermés sur Google mais encore réservables. */ closedOnGoogle: ReturnType<typeof closedButBookable>;
+  /** Ouverte dans les réglages, mais coupée pour les clients. */ pageCut: boolean;
+  pageUrl: string | null;
+  canSettings: boolean;
+  canManage: boolean;
+  /** Peut accepter les demandes de groupe. */ canGroups: boolean;
+}) {
+  return (
+    <Card data-booking-page>
+      {pageCut && (
+        <div className="mb-3" data-page-cut>
+          <Alert tone="warning" title="Page coupée : vos clients ne peuvent pas réserver en ligne.">
+            La personne qui l&apos;avait ouverte n&apos;a plus l&apos;accès nécessaire.{" "}
+            {canSettings && canManage
+              ? "Appuyez sur «\u00a0Enregistrer\u00a0» ci-dessous pour la rouvrir à votre nom."
+              : "Demandez à la direction de l'ouvrir de nouveau."}
+          </Alert>
+        </div>
+      )}
+      {!services.length ? (
+        canSettings ? (
+          <CreerServices establishmentId={est.id} />
+        ) : (
+          <p className="text-sm text-muted">Aucun service réglé.</p>
+        )
+      ) : (
+        <>
+          <ul className="mb-3 space-y-1 text-sm">
+            {services.map((x) => (
+              <li key={x.id} className={x.active ? "" : "text-muted line-through"}>
+                <b>{x.name}</b> · {x.weekdays.map((d) => DAY[d]).join(" ")} · {x.firstTime}–{x.lastTime} ·{" "}
+                {x.serviceCapacity ?? "sans limite de"} couv.
+              </li>
+            ))}
+          </ul>
+          {!online.enabled && services.some((x) => x.active && !x.slotCapacity && !x.serviceCapacity) && (
+            <p className="mb-3 text-sm text-warning" data-capacity-needed>
+              Avant d&apos;ouvrir la page, indiquez combien de couverts chaque service peut prendre (Modifier les
+              horaires) : sinon toutes les réservations de Google seraient acceptées.
+            </p>
+          )}
+          {canSettings && <ModifierHoraires establishmentId={est.id} services={services} />}
+          {canSettings ? (
+            <Reglages establishmentId={est.id} online={online} canGroups={canGroups} />
+          ) : (
+            <p className="text-sm">{pageCut ? "Coupée." : online.enabled ? "Ouverte." : "Fermée."}</p>
+          )}
+        </>
+      )}
+      {services.length > 0 && (
+        <ClosedDays
+          establishmentId={est.id}
+          today={today}
+          exceptions={exceptions}
+          services={services.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
+          manage={canSettings}
+          closedOnGoogle={closedOnGoogle}
+        />
+      )}
+      {online.enabled && closedStatus(listing?.openStatus) && (
+        <div className="mt-3" data-google-closed>
+          <Alert tone="warning" title="Votre fiche Google indique que le restaurant est fermé.">
+            La page de réservation accepte encore des clients : fermez-la ici, ou corrigez votre fiche dans{" "}
+            <Link href={`/referencement?e=${est.id}`} className="text-accent underline">
+              Référencement
+            </Link>
+            .
+          </Alert>
+        </div>
+      )}
+      {online.enabled && !pageCut && pageUrl && (
+        <p className="mt-3 text-sm">
+          Votre page :{" "}
+          <a href={pageUrl} target="_blank" rel="noreferrer" className="break-all text-accent underline" data-page-link>
+            {pageUrl}
+          </a>
+        </p>
+      )}
+    </Card>
+  );
+}
+
+/** Aucun service : midi et soir se créent d'un geste. */
+function CreerServices({ establishmentId }: { establishmentId: string }) {
+  return (
+    <>
+      <p className="mb-3 text-sm text-muted">
+        Commencez par vos services : midi 12 h–14 h et soir 19 h–22 h tous les jours, avec le nombre de couverts que la
+        salle peut prendre ; tout se modifie ensuite.
+      </p>
+      <ActionForm action={servicesAction} hidden={{ establishmentId: establishmentId }} submit="Créer Midi et Soir">
+        <div className="max-w-48">
+          <Label htmlFor="rg-cap">Couverts par service</Label>
+          <Input id="rg-cap" name="serviceCapacity" type="number" min={1} max={5000} required />
+        </div>
+      </ActionForm>
+    </>
+  );
+}
+
+/** Un formulaire par service, replié. */
+function ModifierHoraires({ establishmentId, services }: { establishmentId: string; services: Services }) {
+  return (
+    <details className="mb-3">
+      <summary className="cursor-pointer text-sm text-accent">Modifier les horaires</summary>
+      <div className="mt-3 space-y-4">
+        {services.map((x) => (
+          <ServiceForm
+            key={x.id}
+            establishmentId={establishmentId}
+            initial={{
+              id: x.id,
+              name: x.name,
+              weekdays: x.weekdays,
+              firstTime: x.firstTime,
+              lastTime: x.lastTime,
+              slotMinutes: x.slotMinutes,
+              slotCapacity: x.slotCapacity ? String(x.slotCapacity) : "",
+              serviceCapacity: x.serviceCapacity ? String(x.serviceCapacity) : "",
+              durationMinutes: x.durationMinutes,
+              active: x.active,
+            }}
+          />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** Ouverture, confirmation, groupes, délai et message de la page. */
+function Reglages({
+  establishmentId,
+  online,
+  canGroups,
+}: {
+  establishmentId: string;
+  online: ReglagesPage;
+  canGroups: boolean;
+}) {
+  return (
+    <ActionForm
+      action={openPageAction}
+      hidden={{
+        establishmentId: establishmentId,
+        [CHAMPS_LUS]: champsLus({
+          enabled: online.enabled ? "1" : "",
+          autoConfirm: online.autoConfirm ? "1" : "",
+          maxCovers: String(online.maxCovers),
+          leadMinutes: String(online.leadMinutes),
+          days: String(online.days),
+          message: online.message,
+          ...(canGroups ? { groups: online.groups ? "1" : "" } : {}),
+        }),
+      }}
+      submit="Enregistrer"
+    >
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="enabled" value="1" defaultChecked={online.enabled} className="h-5 w-5 shrink-0" />
+        Page ouverte
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="autoConfirm"
+          value="1"
+          defaultChecked={online.autoConfirm}
+          className="h-5 w-5 shrink-0"
+        />
+        Confirmer tout de suite
+      </label>
+      {canGroups && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="groups" value="1" defaultChecked={online.groups} className="h-5 w-5 shrink-0" />
+          <span>
+            Accepter les demandes de groupe (reçues dans{" "}
+            <Link href={`/groupes?e=${establishmentId}`} className="text-accent underline">
+              Groupes
+            </Link>
+            )
+          </span>
+        </label>
+      )}
+      <div className="max-w-40">
+        <Label htmlFor="rg-max">Personnes max.</Label>
+        <Input id="rg-max" name="maxCovers" type="number" min={1} max={50} defaultValue={online.maxCovers} />
+      </div>
+      <details>
+        <summary className="cursor-pointer text-sm text-accent">Délai, horizon et message</summary>
+        <div className="mt-3 space-y-3">
+          <div className="grid max-w-md grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="rg-lead">Délai minimum (minutes)</Label>
+              <Input
+                id="rg-lead"
+                name="leadMinutes"
+                type="number"
+                min={0}
+                max={2880}
+                defaultValue={online.leadMinutes}
+              />
+            </div>
+            <div>
+              <Label htmlFor="rg-days">Jours ouverts d&apos;avance</Label>
+              <Input id="rg-days" name="days" type="number" min={1} max={365} defaultValue={online.days} />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="rg-message">Message affiché aux clients</Label>
+            <Input id="rg-message" name="message" maxLength={400} defaultValue={online.message ?? ""} />
+          </div>
+        </div>
+      </details>
+    </ActionForm>
+  );
+}
