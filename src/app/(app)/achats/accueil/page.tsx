@@ -79,7 +79,8 @@ export default async function PurchasingHome({
   const firstSent = counts.sent + counts.confirmed + counts.received + counts.cancelled > 0;
   const multi = scope.establishmentIds.length > 1;
   const now: { key: string; href: string; title: string; hint: string; icon: LucideIcon; tone?: "danger" }[] = [
-    ...transmit.map((o) => ({
+    // Lecture seule : ni bon à transmettre ni brouillon à finir, la personne ne pourrait rien y faire (tour 130).
+    ...(canOrder ? transmit : []).map((o) => ({
       key: `t-${o.id}`,
       href: `/achats/commandes/${o.id}`,
       icon: Send,
@@ -96,14 +97,14 @@ export default async function PurchasingHome({
         key: `r-${o.id}`,
         href: `/achats/commandes/${o.id}#reception`,
         icon: Truck,
-        title: `Recevoir ${o.supplierName}`,
+        title: `${canOrder ? "Recevoir" : "Livraison"} ${o.supplierName}`,
         hint: [o.state === "en_retard" ? "en retard" : "attendue aujourd'hui", multi ? o.establishmentName : null]
           .filter(Boolean)
           .join(" · "),
         ...(o.state === "en_retard" ? { tone: "danger" as const } : {}),
       })),
     // Brouillon pas envoyé : lien direct vers le bon (la tuile Commander ouvre le catalogue, où il ne se voit pas).
-    ...unfinished.slice(0, 3).map((o) => ({
+    ...(canOrder ? unfinished : []).slice(0, 3).map((o) => ({
       key: `d-${o.id}`,
       href: `/achats/commandes/${o.id}`,
       icon: ShoppingCart,

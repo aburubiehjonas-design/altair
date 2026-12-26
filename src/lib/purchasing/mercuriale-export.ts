@@ -10,6 +10,7 @@
 import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import { searchRank } from "@/lib/purchasing/product-search";
 import "@/lib/documents/pdf-rapide";
+import { wrap } from "@/lib/compliance/posting-pdf";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { D } from "@/lib/finance";
@@ -264,6 +265,8 @@ export function pdfEuros(v: string): string {
 }
 
 // --- PDF : A4 paysage, bandeau marine et filet rouge du logo ALTAIR, une ligne par entrée, pagination. ---
+/** Lignes au plus pour un nom interminable dans l'export PDF. */
+const MAX_LINES = 6;
 const A4L = { w: 841.89, h: 595.28 };
 const MX = 28;
 const NAVY = rgb(0x0c / 255, 0x39 / 255, 0x74 / 255),
@@ -338,19 +341,23 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
   if (!t.rows.length)
     drawText(page, clean("Aucune ligne ne correspond à ce choix."), { x: MX + 4, y, size: 9, font: reg, color: MUTED });
   t.rows.forEach((r, n) => {
-    if (y < 48) newPage(false);
-    if (n % 2 === 1) page.drawRectangle({ x: MX, y: y - 5, width: W, height: 15, color: SOFT });
-    r.forEach((v, i) =>
-      cell(
-        v && money.has(i) && /^-?\d+(,\d+)?$/.test(v) ? pdfEuros(v) : (v ?? "-"),
-        i,
-        y,
-        7.5,
-        i === 0 ? bold : reg,
-        v === MISSING ? MUTED : INK,
-      ),
+    // Noms entiers : coupés, deux références proches se lisaient pareil. Le nom répété en première colonne (fournisseur) n'est
+    // écrit en entier qu'à son premier passage, sinon la feuille doublait de longueur.
+    const cells = r.map((v, i) => {
+      const s = v && money.has(i) && /^-?\d+(,\d+)?$/.test(v) ? pdfEuros(v) : (v ?? "-");
+      if (right.has(i) || (i === 0 && n > 0 && t.rows[n - 1]![0] === v)) return [s];
+      const lines = wrap(clean(s), i === 0 ? bold : reg, 7.5, cols[i]! - 8);
+      return lines.length > MAX_LINES
+        ? [...lines.slice(0, MAX_LINES - 1), lines.slice(MAX_LINES - 1).join(" ")]
+        : lines;
+    });
+    const extra = (Math.max(1, ...cells.map((c) => c.length)) - 1) * 9;
+    if (y - extra < 48) newPage(false);
+    if (n % 2 === 1) page.drawRectangle({ x: MX, y: y - 5 - extra, width: W, height: 15 + extra, color: SOFT });
+    cells.forEach((lines, i) =>
+      lines.forEach((s, k) => cell(s, i, y - k * 9, 7.5, i === 0 ? bold : reg, r[i] === MISSING ? MUTED : INK)),
     );
-    y -= 15;
+    y -= 15 + extra;
   });
   if (t.note) {
     const lines: string[] = [];

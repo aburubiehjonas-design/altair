@@ -350,34 +350,43 @@ export function CatalogShop({
       <p role="status" className="sr-only" data-cart-said>
         {cart.length ? `Panier : ${pluriel(cart.length, "produit")}, ${formatEUR(total)} hors taxes` : ""}
       </p>
-      <nav
-        aria-label="Commande"
-        className="-mx-1 mb-3 flex gap-1 overflow-x-auto border-b border-border lg:hidden"
-        data-order-tabs
-      >
-        <span
-          aria-current="page"
-          className="-mb-px flex h-11 shrink-0 items-center border-b-2 border-accent px-3 text-base font-semibold sm:h-12 sm:text-lead"
+      {/* Lecture seule : ni onglet ni colonne « Panier », la personne n'y mettrait rien (tour 130). */}
+      {canManage && (
+        <nav
+          aria-label="Commande"
+          className="-mx-1 mb-3 flex gap-1 overflow-x-auto border-b border-border lg:hidden"
+          data-order-tabs
         >
-          Commander
-        </span>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="-mb-px flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-base font-medium sm:h-12 sm:text-lead text-muted hover:text-fg touch-manipulation"
-        >
-          Panier{cart.length > 0 && <span className="num text-sm">{cart.length}</span>}
-        </button>
-        <Link
-          href="/achats/receptions"
-          className="-mb-px flex h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-base font-medium sm:h-12 sm:text-lead text-muted hover:text-fg touch-manipulation"
-        >
-          Réception
-        </Link>
-      </nav>
+          <span
+            aria-current="page"
+            className="-mb-px flex h-11 shrink-0 items-center border-b-2 border-accent px-3 text-base font-semibold sm:h-12 sm:text-lead"
+          >
+            Commander
+          </span>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="-mb-px flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-base font-medium sm:h-12 sm:text-lead text-muted hover:text-fg touch-manipulation"
+          >
+            Panier{cart.length > 0 && <span className="num text-sm">{cart.length}</span>}
+          </button>
+          <Link
+            href="/achats/receptions"
+            className="-mb-px flex h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-base font-medium sm:h-12 sm:text-lead text-muted hover:text-fg touch-manipulation"
+          >
+            Réception
+          </Link>
+        </nav>
+      )}
       {cartNotices}
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div
+        className={
+          canManage
+            ? "lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]"
+            : undefined
+        }
+      >
         {/* Audit Achats 23/12 : la colonne des produits est un conteneur ; sur iPad, panier ouvert à droite, elle ne fait
             que ~500 px et la ligne produit passait en colonnes trop tôt (nom écrasé, un mot par ligne). */}
         <div className="@container min-w-0">
@@ -436,7 +445,9 @@ export function CatalogShop({
           )}
         </div>
 
-        <CartAside {...{ cart, groups, fees, total, posteBudget, offline }} onOpen={() => setOpen(true)} />
+        {canManage && (
+          <CartAside {...{ cart, groups, fees, total, posteBudget, offline }} onOpen={() => setOpen(true)} />
+        )}
       </div>
 
       <CartBanner {...{ cart, groups, total, offline, posteGauge, poste, sharedBy }} onOpen={() => setOpen(true)} />

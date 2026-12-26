@@ -191,11 +191,18 @@ describe("lectures", () => {
       sellingPriceTtc: "6,60",
       lines: [{ subRecipeId: pate.id, quantity: "400", unit: "g" }],
     });
-    const { dishes, result } = await productionPlan(A.ctx, [
+    await saveRecipe(A.ctx, null, {
+      name: "Soupe sans prix",
+      course: "entree",
+      portions: "1",
+      lines: [{ itemId: farine, quantity: "10", unit: "g" }],
+    });
+    const { dishes, unpriced, result } = await productionPlan(A.ctx, [
       { recipeId: tarte.id, servings: 40 },
       { recipeId: pate.id, servings: 10 }, // une préparation ne se vend pas : ignorée
     ]);
     expect(dishes.map((d) => d.name)).toEqual(["Tarte fictive"]);
+    expect(unpriced.map((d) => d.name)).toEqual(["Soupe sans prix"]); // absente de la liste, l'écran dit pourquoi
     // 40 parts = 5 tartes = 2 kg de pâte = 1 kg net de farine, soit 1,25 kg à sortir avec 20 % de perte.
     expect(result.preparations.map((p) => [p.name, Number(p.quantity) * (p.unit === "g" ? 1 : 1000)])).toEqual([
       ["Pâte fictive", 2000],
