@@ -242,7 +242,7 @@ export function TracePhotos({
           </li>
         ))}
         {!photoIds.length && !canEdit && (
-          <li className="grid h-16 w-16 place-items-center rounded-btn border border-dashed border-border-strong text-xs leading-tight text-muted">
+          <li className="grid h-16 w-16 place-items-center rounded-btn border border-dashed border-border-strong text-center text-xs leading-tight text-muted">
             sans photo
           </li>
         )}

@@ -139,6 +139,11 @@ const XLSX_MAX_SHEETS = 300;
 export const XLSX_MAX_TEXT = 20_000_000;
 /** Longueur au plus d'une case (limite d'Excel). */
 const CELL_MAX_TEXT = 32_767;
+/** Cases gardées pour tout le classeur, vides comprises : une feuille compte aussi les cases à gauche de la dernière (C13-171). */
+export const XLSX_MAX_CELLS = 4_000_000;
+/** Une ligne ou une case réellement écrite coûte plus à lire qu'une case vide : un million de cases écrites au plus. */
+const ROW_COST = 5;
+const WRITTEN_COST = 3;
 
 class XlsxTooBigError extends Error {}
 
@@ -188,7 +193,7 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): X
   const shared = [...balises(read("xl/sharedStrings.xml") ?? "", "si")].map((b) => texts(b.contenu ?? ""));
   const styles = opts.typed || opts.percent ? cellStyles(read("xl/styles.xml") ?? "") : null;
   const out: XlsxSheet[] = [];
-  const room = { text: XLSX_MAX_TEXT };
+  const room = { text: XLSX_MAX_TEXT, cells: XLSX_MAX_CELLS };
   for (const sh of sheets) {
     const sheet = sh.path ? read(sh.path) : null;
     if (sheet)
@@ -302,15 +307,20 @@ function sheetRows(
   styles: CellKind[] | null = null,
   maxRows: number = MAX_PRICE_LIST_ROWS,
   opts: XlsxReadOptions = { typed: true },
-  /** Texte encore permis dans le classeur. */
-  room = { text: XLSX_MAX_TEXT },
+  /** Texte et cases encore permis dans le classeur. */
+  room = { text: XLSX_MAX_TEXT, cells: XLSX_MAX_CELLS },
 ): string[][] {
   const out: string[][] = [];
+  const spend = (n: number) => {
+    room.cells -= n;
+    if (room.cells < 0) throw new PriceListError("Ce classeur contient trop de lignes et de colonnes : découpez-le.");
+  };
   // Ligne vide écrite « <row r="11"/> » (exports Cashpad) : reconnue, sans avaler la ligne suivante.
   for (const ligne of balises(sheet, "row")) {
     const r = Number(attr(ligne.attributs, "r") ?? out.length + 1);
     const cells: string[] = [];
     for (const cellule of balises(ligne.contenu ?? "", "c")) {
+      spend(WRITTEN_COST);
       const a = cellule.attributs,
         body = cellule.contenu ?? "";
       const ref = attr(a, "r"),
@@ -332,7 +342,9 @@ function sheetRows(
       if (room.text < 0) throw new PriceListError("Ce fichier contient trop de texte : découpez-le.");
     }
     // Numéro de ligne et colonne écrits par le fichier : bornés, sinon « r="2000000000" » remplissait la mémoire du serveur.
+    const before = out.length;
     while (out.length < r - 1 && out.length <= maxRows + 20) out.push([]);
+    spend(out.length - before + ROW_COST + cells.length);
     out.push(Array.from(cells, (c) => c ?? ""));
     if (out.length > maxRows + 20) break;
   }
@@ -494,14 +506,20 @@ function sideBySide(cells: string[]): [number, number][] {
     : [[0, Number.MAX_SAFE_INTEGER]];
 }
 
+/** Lignes relues pour tout le fichier : chaque tableau posé côte à côte relit les siennes, sur chaque feuille (C13-171). */
+const MAX_ROW_READS = 200_000;
+const rowReads = () => ({ rows: MAX_ROW_READS });
+
 /** Lit une feuille : ses prix, ou pourquoi elle n'en a pas. */
-function readPriceTable(table: string[][]): PriceList | "sans en-tête" | "vide" {
+function readPriceTable(table: string[][], left = rowReads()): PriceList | "sans en-tête" | "vide" {
   for (let i = 0; i < Math.min(table.length, 15); i++) {
     const top = table[i] ?? [];
     if (!complete(findColumns(top))) continue;
     const joined = withSubHeader(top, table[i + 1], findColumns(top));
     const header = joined ?? top;
     const parts = sideBySide(header);
+    left.rows -= parts.length * (table.length - i);
+    if (left.rows < 0) throw new PriceListError("Trop de tableaux ou de feuilles dans ce fichier : découpez-le.");
     const rows: PriceListRow[] = [];
     let columns: PriceList["columns"] | null = null;
     parts.forEach(([from, to], part) => {
@@ -571,7 +589,8 @@ export function readPriceFile(fileName: string, bytes: Uint8Array): { list: () =
 }
 
 function mergeSheets(sheets: XlsxSheet[]): PriceList {
-  const read = sheets.map((x) => ({ name: x.name, size: x.rows.length, list: readPriceTable(x.rows) }));
+  const left = rowReads();
+  const read = sheets.map((x) => ({ name: x.name, size: x.rows.length, list: readPriceTable(x.rows, left) }));
   const good = read.flatMap((x) => (typeof x.list === "string" ? [] : [{ ...x, list: x.list }]));
   if (!good.length) throw noPrice(read.some((x) => x.list === "vide") ? "vide" : "sans en-tête");
   if (good.length === 1) return good[0]!.list;
