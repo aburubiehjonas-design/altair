@@ -127,7 +127,7 @@ export async function exportMyAccount(
       N = schema.notificationPreferences,
       L = schema.auditLog;
     // Chargé à la demande : l'assistant entier, pour une copie demandée rarement.
-    const { copieConversations } = await import("@/lib/services/steering/ialtair");
+    const { copieConversations } = await import("@/lib/services/steering/ialtair-conversations");
     const [members, sessions, devices, pushes, prefs, talks, logs] = await Promise.all([
       dbx
         .select({ role: M.role, since: M.createdAt, org: schema.organizations.name })
