@@ -3,6 +3,7 @@
 **26/12/2026 (v0.2371.0)** : HACCP, audit 360°, tour 43 : registres plus courts au téléphone, listes de contrôle alignées sur ordinateur (C01-276, C01-277).
 **26/12/2026 (v0.2372.0)** : Aide, audit 360°, tour 59 : 15 guides pour des gestes qui n'en avaient pas (mise en place, dates limites, prix et photo d'un plat, QR des allergènes, dépenses par fournisseur, qui travaille, données d'un salarié ou d'un client…), recherche corrigée. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 
+**26/12/2026 (v0.2376.0)** : audit 360°, chantier 21 (Google), tour 43 : réponses aux avis plus justes (C21-149 à C21-151).
 **26/12/2026 (v0.2352.0)** : gros PDF lus en entier, fichiers démesurés refusés tout de suite (audit 360°, chantier 13, tour 75).
 **26/12/2026 (v0.2356.0)** : archives de données, la photo de profil et les connexions faites ailleurs restent à la personne (audit 360°, chantier 13, tour 76).
 **26/12/2026 (v0.2357.0)** : déconnecter Google efface aussi les notes relevées chez Google (audit 360°, chantier 13, tour 77).
