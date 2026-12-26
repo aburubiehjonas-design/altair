@@ -416,7 +416,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 42 (v0.2291) : un fichier de moins avant l'affichage de chaque écran, grand titre de l'accueil aéré.
 - [x] Audit 360°, chantier 09, site vitrine, tour 43 (v0.2316) : après l'inscription, une adresse e-mail mal tapée se corrige sans tout retaper ; tour 44 : page Tarifs complète et offre plus claire à l'inscription.
 - [x] Audit 360°, chantier 09, site vitrine, tour 45 (v0.2332) : réponses sur le prix alignées sur les conditions générales.
-- [x] Audit 360°, chantier 09, site vitrine, tour 46 (v0.4730) : texte agrandi à 200 % jamais coupé au téléphone.
+- [x] Audit 360°, chantier 09, site vitrine, tour 46 (v0.2378) : texte agrandi à 200 % jamais coupé au téléphone.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
