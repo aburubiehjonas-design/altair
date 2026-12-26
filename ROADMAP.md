@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.3930.0)** : AltairPDF, « Vérifier une facture » reste rapide sur un document très chargé (audit 360°, chantier 13, tour 70).
+**26/12/2026 (v0.2331.0)** : AltairPDF, « Vérifier une facture » reste rapide sur un document très chargé (audit 360°, chantier 13, tour 70).
 
 **26/12/2026 (v0.2313.0)** : lecture des PDF, audit 360°, chantier 13, tour 66 : chaque restaurant à son tour, durée maximale par lot (C13-163).
 **26/12/2026 (v0.2315)** : AltairPDF, audit 360°, tour 38 : montants oubliés relus sur une facture photographiée de côté ou dans l'ombre.
