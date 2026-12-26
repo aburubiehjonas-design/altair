@@ -207,7 +207,7 @@ export function CategoriesEditor({
         {order.map((r, i) => (
           <li
             key={r.family}
-            className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface px-1 py-2 shadow-xs max-sm:px-0 sm:p-3"
+            className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface py-2 shadow-xs sm:p-3"
             data-category={r.family}
           >
             <div className="flex w-full items-center justify-between">
@@ -276,7 +276,7 @@ export function CategoriesEditor({
               className={
                 r.custom
                   ? "flex flex-wrap items-center justify-center"
-                  : "flex flex-wrap items-center justify-center max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col max-sm:justify-items-center max-sm:[&_button]:min-w-0!"
+                  : "grid w-full grid-cols-4 items-center justify-items-center sm:flex sm:w-auto sm:justify-center [&_button]:min-w-0!"
               }
             >
               <button

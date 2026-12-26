@@ -35,7 +35,7 @@ const Titre = ({ children }: { children: string }) => (
     {children}
   </span>
 );
-const GRID = "md:grid-cols-12 xl:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
+const GRID = "lg:grid-cols-4 xl:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
 
 export type CreditLineInit = {
   itemId: string | null;
@@ -313,7 +313,7 @@ export function CreditRequestForm({
         <ul className="divide-y divide-border/60">
           {lines.map((l, i) => (
             <li key={l.key} className={`${GRID} grid grid-cols-2 items-start gap-x-2 gap-y-2 px-3 py-2.5`}>
-              <div className="col-span-2 md:col-span-7 xl:col-span-1">
+              <div className="col-span-2 xl:col-span-1">
                 <Titre>Produit</Titre>
                 <Input
                   aria-label={`Produit ${i + 1}`}
@@ -331,7 +331,7 @@ export function CreditRequestForm({
                   className="mt-1 h-8 text-xs"
                 />
               </div>
-              <div className="col-span-2 md:col-span-5 xl:col-span-1">
+              <div className="col-span-2 xl:col-span-1">
                 <Titre>Motif</Titre>
                 <Select
                   aria-label={`Motif ${i + 1}`}
@@ -346,7 +346,7 @@ export function CreditRequestForm({
                   ))}
                 </Select>
               </div>
-              <div className="md:col-span-4 xl:col-span-1">
+              <div>
                 <Titre>Quantité</Titre>
                 <Stepper
                   label={`Quantité ${i + 1}`}
@@ -355,7 +355,7 @@ export function CreditRequestForm({
                   size="sm"
                 />
               </div>
-              <div className="md:col-span-2 xl:col-span-1">
+              <div>
                 <Titre>Unité</Titre>
                 <Input
                   aria-label={`Unité ${i + 1}`}
@@ -365,10 +365,13 @@ export function CreditRequestForm({
                   className={`${cell} xl:px-2`}
                 />
               </div>
-              <div className="md:col-span-2 xl:col-span-1">
+              <div>
                 <Titre>{l.reason === "erreur_prix" ? "Écart HT" : "Prix HT"}</Titre>
                 {l.reason === "erreur_prix" ? (
-                  <p className="num text-right text-meta leading-10 text-muted xl:h-9 xl:leading-9" data-credit-gap>
+                  <p
+                    className="num text-right text-meta text-muted flex h-10 items-center justify-end xl:h-9"
+                    data-credit-gap
+                  >
                     {priceGap(l) ? `${fr(priceGap(l)!.toDecimalPlaces(4).toString())} €` : "—"}
                   </p>
                 ) : (
@@ -382,9 +385,9 @@ export function CreditRequestForm({
                   />
                 )}
               </div>
-              <div className="text-right md:col-span-3 xl:col-span-1">
+              <div className="text-right">
                 <Titre>Montant HT</Titre>
-                <p className="num font-medium leading-10 xl:h-9 xl:leading-9 xl:font-normal">
+                <p className="num flex h-10 items-center justify-end font-medium xl:h-9 xl:font-normal">
                   {amounts[i] ? formatEUR(amounts[i]!) : "—"}
                 </p>
               </div>
@@ -392,14 +395,14 @@ export function CreditRequestForm({
                 type="button"
                 aria-label={`Retirer la ligne ${i + 1}`}
                 onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                className="col-span-2 flex h-10 items-center justify-center gap-1 rounded-btn text-xs text-muted hover:bg-surface-2 hover:text-danger md:col-span-1 md:mt-5 xl:mt-0 xl:w-9"
+                className="col-span-full flex h-10 items-center justify-center gap-1 rounded-btn text-xs text-muted hover:bg-surface-2 hover:text-danger xl:col-span-1 xl:w-9"
               >
                 <Trash2 className="h-4 w-4" aria-hidden />
-                <span className="md:hidden">Retirer la ligne</span>
+                <span className="xl:hidden">Retirer la ligne</span>
               </button>
               {l.reason === "erreur_prix" && (
                 <div
-                  className="col-span-2 flex flex-wrap items-end gap-3 rounded-lg bg-surface-2/60 px-3 py-2 md:col-span-12 xl:col-span-7"
+                  className="col-span-full flex flex-wrap items-end gap-3 rounded-lg bg-surface-2/60 px-3 py-2"
                   data-credit-price-gap
                 >
                   <label className="text-xs text-muted">

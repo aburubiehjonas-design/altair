@@ -288,7 +288,7 @@ export function ProductForm({
       </div>
       <details
         id="allergenes"
-        className="group/allergenes scroll-mt-20 rounded-xl border border-border bg-surface-2/60 px-4 py-1"
+        className="group/calc scroll-mt-20 rounded-xl border border-border bg-surface-2/60 px-4 py-1"
         open={openAllergens || !!(initial.allergens?.length || initial.allergenTraces?.length)}
       >
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium">
@@ -298,7 +298,7 @@ export function ProductForm({
           </span>
           <ChevronDown
             aria-hidden
-            className="h-4 w-4 shrink-0 text-muted transition-transform group-open/allergenes:rotate-180"
+            className="h-4 w-4 shrink-0 text-muted transition-transform group-open/calc:rotate-180"
           />
         </summary>
         <AllergenPicker contains={initial.allergens ?? []} traces={initial.allergenTraces ?? []} />
