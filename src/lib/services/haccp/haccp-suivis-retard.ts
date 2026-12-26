@@ -12,7 +12,7 @@ import { aLieu } from "@/lib/format/lieu";
 import { chacun } from "@/lib/ops/chacun";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 
 /** Délai passé sans mesure sous la cible : presse. Il ne manque que la mesure de fin : peut attendre. */
 export const RUNNING_LATE_KINDS = ["refroidissement_hors_delai", "suivi_a_terminer"] as const;
@@ -69,15 +69,15 @@ export async function runRunningLateAlerts(now: Date = new Date(), dbx: DB = def
   const suite = chacun("suivis de température en retard");
   let sent = 0;
   for (const r of rows)
-    await suite.essayer(`suivi ${r.id}`, () =>
-      // Marque et alerte ensemble (C12-027) : une coupure entre les deux perdait l'alerte pour toujours.
-      dbx.transaction(async (tx) => {
+    await suite.essayer(`suivi ${r.id}`, async () => {
+      // Marque et alerte ensemble (C12-027), et rien si personne ne la reçoit (C16-207) : elle repart à la passe suivante.
+      const told = await ifSomeoneTold(dbx, async (tx) => {
         const [cur] = await tx
           .select({ status: P.status, cancelledAt: P.cancelledAt })
           .from(P)
           .where(eq(P.id, r.id))
           .for("update");
-        if (cur?.status !== "en_cours" || cur.cancelledAt) return;
+        if (cur?.status !== "en_cours" || cur.cancelledAt) return false;
         const cooling = r.kind === "refroidissement",
           late = cooling && !r.inTime;
         const what = cooling
@@ -95,9 +95,9 @@ export async function runRunningLateAlerts(now: Date = new Date(), dbx: DB = def
           })
           .onConflictDoNothing()
           .returning({ id: A.id });
-        if (!mark) return;
+        if (!mark) return false;
         const since = `Commencé ${aMoment(r.startAt, now)}`;
-        await dispatchNotification(
+        const reached = await dispatchNotification(
           tx,
           r.organizationId,
           await membersWith(tx, r.organizationId, "haccp.manage", r.establishmentId),
@@ -111,9 +111,11 @@ export async function runRunningLateAlerts(now: Date = new Date(), dbx: DB = def
             href: runningHref(r),
           },
         );
-        sent++;
-      }),
-    );
+        mustReach(reached);
+        return true;
+      });
+      if (told) sent++;
+    });
   suite.conclure();
   return { sent };
 }

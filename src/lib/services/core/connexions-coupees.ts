@@ -9,7 +9,7 @@ import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
 import { MAIL_PROVIDER, PANNE_SIGNALEE } from "@/lib/services/core/mail";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 
 /**
  * Connexion coupée (audit 360°, C07-048) : boîte d'envoi refusée par Gmail, caisse ou comptabilité dont la lecture automatique
@@ -84,7 +84,9 @@ export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<nu
     )
       continue;
     try {
-      await dbx.transaction(async (tx) => {
+      // Personne n'a été prévenu (aucun responsable, ou sujet coupé par tous) : la panne reste à dire (C16-192), sans une ligne
+      // d'historique à chaque passe (C16-208).
+      const told = await ifSomeoneTold(dbx, async (tx) => {
         const [c] = await tx
           .update(C)
           .set({
@@ -92,22 +94,18 @@ export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<nu
           })
           .where(and(eq(C.id, id), coupee))
           .returning({ org: C.organizationId, establishmentId: C.establishmentId, provider: C.provider });
-        if (!c) return;
+        if (!c) return false;
         const who = await membersWith(tx, c.org, "connect.manage", c.establishmentId);
-        const told = await dispatchNotification(tx, c.org, who, {
+        const r = await dispatchNotification(tx, c.org, who, {
           category: "connexions",
           kind: "connexion_coupee",
           establishmentId: c.establishmentId,
           ...TEXTE[c.provider]!,
         });
-        if (reachedSomeone(told)) n++;
-        // Personne n'a été prévenu (aucun responsable, ou sujet coupé par tous) : la panne reste à dire (C16-192).
-        else
-          await tx
-            .update(C)
-            .set({ publicConfig: sql`${C.publicConfig} - ${PANNE_SIGNALEE}::text` })
-            .where(eq(C.id, id));
+        mustReach(r);
+        return true;
       });
+      if (told) n++;
     } catch (e) {
       console.error("[connexions coupées]", id, e);
     }
