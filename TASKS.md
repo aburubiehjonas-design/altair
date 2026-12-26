@@ -15,6 +15,7 @@
 - [x] Audit 360°, chantier 08, tour 54 (v0.2455.0) : l'accueil garde le restaurant affiché dans tous ses liens, avis et papiers comptés comme la page ouverte (C08-185 à C08-188).
 - [x] v0.2401.0 : audit 360°, chantier 11, tour 54 : une page sans donnée ne dit plus « tout va bien » (borne, retards, transports, fin de mois, anciens avis, présence, avoirs, heures HACCP, proposition de planning) (C11-092).
 - [x] v0.2408.0 : Achats, tour 42 de l'audit 360° (C03-260 à C03-264).
+- [x] v0.2468.0 (Administration ALTAIR, tour 56) : recherche et pages dans Impayés et Prélèvements (C14-171, C14-172), Chiffres clés rapides avec des milliers de factures (C14-170).
 - [x] v0.2410.0 (Administration ALTAIR, tour 54) : journal des abonnements lisible, liste des membres avec recherche et filtres, factures du mois pour le comptable (C14-163 à C14-165).
 - [x] Audit 360°, chantier 04 Marketing, tour 41 (v0.2415) : une année de publications automatiques simulée, photos et avis (C04-232 à C04-236).
 - [x] v0.2419.0 : Aide, audit 360°, tour 60 : les 8 questions ratées du contre-audit corrigées, 3 guides de plus (plat témoin, congés restants, facture en double), guides remis à jour après les v0.2364 à v0.2394. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
