@@ -272,7 +272,14 @@ export function Provenance({
 }
 
 /** Aucune vente sur la période. `last` : des ventes existent ailleurs, la caisse n'est donc plus « à relier » (C05-133). */
-export const NoSales = ({ last }: { last: { through: string; href: string } | null }) => (
+export const NoSales = ({
+  last,
+  canConnect,
+}: {
+  last: { through: string; href: string } | null;
+  /** Droit de relier un compte : sinon, la personne prévient le propriétaire (C05-134). */
+  canConnect: boolean;
+}) => (
   <Card className="text-sm">
     <p className="font-semibold">Donnée manquante : aucune vente importée sur cette période.</p>
     {last && (
@@ -287,11 +294,20 @@ export const NoSales = ({ last }: { last: { through: string; href: string } | nu
       </p>
     )}
     <p className="mt-1 text-muted">
-      {last ? "S'il en manque, vérifiez l'import de la caisse dans " : "Reliez votre caisse dans "}
-      <LienIci href="/administration/connexions" className="font-semibold text-accent hover:underline">
-        Réglages › Connexions
-      </LienIci>
-      . Les analyses se remplissent toutes seules.
+      {canConnect ? (
+        <>
+          {last ? "S'il en manque, vérifiez l'import de la caisse dans " : "Reliez votre caisse dans "}
+          <LienIci href="/administration/connexions" className="font-semibold text-accent hover:underline">
+            Réglages › Connexions
+          </LienIci>
+          .
+        </>
+      ) : last ? (
+        "S'il en manque, prévenez le propriétaire du compte : lui seul relie la caisse."
+      ) : (
+        "La caisse n'est pas reliée : le propriétaire du compte le fait dans Réglages › Connexions."
+      )}{" "}
+      Les analyses se remplissent toutes seules.
     </p>
   </Card>
 );

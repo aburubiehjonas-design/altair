@@ -2,6 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ActivityAsk } from "@/app/(app)/administratif/activity-ask";
+import { MailOff } from "@/app/(app)/administratif/mail-off";
 import { ActivityForm } from "@/app/(app)/administratif/controles/activity-form";
 import { GapChart, NoSales } from "@/app/(app)/administratif/objectif/parts";
 import { SheetForm, type SheetDraft } from "@/app/(app)/administratif/postes/sheet-form";
@@ -97,11 +98,19 @@ describe("Administratif, tour 36", () => {
     expect(form(false, [{ position: "Serveur", count: 1 }])).toContain("Activer le QCM");
   });
   it("période sans vente : une caisse déjà reliée n'est plus « à relier », ses dernières ventes sont à un geste (C05-133)", () => {
-    const none = (last: { through: string; href: string } | null) => renderToStaticMarkup(<NoSales last={last} />);
+    const none = (last: { through: string; href: string } | null, can = true) =>
+      renderToStaticMarkup(<NoSales last={last} canConnect={can} />);
     expect(none(null)).toContain("Reliez votre caisse");
     const late = none({ through: "2026-12-24", href: "/administratif/objectif/semaine?e=e1&jour=2026-12-24" });
     expect(late).not.toContain("Reliez votre caisse");
     expect(late).toContain("jeudi 24 décembre 2026");
     expect(late).toContain("jour=2026-12-24");
+    // Sans le droit de relier un compte, Connexions ne montre rien d'utile : pas de lien (C05-134).
+    expect(none(null, false)).not.toContain("/administration/connexions");
+    expect(none(null, false)).toContain("propriétaire du compte");
+    const off = (can: boolean) => renderToStaticMarkup(<MailOff can={can}>La note part par e-mail.</MailOff>);
+    expect(off(true)).toContain("/administration/connexions");
+    expect(off(false)).not.toContain("/administration/connexions");
+    expect(off(false)).toContain("propriétaire du compte");
   });
 });
