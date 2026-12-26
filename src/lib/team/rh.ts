@@ -215,6 +215,10 @@ export interface WatchEmployee {
   workPermitPending?: boolean;
   medicalVisitDate: string | null;
   medicalVisitNextDue: string | null;
+  /** CDD commencé sans contrat signé, envoyé ni déposé (L1242-13, C02-226) : premier jour et dernier jour pour le remettre. */
+  unsignedCdd?: { startedOn: string; before: string } | null;
+  /** Embauche à venir d'un salarié avec un titre de séjour : dernier jour pour interroger la préfecture (R5221-41, C02-228). */
+  permitCheck?: { startsOn: string; before: string } | null;
   /** Date de naissance : avant 18 ans, la visite se fait avant le premier jour (C. trav. R4624-18). */
   birthDate?: string | null;
   /** Embauche à venir d'un mineur sans visite enregistrée : son premier jour. */
@@ -319,6 +323,17 @@ export function watchItems(
           action: "Fiche",
         });
     }
+    if (opts.sensitive && e.permitCheck)
+      out.push({
+        key: `titre_prefecture-${e.id}`,
+        severity: "orange",
+        title: "Titre de séjour à faire vérifier par la préfecture",
+        date: e.permitCheck.before,
+        detail: `${e.name} · embauche le ${frShort(e.permitCheck.startsOn)}, demande à envoyer au plus tard le ${frShort(e.permitCheck.before)}, sauf inscription à France Travail`,
+        who: [who],
+        href: fiche(e.id),
+        action: "Fiche",
+      });
     if (opts.sensitive && e.workPermitPending)
       out.push({
         key: `autorisation-${e.id}`,
@@ -349,6 +364,19 @@ export function watchItems(
           href: `${fiche(e.id)}?onglet=contrats`,
           action: "Contrat",
         });
+    }
+    if (e.unsignedCdd) {
+      const { startedOn, before } = e.unsignedCdd;
+      out.push({
+        key: `contrat_remis-${e.id}`,
+        severity: before < today ? "rouge" : "orange",
+        title: before < today ? "Contrat à durée déterminée pas encore remis" : "Contrat à durée déterminée à remettre",
+        date: before,
+        detail: `${e.name} · en poste depuis le ${frShort(startedOn)}, à remettre au plus tard le ${frShort(before)} : l'envoyer pour signature, ou ranger l'exemplaire signé dans ses documents`,
+        who: [who],
+        href: `${fiche(e.id)}?onglet=contrats`,
+        action: "Contrat",
+      });
     }
     if (e.dpaeMissing)
       out.push({

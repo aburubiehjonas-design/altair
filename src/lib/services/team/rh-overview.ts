@@ -19,6 +19,7 @@ import { addDays, ageOn, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { sickReturnsTold } from "@/lib/services/team/sick-return";
 import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
 import { splitLeave } from "@/lib/team/leave-split";
+import { addWorkingDays } from "@/lib/team/working-days";
 import { returnVisitDue } from "@/lib/team/return-visit";
 import {
   SICKNESS_KINDS,
@@ -60,6 +61,77 @@ const nextHireWithoutDpae = (own: Contract[], today: string) => {
     .sort((a, b) => (a.startDate < b.startDate ? -1 : 1))[0];
   return next && !next.dpaeStatus && !["stage", "dirigeant"].includes(next.kind) ? next : null;
 };
+/** CDD à remettre au salarié dans les 2 jours ouvrables (L1242-13). L'apprentissage a son propre formulaire. */
+const HANDED_KINDS: ReadonlySet<string> = new Set(["cdd", "saisonnier", "extra"]);
+/** Au-delà d'un mois, le contrat est sans doute rangé ailleurs : ALTAIR ne le redemande plus. */
+const HANDED_WATCH_DAYS = 30;
+/** Embauches à venir suivies, comme pour la DPAE. */
+const HIRE_WATCH_DAYS = 30;
+
+/** Salariés dont le contrat commencé ces 30 jours a été envoyé, signé ou déposé (fichier rangé depuis un mois avant). */
+async function handedContracts(ctx: AccessContext, contracts: readonly Contract[], today: string, dbx: DB) {
+  const recent = contracts.filter(
+    (c) =>
+      !c.amendsId &&
+      HANDED_KINDS.has(c.kind) &&
+      c.startDate <= today &&
+      c.startDate >= addDays(today, -HANDED_WATCH_DAYS),
+  );
+  if (!recent.length) return { recent, handed: new Set<string>() };
+  const S = schema.signatureRequests,
+    F = schema.employeeFiles;
+  const [sent, files] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({ id: S.contractId })
+        .from(S)
+        .where(
+          and(
+            eq(S.organizationId, ctx.organizationId),
+            eq(S.kind, "contrat"),
+            inArray(S.status, ["en_attente", "signe"]),
+            inArray(
+              S.contractId,
+              recent.map((c) => c.id),
+            ),
+          ),
+        ),
+    () =>
+      dbx
+        .select({ employeeId: F.employeeId, at: F.createdAt, signedFor: S.contractId })
+        .from(F)
+        .leftJoin(S, eq(S.fileId, F.id))
+        .where(
+          and(
+            eq(F.organizationId, ctx.organizationId),
+            eq(F.category, "contrat"),
+            inArray(
+              F.employeeId,
+              recent.map((c) => c.employeeId),
+            ),
+          ),
+        ),
+  ] as const);
+  const signed = new Set(sent.map((x) => x.id));
+  return {
+    recent,
+    handed: new Set(
+      recent
+        .filter(
+          (c) =>
+            signed.has(c.id) ||
+            files.some(
+              (f) =>
+                f.employeeId === c.employeeId &&
+                !f.signedFor &&
+                f.at.toISOString().slice(0, 10) >= addDays(c.startDate, -HIRE_WATCH_DAYS),
+            ),
+        )
+        .map((c) => c.id),
+    ),
+  };
+}
+
 /** Contrat d'origine (racine des avenants). */
 function rootOf(own: Contract[], c: Contract) {
   let cur = c;
@@ -286,6 +358,7 @@ export async function rhWatch(
         dbx,
       )
     : new Map<string, string>();
+  const cdd = hasPermission(ctx, "team.manage") ? await handedContracts(ctx, contracts, today, dbx) : null;
   const list: WatchEmployee[] = [];
   let entries = 0,
     exits = 0,
@@ -357,6 +430,10 @@ export async function rhWatch(
       hiredOn: root.startDate,
       dpaeMissing: undeclared !== null,
       dpaeHireDate: undeclared?.startDate ?? null,
+      unsignedCdd:
+        cdd?.recent.includes(root) && !cdd.handed.has(root.id)
+          ? { startedOn: root.startDate, before: addWorkingDays(root.startDate, 2) }
+          : null,
       workPermitExpiry: sensitive ? e.workPermitExpiry : null,
       workPermitPending: sensitive && workPermitPending(e.workPermits ?? [], today),
       medicalVisitDate: sensitive ? e.medicalVisitDate : null,
@@ -405,7 +482,12 @@ export async function rhWatch(
       !e.medicalVisitNextDue
         ? first
         : null;
-    const next = undeclared ?? minor;
+    // Titre de séjour d'une embauche des 30 jours : pas reçu, périmé ou à faire vérifier, il se règle avant l'arrivée (C02-228).
+    const soon = sensitive && first && first.startDate <= addDays(today, HIRE_WATCH_DAYS) ? first : null;
+    const awaited = !!soon && workPermitPending(e.workPermits ?? [], soon.startDate);
+    const expiry = soon && e.workPermitExpiry && e.workPermitExpiry <= addDays(today, 60) ? e.workPermitExpiry : null;
+    const permit = soon && e.workPermitType && !awaited && !(expiry && expiry < soon.startDate) ? soon : null;
+    const next = undeclared ?? minor ?? (awaited || expiry || permit ? soon : null);
     if (next)
       list.push({
         id: e.id,
@@ -416,7 +498,9 @@ export async function rhWatch(
         dpaeMissing: undeclared !== null,
         dpaeHireDate: undeclared?.startDate ?? null,
         minorStartsOn: minor?.startDate ?? null,
-        workPermitExpiry: null,
+        workPermitExpiry: expiry,
+        workPermitPending: awaited,
+        permitCheck: permit ? { startsOn: permit.startDate, before: addWorkingDays(permit.startDate, -2) } : null,
         medicalVisitDate: null,
         medicalVisitNextDue: null,
         lastProfessionalReview: null,
