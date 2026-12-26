@@ -17,7 +17,8 @@ const stamp = (d: Date | null) => (d ? SHORT.format(d) : "");
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "customers.manage")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "customers.manage") || !hasPermission(s.ctx, "customers.view"))
+    return new Response("Accès refusé", { status: 403 });
   const today = todayParis();
   const params = new URL(req.url).searchParams;
   const rows = await exportCustomers(
