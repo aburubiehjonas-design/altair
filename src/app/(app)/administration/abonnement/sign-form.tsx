@@ -4,7 +4,7 @@ import type { Section } from "@/lib/billing/contract";
 import type { Offer } from "@/lib/services/billing/subscription";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label } from "@/components/ui/primitives";
-import { changeIbanAction, subscribeAction } from "./actions";
+import { changeIbanAction, changeInvoiceContactAction, subscribeAction } from "./actions";
 
 const group4 = (s: string) =>
   s
@@ -45,11 +45,23 @@ function IbanField({ id, required, placeholder }: { id: string; required: boolea
   );
 }
 
-const field = (label: string, name: string, value: string, extra: React.ComponentProps<"input"> = {}) => (
+const field = (label: string, name: string, value: string, extra: React.ComponentProps<"input"> = {}, form = "abo") => (
   <div>
-    <Label htmlFor={`abo-${name}`}>{label}</Label>
-    <Input id={`abo-${name}`} name={name} defaultValue={value} required {...extra} />
+    <Label htmlFor={`${form}-${name}`}>{label}</Label>
+    <Input id={`${form}-${name}`} name={name} defaultValue={value} required {...extra} />
   </div>
+);
+type Contact = { email: string; address: string; postalCode: string; city: string };
+/** E-mail et adresse écrits sur les factures : les mêmes champs à la signature et ensuite. */
+const contactFields = (d: Contact, form = "abo") => (
+  <>
+    {field("E-mail qui reçoit les factures", "email", d.email, { type: "email", maxLength: 200 }, form)}
+    <div className="sm:col-span-2">
+      {field("Adresse de la société", "address", d.address, { maxLength: 120 }, form)}
+    </div>
+    {field("Code postal", "postalCode", d.postalCode, { inputMode: "numeric", maxLength: 6 }, form)}
+    {field("Ville", "city", d.city, { maxLength: 80 }, form)}
+  </>
 );
 
 export function Contract({ sections }: { sections: Section[] }) {
@@ -120,12 +132,7 @@ export function SignForm({ offer: o, sections, terms }: { offer: Offer; sections
         </summary>
         <div className="grid gap-3 border-t border-border p-4 sm:grid-cols-2">
           {field("SIREN (9 chiffres)", "siren", d.siren, { inputMode: "numeric", maxLength: 14 })}
-          {field("E-mail qui reçoit les factures", "email", d.email, { type: "email", maxLength: 200 })}
-          <div className="sm:col-span-2">
-            {field("Adresse de la société", "address", d.address, { maxLength: 120 })}
-          </div>
-          {field("Code postal", "postalCode", d.postalCode, { inputMode: "numeric", maxLength: 6 })}
-          {field("Ville", "city", d.city, { maxLength: 80 })}
+          {contactFields(d)}
         </div>
       </details>
       <Contract sections={sections} />
@@ -154,6 +161,20 @@ export function IbanForm({ companyId, name }: { companyId: string; name: string 
         J&apos;autorise AJM à prélever ce compte pour mon abonnement ALTAIR, et ma banque à le débiter. Je peux être
         remboursé par ma banque dans les huit semaines après un débit. L&apos;autorisation signée arrive par e-mail.
       </Tick>
+    </ActionForm>
+  );
+}
+
+/** Déménagement, nouveau comptable : l'adresse et l'e-mail des prochaines factures, sans rien signer. */
+export function InvoiceContactForm({ companyId, contact }: { companyId: string; contact: Contact }) {
+  return (
+    <ActionForm
+      action={changeInvoiceContactAction}
+      hidden={{ companyId }}
+      submit="Enregistrer"
+      pending="Enregistrement…"
+    >
+      <div className="grid gap-3 sm:grid-cols-2">{contactFields(contact, `facture-${companyId}`)}</div>
     </ActionForm>
   );
 }

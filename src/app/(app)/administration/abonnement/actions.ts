@@ -5,7 +5,13 @@ import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
 import { dayFr } from "@/lib/billing/calendar";
-import { changeIban, declareTransfer, setStop, subscribe } from "@/lib/services/billing/subscription";
+import {
+  changeIban,
+  changeInvoiceContact,
+  declareTransfer,
+  setStop,
+  subscribe,
+} from "@/lib/services/billing/subscription";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -67,6 +73,28 @@ export async function changeIbanAction(_p: FormState, f: FormData): Promise<Form
   }
   revalidatePath(PATH);
   return { status: "success", message: "Nouveau compte enregistré pour les prochains prélèvements." };
+}
+
+export async function changeInvoiceContactAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("structure.manage", { arret: true });
+  try {
+    await changeInvoiceContact(
+      s.ctx,
+      {
+        companyId: text(f, "companyId"),
+        address: text(f, "address"),
+        postalCode: text(f, "postalCode"),
+        city: text(f, "city"),
+        email: text(f, "email"),
+      },
+      await requestMeta(),
+    );
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(PATH);
+  return { status: "success", message: "Enregistré pour les prochaines factures." };
 }
 
 export async function stopAction(_p: FormState, f: FormData): Promise<FormState> {

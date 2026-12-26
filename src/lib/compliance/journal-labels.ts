@@ -472,6 +472,7 @@ const EXACT: Record<string, string> = {
   "organization.closed": "Compte fermé",
   "billing.offer": "Offre attribuée au compte",
   "billing.trial_reused": "Période gratuite déjà utilisée par la même société",
+  "billing.contact_changed": "Adresse des factures ALTAIR changée",
   "billing.mandate_signed": "Autorisation de prélèvement signée",
   "billing.subscribed": "Abonnement signé",
   "billing.invoice": "Facture d'abonnement émise",
