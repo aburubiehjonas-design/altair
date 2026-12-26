@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.5700.0)** : réponses affichées et factures Pennylane mieux protégées (audit 360°, chantier 13, tour 83).
+**26/12/2026 (v0.2436.0)** : réponses affichées et factures Pennylane mieux protégées (audit 360°, chantier 13, tour 83).
 **26/12/2026 (v0.2397.0)** : compte ALTAIR effacé, son accès Google est aussi retiré chez Google (audit 360°, chantier 13, tour 82).
 **26/12/2026 (v0.2408.0)** : Achats, frais de livraison en clair et écrans plus courts (audit 360°, chantier 03, tour 42).
 
