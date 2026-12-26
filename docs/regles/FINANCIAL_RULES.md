@@ -611,9 +611,9 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 - Un restaurant sans vente datée, dont le chiffre d'affaires vient du comptable au mois, n'entre pas dans les réponses par jour d'IA.LTAIR : il y est nommé (C19-284). Dans le bénéfice par jour, ses ventes ne sont que dans le total, et c'est écrit sous le tableau (C19-285).
 
-## FIN-COMPARE-002 — Période comparée incomplète
+## FIN-COMPARE-003 — Période comparée incomplète
 
-- Un restaurant dont la première vente connue tombe au moins 7 jours après le début de la période comparée (28 jours ou plus), ou après sa fin quand un autre vendait déjà, rend l'écart trompeur : Mon argent, ses fichiers, Bénéfice et IA.LTAIR le disent, avec la date (C19-295). Rien n'est dit quand le comptable couvre ces mois.
+- Un restaurant dont la première vente connue tombe au moins 7 jours après le début de la période comparée (28 jours ou plus), ou après sa fin quand un autre vendait déjà, rend l'écart trompeur : Mon argent, ses fichiers, Bénéfice, Ventes détaillées, Pré-bilan, RH › Masse salariale et IA.LTAIR le disent, avec la date (C19-295 à C19-299). La phrase « … € vs la période d'avant » de Bénéfice et du Pré-bilan disparaît alors. Rien n'est dit quand le comptable couvre ces mois.
 - Un coût sans aucun chiffre n'est pas retiré du bénéfice, et c'est écrit (C19-292).
 
 ## 8. Ce que le moteur ne fait pas (encore)
