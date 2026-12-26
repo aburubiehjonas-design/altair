@@ -92,7 +92,7 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
       ...["compte_mot_de_passe", "compte_identifiant", "compte_email", "iban_modifie"],
       ...["essais_mot_de_passe", "connexion_nouvel_appareil", "appareil_relie", "boite_envoi_changee"],
       // Décisions graves sur le compte (C13-075, C13-076).
-      ...["fermeture_demandee", "restaurant_supprime", "societe_supprimee", "direction_transferee"],
+      ...["fermeture_demandee", "restaurant_supprime", "societe_supprimee", "direction_transferee", "mandat_signe"],
       ...["acces_direction", "archive_telechargee"],
     ])
       expect(nightDeferral(kind, new Date("2026-12-23T01:00:00Z")), kind).toBeNull();
