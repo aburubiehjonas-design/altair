@@ -14,6 +14,7 @@ import { REGISTER_REMINDER_DAYS } from "@/lib/admin/registers";
 import { dueState } from "@/lib/business-docs/rules";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { leftOn } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -64,12 +65,54 @@ function latest<R extends { employeeId: string; category: string; title: string;
   });
 }
 
+/**
+ * Salariés dont le contrat est fini sans autre à venir, avec leur dernier jour (C06-202). La fiche reste souvent active après un
+ * CDD : ses formations comptaient encore, et l'accueil demandait de renouveler celle de quelqu'un qui est parti.
+ * Même règle pour les équipements de protection remis. L'appelant a vérifié les droits.
+ */
+export async function departedEmployees(organizationId: string, ids: readonly string[], today: string, dbx: DB) {
+  const C = schema.employeeContracts;
+  const people = [...new Set(ids)];
+  if (!people.length) return new Map<string, string>();
+  const rows = await dbx
+    .select({ employeeId: C.employeeId, startDate: C.startDate, endDate: C.endDate, endReason: C.endReason })
+    .from(C)
+    .where(and(eq(C.organizationId, organizationId), inArray(C.employeeId, people)));
+  return new Map(
+    people.flatMap((id) => {
+      const last = leftOn(
+        rows.filter((x) => x.employeeId === id),
+        today,
+      );
+      return last ? [[id, last] as const] : [];
+    }),
+  );
+}
+
+/** Formations de référence des salariés encore là : ce qui compte pour les rappels, le registre et l'affiche. */
+async function counted(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const rows = latest(await rowsOf(organizationId, establishmentId, dbx));
+  const left = await departedEmployees(
+    organizationId,
+    rows.map((r) => r.employeeId),
+    today,
+    dbx,
+  );
+  return rows.filter((r) => !left.has(r.employeeId));
+}
+
 /** Formations de l'équipe actuelle, la plus récente d'abord ; les annulées en fin de liste. */
 export async function safetyTrainings(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await rowsOf(ctx.organizationId, establishmentId, dbx);
   const current = new Set(latest(rows).map((r) => r.id));
+  const left = await departedEmployees(
+    ctx.organizationId,
+    rows.map((r) => r.employeeId),
+    today,
+    dbx,
+  );
   return rows
     .map(({ firstName, lastName, status, ...r }) => ({
       ...r,
@@ -77,7 +120,12 @@ export async function safetyTrainings(ctx: AccessContext, establishmentId: strin
       cancelled: status === "annulee",
       /** Remplacée par une plus récente : sa date de fin ne compte plus. */
       replaced: status === "realisee" && !current.has(r.id),
-      state: current.has(r.id) ? dueState(r.validUntil, REGISTER_REMINDER_DAYS, today).state : ("none" as const),
+      /** Dernier jour du contrat d'un salarié parti : sa formation ne compte plus et n'est plus rappelée. */
+      leftOn: left.get(r.employeeId) ?? null,
+      state:
+        current.has(r.id) && !left.has(r.employeeId)
+          ? dueState(r.validUntil, REGISTER_REMINDER_DAYS, today).state
+          : ("none" as const),
     }))
     .sort((a, b) => Number(a.cancelled) - Number(b.cancelled));
 }
@@ -91,7 +139,7 @@ export async function trainingsDue(
   dbx: DB,
   within: number = REGISTER_REMINDER_DAYS,
 ): Promise<string[]> {
-  return latest(await rowsOf(organizationId, establishmentId, dbx))
+  return (await counted(organizationId, establishmentId, today, dbx))
     .flatMap((r) => (r.validUntil ? [r.validUntil] : []))
     .filter((on) => dueState(on, within, today).days! <= within)
     .sort();
@@ -99,7 +147,7 @@ export async function trainingsDue(
 
 /** Pour le registre en PDF : nombre de personnes formées à ce jour et date de la dernière formation, par nature. */
 export async function trainingsDigest(organizationId: string, establishmentId: string, today: string, dbx: DB) {
-  const valid = latest(await rowsOf(organizationId, establishmentId, dbx)).filter(
+  const valid = (await counted(organizationId, establishmentId, today, dbx)).filter(
     (r) => !r.validUntil || r.validUntil >= today,
   );
   const by = new Map<string, { label: string; people: Set<string>; last: string }>();
@@ -111,6 +159,17 @@ export async function trainingsDigest(organizationId: string, establishmentId: s
     by.set(label, g);
   }
   return [...by.values()].map((g) => ({ label: g.label, people: g.people.size, last: g.last }));
+}
+
+/**
+ * Secouristes à jour, pour l'affiche des numéros d'urgence (C06-201). Ce sont les seuls noms donnés hors du registre : l'affiche
+ * est faite pour que l'équipe sache qui appeler. L'appelant a vérifié les droits.
+ */
+export async function currentFirstAiders(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const names = (await counted(organizationId, establishmentId, today, dbx))
+    .filter((r) => r.category === "sst" && (!r.validUntil || r.validUntil >= today))
+    .map((r) => `${r.firstName} ${r.lastName}`);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b, "fr"));
 }
 
 const day = (label: string) =>

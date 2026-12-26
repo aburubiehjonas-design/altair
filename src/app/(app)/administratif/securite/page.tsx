@@ -541,7 +541,8 @@ function GearCard({ gear, est, today }: { gear: WorkGear[]; est: string; today: 
                   `remis le ${fr(g.performedOn)}`,
                   g.size && `taille ${g.size}`,
                   g.quantity && g.quantity > 1 && `quantité ${g.quantity}`,
-                  g.nextDueOn && `à remplacer le ${fr(g.nextDueOn)}`,
+                  g.nextDueOn && !g.leftOn && `à remplacer le ${fr(g.nextDueOn)}`,
+                  g.leftOn && !g.cancelledAt && `contrat terminé le ${fr(g.leftOn)}, à récupérer`,
                   g.cancelledAt && `annulé le ${fr(todayParis(g.cancelledAt))} : ${g.cancelReason}`,
                 ]
                   .filter(Boolean)
@@ -589,18 +590,18 @@ function TrainingsCard({ rows, est, today }: { rows: SafetyTrainingRow[]; est: s
   return (
     <Card className="mb-5 scroll-mt-24" id="formations" data-safety-trainings>
       <CardTitle hint="Secouristes, incendie, habilitation électrique : l'attestation se range dans la fiche du salarié">
-        Formations à la sécurité ({rows.filter((r) => !r.cancelled && !r.replaced).length})
+        Formations à la sécurité ({rows.filter((r) => !r.cancelled && !r.replaced && !r.leftOn).length})
       </CardTitle>
       {rows.length ? (
         <PastFold
           empty="Aucune formation en cours."
           rows={rows}
-          past={(r) => r.cancelled || !!r.replaced}
+          past={(r) => r.cancelled || !!r.replaced || !!r.leftOn}
           label="Anciennes formations"
           row={(r) => (
             <li
               key={r.id}
-              className={`py-2.5 text-sm ${r.cancelled || r.replaced ? "text-muted" : ""}`}
+              className={`py-2.5 text-sm ${r.cancelled || r.replaced || r.leftOn ? "text-muted" : ""}`}
               data-training={r.category}
             >
               <div className="flex items-start justify-between gap-2">
@@ -616,8 +617,9 @@ function TrainingsCard({ rows, est, today }: { rows: SafetyTrainingRow[]; est: s
                 {[
                   r.doneOn ? `faite le ${fr(r.doneOn)}` : "Donnée manquante",
                   r.provider,
-                  r.validUntil && !r.replaced && `à renouveler le ${fr(r.validUntil)}`,
+                  r.validUntil && !r.replaced && !r.leftOn && `à renouveler le ${fr(r.validUntil)}`,
                   r.replaced && "remplacée par une plus récente",
+                  r.leftOn && !r.cancelled && `contrat terminé le ${fr(r.leftOn)}`,
                   r.cancelled && "annulée",
                 ]
                   .filter(Boolean)

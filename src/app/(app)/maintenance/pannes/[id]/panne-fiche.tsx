@@ -1,13 +1,13 @@
 /** Fiche d'une panne : ce qui est signalé, qui appeler, les interventions. */
 import Link from "next/link";
 import { AddFold } from "@/components/ui/add-fold";
+import { ActionForm } from "@/components/ui/action-form";
 import { Img } from "@/components/ui/img";
 import { equipmentForCorrection, listInterventions } from "@/lib/services/compliance/maintenance";
-import { issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
+import type { issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
 import { INTERVENTION_KINDS, ISSUE_SEVERITIES, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";
-import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { CorrectIssueForm, InterventionForm, IssueStatusForm } from "../../forms";
@@ -15,8 +15,11 @@ import { addIssueNoteAction } from "../../actions";
 import { LongList } from "../../../administratif/long-list";
 import { InterventionList } from "../../intervention-list";
 
-import { Phone } from "lucide-react";
+import { MessageSquare, Phone } from "lucide-react";
 import { telHref } from "@/lib/administratif/directory";
+import { CopyButton } from "@/components/ui/copy-button";
+import { callMessage, plateOf, smsHref } from "@/lib/maintenance/call";
+import { isPremises } from "@/lib/maintenance/rules";
 import { linkButton } from "../../../administratif/admin-shell";
 import { fr, type Panne } from "./panne-commun";
 
@@ -120,6 +123,9 @@ export function QuiAppeler({
   canManage: boolean;
   today: string;
 }) {
+  const premises = isPremises({ name: issue.equipmentName, kind: issue.equipmentKind });
+  const plate = premises ? null : plateOf(issue);
+  const message = callMessage(issue, premises);
   return (
     <Card className="min-w-0" data-who-to-call>
       <CardTitle>Qui appeler</CardTitle>
@@ -140,10 +146,22 @@ export function QuiAppeler({
                 <span className="block text-xs text-muted">{c.why}</span>
               </span>
               {c.phone ? (
-                <a href={telHref(c.phone)} className={linkButton()}>
-                  <Phone className="h-4 w-4" aria-hidden />
-                  Appeler le {c.phone}
-                </a>
+                <span className="flex flex-wrap gap-2">
+                  <a href={telHref(c.phone)} className={linkButton()}>
+                    <Phone className="h-4 w-4" aria-hidden />
+                    Appeler le {c.phone}
+                  </a>
+                  {smsHref(c.phone, message) && (
+                    <a
+                      href={smsHref(c.phone, message)!}
+                      className={linkButton("secondary")}
+                      aria-label={`Préparer un SMS pour ${c.name}`}
+                    >
+                      <MessageSquare className="h-4 w-4" aria-hidden />
+                      Écrire un SMS
+                    </a>
+                  )}
+                </span>
               ) : (
                 <span className="text-xs text-muted">Numéro : donnée manquante</span>
               )}
@@ -153,6 +171,11 @@ export function QuiAppeler({
       ) : (
         <p className="text-sm">Aucun dépanneur noté pour cet équipement.</p>
       )}
+      {!premises && (
+        <p className="mt-3 break-words text-sm" data-plate>
+          <span className="text-muted">À lui donner :</span> {plate ?? "marque et modèle, donnée manquante"}
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link
           href={`/administratif/pannes/${issue.equipmentId}`}
@@ -160,16 +183,16 @@ export function QuiAppeler({
         >
           {canManage && !issue.servicePartner ? "Noter le dépanneur" : "Fiche de l'équipement"}
         </Link>
+        <CopyButton text={message} label="Copier le message" />
       </div>
     </Card>
   );
 }
 
-/** Les pannes déjà réparées du même équipement, et comment. */
-export function DejaRepare({ issue, past }: { issue: Panne["issue"]; past: Awaited<ReturnType<typeof pastRepairs>> }) {
+export function DejaRepare({ name, past }: { name: string; past: Awaited<ReturnType<typeof pastRepairs>> }) {
   return (
     <Card className="min-w-0" data-past-repairs>
-      <CardTitle hint={issue.equipmentName}>Déjà réparé ({past.length})</CardTitle>
+      <CardTitle hint={name}>Déjà réparé ({past.length})</CardTitle>
       <LongList
         first={3}
         rows={past.map((x) => (

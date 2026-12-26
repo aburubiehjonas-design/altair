@@ -187,6 +187,8 @@
 - [x] v0.2600.0 : audit 360° Sécurité, tour 65, équipements courants et moyens de secours ajoutés en une fois (C06-190, C06-191).
 - [x] v0.2621.0 : audit 360° Sécurité, tours 66 et 67, document unique (C06-192 à C06-196).
 - [x] v0.2628.0 : audit 360° Sécurité, tours 68 et 69, suivi des pannes (C06-197 à C06-199).
+- [x] v0.2645.0 : audit 360° Sécurité, tours 70 et 71, appel au dépanneur, secouristes et salariés partis (C06-200 à C06-202).
+- [x] v0.9930.0 : audit 360° Sécurité, tours 68 et 69, suivi des pannes (C06-197 à C06-199).
 - [x] v0.2546.0 : audit 360° Sécurité, tour 63, un entretien noté pour plusieurs équipements à la fois (C06-187).
 - [x] v0.2518.0 : audit 360° Sécurité, tour 62, une saisie pour toute une visite ou tout un groupe formé (C06-185, C06-186).
 - [x] v0.2463.0 : audit 360° Sécurité, tour 60, pannes prises en charge par qui (C06-182, C06-183).
