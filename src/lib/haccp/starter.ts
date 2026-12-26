@@ -48,7 +48,7 @@ export function starterSteps(f: StarterFacts, query = ""): StarterStep[] {
     {
       key: "formation",
       label: "Ajouter l'attestation hygiène",
-      href: `/haccp/personnel${query}`,
+      href: `/haccp/personnel${query}#attestation`,
       done: f.trained,
       manager: true,
     },
