@@ -673,6 +673,15 @@ const SUITES: readonly Suite[] = [
       return jour ? `combien de couverts le ${jour} en moyenne` : `combien de couverts par jour ${a.quand}`.trim();
     },
   },
+  // « Les charges fixes, c'est combien ? », puis « par jour ça fait combien ? » : ces charges, et non les ventes.
+  {
+    mots: seule("(?:ca fait )?(?:combien )?par jour|par jour ca fait combien"),
+    apres: ["charges"],
+    question: (a) =>
+      /(?<= |^)(?:charges|frais|couts) fixes(?= |$)/.test(a.question)
+        ? `charges fixes par jour ${a.quand}`.trim()
+        : `${a.question.replace(/ ?(?<= |^)(?:par (?:mois|semaine|an)|c est combien)(?= |$)/, "")} par jour`,
+  },
   // « Est-ce que je vais atteindre mon objectif ? », puis « par jour ? ».
   { mots: seule("(?:ca fait )?(?:combien )?par jour"), apres: ["objectif"], question: pareil },
   // « Combien de TVA je dois payer ? », puis « quand ? ».
@@ -722,6 +731,23 @@ const SUITES: readonly Suite[] = [
     apres: ["ca"],
     dite: /^(?:et )?si .*\d ?%/,
     question: pareil,
+  },
+  // « Ventes de la semaine 50 », puis « et la 49 ? ».
+  {
+    mots: seule("(?:pour )?(?:la|celle de la) (?:n |numero )?([1-9]|[1-4]\\d|5[0-3])"),
+    question: (a, m) => {
+      const lue = /(?<= |^)semaine (?:n |numero )?\d{1,2}(?= |$)/;
+      return lue.test(a.question) ? a.question.replace(lue, `semaine ${m[1]}`) : null;
+    },
+  },
+  // « Je peux fermer le lundi ? », puis « ça me coûterait combien ? » : ce même jour, et non toutes les ventes.
+  {
+    mots: seule(
+      "(?:ca |cela |je )?(?:me |nous |m |en )?(?:ferait |fera |fait )?(?:perdre|perdrais|perds|coute|couterait|coutera) combien|combien (?:je |ca me |ca |j y )?(?:perds|perdrais|perd|coute|couterait)",
+    ),
+    dite: /(?<= |^)(?:fermer|ferme|fermait|fermais) (?:le |les |ce )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?= |$)/,
+    question: (a) =>
+      `combien je perds si je ferme le ${/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.exec(a.question)![0]}`,
   },
   // « Quel jour je peux fermer ? », puis « ça me ferait perdre combien ? ».
   {

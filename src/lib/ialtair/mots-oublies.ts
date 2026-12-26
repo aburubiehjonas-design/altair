@@ -26,6 +26,11 @@ const NOTIONS: readonly Notion[] = [
     repris: /frigo|froid|congel|temperature|refriger|panne|materiel/,
     sansTableau: true,
   },
+  // « Le frigo 2 est ok ? » : la température d'un autre frigo ne répond pas.
+  {
+    mots: /(?<= |^)((?:frigo|congelateur|chambre froide|vitrine) (?:n |numero )?\d{1,2})(?! (?:degres?|°|c)(?= |$))(?= |$)/,
+    repris: /(?:frigo|congelateur|chambre froide|vitrine) (?:n |numero )?\d/,
+  },
   // Le dernier relevé date souvent de la veille au soir : il ne dit rien de la nuit.
   { mots: /(?<= |^)(?:frigos?|froide?s?|congelateurs?|temperatures?) .*?(cette nuit)(?= |$)/, repris: /(?<= |^)nuit/ },
   // « L'électricité par jour » : la charge du mois n'est pas un montant par jour.
