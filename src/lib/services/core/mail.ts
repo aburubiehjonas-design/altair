@@ -1134,7 +1134,8 @@ export async function retryFailedMails(
   await requireAllEstablishments(ctx, dbx);
   // Restaurant sans boîte à lui : ses e-mails partent par la boîte ALTAIR de secours, le renvoi aussi.
   const own = !!(await activeMailConfig(ctx.organizationId, dbx));
-  if (!own && !(await teamMailConfig(ctx.organizationId, dbx)))
+  // Limite de la boîte de secours atteinte : un renvoi reprend l'e-mail déjà compté, il reste permis.
+  if (!own && !(await teamMailConfig(ctx.organizationId, dbx)) && !(await mailLimitReached(ctx.organizationId, dbx)))
     throw new MailError("La boîte d'envoi n'est pas connectée : enregistrez-la et testez-la d'abord.");
   const o = schema.emailOutbox;
   const ids = await dbx.transaction(async (tx) => {
@@ -1166,13 +1167,22 @@ export async function retryFailedMails(
     });
     return rows.map((r) => r.id);
   });
-  const r = await deliverOutbox(ctx.organizationId, dbx, now);
+  await deliverOutbox(ctx.organizationId, dbx, now);
   // Sujet passé ou lien mort : le dire, au lieu d'annoncer un nouvel essai qui n'aura jamais lieu.
   if (mailId) {
     const [m] = await dbx.select({ status: o.status, why: o.lastError }).from(o).where(eq(o.id, mailId));
     if (m?.status === "echec" && m.why && PAST_REASONS.includes(m.why)) throw new MailError(m.why);
   }
-  return { requeued: ids.length, ...r };
+  // Le sort de ces e-mails-là : la même passe en envoie d'autres, et « E-mail envoyé » s'affichait pour eux (C16-196).
+  const after = await dbx
+    .select({ status: o.status, why: o.lastError })
+    .from(o)
+    .where(and(eq(o.organizationId, ctx.organizationId), inArray(o.id, ids)));
+  return {
+    requeued: ids.length,
+    sent: after.filter((m) => m.status === "envoye").length,
+    failed: after.filter((m) => m.status !== "envoye" && m.why).length,
+  };
 }
 
 /** Un e-mail en échec peut-il être renvoyé depuis la page (moins de 7 jours, type renvoyable) ? */

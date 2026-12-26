@@ -277,6 +277,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
           and n2.created_at > ${N}.created_at)`,
   },
   {
+    // C16-195 : semaine terminée, ou nouvelle alerte pour la même semaine.
+    kinds: ["planning_non_prevenu"],
+    open: sql`select 1 where substring(${HREF} from 'semaine=([0-9-]{10})')::date + 7 > (now() at time zone 'Europe/Paris')::date
+        and not exists (select 1 from ${schema.notifications} n2 where n2.organization_id = ${N}.organization_id
+          and n2.user_id = ${N}.user_id and n2.kind = ${N}.kind and n2.href = ${N}.href and n2.created_at > ${N}.created_at)`,
+  },
+  {
     // C16-145 : demande soldée ou annulée, ou fournisseur relancé depuis.
     kinds: ["avoir_non_remis"],
     open: sql`select 1 from ${schema.creditRequests} x where x.organization_id = ${N}.organization_id
