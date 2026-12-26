@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.5730.0 : audit 360°, chantier 11, tour 57 : dossier de contrôle, « Voir » seulement s'il y a un fichier (C11-095).
+- [x] v0.5730.0 : audit 360°, chantier 11, tours 57 et 58 : dossier de contrôle, « Voir » seulement s'il y a un fichier (C11-095) ; accueil, les tuiles ouvrent le restaurant concerné (C11-096) ; Administratif, nombres des tuiles comme dans les pages (C11-097, C11-098).
 - [x] v0.5190.0 : audit 360°, chantier 11, tour 56 : écart de la Pointeuse juste entre midi et soir (C11-093), équipe du service de nuit visible sur l'accueil après minuit (C11-094).
 - [x] Audit 360°, chantier 13, tour 82 (v0.2397.0) : accès Google retiré à l'effacement d'un compte, message exact après avoir délié Facebook (C13-192, C13-193).
 - [x] v0.2401.0 : audit 360°, chantier 11, tour 54 : une page sans donnée ne dit plus « tout va bien » (borne, retards, transports, fin de mois, anciens avis, présence, avoirs, heures HACCP, proposition de planning) (C11-092).

@@ -22,6 +22,8 @@ import {
 } from "@/lib/home/todo";
 import { buildNowList, controlsIn, type NowTask } from "@/lib/haccp/now";
 import { dayTiles } from "@/components/home/service-briefing";
+import { busiest } from "@/lib/home/briefing";
+import { homeBrief } from "@/lib/home/figures";
 
 const t = (o: Partial<TodoTask> & { key: string }): TodoTask => ({
   module: "rh",
@@ -590,5 +592,43 @@ describe("accueil « À faire » : un détail ne se répète pas (C08-164, C08-1
     expect(detail([clean + "22/12/2026"])).toBe("Nettoyage non enregistré le 22/12/2026");
     // Le même texte deux fois le même jour : rien à compter.
     expect(detail(["Frigo 1 à 9 °C", "Frigo 1 à 9 °C"])).toBe("Frigo 1 à 9 °C");
+  });
+});
+
+describe("Accueil : la tuile ouvre le restaurant concerné (C11-096)", () => {
+  it("le plus chargé, le premier à égalité, rien si tous sont à zéro", () => {
+    const rows = [
+      { id: "a", n: 0 },
+      { id: "b", n: 2 },
+      { id: "c", n: 2 },
+    ];
+    expect(busiest(rows, (x) => x.n)).toBe("b");
+    expect(busiest(rows, () => 0)).toBeUndefined();
+    expect(busiest([], () => 1)).toBeUndefined();
+  });
+  it("Équipe, HACCP et « En bref »", () => {
+    const team = { midi: 1, soir: 0, open: 3, away: 1 };
+    const haccp = { done: 0, left: 4, late: 2, eve: false };
+    const href = (b: Parameters<typeof dayTiles>[0], h: Parameters<typeof dayTiles>[1]) =>
+      dayTiles(b, h, null).map((t) => t.href);
+    expect(href({ team: { ...team, openAt: "r2", awayAt: "r1" } }, { ...haccp, at: "r3" })).toEqual([
+      "/planning?e=r2",
+      "/haccp?e=r3",
+    ]);
+    expect(href({ team }, haccp)).toEqual(["/planning", "/haccp"]);
+    const lines = homeBrief({
+      urgent: { count: 0, first: null },
+      openShifts: 3,
+      away: 1,
+      openAt: "r2",
+      awayAt: "r1",
+      lateDeliveries: 0,
+      monthName: "décembre",
+      tiles: [],
+    });
+    expect(lines.map((l) => [l.key, l.href])).toEqual([
+      ["absents", "/planning?e=r1"],
+      ["equipe", "/planning?e=r2"],
+    ]);
   });
 });
