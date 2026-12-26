@@ -281,6 +281,13 @@ describe("lecture avant dépôt et recherche", () => {
       const { id } = await depositPiece(A.ctx, { establishmentId: est, piece: "autre", title: "Photo" }, file);
       expect((await readDeposit(A.ctx, file)).duplicate).toEqual({ id, title: "Photo" });
       expect((await readDeposit(B.ctx, file)).duplicate).toBeNull();
+      // Photo incomplète (rien que son début) et fichier d'un autre format : la personne est prévenue avant de remplir (C05-118).
+      expect((await readDeposit(A.ctx, file)).unreadable).toBe("abime");
+      const word = { fileName: "contrat.docx", bytes: new Uint8Array(Buffer.from("PK\u0003\u0004 fictif")) };
+      expect((await readDeposit(A.ctx, word)).unreadable).toBe("format");
+      const { createCanvas } = await import("@napi-rs/canvas");
+      const photo = { fileName: "ok.jpg", bytes: new Uint8Array(createCanvas(40, 40).toBuffer("image/jpeg")) };
+      expect((await readDeposit(A.ctx, photo)).unreadable).toBeNull();
       await expect(readDeposit(as("viewer"), file)).rejects.toThrow(PermissionDeniedError);
     } finally {
       if (transport === undefined) delete process.env.ALTAIR_OCR_TRANSPORT;
