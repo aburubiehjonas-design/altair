@@ -185,7 +185,7 @@ export default async function ChecklistsPage({
                                 {fmtDateTime(r.doneAt)}
                               </Link>
                             </td>
-                            <td data-label="Liste de contrôle">
+                            <td data-label="Liste de contrôle" data-suite="">
                               <Link
                                 href={`/haccp/checklists/resultats/${r.id}`}
                                 className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
@@ -198,13 +198,13 @@ export default async function ChecklistsPage({
                                 </p>
                               )}
                             </td>
-                            <td data-label="Résumé" className="text-xs">
+                            <td data-label="Résumé" data-suite="" className="text-xs">
                               {/* C01-249 : « 0 non · 0 non évalué » sur chaque ligne cachait la seule liste avec un « Non ». */}
                               <span className="text-success">{r.yesCount} oui</span>
                               {r.noCount > 0 && <span className="font-semibold text-danger"> · {r.noCount} non</span>}
                               {r.naCount > 0 && ` · ${pluriel(r.naCount, "non évalué", "non évalués")}`}
                             </td>
-                            <td data-label="Fait par" className="text-xs">
+                            <td data-label="Fait par" data-suite="par " className="text-xs">
                               {by}
                             </td>
                           </tr>

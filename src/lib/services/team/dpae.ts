@@ -34,7 +34,7 @@ import {
 import { buildDpaeXml, dpaeXmlCheck, latin1Bytes, type DpaeXmlInput } from "@/lib/team/dpae-xml";
 import { dpaeContractNature, trialDays, bornInFrance } from "@/lib/team/dpae";
 import { loadEmployer } from "@/lib/services/team/hr-documents";
-import { dpaeLinkFor, type DpaeVia } from "@/lib/services/team/dpae-login";
+import { MANDAT_A_REDONNER, dpaeLinkFor, mandatPerime, type DpaeVia } from "@/lib/services/team/dpae-login";
 import { recordDpae } from "@/lib/services/team/team-contrats";
 import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-fichiers";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -424,11 +424,7 @@ export async function sendDpae(
     c = { ...c, endDate: loaded.c.endDate };
   }
   const { employer, establishment } = await loadEmployer(ctx, e.establishmentId, dbx);
-  // L'autorisation donnée à ALTAIR vaut pour un SIRET précis : s'il a changé depuis, la société doit la redonner.
-  if (creds.declarant && creds.declarant.siret !== establishment.siret?.replace(/\s/g, ""))
-    throw new DpaeError(
-      "Le SIRET de l'établissement a changé depuis votre autorisation : autorisez à nouveau ALTAIR dans les mentions employeur.",
-    );
+  if (mandatPerime(creds.declarant?.siret, establishment.siret)) throw new DpaeError(MANDAT_A_REDONNER);
   let nir: string | null = null;
   if (e.socialSecurityEnc) {
     try {

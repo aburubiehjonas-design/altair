@@ -218,6 +218,7 @@ function Piece({
   const held = p.source !== "document";
   const tenu = held ? ouvrir(p.href) : null;
   const def = pieceByCode(p.code);
+  const toStart = !held && !p.docs.length && p.href.startsWith("/administratif/securite");
   return (
     <li data-piece={p.code} data-state={p.state} data-source={p.source}>
       <details className="group" open={open}>
@@ -272,11 +273,17 @@ function Piece({
                   href={def && !p.undated ? p.href : `/administratif/documents?e=${est}&piece=${p.code}#deposer`}
                   className={linkButton()}
                 >
-                  {!p.docs.length ? "Déposer" : def?.many ? "Ajouter un fichier" : "Remplacer"}
+                  {toStart
+                    ? "Commencer le registre"
+                    : !p.docs.length
+                      ? "Déposer"
+                      : def?.many
+                        ? "Ajouter un fichier"
+                        : "Remplacer"}
                 </Link>
               )
             )}
-            {p.source === "registre" && manage && (
+            {(p.source === "registre" || (toStart && p.state !== "reserve")) && manage && (
               <Link
                 href={`/administratif/documents?e=${est}&piece=${p.code}#deposer`}
                 className={linkButton("secondary")}

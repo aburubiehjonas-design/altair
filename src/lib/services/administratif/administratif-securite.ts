@@ -7,6 +7,7 @@ import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { topicOf } from "@/lib/admin/registers";
 import { deviceLabel } from "@/lib/admin/safety";
 import { PIECES } from "@/lib/administratif/catalogue";
 import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
@@ -18,12 +19,12 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
-import { devicesNeverChecked, registerOverdue } from "./administratif-registre";
+import { devicesNeverChecked, notedControls, registerOverdue } from "./administratif-registre";
 import { declareTitle, stopsToDeclare } from "./administratif-declaration";
 import { trainingsDue } from "./administratif-formations";
 import { handoversDue } from "./administratif-remises";
 import { todayParis } from "@/lib/web/scope";
-import { documentVerdict, loadDocs, undatedHref, type AdminDoc } from "./administratif-board";
+import { documentVerdict, loadDocs, notedSince, undatedHref, type AdminDoc } from "./administratif-board";
 
 export interface SafetyReminder {
   key: string;
@@ -43,7 +44,15 @@ const slotOf = (code: string | null) =>
  * Contrôles de sécurité à refaire (fonction pure) : dernier rapport de plus d'un an et aucune date d'expiration saisie.
  * Un document qui porte une date d'expiration est rappelé par l'étape « échéances » du module Administratif, pas ici.
  */
-export function oldControls(docs: readonly AdminDoc[], establishmentId: string, today: string): SafetyReminder[] {
+export function oldControls(
+  docs: readonly AdminDoc[],
+  establishmentId: string,
+  today: string,
+  /** Contrôles notés au registre : le contrôle est fait, seul le nouveau rapport manque (C06-178). */
+  noted: ReadonlyMap<string, string> = new Map(),
+  /** Rapports dont le registre rappelle déjà le contrôle : un seul rappel. */
+  reminded: readonly string[] = [],
+): SafetyReminder[] {
   const out: SafetyReminder[] = [];
   for (const def of PIECES) {
     if (!def.recurring) continue;
@@ -51,10 +60,12 @@ export function oldControls(docs: readonly AdminDoc[], establishmentId: string, 
     if (!mine.length || mine.some((d) => d.expiresOn)) continue;
     const verdict = documentVerdict(def, mine, today);
     if (verdict.state !== "verifier" || !mine.some((d) => d.fileName)) continue;
+    const on = verdict.undated ? null : notedSince(def, mine, noted);
+    if (on && def.slots.some((s) => reminded.includes(s))) continue;
     out.push({
       key: `${verdict.undated ? "date" : "controle"}-${def.code}`,
-      label: `${def.label} : ${verdict.undated ? "date à indiquer" : "contrôle à refaire"}`,
-      detail: verdict.detail,
+      label: `${def.label} : ${verdict.undated ? "date à indiquer" : on ? "nouveau rapport à déposer" : "contrôle à refaire"}`,
+      detail: on ? `contrôle noté le ${fr(on)} au registre` : verdict.detail,
       late: false,
       date: null,
       href: verdict.undated
@@ -84,7 +95,7 @@ async function remindersOf(
   o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number; now?: Date },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
-  const [docs, register, duerp, unchecked, due, stops, trainings] = await Promise.all([
+  const [docs, register, duerp, unchecked, due, stops, trainings, noted] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
     o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx, o.planDays) : null,
@@ -92,8 +103,15 @@ async function remindersOf(
     o.register ? handoversDue(organizationId, establishmentId, today, dbx, o.planDays) : null,
     o.rh && o.register ? stopsToDeclare(organizationId, establishmentId, o.now ?? new Date(), today, dbx) : [],
     o.register ? trainingsDue(organizationId, establishmentId, today, dbx, o.planDays) : [],
+    notedControls(organizationId, establishmentId, today, dbx),
   ]);
-  const out = oldControls(docs.filter(o.readable), establishmentId, today);
+  const out = oldControls(
+    docs.filter(o.readable),
+    establishmentId,
+    today,
+    noted,
+    register.filter((x) => !x.soon).flatMap((x) => topicOf("controle", x.topic)?.checklistCode ?? []),
+  );
   // Seul point qui se compte en heures : toujours en premier. Ni nom ni date, comme pour le document unique (C06-151).
   const stop = stops.find((s) => !s.declared);
   if (stop)

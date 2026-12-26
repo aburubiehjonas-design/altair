@@ -180,6 +180,7 @@ export default async function AidePage({
         {maybe.length > 0 && (
           <Card data-help-maybe>
             <CardTitle hint="L'un de ces guides peut vous aider.">{`Rien de sûr pour «\u00a0${q}\u00a0»`}</CardTitle>
+            <UnknownWords words={hits.unknown} />
             <GuideList guides={maybe} />
           </Card>
         )}

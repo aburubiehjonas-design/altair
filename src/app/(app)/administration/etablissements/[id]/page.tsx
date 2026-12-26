@@ -82,9 +82,11 @@ export default async function EstablishmentPage({
   const need = employer ? contractMentionsMissing(employer) : [];
   // C07-100 : chaque onglet ne réclame que ce qui s'y saisit.
   const { identite: needIdentity, employeur: needEmployer } = splitMentions(need);
+  // C07-111 : SIRET corrigé après l'autorisation DPAE, plus aucune DPAE ne part.
+  const dpaeOutdated = !!dpaeMandate?.outdated && dpaeMandate.available && !dpaeLogin?.configured;
   const tabs = [
     { code: "identite", label: "Identité", todo: missing.length > 0 },
-    ...(employer ? [{ code: "employeur", label: "Employeur", todo: needEmployer.length > 0 }] : []),
+    ...(employer ? [{ code: "employeur", label: "Employeur", todo: needEmployer.length > 0 || dpaeOutdated }] : []),
     ...(signatory ? [{ code: "signature", label: "Signature", todo: !signatory.dataUrl }] : []),
   ];
   const tab = tabs.find((t) => t.code === asked)?.code ?? "identite";

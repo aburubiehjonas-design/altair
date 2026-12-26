@@ -163,20 +163,30 @@ export default async function ProductTempPage({
                               {fmtDateTime(p.startAt)}
                               <p className="text-xs font-normal text-muted">par {by}</p>
                             </td>
-                            <td data-label="Produit" className="min-w-44">
+                            <td data-label="Produit" data-suite="" className="min-w-44">
                               {p.productLabel}
                               <p className="text-xs text-muted">{productTempKindLabel(p.kind)}</p>
                             </td>
-                            <td data-label="Départ" className="num text-right">
+                            <td data-label="Départ" data-suite="départ " className="num text-right">
                               {formatTemperature(p.startTemp)}
                             </td>
-                            <td data-label="Fin" data-vide={p.endTemp ? undefined : ""} className="num text-right">
+                            <td
+                              data-label="Fin"
+                              data-suite="fin "
+                              data-vide={p.endTemp ? undefined : ""}
+                              className="num text-right"
+                            >
                               {p.endTemp ? formatTemperature(p.endTemp) : "—"}
                             </td>
-                            <td data-label="Durée" data-vide={p.endAt ? undefined : ""} className="num text-right">
+                            <td
+                              data-label="Durée"
+                              data-suite=""
+                              data-vide={p.endAt ? undefined : ""}
+                              className="num text-right"
+                            >
                               {p.endAt ? `${mins(p.startAt, p.endAt)} min` : "—"}
                             </td>
-                            <td data-label="Conformité">
+                            <td data-label="Conformité" data-etat>
                               {p.conform === null ? (
                                 <Badge>Non terminé</Badge>
                               ) : p.conform ? (
