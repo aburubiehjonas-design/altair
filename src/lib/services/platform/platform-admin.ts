@@ -28,6 +28,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
 import { hashToken } from "@/lib/services/core/auth";
+import { accesGoogleDe, retirerAccesGoogle } from "@/lib/services/account/google-account";
 import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
@@ -630,6 +631,7 @@ async function deleteClientNowUnscoped(
     } catch (e) {
       if (left <= 1 || !hasPgCode(e, WRITTEN_MEANWHILE)) throw e;
     }
+  await retirerAccesGoogle(done.googleAccess, dbx);
   await closeGoogleCards({ organizationId: done.organizationId, userId: adminUserId }, done.googleCards, dbx);
   return { rows: done.rows, accountsAnonymized: done.accountsAnonymized };
 }
@@ -705,6 +707,7 @@ export async function eraseOrganization(
       .from(LC)
       .where(and(eq(LC.organizationId, org.id), isNotNull(LC.googleWalletAt)))
   ).map((c) => c.id);
+  const googleAccess = await accesGoogleDe(tx, org.id);
   const counts = await purgeOrganizationData(tx, org.id);
   const now = new Date();
   // Gérant de groupe sans autre client : retiré aussi de ses groupes. Il y restait sous le nom « Compte supprimé » et
@@ -752,8 +755,9 @@ export async function eraseOrganization(
     after: { deletedAt: now.toISOString(), rows, accountsAnonymized: orphans.length },
     ip: actor.ip,
   });
-  // Cartes à désactiver chez Google une fois la transaction terminée (`closeGoogleCards`, C21-127).
-  return { rows, accountsAnonymized: orphans.length, googleCards };
+  // À faire chez Google une fois la transaction terminée : cartes à désactiver (`closeGoogleCards`, C21-127), accès à retirer
+  // (`retirerAccesGoogle`, C13-192).
+  return { rows, accountsAnonymized: orphans.length, googleCards, googleAccess };
 }
 
 /** Renomme un client (nom affiché partout : menu, profil, documents). L'adresse interne (slug) ne change pas. */
