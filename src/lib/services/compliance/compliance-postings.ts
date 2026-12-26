@@ -34,6 +34,7 @@ import {
   type Prefill,
 } from "@/lib/compliance/postings";
 import { findLabourInspection, findOccupationalHealth } from "@/lib/structure/labour-directory";
+import { currentFirstAiders } from "@/lib/services/administratif/administratif-formations";
 import { headcountByCompany } from "@/lib/services/finance/admin-calendar";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { Money, formatEUR } from "@/lib/finance";
@@ -86,6 +87,7 @@ async function prefillValues(
   dbx: DB,
   withMenu = true,
   withStaff = true,
+  today = parisDate(new Date()),
 ): Promise<Record<Prefill, string | null>> {
   const E = schema.establishments,
     C = schema.companies,
@@ -131,6 +133,8 @@ async function prefillValues(
           .orderBy(asc(T.position), asc(T.startTime), asc(T.name)),
       ])
     : [null, null, []];
+  // Lu dans le registre de sécurité (C06-201) : une formation finie ou un départ rend l'affiche du mur « À réimprimer ».
+  const aiders = withStaff ? await currentFirstAiders(ctx.organizationId, establishmentId, today, dbx) : [];
   const rep = [row?.hr?.representativeName?.trim(), row?.hr?.representativeTitle?.trim()].filter(Boolean).join(", ");
   return {
     menu_prices: menu ? menuPricesText(menu, (p) => formatEUR(Money.of(p))) : null,
@@ -147,6 +151,7 @@ async function prefillValues(
     health_address: healthOffice?.address ?? null,
     health_phone: healthOffice?.phone ?? null,
     emergency_numbers: EMERGENCY_NUMBERS,
+    first_aiders: aiders.join(", ") || null,
     collective_hours: collectiveHoursText(templates),
     convention_title: row?.idcc ? (CONVENTION_TITLES[row.idcc] ?? null) : null,
     consultation_place: PROPOSALS.consultation_place,
@@ -227,7 +232,7 @@ export async function listPostings(
     .from(P)
     .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id)));
   const [pre, counts] = await Promise.all([
-    prefillValues(ctx, est.id, dbx, !scope.rh),
+    prefillValues(ctx, est.id, dbx, !scope.rh, true, today),
     headcountByCompany(ctx, today, dbx),
   ]);
   // Effectif ALTAIR (salariés sous contrat aujourd'hui) : décide seulement si le CSE ou le règlement intérieur sont concernés.
