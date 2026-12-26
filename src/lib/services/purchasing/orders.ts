@@ -498,9 +498,15 @@ export async function sendOrder(
     );
   // Brouillon resté ouvert alors que le fournisseur a été archivé depuis (audit du 23/12, tour 40) : rien ne part chez lui.
   const [sup] = await dbx
-    .select({ name: schema.suppliers.name, archivedAt: schema.suppliers.archivedAt })
+    .select({
+      name: schema.suppliers.name,
+      archivedAt: schema.suppliers.archivedAt,
+      deletedAt: schema.suppliers.deletedAt,
+    })
     .from(schema.suppliers)
     .where(and(eq(schema.suppliers.id, o.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  // Supprimé : il ne se restaure pas, le conseil de le restaurer menait à un refus (C03-308).
+  if (sup?.deletedAt) throw new OrderError(`${sup.name} : ce fournisseur n'existe plus, supprimez ce brouillon.`);
   if (sup?.archivedAt)
     throw new OrderError(`${sup.name} est archivé : restaurez ce fournisseur avant de lui envoyer une commande.`);
   const [{ n }] = (await dbx

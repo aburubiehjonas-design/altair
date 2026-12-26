@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { itemOpenOrdersText } from "@/lib/services/purchasing/supplier-usage";
 import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { LOSS_REASONS } from "@/lib/services/purchasing/products-commun";
 import { getProduct, productVocabulary } from "@/lib/services/purchasing/products";
@@ -79,6 +80,7 @@ export default async function ProductPage({
           usedIn.map((u) => u.name),
           false,
           r?.quantity?.gt(0) ? `${unitCount(r.quantity, item.unit)} en stock${estName && ` (${estName})`}` : null,
+          await itemOpenOrdersText(s.ctx, id),
         )
       : null;
   return (

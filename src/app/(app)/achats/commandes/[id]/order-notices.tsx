@@ -32,7 +32,17 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
     groupOpen,
   } = v;
   // Produit archivé depuis que le brouillon existe : l'éditeur ne le propose plus, on dit lequel et pourquoi (C03-306).
-  const archived = status === "draft" ? v.lines.filter((l) => l.archivedAt).map((l) => l.name) : [];
+  // Livré, il entrerait dans un stock que personne ne voit : on le dit avant la réception (C03-308).
+  const waited = status === "sent" || status === "confirmed";
+  const archived = status === "draft" || waited ? v.lines.filter((l) => l.archivedAt).map((l) => l.name) : [];
+  const fate =
+    archived.length > 1
+      ? waited
+        ? "n'apparaîtront pas dans les stocks"
+        : "ne seront pas commandés"
+      : waited
+        ? "une fois livré, il n'apparaîtra pas dans les stocks"
+        : "il ne sera pas commandé";
   return (
     <>
       <AnswerOnTop answer={ok} />
@@ -68,14 +78,16 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
             tone="warning"
             title={
               archived.length === 1
-                ? `« ${archived[0]} » est archivé : il ne sera pas commandé.`
-                : `${archived.length} produits archivés ne seront pas commandés.`
+                ? `« ${archived[0]} » est archivé : ${fate}.`
+                : `${archived.length} produits archivés ${fate}.`
             }
           >
             {archived.length > 1 && `${archived.join(", ")}. `}
-            {v.canManage
-              ? "Vérifiez la commande puis enregistrez-la, ou réactivez le produit sur sa fiche."
-              : "Un responsable des achats doit vérifier la commande."}
+            {waited
+              ? "S'il sert encore, réactivez-le sur sa fiche produit."
+              : v.canManage
+                ? "Vérifiez la commande puis enregistrez-la, ou réactivez le produit sur sa fiche."
+                : "Un responsable des achats doit vérifier la commande."}
           </Alert>
         </div>
       )}

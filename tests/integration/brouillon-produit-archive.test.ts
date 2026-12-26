@@ -6,7 +6,12 @@ import { createOrderGroup, getOrderGroup, sendOrderGroup } from "@/lib/services/
 import { approveOrder, createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { createProduct, setProductArchived } from "@/lib/services/purchasing/products";
+import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { recordLoss } from "@/lib/services/purchasing/stocks-pertes";
+import { deleteSuppliers, previewSupplierDeletion } from "@/lib/services/purchasing/supplier-deletion";
+import { itemOpenOrdersText } from "@/lib/services/purchasing/supplier-usage";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 vi.mock("server-only", () => ({}));
@@ -99,4 +104,46 @@ it("commande à valider dont la date est passée : le responsable est prévenu, 
   await waiting(expectedDate);
   expect((await approve()).status).toBe("success");
   expect(await status(id)).toBe("sent");
+});
+
+it("archiver un produit : ses commandes en cours sont annoncées ; une perte trop grande l'est aussi une fois archivé (C03-308)", async () => {
+  const sel = (
+    await createProduct(A.ctx, {
+      name: "Sel",
+      unit: "kg",
+      category: "food",
+      catalogPriceHt: "1",
+      defaultSupplierId: sup,
+    })
+  ).id;
+  expect(await itemOpenOrdersText(A.ctx, sel)).toBeNull();
+  await draft(sel);
+  const sent = await draft(sel);
+  await sendOrder(A.ctx, sent);
+  expect(await itemOpenOrdersText(A.ctx, sel)).toBe(
+    "Il est encore sur 1 commande attendue et 1 brouillon (il partira sans lui).",
+  );
+  const day = todayParis();
+  const inv = await createInventory(A.ctx, { establishmentId: est, countDate: day });
+  await saveInventoryCounts(A.ctx, inv.id, [{ itemId: sel, quantity: "3" }]);
+  await validateInventory(A.ctx, inv.id);
+  await setProductArchived(A.ctx, sel, true);
+  const loss = await recordLoss(A.ctx, {
+    establishmentId: est,
+    itemId: sel,
+    lossDate: day,
+    quantity: "30",
+    unit: "kg",
+    reason: "casse",
+  });
+  expect(loss.beyondStock?.known.toString()).toBe("3");
+});
+
+it("fournisseur supprimé avec des commandes en cours : annoncé avant, et le brouillon dit quoi faire (C03-308)", async () => {
+  const gone = (await createSupplier(A.ctx, { name: "Parti" })).id;
+  const { id } = await createOrder(A.ctx, { establishmentId: est, supplierId: gone, expectedDate });
+  await saveOrderDraft(A.ctx, id, lines(sucre));
+  expect((await previewSupplierDeletion(A.ctx, [gone])).totals).toMatchObject({ drafts: 1, pending: 0 });
+  await deleteSuppliers(A.ctx, [gone], { confirm: true });
+  await expect(sendOrder(A.ctx, id)).rejects.toThrow("supprimez ce brouillon");
 });

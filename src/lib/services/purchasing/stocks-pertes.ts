@@ -63,9 +63,9 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
   const price = (await lastPricesUnchecked(ctx, [data.establishmentId], data.lossDate, [item.id], dbx)).get(item.id);
   const value = price ? Money.of(quantity.times(price.price)).round() : null;
   // Plus que le stock connu : enregistré quand même (le comptage peut être en retard), mais signalé (« 100 » pour « 10 »).
-  const known = (await stockLevels(ctx, data.establishmentId, { asOf: data.lossDate }, dbx)).find(
-    (r) => r.item.id === item.id,
-  )?.quantity;
+  const known = (
+    await stockLevels(ctx, data.establishmentId, { asOf: data.lossDate, includeArchived: true }, dbx)
+  ).find((r) => r.item.id === item.id)?.quantity;
   const beyondStock = known && known.lt(quantity) ? { known, quantity, unit: item.unit } : null;
   const countedOn = await countCovering(ctx, data.establishmentId, data.lossDate, dbx);
   return dbx.transaction(async (tx) => {
