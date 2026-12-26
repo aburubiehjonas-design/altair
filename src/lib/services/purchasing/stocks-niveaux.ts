@@ -47,28 +47,43 @@ export async function saveStockSettings(
 ) {
   assertPermission(ctx, "stock.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const parsed = rows.map((r, i) => {
+  // Seules les lignes changées arrivent ici : « Ligne 1 » ne désignait pas la première de l'écran. Le produit est nommé.
+  const faute = async (itemId: string, texte: string) => {
+    const [it] = isUuid(itemId)
+      ? await dbx
+          .select({ name: schema.purchaseItems.name })
+          .from(schema.purchaseItems)
+          .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), eq(schema.purchaseItems.id, itemId)))
+      : [];
+    return new ProductError(it ? `« ${it.name} » : ${texte}` : "Produit inconnu.");
+  };
+  const parsed: {
+    itemId: string;
+    minStock: string | null;
+    targetStock: string | null;
+    overstockDays?: number | null;
+  }[] = [];
+  for (const r of rows) {
     const min = qty("Stock minimum").safeParse(r.minStock),
       target = qty("Stock cible").safeParse(r.targetStock);
     if (!isUuid(r.itemId) || !min.success || !target.success)
-      throw new ProductError(`Ligne ${i + 1} : ${!min.success ? "stock minimum" : "stock cible"} invalide (ex. 2,5).`);
+      throw await faute(r.itemId, `${!min.success ? "stock minimum" : "stock cible"} invalide (ex. 2,5).`);
     if (min.data && target.data && new D(target.data).lt(min.data))
-      throw new ProductError(`Ligne ${i + 1} : le stock cible doit être au moins égal au stock minimum.`);
+      throw await faute(r.itemId, "le stock cible doit être au moins égal au stock minimum.");
     let overstockDays: number | null | undefined;
     try {
       overstockDays = r.overstockDays === undefined ? undefined : parseOverstockDays(r.overstockDays);
     } catch (e) {
-      throw new ProductError(
-        `Ligne ${i + 1} : ${(e as Error).message.charAt(0).toLowerCase()}${(e as Error).message.slice(1)}`,
-      );
+      const texte = (e as Error).message;
+      throw await faute(r.itemId, texte.charAt(0).toLowerCase() + texte.slice(1));
     }
-    return {
+    parsed.push({
       itemId: r.itemId,
       minStock: min.data,
       targetStock: target.data,
       ...(overstockDays !== undefined ? { overstockDays } : {}),
-    };
-  });
+    });
+  }
   if (!parsed.length) return 0;
   const owned = await dbx
     .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit })

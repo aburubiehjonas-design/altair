@@ -213,7 +213,7 @@ export function trouverFormulaire(saisie: Formulaire, doc: Document): HTMLFormEl
 
 /**
  * Refait les choix par bouton, puis remet les champs, seulement si le formulaire vise bien la même fiche. Un second passage
- * remplit les champs apparus après un choix. Rend de quoi l'annuler.
+ * remplit les champs apparus après un choix, jamais celui que la personne vient de corriger. Rend de quoi l'annuler.
  */
 export function remettreSaisie(form: HTMLFormElement, saisie: Formulaire): () => void {
   const deja = new Set(appuisDe(form));
@@ -223,23 +223,34 @@ export function remettreSaisie(form: HTMLFormElement, saisie: Formulaire): () =>
       .find((b) => texteDe(b) === a)
       ?.click();
   }
+  const corriges = new Set<EventTarget>();
+  // `isTrusted` : frappe de la personne, et non les événements envoyés par `remplir`.
+  const corrige = (e: Event) => {
+    if (e.isTrusted && e.target) corriges.add(e.target);
+  };
+  form.addEventListener("input", corrige, true);
   const passer = () => {
     garderDebut(form, saisie);
-    if (form.isConnected && idsDe(form) === saisie.ids) remplir(form, saisie.champs);
+    if (form.isConnected && idsDe(form) === saisie.ids) remplir(form, saisie.champs, corriges);
   };
   if (!aRefaire.length) passer();
+  const finir = () => form.removeEventListener("input", corrige, true);
   const minuteries = [...(aRefaire.length ? [100] : []), 300].map((ms) => setTimeout(passer, ms));
-  return () => minuteries.forEach(clearTimeout);
+  minuteries.push(setTimeout(finir, 301));
+  return () => {
+    minuteries.forEach(clearTimeout);
+    finir();
+  };
 }
 
 /** Remet les valeurs comme si la personne les tapait (les champs suivis par React reçoivent aussi l'événement). */
-export function remplir(form: HTMLFormElement, champs: Champ[]): void {
+export function remplir(form: HTMLFormElement, champs: Champ[], corriges?: ReadonlySet<EventTarget>): void {
   const voulus = new Map(cles(champs).map((k, i) => [k, champs[i]!]));
   const presents = champsDe(form);
   const k = cles(presents.map(cleDe));
   presents.forEach((e, i) => {
     const c = voulus.get(k[i]!);
-    if (!c || c.perime) return;
+    if (!c || c.perime || corriges?.has(e)) return;
     if (c.checked !== undefined) {
       // Bouton radio : seul celui qui était choisi est touché.
       if (e.type === "radio" && e.value !== c.value) return;
