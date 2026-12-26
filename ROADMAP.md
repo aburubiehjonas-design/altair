@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.4220.0)** : AltairPDF, un très grand document ne ralentit plus ALTAIR (audit 360°, chantier 13, tour 73).
+**26/12/2026 (v0.2343.0)** : AltairPDF, un très grand document ne ralentit plus ALTAIR (audit 360°, chantier 13, tour 73).
 
 **26/12/2026 (v0.4120.0)** : tarifs reçus par e-mail, un fichier impossible à lire est signalé et ne bloque plus les suivants (audit 360°, chantier 13, tour 72).
 **26/12/2026 (v0.2328.0)** : Aide, audit 360°, tour 58 : guides de l'abonnement, du remplaçant et du relevé faux, quatre remarques du contre-audit de la v0.2312.
