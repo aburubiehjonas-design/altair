@@ -15,10 +15,11 @@ import {
 } from "@/lib/services/compliance/registers";
 import {
   addAccident,
-  addSafetyDevice,
+  addSafetyDevices,
   archiveSafetyDevice,
   cancelAccident,
   correctAccident,
+  deviceLocations,
   eraseOldAccidents,
   restoreAccident,
   restoreSafetyDevice,
@@ -220,14 +221,21 @@ export async function restoreEntryAction(_p: FormState, f: FormData): Promise<Fo
 
 export async function addDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Moyen de secours ajouté.", (ctx) =>
-    addSafetyDevice(ctx, {
-      establishmentId: str(f, "establishmentId"),
-      kind: str(f, "kind") as DeviceKind,
-      location: str(f, "location"),
-      detail: str(f, "detail"),
-      installedOn: str(f, "installedOn"),
-    }),
+  return run(
+    f,
+    (rows: unknown[]) =>
+      rows.length > 1 ? `${rows.length} moyens de secours ajoutés, un par emplacement.` : "Moyen de secours ajouté.",
+    (ctx) =>
+      addSafetyDevices(
+        ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          kind: str(f, "kind") as DeviceKind,
+          detail: str(f, "detail"),
+          installedOn: str(f, "installedOn"),
+        },
+        deviceLocations(str(f, "location")),
+      ),
   );
 }
 
