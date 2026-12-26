@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
+import { lirePage } from "../lire-page";
 
 const ROOT = "src/app/(app)/haccp";
 const pages = readdirSync(ROOT, { recursive: true, encoding: "utf8" })
@@ -33,8 +34,7 @@ describe("audit 360° : HACCP au téléphone", () => {
 
   it("C01-046 : dans une rangée de boutons, « Annuler » reste à droite (son panneau s'ouvre vers la gauche)", () => {
     for (const page of ["nuisibles/page.tsx", "laboratoire/page.tsx"]) {
-      const src = pages.find((p) => p.f === page)!.src;
-      expect(src, page).toMatch(/<div className="ml-auto">\s*<CancelForm/);
+      expect(lirePage(join(ROOT, page)), page).toMatch(/<div className="ml-auto">\s*<CancelForm/);
     }
   });
 

@@ -26,6 +26,11 @@ type Piece = {
   docs: { id: string; label: string; until?: string }[];
 };
 const isPhoto = (f: File) => f.type.startsWith("image/");
+const UNREADABLE = {
+  abime:
+    "Ce fichier semble abîmé : ALTAIR n'arrive pas à l'ouvrir, un contrôleur non plus. Vérifiez-le, ou déposez une autre copie.",
+  format: "Ce fichier ne pourra pas être enregistré. Formats acceptés : PDF, JPEG, PNG ou WebP.",
+};
 const EMPTY = { issuedOn: "", expiresOn: "" };
 
 /** Dépôt : glisser un PDF ou prendre une photo ; ALTAIR propose le nom et les dates, la personne confirme. */
@@ -100,11 +105,13 @@ export function DepositForm({
         refused ??
           (g?.locked
             ? "Ce PDF demande un mot de passe : un contrôleur ne pourra pas l'ouvrir. Déposez plutôt une copie sans mot de passe."
-            : !g?.duplicate
-              ? null
-              : "hidden" in g.duplicate
-                ? "Ce fichier est déjà dans ALTAIR, dans un document que votre accès ne montre pas."
-                : `Ce fichier est déjà dans ALTAIR : « ${g.duplicate.title} ». Inutile de le déposer à nouveau.`),
+            : g?.unreadable
+              ? UNREADABLE[g.unreadable]
+              : !g?.duplicate
+                ? null
+                : "hidden" in g.duplicate
+                  ? "Ce fichier est déjà dans ALTAIR, dans un document que votre accès ne montre pas."
+                  : `Ce fichier est déjà dans ALTAIR : « ${g.duplicate.title} ». Inutile de le déposer à nouveau.`),
       );
       const known = g?.piece && pieces.some((p) => p.code === g.piece) ? g.piece : null;
       if (known && !fixed.current) {
