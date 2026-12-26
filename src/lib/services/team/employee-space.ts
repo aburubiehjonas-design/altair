@@ -52,6 +52,8 @@ export async function myProfile(ctx: AccessContext, dbx: DB = defaultDb) {
     employee: rest,
     establishmentName: est?.name ?? "",
     current,
+    /** Date d'embauche : le contrat en cours peut être un avenant, qui commence plus tard (C12-159). */
+    hiredOn: hire?.startDate ?? null,
     /** Fin réelle du contrat, avenants à venir compris (C02-189). */
     currentEnd: end?.endDate ?? null,
     nextAmendment: end?.next ?? null,

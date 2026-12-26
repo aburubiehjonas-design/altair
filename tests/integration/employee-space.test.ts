@@ -341,6 +341,8 @@ describe("Profil, fichiers, attestation", () => {
       .where(eq(C.id, av!.id));
     const during = (await myProfile(cookCtx))!;
     expect(during.current?.id).toBe(av!.id);
+    // L'ancienneté lue par le salarié part de l'embauche, pas de l'avenant (C12-159).
+    expect(during.hiredOn).toBe(now.startDate);
     expect(during.trialEndDate).toBe("2099-01-15");
     await db.delete(C).where(eq(C.id, av!.id));
     await db

@@ -1,0 +1,109 @@
+/** Mon espace, onglet Moi : contrat, identité et santé au travail. */
+import { CORRECTION_FIELDS } from "@/lib/services/team/employee-demandes";
+import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
+import { ActionForm } from "@/components/ui/action-form";
+import { Input, Label, Select } from "@/components/ui/primitives";
+import { requestCorrectionAction } from "../espace-actions";
+import { todayParis } from "@/lib/web/scope";
+import { noCurrentContractText } from "../documents/contract-text";
+import { mySubmit } from "@/components/team/my-space/styles";
+import { GENDER, Row, card, day, type Profil } from "./fiche-commun";
+
+export function MonContrat({ p }: { p: Profil }) {
+  const c = p.current;
+  return (
+    <section className={card}>
+      <h3 className="mb-1 text-body font-bold text-fg">{c ? "Contrat en cours" : "Mon contrat"}</h3>
+      {c ? (
+        <dl className="divide-y divide-border">
+          <Row label="Contrat">{contractKindLabel(c.kind)}</Row>
+          <Row label="Poste">{c.position}</Row>
+          <Row label="Classification">
+            {c.level
+              ? `Niveau ${c.level}${c.step ? `, échelon ${c.step}` : ""} · ${categoryLabel(c.category)}`
+              : categoryLabel(c.category)}
+          </Row>
+          <Row label="Depuis le">{day(p.hiredOn ?? c.startDate)}</Row>
+          {p.hiredOn && p.hiredOn !== c.startDate && <Row label="Dernier avenant le">{day(c.startDate)}</Row>}
+          {p.currentEnd && <Row label="Jusqu'au">{day(p.currentEnd)}</Row>}
+          {p.nextAmendment && <Row label="Avenant à partir du">{day(p.nextAmendment.startDate)}</Row>}
+          {p.trialEndDate && <Row label="Fin d'essai">{day(p.trialEndDate)}</Row>}
+          <Row label="Durée">
+            {c.timeMeasure === "jours"
+              ? "Forfait en jours"
+              : c.weeklyHours
+                ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine`
+                : null}
+          </Row>
+        </dl>
+      ) : (
+        <p className="text-sm text-muted">{noCurrentContractText(p.contracts[0] ?? null, todayParis())}</p>
+      )}
+    </section>
+  );
+}
+
+export function MonIdentite({ p }: { p: Profil }) {
+  const e = p.employee;
+  return (
+    <section className={card}>
+      <h3 className="mb-1 text-body font-bold text-fg">Identité</h3>
+      <dl className="divide-y divide-border">
+        <Row label="Civilité">{e.gender ? GENDER[e.gender] : null}</Row>
+        <Row label="Né(e) le">{[day(e.birthDate), e.birthPlace && `à ${e.birthPlace}`].filter(Boolean).join(" ")}</Row>
+        <Row label="Nationalité">{e.nationality}</Row>
+        <Row label="Sécurité sociale">{p.socialSecurity}</Row>
+        <Row label="IBAN">{p.iban}</Row>
+        <Row label="Matricule">{String(e.registryNumber)}</Row>
+      </dl>
+      <details className="mt-3" data-correction>
+        <summary className="-my-3 cursor-pointer py-3 text-sm font-semibold text-accent">
+          Demander une correction
+        </summary>
+        <ActionForm
+          action={requestCorrectionAction}
+          submit="Envoyer à mon responsable"
+          uneFois
+          reset
+          className="mt-3 space-y-3"
+          buttonClass={mySubmit}
+        >
+          <div>
+            <Label htmlFor="cor-field" required>
+              Information à corriger
+            </Label>
+            <Select id="cor-field" name="field" required defaultValue="">
+              <option value="" disabled>
+                Choisir…
+              </option>
+              {CORRECTION_FIELDS.map((x) => (
+                <option key={x.code} value={x.code}>
+                  {x.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="cor-msg">Précision (facultatif)</Label>
+            <Input id="cor-msg" name="message" maxLength={300} placeholder="Ex. mon nom de naissance s'écrit…" />
+            <p className="mt-1 text-xs text-muted">
+              N&apos;écrivez ni IBAN ni numéro complet ici : votre responsable vous recontacte et corrige la fiche.
+            </p>
+          </div>
+        </ActionForm>
+      </details>
+    </section>
+  );
+}
+
+export function MaSante({ e }: { e: Profil["employee"] }) {
+  return (
+    <section className={card}>
+      <h3 className="mb-1 text-body font-bold text-fg">Santé au travail</h3>
+      <dl className="divide-y divide-border">
+        <Row label="Dernière visite">{day(e.medicalVisitDate)}</Row>
+        <Row label="Suivi renforcé">{e.reinforcedMedical ? "Oui" : "Non"}</Row>
+      </dl>
+    </section>
+  );
+}
