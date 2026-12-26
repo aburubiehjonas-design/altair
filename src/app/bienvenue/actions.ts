@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requestMeta, setSessionCookie } from "@/lib/auth/session";
 import { SpaceError } from "@/lib/services/team/employee-commun";
 import { acceptInvite, inviteLinkStatus } from "@/lib/services/team/employee-invitations";
+import { retenirAppareil } from "@/lib/web/retenir-appareil";
 import { asForm, asText } from "@/lib/web/action-args";
 
 export type WelcomeState = { error: string | null };
@@ -29,5 +30,6 @@ export async function acceptInviteAction(_p: WelcomeState, f: FormData): Promise
     return { error: "Erreur technique : réessayez dans un instant." };
   }
   await setSessionCookie(session.token, session.expiresAt);
+  await retenirAppareil(session.userId, session.token);
   redirect("/");
 }
