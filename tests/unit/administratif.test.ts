@@ -10,6 +10,7 @@ import {
   isComplete,
   pieceAction,
   progressOf,
+  shownPieces,
 } from "@/lib/administratif/catalogue";
 import { pageOf } from "@/lib/administratif/pages";
 import { guessDocument } from "@/lib/administratif/read-document";
@@ -399,6 +400,14 @@ describe("dossier de plus de 60 pièces (C05-038)", () => {
     expect(cleanPieces(docs)).toHaveLength(60);
     expect(extraPieces(docs)).toBe(3);
     expect(extraPieces([...docs.slice(0, 60), docs[0]!, "inconnu"])).toBe(0);
+  });
+});
+
+describe("choix des pièces envoyé vide (C05-111)", () => {
+  it("les pièces du contrôle par défaut, le choix quand il y en a un, rien quand tout est décoché", () => {
+    expect(shownPieces(["kbis", "bail"], [], false)).toEqual(["kbis", "bail"]);
+    expect(shownPieces(["kbis", "bail"], ["kbis"], true)).toEqual(["kbis"]);
+    expect(shownPieces(["kbis", "bail"], [], true)).toEqual([]);
   });
 });
 
