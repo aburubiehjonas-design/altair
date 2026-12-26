@@ -11,7 +11,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, tableClass } from "@/components/ui/primitives";
 import { ObjectivesFields } from "@/components/planning/objectives-fields";
-import { objectifsAffiches } from "@/lib/finance/planning-objectives";
+import { objectifsAffiches, type CaseObjectif } from "@/lib/finance/planning-objectives";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { saveObjectivesFormAction } from "../../planning/strip-actions";
@@ -19,6 +19,8 @@ import { saveObjectivesFormAction } from "../../planning/strip-actions";
 export const metadata: Metadata = { title: "RH · Objectifs du planning" };
 
 const num = (v: string | null) => (v ? v.replace(/\.00$/, "").replace(".", ",") : "");
+/** Case sans valeur de l'historique : objectif retiré à cette date, ou inchangé. */
+const vide = (h: { retires: readonly CaseObjectif[] }, k: CaseObjectif) => (h.retires.includes(k) ? "Retiré" : "—");
 const frDay = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
     day: "numeric",
@@ -115,8 +117,8 @@ export default async function RhObjectivesPage({
               <Label htmlFor="ob-from">À partir de la semaine du</Label>
               <Input id="ob-from" name="from" type="date" defaultValue={monday} disabled={!canManage} />
               <p className="text-xs text-muted">
-                Semaine {isoWeekNumber(monday)} par défaut. Les semaines d&apos;avant gardent leurs objectifs. Une case
-                vide garde l&apos;objectif actuel.
+                Semaine {isoWeekNumber(monday)} par défaut. Les semaines d&apos;avant gardent leurs objectifs. Pour
+                retirer un objectif, videz sa case et enregistrez.
               </p>
             </div>
           </ActionForm>
@@ -161,29 +163,56 @@ export default async function RhObjectivesPage({
                             ? "À la semaine"
                             : "—"}
                       </td>
-                      <td className="num" data-vide={h.targetWeeklySalesHt ? undefined : ""}>
-                        {h.targetWeeklySalesHt ? formatEUR(Money.of(h.targetWeeklySalesHt)) : "—"}
+                      <td
+                        className="num"
+                        data-vide={h.targetWeeklySalesHt || h.retires.includes("targetWeeklySalesHt") ? undefined : ""}
+                      >
+                        {h.targetWeeklySalesHt
+                          ? formatEUR(Money.of(h.targetWeeklySalesHt))
+                          : vide(h, "targetWeeklySalesHt")}
                       </td>
-                      <td className="num" data-vide={h.targetMonthlySalesHt ? undefined : ""}>
-                        {h.targetMonthlySalesHt ? formatEUR(Money.of(h.targetMonthlySalesHt)) : "—"}
+                      <td
+                        className="num"
+                        data-vide={
+                          h.targetMonthlySalesHt || h.retires.includes("targetMonthlySalesHt") ? undefined : ""
+                        }
+                      >
+                        {h.targetMonthlySalesHt
+                          ? formatEUR(Money.of(h.targetMonthlySalesHt))
+                          : vide(h, "targetMonthlySalesHt")}
                       </td>
-                      <td className="num" data-vide={h.maxWeeklyHours ? undefined : ""}>
-                        {h.maxWeeklyHours ? `${num(h.maxWeeklyHours)} h` : "—"}
+                      <td
+                        className="num"
+                        data-vide={h.maxWeeklyHours || h.retires.includes("maxWeeklyHours") ? undefined : ""}
+                      >
+                        {h.maxWeeklyHours ? `${num(h.maxWeeklyHours)} h` : vide(h, "maxWeeklyHours")}
                       </td>
-                      <td className="num" data-vide={h.maxWeeklyCost ? undefined : ""}>
-                        {h.maxWeeklyCost ? formatEUR(Money.of(h.maxWeeklyCost)) : "—"}
+                      <td
+                        className="num"
+                        data-vide={h.maxWeeklyCost || h.retires.includes("maxWeeklyCost") ? undefined : ""}
+                      >
+                        {h.maxWeeklyCost ? formatEUR(Money.of(h.maxWeeklyCost)) : vide(h, "maxWeeklyCost")}
                       </td>
-                      <td className="num" data-vide={h.maxMonthlyHours ? undefined : ""}>
-                        {h.maxMonthlyHours ? `${num(h.maxMonthlyHours)} h` : "—"}
+                      <td
+                        className="num"
+                        data-vide={h.maxMonthlyHours || h.retires.includes("maxMonthlyHours") ? undefined : ""}
+                      >
+                        {h.maxMonthlyHours ? `${num(h.maxMonthlyHours)} h` : vide(h, "maxMonthlyHours")}
                       </td>
-                      <td className="num" data-vide={h.maxMonthlyCost ? undefined : ""}>
-                        {h.maxMonthlyCost ? formatEUR(Money.of(h.maxMonthlyCost)) : "—"}
+                      <td
+                        className="num"
+                        data-vide={h.maxMonthlyCost || h.retires.includes("maxMonthlyCost") ? undefined : ""}
+                      >
+                        {h.maxMonthlyCost ? formatEUR(Money.of(h.maxMonthlyCost)) : vide(h, "maxMonthlyCost")}
                       </td>
-                      <td className="num" data-vide={h.minProductivityHt ? undefined : ""}>
-                        {h.minProductivityHt ? `${num(h.minProductivityHt)} €/h` : "—"}
+                      <td
+                        className="num"
+                        data-vide={h.minProductivityHt || h.retires.includes("minProductivityHt") ? undefined : ""}
+                      >
+                        {h.minProductivityHt ? `${num(h.minProductivityHt)} €/h` : vide(h, "minProductivityHt")}
                       </td>
-                      <td className="num" data-vide={h.maxCostPct ? undefined : ""}>
-                        {h.maxCostPct ? `${num(h.maxCostPct)} %` : "—"}
+                      <td className="num" data-vide={h.maxCostPct || h.retires.includes("maxCostPct") ? undefined : ""}>
+                        {h.maxCostPct ? `${num(h.maxCostPct)} %` : vide(h, "maxCostPct")}
                       </td>
                     </tr>
                   ))}

@@ -222,6 +222,8 @@ export function PayrollSettings({
                     <td className="num text-right" data-label="Seuil d'alerte">
                       {v.laborAlertPct ? (
                         pct(v.laborAlertPct)
+                      ) : v.clearedObjectives.includes("laborAlertPct") ? (
+                        <span className="text-muted">Retiré, sinon objectif du budget</span>
                       ) : (
                         <span className="text-muted">Version précédente, sinon objectif du budget</span>
                       )}
@@ -229,6 +231,8 @@ export function PayrollSettings({
                     <td className="num text-right" data-label="Productivité min.">
                       {v.minProductivityHt ? (
                         `${v.minProductivityHt.replace(".", ",")} €/h`
+                      ) : v.clearedObjectives.includes("minProductivityHt") ? (
+                        <span className="text-muted">Retirée</span>
                       ) : (
                         <span className="text-muted">Version précédente</span>
                       )}
