@@ -59,6 +59,8 @@ export function autoriserRechargement(stockage: Stockage | null, maintenant = Da
 /** Recharge la page une fois si l'erreur vient d'une mise en ligne. Renvoie vrai si le rechargement est lancé. */
 export function rechargerSiNouvelleVersion(e: unknown): boolean {
   if (typeof window === "undefined" || !estErreurNouvelleVersion(e)) return false;
+  // Sans réseau, le rechargement remplacerait la page par l'écran d'erreur du navigateur (C14-205).
+  if (navigator.onLine === false) return false;
   let stockage: Storage | null = null;
   try {
     stockage = window.sessionStorage;
