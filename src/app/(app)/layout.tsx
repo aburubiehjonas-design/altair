@@ -317,6 +317,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         pagesOpen={!planningOnly}
         logout={
           <form action={logoutAction}>
+            <FormPending />
             <InstalledAppField />
             <button
               type="submit"
@@ -353,6 +354,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </span>
       </Link>
       <form action={logoutAction} className="shrink-0">
+        <FormPending />
         <InstalledAppField />
         <button
           type="submit"
@@ -405,6 +407,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </span>
             <AssistanceTimeLeft expiresAt={s.assistance.expiresAt.toISOString()} />
             <form action={logoutAction}>
+              <FormPending />
               <InstalledAppField />
               <button
                 type="submit"
