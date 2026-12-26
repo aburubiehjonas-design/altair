@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Phone } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
 import { SELF_CANCEL_MESSAGES } from "@/lib/reservations/self-cancel";
-import { premierDuMois } from "@/lib/format/premier-du-mois";
 import { formatPhone, statusLabel } from "@/lib/reservations/rules";
 import { publicReservationView } from "@/lib/services/reservations/reservation-self-service";
 import { CancelForm } from "./cancel-form";
