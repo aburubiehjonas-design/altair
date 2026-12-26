@@ -5,7 +5,7 @@ import { recordSensitiveView } from "@/lib/services/compliance/sensitive-views";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { employeeDeletionBlockers } from "@/lib/services/team/team-depart";
 import { getEmployee, teamNames } from "@/lib/services/team/team-lecture";
-import { employeeAccess } from "@/lib/services/team/employee-space";
+import { employeeAccess } from "@/lib/services/team/employee-acces";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { headers } from "next/headers";
 import { publicOrigin } from "@/lib/http/public-origin";

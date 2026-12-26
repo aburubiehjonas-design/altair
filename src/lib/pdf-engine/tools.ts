@@ -50,7 +50,7 @@ import {
   type PDFFont,
   type PDFObject,
 } from "pdf-lib";
-import { settleLayer } from "./ocr-layer";
+import { settleLayer, type Found } from "./ocr-layer";
 import { openPdf } from "./open-pdf";
 import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
 import {
@@ -77,6 +77,7 @@ import {
   embedImage,
   imageForOcr,
   eraseImages,
+  forgottenFigures,
   mapLanes,
   type EmbeddedImage,
   ocrImageFile,
@@ -1441,6 +1442,7 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   const words: OcrWord[] = [];
   const turns: UprightImage[] = [];
   const bends: (Bend | null)[] = [];
+  const added: (Found | null)[] = [];
   const unread = new Map<number, Box[]>();
   for (const [i, pg] of toOcr.entries()) {
     reportStep(`Lecture de la page ${i + 1} sur ${toOcr.length}`);
@@ -1456,16 +1458,19 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
       return { layer: `${to}.pdf`, words: tsv === null ? null : parseTesseractTsv(tsv, pg).words };
     };
     let best = await read(img.path, `${prefix}-texte`);
-    let seen = best.words;
     let bend = await flattenFile(img.path, `${prefix}-plat.png`).catch(logged("altair-pdf-plat", null));
     if (bend) {
       const flat = await read(`${prefix}-plat.png`, `${prefix}-texte-plat`);
-      if (merit(flat.words ?? []) > merit(best.words ?? [])) {
-        const { width, height } = readImageHeader(await readFile(img.path))!;
-        best = flat;
-        seen = flat.words!.map((w) => ({ ...w, box: unbend(w.box, bend!, width, height) }));
-      } else bend = null;
+      if (merit(flat.words ?? []) > merit(best.words ?? [])) best = flat;
+      else bend = null;
     }
+    const { width, height } = readImageHeader(await readFile(img.path))!;
+    // Quantité seule dans sa case : oubliée par la lecture, elle serait introuvable dans le document rendu.
+    const found = best.words ? await forgottenFigures(dir, bend ? `${prefix}-plat.png` : img.path, pg, best.words) : [];
+    added.push(found.length ? { words: found, w: width, h: height } : null);
+    const seen =
+      best.words &&
+      [...best.words, ...found].map((w) => (bend ? { ...w, box: unbend(w.box, bend, width, height) } : w));
     bends.push(bend);
     layers.push(best.layer);
     if (seen) {
@@ -1479,7 +1484,7 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   // La couche est mise à l'échelle de chaque page d'origine (pages de tailles différentes) par pdf-lib.
   const out = await withPdfLib(dir, p, async (doc) => {
     const src = await openPdf(await readFile(layer));
-    turns.forEach(({ tilt }, i) => (tilt || bends[i]) && settleLayer(src, i, tilt, bends[i]));
+    turns.forEach(({ tilt }, i) => (tilt || bends[i] || added[i]) && settleLayer(src, i, tilt, bends[i], added[i]));
     const embedded = await doc.embedPdf(src, src.getPageIndices());
     toOcr.forEach((pg, i) => {
       const page = doc.getPage(pg - 1);

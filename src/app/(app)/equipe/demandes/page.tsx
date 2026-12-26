@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { REQUEST_STATUS_LABEL, holidaysInRequest, listAbsenceRequests } from "@/lib/services/team/employee-space";
+import { REQUEST_STATUS_LABEL, holidaysInRequest, listAbsenceRequests } from "@/lib/services/team/employee-demandes";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { absenceLabel, postedAbsencesText } from "@/lib/team/planning";
 import { awayText, type AwayColleague } from "@/lib/team/absence-overlap";

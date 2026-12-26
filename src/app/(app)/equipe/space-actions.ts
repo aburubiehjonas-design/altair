@@ -7,16 +7,15 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/team/planning-commun";
 import {
   EMPLOYEE_ACCESS_KINDS,
-  SpaceError,
-  decideAbsenceRequest,
   type EmployeeAccessKind,
-  deleteEmployeeFile,
   grantEmployeeAccess,
   revokeEmployeeAccess,
   setEmployeeAccessParts,
   setEmployeePassword,
-  uploadEmployeeFileDetailed,
-} from "@/lib/services/team/employee-space";
+} from "@/lib/services/team/employee-acces";
+import { SpaceError } from "@/lib/services/team/employee-commun";
+import { decideAbsenceRequest } from "@/lib/services/team/employee-demandes";
+import { deleteEmployeeFile, uploadEmployeeFileDetailed } from "@/lib/services/team/employee-fichiers";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { postedAbsencesText } from "@/lib/team/planning";
 import { describeParts } from "@/lib/team/access-parts";

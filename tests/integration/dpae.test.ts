@@ -9,7 +9,7 @@ import { createEmployee, updateEmployee } from "@/lib/services/team/team";
 import { dpaeVue } from "@/lib/team/dpae";
 import { updateEmployer, employeeDossier } from "@/lib/services/team/hr-documents";
 import { DpaeError, attachDpaeReceipt, declareDpae, dpaeOverview } from "@/lib/services/team/dpae";
-import { listEmployeeFiles } from "@/lib/services/team/employee-space";
+import { listEmployeeFiles } from "@/lib/services/team/employee-fichiers";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

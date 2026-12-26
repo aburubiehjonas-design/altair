@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { absencesOfPeriod } from "@/lib/services/team/rh-overview";

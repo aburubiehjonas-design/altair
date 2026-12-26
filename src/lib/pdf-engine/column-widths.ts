@@ -11,6 +11,8 @@ import { MAX_COLUMNS, MAX_UNZIPPED, attr, columnNumber, plain, relsOf } from "./
 /** Un texte plus long reste coupé : l'élargir écraserait toute la feuille. */
 const LONGEST = 60;
 const MAX_SHEETS = 1000;
+/** Texte des feuilles : au-delà, le classeur est converti sans élargir ses colonnes : chaque case relue arrêterait le serveur trop longtemps (C13-173). */
+export const MAX_WIDENED = 60 * 1024 * 1024;
 
 type Column = { from: number; to: number; attrs: string };
 
@@ -116,14 +118,21 @@ function widened(xml: string, need: Map<number, number>): string | null {
 
 /** Classeur .xlsx aux colonnes élargies ; `numberChars` : place donnée aux montants et aux dates. Null si rien à changer. */
 export function widenColumns(book: Uint8Array, numberChars: number): Uint8Array | null {
-  let size = 0;
+  let size = 0,
+    text = 0;
   let files: Record<string, Uint8Array>;
   try {
-    files = openZip(book, { filter: (f) => (size += f.originalSize) <= MAX_UNZIPPED });
+    files = openZip(book, {
+      filter: (f) => {
+        size += f.originalSize;
+        if (f.name.endsWith(".xml")) text += f.originalSize;
+        return size <= MAX_UNZIPPED && text <= MAX_WIDENED;
+      },
+    });
   } catch {
     return null;
   }
-  if (size > MAX_UNZIPPED || !files["xl/workbook.xml"]) return null;
+  if (size > MAX_UNZIPPED || text > MAX_WIDENED || !files["xl/workbook.xml"]) return null;
   const read = (path: string) => (Object.hasOwn(files, path) ? strFromU8(files[path]!) : "");
   const strings = [...balises(read("xl/sharedStrings.xml"), "si")].map((s) => textLength(s.contenu ?? ""));
   const styles = stylesOf(read("xl/styles.xml"));

@@ -36,6 +36,8 @@ export type Block =
       leftStampOffset?: Offset;
       rightStampOffset?: Offset;
     }
+  /** Photos JPEG, deux par ligne, jamais coupées entre deux pages. */
+  | { kind: "photos"; jpegs: Uint8Array[] }
   /** Cachet de vérification (v0.172) : QR code PNG à gauche, lignes de texte à droite, dans un cadre. */
   | { kind: "seal"; qr: Uint8Array; lines: string[] }
   /** Tableau : largeurs relatives, cellules sur plusieurs lignes, en-tête répété après un saut de page. */
@@ -266,6 +268,27 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           }
         }
         y -= 8;
+        break;
+      }
+      case "photos": {
+        const gap = 12,
+          boxW = (width - gap) / 2,
+          boxH = 200;
+        const images = (
+          await Promise.all(b.jpegs.map((j) => doc.embedJpg(j).catch(logged("photo absente du PDF", null))))
+        ).filter((x) => x !== null);
+        for (let k = 0; k < images.length; k += 2) {
+          const pair = images.slice(k, k + 2).map((img) => {
+            const f = Math.min(boxW / img.width, boxH / img.height, 1);
+            return { img, w: img.width * f, h: img.height * f };
+          });
+          const h = Math.max(...pair.map((p) => p.h));
+          ensure(h + gap);
+          pair.forEach((p, n) =>
+            page.drawImage(p.img, { x: M.left + n * (boxW + gap), y: y - p.h, width: p.w, height: p.h }),
+          );
+          y -= h + gap;
+        }
         break;
       }
       case "seal": {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlanningOnly } from "@/lib/team/access-parts";
-import { directory } from "@/lib/services/team/employee-space";
+import { directory } from "@/lib/services/team/employee-mon-planning";
 import { Card, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 
 /** Annuaire des collègues de l'espace salarié (Mon espace › L'équipe, RHP-07 v0.598 ; /moi/equipe pour les stores). */

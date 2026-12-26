@@ -12,6 +12,7 @@
 export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/altair-pdf\/resultat$/,
   /^\/achats\/commandes\/[^/]+\/bon-de-livraison$/,
+  /^\/achats\/avoirs\/[^/]+\/pdf$/,
   /^\/achats\/mercuriales\/export$/,
   /^\/achats\/mercuriales\/recues\/fichier\/[^/]+$/,
   /^\/administration\/(donnees|journal)\/export$/,
@@ -30,6 +31,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/haccp\/(laboratoire\/document|nuisibles\/document|nuisibles\/plan|personnel\/attestation)\/[^/]+$/,
   /^\/maintenance\/document\/[^/]+\/[^/]+$/,
   /^\/marketing\/[^/]+\/sms$/,
+  /^\/menus\/(allergenes|mise-en-place|[^/]+(\/fabrication)?)\/pdf$/,
   /^\/menus\/importer\/modele$/,
   /^\/mes-fichiers\/[^/]+$/,
   /^\/moi\/document(-unique)?$/,

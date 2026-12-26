@@ -29,7 +29,7 @@ import {
 } from "@/lib/haccp/rules";
 import { ALLERGEN_CODES } from "@/lib/recipes/allergens";
 import type { Period } from "@/lib/finance";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { finishCooling } from "@/lib/services/haccp/haccp-cooling";
 import { requireEstablishment } from "@/lib/services/core/scope";

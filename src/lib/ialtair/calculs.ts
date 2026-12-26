@@ -205,7 +205,7 @@ export function calculDemande(
   const limite = mesureDemande(texte) ?? seuilDemande(texte) ?? ticketsDemandes(texte) ?? limiteDemandee(texte);
   if (limite) return limite;
   const couvrir =
-    ici("combien|quel(?:le)?s?").test(texte) && ici("vendre|ca|chiffre|ventes?").test(texte)
+    ici("combien|quel(?:le)?s?").test(texte) && ici("vendre|ca|chiffre|ventes?|clients?|couverts?").test(texte)
       ? COUVRIR.exec(texte)?.[1]
       : null;
   if (couvrir) return { genre: "couvrir", charge: couvrir };

@@ -5,7 +5,7 @@
  */
 import { JUSTES, VOCABULAIRE, type IntentionId } from "./intentions";
 import { borneEcrite } from "./bornes";
-import { MOTS_DE_PERIODE } from "./periode";
+import { MOTS_DE_PERIODE, seulementPeriode } from "./periode";
 import { normaliser } from "./texte";
 
 /** Fin d'un nom de produit : verbe, temps, lieu ou petit mot de liaison. */
@@ -312,10 +312,14 @@ export const motsPropres = (texte: string): string[] =>
 
 /** « Quel serveur vend le plus ? » : la caisse importée ne dit pas qui a fait chaque vente. */
 export const ventesParServeur = (texte: string): boolean =>
-  /(?<= |^)(?:(?:quels?|quelles?|meilleure?s?|chaque|par|mon|mes) serveu(?:r|se)s?|meilleure?s? vendeu(?:r|se)s?)(?= |$)/.test(
+  // « Le plongeur est rentable ? », « ce que rapporte un serveur » : aucune vente n'est liée à une personne.
+  /^(?:est ce que )?(?:le |la |mon |ma |un |une )?(?:serveu\w+|plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?) (?:est (?:il |elle )?rentable|rapporte (?:combien|quoi|assez))$|^(?:combien |ce que )?rapporte (?:un |une |mon |ma |le |la )(?:serveu\w+|plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?)$/.test(
+    texte,
+  ) ||
+  (/(?<= |^)(?:(?:quels?|quelles?|meilleure?s?|chaque|par|mon|mes) serveu(?:r|se)s?|meilleure?s? vendeu(?:r|se)s?|^qui (?:est ce qui )?(?:vend|a vendu|fait) (?:le |la )?plus (?:de |d )(?!heures?|sup|retards?|absences?|pauses?|jours?|services?)\w+)(?= |$)/.test(
     texte,
   ) &&
-  /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
+    /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte));
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
   /(?<= |^)(?:effectif total|salaries a \d+(?:,\d+)? heures au contrat|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:salaries?|employes?|personnes?|contrats?) (?:\w+ )?(?:a |de )?(?:plus|moins) de \d+(?:,\d+)? ?(?:h|heures?)(?: par semaine)?$|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|j avais|on avait|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra)|en (?:cuisine|salle)$)|$)|on est combien dans l equipe|combien d extras(?! (?:\w+ ){0,2}(?:demain|hier|aujourd|soir|midi|samedi|dimanche|vendredi))|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras))(?= |$)/.test(
@@ -418,6 +422,9 @@ export const demandePertes = (texte: string): boolean =>
 export const demandeHeures = (texte: string): boolean =>
   !/(?<= |^)(?:sup\w*|complementaires?|majorees?|creuses?|ouverture|repos|couts?|coutent|coute)(?= |$)/.test(texte) &&
   (heuresDUnePersonne(texte) !== null ||
+    // « Heures de novembre », « les heures de la semaine 49 » : les heures faites, et non leur coût.
+    (/^(?:les |mes |nos )?heures (?=\w)/.test(texte) &&
+      seulementPeriode(texte.replace(/^(?:les |mes |nos )?heures (?:de |d |du |pour |sur )?/, ""))) ||
     /(?<= |^)(?:combien d heures?|quel(?:le)?s? \w+ (?:\w+ ){0,4}(?:plus|moins) d heures?|qui (?:\w+ ){0,3}(?:plus|moins) d heures?|heures? (?:de travail|travaillees?|faites?)|(?:nombre|total|moyenne) (?:d |des )heures?|heures? par semaine (?:de|d|en|fait|a fait)|qui (?:\w+ ){0,3}(?:plus|moins) de \d+ ?h(?:eures?)?)(?= |$)/.test(
       texte,
     ));

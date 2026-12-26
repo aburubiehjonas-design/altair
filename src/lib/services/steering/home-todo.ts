@@ -45,7 +45,7 @@ import { controlsIn } from "@/lib/haccp/now";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { openGaps } from "@/lib/services/haccp/haccp-corrective";
-import { pendingAbsenceRequests } from "@/lib/services/team/employee-space";
+import { pendingAbsenceRequests } from "@/lib/services/team/employee-demandes";
 import { clockToFix, transportToReview, weeksToPublish } from "@/lib/services/team/team-waiting";
 import { ADS_BACK } from "@/lib/services/marketing/ads";
 import { brokenConnections } from "@/lib/services/account/connect";
