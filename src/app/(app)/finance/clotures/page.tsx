@@ -87,6 +87,10 @@ export default async function PeriodClosesPage({
               mensuelle, facture d&apos;achat retirée le mois de l&apos;achat), qui vient du changement de méthode de
               calcul et non de nouvelles données.
             </p>
+            <p className="mb-1 text-xs">
+              Depuis le 26 décembre 2026, le coût des marchandises d&apos;un mois tient compte de tous ses inventaires,
+              même s&apos;il en manque un avant ou après : il peut différer du chiffre figé.
+            </p>
             <p className="text-xs">
               Des données ont aussi pu arriver après la clôture (Pennylane, caisse ou réglage modifié). Les chiffres
               figés restent ceux communiqués ; l&apos;écart est détaillé ci-dessous. Rouvrez puis clôturez à nouveau le

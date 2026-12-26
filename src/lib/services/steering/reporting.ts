@@ -186,7 +186,7 @@ export async function ratioAlertPeriod(
 
 /**
  * Résultat opérationnel estimé (FINANCIAL_RULES §7, §7 bis) : coût des marchandises par variation de stock quand deux
- * inventaires validés encadrent la période (FIN-RESULT-001), sinon achats à la date de facture ; charges suspectes de
+ * inventaires validés encadrent les jours comptés (FIN-RESULT-001), sinon achats à la date de facture ; charges suspectes de
  * double comptage exclues sans suppression (FIN-RESULT-002) ; marge brute (FIN-MARGIN-001) ; masse salariale chargée estimée
  * depuis le planning publié, la pointeuse et les contrats, sans double comptage avec les charges « salaires » saisies
  * (FIN-PAYROLL-001 à 003). Le détail par salarié n'est rendu qu'à ceux qui voient l'équipe et lisent la paie.

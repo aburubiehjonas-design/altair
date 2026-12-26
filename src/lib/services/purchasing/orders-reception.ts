@@ -104,7 +104,12 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
     data.receivedDate,
     (m) => new OrderError(m),
   );
-  const lines = await dbx.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
+  // Dans l'ordre du bon : le reliquat et les lots listaient les produits au hasard de la base (C03-260).
+  const lines = await dbx
+    .select()
+    .from(schema.purchaseOrderLines)
+    .where(eq(schema.purchaseOrderLines.orderId, id))
+    .orderBy(asc(schema.purchaseOrderLines.position));
   const given = new Map(data.lines.map((l) => [l.lineId, l]));
   if (lines.some((l) => !given.has(l.id)) || data.lines.length !== lines.length)
     throw new OrderError("Renseignez chaque ligne de la commande.");

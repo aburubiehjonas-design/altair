@@ -113,7 +113,9 @@ export default async function CreditRequestPage({
             tone="warning"
             title={`Écart à la livraison : demande ${r.number} créée automatiquement (${Money.of(r.totalHt).toFixed().replace(".", ",")} € HT).`}
           >
-            Vérifiez les lignes puis envoyez-la au fournisseur d&apos;un clic.
+            {sendable
+              ? "Vérifiez les lignes puis envoyez-la au fournisseur d'un clic."
+              : "Vérifiez les lignes. Ce fournisseur n'a pas d'e-mail dans sa fiche : transmettez-la-lui vous-même, puis marquez-la comme envoyée."}
           </Alert>
         </div>
       )}

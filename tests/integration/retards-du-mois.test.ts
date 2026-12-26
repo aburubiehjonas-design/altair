@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
-import { latenessOfMonth } from "@/lib/services/team/lateness";
+import { latenessOfMonth, presenceKnownInMonth } from "@/lib/services/team/lateness";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -49,6 +49,15 @@ const punch = (day: string, kind: "in" | "out", hhmm: string) =>
   });
 
 describe("retards du mois", () => {
+  it("sans aucun pointage ni shift validé, les retards sont inconnus, pas absents (C11-092)", async () => {
+    await shift("2026-11-10", "10:00", "14:00");
+    expect(await latenessOfMonth(A.ctx, est, "2026-11", { now })).toEqual([]);
+    expect(await presenceKnownInMonth(A.ctx, est, "2026-11")).toBe(false);
+    await punch("2026-11-10", "in", "10:00");
+    expect(await presenceKnownInMonth(A.ctx, est, "2026-11")).toBe(true);
+    await expect(presenceKnownInMonth(B.ctx, est, "2026-11")).rejects.toThrow();
+  });
+
   it("coupure : chaque arrivée est comparée à son service ; 5 minutes sont tolérées", async () => {
     await shift("2026-12-08", "10:00", "14:00");
     await shift("2026-12-08", "18:00", "22:00");

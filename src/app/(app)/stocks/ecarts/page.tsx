@@ -67,18 +67,22 @@ export default async function GapPage({
   const openingReplaced = !!askedOpening && askedOpening.id !== openingId;
   const form = (
     <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Choisir les inventaires">
-      <div>
-        <label htmlFor="g-e" className="mb-1.5 block text-meta font-medium text-fg">
-          Établissement
-        </label>
-        <Select id="g-e" name="e" defaultValue={est} className="h-9 text-meta">
-          {scope.establishments.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name}
-            </option>
-          ))}
-        </Select>
-      </div>
+      {scope.establishments.length > 1 ? (
+        <div>
+          <label htmlFor="g-e" className="mb-1.5 block text-meta font-medium text-fg">
+            Établissement
+          </label>
+          <Select id="g-e" name="e" defaultValue={est} className="h-9 text-meta">
+            {scope.establishments.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : (
+        <input type="hidden" name="e" value={est} />
+      )}
       <div>
         <label htmlFor="g-a" className="mb-1.5 block text-meta font-medium text-fg">
           Inventaire initial

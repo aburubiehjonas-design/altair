@@ -89,7 +89,7 @@ describe("Borne de pointage : règles de l'écran", () => {
 
   it("la tablette appairée garde l'écran allumé, et la borne n'appelle plus d'action serveur (file d'attente unique)", () => {
     expect(readFileSync("src/app/tablette/page.tsx", "utf8")).toContain("<KeepAwake />");
-    for (const f of ["shift-kiosk.tsx", "qr.tsx"])
+    for (const f of ["shift-kiosk.tsx", "borne-synchro.ts", "borne-pointage.ts", "borne-fenetre.tsx", "qr.tsx"])
       expect(readFileSync(`src/app/(app)/pointeuse/borne/${f}`, "utf8")).not.toMatch(/from "\.\.\/actions"/);
   });
 
