@@ -491,7 +491,7 @@ export const demandeJoursDeCouverts = (texte: string): boolean =>
   !AUTRE_QUE_CLIENTS.test(texte) &&
   (demandeRecord(texte) ||
     ici(
-      "quels? jours?|(?:meilleure?|pire|plus (?:gros|grosse|fort|forte|calme|faible)|mauvaise?) (?:jour|journee)|jours? de (?:la )?semaine|(?:jour|journee) (?:ou|avec) .*(?:plus|moins)",
+      "quels? jours?|(?:meilleure?|pire|plus (?:gros|grosse|fort|forte|calme|faible)|mauvaise?) (?:jour|journee)|jours? de la semaine|(?<!les |des |en )jours? de semaine|(?:jour|journee) (?:ou|avec) .*(?:plus|moins)",
     ).test(texte));
 /** « Combien de couverts par jour » : une moyenne de couverts, sans les ventes de chaque jour de la semaine. */
 export const demandeCouvertsParJour = (texte: string): boolean =>
@@ -600,7 +600,9 @@ export function compteDeCaisse(texte: string): CompteCaisse | null {
 /** « Combien je gagne le lundi ? », au présent : tous les lundis, et non le dernier seul (C19-185). */
 export function joursPresents(texte: string): { dit: string; rangs: readonly number[] } | null {
   const habituel = joursHabituels(texte);
-  if (habituel || ici("(?:ai|a|ont|avons|avait|avais|etait|etais|dernier|derniere|passe)").test(texte)) return habituel;
+  // « Le samedi le mois dernier » : « dernier » y dit le mois, et non le jour.
+  const jours = texte.replace(ici("(?:mois|an|annee|trimestre|semestre) (?:derniere?|passee?)"), "");
+  if (habituel || ici("(?:ai|a|ont|avons|avait|avais|etait|etais|dernier|derniere|passe)").test(jours)) return habituel;
   const m =
     /(?<= |^)(?:le|les|chaque|tous les) (week end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?= |$)(?! \d)/.exec(
       texte,
@@ -612,8 +614,15 @@ export function joursPresents(texte: string): { dit: string; rangs: readonly num
 /** « Mon panier moyen le week-end » : tous les week-ends récents, et non le dernier seulement. Rang des jours, lundi = 0. */
 const CES_JOURS =
   /(?<= |^)(?:(?:tous |toutes )?les |des |\w+ derniers )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s(?: (?:de |d |du |en |depuis |cette |ce )|$)/;
+const EN_SEMAINE = ici(
+  "(?:en|(?:les |des )?jours? de) semaine (?:(?:en|de|d|du|sur|pour|la|cette) )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\\d\\d|ce mois|cette annee|le mois dernier|l annee derniere|l an dernier|semaine(?: derniere| passee)?|il y a \\w+ semaines?)",
+);
 /** Des jours nommés sur une période écrite : leur total compte autant que leur moyenne. */
-export const cesJoursLa = (texte: string): boolean => CES_JOURS.test(texte);
+export const cesJoursLa = (texte: string): boolean => CES_JOURS.test(texte) || EN_SEMAINE.test(texte);
+
+/** « Le midi en semaine » : du lundi au vendredi. « En semaine 47 » et « en semaine du 7 décembre » nomment une semaine. */
+export const enSemaine = (texte: string): boolean =>
+  ici("(?:en|(?:les |des )jours? de) semaine(?! (?:\\d|du \\d))").test(texte);
 const JOURS_NOMMES = "lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche";
 /**
  * « Le résultat du samedi en novembre » : le jour de la semaine que la réponse sur tout le mois ne sépare pas. Une date
@@ -637,16 +646,17 @@ export function joursHabituels(texte: string): { dit: string; rangs: readonly nu
       return { dit: `du ${deA[1]} au ${deA[2]}`, rangs: [0, 1, 2, 3, 4, 5, 6].filter((i) => i >= a && i <= b) };
   }
   // « CA en semaine en novembre » : du lundi au vendredi de ce mois, et non tout le mois.
-  const enSemaine = ici(
-    "en semaine (?:(?:en|de|d|du|sur|pour) )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\\d\\d|ce mois|cette annee|le mois dernier|l annee derniere|l an dernier)",
-  );
-  if (enSemaine.test(texte)) return { dit: "en semaine (du lundi au vendredi)", rangs: [0, 1, 2, 3, 4] };
+  if (EN_SEMAINE.test(texte) || enSemaine(texte))
+    return { dit: "en semaine (du lundi au vendredi)", rangs: [0, 1, 2, 3, 4] };
   // « Les samedis de novembre », « les trois derniers samedis » : ces jours-là, et non toute la période.
   const cesJours = CES_JOURS.exec(texte);
   if (cesJours) {
     const i = "lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ").indexOf(cesJours[1]!);
     return { dit: `le ${cesJours[1]}`, rangs: [i] };
   }
+  // « Combien de couverts un vendredi ? » : un jour comme les autres, et non le dernier vendredi.
+  const unJour = new RegExp(`(?<= |^)(?<!pour )une? (${JOURS_NOMMES})$`).exec(texte);
+  if (unJour) return { dit: `le ${unJour[1]}`, rangs: [JOURS_NOMMES.split("|").indexOf(unJour[1]!)] };
   if (!m || !ici("moyen|moyenne|habitude|habituellement|en general|normal|normale|normalement|typique").test(texte))
     return null;
   // « En semaine » : du lundi au vendredi, et non la semaine en cours. « La semaine » seule reste une période.

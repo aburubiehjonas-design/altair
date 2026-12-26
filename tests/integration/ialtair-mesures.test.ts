@@ -389,7 +389,7 @@ describe("classer les mois sur un poste (C15-202)", () => {
     );
     // Octobre : 31 jours à 20 couverts. Novembre : 29 jours. Décembre n'est pas fini.
     expect((await un("quel mois on a eu le plus de couverts")).texte).toBe(
-      "Le mois le plus haut : octobre 2026, 620 couverts. Le plus bas : novembre 2026, 580 couverts.",
+      "Le mois le plus haut : octobre 2026, 620 couverts. Le plus bas : novembre 2026, 580 couverts. Écart : 40 couverts.",
     );
   });
   it("sans deux mois connus, il ne classe rien", async () => {

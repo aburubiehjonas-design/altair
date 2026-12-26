@@ -113,7 +113,7 @@ export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>
       ? c.service && !absent(v.ca)
         ? `La caisse ne dit pas quelles ventes ont été faites le ${c.service} (${dates}) : je ne peux pas chiffrer cette fermeture.`
         : `Aucune vente n'est importée pour ces jours-là (${dates}) : je ne peux pas chiffrer cette fermeture.`
-      : `${c.flou ? "Vous n'avez pas écrit combien de jours : voici pour toute la période. " : ""}Environ ${formatEUR(perdu)} HT de ventes en moins${part ? ` pour ${pluriel(part, unJour)}, d'après la moyenne de la période` : n > 1 || c.semaine || c.service ? ` pour ${pluriel(n, unJour)}${lesquels}` : ""}. ${
+      : `${c.flou ? "Vous n'avez pas écrit combien de jours : voici pour toute la période. " : ""}${avant ? `D'après les ventes ${lu.from === lu.to ? `du ${frDate(lu.from)}` : `des mêmes jours un an avant (${dates})`} : environ` : "Environ"} ${formatEUR(perdu)} HT de ventes en moins${part ? ` pour ${pluriel(part, unJour)}, d'après la moyenne de la période` : n > 1 || c.semaine || c.service ? ` pour ${pluriel(n, unJour)}${lesquels}` : ""}. ${
           reste
             ? `Une fois retirées les marchandises que vous n'achetez pas, il manquerait environ ${formatEUR(reste)} pour payer les salaires et les charges.`
             : "Je ne connais pas assez vos achats pour dire ce qu'il manquerait après les économies de marchandises."

@@ -1,7 +1,9 @@
+import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import { type IntentionId, INTENTION } from "@/lib/ialtair/intentions";
 import { nbJours } from "@/lib/ialtair/periode";
 import { achatDemande, stockDemande, chezQui } from "@/lib/ialtair/filtres";
 import {
+  enSemaine,
   jourNonSepare,
   serviceDemande,
   moisAClasser,
@@ -64,6 +66,9 @@ export async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Blo
   // « Le résultat du samedi en novembre » : la réponse porte sur tout le mois, elle le dit.
   const jour = d.periode && nbJours(d.periode.entiere) > 7 && TOUT_LE_MOIS.has(id) ? jourNonSepare(d.texte) : null;
   // « Quel dessert se vend le mieux le soir » : les ventes d'un produit ne sont pas séparées par service.
+  // « Couverts le midi en semaine » : le service est compté tous les jours, week-end compris.
+  if (blocs[0] && blocs[0].certitude !== "absente" && serviceDemande(d.texte) && enSemaine(d.texte))
+    return blocs.map((b, i) => (i ? b : sansPrecision(b, ["en semaine"])));
   const service = blocs[0]?.titre.startsWith("Ventes : ") ? serviceDemande(d.texte) : null;
   if (service && !blocs[0]!.texte.toLowerCase().includes(service))
     return blocs.map((b, i) => (i ? b : sansPrecision(b, [service])));
@@ -93,6 +98,10 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
   const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
   if (simulation && (id !== "resultat" || simulation.genre === "ventes" || simulation.genre === "prix"))
     return [await projets.simulation(d, simulation)];
+  // « CA du midi le samedi contre le dimanche » : les deux jours, sans le service, et la réponse le dit.
+  const unService = VENTES_FILTRABLES.has(id) || id === "couverts" ? serviceDemande(d.texte) : null;
+  if (unService && !produitsVendus(d.texte).length && deuxSortesDeJours(d.texte))
+    return [await REPONSEURS[id === "couverts" ? id : "ca"]!(d)].flat().map((b) => sansPrecision(b, [unService]));
   if (VENTES_FILTRABLES.has(id)) {
     const produits = produitsVendus(d.texte),
       lieu = lieuDemande(d.texte),

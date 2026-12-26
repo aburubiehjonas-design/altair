@@ -10,6 +10,53 @@ const POSTE = "(?:loyer|electricite|gaz|energie|eau|assurance|telephone|entretie
 const MOIS_DIT =
   "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « CA du samedi 5 décembre contre le samedi 12 décembre » : deux dates, dont le nom du jour n'ajoute rien.
+  [
+    /^(.*(?<= |^)(?:du |le )?)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) ((?:1er|\d{1,2})(?: [a-z]+)?(?: 20\d\d)?) (contre|vs|versus|par rapport au?|face au?) ((?:(?:le|celui du) )?)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) ((?:1er|\d{1,2}) .+)$/,
+    (m) => `${m[1]}${m[2]} ${m[3]} ${m[4]}${m[5]}`,
+  ],
+  // « Le stock de vin suffit pour le réveillon ? » : ce qu'il en reste.
+  [
+    /^(?:est ce que )?(?:mon |le |j ai )?(?:assez de )?stock (?:de |d )(?:la |l )?([a-z]{3,}(?: [a-z]{3,})?) (?:suffit|va suffire|suffira|est suffisant|sera suffisant)(?: .*)?$/,
+    (m) => `combien il me reste de ${m[1]}`,
+  ],
+  // « CA de novembre jours fériés compris » : tout le mois, comme d'habitude.
+  [
+    /^(.*(?<= |^)(?:ca|chiffre|ventes|couverts|charges)(?= |$).*?) (?:avec )?(?:les )?(?:jours feries|week ends?|dimanches) (?:y )?compris$/,
+    (m) => m[1]!,
+  ],
+  // « Le CA a monté de combien depuis janvier ? » : les mois l'un après l'autre.
+  [
+    /^(?:de combien )?(?:le |mon )?(?:ca|chiffre(?: d affaires)?) (?:a |est )?(?:monte|augmente|baisse|progresse|descendu|evolue)e? (?:de combien )?(depuis (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre))$/,
+    (m) => `ca mois par mois ${m[1]}`,
+  ],
+  // « Qui travaille en semaine ? » : l'équipe de cette semaine, jour par jour.
+  [/^qui (?:travaille|bosse|est la) en semaine$/, "qui travaille cette semaine"],
+  // « Je peux dépenser 50 000 euros ? » : ce qu'il resterait en banque.
+  [
+    /^(?:est ce que )?(?:je |on )(?:peux|peut|pourrais|pourrait) (?:me permettre de )?(?:depenser|sortir|mettre) (\d{3,}) ?(?:€|euros?)$/,
+    (m) => `je peux investir ${m[1]} euros`,
+  ],
+  // « Un client a laissé une étoile » : les mauvais avis, et non les couverts.
+  [
+    /^(?:un client|une cliente|quelqu un|on)(?: nous| m)? (?:a )?(?:laisse|mis|donne|note)e?(?: un avis)?(?: avec| a| de)? (?:une?|1|deux|2) (?:seule )?etoiles?(?: sur google)?$/,
+    "mes mauvais avis",
+  ],
+  // « CA par jour de la semaine en octobre » : chaque jour, du lundi au dimanche.
+  [
+    /^(?:(?:le |mon |mes |les )?(?:ca|chiffre(?: d affaires)?|ventes) )(?:moyen(?:ne)?s? )?(?:par|de chaque|pour chaque|selon le) jour de (?:la )?semaine(.*)$/,
+    (m) => `quel est mon meilleur jour de la semaine${m[1]}`,
+  ],
+  // « Le samedi soir je fais combien ? » : les ventes de ce jour, service par service.
+  [
+    /^(?:combien (?:je |on )(?:fais|fait|gagne|vends?|vend) )?(?:le |les )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s? (midi|soir)s?(?: (?:je |on )(?:fais|fait|gagne|vends?|vend) combien)?$/,
+    (m) => (/combien/.test(m[0]) ? `quel service marche le mieux le ${m[1]} ${m[2]}` : m[0]),
+  ],
+  // « On ouvre le 31, ça vaut le coup ? » : ce que ce jour-là rapporte, donc ce que coûterait sa fermeture.
+  [
+    /^(?:si )?(?:on |j |je )?(?:ouvre|ouvrir) (?:le )?(\d{1,2}|1er)( [a-z]+)? (?:est ce que )?(?:ca |c est )?(?:vaut (?:le coup|la peine)|rentable|interessant|utile)$/,
+    (m) => `si je ferme le ${m[1]}${m[2] ?? ""} je perds combien`,
+  ],
   // « Combien de kilos de frites on passe par semaine ? » : ce qui est vendu.
   [
     /^combien (?:de |d )(?:(?:kilos?|kg|litres?|portions?|assiettes?|parts?) (?:de |d ))?([a-z]{3,}(?: [a-z]{3,})?) (?:on |je |nous )(?:passe|passons|ecoule|debite|sort)(?: (?:par|chaque) (semaine|jour|mois))?$/,
@@ -284,8 +331,13 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
 const D_AVANT = /^(?:(?:le|la|l|du|de) )*(?:(?:mois|semaine|trimestre|annee|jour) (?:d avant|precedente?)|veille)$/;
 const UN_JOUR = /(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$)/;
 
+/** « Compare octobre à septembre » : « octobre par rapport a septembre ». */
+const sansCompare = (texte: string): string =>
+  texte.replace(/^compare(?:r|z)?(?: moi)? (.+?) (?:a|au|aux|et|avec) (.+)$/, "$1 par rapport a $2");
+
 /** « Octobre contre septembre » : deux périodes, et rien d'autre. Dans une conversation, le sujet reste celui d'avant. */
-export function deuxPeriodes(texte: string): boolean {
+export function deuxPeriodes(ecrit: string): boolean {
+  const texte = sansCompare(ecrit);
   const m = /^(.+?) (?:par rapport (?:a|au|aux)|compare (?:a|au|aux)|contre|face (?:a|au)|vs|versus) (.+)$/.exec(texte);
   // « Le premier trimestre 2026 », « le second semestre ».
   const RANGE =
@@ -314,9 +366,10 @@ export function relireTournure(ecrit: string): string {
   );
   // « Novembre par rapport à septembre », « T3 contre T2 » : deux périodes seules, donc le CA.
   if (deuxPeriodes(texte)) {
+    const lu = sansCompare(texte);
     // Le nom du jour en trop ferait lire « samedi contre vendredi » comme deux jours de la semaine.
     const jours = (x: string) => (x.match(new RegExp(UN_JOUR, "g")) ?? []).length;
-    const dates = jours(texte) < 2 ? texte : texte.replace(new RegExp(`${UN_JOUR.source} (?=\\d)`, "g"), "");
+    const dates = jours(lu) < 2 ? lu : lu.replace(new RegExp(`${UN_JOUR.source} (?=\\d)`, "g"), "");
     if (jours(dates) < 2) return `ca de ${dates}`;
   }
   for (const [mots, dit] of TOURNURES) {

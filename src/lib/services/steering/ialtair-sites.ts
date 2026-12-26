@@ -1,3 +1,4 @@
+import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import { lireQuestion } from "@/lib/ialtair/intentions";
 import { type PeriodeLue } from "@/lib/ialtair/periode";
 import { normaliser } from "@/lib/ialtair/texte";
@@ -7,6 +8,8 @@ import { BANALS } from "@/lib/services/steering/ialtair-base";
 export function separerComparaison(texte: string): { principal: string; contre: string | null } {
   // « A dépassé 4 degrés en novembre » : une limite, et non deux choses comparées.
   if (/(?<= |^)depasse\w* (?:les )?\d+(?:,\d+)? ?degres?(?= |$)/.test(texte)) return { principal: texte, contre: null };
+  // « Couverts en semaine contre le week-end en novembre » : deux sortes de jours sur la même période.
+  if (deuxSortesDeJours(texte)) return { principal: texte, contre: null };
   const m =
     /^(.*?) (?:par rapport (?:a|au|aux)|compare(?:e?s|e)? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(
       texte,
@@ -16,6 +19,12 @@ export function separerComparaison(texte: string): { principal: string; contre: 
     /^(?:par rapport (?:a|au|aux)|compare (?:a|au|aux)) (.+?) (?:je suis|on est|j en suis|on en est|je me situe) (?:ou|comment|a combien)$/.exec(
       texte,
     );
+  // « Compare du 1er au 15 novembre avec du 16 au 30 novembre » : le « au » de la plage ne sépare pas les deux.
+  const plages =
+    /^(?:compare|comparer|comparaison)(?: moi)? (.*?(?:du |le )?\d\w* (?:[a-z]+ )?au \d\w*(?: [a-z]+)??) (?:et|avec|a|au) ((?:du |le )?\d\w* (?:[a-z]+ )?au \d.+)$/.exec(
+      texte,
+    );
+  if (plages) return { principal: plages[1]!, contre: `du ${plages[2]!.replace(/^(?:du|le) /, "")}` };
   if (tete) return { principal: "ca", contre: tete[1]! };
   // « Le soir par rapport au midi en septembre » : deux services comparés, et non deux périodes.
   if (
@@ -25,7 +34,13 @@ export function separerComparaison(texte: string): { principal: string; contre: 
   )
     return { principal: texte, contre: null };
   // « par rapport au 1er au 15 octobre » : la plage a perdu son « du » dans « au ».
-  if (m && m[1]) return { principal: m[1], contre: /^\d\w* (?:\w+ )?au \d/.test(m[2]!) ? `du ${m[2]!}` : m[2]! };
+  if (m && m[1])
+    return {
+      principal: m[1],
+      contre: /^(?:le |celui du |la periode du )?\d\w* (?:\w+ )?au \d/.test(m[2]!)
+        ? `du ${m[2]!.replace(/^(?:le |celui du |la periode du )/, "")}`
+        : m[2]!,
+    };
   // « En avance sur l'année dernière » : la période en cours face à celle d'avant.
   const a = AVANCE.exec(texte);
   if (a) return { principal: a[1]!, contre: a[2]! };
