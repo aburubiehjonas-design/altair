@@ -70,4 +70,19 @@ describe("fiche d'un restaurant (panne, commande, bulletin) : le retour et les o
     expect(restaurantAffiche(null, "e:all", p, R)).toBe("e:all");
     expect(restaurantAffiche(AUTRE, `e:${AUTRE}`, p, R)).toBe(`e:${AUTRE}`);
   });
+  it("les fiches qui ont un seul restaurant le disent", () => {
+    for (const f of [
+      "achats/avoirs",
+      "achats/commandes",
+      "administratif/pannes",
+      "administratif/postes",
+      "banque/mouvements",
+      "finance/factures",
+      "haccp/receptions",
+      "maintenance/pannes",
+      "rh/bulletins",
+      "stocks/inventaires",
+    ])
+      expect(readFileSync(`src/app/(app)/${f}/[id]/page.tsx`, "utf8"), f).toContain("<RestaurantFiche id=");
+  });
 });
