@@ -20,6 +20,7 @@ import {
   remettreSaisie,
   remplir,
   saisieEnAttente,
+  suitLeRestaurant,
   sansDatesDeLaVeille,
   trouverFormulaire,
   type Saisie,
@@ -89,7 +90,7 @@ export function KeepInput({
     const tape = (e: Event) => {
       const form = (e.target as HTMLInputElement | null)?.form;
       // Autre restaurant choisi en pleine rédaction : le texte attend le retour, toujours lié au premier.
-      if (form?.matches(CHOIX_RESTAURANT) && gardeSiQuittee(location.pathname)) {
+      if (form?.matches(CHOIX_RESTAURANT) && suitLeRestaurant(location.pathname)) {
         if (!touche.current) return;
         garder();
         quitte.current = touche.current.form;
@@ -153,16 +154,17 @@ export function KeepInput({
       touche.current = null;
       if (c.form.matches("[data-brouillon]")) return;
       if (!lu.champs.some((x) => x.value.trim())) return;
+      const fichier = [...c.form.querySelectorAll<HTMLInputElement>('input[type="file"]')].some((i) => i.files?.length);
       try {
         sessionStorage.setItem(
           CLE_SAISIE,
-          JSON.stringify({ ...lu, path, owner, at: Date.now(), tapeLe: c.at } satisfies Saisie),
+          JSON.stringify({ ...lu, path, owner, at: Date.now(), tapeLe: c.at, prenom, fichier } satisfies Saisie),
         );
       } catch {
         // stockage plein ou refusé : comme avant, la saisie est perdue
       }
     },
-    [path, owner],
+    [path, owner, prenom],
   );
 
   useEffect(() => {
@@ -305,6 +307,11 @@ export function KeepInput({
     if (!s) return;
     if (s.owner !== owner) return oublierSaisie();
     if (s.path !== path) return;
+    if (s.prenom !== undefined && s.prenom !== prenom) {
+      // Tablette : « Qui êtes-vous ? » d'abord ; un collègue ne reçoit pas le texte d'un autre.
+      if (prenom) oublierSaisie();
+      return;
+    }
     // Revenu de la connexion sur la page nue : d'abord le bon format (carrousel, vidéo), puis la saisie.
     const voulue = s.recherche && !location.search ? s.recherche : null;
     if (voulue) router.replace(`${path}${voulue}`, { scroll: false });
@@ -323,7 +330,8 @@ export function KeepInput({
       if (fenetre && !fenetre.open) fenetre.showModal();
       for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
       remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
-      joindreToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
+      const fichier = s.fichier ? " Un fichier joint est à choisir de nouveau." : "";
+      joindreToast(`Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.${fichier}`);
       return true;
     };
     let obs: MutationObserver | null = null;
@@ -338,7 +346,7 @@ export function KeepInput({
       clearTimeout(t);
       obs?.disconnect();
     };
-  }, [owner, path, router, changements]);
+  }, [owner, path, router, changements, prenom]);
   // Lu par les saisies gardées sans réseau : chacune part au nom de la personne qui l'a faite.
   return <meta name={META_COMPTE} content={owner} />;
 }

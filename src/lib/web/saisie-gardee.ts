@@ -18,9 +18,17 @@ export const SAISIE_A_REMETTRE = "altair:saisie-a-remettre";
 /** Écrans où l'on rédige au téléphone : l'appareil photo ou une autre appli peut faire fermer la page par le système. */
 const GARDE_SI_CACHEE = /^\/(haccp|achats|fournisseurs|stocks|menus|instagram|facebook|reputation|mon-planning)(\/|$)/;
 /** Écrans où un texte commencé attend aussi un retour en arrière (onglet du bas touché par erreur). */
-const GARDE_SI_QUITTEE = /^\/(instagram|facebook|reputation)(\/|$)/;
+const MARKETING = /^\/(instagram|facebook|reputation)(\/|$)/;
+/**
+ * HACCP (tour 103) : les écrans où l'on rédige. Jamais les relevés (températures, huiles, refroidissement, thermomètres,
+ * nettoyage du jour) : une mesure ou un « fait » ne revient pas tout seul plus tard, on le refait.
+ */
+const HACCP_REDIGE =
+  /^\/haccp\/(actions-correctives|alerte|allergenes|appareils|checklists\/modeles|controleur|equipements|etiquettes|heures|laboratoire|nettoyage\/plan|nuisibles|personnel|pms|qualite|receptions|sondes|tracabilite)(\/|$)/;
 export const gardeSiCachee = (path: string) => GARDE_SI_CACHEE.test(path);
-export const gardeSiQuittee = (path: string) => GARDE_SI_QUITTEE.test(path);
+export const gardeSiQuittee = (path: string) => MARKETING.test(path) || HACCP_REDIGE.test(path);
+/** Restaurant changé en pleine rédaction : le texte ramène au premier (Marketing). En HACCP, on reste sur le nouveau. */
+export const suitLeRestaurant = (path: string) => MARKETING.test(path);
 
 /** Réglages : un autre menu touché avant « Enregistrer » effaçait la saisie sans un mot (C07-132). */
 const REGLAGES_DU_COMPTE = /^\/(administration|profil)$/;
@@ -35,7 +43,7 @@ export const gardeReglage = (path: string, ids: string) =>
 
 /** Ce qui, dans l'adresse, change le formulaire affiché (jamais « ok=1 » ni une recherche). */
 export function rechercheUtile(path: string, search: string): string {
-  if (!gardeSiQuittee(path)) return "";
+  if (!suitLeRestaurant(path)) return "";
   const lu = new URLSearchParams(search);
   const garde = new URLSearchParams();
   for (const k of ["type", "e"]) {
@@ -65,6 +73,10 @@ export type Saisie = {
   appuis?: string[];
   /** Format et établissement ouverts (`?type=carrousel`) : la connexion ne ramène que sur la page. */
   recherche?: string;
+  /** Tablette partagée : prénom choisi quand la page a été quittée. Le texte ne revient qu'à cette personne. */
+  prenom?: string | null;
+  /** Un fichier était choisi : le navigateur ne permet pas de le remettre, le message le dit. */
+  fichier?: boolean;
   /** Dernière frappe, quand la saisie est gardée plus tard qu'elle n'a été tapée. */
   tapeLe?: number;
   /** Ce qui était enregistré quand la personne a commencé : empreinte (`version-vue.ts`) ou champs lus (`saisie-fusion.ts`). */
