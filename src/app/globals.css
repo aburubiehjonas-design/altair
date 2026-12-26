@@ -307,6 +307,8 @@ hr { border-color: var(--border); }
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="image"]), select, textarea):hover:not(:disabled, :focus) { border-color: var(--border-strong); }
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="image"]), select, textarea):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring-soft); }
 :where(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); }
+/* La case du menu est invisible : son contour se montre sur « Plus » (tour 111). */
+.app-grid:has(#nav-toggle:focus-visible) nav label[for="nav-toggle"] { outline: 2px solid var(--ring); outline-offset: -2px; }
 /* Liste sans bordure (nom du restaurant en haut de page) : l'anneau pâle seul ne se voit pas au clavier. */
 select.border-0:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 :where(input, select, textarea)[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }

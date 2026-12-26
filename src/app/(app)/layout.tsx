@@ -101,8 +101,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* La case qui ouvre le menu, le menu et son voile dans une seule zone de page : la case seule restait hors de toute zone
           pour un lecteur d'écran (C08-017, C21-017). « contents » : la zone ne prend aucune place dans la grille. */}
       <aside className="contents" aria-label="Menu" data-tiroir>
-        <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
-        <div className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
+        <input
+          type="checkbox"
+          id="nav-toggle"
+          className="peer sr-only lg:hidden"
+          aria-label="Afficher le menu de navigation"
+        />
+        {/* Fermé, le menu est invisible et plus seulement hors de l'écran : le clavier et le lecteur d'écran y entraient
+            sans rien montrer, jusqu'à « Se déconnecter » (tour 111). */}
+        <div className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg max-lg:invisible max-lg:peer-checked:visible transition-[translate,visibility] peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
           <ActiveSidebar
             categories={categories}
             tools={<OutilsDuMenu s={s} nav={nav} notes={notes} seen={seen} switchGroups={switchGroups} back={back} />}

@@ -34,8 +34,19 @@ export function BackCloses() {
       const link = (e.target as Element | null)?.closest?.("[data-tiroir] a[href]");
       if (link) document.querySelector<HTMLInputElement>("#nav-toggle:checked")?.click();
     };
+    // Clavier branché à l'iPad : Échap ferme le menu, comme une fenêtre (tour 111).
+    const onKey = (e: KeyboardEvent) => {
+      const menu = document.querySelector<HTMLInputElement>("#nav-toggle:checked");
+      if (e.key !== "Escape" || !menu) return;
+      menu.click();
+      menu.focus();
+    };
     document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
   useEffect(() => {
     if (!window.matchMedia("(pointer: coarse)").matches) return;
