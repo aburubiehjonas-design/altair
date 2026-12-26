@@ -4,8 +4,8 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFRef } from "pdf-lib";
-import { openPdf } from "./open-pdf";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFObject, type PDFRef } from "pdf-lib";
+import { openFile } from "./open-pdf";
 import { cleanJpeg, cleanPhotos } from "./photo-metadata";
 import { logged } from "@/lib/fallback";
 import { completePng, loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
@@ -108,9 +108,8 @@ export async function withPdfLib(
   edit: (doc: PDFDocument) => Promise<void> | void,
 ): Promise<string> {
   let doc: PDFDocument;
-  const bytes = await readFile(p.path);
   try {
-    doc = await openPdf(bytes, { updateMetadata: false });
+    doc = await openFile(dir, p.path);
   } catch (e) {
     if (e instanceof PdfEngineError)
       throw new PdfEngineError(
@@ -585,15 +584,27 @@ export async function eraseImages(dir: string, name: string): Promise<void> {
 export const pageForOcr = async (dir: string, p: PreparedPdf, page: number) =>
   uprightForOcr(dir, await pageImage(dir, p, page));
 
+/** Entrées d'un objet rangées en lui, listes comprises : une action peut être écrite dans son lien, son signet ou la précédente. */
+export function* innerDicts(o: PDFObject, depth = 0): Generator<PDFDict> {
+  // Au-delà, ce n'est plus un document ordinaire : le contrôle final refuse le fichier s'il reste un script.
+  if (depth > 60) return;
+  if (o instanceof PDFStream) yield* innerDicts(o.dict, depth);
+  else if (o instanceof PDFArray) for (const v of o.asArray()) yield* innerDicts(v, depth + 1);
+  else if (o instanceof PDFDict) {
+    yield o;
+    for (const v of o.values()) yield* innerDicts(v, depth + 1);
+  }
+}
+
 export function stripMetadata(doc: PDFDocument): void {
   doc.catalog.delete(PDFName.of("Metadata"));
   doc.catalog.delete(PDFName.of("PieceInfo"));
   // Pages, mais aussi photos, polices et dessins : une image garde souvent l'auteur et le logiciel de sa retouche.
   for (const [, o] of doc.context.enumerateIndirectObjects()) {
-    const d = o instanceof PDFStream ? o.dict : o instanceof PDFDict ? o : null;
-    if (!d) continue;
-    d.delete(PDFName.of("PieceInfo"));
-    if (doc.context.lookup(d.get(PDFName.of("Metadata"))) instanceof PDFStream) d.delete(PDFName.of("Metadata"));
+    for (const d of innerDicts(o)) {
+      d.delete(PDFName.of("PieceInfo"));
+      if (doc.context.lookup(d.get(PDFName.of("Metadata"))) instanceof PDFStream) d.delete(PDFName.of("Metadata"));
+    }
   }
   cleanPhotos(doc);
   // Notes et surlignages : le nom de leur auteur et leurs dates. Le « T » d'un champ de formulaire est son nom à lui.

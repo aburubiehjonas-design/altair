@@ -15,6 +15,7 @@ import { PdfEngineError, runEngine } from "./exec";
 import { croppedPages, pageView } from "./geometry";
 import { inspectPdf, passwordArgs, putInput, type PdfInspection, type PdfPermissions } from "./inspect";
 import { PDF_MAX_FILE_BYTES, PDF_MAX_PAGES, frBytes } from "./limits";
+import { parseQpdfJson } from "./qpdf-json";
 import { sniffFormat, type RealFormat } from "./sniff";
 
 export interface InputFile {
@@ -67,9 +68,9 @@ export async function passwordRoles(dir: string, path: string, password?: string
   const pw = await passwordArgs(dir, password);
   const j = await runEngine("qpdf", [...pw, "--json=2", "--json-key=encrypt", path], { cwd: dir });
   try {
-    const { encrypt } = JSON.parse(j.stdout.toString("utf8")) as {
+    const { encrypt } = parseQpdfJson<{
       encrypt?: { ownerpasswordmatched?: boolean; userpasswordmatched?: boolean };
-    };
+    }>(j.stdout);
     return { owner: Boolean(encrypt?.ownerpasswordmatched), opens: Boolean(encrypt?.userpasswordmatched) };
   } catch {
     return none;

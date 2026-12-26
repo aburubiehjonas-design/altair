@@ -7,6 +7,9 @@
  *
  * Seule porte d'entrée : `PDFDocument.load` n'est appelé nulle part ailleurs (tests/unit/ouverture-pdf.test.ts).
  */
+import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   PDFDict,
   PDFDocument,
@@ -21,7 +24,7 @@ import {
   type PDFContext,
   type PDFObject,
 } from "pdf-lib";
-import { PdfEngineError } from "./exec";
+import { PdfEngineError, runEngine } from "./exec";
 import { streamBytes } from "./stream-bytes";
 
 /** Un vrai document se lit en moins de 8 pas par octet ; au-delà de 12, le fichier fait relire sans cesse les mêmes. */
@@ -187,6 +190,8 @@ function checkPageTree(doc: PDFDocument): void {
     if (depth > MAX_TREE_DEPTH) throw tooHeavy();
     for (let i = 0; i < kids.size(); i++) {
       const kid = kids.lookup(i);
+      // Page écrite dans la liste même, sans numéro d'objet : tous les autres lecteurs l'acceptent, pdf-lib en exige un.
+      if (kid && !(kids.get(i) instanceof PDFRef)) kids.set(i, doc.context.register(kid));
       if (kid instanceof PDFPageLeaf) pages++;
       if (++nodes > MAX_TREE_NODES || pages > MAX_TREE_PAGES) throw tooHeavy();
       if (kid instanceof PDFPageTree) visit(kid, depth + 1);
@@ -220,4 +225,16 @@ export async function openPdf(bytes: Uint8Array, opts: { updateMetadata?: boolea
   // Document sans arbre de pages : la suite de l'appelant dira ce qui manque, comme avant.
   if (doc.catalog.get(PDFName.of("Pages"))) checkPageTree(doc);
   return doc;
+}
+
+/** Le PDF rangé à `path`, prêt à modifier. Une écriture que pdf-lib ne comprend pas est d'abord remise au propre par qpdf. */
+export async function openFile(dir: string, path: string): Promise<PDFDocument> {
+  const open = async (from: string) => openPdf(await readFile(from), { updateMetadata: false });
+  return open(path).catch(async (e: unknown) => {
+    if (e instanceof PdfEngineError) throw e;
+    const clean = join(dir, `propre-${randomBytes(6).toString("hex")}.pdf`);
+    const r = await runEngine("qpdf", ["--warning-exit-0", path, clean], { cwd: dir });
+    if (r.code !== 0) throw e;
+    return open(clean);
+  });
 }

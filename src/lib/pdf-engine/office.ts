@@ -280,7 +280,7 @@ export function contentChecks(source: string, result: string, minRetention: numb
     });
     return checks;
   }
-  const ret = wordRetention(source, result);
+  const ret = wordRetention(source, result, true);
   // Un mot par ligne : deux colonnes voisines (« 100 » et « 100,50 ») ne se lisent pas comme un seul montant.
   checks.push({
     label: "Texte conservé",
@@ -574,6 +574,8 @@ async function reread(
   tag: string,
   /** Texte repris dans une image : présent, mais invisible à la relecture. */
   drawn = "",
+  /** Nombres suivis d'un exposant : [collé, séparé], comparés séparés des deux côtés. */
+  signed: [string, string][] = [],
 ) {
   const back = join(dir, `relu-${tag}`);
   await soffice(dir, ["--convert-to", "pdf", file], back);
@@ -586,7 +588,9 @@ async function reread(
     status: target === "pptx" ? (backPages === sourcePages ? "ok" : "echec") : backPages ? "ok" : "echec",
     detail: `${pluriel(sourcePages, "page")} dans le PDF, ${pluriel(backPages, target === "pptx" ? "diapositive produite" : "page produite")}`,
   });
-  checks.push(...contentChecks(sourceText, backText, 0.95));
+  const spaced = new Map(signed);
+  const apart = (text: string) => (spaced.size ? text.replace(/\S+/g, (t) => spaced.get(t) ?? t) : text);
+  checks.push(...contentChecks(apart(sourceText), apart(backText), 0.95));
   return checks;
 }
 
@@ -668,6 +672,7 @@ export async function pdfVersOffice(
       "docx",
       "modifiable",
       word.drawn,
+      word.signed,
     );
     if (!failed(checks))
       return {

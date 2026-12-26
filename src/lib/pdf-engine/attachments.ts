@@ -6,6 +6,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRef, PDFString } from "pdf-lib";
+import { parseQpdfJson } from "./qpdf-json";
 import { PdfEngineError, runEngine } from "./exec";
 import { openPdf } from "./open-pdf";
 import { tooManyAnnots } from "./stream-bytes";
@@ -48,9 +49,9 @@ async function pinned(path: string): Promise<JoinedFile[]> {
 /** Tous les fichiers joints, chacun une fois. */
 export async function joinedFiles(dir: string, path: string): Promise<JoinedFile[]> {
   const j = await runEngine("qpdf", ["--json=2", "--json-key=attachments", path], { cwd: dir });
-  const { attachments = {} } = JSON.parse(j.stdout.toString("utf8")) as {
+  const { attachments = {} } = parseQpdfJson<{
     attachments?: Record<string, { preferredname?: string; preferredcontents?: string }>;
-  };
+  }>(j.stdout);
   const whole = Object.entries(attachments).map(([key, a]) => ({
     name: a.preferredname || key,
     object: a.preferredcontents ?? "",

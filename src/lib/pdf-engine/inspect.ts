@@ -18,6 +18,7 @@ import {
   type ActiveContent,
   type FontInfo,
 } from "./parse";
+import { parseQpdfJson } from "./qpdf-json";
 import { checkStructure } from "./structure";
 
 export type PasswordKind = "aucun" | "ouverture" | "restrictions";
@@ -123,28 +124,28 @@ export async function inspectPdf(
     structureMessages: [],
   };
 
-  const meta = await runEngine(
-    "qpdf",
-    [
-      ...pw,
-      "--json=2",
-      "--json-key=qpdf",
-      "--json-key=pages",
-      "--json-key=encrypt",
-      "--json-key=acroform",
-      "--json-key=attachments",
-      "--json-key=outlines",
-      file,
-    ],
-    { cwd: dir, maxOutputBytes: 256 * 1024 * 1024 },
-  );
+  const describe = (...keys: string[]) =>
+    runEngine("qpdf", [...pw, "--json=2", ...keys.map((k) => `--json-key=${k}`), file], {
+      cwd: dir,
+      maxOutputBytes: 256 * 1024 * 1024,
+    });
+  const keys = ["qpdf", "pages", "encrypt", "attachments", "outlines"];
+  let meta = await describe(...keys, "acroform");
+  // Formulaire mal écrit : qpdf s'arrête net en le décrivant, alors que le document s'ouvre très bien sans cette partie.
+  if (meta.code === 2 && meta.stdout.length) meta = await describe(...keys);
   const errText = meta.stderr.toLowerCase();
   if (meta.code === 2 && errText.includes("invalid password")) {
     return { ...base, locked: true, passwordKind: "ouverture" };
   }
+  // Mots exacts de qpdf 11 : chiffrement par certificat (« Adobe.PubSec ») plutôt que par mot de passe.
+  if (meta.code === 2 && errText.includes("unsupported encryption filter"))
+    throw new PdfEngineError(
+      "Ce PDF est protégé par un certificat, pas par un mot de passe. Seul le logiciel où ce certificat est installé peut l'ouvrir : enregistrez-y une copie sans protection.",
+      { reason: "mot_de_passe" },
+    );
   let json: QpdfJson;
   try {
-    json = JSON.parse(meta.stdout.toString("utf8")) as QpdfJson;
+    json = parseQpdfJson<QpdfJson>(meta.stdout);
   } catch {
     throw new PdfEngineError("Ce fichier n'est pas un PDF lisible : essayez l'outil « Réparer ».", {
       reason: "illisible",

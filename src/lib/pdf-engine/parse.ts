@@ -212,9 +212,10 @@ export function normalizedWords(text: string): string[] {
 
 /**
  * Part des mots de `before` retrouvés dans `after` (multiensemble), de 0 à 1. 1 si `before` est vide. Un mot collé à un
- * ajout voisin (« Total » suivi d'un numéro de page lu « TotalPage ») compte comme retrouvé : il est toujours là.
+ * ajout voisin (« Total » suivi d'un numéro de page lu « TotalPage ») compte comme retrouvé : il est toujours là. Avec
+ * `cuts`, un mot coupé en fin de ligne (« cli- » puis « mate ») et rendu en deux morceaux aussi ; jamais un nombre.
  */
-export function wordRetention(before: string, after: string): number {
+export function wordRetention(before: string, after: string, cuts = false): number {
   const a = normalizedWords(before);
   if (!a.length) return 1;
   const bag = new Map<string, number>();
@@ -235,6 +236,18 @@ export function wordRetention(before: string, after: string): number {
       if (i < 0) continue;
       kept++;
       spare[i] = spare[i]!.replace(w, " ");
+    }
+    const loose = new Map<string, number>();
+    for (const s of cuts ? spare : []) loose.set(s, (loose.get(s) ?? 0) + 1);
+    for (const w of cuts ? lost : []) {
+      if (w.length > 60 || !/^[\p{L}-]+$/u.test(w)) continue;
+      const [a, b] =
+        Array.from({ length: Math.max(0, w.length - 1) }, (_, i) => [w.slice(0, i + 1), w.slice(i + 1)]).find(
+          ([x, y]) => loose.get(x!) && loose.get(y!),
+        ) ?? [];
+      if (!a || !b) continue;
+      kept++;
+      for (const x of [a, b]) loose.set(x, Math.max(0, loose.get(x)! - 1));
     }
   }
   return kept / a.length;

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { docx, PAGE_MARK, PAGES_MARK, type Item, type Para, type Table } from "@/lib/pdf-engine/docx";
 import type { PlacedWord } from "@/lib/pdf-engine/rows";
 import { flowPages, takeBand } from "@/lib/pdf-engine/word-flow";
-import { markedWords, pageItems, solidLine, type WordPage } from "@/lib/pdf-engine/word-layout";
+import { gatherSigns, markedWords, pageItems, solidLine, type WordPage } from "@/lib/pdf-engine/word-layout";
 
 // Chantier 20, tour 43 : ce qui passe d'une page à l'autre dans « PDF en Word ».
 const line = (text: string, y: number, x = 50, h = 10): PlacedWord[] => {
@@ -125,14 +125,14 @@ describe("souligné, barré, exposant", () => {
   const words = line("prix cent euros par jour", 100);
   const rule = { at: 106, from: words[1]!.x0, to: words[2]!.x1 };
   it("trait qui traverse deux mots : barrés, et eux seuls", () => {
-    const marks = markedWords(words, { across: [rule], down: [] }, () => true);
+    const marks = markedWords(words, [rule]);
     expect([...marks].map(([w, m]) => [w.text, m])).toEqual([
       ["cent", "strike"],
       ["euros", "strike"],
     ]);
   });
   it("trait plus long que les mots (bord de tableau) : rien", () => {
-    expect(markedWords(words, { across: [{ ...rule, to: 500 }], down: [] }, () => true).size).toBe(0);
+    expect(markedWords(words, [{ ...rule, to: 500 }]).size).toBe(0);
   });
   it("trait absent de la page sans texte (barre d'un « 4 ») ou interrompu : ce n'est pas un trait", () => {
     const [width, height] = [600, 200];
@@ -140,7 +140,7 @@ describe("souligné, barré, exposant", () => {
     expect(solidLine(image, 1, rule)).toBe(false);
     image.data.fill(0, 106 * width + Math.floor(rule.from), 106 * width + Math.ceil(rule.to));
     expect(solidLine(image, 1, rule)).toBe(true);
-    image.data.fill(255, 106 * width + 100, 106 * width + 110);
+    image.data.fill(255, 106 * width + Math.floor(rule.from) + 5, 106 * width + Math.floor(rule.from) + 25);
     expect(solidLine(image, 1, rule)).toBe(false);
   });
   it("« m² » reste un seul mot, le 2 en exposant", () => {
@@ -148,7 +148,11 @@ describe("souligné, barré, exposant", () => {
     const m = l.at(-1)!;
     l.push({ x0: m.x1, y0: 99, x1: m.x1 + 3, y1: 105, text: "2" });
     l.push({ x0: m.x1 + 3, y0: 100, x1: m.x1 + 6, y1: 110, text: "," });
-    const [p] = pageItems(page(l), undefined, undefined, { left: 40, right: 40, top: 40 }) as [Para];
+    const [p] = pageItems({ ...page(l), blocks: gatherSigns([[l]]) }, undefined, undefined, {
+      left: 40,
+      right: 40,
+      top: 40,
+    }) as [Para];
     expect(p.runs.map((r) => [r.text, r.lift])).toEqual([
       ["surface de 25 m", undefined],
       ["2", "up"],
