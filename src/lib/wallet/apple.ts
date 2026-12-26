@@ -48,7 +48,7 @@ export function passJson(
         {
           key: "aide",
           label: "Comment ça marche",
-          value: `Montrez ce QR code au personnel à chaque visite : un tampon par visite, ${card.rewardLabel.toLowerCase()} tous les ${card.visitsPerReward} tampons. Carte à jour : ${card.url}`,
+          value: `Montrez ce QR code au personnel à chaque visite : un tampon par visite. Au bout de ${card.visitsPerReward} : ${card.rewardLabel}. Carte à jour : ${card.url}`,
         },
       ],
     },

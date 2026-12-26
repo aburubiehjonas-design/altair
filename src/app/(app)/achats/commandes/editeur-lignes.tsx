@@ -3,6 +3,7 @@ import { unitCount } from "@/lib/format/quantite";
 import { Button, Input } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { D, formatEUR } from "@/lib/finance";
+import { closeNote } from "@/lib/purchasing/product-search";
 import { fmtQ, okNum } from "./formulaire-commun";
 import { type CatalogRow } from "./editeur-produits";
 import { type OrderEditorState } from "./editeur-etat";
@@ -136,7 +137,7 @@ function OrderRow({ o, r }: { o: OrderEditorState; r: CatalogRow }) {
 
 /** Liste des produits du fournisseur. */
 export function OrderLines({ o }: { o: OrderEditorState }) {
-  const { q, shown, drawn, showMore } = o;
+  const { q, shown, close, drawn, showMore } = o;
   return (
     <div className="rounded-xl border border-border">
       <div
@@ -151,6 +152,11 @@ export function OrderLines({ o }: { o: OrderEditorState }) {
         <span>Prix HT / unité</span>
         <span className="text-right">Montant HT</span>
       </div>
+      {close && shown.length > 0 && (
+        <p className="px-3 pt-3 text-sm text-warning" role="status" data-close-names>
+          {closeNote(q)}
+        </p>
+      )}
       {!shown.length && (
         <p className="px-3 py-4 text-sm text-muted" role="status">
           {q ? `Aucun produit ne correspond à « ${q} ».` : "Aucune quantité saisie pour l'instant."}

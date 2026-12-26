@@ -209,6 +209,7 @@ export async function getOperatingResult(
       : loaded;
   // Lectures finies ensemble : sans cette pause, chaque gros calcul s'enchaîne et le serveur ne répond à personne (C12-115).
   await auTourSuivant();
+  await readyInputs(inputs, establishmentIds);
   return operatingResultFromInputs(inputs, period, establishmentIds, canSeePayByPerson(ctx));
 }
 
@@ -538,6 +539,15 @@ function preparedInputs(inp: OperatingInputs, establishmentIds: readonly string[
   let prepared = memo.get(key);
   if (!prepared) memo.set(key, (prepared = prepareInputs(inp, new Set(establishmentIds))));
   return prepared;
+}
+
+/**
+ * À appeler juste avant le premier `operatingResultFromInputs` d'un jeu d'entrées : le rangement des pièces, qui est la moitié
+ * du calcul sur trois ans, est fait d'abord, puis le serveur répond aux autres personnes (C13-212). Mêmes chiffres.
+ */
+export async function readyInputs(inp: OperatingInputs, establishmentIds: readonly string[]): Promise<void> {
+  preparedInputs(inp, establishmentIds);
+  await auTourSuivant();
 }
 const preparedMemo = new WeakMap<OperatingInputs, Map<string, ReturnType<typeof prepareInputs>>>();
 

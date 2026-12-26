@@ -3,6 +3,7 @@
  * pire ? » après le meilleur jour, « ticket moyen » après des couverts, « il me restera combien ? » après les sorties
  * d'argent. Lue seule, elle partait vers un autre sujet ou perdait la période.
  */
+import { posteNomme } from "./precision";
 import { addDaysIso } from "@/lib/reports/period";
 import type { IntentionId } from "./intentions";
 import { seulementPeriode } from "./periode";
@@ -115,6 +116,39 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
 };
 
 const SUITES: readonly Suite[] = [
+  // « Montre-moi mes ventes jour par jour », puis « quelle est la meilleure ? » : la meilleure de ces journées.
+  {
+    mots: seule(
+      "(?:quelle? est |c est quoi |c est quand )?(?:la |le )?(meilleure?|pire|plus (?:forte?|faible|calme))(?: journee| jour)?",
+    ),
+    apres: ["ventes_detail"],
+    dite: /(?<= |^)(?:jour par jour|chaque jour|par jour)(?= |$)/,
+    question: (a, m) => `${/pire|faible|calme/.test(m[1]!) ? "pire" : "meilleure"} journee ${a.quand}`.trim(),
+  },
+  // « Combien d'heures a fait le chef ? », puis « et le second ? » : le même compte, pour cet autre poste.
+  {
+    mots: seule(
+      "(?:et )?(?:(?:pour|celles?) )?(?:le |la |les |l |mon |ma |mes |du |de la |des )(\\w+(?: (?:de|d) \\w+)?)",
+    ),
+    apres: ["absences", "personnel"],
+    dite: /(?<= |^)heures?(?= |$)(?! sup)/,
+    question: (a, m) => (posteNomme(m[1]!) ? `combien d heures a fait le ${m[1]} ${a.quand}`.trim() : null),
+  },
+  // « Le planning de demain », puis « qui est en cuisine ? » : ce même jour.
+  {
+    mots: seule(
+      "(?:qui (?:est|sera|bosse|travaille) |c est qui |et )(?:prevue? )?((?:en |au |a la )(?:cuisine|salle|bar|plonge)|le (?:matin|midi|soir))",
+    ),
+    apres: ["equipe_jour"],
+    question: (a, m) => {
+      // « Qui était en salle samedi ? », puis « et en cuisine ? » : la suite sur le passé, plus bas.
+      if (/^qui (?:etait|etaient|a|ont) /.test(a.question)) return null;
+      // « Qui travaille samedi soir ? », puis « et en cuisine ? » : toujours le soir.
+      const moment = /(?<= |^)(?:matin|midi|soir)(?= |$)/;
+      const avant = moment.test(`${m[1]} ${a.quand}`) ? "" : (moment.exec(a.question)?.[0] ?? "");
+      return a.quand ? `qui travaille ${m[1]} ${a.quand} ${avant}`.trim() : null;
+    },
+  },
   // « Mes charges de novembre », puis « pourquoi ça a augmenté ? » : les charges, et non les ventes.
   {
     mots: seule(
@@ -787,7 +821,9 @@ const SUITES: readonly Suite[] = [
   },
   // « Meilleur jour », « compte rendu du week-end », puis « grâce à quoi ? ».
   {
-    mots: seule("(?:c est )?(?:grace a quoi|du a quoi|a cause de quoi)"),
+    mots: seule(
+      "(?:c est )?(?:grace a quoi|du a quoi|a cause de quoi)|pourquoi (?:une |cette |la |cet |l |ce )?(?:difference|ecart|hausse|baisse)|(?:d ou vient|qu est ce qui explique) (?:la |cette |l |cet )?(?:difference|ecart|hausse|baisse)",
+    ),
     apres: ["compte_rendu", ...VENTES],
     question: avec("pourquoi le ca"),
   },
@@ -1041,6 +1077,20 @@ const SUITES: readonly Suite[] = [
     ),
     apres: ["rentabilite", "resultat", "marge", "matiere"],
     question: avec("comment etre plus rentable"),
+  },
+  // « Mes avis », puis « quel est le dernier ? ».
+  {
+    mots: seule("(?:c est quoi |quel est |montre moi )?(?:le |l )?(?:dernier|plus recent)(?: avis)?"),
+    apres: ["avis"],
+    question: () => "dernier avis recu",
+  },
+  // « Résume mes problèmes », puis « lequel est le plus urgent ? ».
+  {
+    mots: seule(
+      "(?:lequel|laquelle|quel|quelle|qu est ce qui|le|la)(?: est)?(?: le| la)? plus (?:urgente?|important|importante|grave|presse|pressant)|(?:je commence par (?:quoi|lequel|ou)|par (?:quoi|ou) je commence|(?:la |quelle est la )?priorite)",
+    ),
+    apres: ["compte_rendu", "anomalies", "a_faire"],
+    question: () => "que dois je faire en priorite",
   },
   // « Fais le point sur la semaine », puis « et par rapport à celle d'avant ? », « qu'est-ce qui a changé ? ».
   {

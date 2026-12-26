@@ -43,6 +43,10 @@ const NOTIONS: readonly Notion[] = [
     mots: /(?<= |^)(?:vend\w*|ventes?) (?:\w+ ){0,6}?(matin|apres midi)(?= |$)/,
     repris: /(?<= |^)(?:matin|apres midi|heures?|\d+ ?h)(?= |$)/,
   },
+  // « Et hier à la même heure ? » : la journée entière n'est pas la même chose.
+  { mots: mot("(?:a la )?meme heure"), repris: /(?<= |^)(?:heures?|\d+ ?h)(?= |$)/, dit: true },
+  // « Qui finit à minuit demain ? » : la liste de l'équipe ne le dit que si un horaire va jusque-là.
+  { mots: mot("minuit"), repris: /minuit|(?<= |^)(?:00|24) ?(?:h|00)/ },
   { mots: mot("couverts?"), repris: /couvert|reserv|table/, dit: true },
   { mots: /(?<= |^)(?:couverts?|repas|clients|assiettes) (par service)(?= |$)/, repris: /par service/, dit: true },
   { mots: mot("ticket moyen|panier moyen"), repris: /ticket|panier|par couvert/ },
