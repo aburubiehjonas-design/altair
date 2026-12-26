@@ -188,6 +188,7 @@ describe("CSV à colonnes sans fin (C13-087)", () => {
 const mailbox = vi.hoisted(() => ({ mails: [] as string[] }));
 vi.mock("imapflow", () => ({
   ImapFlow: class {
+    on() {}
     async connect() {}
     async getMailboxLock() {
       return { release() {} };

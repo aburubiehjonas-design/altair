@@ -12,7 +12,7 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const B = schema.billingAccounts;
 
 /** Verrou des attributions : deux confirmations au même instant ne prennent jamais la même dernière place. */
-const OFFER_LOCK_KEY = 74_102_027;
+const OFFER_LOCK_KEY = 74_102_030;
 
 /** Vrais comptes : ni démonstration, ni société de test, ni compte supprimé, ni inscription jamais confirmée. */
 export const realAccount = (dbx: DB | Tx) => {

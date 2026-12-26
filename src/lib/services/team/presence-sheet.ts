@@ -42,11 +42,21 @@ export const isPresenceView = (v: unknown): v is PresenceView => v === "mois" ||
 /**
  * Preuve du jour : « emarge » (pointé avec photo et signature sur la borne), « pointe » (pointé, sans photo ni signature
  * gardée : téléphone, saisie du responsable, ou plus de 31 jours), « valide » (heures validées sans pointage),
- * « absent » (noté « pas venu »), « a_valider » (pointé hors ligne, le responsable n'a pas encore accepté), « manquant » (prévu, jour passé, aucun pointage), « a_venir » (prévu, pas encore passé),
+ * « absent » (noté « pas venu »), « a_trancher » (noté « pas venu » alors qu'une arrivée est pointée : 0 h en paie tant que le responsable n'a pas tranché, C02-152), « a_valider » (pointé hors ligne, le responsable n'a pas encore accepté), « manquant » (prévu, jour passé, aucun pointage), « a_venir » (prévu, pas encore passé),
  * « absence » (absence posée), « aucun » (rien ce jour-là).
  */
 export type PresenceProof =
-  "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "repos" | "aucun";
+  | "emarge"
+  | "pointe"
+  | "valide"
+  | "absent"
+  | "a_trancher"
+  | "a_valider"
+  | "manquant"
+  | "a_venir"
+  | "absence"
+  | "repos"
+  | "aucun";
 
 export interface PresencePunch {
   id: string;
@@ -139,6 +149,7 @@ export function dayProof(input: {
   today: string;
 }): PresenceProof {
   const arrival = input.punches.find((p) => p.kind === "in");
+  if (arrival && input.noShow && input.validated) return "a_trancher";
   if (arrival && arrival.photo && arrival.signature) return "emarge";
   if (input.punches.length) return "pointe";
   if (input.noShow) return "absent";
@@ -156,6 +167,7 @@ export const PROOF_LABELS: Record<PresenceProof, string> = {
   pointe: "Pointé",
   valide: "Heures validées sans pointage",
   absent: "Pas venu",
+  a_trancher: "Pointé, noté « pas venu »",
   a_valider: "Pointage à valider",
   manquant: "Prévu, aucun pointage",
   a_venir: "À venir",
@@ -319,15 +331,15 @@ export async function presenceSheet(
       const validated = sh.length > 0 && sh.every((s) => s.validatedAt);
       let workedMin: number | null = null,
         breakMin: number | null = null;
-      if (validated && worked.length) {
+      // Tout validé passe avant les pointages, « pas venu » compris : sinon la feuille comptait des heures que la paie met à 0.
+      if (validated) {
         // Même calcul que la paie (nuit du changement d'heure comprise).
         workedMin = worked.reduce((t, s) => t + (realWorkedMinutes(s) ?? 0), 0);
-        breakMin = worked.reduce((t, s) => t + (s.actualBreakMinutes ?? s.breakMinutes), 0);
+        if (worked.length) breakMin = worked.reduce((t, s) => t + (s.actualBreakMinutes ?? s.breakMinutes), 0);
       } else if (closed.length) {
         workedMin = closed.reduce((t, x) => t + (x.workedMinutes ?? 0), 0);
         breakMin = closed.reduce((t, x) => t + x.breakMinutes, 0);
-      } else if (validated) workedMin = 0;
-      else if (worked.some((s) => s.validatedAt)) {
+      } else if (worked.some((s) => s.validatedAt)) {
         // Coupure validée à moitié, sans pointage : les heures déjà validées comptent, comme pour la paie (C02-064).
         const done = worked.filter((s) => s.validatedAt);
         workedMin = done.reduce((t, s) => t + (realWorkedMinutes(s) ?? 0), 0);

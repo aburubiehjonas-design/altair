@@ -95,12 +95,15 @@ export function EntryFields({
   today,
   e,
   topic = "",
+  due = "",
 }: {
   kind: "controle" | "exercice_incendie";
   today: string;
   e?: Entry;
   /** Contrôle déjà choisi, depuis « Noter ». */
   topic?: string;
+  /** Prochaine date gardée quand on note un défaut réparé. */
+  due?: string;
 }) {
   const drill = kind === "exercice_incendie";
   const k = e?.id ?? (drill ? "ex" : "co");
@@ -180,7 +183,12 @@ export function EntryFields({
         </>
       )}
       <Field id={`${k}-next`} label="Prochaine date (sinon proposée)">
-        <Input id={`${k}-next`} name="nextDueOn" type="date" defaultValue={e?.nextDueOn ?? ""} />
+        <Input id={`${k}-next`} name="nextDueOn" type="date" defaultValue={e?.nextDueOn ?? due} />
+        {due && (
+          <p className="mt-1 text-xs text-muted" data-due-kept>
+            Défaut réparé : la prochaine date ne change pas. Si tout le contrôle a été refait, videz-la.
+          </p>
+        )}
       </Field>
       <Field id={`${k}-obs`} label="Observations" wide>
         <textarea
