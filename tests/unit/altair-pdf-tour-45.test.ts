@@ -79,6 +79,12 @@ describe("exposants et indices", () => {
     expect(gatherSigns([[line]])).toEqual([[line]]);
     expect(line.some((w) => w.sign)).toBe(false);
   });
+  it("page fabriquée, tous les mots au même endroit : laissée telle quelle, sans attendre", () => {
+    const words = Array.from({ length: 30_000 }, (_, i) => row(["m"], 100 + (i % 7), 50)[0]!);
+    const start = performance.now();
+    expect(gatherSigns([words.map((w) => [w])]).flat()).toHaveLength(30_000);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
   it("un montant suivi d'un appel de note reste ce montant", () => {
     const [price] = row(["24,91"], 100);
     const words = gatherSigns([[[price!, sign(price!, "2", 97)]]]).flat(2);

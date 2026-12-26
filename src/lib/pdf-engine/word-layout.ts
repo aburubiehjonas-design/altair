@@ -255,6 +255,9 @@ function liftOf(w: PlacedWord, beside: PlacedWord | undefined): "up" | "down" | 
   return off < -least ? "up" : off > least ? "down" : null;
 }
 
+/** Comparaisons au plus pour les exposants d'une page : au-delà, elle est fabriquée, et ses signes restent où ils sont. */
+const MOST_PAIRS = 5_000_000;
+
 /** Mot qui finit juste avant chaque exposant ou indice, même rangé dans une autre ligne ou une autre case. */
 function basesOf(words: PlacedWord[]): Map<PlacedWord, PlacedWord> {
   const STEP = 4;
@@ -266,10 +269,13 @@ function basesOf(words: PlacedWord[]): Map<PlacedWord, PlacedWord> {
     else ends.set(at, [w]);
   }
   const out = new Map<PlacedWord, PlacedWord>();
+  let pairs = 0;
   for (const w of words) {
     if (w.text.length > 4) continue;
     const at = Math.floor(w.x0 / STEP);
     for (const near of [at - 1, at, at + 1]) {
+      pairs += ends.get(near)?.length ?? 0;
+      if (pairs > MOST_PAIRS) return new Map();
       const base = ends.get(near)?.find((o) => o !== w && o.x0 < w.x0 && liftOf(w, o));
       if (base) out.set(w, base);
     }
@@ -294,7 +300,8 @@ export function gatherSigns(blocks: PlacedWord[][][]): PlacedWord[][][] {
     words.length = 0;
   };
   const alone = lines.filter((l) => l.every((w) => bases.has(w))).sort((a, b) => a[0]!.x0 - b[0]!.x0);
-  for (const signs of alone)
+  const dense = alone.reduce((n, l) => n + l.length, 0) * lineOf.size > MOST_PAIRS * 4;
+  for (const signs of dense ? [] : alone)
     for (const w of [...signs]) {
       const base = bases.get(w)!;
       const line = lineOf.get(base)!;
