@@ -5,7 +5,8 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { saveDayBudgets, savePlanningObjectives } from "@/lib/services/team/planning-strip";
 import type { FormState } from "@/components/ui/action-form";
-import { champsInchanges } from "@/lib/web/saisie-fusion";
+import { CASES_OBJECTIFS } from "@/lib/finance/planning-objectives";
+import { champsInchanges, champsVides } from "@/lib/web/saisie-fusion";
 import { asForm, asText } from "@/lib/web/action-args";
 
 type Result = { ok: true } | { ok: false; message: string };
@@ -71,8 +72,11 @@ export async function saveObjectivesFormAction(_p: FormState, f: FormData): Prom
   const lus = champsInchanges(f);
   const g = (k: string) =>
     lus.has("from") && lus.has(k) && k !== "from" && k !== "establishmentId" ? "" : String(f.get(k) ?? "");
+  // Case vidée : l'objectif est retiré à partir de cette semaine, les semaines d'avant gardent le leur.
+  const vides = champsVides(f);
+  const retirer = CASES_OBJECTIFS.filter((k) => vides.has(k));
   try {
-    await savePlanningObjectives(s.ctx, g("establishmentId"), g("from"), {
+    const objectifs = {
       maxCostPct: g("maxCostPct"),
       minProductivityHt: g("minProductivityHt"),
       maxWeeklyHours: g("maxWeeklyHours"),
@@ -82,10 +86,14 @@ export async function saveObjectivesFormAction(_p: FormState, f: FormData): Prom
       targetWeeklySalesHt: g("targetWeeklySalesHt"),
       targetMonthlySalesHt: g("targetMonthlySalesHt"),
       objectivePeriod: g("objectivePeriod") === "mois" ? "mois" : g("objectivePeriod") === "semaine" ? "semaine" : null,
-    });
+    } as const;
+    await savePlanningObjectives(s.ctx, g("establishmentId"), g("from"), objectifs, undefined, retirer);
     revalidatePath("/planning");
     revalidatePath("/rh/objectifs");
-    return { status: "success", message: "Objectifs enregistrés." };
+    return {
+      status: "success",
+      message: retirer.length ? "Objectifs enregistrés, les cases vidées sont retirées." : "Objectifs enregistrés.",
+    };
   } catch (e) {
     const r = fail(e, "[rh-objectifs]");
     return { status: "error", message: r.ok ? "" : r.message };

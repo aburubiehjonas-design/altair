@@ -1,0 +1,1 @@
+ALTER TABLE "payroll_parameters" ADD COLUMN "cleared_objectives" text[] DEFAULT '{}'::text[] NOT NULL;
