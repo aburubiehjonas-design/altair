@@ -167,8 +167,18 @@ describe("Admin ALTAIR › Base de données", () => {
       .insert(IC)
       .values({ organizationId: client.org.id, provider: "pennylane", status: "error", lastError: "Refusé" });
     expect(await read()).toMatchObject({ orgs: 1, connected: 0, errors: 1 });
+    // La connexion en erreur est nommée, sa raison sans donnée personnelle (C14-190).
+    await db
+      .update(IC)
+      .set({ lastError: "Refusé pour camille@test.local" })
+      .where(eq(IC.organizationId, client.org.id));
+    const failing = async () => (await dbSources(admin.userId)).failing;
+    expect(await failing()).toMatchObject([
+      { orgId: client.org.id, org: client.org.name, provider: "pennylane", error: "Refusé pour <e-mail>" },
+    ]);
     await org({ suspendedAt: new Date() });
     expect(await read()).toBeUndefined();
+    expect(await failing()).toEqual([]);
     await org({ suspendedAt: null, deletedAt: new Date() });
     expect(await read()).toBeUndefined();
     await org({ deletedAt: null });

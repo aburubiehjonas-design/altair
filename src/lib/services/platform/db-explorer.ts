@@ -15,6 +15,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { writeAudit } from "@/lib/services/core/audit";
 import { auditChannel } from "@/lib/services/platform/data-room";
+import { cleanErrorMessage } from "@/lib/services/platform/client-measures";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import {
@@ -443,6 +444,8 @@ export async function recordDbView(
   });
 }
 
+/** Connexions en erreur nommées sur la page Sources : au-delà, le total reste dans le tableau. */
+export const SOURCES_FAILING_MAX = 50;
 /** Sources : connecteurs par fournisseur, dernières lectures, canaux d'écriture des 30 derniers jours. */
 export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date = new Date()) {
   await assertDbAdmin(userId, dbx);
@@ -465,6 +468,23 @@ export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date =
       FROM integration_connections c JOIN organizations o ON o.id = c.organization_id
       WHERE c.status NOT IN ('disabled', 'not_configured') AND o.deleted_at IS NULL AND o.suspended_at IS NULL
       GROUP BY c.provider ORDER BY c.provider`,
+    );
+    // Quel client, quel logiciel et pourquoi : « 4 en erreur » ne disait pas qui aider (C14-190).
+    const failing = await rows<{
+      id: string;
+      orgId: string;
+      org: string;
+      provider: string;
+      error: string | null;
+      lastSync: Date | null;
+    }>(
+      tx,
+      sql`
+      SELECT c.id, o.id AS "orgId", o.name AS org, c.provider, c.last_error AS error, c.last_sync_at AS "lastSync"
+      FROM integration_connections c JOIN organizations o ON o.id = c.organization_id
+      WHERE c.status NOT IN ('disabled', 'not_configured') AND (c.status = 'error' OR c.last_error IS NOT NULL)
+        AND o.deleted_at IS NULL AND o.suspended_at IS NULL
+      ORDER BY c.last_sync_at ASC NULLS FIRST, o.name, c.provider LIMIT ${SOURCES_FAILING_MAX}`,
     );
     const runs = await rows<{ provider: string; outcome: string; finishedAt: Date }>(
       tx,
@@ -490,6 +510,7 @@ export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date =
     );
     return {
       connectors: connectors.map((c) => ({ ...c, last: runs.find((r) => r.provider === c.provider) ?? null })),
+      failing: failing.map((f) => ({ ...f, error: f.error ? cleanErrorMessage(f.error) : null })),
       channels,
       tablets: tablets[0]?.n ?? 0,
     };
