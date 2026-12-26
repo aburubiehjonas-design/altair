@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { pieceAction } from "@/lib/administratif/piece-action";
+import { pieceAction, reportToDeposit } from "@/lib/administratif/piece-action";
 
 /** Audit 360°, chantier 06, tour 57 : un bouton n'est proposé qu'à la personne qui peut s'en servir (C06-176, C06-177). */
 const all = { deposit: true, postings: true };
@@ -20,6 +20,19 @@ describe("bouton d'une pièce de contrôle", () => {
     expect(pieceAction({ ...doc, docs: [1] }, none)).toBe("Ouvrir");
     expect(pieceAction({ ...doc, source: "affichage" }, none)).toBe("Ouvrir");
     expect(pieceAction({ ...doc, href: "/administratif/securite?e=1" }, none)).toBe("Ouvrir");
+  });
+
+  it("contrôle noté à la main : le registre propose d'en déposer le rapport, au bon endroit (C06-181)", () => {
+    const line = { kind: "controle", topic: "gaz", state: "ok", last: { source: "saisie", documentId: null } };
+    expect(reportToDeposit(line)).toBe("gaz");
+    expect(reportToDeposit({ ...line, topic: "extincteurs" })).toBe("ext");
+    // Rapport déjà là, contrôle à refaire, exercice d'évacuation ou contrôle sans pièce : rien à déposer.
+    expect(reportToDeposit({ ...line, last: { source: "document", documentId: "d" } })).toBeNull();
+    expect(reportToDeposit({ ...line, last: { source: "saisie", documentId: "d" } })).toBeNull();
+    expect(reportToDeposit({ ...line, state: "expired" })).toBeNull();
+    expect(reportToDeposit({ ...line, state: "never", last: null })).toBeNull();
+    expect(reportToDeposit({ ...line, kind: "exercice_incendie", topic: "evacuation" })).toBeNull();
+    expect(reportToDeposit({ ...line, topic: "eclairage_securite" })).toBeNull();
   });
 
   it("registre de sécurité jamais commencé : on ouvre le registre, aucun PDF n'est demandé (C06-179)", () => {

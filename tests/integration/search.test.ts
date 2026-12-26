@@ -1,4 +1,4 @@
-import { searchSuggestion } from "@/lib/services/core/search-suggest";
+import { searchSuggestion, suggestionFor } from "@/lib/services/core/search-suggest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -245,6 +245,32 @@ describe("recherche globale", () => {
     expect(await searchSuggestion({ ...A.ctx, role: "staff" }, "guérnade", TODAY)).toBeNull();
     expect(await searchSuggestion(A.ctx, "zzqxwv", TODAY)).toBeNull();
     expect(await searchSuggestion(A.ctx, "BC-2026-9999", TODAY)).toBeNull();
+  });
+
+  it("faute de frappe sur un client, un équipement, un prestataire ou un restaurant (C08-182)", async () => {
+    await createCustomer(A.ctx, { lastName: "Roussel", firstName: "Fictif" });
+    await db.insert(schema.directoryContacts).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      name: "Dépannage Fictivolt",
+      trade: "autre",
+      createdBy: A.ctx.userId,
+    });
+    const say = (ctx: Parameters<typeof searchSuggestion>[0], q: string) => searchSuggestion(ctx, q, TODAY);
+    expect(await say(A.ctx, "rousel")).toBe("roussel");
+    expect(await say(A.ctx, "fictivlot")).toBe("fictivolt");
+    expect(await say(A.ctx, "anexe")).toBe("annexe");
+    // Le nom d'un client ne sort pas pour qui n'a pas le droit de voir les clients, ni dans un autre compte.
+    expect(await say({ ...A.ctx, role: "cuisine" }, "rousel")).toBeNull();
+    expect(await say(B.ctx, "rousel")).toBeNull();
+    expect(await say({ ...A.ctx, establishmentIds: [est2] }, "fictivlot")).toBeNull();
+  });
+
+  it("une page au nom voisin ne cache plus la proposition ; une vraie réponse, si", async () => {
+    const page = { key: "pages", label: "Pages", items: [{ id: "x", title: "Équipe", detail: "", href: "/equipe" }] };
+    expect(await suggestionFor(A.ctx, "rousel", TODAY, [{ ...page, weak: true }])).toBe("roussel");
+    expect(await suggestionFor(A.ctx, "rousel", TODAY, [page])).toBeNull();
+    expect(await suggestionFor(A.ctx, "housel", TODAY, [{ ...page, weak: true }])).toBeNull();
   });
 
   it("documents : pas de résultat sans le droit d'ouvrir la page Documents", async () => {

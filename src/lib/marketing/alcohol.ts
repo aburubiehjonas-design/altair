@@ -30,6 +30,8 @@ const TOWN =
 const CONTEXT = [
   `(?:${GLASS}) d(?:e |u |es |['’])(?:${COLOUR}|${TOWN})`,
   `(?:un|petit|bon|notre|nos|ce) (?:${TOWN})`,
+  // « Le Chablis était délicieux » : une ville ne prend pas d'article ; un pays ou un fruit, si.
+  `le (?!languedoc|cassis|anjou)(?:${TOWN})`,
   `(?:${TOWN})(?: sup[eé]rieur)? (?:(?:19|20)\\d\\d|${COLOUR})`,
 ].join("|");
 // Pas de « lookbehind » : ce code va aussi dans le navigateur, et les anciens iPad (iOS 15) ne le lisent pas.

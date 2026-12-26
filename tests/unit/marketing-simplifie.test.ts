@@ -5,6 +5,7 @@ import { buildReplyDraft, checkTemplate } from "@/lib/reputation/rules";
 import { activeEntry, categoriesFor, reglagesEntries } from "@/lib/shell/categories";
 import { moduleSettingsFor } from "@/lib/shell/module-settings";
 import { metaBack } from "@/lib/services/marketing/social-connexion";
+import { lirePage } from "../lire-page";
 
 // v0.569 (demande du porteur du 18/12/2026) : Marketing, avis et réglages simplifiés.
 describe("réponses aux avis personnalisées selon l'avis", () => {
@@ -90,7 +91,7 @@ describe("Réglages : connexions et réglages des modules au même endroit", () 
     const notif = readFileSync("src/app/(app)/notifications/layout.tsx", "utf8");
     expect(notif).not.toContain('label: "Historique des envois"');
     expect(readFileSync("src/app/(app)/clients/layout.tsx", "utf8")).not.toContain("Nouveau client");
-    const ref = readFileSync("src/app/(app)/referencement/page.tsx", "utf8");
+    const ref = lirePage("src/app/(app)/referencement/page.tsx");
     expect(ref).not.toContain("data-jsonld");
     expect(ref).not.toContain("Fiche à copier");
   });

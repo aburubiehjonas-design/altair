@@ -4,11 +4,17 @@
  * médiathèque, moments de l'année). Aucune clé d'IA, aucune saisie.
  * Droits : marketing.view ; filtrage organization_id ; établissement vérifié.
  */
-import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
-import { anonymizeReviewExcerpt, isPeriod, momentOnRestDay, seasonalMoments } from "@/lib/google-posts/rules";
+import {
+  anonymizeReviewExcerpt,
+  isPeriod,
+  isShowableReview,
+  momentOnRestDay,
+  seasonalMoments,
+} from "@/lib/google-posts/rules";
 import { addDaysIso, parisDay, parisInstant, parisTime } from "@/lib/social/rules";
 import {
   bestPostingTimes,
@@ -309,12 +315,8 @@ export async function socialInsights(
   // Beaux avis récents non publiés (si la publication automatique des avis est éteinte).
   if (!st?.autoReviews && hasPermission(ctx, "reviews.view")) {
     const RV = schema.reviews;
-    const [n] = await dbx
-      .select({
-        n: sql<number>`count(*)::int`,
-        last: sql<string | null>`(array_agg(${RV.text} ORDER BY ${RV.reviewedOn} DESC, ${RV.id}))[1]`,
-        author: sql<string | null>`(array_agg(${RV.author} ORDER BY ${RV.reviewedOn} DESC, ${RV.id}))[1]`,
-      })
+    const rows = await dbx
+      .select({ rating: RV.rating, author: RV.author, text: RV.text })
       .from(RV)
       .where(
         and(
@@ -324,18 +326,30 @@ export async function socialInsights(
           sql`char_length(coalesce(${RV.text}, '')) >= 20`,
           gte(RV.reviewedOn, addDaysIso(today, -14)),
         ),
-      );
-    if (n && n.n > 0)
+      )
+      .orderBy(desc(RV.reviewedOn), asc(RV.id))
+      .limit(500);
+    // Le plus récent qu'on peut montrer : mêmes règles que les publications automatiques (C04-235).
+    let quote = "";
+    for (const r of rows) {
+      if (!isShowableReview({ rating: r.rating, text: r.text! })) continue;
+      quote = anonymizeReviewExcerpt(r.text!, r.author, 400);
+      if (quote.length >= 20) break;
+      quote = "";
+    }
+    if (rows.length)
       ideas.push({
         key: "avis",
         kind: "avis",
-        title: `Partager ${n.n} avis 5 ★ des 14 derniers jours`,
-        detail:
-          "Le plus récent est repris dans la légende, sans le nom du client. Ajoutez une photo de la salle ou d'un plat.",
+        title:
+          rows.length > 1
+            ? `Partager un des ${rows.length} avis 5 ★ des 14 derniers jours`
+            : "Partager l'avis 5 ★ des 14 derniers jours",
+        detail: quote
+          ? "Le plus récent qui s'y prête est repris dans la légende, sans le nom du client. Ajoutez une photo de la salle ou d'un plat."
+          : "Aucun ne se prête à une citation tel quel : écrivez votre légende. Ajoutez une photo de la salle ou d'un plat.",
         href: program("avis"),
-        caption: n.last
-          ? ideaCaption({ kind: "avis", text: anonymizeReviewExcerpt(n.last, n.author, 400) }, e.name)
-          : null,
+        caption: quote ? ideaCaption({ kind: "avis", text: quote }, e.name) : null,
         mediaId: null,
       });
   }

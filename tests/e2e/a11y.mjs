@@ -44,6 +44,7 @@ const PAGES = [
   "/ialtair",
   // Pages visibles où l'audit UX v0.462 a mesuré le plus de petits textes, de petites cibles ou une violation axe.
   "/haccp/releves",
+  "/haccp/pms",
   "/haccp/historique",
   "/haccp/visite-blanche",
   "/haccp/receptions/nouvelle",

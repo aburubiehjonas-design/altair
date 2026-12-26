@@ -84,6 +84,8 @@ export interface PieceView {
   purchases: PurchaseRow[];
   /** Registre de sécurité déposé en PDF et continué dans ALTAIR : les deux partent dans le dossier (C06-105). */
   withRegister?: boolean;
+  /** Contrôle noté au registre dont le rapport n'est pas encore déposé : la date proposée au dépôt (C06-180). */
+  notedOn?: string;
   consent: boolean;
 }
 export type MonthPeriod = { from: string; to: string };
@@ -499,6 +501,7 @@ export async function adminBoard(
     const toFix = withRegister && reopen.length > 0;
     // Restaurant tout neuf : le registre se tient dans ALTAIR, « À déposer » demandait un PDF qu'il n'a pas (C06-179).
     const toStart = d.code === "secu" && !kept && !allDocs.some((x) => d.slots.includes(x.checklistCode ?? ""));
+    const notedOn = !isLive && !kept ? notedSince(d, docs, noted) : null;
     let verdict: Verdict;
     if (!concerned(d.flag, activity) && !docs.length) verdict = v("na", "Pas concerné d'après votre activité");
     else if (isLive) verdict = liveVerdict(d);
@@ -510,7 +513,7 @@ export async function adminBoard(
     else if (toStart && can.docs) verdict = v("manquant", "À commencer dans ALTAIR, ou ancien registre à déposer");
     else if (!can.docs || (mine.length && !docs.length)) verdict = RESERVED;
     else {
-      verdict = withNoted(documentVerdict(d, docs, today), docs, notedSince(d, docs, noted));
+      verdict = withNoted(documentVerdict(d, docs, today), docs, notedOn);
       // Registre déposé en PDF : il ne cache pas un défaut noté dans ALTAIR (C06-098).
       if (toFix && verdict.state === "pret") verdict = v("verifier", toReopen);
       else if (withRegister) verdict = { ...verdict, detail: `${verdict.detail}, avec le registre tenu dans ALTAIR` };
@@ -549,6 +552,7 @@ export async function adminBoard(
       payslips: mineSlips,
       purchases: mineBuys,
       ...(withRegister ? { withRegister } : {}),
+      ...(notedOn ? { notedOn } : {}),
       consent: !!d.consent,
     };
   });
