@@ -248,10 +248,13 @@ export function signatureReminderMail(o: {
   };
 }
 
+/** Durée d'un code de signature. Passé ce délai, l'e-mail resté en file ne part plus (mail-perimes.ts). */
+export const CODE_MINUTES = 15;
+
 export function signatureCodeMail(o: { code: string; title: string; sender: string }) {
   return {
     subject: `Votre code de signature : ${o.code}`,
-    text: `Bonjour,\n\nVotre code pour signer « ${o.title} » : ${o.code}\n\nIl est valable 15 minutes. Si vous n'êtes pas à l'origine de cette demande, ne le communiquez à personne.${sign(o.sender)}`,
+    text: `Bonjour,\n\nVotre code pour signer « ${o.title} » : ${o.code}\n\nIl est valable ${CODE_MINUTES} minutes. Si vous n'êtes pas à l'origine de cette demande, ne le communiquez à personne.${sign(o.sender)}`,
   };
 }
 

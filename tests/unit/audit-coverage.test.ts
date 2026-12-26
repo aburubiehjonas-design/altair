@@ -56,6 +56,7 @@ const EXEMPT: Record<string, string> = {
   "delivery-alerts.ts": "marque « notification envoyée » sur la commande, pour ne pas renvoyer deux fois",
   "notification-waiting.ts": "état d'un envoi déjà décidé, écrit dans l'historique des envois lui-même",
   "mail-retours.ts": "résultat d'un envoi déjà décidé, écrit dans la file d'envoi elle-même",
+  "mail-perimes.ts": "résultat d'un envoi déjà décidé, écrit dans la file d'envoi elle-même",
   "night-mails.ts":
     "e-mails d'alerte gardés la nuit, regroupés ou retirés par la file d'envoi avant 7 h : aucune action d'une personne, et l'historique des envois en garde la trace",
   "missed-clock.ts": "marque « rappel envoyé » sur le shift, pour ne pas renvoyer deux fois",
