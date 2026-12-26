@@ -104,6 +104,7 @@ export default async function QcmPage({
               initial={{ size: g.size, days: g.days, positions: b.chosen }}
               positions={b.positions}
               manage={manage}
+              hire={hasPermission(s.ctx, "team.manage")}
             />
             <ul className="mt-5 space-y-1.5 border-t border-border pt-4 text-sm">
               {RULES.map((r) => (
