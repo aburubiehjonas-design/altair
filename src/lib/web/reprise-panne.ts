@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 export const REPRISE_MS = 10_000;
 
 /** ALTAIR et sa base répondent (sonde publique, sans détail). */
-export async function serveurRepond(): Promise<boolean> {
+async function serveurRepond(): Promise<boolean> {
   try {
     return (await fetch("/api/health", { cache: "no-store", signal: signalDelai(8000) })).ok;
   } catch {
