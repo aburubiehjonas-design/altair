@@ -126,12 +126,15 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null and ${sameScope(sql`x`)}`,
   },
   {
+    // Lien vers une seule actualité (campagne du groupe) : elle seule compte. Même règle pour les publications, en dessous.
     kinds: ["google_post_a_valider"],
-    open: sql`select 1 from ${schema.googlePosts} x where x.status in ('brouillon', 'bloque') and ${sameScope(sql`x`)}`,
+    open: sql`select 1 from ${schema.googlePosts} x where x.status in ('brouillon', 'bloque') and ${sameScope(sql`x`)}
+      and (${HREF} not like '/reputation/actualites/%' or ${HREF} like '/reputation/actualites/' || x.id::text || '%')`,
   },
   {
     kinds: ["social_a_valider"],
-    open: sql`select 1 from ${schema.socialPosts} x where x.status = 'a_valider' and ${sameScope(sql`x`)}`,
+    open: sql`select 1 from ${schema.socialPosts} x where x.status = 'a_valider' and ${sameScope(sql`x`)}
+      and (${HREF} not like '/reseaux-sociaux/%' or ${HREF} like '/reseaux-sociaux/' || x.id::text || '%')`,
   },
   {
     // C04-254 : « publications prêtes » n'attend aucune validation ; elle partait « lue » avant d'avoir été vue.

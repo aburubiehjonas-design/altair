@@ -435,18 +435,26 @@ export async function listCampaigns(ctx: AccessContext, selection: string | "all
     rows.filter((r) => r.c.status === "envoyee").map((r) => r.c.id),
     dbx,
   );
-  return rows.map((r) => ({ ...r.c, establishment: r.establishment, results: res.get(r.c.id) ?? null }));
+  const sent = await deliveries([...res.keys()], ctx.organizationId, dbx);
+  return rows.map((r) => ({
+    ...r.c,
+    establishment: r.establishment,
+    results: res.get(r.c.id) ?? null,
+    delivery: r.c.status === "envoyee" ? (sent.get(r.c.id) ?? { pending: 0, failed: 0 }) : null,
+  }));
 }
 
 /**
  * Où en est l'envoi : e-mails encore en file et e-mails refusés. La campagne et sa file sont écrites dans la même transaction,
  * donc à la même heure exacte : c'est ce qui les relie. Une fois la file purgée (règle de conservation), il ne reste que zéro.
  */
-async function delivery(id: string, organizationId: string, dbx: DB): Promise<{ pending: number; failed: number }> {
+async function deliveries(ids: string[], organizationId: string, dbx: DB) {
+  if (!ids.length) return new Map<string, { pending: number; failed: number }>();
   const cr = schema.campaignRecipients,
     o = schema.emailOutbox;
-  const [r] = await dbx
+  const rows = await dbx
     .select({
+      id: cr.campaignId,
       pending: sql<number>`count(*) filter (where ${o.status} = 'en_attente')::int`,
       failed: sql<number>`count(*) filter (where ${o.status} = 'echec')::int`,
     })
@@ -460,8 +468,9 @@ async function delivery(id: string, organizationId: string, dbx: DB): Promise<{ 
         sql`${o.toEmail} = lower(${cr.email})`,
       ),
     )
-    .where(and(eq(cr.organizationId, organizationId), eq(cr.campaignId, id)));
-  return { pending: r?.pending ?? 0, failed: r?.failed ?? 0 };
+    .where(and(eq(cr.organizationId, organizationId), inArray(cr.campaignId, ids)))
+    .groupBy(cr.campaignId);
+  return new Map(rows.map((r) => [r.id, { pending: r.pending, failed: r.failed }]));
 }
 
 export async function getCampaign(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
@@ -483,7 +492,10 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
     audienceCount: pending,
     smsAudienceCount,
     results: res,
-    delivery: c.status === "envoyee" ? await delivery(c.id, ctx.organizationId, dbx) : null,
+    delivery:
+      c.status === "envoyee"
+        ? ((await deliveries([c.id], ctx.organizationId, dbx)).get(c.id) ?? { pending: 0, failed: 0 })
+        : null,
     preview: campaignText(c.body, "Camille", {
       establishment: est?.name ?? "",
       unsubscribe: "(lien personnel de désabonnement)",

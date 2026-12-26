@@ -101,7 +101,7 @@ describe("campagnes e-mail", () => {
     await expect(getCampaign(B.ctx, c.id, TODAY)).rejects.toThrow(/introuvable/);
     const copy = await duplicateCampaign(A.ctx, c.id);
     await deleteCampaign(A.ctx, copy.id);
-    expect((await listCampaigns(A.ctx, "all")).map((x) => x.id)).toEqual([c.id]);
+    expect((await listCampaigns(A.ctx, "all")).map((x) => [x.id, x.delivery])).toEqual([[c.id, null]]);
   });
 
   it("envoi : refusé sans boîte, puis une seule fois, personnalisé, avec désabonnement", async () => {
@@ -129,6 +129,12 @@ describe("campagnes e-mail", () => {
       "lea.test@example.com",
       "marc.test@example.com",
     ]);
+    // La liste dit où en est l'envoi, comme la page de la campagne (C04-262).
+    const sending = async () => (await listCampaigns(A.ctx, "all")).find((x) => x.id === c!.id)!.delivery;
+    expect(await sending()).toEqual({ pending: 3, failed: 0 });
+    await db.update(schema.emailOutbox).set({ status: "echec" }).where(eq(schema.emailOutbox.id, mails[0]!.id));
+    expect(await sending()).toEqual({ pending: 2, failed: 1 });
+    expect((await getCampaign(A.ctx, c!.id, TODAY)).delivery).toEqual({ pending: 2, failed: 1 });
     const lea = mails.find((m) => m.toEmail === "lea.test@example.com")!;
     expect(lea.subject).toBe("Léa, notre carte d'hiver");
     expect(mails.find((m) => m.toEmail === "anniv.test@example.com")!.text.startsWith("Bonjour,")).toBe(true);

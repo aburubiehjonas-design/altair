@@ -165,7 +165,13 @@ async function waiting(t: Tenant, establishmentId: string) {
   });
   await db
     .insert(schema.googlePosts)
-    .values([news(1, "echec"), news(2, "bloque"), news(3, "echec", new Date(now.getTime() + day))]);
+    .values([
+      news(1, "echec"),
+      news(2, "bloque"),
+      news(3, "echec", new Date(now.getTime() + day)),
+      news(4, "brouillon"),
+      news(5, "brouillon"),
+    ]);
   await db
     .insert(schema.haccpThermometers)
     .values({ ...own, name: "Sonde fictive", createdAt: new Date("2026-11-01") });
@@ -205,6 +211,7 @@ describe("« À faire » : thermomètres et Marketing", () => {
       "Thermomètre à vérifier": `/haccp/thermometres?e=${est}`,
       "Groupe à valider sous 48 h": `/groupes?e=${est}`,
       "2 actualités Google non parties": `/reputation/actualites?e=${est}#en-echec`,
+      "2 actualités Google à valider": `/reputation/actualites?e=${est}`,
       "Publication en échec": `/reseaux-sociaux/${ids[3]}`,
       // La plus proche s'ouvre d'abord ; celle de 90 jours n'est pas comptée.
       "2 publications à valider": `/reseaux-sociaux/${ids[1]}`,

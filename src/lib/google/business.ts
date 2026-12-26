@@ -23,6 +23,7 @@
  * Accès aux API accordé par Google le 10/12/2026 (300 requêtes par minute) ; avis, réponses, Réserver et actualités appelés en
  * vrai (K-221 à K-223, K-230). Documentation v4 relue le 23/12/2026. Les tests n'appellent jamais Google.
  */
+import { refusalAdvice } from "./refus";
 import { appelExterne } from "@/lib/http/appel-externe";
 export const GBP_V4 = "https://mybusiness.googleapis.com/v4";
 export const GBP_ACCOUNTS = "https://mybusinessaccountmanagement.googleapis.com/v1";
@@ -81,12 +82,14 @@ function markTokenRefused(token: string) {
 /** Message d'erreur selon le code HTTP (et le corps de l'erreur Google, sans rien recopier d'autre que des codes). */
 export function classifyError(status: number, body: string): GoogleError {
   let reason = "",
-    message = "";
+    message = "",
+    details: unknown = null;
   try {
     const e = (JSON.parse(body) as { error?: { message?: string; status?: string; details?: { reason?: string }[] } })
       .error;
     reason = [e?.status, ...(e?.details ?? []).map((d) => d.reason)].filter(Boolean).join(" ");
     message = e?.message ?? "";
+    details = e?.details;
   } catch {
     /* corps non JSON */
   }
@@ -116,7 +119,10 @@ export function classifyError(status: number, body: string): GoogleError {
   if (status === 429) return new GoogleError("Trop de requêtes vers Google : nouvel essai plus tard.", 429, true);
   if (status >= 500) return new GoogleError("Google ne répond pas correctement pour le moment.", status, true);
   if (status === 400)
-    return new GoogleError(`Demande refusée par Google${/policy/i.test(message) ? " (règles de contenu)" : ""}.`, 400);
+    return new GoogleError(
+      `Demande refusée par Google${/policy/i.test(message) ? " (règles de contenu)" : ""}. ${refusalAdvice(details)}`,
+      400,
+    );
   return new GoogleError(`Réponse inattendue de Google (code ${status}).`, status);
 }
 

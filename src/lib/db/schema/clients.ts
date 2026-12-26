@@ -1362,7 +1362,7 @@ export const seoProfiles = pgTable(
     /** Page publique du restaurant (v0.398) : /restaurant/[public_slug], indexée par Google quand `public_enabled`. */
     publicSlug: text("public_slug"),
     publicEnabled: boolean("public_enabled").notNull().default(false),
-    /** À faire de la semaine (v0.398) : `{ week: "2026-W50", done: ["post", …] }`, oublié la semaine suivante. */
+    /** Ancienne liste « À faire de la semaine », écran retiré le 18/12/2026 : plus lue ni écrite, données gardées. */
     weeklyDone: jsonb("weekly_done")
       .$type<{ week?: string; done?: string[] }>()
       .notNull()

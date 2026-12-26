@@ -1417,7 +1417,11 @@ export const avis: Reponseur = async (d) => {
     certitude: s.count ? "sure" : "absente",
     sources: ["Avis reçus dans Réputation"],
     aSavoir: critiques.length ? ["Thèmes repérés par mots-clés dans le texte des avis."] : [],
-    liens: [{ href: "/reputation", label: s.unanswered ? "Répondre aux avis" : "Voir les avis" }],
+    liens: [
+      s.unanswered
+        ? { href: "/reputation?f=a_repondre", label: "Répondre aux avis" }
+        : { href: "/reputation", label: "Voir les avis" },
+    ],
   });
 };
 
