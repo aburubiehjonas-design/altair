@@ -25,7 +25,7 @@ export interface OrderRowView {
   mailTo: string | null;
   /** Bon de livraison photographié ou joint. */
   photo: boolean;
-  when: { kind: "received" | "cancelled" | "planned"; text: string; late: boolean };
+  when: { kind: "received" | "cancelled" | "planned" | "draft"; text: string; late: boolean };
   badge: { tone: Tone; label: string };
   invoiceMissing: boolean;
   amount: string;
@@ -72,6 +72,22 @@ export function OrderHistory({
                       )}
                       {r.photo && <Camera className="ml-1 inline h-3 w-3" aria-label="bon de livraison en photo" />}
                     </p>
+                    {/* Le jour attendu manquait au téléphone (C03-257). Une livraison faite porte déjà son état à droite. */}
+                    {(r.when.kind === "planned" || r.when.kind === "draft") && (
+                      <p
+                        className={cn(
+                          "text-xs sm:hidden",
+                          !r.when.late
+                            ? "text-muted"
+                            : r.when.kind === "draft"
+                              ? "font-semibold text-warning"
+                              : "font-semibold text-danger",
+                        )}
+                        data-order-when
+                      >
+                        {r.when.text}
+                      </p>
+                    )}
                     {/* Sur sa propre ligne : à la fin de la précédente, « À transmettre » était coupé sur tous les téléphones. */}
                     {r.transmit && (
                       <p className="text-xs font-semibold text-warning sm:hidden" data-order-transmit>
@@ -90,7 +106,13 @@ export function OrderHistory({
                       <span
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-                          r.when.late ? "bg-danger/10 text-danger" : "bg-success/10 text-success",
+                          r.when.kind === "draft"
+                            ? r.when.late
+                              ? "bg-warning/10 text-warning"
+                              : "bg-surface-2 text-muted"
+                            : r.when.late
+                              ? "bg-danger/10 text-danger"
+                              : "bg-success/10 text-success",
                         )}
                       >
                         <Clock className="h-3.5 w-3.5" aria-hidden />

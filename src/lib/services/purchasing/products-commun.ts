@@ -1,5 +1,5 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { productVatField } from "@/lib/purchasing/product-vat";
+import { productVatField } from "@/lib/purchasing/product-vat-field";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { normalizeAllergens } from "@/lib/recipes/allergens";

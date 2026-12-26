@@ -1414,6 +1414,7 @@ export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDat
           type="date"
           required
           min={today}
+          className="sm:max-w-56"
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />

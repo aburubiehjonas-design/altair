@@ -1,3 +1,4 @@
+import { trouveMots } from "@/lib/format/sans-accent";
 import { orderPack, amountInCurrentPack } from "@/lib/purchasing/pack-count";
 import { stillComingFrom, hasRhythm, isDeliverable, earliestDelivery } from "@/lib/purchasing/order-day";
 import { todayParis } from "@/lib/web/scope";
@@ -34,12 +35,47 @@ import {
 export async function listOrders(
   ctx: AccessContext,
   establishmentIds: string[],
-  opts: { status?: string; supplierId?: string; byDate?: boolean; limit?: number } = {},
+  opts: { status?: string; supplierId?: string; byDate?: boolean; limit?: number; q?: string } = {},
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "purchases.view");
   if (!establishmentIds.length) return [];
   const t = today();
+  const filter = and(
+    eq(schema.purchaseOrders.organizationId, ctx.organizationId),
+    inArray(schema.purchaseOrders.establishmentId, establishmentIds),
+    opts.status === "ouvertes"
+      ? inArray(schema.purchaseOrders.status, ["draft", "sent", "confirmed"])
+      : opts.status === "a_recevoir"
+        ? inArray(schema.purchaseOrders.status, ["sent", "confirmed"])
+        : opts.status === "bon"
+          ? hasNotePhoto()
+          : opts.status
+            ? eq(schema.purchaseOrders.status, opts.status)
+            : undefined,
+    opts.supplierId && isUuid(opts.supplierId) ? eq(schema.purchaseOrders.supplierId, opts.supplierId) : undefined,
+  );
+  const recent = desc(sql`coalesce(${schema.purchaseOrders.orderedAt}, ${schema.purchaseOrders.createdAt})`);
+  // Recherche : quatre colonnes légères pour trouver, puis seulement les commandes affichées (C03-256).
+  let found: string[] | null = null;
+  if (opts.q?.trim()) {
+    const light = await dbx
+      .select({
+        id: schema.purchaseOrders.id,
+        supplier: schema.suppliers.name,
+        number: schema.purchaseOrders.number,
+        note: schema.purchaseOrders.deliveryNoteNumber,
+      })
+      .from(schema.purchaseOrders)
+      .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
+      .where(filter)
+      .orderBy(recent);
+    found = light
+      .filter((o) => trouveMots(`${o.supplier} ${o.number ?? ""} ${o.note ?? ""}`, opts.q!))
+      .slice(0, opts.limit && opts.limit > 0 ? opts.limit : undefined)
+      .map((o) => o.id);
+    if (!found.length) return [];
+  }
   const query = dbx
     .select({
       order: schema.purchaseOrders,
@@ -59,26 +95,11 @@ export async function listOrders(
         eq(schema.purchaseInvoices.kind, "invoice"),
       ),
     )
-    .where(
-      and(
-        eq(schema.purchaseOrders.organizationId, ctx.organizationId),
-        inArray(schema.purchaseOrders.establishmentId, establishmentIds),
-        opts.status === "ouvertes"
-          ? inArray(schema.purchaseOrders.status, ["draft", "sent", "confirmed"])
-          : opts.status === "a_recevoir"
-            ? inArray(schema.purchaseOrders.status, ["sent", "confirmed"])
-            : opts.status === "bon"
-              ? hasNotePhoto()
-              : opts.status
-                ? eq(schema.purchaseOrders.status, opts.status)
-                : undefined,
-        opts.supplierId && isUuid(opts.supplierId) ? eq(schema.purchaseOrders.supplierId, opts.supplierId) : undefined,
-      ),
-    )
+    .where(found ? and(filter, inArray(schema.purchaseOrders.id, found)) : filter)
     .orderBy(
       ...(opts.byDate
         ? // Historique (v0.196) : de la plus récente à la plus ancienne, date de commande (ou de création pour un brouillon).
-          [desc(sql`coalesce(${schema.purchaseOrders.orderedAt}, ${schema.purchaseOrders.createdAt})`)]
+          [recent]
         : [
             sql`case ${schema.purchaseOrders.status} when 'draft' then 0 when 'sent' then 1 when 'confirmed' then 1 else 2 end`,
             desc(schema.purchaseOrders.expectedDate),

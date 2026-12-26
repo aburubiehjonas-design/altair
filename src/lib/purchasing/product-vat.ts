@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { D, Money, fromHT, parseVatRate } from "@/lib/finance";
 import { formatVatRate } from "@/lib/finance/format";
 
@@ -17,20 +16,6 @@ export function normalizeProductVat(input: string | null | undefined): string | 
   if (!PRODUCT_VAT_RATES.some((x) => new D(x).eq(r))) throw new Error("Taux de TVA : 0 %, 5,5 %, 10 % ou 20 %.");
   return r.toFixed(4);
 }
-
-/** Champ de formulaire : absent = inchangé, vide = retiré, sinon un des 4 taux. */
-export const productVatField = z
-  .string()
-  .optional()
-  .nullable()
-  .superRefine((v, c) => {
-    try {
-      if (v !== undefined) normalizeProductVat(v);
-    } catch (e) {
-      c.addIssue({ code: "custom", message: (e as Error).message });
-    }
-  })
-  .transform((v) => (v === undefined ? undefined : normalizeProductVat(v)));
 
 /** Valeur du menu déroulant pour un taux stocké (« 0.0550 » → « 0.055 »). */
 export function vatOptionValue(rate: string | null | undefined): string {
