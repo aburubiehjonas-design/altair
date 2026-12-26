@@ -5,6 +5,7 @@ import { bookAction, nextDayAction, timesAction, type BookState } from "./action
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
+import { premierDuMois } from "@/lib/format/premier-du-mois";
 
 type Info = {
   restaurant: string;
@@ -16,12 +17,14 @@ type Info = {
   mails: boolean;
 };
 const frDay = (d: string) =>
-  new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  });
+  premierDuMois(
+    new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    }),
+  );
 
 export function PublicBooking({ token, info, via = null }: { token: string; info: Info; via?: string | null }) {
   /** Case « nouvelles par e-mail » cochée sans adresse : dit avant l'envoi, la réservation n'est jamais bloquée (C04-184). */
