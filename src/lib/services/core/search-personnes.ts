@@ -1,0 +1,41 @@
+/** Recherche générale : clients et salariés. */
+import { pluriel } from "@/lib/format/pluriel";
+import { listCustomers } from "@/lib/services/reservations/customers";
+import { listEmployees } from "@/lib/services/team/team-lecture";
+import { type Recherche } from "@/lib/services/core/search-commun";
+
+/** Clients et salariés. */
+export function chercherPersonnes(r: Recherche) {
+  const { ctx, today, dbx, family, q, can, ests, chercher } = r;
+  if (can("customers.view"))
+    chercher("clients", (max) =>
+      listCustomers(ctx, { q, today, page: 1, all: !!family }, dbx).then((r) => ({
+        key: "clients",
+        label: "Clients",
+        items: r.rows.slice(0, max).map((c) => ({
+          id: c.id,
+          title: [c.firstName, c.lastName].filter(Boolean).join(" "),
+          detail: [c.vip ? "VIP" : "", `${pluriel(c.visits, "visite")}`, ...c.tags.slice(0, 3)]
+            .filter(Boolean)
+            .join(" · "),
+          href: `/clients/${c.id}`,
+        })),
+      })),
+    );
+
+  if (can("team.view"))
+    chercher("equipe", (max) =>
+      listEmployees(ctx, ests, { status: "tous", q }, dbx).then((r) => ({
+        key: "equipe",
+        label: "Équipe",
+        items: r.slice(0, max).map((x) => ({
+          id: x.employee.id,
+          title: `${x.employee.firstName} ${x.employee.lastName || x.employee.birthName}`.trim(),
+          detail: [x.contract?.position, x.employee.team, x.employee.archivedAt ? "sorti(e) des effectifs" : ""]
+            .filter(Boolean)
+            .join(" · "),
+          href: `/equipe/${x.employee.id}`,
+        })),
+      })),
+    );
+}

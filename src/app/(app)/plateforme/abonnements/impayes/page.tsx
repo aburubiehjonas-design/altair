@@ -1,27 +1,36 @@
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { dayFr, parisDay } from "@/lib/billing/calendar";
+import { invoicesShown } from "@/lib/billing/invoice-list";
 import { centsLabel } from "@/lib/billing/pricing";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { unpaidView } from "@/lib/services/billing/billing-admin";
+import { uneLigne } from "@/lib/platform/texte";
+import { pageParam, param } from "@/lib/web/params";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import { platformMetadata } from "../../metadata";
 import { markTransferAction, undoTransferAction } from "../actions";
-import { CreditDialog, MemberName, smallButton } from "../parts";
+import { CreditDialog, INVOICES, InvoicePager, InvoiceSearch, MemberName, smallButton } from "../parts";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Impayés");
 export const dynamic = "force-dynamic";
 
 /** Admin ALTAIR › Abonnements › Impayés : virements attendus, et derniers virements enregistrés. */
-export default async function UnpaidPage() {
+export default async function UnpaidPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
-  const { owed, received } = await unpaidView(s.user.id);
+  const [{ owed, received }, sp] = await Promise.all([unpaidView(s.user.id), searchParams]);
+  const q = uneLigne(param(sp.q)).slice(0, 100);
+  const list = invoicesShown(owed, { q, page: pageParam(sp.page), client: (i) => i.buyer.name });
   const now = new Date();
   return (
     <div className="grid gap-6" data-impayes>
-      <Card>
+      <Card id={INVOICES} className="scroll-mt-24">
         <CardTitle
           action={
             owed.length > 0 && (
@@ -37,49 +46,54 @@ export default async function UnpaidPage() {
         {!owed.length ? (
           <p className="text-sm text-muted">Aucune facture à régler. Tout est à jour.</p>
         ) : (
-          <ul className="divide-y divide-border">
-            {owed.map((i) => (
-              <li key={i.id} className="space-y-2 py-4 text-sm">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="min-w-0 break-words font-semibold">
-                    <MemberName name={i.buyer.name} id={i.organizationId} />{" "}
-                    <span className="font-normal text-muted">· {i.place}</span>
-                  </span>
-                  <span className="num text-body font-semibold">{centsLabel(i.ttcCents)}</span>
-                </div>
-                <p className="text-meta text-muted">
-                  Référence{" "}
-                  <a href={`/plateforme/abonnements/document/facture/${i.id}`} className="underline">
-                    {i.number}
-                  </a>
-                  , du {dayFr(i.periodStart)} au {dayFr(i.periodEnd)}. Contact : {i.buyer.email}
-                  {i.refusal ? `. Refus : ${i.refusal}` : ""}
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={i.blocksFrom && i.blocksFrom > now ? "warning" : "danger"}>
-                    {!i.organizationId
-                      ? "Ancien compte"
-                      : i.blocksFrom && i.blocksFrom > now
-                        ? `Accès ouvert jusqu'au ${dayFr(parisDay(new Date(i.blocksFrom.getTime() - 1)))}`
-                        : "Accès fermé"}
-                  </Badge>
-                  {i.declaredAt && <Badge tone="info">Virement annoncé le {dayFr(parisDay(i.declaredAt))}</Badge>}
-                </div>
-                <div className="flex flex-wrap items-start gap-2">
-                  <ActionForm
-                    action={markTransferAction}
-                    hidden={{ id: i.id }}
-                    submit="Virement reçu"
-                    quoi={i.number}
-                    pending="…"
-                    confirm={`Le virement de ${centsLabel(i.ttcCents)} est bien sur votre compte ?`}
-                    buttonClass={smallButton}
-                  />
-                  <CreditDialog id={i.id} number={i.number} />
-                </div>
-              </li>
-            ))}
-          </ul>
+          <>
+            <InvoiceSearch q={q} count={owed.length} />
+            {!list.rows.length && <EmptyState title="Aucune facture ne correspond" />}
+            <ul className="divide-y divide-border">
+              {list.rows.map((i) => (
+                <li key={i.id} className="space-y-2 py-4 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="min-w-0 break-words font-semibold">
+                      <MemberName name={i.buyer.name} id={i.organizationId} />{" "}
+                      <span className="font-normal text-muted">· {i.place}</span>
+                    </span>
+                    <span className="num text-body font-semibold">{centsLabel(i.ttcCents)}</span>
+                  </div>
+                  <p className="text-meta text-muted">
+                    Référence{" "}
+                    <a href={`/plateforme/abonnements/document/facture/${i.id}`} className="underline">
+                      {i.number}
+                    </a>
+                    , du {dayFr(i.periodStart)} au {dayFr(i.periodEnd)}. Contact : {i.buyer.email}
+                    {i.refusal ? `. Refus : ${i.refusal}` : ""}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={i.blocksFrom && i.blocksFrom > now ? "warning" : "danger"}>
+                      {!i.organizationId
+                        ? "Ancien compte"
+                        : i.blocksFrom && i.blocksFrom > now
+                          ? `Accès ouvert jusqu'au ${dayFr(parisDay(new Date(i.blocksFrom.getTime() - 1)))}`
+                          : "Accès fermé"}
+                    </Badge>
+                    {i.declaredAt && <Badge tone="info">Virement annoncé le {dayFr(parisDay(i.declaredAt))}</Badge>}
+                  </div>
+                  <div className="flex flex-wrap items-start gap-2">
+                    <ActionForm
+                      action={markTransferAction}
+                      hidden={{ id: i.id }}
+                      submit="Virement reçu"
+                      quoi={i.number}
+                      pending="…"
+                      confirm={`Le virement de ${centsLabel(i.ttcCents)} est bien sur votre compte ?`}
+                      buttonClass={smallButton}
+                    />
+                    <CreditDialog id={i.id} number={i.number} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <InvoicePager path="/plateforme/abonnements/impayes" q={q} page={list.page} pages={list.pages} />
+          </>
         )}
       </Card>
       {received.length > 0 && (

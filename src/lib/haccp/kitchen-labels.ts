@@ -116,6 +116,9 @@ export function addDaysIso(day: string, n: number): string {
   return new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** Durée de conservation la plus longue d'une étiquette. */
+export const MAX_LABEL_DAYS = 90;
+
 /**
  * DLC imprimée. Entame : jamais au-delà de la DLC d'origine (`capped` = la DLC d'origine l'emporte).
  * Plat témoin : toujours 5 jours. Retourne null si la durée manque (rien n'est inventé).
@@ -129,7 +132,8 @@ export function labelDlc(input: {
 }): { dlc: string; days: number; capped: boolean } | null {
   if (input.kind === "temoin")
     return { dlc: addDaysIso(input.day, WITNESS_KEEP_DAYS), days: WITNESS_KEEP_DAYS, capped: false };
-  if (input.days === null || !Number.isInteger(input.days) || input.days < 0 || input.days > 90) return null;
+  if (input.days === null || !Number.isInteger(input.days) || input.days < 0 || input.days > MAX_LABEL_DAYS)
+    return null;
   const dlc = addDaysIso(input.day, input.days);
   // Plafond : date d'origine (entamé, décongélation). Une DDM déjà dépassée ne plafonne plus (le produit reste consommable).
   const cap =

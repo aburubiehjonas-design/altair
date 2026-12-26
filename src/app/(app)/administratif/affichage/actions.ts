@@ -61,9 +61,22 @@ export async function fillRhPostingsAction(_p: FormState, f: FormData): Promise<
     return m ? [{ code: m[1]!, key: m[2]!, value: String(v) }] : [];
   });
   try {
-    const n = await fillPostingFields(s.ctx, str(f, "establishmentId"), entries, undefined, scopeOf(s.ctx));
+    const { saved: n, kept } = await fillPostingFields(
+      s.ctx,
+      str(f, "establishmentId"),
+      entries,
+      undefined,
+      scopeOf(s.ctx),
+    );
     revalidatePath("/administratif", "layout");
-    return { status: "success", message: n > 1 ? `${n} affiches mises à jour.` : "Affiche mise à jour." };
+    const other = kept.length
+      ? `Déjà rempli par une autre personne, sa réponse est gardée : ${kept.join(", ")}. Pour la changer, ouvrez l'affiche.`
+      : "";
+    if (!n) return { status: "error", message: other };
+    return {
+      status: "success",
+      message: [n > 1 ? `${n} affiches mises à jour.` : "Affiche mise à jour.", other].filter(Boolean).join(" "),
+    };
   } catch (e) {
     if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };

@@ -15,8 +15,8 @@ import {
   gridStyle,
   type MonthGridRow,
   type MonthGridGroup,
-  renderMonthPlanningPdf,
-} from "@/lib/team/planning-month-pdf";
+} from "@/lib/team/planning-month-grille";
+import { renderMonthPlanningPdf } from "@/lib/team/planning-month-pdf";
 import { monthDeductions, fmtCents } from "@/lib/services/team/payroll-deductions";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { requireEstablishment } from "@/lib/services/core/scope";

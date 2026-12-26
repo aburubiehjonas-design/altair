@@ -19,7 +19,7 @@ import type { Fetcher } from "@/lib/pennylane/client";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { valeur } from "@/lib/ialtair/reponse";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
@@ -336,7 +336,16 @@ describe("trésorerie automatique depuis Pennylane", () => {
     await packs(["haccp", "rh", "achats", "finance"]);
     // Pennylane pas relu depuis une semaine : rien n'est affirmé.
     expect(await run(TODAY, "2026-11-22")).toBe(0);
-    const both = await Promise.all([run(TODAY), run(TODAY)]);
+    const sansForcer = () => runTreasuryReminders(new Date(`${TODAY}T09:00:00Z`));
+    // Accès arrêté : rien n'est contrôlé, et le jour n'est pas compté comme déjà fait à la réouverture (C16-169).
+    await db
+      .update(C)
+      .set({ lastSyncAt: new Date(`${TODAY}T06:00:00Z`) })
+      .where(eq(C.organizationId, A.ctx.organizationId));
+    await accesArrete(A.ctx.organizationId, true);
+    expect(await sansForcer()).toBe(0);
+    await accesArrete(A.ctx.organizationId, false);
+    const both = await Promise.all([sansForcer(), sansForcer()]);
     expect(both[0]! + both[1]!).toBe(1);
     const [n, ...others] = await bell();
     expect(others).toHaveLength(0);
