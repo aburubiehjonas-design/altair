@@ -30,7 +30,7 @@ export default async function RhTramesPage({
       title="Trames de contrat"
       description="Vos CDI Word, un par poste : ALTAIR les remplit pour chaque nouveau salarié de cet établissement."
     >
-      <ContractTramesCard ctx={s.ctx} establishmentId={est.id} className="max-w-3xl" />
+      <ContractTramesCard ctx={s.ctx} establishmentId={est.id} className="max-w-3xl xl:max-w-none" wide />
     </RhShell>
   );
 }

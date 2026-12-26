@@ -12,9 +12,10 @@
  * Ces alertes ne bloquent jamais la réponse de la page de connexion : une erreur est seulement journalisée. Aucun mot de passe
  * ni identifiant tapé n'apparaît dans les messages.
  */
-import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
+import { societeDuCompte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { enqueueMail, platformMail, teamMailConfig } from "@/lib/services/core/mail";
 import { ibanChangeMail } from "@/lib/mail/messages";
@@ -30,23 +31,17 @@ import {
 /** Alerte au titulaire d'un compte visé par des essais de mot de passe. Rend l'organisation dont la boîte doit envoyer. */
 async function alertAccountTargetedUnscoped(userId: string, dbx: DB = defaultDb): Promise<string | null> {
   return dbx.transaction(async (tx) => {
-    const [m] = await tx
-      .select({ org: schema.memberships.organizationId })
-      .from(schema.memberships)
-      .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
-      .where(and(eq(schema.memberships.userId, userId), isNull(schema.organizations.suspendedAt)))
-      .orderBy(asc(schema.memberships.createdAt))
-      .limit(1);
+    const org = await societeDuCompte(userId, tx);
     await writeAudit(tx, {
-      organizationId: m?.org ?? null,
+      organizationId: org,
       userId,
       action: "auth.account_targeted",
       entityType: "user",
       entityId: userId,
       after: { failures: ACCOUNT_GLOBAL_MAX_FAILURES, minutes: ACCOUNT_GLOBAL_WINDOW_MINUTES },
     });
-    if (!m) return null;
-    const r = await dispatchNotification(tx, m.org, [userId], {
+    if (!org) return null;
+    const r = await dispatchNotification(tx, org, [userId], {
       category: "securite",
       kind: "essais_mot_de_passe",
       title: "Nombreux essais de mot de passe sur votre compte",
@@ -69,7 +64,7 @@ async function alertAccountTargetedUnscoped(userId: string, dbx: DB = defaultDb)
         ].join("\n"),
       }),
     });
-    return r.email ? m.org : null;
+    return r.email ? org : null;
   });
 }
 
@@ -88,14 +83,8 @@ export async function noticeAccountChange(
   meta: { ip: string | null; userAgent: string | null },
   now = new Date(),
 ): Promise<string | null> {
-  const [m] = await tx
-    .select({ org: schema.memberships.organizationId })
-    .from(schema.memberships)
-    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
-    .where(and(eq(schema.memberships.userId, userId), isNull(schema.organizations.suspendedAt)))
-    .orderBy(asc(schema.memberships.createdAt))
-    .limit(1);
-  if (!m) return null;
+  const org = await societeDuCompte(userId, tx);
+  if (!org) return null;
   const when = new Intl.DateTimeFormat("fr-FR", {
     timeZone: "Europe/Paris",
     dateStyle: "full",
@@ -110,7 +99,7 @@ export async function noticeAccountChange(
   const detail =
     change.kind === "email" ? ` Nouvelle adresse : ${change.newEmail.replace(/^(.).*(@.*)$/, "$1…$2")}.` : "";
   const from = `depuis ${deviceLabel(meta.userAgent)}`;
-  const r = await dispatchNotification(tx, m.org, [userId], {
+  const r = await dispatchNotification(tx, org, [userId], {
     category: "securite",
     kind: `compte_${change.kind}`,
     title: what,
@@ -138,7 +127,7 @@ export async function noticeAccountChange(
       ].join("\n"),
     }),
   });
-  return r.email ? m.org : null;
+  return r.email ? org : null;
 }
 
 /**

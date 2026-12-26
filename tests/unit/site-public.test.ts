@@ -331,6 +331,11 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     expect(faq).toContain("Les mois de l'engagement en cours restent dus");
     expect(cgu).toContain("Les mois de l'engagement restent dus");
   });
+  it("texte agrandi à 200 % : une carte du site ne coupe jamais une phrase au bord (tour 46)", () => {
+    const css = readFileSync("src/app/decouvrir/site.css", "utf8");
+    expect(css).toMatch(/\.site \.st-card \{ overflow-wrap: anywhere; \}/);
+    expect(css).toMatch(/\.st-ligne > :last-child \{[^}]*overflow-wrap: anywhere/);
+  });
   it("aucune promesse de gratuité permanente ; prix et offre tirés du module de tarifs (offre payante du 21/12)", () => {
     // L'offre de lancement et l'essai sont gratuits pour une durée annoncée : jamais « à vie », « jamais payant » ni « 0 € ».
     const PROMISE =

@@ -15,7 +15,7 @@ import { findForbiddenWords, normalizeWord } from "./words";
 
 export { findForbiddenWords } from "./words";
 import { leftoverMarkers, ratingMismatch } from "./reply-safety";
-import { insertTouch, personalTouch, reviewPlain } from "./personal-touch";
+import { insertTouch, personalTouch, reviewPlain, withoutPlaces } from "./personal-touch";
 import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const REVIEW_SOURCES = [
@@ -1118,7 +1118,7 @@ const THEME_PATTERNS = REVIEW_THEMES.map((t) => ({ code: t.code as ReviewTheme, 
 
 /** Relus à chaque ouverture de l'accueil pour tous les avis de l'année : 0,05 s de calcul pour 4 000 avis (C10-056). */
 const themesOfText = memoize((text: string): readonly ReviewTheme[] => {
-  const p = reviewPlain(text);
+  const p = withoutPlaces(reviewPlain(text));
   return Object.freeze(THEME_PATTERNS.filter((t) => t.words.some((w) => p.includes(w))).map((t) => t.code));
 }, 20_000);
 
