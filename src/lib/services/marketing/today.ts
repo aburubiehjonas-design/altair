@@ -21,6 +21,7 @@ import {
   orgConnection,
 } from "@/lib/services/marketing/google-connection";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
+import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
@@ -57,16 +58,10 @@ async function pausedAutomatics(ctx: AccessContext, establishmentId: string, dbx
         ),
       ),
     dbx
-      .select({ id: S.establishmentId })
+      .select({ updatedBy: S.updatedBy, autopublish: S.autopublish, pausedReason: S.pausedReason })
       .from(S)
       .where(
-        and(
-          eq(S.organizationId, ctx.organizationId),
-          eq(S.establishmentId, establishmentId),
-          eq(S.enabled, true),
-          eq(S.autopublish, true),
-          isNotNull(S.pausedReason),
-        ),
+        and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, establishmentId), eq(S.enabled, true)),
       ),
   ]);
   const out: TodayAlert[] = [];
@@ -77,10 +72,14 @@ async function pausedAutomatics(ctx: AccessContext, establishmentId: string, dbx
       text: "Réponses automatiques aux avis en pause : à réactiver.",
       href: "/reputation/reponses",
     });
-  if (posts)
+  // Compte parti ou supprimé : plus aucune actualité n'est préparée, même à valider (tour 68).
+  const stopped = posts && !(await activeCtx(posts.updatedBy, ctx.organizationId, establishmentId, dbx));
+  if (stopped || (posts?.autopublish && posts.pausedReason))
     out.push({
       tone: "warning",
-      text: "Actualités Google automatiques en pause : à réactiver.",
+      text: stopped
+        ? "Actualités Google : plus rien ne se prépare. Réglages à enregistrer de nouveau."
+        : "Actualités Google automatiques en pause : à réactiver.",
       href: "/reputation/actualites/reglages",
     });
   return out;
