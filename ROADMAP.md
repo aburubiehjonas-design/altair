@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.9800.0)** : Google, audit 360°, chantier 21, tours 51 et 52 : réservation, fiche et recherches plus justes. Reste : essais avec le vrai compte Google.
+**26/12/2026 (v0.2624.0)** : Google, audit 360°, chantier 21, tours 51 et 52 : réservation, fiche et recherches plus justes. Reste : essais avec le vrai compte Google.
 **26/12/2026 (v0.2574)** : Marketing, tours 45 et 46 : alerte quand un groupe du Club arrive, change ou s'annule, historique lisible, « 1er janvier » dans les e-mails de réservation, alertes éteintes une fois réglées.
 
 **26/12/2026 (v0.2584.0)** : Google, audit 360°, chantier 21, tour 50 : mots-clés et carte d'avis plus justes. Reste : essais avec le vrai compte Google.
