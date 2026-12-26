@@ -112,6 +112,50 @@ describe("accident avec arrêt, à déclarer sous 48 heures (C06-151)", () => {
   });
 });
 
+describe("un autre accident la même semaine (C16-170)", () => {
+  it("il a son propre délai : annoncé aussi, une seule fois, que le premier soit déclaré ou non", async () => {
+    const e = await place("Bistrot Série");
+    const bodies = async () =>
+      (
+        await db
+          .select({ body: schema.notifications.body })
+          .from(schema.notifications)
+          .where(like(schema.notifications.title, "Bistrot Série : accident%"))
+          .orderBy(schema.notifications.createdAt)
+      ).map((n) => n.body);
+    // Alerte déjà envoyée il y a `jours` : la trace et la cloche reculent ensemble.
+    const recule = async (jours: number) => {
+      const age = sql`now() - make_interval(days => ${jours}::int)`;
+      await db.update(schema.notifications).set({ createdAt: age });
+      await db.update(schema.notificationDeliveries).set({ createdAt: age });
+    };
+    await stop((await person(e.id, "Sacha")).id, "accident_travail", 4, 0, 3);
+    await runSafetyReminders(now, 11);
+    expect(await bodies()).toHaveLength(1);
+    await recule(2);
+    await runSafetyReminders(now, 11);
+    expect(await bodies()).toHaveLength(1);
+
+    await stop((await person(e.id, "Noa")).id, "accident_travail", 1, 0);
+    await runSafetyReminders(now, 11);
+    await runSafetyReminders(new Date(now.getTime() + 60_000), 12);
+    const two = await bodies();
+    expect(two).toHaveLength(2);
+    expect(two[1]).toMatch(/au plus tard le .*1 autre accident attend aussi d'être déclaré\.$/);
+
+    await recule(1);
+    const list = (await safetyRegister(A.ctx, e.id, T)).toDeclare;
+    for (const s of list) await markDeclared(A.ctx, e.id, s.id, true, now, T, db);
+    await runSafetyReminders(now, 11);
+    expect(await bodies()).toHaveLength(2);
+    await stop((await person(e.id, "Lou")).id, "accident_trajet", 1, 0);
+    await runSafetyReminders(now, 11);
+    const three = await bodies();
+    expect(three).toHaveLength(3);
+    expect(three.at(-1)).not.toMatch(/autre accident/);
+  });
+});
+
 describe("« C'est déclaré » arrête le rappel (C06-160)", () => {
   it("accueil et cloche s'éteignent, puis reviennent si c'était une erreur ; droits et autres comptes refusés", async () => {
     const e = await place("Bistrot Fait");
