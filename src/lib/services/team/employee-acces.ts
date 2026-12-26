@@ -219,6 +219,8 @@ export async function grantEmployeeAccess(
       });
     }
     const user = u!;
+    const repris = pw ? validatePasswordPolicy(pw, user) : null;
+    if (repris) throw new SpaceError(repris);
     const [m] = await tx
       .select()
       .from(schema.memberships)
@@ -416,6 +418,8 @@ export async function setEmployeePassword(
       throw new SpaceError(
         "Ce compte a aussi un accès ailleurs : la personne change son mot de passe elle-même (« mot de passe oublié »).",
       );
+    const repris = validatePasswordPolicy(password, u);
+    if (repris) throw new SpaceError(repris);
     await tx
       .update(schema.users)
       .set({

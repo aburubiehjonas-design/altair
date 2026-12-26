@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, ne, sql, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -1026,6 +1026,38 @@ describe("e-mails de la nuit (tour 18)", () => {
     } finally {
       await db.insert(M).values(m!);
     }
+  });
+  it("lue dans ALTAIR pendant une panne d'envoi : l'e-mail ne part plus, sauf s'il porte un contenu à lui (C16-179)", async () => {
+    at("2026-12-23T10:00:00Z");
+    for (const x of ["Lue", "Restée"]) await alert(x);
+    await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "planning",
+      title: "Planning lu",
+      email: () => ({ subject: "Planning complet", text: "Lundi 9 h à 17 h" }),
+    });
+    await db.update(O).set({
+      attempts: 1,
+      createdAt: new Date("2026-12-23T10:00:00Z"),
+      nextAttemptAt: new Date("2026-12-23T14:00:00Z"),
+    });
+    const read = await db
+      .select({ id: N.id })
+      .from(N)
+      .where(inArray(N.title, ["Lue", "Planning lu"]));
+    await markNotificationsRead(
+      staff,
+      read.map((x) => x.id),
+    );
+    vi.setSystemTime(new Date("2026-12-23T14:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 2, failed: 0 });
+    const subjects = (await mails()).map((m) => m.subject).join();
+    expect(subjects).toContain("Restée");
+    expect(subjects).toContain("Planning complet");
+    const [d] = await db
+      .select()
+      .from(D)
+      .where(and(eq(D.title, "Lue"), eq(D.channel, "email")));
+    expect(d).toMatchObject({ status: "desactive", error: "Lue ou réglée avant l'envoi." });
   });
   it("au matin : ni ce qui est lu, ni ce qui est supprimé", async () => {
     at("2026-12-23T01:10:00Z");

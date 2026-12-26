@@ -3,7 +3,7 @@
  * service payant : un seul ton, poli et chaleureux, dans chaque langue. La réponse ne répète rien de précis : elle remercie,
  * s'excuse ou invite à revenir. `retour` : avis mitigé (3 ★).
  */
-import { GRAVE_ABROAD } from "./grave-abroad";
+import { graveAbroad } from "./grave-abroad";
 import { detectReviewLanguage, REPLY_LANGUAGES, type ReplyLanguage } from "./review-language";
 
 export type ForeignLanguage = Exclude<ReplyLanguage, "fr" | "en">;
@@ -198,7 +198,7 @@ export const isForeign = (l: ReplyLanguage): l is ForeignLanguage => l !== "fr" 
  * un avis en français. Débuts de mots sans accents pour l'alphabet latin, suites de caractères pour les autres.
  */
 export const FOREIGN_GRAVE: Record<ForeignLanguage, RegExp> = {
-  es: /\b(?:intoxic|vomit|diarrea|enferm|cucaracha|raton|ratas?\b|gusano|insecto|moho|caducad|podrid|alergi|celiac|hospital(?!it|id|ier)|ambulancia|urgencias|desmay|quemadura|herid|robaron|robad|robo\b|ladron|racis|discrimin|acos(?:o|a)|insult|amenaz|agred|golpe(?:o|aron)|polic|denunci|abogad|estafa|fraude|timo\b|reembols|cobraron (?:dos veces|el doble|de mas)|doble cargo|pollo crudo|pelos? en|(?:cristal|vidrio|plastico) en|borrach|drog)/,
+  es: /\b(?:intoxic|vomit|diarrea|enferm|cucaracha|raton|ratas?\b|gusano|insecto|moho|caducad|podrid|alergi|celiac|hospital(?!it|id|ier)|ambulancia|urgencias|desmay|quemadura|herid|robaron|robad|robo\b|ladron|racis|discrimin|acos(?:o|a)|insult|amenaz|agred|golpe(?:o|aron)|polic|denunci|abogad|estafa|fraude|timo\b|reembols|cobraron (?:dos veces|el doble|de mas)|doble cargo|pollo crudo|pelos? en|(?:cristal|vidrio|plastico) en|borrach|drogad[oa]|drogas)/,
   it: /\b(?:intossic|vomit|diarrea|stat[oi] male|malat[oi]|scarafagg|top[oi]\b|ratt[oi]\b|verm[ei]\b|insett|muffa|scadut|marci[oa]\b|allergi|celiac|ospedale|ambulanza|pronto soccorso|svenut|ferit|bruciat[oa] (?:la|il|una)|rubat|furto|ladr[oi]\b|razzis|discrimin|molest|insult|minacc|aggred|polizia|carabinieri|denunci|avvocat|truff|frode|rimbors|addebitat[oi] due volte|doppio addebito|pollo crudo|capell[oi] n|(?:vetro|plastica) n|ubriac)/,
   de: /(?:vergift|\berbroch|\bubergeb|durchfall|\bkrank|kakerlak|\bmause?\b|\bratten?\b|\bwurm|\bmaden?\b|insekt|schimm?el|abgelaufen|verdorben|allergi|zoliakie|notarzt|krankenwagen|notaufnahme|ohnmacht|verletz|\b(?:mich|sich|hand|finger|mund|zunge|sohn|tochter) (?:\w+ )?verbrannt|gestohlen|\bdieb|diskriminier|rassis|belastig|beleidig|bedroh|angegriffen|\bgeschlagen|polizei|anwalt|\banzeige|betrug|betrog|abzocke|erstatt|doppelt (?:abgebucht|berechnet)|rohes (?:huhn|hahnchen|fleisch)|\bhaare? (?:im|in)|(?:glas|plastik)(?:splitter|stuck)|betrunken)/,
   pt: /\b(?:intoxic|vomit|diarreia|doente|baratas? (?:n[oa]s?|a andar|morta)\b|uma barata\b|ratos?\b|ratazana|larva|inseto|bolor|mofo|estragad|alergi|celiac|hospital(?!it|id|ier)|ambulancia|urgencia|desmai|queimadura|ferid|roubad|roubaram|roubo|furto|ladrao|racis|discrimin|assedi|insult|ameac|agredi|policia|queixa crime|advogad|burla|golpe\b|fraude|reembols|cobraram (?:duas vezes|a mais|em dobro)|frango cru|cabelos? n|(?:vidro|plastico) n|bebad)/,
@@ -229,11 +229,7 @@ export function foreignGrave(text: string, rating: number, language: ReplyLangua
   const raw = low.normalize("NFC").replace(/[\u064B-\u0652]/g, "");
   const plain = latin(low);
   const read = rating > 3 ? plain.replace(ALLERGY, " ") : plain;
-  if (
-    rating <= 3 &&
-    language &&
-    GRAVE_ABROAD[language]?.test(OTHER_SCRIPT.has(language as ForeignLanguage) ? raw : plain)
-  )
+  if (language && graveAbroad(OTHER_SCRIPT.has(language as ForeignLanguage) ? raw : read, rating, language))
     return true;
   return (Object.keys(FOREIGN_GRAVE) as ForeignLanguage[]).some((l) =>
     FOREIGN_GRAVE[l].test(OTHER_SCRIPT.has(l) ? raw : read),

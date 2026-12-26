@@ -2,7 +2,7 @@ import { Money, type Period, formatEUR, toDecimal } from "@/lib/finance";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDaysIso } from "@/lib/reports/period";
 import { type PeriodeLue, periodeTexte, lirePeriode } from "@/lib/ialtair/periode";
-import { paiementDemande } from "@/lib/ialtair/precision";
+import { paiementDemande, paiementsDemandes } from "@/lib/ialtair/precision";
 import { normaliser, majuscule } from "@/lib/ialtair/texte";
 import { valeur, chiffre } from "@/lib/ialtair/reponse";
 import { cashPosition } from "@/lib/services/finance/cash-position";
@@ -156,7 +156,15 @@ export const paiements: Reponseur = async (d) => {
   // Un moyen nommé reçoit son montant, pas celui du moyen le plus utilisé.
   const voulu = paiementDemande(d.texte);
   const trouves = voulu ? rows.filter((r) => voulu.libelle.test(normaliser(r.method))) : [];
-  const mixte = voulu ? rows.find((r) => /mixte/.test(normaliser(r.method))) : undefined;
+  const nommes = voulu ? [voulu] : paiementsDemandes(d.texte);
+  const mixte = nommes.length ? rows.find((r) => /mixte/.test(normaliser(r.method))) : undefined;
+  // « Combien de CB et combien d'espèces ? » : un montant pour chacun.
+  const plusieurs = (voulu ? [] : nommes).map((x) => {
+    const lignes = rows.filter((r) => x.libelle.test(normaliser(r.method)));
+    return lignes.length
+      ? `${majuscule(x.dit)} : ${formatEUR(Money.sum(lignes.map((r) => Money.of(r.ttc.value!))))} TTC.`
+      : `${majuscule(x.dit)} : aucun encaissement connu.`;
+  });
   const montant = Money.sum(trouves.map((r) => Money.of(r.ttc.value!)));
   return blocChiffres("paiements", d, p, {
     texte:
@@ -164,15 +172,17 @@ export const paiements: Reponseur = async (d) => {
         ? trouves.length
           ? `${formatEUR(montant)} TTC en ${voulu.dit}${trouves.length === 1 && !absent(trouves[0]!.sharePct) ? `, soit ${valeur(trouves[0]!.sharePct)} des encaissements` : ""}.`
           : `Aucun encaissement en ${voulu.dit} n'est connu sur cette période.`
-        : connu && tete
-          ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC${absent(tete.sharePct) ? "" : ` (${valeur(tete.sharePct)})`}.`
-          : "Vos ventes importées ne disent pas comment les clients ont payé.",
+        : connu && plusieurs.length
+          ? plusieurs.join(" ")
+          : connu && tete
+            ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC${absent(tete.sharePct) ? "" : ` (${valeur(tete.sharePct)})`}.`
+            : "Vos ventes importées ne disent pas comment les clients ont payé.",
     chiffres: [],
     certitude: !connu || (voulu && !trouves.length) ? "absente" : mixte ? "partielle" : "sure",
     ...(mixte
       ? {
           aSavoir: [
-            `${valeur(mixte.ttc)} sont notés « ${mixte.method} » par la caisse : la part en ${voulu!.dit} n'y est pas connue.`,
+            `${valeur(mixte.ttc)} sont notés « ${mixte.method} » par la caisse : la part en ${nommes.map((x) => x.dit).join(" et en ")} n'y est pas connue.`,
           ],
         }
       : {}),

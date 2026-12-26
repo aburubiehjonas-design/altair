@@ -77,12 +77,19 @@ export default async function BillingSettingsPage() {
               name="pennylaneToken"
               type="password"
               autoComplete="off"
-              placeholder={v?.pennylane ? "Déjà enregistrée. Laisser vide pour la garder" : ""}
+              placeholder={v?.pennylane ? "Laisser vide pour la garder" : ""}
             />
             <Help>
               Pour envoyer chaque facture au format électronique. Droits à cocher dans Pennylane : clients, factures
-              clients et fichiers, en écriture. Sans clé, le membre reçoit sa facture PDF.
+              clients et fichiers, en écriture. La clé est essayée tout de suite. Sans clé, le membre reçoit sa facture
+              PDF.
             </Help>
+            {v?.pennylane && (
+              <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" name="removePennylane" value="1" />
+                Retirer la clé enregistrée
+              </label>
+            )}
           </div>
           <AdminCodeField id="code-reglages" />
         </ActionForm>
