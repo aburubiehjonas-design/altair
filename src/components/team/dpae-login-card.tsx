@@ -85,6 +85,11 @@ function Mandate({
           <span className="font-semibold text-muted">
             Votre propre espace urssaf.fr est relié : c&apos;est lui qui est utilisé.
           </span>
+        ) : mandate.outdated ? (
+          <span className="font-semibold text-warning" data-dpae-mandat-perime>
+            À autoriser à nouveau : votre accord porte sur le SIRET {mandate.siret}, qui n&apos;est plus celui du
+            restaurant. Aucune DPAE ne part d&apos;ici là.
+          </span>
         ) : mandate.active ? (
           <span className="font-semibold text-success">
             Autorisé
@@ -107,7 +112,7 @@ function Mandate({
         key={`dpae-m-${establishmentId}`}
         action={acceptDpaeMandateAction}
         hidden={{ establishmentId }}
-        submit={mandate.active ? "Mettre à jour" : "Autoriser ALTAIR"}
+        submit={mandate.active && !mandate.outdated ? "Mettre à jour" : "Autoriser ALTAIR"}
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <div>

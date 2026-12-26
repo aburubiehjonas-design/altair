@@ -139,6 +139,16 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     sent.length = 0;
   });
 
+  it("SIRET corrigé après l'autorisation : dit dans Réglages et à l'essai de connexion, pas le jour de l'embauche (C07-111)", async () => {
+    const E = schema.establishments;
+    const siret = (v: string) => db.update(E).set({ siret: v }).where(eq(E.id, est));
+    expect((await getDpaeMandate(A.ctx, est)).outdated).toBe(false);
+    await siret("73282932000074");
+    expect(await getDpaeMandate(A.ctx, est)).toMatchObject({ active: true, outdated: true, siret: "12345678900007" });
+    await expect(testDpaeLink(A.ctx, est, db, fakeUrssaf)).rejects.toThrow(/autorisez à nouveau/);
+    await siret("12345678900007");
+    expect((await getDpaeMandate(A.ctx, est)).outdated).toBe(false);
+  });
   it("codes URSSAF et santé au travail manquants : listés, envoi refusé avant tout appel", async () => {
     Object.assign(process.env, CREDS);
     // RHP-21 (v0.597) : sans réglage, essai ; le déploiement pose DPAE_URSSAF_TEST=non pour l'envoi réel.
