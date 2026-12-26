@@ -150,7 +150,7 @@ export default async function PlatformDataRoomPage() {
                       key={i}
                       className={r === null ? "text-right text-xs tracking-tight text-muted" : "num text-right"}
                     >
-                      {r === null ? MANQUANTE : `${String(r).replace(".", ",")} %`}
+                      {r === null ? MANQUANTE : `${String(r).replace(".", ",")}\u00a0%`}
                     </td>
                   ))}
                 </tr>
@@ -174,7 +174,7 @@ export default async function PlatformDataRoomPage() {
                     <span className="num font-semibold text-fg">{nf.format(f.n)}</span>
                     {signups > 0 && (
                       <span className="num ml-2 inline-block min-w-10 text-right text-xs text-muted">
-                        {Math.round((f.n / signups) * 100)} %
+                        {`${Math.round((f.n / signups) * 100)}\u00a0%`}
                       </span>
                     )}
                   </span>
@@ -228,7 +228,7 @@ export default async function PlatformDataRoomPage() {
                       )}
                     </td>
                     <td className={c.rate === null ? "text-right text-xs text-muted" : "num text-right"}>
-                      {c.rate === null ? MANQUANTE : `${String(c.rate).replace(".", ",")} %`}
+                      {c.rate === null ? MANQUANTE : `${String(c.rate).replace(".", ",")}\u00a0%`}
                     </td>
                   </tr>
                 ))}

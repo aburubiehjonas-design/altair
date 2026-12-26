@@ -10,10 +10,10 @@ const doc = (n: number, lines = 3) =>
   Array.from({ length: n }, (_, p) => Array.from({ length: lines }, (_, i) => `Article ${p}-${i}`).join("\n"));
 
 describe("pages de deux versions mises face à face", () => {
-  it("une page ajoutée ou retirée au milieu ne décale pas les suivantes", () => {
+  it("une page ajoutée ou retirée au milieu ne décale pas les suivantes", async () => {
     const a = doc(5);
     const b = [...a.slice(0, 2), "Annexe neuve", ...a.slice(2)];
-    expect(pairPages(a, b)).toEqual([
+    expect(await pairPages(a, b)).toEqual([
       { a: 1, b: 1 },
       { a: 2, b: 2 },
       { a: null, b: 3 },
@@ -21,20 +21,20 @@ describe("pages de deux versions mises face à face", () => {
       { a: 4, b: 5 },
       { a: 5, b: 6 },
     ]);
-    expect(pairPages(b, a).filter((p) => p.b === null)).toEqual([{ a: 3, b: null }]);
+    expect((await pairPages(b, a)).filter((p) => p.b === null)).toEqual([{ a: 3, b: null }]);
   });
-  it("une page dont un montant change reste en face de la sienne", () => {
+  it("une page dont un montant change reste en face de la sienne", async () => {
     const a = ["Garde", "Total 12,50", "Fin"];
     const b = ["Garde", "Préambule", "Total 13,50", "Fin"];
-    expect(pairPages(a, b)).toContainEqual({ a: 2, b: 3 });
+    expect(await pairPages(a, b)).toContainEqual({ a: 2, b: 3 });
   });
-  it("des scans, sans texte, suivent leur rang", () => {
-    expect(pairPages(["", ""], ["", "", ""])).toHaveLength(3);
-    expect(pairPages([], ["x"])).toEqual([{ a: null, b: 1 }]);
+  it("des scans, sans texte, suivent leur rang", async () => {
+    expect(await pairPages(["", ""], ["", "", ""])).toHaveLength(3);
+    expect(await pairPages([], ["x"])).toEqual([{ a: null, b: 1 }]);
   });
-  it("long document : seule la page ajoutée est annoncée", () => {
+  it("long document : seule la page ajoutée est annoncée", async () => {
     const a = doc(300, 20);
-    const changed = lineDiff(a, ["Couverture", ...a]).filter((d) => d.op !== "same");
+    const changed = (await lineDiff(a, ["Couverture", ...a])).filter((d) => d.op !== "same");
     expect(changed).toEqual([{ op: "add", page: 1, text: "Couverture" }]);
   });
   it("part des points qui changent", () => {
@@ -75,23 +75,21 @@ describe("dossiers de travail abandonnés", () => {
 });
 
 describe("« Comparer » ne montre que ce qui a vraiment changé", () => {
-  const changed = (a: string, b: string) =>
-    lineDiff([a], [b])
-      .filter((d) => d.op !== "same")
-      .map((d) => `${d.op} ${d.text}`);
+  const changed = async (a: string, b: string) =>
+    (await lineDiff([a], [b])).filter((d) => d.op !== "same").map((d) => `${d.op} ${d.text}`);
 
-  it("un mot ajouté ne signale pas les lignes seulement décalées", () => {
+  it("un mot ajouté ne signale pas les lignes seulement décalées", async () => {
     const a = "Cette clause s'applique pendant\ntoute la durée du bail et\npour chaque partie.";
     const b = "Cette clause s'applique sauf\npendant toute la durée du bail\net pour chaque partie.";
-    expect(changed(a, b)).toEqual(["add Cette clause s'applique sauf"]);
+    expect(await changed(a, b)).toEqual(["add Cette clause s'applique sauf"]);
   });
 
-  it("apostrophes, guillemets, tirets et espaces d'un autre style : même texte", () => {
-    expect(changed('L\'accord "Midi" - 2026', "L’accord « Midi » – 2026")).toEqual([]);
+  it("apostrophes, guillemets, tirets et espaces d'un autre style : même texte", async () => {
+    expect(await changed('L\'accord "Midi" - 2026', "L’accord « Midi » – 2026")).toEqual([]);
   });
 
-  it("un montant changé reste signalé des deux côtés", () => {
-    expect(changed("Loyer 2 450,00 €\nCharges 100,00 €", "Loyer 2 540,00 €\nCharges 100,00 €")).toEqual([
+  it("un montant changé reste signalé des deux côtés", async () => {
+    expect(await changed("Loyer 2 450,00 €\nCharges 100,00 €", "Loyer 2 540,00 €\nCharges 100,00 €")).toEqual([
       "del Loyer 2 450,00 €",
       "add Loyer 2 540,00 €",
     ]);

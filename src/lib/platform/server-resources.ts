@@ -28,7 +28,7 @@ export function usageCheck(
     code,
     label,
     status: pct >= panne ? "panne" : pct >= attention ? "attention" : "ok",
-    detail: `${pct} % utilisés (${go(m.used)} sur ${go(m.total)}, alerte à ${attention} %).`,
+    detail: `${pct}\u00a0% utilisés (${go(m.used)} sur ${go(m.total)}, alerte à ${attention}\u00a0%).`,
   };
 }
 
@@ -40,7 +40,7 @@ export function loadCheck(load5: number | null, cpus: number): Resource {
   return {
     ...base,
     status: pct >= 200 ? "panne" : pct >= 100 ? "attention" : "ok",
-    detail: `${pct} % des ${cpus} processeurs sur 5 minutes (alerte à 100 %).`,
+    detail: `${pct}\u00a0% des ${cpus} processeurs sur 5 minutes (alerte à 100\u00a0%).`,
   };
 }
 

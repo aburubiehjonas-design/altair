@@ -79,7 +79,7 @@ export function Offres({
                   ? "—"
                   : r.gapPct.isZero()
                     ? "0 %"
-                    : `${r.gapPct.gt(0) ? "+" : ""}${r.gapPct.toString().replace(".", ",")} %`}
+                    : `${r.gapPct.gt(0) ? "+" : ""}${r.gapPct.toString().replace(".", ",").replace(/^-/, "−")} %`}
               </td>
               <td className="num text-xs" data-label="Date">
                 {r.offer.offer.priceDate ? day(r.offer.offer.priceDate) : "—"}

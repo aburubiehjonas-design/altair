@@ -17,7 +17,7 @@ import { pickOffer, recordOfferPricesUnchecked } from "@/lib/services/purchasing
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { guessVat } from "@/lib/purchasing/import-vat";
 import { productVatField } from "@/lib/purchasing/product-vat-field";
-import { newProductPrice, priceInItemUnit } from "@/lib/purchasing/file-unit";
+import { newProductPrice, packInItemUnit, priceInItemUnit } from "@/lib/purchasing/file-unit";
 import { contentInName } from "@/lib/purchasing/written-content";
 import { PURCHASE_UNITS, restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases-commun";
 import { DomainError } from "@/lib/errors";
@@ -49,6 +49,8 @@ export interface PreviewLine {
   newPrice: string | null;
   /** Prix lu dans le fichier (par unité ou par colis selon la base), avant division par le colis. */
   filePrice: string | null;
+  /** Prix au colis : contenu écrit dans le fichier, en unités de la fiche, quand il remplace celui de la fiche. */
+  filePack?: string | null;
   /** Dernier prix connu (facture, réception ou catalogue ; transferts exclus). */
   oldPrice: string | null;
   variation: D | null;
@@ -270,21 +272,22 @@ export async function previewPriceList(
           : null;
       return { ...base, newPrice: r.price, oldPrice: null, variation: null, status: "non_reconnu", proposal };
     }
-    if (basis === "pack" && !it.packSize)
-      return { ...base, newPrice: null, oldPrice, variation: null, status: "sans_colis" };
-    // Au colis, le contenu de la fiche donne le prix à l'unité ; à l'unité, celle écrite dans le fichier est comparée à la fiche.
-    const read =
-      basis === "pack" ? null : priceInItemUnit(r.price, r.unit ?? contentInName(r.name, it.unit), it, oldPrice);
-    const newPrice = (read ? new D(read.price) : new D(r.price).div(it.packSize!))
-      .toDecimalPlaces(6, D.ROUND_HALF_UP)
-      .toFixed();
+    // Au colis, le contenu écrit dans le fichier, sinon celui de la fiche, donne le prix à l'unité ; à l'unité, celle écrite dans
+    // le fichier est comparée à la fiche.
+    const pack = basis === "pack" ? packInItemUnit(r.price, r.unit, it, oldPrice) : null;
+    if (basis === "pack" && !pack) return { ...base, newPrice: null, oldPrice, variation: null, status: "sans_colis" };
+    const read = pack
+      ? { price: new D(r.price).div(pack.size), doubt: pack.doubt }
+      : priceInItemUnit(r.price, r.unit ?? contentInName(r.name, it.unit), it, oldPrice);
+    const newPrice = new D(read.price).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed();
     const variation = variationPct(oldPrice, newPrice);
     return {
       ...base,
+      filePack: pack && !(it.packSize && new D(it.packSize).eq(pack.size)) ? pack.size : null,
       newPrice,
       oldPrice,
       variation,
-      status: read?.doubt ? "unite_differente" : priceRiseStatus(oldPrice, newPrice, variation, threshold),
+      status: read.doubt ? "unite_differente" : priceRiseStatus(oldPrice, newPrice, variation, threshold),
     };
   });
 }
