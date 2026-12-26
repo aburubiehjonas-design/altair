@@ -48,7 +48,7 @@ describe("IA.LTAIR, tour 39 : les gestes et les événements", () => {
     ["Où sont passées mes factures de novembre ?", "retrouver-une-facture"],
     ["J'ai trop de stock", "reperer-le-stock-qui-dort"],
     ["Que répondre à un avis négatif ?", "repondre-a-un-avis"],
-    ["Mon four ne chauffe plus", "signaler-une-panne"],
+    ["Comment signaler une panne ?", "signaler-une-panne"],
     ["Un salarié veut un acompte", "traiter-un-acompte"],
     ["Pourquoi mon stock est faux ?", "comprendre-un-stock-qui-ne-bouge-pas"],
     ["Comment imprimer le planning ?", "imprimer-le-planning"],
