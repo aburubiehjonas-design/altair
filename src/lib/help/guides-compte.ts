@@ -911,6 +911,42 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "demander un accès",
     ],
   },
+  {
+    slug: "vider-ses-notifications",
+    area: "reglages",
+    title: "Vider la liste des notifications",
+    steps: [
+      "Ouvrir la liste suffit : ce qui s'affiche est marqué comme lu.",
+      "Il en reste plus loin ? Touchez « Tout marquer comme lu ».",
+      "Pour vider la liste, touchez « Tout supprimer », puis confirmez.",
+      "Trop de messages ? « Choisir ce que je reçois » permet d'en couper.",
+    ],
+    href: "/notifications",
+    open: "Notifications",
+    needs: [],
+    words: [
+      "effacer les notifications",
+      "supprimer les notifications",
+      "chiffre rouge sur la cloche",
+      "tout marquer comme lu",
+    ],
+  },
+  {
+    slug: "imprimer-ou-envoyer-une-page",
+    area: "reglages",
+    title: "Imprimer ou envoyer un document depuis le téléphone",
+    steps: [
+      "Ouvrez le document voulu, par exemple une fiche technique.",
+      "Touchez « Imprimer / PDF ».",
+      "Dans l'appli, le document s'ouvre en PDF : avec le bouton de partage du téléphone, imprimez-le ou envoyez-le.",
+      "À l'ordinateur, choisissez votre imprimante, ou enregistrez en PDF.",
+    ],
+    tip: "Pas d'imprimante dans la liste ? Elle doit être allumée et sur le même Wi-Fi que le téléphone.",
+    href: "/menus",
+    open: "Fiches techniques",
+    needs: ["recipes.view"],
+    words: ["envoyer en PDF", "partager un document", "imprimer une page"],
+  },
 ];
 
 /** Mon espace : ce que fait un salarié sur son téléphone. */

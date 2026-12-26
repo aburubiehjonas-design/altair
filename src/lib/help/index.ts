@@ -15,7 +15,16 @@ import { HACCP_GUIDES } from "./guides-haccp";
 import { RH_GUIDES } from "./guides-rh";
 import { GLOSSARY } from "./glossary";
 import { chosenFor, pageMatches } from "./page-guides";
-import { ALTAIR_BILLING, HURT_GUIDES, NO_RETURN, atHome, erasesAccount, lostText, someoneHurt } from "./search-rules";
+import {
+  ALTAIR_BILLING,
+  HURT_GUIDES,
+  NO_RETURN,
+  PLAIN_SUBJECT,
+  atHome,
+  erasesAccount,
+  lostText,
+  someoneHurt,
+} from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
 
 export { GLOSSARY, SALARIE_GUIDES, pageMatches };
@@ -705,17 +714,18 @@ export function searchHelp(
             ),
         )
       : [];
+  const unknown = lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2);
   if (!exact && off < (lost.length ? OFF_LIMIT_UNKNOWN : OFF_LIMIT))
     return off < (lost.length ? OFF_MAYBE_UNKNOWN : OFF_MAYBE)
       ? { ...NOTHING, offTopic: true }
-      : { ...NOTHING, offTopic: true, maybe: found.slice(0, 3) };
+      : { ...NOTHING, offTopic: true, unknown, maybe: found.slice(0, 3) };
   const list = saferFirst(asked, found).slice(0, limit);
   return {
     guides: list,
     sure: sure(list),
     terms,
     missing: null,
-    unknown: lost.map((x) => typed.find((w) => searchKey(w) === x) ?? x).slice(0, 2),
+    unknown,
   };
 }
 
@@ -751,6 +761,8 @@ export function searchTerms(raw: string): GlossaryTerm[] {
 const FIRST_ONLY_IF: Readonly<Record<string, RegExp | undefined>> = { ...NO_RETURN, ...ALTAIR_BILLING };
 function saferFirst(asked: string, found: readonly HelpGuide[]): readonly HelpGuide[] {
   const vague = (g: HelpGuide) => FIRST_ONLY_IF[g.slug]?.test(asked) === false;
+  const plain = found.find((g) => PLAIN_SUBJECT[g.slug]?.test(asked));
+  if (plain) return [plain, ...found.filter((g) => g !== plain)];
   if (!found[0] || !vague(found[0])) return found;
   return [...found.filter((g) => !vague(g)), ...found.filter(vague)];
 }
