@@ -11,6 +11,7 @@ import {
 } from "@/lib/finance";
 import { getPurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { loadScope } from "../../scope-data";
+import { LongList } from "@/components/ui/long-list";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
@@ -181,6 +182,32 @@ export default async function PurchaseSettingsPage({
   const shown = scope.establishments.filter((e) => scope.selection === "all" || e.id === scope.selection);
   const org = showGroup ? await getPurchaseControl(s.ctx, null) : null;
   const perEst = await Promise.all(shown.map(async (e) => ({ e, c: await getPurchaseControl(s.ctx, e.id) })));
+  const bloc = ({ e, c }: (typeof perEst)[number]) => (
+    <>
+      {/* Sans réglage propre, les cinq lignes du bloc commun se répétaient pour chaque restaurant (C03-261). */}
+      <CardTitle hint={hasOwn(c.own) ? "Réglages propres à cet établissement" : "Aucun réglage propre"}>
+        {e.name}
+      </CardTitle>
+      {org && !hasOwn(c.own) ? (
+        <p className="mb-2 text-sm" data-purchase-control-inherit={e.id}>
+          Suit les réglages de « Tous les établissements ».
+        </p>
+      ) : (
+        <Effective c={c.effective} testId={e.id} />
+      )}
+      {canManage && (
+        <Pli toujours={perEst.length > 1 && !hasOwn(c.own)}>
+          <ActionForm
+            action={savePurchaseControlAction}
+            submit="Enregistrer pour cet établissement"
+            hidden={{ establishmentId: e.id }}
+          >
+            <Fields prefix={`pc-${e.id}`} own={c.own} base={resolvePurchaseControl(c.organization, null)} />
+          </ActionForm>
+        </Pli>
+      )}
+    </>
+  );
   return (
     <>
       <PageHeader
@@ -208,32 +235,20 @@ export default async function PurchaseSettingsPage({
             )}
           </Card>
         )}
-        {perEst.map(({ e, c }) => (
-          <Card key={e.id}>
-            {/* Sans réglage propre, les cinq lignes du bloc commun se répétaient pour chaque restaurant (C03-261). */}
-            <CardTitle hint={hasOwn(c.own) ? "Réglages propres à cet établissement" : "Aucun réglage propre"}>
-              {e.name}
-            </CardTitle>
-            {org && !hasOwn(c.own) ? (
-              <p className="mb-2 text-sm" data-purchase-control-inherit={e.id}>
-                Suit les réglages de « Tous les établissements ».
-              </p>
-            ) : (
-              <Effective c={c.effective} testId={e.id} />
-            )}
-            {canManage && (
-              <Pli toujours={perEst.length > 1 && !hasOwn(c.own)}>
-                <ActionForm
-                  action={savePurchaseControlAction}
-                  submit="Enregistrer pour cet établissement"
-                  hidden={{ establishmentId: e.id }}
-                >
-                  <Fields prefix={`pc-${e.id}`} own={c.own} base={resolvePurchaseControl(c.organization, null)} />
-                </ActionForm>
-              </Pli>
-            )}
+        {perEst.length > 1 ? (
+          // Grand groupe : une carte par restaurant, 63 à la suite. Une seule carte, avec recherche (C07-128).
+          <Card>
+            <LongList
+              placeholder="Chercher un restaurant"
+              empty="Aucun restaurant ne correspond."
+              filterClassName="mb-1"
+              itemClassName="py-4"
+              rows={perEst.map((x) => ({ id: x.e.id, search: x.e.name, node: bloc(x) }))}
+            />
           </Card>
-        ))}
+        ) : (
+          perEst.map((x) => <Card key={x.e.id}>{bloc(x)}</Card>)
+        )}
       </div>
     </>
   );

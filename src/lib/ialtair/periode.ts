@@ -169,7 +169,33 @@ function ouvrir(texte: string, today: string, futur: boolean): Lecture {
   return { texte, today, futur, has, hier, faire, jour, fr, plage, moisNomme, relire };
 }
 
+/** « La semaine d'avant celle du 7 décembre », « le mois d'après octobre » : la période voisine de celle qui est dite. */
+const VOISINE_DE = new RegExp(
+  `(?<= |^)(semaine|mois|annee|trimestre|jour) (d avant|avant|precedant|qui precede|d apres|apres|suivant|qui suit) (?:(?:celle|celui|la semaine|le mois|le trimestre|l annee|le jour) (?:du |de la |de l |de |d )?|(?=(?:${M})(?: |$)))(.+)$`,
+);
+
 export function lirePeriode(texte: string, today: string, futur = false): PeriodeLue | null {
+  // « Du premier trimestre au deuxième trimestre » : les six mois.
+  const de = /(?<= |^)(?:du|de) (\w+ (trimestre|semestre)(?: 20\d\d)?) (?:au|a) (\w+ \2(?: 20\d\d)?)(?= |$)/.exec(
+    texte,
+  );
+  const [debut, fin] = de ? [lirePeriode(`le ${de[1]}`, today), lirePeriode(`le ${de[3]}`, today)] : [null, null];
+  if (debut && fin && debut.entiere.from < fin.entiere.from)
+    return ouvrir(texte, today, futur).plage(debut.entiere.from, fin.entiere.to);
+  // « La semaine avant le 7 décembre » : les sept jours d'avant, et non le 7 décembre.
+  const autour = new RegExp(
+    `(?<= |^)(semaine|mois) (avant|apres) (?:le |la date du )?((?:(?:${J}) )?(?:1er|\\d{1,2}) (?:${M})(?: 20\\d\\d)?)(?= |$)`,
+  ).exec(texte);
+  const date = autour && lirePeriode(autour[3]!, today, futur);
+  if (date?.nature === "jour") {
+    const n = autour![1] === "mois" ? 30 : 7;
+    const [debut, fin] = autour![2] === "avant" ? [-n, -1] : [1, n];
+    return ouvrir(texte, today, futur).plage(addDaysIso(date.entiere.from, debut), addDaysIso(date.entiere.from, fin));
+  }
+  const v = VOISINE_DE.exec(texte);
+  const base = v && lirePeriode(v[1] === "semaine" ? `semaine du ${v[3]}` : v[3]!, today, futur);
+  const voisine = base && periodeRelative(`${v![1]} ${/apres|suiv|suit/.test(v![2]!) ? "d apres" : "d avant"}`, base);
+  if (voisine) return lirePeriode(voisine, today, futur);
   if (AN_DERNIER.test(texte) && texte.search(JOUR_SANS_AN) >= 0 && !/(?<= |^)(?:que|qu|rapport|contre) /.test(texte))
     return lirePeriode(texte.replace(AN_DERNIER, "").replace(JOUR_SANS_AN, `$1 ${annee(today) - 1}`), today, futur);
   if (PLAGE_ECRITE.test(texte) && texte.search(SAISON_DITE) >= 0)

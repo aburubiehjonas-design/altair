@@ -135,7 +135,7 @@ export default async function PlatformAccountsPage({
                         submit={
                           <>
                             <LockOpen className="h-3.5 w-3.5" aria-hidden />
-                            Débloquer
+                            Débloquer <span className="sr-only">: {a.displayName}</span>
                           </>
                         }
                       />
@@ -144,6 +144,7 @@ export default async function PlatformAccountsPage({
                       id={`lien-${a.id}`}
                       title={`Nouveau mot de passe · ${a.displayName}`}
                       triggerClass={`${iconButton} pointer-coarse:h-11`}
+                      triggerLabel={`Lien de mot de passe : ${a.displayName}`}
                       trigger={
                         <>
                           <KeyRound className="h-3.5 w-3.5" aria-hidden />

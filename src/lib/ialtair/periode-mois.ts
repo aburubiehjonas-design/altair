@@ -211,11 +211,15 @@ export function debutOuFinDeMois({ today, futur, has, plage, moisNomme }: Lectur
 }
 
 /** Une saison. */
-export function saison({ today, futur, has, plage }: Lecture): PeriodeLue | null {
+export function saison({ texte, today, futur, has, plage }: Lecture): PeriodeLue | null {
   // Une saison : la plus récente déjà commencée, ou la prochaine pour une prévision.
-  const m = has(
-    "(?:l |cet |cette |au |le |ce |en |d |du |ca |ventes |couverts )(ete|hiver|printemps|automne)(?: (20\\d\\d))?(?! (?:prochain|meteo))",
-  );
+  // « Été 2026 contre été 2025 » : la saison écrite en premier, sans petit mot devant.
+  const seule = /^(ete|hiver|printemps|automne)(?: (20\d\d))?(?! (?:prochain|meteo))(?= |$)/.exec(texte);
+  const m =
+    seule ??
+    has(
+      "(?:l |cet |cette |au |le |ce |en |d |de |du |ca |ventes |couverts |clients |moyens? |charges |achats |salaires |salariale |marge |resultat |benefice )(ete|hiver|printemps|automne)(?: (20\\d\\d))?(?! (?:prochain|meteo))",
+    );
   if (m && !has("(?:a|ont|avait|avoir|aurait) ete")) {
     const [de, a] = {
       printemps: ["03-20", "06-20"],
@@ -232,7 +236,14 @@ export function saison({ today, futur, has, plage }: Lecture): PeriodeLue | null
       // « L'été dernier » en juillet, « l'hiver dernier » en décembre : celui d'avant, pas celui qui commence.
       if (!futur && has("(?:ete|hiver|printemps|automne) (?:dernier|passe|precedent)") && de1(y).to >= today) y -= 1;
     }
-    return plage(de1(y).from, de1(y).to);
+    const { from, to } = de1(y);
+    // « Début de l'été », « fin de l'hiver » : le premier ou le dernier mois, et non toute la saison.
+    const bout = has("(debut|fin) (?:de |d )?(?:l |cet |du )?(?:ete|hiver|printemps|automne)")?.[1];
+    return bout === "debut"
+      ? plage(from, addDaysIso(from, 29))
+      : bout
+        ? plage(addDaysIso(to, -29), to)
+        : plage(from, to);
   }
   return null;
 }

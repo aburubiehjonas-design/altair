@@ -12,6 +12,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { D } from "@/lib/finance";
 import { objectifEnVigueur } from "@/lib/finance/planning-objectives";
 import { isActiveOn } from "@/lib/team/hr";
+import { workRegime } from "@/lib/team/heures-legales";
 import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
 import { permitCheck } from "@/lib/services/team/planning-semaine";
 import { AUTO_HISTORY_WEEKS, proposePlanning, type AutoPlanningResult } from "@/lib/team/auto-planning";
@@ -262,6 +263,7 @@ export async function autoPlanningProposal(
           activeDays,
           contractMinutes,
           checks: {
+            regime: workRegime(c),
             birthDate: e.birthDate,
             partTime: contractMinutes !== null && contractMinutes < 35 * 60,
             contractMinutes,

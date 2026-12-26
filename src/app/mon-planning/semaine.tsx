@@ -1,0 +1,168 @@
+/** Mon planning : changer de semaine, et un jour de la semaine. */
+import Link from "next/link";
+import { CheckCircle2, ChevronLeft, ChevronRight, Pin, X } from "lucide-react";
+import type { myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
+import { DAY_LABELS, absenceLabel, addDays, fmtHours, shortDate } from "@/lib/team/planning";
+import { Badge } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+
+const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
+const navBtn =
+  "grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+
+type Semaine = Awaited<ReturnType<typeof myPlanningWeek>>;
+
+/** Semaine précédente, suivante, et retour à celle-ci. */
+export function ChoixSemaine({ monday, thisWeek }: { monday: string; thisWeek: boolean }) {
+  return (
+    <div className="@container mb-3">
+      <div className="flex items-center gap-2 @max-[15rem]:flex-wrap @max-[15rem]:justify-between">
+        <Link href={`/mon-planning?date=${addDays(monday, -7)}`} className={navBtn} aria-label="Semaine précédente">
+          <ChevronLeft className="h-4 w-4" />
+        </Link>
+        <div className="min-w-0 flex-1 text-center @max-[15rem]:-order-1 @max-[15rem]:basis-full">
+          <p className="text-sm font-semibold text-fg">
+            Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}
+          </p>
+          {thisWeek ? (
+            <p className="text-xs text-muted">Cette semaine</p>
+          ) : (
+            <Link
+              href="/mon-planning"
+              className="-my-3 inline-flex min-h-11 items-center px-3 text-xs font-medium text-accent"
+            >
+              Revenir à cette semaine
+            </Link>
+          )}
+        </div>
+        <Link href={`/mon-planning?date=${addDays(monday, 7)}`} className={navBtn} aria-label="Semaine suivante">
+          <ChevronRight className="h-4 w-4" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/** Un jour : ses shifts, ses absences, le férié et la note du responsable. */
+export function Jour({
+  w,
+  d,
+  i,
+  today,
+  changed,
+}: {
+  w: Semaine;
+  d: string;
+  /** Rang dans la semaine, lundi = 0. */ i: number;
+  today: string;
+  /** Jours modifiés après publication. */ changed: Set<string>;
+}) {
+  const shifts = w.shifts.filter((x) => x.date === d);
+  const abs = w.absences.filter((a) => a.date === d);
+  const isToday = d === today;
+  const off = !shifts.length && !abs.length;
+  // v0.679 (« sans scroller ») : un jour sans shift tient sur une ligne fine, la semaine entière tient à l'écran.
+  const slim = !shifts.length && !w.notes[d];
+  return (
+    <li
+      className={cn(
+        "flex items-center gap-3 rounded-xl border bg-surface px-3 shadow-xs xl:min-h-52 xl:flex-col xl:items-stretch xl:gap-2 xl:px-2.5 xl:py-3",
+        slim ? "py-1.5" : "py-2",
+        isToday ? "border-accent ring-1 ring-accent/30" : "border-border",
+      )}
+      aria-current={isToday ? "date" : undefined}
+    >
+      <div
+        className={cn(
+          "w-10 shrink-0 text-center xl:w-auto xl:text-left",
+          slim && "flex items-baseline justify-center gap-1 xl:block",
+        )}
+      >
+        <p
+          className={cn(
+            "text-[0.6875rem] font-semibold uppercase leading-tight tracking-[0.08em]",
+            isToday ? "text-accent" : "text-muted",
+          )}
+        >
+          {DAY_LABELS[i]!.slice(0, 3)}
+        </p>
+        <p
+          className={cn(
+            "num font-bold leading-tight tracking-[-0.02em] text-fg xl:text-xl",
+            slim ? "text-sm" : "text-lg",
+          )}
+        >
+          {d.slice(8, 10)}
+        </p>
+        {changed.has(d) && (
+          <Badge tone="warning" className="mt-0.5 px-1.5">
+            Modifié
+          </Badge>
+        )}
+      </div>
+      <div className="min-w-0 flex-1 space-y-0.5 xl:space-y-1 xl:self-stretch">
+        {w.holidays[d] && (
+          <p className="text-xs font-medium text-accent" data-holiday>
+            Férié : {w.holidays[d]}
+          </p>
+        )}
+        {w.notes[d] && (
+          <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg">
+            <Pin aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {w.notes[d]}
+          </p>
+        )}
+        {abs.map((a) => (
+          <p
+            key={a.kind + a.part}
+            className={cn(
+              "font-medium xl:break-words xl:text-xs xl:hyphens-auto",
+              slim ? "text-sm text-muted" : "text-sm text-fg",
+            )}
+          >
+            {absenceLabel(a.kind)}
+            {PART[a.part]}
+          </p>
+        ))}
+        {shifts.map((x) => (
+          <div key={x.id}>
+            {/* v0.679 : horaire, poste et durée sur une ligne (2 shifts par jour tiennent sans défiler). */}
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug">
+              <span className="num text-body font-bold text-fg xl:text-sm">
+                {x.startTime} – {x.endTime}
+              </span>
+              {x.tag && (
+                <Badge tone="accent" className="py-0">
+                  {x.tag}
+                </Badge>
+              )}
+              <span className="text-xs text-muted">
+                {x.team} · {fmtHours(x.minutes)}
+                {x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}
+              </span>
+            </p>
+            {x.place && (
+              <p className="text-xs font-medium text-accent" data-loan>
+                En prêt : {x.place}
+              </p>
+            )}
+            {x.note && <p className="text-xs text-muted">{x.note}</p>}
+            {x.validated && (
+              // Une absence n'est pas une bonne nouvelle : ni coche ni vert (tour 60).
+              <p className={cn("mt-0.5 flex items-center gap-1 text-xs", x.noShow ? "text-danger" : "text-success")}>
+                {x.noShow ? (
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                )}
+                {x.noShow
+                  ? "Absence constatée"
+                  : `Validé${x.actualStart ? ` : ${x.actualStart} – ${x.actualEnd}` : ""}`}
+              </p>
+            )}
+          </div>
+        ))}
+        {off && <p className="text-sm text-muted">{w.ownPublished ? "Pas de shift" : "Pas encore publié"}</p>}
+      </div>
+    </li>
+  );
+}
