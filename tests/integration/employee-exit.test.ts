@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, gt } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addContract, endContract } from "@/lib/services/team/team-contrats";
+import { addContract, endContract, endReasonsFor } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
 import { setEmployeeArchived, shiftsLeftAfterExit } from "@/lib/services/team/team-depart";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
@@ -226,10 +226,28 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
       createdBy: A.ctx.userId,
     });
     expect(await rouge()).toBeNull();
-    await endContract(A.ctx, e.contractId, { endDate: "2026-10-20", endReason: "fin_cdd" });
+    await endContract(A.ctx, e.contractId, { endDate: "2026-10-20", endReason: "demission" });
     expect(await rouge()).toContain("(22/10) : heures non comptées");
     await addContract(A.ctx, e.id, { ...cdi, startDate: "2026-10-21" });
     expect(await rouge()).toBeNull();
+  });
+
+  it("motif de fin : seulement ceux qui existent pour ce type de contrat (C02-222)", async () => {
+    const codes = (kind: string) => endReasonsFor(kind).map((r) => r.code);
+    expect(codes("cdi")).toEqual(expect.arrayContaining(["demission", "licenciement", "rupture_conventionnelle"]));
+    expect(codes("cdi")).not.toContain("fin_cdd");
+    expect(codes("cdd")).toEqual(expect.arrayContaining(["fin_cdd", "rupture_anticipee", "faute_grave"]));
+    expect(codes("cdd")).not.toContain("licenciement");
+    expect(codes("cdd")).not.toContain("rupture_conventionnelle");
+    expect(endReasonsFor("cdd").find((r) => r.code === "faute_grave")?.label).toBe("Rupture pour faute grave");
+    expect(codes("apprentissage")).toEqual(expect.arrayContaining(["fin_cdd", "rupture_anticipee"]));
+    const e = await employee();
+    await expect(endContract(A.ctx, e.contractId, { endDate: "2026-10-20", endReason: "fin_cdd" })).rejects.toThrow(
+      /« Fin de CDD » n'existe pas pour ce type de contrat \(CDI\)/,
+    );
+    await endContract(A.ctx, e.contractId, { endDate: "2026-10-20", endReason: "faute_grave" });
+    const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.id, e.contractId));
+    expect(c).toMatchObject({ endDate: "2026-10-20", endReason: "faute_grave" });
   });
 
   it("bande d'heures : l'année gardée en mémoire est refaite après une sortie, sans autre changement (C02-179)", async () => {
@@ -519,7 +537,7 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
 
   it("planificateur : un salarié réintégré après la fin de son contrat n'est pas ressorti ; une fin trop ancienne n'est pas rattrapée", async () => {
     const e = await employee({ email: true });
-    await endContract(A.ctx, e.contractId, { endDate: "2026-03-31", endReason: "fin_cdd" });
+    await endContract(A.ctx, e.contractId, { endDate: "2026-03-31", endReason: "demission" });
     await setEmployeeArchived(A.ctx, e.id, false);
     expect(await runEmployeeExits("2026-04-02")).toBe(0);
     await runEmployeeExits(new Date().toISOString().slice(0, 10));

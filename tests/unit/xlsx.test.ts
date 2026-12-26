@@ -19,9 +19,9 @@ describe("export Excel natif", () => {
     expect(numericCell("12345678901234567")).toBeNull();
   });
 
-  it("xlsxDoc : classeur valide, en-tête en gras, caractères échappés", () => {
+  it("xlsxDoc : classeur valide, en-tête en gras, caractères échappés", async () => {
     const z = unzipSync(
-      xlsxDoc(
+      await xlsxDoc(
         "Ventes/caisse",
         ["Date", "Libellé", "Montant"],
         [
@@ -59,9 +59,11 @@ describe("export Excel natif", () => {
     expect(dateSerial(12)).toBeNull();
   });
 
-  it("colonnes de montants au format euros ; styles déclarés", () => {
+  it("colonnes de montants au format euros ; styles déclarés", async () => {
     const z = unzipSync(
-      xlsxDoc("Achats", ["Fournisseur", "TTC", "Quantité"], [["Exemple", "1234,56", "3"]], { moneyColumns: ["TTC"] }),
+      await xlsxDoc("Achats", ["Fournisseur", "TTC", "Quantité"], [["Exemple", "1234,56", "3"]], {
+        moneyColumns: ["TTC"],
+      }),
     );
     const sheet = strFromU8(z["xl/worksheets/sheet1.xml"]!);
     expect(sheet).toContain('<c r="B2" s="2"><v>1234.56</v></c>');

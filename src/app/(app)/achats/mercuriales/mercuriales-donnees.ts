@@ -13,7 +13,7 @@ import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-libra
 import { offerHiddenRestaurants, platformPurchasingRole } from "@/lib/services/platform/platform-catalog";
 import { productsWithoutVat } from "@/lib/services/purchasing/product-vat-fill";
 import { param } from "@/lib/web/params";
-import { PAGE } from "./mercuriales-commun";
+import { ALL_MAX, PAGE, shownLines } from "@/lib/purchasing/mercuriale-pages";
 
 /** Page Mercuriales : tout ce qu'elle affiche, lu une seule fois. */
 export async function mercurialesData(
@@ -101,8 +101,10 @@ export async function mercurialesData(
   const current = Math.min(Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1), pages);
   // « Tout afficher » (v0.315, demande du porteur) : toutes les lignes sur une seule page.
   const showAll = sp.page === "tout";
-  const pageProducts = showAll ? products : products.slice((current - 1) * PAGE, current * PAGE);
-  const pageRows = showAll ? rows : rows.slice((current - 1) * PAGE, current * PAGE);
+  const pageProducts = shownLines(products, showAll ? "tout" : current);
+  const pageRows = shownLines(rows, showAll ? "tout" : current);
+  /** Lignes que « Tout afficher » laisse aux pages, au filtre ou à l'export. */
+  const beyond = showAll ? Math.max(0, total - ALL_MAX) : 0;
   // Masquer par restaurant (v0.262) : pour un prix venu de la Base Achats, l'administration choisit les restaurants concernés.
   const baseIds =
     view === "references" && canDelete
@@ -133,6 +135,7 @@ export async function mercurialesData(
     if (f && !famByKey.has(familyKey(f))) famByKey.set(familyKey(f), f);
   const bulkFamilies = orderFamilies([...famByKey.values()], familySettings).filter((f) => f !== "Autres");
   return {
+    beyond,
     blankOnly,
     bulk,
     bulkFamilies,

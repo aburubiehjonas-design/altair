@@ -1,4 +1,5 @@
 "use client";
+import { deNom, queNom } from "@/lib/format/lieu";
 import { useId } from "react";
 import { LogIn } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
@@ -35,7 +36,7 @@ export function AssistButton({
       id={`assist-${key}`}
       title={`Se connecter · ${who}`}
       triggerClass={className}
-      triggerLabel={`Se connecter en tant que ${who}`}
+      triggerLabel={`Se connecter en tant ${queNom(who)}`}
       trigger={
         <>
           <LogIn className="h-4 w-4 shrink-0" aria-hidden />
@@ -56,7 +57,7 @@ export function AssistButton({
         }
       >
         <p className="text-muted">
-          Vous ouvrez le compte {accountName ? `de ${accountName}` : "du propriétaire"} pendant 2 heures au plus. Le
+          Vous ouvrez le compte {accountName ? deNom(accountName) : "du propriétaire"} pendant 2 heures au plus. Le
           motif est écrit au journal du restaurant.
         </p>
         <label htmlFor={`motif-${key}`} className="mb-1 block text-xs font-medium text-muted">

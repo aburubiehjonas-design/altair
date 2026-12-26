@@ -6,7 +6,7 @@
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { PHONE_CARDS, PHONE_CARDS_LONGUES } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_LONGUES, PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { Badge, tableClass } from "@/components/ui/primitives";
 import { useStaged } from "@/components/ui/use-staged";
 
@@ -33,13 +33,13 @@ export function CreditTable({ rows, children }: { rows: readonly CreditView[]; c
   const n = useStaged(rows.length, 30, 120);
   return (
     <table
-      className={`${tableClass} ${PHONE_CARDS} ${PHONE_CARDS_LONGUES} [--carte:10.25rem] md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}
+      className={`${tableClass} ${PHONE_CARDS_TROIS} ${PHONE_CARDS_LONGUES} [--carte:10.25rem] md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}
     >
       {children}
       <tbody>
         {(n < rows.length ? rows.slice(0, n) : rows).map((r) => (
           <tr key={r.id}>
-            <td>
+            <td className="case-large -order-2">
               {/* Audit Achats 21/12 (4 tours) : numéros sur une ligne (« DA- / 2026- / 0001 » sur tablette). */}
               <Link
                 prefetch={false}
@@ -54,8 +54,8 @@ export function CreditTable({ rows, children }: { rows: readonly CreditView[]; c
               {r.date}
             </td>
             {/* Tour 13 (v0.865) : nom de fournisseur très long sur 2 lignes au plus (9 lignes et hors de l'écran avant). */}
-            <td title={r.supplier} data-label="Fournisseur">
-              <span className="line-clamp-2 min-w-32 break-words max-md:text-right">{r.supplier}</span>
+            <td className="case-large" title={r.supplier} data-label="Fournisseur">
+              <span className="line-clamp-2 min-w-32 break-words">{r.supplier}</span>
             </td>
             <td className="whitespace-nowrap text-muted md:empty:before:content-['—']" data-label="Commande">
               {r.order}
@@ -72,7 +72,7 @@ export function CreditTable({ rows, children }: { rows: readonly CreditView[]; c
             <td className="num text-right" data-label="Reste HT">
               {r.remaining}
             </td>
-            <td data-label="Statut" className="max-md:flex-wrap">
+            <td data-label="Statut" className="-order-1">
               <Badge tone={r.tone}>{r.status}</Badge>
               {r.waiting && <p className="mt-0.5 text-xs text-warning">{r.waiting}</p>}
             </td>

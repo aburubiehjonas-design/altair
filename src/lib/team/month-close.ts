@@ -6,8 +6,7 @@
  * n'empêche l'envoi ni la modification du planning après l'envoi : une modification est seulement tracée et montrée.
  */
 import { pluriel } from "@/lib/format/pluriel";
-import type { LegalOver } from "@/lib/team/heures-legales";
-import { fmtHours } from "@/lib/team/planning";
+import { overText, type LegalOver } from "@/lib/team/heures-legales";
 
 /** Colonnes d'une ligne de variables, dans l'ordre du tableau et du fichier Excel. `sensitive` : montants réservés (team.sensitive). */
 export const VARIABLE_FIELDS = [
@@ -131,6 +130,8 @@ export type CheckInput = {
   mixedWeeks?: { name: string; days: string[] }[];
   /** Durées maximales et repos non respectés dans les heures faites (C02-210). */
   legalOvers?: { name: string; overs: LegalOver[] }[];
+  /** Services longs sans la pause légale notée (C02-221). */
+  withoutBreak?: { name: string; days: string[] }[];
   noShows: { name: string; count: number }[];
   withoutContract: { id: string; name: string }[];
   /** Services passés ni pointés ni validés, après la fin du dernier contrat : hors du compte (C02-181). */
@@ -163,17 +164,9 @@ const names = (l: { name: string }[]) =>
     .map((x) => x.name)
     .join(", ") + (l.length > 6 ? ` et ${pluriel(l.length - 6, "autre")}` : "");
 
-/** Une limite dépassée, en mots courts. */
-const overText = (o: LegalOver) =>
-  o.kind === "semaine"
-    ? `${fmtHours(o.minutes)} la semaine du ${fr(o.date)} (${fmtHours(o.limit)} au plus)`
-    : o.kind === "jour"
-      ? `${fmtHours(o.minutes)} le ${fr(o.date)} (${fmtHours(o.limit)} au plus)`
-      : `${fmtHours(o.minutes)} de repos avant le ${fr(o.date)} (${fmtHours(o.limit)} au moins)`;
-
 /**
  * Contrôle avant l'envoi : ce qui rend les variables incomplètes ou à confirmer. Rouge : à corriger avant d'envoyer ;
- * orange : à vérifier ; bleu : à transmettre en plus à la comptable. Rien n'est bloquant.
+ * orange : à vérifier ; bleu : à transmettre en plus à la comptable, ou simple rappel. Rien n'est bloquant.
  */
 export function monthChecks(i: CheckInput): MonthCheck[] {
   const e = `?e=${i.establishmentId}`;
@@ -294,6 +287,25 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
           " ; ",
         )}${over.length > 6 ? ` ; et ${pluriel(over.length - 6, "autre")}` : ""}. Vérifiez les heures ; si elles sont justes, allégez les prochaines semaines`,
       href: `/pointeuse/emargement${e}&d=${over.flatMap((x) => x.overs.map((o) => o.date)).sort()[0]}`,
+      action: "Émargement",
+    });
+  const noBreak = (i.withoutBreak ?? []).filter((x) => x.days.length);
+  if (noBreak.length)
+    out.push({
+      key: "pauses",
+      severity: "bleu",
+      title: "Pause de 20 minutes à vérifier",
+      detail: `${noBreak
+        .slice(0, 6)
+        .map((x) =>
+          x.days.length > 3
+            ? `${x.name} (${plural(x.days.length, "jour")})`
+            : `${x.name} (${x.days.map(fr).join(", ")})`,
+        )
+        .join(
+          ", ",
+        )}${noBreak.length > 6 ? ` et ${pluriel(noBreak.length - 6, "autre")}` : ""} : service de 6 h ou plus sans pause notée (4 h 30 et 30 minutes avant 18 ans). Si elle a été prise, notez-la : elle compte aujourd'hui comme du travail`,
+      href: `/pointeuse/emargement${e}&d=${noBreak.flatMap((x) => x.days).sort()[0]}`,
       action: "Émargement",
     });
   if (i.idle?.length)

@@ -158,6 +158,19 @@ describe("Documents RH", () => {
     expect((await availableDocuments(A.ctx, emp)).map((d) => d.kind)).toContain("certificat");
     const r = await generateHrDocument(A.ctx, emp, "certificat", a1);
     expect(r.fileName).toMatch(/^certificat-de-travail-/);
+    // Mutuelle et prévoyance maintenues pour tous les départs, sauf la faute lourde (L911-8, C02-220).
+    const { getDocumentProxy, extractText } = await import("unpdf");
+    const kept = async (endReason: string) => {
+      await endContract(A.ctx, a1, { endDate: "2026-10-31", endReason });
+      const { bytes } = await generateHrDocument(A.ctx, emp, "certificat", a1);
+      const { text } = await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true });
+      return text.includes("portabilité");
+    };
+    expect([await kept("faute_grave"), await kept("faute_lourde"), await kept("demission")]).toEqual([
+      true,
+      false,
+      true,
+    ]);
     await expect(generateHrDocument(as("chef"), emp, "attestation", null)).rejects.toThrow(PermissionDeniedError);
     await expect(availableDocuments(B.ctx, emp)).rejects.toThrow(HrDocumentError);
     const appr = (

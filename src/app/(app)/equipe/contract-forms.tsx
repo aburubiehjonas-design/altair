@@ -127,10 +127,13 @@ export function EndContractForm({
   contractId,
   reasons,
   defaultDate,
+  defaultReason,
 }: {
   contractId: string;
   reasons: readonly { code: string; label: string }[];
   defaultDate?: string;
+  /** Motif déjà enregistré : rouvrir la fenêtre pour changer la date ne le fait plus ressaisir. */
+  defaultReason?: string;
 }) {
   const [s, a, p] = useActionState(sansCoupure(endContractAndSay), init);
   const aSubmit = useKeptSubmit(s, a);
@@ -148,7 +151,7 @@ export function EndContractForm({
           <Label htmlFor={`reason-${contractId}`} required>
             Motif
           </Label>
-          <Select id={`reason-${contractId}`} name="endReason" defaultValue="">
+          <Select key={defaultReason} id={`reason-${contractId}`} name="endReason" defaultValue={defaultReason ?? ""}>
             <option value="">—</option>
             {reasons.map((r) => (
               <option key={r.code} value={r.code}>

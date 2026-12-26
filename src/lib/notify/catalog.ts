@@ -52,7 +52,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "planning",
     label: "Planning",
     description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage, planning jamais reçu par un salarié.",
-    kinds: ["planning", "oubli_pointage", "planning_non_remis"],
+    kinds: ["planning", "oubli_pointage", "planning_non_remis", "planning_non_prevenu"],
     modules: ["planning", "pointeuse", "rh"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
@@ -282,7 +282,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "hygiene",
     label: "Hygiène : températures, tâches en retard, rappels de produits et nuisibles",
     description:
-      "Température hors plage, sonde qui n'envoie plus de mesure, tâche HACCP du jour en retard, produit rappelé, suspicion d'intoxication, nuisibles, thermomètre à vérifier, contrôle non conforme, relevé saisi en retard, écart ouvert ou à valider, formation hygiène à renouveler. Les rappels de retard : un e-mail par jour au plus.",
+      "Température hors plage, sonde qui n'envoie plus de mesure, tâche HACCP du jour en retard, refroidissement hors délai ou à terminer, produit rappelé, suspicion d'intoxication, nuisibles, thermomètre à vérifier, contrôle non conforme, relevé saisi en retard, écart ouvert ou à valider, formation hygiène à renouveler. Les rappels de retard : un e-mail par jour au plus.",
     kinds: [
       "temperature_hors_plage",
       "sonde_muette",
@@ -294,6 +294,8 @@ export const CATEGORIES: readonly Category[] = [
       "huile_non_conforme",
       "temperature_produit_non_conforme",
       "refroidissement_non_conforme",
+      "refroidissement_hors_delai",
+      "suivi_a_terminer",
       "liste_controle_non_conforme",
       "rappel_fournisseur",
       "tiac",

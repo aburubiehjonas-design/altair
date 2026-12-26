@@ -2,7 +2,7 @@
 import { type ReactNode } from "react";
 import { Money, formatEUR } from "@/lib/finance";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { END_REASONS } from "@/lib/services/team/team-contrats";
+import { END_REASONS, endReasonsFor } from "@/lib/services/team/team-contrats";
 import { shiftsLeftAfterExit } from "@/lib/services/team/team-depart";
 import { contractKindLabel, endAfterAmendments, type contractChains } from "@/lib/team/hr";
 import { periodOf, listCoverages, listTransport } from "@/lib/services/team/employee-file";
@@ -82,7 +82,7 @@ export function contractRows(c: Contract, rootStart: string, canSeePay: boolean)
       ? [
           [
             "Fin",
-            `${shortDay(c.endDate)}${c.endReason === "avenant" ? " · remplacé par l'avenant suivant" : c.endReason ? ` · ${END_REASONS.find((r) => r.code === c.endReason)?.label ?? ""}` : ""}`,
+            `${shortDay(c.endDate)}${c.endReason === "avenant" ? " · remplacé par l'avenant suivant" : c.endReason ? ` · ${[...endReasonsFor(c.kind), ...END_REASONS].find((r) => r.code === c.endReason)?.label ?? ""}` : ""}`,
           ] as [string, ReactNode],
         ]
       : []),

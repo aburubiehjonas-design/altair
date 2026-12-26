@@ -3,7 +3,7 @@
  * pièce (« même pièce » : non comptée, la facture d'achat ALTAIR fait foi ; « pièce distincte » : comptée). Rien n'est écrit
  * dans Pennylane. Lecture : « finance.view » ; décision : « budget.manage » (comme les catégories), journalisée.
  */
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, addDays } from "@/lib/finance";
@@ -81,10 +81,10 @@ export async function pennylaneMatchReview(
   establishmentIds: string[],
   today: string,
   dbx: DB = defaultDb,
-): Promise<{ toConfirm: ToConfirmItem[]; decided: DecidedItem[] }> {
+): Promise<{ toConfirm: ToConfirmItem[]; decided: DecidedItem[]; decidedCount: number }> {
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  if (!establishmentIds.length) return { toConfirm: [], decided: [] };
+  if (!establishmentIds.length) return { toConfirm: [], decided: [], decidedCount: 0 };
   const from = addDays(today, -365);
   const inp = await pennylaneChargeInputs(ctx, establishmentIds, { from, to: today }, dbx);
   const r = pennylaneChargeLines({
@@ -145,6 +145,7 @@ export async function pennylaneMatchReview(
       altairNumber: P.invoiceNumber,
       decidedAt: X.decidedAt,
       decidedBy: schema.users.displayName,
+      total: sql<number>`count(*) over()`.mapWith(Number),
     })
     .from(X)
     .innerJoin(R, eq(R.id, X.pennylaneRecordId))
@@ -155,7 +156,8 @@ export async function pennylaneMatchReview(
     .limit(30);
   return {
     toConfirm,
-    decided: decided.map(({ coveredInvoiceIds, ...d }) => ({
+    decidedCount: decided[0]?.total ?? 0,
+    decided: decided.map(({ coveredInvoiceIds, total: _total, ...d }) => ({
       ...d,
       decision: d.decision === "same" ? ("same" as const) : ("distinct" as const),
       coveredCount: Array.isArray(coveredInvoiceIds) && coveredInvoiceIds.length ? coveredInvoiceIds.length : 1,

@@ -1,3 +1,4 @@
+import { aLieu } from "@/lib/format/lieu";
 import Link from "next/link";
 
 type Restaurant = { id: string; name: string };
@@ -32,7 +33,7 @@ export async function Ailleurs({
             href={href(e.id)}
             className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2"
           >
-            {label(n)} à {e.name}
+            {label(n)} {aLieu(e.name)}
           </Link>
         </li>
       ))}

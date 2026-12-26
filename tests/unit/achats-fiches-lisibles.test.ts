@@ -38,7 +38,7 @@ describe("Achats : fiches plus lisibles", () => {
     expect(read("fournisseurs/[id]/offer-table.tsx")).not.toContain('<th className="sr-only">');
   });
   it("fiche prix : la colonne « Actions » suit le même droit que ses boutons (C03-255)", () => {
-    expect(read("achats/prix/[itemId]/offres.tsx").match(/\{canDelete && \(\s*<t[hd]>/g)).toHaveLength(2);
+    expect(read("achats/prix/[itemId]/offres.tsx").match(/\{canDelete && \(\s*<t[hd]\b/g)).toHaveLength(2);
     expect(read("achats/prix/[itemId]/page.tsx")).toContain("{pts.length > 0 && (");
   });
 });

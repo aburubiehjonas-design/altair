@@ -871,6 +871,7 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
     passes: passes.map((p) => ({
       id: p.id,
       label: passKindLabel(p.kind),
+      amount: p.amount,
       coverStart: p.coverStart,
       coverEnd: p.coverEnd,
       review: p.review as PassReview,
@@ -974,7 +975,7 @@ export async function submitMyPass(
         body: `${passKindLabel(d.kind)} à vérifier${f.duplicateOf ? " (même fichier déjà déposé)" : ""}.`,
         email: false,
       });
-    return { id: row!.id, duplicateFile: Boolean(f.duplicateOf), holderOk };
+    return { id: row!.id, duplicateFile: Boolean(f.duplicateOf), holderOk, amount: d.amount };
   });
 }
 

@@ -1047,6 +1047,10 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [15, "coute(?:nt)? (?:\\w+ ){1,5}a (?:faire|produire|preparer)"],
       [15, "plats? (?:\\w+ ){0,3}(?:mettre|mets|met) en avant|quels? (?:plats? )?(?:mettre|pousser) en avant"],
+      [
+        15,
+        "(?:plats?|entrees?|desserts?|boissons?|vins?|cocktails?|bieres?|produits?) (?:\\w+ ){0,4}(?:mettre en avant|pousser|recommander|conseiller)",
+      ],
       [15, "(?:cout|prix de revient) (?:d |de )(?:une |la )?portions?"],
       [15, "(?:plats?|desserts?|entrees?) (?:\\w+ ){0,2}(?:plus|moins) chers?"],
       [

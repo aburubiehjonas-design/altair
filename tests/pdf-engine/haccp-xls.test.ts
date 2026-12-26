@@ -13,7 +13,7 @@ describe("import HACCP : fichier .xls d'avant 2007", () => {
   it("garde dates, heures et températures négatives", async () => {
     const dir = mkdtempSync(join(tmpdir(), "haccp-xls-"));
     try {
-      writeFileSync(join(dir, "t.xlsx"), xlsxDoc("Températures", TEMP_HEAD, TEMP_ROWS));
+      writeFileSync(join(dir, "t.xlsx"), await xlsxDoc("Températures", TEMP_HEAD, TEMP_ROWS));
       execFileSync(
         "soffice",
         [

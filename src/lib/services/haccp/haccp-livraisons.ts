@@ -193,6 +193,31 @@ function receptionLines(data: z.output<typeof receptionSchema>) {
   return out;
 }
 
+/** Contrôle à corriger : encore valable, même établissement, motif donné. */
+async function controlToCorrect(ctx: AccessContext, data: z.output<typeof receptionSchema>, dbx: DB) {
+  const old = await getReceptionControl(ctx, data.replacesId!, dbx);
+  if (old.control.cancelledAt)
+    throw new HaccpError("Ce contrôle est déjà annulé ou corrigé : corrigez sa dernière version.");
+  if (old.control.establishmentId !== data.establishmentId)
+    throw new HaccpError("Une correction reste dans le même établissement.");
+  if (!data.correctionReason || data.correctionReason.length < 3)
+    throw new HaccpError("Indiquez le motif de la correction.");
+  return old;
+}
+
+/** Problèmes d'un contrôle, sans les textes : sert à voir si une correction en ajoute (C01-295). */
+function problemCodes(
+  c: { vehicleClean: boolean | null; declaredConform: boolean | null },
+  lines: readonly Parameters<typeof receptionLineCheck>[0][],
+  day: string,
+) {
+  return new Set([
+    ...lines.flatMap((l) => receptionLineCheck(l, day).problems.map((p) => `${l.category}:${p}`)),
+    ...(c.vehicleClean === false ? ["camion"] : []),
+    ...(c.declaredConform === false ? ["declare"] : []),
+  ]);
+}
+
 export async function createReceptionControl(
   ctx: AccessContext,
   input: ReceptionInput,
@@ -204,6 +229,14 @@ export async function createReceptionControl(
   const data = receptionSchema.parse(input);
   const photo = proofPhoto(photoBytes, "La photo de la livraison");
   await requireEstablishment(ctx, data.establishmentId, dbx);
+  const old = data.replacesId ? await controlToCorrect(ctx, data, dbx) : null;
+  const replaced = old?.control ?? null;
+  if (replaced) {
+    // C01-293 : ce que l'écran de correction ne montre pas reste acquis (commande, camion). Tout disparaissait en silence.
+    if (data.supplierId === replaced.supplierId) data.purchaseOrderId ??= replaced.purchaseOrderId;
+    data.vehicleClean ??= replaced.vehicleClean;
+    data.truckTemperature ??= replaced.truckTemperature;
+  }
   // C01-081 : un problème déclaré à la réception d'une commande s'enregistre même sans produit pointé ni température.
   const reported = !!data.purchaseOrderId && data.declaredConform === false && !!data.problem;
   if (!data.goods.length && !data.lines.length && !reported)
@@ -262,16 +295,6 @@ export async function createReceptionControl(
       );
     if (found.length !== itemIds.length) throw new HaccpError("Un produit est introuvable.", { code: "introuvable" });
   }
-  let replaced: typeof schema.receptionControls.$inferSelect | null = null;
-  if (data.replacesId) {
-    replaced = (await getReceptionControl(ctx, data.replacesId, dbx)).control;
-    if (replaced.cancelledAt)
-      throw new HaccpError("Ce contrôle est déjà annulé ou corrigé : corrigez sa dernière version.");
-    if (replaced.establishmentId !== data.establishmentId)
-      throw new HaccpError("Une correction reste dans le même établissement.");
-    if (!data.correctionReason || data.correctionReason.length < 3)
-      throw new HaccpError("Indiquez le motif de la correction.");
-  }
   // HACCP-04 : une correction garde la date de la livraison ; la DLC se juge ce jour-là, pas le jour de la correction.
   const day = parisDay(replaced?.receivedAt ?? now);
   const checks = lines.map((l) => receptionLineCheck(l, day));
@@ -281,6 +304,10 @@ export async function createReceptionControl(
   if (data.declaredConform === false && !data.problem)
     throw new HaccpError("Livraison non conforme : décrivez le problème constaté.");
   const conform = checks.every((c) => c.conform) && data.vehicleClean !== false && data.declaredConform !== false;
+  if (!conform && !data.correctiveAction && replaced && data.vehicleClean === false && checks.every((c) => c.conform))
+    throw new HaccpError(
+      "Le camion était noté sale à la livraison : gardez « Non conforme » et l'action corrective, ou annulez ce contrôle.",
+    );
   if (!conform && !data.correctiveAction)
     throw new HaccpError(
       "Non-conformité constatée : indiquez l'action corrective (refus, reprise par le livreur, avoir demandé, produit isolé…).",
@@ -293,7 +320,7 @@ export async function createReceptionControl(
     );
   return dbx.transaction(async (tx) => {
     // C01-004 : une correction reprend les lots créés par le contrôle corrigé au lieu d'en créer d'autres.
-    const replacedLots = replaced ? await controlOwnLots(tx, ctx, replaced.id) : [];
+    const replacedLots = replaced ? await controlOwnLots(tx, ctx, replaced.id, true) : [];
     const [row] = await tx
       .insert(schema.receptionControls)
       .values({
@@ -407,7 +434,7 @@ export async function createReceptionControl(
       await closeOwnLots(
         tx,
         ctx,
-        replacedLots.filter((l) => !lotIds.includes(l.id)),
+        replacedLots.filter((l) => !l.closedAt && !lotIds.includes(l.id)),
       );
     }
     const chain = replaced ? await receptionChain(tx, ctx, replaced.id) : [];
@@ -428,8 +455,15 @@ export async function createReceptionControl(
       after: { ...row, lines: lines.length, stockLots: lotIds.filter(Boolean).length, photo: !!photo },
     });
     // HX-03 (audit v0.610) : une livraison non conforme (réserves ou refus) entre au registre des écarts et prévient les
-    // responsables. Une correction ne rouvre rien si la version corrigée avait déjà son écart.
-    if (!conform && !(replaced && !replaced.conform && (await hasReceptionAction(tx, ctx, chain)))) {
+    // responsables. Une correction ne rouvre rien pour un problème déjà suivi ; un nouveau problème ouvre le sien (C01-295).
+    const known = !conform && replaced ? await receptionActions(tx, ctx, chain) : [];
+    const before =
+      old && !old.control.conform
+        ? problemCodes(old.control, old.lines as Parameters<typeof problemCodes>[1], day)
+        : null;
+    const worse = !!before && [...problemCodes(data, lines, day)].some((p) => !before.has(p));
+    const followed = replaced && known.length > 0 && (known.some((a) => !a.closedAt) || !replaced.conform) && !worse;
+    if (!conform && !followed) {
       const bad = lines.flatMap((l, i) =>
         checks[i]!.conform ? [] : [`${l.label} (${checks[i]!.problems.join(", ") || "non conforme"})`],
       );
@@ -509,14 +543,16 @@ async function linkReceptionLots(
         continue;
       }
     }
-    const same = reuse.find(
-      (r) =>
-        r.itemId === l.itemId &&
-        r.expiresOn === l.dlc &&
-        (r.lotNumber ?? null) === (l.lotNumber ?? null) &&
-        (!l.quantity || toDecimal(r.quantity).eq(toDecimal(l.quantity))) &&
-        !out.includes(r.id),
-    );
+    const free = reuse.filter((r) => r.itemId === l.itemId && !out.includes(r.id));
+    const same =
+      free.find(
+        (r) =>
+          r.expiresOn === l.dlc &&
+          (r.lotNumber ?? null) === (l.lotNumber ?? null) &&
+          (!l.quantity || toDecimal(r.quantity).eq(toDecimal(l.quantity))),
+      ) ??
+      // C01-293 : lot déjà sorti du stock (écoulé, jeté) : corriger le contrôle ne le fait pas réapparaître.
+      free.find((r) => r.closedAt && r.closedReason !== "erreur");
     if (same) {
       out.push(same.id);
       continue;
@@ -556,8 +592,8 @@ async function linkReceptionLots(
   return out;
 }
 
-/** Lots encore ouverts créés par ce contrôle (pas ceux d'une commande reçue dans Achats, qui ont leur propre suivi). */
-async function controlOwnLots(tx: DB, ctx: AccessContext, controlId: string) {
+/** Lots encore ouverts (ou tous, `withClosed`) créés par ce contrôle (pas ceux d'une commande reçue dans Achats, qui ont leur propre suivi). */
+async function controlOwnLots(tx: DB, ctx: AccessContext, controlId: string, withClosed = false) {
   const L = schema.stockExpiryLots,
     RL = schema.receptionControlLines;
   const ids = (
@@ -571,7 +607,12 @@ async function controlOwnLots(tx: DB, ctx: AccessContext, controlId: string) {
     .select()
     .from(L)
     .where(
-      and(eq(L.organizationId, ctx.organizationId), inArray(L.id, ids), isNull(L.orderLineId), isNull(L.closedAt)),
+      and(
+        eq(L.organizationId, ctx.organizationId),
+        inArray(L.id, ids),
+        isNull(L.orderLineId),
+        withClosed ? undefined : isNull(L.closedAt),
+      ),
     );
 }
 
@@ -614,14 +655,14 @@ async function receptionChain(tx: DB, ctx: AccessContext, id: string): Promise<s
   return out;
 }
 
-async function hasReceptionAction(tx: DB, ctx: AccessContext, controlIds: string[]) {
+async function receptionActions(tx: DB, ctx: AccessContext, controlIds: string[]) {
   const CA = schema.haccpCorrectiveActions;
-  const [a] = await tx
-    .select({ id: CA.id })
+  return tx
+    .select({ id: CA.id, closedAt: CA.closedAt })
     .from(CA)
-    .where(and(eq(CA.organizationId, ctx.organizationId), eq(CA.source, "reception"), inArray(CA.sourceId, controlIds)))
-    .limit(1);
-  return !!a;
+    .where(
+      and(eq(CA.organizationId, ctx.organizationId), eq(CA.source, "reception"), inArray(CA.sourceId, controlIds)),
+    );
 }
 
 export async function cancelReceptionControl(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {

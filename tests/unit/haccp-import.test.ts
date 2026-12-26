@@ -69,7 +69,7 @@ describe("lecture d'un fichier entier", () => {
     const files: [string, Uint8Array][] = [
       ["export.csv", csv(table)],
       ["export.xls", htmlXls("Températures", table)],
-      ["export.xlsx", xlsxDoc("Températures", TEMP_HEAD, TEMP_ROWS)],
+      ["export.xlsx", await xlsxDoc("Températures", TEMP_HEAD, TEMP_ROWS)],
       ["export.pdf", await pdfTable("Relevés de température", TEMP_HEAD, TEMP_ROWS)],
     ];
     for (const [name, bytes] of files) {
@@ -161,7 +161,7 @@ describe("lecture d'un fichier entier", () => {
   it("« Relevé du », codes HTML dans les cellules, plage de l'équipement", async () => {
     const r = await read(
       "export.xlsx",
-      xlsxDoc(
+      await xlsxDoc(
         "Export",
         [
           "Relevé du",

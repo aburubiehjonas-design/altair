@@ -192,6 +192,23 @@ describe("Mon espace : corriger une demande déjà envoyée", () => {
   });
 });
 
+describe("Mon espace : justificatif de transport relu après l'envoi (appli Planning, tour 78)", () => {
+  it("le type, le prix et les dates envoyés sont redits au salarié", async () => {
+    const photo = new File([new Uint8Array([0xff, 0xd8, 0xff, 0x78])], "navigo.jpg", { type: "image/jpeg" });
+    expect(
+      await submitMyPassAction(
+        null as never,
+        form({ file: photo, kind: "navigo_mois", amount: "90,80", coverStart: "2026-11-01", coverEnd: "2026-11-30" }),
+      ),
+    ).toMatchObject({
+      status: "success",
+      message: expect.stringMatching(
+        /^Envoyé à votre responsable\. Navigo mois, 90,80\s€, du 01\/11\/2026 au 30\/11\/2026\.$/,
+      ),
+    });
+  });
+});
+
 describe("Mon espace : saisies refusées avec un message clair", () => {
   it("sans fichier, sans montant, sans information choisie", async () => {
     expect(await uploadMyFileAction(null as never, form({}))).toMatchObject({ message: /Choisissez un fichier/ });
