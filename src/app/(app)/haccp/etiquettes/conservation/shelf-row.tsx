@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import {
   memo,
   startTransition,
@@ -156,7 +157,7 @@ const ShelfRow = memo(function ShelfRow({
             inputMode="numeric"
             pattern="[0-9]*"
             maxLength={3}
-            aria-label={`Jours de conservation de ${name}`}
+            aria-label={`Jours de conservation ${deNom(name)}`}
             placeholder="?"
             className="num h-10 w-14 rounded-btn border border-border px-2 text-center text-fg"
           />
@@ -166,7 +167,7 @@ const ShelfRow = memo(function ShelfRow({
             name="storageNote"
             defaultValue={storageNote ?? ""}
             maxLength={120}
-            aria-label={`Consigne de conservation de ${name}`}
+            aria-label={`Consigne de conservation ${deNom(name)}`}
             placeholder="Ex. entre 0 et 3 °C"
             className="h-10 w-48 max-sm:flex-auto rounded-btn border border-border px-3 text-fg"
           />

@@ -1,5 +1,5 @@
 /** Textes des e-mails envoyés par ALTAIR (texte brut, en français, sans donnée sensible : ni NIR, ni IBAN, ni salaire). */
-import { aLieu } from "@/lib/format/lieu";
+import { aLieu, deLieu } from "@/lib/format/lieu";
 import { withoutAbsenceReason } from "@/lib/notify/private-push";
 
 /** Retirée quand l'e-mail part de la boîte ALTAIR de secours, qui ne transmet pas les réponses (mail.ts). */
@@ -31,7 +31,7 @@ export function invitationMail(o: {
 }) {
   return {
     subject: `${o.organization} : votre accès à l'espace salarié`,
-    text: `Bonjour ${o.firstName},\n\nVotre responsable vous a ouvert un accès à l'espace salarié de ${o.organization} : planning, documents, bulletins de paie et demandes d'absence.\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
+    text: `Bonjour ${o.firstName},\n\nVotre responsable vous a ouvert un accès à l'espace salarié ${deLieu(o.organization)} : planning, documents, bulletins de paie et demandes d'absence.\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
   };
 }
 
@@ -70,7 +70,7 @@ export function memberInvitationMail(o: {
 }) {
   return {
     subject: `${o.organization} : votre accès à ALTAIR`,
-    text: `Bonjour ${o.name},\n\nVous avez été invité(e) dans ALTAIR, l'outil de gestion de ${o.organization}, avec le rôle « ${o.role} ».\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nVous avez été invité(e) dans ALTAIR, l'outil de gestion ${deLieu(o.organization)}, avec le rôle « ${o.role} ».\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
   };
 }
 
@@ -89,7 +89,7 @@ export function groupAccessMail(o: {
 }) {
   return {
     subject: `${o.organization} : nouvel accès Administrateur dans ALTAIR`,
-    text: `Bonjour ${o.name},\n\nL'équipe ALTAIR a donné à ${o.manager} (${o.managerEmail}) un accès « Administrateur » à ${o.establishments.length > 1 ? "ces établissements" : "cet établissement"} de ${o.organization} :\n${o.establishments.map((e) => `- ${e}`).join("\n")}\n\nDemande enregistrée : ${o.demande}\n\nCet accès est inscrit au journal de votre compte (Administration, Qui a fait quoi). Si vous n'avez rien demandé, répondez à cet e-mail : l'accès sera retiré.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nL'équipe ALTAIR a donné à ${o.manager} (${o.managerEmail}) un accès « Administrateur » à ${o.establishments.length > 1 ? "ces établissements" : "cet établissement"} ${deLieu(o.organization)} :\n${o.establishments.map((e) => `- ${e}`).join("\n")}\n\nDemande enregistrée : ${o.demande}\n\nCet accès est inscrit au journal de votre compte (Administration, Qui a fait quoi). Si vous n'avez rien demandé, répondez à cet e-mail : l'accès sera retiré.${sign(o.sender)}`,
   };
 }
 
@@ -100,7 +100,7 @@ export function groupAccessMail(o: {
 export function suspensionMail(o: { name: string; organization: string; reason: string | null; sender: string }) {
   return {
     subject: `${o.organization} : accès à ALTAIR suspendu`,
-    text: `Bonjour ${o.name},\n\nL'équipe ALTAIR a suspendu l'accès de ${o.organization} à ALTAIR. Plus personne ne peut s'y connecter pour le moment. Vos données sont conservées, rien n'est supprimé.${o.reason ? `\n\nMotif : ${o.reason}` : ""}\n\nPour en savoir plus ou demander la réactivation, répondez à cet e-mail.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nL'équipe ALTAIR a suspendu l'accès ${deLieu(o.organization)} à ALTAIR. Plus personne ne peut s'y connecter pour le moment. Vos données sont conservées, rien n'est supprimé.${o.reason ? `\n\nMotif : ${o.reason}` : ""}\n\nPour en savoir plus ou demander la réactivation, répondez à cet e-mail.${sign(o.sender)}`,
   };
 }
 

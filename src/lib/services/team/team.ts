@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * NIR et IBAN sont chiffrés au repos (AES-256-GCM) et ne sont lisibles qu'avec la permission team.sensitive.
  */
+import { deNom } from "@/lib/format/lieu";
 import { fusionner } from "@/lib/web/saisie-fusion";
 import { max, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -110,7 +111,7 @@ export async function createEmployee(
         // Renvoyée avec une correction (C12-034) : la dire « créée » perdrait le nouveau taux, l'adresse ou l'IBAN.
         if (!(await memeEmbauche(tx, deja, { fields, contract, socialSecurity: _s, iban: _i, nextDue })))
           throw new TeamError(
-            `La fiche de ${deja.firstName} ${deja.lastName} vient d'être créée avec d'autres informations. Ouvrez-la dans Équipe pour la corriger.`,
+            `La fiche ${deNom(deja.firstName)} ${deja.lastName} vient d'être créée avec d'autres informations. Ouvrez-la dans Équipe pour la corriger.`,
           );
         return deja;
       }

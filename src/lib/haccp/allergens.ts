@@ -3,6 +3,7 @@
  * d'après la matrice calculée depuis les fiches techniques (src/lib/services/haccp/allergen-matrix.ts).
  * Règle de sécurité : un plat dont la fiche est incomplète n'est jamais annoncé « Convient ».
  */
+import { deNom } from "@/lib/format/lieu";
 import { allergenLabel, type AllergenCode } from "@/lib/recipes/allergens";
 
 export type TeamDish = {
@@ -30,8 +31,9 @@ export function teamAnswer(d: TeamDish, avoid: readonly string[]): string {
       .join(", ");
   if (st === "contient") return `Contient ${hit(d.contains)}`;
   // C01-211 : fiche incomplète, l'allergène peut aussi être dans un produit pas encore vérifié : le chef tranche.
-  if (st === "traces" && d.undeclared.length) return `Traces de ${hit(d.traces)}, fiche incomplète : demander au chef`;
-  if (st === "traces") return `Traces de ${hit(d.traces)} : prévenir le client`;
+  if (st === "traces" && d.undeclared.length)
+    return `Traces ${deNom(hit(d.traces))}, fiche incomplète : demander au chef`;
+  if (st === "traces") return `Traces ${deNom(hit(d.traces))} : prévenir le client`;
   if (st === "a_verifier") return "Fiche incomplète : demander au chef";
   return avoid.length ? "Peut être servi" : "Fiche complète";
 }

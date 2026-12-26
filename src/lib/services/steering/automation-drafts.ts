@@ -11,6 +11,7 @@
  * - Arrêt d'urgence : aucune préparation (vérifié au début de la passe et dans chaque transaction) ; valider ou écarter reste
  *   possible (actions humaines).
  */
+import { deNom } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -466,7 +467,7 @@ async function maintenanceCandidates(
     add(
       maintenanceOccurrenceKey({ equipmentId: e.id, nextDue: r.nextDue }),
       `/administratif/pannes?e=${est}`,
-      `Demande d'intervention : entretien de ${e.name}`,
+      `Demande d'intervention : entretien ${deNom(e.name)}`,
       {
         establishmentId: est,
         equipmentId: e.id,

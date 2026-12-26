@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { useRef, useState, useTransition } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRouter } from "next/navigation";
@@ -244,7 +245,7 @@ export function CategoriesEditor({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   maxLength={60}
-                  aria-label={`Nouveau nom de ${r.family}`}
+                  aria-label={`Nouveau nom ${deNom(r.family)}`}
                   onKeyDown={(e) => {
                     if (e.key === "Escape") setEditing(null);
                   }}
@@ -296,7 +297,7 @@ export function CategoriesEditor({
                 <IconPicker
                   icons={icons}
                   value={r.icon}
-                  label={`Changer l'icône de ${r.family}`}
+                  label={`Changer l'icône ${deNom(r.family)}`}
                   disabled={pending}
                   onChange={(icon) =>
                     start(async () => done(await gesteSansCoupure(setFamilyIconAction(r.family, icon))))

@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -114,7 +115,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
           {t.preview.length ? (
             <div className="overflow-x-auto">
               <table className={tableClass}>
-                <caption className="sr-only">Aperçu masqué de {t.name}</caption>
+                <caption className="sr-only">Aperçu masqué {deNom(t.name)}</caption>
                 <thead>
                   <tr>
                     {t.columns.map((c) => (

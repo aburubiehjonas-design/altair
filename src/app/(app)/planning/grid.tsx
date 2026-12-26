@@ -8,6 +8,7 @@
  * Chaque action passe par une action serveur qui refait tous les contrôles (droits, établissement, mois clos, HCR),
  * puis la grille se met à jour sans remonter en haut de la page.
  */
+import { deLieu, deNom } from "@/lib/format/lieu";
 import { sansAccent, trouve } from "@/lib/format/sans-accent";
 import { HolidayHint, type LeaveRule } from "./holiday-hint";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
@@ -1803,7 +1804,7 @@ function ReplacementPicker({ shift, onDone }: { shift: ShiftView; onDone: () => 
                   <span className="text-muted">
                     {" "}
                     · {c.team}
-                    {c.loanFrom ? ` · prêt de ${c.loanFrom}` : ""} · {Math.floor(c.weekMinutes / 60)} h
+                    {c.loanFrom ? ` · prêt ${deLieu(c.loanFrom)}` : ""} · {Math.floor(c.weekMinutes / 60)} h
                     {String(c.weekMinutes % 60).padStart(2, "0")} cette semaine
                   </span>
                 </p>
@@ -2476,7 +2477,7 @@ function TypeHours({ cell, onDone }: { cell: CellInfo; onDone: () => void }) {
           }
         }}
         placeholder="9h30-14h30"
-        aria-label={`Horaires ${cell.employeeName ? `de ${cell.employeeName}` : `à pourvoir en ${cell.team}`} le ${cell.dateLabel}`}
+        aria-label={`Horaires ${cell.employeeName ? deNom(cell.employeeName) : `à pourvoir en ${cell.team}`} le ${cell.dateLabel}`}
         aria-invalid={bad || undefined}
         className={cn(
           "num w-full rounded-lg border-2 bg-surface px-2 py-1.5 text-sm font-semibold text-fg shadow-pop outline-none",

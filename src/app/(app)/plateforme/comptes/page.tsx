@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KeyRound, LockOpen, Search } from "lucide-react";
@@ -131,7 +132,7 @@ export default async function PlatformAccountsPage({
                         hidden={{ userId: a.id }}
                         pending="…"
                         buttonClass={`${iconButton} pointer-coarse:h-11`}
-                        confirm={`Débloquer la connexion de ${a.displayName} ? Vérifiez que c'est bien cette personne qui vous appelle.`}
+                        confirm={`Débloquer la connexion ${deNom(a.displayName)} ? Vérifiez que c'est bien cette personne qui vous appelle.`}
                         submit={
                           <>
                             <LockOpen className="h-3.5 w-3.5" aria-hidden />

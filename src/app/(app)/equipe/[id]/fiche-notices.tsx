@@ -1,4 +1,4 @@
-import { Money, formatEUR } from "@/lib/finance";
+import { Money, formatEcart } from "@/lib/finance";
 import { Alert } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import type { EmployeeView } from "./view-data";
@@ -50,11 +50,8 @@ export function FicheNotices({ v }: { v: EmployeeView }) {
                 {delta && /^-?\d+(\.\d+)?$/.test(delta) ? (
                   <>
                     Masse salariale {kind === "charge" ? "chargée" : "brute"} estimée sur cette période :{" "}
-                    <span className="num font-semibold">
-                      {delta.startsWith("-") ? "" : "+"}
-                      {formatEUR(Money.of(delta))}
-                    </span>
-                    . Le motif et cet effet sont inscrits au journal d&apos;audit.
+                    <span className="num font-semibold">{formatEcart(Money.of(delta))}</span>. Le motif et cet effet
+                    sont inscrits au journal d&apos;audit.
                   </>
                 ) : (
                   "Effet sur la masse salariale : Donnée manquante (heures ou taux non valorisables). Le motif est inscrit au journal d'audit."
