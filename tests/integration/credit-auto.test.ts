@@ -121,7 +121,7 @@ describe("avoir automatique à la réception (v0.250)", () => {
     expect((await listCreditPhotos(A.ctx, r.id)).length).toBe(1);
     const mail = creditRequestEmailText(full, "Le Bistrot");
     expect(mail.body).toContain(
-      "prix convenu 20 € HT, prix facturé au BL 22,5 € HT, différence 2,5 € × 10 kg = 25,00 € HT",
+      "prix convenu 20,00 € HT, prix facturé au BL 22,50 € HT, différence 2,50 € × 10 kg = 25,00 € HT",
     );
     // Jamais deux demandes pour la même réception.
     expect(await autoCreditFromReception(A.ctx, po)).toBeNull();

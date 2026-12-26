@@ -14,6 +14,7 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { pageDemandee } from "@/lib/format/pagination";
 import { pluriel } from "@/lib/format/pluriel";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Rappels de produits" };
 
@@ -23,12 +24,12 @@ const RECALLS_PER_PAGE = 5;
 const MINE_PER_PAGE = 10;
 
 const day = (d: Date) =>
-  new Date(d).toLocaleDateString("fr-FR", {
+  dateFr({
     timeZone: "Europe/Paris",
     day: "numeric",
     month: "short",
     year: "numeric",
-  });
+  }).format(new Date(d));
 
 /** Réponses toutes prêtes, un toucher sur la tablette (v0.385). */
 const QUICK_ANSWERS = [

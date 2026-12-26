@@ -117,7 +117,7 @@ describe("acomptes et saisies sur salaire", () => {
     expect(await annonces()).toEqual([
       {
         title: "Acompte annulé",
-        body: "120 € sur 01/2027 : il ne sera pas déduit de votre paie",
+        body: "120 € sur la paie de janvier 2027 : il ne sera pas déduit de votre paie",
       },
     ]);
   });

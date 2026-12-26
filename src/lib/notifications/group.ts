@@ -10,6 +10,7 @@
  * La liste reçue est triée de la plus récente à la plus ancienne ; le groupe garde la plus récente comme modèle et sa
  * place dans la liste.
  */
+import { dateFr } from "@/lib/format/premier-du-mois";
 export type GroupedNotification<T> = { first: T; count: number; oldestAt: Date; unread: boolean; ids: string[] };
 
 /** Texte sans les heures (« à 01:35 », « 9 h 05 ») : deux connexions identiques restent une seule ligne. */
@@ -47,7 +48,7 @@ export function groupNotifications<
   return out;
 }
 
-const longDay = new Intl.DateTimeFormat("fr-FR", {
+const longDay = dateFr({
   timeZone: "Europe/Paris",
   weekday: "long",
   day: "numeric",

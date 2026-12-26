@@ -23,6 +23,7 @@ import { platformMetadata } from "../metadata";
 import { iconButton } from "../tabs";
 import { fitTable, moisFr } from "../chiffres/revenue-card";
 import { addCostAction, deleteCostAction, stopCostAction } from "./actions";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Coûts");
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export const dynamic = "force-dynamic";
 const MANQUANTE = "Donnée manquante";
 const eur = (m: Money | null) => (m ? formatEUR(m) : MANQUANTE);
 const dayFr = (d: string) =>
-  new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  dateFr({ day: "numeric", month: "short", year: "numeric" }).format(new Date(`${d}T12:00:00Z`));
 const monthFr = (m: string) =>
   new Date(`${m}-01T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 const nf = new Intl.NumberFormat("fr-FR");

@@ -32,11 +32,12 @@ import { COST_CENTER_LABELS } from "@/lib/purchasing/cost-centers";
 import { formatEUR, Money } from "@/lib/finance";
 import { expressDoneThisWeek } from "@/lib/services/purchasing/express-count";
 import { catalogPricedCount } from "@/lib/services/steering/home-setup";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Achats et stocks" };
 const today = () =>
-  new Date()
-    .toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" })
+  dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" })
+    .format(new Date())
     .replace(/^./, (c) => c.toUpperCase());
 
 /**

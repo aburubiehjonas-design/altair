@@ -149,7 +149,7 @@ describe("Demande d'avoir depuis une réception", () => {
     const full = (await getCreditRequest(A.ctx, id))!;
     const mail = creditRequestEmailText(full, "Le Bistrot");
     expect(mail.subject).toContain("DA-2026-0001");
-    expect(mail.body).toContain("Lait entier (réf. LT-1) : produit manquant, 6 L × 1,1 € = 6,60 € HT");
+    expect(mail.body).toContain("Lait entier (réf. LT-1) : produit manquant, 6 L × 1,10 € = 6,60 € HT");
     expect(mail.body).toContain("BL BL-9");
     await markCreditRequestSent(A.ctx, id);
     await expect(markCreditRequestSent(A.ctx, id)).rejects.toThrow(/envoyée/);

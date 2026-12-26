@@ -23,6 +23,7 @@ import { TechDetail } from "./tech-detail";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { SettingsGroup, SettingsLink } from "@/components/ui/settings-list";
 import { PhoneMore } from "@/components/ui/phone-more";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Journal et données" };
 
@@ -38,7 +39,7 @@ const SOURCE_LABEL: Record<string, string> = {
 
 // Formats créés une fois (PERF-13) : `toLocaleString` les recréait pour chacune des lignes affichées.
 const SHORT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
-const DAY = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full" });
+const DAY = dateFr({ timeZone: "Europe/Paris", dateStyle: "full" });
 const HOUR = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", timeStyle: "short" });
 const author = (r: ReadableAuditRow) => auditAuthor(r);
 const place = (r: ReadableAuditRow) => r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : null);

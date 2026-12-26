@@ -4,12 +4,13 @@ import { getClubConnection } from "@/lib/services/marketing/group-bookings";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Input, Label } from "@/components/ui/primitives";
 import { connectClubAction, disconnectClubAction, syncClubAction } from "@/app/(app)/groupes/actions";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 type Session = Awaited<ReturnType<typeof requirePage>>;
 type Est = { id: string; name: string };
 
 const stamp = (d: Date) =>
-  new Intl.DateTimeFormat("fr-FR", {
+  dateFr({
     timeZone: "Europe/Paris",
     day: "numeric",
     month: "short",

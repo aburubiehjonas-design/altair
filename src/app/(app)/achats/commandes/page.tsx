@@ -18,6 +18,7 @@ import { orderMailStates } from "@/lib/services/purchasing/order-mail";
 import { ORDER_MAIL_LABELS, ORDER_MAIL_TONES, needsTransmission } from "@/lib/purchasing/order-mail-state";
 import { loadScope } from "../../scope-data";
 import { OrderHistory } from "./order-history";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Commandes" };
 const tone: Record<OrderStatus, "neutral" | "warning" | "info" | "success" | "danger"> = {
@@ -37,10 +38,10 @@ const TABS = [
   { key: "bon", label: "Bons en photo" },
 ] as const;
 // Formateurs créés une fois (et non à chaque ligne) : l'historique peut compter des milliers de commandes.
-const SHORT = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const SHORT = dateFr({ day: "numeric", month: "long", timeZone: "UTC" });
 const PARIS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
-const HEADING = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const HEADING_YEAR = new Intl.DateTimeFormat("fr-FR", {
+const HEADING = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const HEADING_YEAR = dateFr({
   weekday: "long",
   day: "numeric",
   month: "long",

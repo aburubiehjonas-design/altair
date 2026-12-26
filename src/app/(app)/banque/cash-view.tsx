@@ -19,11 +19,10 @@ import { cashSettingsAction } from "./actions";
 import { TreasuryChart } from "./chart";
 import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 const day = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
+  dateFr({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${iso}T12:00:00Z`));
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 const eur = (v: string) => formatEUR(Money.of(v));
 const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10";

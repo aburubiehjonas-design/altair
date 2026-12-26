@@ -15,6 +15,7 @@ import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { estCoupureReseau, sansCoupure, selonPanne } from "@/lib/web/coupure-reseau";
 import { SignaturePad } from "@/components/ui/signature-pad";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 type Info = NonNullable<Awaited<ReturnType<typeof signatureInfoAction>>>;
 const IDLE: SignState = { status: "idle", message: null };
@@ -130,7 +131,7 @@ export function SignerFlow({ id }: { id?: string }) {
             tone="success"
             title={
               signed.message ??
-              `Document signé${info.signedAt ? ` le ${new Date(info.signedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" })}` : ""}.`
+              `Document signé${info.signedAt ? ` le ${dateFr({ timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" }).format(new Date(info.signedAt))}` : ""}.`
             }
           />
           {info.copyClosed ? (
