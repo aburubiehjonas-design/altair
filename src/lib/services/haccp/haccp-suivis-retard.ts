@@ -2,25 +2,23 @@
  * Refroidissement dont le délai est passé, remise en température restée ouverte : une alerte dans la cloche (C01-296). L'écran le
  * disait, mais seulement à qui l'ouvrait. Une seule alerte par suivi, réglée dès que la mesure de fin est prise ou le suivi annulé.
  */
-import { and, asc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { COOLING_FORGOTTEN_MS, COOLING_LIMIT } from "@/lib/haccp/cooling";
+import { COOLING_FORGOTTEN_MS } from "@/lib/haccp/cooling";
 import { PRODUCT_TEMP_KINDS } from "@/lib/haccp/rules";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { aMoment } from "@/lib/format/date-heure";
 import { aLieu } from "@/lib/format/lieu";
 import { chacun } from "@/lib/ops/chacun";
+import { suiviEnRetard } from "@/lib/services/haccp/haccp-attente";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 
 /** Délai passé sans mesure sous la cible : presse. Il ne manque que la mesure de fin : peut attendre. */
 export const RUNNING_LATE_KINDS = ["refroidissement_hors_delai", "suivi_a_terminer"] as const;
-/** Une remise en température dure une heure au plus : passé deux heures, la mesure de fin a été oubliée. */
-const PRODUCT_MS = 2 * 3_600_000;
 
-const P = schema.productTemperatures,
-  PT = schema.productTemperaturePoints;
+const P = schema.productTemperatures;
 
 export const runningHref = (r: { id: string; establishmentId: string; kind: string }) =>
   `/haccp/${r.kind === "refroidissement" ? "refroidissement" : "temperatures-produit"}?e=${r.establishmentId}#suivi-${r.id}`;
@@ -33,8 +31,7 @@ export const settleRunningLate = (
 
 /** Passe du planificateur (toutes les 15 minutes), pour tous les restaurants. Au-delà d'un jour, le suivi est oublié : la page le dit. */
 export async function runRunningLateAlerts(now: Date = new Date(), dbx: DB = defaultDb): Promise<{ sent: number }> {
-  const at = sql`${now.toISOString()}::timestamptz`;
-  const limit = sql`make_interval(mins => coalesce(${P.maxMinutes}, ${COOLING_LIMIT.maxMinutes}))`;
+  const { enRetard, sousCibleATemps } = suiviEnRetard(now);
   const E = schema.establishments,
     A = schema.haccpLateAlerts;
   const key = sql<string>`'suivi:' || ${P.id}::text`;
@@ -47,20 +44,14 @@ export async function runRunningLateAlerts(now: Date = new Date(), dbx: DB = def
       label: P.productLabel,
       startAt: P.startAt,
       place: E.name,
-      // Même règle que la page (HACCP-15) : passé sous la cible à temps, il ne manque que la mesure de fin.
-      inTime: sql<boolean>`exists (select 1 from ${PT} where ${PT.productTemperatureId} = ${P.id} and ${PT.cancelledAt} is null and ${PT.temperature} < coalesce(${P.targetTemp}, ${COOLING_LIMIT.targetTemp}) and ${PT.measuredAt} <= ${P.startAt} + ${limit})`,
+      inTime: sousCibleATemps,
     })
     .from(P)
     .innerJoin(E, eq(E.id, P.establishmentId))
     .where(
       and(
-        eq(P.status, "en_cours"),
-        isNull(P.cancelledAt),
+        enRetard,
         gte(P.startAt, new Date(now.getTime() - COOLING_FORGOTTEN_MS)),
-        or(
-          and(eq(P.kind, "refroidissement"), sql`${P.startAt} < ${at} - ${limit}`),
-          and(sql`${P.kind} <> 'refroidissement'`, lt(P.startAt, new Date(now.getTime() - PRODUCT_MS))),
-        ),
         organisationOuverte(P.organizationId),
         sql`not exists (select 1 from ${A} where ${A.establishmentId} = ${P.establishmentId} and ${A.taskKey} = ${key})`,
       ),
