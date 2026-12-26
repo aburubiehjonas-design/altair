@@ -139,7 +139,9 @@ export default async function EstablishmentPage({
             <CardTitle>État de la fiche</CardTitle>
             {/* Une seule phrase d'état ; le détail est ligne par ligne dessous (avant : deux encadrés et la même liste). */}
             {missing.length ? (
-              <Badge tone="warning">{pluriel(missing.length, "information")} à compléter</Badge>
+              <Badge tone="warning" className="max-sm:whitespace-normal">
+                {pluriel(missing.length, "information")} à compléter
+              </Badge>
             ) : (
               <Badge tone="success">Fiche complète</Badge>
             )}

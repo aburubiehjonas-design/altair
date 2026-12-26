@@ -52,6 +52,8 @@ export class MetaError extends Error {
     readonly retryable = false,
     /** Publication ou commentaire qui n'existe plus chez Meta (code 100, sous-code 33). */
     readonly gone = false,
+    /** Accès retiré ou expiré (code 190) : plus rien ne passera tant que la page n'est pas reliée de nouveau. */
+    readonly revoked = false,
   ) {
     super(message);
   }
@@ -143,10 +145,21 @@ async function call(
   // « Erreur inconnue » (code 1) : Meta ne dit pas si la publication est passée ; la rejouer pourrait la doubler.
   if (goesLive && err.code === 1) throw new MetaError(unsure);
   const msg = typeof err.message === "string" ? err.message.slice(0, 200) : `HTTP ${res.status}`;
+  // Refus connus : l'équipe lit quoi faire, pas la phrase anglaise de Meta ; ses codes vont au journal du serveur (C04-258).
+  const known = (text: string, retryable = false, revoked = false) => {
+    console.error("[meta] refus", res.status, err.code ?? "", err.error_subcode ?? "");
+    return new MetaError(text, retryable, false, revoked);
+  };
   if (res.status === 401 || err.code === 190)
-    throw new MetaError(`Accès Meta refusé ou expiré : reliez de nouveau la page (${msg}).`);
+    throw known(
+      "Accès Meta refusé ou expiré : reliez de nouveau le compte dans Réglages › Connexions.",
+      false,
+      err.code === 190,
+    );
   if (res.status === 403 || err.code === 10 || err.code === 200)
-    throw new MetaError(`Permission Meta manquante (${msg}).`);
+    throw known(
+      "Permission Meta manquante : reliez de nouveau le compte dans Réglages › Connexions et acceptez toutes les demandes.",
+    );
   // Panne chez Instagram pendant la mise en ligne : même doute que sans réponse.
   if (goesLive && err.code === -1) throw new MetaError(unsure);
   if (err.error_subcode === IG_SPAM)
@@ -156,7 +169,7 @@ async function call(
   const refusal = typeof err.code === "number" ? IG_REFUSALS[err.code] : undefined;
   if (refusal) throw new MetaError(...refusal);
   if (err.code === 9 || err.code === 4 || err.code === 32)
-    throw new MetaError(`Limite de Meta atteinte, nouvel essai plus tard (${msg}).`, true);
+    throw known("Trop de demandes vers Meta pour le moment : nouvel essai plus tard.", true);
   throw new MetaError(
     `Meta a refusé la requête (${msg}).`,
     res.status === 429 || res.status >= 500,

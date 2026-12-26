@@ -155,9 +155,10 @@ export function cpDaysBetween(r: { startDate: string; endDate: string; part: str
 export interface CpMonth {
   month: string;
   acquired: string;
-  eligibleDays: string;
+  /** Jours retenus et jours réduits ; null = réservés à ceux qui lisent les motifs d'absence (un arrêt s'y devine). */
+  eligibleDays: string | null;
   days: number;
-  reducedDays: string;
+  reducedDays: string | null;
 }
 export interface CpPeriod {
   start: string;

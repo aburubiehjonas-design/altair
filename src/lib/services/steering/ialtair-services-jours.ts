@@ -22,6 +22,7 @@ import {
   lireServices,
 } from "@/lib/services/steering/ialtair-seuils";
 
+const enListe = (xs: string[]) => new Intl.ListFormat("fr", { type: "conjunction" }).format(xs);
 const MANQUE = "Donnée manquante";
 const entier = (x: D) => x.toDecimalPlaces(0, D.ROUND_HALF_UP).toString();
 const pct = (x: D) => `${x.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")} %`;
@@ -153,10 +154,62 @@ export async function ventesDesServices(d: Demande, q: ServicesDesJours, id: "ca
  * caisse ne permet pas de le séparer, l'appelant donne la réponse d'ensemble et le dit.
  */
 export async function produitCesJours(d: Demande, mot: string, q: JoursDuProduit): Promise<Bloc | null> {
-  const dite = d.periode && nbJours(d.periode.entiere) > 7 ? periodeDe(d, "ca") : null;
+  return (await lireProduit(d, mot, q))?.bloc ?? null;
+}
+
+/** « Plus de cafés le midi ou le soir ? » : chaque cas compté pareil, le plus fort d'abord. */
+export async function produitCompare(d: Demande, mot: string, cas: readonly JoursDuProduit[]): Promise<Bloc | null> {
+  const lus = await Promise.all(cas.map((q) => lireProduit(d, mot, q)));
+  const vus = lus.flatMap((x) => (x ? [x] : []));
+  if (!vus.length) return null;
+  const manque = cas.filter((_, i) => !lus[i]).map(ditDuCas);
+  const enNombre = vus.every((x) => x.parJour !== null);
+  const valeur = (x: (typeof vus)[number]) => (enNombre ? x.parJour! : toDecimal(x.htParJour.amount));
+  const rangs = [...vus].sort((a, b) => valeur(b).comparedTo(valeur(a)));
+  const dit = (x: (typeof vus)[number]) => (enNombre ? unChiffre(x.parJour!) : `${formatEUR(x.htParJour)} HT`);
+  const [un, deux] = [rangs[0]!, rangs[1]];
+  const egal = deux && dit(un) === dit(deux);
+  return {
+    ...un.bloc,
+    titre: `Ventes : ${mot}, ${enListe(cas.map(ditDuCas))}`,
+    texte: !deux
+      ? `${majuscule(un.quand)} : ${dit(un)} par jour en moyenne.`
+      : egal
+        ? `Autant ${enListe(rangs.map((x) => x.quand))} : ${dit(un)} par jour en moyenne.`
+        : `Le plus, c'est ${un.quand} : ${dit(un)} par jour en moyenne, contre ${rangs
+            .slice(1)
+            .map((x) => `${dit(x)} ${x.quand}`)
+            .join(" et ")}.`,
+    points: [
+      ...manque.map((x) => `${majuscule(x)} : aucune vente de ce produit trouvée sur la période.`),
+      ...(un.bloc.points ?? []),
+    ],
+    tableau: {
+      colonnes: ["Quand", "Par jour", "En tout", "CA HT"],
+      nombres: [1, 2, 3],
+      lignes: vus.map((x) => [
+        majuscule(x.quand),
+        x.parJour ? unChiffre(x.parJour) : MANQUE,
+        x.n ? unChiffre(x.n) : MANQUE,
+        formatEUR(x.ht),
+      ]),
+    },
+    certitude: !manque.length && vus.every((x) => x.bloc.certitude === "sure") ? "sure" : "partielle",
+  };
+}
+
+const unChiffre = (x: D) => x.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",");
+const ditDuCas = (q: JoursDuProduit): string =>
+  !q.jours ? `le ${q.service}` : q.service ? ditDuService(q.jours.dit, q.service) : q.jours.dit;
+
+async function lireProduit(d: Demande, mot: string, q: JoursDuProduit) {
+  // « Combien de vins hier soir ? » : ce soir-là seulement.
+  const unJour = !!d.periode && !q.jours && nbJours(d.periode.entiere) === 1;
+  const dite = d.periode && (unJour || nbJours(d.periode.entiere) > 7) ? periodeDe(d, "ca") : null;
   const p = dite ?? lirePeriode("8 dernieres semaines", d.today)!;
   const garde = (rang: number) => !q.jours || q.jours.rangs.includes(rang);
-  const parJour = (await salesGroupedByDay(d.ctx, d.ids, p.period)).filter((x) => garde(rangJour(x.jour)));
+  const toutes = await salesGroupedByDay(d.ctx, d.ids, p.period);
+  const parJour = toutes.filter((x) => garde(rangJour(x.jour)));
   const ouverts = new Set(parJour.map((x) => x.jour)).size;
   const duProduit = (nom: string | null, groupe: string | null) => correspond(nom, mot) || correspond(groupe, mot);
   const noms = new Set(parJour.flatMap((x) => (x.nom && duProduit(x.nom, x.groupe) ? [x.nom] : [])));
@@ -175,7 +228,9 @@ export async function produitCesJours(d: Demande, mot: string, q: JoursDuProduit
     lignes = lues.filter((x) => x.nom !== null && DU_SERVICE[service].test(normaliser(x.nom)));
     flou = Money.sum(lues.filter((x) => x.nom === null).map((x) => Money.of(x.amountHt)));
   }
-  if (!lignes.length || !ouverts) return null;
+  // « Combien de cafés le dimanche ? » : vendus les autres jours, jamais celui-là. C'est un zéro, et non un nom inconnu.
+  const jamais = !!q.jours && !q.service && !lignes.length && toutes.some((x) => duProduit(x.nom, x.groupe));
+  if (!jamais && (!lignes.length || !ouverts)) return null;
   const sansNom = Money.sum(
     parJour.filter((x) => !x.nom && !duProduit(x.nom, x.groupe)).map((x) => Money.of(x.amountHt)),
   );
@@ -192,13 +247,17 @@ export async function produitCesJours(d: Demande, mot: string, q: JoursDuProduit
         : parJour.filter((x) => x.nom === nom).reduce((s, x) => s.plus(toDecimal(x.quantity ?? "0")), toDecimal("0")),
     }))
     .sort((a, b) => (a.n && b.n ? b.n.comparedTo(a.n) : 0) || a.nom.localeCompare(b.nom, "fr"));
-  const quand = !q.jours ? `le ${q.service}` : q.service ? ditDuService(q.jours.dit, q.service) : q.jours.dit;
-  const un = (x: D) => x.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",");
-  return blocChiffres("ca", d, p, {
+  const quand = ditDuCas(q);
+  const un = unChiffre;
+  const bloc = blocChiffres("ca", d, p, {
     titre: `Ventes : ${mot}, ${quand}`,
-    texte: n
-      ? `${un(n.div(ouverts))} par jour en moyenne ${quand}. En tout : ${un(n)} vendus en ${pluriel(ouverts, "jour")}, ${formatEUR(ht)} HT.`
-      : `${formatEUR(ht.div(ouverts).round())} HT par jour en moyenne ${quand}. En tout : ${formatEUR(ht)} HT en ${pluriel(ouverts, "jour")}.`,
+    texte: jamais
+      ? `Aucune vente de ce produit ${quand}, alors qu'il se vend les autres jours.`
+      : unJour
+        ? `${n ? `${un(n)} ${n.gte(2) ? "vendus" : "vendu"} ` : ""}${quand}${n ? `, ${formatEUR(ht)} HT` : ` : ${formatEUR(ht)} HT`}.`
+        : n
+          ? `${un(n.div(ouverts))} par jour en moyenne ${quand}. En tout : ${un(n)} vendus en ${pluriel(ouverts, "jour")}, ${formatEUR(ht)} HT.`
+          : `${formatEUR(ht.div(ouverts).round())} HT par jour en moyenne ${quand}. En tout : ${formatEUR(ht)} HT en ${pluriel(ouverts, "jour")}.`,
     points: [
       ...(noms.size > 1
         ? [
@@ -225,4 +284,5 @@ export async function produitCesJours(d: Demande, mot: string, q: JoursDuProduit
     ],
     liens: lienVentes(d, p),
   });
+  return { bloc, quand, n, ht, parJour: n && n.div(ouverts || 1), htParJour: ht.div(ouverts || 1).round() };
 }

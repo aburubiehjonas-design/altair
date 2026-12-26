@@ -551,9 +551,12 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
           <Card>
             <CardTitle
               hint={
-                kind === "carrousel"
+                (kind === "carrousel"
                   ? "Touchez 2 à 10 photos, dans l'ordre voulu."
-                  : "Touchez une photo, ou ajoutez-en une : elle servira aussi à vos autres réseaux."
+                  : "Touchez une photo, ou ajoutez-en une : elle servira aussi à vos autres réseaux.") +
+                (network === "instagram" && kind !== "story"
+                  ? " Trop haute pour Instagram, une photo est recadrée au centre."
+                  : "")
               }
             >
               {kind === "carrousel" ? "Photos" : "Photo"}

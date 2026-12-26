@@ -9,7 +9,7 @@ import {
   deliverOutbox,
   disconnectMail,
   retryFailedMails,
-  teamMailConfig,
+  teamMailState,
   testMail,
 } from "@/lib/services/core/mail";
 import { connectMailbox } from "@/lib/services/account/connect";
@@ -71,11 +71,11 @@ export async function disconnectMailAction(_p: FormState): Promise<FormState> {
     await disconnectMail(s.ctx);
     revalidatePath("/equipe/emails");
     // Sans boîte à lui, le restaurant envoie par la boîte ALTAIR : ne pas annoncer que plus rien ne part.
-    const relay = (await teamMailConfig(s.ctx.organizationId))?.via === "plateforme";
+    const relay = await teamMailState(s.ctx.organizationId);
     return {
       status: "success",
       message: relay
-        ? "Boîte déliée, mot de passe effacé. Les e-mails de l'équipe partent maintenant par ALTAIR."
+        ? `Boîte déliée, mot de passe effacé. Les e-mails de l'équipe partent maintenant par ALTAIR${relay === "limite" ? ", dès que sa limite d'envoi du moment sera passée" : ""}.`
         : "Boîte déliée, mot de passe effacé. Plus aucun e-mail ne part.",
     };
   } catch (e) {

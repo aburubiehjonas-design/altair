@@ -445,14 +445,16 @@ async function allStrings(dir: string, path: string): Promise<string> {
     maxOutputBytes: 256 * 1024 * 1024,
   });
   const out: string[] = [];
-  const walk = (v: unknown) => {
+  const tired = compteur();
+  function* walk(v: unknown): Morceaux<void> {
+    if (tired(typeof v === "string" ? v.length : 1)) yield;
     if (typeof v === "string") {
       if (v.startsWith("u:")) out.push(v.slice(2));
       else if (v.startsWith("b:")) out.push(Buffer.from(v.slice(2), "hex").toString("latin1"));
-    } else if (Array.isArray(v)) v.forEach(walk);
-    else if (v && typeof v === "object") Object.values(v).forEach(walk);
-  };
-  walk(await parseQpdfJson(j.stdout));
+    } else if (Array.isArray(v)) for (const x of v) yield* walk(x);
+    else if (v && typeof v === "object") for (const x of Object.values(v)) yield* walk(x);
+  }
+  await parMorceaux(walk(await parseQpdfJson(j.stdout)));
   return out.join("\n");
 }
 

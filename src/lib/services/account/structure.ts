@@ -21,8 +21,17 @@ export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
   });
 }
 
-/** Établissements visibles par l'utilisateur (filtrés par tenant ET par périmètre). */
+/**
+ * Établissements visibles par l'utilisateur (filtrés par tenant ET par périmètre). Lus une fois par affichage : le cadre des
+ * pages, l'accueil et chaque module les redemandaient, sept fois pour une seule page (C08-220).
+ */
 export async function listEstablishments(ctx: AccessContext, dbx: DB = defaultDb) {
+  const scope = ctx.establishmentIds === null ? ["tous"] : ["choisis", ...[...ctx.establishmentIds].sort()];
+  return [
+    ...(await parAffichage(dbx, ["établissements", ctx.organizationId, ...scope], () => readEstablishments(ctx, dbx))),
+  ];
+}
+async function readEstablishments(ctx: AccessContext, dbx: DB) {
   const where =
     ctx.establishmentIds === null
       ? eq(schema.establishments.organizationId, ctx.organizationId)

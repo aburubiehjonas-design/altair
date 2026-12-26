@@ -12,7 +12,7 @@ import {
 import { initialsOf } from "@/lib/documents/drawn-signature";
 import { FILE_CATEGORIES, listEmployeeFilesDetailed } from "@/lib/services/team/employee-fichiers";
 import { listSignatures, signatureFileCategory } from "@/lib/services/team/signatures";
-import { teamMailConfig } from "@/lib/services/core/mail";
+import { teamMailState } from "@/lib/services/core/mail";
 import { signatureLog } from "@/lib/services/team/planning-signatures";
 import { logged } from "@/lib/fallback";
 
@@ -44,7 +44,7 @@ export async function lireDocuments({ ctx, employee: e, canManage, sp, today }: 
     employeeDossier(ctx, e.id),
     listEmployeeFilesDetailed(ctx, e.id),
     listSignatures(ctx, e.id),
-    canManage ? teamMailConfig(ctx.organizationId) : Promise.resolve(null),
+    canManage ? teamMailState(ctx.organizationId) : Promise.resolve(null),
     signatureLog(ctx, e.id),
   ]);
   // v0.286 : signature, tampon et paraphe de l'employeur, à placer sur le document avant « Signer et tamponner ».

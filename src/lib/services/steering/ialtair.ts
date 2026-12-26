@@ -30,6 +30,7 @@ import {
 import { repondreComptable } from "@/lib/services/steering/ialtair-comptable";
 import { lirePortee, repondreSansSujet } from "@/lib/services/steering/ialtair-portee";
 import { lecteurDePeriode, repondreAuxSujets } from "@/lib/services/steering/ialtair-reponse";
+import { repondreClients } from "@/lib/services/steering/ialtair-clients";
 import { conclure } from "@/lib/services/steering/ialtair-conclusion";
 
 export type { Vue };
@@ -73,6 +74,7 @@ export async function repondre(
   const a = aidesPour(e);
   const sansChiffre =
     (await montrerPage(e, c, a)) ??
+    (await repondreClients(e, c)) ??
     repondreFeries(e, c) ??
     (await repondreComptable(e, c)) ??
     (await repondreLimite(e, c, a)) ??

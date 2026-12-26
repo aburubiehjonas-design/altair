@@ -34,6 +34,11 @@ const FREE_STEPS = 1_000_000;
 export const OBJECTS_MAX_BYTES = 100_000_000;
 /** Valeurs lues dans tout le document (nombres, textes, listes…) : environ 100 octets de mémoire chacune. */
 export const MAX_VALUES = 5_000_000;
+/** Un objet se lit d'une traite, sans que le serveur réponde à personne : aucun vrai document n'en a d'aussi long. */
+export const MAX_OBJECT_VALUES = 1_000_000;
+/** Valeurs et objets lus entre deux pauses. */
+const VALUES_PER_TICK = 100_000;
+const OBJECTS_PER_TICK = 1500;
 /** pdf-lib garde pour toujours chaque nom et chaque numéro d'objet rencontrés : un document n'en apporte pas des millions. */
 const MAX_NAMES = 100_000;
 const MAX_NAMES_LENGTH = 4_000_000;
@@ -51,6 +56,8 @@ interface Budget {
   steps: number;
   opened: number;
   values: number;
+  /** `values` au début de l'objet en cours. */
+  before: number;
   names: Set<PDFObject>;
   namesLength: number;
   oddRefs: number;
@@ -69,6 +76,7 @@ interface Reader {
   parseIndirectObjectHeader?(): PDFRef;
   tryToParseInvalidIndirectObject?(): PDFRef;
   maybeParseCrossRefSection?(): void;
+  shouldWaitForTick(): boolean;
   parseOffsetsAndObjectNumbers?(): { objectNumber: number; offset: number }[];
 }
 
@@ -92,7 +100,7 @@ function follow(r: Reader, length: number, b: Budget): void {
   };
   const value = r.parseObject.bind(r);
   r.parseObject = () => {
-    if (++b.values > MAX_VALUES) stop(b);
+    if (++b.values > MAX_VALUES || b.values - b.before > MAX_OBJECT_VALUES) stop(b);
     return value();
   };
   const name = r.parseName.bind(r);
@@ -205,12 +213,13 @@ function checkPageTree(doc: PDFDocument): void {
  * `updateMetadata: false` garde le logiciel et les dates écrits dans le document.
  */
 export async function openPdf(bytes: Uint8Array, opts: { updateMetadata?: boolean } = {}): Promise<PDFDocument> {
-  const parser = PDFParser.forBytesWithOptions(bytes, 1500);
+  const parser = PDFParser.forBytesWithOptions(bytes);
   const r = parser as unknown as Reader;
   const b: Budget = {
     steps: FREE_STEPS,
     opened: 0,
     values: 0,
+    before: 0,
     names: new Set(),
     namesLength: 0,
     oddRefs: 0,
@@ -218,6 +227,14 @@ export async function openPdf(bytes: Uint8Array, opts: { updateMetadata?: boolea
   };
   budgets.set(r.context, b);
   follow(r, bytes.length, b);
+  // Appelé après chaque objet, y compris regroupé : la pause dépend du travail fait, pas du seul nombre d'objets.
+  let [objects, values] = [0, 0];
+  r.shouldWaitForTick = () => {
+    b.before = b.values;
+    if (++objects < OBJECTS_PER_TICK && b.values - values < VALUES_PER_TICK) return false;
+    [objects, values] = [0, b.values];
+    return true;
+  };
   const context = await parser.parseDocument();
   // Constructeur privé pour TypeScript seulement : c'est ce qu'appelle `PDFDocument.load`.
   const Doc = PDFDocument as unknown as new (c: PDFContext, ignore: boolean, update: boolean) => PDFDocument;
