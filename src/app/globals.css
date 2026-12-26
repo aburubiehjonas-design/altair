@@ -540,8 +540,9 @@ html { touch-action: manipulation; }
 }
 
 /* Applications des stores sur téléphone (v0.365) : le bouton « Restaurant » du bandeau choisit déjà l'établissement ; le
-   sélecteur « Établissement + Afficher » répété en haut des pages disparaît pour aller droit au contenu. */
-@media (max-width: 639px) { [data-store-app] .establishment-picker { display: none; } }
+   sélecteur « Établissement + Afficher » répété en haut des pages disparaît pour aller droit au contenu. Bandeau sur « Tous »
+   (tour 82) : la page n'en montre qu'un, le sélecteur reste et dit lequel ; sans lui, on réglait un restaurant sans le savoir. */
+@media (max-width: 639px) { :root:not(:has(header [data-restaurant-switcher][data-current-all="true"])) [data-store-app] .establishment-picker { display: none; } }
 /* Application des stores : lien vers un autre module retiré (bouton) ou laissé en texte (phrase), v0.539 (APP-04). */
 a[data-hors-appli="masque"] { display: none !important; }
 a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decoration: none; }

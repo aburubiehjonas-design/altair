@@ -69,6 +69,12 @@ describe("Panier partagé", () => {
     const server = [l("x"), l("retire"), l("y", "9")];
     expect(mergeCarts(server, [l("y", "2"), l("z")], new Set(["retire", "y"]))).toEqual([l("x"), l("y", "2"), l("z")]);
   });
+  it("commandé ou retiré sur l'autre téléphone : ne revient pas, sauf ligne modifiée ici depuis (tour 99)", () => {
+    const seen = [l("commande"), l("change", "2"), l("suivi", "3")];
+    const mine = [l("commande"), l("change", "5"), l("suivi", "3"), l("nouveau")];
+    const base = new Set(["commande", "change", "suivi"]);
+    expect(mergeCarts([l("suivi", "4")], mine, base, seen)).toEqual([l("change", "5"), l("suivi", "4"), l("nouveau")]);
+  });
   it("compare le contenu, pas l'ordre", () => {
     expect(sameCart([l("x"), l("y")], [l("y"), l("x")])).toBe(true);
     expect(sameCart([l("x")], [l("x", "2")])).toBe(false);

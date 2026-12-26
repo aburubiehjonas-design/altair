@@ -3,6 +3,8 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.2306.0 (Administration ALTAIR, tour 51) : interrupteurs d'urgence oubliés signalés (C14-155), sauvegardes et test de restauration visibles (C14-156).
+- [x] Audit 360°, chantier 03, tours 39 et 40 (v0.2307) : mercuriales Excel lues en entier, produits courants reconnus, fiches fournisseur, prix et Stocks plus lisibles (C03-251 à C03-255).
+- [x] Audit 360°, chantier 13, tour 65 (v0.2309.0) : AltairPDF, un traitement annulé ou trop long s'arrête vraiment, espace disque plafonné (C13-161, C13-162).
 - [x] v0.2297.0 : abonnement à 249 € HT (signature en ligne, factures, fichier SEPA, impayés, engagement d'un an), 6 tours d'audit. Reste au porteur : identifiant créancier et IBAN dans Admin › Abonnements › Réglages (K-3380).
 - [x] v0.2284.0 (Administration ALTAIR, tour 50) : santé de la base juste en ligne (C14-152), requêtes des restaurants visibles (C14-153), téléphone et impression (C14-154).
 - [x] v0.2292.0 : audit 360°, chantier 11, tours 47 à 49 : changer de restaurant ou de société garde la page regardée (C11-088) ; « Ajouter l'offre » se vide après l'enregistrement (C11-089) ; réponses de formulaire lues par un lecteur d'écran (C11-090).

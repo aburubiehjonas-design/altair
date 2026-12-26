@@ -52,7 +52,7 @@ export function FamilyPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- known ne dépend que de la liste des familles, fixe pour ce formulaire
   }, [initial]);
   return (
-    <div className="space-y-2" data-family-picker>
+    <div className="flex flex-col gap-2" data-family-picker>
       <Select
         ref={sel}
         id={id}

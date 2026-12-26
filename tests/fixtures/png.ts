@@ -34,3 +34,10 @@ export function testPng(width = 120, height = 40): Uint8Array {
 }
 export const testPngDataUrl = (w?: number, h?: number) =>
   `data:image/png;base64,${Buffer.from(testPng(w, h)).toString("base64")}`;
+
+/** Petit JPEG entier (en-tête, points, fin), pour les photos de pointage. Aucune donnée réelle. */
+export const testJpeg = () =>
+  new Uint8Array([
+    0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0,
+    0x3f, 0, 0x55, 0xff, 0xd9,
+  ]);

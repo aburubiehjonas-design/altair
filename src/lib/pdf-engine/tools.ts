@@ -986,25 +986,32 @@ async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
 /** Au-delà, l'image et son masque restent deux fichiers : les réunir demanderait trop de mémoire. */
 const ALPHA_MAX_PIXELS = 12_000_000;
 
+/** Lignes de `pdfimages -list` : page, numéro, type, largeur, hauteur… */
+async function imageRows(dir: string, pdf: string): Promise<string[][]> {
+  const list = await runEngine("pdfimages", ["-list", pdf], { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
+  return list.stdout
+    .toString("utf8")
+    .split("\n")
+    .slice(2)
+    .map((l) => l.trim().split(/\s+/))
+    .filter((r) => r.length > 5);
+}
+/** Colonnes « object ID » : numéro et génération ; une image écrite dans la page (« [inline] ») n'en a pas. */
+const imageId = (row: string[]) => (/^\d+$/.test(row[10] ?? "") ? `${row[10]} ${row[11]}` : null);
+
 /**
  * Chaque image une seule fois : un logo répété sur 40 pages n'est rangé qu'une fois dans le PDF, mais Poppler l'écrit à chaque
  * page. Logo détouré : le PDF range à part les couleurs et la transparence, réunies ici dans un seul PNG.
  */
 async function separateImages(dir: string, pdf: string, files: string[]): Promise<string[]> {
-  const list = await runEngine("pdfimages", ["-list", pdf], { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
-  const rows = list.stdout
-    .toString("utf8")
-    .split("\n")
-    .slice(2)
-    .map((l) => l.trim().split(/\s+/));
-  if (rows.filter((r) => r.length > 5).length !== files.length) return files;
+  const rows = await imageRows(dir, pdf);
+  if (rows.length !== files.length) return files;
   const { createCanvas } = await import("@napi-rs/canvas");
   const out: string[] = [];
   const seen = new Set<string>();
   let repeated = false;
   for (const [i, file] of files.entries()) {
-    // Colonnes « object ID » : numéro et génération ; une image écrite dans la page (« [inline] ») n'en a pas.
-    const id = /^\d+$/.test(rows[i]![10]!) ? `${rows[i]![10]} ${rows[i]![11]}` : null;
+    const id = imageId(rows[i]!);
     if (rows[i]![2] !== "smask" && rows[i]![2] !== "mask") repeated = id !== null && seen.has(id);
     if (repeated) continue;
     if (id) seen.add(id);
@@ -1040,16 +1047,38 @@ async function separateImages(dir: string, pdf: string, files: string[]): Promis
   return out;
 }
 
+/**
+ * Pages qui apportent au moins une image pas encore vue : un logo repris sur toutes les pages n'est ainsi écrit qu'une
+ * fois sur le disque (C13-161). `null` : toutes.
+ */
+async function pagesWithNewImages(dir: string, p: PreparedPdf): Promise<number[] | null> {
+  const seen = new Set<string>();
+  const pages = new Set<number>();
+  const all = new Set<number>();
+  for (const row of await imageRows(dir, p.path)) {
+    const [page, id] = [Number(row[0]), imageId(row)];
+    if (!Number.isInteger(page) || page < 1 || page > p.info.pages) return null;
+    all.add(page);
+    if (id && seen.has(id)) continue;
+    if (id) seen.add(id);
+    pages.add(page);
+  }
+  return pages.size && pages.size < all.size ? [...pages] : null;
+}
+
 async function extraireImages(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
   if (!p.info.imagesCount) return { outputs: [], notes: ["Ce PDF ne contient aucune image."], engines: ["Poppler"] };
   // Les photos gardent leurs octets ; une page de fax (CCITT, JBIG2), illisible hors d'un PDF, devient un PNG sans perte ;
   // une image JPEG 2000 aussi : ni Windows, ni les navigateurs, ni Word ne l'ouvrent.
-  await runEngine("pdfimages", ["-q", "-png", "-j", p.path, join(dir, "img")], { cwd: dir });
+  const useful = await pagesWithNewImages(dir, p);
+  const src = useful ? join(dir, "pages-utiles.pdf") : p.path;
+  if (useful) await qpdfOk(dir, [p.path, "--pages", ".", useful.join(","), "--", src], "Extraction");
+  await runEngine("pdfimages", ["-q", "-png", "-j", src, join(dir, "img")], { cwd: dir });
   const all = await listFiles(dir, "img-");
   if (!all.length) throw new PdfEngineError("Aucune image n'a pu être extraite.");
-  const files = await separateImages(dir, p.path, all);
+  const files = await separateImages(dir, src, all);
   const data = files.map((f) => ({
     name: `${stem(p.name)}-${basename(f).replace(/^img-/, "")}`,
     read: () => readFile(f),

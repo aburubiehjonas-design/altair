@@ -133,7 +133,7 @@ export default async function CreditRequestPage({
       {ok === "sans_boite" && (
         <div className="mb-4">
           <Alert tone="danger" title="Aucune boîte d'envoi active pour le restaurant.">
-            Connectez-la dans Réglages, ou utilisez l&apos;e-mail prérempli.
+            À relier sur le site ALTAIR (Connexions, Boîte Gmail d&apos;envoi), ou utilisez l&apos;e-mail prérempli.
           </Alert>
         </div>
       )}
