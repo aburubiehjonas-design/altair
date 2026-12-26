@@ -9,6 +9,7 @@
  * Points d'accès (documentation Meta vérifiée le 14/12/2026, voir INTEGRATION_REGISTRY.md) :
  * - connexion : www.facebook.com/{v}/dialog/oauth, GET /oauth/access_token (code, puis fb_exchange_token),
  *   GET /me/accounts?fields=id,name,access_token,instagram_business_account{id,username}
+ *   GET /me/permissions (permission, status : granted ou declined)
  * - Instagram : POST /{ig}/media (image_url | is_carousel_item | media_type=CAROUSEL + children | media_type=STORIES),
  *   GET /{container}?fields=status_code, POST /{ig}/media_publish ; JPEG seulement ; 100 publications par 24 h ;
  *   statistiques GET /{media}/insights?metric=views,reach,likes,comments,shares,saved (« impressions » retirée ;
@@ -45,6 +46,17 @@ export const META_SCOPES = [
   // (« Invalid Scopes: pages_read_user_content » le 22/12/2026). À remettre ici quand elles sont ajoutées aux cas
   // d'usage de l'application Meta (K-696).
 ] as const;
+
+/** Ce qui ne marchera pas quand la case correspondante est décochée dans la fenêtre Facebook (tour 75). */
+export const META_SCOPE_USES: Partial<Record<(typeof META_SCOPES)[number], string>> = {
+  pages_manage_posts: "publier sur Facebook",
+  instagram_content_publish: "publier sur Instagram",
+  pages_read_engagement: "lire la page Facebook",
+  instagram_basic: "lire le compte Instagram",
+  pages_manage_metadata: "modifier les infos de la page",
+  read_insights: "lire les statistiques Facebook",
+  instagram_manage_insights: "lire les statistiques Instagram",
+};
 
 export class MetaError extends Error {
   constructor(
@@ -188,6 +200,9 @@ export function metaLoginUrl(appId: string, redirectUri: string, state: string):
     response_type: "code",
     display: "page",
     scope: META_SCOPES.join(","),
+    // Sans ce réglage, Facebook ne repropose jamais une case décochée : « Relier de nouveau » ne réparait rien (tour 75,
+    // documentation « Facebook Login, manual flow », relue le 26/12/2026).
+    auth_type: "rerequest",
     extras: JSON.stringify({ setup: { channel: "IG_API_ONBOARDING" } }),
   });
   return `${META_DIALOG_URL}?${q}`;
@@ -233,6 +248,7 @@ export function metaAdsLoginUrl(appId: string, redirectUri: string, state: strin
     response_type: "code",
     display: "page",
     scope: META_ADS_SCOPES.join(","),
+    auth_type: "rerequest",
   });
   return `${META_DIALOG_URL}?${q}`;
 }
@@ -292,6 +308,32 @@ export async function readMetaAdDays(
 }
 
 export type MetaPage = { id: string; name: string; token: string; igUserId: string | null; igUsername: string | null };
+
+/**
+ * Autorisations décochées dans la fenêtre Facebook (`GET /me/permissions`, statut « declined »). Une autorisation absente
+ * de la réponse n'est pas comptée : Meta n'y met pas celles que l'application n'a pas encore. Lecture impossible : [].
+ */
+export async function declinedMetaScopes(
+  userToken: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<string[]> {
+  let b: Record<string, unknown>;
+  try {
+    b = await call(fetcher, userToken, "GET", "/me/permissions", {});
+  } catch {
+    return [];
+  }
+  const declined = (Array.isArray(b.data) ? (b.data as Record<string, unknown>[]) : [])
+    .filter((x) => x.status === "declined")
+    .map((x) => x.permission);
+  return Object.keys(META_SCOPE_USES).filter((scope) => declined.includes(scope));
+}
+
+/** « publier sur Facebook, lire les statistiques Instagram » : phrase pour l'écran, ou null si rien n'a été refusé. */
+export function declinedUses(scopes: unknown): string | null {
+  const uses = Array.isArray(scopes) ? scopes.map((x) => META_SCOPE_USES[x as keyof typeof META_SCOPE_USES]) : [];
+  return uses.filter(Boolean).join(", ") || null;
+}
 
 /** Pages Facebook que la personne administre, avec leur jeton et le compte Instagram professionnel relié. */
 export async function listMetaPages(userToken: string, fetcher: MetaFetcher = defaultFetcher()): Promise<MetaPage[]> {
@@ -454,7 +496,7 @@ export async function publishFacebook(
 
 /** Conteneur de reel à abandonner : le suivant en recrée un (C12-059), sinon la publication restait bloquée. */
 export const REEL_ILLISIBLE =
-  "Instagram n'a pas pu lire la vidéo (MP4 ou MOV en H.264 ou HEVC, son AAC, 3 s à 15 min) : exportez-la de nouveau.";
+  "Instagram n'a pas pu lire la vidéo (MP4 ou MOV en H.264 ou HEVC, son AAC, 3 s à 15 min) : exportez-la de nouveau en 1080p, 30 images par seconde.";
 export const REEL_EXPIRE = "Instagram n'a pas gardé la vidéo préparée : elle va être préparée de nouveau.";
 
 const reelStatus = async (c: MetaConnection, id: string, fetcher: MetaFetcher) =>
@@ -963,6 +1005,8 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
     }
     return { status: 200, body: { data: out } };
   }
+  if (method === "GET" && p === "/me/permissions")
+    return { status: 200, body: { data: META_SCOPES.map((permission) => ({ permission, status: "granted" })) } };
   if (method === "GET" && p === "/me/accounts")
     return {
       status: 200,

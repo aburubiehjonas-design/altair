@@ -318,6 +318,11 @@ export async function marketingToday(
   if (meta && meta.state === "error")
     alerts.push(toConnect("danger", "Instagram / Facebook : connexion en erreur, rien ne se publie."));
   else if (meta && meta.state !== "connected") alerts.push(toConnect("warning", "Instagram / Facebook non reliés."));
+  // Relié avec une case décochée : tout semble en ordre, mais les publications échouent (tour 75).
+  else if (meta?.refused)
+    alerts.push(
+      toConnect("warning", `Facebook n'a pas autorisé ALTAIR à\u00a0: ${meta.refused}.`, " Reliez de nouveau la page."),
+    );
 
   const failedAlert = social ? failedPostsAlert(await failedPosts(ctx, est.id, now, dbx), est.id) : null;
   if (failedAlert) alerts.push(failedAlert);
