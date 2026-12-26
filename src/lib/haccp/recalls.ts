@@ -228,8 +228,7 @@ export function matchRecall(
     }
   }
   if (!hits.length) return null;
-  const order = { certain: 0, probable: 1, a_verifier: 2 } as const;
-  hits.sort((a, b) => order[a.s] - order[b.s]);
+  hits.sort((a, b) => STRENGTH_RANK[a.s] - STRENGTH_RANK[b.s]);
   const seen = new Set<string>();
   const products2 = hits.filter((h) => !seen.has(`${h.p.kind}:${h.p.id}`) && seen.add(`${h.p.kind}:${h.p.id}`));
   return {
@@ -251,6 +250,26 @@ export function recalledLotsSince(
   const lots = new Set(recall.lots.map(sameLotKey));
   return products.filter((p) => !!p.at && p.at > closedAt && lotsIn(p.lot).some((l) => lots.has(sameLotKey(l))));
 }
+
+/**
+ * Produits d'un lot rappelé qu'aucun écart déjà ouvert pour ce rappel ne cite (C01-292) : la fiche a été étendue à un autre
+ * lot, ou un second lot rappelé a été livré. Le texte des écarts sert de mémoire : un lot cité ne revient pas.
+ */
+export function recalledLotsNotCited(
+  recall: Pick<ParsedRecall, "lots">,
+  products: readonly RecallProduct[],
+  details: readonly string[],
+): RecallProduct[] {
+  const lots = new Set(recall.lots.map(sameLotKey));
+  const keys = (p: RecallProduct) => lotsIn(p.lot).map(sameLotKey);
+  const cited = (lot: string) =>
+    details.some((d) => d.split(`lot ${lot}`).some((rest, i) => i > 0 && !/^[\p{L}\p{N}]/u.test(rest)));
+  const seen = new Set(products.filter((p) => p.lot && cited(p.lot)).flatMap(keys));
+  return products.filter((p) => keys(p).some((k) => lots.has(k) && !seen.has(k)));
+}
+
+/** Du plus sûr au moins sûr. */
+export const STRENGTH_RANK: Record<RecallMatch["strength"], number> = { certain: 0, probable: 1, a_verifier: 2 };
 
 export const STRENGTH_LABEL: Record<RecallMatch["strength"], string> = {
   certain: "Concerné",
