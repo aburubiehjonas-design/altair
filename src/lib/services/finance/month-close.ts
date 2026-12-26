@@ -13,6 +13,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift, shiftAfterLeaving } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { workRegime } from "@/lib/team/heures-legales";
 import { contractKindLabel } from "@/lib/team/hr";
 import { absenceShort, addDays, mondayOf } from "@/lib/team/planning";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
@@ -260,6 +261,7 @@ export async function yearCounters(
     employeeId: string;
     kind: string;
     weeklyHours: string | null;
+    timeMeasure?: string | null;
     startDate: string;
     endDate: string | null;
   }[],
@@ -286,7 +288,8 @@ export async function yearCounters(
       set.add(x.date);
       extraDays.set(x.employeeId, set);
     }
-    if (!c || c.kind === "extra" || !c.weeklyHours || Number(c.weeklyHours) < 35) continue;
+    if (!c || c.kind === "extra" || workRegime(c) !== "heures" || !c.weeklyHours || Number(c.weeklyHours) < 35)
+      continue;
     const k = mondayOf(x.date);
     if (k < yearStart) continue;
     const w = weekly.get(x.employeeId) ?? new Map<string, number>();
@@ -471,7 +474,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
       .join(" · ");
     const values: Record<VariableKey, string> = {
       contrat: shown
-        ? `${contractKindLabel(shown.kind)}${shown.weeklyHours ? ` ${shown.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}`
+        ? `${contractKindLabel(shown.kind)}${shown.timeMeasure === "jours" ? " forfait jours" : shown.weeklyHours ? ` ${shown.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}`
         : "",
       mouvement,
       // RH-05 : en cours de mois, la part encore à venir (planning) est dite à côté du total.
@@ -592,6 +595,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     incompleteClock: p.rows.map((r) => ({ name: r.employee.name, days: r.incompleteDays })),
     absentClocked: p.rows.map((r) => ({ name: r.employee.name, days: r.absentClocked })),
     mixedWeeks: p.rows.map((r) => ({ name: r.employee.name, days: r.mixedWeeks })),
+    legalOvers: p.rows.map((r) => ({ name: r.employee.name, overs: r.legalOvers })),
     noShows: p.rows.map((r) => ({ name: r.employee.name, count: r.noShows })),
     withoutContract,
     withoutHours,

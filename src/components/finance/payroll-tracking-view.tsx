@@ -1,4 +1,5 @@
 import { PhoneTable } from "@/components/ui/phone-table";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { Alert, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -78,9 +79,9 @@ export function PayrollTrackingView({
             <Alert tone="info" title="Aucune heure sur cette période">
               Le coût de l&apos;équipe se calcule avec les heures du planning publié et de la pointeuse. Il n&apos;y en
               a pas du {frDate(period.from)} au {frDate(period.to)}.{" "}
-              <Link href="/planning" className="font-semibold text-accent hover:underline">
+              <LienIci href="/planning" className="font-semibold text-accent hover:underline">
                 Ouvrir le planning
-              </Link>
+              </LienIci>
             </Alert>
           </div>
           <section aria-label="Repères" className="mt-4 grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4">

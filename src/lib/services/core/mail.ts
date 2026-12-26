@@ -14,7 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { coversAllEstablishments, requireAllEstablishments } from "@/lib/services/core/scope";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
-import { dropPastMails } from "@/lib/services/core/mail-perimes";
+import { dropPastMails, PAST_REASONS } from "@/lib/services/core/mail-perimes";
 import { dropRefusedAlerts, settleNightMails } from "@/lib/services/core/night-mails";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionCommuneTenue, connexionInchangee } from "@/lib/services/core/sync-journal";
@@ -732,7 +732,7 @@ export async function deliverOutbox(
       return cfg?.appUrl ?? null;
     });
     await dropRefusedAlerts(organizationId, dbx, now);
-    failed += await dropPastMails(organizationId, dbx, now);
+    await dropPastMails(organizationId, dbx, now);
     const c = await connection(organizationId, dbx);
     const own =
       c?.secretEnc && c.status === "connected"
@@ -1130,6 +1130,11 @@ export async function retryFailedMails(
     return rows.map((r) => r.id);
   });
   const r = await deliverOutbox(ctx.organizationId, dbx, now);
+  // Sujet passé ou lien mort : le dire, au lieu d'annoncer un nouvel essai qui n'aura jamais lieu.
+  if (mailId) {
+    const [m] = await dbx.select({ status: o.status, why: o.lastError }).from(o).where(eq(o.id, mailId));
+    if (m?.status === "echec" && m.why && PAST_REASONS.includes(m.why)) throw new MailError(m.why);
+  }
   return { requeued: ids.length, ...r };
 }
 

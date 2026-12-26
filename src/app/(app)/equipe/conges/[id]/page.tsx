@@ -1,7 +1,6 @@
-import { RestaurantFiche } from "@/components/ui/lien-ici";
+import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
@@ -98,9 +97,9 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
         title={row.employee.name}
         meta={`${row.employee.establishment} · ${row.employee.team} · compteurs au ${fr(today)} en ${unit.label.toLowerCase()} : ${unit.hint}.`}
         actions={
-          <Link href="/equipe/conges" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
+          <LienIci href="/equipe/conges" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
             Retour aux compteurs
-          </Link>
+          </LienIci>
         }
       />
       {!cp.eligible ? (

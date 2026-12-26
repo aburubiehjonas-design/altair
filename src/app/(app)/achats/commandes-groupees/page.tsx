@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -43,9 +44,9 @@ export default async function OrderGroupsPage({
         title="Commandes groupées"
         description="Une seule commande chez un fournisseur pour plusieurs restaurants. Chacun a son bon avec ses quantités, et les frais de livraison sont partagés selon les montants. Le fournisseur reçoit un seul e-mail avec la liste et l'adresse de chacun."
         actions={
-          <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">
+          <LienIci href="/achats/commandes" className="text-sm text-muted hover:text-fg">
             ← Commandes
-          </Link>
+          </LienIci>
         }
       />
       {canManage &&

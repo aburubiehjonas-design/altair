@@ -1,3 +1,4 @@
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -115,16 +116,24 @@ export default async function SendSignaturePage({
   return (
     <div className="max-w-2xl xl:max-w-5xl">
       <PageHeader
-        eyebrow={est.name}
+        eyebrow="RH & Planning"
         title="Envoyer à signer"
         description="Chaque salarié reçoit un e-mail avec un lien pour signer ses horaires dans Mon planning."
         actions={
-          <Link
-            href={`/planning?e=${est.id}&semaine=${period === "semaine" ? start : mondayOf(start)}`}
-            className="text-sm text-muted hover:text-fg"
-          >
-            Voir au planning
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <EstablishmentPicker
+              action="/planning/signatures"
+              establishments={scope.establishments}
+              selected={est.id}
+              keep={{ periode: period }}
+            />
+            <Link
+              href={`/planning?e=${est.id}&semaine=${period === "semaine" ? start : mondayOf(start)}`}
+              className="text-sm text-muted hover:text-fg"
+            >
+              Voir au planning
+            </Link>
+          </div>
         }
       />
       {/* Grand écran : l'envoi automatique à côté de la liste, pas sous l'écran (C02-201). */}

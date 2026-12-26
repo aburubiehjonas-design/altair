@@ -17,6 +17,7 @@ import {
   canalDemande,
   serviceDemande,
   quantiteVendue,
+  semaineOuWeekEnd,
 } from "@/lib/ialtair/precision";
 import { MOIS, dernierJour } from "@/lib/ialtair/periode-commun";
 import { demandeUnCompte } from "@/lib/ialtair/gestes";
@@ -209,7 +210,7 @@ export function lirePortee(e: Echange, a: Aides): Portee {
   if (!sujets.length && reprend) sujets = avant!.sujets;
   // « Le CA de samedi et de dimanche » : une réponse pour chacune des deux périodes.
   const paire =
-    contre || relative || /(?<= |^)entre(?= )/.test(principal)
+    contre || relative || semaineOuWeekEnd(principal) !== null || /(?<= |^)entre(?= )/.test(principal)
       ? null // « Novembre et le mois d'avant sur les salaires » : le sujet écrit à la fin ne cache pas la seconde période.
       : / et (.+)$/.exec(principal.replace(/(?<= et .+) (?:sur|pour) (?:les?|la|l|mes|ma|mon) [a-z ]+$/, ""));
   const premiere = paire && lirePeriode(principal.slice(0, paire.index), today);

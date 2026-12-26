@@ -3,6 +3,7 @@ import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { Truck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -104,7 +105,7 @@ export default async function PurchaseDashboardPage({
         />
         <FigureCard figure={d.month} previous={d.monthLastYear} previousLabel="N-1" lowerIsBetter />
         <FigureCard figure={d.year} previous={d.yearLastYear} previousLabel="N-1" lowerIsBetter />
-        <Link
+        <LienIci
           href="/achats/receptions"
           className="lift flex h-full flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"
           data-pending-orders
@@ -120,7 +121,7 @@ export default async function PurchaseDashboardPage({
               : "Aucune commande en attente de livraison"}
           </span>
           <span className="mt-auto pt-4 text-xs font-medium text-accent">Voir les réceptions</span>
-        </Link>
+        </LienIci>
       </div>
 
       <Card className="mb-6">

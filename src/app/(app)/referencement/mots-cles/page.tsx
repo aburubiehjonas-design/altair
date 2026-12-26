@@ -1,6 +1,7 @@
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import { Fragment } from "react";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
@@ -204,9 +205,9 @@ export default async function MotsClesPage({
           <Alert tone="info" title="Fiche Google pas encore reliée">
             Reliez votre fiche Google dans Réglages › Connexions : ALTAIR relèvera alors chaque mois les recherches qui
             montrent votre fiche. En attendant, le plan est tiré de vos autres données.{" "}
-            <Link href="/administration/connexions" className="text-accent underline">
+            <LienIci href="/administration/connexions" className="text-accent underline">
               Relier Google
-            </Link>
+            </LienIci>
           </Alert>
         </div>
       )}

@@ -10,13 +10,14 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { type PostedAbsence, setAbsence } from "@/lib/services/team/planning";
-import { myEmployee } from "@/lib/services/team/my-employee";
+import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
 import { hasActiveAccount } from "@/lib/services/team/planning-notices";
 import { activeMailConfig, enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { absenceRequestMail, absenceDecisionMail } from "@/lib/mail/messages";
 import { departmentOf } from "@/lib/forecast/calendar";
+import { contractEndedBefore } from "@/lib/team/hr";
 import { MAX_REQUEST_DAYS, holidaysInLeave } from "@/lib/team/leave-holidays";
 import { type LeaveUnit } from "@/lib/team/leave";
 import {
@@ -25,6 +26,7 @@ import {
   requireMe,
   todayParis,
   describeRequest,
+  frDay,
   type AbsenceKindCode,
   isUuid,
 } from "@/lib/services/team/employee-commun";
@@ -124,6 +126,14 @@ export async function requestAbsence(
   const days = Math.round((Date.parse(end) - Date.parse(v.startDate)) / 86_400_000) + 1;
   if (days > MAX_REQUEST_DAYS) throw new SpaceError(`${MAX_REQUEST_DAYS} jours au maximum par demande.`);
   if (v.part !== "journee" && end !== v.startDate) throw new SpaceError("Une demi-journée porte sur un seul jour.");
+  // Après la fin du contrat, le planning refuse déjà les shifts : la demande n'avait plus de sens et restait à trier.
+  const ended = contractEndedBefore(await contractDates(ctx.organizationId, me.id, dbx), end);
+  if (ended)
+    throw new SpaceError(
+      ended < todayParis()
+        ? `Votre contrat s'est terminé le ${frDay(ended)} : ces jours ne peuvent plus être demandés ici. Pour toute question, parlez-en à votre responsable.`
+        : `Votre contrat se termine le ${frDay(ended)} : demandez des jours jusqu'à cette date. S'il est prolongé, parlez-en à votre responsable.`,
+    );
   return dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `demande_absence:${me.id}`);
     // Même demande déjà envoyée (double appui, réseau lent) : une seule suffit au responsable.

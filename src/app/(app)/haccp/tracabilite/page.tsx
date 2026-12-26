@@ -15,6 +15,7 @@ import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { fmtLabelTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { TraceForm } from "./trace-form";
 import { TracePhotos } from "./photo-picker";
@@ -69,12 +70,12 @@ export default async function TracePage({
         description="Photo de chaque étiquette : en cas d'alerte, le lot se retrouve en quelques secondes (règlement (CE) n° 178/2002, art. 18)."
         actions={
           <div className="flex flex-wrap items-end gap-2">
-            <Link
+            <LienIci
               href="/haccp/tracabilite/lot"
               className="order-last inline-flex h-11 items-center rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"
             >
               Retrouver un lot
-            </Link>
+            </LienIci>
             <EstablishmentPicker
               action="/haccp/tracabilite"
               establishments={scope.establishments}
