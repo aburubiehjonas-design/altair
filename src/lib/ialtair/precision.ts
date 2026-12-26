@@ -283,7 +283,11 @@ const NOMMEE = [
 /** « Combien gagne mon serveur », « le salaire de Camille » : la rémunération d'une seule personne. */
 export function salaireDUnePersonne(texte: string): boolean {
   if (PERSONNE.some((re) => re.test(texte))) return true;
-  if (/(?<= |^)(?:loyers?|electricite|gaz|eau|energie|assurances?|impots?|tva|charges?)(?= |$)/.test(texte))
+  if (
+    /(?<= |^)(?:loyers?|electricite|gaz|eau|energie|assurances?|impots?|tva|charges?|interets?|redevances?|amortissements?|emprunts?|credits?)(?= |$)/.test(
+      texte,
+    )
+  )
     return false;
   return NOMMEE.some((re) => {
     const nom = re.exec(texte)?.[1];

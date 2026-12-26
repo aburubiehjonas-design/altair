@@ -35,6 +35,25 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     ),
     (m) => `ca ${m[1]} ${m[2]}`,
   ],
+  // « Mes fournisseurs me doivent combien ? » : les avoirs attendus, et non les achats (C19-271).
+  [
+    /^(?:combien (?:d argent )?(?:me |nous )(?:doivent|doit) (?:encore )?(?:mes |les |nos |mon |le )fournisseurs?|(?:est ce que )?(?:mes|les|nos) fournisseurs (?:me |nous )doivent(?: encore)?(?: combien| quoi| de l argent)?)$/,
+    "quels avoirs fournisseurs sont en attente",
+  ],
+  // « Combien j'ai dépensé en publicité ? », « combien de redevances je paie ? » : une charge, et non un achat ni un salaire (C19-270).
+  [
+    /^combien (?:est ce que )?(?:j ai |on a |nous avons |je |on )(?:depensee?s?|depenses?|paye|paie|mis|verse) (?:en |de |d |pour (?:la |ma |mes |les )?|dans la )(publicite|pub|marketing|redevances?)( .+)?$/,
+    (m) => `frais de ${m[1]}${m[2] ?? ""}`,
+  ],
+  [
+    /^combien (?:de |d )redevances?(?: de (?:franchise|marque))?(?: (?:est ce que )?(?:je |on |j ai |on a |nous )(?:paie|paye|payons|verse|dois))?( .+)?$/,
+    (m) => `frais de redevances${m[1] ?? ""}`,
+  ],
+  // « Combien je dois aux impôts ? » : l'impôt et la TVA, et non les factures des fournisseurs (C19-272).
+  [
+    /^combien (?:est ce que )?(?:je |on |nous )(?:dois|doit|devons) (?:encore )?(?:payer )?(?:aux impots|au fisc|a l etat|au tresor public)$/,
+    "combien d impots je vais payer",
+  ],
   // « CA du samedi 5 décembre contre le samedi 12 décembre » : deux dates, dont le nom du jour n'ajoute rien.
   [
     /^(.*(?<= |^)(?:du |le )?)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) ((?:1er|\d{1,2})(?: [a-z]+)?(?: 20\d\d)?) (contre|vs|versus|par rapport au?|face au?) ((?:(?:le|celui du) )?)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) ((?:1er|\d{1,2}) .+)$/,
