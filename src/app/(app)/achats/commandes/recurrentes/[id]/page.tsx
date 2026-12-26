@@ -1,7 +1,6 @@
-import { RestaurantFiche } from "@/components/ui/lien-ici";
+import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import { listDraftKey } from "@/lib/purchasing/form-drafts";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AnswerOnTop } from "@/components/ui/answer-on-top";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
@@ -49,9 +48,9 @@ export default async function OrderTemplatePage({
         eyebrow="ALTAIR Achats"
         title={t.name}
         actions={
-          <Link href="/achats/commandes/recurrentes" className="text-sm text-muted hover:text-fg">
+          <LienIci href="/achats/commandes/recurrentes" className="text-sm text-muted hover:text-fg">
             ← Commandes récurrentes
-          </Link>
+          </LienIci>
         }
       />
       <AnswerOnTop answer={sp.ok ? "1" : undefined} />

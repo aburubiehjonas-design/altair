@@ -2,7 +2,7 @@ import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import { insecable } from "@/lib/format/espaces";
 import { lateEntryText } from "@/lib/haccp/offline-time";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -134,9 +134,9 @@ export default async function TemperaturesPage({
         {!n.total ? (
           <EmptyState title="Aucun relevé sur la période">
             Rien pour l&apos;instant&nbsp;: aucun relevé n&apos;a été enregistré sur ces dates.{" "}
-            <Link href="/haccp/releves" className="text-accent underline underline-offset-2">
+            <LienIci href="/haccp/releves" className="text-accent underline underline-offset-2">
               Faire les relevés
-            </Link>
+            </LienIci>
           </EmptyState>
         ) : (
           <>

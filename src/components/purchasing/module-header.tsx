@@ -1,3 +1,4 @@
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft, Plus, Search } from "lucide-react";
@@ -24,7 +25,7 @@ export function ModuleHeader({
   return (
     <header className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 sm:mb-4" data-module-header>
       {back && (
-        <Link
+        <LienIci
           href={back}
           aria-label="Retour"
           // Audit design D-15 (v0.751) : sur ordinateur, le menu de gauche montre déjà où l'on est ; la flèche vers l'accueil
@@ -32,7 +33,7 @@ export function ModuleHeader({
           className={`${back === "/achats/accueil" ? "lg:hidden " : ""}-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-fg hover:bg-surface-2 touch-manipulation`}
         >
           <ArrowLeft className="h-6 w-6" aria-hidden />
-        </Link>
+        </LienIci>
       )}
       <h1 className="min-w-[min(100%,9rem)] flex-1 truncate text-xl font-semibold leading-tight tracking-[-0.02em] sm:text-2xl">
         {title}

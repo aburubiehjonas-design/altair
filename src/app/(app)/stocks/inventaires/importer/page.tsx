@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { listItems } from "@/lib/services/purchasing/stock";
 import { todayParis } from "@/lib/web/scope";
@@ -33,9 +33,9 @@ export default async function ImportInventoryPage({
         title="Importer un inventaire"
         description="Votre inventaire initial (ou un comptage fait ailleurs) depuis Excel, CSV ou PDF. ALTAIR reconnaît vos produits, convertit les unités (g → kg, cl → L, colis × contenance) et peut créer les produits absents. Vous vérifiez l'aperçu avant que rien ne soit enregistré."
         actions={
-          <Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg max-sm:hidden">
+          <LienIci href="/stocks/inventaires" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Inventaires
-          </Link>
+          </LienIci>
         }
       />
       <Card>

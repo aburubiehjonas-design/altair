@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { Ensuite } from "@/components/ui/ensuite";
@@ -81,12 +82,12 @@ export default async function SalesDetailPage({
             <Link href={`/ventes/tickets?${lienDe(d, vue)}`} className={buttonClass("secondary", "sm")}>
               Tickets
             </Link>
-            <Link href="/ventes" className={buttonClass("secondary", "sm")}>
+            <LienIci href="/ventes" className={buttonClass("secondary", "sm")}>
               Importer
-            </Link>
-            <Link href="/ventes/reglages" className={buttonClass("secondary", "sm")}>
+            </LienIci>
+            <LienIci href="/ventes/reglages" className={buttonClass("secondary", "sm")}>
               Réglages
-            </Link>
+            </LienIci>
           </span>
         }
       />
@@ -146,9 +147,9 @@ export default async function SalesDetailPage({
             title="Ventes de la période au format « fichier de caisse simple » : le détail par produit, heure, service, serveur et table n'est pas disponible."
           >
             Importez vos ventes au format détaillé (une ligne par article, avec heure, produit, serveur, table) depuis{" "}
-            <Link href="/ventes" className="text-accent hover:underline">
+            <LienIci href="/ventes" className="text-accent hover:underline">
               Ventes
-            </Link>
+            </LienIci>
             .
           </Alert>
         </div>
@@ -159,9 +160,9 @@ export default async function SalesDetailPage({
           <EmptyState
             title="Aucune vente sur la période (ou avec ces filtres)"
             action={
-              <Link href="/ventes" className={buttonClass("secondary", "sm")}>
+              <LienIci href="/ventes" className={buttonClass("secondary", "sm")}>
                 Importer des ventes
-              </Link>
+              </LienIci>
             }
           >
             Les ventes arrivent par import de fichier tant que l&apos;accès à l&apos;API de caisse n&apos;est pas

@@ -1,5 +1,6 @@
 import { PhoneTable, hideIfEmpty } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { CHANNEL_LABELS, Money, TICKET_FLAG_LABEL, formatEUR, type TicketFlag, type TicketSort } from "@/lib/finance";
@@ -76,9 +77,9 @@ export default async function TicketsPage({
             <Link href={`/ventes/analyse?${detailQuery(base, filters)}`} className={buttonClass("secondary", "sm")}>
               Ventes détaillées
             </Link>
-            <Link href="/ventes" className={buttonClass("secondary", "sm")}>
+            <LienIci href="/ventes" className={buttonClass("secondary", "sm")}>
               Importer
-            </Link>
+            </LienIci>
           </span>
         }
       />

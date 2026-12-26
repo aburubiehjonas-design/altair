@@ -1,5 +1,6 @@
 import { EmailInput } from "@/components/ui/email-input";
 import "./roles.css";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { waitingFirst } from "@/lib/auth/members-order";
 import { ROLE_LABEL, ROLE_PERMISSIONS, type Role } from "@/lib/auth/permissions";
@@ -356,9 +357,9 @@ export function MembersCard({
               {packs.includes("rh") && (
                 <p className="text-xs text-muted">
                   Pour un salarié, ouvrez plutôt son accès depuis sa fiche :{" "}
-                  <Link href="/equipe" className="font-semibold text-accent underline" data-team-link>
+                  <LienIci href="/equipe" className="font-semibold text-accent underline" data-team-link>
                     Ouvrir l&apos;Équipe
-                  </Link>
+                  </LienIci>
                   .
                 </p>
               )}

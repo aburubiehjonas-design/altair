@@ -2,6 +2,7 @@ import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { pluriel } from "@/lib/format/pluriel";
@@ -105,9 +106,9 @@ export default async function FoodCostPage({
           <EmptyState
             title="Il faut deux inventaires validés"
             action={
-              <Link href="/stocks/inventaires" className={buttonClass("primary", "sm")}>
+              <LienIci href="/stocks/inventaires" className={buttonClass("primary", "sm")}>
                 Faire un inventaire
-              </Link>
+              </LienIci>
             }
           >
             Un en fin de mois, un le mois suivant.

@@ -215,9 +215,9 @@ export default async function AccountantPage({
                 <p className="mt-2 text-sm" data-missing-sales>
                   <strong className="text-warning">Ventes pas toutes reçues dans ALTAIR.</strong> {missing.join(" ")}{" "}
                   Une partie de l&apos;écart peut venir de là.{" "}
-                  <Link className="font-medium text-accent hover:underline" href="/ventes">
+                  <LienIci className="font-medium text-accent hover:underline" href="/ventes">
                     Importer les ventes
-                  </Link>
+                  </LienIci>
                 </p>
               )}
               {v.sharedBooks > 0 && (

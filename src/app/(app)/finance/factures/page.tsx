@@ -306,12 +306,12 @@ export default async function InvoicesPage({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {hasPermission(s.ctx, "pennylane.write") && (
-              <Link
+              <LienIci
                 href="/finance/factures/deposer"
                 className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong"
               >
                 Déposer une facture
-              </Link>
+              </LienIci>
             )}
             <ScopeFilter
               action="/finance/factures"

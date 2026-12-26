@@ -2,6 +2,7 @@ import { todayParis } from "@/lib/web/scope";
 import { listDraftKey } from "@/lib/purchasing/form-drafts";
 import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -49,9 +50,9 @@ export default async function OrderTemplatesPage({
         title="Commandes récurrentes"
         description="Votre liste habituelle chez un fournisseur, saisie une fois. Les jours choisis, ALTAIR prépare le brouillon au prix du jour et vous prévient : vous relisez, ajustez puis validez. Rien n'est envoyé au fournisseur sans vous."
         actions={
-          <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg max-sm:hidden">
+          <LienIci href="/achats/commandes" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Commandes
-          </Link>
+          </LienIci>
         }
       />
       <Card className="mb-6">

@@ -518,9 +518,9 @@ async function GoogleButtonState({
     <>
       {button.google === "non_relie" ? (
         <Alert tone="info" title="Fiche Google pas encore reliée">
-          <Link href="/administration/connexions" className="text-accent underline">
+          <LienIci href="/administration/connexions" className="text-accent underline">
             Reliez votre fiche Google
-          </Link>
+          </LienIci>
           , puis revenez ici : un clic suffit pour poser le bouton.
         </Alert>
       ) : (

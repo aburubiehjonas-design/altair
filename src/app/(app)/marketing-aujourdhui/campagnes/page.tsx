@@ -1,5 +1,6 @@
 import { HintedTextarea } from "@/components/marketing/hinted-textarea";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -104,9 +105,9 @@ export default async function GroupCampaignsPage({
                 ) : (
                   <p className="mt-2 text-sm text-muted">
                     Aucune photo partagée par le groupe : ajoutez-en une dans{" "}
-                    <Link href="/mes-fichiers" className="underline">
+                    <LienIci href="/mes-fichiers" className="underline">
                       Mes fichiers
-                    </Link>{" "}
+                    </LienIci>{" "}
                     sans choisir d&apos;établissement.
                   </p>
                 )}

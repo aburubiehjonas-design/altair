@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { REQUEST_STATUS_LABEL, holidaysInRequest, listAbsenceRequests } from "@/lib/services/team/employee-demandes";
@@ -37,18 +37,18 @@ export default async function AbsenceRequests() {
         description="Envoyées par les salariés depuis leur espace. Accepter une absence la pose au planning."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Link
+            <LienIci
               href="/equipe/conges"
               className="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               Compteurs de congés
-            </Link>
-            <Link
+            </LienIci>
+            <LienIci
               href="/equipe"
               className="inline-flex max-sm:hidden h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               Retour à l&apos;équipe
-            </Link>
+            </LienIci>
           </div>
         }
       />

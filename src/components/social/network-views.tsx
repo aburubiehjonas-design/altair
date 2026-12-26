@@ -10,6 +10,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Img } from "@/components/ui/img";
 import { requestNow } from "@/lib/request-now";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -763,9 +764,9 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                     Programmer une publication
                   </Link>
                 )}
-                <Link href="/administration/connexions" className={buttonClass("secondary", "md")}>
+                <LienIci href="/administration/connexions" className={buttonClass("secondary", "md")}>
                   Relier Instagram et Facebook
-                </Link>
+                </LienIci>
               </div>
             }
           >

@@ -1,4 +1,5 @@
 import { KeptSelect } from "@/components/ui/kept-select";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -77,9 +78,9 @@ export default async function ConnectorPage({
         title={def.name}
         meta="L'état ci-dessous vient des derniers appels réels chez l'éditeur."
         actions={
-          <Link href="/administration/connexions" className={buttonClass("secondary", "sm")}>
+          <LienIci href="/administration/connexions" className={buttonClass("secondary", "sm")}>
             ← Connexions
-          </Link>
+          </LienIci>
         }
       />
 

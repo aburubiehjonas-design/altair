@@ -1,5 +1,6 @@
 "use client";
 
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 
 import { AlertCircle, CheckCircle2, Phone } from "lucide-react";
@@ -120,18 +121,18 @@ export function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Link
+        <LienIci
           href="/achats/receptions"
           className="inline-flex h-10 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white"
         >
           Voir les réceptions
-        </Link>
-        <a
+        </LienIci>
+        <LienIci
           href="/achats/catalogue"
           className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold"
         >
           Nouvelle commande
-        </a>
+        </LienIci>
       </div>
     </div>
   );

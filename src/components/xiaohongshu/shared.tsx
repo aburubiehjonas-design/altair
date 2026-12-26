@@ -1,5 +1,5 @@
 /** Xiaohongshu (v0.791) : établissement affiché, bandeau « compte à relier », vignette et dates communes aux écrans. */
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import type { requirePage } from "@/lib/auth/session";
 import { frLongDay, parisDay, parisTime } from "@/lib/social/rules";
 import { loadScope } from "@/app/(app)/scope-data";
@@ -30,9 +30,9 @@ export function XhsNotLinked({ linked, name, manage = true }: { linked: boolean;
         {manage ? (
           <>
             Vous pouvez préparer, mais pas publier.{" "}
-            <Link href="/administration/connexions#cx-xiaohongshu" className="underline">
+            <LienIci href="/administration/connexions#cx-xiaohongshu" className="underline">
               Relier le compte
-            </Link>
+            </LienIci>
           </>
         ) : (
           "Rien n'est publié pour l'instant."
