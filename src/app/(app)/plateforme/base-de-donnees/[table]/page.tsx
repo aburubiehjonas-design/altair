@@ -1,14 +1,14 @@
 import { deNom } from "@/lib/format/lieu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { DbExplorerError, dbTable } from "@/lib/services/platform/db-explorer";
 import { domainLabel } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { DbEventList } from "../event-list";
-import { READ_ONLY_NOTE, bytes, num, shortCell, typeFr } from "../format";
+import { READ_ONLY_NOTE, bytes, num, rowTitle, shortCell, splitPreview, typeFr } from "../format";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -50,6 +50,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
     if (e instanceof DbExplorerError) notFound();
     throw e;
   }
+  const { shown, empty } = splitPreview(t.columns, t.preview);
   const personal = t.columns.filter((c) => c.cls === "personnel").length;
 
   return (
@@ -113,35 +114,67 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
             Aperçu des lignes
           </CardTitle>
           {t.preview.length ? (
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <caption className="sr-only">Aperçu masqué {deNom(t.name)}</caption>
-                <thead>
-                  <tr>
-                    {t.columns.map((c) => (
-                      <th key={c.name} scope="col" className="font-mono text-xs">
-                        {c.name}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {t.preview.map((r, i) => (
-                    <tr key={i}>
-                      {r.map((v, j) => (
-                        <td
-                          key={j}
-                          className="whitespace-nowrap font-mono text-xs"
-                          title={shortCell(v) === v ? undefined : v}
-                        >
-                          {shortCell(v)}
-                        </td>
+            <>
+              {/* Téléphone : une ligne à la fois, colonne et valeur face à face, sans glisser de côté. */}
+              <ul className="divide-y divide-border sm:hidden" data-db-apercu-telephone>
+                {t.preview.map((r, i) => (
+                  <li key={i}>
+                    <details className="group">
+                      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium text-fg">
+                        {rowTitle(t.columns, r, i)}
+                        <ChevronDown
+                          aria-hidden
+                          className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+                        />
+                      </summary>
+                      <dl className="grid gap-1 pb-3 text-xs">
+                        {shown.map((j) => (
+                          <div key={j} className="flex justify-between gap-3">
+                            <dt className="font-mono text-muted wrap-anywhere">{t.columns[j]!.name}</dt>
+                            <dd className="text-right font-mono text-fg wrap-anywhere">{shortCell(r[j]!)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto sm:block">
+                <table className={tableClass}>
+                  <caption className="sr-only">Aperçu masqué {deNom(t.name)}</caption>
+                  <thead>
+                    <tr>
+                      {shown.map((j) => (
+                        <th key={j} scope="col" className="font-mono text-xs">
+                          {t.columns[j]!.name}
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {t.preview.map((r, i) => (
+                      <tr key={i}>
+                        {shown.map((j) => (
+                          <td
+                            key={j}
+                            className="whitespace-nowrap font-mono text-xs"
+                            title={shortCell(r[j]!) === r[j] ? undefined : r[j]}
+                          >
+                            {shortCell(r[j]!)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {empty.length ? (
+                <p className="mt-3 text-xs text-muted wrap-anywhere" data-db-colonnes-vides>
+                  {empty.length > 1 ? "Colonnes vides" : "Colonne vide"} sur ces lignes :{" "}
+                  <span className="font-mono">{empty.join(", ")}</span>
+                </p>
+              ) : null}
+            </>
           ) : (
             <p className="text-sm text-muted">Table vide.</p>
           )}

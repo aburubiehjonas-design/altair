@@ -25,6 +25,8 @@ afterAll(async () => {
 describe("mise en forme", () => {
   it("chemin sans identifiants, plateforme d'après l'empreinte, message sans donnée personnelle", () => {
     expect(normalizeRoute("/rh/salaries/3f2a1c4e-1111-4222-8333-944455566677?onglet=x")).toBe("/rh/salaries/:id");
+    expect(normalizeRoute("/plateforme/base-de-donnees/audit_log")).toBe("/plateforme/base-de-donnees/:table");
+    expect(normalizeRoute("/plateforme/base-de-donnees/cube")).toBe("/plateforme/base-de-donnees/cube");
     expect(normalizeRoute("/achats/commandes/123/bon")).toBe("/achats/commandes/:n/bon");
     expect(normalizeRoute("/ouvrir/abcdefghijklmnopqrstuvwxyz012345")).toBe("/ouvrir/:jeton");
     expect(clientPlatform("Mozilla/5.0 (iPhone) AltairApp/haccp AltairAppVersion/0.592.0")).toEqual({
