@@ -476,6 +476,9 @@ export async function listThermometerChecks(
     .limit(opts.limit ?? 500);
 }
 
+/** Titre d'un rappel de vérification, par opposition au message « non fiable : écart de … ». */
+const estUnRappel = (title: string) => /à vérifier$/.test(title);
+
 /**
  * Rappel mensuel (planificateur, toutes organisations) : thermomètre à vérifier ou non fiable → responsables HACCP de
  * l'établissement prévenus, au plus une fois tous les 7 jours par thermomètre. Renvoie le nombre de rappels envoyés.
@@ -497,7 +500,9 @@ export async function runThermometerReminders(now: Date = new Date(), dbx: DB = 
     );
   const suite = chacun("thermomètres");
   // Tous vérifiés ou retirés depuis (C16-130) : le rappel ne reste pas « non lu ».
-  for (const w of await unreadReminders(dbx, "thermometre_a_verifier", now)) {
+  // C01-309 : « Thermomètre non fiable, relevés à revoir » porte le même genre. Ce n'est pas un rappel : il attend d'être lu.
+  const unread = (await unreadReminders(dbx, "thermometre_a_verifier", now)).filter((w) => estUnRappel(w.title));
+  for (const w of unread) {
     const est = w.est;
     if (!est || !w.href) continue;
     await suite.essayer(`établissement ${est}`, async () => {
@@ -519,7 +524,9 @@ export async function runThermometerReminders(now: Date = new Date(), dbx: DB = 
         const who = await membersWith(tx, e.org, "haccp.manage", e.est);
         const href = `/haccp/thermometres?e=${e.est}`;
         // Le nouveau rappel nomme tous ceux à vérifier : il remplace le précédent, encore non lu (C16-141).
-        await settleNotifications(tx, e.org, { kinds: ["thermometre_a_verifier"], href });
+        for (const w of unread)
+          if (w.org === e.org && w.href === href)
+            await settleNotifications(tx, e.org, { kinds: ["thermometre_a_verifier"], title: w.title, href });
         await dispatchNotification(tx, e.org, who, {
           category: "hygiene",
           kind: "thermometre_a_verifier",

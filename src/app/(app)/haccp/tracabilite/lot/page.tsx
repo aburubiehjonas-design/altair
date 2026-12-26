@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
+import { searchLot, unidentifiedPhotos } from "@/lib/services/haccp/haccp-lot-search";
+import { UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
 import { importedMoment, importKindLabel, searchImportedLot } from "@/lib/services/haccp/haccp-import";
 import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
 import { closeReasonLabel } from "@/lib/services/haccp/stock-expiry";
@@ -42,9 +43,10 @@ export default async function LotSearchPage({
       ? scope.establishments.find((x) => x.id === scope.selection)
       : undefined;
   const q = typeof sp.q === "string" ? sp.q : "";
-  const [r, { rows: imported, incomplete }] = await Promise.all([
+  const [r, { rows: imported, incomplete }, photos] = await Promise.all([
     searchLot(s.ctx, scope.establishmentIds, q),
     searchImportedLot(s.ctx, scope.establishmentIds, q),
+    q.trim().length < 2 ? [] : unidentifiedPhotos(s.ctx, scope.establishmentIds),
   ]);
   const canAlert = hasPermission(s.ctx, "haccp.record");
   const total = r.receptions.length + r.labels.length + r.lots.length + r.preparations.length + imported.length;
@@ -89,6 +91,26 @@ export default async function LotSearchPage({
         </button>
       </form>
       {only && r.query.length >= 2 && <LotPlace name={only.name} query={r.query} />}
+      {photos.length > 0 && (
+        <div className="mb-6" data-photos-a-identifier>
+          <Alert tone="warning" title="Des photos d'étiquettes n'ont pas de lot écrit">
+            La recherche ne peut pas les lire. Regardez-les aussi&nbsp;:{" "}
+            {photos.map((p, i) => (
+              <span key={p.establishmentId}>
+                {i > 0 && ", "}
+                <Link
+                  className="font-medium text-accent underline"
+                  href={`/haccp/tracabilite?${new URLSearchParams({ e: p.establishmentId, q: UNIDENTIFIED_TRACE_LABEL })}#registre`}
+                >
+                  {pluriel(p.n, "photo")}
+                  {scope.establishments.length > 1 ? ` (${p.establishmentName})` : ""}
+                </Link>
+              </span>
+            ))}
+            .
+          </Alert>
+        </div>
+      )}
       {r.query.length < 2 ? (
         <EmptyState title="Saisissez au moins 2 caractères">
           Tapez le début du numéro de lot écrit sur l&apos;étiquette, ou le nom du produit.

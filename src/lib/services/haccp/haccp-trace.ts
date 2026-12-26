@@ -309,6 +309,8 @@ function tracesWhere(ctx: AccessContext, establishmentIds: string[], period: Per
           contient(t.brand, like),
           contient(t.supplierName, like),
           contient(t.productionName, like),
+          // C01-305 : lot du fournisseur noté en imprimant une étiquette d'ouverture ou de décongélation.
+          sql`${t.id} IN (SELECT k.trace_label_id FROM kitchen_labels k WHERE k.organization_id = ${ctx.organizationId} AND ${inArray(sql`k.establishment_id`, establishmentIds)} AND k.supplier_lot IS NOT NULL AND ${lotContient(sql`k.supplier_lot`, q)})`,
         )
       : undefined,
   );
@@ -859,7 +861,11 @@ export const TRACE_PHOTO_KEEP_MONTHS = 6;
 /** Date avant laquelle une photo d'étiquette est effacée (un jour de marge sur la règle de la base, « now() - 6 mois »). */
 export function tracePhotoCutoff(now: Date): Date {
   const d = new Date(now.getTime());
+  const jour = d.getUTCDate();
+  d.setUTCDate(1);
   d.setUTCMonth(d.getUTCMonth() - TRACE_PHOTO_KEEP_MONTHS);
+  // C01-306 : le 30 août, « 30 février » devenait le 2 mars ; la base refusait l'effacement jusqu'au 1er septembre.
+  d.setUTCDate(Math.min(jour, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
   d.setUTCDate(d.getUTCDate() - 1);
   return d;
 }

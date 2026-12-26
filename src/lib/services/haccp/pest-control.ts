@@ -812,7 +812,11 @@ export async function runPestReminders(now = new Date(), dbx: DB = defaultDb) {
   const today = parisDay(now),
     month = today.slice(0, 7);
   // Sans le plan des pièges (jusqu'à 5 Mo par contrat) : cette passe relit les contrats de tous les restaurants (C01-220).
-  const contracts = await dbx.select(sansFichiers(C)).from(C).where(isNull(C.archivedAt));
+  const contracts = await dbx
+    .select(sansFichiers(C))
+    .from(C)
+    // C01-310 : société suspendue, personne ne peut appeler le prestataire ni clore l'écart (même règle que C16-166).
+    .where(and(isNull(C.archivedAt), organisationOuverte(C.organizationId)));
   const suite = chacun("nuisibles");
   let opened = 0;
   for (const c of contracts) {

@@ -10,6 +10,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { temperatureTapee } from "@/lib/haccp/offline-queue";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { haccpWait, useEnvoiGarde } from "../offline-sync";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aides à la saisie uniquement : la conformité officielle est recalculée par le serveur. */
@@ -32,7 +33,11 @@ export function StartForm({
   kinds: readonly Kind[];
   products: string[];
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(startProductTempAction, { uneFois: true }), idle);
+  // C01-311 : Wi-Fi sans Internet, le bouton restait bloqué plusieurs minutes ; la clé d'envoi écarte les doublons.
+  const [s, action, pending] = useEnvoiGarde(
+    sansCoupure(startProductTempAction, { uneFois: true, attente: haccpWait }),
+    idle,
+  );
   const actionSubmit = useKeptSubmit(s, action);
   const [kind, setKind] = useState(kinds[0]!.code);
   const [temp, setTemp] = useState("");
