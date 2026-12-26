@@ -1,5 +1,6 @@
 # Feuille de route
 
+**26/12/2026 (v0.10060.0)** : audit 360°, chantier 21, tours 53 et 54 : campagnes Google Ads livrées en pause, actualités Google régénérées sans IA, résumé du mois gardé par un collègue.
 **26/12/2026 (v0.2622.0)** : audit 360°, chantier 13, tours 94 et 95 : planning proposé, analyse des ventes, clôtures, Mon argent et budget calculés en plusieurs temps.
 **26/12/2026 (v0.9580.0)** : audit 360°, chantier 13, tour 93 : très gros restaurant ouvert page par page ; exports, comparaison, mercuriales et clôtures n'arrêtent plus le site.
 **26/12/2026 (v0.8790.0)** : AltairPDF, audit 360°, chantier 13, tour 92 : très gros classeurs Excel écrits et relus par morceaux.
