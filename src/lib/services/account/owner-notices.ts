@@ -19,7 +19,7 @@ export interface OwnerNotice {
 }
 
 /** Propriétaires actifs, avec accès à tous les restaurants. */
-async function ownersOf(tx: Tx | DB, organizationId: string): Promise<string[]> {
+export async function ownersOf(tx: Tx | DB, organizationId: string): Promise<string[]> {
   const m = schema.memberships,
     u = schema.users;
   const rows = await tx

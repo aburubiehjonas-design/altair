@@ -1,6 +1,6 @@
 /** Abonnement de bout en bout : signature, factures, fichier de la banque, refus, virement, fermeture, reprise, arrêt. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { and, eq, inArray, like } from "drizzle-orm";
+import { and, eq, isNull, inArray, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -45,6 +45,7 @@ import { invoicePdf } from "@/lib/billing/documents";
 import { pdfOfInvoice } from "@/lib/services/billing/invoice-pdf";
 import { requestAccountClosure } from "@/lib/services/account/account-closure";
 import { droitsDesRestaurants } from "../../scripts/db-roles";
+import { deliverOutbox } from "@/lib/services/core/mail";
 import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 type Tenant = Awaited<ReturnType<typeof makeTenant>>;
@@ -850,5 +851,39 @@ describe("facture électronique", () => {
       .from(I)
       .where(and(eq(I.id, i!.id)));
     expect(done).toMatchObject({ pennylaneId: 9, einvoiceStatus: "approved", einvoiceError: null });
+  });
+  it("facture refusée par la messagerie du membre : le fondateur et le propriétaire l'apprennent, le voisin non (C16-159)", async () => {
+    const [m, other] = [await member("Refus", "2027-05-01"), await member("Voisin", "2027-05-01")];
+    const email = "compta@refus-definitif.invalid";
+    await sign(m, "2027-04-05", { email });
+    await sign(other, "2027-04-05");
+    const X = schema.emailOutbox;
+    await db.delete(X);
+    await runBilling(at("2027-04-20"));
+    const [i] = await invoices(m);
+    // Dates du test en 2027 : l'envoi, lui, se fait à l'heure réelle.
+    await db.update(X).set({ createdAt: new Date() });
+    await deliverOutbox(P.org.id);
+    const refused = await db.select().from(X).where(eq(X.toEmail, email));
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.every((x) => x.status === "echec")).toBe(true);
+    expect(refused.some((x) => x.subject.includes(i!.number))).toBe(true);
+    const alertOf = async (t: Tenant) =>
+      (
+        await db
+          .select({ alert: schema.billingAccounts.alert })
+          .from(schema.billingAccounts)
+          .where(eq(schema.billingAccounts.organizationId, t.org.id))
+      )[0]!.alert;
+    expect(await alertOf(m)).toContain(`facture ${i!.number}`);
+    expect(await alertOf(m)).toContain("avant tout prélèvement");
+    expect(await alertOf(other)).toBeNull();
+    const N = schema.notifications;
+    const bell = await db
+      .select({ org: N.organizationId, user: N.userId, body: N.body, href: N.href })
+      .from(N)
+      .where(and(eq(N.kind, "abonnement_non_remis"), isNull(N.readAt)));
+    expect(bell).toMatchObject([{ org: m.org.id, user: m.userId, href: "/administration/abonnement" }]);
+    expect(bell[0]!.body).not.toContain(email);
   });
 });

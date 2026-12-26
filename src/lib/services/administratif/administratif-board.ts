@@ -28,7 +28,7 @@ import { addMonths, monthEnd, monthStart, type PieceCheck } from "@/lib/team/ins
 import { canReadPayslips, listPayslips, type PayslipFile } from "@/lib/services/administratif/administratif-paie";
 import { canReadPurchases, listPurchases, type PurchaseRow } from "@/lib/services/administratif/administratif-achats";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { registerDigest, registerOverdue } from "./administratif-registre";
+import { notedControls, registerDigest, registerOverdue } from "./administratif-registre";
 import { haccpPms } from "@/lib/services/haccp/haccp-pms";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
@@ -120,6 +120,26 @@ export const periodDays = (p: MonthPeriod, today: string) => ({
 
 /** Papiers à durée limitée par nature : assurance, contrat Sacem, autorisation de vidéoprotection. */
 const NEEDS_EXPIRY = ["assur", "sacem", "cam"];
+
+/** Contrôle noté au registre après le dernier rapport déposé : sa date, sinon `null`. */
+export function notedSince(
+  def: Pick<PieceDef, "slots">,
+  docs: readonly AdminDoc[],
+  noted: ReadonlyMap<string, string>,
+): string | null {
+  const on = def.slots.flatMap((s) => noted.get(s) ?? []).sort((a, b) => b.localeCompare(a))[0];
+  return on && docs.every((d) => (d.issuedOn ?? "") < on) ? on : null;
+}
+
+/**
+ * Le contrôle est fait et noté au registre, seul son rapport manque : la pièce le dit, sans jamais devenir « Prête », car un
+ * contrôleur demande le papier (C06-178). Un rapport sans date garde sa demande de date : c'est peut-être celui du contrôle.
+ */
+export function withNoted(verdict: Verdict, docs: readonly AdminDoc[], on: string | null): Verdict {
+  if (!on || verdict.undated || verdict.state === "pret" || verdict.state === "reserve") return verdict;
+  if (!docs.length) return v("manquant", `Contrôle noté le ${fr(on)} au registre, rapport à déposer`);
+  return { ...verdict, detail: `${verdict.detail}. Contrôle noté le ${fr(on)} au registre, nouveau rapport à déposer` };
+}
 
 /** La fiche de la pièce, où « Modifier » ajoute la date sans déposer le fichier une seconde fois. */
 export const undatedHref = (establishmentId: string, documentId: string) =>
@@ -371,19 +391,21 @@ export async function adminBoard(
 
   const haccp = modules.haccp && can.haccp;
   const rhNeeded = modules.rh && can.team && need(...Object.keys(RH_CODES));
-  const [pms, records, staff, pest, team, duerp, postings, payslips, purchases, register, reopen] = await Promise.all([
-    haccp && need("pms") ? haccpPms(ctx, est.id, now, dbx) : null,
-    haccp && need("rel") ? haccpPeriodSummary(ctx.organizationId, est.id, days, dbx) : null,
-    haccp && need("hyg") ? personnelBoard(ctx, est.id, today, dbx) : null,
-    haccp && need("nuis") ? pestOverview(ctx, est.id, now, dbx) : null,
-    rhNeeded ? rhInspectionCheck(ctx, est.id, period, now, dbx, "inspection_travail") : null,
-    modules.rh && need("duerp") ? getDuerpVersion(ctx, est.id, "latest", dbx) : null,
-    defs.some((d) => d.postings) ? listPostings(ctx, est.id, dbx, {}, today) : null,
-    modules.rh && need("paie") ? listPayslips(ctx, est.id, period, dbx) : [],
-    modules.achats && need("fact") ? listPurchases(ctx, est.id, days, dbx) : [],
-    need("secu") ? registerDigest(ctx.organizationId, est.id, dbx) : null,
-    need("secu") ? registerOverdue(ctx.organizationId, est.id, today, dbx) : [],
-  ]);
+  const [pms, records, staff, pest, team, duerp, postings, payslips, purchases, register, reopen, noted] =
+    await Promise.all([
+      haccp && need("pms") ? haccpPms(ctx, est.id, now, dbx) : null,
+      haccp && need("rel") ? haccpPeriodSummary(ctx.organizationId, est.id, days, dbx) : null,
+      haccp && need("hyg") ? personnelBoard(ctx, est.id, today, dbx) : null,
+      haccp && need("nuis") ? pestOverview(ctx, est.id, now, dbx) : null,
+      rhNeeded ? rhInspectionCheck(ctx, est.id, period, now, dbx, "inspection_travail") : null,
+      modules.rh && need("duerp") ? getDuerpVersion(ctx, est.id, "latest", dbx) : null,
+      defs.some((d) => d.postings) ? listPostings(ctx, est.id, dbx, {}, today) : null,
+      modules.rh && need("paie") ? listPayslips(ctx, est.id, period, dbx) : [],
+      modules.achats && need("fact") ? listPurchases(ctx, est.id, days, dbx) : [],
+      need("secu") ? registerDigest(ctx.organizationId, est.id, dbx) : null,
+      need("secu") ? registerOverdue(ctx.organizationId, est.id, today, dbx) : [],
+      can.docs ? notedControls(ctx.organizationId, est.id, today, dbx) : new Map<string, string>(),
+    ]);
 
   const duerpChanged = duerp ? await duerpChangedSince(ctx.organizationId, est.id, duerp.publishedAt, dbx) : false;
 
@@ -475,6 +497,8 @@ export async function adminBoard(
     const docs = can.docs ? mine.filter((x) => canReadSensitivity(ctx, x.sensitivity)) : [];
     const withRegister = d.code === "secu" && !kept && docs.length > 0 && !!register?.count;
     const toFix = withRegister && reopen.length > 0;
+    // Restaurant tout neuf : le registre se tient dans ALTAIR, « À déposer » demandait un PDF qu'il n'a pas (C06-179).
+    const toStart = d.code === "secu" && !kept && !allDocs.some((x) => d.slots.includes(x.checklistCode ?? ""));
     let verdict: Verdict;
     if (!concerned(d.flag, activity) && !docs.length) verdict = v("na", "Pas concerné d'après votre activité");
     else if (isLive) verdict = liveVerdict(d);
@@ -483,9 +507,10 @@ export async function adminBoard(
       verdict = reopen.length
         ? v("verifier", toReopen)
         : v("pret", `Tenu dans ALTAIR, dernière ligne du ${fr(register!.last!)}`);
+    else if (toStart && can.docs) verdict = v("manquant", "À commencer dans ALTAIR, ou ancien registre à déposer");
     else if (!can.docs || (mine.length && !docs.length)) verdict = RESERVED;
     else {
-      verdict = documentVerdict(d, docs, today);
+      verdict = withNoted(documentVerdict(d, docs, today), docs, notedSince(d, docs, noted));
       // Registre déposé en PDF : il ne cache pas un défaut noté dans ALTAIR (C06-098).
       if (toFix && verdict.state === "pret") verdict = v("verifier", toReopen);
       else if (withRegister) verdict = { ...verdict, detail: `${verdict.detail}, avec le registre tenu dans ALTAIR` };
@@ -513,11 +538,13 @@ export async function adminBoard(
       href:
         kept || (toFix && verdict.detail === toReopen)
           ? `/administratif/securite?e=${est.id}`
-          : isLive
-            ? `${d.href}?e=${est.id}`
-            : verdict.undated
-              ? undatedHref(est.id, verdict.undated)
-              : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
+          : toStart
+            ? `/administratif/securite?e=${est.id}#noter`
+            : isLive
+              ? `${d.href}?e=${est.id}`
+              : verdict.undated
+                ? undatedHref(est.id, verdict.undated)
+                : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
       docs,
       payslips: mineSlips,
       purchases: mineBuys,

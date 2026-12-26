@@ -26,7 +26,7 @@ export interface MonthRowData {
   present: number;
   /** Infobulle « 2 jours prévus sans pointage », ou null. */
   missing: string | null;
-  /** Colonne « Signature du planning », rendue côté serveur (image de signature comprise). */
+  /** Signature du planning, sous le nom, rendue côté serveur (image de signature comprise). */
   signature: ReactNode;
   cells: { date: string; weekend: boolean; d: MonthCellData }[];
 }
@@ -44,8 +44,12 @@ function Cell({ d }: { d: MonthCellData }) {
       </span>
     );
   return (
-    <span className="relative block py-1 text-center text-xs" title={d[5]}>
-      <span className={cn(d[2] ? "font-semibold text-fg" : "text-muted", d[3] && "line-through")}>{d[1]}</span>
+    <span className="relative block py-1 text-center text-xs leading-tight" title={d[5]}>
+      <span className={cn(d[2] ? "font-semibold text-fg" : "text-muted", d[3] && "line-through")}>
+        {/* « 8h » au-dessus de « 40 » sauf sur grand écran : 31 jours lisibles sans défiler (C02-200). */}
+        {d[1].slice(0, d[1].indexOf("h") + 1)}
+        <span className="block 2xl:inline">{d[1].slice(d[1].indexOf("h") + 1)}</span>
+      </span>
       {d[4] && <span className={cn("absolute right-0 top-0 h-1.5 w-1.5 rounded-full", d[4])} aria-hidden />}
     </span>
   );
@@ -62,6 +66,8 @@ export function MonthRows({ rows }: { rows: MonthRowData[] }) {
               {r.name}
             </Link>
             <p className="text-xs text-muted">{r.team}</p>
+            {/* Sous le nom, pas dans une colonne à part : les 31 jours tiennent sur un ordinateur portable (C02-200). */}
+            {r.signature}
           </td>
           <td className="num whitespace-nowrap border-b border-l border-border/70 px-2 text-right text-xs leading-tight">
             <p className="font-semibold">{r.worked}</p>
@@ -73,11 +79,10 @@ export function MonthRows({ rows }: { rows: MonthRowData[] }) {
               émargé {r.emarged}/{r.present} j
             </p>
           </td>
-          <td className="border-b border-border/70 px-2 py-1">{r.signature}</td>
           {r.cells.map((c) => (
             <td
               key={c.date}
-              className={cn("border-b border-l border-border/70 px-0.5", c.weekend && "bg-surface-2/40")}
+              className={cn("border-b border-l border-border/70 2xl:px-0.5", c.weekend && "bg-surface-2/40")}
             >
               <Cell d={c.d} />
             </td>

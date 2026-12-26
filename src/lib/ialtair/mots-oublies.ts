@@ -3,7 +3,7 @@
  * « couverts », « cuisinier ») et que la réponse n'utilise nulle part. Elle répond alors à autre chose, ou en plus large :
  * elle le dit en tête et ne se présente plus comme sûre. Règle pure, sans lecture de données.
  */
-import { chargePayee } from "./familles";
+import { chargePayee } from "./quotidien/charge-payee";
 import type { Bloc } from "./reponse";
 import { normaliser } from "./texte";
 

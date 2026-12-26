@@ -107,7 +107,7 @@ export default async function ReceptionsPage({
                           {scope.establishments.length > 1 ? `${establishmentName} · ${by}` : `par ${by}`}
                         </p>
                       </td>
-                      <td data-label="Fournisseur">
+                      <td data-label="Fournisseur" data-suite="">
                         <Link
                           href={`/haccp/receptions/${c.id}`}
                           className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
@@ -116,7 +116,7 @@ export default async function ReceptionsPage({
                         </Link>
                         {c.deliveryNote && <p className="text-xs text-muted">BL {c.deliveryNote}</p>}
                       </td>
-                      <td data-label="Livré, contrôles" className="text-sm">
+                      <td data-label="Livré, contrôles" data-suite="" className="text-sm">
                         {c.goods.length ? c.goods.map(receptionGoodsLabel).join(", ") : `${pluriel(lines, "produit")}`}
                         {c.goods.length > 0 && lines > 0 && <span className="text-muted"> · {lines} T°</span>}
                         {nonConformLines > 0 && (
@@ -126,7 +126,7 @@ export default async function ReceptionsPage({
                           </span>
                         )}
                       </td>
-                      <td data-label="Décision">
+                      <td data-label="Décision" data-etat>
                         {c.cancelledAt ? (
                           <Badge>{c.cancelReason?.startsWith("Corrigé") ? "Corrigé" : "Annulé"}</Badge>
                         ) : (
