@@ -248,8 +248,17 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
 export async function directorySummary(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
-  const rows = await ownContacts(ctx, est.id, dbx);
-  return { contacts: rows.length, urgent: rows.filter((r) => r.urgent && r.phone).length };
+  const P = schema.pestControlContracts;
+  const [rows, packs] = await Promise.all([ownContacts(ctx, est.id, dbx), openPacks(ctx, dbx)]);
+  // Comme la page Annuaire : la dératisation tenue dans HACCP compte aussi (C11-097).
+  const pest =
+    packs.includes("haccp") && hasPermission(ctx, "haccp.view")
+      ? await dbx.$count(
+          P,
+          and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id), isNull(P.archivedAt)),
+        )
+      : 0;
+  return { contacts: rows.length + pest, urgent: rows.filter((r) => r.urgent && r.phone).length };
 }
 
 /** Fiche à imprimer près du téléphone : contacts marqués « En urgence » qui ont un numéro. */

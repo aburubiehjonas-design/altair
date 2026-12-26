@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarRange, CalendarCheck, ShieldCheck, Truck, type LucideIcon } from "lucide-react";
 import type { ServiceBriefing } from "@/lib/services/steering/service-briefing";
 import type { HomeTodo } from "@/lib/services/steering/home-todo";
+import { pageAt } from "@/lib/home/briefing";
 import { MISSING } from "@/lib/home/figures";
 import { pluriel } from "@/lib/format/pluriel";
 import { cn } from "@/components/ui/cn";
@@ -33,7 +34,7 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
     out.push({
       key: "team",
       label: t?.eve ? "Équipe, service d'hier" : "Équipe",
-      href: "/planning",
+      href: pageAt("/planning", t?.openAt ?? t?.awayAt),
       icon: CalendarRange,
       tone: "rh",
       value: t === null ? MISSING : none ? "Personne" : `${t.midi} midi · ${t.soir} soir`,
@@ -45,7 +46,7 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
     out.push({
       key: "haccp",
       label: haccp?.eve ? "HACCP, service d'hier" : "HACCP",
-      href: "/haccp",
+      href: pageAt("/haccp", haccp?.at),
       icon: ShieldCheck,
       tone: "haccp",
       value:

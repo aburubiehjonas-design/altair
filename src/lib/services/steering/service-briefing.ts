@@ -7,7 +7,7 @@ import { orderMailStates } from "@/lib/services/purchasing/order-mail";
 import { STALE_DAYS } from "@/lib/services/purchasing/order-catalog";
 import { needsTransmission } from "@/lib/purchasing/order-mail-state";
 import { parisHHMM, serviceDay } from "@/lib/team/clock";
-import { splitServices } from "@/lib/home/briefing";
+import { busiest, splitServices } from "@/lib/home/briefing";
 import { todayParis } from "@/lib/web/scope";
 import { addDaysIso } from "@/lib/reports/period";
 
@@ -23,6 +23,9 @@ export type ServiceBriefing = {
     open: number;
     /** Prévus mais absents. */ away: number;
     /** Service d'hier encore en cours après minuit. */ eve?: true;
+    /** Plusieurs restaurants : celui qui a le plus de shifts à pourvoir, et celui qui a le plus d'absents (C11-096). */
+    openAt?: string;
+    awayAt?: string;
   } | null;
   deliveries?: {
     today: string[];
@@ -50,7 +53,13 @@ export async function serviceBriefing(
     const S = schema.shifts;
     const shiftsOf = (day: string) =>
       dbx
-        .select({ startTime: S.startTime, endTime: S.endTime, employeeId: S.employeeId, noShow: S.noShow })
+        .select({
+          establishmentId: S.establishmentId,
+          startTime: S.startTime,
+          endTime: S.endTime,
+          employeeId: S.employeeId,
+          noShow: S.noShow,
+        })
         .from(S)
         .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, ids), eq(S.date, day)));
     /** Après minuit, tant qu'un shift d'hier court encore, c'est lui qu'on montre : « Personne » était faux (C11-094). */
@@ -83,7 +92,24 @@ export async function serviceBriefing(
                   ),
                 )
             : [];
-          return { ...splitServices(rows, off), ...(eve ? { eve } : {}) };
+          const each =
+            ids.length > 1
+              ? ids.map((id) => ({
+                  id,
+                  ...splitServices(
+                    rows.filter((r) => r.establishmentId === id),
+                    off,
+                  ),
+                }))
+              : [];
+          const openAt = busiest(each, (x) => x.open),
+            awayAt = busiest(each, (x) => x.away);
+          return {
+            ...splitServices(rows, off),
+            ...(eve ? { eve } : {}),
+            ...(openAt ? { openAt } : {}),
+            ...(awayAt ? { awayAt } : {}),
+          };
         })
         .then(
           (team) => void (out.team = team),

@@ -343,6 +343,29 @@ describe("Accueil › À faire et Aujourd'hui", () => {
       eve: true,
     });
     expect((await serviceBriefing(D.ctx, ["rh"], nuit("01:30"))).team).toEqual({ midi: 0, soir: 0, open: 0, away: 0 });
+
+    // Deux restaurants : la tuile dit où sont les shifts à pourvoir et les absents (C11-096).
+    const autre = (await createEstablishment(D.ctx, { companyId: co.id, name: "Terrasse" })).id;
+    await createShift(D.ctx, {
+      establishmentId: autre,
+      employeeId: null,
+      team: "Salle",
+      date: TODAY,
+      startTime: "18:00",
+      endTime: "23:00",
+    } as never);
+    expect((await serviceBriefing(D.ctx, ["rh"], NOW)).team).toMatchObject({
+      open: 1,
+      away: 1,
+      openAt: autre,
+      awayAt: est,
+    });
+    expect((await serviceBriefing(D.ctx, ["rh"], NOW, undefined, [autre])).team).toEqual({
+      midi: 0,
+      soir: 0,
+      open: 1,
+      away: 0,
+    });
   });
 
   it("commande jamais partie chez le fournisseur : à transmettre, jamais « attendue aujourd'hui » ; retards de 60 jours", async () => {
