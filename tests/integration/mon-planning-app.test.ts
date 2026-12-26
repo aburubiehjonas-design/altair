@@ -4,7 +4,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setWeekPublished } from "@/lib/services/team/planning";
 import { employeeAccess, grantEmployeeAccess, setEmployeePassword } from "@/lib/services/team/employee-acces";
-import { myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
+import { myNightShiftOver, myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
 import { login } from "@/lib/services/core/auth";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -285,5 +285,38 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
     const given = (await myFiles(leo)).filter((f) => f.id !== old);
     expect(given.length).toBeGreaterThan(0);
     expect(given.some((f) => f.canWithdraw)).toBe(false);
+  });
+});
+
+describe("Service de la nuit", () => {
+  it("départ pointé avant l'heure prévue : le service n'est plus « en cours »", async () => {
+    const eva = await ctxOf(ids.eva!);
+    const nuit = { date: "2026-12-10", startTime: "18:30", endTime: "02:00", validated: false, noShow: false };
+    const pointe = (kind: string, at: string, status = "ok") =>
+      db.insert(schema.clockEvents).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        employeeId: ids.eva!,
+        kind,
+        at: new Date(at),
+        day: nuit.date,
+        source: "borne",
+        status,
+        createdBy: A.userId,
+      });
+    expect(await myNightShiftOver(eva, nuit)).toBe(false);
+    // Départ du midi : il ne finit pas le service du soir.
+    await pointe("in", "2026-12-10T09:00:00Z");
+    await pointe("out", "2026-12-10T13:30:00Z");
+    expect(await myNightShiftOver(eva, nuit)).toBe(false);
+    await pointe("in", "2026-12-10T17:30:00Z");
+    // Départ annulé par le responsable : il ne compte pas.
+    await pointe("out", "2026-12-10T22:00:00Z", "annule");
+    expect(await myNightShiftOver(eva, nuit)).toBe(false);
+    await pointe("out", "2026-12-10T23:30:00Z");
+    expect(await myNightShiftOver(eva, nuit)).toBe(true);
+    // Heures déjà validées, ou absence constatée.
+    expect(await myNightShiftOver(eva, { ...nuit, date: "2026-12-11", noShow: true })).toBe(true);
+    expect(await myNightShiftOver(eva, { ...nuit, date: "2026-12-11", validated: true })).toBe(true);
   });
 });
