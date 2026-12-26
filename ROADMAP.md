@@ -5,6 +5,11 @@
 **26/12/2026 (v0.2372.0)** : Aide, audit 360°, tour 59 : 15 guides pour des gestes qui n'en avaient pas (mise en place, dates limites, prix et photo d'un plat, QR des allergènes, dépenses par fournisseur, qui travaille, données d'un salarié ou d'un client…), recherche corrigée. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 
 **26/12/2026 (v0.2376.0)** : audit 360°, chantier 21 (Google), tour 43 : réponses aux avis plus justes (C21-149 à C21-151).
+**26/12/2026 (v0.2384.0)** : sauvegardes, réglages secrets mieux protégés et archive abîmée toujours refusée (audit 360°, chantier 13, tour 80).
+**26/12/2026 (v0.2386.0)** : Mon compte, plus aucune alerte par e-mail après un départ (audit 360°, chantier 18, tour 11).
+**26/12/2026 (v0.2387)** : Marketing, tours 39 et 40 : textes des publications automatiques variés, fêtes et jours de repos respectés.
+**26/12/2026 (v0.2391.0)** : Achats, commandes plus claires et fiches fournisseur plus légères (audit 360°, chantier 03, tour 41).
+
 **26/12/2026 (v0.2352.0)** : gros PDF lus en entier, fichiers démesurés refusés tout de suite (audit 360°, chantier 13, tour 75).
 **26/12/2026 (v0.2356.0)** : archives de données, la photo de profil et les connexions faites ailleurs restent à la personne (audit 360°, chantier 13, tour 76).
 **26/12/2026 (v0.2357.0)** : déconnecter Google efface aussi les notes relevées chez Google (audit 360°, chantier 13, tour 77).

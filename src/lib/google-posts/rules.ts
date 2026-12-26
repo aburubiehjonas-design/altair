@@ -542,7 +542,7 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
               ? "approchent"
               : "approche";
       summary = end(
-        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${name} vous accueille pour l'occasion. ${f.moment.hint}\n\n📅 Réservez dès maintenant votre table ${chezLieu(where)}.`,
+        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${isPeriod(f.moment.code) ? "" : `${name} vous accueille pour l'occasion. `}${f.moment.hint}\n\n📅 Réservez dès maintenant votre table ${chezLieu(where)}.`,
       );
       rationale = `Calendrier fixe des moments de l'année (${f.moment.label}).`;
       break;
@@ -555,11 +555,11 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       break;
     case "photo": {
       const subject = f.title ? photoSubject(f.title) : null;
-      // « Notre équipe », « Terrasse en été » : rien à goûter.
-      const dish = subject ? foodEmoji(subject) : null;
       summary = subject
         ? end(
-            `${dish ?? "📸"} ${cap(subject)} : à découvrir dès maintenant ${chezLieu(where)} !\n\n${variant(f.key, dish ? ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋"] : ["Venez nous rendre visite, nous vous attendons ! 😊", "Une bonne raison de passer nous voir ! 😊", "Au plaisir de vous accueillir à table ! 😊"])}`,
+            isPlacePhoto(subject)
+              ? `📸 ${cap(subject)}, ${chezLieu(where)}.\n\n${variant(f.key, ["Une bonne raison de passer nous voir ! 😊", "Venez partager un bon moment avec nous ! 😊", "Réservez votre table, nous vous attendons ! 😊"])}`
+              : `${foodEmoji(subject) ?? "📸"} ${cap(subject)}${variant(`${f.key}:debut`, [" : à découvrir dès maintenant", ", à savourer", ", à partager ou à garder pour vous,"])} ${chezLieu(where)} !\n\n${variant(f.key, ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋", "Alors, on vous garde une table ? 😋", "Et vous, avec qui viendrez-vous y goûter ? 😋"])}`,
           )
         : end(
             `📸 ${variant(f.key, ["Un petit aperçu de ce qui vous attend", "Une envie de bonne table ? Voici ce qui vous attend", "Petit avant-goût de votre prochaine visite"])} ${chezLieu(where)} !\n\n🍽️ Venez découvrir notre carte et partager un bon moment à table.\n📅 Réservez votre table dès maintenant, nous vous attendons ! 😊`,
@@ -671,6 +671,16 @@ export function photoSubject(title: string | null | undefined): string | null {
   if (/^[0-9a-f-]{16,}$/i.test(t) || /\d{6,}/.test(t)) return null;
   return t;
 }
+
+/**
+ * Photo du lieu ou de l'équipe (« Terrasse », « Brigade au passe », « Salle un soir de jazz ») : rien à y « goûter » (C04-226).
+ * Un plat nommé dans le titre l'emporte (« Burger en terrasse »).
+ */
+export const isPlacePhoto = (subject: string): boolean =>
+  !foodEmoji(subject) &&
+  /(?:^|[^\p{L}])(?:terrasses?|salles?|brigades?|[ée]quipes?|fa[çc]ades?|devantures?|vitrines?|enseignes?|comptoirs?|bar|cuisines?|cuisiniers?|cuisini[èe]res?|chefs?|serveurs?|serveuses?|vues?|d[ée]co(?:rations?)?|tables?|jardins?|patios?|cours?|chemin[ée]es?|concerts?|jazz|musiciens?|soir[ée]es?|ambiances?|int[ée]rieurs?|entr[ée]e du restaurant|restaurant)(?!\p{L})/iu.test(
+    subject,
+  );
 
 /* ──────────────── Moments de l'année (calendrier fixe, K-232) ──────────────── */
 
@@ -810,6 +820,24 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
         (m.code.startsWith("ete-") && day >= m.day && day <= addDaysIso(m.day, 14)),
     )
     .map(({ window: _w, ...m }) => m);
+}
+
+/** Périodes : leur date n'est qu'un repère, un jour de repos habituel n'y change rien. */
+export const isPeriod = (code: string) => /^(?:ete|rentree|fetes)-/.test(code);
+
+/**
+ * Fête qui tombe un jour où le restaurant n'ouvre jamais (C04-229) : la fête des mères est toujours un dimanche, « vous
+ * accueille pour l'occasion » était faux dans un restaurant fermé le dimanche. `openWeekdays` : jours ouverts connus
+ * (1 = lundi), null = horaires inconnus ; `specialDays` : ouverture ou fermeture particulière notée sur la fiche Google.
+ */
+export function momentOnRestDay(
+  m: Pick<SeasonalMoment, "code" | "day">,
+  h: { openWeekdays: readonly number[] | null; specialDays: readonly { date: string; closed: boolean }[] },
+): boolean {
+  if (isPeriod(m.code)) return false;
+  const special = h.specialDays.filter((s) => s.date === m.day);
+  if (special.length) return special.every((s) => s.closed);
+  return !!h.openWeekdays && !h.openWeekdays.includes(isoWeekday(m.day));
 }
 
 /* ──────────────── Suggestion de l'IA ──────────────── */

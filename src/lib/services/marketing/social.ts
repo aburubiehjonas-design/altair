@@ -13,7 +13,8 @@ import { type PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { and, eq, sql, inArray, gte, isNull, ne, or, lt, asc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { formatOf, isTemplate, missingFields, parseContent } from "@/lib/studio/rules";
+import { formatOf, isTemplate, missingFields } from "@/lib/studio/rules";
+import { parseContent } from "@/lib/studio/content-schema";
 import {
   isHHMM,
   parisInstant,

@@ -6,18 +6,19 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requestNow } from "@/lib/request-now";
 import { addDaysIso, frLongDay, parisDay, parisTime, semaineEnMots } from "@/lib/social/rules";
-import { getXhsProfile, listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
+import { getXhsProfile, listXhsCancelled, listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
 import { STATUSES, weekdayOf, type XhsStatus } from "@/lib/xiaohongshu/rules";
 import { XhsNotLinked, XhsThumb, xhsScope, xhsWhen, type SP } from "@/components/xiaohongshu/shared";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
-import { approveXhsAction, cancelXhsAction, reopenXhsAction } from "./actions";
+import { approveXhsAction, cancelXhsAction, reopenXhsAction, restoreXhsAction } from "./actions";
 
 export const metadata: Metadata = { title: "Xiaohongshu" };
 export const dynamic = "force-dynamic";
 /** « C'est publié » touché par erreur se rattrape pendant deux jours, sans charger les anciennes lignes d'un bouton. */
 const REOPEN_MS = 48 * 3_600_000;
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
 export default async function XiaohongshuPage({ searchParams }: { searchParams: Promise<SP> }) {
   const s = await requirePage("marketing.view");
@@ -25,11 +26,12 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const now = requestNow(),
     today = parisDay(now);
-  const [profile, { waiting, published }] = await Promise.all([
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  const [profile, { waiting, published }, cancelled] = await Promise.all([
     getXhsProfile(s.ctx, est.id),
     listXhsPosts(s.ctx, est.id, now),
+    manage ? listXhsCancelled(s.ctx, est.id, now) : Promise.resolve([]),
   ]);
-  const manage = hasPermission(s.ctx, "marketing.manage");
   const monday = addDaysIso(today, -weekdayOf(today));
   const week = DAYS.map((l, i) => ({ l, day: addDaysIso(monday, i) }));
   const dayOf = (p: (typeof waiting)[number]) => parisDay(p.publishedAt ?? p.scheduledAt);
@@ -176,6 +178,33 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
           })}
         </ul>
       </Card>
+      {cancelled.length > 0 && (
+        <Card className="mt-4" data-xhs-cancelled>
+          <CardTitle>Annulées depuis moins de deux jours</CardTitle>
+          <ul className="divide-y divide-border">
+            {cancelled.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
+                <XhsThumb mediaId={p.mediaIds[0]} />
+                <div className="min-w-44 flex-1">
+                  <p lang="zh" className="font-semibold text-fg wrap-anywhere">
+                    {p.title}
+                  </p>
+                  <p className="text-sm text-muted">{p.label}</p>
+                  <p className="text-sm text-muted">Prévue {lowerFirst(xhsWhen(p.scheduledAt))}</p>
+                </div>
+                <ActionForm
+                  action={restoreXhsAction}
+                  hidden={{ id: p.id }}
+                  submit="Remettre"
+                  pending="…"
+                  className="space-y-0 max-sm:w-full"
+                  buttonClass={small}
+                />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </>
   );
 }

@@ -68,13 +68,14 @@ export default async function Dashboard({
   const ready = Promise.race([figures, new Promise<null>((r) => setTimeout(r, FIGURES_WAIT_MS, null))]);
   // « Mise en place » (audit nouveau membre, 21/12/2026) : tant que l'essentiel des modules n'est pas paramétré, une carte
   // remplace « Rien à faire, tout est à jour ».
-  const [todo, briefing, setup, hidden, early] = await Promise.all([
+  const [todo, briefing, setup, hidden, menu, early] = await Promise.all([
     homeTodo(s0.ctx, view.packs, new Date(), ids),
     serviceBriefing(s0.ctx, view.packs, new Date(), undefined, ids).catch(
       logged("accueil-jour", {} as ServiceBriefing),
     ),
     homeSetup(s0.ctx, view.packs, undefined, one?.id).catch(logged("accueil-mise-en-place", null)),
     homeHidden(s0.ctx).catch(logged("accueil-affichage", new Set<HomeItemKey>())),
+    menuCategories(s0),
     ready,
   ]);
   const showSetup = !!setup && !hidden.has("mise-en-place") && setupNeeded(setup.steps);
@@ -93,7 +94,7 @@ export default async function Dashboard({
     !pathHidden("/reservations-google", view) && hasPermission(s0.ctx, "marketing.view")
       ? "/reservations-google"
       : null;
-  const menuHref: Partial<Record<string, string>> = Object.fromEntries(menuCategories(s0).map((c) => [c.code, c.href]));
+  const menuHref: Partial<Record<string, string>> = Object.fromEntries(menu.map((c) => [c.code, c.href]));
   return (
     <PacksHome
       firstName={s0.user.displayName.split(" ")[0] ?? ""}

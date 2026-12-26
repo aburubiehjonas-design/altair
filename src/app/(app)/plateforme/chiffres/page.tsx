@@ -1,9 +1,10 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { RETENTION_OFFSETS, dataRoom } from "@/lib/services/platform/data-room";
-import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
+import { billingRevenue } from "@/lib/services/billing/revenue";
+import { RevenueCard, fitTable, moisFr } from "./revenue-card";
+import { Card, CardTitle } from "@/components/ui/primitives";
 import { dateTimeFr, iconButton } from "../tabs";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -13,14 +14,6 @@ export const dynamic = "force-dynamic";
 
 const nf = new Intl.NumberFormat("fr-FR");
 const MANQUANTE = "Donnée manquante";
-const moisFr = (m: string) => {
-  const [y, mo] = m.split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(y, mo - 1, 1)).toLocaleDateString("fr-FR", {
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-};
 const semaineFr = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -32,7 +25,7 @@ const semaineFr = (d: string) =>
 export default async function PlatformDataRoomPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
-  const d = await dataRoom(s.user.id);
+  const [d, revenue] = await Promise.all([dataRoom(s.user.id), billingRevenue(s.user.id)]);
   const maxWeek = Math.max(1, ...d.weekly.map((w) => w.orgs));
   const signups = d.funnel[0]?.n ?? 0;
   // Mois d'avant le tout premier inscrit : dix lignes de « 0 » n'apprennent rien (l'export CSV garde les 12 mois).
@@ -76,25 +69,29 @@ export default async function PlatformDataRoomPage() {
         </p>
       </section>
 
+      <RevenueCard revenue={revenue} />
+
       <Card>
         <CardTitle hint="Comptes ayant fait au moins une action dans la semaine (lundi à dimanche, heure de Paris).">
           Comptes actifs par semaine
         </CardTitle>
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <table className={fitTable}>
             <thead>
               <tr>
-                <th scope="col">Semaine du</th>
-                <th scope="col" className="text-right">
+                <th scope="col" className="whitespace-normal!">
+                  Semaine du
+                </th>
+                <th scope="col" className="whitespace-normal! text-right">
                   Comptes actifs
                 </th>
-                <th scope="col" className="w-1/3">
+                <th scope="col" className="w-1/3 max-sm:hidden">
                   <span className="sr-only">Barre</span>
                 </th>
-                <th scope="col" className="text-right">
+                <th scope="col" className="whitespace-normal! text-right">
                   Personnes actives
                 </th>
-                <th scope="col" className="text-right">
+                <th scope="col" className="whitespace-normal! text-right">
                   Actions
                 </th>
               </tr>
@@ -107,7 +104,7 @@ export default async function PlatformDataRoomPage() {
                     {w === d.weekly.at(-1) && <span className="block text-xs text-muted">en cours</span>}
                   </td>
                   <td className="num text-right">{nf.format(w.orgs)}</td>
-                  <td aria-hidden>
+                  <td aria-hidden className="max-sm:hidden">
                     <span
                       className="block h-2 rounded-full bg-accent"
                       style={{ width: `${Math.round((w.orgs / maxWeek) * 100)}%` }}
@@ -127,15 +124,17 @@ export default async function PlatformDataRoomPage() {
           Inscriptions et rétention
         </CardTitle>
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <table className={fitTable}>
             <thead>
               <tr>
-                <th scope="col">Mois d&apos;inscription</th>
-                <th scope="col" className="text-right">
+                <th scope="col" className="whitespace-normal!">
+                  Mois
+                </th>
+                <th scope="col" className="whitespace-normal! text-right">
                   Inscrits
                 </th>
                 {RETENTION_OFFSETS.map((k) => (
-                  <th key={k} scope="col" className="text-right">
+                  <th key={k} scope="col" className="whitespace-normal! text-right">
                     Actifs à {k} mois
                   </th>
                 ))}
@@ -147,7 +146,10 @@ export default async function PlatformDataRoomPage() {
                   <td className="text-sm">{moisFr(c.month)}</td>
                   <td className="num text-right">{nf.format(c.size)}</td>
                   {c.retention.map((r, i) => (
-                    <td key={i} className={r === null ? "text-right text-xs text-muted" : "num text-right"}>
+                    <td
+                      key={i}
+                      className={r === null ? "text-right text-xs tracking-tight text-muted" : "num text-right"}
+                    >
                       {r === null ? MANQUANTE : `${String(r).replace(".", ",")} %`}
                     </td>
                   ))}
@@ -192,17 +194,19 @@ export default async function PlatformDataRoomPage() {
             Résiliations
           </CardTitle>
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={fitTable}>
               <thead>
                 <tr>
-                  <th scope="col">Mois</th>
-                  <th scope="col" className="text-right">
+                  <th scope="col" className="whitespace-normal!">
+                    Mois
+                  </th>
+                  <th scope="col" className="whitespace-normal! text-right">
                     Ouverts au 1er
                   </th>
-                  <th scope="col" className="text-right">
+                  <th scope="col" className="whitespace-normal! text-right">
                     Départs
                   </th>
-                  <th scope="col" className="text-right">
+                  <th scope="col" className="whitespace-normal! text-right">
                     Taux
                   </th>
                 </tr>
@@ -231,13 +235,6 @@ export default async function PlatformDataRoomPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-muted" data-chiffres-revenus>
-            Abonnements : total par mois et factures dans{" "}
-            <Link href="/plateforme/abonnements" className="text-accent hover:underline">
-              Abonnements
-            </Link>
-            .
-          </p>
         </Card>
       </div>
 
@@ -246,17 +243,19 @@ export default async function PlatformDataRoomPage() {
           Usage par module
         </CardTitle>
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <table className={fitTable}>
             <thead>
               <tr>
-                <th scope="col">Module</th>
-                <th scope="col" className="text-right">
+                <th scope="col" className="whitespace-normal!">
+                  Module
+                </th>
+                <th scope="col" className="whitespace-normal! text-right">
                   Comptes
                 </th>
-                <th scope="col" className="text-right">
+                <th scope="col" className="whitespace-normal! text-right">
                   Actions
                 </th>
-                <th scope="col" className="w-1/3">
+                <th scope="col" className="w-1/3 max-sm:hidden">
                   <span className="sr-only">Barre</span>
                 </th>
               </tr>
@@ -267,7 +266,7 @@ export default async function PlatformDataRoomPage() {
                   <td className="text-sm">{m.module}</td>
                   <td className="num text-right">{nf.format(m.orgs)}</td>
                   <td className="num text-right">{nf.format(m.actions)}</td>
-                  <td aria-hidden>
+                  <td aria-hidden className="max-sm:hidden">
                     <span
                       className="block h-2 rounded-full bg-accent"
                       style={{ width: `${Math.round((m.actions / maxModule) * 100)}%` }}

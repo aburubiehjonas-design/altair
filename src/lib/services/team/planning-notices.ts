@@ -11,6 +11,7 @@
 import { aLieu } from "@/lib/format/lieu";
 import { and, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { allFor } from "@/lib/db/concurrency";
 import { planningMail, planningWithdrawnMail } from "@/lib/mail/messages";
@@ -366,6 +367,8 @@ export async function runPlanningNotices(
     .where(
       and(
         eq(schema.organizations.isDemo, false),
+        // Accès arrêté ou société suspendue : personne ne serait prévenu, et ce serait pourtant noté comme fait (C16-161).
+        organisationOuverte(W.organizationId),
         isNotNull(W.publishedAt),
         isNotNull(W.changedAt),
         lte(W.changedAt, quiet),

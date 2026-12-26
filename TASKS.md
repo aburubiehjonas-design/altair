@@ -3,7 +3,14 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.2372.0 : Aide, audit 360°, tour 59 : 15 guides pour des gestes qui n'en avaient pas (mise en place, dates limites, prix et photo d'un plat, QR des allergènes, dépenses par fournisseur, qui travaille, données d'un salarié ou d'un client…), recherche corrigée. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
+- [x] v0.2382.0 (Administration ALTAIR, tour 53) : revenus d'ALTAIR dans les Chiffres clés et leur export (C14-021), tableaux entiers au téléphone (C14-162).
+- [x] Audit 360°, chantier 13, tour 80 (v0.2384.0) : exercice complet de sauvegarde et de reprise, scripts de sauvegarde et de mise en ligne renforcés (C13-190, C13-191).
+- [x] Audit 360°, chantier 18, tour 11 (v0.2386.0) : alertes en attente arrêtées après un départ (C18-058), e-mails d'alerte effacés avec le compte (C18-059), mots de passe faciles (CA18-05).
+- [x] Audit 360°, chantier 04 Marketing, tours 39 et 40 (v0.2387) : textes automatiques variés, photos du lieu et sans nom, fêtes et jours de repos (C04-226 à C04-231).
+- [x] v0.2391.0 : Achats, tour 41 de l'audit 360° (C03-256 à C03-259).
+- [x] v0.2392.0 : audit 360°, chantier 11, tours 50 à 53 : cinq liens « Ouvrir » des anciennes Nouveautés menaient à une page introuvable (C11-091), tests de liens plus stricts.
 - [x] Audit 360°, chantier 13, tour 75 (v0.2352.0) : gros PDF lus en entier, tableaux, contrats et factures démesurés plafonnés (C13-177 à C13-185).
+- [x] Audit 360°, chantier 08, tour 51 (v0.2389.0) : abonnement trouvé par la recherche, compte en panne ouvert sur le bon restaurant, état « En erreur » dans Connexions (C08-177 à C08-179).
 - [x] Audit 360°, chantier 13, tour 76 (v0.2356.0) : photo de profil et connexions faites ailleurs retirées des archives remises au responsable (C13-186, C13-187).
 - [x] Audit 360°, chantier 13, tour 77 (v0.2357.0) : promesses de confidentialité comparées au code, notes Google effacées avec le compte (C13-188, C13-189).
 - [x] Audit 360°, chantier 13, tour 74 (v0.2347.0) : textes, styles et liens d'un classeur comptés pendant la lecture (C13-176).
@@ -496,6 +503,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 61 (v0.3275) : motif d'absence, montant d'acompte et nature d'un document absents de l'écran verrouillé.
 - [x] Audit 360°, chantier 16, notifications, tour 62 (v0.2272) : e-mails d'absence sans motif, documents délicats absents de l'objet.
 - [x] Audit 360°, chantier 16, notifications, tour 63 (v0.2370) : accès arrêté, la sécurité du compte prévient encore ; e-mail d'abonnement refusé, signalé.
+- [x] Audit 360°, chantier 16, notifications, tour 64 (v0.2388) : accès arrêté, les envois automatiques attendent la reprise.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
