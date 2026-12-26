@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { trend90 } from "@/lib/reputation/figures";
 import { closedRanges } from "@/lib/reservations/closed-ranges";
 
 const x = (id: string, day: string, o: Partial<{ note: string; service: string; closed: boolean }> = {}) => ({
@@ -31,5 +32,16 @@ describe("jours fermés à la réservation : une ligne par période", () => {
       ["2027-02-02", "2027-02-02", 1],
       ["2027-02-04", "2027-02-04", 1],
     ]);
+  });
+});
+
+describe("note des 90 derniers jours", () => {
+  const note = (average90: string | null, averagePrevious90: string | null) =>
+    trend90({ average90, averagePrevious90 });
+  it("dit la hausse, la baisse et la même note", () => {
+    expect(note("4.6", "4.3")).toEqual({ tone: "hausse", text: "+0,3 par rapport aux 90 jours d'avant" });
+    expect(note("3.9", "5.0")).toEqual({ tone: "baisse", text: "−1,1 par rapport aux 90 jours d'avant" });
+    expect(note("4.6", "4.6")).toEqual({ tone: "stable", text: "Même note que les 90 jours d'avant" });
+    expect(note("4.6", null)).toBeNull();
   });
 });
