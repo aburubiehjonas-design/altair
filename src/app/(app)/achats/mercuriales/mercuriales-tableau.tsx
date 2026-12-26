@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import { unitCount } from "@/lib/format/quantite";
 import Link from "next/link";
@@ -268,7 +269,7 @@ export function MercurialesTable({
                                 submit="Supprimer"
                                 hidden={{ id: r.offer.id }}
                                 buttonClass="text-xs font-medium text-danger hover:underline"
-                                confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
+                                confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale ${deNom(r.supplierName)} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
                                 className="space-y-0"
                               />
                             )}

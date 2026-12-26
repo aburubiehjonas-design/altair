@@ -4,6 +4,7 @@
  * Les fiches sont créées automatiquement à la réservation (téléphone ou e-mail) ou à la main.
  * Un compte limité à certains établissements ne voit que les clients venus (ou attendus) dans ses établissements.
  */
+import { deNom } from "@/lib/format/lieu";
 import { consentProof, mergeConsents } from "@/lib/reservations/consent-proof";
 import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -429,7 +430,7 @@ async function assertNoDuplicate(
   const dup = await duplicateOf(tx, organizationId, phone, email, exceptId);
   if (dup)
     throw new CustomerError(
-      `Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`,
+      `Ce téléphone ou cet e-mail est déjà sur la fiche ${deNom([dup.firstName, dup.lastName].filter(Boolean).join(" "))}.`,
     );
 }
 

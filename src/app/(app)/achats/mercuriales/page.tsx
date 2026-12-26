@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import { LiveSearchInput } from "@/components/purchasing/live-search";
 import Link from "next/link";
@@ -197,7 +198,7 @@ export default async function MercurialesPage({
             submit="Supprimer toute la mercuriale"
             hidden={{ supplierId: chosen.id }}
             buttonClass="text-sm font-semibold text-danger hover:underline"
-            confirm={`Supprimer toute la mercuriale de ${chosen.name} (${chosenCount} ligne${chosenCount > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`}
+            confirm={`Supprimer toute la mercuriale ${deNom(chosen.name)} (${chosenCount} ligne${chosenCount > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`}
             className="space-y-0"
           />
         </div>

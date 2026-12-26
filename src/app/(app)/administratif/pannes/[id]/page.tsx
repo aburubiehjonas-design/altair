@@ -194,7 +194,7 @@ export default async function EquipmentPage({
           <div className="mb-4">
             <Alert
               tone="warning"
-              title={`Les frais des 12 derniers mois atteignent ${sheet.verdict.ratioPct} % du prix d'achat : pensez au remplacement.`}
+              title={`Les frais des 12 derniers mois atteignent ${sheet.verdict.ratioPct.toLocaleString("fr-FR")} % du prix d'achat : pensez au remplacement.`}
             />
           </div>
         )}

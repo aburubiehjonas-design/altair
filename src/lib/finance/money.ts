@@ -108,6 +108,18 @@ export function formatEURRond(m: Money): string {
   return formatEUR(Money.of(m.amount.toDecimalPlaces(0, D.ROUND_HALF_UP))).replace(/,\d\d(?=\s€)/, "");
 }
 
+/** Écart entre deux montants : « +12,00 € », « −12,00 € », et « 0,00 € » sans signe quand rien n'a bougé. */
+export function formatEcart(m: Money): string {
+  const r = m.round();
+  return `${r.isNegative() || r.isZero() ? "" : "+"}${formatEUR(r)}`;
+}
+
+/** Nombre signé déjà arrondi (« 1.5 », « -2 », « 0.0 ») : « +1,5 », « −2 », « 0,0 ». */
+export function nombreSigne(v: string): string {
+  const zero = /^-?0*(\.0+)?$/.test(v);
+  return `${zero || v.startsWith("-") ? "" : "+"}${v.replace(/^-/, zero ? "" : "−").replace(".", ",")}`;
+}
+
 /** Montant retranché : « −x » ; un montant négatif (avoir) s'affiche « +x », un montant nul « 0,00 € », sans signe. */
 export function formatDeducted(m: Money): string {
   if (m.round().isZero()) return formatEUR(m);

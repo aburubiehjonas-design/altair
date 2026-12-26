@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { cn } from "@/components/ui/cn";
@@ -359,7 +360,7 @@ export default async function LabPage({
                     Changer de laboratoire
                   </summary>
                   <p className="mt-2 text-xs text-muted">
-                    Les passages déjà notés gardent le nom de {c.providerName}. Son contrat reste consultable
+                    Les passages déjà notés gardent le nom {deNom(c.providerName)}. Son contrat reste consultable
                     ci-dessous.
                   </p>
                   <LabContractForm establishmentId={est.id} c={null} p="lc-n" />

@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Building2, Download, FileText, Landmark } from "lucide-react";
@@ -200,7 +201,7 @@ export function Places({
                   buttonClass="inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-2 hover:text-fg"
                   {...(stop
                     ? {
-                        confirm: `Arrêter l'abonnement de ${p.name} ? L'accès et les paiements continuent jusqu'au ${dayFr(stop)}.`,
+                        confirm: `Arrêter l'abonnement ${deLieu(p.name)} ? L'accès et les paiements continuent jusqu'au ${dayFr(stop)}.`,
                       }
                     : {})}
                 />

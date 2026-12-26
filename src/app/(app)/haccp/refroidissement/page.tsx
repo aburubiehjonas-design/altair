@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -100,7 +101,7 @@ export default async function CoolingPage({
           </p>
           <Link
             href={`/haccp/refroidissement/${p.id}${q}`}
-            aria-label={`Détail de ${p.productLabel}`}
+            aria-label={`Détail ${deNom(p.productLabel)}`}
             className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs text-accent underline underline-offset-2"
           >
             Détail
@@ -117,7 +118,7 @@ export default async function CoolingPage({
             targetTemp={p.targetTemp ?? "10"}
             maxMinutes={p.maxMinutes ?? 120}
             nowMinutes={a.elapsedMinutes}
-            label={`Courbe de refroidissement de ${p.productLabel}`}
+            label={`Courbe de refroidissement ${deNom(p.productLabel)}`}
           />
         </div>
         {canRecord ? (

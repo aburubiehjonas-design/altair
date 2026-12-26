@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -49,7 +50,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         title={p.status === "programmee" ? "Est-elle parue ?" : "Publier maintenant"}
         meta={
           <>
-            Compte de {est.name}
+            Compte {deLieu(est.name)}
             {profile.accountName && (
               <>
                 {" : "}

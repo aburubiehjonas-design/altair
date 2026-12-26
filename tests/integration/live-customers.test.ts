@@ -198,7 +198,7 @@ describe("fiches clients", () => {
       birthday: "1980-04-12",
     });
     await expect(createCustomer(A.ctx, { lastName: "Autre", phone: "+33611111111" })).rejects.toThrow(
-      /déjà sur la fiche de Anne Lemoine/,
+      /déjà sur la fiche d.Anne Lemoine/,
     );
     // Un jour qui n'existe pas : message clair, jamais une erreur de base.
     await expect(createCustomer(A.ctx, { lastName: "Impossible", birthday: "1980-02-31" })).rejects.toThrow(

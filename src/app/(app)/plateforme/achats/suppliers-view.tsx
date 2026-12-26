@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import { trouve } from "@/lib/format/sans-accent";
 import Link from "next/link";
 import { D } from "@/lib/finance";
@@ -343,7 +344,7 @@ export function SuppliersView({
                                   className="space-y-0"
                                   confirm={
                                     on
-                                      ? `Retirer « ${s.name} » de ${c.name} ? Sa fiche y est archivée (commandes et factures gardées) et ses prix ne sont plus proposés.`
+                                      ? `Retirer « ${s.name} » ${deLieu(c.name)} ? Sa fiche y est archivée (commandes et factures gardées) et ses prix ne sont plus proposés.`
                                       : undefined
                                   }
                                   buttonClass={

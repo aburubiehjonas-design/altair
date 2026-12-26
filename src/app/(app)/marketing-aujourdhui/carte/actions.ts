@@ -1,4 +1,5 @@
 "use server";
+import { deLieu } from "@/lib/format/lieu";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { canAccessEstablishment } from "@/lib/auth/permissions";
@@ -27,6 +28,9 @@ export async function openLoyaltyCardAction(_p: FormState, f: FormData): Promise
     return { status: "error", message: "Cette carte vient d'un autre restaurant." };
   // Même société, mais un restaurant que ce membre ne gère pas : le dire ici, le tampon serait refusé (C11-073).
   if (!canAccessEstablishment(s.ctx, card.establishmentId))
-    return { status: "error", message: `Cette carte est celle de ${card.establishment} : vous n'y avez pas accès.` };
+    return {
+      status: "error",
+      message: `Cette carte est celle ${deLieu(card.establishment)} : vous n'y avez pas accès.`,
+    };
   redirect(`/carte/${code}`);
 }

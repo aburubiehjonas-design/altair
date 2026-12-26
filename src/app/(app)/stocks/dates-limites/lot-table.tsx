@@ -4,6 +4,7 @@
  * deux fois, avec son formulaire et ses choix. Le serveur envoie les textes déjà mis en forme et les 30 premiers lots, les
  * plus urgents ; les autres s'écrivent juste après l'ouverture.
  */
+import { deNom } from "@/lib/format/lieu";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ActionForm } from "@/components/ui/action-form";
@@ -128,7 +129,7 @@ export function LotTable({
                       hidden={{ id: r.id }}
                       submit="Clore"
                       pending="…"
-                      confirm={`Clore ce lot de ${r.name} ? Il sort des dates limites et ne peut pas être rouvert.`}
+                      confirm={`Clore ce lot ${deNom(r.name)} ? Il sort des dates limites et ne peut pas être rouvert.`}
                       className="flex items-center gap-1 space-y-0"
                       buttonClass={small}
                     >

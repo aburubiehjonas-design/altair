@@ -1,3 +1,4 @@
+import { nombreSigne } from "@/lib/finance/money";
 import type { requirePage } from "@/lib/auth/session";
 import { SCHOOL_CALENDAR_CHECKED_ON, SCHOOL_CALENDAR_SOURCE } from "@/lib/forecast/calendar";
 import { ActionForm } from "@/components/ui/action-form";
@@ -58,7 +59,7 @@ export function ForecastEventsCard({
                 {ev.impactPct === null ? (
                   <span className="text-muted">effet non chiffré</span>
                 ) : (
-                  `${ev.impactPct.startsWith("-") ? "" : "+"}${Number(ev.impactPct).toLocaleString("fr-FR").replace(/^-/, "−")} %`
+                  `${nombreSigne(String(Number(ev.impactPct)))} %`
                 )}
                 {ev.note ? <span className="text-muted"> · {ev.note}</span> : null}
               </span>

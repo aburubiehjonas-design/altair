@@ -3,6 +3,7 @@
  * ce qui a été fait sur ce qui était attendu la semaine écoulée (jours ouverts seulement), puis les jours incomplets.
  * Fonction pure : texte de l'e-mail calculé depuis la grille du Suivi (haccpDailyGrid).
  */
+import { deLieu } from "@/lib/format/lieu";
 import type { DailyGrid } from "@/lib/services/haccp/haccp-daily";
 
 export type WeeklyEstablishment = { name: string; grid: DailyGrid };
@@ -88,7 +89,7 @@ export function haccpWeeklyText(
   const text = [
     `Bonjour ${firstName},`,
     "",
-    `Voici le point HACCP de ${input.organizationName} ${period}.`,
+    `Voici le point HACCP ${deLieu(input.organizationName)} ${period}.`,
     "",
     ...blocks.flatMap((b) => [b, ""]),
     input.link ? `Le détail jour par jour : ${input.link}` : "Le détail jour par jour est dans HACCP › Suivi.",

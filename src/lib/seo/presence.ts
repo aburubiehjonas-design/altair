@@ -9,6 +9,7 @@
  * horaires, adresse ; 2 = moins visible ; 1 = finition), avec la page où la corriger. Score par plateforme = points des
  * contrôles réussis ÷ points de tous ses contrôles.
  */
+import { deLieu } from "@/lib/format/lieu";
 import { DAYS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
 import { formatPhone, normalizePhoneLikeDb } from "@/lib/contact";
 import { compareNap, type FieldCompare, type NapRecord } from "./consistency";
@@ -139,7 +140,7 @@ function napIssues(platform: PresencePlatform, fields: FieldCompare[], href: str
       label:
         f.state === "different"
           ? `${FIELD_LABELS[f.field]} différent${ACCORD[f.field][0]} sur ${name}`
-          : `${FIELD_LABELS[f.field]} absent${ACCORD[f.field][0]} de ${name}`,
+          : `${FIELD_LABELS[f.field]} absent${ACCORD[f.field][0]} ${deLieu(name)}`,
       advice:
         f.state === "different"
           ? `${name} affiche « ${show(f, f.site)} » au lieu de « ${show(f, f.reference)} ».`

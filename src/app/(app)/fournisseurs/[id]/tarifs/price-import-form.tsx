@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { FileDrop } from "@/components/purchasing/file-drop";
 import { memo, useActionState, useCallback, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Camera } from "lucide-react";
@@ -338,7 +339,7 @@ const PriceRow = memo(function PriceRow({
         {x.vat && (ok || x.proposal) ? (
           <span className="inline-block">
             <select
-              aria-label={`TVA de ${x.itemName ?? x.proposal?.name}`}
+              aria-label={`TVA ${deNom(x.itemName ?? x.proposal?.name ?? "ce produit")}`}
               value={vat ?? x.vat.rate}
               onChange={(e) => onVat(x, e.target.value)}
               className={cn(
