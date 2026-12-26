@@ -117,6 +117,10 @@ export async function ventes(d: Demande, period: Period, rangs: readonly number[
   };
 }
 
+const ecartEnPourCent = (a: Money, b: Money) => {
+  const e = a.amount.minus(b.amount).div(b.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP);
+  return `${e.isNegative() ? "−" : "+"}${e.abs().toString().replace(".", ",")} %`;
+};
 /** « Combien je fais un dimanche normal ? » : la moyenne de ces jours, sur la période dite ou les 8 dernières semaines. */
 export async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
   const longue = d.periode && (cesJoursLa(d.texte) || daysInPeriod(d.periode.period) >= 28) ? d.periode : null;
@@ -128,6 +132,13 @@ export async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rang
         .div(jours.length)
         .round()
     : null;
+  // « Les samedis de novembre contre ceux d'octobre » : l'écart entre les deux moyennes.
+  const autres = longue && d.contre && moyenne ? [...(await ventes(d, d.contre.period, rangs)).parJour.values()] : [];
+  const reference = autres.length ? Money.sum(autres).div(autres.length).round() : null;
+  const contre =
+    reference && moyenne && !reference.isZero()
+      ? ` Contre ${formatEUR(reference)} HT (${d.contre!.dit}, ${pluriel(autres.length, "jour")} de vente), soit ${ecartEnPourCent(moyenne, reference)}.`
+      : "";
   const jour = ([j, m]: [string, Money]) => `${nomJour(j)} ${frDate(j)}, ${formatEUR(m)} HT`;
   const figure = chiffre({
     key: "ialtair.ca_moyen_jour",
@@ -143,7 +154,7 @@ export async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rang
   return blocChiffres("ca", d, p, {
     titre: `Chiffre d'affaires moyen ${dit}`,
     texte: moyenne
-      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${longue ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
+      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${longue ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}${contre}`
       : `Aucune vente ${dit} sur cette période.`,
     points: jours.length > 1 ? [`Le plus fort : ${jour(jours[0]!)}.`, `Le plus faible : ${jour(jours.at(-1)!)}.`] : [],
     chiffres: moyenne ? [{ figure }] : [],
