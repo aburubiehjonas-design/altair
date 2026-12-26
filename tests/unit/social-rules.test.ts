@@ -218,7 +218,7 @@ describe("client Meta (requêtes simulées)", () => {
         "post",
         reply(() => [401, { error: { message: "expired", code: 190 } }]),
       ),
-    ).rejects.toThrow(/refusé ou expiré/);
+    ).rejects.toThrow(/refusé ou expiré : reliez de nouveau le compte dans Réglages › Connexions\.$/);
     await expect(
       publishFacebook(
         conn,
@@ -227,7 +227,7 @@ describe("client Meta (requêtes simulées)", () => {
         "post",
         reply(() => [403, { error: { message: "no", code: 10 } }]),
       ),
-    ).rejects.toThrow(/Permission Meta manquante/);
+    ).rejects.toThrow(/Permission Meta manquante.*acceptez toutes les demandes\.$/);
     // Meta répond lui-même qu'il est indisponible, ou la connexion n'a pas eu lieu : nouvel essai sans risque de doublon.
     const send = (f: Parameters<typeof publishFacebook>[4]) => publishFacebook(conn, ["u"], "c", "post", f);
     const down = await send(reply(() => [503, { error: { message: "indisponible", code: 2 } }])).catch(

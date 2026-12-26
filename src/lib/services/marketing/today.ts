@@ -11,6 +11,10 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { addDaysIso } from "@/lib/reputation/fiche";
+import { leadHref } from "@/lib/commercial/rules";
+import { pluriel } from "@/lib/format/pluriel";
+import { reservationNoticeHref } from "@/lib/reservations/links";
+import { waitingCustomers } from "@/lib/services/reservations/reservations-google";
 import { explainReviewTrend } from "@/lib/reputation/trend";
 import { bookingAttribution } from "@/lib/services/marketing/attribution";
 import type { GoogleEstConfig } from "@/lib/services/marketing/google-connection";
@@ -245,6 +249,19 @@ export async function marketingToday(
     text: `${text}${canConnect ? fix : " Prévenez la direction."}`,
     href: "/administration/connexions",
   });
+  const waiting = await waitingCustomers(ctx, est.id, today, dbx);
+  if (waiting.firstDay)
+    alerts.push({
+      tone: waiting.firstDay === today ? "danger" : "warning",
+      text: `${pluriel(waiting.bookings, "réservation")} à confirmer${waiting.firstDay === today ? " dès aujourd'hui" : ""} : ${waiting.bookings > 1 ? "les clients attendent" : "le client attend"} votre réponse.`,
+      href: reservationNoticeHref(est.id, waiting.firstDay),
+    });
+  if (waiting.requests.length)
+    alerts.push({
+      tone: "warning",
+      text: `${pluriel(waiting.requests.length, "demande")} de groupe à rappeler.`,
+      href: waiting.requests.length === 1 ? leadHref(est.id, waiting.requests[0]!.id) : `/groupes?e=${est.id}`,
+    });
   if (groups?.toValidate)
     alerts.push({
       tone: "warning",
