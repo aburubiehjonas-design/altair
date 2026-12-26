@@ -139,6 +139,32 @@ export default async function MenusPage({
     </nav>
   );
 
+  // Actives ou archivées : aussi au téléphone, sinon un plat retiré ne s'y retrouve plus (audit 360°, Aide, tour 66).
+  const etat = (
+    <div className="mb-3 flex gap-3 text-sm">
+      <Link
+        href={href(activeId, false)}
+        aria-current={archived ? undefined : "true"}
+        className={cn(
+          "inline-flex min-h-11 items-center lg:min-h-0",
+          archived ? "text-muted hover:text-fg" : "font-medium",
+        )}
+      >
+        Actives
+      </Link>
+      <Link
+        href={href(activeId, true)}
+        aria-current={archived ? "true" : undefined}
+        className={cn(
+          "inline-flex min-h-11 items-center lg:min-h-0",
+          archived ? "font-medium" : "text-muted hover:text-fg",
+        )}
+      >
+        Archivées
+      </Link>
+    </div>
+  );
+
   // Toutes les catégories, même quand une seule est affichée. Sous une dizaine de fiches, la liste tient à l'écran.
   const search = recipes.length > 8 && (
     <RecipeSearch
@@ -180,22 +206,7 @@ export default async function MenusPage({
           }
         />
         <Card>
-          <div className="mb-3 flex gap-3 text-sm">
-            <Link
-              href={href(activeId, false)}
-              aria-current={archived ? undefined : "true"}
-              className={archived ? "text-muted hover:text-fg" : "font-medium"}
-            >
-              Actives
-            </Link>
-            <Link
-              href={href(activeId, true)}
-              aria-current={archived ? "true" : undefined}
-              className={archived ? "font-medium" : "text-muted hover:text-fg"}
-            >
-              Archivées
-            </Link>
-          </div>
+          {etat}
           {search}
           {strip}
           {!recipes.length ? (
@@ -254,6 +265,7 @@ export default async function MenusPage({
         />
         {search}
         {strip}
+        {etat}
         {canManage && (
           <Link href="/menus/importer" className="mb-3 inline-flex text-sm font-medium text-accent">
             Importer des fiches (Excel)
@@ -261,9 +273,9 @@ export default async function MenusPage({
         )}
         {!recipes.length ? (
           <EmptyState
-            title="Aucune fiche technique"
+            title={archived ? "Aucune fiche archivée" : "Aucune fiche technique"}
             action={
-              canManage ? (
+              !archived && canManage ? (
                 <Link href="/menus/nouvelle" className={buttonClass("secondary", "sm")}>
                   Créer une fiche
                 </Link>
