@@ -1,6 +1,6 @@
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -58,9 +58,9 @@ export default async function PennylaneCategoriesPage({
         <EmptyState
           title="Pennylane n'est pas encore relié"
           action={
-            <Link href="/administration/connexions" className={buttonClass("primary", "sm")}>
+            <LienIci href="/administration/connexions" className={buttonClass("primary", "sm")}>
               Relier Pennylane
-            </Link>
+            </LienIci>
           }
         >
           Une fois Pennylane relié (lecture seule), les catégories de vos factures fournisseurs et de vos opérations

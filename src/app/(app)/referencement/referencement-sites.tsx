@@ -1,3 +1,4 @@
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { COSTS, DIRECTORY_CATEGORIES, STATE_LABELS } from "@/lib/seo/directories";
@@ -222,9 +223,9 @@ export function DirectoryList({
           )}
           <p className="mt-3 text-xs text-muted">
             La fiche Google reliée est relue automatiquement (Réglages ›{" "}
-            <Link href="/administration/connexions" className="text-accent underline underline-offset-2">
+            <LienIci href="/administration/connexions" className="text-accent underline underline-offset-2">
               Connexions
-            </Link>
+            </LienIci>
             ). Les positions dans Google ne sont pas lues : Search Console n&apos;est pas relié.
           </p>
         </Card>

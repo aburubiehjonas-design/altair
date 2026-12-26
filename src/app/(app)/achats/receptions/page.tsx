@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { STALE_DAYS, receptionsByDate, type ReceptionState } from "@/lib/services/purchasing/order-catalog";
@@ -107,12 +107,12 @@ export default async function ReceptionsPage({
         <p className="mb-4 text-sm text-muted" data-receptions-stale={stale}>
           {stale} commande{stale > 1 ? "s" : ""} en retard de plus de {STALE_DAYS} jours, jamais réceptionnée
           {stale > 1 ? "s" : ""} :{" "}
-          <Link
+          <LienIci
             href="/achats/commandes?statut=a_recevoir"
             className="font-medium text-primary underline-offset-2 hover:underline"
           >
             les voir dans Commandes
-          </Link>
+          </LienIci>
           .
         </p>
       )}
@@ -121,9 +121,9 @@ export default async function ReceptionsPage({
           title={etat ? "Rien dans cet onglet" : "Aucune livraison attendue"}
           action={
             canOrder && (
-              <Link href="/achats/catalogue" className={buttonClass("primary", "sm")}>
+              <LienIci href="/achats/catalogue" className={buttonClass("primary", "sm")}>
                 Commander
-              </Link>
+              </LienIci>
             )
           }
         />

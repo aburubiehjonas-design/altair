@@ -15,6 +15,14 @@ import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@
 import { payrollSpan } from "@/lib/team/payroll-span";
 import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { isActiveOn } from "@/lib/team/hr";
+import {
+  type DoneDay,
+  type LegalOver,
+  doneBounds,
+  legalOvers,
+  mergeBounds,
+  workRegime,
+} from "@/lib/team/heures-legales";
 import { ABSENCE_KINDS, addDays, weekDates } from "@/lib/team/planning";
 import {
   absentButClocked,
@@ -105,6 +113,8 @@ export type PayrollRow = {
   halfAbsentDays: string[];
   /** Lundis des semaines à deux durées de contrat (avenant en milieu de semaine) avec des heures complémentaires (C02-182). */
   mixedWeeks: string[];
+  /** Durées maximales ou repos non respectés dans les heures faites, validées ou pointées (C02-210). */
+  legalOvers: LegalOver[];
 };
 
 type ToConfirm = {
@@ -445,7 +455,9 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         absentClocked: [],
         halfAbsentDays: [],
         mixedWeeks: [],
+        legalOvers: [],
       };
+      const done: DoneDay[] = [];
       for (const monday of mondays) {
         const sunday = addDays(monday, 6);
         const wc = own.filter((x) => x.startDate <= sunday && (!x.endDate || x.endDate >= monday)).at(-1) ?? null;
@@ -508,6 +520,9 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             const nextHoliday = late > 0 ? publicHolidayOn(next, department) : null;
             if (nextHoliday) row.holidays.push({ date: next, label: nextHoliday, minutes: late, eve: day });
           }
+          const ranges = [] as { minutes: number; bounds: DoneDay["bounds"] }[];
+          if (worked > 0 && (h.method === "validated" || h.method === "clock"))
+            ranges.push({ minutes: worked, bounds: doneBounds(day, mine, ev, h.method) });
           week += worked;
           if (worked > 0) parts.push({ date: day, establishmentId, minutes: worked });
           // Heures des autres établissements : validées ou pointées seulement (un planning non validé ailleurs, par exemple un
@@ -522,13 +537,34 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             if (o.method === "validated" || o.method === "clock") {
               parts.push({ date: day, establishmentId: est, minutes: o.minutes });
               row.elsewhereMin += o.minutes;
+              // Restaurant hors du périmètre de l'utilisateur : ses heures ne sont montrées nulle part.
+              if (canAccessEstablishment(ctx, est))
+                ranges.push({
+                  minutes: o.minutes,
+                  bounds: doneBounds(
+                    day,
+                    shiftsBy.get(cell(est, p.id, day)) ?? [],
+                    eventsBy.get(cell(est, p.id, day)) ?? [],
+                    o.method,
+                  ),
+                });
             } else row.elsewherePendingMin += o.minutes;
           }
+          if (ranges.length)
+            done.push({
+              date: day,
+              minutes: ranges.reduce((t, x) => t + x.minutes, 0),
+              bounds: ranges.every((x) => x.bounds) ? mergeBounds(ranges.map((x) => x.bounds!)) : null,
+              regime: workRegime(own.filter((x) => isActiveOn(x, day)).at(-1)),
+            });
         }
         row.workedMin += week;
         // Bande d'heures (v0.241) : payé sur la base du contrat ; seules les heures sup « structurelles » du contrat (39 h → 36e à
         // 39e heure) restent majorées, l'écart de la semaine va au compteur de la bande d'heures.
-        if (hourBank && wc && wc.kind !== "extra" && contractMin !== null) {
+        if (workRegime(wc) !== "heures") {
+          // Forfait en jours ou dirigeant : ni heures supplémentaires ni complémentaires (L3121-62). L'export en donnait à payer
+          // au cadre passé au forfait, dont la durée hebdomadaire d'origine reste enregistrée (C02-213).
+        } else if (hourBank && wc && wc.kind !== "extra" && contractMin !== null) {
           // Audit ChatGPT PEO-21 (v0.565) : les heures structurelles d'une semaine ne vont que dans UN export, celui de
           // l'établissement où le salarié a le plus travaillé cette semaine (à égalité : son établissement en fin de mois).
           const elsewhere = parts
@@ -572,6 +608,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         row.elsewherePendingMin = 0;
         row.elsewhereHidden = true;
       }
+      row.legalOvers = legalOvers(p.team, p.birthDate, done);
       for (const a of absences.filter((x) => x.employeeId === p.id)) {
         row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);
         (row.absenceDates[a.kind] ??= []).push(a.date);

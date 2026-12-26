@@ -243,7 +243,7 @@ export default async function HaccpPage({
                 ]
               : []),
             {
-              href: "/haccp/registres",
+              href: `/haccp/registres${q}`,
               title: "Tout le HACCP",
               hint: "Registres, dossier, réglages",
               icon: FolderOpen,

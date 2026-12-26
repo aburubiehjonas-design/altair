@@ -1,3 +1,4 @@
+import { LienIci } from "@/components/ui/lien-ici";
 import { AskForm } from "@/components/ui/ask-form";
 import { PhotoViewer } from "@/components/ui/photo-viewer";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
@@ -265,9 +266,9 @@ export function SupplierControlCard({
               {connectLink && (
                 <>
                   {" "}
-                  <a href="/banque/pennylane" className="text-accent underline">
+                  <LienIci href="/banque/pennylane" className="text-accent underline">
                     Connecter Pennylane
-                  </a>
+                  </LienIci>
                 </>
               )}
             </p>

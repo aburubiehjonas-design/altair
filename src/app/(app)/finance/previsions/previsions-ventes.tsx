@@ -1,7 +1,7 @@
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { FORECAST_DISCLAIMER } from "@/lib/finance";
 import { Alert, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { FigureCard, FigureInline, StatusBadge } from "@/components/finance/figure";
@@ -76,9 +76,9 @@ export function ForecastCard({
         <div className="mb-3">
           <Alert tone="info" title="Pas encore d'historique pour prévoir.">
             La prévision s&apos;appuie sur les ventes de l&apos;an dernier. Importez-les dans{" "}
-            <Link className="text-accent hover:underline" href="/ventes">
+            <LienIci className="text-accent hover:underline" href="/ventes">
               Ventes
-            </Link>{" "}
+            </LienIci>{" "}
             (au moins quelques semaines autour des mêmes dates).
           </Alert>
         </div>

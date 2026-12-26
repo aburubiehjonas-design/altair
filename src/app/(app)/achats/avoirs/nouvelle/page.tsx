@@ -1,5 +1,6 @@
 import { listDraftKey } from "@/lib/purchasing/form-drafts";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -98,9 +99,9 @@ export default async function NewCreditRequestPage({
         title="Nouvelle demande d'avoir"
         description="Listez ce que le fournisseur doit vous rembourser. Erreur de prix : indiquez le prix mercuriale et le prix du BL, la différence est calculée. Vous l'enverrez ensuite au fournisseur d'un clic."
         actions={
-          <Link href="/achats/avoirs" className="text-sm text-muted hover:text-fg">
+          <LienIci href="/achats/avoirs" className="text-sm text-muted hover:text-fg">
             ← Demandes d&apos;avoir
-          </Link>
+          </LienIci>
         }
       />
       {already.length > 0 && (

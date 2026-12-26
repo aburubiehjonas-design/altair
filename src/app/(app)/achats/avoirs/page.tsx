@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CreditTable, type CreditView } from "./credit-table";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -67,9 +67,9 @@ export default async function CreditRequestsPage({
         description="Réclamez les produits manquants, abîmés ou mal facturés, puis notez chaque avoir reçu : la demande reste ouverte tant que tout n'est pas récupéré."
         actions={
           canManage && (
-            <Link href="/achats/avoirs/nouvelle" className={buttonClass("primary", "sm") + " h-9"}>
+            <LienIci href="/achats/avoirs/nouvelle" className={buttonClass("primary", "sm") + " h-9"}>
               <Plus className="h-4 w-4" /> Nouvelle demande
-            </Link>
+            </LienIci>
           )
         }
       />

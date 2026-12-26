@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DATA_STATUS_LABEL, type DataStatus } from "@/lib/finance";
@@ -275,9 +276,9 @@ export const NoSales = () => (
     <p className="font-semibold">Donnée manquante : aucune vente importée sur cette période.</p>
     <p className="mt-1 text-muted">
       Reliez votre caisse dans{" "}
-      <Link href="/administration/connexions" className="font-semibold text-accent hover:underline">
+      <LienIci href="/administration/connexions" className="font-semibold text-accent hover:underline">
         Réglages › Connexions
-      </Link>
+      </LienIci>
       . Les analyses se remplissent toutes seules.
     </p>
   </Card>

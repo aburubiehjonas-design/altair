@@ -25,6 +25,7 @@ import {
 } from "react";
 import { Hint } from "@/components/ui/hint";
 import { createPortal } from "react-dom";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Copy, MoveRight, Plus, Redo2, Trash2, Undo2, UtensilsCrossed, X } from "lucide-react";
@@ -1021,9 +1022,9 @@ function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) 
                 <option key={t} value={t} />
               ))}
             </datalist>
-            <Link href="/planning/modeles" className="mt-1 inline-block text-xs text-accent hover:underline">
+            <LienIci href="/planning/modeles" className="mt-1 inline-block text-xs text-accent hover:underline">
               Personnaliser les horaires types
-            </Link>
+            </LienIci>
           </div>
           <div>
             <p className={lbl}>Horaires</p>

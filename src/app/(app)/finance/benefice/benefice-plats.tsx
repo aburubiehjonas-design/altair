@@ -1,6 +1,6 @@
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { Money, formatEUR } from "@/lib/finance";
 import { contextSummary } from "@/lib/context/parsers";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
@@ -126,9 +126,9 @@ export function ProfitDishesCard({
                 .map((x) => x.label)
                 .join(", ")}
               {dishes.notAnalysed.length > 8 ? "…" : ""} (
-              <Link className="text-accent hover:underline" href="/menus/correspondances">
+              <LienIci className="text-accent hover:underline" href="/menus/correspondances">
                 associer les produits à leurs fiches
-              </Link>
+              </LienIci>
               ).
             </p>
           )}

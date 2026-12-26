@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { companyLoans } from "@/lib/services/finance/accounting-balance";
@@ -90,9 +90,9 @@ export async function LoansCard({
       </div>
       {canBank && (
         <p className="mt-4 text-sm">
-          <Link className="font-medium text-accent hover:underline" href="/banque/previsions">
+          <LienIci className="font-medium text-accent hover:underline" href="/banque/previsions">
             Voir ou ajouter les échéances
-          </Link>
+          </LienIci>
         </p>
       )}
     </Card>

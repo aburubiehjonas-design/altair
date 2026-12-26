@@ -159,7 +159,7 @@ export function minutesAfterMidnight(start: string, end: string): number {
  * Service validé dont l'arrivée réelle est après minuit (prévu 18:00, arrivé 00:15) : il commence le lendemain. Une arrivée
  * « en avance » de plus de 12 h n'existe pas ; en deçà, c'est bien le même jour (prévu 10:00, arrivé 08:00).
  */
-const startsNextDay = (s: DayShift) => s.actualStart !== null && hm(s.startTime) - hm(s.actualStart) > 720;
+export const startsNextDay = (s: DayShift) => s.actualStart !== null && hm(s.startTime) - hm(s.actualStart) > 720;
 
 /** Minutes d'une journée de service qui tombent dans une plage, selon la méthode retenue par `chooseDayMinutes`. */
 function dayMinutesIn(

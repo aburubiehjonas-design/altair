@@ -1,4 +1,4 @@
-import { RestaurantFiche } from "@/components/ui/lien-ici";
+import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
@@ -125,10 +125,10 @@ export default async function InvoicePage({
         title={r.thirdParty ?? "Fournisseur inconnu"}
         meta={`${r.number ? `N° ${r.number} · ` : ""}${day(r.date)} · ${eur(r.amount)} TTC`}
         actions={
-          <Link href="/finance/factures" className={`${btn} inline-flex items-center gap-1.5`}>
+          <LienIci href="/finance/factures" className={`${btn} inline-flex items-center gap-1.5`}>
             <ArrowLeft className="h-4 w-4" aria-hidden />
             Factures
-          </Link>
+          </LienIci>
         }
       />
       {pl && (

@@ -1,3 +1,4 @@
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import type { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -98,13 +99,13 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
               </ol>
               <p className="mt-3 text-xs text-muted">
                 Visible par l&apos;administration ALTAIR seulement. En attendant : saisissez ou importez vos avis dans{" "}
-                <Link href="/reputation" className="text-accent underline">
+                <LienIci href="/reputation" className="text-accent underline">
                   Avis
-                </Link>
+                </LienIci>
                 , les réponses se préparent selon vos{" "}
-                <Link href="/reputation/reponses" className="text-accent underline">
+                <LienIci href="/reputation/reponses" className="text-accent underline">
                   réponses aux avis
-                </Link>{" "}
+                </LienIci>{" "}
                 et se copient sur Google.
               </p>
             </Card>
@@ -127,9 +128,9 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                 Google doit autoriser l&apos;application ALTAIR à lire et gérer les fiches (avis, réponses, actualités).
                 Tant que ce n&apos;est pas fait, la liste de vos fiches reste vide et rien n&apos;est lu ni publié.{" "}
                 <strong>Vous n&apos;avez rien à faire</strong> : vos avis peuvent être saisis ou importés dans{" "}
-                <Link href="/reputation" className="text-accent underline">
+                <LienIci href="/reputation" className="text-accent underline">
                   Avis
-                </Link>{" "}
+                </LienIci>{" "}
                 en attendant.
               </p>
               {s.user.platformAdmin && (
@@ -330,9 +331,9 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
             </ul>
             <p className="mt-4 text-xs text-muted">
               Réponses automatiques : dans{" "}
-              <Link href="/reputation/reponses" className="text-accent underline">
+              <LienIci href="/reputation/reponses" className="text-accent underline">
                 Réponses aux avis
-              </Link>
+              </LienIci>
               .
             </p>
           </Card>

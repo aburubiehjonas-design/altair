@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { Alert } from "@/components/ui/primitives";
 import type { ReadingProblem } from "@/lib/services/marketing/google-fiche";
 
@@ -19,9 +19,9 @@ export function GoogleReadingAlert({ problems }: { problems: ReadingProblem[] })
             </li>
           ))}
         </ul>
-        <Link href="/administration/connexions" className="mt-1 inline-block underline">
+        <LienIci href="/administration/connexions" className="mt-1 inline-block underline">
           Vérifier la connexion Google
-        </Link>
+        </LienIci>
       </Alert>
     </div>
   );

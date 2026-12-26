@@ -1,5 +1,6 @@
 /** Sous les documents : signatures de planning, bulletins de paie et dossier numérique. */
 import { PhoneTable } from "@/components/ui/phone-table";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { FileText, FolderCheck, Plus, Receipt } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
@@ -134,9 +135,9 @@ export function Bulletins({ v }: { v: DonneesDocuments }) {
               <>
                 {" "}
                 Pour toute l&apos;équipe d&apos;un coup :{" "}
-                <Link href="/rh/bulletins" className="font-semibold text-accent underline">
+                <LienIci href="/rh/bulletins" className="font-semibold text-accent underline">
                   RH › Bulletins de paie
-                </Link>
+                </LienIci>
                 .
               </>
             )}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -27,12 +28,12 @@ export default async function NewEmployeePage({ searchParams }: { searchParams: 
             : "8 champs pour le contrat. Le salarié complète le reste lui-même depuis Mon espace."
         }
         actions={
-          <Link
+          <LienIci
             href="/equipe"
             className="inline-flex max-sm:hidden h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           >
             Retour à l&apos;équipe
-          </Link>
+          </LienIci>
         }
       />
       <Card className={full ? "max-w-4xl" : "max-w-2xl"}>

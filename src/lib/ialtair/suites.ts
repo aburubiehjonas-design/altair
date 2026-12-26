@@ -91,6 +91,14 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
 };
 
 const SUITES: readonly Suite[] = [
+  // « Mes charges de novembre », puis « pourquoi ça a augmenté ? » : les charges, et non les ventes.
+  {
+    mots: seule(
+      "pourquoi (?:ca |c |elles? |ils? )?(?:a |ont |est |sont )?(?:augmente\\w*|monte\\w*|plus (?:eleve\\w*|haut\\w*|cher\\w*))",
+    ),
+    apres: ["charges"],
+    question: (a) => `quelles charges ont augmente ${a.quand}`.trim(),
+  },
   // « Combien d'heures en tout la semaine dernière ? », puis « c'est plus que la semaine d'avant ? » : des heures encore.
   {
     mots: seule("(?:c est |on a fait )?(?:plus|moins|mieux|pareil|autant)(?: ou moins)? (?:que |qu )(.+)"),
@@ -1167,6 +1175,29 @@ const APRES_UNE_REGLE: readonly {
   dite: RegExp;
   question: string | ((m: RegExpExecArray, derniere: string) => string);
 }[] = [
+  // « Combien de temps garder les tickets de caisse ? », puis « et les fiches de paie ? ».
+  {
+    mots: seule(
+      "(?:pour )?((?:les |mes |des )?(?:fiches?|bulletins?|factures?|contrats?|releves?|plannings?|tickets?|etiquettes?|bons?)(?: .+)?)",
+    ),
+    dite: /(?<= |^)(?:combien de temps|combien d annees|jusqu a quand) .*(?:gard|conserv|archiv)\w*(?= |$)/,
+    question: (m) => `combien de temps garder ${m[1]}`,
+  },
+  // « Combien de tables ce soir ? », puis « et combien de personnes ? » : les réservations du même moment.
+  {
+    mots: seule("(?:combien de |pour combien de )(?:personnes?|couverts?|clients?)"),
+    dite: /^combien de (?:tables?|reservations?) .*(ce soir|ce midi|demain(?: soir| midi)?|samedi|dimanche|vendredi)$/,
+    question: (_, derniere) =>
+      `combien de personnes ont reserve ${/(ce soir|ce midi|demain(?: soir| midi)?|samedi|dimanche|vendredi)$/.exec(derniere)![1]}`,
+  },
+  // « Un salarié veut travailler le dimanche », puis « je le paie combien ? ».
+  {
+    mots: seule(
+      "(?:je |on )?(?:le |la |les )?(?:paie|paye|payer) (?:combien|plus|double)|c est (?:paye|majore)(?: plus| double)?",
+    ),
+    dite: /(?<= |^)(?:travaill\w*|boss\w*|vien\w*) (?:\w+ ){0,3}dimanches?(?= |$)/,
+    question: "le dimanche est paye double",
+  },
   // « Combien Lou a vendu hier ? », puis « et ses horaires ? » : la même personne, les mêmes jours.
   {
     mots: seule("(?:quels sont |c est quoi )?(?:ses|leurs?) (?:horaires?|heures?|shifts?)"),

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { cn } from "@/components/ui/cn";
@@ -23,9 +23,9 @@ export default async function ImportTeamPage() {
         title="Importer son équipe"
         description="Déposez la liste de vos salariés : ALTAIR reconnaît les colonnes, montre un aperçu, puis crée les fiches et les contrats."
         actions={
-          <Link href="/equipe" className={cn(buttonClass("secondary", "sm"), "max-sm:hidden")}>
+          <LienIci href="/equipe" className={cn(buttonClass("secondary", "sm"), "max-sm:hidden")}>
             Retour à l&apos;équipe
-          </Link>
+          </LienIci>
         }
       />
       {!ests.length ? (

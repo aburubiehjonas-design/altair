@@ -1,4 +1,4 @@
-import { RestaurantFiche } from "@/components/ui/lien-ici";
+import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
@@ -69,10 +69,10 @@ export default async function OperationPage({
         title={t.label ?? "Opération"}
         meta={`${day(t.date)} · ${amount ? formatEUR(amount) : "Donnée manquante"}`}
         actions={
-          <Link href="/banque/mouvements" className={`${btn} inline-flex items-center gap-1.5`}>
+          <LienIci href="/banque/mouvements" className={`${btn} inline-flex items-center gap-1.5`}>
             <ArrowLeft className="h-4 w-4" aria-hidden />
             Opérations
-          </Link>
+          </LienIci>
         }
       />
       {pl && (
