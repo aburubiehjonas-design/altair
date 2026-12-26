@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.7200.0)** : HACCP, audit 360°, tour 47 : « 3,5 » jours refusé au lieu d'être lu 35 sur une étiquette, refus en français pour les sondes (C01-287, C01-288).
+**26/12/2026 (v0.2504.0)** : HACCP, audit 360°, tour 47 : « 3,5 » jours refusé au lieu d'être lu 35 sur une étiquette, refus en français pour les sondes (C01-287, C01-288).
 **26/12/2026 (v0.2456.0)** : le contrôle automatique refuse un filtre de lecture comparé à lui-même (audit 360°, chantier 13, tour 84).
 **26/12/2026 (v0.2457)** : Marketing, tour 42 : une année de campagnes clients simulée, cinq défauts corrigés.
 
