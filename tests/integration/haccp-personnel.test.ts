@@ -180,6 +180,22 @@ describe("HACCP › Personnel", () => {
     expect(await runHygieneTrainingReminders()).toBe(0);
     await setHygieneRenewal(A.ctx, est, t!.id, day(-1));
     expect(await runHygieneTrainingReminders(new Date(), { hour: 3 })).toBe(0);
+    // Contrat fini, fiche encore active : personne n'est rappelé pour un salarié parti (C06-206).
+    const C = schema.employeeContracts;
+    const [ended] = await db
+      .insert(C)
+      .values({
+        organizationId: A.org.id,
+        employeeId: nora,
+        kind: "cdd",
+        startDate: day(-90),
+        endDate: day(-2),
+        position: "Cuisine",
+        createdBy: A.ctx.userId,
+      })
+      .returning();
+    expect(await runHygieneTrainingReminders()).toBe(0);
+    await db.delete(C).where(eq(C.id, ended!.id));
     // Accès arrêté : rien n'est contrôlé, et le jour n'est pas compté comme déjà fait à la réouverture (C16-169).
     await accesArrete(A.org.id, true);
     expect(await runHygieneTrainingReminders()).toBe(0);

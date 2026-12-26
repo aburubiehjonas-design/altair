@@ -7,8 +7,8 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
 import {
   addControlVisit,
-  addHandover,
   addRegisterEntry,
+  addHandover,
   alreadyThatDay,
   cancelRegisterEntry,
   correctRegisterEntry,
@@ -88,23 +88,22 @@ const twins = (names: readonly string[], same: string) =>
 
 export async function addEntryAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  const control = str(f, "kind") === "controle";
+  const drill = str(f, "kind") === "exercice_incendie";
   const establishmentId = str(f, "establishmentId");
   return run(
     f,
     ({ count, already }: { count: number; already: string[] }) =>
-      (count > 1 ? `${count} contrôles ajoutés au registre.` : "Ajouté au registre.") +
+      (count > 1 ? `${count} ${drill ? "exercices" : "contrôles"} ajoutés au registre.` : "Ajouté au registre.") +
       twins(already, "Si c'est le même passage"),
     async (ctx) => {
-      const rows = control
-        ? await addControlVisit(ctx, { establishmentId, ...entryOf(f) }, f.getAll("also").map(String), todayParis())
-        : [
-            await addRegisterEntry(
-              ctx,
-              { establishmentId, kind: str(f, "kind") as RegisterEntryInput["kind"], ...entryOf(f) },
-              todayParis(),
-            ),
-          ];
+      const rows = await addControlVisit(
+        ctx,
+        { establishmentId, ...entryOf(f) },
+        f.getAll("also").map(String),
+        todayParis(),
+        undefined,
+        drill ? "exercice_incendie" : "controle",
+      );
       return {
         count: rows.length,
         already: await alreadyThatDay(ctx, rows).catch(logged<string[]>("registre, doublon du jour", [])),
