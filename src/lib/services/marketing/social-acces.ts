@@ -1,0 +1,162 @@
+/**
+ * Accès Meta retiré (appli MARKETING, tour 72) : mot de passe Facebook changé, application retirée, rôle perdu sur la page.
+ * Meta ne prévient pas ALTAIR : la connexion restait « reliée » et chaque publication prévue échouait une par une. L'accès
+ * est relu une fois par jour ; retiré, la connexion passe en erreur, une seule notification part et les publications
+ * attendent. Redevenu bon sans nouvelle liaison (contrôle de sécurité Facebook levé, panne de Meta), il est repris tout seul.
+ */
+import { and, asc, eq, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
+import { encryptionAvailable, open } from "@/lib/auth/secret-box";
+import { MetaError, verifyPage, type MetaFetcher } from "@/lib/social/meta";
+import { chacun } from "@/lib/ops/chacun";
+import { organisationOuverte } from "@/lib/services/core/access";
+import { writeAudit } from "@/lib/services/core/audit";
+import { notify } from "@/lib/services/core/feedback";
+import { connexionInchangee } from "@/lib/services/core/sync-journal";
+import { connectManagers } from "@/lib/services/marketing/google-connection";
+import { IC, META_PROVIDER } from "@/lib/services/marketing/social-commun";
+
+export const META_REVOKED = "Accès retiré par Facebook : reliez de nouveau Facebook et Instagram.";
+const CHECK_HOURS = 24;
+/** Accès retiré : relu plus souvent, il peut revenir sans rien faire ici. */
+const RETRY_HOURS = 6;
+const CHECKS_PER_PASS = 20;
+
+const later = (now: Date, hours: number) => new Date(now.getTime() + hours * 3_600_000);
+
+/** Connexion mise en erreur une seule fois ; reliée de nouveau entre-temps, elle n'est pas touchée. */
+export async function markMetaRevoked(
+  c: { id: string; organizationId: string; establishmentId: string | null; secretEnc: string | null },
+  now: Date,
+  dbx: DB,
+): Promise<boolean> {
+  return dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .update(IC)
+      .set({ status: "error", lastError: META_REVOKED, nextSyncAt: later(now, RETRY_HOURS) })
+      .where(and(connexionInchangee(c), ne(IC.status, "error")))
+      .returning({ id: IC.id });
+    if (!done) return false;
+    const [est] = c.establishmentId
+      ? await tx
+          .select({ name: schema.establishments.name })
+          .from(schema.establishments)
+          .where(eq(schema.establishments.id, c.establishmentId))
+      : [];
+    await notify(tx, c.organizationId, await connectManagers(tx, c.organizationId), {
+      kind: "social_echec",
+      establishmentId: c.establishmentId,
+      title: "Instagram / Facebook : accès retiré",
+      body: `${est ? `${est.name} : ` : ""}plus rien ne se publie. Les publications prévues attendent un jour, puis ne partent plus. Reliez de nouveau la page.`,
+      href: `/administration/connexions${c.establishmentId ? `?e=${c.establishmentId}` : ""}`,
+    });
+    await writeAudit(tx, {
+      organizationId: c.organizationId,
+      userId: null,
+      action: "social.meta_revoked",
+      entityType: "integration",
+      entityId: c.establishmentId ?? c.id,
+      after: { status: "error" },
+    });
+    return true;
+  });
+}
+
+/** Un envoi a été refusé pour l'accès : relu aussitôt, pour ne pas couper la connexion sur un seul refus. */
+export async function confirmMetaRevoked(
+  organizationId: string,
+  establishmentId: string,
+  now: Date,
+  dbx: DB,
+  fetcher?: MetaFetcher,
+): Promise<boolean> {
+  const [c] = await dbx
+    .select()
+    .from(IC)
+    .where(
+      and(
+        eq(IC.organizationId, organizationId),
+        eq(IC.establishmentId, establishmentId),
+        eq(IC.provider, META_PROVIDER),
+        eq(IC.status, "connected"),
+        isNotNull(IC.secretEnc),
+      ),
+    );
+  if (!c) return false;
+  try {
+    await verifyPage(open(c.secretEnc!), (c.publicConfig as { pageId: string }).pageId, fetcher);
+    return false;
+  } catch (e) {
+    return e instanceof MetaError && e.revoked ? markMetaRevoked(c, now, dbx) : false;
+  }
+}
+
+/** Relit l'accès des pages reliées, une fois par jour chacune (planificateur). Lecture seule chez Meta. */
+export async function checkMetaAccess(now = new Date(), dbx: DB = defaultDb, fetcher?: MetaFetcher) {
+  const out = { revoked: 0, restored: 0 };
+  if (!encryptionAvailable()) return out;
+  const O = schema.organizations;
+  const due = and(
+    eq(IC.provider, META_PROVIDER),
+    isNotNull(IC.secretEnc),
+    isNotNull(IC.establishmentId),
+    or(eq(IC.status, "connected"), and(eq(IC.status, "error"), eq(IC.lastError, META_REVOKED))),
+    or(isNull(IC.nextSyncAt), lte(IC.nextSyncAt, now)),
+  );
+  const rows = await dbx
+    .select({ c: IC })
+    .from(IC)
+    .innerJoin(O, eq(O.id, IC.organizationId))
+    .where(and(due, eq(O.isDemo, false), organisationOuverte(IC.organizationId)))
+    .orderBy(sql`${IC.nextSyncAt} ASC NULLS FIRST`, asc(IC.id))
+    .limit(CHECKS_PER_PASS);
+  const suite = chacun("accès Meta");
+  for (const { c } of rows)
+    await suite.essayer(
+      `connexion ${c.id}`,
+      async () => {
+        // Prochaine lecture notée avant l'appel : Meta en panne n'est pas rappelé à chaque passe.
+        const [mine] = await dbx
+          .update(IC)
+          .set({ nextSyncAt: later(now, c.status === "error" ? RETRY_HOURS : CHECK_HOURS) })
+          .where(and(due, connexionInchangee(c)))
+          .returning({ id: IC.id });
+        if (!mine) return;
+        let token: string;
+        try {
+          token = open(c.secretEnc!);
+        } catch {
+          return; // Accès illisible : dit à la prochaine utilisation (`activeConnection`).
+        }
+        try {
+          await verifyPage(token, (c.publicConfig as { pageId: string }).pageId, fetcher);
+        } catch (e) {
+          if (!(e instanceof MetaError)) throw e;
+          if (e.revoked && c.status === "connected" && (await markMetaRevoked(c, now, dbx))) out.revoked++;
+          return;
+        }
+        if (c.status !== "error") return;
+        const back = await dbx.transaction(async (tx) => {
+          const [ligne] = await tx
+            .update(IC)
+            .set({ status: "connected", lastError: null, lastSyncAt: now, nextSyncAt: later(now, CHECK_HOURS) })
+            .where(and(connexionInchangee(c), eq(IC.status, "error"), eq(IC.lastError, META_REVOKED)))
+            .returning({ id: IC.id });
+          if (!ligne) return false;
+          await writeAudit(tx, {
+            organizationId: c.organizationId,
+            userId: null,
+            action: "social.meta_restored",
+            entityType: "integration",
+            entityId: c.establishmentId!,
+            after: { status: "connected" },
+          });
+          return true;
+        });
+        if (back) out.restored++;
+      },
+      c.establishmentId!,
+    );
+  suite.conclure();
+  return out;
+}

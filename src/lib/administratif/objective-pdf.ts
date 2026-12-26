@@ -13,8 +13,10 @@ import { wrap } from "@/lib/compliance/posting-pdf";
 import type { MonthReview, ObjectiveMonth, WeekReview } from "@/lib/services/administratif/administratif-objectifs";
 import type { SalesStep } from "./sales-steps";
 import {
+  CLOSED,
   SLOTS,
   WEEKDAYS_SHORT,
+  type WeekNote,
   byGap,
   cents,
   dayLabel,
@@ -925,10 +927,18 @@ export async function planPdf(
 const third = (W - 2 * M - 28) / 3;
 const w6 = (n: number) => Math.min(62, 320 / n);
 /** « jeu. 24 : Réveillon de Noël · Vacances de Noël ». */
-export const notesText = (notes: readonly { date: string | null; label: string }[]) =>
-  notes
-    .slice(0, 3)
-    .map((x) =>
-      x.date ? `${WEEKDAYS_SHORT[isoWeekday(x.date) - 1]!}. ${Number(x.date.slice(8))} : ${x.label}` : x.label,
-    )
-    .join(" · ") || "Rien de particulier";
+export function notesText(notes: readonly WeekNote[]) {
+  const day = (iso: string) => `${WEEKDAYS_SHORT[isoWeekday(iso) - 1]!}. ${Number(iso.slice(8))}`;
+  // Trois notes au plus : une fermeture passe avant le reste, elle ne disparaît jamais derrière un événement.
+  const kept = new Set([...notes].sort((a, b) => Number(b.label === CLOSED) - Number(a.label === CLOSED)).slice(0, 3));
+  return (
+    notes
+      .filter((x) => kept.has(x))
+      .map((x) =>
+        !x.date
+          ? x.label
+          : `${day(x.date)}${x.to && x.to !== x.date ? ` au ${day(x.to).toLocaleLowerCase("fr")}` : ""} : ${x.label}`,
+      )
+      .join(" · ") || "Rien de particulier"
+  );
+}

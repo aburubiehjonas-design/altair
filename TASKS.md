@@ -12,6 +12,10 @@
 - [x] Audit 360°, chantier 04 Marketing, tours 45 et 46 (v0.2574) : alerte des groupes du Club, historique lisible, premier du mois, alertes éteintes une fois réglées (C04-250 à C04-256).
 - [x] v0.2594.0 : audit 360°, chantier 13, tour 93 : gros exports et grands tableaux par morceaux (C13-204 à C13-208).
 - [x] v0.8790.0 : audit 360°, chantier 13, tour 92 : gros classeurs Excel écrits par morceaux (C13-203).
+- [x] Audit 360°, chantier 04 Marketing, tours 47 et 48 (v0.2601) : clients en attente de réponse, rapport du mois complété, refus de Meta en français (C04-257 à C04-259).
+- [x] v0.2603.0 : Aide, tour 66 (guides pour réparer une erreur, plats archivés au téléphone).
+- [x] v0.2613.0 : audit 360°, chantier 18, tours 18 et 19 : alertes sur le code de connexion, consultations dans la copie des données (C18-078 à C18-081).
+- [x] v0.8956.0 : audit 360°, chantier 18, tour 17 : adresse masquée dans le journal, anciens liens effacés au changement d'e-mail (C18-076, C18-077).
 - [x] v0.2545.0 : audit 360°, chantier 11, tour 63 : une période en perte se compare en euros, jamais en pourcentage (C11-104) ; même signe moins partout (C11-105).
 - [x] v0.2563.0 : audit 360°, chantier 18, tour 16 : appareil retenu dès l'invitation, ordinateur partagé, mot de passe oublié par identifiant (C18-073 à 075).
 - [x] v0.2516.0 : audit 360°, chantier 11, tours 61 et 62 : avec plusieurs restaurants, les boutons des pages gardent le restaurant regardé (C11-102, CA11-10) ; huit pages disent quel restaurant elles montrent (C11-103).
@@ -37,6 +41,7 @@
 - [x] v0.2486.0 : Aide, audit 360°, tour 62 : trois guides de plus (factures ALTAIR, publication annulée, consommation entre deux inventaires), trois réponses pour les imprévus du service, 101 questions neuves. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2487.0 : audit 360°, chantier 13, tour 87 : mot de passe oublié et connexion, même réponse pour toutes les adresses (C13-197).
 - [x] v0.2496.0 : Aide, audit 360°, tour 63 : aide relue sur les 429 pages, six guides pour les pages qui n'en avaient pas, 37 questions neuves dont 29 dictées ou avec des fautes. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
+- [x] Audit 360°, chantier 08, tour 63 (v0.2604.0) : cloisonnement par restaurant revérifié sans fuite, accueil essayé avec 50 ouvertures simultanées, lectures en double partagées (C08-220).
 - [x] Audit 360°, chantier 08, tour 62 (v0.2576.0) : accueil et contrôle des commandes trois fois plus rapides avec un mois de 300 commandes, accords des phrases qui suivent un nombre (C08-217 à C08-219).
 - [x] Audit 360°, chantier 08, tour 61 (v0.2575.0) : l'accueil rappelle refroidissement hors délai, prestataires et analyses HACCP, bulletins non distribués, écarts fournisseurs, allergènes, demande d'avoir jamais envoyée (C08-211 à C08-216).
 - [x] Audit 360°, chantier 08, tour 60 (v0.2548.0) : recherche par ingrédient, référence fournisseur, bon de livraison et poste (C08-207 à C08-210).
@@ -74,6 +79,7 @@
 - [x] Audit 360°, chantier 13, tour 76 (v0.2356.0) : photo de profil et connexions faites ailleurs retirées des archives remises au responsable (C13-186, C13-187).
 - [x] Audit 360°, chantier 13, tour 77 (v0.2357.0) : promesses de confidentialité comparées au code, notes Google effacées avec le compte (C13-188, C13-189).
 - [x] Audit 360°, chantier 13, tour 74 (v0.2347.0) : textes, styles et liens d'un classeur comptés pendant la lecture (C13-176).
+- [x] Audit 360°, chantier 20, tour 46 (v0.2607.0) : « PDF en Word » et « PDF en PowerPoint » gardent le texte à sa place, 62 des 70 documents refusés en PowerPoint convertis, « Modifier » garde police et espacement (CA20-95 à CA20-102). Reste : lignes à plusieurs styles et lettres dessinées dans « Modifier », colonne à côté d'un tableau dans Word.
 - [x] Audit 360°, chantier 20, tour 45 (v0.2564.0) : 513 PDF publics passés dans AltairPDF : documents dits illisibles ouverts, « Compresser » sans refus dû aux polices, prix barrés et exposants gardés dans Word (CA20-86 à CA20-93). Reste : colonne écrite à côté du cadre d'un tableau, remise après lui dans Word.
 - [x] Audit 360°, chantier 20, tour 44 (v0.2523.0) : « PDF en PowerPoint » en paragraphes et vrais tableaux, mesures en nombres dans Excel, tableau de plusieurs pages d'un seul tenant (CA20-81 à CA20-83) ; très gros documents convertis sans ralentir le serveur (CA20-84, CA20-85).
 - [x] Audit 360°, chantier 20, tour 43 (v0.2474.0) : « PDF en Word » garde en-têtes, numéros de page, phrases et tableaux d'une page à l'autre, texte barré ou souligné, « m² » (CA20-77 à CA20-80). Reste : en-têtes différents sur pages paires et impaires.
@@ -167,6 +173,7 @@
 - [x] v0.2380.0 : audit 360° Sécurité, tour 58, registre et dossier de contrôle d'accord (C06-178, C06-179).
 - [x] v0.2417.0 : audit 360° Sécurité, tour 59, rapport à déposer depuis le registre (C06-180, C06-181).
 - [x] v0.2591.0 : audit 360° Sécurité, tour 64, périodicité au premier entretien et équipements remis ensemble (C06-188, C06-189).
+- [x] v0.2600.0 : audit 360° Sécurité, tour 65, équipements courants et moyens de secours ajoutés en une fois (C06-190, C06-191).
 - [x] v0.2546.0 : audit 360° Sécurité, tour 63, un entretien noté pour plusieurs équipements à la fois (C06-187).
 - [x] v0.2518.0 : audit 360° Sécurité, tour 62, une saisie pour toute une visite ou tout un groupe formé (C06-185, C06-186).
 - [x] v0.2463.0 : audit 360° Sécurité, tour 60, pannes prises en charge par qui (C06-182, C06-183).
@@ -247,6 +254,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 50 et 51 : accès d'un membre donné partout par erreur (C07-123), noms de restaurants et retour (C07-124, C07-125), choix et recherche d'un restaurant dans les réglages des modules (C07-126 à C07-128), saisie RH remise à zéro d'un restaurant à l'autre (C07-129).
 - [x] Audit 360°, chantier 07, Réglages, tour 52 : changer de restaurant en haut fait repartir chaque page de zéro (C07-130).
 - [x] Audit 360°, chantier 07, Réglages, tour 53 : motif de la photo de pointage affiché seulement s'il est demandé (C07-131), enregistrement de chaque réglage relu.
+- [x] Audit 360°, chantier 07, Réglages, tours 54 à 56 : réglage commencé gardé quand la page est quittée (C07-132), texte à 200 % au téléphone (C07-133), aide du paraphe (C07-134) ; 12 rôles, session expirée et clavier vérifiés.
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
@@ -577,6 +585,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 74 (v0.2569) : résumé du lundi, alertes de connexion, de livraison, de présence en ligne, de sécurité et relances de signature jamais perdus ni répétés.
 - [ ] Audit 360°, chantier 16, notifications, tour 74 : résumé du lundi, alertes de connexion, de livraison, de présence en ligne, de sécurité et relances de signature jamais perdus ni répétés.
 - [ ] Audit 360°, chantier 16, notifications, tour 75 : limite d'envoi atteinte, les salariés non prévenus du planning sont nommés, avoirs et renvois d'e-mails disent la vraie raison.
+- [ ] Audit 360°, chantier 16, notifications, tour 76 : alertes de sécurité et codes de signature envoyés même à la limite d'envoi, réponse d'absence non reçue signalée, vraie raison affichée.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.

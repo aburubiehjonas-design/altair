@@ -4,6 +4,7 @@
  * contrôle de chaque établissement. Les réservations ne sont lues qu'en couverts agrégés par jour (aucune donnée client).
  * Règles FIN-FORECAST-001 à 004 (docs/regles/FINANCIAL_RULES.md §19, ADR dans DECISIONS.md).
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { allFor } from "@/lib/db/concurrency";
 import { and, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
@@ -216,15 +217,17 @@ export async function enteredClosuresUnchecked(
           ),
         ),
     () =>
-      dbx
-        .select({
-          establishmentId: h.establishmentId,
-          closures: h.closures,
-          openOn: h.openOn,
-          openDays: h.openDays,
-        })
-        .from(h)
-        .where(and(eq(h.organizationId, ctx.organizationId), inArray(h.establishmentId, establishmentIds))),
+      parAffichage(dbx, ["fermetures HACCP", ctx.organizationId, ...establishmentIds], async () =>
+        dbx
+          .select({
+            establishmentId: h.establishmentId,
+            closures: h.closures,
+            openOn: h.openOn,
+            openDays: h.openDays,
+          })
+          .from(h)
+          .where(and(eq(h.organizationId, ctx.organizationId), inArray(h.establishmentId, establishmentIds))),
+      ),
   ]);
   const days = new Map(booked.map((c) => [`${c.establishmentId}|${c.date}`, c]));
   const out = [...days.values()].map((c) => ({ establishmentId: c.establishmentId, date: String(c.date) }));

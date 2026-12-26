@@ -11,6 +11,7 @@ import { listReviews } from "@/lib/services/marketing/reputation";
 import { applyClubGroups } from "@/lib/services/marketing/group-bookings";
 import { marketingMonthlyReport } from "@/lib/services/marketing/monthly-report";
 import { reportMailText } from "@/lib/marketing/monthly-report";
+import { createLead } from "@/lib/services/marketing/commercial";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string;
@@ -54,6 +55,51 @@ describe("Marketing › Aujourd'hui", () => {
     expect(t.views).toBeNull();
     expect(t.toReviewCount).toBe(0);
     expect(t.alerts.some((a) => a.href === "/administration/connexions")).toBe(true);
+  });
+
+  it("clients sans réponse : réservations à confirmer et demandes de groupe, jamais le passé ni un autre restaurant (C04-259)", async () => {
+    const own = { organizationId: A.ctx.organizationId, establishmentId: est };
+    const R = schema.reservations;
+    const booking = (day: string, status: "en_attente" | "confirmee") => ({
+      ...own,
+      day,
+      time: "20:00",
+      startsAt: new Date(`${day}T19:00:00Z`),
+      endsAt: new Date(`${day}T21:00:00Z`),
+      covers: 2,
+      name: "Client fictif",
+      status,
+      source: "google" as const,
+      createdBy: A.userId,
+    });
+    await db
+      .insert(R)
+      .values([
+        booking("2026-12-18", "en_attente"),
+        booking("2026-12-21", "confirmee"),
+        booking("2026-12-22", "en_attente"),
+      ]);
+    const lead = (title: string, eventDate: string | null) =>
+      createLead(A.ctx, { establishmentId: est, title, contactName: "Contact fictif", eventDate });
+    await lead("Passée", "2026-12-01");
+    const texts = async (ctx = A.ctx) =>
+      (await marketingToday(ctx, est, TODAY, NOW)).alerts.filter((a) => /confirmer|rappeler/.test(a.text));
+    expect(await texts()).toMatchObject([
+      { tone: "warning", text: "1 réservation à confirmer : le client attend votre réponse." },
+    ]);
+    await db.insert(R).values(booking(TODAY, "en_attente"));
+    await lead("Séminaire", null);
+    const t = await texts();
+    expect(t).toMatchObject([
+      { tone: "danger", text: "2 réservations à confirmer dès aujourd'hui : les clients attendent votre réponse." },
+      { tone: "warning", text: "1 demande de groupe à rappeler." },
+    ]);
+    expect(t[0]!.href).toContain(TODAY);
+    expect(t[1]!.href).toMatch(/demande=[0-9a-f-]{36}#/);
+    // Sans le droit d'y répondre, rien n'est demandé.
+    expect(await texts({ ...A.ctx, role: "viewer" })).toEqual([]);
+    await db.delete(R);
+    await db.delete(schema.leads);
   });
 
   it("note, avis de la semaine, avis 1-2 ★ à relire, réponse publiée avec @[Prénom] signalée", async () => {
@@ -383,12 +429,23 @@ describe("Marketing › Aujourd'hui", () => {
     await post("prete", "2026-12-19T09:00:00Z");
     await post("a_valider", "2026-12-21T10:00:00Z");
     await post("a_valider", "2026-12-17T10:00:00Z");
+    // Programmée sur le site officiel : à confirmer une fois l'heure passée, pas avant (tour 71).
+    const there = await post("programmee", "2026-12-18T11:00:00Z");
+    await post("programmee", "2026-12-22T11:00:00Z");
     expect(await xhs()).toMatchObject([
       {
         text: "Xiaohongshu : 2 publications attendent d'être publiées, leur heure est passée.",
         href: "/xiaohongshu",
       },
       { text: "Xiaohongshu : 1 publication à valider.", href: "/xiaohongshu" },
+      {
+        text: "Xiaohongshu : une publication non validée, son heure est passée. À modifier ou annuler.",
+        href: "/xiaohongshu",
+      },
+      {
+        text: "Xiaohongshu : une publication programmée a dû paraître, à confirmer.",
+        href: `/xiaohongshu/publier/${there}`,
+      },
     ]);
     const readOnly = {
       ...A.ctx,

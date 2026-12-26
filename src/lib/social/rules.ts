@@ -79,6 +79,10 @@ export function mediaCountProblem(kind: PostKind, n: number): string | null {
 
 export const MAX_CAPTION = 2200;
 export const MAX_HASHTAGS = 30;
+/** Comptes cités (« @compte ») acceptés par Instagram dans une légende. */
+export const MAX_MENTIONS = 20;
+/** Largeur ÷ hauteur acceptée par le fil Instagram : de 4:5 à 1,91:1 (documentation Meta relue le 26/12/2026). */
+export const IG_FEED_RATIO = { min: 4 / 5, max: 1.91 };
 export const MAX_ATTEMPTS = 3;
 
 /* ──────────────── Heure de Paris ──────────────── */
@@ -190,6 +194,10 @@ export function parseHashtags(raw: string | null | undefined): string[] {
 
 export const countHashtags = (caption: string) => (caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length;
 
+/** « @compte », sans compter une adresse e-mail. */
+export const countMentions = (caption: string) =>
+  (caption.match(/(?:^|[^\p{L}\p{N}_.])@[A-Za-z0-9_.]+/gu) ?? []).length;
+
 /**
  * Ajoute les hashtags de l'établissement absents de la légende, autant qu'il en tient dans les limites d'Instagram. La
  * légende n'est jamais coupée : trop longue, elle est refusée par `captionProblems` et la personne choisit quoi enlever.
@@ -204,7 +212,7 @@ export function withHashtags(caption: string, tags: string[]): string {
   return joined();
 }
 
-/** Problèmes bloquants d'une légende (vide, trop longue, trop de hashtags pour Instagram). */
+/** Problèmes bloquants d'une légende (vide, trop longue, trop de hashtags ou de comptes cités pour Instagram). */
 export function captionProblems(caption: string, networks: readonly string[], kind: PostKind = "post"): string[] {
   const p: string[] = [];
   const c = caption.trim();
@@ -212,6 +220,8 @@ export function captionProblems(caption: string, networks: readonly string[], ki
   if (c.length > MAX_CAPTION) p.push(`Légende trop longue (${c.length} caractères, ${MAX_CAPTION} au plus).`);
   if (networks.includes("instagram") && countHashtags(c) > MAX_HASHTAGS)
     p.push(`Instagram accepte ${MAX_HASHTAGS} hashtags au plus.`);
+  if (networks.includes("instagram") && countMentions(c) > MAX_MENTIONS)
+    p.push(`Instagram accepte ${MAX_MENTIONS} comptes cités (@) au plus.`);
   return p;
 }
 

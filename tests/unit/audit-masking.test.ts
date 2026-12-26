@@ -34,6 +34,16 @@ describe("masquage des données personnelles du journal", () => {
       (maskPersonalData("employee", { ...before, birthDate: "1990-04-03" }, key) as Record<string, string>).birthDate,
     ).not.toBe(m.birthDate);
   });
+  it("compte : adresse et identifiant masqués, le reste lisible (C18-076)", () => {
+    for (const objet of ["user", "membership"]) {
+      const m = maskPersonalData(objet, { email: "lea@x.fr", username: "lea.b", role: "manager" }, key);
+      expect(m).toEqual({
+        email: expect.stringMatching(/^\[masqué/),
+        username: expect.stringMatching(/^\[masqué/),
+        role: "manager",
+      });
+    }
+  });
   it("fournisseur : coordonnées professionnelles gardées ; champs toujours sensibles masqués partout, même imbriqués", () => {
     expect(maskPersonalData("supplier", { email: "pro@f.fr", city: "Rungis" }, key)).toEqual({
       email: "pro@f.fr",
