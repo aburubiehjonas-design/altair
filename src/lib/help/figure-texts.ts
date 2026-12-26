@@ -280,6 +280,61 @@ const TEXTS: readonly [RegExp, string][] = [
     "Ce que vos clients connus ont dépensé, à peu près. Ce n'est pas un chiffre de caisse.",
   ],
 
+  // Comparaisons et suivis
+  [
+    /^mêmes jours|^même période|^toute l'année \d{4}/i,
+    "Le même calcul sur une autre période, pour voir si vous êtes au-dessus ou en dessous.",
+  ],
+  [/^achats de marchandises ht/i, "Ce que ce restaurant a acheté à manger et à boire, sans la TVA."],
+  [
+    /^écarts? (de stock )?inexpliqué/i,
+    "Ce qui est sorti du stock sans vente ni perte notée : portions trop grandes, oubli, casse, vol ou erreur de comptage.",
+  ],
+  [
+    /^écarts de livraison à réclamer/i,
+    "Ce que vos fournisseurs vous ont facturé en trop et que vous pouvez encore leur réclamer.",
+  ],
+  [/^avoirs en attente/i, "L'argent à récupérer chez vos fournisseurs : ils n'ont pas encore répondu à vos demandes."],
+  [/^consommation réelle valorisée/i, "Le prix de ce qui est vraiment sorti du stock entre les deux inventaires."],
+  [
+    /^consommation théorique valorisée/i,
+    "Le prix de ce que vos plats vendus auraient dû consommer, d'après vos fiches techniques.",
+  ],
+  [/^avis( reçus (ce mois-ci|le mois dernier))?$/i, "Le nombre d'avis laissés par vos clients sur ces jours."],
+  [/^délai moyen de réponse/i, "Le temps que vous mettez à répondre à un avis, en moyenne."],
+  [
+    /^chiffre estimé généré/i,
+    "Ce que les clients qui ont reçu cet e-mail ont sans doute dépensé chez vous ensuite. Rien ne prouve qu'ils sont venus grâce à lui.",
+  ],
+  [/: marge unitaire moyenne pondérée$/i, "Ce que vous rapporte en moyenne une vente de ce groupe de plats."],
+  [/: seuil de popularité$/i, "Au-dessus de cette part des ventes, un plat compte parmi ceux qui se vendent bien."],
+  [/: produits classés$/i, "Le nombre de plats vendus qui ont une fiche technique et un coût connu."],
+
+  // Pannes et entretien
+  [
+    /^réparations et entretien \d{4}/i,
+    "Ce que vos réparations et vos entretiens ont coûté depuis le 1er janvier, sans la TVA.",
+  ],
+  [/^mois en cours \(ht\)/i, "Ce que vos réparations et vos entretiens ont coûté ce mois-ci, sans la TVA."],
+  [
+    /^devis validés, facture attendue/i,
+    "L'argent déjà promis aux réparateurs : vous avez accepté le devis, la facture n'est pas encore arrivée.",
+  ],
+  [/^part du chiffre d'affaires ht$/i, "Sur 100 € de ventes sans la TVA, ce qui part en réparations et en entretien."],
+  [
+    /^impact annuel de la hausse/i,
+    "Ce que cette hausse vous coûterait sur un an, si vous achetez les mêmes quantités.",
+  ],
+
+  // Clients, mois par mois
+  [/^nouveaux$/i, "Les clients venus pour la première fois ce mois-là, d'après les réservations honorées."],
+  [/^de retour$/i, "Les clients venus ce mois-là et déjà venus avant."],
+  [/^visites$/i, "Le nombre de réservations honorées ce mois-là. Un client venu deux fois compte pour deux."],
+  [
+    /^ventes du dernier jour reçu/i,
+    "Ce que vous avez vendu, sans la TVA, le dernier jour dont ALTAIR a reçu les ventes.",
+  ],
+
   // Contrôles
   [
     /^score de préparation administrative/i,
