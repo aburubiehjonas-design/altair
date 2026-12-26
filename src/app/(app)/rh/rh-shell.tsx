@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { SubNav } from "@/components/shell/sub-nav";
 import { RegisterSubPages } from "@/components/shell/sub-pages";
+import { PASTILLES_MAX } from "@/components/ui/choix-restaurant";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export type RhTab =
@@ -91,6 +93,7 @@ export async function RhShell({
     manage = hasPermission(ctx, "team.manage");
   const pending = sensitive ? await pendingAdvanceCount(ctx, est.id) : 0;
   const q = `?e=${est.id}`;
+  const page = TABS.find((t) => t.key === active)?.href ?? "/rh";
   const visible = TABS.filter(
     (t) =>
       (!t.sensitive || sensitive) &&
@@ -124,12 +127,15 @@ export async function RhShell({
         title={`RH · ${title}`}
         description={description}
         actions={
-          ests.length > 1 ? (
+          ests.length > PASTILLES_MAX ? (
+            // Grand groupe : 60 pastilles poussaient la page un écran plus bas (audit 360°, C07-126).
+            <EstablishmentPicker action={page} establishments={ests} selected={est.id} />
+          ) : ests.length > 1 ? (
             <div className="flex flex-wrap gap-1.5">
               {ests.map((x) => (
                 <RestaurantLink
                   key={x.id}
-                  href={`${TABS.find((t) => t.key === active)?.href ?? "/rh"}?e=${x.id}`}
+                  href={`${page}?e=${x.id}`}
                   aria-current={x.id === est.id ? "true" : undefined}
                   className={cn(
                     "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 font-semibold",

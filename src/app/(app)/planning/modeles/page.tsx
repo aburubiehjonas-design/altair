@@ -9,6 +9,7 @@ import { teamNames } from "@/lib/services/team/team-lecture";
 import { ABSENCE_KINDS, fmtHours, shiftColor, templateHours, templateMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { DeleteTemplateButton, FavoriteAbsenceToggle, TemplateForm } from "../editors";
@@ -55,6 +56,8 @@ export default async function ShiftTemplatesPage({
           </Link>
         }
       />
+      {/* « Tous » choisi en haut : la page règle un seul restaurant, on le voit et on en change ici (C07-127). */}
+      <ChoixRestaurant page="/planning/modeles" establishments={scope.establishments} selected={est.id} />
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle hint={`${pluriel(templates.length, "shift prédéfini")}`}>Vos shifts prédéfinis</CardTitle>

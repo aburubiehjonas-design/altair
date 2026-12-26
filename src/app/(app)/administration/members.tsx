@@ -22,6 +22,8 @@ import { ChevronRight, Plus, ShieldCheck } from "lucide-react";
 import { LongList } from "@/components/ui/long-list";
 import { SETTINGS_TONE, SettingsSummary, settingsOpenClass } from "@/components/ui/settings-list";
 import { initiales } from "@/lib/format/initiales";
+import { lieux } from "@/lib/format/lieux";
+import { EstablishmentScope } from "./establishment-scope";
 import { inviteMemberAction } from "./member-actions";
 
 export type Est = { id: string; name: string };
@@ -130,7 +132,7 @@ function ModuleRolesField({
             ))}
           </ul>
           <p className="mt-2 text-muted">
-            Pour choisir module par module, choisissez « Aucun : rôles par module » dans Rôle complet.
+            Pour choisir module par module, choisissez « Aucun : rôles par module » dans Rôle complet.
           </p>
         </div>
       ))}
@@ -225,7 +227,6 @@ export function RoleScope({
   allowedRoles?: readonly Role[];
   allowedLevels?: Record<string, readonly string[]>;
 }) {
-  const allChecked = all && !restricted;
   return (
     <>
       <ModuleRolesField
@@ -237,55 +238,7 @@ export function RoleScope({
         allowedRoles={allowedRoles}
         allowedLevels={allowedLevels}
       />
-      <fieldset className="space-y-2 text-sm">
-        <legend className="mb-1.5 text-meta font-medium text-fg">Établissements</legend>
-        {restricted ? (
-          <>
-            <input type="hidden" name="scope" value="restreint" />
-            <p className="text-xs text-muted">
-              Vous ne pouvez donner accès qu&apos;aux établissements de votre périmètre :
-            </p>
-          </>
-        ) : (
-          <>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="scope" value="tous" defaultChecked={allChecked} className="h-4 w-4 shrink-0" />{" "}
-              Tous (y compris les futurs)
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="scope"
-                value="restreint"
-                defaultChecked={!allChecked}
-                className="h-4 w-4 shrink-0"
-              />{" "}
-              Seulement :
-            </label>
-          </>
-        )}
-        {/* Grand groupe : la liste défile dans son cadre, « Enregistrer » reste à portée (audit 360° C07-015). */}
-        <div className={cn("flex flex-wrap gap-2 pl-6", ests.length > 12 && "max-h-72 overflow-y-auto py-1")}>
-          {/* Établissements déjà donnés en tête : dans un grand groupe, ils se perdaient au milieu de la liste. */}
-          {[...ests]
-            .sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)))
-            .map((e) => (
-              <label
-                key={e.id}
-                className="flex min-h-9 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:border-border-strong"
-              >
-                <input
-                  type="checkbox"
-                  name="establishmentIds"
-                  value={e.id}
-                  defaultChecked={selected.includes(e.id)}
-                  className="h-4 w-4 shrink-0"
-                />
-                {e.name}
-              </label>
-            ))}
-        </div>
-      </fieldset>
+      <EstablishmentScope ests={ests} all={all} selected={selected} restricted={restricted} />
     </>
   );
 }
@@ -418,7 +371,7 @@ export function MembersCard({
                 {m.email} ·{" "}
                 {m.all
                   ? "Tous les établissements"
-                  : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}
+                  : lieux(m.establishments.map((e) => e.name)) || "Aucun établissement"}
                 {m.lastLoginAt && <span className="block">Dernière connexion : {fr(m.lastLoginAt)}</span>}
               </p>
             </div>
