@@ -73,6 +73,7 @@ it.each([
   });
 });
 
+// Vraie lecture OCR de la page, plusieurs fois : 15 à 30 s mesurées sur les machines de la CI.
 it.each([0.35, 0.16])("page aux trois quarts dans l'ombre (%d) : tous les noms sont masqués", async (light) => {
   const c = createCanvas(1240, 1754);
   const g = c.getContext("2d");
@@ -107,4 +108,4 @@ it.each([0.35, 0.16])("page aux trois quarts dans l'ombre (%d) : tous les noms s
     const row = Array.from({ length: 60 }, (_, i) => out!.px[((y - 11) * out!.w + 445 + i) * 4]!);
     expect(Math.max(...row) - Math.min(...row), `ligne ${y}`).toBeLessThan(12);
   }
-});
+}, 90_000);
