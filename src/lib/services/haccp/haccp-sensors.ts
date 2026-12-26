@@ -26,15 +26,12 @@ import { DomainError } from "@/lib/errors";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
+const INTERVALLE = "Intervalle : nombre entier de minutes, de 1 à 240";
 export const sensorSchema = z.object({
   equipmentId: z.string().uuid("Équipement obligatoire"),
   name: z.string().trim().min(1, "Nom de la sonde obligatoire").max(80),
-  keepEveryMinutes: z.coerce
-    .number()
-    .int()
-    .min(1, "Intervalle : 1 à 240 minutes")
-    .max(240, "Intervalle : 1 à 240 minutes")
-    .default(15),
+  // Un texte ou « 15,5 » répondait en anglais (C01-288).
+  keepEveryMinutes: z.coerce.number(INTERVALLE).int(INTERVALLE).min(1, INTERVALLE).max(240, INTERVALLE).default(15),
 });
 
 async function loadSensor(ctx: AccessContext, id: string, dbx: DB) {

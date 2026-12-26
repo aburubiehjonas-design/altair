@@ -9,6 +9,7 @@ import { NowCard } from "@/app/(app)/haccp/now-card";
 import { MAX_LABEL_DAYS, joursSaisis, labelDlc } from "@/lib/haccp/kitchen-labels";
 import { taskState, type NowTask } from "@/lib/haccp/now";
 import type { HaccpNow } from "@/lib/services/haccp/haccp-now";
+import { sensorSchema } from "@/lib/services/haccp/haccp-sensors";
 import { CLOSE_REASONS, closeReasonLabel } from "@/lib/services/haccp/stock-expiry";
 
 vi.mock("server-only", () => ({}));
@@ -147,4 +148,13 @@ it("C01-286 : un retour à la ligne compte pour un caractère, comme dans le cha
   f.set("comment", "Une\r\ndeux");
   expect(str(f, "comment")).toBe("Une\ndeux");
   expect(str(f, "absent")).toBe("");
+});
+
+it("C01-288 : l'intervalle d'une sonde mal tapé est refusé en français", () => {
+  const sonde = { equipmentId: "11111111-1111-4111-8111-111111111111", name: "Sonde fictive" };
+  for (const keepEveryMinutes of ["abc", "15,5", "15.5", "0", "241"])
+    expect(sensorSchema.safeParse({ ...sonde, keepEveryMinutes }).error?.issues.map((i) => i.message)).toEqual([
+      "Intervalle : nombre entier de minutes, de 1 à 240",
+    ]);
+  expect(sensorSchema.parse({ ...sonde, keepEveryMinutes: "15" }).keepEveryMinutes).toBe(15);
 });
