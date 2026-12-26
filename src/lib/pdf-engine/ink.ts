@@ -16,7 +16,12 @@ export type Ink = {
 };
 
 const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1] ?? 0;
-const gap = (a: Rgb, b: Rgb) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+/** Valeur au rang `n` d'un compte par valeur : la même qu'après un tri de tous les points. */
+function ranked(counts: Uint32Array, n: number): number {
+  let seen = 0;
+  for (let v = 0; v < counts.length; v++) if ((seen += counts[v]!) > n) return v;
+  return 0;
+}
 export const hex = (c: Rgb) => c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
 
 /** Un scan rend le noir gris foncé et le blanc cassé : ils redeviennent francs. Une vraie couleur est gardée. */
@@ -36,8 +41,11 @@ export function whiten(page: Raster): void {
     return seen[Math.floor(seen.length * 0.6)] ?? 255;
   });
   if (Math.min(...levels) < 200 || Math.max(...levels) - Math.min(...levels) > 24) return;
-  for (let i = 0; i < page.data.length; i++)
-    page.data[i] = Math.min(255, (page.data[i]! * 255) / (levels[i % page.per]! - 6));
+  const { per, data } = page;
+  for (let c = 0; c < per; c++) {
+    const lighter = Uint8Array.from({ length: 256 }, (_, v) => Math.min(255, (v * 255) / (levels[c]! - 6)));
+    for (let i = c; i < data.length; i += per) data[i] = lighter[data[i]!]!;
+  }
 }
 
 /** `scale` : points de l'image par point du PDF. null si la zone est vide ou hors de l'image. */
@@ -45,35 +53,55 @@ export function inkOf(page: Raster, scale: number, b: Box): Ink | null {
   const [x0, x1] = [Math.max(0, Math.round(b.x0 * scale)), Math.min(page.width, Math.round(b.x1 * scale))];
   const [y0, y1] = [Math.max(0, Math.round(b.y0 * scale)), Math.min(page.height, Math.round(b.y1 * scale))];
   if (x1 - x0 < 2 || y1 - y0 < 2) return null;
-  const at = (x: number, y: number): Rgb => {
-    const i = (y * page.width + x) * page.per;
-    return page.per === 1
-      ? [page.data[i]!, page.data[i]!, page.data[i]!]
-      : [page.data[i]!, page.data[i + 1]!, page.data[i + 2]!];
+  // Comptes par valeur plutôt que listes de points : un grand titre en couvre des millions (chantier 20, tour 46).
+  const { data, width, per } = page;
+  const [green, blue] = per === 1 ? [0, 0] : [1, 2];
+  const around = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)] as const;
+  let near = 0;
+  const border = (x: number, y: number) => {
+    const i = (y * width + x) * per;
+    around[0][data[i]!]!++;
+    around[1][data[i + green]!]!++;
+    around[2][data[i + blue]!]!++;
+    near++;
   };
-  const seen: Rgb[] = [];
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) seen.push(at(x, y));
   // Le fond se lit autour du mot : dedans, l'encre d'un scan flou couvre jusqu'à la moitié des points.
-  const around: Rgb[] = [];
   const far = Math.max(2, Math.round((y1 - y0) * 0.12));
   for (let d = 1; d <= far; d++) {
     for (let x = x0; x < x1; x++) {
-      if (y0 - d >= 0) around.push(at(x, y0 - d));
-      if (y1 - 1 + d < page.height) around.push(at(x, y1 - 1 + d));
+      if (y0 - d >= 0) border(x, y0 - d);
+      if (y1 - 1 + d < page.height) border(x, y1 - 1 + d);
     }
     for (let y = y0; y < y1; y++) {
-      if (x0 - d >= 0) around.push(at(x0 - d, y));
-      if (x1 - 1 + d < page.width) around.push(at(x1 - 1 + d, y));
+      if (x0 - d >= 0) border(x0 - d, y);
+      if (x1 - 1 + d < width) border(x1 - 1 + d, y);
     }
   }
-  const paper = [0, 1, 2].map((c) => median(around.map((p) => p[c]!))) as Rgb;
-  const gaps = seen.map((p) => gap(p, paper));
-  const most = [...gaps].sort((a, z) => a - z)[Math.floor(gaps.length * 0.96)]!;
-  if (most < 90) return null;
-  const deep = seen.filter((_, i) => gaps[i]! > most * 0.8);
-  const mean = [0, 1, 2].map((c) => deep.reduce((n, p) => n + p[c]!, 0) / deep.length) as Rgb;
-  const runs: number[] = [];
+  const paper = around.map((counts) => (near ? ranked(counts, near >> 1) : 0)) as Rgb;
   const wide = x1 - x0;
+  const gaps = new Uint16Array(wide * (y1 - y0));
+  const levels = new Uint32Array(766);
+  for (let y = y0, k = 0; y < y1; y++)
+    for (let x = x0, i = (y * width + x0) * per; x < x1; x++, i += per, k++) {
+      const g =
+        Math.abs(data[i]! - paper[0]) + Math.abs(data[i + green]! - paper[1]) + Math.abs(data[i + blue]! - paper[2]);
+      gaps[k] = g;
+      levels[g]!++;
+    }
+  const most = ranked(levels, Math.floor(gaps.length * 0.96));
+  if (most < 90) return null;
+  const sum: Rgb = [0, 0, 0];
+  let deep = 0;
+  for (let y = y0, k = 0; y < y1; y++)
+    for (let x = x0, i = (y * width + x0) * per; x < x1; x++, i += per, k++) {
+      if (gaps[k]! <= most * 0.8) continue;
+      sum[0] += data[i]!;
+      sum[1] += data[i + green]!;
+      sum[2] += data[i + blue]!;
+      deep++;
+    }
+  const mean = sum.map((v) => v / deep) as Rgb;
+  const runs: number[] = [];
   for (let i = 0, run = 0; i < gaps.length; i++) {
     // Bords adoucis comptés pour leur part : l'épaisseur se mesure plus finement que le point.
     const part = Math.min(1, gaps[i]! / most);

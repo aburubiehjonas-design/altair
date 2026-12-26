@@ -54,8 +54,11 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
     if (r.reason === "password")
       return {
         status: "success",
-        message:
-          "Accès ouvert avec le mot de passe choisi. Donnez au salarié son e-mail et ce mot de passe. Il reçoit par e-mail, pour chaque accès, le lien de l'application à installer sur son téléphone.",
+        message: `Accès ouvert avec le mot de passe choisi. Donnez au salarié son e-mail et ce mot de passe.${
+          "appMails" in r && r.appMails
+            ? " Il reçoit par e-mail, pour chaque accès, le lien de l'application à installer sur son téléphone."
+            : ""
+        }`,
       };
     if (!r.token)
       return {
@@ -172,12 +175,21 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
   f = asForm(f);
   const s = await requirePage("team.manage");
   const accept = str(f, "decision") === "accept";
-  let kept = "";
+  let kept = "",
+    tell = "";
   try {
     const r = await decideAbsenceRequest(s.ctx, str(f, "id"), accept, str(f, "note"), undefined, {
       holidaysOff: str(f, "holidaysOff") === "1",
     });
     if (r.kept.length) kept = ` Déjà posé et gardé : ${postedAbsencesText(r.kept)}.`;
+    if (r.notTold)
+      tell = ` ${
+        {
+          limite: "L'e-mail de réponse n'est pas parti (limite d'envoi atteinte)",
+          sans_email: "Le salarié n'a ni accès à ALTAIR ni adresse e-mail sur sa fiche",
+          envoi: "L'e-mail de réponse n'a pas pu partir",
+        }[r.notTold]
+      } : prévenez-le vous-même.`;
   } catch (e) {
     return fail(e);
   }
@@ -186,6 +198,6 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
   revalidatePath("/planning");
   return {
     status: "success",
-    message: accept ? `Demande acceptée : l'absence est posée au planning.${kept}` : "Demande refusée.",
+    message: accept ? `Demande acceptée : l'absence est posée au planning.${kept}${tell}` : `Demande refusée.${tell}`,
   };
 }

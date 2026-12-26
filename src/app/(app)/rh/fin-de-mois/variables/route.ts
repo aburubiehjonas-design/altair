@@ -37,7 +37,7 @@ export async function GET(req: Request) {
     return fileFailure(e, "rh/fin-de-mois/variables", "Introuvable");
   }
   const fields = visibleFields(hasPermission(s.ctx, "team.sensitive"));
-  const bytes = xlsxDoc(
+  const bytes = await xlsxDoc(
     `Variables ${month}`,
     ["Salarié", "Équipe", ...fields.map((f) => f.label)],
     rows.map((r) => [r.name, r.team, ...fields.map((f) => r.values[f.key] ?? "")]),

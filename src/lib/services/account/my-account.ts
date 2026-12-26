@@ -13,6 +13,8 @@ import { CATEGORIES, CHANNELS } from "@/lib/notify/catalog";
 import { LEAVE_PREF, NIGHT_PREF } from "@/lib/notify/priority";
 import { MODULES } from "@/lib/modules/registry";
 import { describeAction } from "@/lib/compliance/journal-labels";
+import { connu } from "@/lib/format/dictionnaire";
+import { SENSITIVE_AREAS } from "@/lib/services/compliance/sensitive-views";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
@@ -139,54 +141,72 @@ export async function exportMyAccount(
       L = schema.auditLog,
       F = schema.feedbackItems,
       C = schema.feedbackComments,
-      A = schema.feedbackPulses;
+      A = schema.feedbackPulses,
+      V = schema.sensitiveViews,
+      T = schema.fileDownloads;
     // Chargé à la demande : l'assistant entier, pour une copie demandée rarement.
     const { copieConversations } = await import("@/lib/services/steering/ialtair-conversations");
-    const [members, sessions, devices, pushes, prefs, talks, logs, asks, replies, opinions] = await Promise.all([
-      dbx
-        .select({ role: M.role, since: M.createdAt, org: schema.organizations.name })
-        .from(M)
-        .innerJoin(schema.organizations, eq(schema.organizations.id, M.organizationId))
-        .where(eq(M.userId, userId))
-        .orderBy(asc(M.createdAt)),
-      dbx
-        .select({ ua: S.userAgent, ip: S.ip, at: S.createdAt })
-        .from(S)
-        .where(and(eq(S.userId, userId), isNull(S.impersonatorUserId), gt(S.expiresAt, new Date())))
-        .orderBy(desc(S.createdAt)),
-      dbx.select().from(K).where(eq(K.userId, userId)).orderBy(desc(K.lastSeenAt)),
-      dbx.select({ label: P.label, at: P.createdAt }).from(P).where(eq(P.userId, userId)).orderBy(desc(P.createdAt)),
-      dbx
-        .select({ category: N.category, channel: N.channel, enabled: N.enabled, org: schema.organizations.name })
-        .from(N)
-        .innerJoin(schema.organizations, eq(schema.organizations.id, N.organizationId))
-        .where(eq(N.userId, userId))
-        .orderBy(asc(schema.organizations.name), asc(N.category), asc(N.channel)),
-      copieConversations(userId, EXPORT_MAX + 1, dbx),
-      dbx
-        .select({ action: L.action, at: L.createdAt, ip: L.ip, source: L.source })
-        .from(L)
-        .where(eq(L.userId, userId))
-        .orderBy(desc(L.createdAt))
-        .limit(EXPORT_MAX + 1),
-      // Ce que la personne a écrit à l'équipe ALTAIR (C18-061) ; les réponses reçues ne sont pas ses données.
-      dbx
-        .select({ title: F.title, body: F.body, at: F.createdAt })
-        .from(F)
-        .where(eq(F.authorId, userId))
-        .orderBy(desc(F.createdAt)),
-      dbx
-        .select({ title: F.title, body: C.body, at: C.createdAt })
-        .from(C)
-        .innerJoin(F, eq(F.id, C.feedbackId))
-        .where(and(eq(C.userId, userId), eq(C.kind, "commentaire"), isNotNull(C.body)))
-        .orderBy(desc(C.createdAt)),
-      dbx
-        .select({ module: A.module, answer: A.answer, comment: A.comment, at: A.createdAt })
-        .from(A)
-        .where(eq(A.userId, userId))
-        .orderBy(desc(A.createdAt)),
-    ]);
+    const [members, sessions, devices, pushes, prefs, talks, logs, asks, replies, opinions, vues, fichiers] =
+      await Promise.all([
+        dbx
+          .select({ role: M.role, since: M.createdAt, org: schema.organizations.name })
+          .from(M)
+          .innerJoin(schema.organizations, eq(schema.organizations.id, M.organizationId))
+          .where(eq(M.userId, userId))
+          .orderBy(asc(M.createdAt)),
+        dbx
+          .select({ ua: S.userAgent, ip: S.ip, at: S.createdAt })
+          .from(S)
+          .where(and(eq(S.userId, userId), isNull(S.impersonatorUserId), gt(S.expiresAt, new Date())))
+          .orderBy(desc(S.createdAt)),
+        dbx.select().from(K).where(eq(K.userId, userId)).orderBy(desc(K.lastSeenAt)),
+        dbx.select({ label: P.label, at: P.createdAt }).from(P).where(eq(P.userId, userId)).orderBy(desc(P.createdAt)),
+        dbx
+          .select({ category: N.category, channel: N.channel, enabled: N.enabled, org: schema.organizations.name })
+          .from(N)
+          .innerJoin(schema.organizations, eq(schema.organizations.id, N.organizationId))
+          .where(eq(N.userId, userId))
+          .orderBy(asc(schema.organizations.name), asc(N.category), asc(N.channel)),
+        copieConversations(userId, EXPORT_MAX + 1, dbx),
+        dbx
+          .select({ action: L.action, at: L.createdAt, ip: L.ip, source: L.source })
+          .from(L)
+          .where(eq(L.userId, userId))
+          .orderBy(desc(L.createdAt))
+          .limit(EXPORT_MAX + 1),
+        // Ce que la personne a écrit à l'équipe ALTAIR (C18-061) ; les réponses reçues ne sont pas ses données.
+        dbx
+          .select({ title: F.title, body: F.body, at: F.createdAt })
+          .from(F)
+          .where(eq(F.authorId, userId))
+          .orderBy(desc(F.createdAt)),
+        dbx
+          .select({ title: F.title, body: C.body, at: C.createdAt })
+          .from(C)
+          .innerJoin(F, eq(F.id, C.feedbackId))
+          .where(and(eq(C.userId, userId), eq(C.kind, "commentaire"), isNotNull(C.body)))
+          .orderBy(desc(C.createdAt)),
+        dbx
+          .select({ module: A.module, answer: A.answer, comment: A.comment, at: A.createdAt })
+          .from(A)
+          .where(eq(A.userId, userId))
+          .orderBy(desc(A.createdAt)),
+        // Ce qu'ALTAIR note de ses consultations (C18-079), sans le nom des fichiers ni des fiches : ils peuvent nommer un collègue.
+        dbx
+          .select({ area: V.area, at: V.viewedAt, org: schema.organizations.name })
+          .from(V)
+          .innerJoin(schema.organizations, eq(schema.organizations.id, V.organizationId))
+          .where(eq(V.userId, userId))
+          .orderBy(desc(V.viewedAt))
+          .limit(EXPORT_MAX + 1),
+        dbx
+          .select({ ip: T.ip, at: T.createdAt, org: schema.organizations.name })
+          .from(T)
+          .innerJoin(schema.organizations, eq(schema.organizations.id, T.organizationId))
+          .where(eq(T.userId, userId))
+          .orderBy(desc(T.createdAt))
+          .limit(EXPORT_MAX + 1),
+      ]);
     await writeAudit(dbx, {
       organizationId: null,
       userId,
@@ -246,6 +266,17 @@ export async function exportMyAccount(
         return ["Journal", aide ? `${geste} (fait par l'équipe ALTAIR)` : geste, aide ? null : x.ip, d(x.at)];
       }),
       ...coupe("Journal", logs.length, "gestes"),
+      ...vues
+        .slice(0, EXPORT_MAX)
+        .map((x) => [
+          "Page sensible ouverte",
+          connu(SENSITIVE_AREAS, x.area) ? SENSITIVE_AREAS[x.area]! : "Page confidentielle",
+          x.org,
+          d(x.at),
+        ]),
+      ...coupe("Page sensible ouverte", vues.length, "consultations"),
+      ...fichiers.slice(0, EXPORT_MAX).map((x) => ["Fichier téléchargé", x.org, x.ip, d(x.at)]),
+      ...coupe("Fichier téléchargé", fichiers.length, "téléchargements"),
     ];
     return { head: ["Rubrique", "Élément", "Détail", "Date"], rows };
   });

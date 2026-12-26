@@ -13,6 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { open, seal } from "@/lib/auth/secret-box";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
+import { effacerMailsDeCompte } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { forgetPushAfterPassword } from "@/lib/services/core/notification-appareils";
 import {
@@ -299,7 +300,11 @@ async function changeLoginUnscoped(
       .update(schema.users)
       .set({ email, username: username || null })
       .where(eq(schema.users.id, userId));
-    if (emailChanged) await redirectWaitingAlerts(tx, userId, email);
+    if (emailChanged) {
+      await redirectWaitingAlerts(tx, userId, email);
+      // Leurs liens viennent d'être annulés, et plus rien ne relierait cette adresse au compte le jour où il est supprimé (C18-077).
+      await effacerMailsDeCompte(tx, [u.email.toLowerCase()]);
+    }
     await writeAudit(tx, {
       organizationId: null,
       userId,
@@ -372,13 +377,19 @@ async function replaceRecoveryCodes(tx: Parameters<Parameters<DB["transaction"]>
   return codes;
 }
 
+/** Codes affichés une seule fois ; l'organisation dont la boîte envoie l'alerte au titulaire. */
+export type CodesDeSecours = { codes: string[]; mailOrganizationId: string | null };
+
+/** Chiffres d'un code recopié ou collé « 123-456 », avec des espaces insécables… */
+const chiffresDuCode = (code: string) => code.replace(/[\s\p{Pd}\p{Cf}]/gu, "");
+
 /** Étape 2 : confirme avec un premier code, active la 2FA et renvoie les codes de secours (affichés une seule fois). */
 export async function confirmTotpEnrollment(
   userId: string,
   code: string,
   meta: Meta,
   dbx: DB = defaultDb,
-): Promise<string[]> {
+): Promise<CodesDeSecours> {
   assertNotAssistance((m) => new AccountError(m));
   const u = await loadUser(userId, dbx);
   if (u.totpEnabledAt) throw new AccountError("La double authentification est déjà active.");
@@ -386,22 +397,31 @@ export async function confirmTotpEnrollment(
   const step = verifyTotp(open(u.totpSecretEnc), code);
   if (step === null)
     throw new AccountError("Code incorrect. Vérifiez l'heure de votre téléphone et saisissez le code affiché.");
-  return dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.users)
-      .set({ totpEnabledAt: new Date(), totpLastStep: step })
-      .where(eq(schema.users.id, userId));
-    const codes = await replaceRecoveryCodes(tx, userId);
-    await writeAudit(tx, {
-      organizationId: null,
-      userId,
-      action: "account.mfa_enabled",
-      entityType: "user",
-      entityId: userId,
-      ip: meta.ip,
-    });
-    return codes;
-  });
+  const secret = u.totpSecretEnc;
+  return withoutTenant(() =>
+    dbx.transaction(async (tx) => {
+      // Deux envois, ou un autre QR code demandé entre-temps : un seul active, sinon les codes de secours affichés ne marchent plus.
+      const [fait] = await tx
+        .update(schema.users)
+        .set({ totpEnabledAt: new Date(), totpLastStep: step })
+        .where(
+          and(eq(schema.users.id, userId), isNull(schema.users.totpEnabledAt), eq(schema.users.totpSecretEnc, secret)),
+        )
+        .returning({ id: schema.users.id });
+      if (!fait)
+        throw new AccountError("Cette activation a déjà été confirmée ou recommencée ailleurs : rechargez la page.");
+      const codes = await replaceRecoveryCodes(tx, userId);
+      await writeAudit(tx, {
+        organizationId: null,
+        userId,
+        action: "account.mfa_enabled",
+        entityType: "user",
+        entityId: userId,
+        ip: meta.ip,
+      });
+      return { codes, mailOrganizationId: await noticeAccountChange(tx, userId, { kind: "code_active" }, meta) };
+    }),
+  );
 }
 
 export async function cancelTotpEnrollment(userId: string, dbx: DB = defaultDb) {
@@ -416,7 +436,7 @@ export async function disableTotp(userId: string, password: string, meta: Meta, 
   const u = await loadUser(userId, dbx);
   if (!u.totpEnabledAt) throw new AccountError("La double authentification n'est pas active.");
   await requireCurrentPassword(u, password, dbx);
-  await apresMotDePasse(u, dbx, async (tx) => {
+  return apresMotDePasse(u, dbx, async (tx) => {
     await tx
       .update(schema.users)
       .set({ totpSecretEnc: null, totpEnabledAt: null, totpLastStep: null })
@@ -430,10 +450,16 @@ export async function disableTotp(userId: string, password: string, meta: Meta, 
       entityId: userId,
       ip: meta.ip,
     });
+    return { mailOrganizationId: await noticeAccountChange(tx, userId, { kind: "code_retire" }, meta) };
   });
 }
 
-export async function regenerateRecoveryCodes(userId: string, password: string, meta: Meta, dbx: DB = defaultDb) {
+export async function regenerateRecoveryCodes(
+  userId: string,
+  password: string,
+  meta: Meta,
+  dbx: DB = defaultDb,
+): Promise<CodesDeSecours> {
   const u = await loadUser(userId, dbx);
   if (!u.totpEnabledAt) throw new AccountError("La double authentification n'est pas active.");
   await requireCurrentPassword(u, password, dbx);
@@ -447,12 +473,19 @@ export async function regenerateRecoveryCodes(userId: string, password: string, 
       entityId: userId,
       ip: meta.ip,
     });
-    return codes;
+    return { codes, mailOrganizationId: await noticeAccountChange(tx, userId, { kind: "codes_secours" }, meta) };
   });
 }
 
 export type MfaResult =
-  | { ok: true; token: string; expiresAt: Date; userId: string; usedRecoveryCode: boolean }
+  | {
+      ok: true;
+      token: string;
+      expiresAt: Date;
+      userId: string;
+      usedRecoveryCode: boolean;
+      mailOrganizationId: string | null;
+    }
   | { ok: false; reason: "expired" | "invalid" | "throttled"; attemptsLeft?: number };
 
 /** Deuxième étape de connexion : code TOTP à 6 chiffres ou code de secours. */
@@ -481,8 +514,7 @@ export async function completeMfaLogin(
   if (!u?.totpEnabledAt || !u.totpSecretEnc || !mfaAvailableFor(u.platformAdmin))
     return { ok: false, reason: "expired" };
 
-  // Code recopié ou collé « 123-456 », avec des espaces insécables… : seuls les chiffres comptent.
-  const digits = code.replace(/[\s\p{Pd}\p{Cf}]/gu, "");
+  const digits = chiffresDuCode(code);
   const trimmed = /^\d{6}$/.test(digits) ? digits : code.trim();
   let usedRecoveryCode = false;
   let accepted = false;
@@ -550,7 +582,13 @@ export async function completeMfaLogin(
     });
   const s = await createVerifiedSession(u, meta, dbx);
   if (!s) return { ok: false, reason: "expired" };
-  return { ...s, usedRecoveryCode };
+  // Celui qui a trouvé la feuille des codes de secours ouvre le compte sans le téléphone : le titulaire l'apprend. Jamais bloquant.
+  const mailOrganizationId = usedRecoveryCode
+    ? await withoutTenant(() =>
+        dbx.transaction((tx) => noticeAccountChange(tx, u.id, { kind: "secours_utilise" }, meta)),
+      ).catch(logged("account", null))
+    : null;
+  return { ...s, usedRecoveryCode, mailOrganizationId };
 }
 
 /** Ferme toutes les sessions du compte sauf la session courante. */
@@ -623,7 +661,7 @@ export async function confirmAdminCode(
   meta: { ip: string | null },
   dbx: DB = defaultDb,
 ): Promise<void> {
-  const trimmed = code.replace(/\s+/g, "");
+  const trimmed = chiffresDuCode(code);
   if (await isThrottled(meta.ip, dbx)) throw new AccountError("Trop d'essais : réessayez dans quelques minutes.");
   const u = await loadUser(userId, dbx).catch(logged("account", null));
   if (!u?.platformAdmin || !u.totpEnabledAt || !u.totpSecretEnc)

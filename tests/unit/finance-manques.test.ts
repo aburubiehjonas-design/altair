@@ -147,9 +147,9 @@ describe("export de Mon argent (C19-015)", () => {
     ]);
   });
 
-  it("Excel : les montants sont de vrais nombres, négatifs compris", () => {
+  it("Excel : les montants sont de vrais nombres, négatifs compris", async () => {
     const xml = strFromU8(
-      unzipSync(xlsxDoc("Mon argent", table.head, table.rows, { moneyColumns: table.money }))[
+      unzipSync(await xlsxDoc("Mon argent", table.head, table.rows, { moneyColumns: table.money }))[
         "xl/worksheets/sheet1.xml"
       ]!,
     );

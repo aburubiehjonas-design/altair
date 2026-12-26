@@ -8,6 +8,8 @@
  * déclencheur d'automatisation « ecart_fournisseur » et, au moment de la lecture du bon, une notification immédiate.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { oncePerPair } from "@/lib/cache/memo";
+import { souffleur } from "@/lib/web/souffleur";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { effectiveLines } from "@/lib/pennylane/invoice-file";
 import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
@@ -789,6 +791,8 @@ export interface InvoicePrefetch {
   suppliers: Map<string, string>;
   /** Meilleure ressemblance entre un nom lu sur une facture et les fournisseurs actifs du carnet (0 à 1). */
   closestSupplier: (thirdParty: string) => number | null;
+  /** Ressemblance entre un fournisseur d'ALTAIR et un nom lu sur une facture (0 à 1). */
+  similarity: (supplier: string, thirdParty: string) => number;
   /** Lignes attendues de toutes les commandes du tableau (test de charge 20 restaurants, v0.468). */
   expected: ExpectedPrefetch;
 }
@@ -804,6 +808,7 @@ export async function prefetchPennylaneInvoices(
     numbers: new Map(),
     suppliers: new Map(),
     closestSupplier: () => null,
+    similarity: oncePerPair(supplierNameSimilarity),
     expected: noExpected(),
   };
   if (!orders.length) return empty;
@@ -886,6 +891,7 @@ export async function prefetchPennylaneInvoices(
       if (!seen.has(name)) seen.set(name, Math.max(0, ...nameSpellings(name).map((n) => closest(n)?.score ?? 0)));
       return seen.get(name)!;
     },
+    similarity: oncePerPair(supplierNameSimilarity),
     expected,
   };
 }
@@ -912,13 +918,13 @@ async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB, 
   if (!chosen && sup) {
     const candidates = records.filter(
       (r) =>
-        (r.thirdParty && supplierNameSimilarity(sup.name, r.thirdParty) >= 0.6) ||
+        (r.thirdParty && pre.similarity(sup.name, r.thirdParty) >= 0.6) ||
         (!r.thirdParty && r.label && normalizeLabel(r.label).includes(normalizeLabel(sup.name))),
     );
     // « Metro » et « Metro Boissons » se ressemblent : la facture qui porte mieux le nom d'un autre fournisseur du carnet n'est
     // retenue que si toutes ses lignes sont dans la commande (même fournisseur enregistré deux fois) (C03-271).
     const elsewhere = (r: Rec) =>
-      !!r.thirdParty && supplierNameSimilarity(sup.name, r.thirdParty) < (pre.closestSupplier(r.thirdParty) ?? 0);
+      !!r.thirdParty && pre.similarity(sup.name, r.thirdParty) < (pre.closestSupplier(r.thirdParty) ?? 0);
     let best: { r: Rec; score: number; dist: number } | null = null;
     let own = 0;
     const common = lineMatcher(expected);
@@ -970,7 +976,9 @@ export async function invoicesByOrderUnchecked(
   const data = pre ?? (await prefetchPennylaneInvoices(ctx, orders, dbx));
   const out = new Map<string, PennylaneInvoiceMatch>();
   const owner = new Map<string, { orderId: string; rank: number; common: number; dist: number }>();
+  const souffler = souffleur();
   for (const o of orders) {
+    await souffler();
     const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx, data);
     out.set(o.id, pl);
     if (!pl.invoice) continue;

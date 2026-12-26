@@ -31,6 +31,7 @@ import { ALLERGEN_CODES } from "@/lib/recipes/allergens";
 import type { Period } from "@/lib/finance";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
+import { settleRunningLate } from "@/lib/services/haccp/haccp-suivis-retard";
 import { finishCooling } from "@/lib/services/haccp/haccp-cooling";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
@@ -694,6 +695,7 @@ export async function finishProductTemperature(
       )
       .returning();
     if (!row) throw new HaccpError("Ce contrôle est déjà terminé.");
+    await settleRunningLate(tx, r);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -768,6 +770,7 @@ export async function cancelProductTemperature(ctx: AccessContext, id: string, r
       .where(and(eq(schema.productTemperatures.id, id), isNull(schema.productTemperatures.cancelledAt)))
       .returning();
     if (!row) throw new HaccpError("Ce contrôle est déjà annulé.");
+    await settleRunningLate(tx, r);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

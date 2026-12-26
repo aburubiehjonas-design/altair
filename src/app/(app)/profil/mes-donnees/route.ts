@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   if (!s || s.tablet) return new Response("Non authentifié", { status: 401 });
   try {
     const { head, rows } = await exportMyAccount(s.user.id, { ip: requestIp(req) });
-    return new Response(Buffer.from(xlsxDoc("Mes données", head, rows)), {
+    return new Response(Buffer.from(await xlsxDoc("Mes données", head, rows)), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition": `attachment; filename="altair-mes-donnees-${todayParis()}.xlsx"`,

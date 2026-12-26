@@ -5,6 +5,7 @@
  * Les accidents touchent à la santé : textes chiffrés, page et PDF réservés à la gestion de la conformité, jamais joints au
  * dossier de la commission de sécurité.
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -203,24 +204,26 @@ export async function registerDigest(organizationId: string, establishmentId: st
  */
 export async function notedControls(organizationId: string, establishmentId: string, today: string, dbx: DB) {
   const topics = SAFETY_TOPICS.filter((t) => t.checklistCode);
-  const rows = await dbx
-    .select({ topic: R.topic, on: sql<string>`max(${R.performedOn})::text` })
-    .from(R)
-    .where(
-      and(
-        eq(R.organizationId, organizationId),
-        eq(R.establishmentId, establishmentId),
-        eq(R.kind, "controle"),
-        eq(R.source, "saisie"),
-        inArray(
-          R.topic,
-          topics.map((t) => t.code),
+  const rows = await parAffichage(dbx, ["contrôles notés", organizationId, establishmentId, today], async () =>
+    dbx
+      .select({ topic: R.topic, on: sql<string>`max(${R.performedOn})::text` })
+      .from(R)
+      .where(
+        and(
+          eq(R.organizationId, organizationId),
+          eq(R.establishmentId, establishmentId),
+          eq(R.kind, "controle"),
+          eq(R.source, "saisie"),
+          inArray(
+            R.topic,
+            topics.map((t) => t.code),
+          ),
+          lte(R.performedOn, today),
+          isNull(R.cancelledAt),
         ),
-        lte(R.performedOn, today),
-        isNull(R.cancelledAt),
-      ),
-    )
-    .groupBy(R.topic);
+      )
+      .groupBy(R.topic),
+  );
   return new Map(rows.map((r) => [topics.find((t) => t.code === r.topic)!.checklistCode!, r.on]));
 }
 
@@ -235,31 +238,33 @@ export async function registerOverdue(
   dbx: DB,
   within?: number,
 ) {
-  const rows = await dbx
-    .select({
-      kind: R.kind,
-      topic: R.topic,
-      title: R.title,
-      performedOn: R.performedOn,
-      nextDueOn: R.nextDueOn,
-      source: R.source,
-      result: R.result,
-      documentExpires: B.expiresOn,
-      // Écrite avec un entretien qui a sa propre date : c'est l'équipement qui est rappelé, pas deux fois la même chose.
-      followed: sql<boolean>`case when ${R.sourceRef} like 'intervention:%' then exists (select 1 from ${I} join ${Q} on ${Q.id} = ${I.equipmentId} where ${I.id} = substr(${R.sourceRef}, 14)::uuid and (${I.nextDueOn} is not null or ${Q.serviceEveryMonths} is not null) and ${Q.archivedAt} is null) else false end`,
-    })
-    .from(R)
-    .leftJoin(B, eq(B.id, R.documentId))
-    .where(
-      and(
-        eq(R.organizationId, organizationId),
-        eq(R.establishmentId, establishmentId),
-        inArray(R.kind, ["controle", "exercice_incendie"]),
-        isNull(R.cancelledAt),
-      ),
-    )
-    .orderBy(desc(R.performedOn), desc(R.createdAt))
-    .limit(1000);
+  const rows = await parAffichage(dbx, ["registre à suivre", organizationId, establishmentId], async () =>
+    dbx
+      .select({
+        kind: R.kind,
+        topic: R.topic,
+        title: R.title,
+        performedOn: R.performedOn,
+        nextDueOn: R.nextDueOn,
+        source: R.source,
+        result: R.result,
+        documentExpires: B.expiresOn,
+        // Écrite avec un entretien qui a sa propre date : c'est l'équipement qui est rappelé, pas deux fois la même chose.
+        followed: sql<boolean>`case when ${R.sourceRef} like 'intervention:%' then exists (select 1 from ${I} join ${Q} on ${Q.id} = ${I.equipmentId} where ${I.id} = substr(${R.sourceRef}, 14)::uuid and (${I.nextDueOn} is not null or ${Q.serviceEveryMonths} is not null) and ${Q.archivedAt} is null) else false end`,
+      })
+      .from(R)
+      .leftJoin(B, eq(B.id, R.documentId))
+      .where(
+        and(
+          eq(R.organizationId, organizationId),
+          eq(R.establishmentId, establishmentId),
+          inArray(R.kind, ["controle", "exercice_incendie"]),
+          isNull(R.cancelledAt),
+        ),
+      )
+      .orderBy(desc(R.performedOn), desc(R.createdAt))
+      .limit(1000),
+  );
   return (["exercice_incendie", "controle"] as const).flatMap((kind) => {
     // La dératisation et les analyses se suivent dans HACCP : la page du registre ne les montre pas.
     const mine = rows.filter((x) => x.kind === kind && (kind !== "controle" || isSafetyTopic(x.topic)));
@@ -378,6 +383,34 @@ export async function addSafetyDevice(ctx: AccessContext, input: z.input<typeof 
       after: d,
     });
     return row!;
+  });
+}
+
+/** Emplacements écrits un par ligne : les lignes vides et les doublons ne comptent pas. */
+export const deviceLocations = (text: string) => [
+  ...new Set(
+    text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean),
+  ),
+];
+
+/** Plusieurs moyens de secours du même type, un par emplacement : tous ajoutés, ou aucun (C06-191). */
+export async function addSafetyDevices(
+  ctx: AccessContext,
+  input: Omit<z.input<typeof deviceSchema>, "location">,
+  locations: readonly string[],
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  if (!locations.length) throw new SafetyError("Écrivez au moins un emplacement.");
+  if (locations.length > 50) throw new SafetyError("50 emplacements au plus en une fois.");
+  return dbx.transaction(async (tx) => {
+    const rows = [];
+    for (const location of locations)
+      rows.push(await addSafetyDevice(ctx, { ...input, location }, tx as unknown as DB));
+    return rows;
   });
 }
 

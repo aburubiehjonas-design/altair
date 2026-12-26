@@ -664,6 +664,11 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   ],
   // « Le stock du congélateur » : les produits, et non les degrés.
   [new RegExp(`^(?:le |mon |les )?(?:stocks?|inventaire) (?:du|de la|dans le|dans la) ${APPAREIL}$`), "mon stock"],
+  // « Combien me coûte la livraison ? » : les commissions des plateformes, et non un produit acheté (C19-278).
+  [
+    /^combien (?:me |nous )?(?:coute(?:nt)?|prend|prennent) (?:la |les |mes )?(?:livraisons?|plateformes?)( .+)?$/,
+    (m) => `commissions des plateformes${m[1] ?? ""}`,
+  ],
 ];
 
 const D_AVANT = /^(?:(?:le|la|l|du|de) )*(?:(?:mois|semaine|trimestre|annee|jour) (?:d avant|precedente?)|veille)$/;

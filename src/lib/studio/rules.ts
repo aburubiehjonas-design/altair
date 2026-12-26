@@ -4,6 +4,7 @@
  * le navigateur les peint sur un <canvas> puis exporte un PNG. Aucun service externe, rien n'est publié par ALTAIR.
  * Les prix sont des chaînes décimales formatées par `Money` (jamais de flottant).
  */
+import { deNom } from "@/lib/format/lieu";
 import { Money, formatEUR } from "@/lib/finance/money";
 import { connu } from "@/lib/format/dictionnaire";
 
@@ -157,7 +158,7 @@ export function visualTitle(c: StudioContent): string {
       case "evenement":
         return c.data.title ?? "Événement";
       case "avis":
-        return `Avis ${c.data.rating} ★${c.data.author ? ` de ${shortAuthor(c.data.author)}` : ""}`;
+        return `Avis ${c.data.rating} ★${c.data.author ? ` ${deNom(shortAuthor(c.data.author) ?? "")}` : ""}`;
     }
   })();
   return t.slice(0, 120);

@@ -3,7 +3,7 @@
  * automatiquement avec la société (Mentions employeur) et le salarié (fiche et contrat) : aucune donnée réelle
  * n'est écrite dans ce fichier. Fonctions pures, testées. À faire relire une fois par l'expert-comptable.
  */
-import { deLieu, deNom } from "@/lib/format/lieu";
+import { aLieu, deLieu, deNom, queNom } from "@/lib/format/lieu";
 import { secteurParDefaut } from "./secteur-mobilite";
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
@@ -34,6 +34,8 @@ const short = (p: Person) => p.lastName.toUpperCase();
 const salarie = (p: Person) => g(p, "le Salarié", "la Salariée", "le Salarié");
 const Salarie = (p: Person) => g(p, "Le Salarié", "La Salariée", "Le Salarié");
 const il = (p: Person) => g(p, "il", "elle", "il/elle");
+/** « si » ne s'élide que devant « il » : « si elle prenait ». */
+const sil = (p: Person) => g(p, "s'il", "si elle", "s'il/elle");
 
 /** « À Paris le 28 novembre 2026 à 17h20 » (heure de Paris). */
 export function placeAndTime(em: Employer, now: Date) {
@@ -41,7 +43,8 @@ export function placeAndTime(em: Employer, now: Date) {
   const t = now
     .toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })
     .replace(":", "h");
-  return `À ${em.city ?? "____________"} le ${frDate(d)} à ${t}`;
+  const lieu = aLieu(em.city ?? "____________");
+  return `${lieu.charAt(0).toLocaleUpperCase("fr-FR")}${lieu.slice(1)} le ${frDate(d)} à ${t}`;
 }
 
 const rcsNumber = (em: Employer) => em.siren ?? (em.siret ? em.siret.slice(0, 9) : null);
@@ -74,7 +77,7 @@ function employeeBlock(p: Person, opts: { nir?: boolean; since?: string; extra?:
     ? `${g(p, "Né", "Née", "Né(e)")} le ${frDate(p.birthDate)}${p.birthPlace ? ` à ${p.birthPlace}` : ""}${p.birthCountry ? ` (${p.birthCountry})` : ""}${p.nationality ? `, de nationalité ${p.nationality}` : ""}`
     : null;
   return [
-    { kind: "heading", text: "LE SALARIÉ" },
+    { kind: "heading", text: g(p, "LE SALARIÉ", "LA SALARIÉE", "LE SALARIÉ") },
     { kind: "para", text: displayName(p), bold: true },
     { kind: "para", text: `Adresse : ${p.address ?? "____________"}` },
     ...(born ? [{ kind: "para" as const, text: born }] : []),
@@ -421,7 +424,7 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
 
   art("ENGAGEMENT");
   para(
-    `La Société engage aux termes du présent contrat de travail et sous réserve des résultats de la visite d'information et de prévention, ${N}, qui s'est ${g(p, "déclaré", "déclarée")} ${g(p, "libre", "libre")} de tout engagement à l'égard notamment d'un précédent employeur, sous contrat à durée indéterminée en qualité de ${c.position.toUpperCase()} à compter du ${frDate(c.startDate)}.`,
+    `La Société engage aux termes du présent contrat de travail et sous réserve des résultats de la visite d'information et de prévention, ${N}, qui s'est ${g(p, "déclaré", "déclarée")} libre de tout engagement à l'égard notamment d'un précédent employeur, sous contrat à durée indéterminée en qualité ${deNom(c.position.toUpperCase())} à compter du ${frDate(c.startDate)}.`,
   );
   para(
     "Le présent contrat est conclu et régi par les dispositions légales, règlementaires et par la Convention collective nationale des hôtels, cafés, restaurants du 30 avril 1997, et de ses avenants.",
@@ -495,7 +498,7 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
     `${N} a droit à deux jours de repos dans les conditions de la convention collective nationale des HCR. Les horaires et jours de repos sont déterminés par l'Employeur. ${N} est ${g(p, "tenu", "tenue")} de les respecter.`,
   );
   para(
-    `Conformément aux dispositions de la convention collective des HCR, en cas de besoin de service et / ou de réorganisation, les horaires de ${N} pourront être modifiés sans que cela ne constitue une modification de son contrat de travail, ce que ${N} déclare accepter expressément.`,
+    `Conformément aux dispositions de la convention collective des HCR, en cas de besoin de service et / ou de réorganisation, les horaires ${deNom(N)} pourront être modifiés sans que cela ne constitue une modification de son contrat de travail, ce ${queNom(N)} déclare accepter expressément.`,
   );
   para(
     `${N} devra cependant en être ${g(p, "avisé", "avisée")} au plus tôt et au moins 8 jours à l'avance. Ce délai pourra être réduit pour faire face à des circonstances exceptionnelles.`,
@@ -515,7 +518,7 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
     `${N} déclare sur l'honneur ne pas exercer une autre activité salariée dont la durée aurait pour effet un non-respect de la durée maximale du travail autorisée, selon les dispositions légales et conventionnelles en vigueur.`,
   );
   para(
-    `Un planning individuel est mis à la disposition de ${N}, sur lequel figure une bande d'heures permettant de contrôler les heures effectivement réalisées au cours de chaque semaine et de s'assurer du respect de la durée du travail fixée au présent article.`,
+    `Un planning individuel est mis à la disposition ${deNom(N)}, sur lequel figure une bande d'heures permettant de contrôler les heures effectivement réalisées au cours de chaque semaine et de s'assurer du respect de la durée du travail fixée au présent article.`,
   );
 
   art("RÉMUNÉRATION");
@@ -540,7 +543,7 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
   art("LIEU DE TRAVAIL");
   para(`${N} exerce ses fonctions ${em.address ?? `à l'établissement ${em.establishmentName}`}.`);
   para(
-    `D'une part, il est expressément entendu que le lieu de travail de ${N} pourra être modifié de manière définitive à l'intérieur du secteur géographique d'implantation de la Société, soit ${x.mobilityArea || em.mobilityDefault || secteurParDefaut(null, em.city)} dans le respect des critères énoncés par le droit du travail et la jurisprudence en vigueur.`,
+    `D'une part, il est expressément entendu que le lieu de travail ${deNom(N)} pourra être modifié de manière définitive à l'intérieur du secteur géographique d'implantation de la Société, soit ${x.mobilityArea || em.mobilityDefault || secteurParDefaut(null, em.city)} dans le respect des critères énoncés par le droit du travail et la jurisprudence en vigueur.`,
   );
   para(
     `D'autre part, ${N} pourra être ${g(p, "amené", "amenée")}, avec son accord, à exercer ses fonctions au sein d'un autre établissement du Groupe auquel appartient la Société. Cette mise à disposition justifiée par des nécessités de service restera ponctuelle et n'entraînera pas de changement dans le lien de subordination existant entre ${N} et l'Employeur. La Société s'engage à informer ${N} de sa décision le plus rapidement possible.`,
@@ -577,10 +580,10 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
 
   art("COMPORTEMENT SUR LE LIEU DE TRAVAIL");
   para(
-    `Il est rappelé à ${N} qu'${il(p)} sera ${g(p, "amené", "amenée")} à être en contact de la clientèle. Ses fonctions impliquent donc qu'${il(p)} ait une parfaite maîtrise de ${g(p, "lui", "elle", "soi")}-même et un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues.`,
+    `Il est rappelé à ${N} qu'${il(p)} sera ${g(p, "amené", "amenée")} à être en contact de la clientèle. Ses fonctions impliquent donc qu'${il(p)} ait une parfaite maîtrise ${g(p, "de lui", "d'elle", "de soi")}-même et un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues.`,
   );
   para(
-    `C'est pourquoi ${N} serait ${g(p, "considéré", "considérée")} comme ${g(p, "fautif", "fautive", "fautif(ve)")}, s'${il(p)} prenait son poste sous l'effet de l'alcool ou de stupéfiants, et s'${il(p)} consommait de l'alcool ou des stupéfiants pendant ses heures de travail.`,
+    `C'est pourquoi ${N} serait ${g(p, "considéré", "considérée")} comme ${g(p, "fautif", "fautive", "fautif(ve)")}, ${sil(p)} prenait son poste sous l'effet de l'alcool ou de stupéfiants, et ${sil(p)} consommait de l'alcool ou des stupéfiants pendant ses heures de travail.`,
   );
   para(
     `${S} qui contreviendrait à cette règle serait susceptible de faire l'objet d'une procédure disciplinaire pouvant aller jusqu'au licenciement pour faute grave.`,
@@ -716,7 +719,7 @@ export function extraDoc(
       : `Le présent contrat à durée déterminée d'usage est conclu pour la journée du ${frDate(c.startDate)}.`,
   );
   para(
-    `Les dates et horaires de travail seront communiqués à ${s} en fonction des nécessités de l'activité de l'établissement.`,
+    `Les dates et horaires de travail seront communiqués ${g(p, "au Salarié", "à la Salariée", "au Salarié")} en fonction des nécessités de l'activité de l'établissement.`,
   );
   para(
     "Conformément aux dispositions légales, le présent contrat cessera de plein droit à son terme, sans qu'il soit besoin d'un préavis ou d'une notification préalable, et sans qu'il puisse se poursuivre par tacite reconduction.",
@@ -724,10 +727,10 @@ export function extraDoc(
   art("TEMPS DE TRAVAIL");
   para(`La durée de travail prévisionnelle de la vacation est fixée à ${vac} heures.`);
   para(
-    `Toutefois, en fonction des nécessités de l'exploitation et de l'activité de l'établissement, cette durée pourra être prolongée avec l'accord de ${N}, dans le respect des dispositions légales et conventionnelles en vigueur, et notamment des durées maximales de travail.`,
+    `Toutefois, en fonction des nécessités de l'exploitation et de l'activité de l'établissement, cette durée pourra être prolongée avec l'accord ${deNom(N)}, dans le respect des dispositions légales et conventionnelles en vigueur, et notamment des durées maximales de travail.`,
   );
   para(
-    `Les horaires de travail seront communiqués à ${s} avant sa prise de poste. Seules les heures réellement effectuées, enregistrées dans le système de gestion du temps de l'entreprise, seront rémunérées.`,
+    `Les horaires de travail seront communiqués ${g(p, "au Salarié", "à la Salariée", "au Salarié")} avant sa prise de poste. Seules les heures réellement effectuées, enregistrées dans le système de gestion du temps de l'entreprise, seront rémunérées.`,
   );
   art("RÉMUNÉRATION");
   para(`${N} percevra une rémunération calculée sur la base suivante :`);
@@ -777,7 +780,7 @@ export function extraDoc(
     `Compte tenu de la nature de son emploi comportant un contact possible avec la clientèle, ${N} s'engage à porter une tenue correcte et adaptée aux consignes de l'établissement et à faire preuve d'une hygiène irréprochable.`,
   );
   para(
-    `${N} s'engage à adopter un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues. ${il(p).charAt(0).toUpperCase() + il(p).slice(1)} serait ${g(p, "considéré", "considérée")} comme ${g(p, "fautif", "fautive", "fautif(ve)")} s'${il(p)} prenait son poste sous l'effet de l'alcool ou de stupéfiants, ou en consommait pendant ses heures de travail, ce qui pourrait justifier une sanction disciplinaire, pouvant aller jusqu'à la rupture du contrat.`,
+    `${N} s'engage à adopter un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues. ${il(p).charAt(0).toUpperCase() + il(p).slice(1)} serait ${g(p, "considéré", "considérée")} comme ${g(p, "fautif", "fautive", "fautif(ve)")} ${sil(p)} prenait son poste sous l'effet de l'alcool ou de stupéfiants, ou en consommait pendant ses heures de travail, ce qui pourrait justifier une sanction disciplinaire, pouvant aller jusqu'à la rupture du contrat.`,
   );
   para(
     `${N} devra se considérer comme ${g(p, "lié", "liée")} par une obligation de discrétion concernant les informations et/ou documents confidentiels dont ${il(p)} pourrait avoir connaissance dans l'exercice de ses fonctions, tant au cours du contrat qu'après son terme.`,
@@ -787,7 +790,7 @@ export function extraDoc(
     `Conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée, la Société est conduite à solliciter des données personnelles concernant ${N}, dans le cadre de la gestion du personnel et du traitement de la paie.`,
   );
   para(
-    `En signant le présent contrat, ${N} autorise la Société à collecter, enregistrer et stocker ces données, qui ne seront traitées que dans la mesure nécessaire à l'exécution du contrat et dans la limite des délais de prescription applicables en matière sociale. ${N} peut, sous certaines conditions, exercer ses droits d'accès, de rectification, d'effacement et de portabilité de ces données auprès de ${representative(em)}.`,
+    `En signant le présent contrat, ${N} autorise la Société à collecter, enregistrer et stocker ces données, qui ne seront traitées que dans la mesure nécessaire à l'exécution du contrat et dans la limite des délais de prescription applicables en matière sociale. ${N} peut, sous certaines conditions, exercer ses droits d'accès, de rectification, d'effacement et de portabilité de ces données auprès ${deNom(representative(em))}.`,
   );
   art("OUTILS NUMÉRIQUES ET SIGNATURE ÉLECTRONIQUE");
   para(
@@ -837,7 +840,7 @@ export function workAttestationDoc(
       kind: "para",
       text: `Je ${em.representativeCivility === "Madame" ? "soussignée" : em.representativeCivility === "Monsieur" ? "soussigné" : "soussigné(e)"} ${representative(em)}, agissant en qualité ${deNom(em.representativeTitle ?? "représentant légal")} de la Société ${em.companyName}, dont l'établissement ${em.establishmentName} est situé ${em.address ?? "____________"}${rcs ? `, immatriculée au RCS ${(em.rcsCity ?? em.city ?? "").toUpperCase()} sous le numéro ${rcs}` : ""},`,
     },
-    { kind: "para", text: `atteste par la présente que ${displayName(p)}${born}, ${body}` },
+    { kind: "para", text: `atteste par la présente ${queNom(displayName(p))}${born}, ${body}` },
     ...(left
       ? []
       : [
@@ -1004,7 +1007,7 @@ export function titleAmendmentDoc(
     { kind: "heading", text: "ARTICLE 5 — ANCIENNETÉ" },
     {
       kind: "para",
-      text: `Le présent avenant n'a aucune incidence sur l'ancienneté de ${N}, qui demeure calculée depuis le ${frDate(root.startDate)}.`,
+      text: `Le présent avenant n'a aucune incidence sur l'ancienneté ${deNom(N)}, qui demeure calculée depuis le ${frDate(root.startDate)}.`,
     },
     { kind: "heading", text: "ARTICLE 6 — ACCORD DES PARTIES" },
     {
@@ -1057,7 +1060,7 @@ export function warningDoc(em: Employer, p: Person, w: WarningInput, now: Date):
       ? [
           {
             kind: "para",
-            text: `Nous avons été amenés à constater que vous vous êtes ${g(p, "présenté", "présentée")} en retard à votre poste de travail à plusieurs reprises, et notamment le ${frDate(w.date)}${w.detail ? ` (${w.detail})` : ""}, sans justification valable portée à notre connaissance.`,
+            text: `Nous avons été amenés à constater que vous vous êtes ${g(p, "présenté", "présentée")} en retard à votre poste de travail à plusieurs reprises, et notamment le ${frDate(w.date)}${w.detail ? ` (${w.detail.replace(/[\s.]+$/, "")})` : ""}, sans justification valable portée à notre connaissance.`,
           },
           {
             kind: "para",

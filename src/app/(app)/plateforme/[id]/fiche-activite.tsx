@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import Link from "next/link";
 import { History, Pencil } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
@@ -147,7 +148,7 @@ export function Assistances({ visits }: Pick<FicheClient, "visits">) {
                 <span className="text-xs text-muted">{assistanceDuration(v)}</span>
               </p>
               <p className="text-xs text-muted">
-                {[v.adminName, v.accountName ? `compte de ${v.accountName}` : null].filter(Boolean).join(" · ")}
+                {[v.adminName, v.accountName ? `compte ${deNom(v.accountName)}` : null].filter(Boolean).join(" · ")}
               </p>
               {v.reason && <p className="mt-0.5 text-xs text-fg">Motif : {v.reason}</p>}
             </li>

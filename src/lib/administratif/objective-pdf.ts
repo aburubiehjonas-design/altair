@@ -13,8 +13,10 @@ import { wrap } from "@/lib/compliance/posting-pdf";
 import type { MonthReview, ObjectiveMonth, WeekReview } from "@/lib/services/administratif/administratif-objectifs";
 import type { SalesStep } from "./sales-steps";
 import {
+  CLOSED,
   SLOTS,
   WEEKDAYS_SHORT,
+  type WeekNote,
   byGap,
   cents,
   dayLabel,
@@ -38,6 +40,9 @@ import {
   whole,
   type Insight,
 } from "./objectives";
+
+/** « 1 couvert », « 1 125 couverts ». */
+const couverts = (n: Parameters<typeof whole>[0]) => pluriel(whole(n), "couvert");
 
 const W = 960,
   H = 540,
@@ -406,7 +411,7 @@ export function priorities(r: MonthReview, next: ObjectiveMonth): Insight[] {
           title: `Faire ${euros(next.goal.ttc)} en ${name}`,
           text:
             r.totals.sales === null || r.partial || r.nextGrowth === null
-              ? `${whole(next.goal.covers)} couverts sur le mois.`
+              ? `${couverts(next.goal.covers)} sur le mois.`
               : `${signedPercent(r.nextGrowth)} par rapport à ${monthName(r.month)}.`,
         }
       : {
@@ -718,7 +723,7 @@ export async function planPdf(
     title,
     big: g ? euros(g.ttc) : "À fixer",
     sub: g
-      ? `${euros(perDay)} par jour ouvert · ${coversDay === null ? "couverts : donnée manquante" : `${whole(coversDay)} couverts`} · couvert moyen ${g.average === null ? ": donnée manquante" : cents(g.average)}`
+      ? `${euros(perDay)} par jour ouvert · ${coversDay === null ? "couverts : donnée manquante" : `${couverts(coversDay)}`} · couvert moyen ${g.average === null ? ": donnée manquante" : cents(g.average)}`
       : "Tapez l'objectif du mois dans Administratif › Objectif.",
     last: team
       ? ""
@@ -734,7 +739,7 @@ export async function planPdf(
   [
     {
       kicker: "Plus de clients",
-      value: coversDay === null ? "Donnée manquante" : `${whole(coversDay)} couverts par jour`,
+      value: coversDay === null ? "Donnée manquante" : `${couverts(coversDay)} par jour`,
       sub: g?.covers ? `${whole(g.covers)} sur le mois` : "Aucun couvert connu dans les ventes importées",
       list: ["Carte bien visible dehors", "Accueil en 30 secondes", "Réservations confirmées la veille"],
     },
@@ -760,7 +765,7 @@ export async function planPdf(
   });
   if (g?.covers && g.average) {
     d.box(M, 426, W - 2 * M, 58, NAVY);
-    d.text(`${whole(g.covers)} couverts à ${cents(g.average)} : l'objectif est fait.`, M + 24, 462, {
+    d.text(`${couverts(g.covers)} à ${cents(g.average)} : l'objectif est fait.`, M + 24, 462, {
       size: 21,
       font: d.bold,
       color: WHITE,
@@ -922,10 +927,18 @@ export async function planPdf(
 const third = (W - 2 * M - 28) / 3;
 const w6 = (n: number) => Math.min(62, 320 / n);
 /** « jeu. 24 : Réveillon de Noël · Vacances de Noël ». */
-export const notesText = (notes: readonly { date: string | null; label: string }[]) =>
-  notes
-    .slice(0, 3)
-    .map((x) =>
-      x.date ? `${WEEKDAYS_SHORT[isoWeekday(x.date) - 1]!}. ${Number(x.date.slice(8))} : ${x.label}` : x.label,
-    )
-    .join(" · ") || "Rien de particulier";
+export function notesText(notes: readonly WeekNote[]) {
+  const day = (iso: string) => `${WEEKDAYS_SHORT[isoWeekday(iso) - 1]!}. ${Number(iso.slice(8))}`;
+  // Trois notes au plus : une fermeture passe avant le reste, elle ne disparaît jamais derrière un événement.
+  const kept = new Set([...notes].sort((a, b) => Number(b.label === CLOSED) - Number(a.label === CLOSED)).slice(0, 3));
+  return (
+    notes
+      .filter((x) => kept.has(x))
+      .map((x) =>
+        !x.date
+          ? x.label
+          : `${day(x.date)}${x.to && x.to !== x.date ? ` au ${day(x.to).toLocaleLowerCase("fr")}` : ""} : ${x.label}`,
+      )
+      .join(" · ") || "Rien de particulier"
+  );
+}

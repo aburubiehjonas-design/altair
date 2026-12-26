@@ -31,3 +31,17 @@ export function groupBy<T>(rows: readonly T[], key: (r: T) => string): Map<strin
   }
   return m;
 }
+
+/**
+ * Compare chaque paire de textes une seule fois, le temps d'un tableau : rapprocher mille commandes de mille factures refaisait
+ * les mêmes comparaisons de noms pendant dix secondes (C13-206).
+ */
+export function oncePerPair(compare: (a: string, b: string) => number): (a: string, b: string) => number {
+  const seen = new Map<string, number>();
+  return (a, b) => {
+    const pair = JSON.stringify([a, b]);
+    let score = seen.get(pair);
+    if (score === undefined) seen.set(pair, (score = compare(a, b)));
+    return score;
+  };
+}

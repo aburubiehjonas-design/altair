@@ -10,7 +10,13 @@ import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
-import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
+import {
+  enqueueMail,
+  mailLimitReached,
+  mailQuotaLeft,
+  teamMailConfig,
+  type MailConfig,
+} from "@/lib/services/core/mail";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
   CreditRequestError,
@@ -153,7 +159,14 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
 }
 
 export type CreditEmailResult =
-  { emailed: true; to: string } | { emailed: false; reason: "sans_adresse" | "sans_boite" | "adresse_invalide" };
+  | { emailed: true; to: string }
+  | { emailed: false; reason: "sans_adresse" | "sans_boite" | "adresse_invalide" | "limite_envoi" };
+
+/** Boîte ALTAIR de secours au bout de sa limite : le dire (C16-194), au lieu de « aucune boîte » ou « adresse invalide ». */
+const noBox = async (organizationId: string, dbx: DB) =>
+  (await mailLimitReached(organizationId, dbx)) ? ("limite_envoi" as const) : ("sans_boite" as const);
+const notQueued = async (organizationId: string, cfg: MailConfig, dbx: Parameters<typeof mailQuotaLeft>[2]) =>
+  (await mailQuotaLeft(organizationId, cfg, dbx)) ? ("adresse_invalide" as const) : ("limite_envoi" as const);
 
 /**
  * Envoie la demande d'avoir au fournisseur depuis la boîte d'envoi du restaurant (adresse de la fiche, sinon boîte
@@ -173,7 +186,7 @@ export async function emailCreditRequest(
   const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
   const cfg = await teamMailConfig(ctx.organizationId, dbx); // AC-06 : boîte ALTAIR en secours, comme les commandes
-  if (!cfg) return { emailed: false, reason: "sans_boite" };
+  if (!cfg) return { emailed: false, reason: await noBox(ctx.organizationId, dbx) };
   const mail = creditRequestEmailText(r, orgName);
   const note = r.order
     ? await deliveryNoteAttachment(
@@ -206,7 +219,7 @@ export async function emailCreditRequest(
         )
       )
         sent.push(addr);
-    if (!sent.length) return { emailed: false as const, reason: "adresse_invalide" as const };
+    if (!sent.length) return { emailed: false as const, reason: await notQueued(ctx.organizationId, cfg, tx) };
     const done = await tx
       .update(schema.creditRequests)
       .set({ status: "sent", sentAt: new Date(), updatedAt: new Date() })
@@ -252,7 +265,7 @@ export async function remindCreditRequest(
   const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
   const cfg = await teamMailConfig(ctx.organizationId, dbx); // AC-06 : boîte ALTAIR en secours, comme les commandes
-  if (!cfg) return { emailed: false, reason: "sans_boite" };
+  if (!cfg) return { emailed: false, reason: await noBox(ctx.organizationId, dbx) };
   const mail = creditRequestEmailText(r, orgName);
   // Date de la demande elle-même : la deuxième relance citait la date de la première (C19-044).
   const since = (r.req.sentAt ?? r.req.createdAt).toLocaleDateString("fr-FR", {
@@ -277,7 +290,7 @@ export async function remindCreditRequest(
         )
       )
         sent.push(addr);
-    if (!sent.length) return { emailed: false as const, reason: "adresse_invalide" as const };
+    if (!sent.length) return { emailed: false as const, reason: await notQueued(ctx.organizationId, cfg, tx) };
     const done = await tx
       .update(schema.creditRequests)
       .set({ lastRemindedAt: new Date(), reminderCount: r.req.reminderCount + 1, updatedAt: new Date() })

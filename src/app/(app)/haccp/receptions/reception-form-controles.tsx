@@ -103,6 +103,7 @@ function ControleComplementaire({ f, e }: { f: Reception; e: Extra }) {
   const { categories, setExtras, maxOf, over } = f;
   const max = maxOf(e.category);
   const hot = over(e.t, max);
+  const changer = (v: Partial<Extra>) => setExtras((xs) => xs.map((x) => (x.key === e.key ? { ...x, ...v } : x)));
   const legacy = !EXTRA_CHIPS.some((c) => c.code === e.category);
   return (
     <div
@@ -166,6 +167,34 @@ function ControleComplementaire({ f, e }: { f: Reception; e: Extra }) {
         aria="Température du contrôle complémentaire"
         invalid={hot}
       />
+      {e.avecDate && (
+        <label className="block text-sm font-semibold text-fg">
+          Date limite (DLC)
+          <input
+            type="date"
+            className={`${champ} mt-1 font-normal`}
+            value={e.dlc ?? ""}
+            onChange={(ev) => changer({ dlc: ev.target.value || null })}
+          />
+        </label>
+      )}
+      {e.avecEtat &&
+        (
+          [
+            ["packagingOk", "Emballage intact"],
+            ["labelOk", "Étiquette présente et lisible"],
+          ] as const
+        ).map(([k, l]) => (
+          <label key={k} className="flex min-h-11 items-center gap-3 text-sm font-semibold text-fg">
+            <input
+              type="checkbox"
+              className="h-6 w-6 shrink-0 accent-accent"
+              checked={e[k]}
+              onChange={(ev) => changer({ [k]: ev.target.checked })}
+            />
+            {l}
+          </label>
+        ))}
       {hot && <p className="text-sm font-semibold text-danger">Au-dessus de {fmt(max!)} : non conforme.</p>}
     </div>
   );
@@ -198,7 +227,7 @@ function ControlesComplementaires({ f }: { f: Reception }) {
 
 /** Affichée après « Étape suivante ». */
 export function EtapeControles({ f }: { f: Reception }) {
-  const { initial, pending, s, declared, done, setDone, tooHot, tempFields } = f;
+  const { initial, pending, s, declared, done, setDone, tooHot, abime, sansCategorie, tempFields } = f;
   return (
     <div className="space-y-5" data-reception-step="2">
       <button
@@ -210,7 +239,7 @@ export function EtapeControles({ f }: { f: Reception }) {
         Étape 1&nbsp;: la livraison
       </button>
       <MotifCorrection f={f} />
-      {tempFields.length === 0 && (
+      {tempFields.length === 0 && !sansCategorie && (
         <p className="rounded-2xl border border-border bg-surface p-4 text-sm text-muted">
           Aucune température obligatoire pour des produits secs. Ajoutez un contrôle ci-dessous si votre plan de
           maîtrise sanitaire le demande.
@@ -222,7 +251,7 @@ export function EtapeControles({ f }: { f: Reception }) {
 
       <ControlesComplementaires f={f} />
 
-      {tooHot && declared !== false && <NonConforme f={f} where="2" />}
+      {(tooHot || abime) && declared !== false && <NonConforme f={f} where="2" />}
 
       <label className="flex items-center gap-3 text-base font-semibold text-fg">
         <input

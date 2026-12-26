@@ -109,17 +109,19 @@ export function EmployerSignatory({
         buttonClass={buttonClass("secondary", "sm")}
       >
         <Label htmlFor={`ini-${establishmentId}`}>Paraphe (automatique : initiales)</Label>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Input
             id={`ini-${establishmentId}`}
             name="initials"
             defaultValue={info.initialsCustom ? info.initials : ""}
-            placeholder={info.initials || "Ex. A.B."}
+            placeholder={info.autoInitials || "Ex. A.B."}
             maxLength={12}
             className="w-28 font-semibold"
             data-employer-initials
           />
-          <span className="text-xs text-muted">modifiable · laissé vide : {info.initials || "initiales du nom"}</span>
+          <span className="text-xs text-muted">
+            modifiable · laissé vide : {info.autoInitials || "initiales du nom"}
+          </span>
         </div>
       </ActionForm>
       <div className="border-t border-border pt-5">

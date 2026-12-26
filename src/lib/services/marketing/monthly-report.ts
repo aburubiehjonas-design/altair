@@ -10,7 +10,8 @@ import { chacun } from "@/lib/ops/chacun";
 import { DomainError } from "@/lib/errors";
 import { parisTime } from "@/lib/social/rules";
 import { todayParis } from "@/lib/web/scope";
-import { and, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { insightsEnd } from "@/lib/google/insights";
 import { addDaysIso } from "@/lib/reputation/fiche";
@@ -43,6 +44,8 @@ export class MonthlyReportError extends DomainError {}
 
 const V = schema.reviews,
   SP = schema.socialPosts,
+  GP = schema.googlePosts,
+  XP = schema.xiaohongshuPosts,
   C = schema.customers,
   RS = schema.reputationSettings;
 
@@ -130,12 +133,32 @@ export async function marketingMonthlyReport(
       }
     : null;
 
+  const publishedIn = (at: AnyPgColumn) =>
+    sql`(${at} AT TIME ZONE 'Europe/Paris')::date >= ${from}::date AND (${at} AT TIME ZONE 'Europe/Paris')::date < ${to}::date`;
+  // Actualités parues sur la fiche : le rapport du mois n'en disait rien (C04-257).
+  let googlePosts: number | null = null;
+  if (reviewsOk) {
+    const [g] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(GP)
+      .where(
+        and(
+          eq(GP.organizationId, ctx.organizationId),
+          eq(GP.establishmentId, est.id),
+          inArray(GP.status, ["publie", "retire"]),
+          publishedIn(GP.publishedAt),
+        ),
+      );
+    googlePosts = g?.n ?? 0;
+  }
+
   let socialPart: MonthlyReport["social"] = null;
   if (social) {
     const inMonth = sql`(coalesce(${SP.publishedAt}, ${SP.scheduledAt}) AT TIME ZONE 'Europe/Paris')::date`;
     const [s] = await dbx
       .select({
         published: sql<number>`count(*) FILTER (WHERE ${SP.status} IN ('publie', 'partiel'))::int`,
+        partial: sql<number>`count(*) FILTER (WHERE ${SP.status} = 'partiel')::int`,
         failed: sql<number>`count(*) FILTER (WHERE ${SP.status} = 'echec')::int`,
       })
       .from(SP)
@@ -146,7 +169,23 @@ export async function marketingMonthlyReport(
           sql`${inMonth} >= ${from}::date AND ${inMonth} < ${to}::date`,
         ),
       );
-    socialPart = { published: s?.published ?? 0, failed: s?.failed ?? 0 };
+    const [x] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(XP)
+      .where(
+        and(
+          eq(XP.organizationId, ctx.organizationId),
+          eq(XP.establishmentId, est.id),
+          eq(XP.status, "publiee"),
+          publishedIn(XP.publishedAt),
+        ),
+      );
+    socialPart = {
+      published: s?.published ?? 0,
+      failed: s?.failed ?? 0,
+      partial: s?.partial ?? 0,
+      xiaohongshu: x?.n ?? 0,
+    };
   }
 
   let customers: MonthlyReport["customers"] = null;
@@ -183,6 +222,7 @@ export async function marketingMonthlyReport(
     googleLost,
     ficheMissing: googleOk && !perf,
     ficheTooOld: googleOk && !perf && !!cfg.insights?.months[0] && month < cfg.insights.months[0].month,
+    googlePosts,
     social: socialPart,
     customers,
   };

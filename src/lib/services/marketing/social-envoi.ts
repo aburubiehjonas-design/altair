@@ -42,6 +42,7 @@ import {
   META_PROVIDER,
 } from "@/lib/services/marketing/social-commun";
 import { inchangee } from "@/lib/services/marketing/social";
+import { confirmMetaRevoked } from "@/lib/services/marketing/social-acces";
 import { activeConnection } from "@/lib/services/marketing/social-connexion";
 
 /* ──────────────── Publication et statistiques (planificateur) ──────────────── */
@@ -270,6 +271,7 @@ export async function runSocialPublisher(
     let retryable = false;
     const videoUrl = reel ? `${appUrl}/api/social/video/${p.videoToken}` : "";
     let pending = false;
+    let revoked = false;
     for (const n of p.networks as SocialNetwork[]) {
       if (external[n]) continue;
       const reseau = n === "instagram" ? "Instagram" : "Facebook";
@@ -317,7 +319,17 @@ export async function runSocialPublisher(
         else
           external[n] =
             n === "instagram"
-              ? await publishInstagram(conn, imageUrls, p.caption, kind, fetcher, publishWait)
+              ? await publishInstagram(
+                  conn,
+                  // Le fil refuse les photos trop hautes ou trop larges ; Facebook et les stories prennent tout.
+                  kind === "story"
+                    ? imageUrls
+                    : imageUrls.map((u) => `${u}${u.includes("?") ? "&" : "?"}cadre=instagram`),
+                  p.caption,
+                  kind,
+                  fetcher,
+                  publishWait,
+                )
               : await publishFacebook(conn, imageUrls, p.caption, kind, fetcher);
         // Gardé tout de suite : si le serveur s'arrête pendant le réseau suivant, celui-ci n'est pas publié une 2e fois.
         if (external[n]) await dbx.update(P).set({ external }).where(eq(P.id, p.id));
@@ -326,6 +338,7 @@ export async function runSocialPublisher(
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] publication", p.id, e);
         errors.push(`${reseau} : ${me.message}`);
         retryable ||= me.retryable;
+        revoked ||= me.revoked;
         // Vidéo refusée ou expirée : relire le même conteneur échouerait toujours, le prochain essai en prépare un autre.
         if ([REEL_EXPIRE, REEL_ILLISIBLE].includes(me.message)) delete external[REEL_CONTAINER];
         if (me.message === UNCERTAIN) external[doute(n)] = { id: n, at: new Date().toISOString() };
@@ -377,12 +390,14 @@ export async function runSocialPublisher(
     }
     // Vidéo encore en préparation et l'autre réseau en erreur : elle n'est pas abandonnée (C12-054).
     retryable ||= pending;
-    const attempts = p.attempts + 1;
+    // Accès retiré par Facebook (tour 72) : la publication attend la nouvelle liaison, sans essai perdu ni échec un par un.
+    const lost = revoked && (await confirmMetaRevoked(p.organizationId, p.establishmentId, now, dbx, fetcher));
+    const attempts = lost ? p.attempts : p.attempts + 1;
     const allDone = p.networks.every((n) => external[n]);
     const anyDone = p.networks.some((n) => external[n]);
     const prevu: SocialStatus = allDone
       ? "publie"
-      : retryable && attempts < MAX_ATTEMPTS
+      : lost || (retryable && attempts < MAX_ATTEMPTS)
         ? "planifie"
         : anyDone
           ? "partiel"

@@ -17,7 +17,7 @@ export function lecture4(texte: string): string | null {
 
   // « Je gagne combien sur 100 € de vente ? » : la part qui reste, sur un mois fini.
   if (/(?<= |^)(?:gagne|reste|garde|touche)\w* (?:\w+ ){0,2}(?:sur|pour) (?:100|cent) ?(?:€|euros?)(?= |$)/.test(texte))
-    return "resultat du mois dernier";
+    return "combien je gagne sur 100 € de ventes";
 
   // « Il y a combien de personnes au total ce soir ? »
   if (

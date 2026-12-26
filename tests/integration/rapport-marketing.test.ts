@@ -53,9 +53,49 @@ describe("rapport marketing du mois", () => {
     expect(r.reviews).toMatchObject({ count: 3, previous: 1, replied: 2, low: 1, average: "3.3", complete: null });
     expect(r.fiche).toBeNull();
     expect(r.ficheMissing).toBe(false);
-    expect(r.social).toEqual({ published: 0, failed: 0 });
+    expect(r.social).toEqual({ published: 0, failed: 0, partial: 0, xiaohongshu: 0 });
+    expect(r.googlePosts).toBe(0);
     await expect(marketingMonthlyReport(B.ctx, est, "2026-11")).rejects.toThrow();
     await expect(marketingMonthlyReport(A.ctx, est, "2026-13")).rejects.toThrow("Mois invalide");
+  });
+
+  it("actualités Google et Xiaohongshu parues dans le mois, à l'heure de Paris (C04-257)", async () => {
+    const own = { organizationId: A.ctx.organizationId, establishmentId: est };
+    // 30/11 à 23 h 30 à Paris : novembre ; 1er décembre à 0 h 30 à Paris : plus novembre.
+    const inNov = new Date("2026-11-30T22:30:00Z"),
+      inDec = new Date("2026-11-30T23:30:00Z");
+    await db.insert(schema.googlePosts).values(
+      (
+        [
+          ["publie", inNov],
+          ["publie", inDec],
+          ["brouillon", null],
+        ] as const
+      ).map(([status, publishedAt], i) => ({
+        ...own,
+        source: "manuel",
+        generator: "humain",
+        summary: "Plat du jour",
+        publicToken: `rapport-${i}`,
+        scheduledFor: inNov,
+        status,
+        publishedAt,
+      })),
+    );
+    await db.insert(schema.xiaohongshuPosts).values({
+      ...own,
+      kind: "plat",
+      label: "Plat du jour",
+      title: "测试",
+      body: "测试",
+      mediaIds: ["00000000-0000-4000-8000-000000000001"],
+      scheduledAt: inNov,
+      status: "publiee",
+      publishedAt: inNov,
+    });
+    const r = await marketingMonthlyReport(A.ctx, est, "2026-11");
+    expect(r.googlePosts).toBe(1);
+    expect(r.social).toMatchObject({ published: 0, xiaohongshu: 1 });
   });
 
   it("envoi : seulement sur demande, à la personne, un mois une fois, droit marketing.manage pour activer", async () => {

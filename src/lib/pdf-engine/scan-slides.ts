@@ -5,6 +5,7 @@
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { openPdf } from "./open-pdf";
 import { reportStep } from "./exec";
@@ -86,9 +87,12 @@ export async function scansWithText(dir: string, p: PreparedPdf, path: string, b
     }
     reportStep(`Texte de la page scannée ${n} remis en place`);
     whiten(image);
+    // Une affiche entière prend du temps : les autres personnes sont servies entre deux étapes.
+    await setImmediate();
     const [w, h] = [(image.width * 72) / SCAN_DPI, (image.height * 72) / SCAN_DPI];
     const scale = w / words.width;
     const layout = scanLayout(words.list, scale, (b) => lookAt(image, b));
+    await setImmediate();
     eraseWords(
       image,
       SCAN_DPI / 72,
@@ -99,8 +103,11 @@ export async function scansWithText(dir: string, p: PreparedPdf, path: string, b
         y1: (box.y + box.h) * scale,
       })),
     );
+    await setImmediate();
     const c = createCanvas(image.width, image.height);
-    c.getContext("2d").putImageData(new ImageData(rasterRgba(image), image.width, image.height), 0, 0);
+    const seen = new ImageData(rasterRgba(image), image.width, image.height);
+    await setImmediate();
+    c.getContext("2d").putImageData(seen, 0, 0);
     const page = out.addPage([w, h]);
     page.drawImage(await out.embedJpg(await c.encode("jpeg", 85)), { x: 0, y: 0, width: w, height: h });
     for (const line of layout.blocks.flat())
