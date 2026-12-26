@@ -1,6 +1,9 @@
 {
   "name": "altair",
   "version": "0.8530.0",
+=======
+  "version": "0.2529.0",
+>>>>>>> 77d5e5c838b0d2a76ff48f16bce0ff6b641b3d28
   "private": true,
   "license": "UNLICENSED",
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",

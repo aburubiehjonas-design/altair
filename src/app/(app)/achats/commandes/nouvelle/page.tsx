@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -32,9 +33,9 @@ export default async function NewOrderPage({
         eyebrow="ALTAIR Achats"
         title="Nouveau bon de commande"
         actions={
-          <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg max-sm:hidden">
+          <LienIci href="/achats/commandes" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Commandes
-          </Link>
+          </LienIci>
         }
       />
       <Card className="max-w-3xl">

@@ -2,6 +2,7 @@ import { StagedRows } from "@/components/ui/staged-rows";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
@@ -37,9 +38,9 @@ export default async function PriceRiseAlertsPage() {
         description={
           <>
             Plus de {fmtThreshold(threshold)} % en {control.riseWindowDays} jours (
-            <Link href="/achats/reglages" className="underline">
+            <LienIci href="/achats/reglages" className="underline">
               régler
-            </Link>
+            </LienIci>
             ). Estimations, pas de la comptabilité.
           </>
         }

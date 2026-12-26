@@ -1,6 +1,7 @@
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { lireMessage } from "@/lib/web/message-signe";
@@ -115,9 +116,9 @@ export default async function PennylanePricesPage({
           title="Aucune facture fournisseur lue"
           action={
             s.tablet ? undefined : (
-              <Link href="/administration/connexions" className={buttonClass("secondary", "sm")}>
+              <LienIci href="/administration/connexions" className={buttonClass("secondary", "sm")}>
                 Connexions
-              </Link>
+              </LienIci>
             )
           }
         >
