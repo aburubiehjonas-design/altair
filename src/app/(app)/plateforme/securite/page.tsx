@@ -50,7 +50,7 @@ export default async function PlatformSecurityPage() {
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <Card>
             <CardTitle
-              hint="Événements du journal d'audit de tous les comptes. « À regarder » : plus que l'habitude attendue."
+              hint="Événements du journal d'audit de tous les comptes. « À regarder » : plus que l'habitude attendue. Touchez une ligne pour voir le détail."
               action={
                 watched ? (
                   <Badge tone="warning">{watched} à regarder</Badge>
@@ -66,7 +66,16 @@ export default async function PlatformSecurityPage() {
                 .sort((x, y) => Number(y.watch) - Number(x.watch))
                 .map((e) => (
                   <li key={e.action} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
-                    <span className="min-w-0 flex-1">{e.label}</span>
+                    {e.count ? (
+                      <Link
+                        href={`/plateforme/base-de-donnees/qui-a-fait-quoi?q=${e.action}`}
+                        className="inline-flex min-h-6 min-w-0 flex-1 items-center text-accent hover:underline pointer-coarse:min-h-11"
+                      >
+                        {e.label}
+                      </Link>
+                    ) : (
+                      <span className="min-w-0 flex-1">{e.label}</span>
+                    )}
                     <span className="num w-10 text-right font-semibold">{nf.format(e.count)}</span>
                     {e.watch ? <Badge tone="warning">À regarder</Badge> : <Badge tone="neutral">Normal</Badge>}
                   </li>

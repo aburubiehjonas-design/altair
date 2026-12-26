@@ -273,7 +273,7 @@ const FERIE_PAYE = mots(
 );
 /** « Je dois fermer le 1er janvier ? », « combien payer un extra le jour de Noël ? » : la règle, avec sa source. */
 export function jourFerie(texte: string): Definition | null {
-  if (FERIE_OUVRIR.test(texte))
+  if (FERIE_OUVRIR.test(texte) && !/(?<= )(?:sans payer|salaires?|recuper\w*)(?= |$)/.test(texte))
     return {
       titre: "Ouvrir un jour férié",
       texte:

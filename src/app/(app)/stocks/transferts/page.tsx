@@ -89,7 +89,7 @@ export default async function TransfersPage({
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.transfer.id} className={r.transfer.cancelledAt ? "opacity-60" : undefined}>
+                  <tr key={r.transfer.id} className={r.transfer.cancelledAt ? "text-muted" : undefined}>
                     <td className="num font-medium">{day(r.transfer.transferDate)}</td>
                     <td>
                       <Link href={`/stocks/transferts/${r.transfer.id}`} className="font-medium hover:text-accent">

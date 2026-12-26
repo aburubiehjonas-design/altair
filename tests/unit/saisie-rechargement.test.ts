@@ -82,7 +82,8 @@ describe("page rechargée pendant une saisie", () => {
     for (const p of ["/achats/panier", "/fournisseurs/nouveau", "/stocks", "/menus/fiches"])
       expect(gardeSiCachee(p), p).toBe(true);
     for (const f of [
-      "achats/commandes/order-forms.tsx",
+      "achats/commandes/order-editor.tsx",
+      "achats/commandes/reception-form.tsx",
       "achats/factures/nouvelle/invoice-form.tsx",
       "menus/recipe-form.tsx",
       "stocks/inventaires/[id]/count-form.tsx",

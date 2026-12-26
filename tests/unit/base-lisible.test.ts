@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHANNEL, CHANNEL_SHORT, shortCell, typeFr } from "@/app/(app)/plateforme/base-de-donnees/format";
+import { CHANNEL, CHANNEL_SHORT, shortCell, shortId, typeFr } from "@/app/(app)/plateforme/base-de-donnees/format";
 import { sameEvent } from "@/app/(app)/plateforme/base-de-donnees/event-list";
 import { previewCell } from "@/lib/platform/db-catalog";
 import { adminSections } from "@/app/(app)/plateforme/nav";
@@ -16,6 +16,9 @@ describe("Base de données lisible", () => {
   });
   it("identifiant raccourci, tout le reste inchangé", () => {
     expect(shortCell("a29febb1-e2be-47f8-b1e5-3d2719229908")).toBe("a29febb1…");
+    // Un nom de table au journal n'est pas un identifiant : « billing_invoices » s'affichait « billing_ » (C14-167).
+    expect(shortId("a29febb1-e2be-47f8-b1e5-3d2719229908")).toBe("a29febb1");
+    expect(shortId("billing_invoices")).toBe("billing_invoices");
     expect(shortCell("25/12/2026 12:17")).toBe("25/12/2026 12:17");
   });
   it("chaque canal a son libellé court", () => {

@@ -104,13 +104,14 @@ export default async function RotationPage({
         {r.warnings.map((w) => (
           <Alert key={w} tone="info" title={w} />
         ))}
-        {!r.alertable && !r.stale && r.coverage.value !== null && (
+        {!r.alertable && !r.stale && r.detailedSales && r.coverage.value !== null && (
           <Alert
             tone="warning"
             title="Couverture des ventes par les fiches inférieure à 80 % : les jours de couverture sont surestimés, aucune alerte de surstock n'est émise."
           />
         )}
       </div>
+      <h2 className="sr-only">Vue d&apos;ensemble</h2>
       <div className="my-6 grid gap-4 sm:grid-cols-3">
         <FigureCard figure={r.coverage} />
         <Card>
