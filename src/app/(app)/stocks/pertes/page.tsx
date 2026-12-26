@@ -19,6 +19,7 @@ import { ModalButton } from "@/components/ui/modal-button";
 import { ModuleHeader, ProductThumb } from "@/components/purchasing/module-header";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { ScopeFilter } from "@/components/shell/period-filter";
+import { FirstProducts } from "@/components/purchasing/first-products";
 import { loadScope } from "../../scope-data";
 import { CancelLossForm, LossForm } from "../product-forms";
 import { pluriel } from "@/lib/format/pluriel";
@@ -136,10 +137,10 @@ export default async function LossesPage({
       )}
       {canManage && !items.length && (
         <div className="mb-4">
-          <Alert
-            tone="info"
-            title="Aucun produit : créez d'abord vos produits (Produits et stock) pour déclarer une perte."
-          />
+          <Alert tone="info" title="Aucun produit pour l'instant">
+            <p className="mb-3">Une perte se déclare sur un produit : ajoutez d&apos;abord les vôtres.</p>
+            <FirstProducts />
+          </Alert>
         </div>
       )}
       {!rows.length ? (

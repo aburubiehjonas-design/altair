@@ -8,6 +8,7 @@ import { Alert, Input, Label, Select, buttonClass } from "@/components/ui/primit
 import { cn } from "@/components/ui/cn";
 import { inViewport, showToast } from "@/components/ui/toast";
 import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
+import { stillValid } from "@/lib/administratif/echeances";
 import { MAX_PAGES, reunirPhotos } from "@/lib/web/photos-pdf";
 import { depositAction, readDocumentAction } from "./actions";
 
@@ -19,7 +20,8 @@ type Piece = {
   ages?: boolean;
   /** Document à remplacer, déjà choisi (venu par « Renouveler »). */
   replace?: string;
-  docs: { id: string; label: string }[];
+  /** `until` : échéance d'un fichier encore valable aujourd'hui (AAAA-MM-JJ). */
+  docs: { id: string; label: string; until?: string }[];
 };
 const isPhoto = (f: File) => f.type.startsWith("image/");
 const EMPTY = { issuedOn: "", expiresOn: "" };
@@ -62,6 +64,14 @@ export function DepositForm({
   const turn = useRef(0);
   const reading = lit && !skipped;
   const chosen = pieces.find((p) => p.code === piece);
+  // Renouvelé en avance : remplacer l'attestation en cours laisserait au contrôleur un papier pas encore valable (C05-105).
+  const early = stillValid(chosen?.docs ?? [], dates.expiresOn);
+  const why = early.length > 0 && (
+    <p className="mt-1 text-xs text-muted" data-deposit-early>
+      {early.length > 1 ? "Des fichiers actuels sont encore valables" : "Le fichier actuel est encore valable"}. Si le
+      nouveau commence plus tard, gardez les deux : un contrôleur aura toujours le bon.
+    </p>
+  );
   const pick = () => {
     if (guessed.current) setPiece("");
     guessed.current = false;
@@ -375,12 +385,14 @@ export function DepositForm({
                 <div className="flex flex-wrap gap-4">
                   {[
                     { v: `remplacer:${chosen.docs[0]!.id}`, l: "Le remplacer (l'ancien est gardé)" },
-                    { v: "ajouter", l: "Ajouter à côté" },
+                    ...early.map((d) => ({ v: `suite:${d.id}`, l: "Garder les deux, c'est la suite" })),
+                    { v: "ajouter", l: early.length ? "Ajouter un autre document" : "Ajouter à côté" },
                   ].map((o) => (
                     <label key={o.v} className="flex min-h-11 items-center gap-2">
                       <input
                         type="radio"
                         name="mode"
+                        required
                         value={o.v}
                         defaultChecked={(chosen.many && !chosen.replace) === (o.v === "ajouter")}
                       />
@@ -388,6 +400,7 @@ export function DepositForm({
                     </label>
                   ))}
                 </div>
+                {why}
               </fieldset>
             )}
             {chosen && chosen.docs.length > 1 && (
@@ -406,8 +419,14 @@ export function DepositForm({
                       Remplacer « {d.label} »
                     </option>
                   ))}
+                  {early.map((d) => (
+                    <option key={`suite-${d.id}`} value={`suite:${d.id}`}>
+                      Garder « {d.label} » et ajouter sa suite
+                    </option>
+                  ))}
                 </Select>
                 <p className="mt-1 text-xs text-muted">Un fichier remplacé est gardé dans les anciennes versions.</p>
+                {why}
               </div>
             )}
           </div>

@@ -39,6 +39,8 @@ describe("catégorie de contrôle à réception devinée (v0.250)", () => {
   // Contre-audit CA01-03 et CA01-04.
   it.each([
     ["viande", ["Boudin noir", "Andouillette", "Knacks", "Pâté en croûte", "Mortadelle", "Terrine de campagne"]],
+    // Produits que l'import des tarifs reconnaît depuis C03-252 : ils restent au froid, sans qu'on ait à les signaler.
+    ["frais", ["Seitan", "Feuilles de brick", "Betteraves cuites", "Tortilla de pommes de terre"]],
     ["frais", ["Surimi", "Anguille fumée", "Escargots", "Cuisses de grenouille", "Tartare d'algues"]],
     ["poisson", ["Couteaux vivants", "Anguille"]],
     ["laitier", ["Saint-Nectaire", "Cantal", "Tartare ail et fines herbes"]],
