@@ -37,6 +37,8 @@ const EXAMPLE = buildNoticeMail({
   lines: [{ number: "F-2026-0412", date: "2026-12-02", amountTtc: "1234.56", paidOn: "2026-12-15", viaBank: true }],
 });
 
+const DATE = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" });
+
 export default async function SupplierNoticesPage() {
   const s = await requirePage("finance.view");
   const [settings, suppliers, log] = await Promise.all([
@@ -59,7 +61,7 @@ export default async function SupplierNoticesPage() {
         <CardTitle
           hint={
             settings.enabled && settings.enabledAt
-              ? `Activé le ${settings.enabledAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}. Les factures déjà payées à ce moment n'ont reçu aucun e-mail.`
+              ? `Activé le ${DATE.format(settings.enabledAt)}. Les factures déjà payées à ce moment n'ont reçu aucun e-mail.`
               : "Éteint : aucun e-mail n'est envoyé aux fournisseurs."
           }
         >
@@ -173,7 +175,7 @@ export default async function SupplierNoticesPage() {
             <tbody>
               {log.map((r) => (
                 <tr key={r.id}>
-                  <td className="num">{r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
+                  <td className="num">{DATE.format(r.createdAt)}</td>
                   <td>{r.supplier ?? "Donnée manquante"}</td>
                   <td>
                     {r.number ? `N° ${r.number}` : "Sans numéro"}
