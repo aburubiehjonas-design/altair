@@ -76,13 +76,27 @@ REMOTE_TYPE=$(env_get BACKUP_REMOTE_TYPE)
 if [ -n "$REMOTE_TYPE" ] && [ "$LABEL" != "pre-deploy" ]; then
   [ -s backup-public.pem ] || fail "backup-public.pem absent : copie hors serveur impossible"
   WORK=$(mktemp -d backups/.offsite.XXXXXX); trap 'rm -rf "$WORK"' EXIT
+  # Empreinte HMAC-SHA256 du fichier $1 avec la clé $2, la même que « openssl dgst -hmac », sans mettre la clé sur une ligne de
+  # commande (C13-190). Même fonction dans backup.sh et backup-decrypt.sh, qui ne tournent pas sur la même machine.
+  empreinte() {
+    local h i int="" ext=""
+    h=$(printf '%s' "$2" | openssl dgst -sha256 -r)   # clé plus longue que 64 octets : c'est son empreinte qui sert
+    for ((i = 0; i < 64; i++)); do
+      local o=0; [ "$i" -ge 32 ] || o=$((16#${h:i*2:2}))
+      int+=$(printf '\\x%02x' $((o ^ 0x36))); ext+=$(printf '\\x%02x' $((o ^ 0x5c)))
+    done
+    h=$({ printf "$int"; cat "$1"; } | openssl dgst -sha256 -r)
+    h=$(for ((i = 0; i < 32; i++)); do printf '\\x%s' "${h:i*2:2}"; done)
+    h=$({ printf "$ext"; printf "$h"; } | openssl dgst -sha256 -r)
+    printf '%s\n' "${h%% *}"
+  }
   encrypt() { # $1 fichier source, $2 nom dans l'archive
     local key; key=$(openssl rand -hex 32)
     printf '%s' "$key" | openssl pkeyutl -encrypt -pubin -inkey backup-public.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -out "$WORK/$2.key.enc"
-    openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt -pass "pass:$key" -in "$1" -out "$WORK/$2.enc"
+    CLE_SAUVEGARDE="$key" openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt -pass env:CLE_SAUVEGARDE -in "$1" -out "$WORK/$2.enc"
     # Audit ChatGPT SEC-14 (v0.566) : chiffré puis authentifié (HMAC-SHA256 avec une clé tirée de la même clé secrète,
     # connue seulement de qui a la clé privée) ; vérifié AVANT tout déchiffrement par backup-decrypt.sh.
-    openssl dgst -sha256 -hmac "altair-mac:$key" -r "$WORK/$2.enc" | awk '{print $1}' > "$WORK/$2.mac"
+    empreinte "$WORK/$2.enc" "altair-mac:$key" > "$WORK/$2.mac"
     unset key
   }
   encrypt "$FILE" "base.dump"
@@ -101,13 +115,17 @@ if [ -n "$REMOTE_TYPE" ] && [ "$LABEL" != "pre-deploy" ]; then
   BUCKET=$(env_get BACKUP_REMOTE_BUCKET)
   [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9._/-]{1,200}$ ]] || fail "BACKUP_REMOTE_BUCKET invalide"
   RCLONE_IMAGE="rclone/rclone:1.68.2"
-  rclone() {
+  # Les clés du stockage passent par l'environnement, jamais par la ligne de commande (C13-190).
+  rclone() (
+    RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID=$(env_get BACKUP_REMOTE_ACCESS_KEY)
+    RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY=$(env_get BACKUP_REMOTE_SECRET_KEY)
+    export RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY
     docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/backups:/data" \
       -e RCLONE_CONFIG_OFFSITE_TYPE=s3 -e RCLONE_CONFIG_OFFSITE_PROVIDER="$REMOTE_TYPE" \
       -e RCLONE_CONFIG_OFFSITE_ENDPOINT="$(env_get BACKUP_REMOTE_ENDPOINT)" -e RCLONE_CONFIG_OFFSITE_REGION="$(env_get BACKUP_REMOTE_REGION)" \
-      -e RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID="$(env_get BACKUP_REMOTE_ACCESS_KEY)" -e RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY="$(env_get BACKUP_REMOTE_SECRET_KEY)" \
+      -e RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID -e RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY \
       -e RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET=true "$RCLONE_IMAGE" "$@"
-  }
+  )
   rclone copyto "/data/$ARCHIVE" "offsite:$BUCKET/$ARCHIVE" --retries 3 || { rm -f "backups/$ARCHIVE"; fail "Copie hors serveur en échec"; }
   rclone delete "offsite:$BUCKET" --min-age 14d --include 'altair-*.tar' || echo "Nettoyage distant : échec (non bloquant)" >&2
   rm -f "backups/$ARCHIVE"

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RELEASES } from "@/lib/releases";
 import { releaseHref } from "@/lib/releases/links";
+import { CURRENT_ESTABLISHMENT } from "@/lib/shell/settings-index";
 
 /**
  * Audit du 23/12/2026 (PL-01) : 117 liens « Ouvrir » des Nouveautés menaient à une page retirée (l'accueil s'ouvrait)
@@ -31,9 +32,12 @@ const patterns = routes("src/app").map((f) => {
         ? "(?:/.*)?"
         : s.startsWith("[...")
           ? "/.+"
-          : s.startsWith("[")
-            ? "/[^/]+"
-            : `/${s.replace(/\./g, "\\.")}`,
+          : /^\[(?:id|\w+Id)\]$/.test(s)
+            ? // Une fiche a un identifiant : « /idees/gestion », page retirée, passait pour la fiche « gestion » (C11-091).
+              `/(?:[0-9a-f]{8}-[0-9a-f-]{27}|${CURRENT_ESTABLISHMENT})`
+            : s.startsWith("[")
+              ? "/[^/]+"
+              : `/${s.replace(/\./g, "\\.")}`,
     )
     .join("");
   return new RegExp(`^${body || "/"}/?$`);
@@ -57,6 +61,7 @@ describe("liens des Nouveautés", () => {
     expect(releaseHref("/plateforme/haccp")).toBeNull();
     expect(releaseHref("/commercial?vue=colonnes")).toBeNull();
     expect(releaseHref("/messages")).toBeNull();
+    expect(releaseHref("/idees/gestion")).toBeNull();
     expect(releaseHref("/administratif/affichage")).toBe("/administratif/affichage");
   });
 });

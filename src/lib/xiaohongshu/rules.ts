@@ -147,7 +147,8 @@ export interface Proposal {
 export const len = (s: string) => [...s].length;
 const cap = (s: string) => s.charAt(0).toLocaleUpperCase("fr") + s.slice(1);
 
-export function propose(s: Subject, f: XhsFacts): Proposal {
+/** `turn` : numéro d'ordre d'une publication préparée seule ; deux de suite ne disent jamais la même chose (C04-227). */
+export function propose(s: Subject, f: XhsFacts, turn = 0): Proposal {
   const place = f.paris ? "巴黎" : "法国",
     placeFr = f.paris ? "à Paris" : "en France";
   const food = f.french ? "法餐" : "餐厅",
@@ -180,8 +181,13 @@ export function propose(s: Subject, f: XhsFacts): Proposal {
     const dish = s.zh ?? s.name;
     title = fit(`${place}${food}｜来一份${dish}`, `${place}${food}｜${dish}`, `${place}${food}｜今天吃什么`);
     titleFr = `${foodFr} ${placeFr} : ${title.includes(dish) ? s.name : "que manger aujourd'hui"}`;
-    zh.push(`来${place}想吃${dish}吗？`, "慢慢坐下来，享受一顿饭的时光。");
-    fr.push(`Envie de goûter : ${s.name} ?`, "Installez-vous et prenez le temps d'un bon repas.");
+    const [say, sayFr] = [
+      [`来${place}想吃${dish}吗？`, `Envie de goûter : ${s.name} ?`],
+      [`今天吃什么？可以试试${dish}。`, `Que manger aujourd'hui ? Vous pouvez essayer : ${s.name}.`],
+      [`在${place}，来一份${dish}吧。`, `${cap(placeFr)}, prenez une part de : ${s.name}.`],
+    ][turn % 3]!;
+    zh.push(say!, "慢慢坐下来，享受一顿饭的时光。");
+    fr.push(sayFr!, "Installez-vous et prenez le temps d'un bon repas.");
     practical(s.price);
     book();
     if (s.zh && !/[\s、，]/.test(s.zh)) own = [{ zh: `#${s.zh}`, fr: s.name }];
@@ -241,10 +247,27 @@ export function propose(s: Subject, f: XhsFacts): Proposal {
     own = [{ zh: "#营业时间", fr: "horaires d'ouverture" }];
   } else {
     label = "le restaurant";
-    title = `${place}${food}｜来坐坐吧`;
-    titleFr = `${foodFr} ${placeFr} : venez vous asseoir`;
-    zh.push(`在${place}找地方吃饭吗？`, "慢慢坐下来，享受一顿饭的时光。");
-    fr.push(`Vous cherchez où manger ${placeFr} ?`, "Installez-vous et prenez le temps d'un bon repas.");
+    const v = [
+      {
+        t: ["来坐坐吧", "venez vous asseoir"],
+        a: [`在${place}找地方吃饭吗？`, `Vous cherchez où manger ${placeFr} ?`],
+        b: ["慢慢坐下来，享受一顿饭的时光。", "Installez-vous et prenez le temps d'un bon repas."],
+      },
+      {
+        t: ["休息一下，吃顿饭", "faites une pause, prenez un repas"],
+        a: ["逛累了吗？来我们这里坐一坐。", "Assez marché ? Venez vous asseoir chez nous."],
+        b: ["点几道菜，慢慢吃，慢慢聊。", "Choisissez quelques plats, mangez et parlez tranquillement."],
+      },
+      {
+        t: ["和朋友一起吃饭", "un repas entre amis"],
+        a: [`和家人、朋友一起来${place}吗？`, `Vous venez ${placeFr} en famille ou entre amis ?`],
+        b: ["找一张桌子，好好吃一顿饭。", "Prenez une table et faites un bon repas."],
+      },
+    ][turn % 3]!;
+    title = `${place}${food}｜${v.t[0]}`;
+    titleFr = `${foodFr} ${placeFr} : ${v.t[1]}`;
+    zh.push(v.a[0]!, v.b[0]!);
+    fr.push(v.a[1]!, v.b[1]!);
     practical(null);
     book();
   }

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { gzipSync } from "node:zlib";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { readContext, runContextSync } from "@/lib/services/steering/context-data";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -61,6 +62,23 @@ describe("données publiques de contexte (météo, hôtels)", () => {
       meteo: null,
     });
     expect(seen).toHaveLength(0);
+  });
+
+  it("le taux des hôtels n'est jamais remplacé par le SMIC ou le minimum garanti (C10-070)", async () => {
+    const t = schema.contextObservations;
+    await db.update(t).set({ value: "12.51" }).where(eq(t.series, "smic_horaire_brut"));
+    await db.update(t).set({ value: "4.39" }).where(eq(t.series, "minimum_garanti"));
+    const c = await readContext(A.ctx, [
+      { from: "2026-10-05", to: "2026-10-20" },
+      { from: "2026-09-10", to: "2026-09-10" },
+      { from: "2026-12-31", to: "2026-12-01" },
+    ]);
+    expect([...c.hotels].sort()).toEqual([
+      ["2026-09", "84.100"],
+      ["2026-10", "86.300"],
+    ]);
+    expect(c.weather.size).toBe(0);
+    expect((await readContext(A.ctx, [])).hotels.size).toBe(0);
   });
 
   it("source injoignable : erreur notée, données précédentes conservées, pas d'appel réel en test", async () => {
