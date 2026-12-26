@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.3650.0)** : Aide, audit 360°, tour 58 : guides de l'abonnement, du remplaçant et du relevé faux, quatre remarques du contre-audit de la v0.2312.
+**26/12/2026 (v0.2328.0)** : Aide, audit 360°, tour 58 : guides de l'abonnement, du remplaçant et du relevé faux, quatre remarques du contre-audit de la v0.2312.
 **26/12/2026 (v0.2313.0)** : lecture des PDF, audit 360°, chantier 13, tour 66 : chaque restaurant à son tour, durée maximale par lot (C13-163).
 **26/12/2026 (v0.2315)** : AltairPDF, audit 360°, tour 38 : montants oubliés relus sur une facture photographiée de côté ou dans l'ombre.
 **26/12/2026 (v0.2318.0)** : abonnement à ALTAIR, audit 360°, chantier 13, tour 67 : propriétaire prévenu de chaque signature, réglages de l'éditeur fermés aux restaurants (C13-164 à C13-167).
