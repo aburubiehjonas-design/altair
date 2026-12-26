@@ -498,7 +498,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     href: "/haccp/heures",
     open: "Heures et jours",
     needs: ["haccp.manage"],
-    words: ["plat témoin", "rappel", "oubli", "heure", "fermé", "jour de fermeture", "notification"],
+    words: ["rappel", "oubli", "heure", "fermé", "jour de fermeture", "notification"],
     pages: ["/haccp/releves", "/haccp/parametres", "/haccp/suivi"],
   },
   {
@@ -845,5 +845,22 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "allergique aux arachides",
       "que peut manger un allergique",
     ],
+  },
+  {
+    slug: "garder-un-plat-temoin",
+    area: "haccp",
+    title: "Garder un plat témoin",
+    steps: [
+      "La première fois, ouvrez « Plats témoins », cochez « Proposer les plats témoins dans Étiquettes », puis touchez « Enregistrer ».",
+      "Ouvrez ensuite Étiquettes DLC et choisissez Plat témoin.",
+      "Donnez le nom du plat et le service, puis imprimez l'étiquette.",
+      "Gardez l'échantillon 5 jours, entre 0 et 3 °C.",
+    ],
+    tip: "C'est surtout utile pour un traiteur, un banquet ou une cantine. En cas de malade, ALTAIR retrouve ces plats tout seul.",
+    href: "/haccp/heures",
+    open: "Heures et jours",
+    needs: ["haccp.view", "haccp.manage", "haccp.record"],
+    words: ["plat témoin", "échantillon d'un repas", "garder un échantillon"],
+    pages: ["/haccp/etiquettes"],
   },
 ];
