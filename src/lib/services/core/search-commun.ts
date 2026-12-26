@@ -34,6 +34,10 @@ const SEARCH_FAMILIES = [
   "postes",
   "avis",
   "groupes",
+  "avoirs",
+  "transferts",
+  "charges",
+  "communications",
 ] as const;
 export type SearchFamily = (typeof SEARCH_FAMILIES)[number];
 /** Famille lue dans l'adresse ; une valeur inconnue revient à la recherche complète. */

@@ -14,6 +14,7 @@ import { GESTION_GUIDES } from "./guides-gestion";
 import { HACCP_GUIDES } from "./guides-haccp";
 import { RH_GUIDES } from "./guides-rh";
 import { GLOSSARY } from "./glossary";
+import { onlyNames } from "./prenoms";
 import { chosenFor, pageMatches } from "./page-guides";
 import {
   ALTAIR_BILLING,
@@ -857,6 +858,7 @@ export const foundText = (hits: HelpHits): string =>
 
 /** Groupe « Aide » de la recherche générale (Ctrl K et /recherche) : quelques guides, après les pages et les fiches. */
 export function helpGroup(q: string, guides: readonly HelpGuide[], limit = 3): SearchGroup | null {
+  if (onlyNames(searchKey(q))) return null;
   const hits = searchHelp(q, guides, limit);
   const items = hits.guides.slice(0, hits.sure).map((g) => ({
     id: `aide:${g.slug}`,
