@@ -4,6 +4,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Alert } from "@/components/ui/primitives";
+import { lirePage } from "../lire-page";
 
 /** Tour 68 (C19-231) : pages Finance et Ventes lisibles avec un lecteur d'écran, contrôlées par axe-core. */
 const files = ["finance", "banque", "ventes"].flatMap((d) =>
@@ -27,7 +28,7 @@ describe("lecture au lecteur d'écran", () => {
     "finance/comptable/page.tsx",
     "ventes/analyse/page.tsx",
   ])("%s : les premiers chiffres sont annoncés par un titre", (f) => {
-    expect(readFileSync(`src/app/(app)/${f}`, "utf8")).toContain('<h2 className="sr-only">Chiffres clés</h2>');
+    expect(lirePage(`src/app/(app)/${f}`)).toContain('<h2 className="sr-only">Chiffres clés</h2>');
   });
   it("un lien dans un message se voit sans compter sur la couleur, un bouton reste un bouton", () => {
     const html = renderToStaticMarkup(h(Alert, { title: "T" }, h("a", { href: "/x" }, "Voir")));
