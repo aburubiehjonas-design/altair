@@ -12,6 +12,7 @@
  *   devise      Devise : une ligne dans une autre monnaie que l'euro est refusée, jamais comptée comme des euros
  * Lignes d'en-tête de banque (numéro de compte, période…) avant le tableau ignorées.
  */
+import { montantsDuFichier } from "@/lib/format/milliers";
 import { euroCents } from "@/lib/format/nombre-saisi";
 import Papa from "papaparse";
 import { createHash } from "node:crypto";
@@ -79,13 +80,13 @@ export function parseAmount(raw: string): string {
   return Money.of(s).toStorage();
 }
 
-/** Date JJ/MM/AAAA, JJ/MM/AA, JJ-MM-AAAA, JJ.MM.AAAA, AAAA-MM-JJ ou AAAAMMJJ (OFX). */
+/** Date JJ/MM/AAAA, JJ/MM/AA, JJ-MM-AAAA, JJ.MM.AAAA (heure ignorée), AAAA-MM-JJ, AAAA/MM/JJ ou AAAAMMJJ (OFX). */
 export function parseBankDate(raw: string): string {
   const s = raw.trim();
   let y: number, m: number, d: number, r: RegExpExecArray | null;
-  if ((r = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) [y, m, d] = [+r[1]!, +r[2]!, +r[3]!];
+  if ((r = /^(\d{4})[-/](\d{2})[-/](\d{2})/.exec(s))) [y, m, d] = [+r[1]!, +r[2]!, +r[3]!];
   else if ((r = /^(\d{4})(\d{2})(\d{2})/.exec(s))) [y, m, d] = [+r[1]!, +r[2]!, +r[3]!];
-  else if ((r = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(s))) {
+  else if ((r = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:\s+\d{1,2}[:h]\d{2}(?::\d{2})?)?$/i.exec(s))) {
     d = +r[1]!;
     m = +r[2]!;
     y = +r[3]!;
@@ -230,6 +231,10 @@ export function parseCsvStatement(content: string): ParsedStatement {
   });
   const idx = (role: string) => places.get(role) ?? -1;
   const labelCols = roles.map((r, i) => (r === "libelle" ? i : -1)).filter((i) => i >= 0);
+  // « 1.250 » : mille deux cent cinquante, ou 1,25 ? Les autres montants du relevé tranchent (C19-242).
+  const argent = ["montant", "debit", "credit", "solde"].map(idx).filter((j) => j >= 0);
+  const lisible = montantsDuFichier(table.slice(head + 1).flatMap((r) => argent.map((j) => r[j] ?? "")));
+  const montant = (raw: string) => parseAmount(lisible(raw));
   const out: Omit<StatementRow, "rowHash">[] = [];
   for (let i = head + 1; i < table.length; i++) {
     const cells = table[i]!;
@@ -243,20 +248,20 @@ export function parseCsvStatement(content: string): ParsedStatement {
       const valueDate = cell(idx("valeur")) ? parseBankDate(cell(idx("valeur"))) : null;
       let amount: string;
       if (idx("montant") >= 0 && cell(idx("montant")))
-        amount = withDirection(parseAmount(cell(idx("montant"))), cell(idx("sens")));
+        amount = withDirection(montant(cell(idx("montant"))), cell(idx("sens")));
       else {
         const deb = cell(idx("debit")),
           cre = cell(idx("credit"));
         if (!deb && !cre) throw new FinancialInputError("ni débit ni crédit");
-        const d = deb ? Money.of(parseAmount(deb)).round() : Money.zero();
-        const c = cre ? Money.of(parseAmount(cre)).round() : Money.zero();
+        const d = deb ? Money.of(montant(deb)).round() : Money.zero();
+        const c = cre ? Money.of(montant(cre)).round() : Money.zero();
         // Débit souvent écrit en positif : une sortie reste négative.
         amount = c.sub(d.isNegative() ? d.negate() : d).toStorage();
       }
       if (Money.of(amount).isZero()) continue;
       const label =
         labelCols.map(cell).filter(Boolean).join(" · ").replace(/\s+/g, " ").slice(0, 300) || "(sans libellé)";
-      const balanceAfter = cell(idx("solde")) ? parseAmount(cell(idx("solde"))) : null;
+      const balanceAfter = cell(idx("solde")) ? montant(cell(idx("solde"))) : null;
       out.push({ line, bookingDate, valueDate, label, amount, balanceAfter });
     } catch (e) {
       errors.push({ line, message: (e as Error).message });

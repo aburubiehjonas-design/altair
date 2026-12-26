@@ -18,7 +18,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { draftsToFinish, orderCounts } from "@/lib/services/purchasing/orders-lecture";
 import { ordersToTransmit } from "@/lib/services/purchasing/order-mail";
-import { listInventories } from "@/lib/services/purchasing/stock";
+import { countOpenInventories } from "@/lib/services/purchasing/stock";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { supplierReferenceCounts } from "@/lib/services/purchasing/supplier-directory";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -52,10 +52,10 @@ export default async function PurchasingHome({
   const scope = await loadScope(s.ctx, sp);
   const canStock = hasPermission(s.ctx, "stock.view");
   const central = isCentralPurchasing(s.user);
-  const [counts, rec, invs, refs, sups, priced] = await Promise.all([
+  const [counts, rec, drafts, refs, sups, priced] = await Promise.all([
     orderCounts(s.ctx, scope.establishmentIds),
     receptionsByDate(s.ctx, scope.establishmentIds),
-    canStock ? listInventories(s.ctx, scope.establishmentIds) : Promise.resolve([]),
+    canStock ? countOpenInventories(s.ctx, scope.establishmentIds) : 0,
     supplierReferenceCounts(s.ctx),
     listSuppliers(s.ctx),
     // Prix saisis sur la fiche produit (sans mercuriale) : l'étape « Leurs prix » est faite (audit nouveau membre, 21/12).
@@ -132,7 +132,6 @@ export default async function PurchasingHome({
   const withBudget = boards.filter((b) => b.anyBudget);
   const waiting = rec.days.flatMap((d) => d.orders).filter((o) => o.state !== "recue");
   const late = waiting.filter((o) => o.state === "en_retard").length;
-  const drafts = invs.filter((i) => i.inv.status !== "validated");
   const refTotal = [...refs.values()].reduce((a, r) => a + r.refs, 0);
   // Premier démarrage (audit ACHATS-001) : un compte neuf n'a ni fournisseur ni prix. Trois étapes, cochées toutes seules,
   // jusqu'à la première commande envoyée ; la carte disparaît ensuite.
@@ -188,8 +187,8 @@ export default async function PurchasingHome({
           {
             href: "/stocks/inventaires",
             title: "Inventaire",
-            value: drafts.length ? String(drafts.length) : "",
-            hint: drafts.length ? "en cours" : "",
+            value: drafts ? String(drafts) : "",
+            hint: drafts ? "en cours" : "",
             icon: ClipboardList,
           },
         ]

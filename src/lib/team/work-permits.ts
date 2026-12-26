@@ -7,8 +7,6 @@
  * délivrées sous un ancien intitulé (« Compétences et talents ») restent dans la liste : des salariés les présentent encore.
  * Le CESEDA évolue : ajouter un intitulé ici suffit, rien n'est figé en base (texte libre contrôlé à l'enregistrement).
  */
-import { isCalendarDay } from "@/lib/format/date-heure";
-import { z } from "zod";
 
 export interface WorkPermitType {
   /** Intitulé enregistré et affiché, tel qu'il figure sur le document. */
@@ -168,50 +166,6 @@ export interface WorkPermit {
   /** « L'autorisation n'a pas encore été reçue ». */
   pending: boolean;
 }
-
-const date = z
-  .string()
-  .trim()
-  .optional()
-  .nullable()
-  .transform((v) => v || null)
-  .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
-const text = (max: number, label: string) =>
-  z
-    .string()
-    .trim()
-    .max(max, `${label} : ${max} caractères au plus`)
-    .optional()
-    .nullable()
-    .transform((v) => v || null);
-
-export const workPermitSchema = z
-  .object({
-    type: text(160, "Type de document"),
-    number: text(40, "Numéro du document"),
-    validFrom: date,
-    expiry: date,
-    authorizationDate: date,
-    pending: z.boolean().optional().default(false),
-  })
-  .superRefine((p, c) => {
-    if (!p.type && (p.number || p.validFrom || p.expiry || p.authorizationDate))
-      c.addIssue({
-        code: "custom",
-        path: ["type"],
-        message: "Choisissez le type de document de l'autorisation de travail",
-      });
-    if (p.validFrom && p.expiry && p.expiry < p.validFrom)
-      c.addIssue({ code: "custom", path: ["expiry"], message: "La date d'expiration précède le début de validité" });
-  });
-
-export const workPermitsSchema = z
-  .array(workPermitSchema)
-  .max(10, "10 autorisations de travail au plus")
-  // Une carte vide (ajoutée puis laissée blanche) n'est pas enregistrée.
-  .transform((list) =>
-    list.filter((p) => p.type || p.number || p.validFrom || p.expiry || p.authorizationDate || p.pending),
-  );
 
 /** Lit le champ caché du formulaire (JSON). Absent = inchangé ; illisible = liste vide refusée par une erreur claire. */
 export function parseWorkPermitsField(raw: FormDataEntryValue | null): unknown[] | undefined {

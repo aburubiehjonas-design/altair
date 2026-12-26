@@ -12,6 +12,7 @@ import {
   markXhsPublished,
   markXhsScheduledThere,
   reopenXhsPost,
+  restoreXhsPost,
   saveXhsPost,
   saveXhsSettings,
   saveXhsStats,
@@ -87,6 +88,13 @@ export async function cancelXhsAction(_p: FormState, f: FormData): Promise<FormS
   return run(async (s) => {
     await cancelXhsPost(s.ctx, str(f, "id"));
     return "Publication annulée.";
+  });
+}
+export async function restoreXhsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(async (s) => {
+    await restoreXhsPost(s.ctx, str(f, "id"));
+    return "Publication remise.";
   });
 }
 export async function reopenXhsAction(_p: FormState, f: FormData): Promise<FormState> {

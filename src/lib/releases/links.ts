@@ -17,6 +17,12 @@ const RETIRED: readonly string[] = [
   // Messagerie entre membres retirée (demande du porteur du 05/12/2026).
   "/messages",
   "/administration/donnees",
+  // Idées : écrans réunis sur une seule page.
+  "/idees/contributeurs",
+  "/idees/entraide",
+  "/idees/feuille-de-route",
+  "/idees/gestion",
+  "/idees/nouvelle",
   // Comparateur et pages « alternative à » retirés du site (v0.605).
   "/decouvrir/alternatives",
   "/decouvrir/comparateur",

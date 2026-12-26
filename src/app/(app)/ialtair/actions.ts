@@ -26,14 +26,14 @@ export async function demanderAction(_p: FormState, f: FormData): Promise<FormSt
   // Un bouton d'exemple porte sa question ; il passe avant le texte écrit dans le champ.
   const question = f.getAll("question").filter((x): x is string => typeof x === "string" && x.trim() !== "");
   const conversationId = String(f.get("conversation") ?? "") || null;
+  const menu = await menuCategories(s);
   const vue: Vue = {
     view: viewOf(s.org),
     isDemo: s.org.isDemo,
     chercherPages: (q) =>
-      (
-        searchPages(menuCategories(s), q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]))
-          ?.items ?? []
-      ).map((i) => ({ href: i.href, label: i.title })),
+      (searchPages(menu, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]))?.items ?? []).map(
+        (i) => ({ href: i.href, label: i.title }),
+      ),
     guides: () => guidesOf(s),
   };
   let id: string;

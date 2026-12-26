@@ -15,6 +15,7 @@
  *   couverts        optionnelle  entier ≥ 0
  *   mode_paiement   optionnelle  ex. CB, Espèces
  */
+import { montantsDuFichier } from "@/lib/format/milliers";
 import { euroCents } from "@/lib/format/nombre-saisi";
 import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { createHash } from "node:crypto";
@@ -110,7 +111,8 @@ export const HEADER_ALIASES: Record<string, (typeof SALES_TEMPLATE_HEADERS)[numb
 export function parseFrenchDecimal(raw: string): string {
   let s = euroCents(raw)
     .trim()
-    .replace(/[\s  €]/g, "");
+    .replace(/[\s  €]/g, "")
+    .replace(/eur(?:os?)?$/i, "");
   if (s.includes(",") && s.includes(".")) {
     // Virgule ET point : le DERNIER est le séparateur décimal, l'autre sépare les milliers par groupes de 3
     // (« 1.234,50 » et « 1,234.50 » valent 1234.50 ; avant la revue v0.83, « 1,234.50 » était lu 1,2345 sans erreur).
@@ -128,6 +130,11 @@ export function parseFrenchDecimal(raw: string): string {
   return s;
 }
 
+/** Les montants écrits dans ces colonnes : ils disent quel signe sépare les centimes (C19-242). */
+export function* montantsEcrits(rows: readonly Record<string, string>[], colonnes: readonly string[]) {
+  for (const r of rows) for (const c of colonnes) if (r[c]) yield String(r[c]);
+}
+
 /** Nombre de couverts entier : « 2 », et « 2,0 » ou « 2.00 » des tableurs et des caisses (C19-085). null si invalide. */
 export function parseCovers(raw: string): number | null {
   const m = /^(\d{1,5})(?:[.,]0+)?$/.exec(raw.trim());
@@ -135,13 +142,14 @@ export function parseCovers(raw: string): number | null {
   return n !== null && n <= 10_000 ? n : null;
 }
 
+/** AAAA-MM-JJ ou JJ/MM/AAAA, et les écritures voisines des caisses : 2/11/2026, 02/11/26, 02.11.2026, 2026/11/02 (C19-243). */
 export function parseDate(raw: string): string {
   const s = raw.trim();
   let y: number, m: number, d: number;
-  let match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  let match = /^(\d{4})[-/](\d{2})[-/](\d{2})$/.exec(s);
   if (match) [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  else if ((match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s)))
-    [d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  else if ((match = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})$/.exec(s)))
+    [d, m, y] = [Number(match[1]), Number(match[3]), Number(match[4]!.padStart(4, "20"))];
   else throw new FinancialInputError(`date invalide « ${raw} » (attendu AAAA-MM-JJ ou JJ/MM/AAAA)`);
   const dt = new Date(Date.UTC(y, m - 1, d));
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d)
@@ -222,6 +230,7 @@ export function* etapesSalesCsv(content: string, opts: { today?: string } = {}):
     ttc = Money.zero(),
     vat = Money.zero();
 
+  const montant = montantsDuFichier(montantsEcrits(parsed.data, ["montant_ttc", "montant_ht"]));
   const lireLigne = (r: (typeof parsed.data)[number], idx: number) => {
     const line = idx + 2;
     const rowErrors: ImportIssue[] = [];
@@ -252,14 +261,14 @@ export function* etapesSalesCsv(content: string, opts: { today?: string } = {}):
       rowErrors.push({ line, column: "taux_tva", message: (e as Error).message });
     }
     try {
-      amount = Money.of(parseFrenchDecimal(get("montant_ttc")));
+      amount = Money.of(parseFrenchDecimal(montant(get("montant_ttc"))));
     } catch (e) {
       rowErrors.push({ line, column: "montant_ttc", message: (e as Error).message });
     }
     if (rate && amount) breakdown = fromTTC(amount, rate);
     if (breakdown && get("montant_ht")) {
       try {
-        const declared = Money.of(parseFrenchDecimal(get("montant_ht"))).round();
+        const declared = Money.of(parseFrenchDecimal(montant(get("montant_ht")))).round();
         const diff = declared.sub(breakdown.ht).amount.abs();
         if (diff.greaterThan(new D("0.01"))) {
           rowErrors.push({

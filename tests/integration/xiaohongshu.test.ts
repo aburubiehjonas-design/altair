@@ -7,6 +7,8 @@ import {
   reopenXhsPost,
   approveXhsPost,
   cancelXhsPost,
+  listXhsCancelled,
+  restoreXhsPost,
   getXhsFacts,
   getXhsPost,
   getXhsProfile,
@@ -162,6 +164,34 @@ describe("préparer, publier, suivre", () => {
     await markXhsPublished(A.ctx, id, at);
     await saveXhsStats(A.ctx, id, { views: "12" }, at);
     await expect(reopenXhsPost(A.ctx, id, at)).rejects.toThrow(/bien parue/);
+  });
+  it("« Annuler » touché par erreur se rattrape (tour 64) : validée elle sonne de nouveau, sinon elle attend sa validation", async () => {
+    const at = new Date("2026-12-22T17:30:00Z");
+    const later = (h: number) => new Date(NOW.getTime() + h * 3_600_000);
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    await expect(restoreXhsPost(A.ctx, id, NOW)).rejects.toThrow(/est validée et reste à publier/);
+    await cancelXhsPost(A.ctx, id, NOW);
+    expect((await listXhsCancelled(A.ctx, est, NOW)).map((p) => p.id)).toEqual([id]);
+    expect(await listXhsCancelled(A.ctx, est, later(49))).toHaveLength(0);
+    await expect(listXhsCancelled(B.ctx, est, NOW)).rejects.toThrow();
+    await expect(restoreXhsPost(as("viewer"), id, NOW)).rejects.toThrow(PermissionDeniedError);
+    await expect(restoreXhsPost(B.ctx, id, NOW)).rejects.toThrow(/introuvable/);
+    await restoreXhsPost(A.ctx, id, NOW);
+    expect(await getXhsPost(A.ctx, id)).toMatchObject({ status: "prete", remindAt: at });
+    // Heure passée entre-temps : à publier, sans sonner pour rien.
+    await cancelXhsPost(A.ctx, id, NOW);
+    await restoreXhsPost(A.ctx, id, new Date(at.getTime() + 60_000));
+    expect(await getXhsPost(A.ctx, id)).toMatchObject({ status: "prete", remindAt: null });
+    // Proposition jamais validée par une personne : elle le reste.
+    await db.update(P).set({ status: "a_valider", approvedBy: null, source: "photo" }).where(eq(P.id, id));
+    await cancelXhsPost(A.ctx, id, NOW);
+    await restoreXhsPost(A.ctx, id, NOW);
+    expect(await getXhsPost(A.ctx, id)).toMatchObject({ status: "a_valider", remindAt: null });
+    // Photo retirée depuis : le dire plutôt que remettre une publication sans image.
+    await cancelXhsPost(A.ctx, id, NOW);
+    await db.update(schema.mediaAssets).set({ archivedAt: NOW }).where(eq(schema.mediaAssets.id, pic));
+    await expect(restoreXhsPost(A.ctx, id, NOW)).rejects.toThrow(/n'est plus dans Mes photos/);
+    await db.update(schema.mediaAssets).set({ archivedAt: null }).where(eq(schema.mediaAssets.id, pic));
   });
   it("retirer une photo encore attendue prévient avant (tour 29) : tous les réseaux, seulement ce qui va paraître", async () => {
     const id = await saveXhsPost(A.ctx, draft(), NOW);
