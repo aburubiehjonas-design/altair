@@ -7,6 +7,7 @@
 **26/12/2026 (v0.2538.0)** : mercuriale au colis lue avec le contenu du fichier, stock exporté réimportable, fractions dans l'import de recettes (audit 360°, chantier 03, tour 46).
 **26/12/2026 (v0.2540.0)** : Aide, audit 360°, tour 64 : une phrase simple sous chaque chiffre, cinq guides de plus, questions du contre-audit corrigées.
 
+**26/12/2026 (v0.2544.0)** : AltairPDF, audit 360°, chantier 13, tour 90 : longs PDF comparés, caviardés et contrôlés par morceaux ; limite claire pour Word et Excel. Reste : écrire le très gros classeur Excel par morceaux.
 **26/12/2026 (v0.2496.0)** : Aide, audit 360°, tour 63 : aide relue sur les 429 pages, six guides pour les pages qui n'en avaient pas, 37 questions neuves dont 29 dictées ou avec des fautes. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 **26/12/2026 (v0.2498)** : Marketing, tour 43 : publications et conseils de référencement qui ne promettent rien de faux.
 
