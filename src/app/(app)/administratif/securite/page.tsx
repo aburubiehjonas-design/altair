@@ -257,6 +257,8 @@ function DevicesCard({
   manage: boolean;
   today: string;
 }) {
+  // Vérifiés mais jamais inscrits : la commission lisait « Aucun moyen de secours » sous un contrôle à jour (C06-195).
+  const checked = r.due.find((d) => d.topic === "extincteurs")?.last?.performedOn;
   return (
     <Card className="mb-5" data-safety-devices>
       <CardTitle hint="Extincteurs, alarme, éclairage de sécurité, coupures, secours">
@@ -278,7 +280,11 @@ function DevicesCard({
           ))}
         />
       ) : (
-        <p className="text-sm text-muted">Aucun moyen de secours enregistré.</p>
+        <p className="text-sm text-muted">
+          {checked
+            ? `Vérification des extincteurs notée le ${fr(checked)}, mais aucun extincteur inscrit : le registre doit dire où ils sont.`
+            : "Aucun moyen de secours enregistré."}
+        </p>
       )}
       {manage && (
         <div className="mt-3">

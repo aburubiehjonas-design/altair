@@ -674,6 +674,7 @@ const EXACT: Record<string, string> = {
   "administratif.share_create": "Accès donné à un contrôleur",
   "administratif.share_revoke": "Accès du contrôleur coupé",
   "duerp.template_load": "Document unique : modèle chargé",
+  "duerp.copy": "Document unique : repris d'un autre restaurant",
   "duerp.unit_create": "Document unique : unité de travail ajoutée",
   "duerp.unit_update": "Document unique : unité de travail modifiée",
   "duerp.unit_archive": "Document unique : unité de travail retirée",
