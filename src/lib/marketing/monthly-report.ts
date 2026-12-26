@@ -62,7 +62,10 @@ export interface MonthlyReport {
   ficheMissing: boolean;
   /** Mois plus ancien que ce qu'ALTAIR garde du relevé Google (6 mois et le mois en cours) : il n'arrivera plus. */
   ficheTooOld?: boolean;
-  social: { published: number; failed: number } | null;
+  /** Actualités Google parues dans le mois (C04-257) ; null sans le droit Avis. */
+  googlePosts?: number | null;
+  /** `partial` : parues sur un seul des réseaux demandés ; `xiaohongshu` : publications faites sur Xiaohongshu. */
+  social: { published: number; failed: number; partial?: number; xiaohongshu?: number } | null;
   /** `restaurants` : nombre de restaurants qui partagent ce fichier clients (il est commun à l'organisation). */
   customers: { created: number; emailConsent: number; restaurants?: number } | null;
   /** Réservations par origine et clics « Réserver » (v0.636, estimation) ; null sans le droit Réservations. */
@@ -167,11 +170,25 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
               : "Fiche Google non reliée.",
         ],
   });
+  // Fiche reliée : zéro actualité se dit aussi, c'est ce qui reste à faire.
+  if (typeof r.googlePosts === "number" && (r.googlePosts > 0 || r.fiche || r.ficheMissing))
+    out
+      .at(-1)!
+      .lines.push(
+        r.googlePosts
+          ? plural(r.googlePosts, "actualité parue", "actualités parues")
+          : `Aucune actualité parue ${r.ongoing ? "pour l'instant" : "ce mois-là"}.`,
+      );
   if (r.social)
     out.push({
-      title: "Instagram et Facebook",
+      title: r.social.xiaohongshu ? "Instagram, Facebook et Xiaohongshu" : "Instagram et Facebook",
       lines: [
-        `${plural(r.social.published, "publication parue", "publications parues")}`,
+        `${plural(r.social.published, "publication parue", "publications parues")}${
+          r.social.partial ? `, dont ${nombre(r.social.partial)} sur un seul des réseaux demandés` : ""
+        }`,
+        ...(r.social.xiaohongshu
+          ? [`Xiaohongshu : ${plural(r.social.xiaohongshu, "publication parue", "publications parues")}`]
+          : []),
         ...(r.social.failed ? [`${plural(r.social.failed, "publication en échec", "publications en échec")}`] : []),
       ],
     });
@@ -180,7 +197,9 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
     out.push({
       title: "Clients",
       lines: [
-        `${plural(r.customers.created, "nouvelle fiche client", "nouvelles fiches clients")}, dont ${nombre(r.customers.emailConsent)} d'accord pour les e-mails`,
+        r.customers.created
+          ? `${plural(r.customers.created, "nouvelle fiche client", "nouvelles fiches clients")}, dont ${nombre(r.customers.emailConsent)} d'accord pour les e-mails`
+          : "Aucune nouvelle fiche client.",
         ...((r.customers.restaurants ?? 1) > 1
           ? [`Fichier clients commun à vos ${r.customers.restaurants} restaurants : ce chiffre les compte tous.`]
           : []),
