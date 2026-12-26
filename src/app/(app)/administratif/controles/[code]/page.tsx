@@ -16,6 +16,7 @@ import {
   extraPieces,
   pieceByCode,
   progressOf,
+  shownPieces,
 } from "@/lib/administratif/catalogue";
 import {
   adminBoard,
@@ -70,7 +71,9 @@ export default async function ControlePage({
   const period = lastMonths(n);
   const custom = cleanPieces([sp.pieces ?? []].flat());
   const extra = extraPieces([sp.pieces ?? []].flat());
-  const codes = custom.length ? custom : [...control.pieces];
+  // Tout décoché : rien n'est supposé. Le dossier entier revenait, sans un mot (C05-111).
+  const none = sp.choisi === "1" && !custom.length;
+  const codes = shownPieces(control.pieces, custom, none);
   const free = control.code === FREE_CONTROL.code;
   const consent = sp.accord === "1";
   // Le choix des pièces a besoin de toutes ; sinon, seules celles du contrôle sont lues (page rapide).
@@ -89,6 +92,7 @@ export default async function ControlePage({
     if ((o.p ?? n) !== DEFAULT_PERIOD) q.set("p", String(o.p ?? n));
     const list = o.pieces ?? custom;
     if (list.length) q.set("pieces", list.join(","));
+    else if (none) q.set("choisi", "1");
     if (o.accord ?? consent) q.set("accord", "1");
     if (o.choisir) q.set("choisir", "1");
     return q.toString();
@@ -156,11 +160,17 @@ export default async function ControlePage({
           />
         </div>
       )}
+      {none && (
+        <div className="mb-4" data-no-piece>
+          <Alert tone="warning" title="Aucun papier coché. Cochez-en au moins un, puis préparez le dossier." />
+        </div>
+      )}
       {choosing && (
         <form method="get" action={here} className="mb-5" data-choose>
           <FormPending />
           <input type="hidden" name="e" value={est.id} />
           <input type="hidden" name="p" value={n} />
+          <input type="hidden" name="choisi" value="1" />
           <Card>
             <CardTitle hint="Seules les pièces cochées entrent dans le dossier.">Choisir les pièces</CardTitle>
             <div className="gap-6 sm:columns-2 xl:columns-3">

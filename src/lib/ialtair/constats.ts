@@ -87,7 +87,74 @@ const CONSTATS: readonly RegleDite[] = [
     },
   },
 
+  {
+    si: [
+      mots("detecteurs?|alarmes?(?= (?:incendie|de fumee|feu))|desenfumage|blocs? de secours|baes"),
+      mots(
+        "en panne|(?:marche|fonctionne|sonne|s allume|repond)(?:nt)? (?:pas|plus)|hs|cassee?s?|debranchee?s?|arrachee?s?|plus de piles?",
+      ),
+    ],
+    sauf: mots("combien|frigos?|congel\\w*|chambre froide|vol|intrusion|faux billets?"),
+    dit: {
+      titre: "Un équipement incendie en panne",
+      texte:
+        "Appelez aujourd'hui la société qui l'entretient. En attendant, changez la pile s'il en a une, prévenez l'équipe, et désignez une personne qui surveille la cuisine et fait le tour des pièces avant la fermeture. Vérifiez que les extincteurs et les sorties de secours sont bons. Si toute l'alarme est hors service, demandez à la société ou à la mairie si vous pouvez recevoir des clients. Notez la panne et la réparation dans le registre de sécurité.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+      certitude: "partielle",
+    },
+  },
   // Les aliments.
+  {
+    si: [
+      mots(
+        "contient|contenait|contiennent|(?:y a|a|avait) (?:\\\\w+ )?(?:des|du|de la|de l) (?:\\\\w+ )?(?:dans|dedans)|mange|servi|avec des",
+      ),
+      mots("allergi\\w*|intolerant\\w*"),
+      mots("clients?|clientes?|table|enfant|convive|monsieur|dame|il|elle|personne"),
+    ],
+    sauf: mots("combien|liste|carte|afficher|obligatoire|\\w+ ecrite?s?"),
+    dit: {
+      titre: "Un plat avec un allergène pour ce client",
+      texte:
+        "Ne le servez pas, ou reprenez l'assiette tout de suite. Enlever l'ingrédient à la main ne suffit pas : refaites le plat avec des ustensiles, une planche et une poêle propres, ou proposez autre chose. S'il en a déjà mangé, demandez-lui comment il se sent et restez près de lui : si son visage gonfle, s'il respire mal ou vomit, appelez le 15 ou le 112 et aidez-le à prendre son stylo d'adrénaline. Vérifiez ensuite la fiche du plat.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("camions?|livraisons?|livreurs?|marchandises?|livre|livree?s?"),
+      mots("(?:[5-9]|[1-4]\\d) ?(?:\u00b0c?|degres?)"),
+    ],
+    // Un aliment nommé a déjà sa limite exacte, dans `froid.ts`.
+    sauf: mots(`combien|vins?|biere|alcool|dehors|pain|${ALIMENT}`),
+    dit: {
+      titre: "Une livraison arrivée trop chaude",
+      texte:
+        "Refusez les produits frais. Mesurez entre deux emballages, devant le livreur : au plus 2 °C pour la viande hachée et le poisson, 3 °C pour les plats préparés, 4 °C pour la viande et la volaille, -18 °C pour le surgelé. Au-dessus, écrivez la température et le refus sur le bon de livraison, prenez une photo, et appelez le fournisseur pour un avoir. S'ils sont déjà rangés, mettez-les à part et ne les servez pas sans réponse du fournisseur.",
+      page: { href: "/haccp/receptions", label: "Noter la réception" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("tombee?s?|renverse\\w*|coule|verse\\w*|mis|cassee?s?|brise\\w*|eclats?|morceaux?"),
+      mots(
+        "verres?|vitres?|ampoules?|assiettes?|javel|produits? (?:vaisselle|d entretien|menagers?|chimiques?|nettoyants?)|desinfectant|degraissant|detergent|liquide vaisselle|vis|metal|plastique|agrafes?",
+      ),
+      mots(
+        "(?:dans|sur) (?:le|la|les|l|un|une|mon|ma) (?:\\w+ )?(?:soupe|sauce|plat|bac|glacons?|glace|preparation|friteuse|marmite|casserole|salade|pate|farine|aliments?|nourriture|assiette|cuve|frigo|machine|plan de travail|dessert|viande|riz|bouillon|puree)",
+      ),
+    ],
+    sauf: mots("combien|facture"),
+    dit: {
+      titre: "Un corps étranger ou un produit dans la nourriture",
+      texte:
+        "Jetez toute la préparation, même si vous avez tout retiré : on ne voit pas les éclats fins ni un produit dilué. Pour du verre dans les glaçons, videz le bac entier, rincez à l'eau chaude, essuyez avec du papier et refaites de la glace. Changez de gants et d'ustensiles, et vérifiez ce qui était ouvert à côté. Si une assiette est déjà partie, reprenez-la. Si quelqu'un a avalé un produit d'entretien, appelez le 15 ou un centre antipoison, sans faire vomir. Notez la perte.",
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots("conserves?|bocal|bocaux|boites?|sous vide|sachets?|poches?|barquettes?|opercules?|pots?"),
@@ -249,7 +316,7 @@ const CONSTATS: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|(?:des|de|les|petits) vers|mouches|moucherons|moustiques|guepes|punaises|crottes|insectes?|nuisibles?|charancons?",
+        "souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|(?:des|de|les|petits) vers|mouches?|moucherons|moustiques|guepes|punaises|crottes|insectes?|nuisibles?|charancons?",
       ),
       mots("il y a|y a|j ai|on a|vus?|trouve\\w*|partout|pleins?|envahi\\w*|dans|sur|sous|des|plein de"),
     ],
@@ -316,7 +383,7 @@ const CONSTATS: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "coupures? (?:d |de l )eau|(?:plus|pas) (?:d|de l) eau|eau (?:\\w+ ){0,2}(?:coupee|ne coule (?:plus|pas)|coule (?:plus|pas)|marron|sale|trouble|rouillee)|sans eau",
+        "coupures? (?:d |de l )eau|(?:plus|pas) (?:d|de l) eau|eau (?:\\w+ ){0,3}(?:coupee|ne coule (?:plus|pas)|coule (?:plus|pas)|marron|sale|trouble|rouillee)|sans eau",
       ),
     ],
     sauf: mots("minerales?|gazeuses?|petillantes?|plates?|bouteilles?|chaude|stocks?|servir"),
@@ -413,6 +480,63 @@ const CONSTATS: readonly RegleDite[] = [
   // L'argent.
   {
     si: [
+      mots("caisse(?: enregistreuse)?|tiroir caisse|imprimante(?: (?:ticket|cuisine))?|logiciel de caisse|cashpad"),
+      mots(
+        "en panne|(?:marche|fonctionne|s allume|demarre|repond|imprime|s ouvre)(?:nt)? (?:pas|plus)|bloquee?|plante\\w*|hs|cassee?|a lache|ecran noir",
+      ),
+    ],
+    sauf: mots("combien|terminal|tpe|carte bleue|ventes?|importee?s?|connect\\w*"),
+    dit: {
+      titre: "La caisse ou son imprimante est en panne",
+      texte:
+        "Continuez le service sur papier : numéro de table, plats, prix, heure et moyen de paiement, avec un numéro de note. Éteignez et rallumez la caisse, vérifiez la prise et le réseau, puis appelez l'assistance de votre caisse. Le terminal de carte marche souvent sans elle : tapez le montant à la main. Dès qu'elle repart, saisissez toutes les notes papier et gardez-les avec la clôture du jour : un contrôle peut les demander. Chaque vente doit finir dans la caisse.",
+      page: PANNES,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("faux billets?|fausse monnaie|billets? (?:est |sont |etait )?(?:un |des )?faux")],
+    sauf: mots("combien|faux billets de train"),
+    dit: {
+      titre: "Un faux billet",
+      texte:
+        "Ne le rendez pas au client suivant et ne le remettez pas en caisse : c'est un délit, même si vous avez été trompé. Si le client est encore là, refusez poliment et demandez un autre moyen de paiement, sans le retenir. Si le billet est déjà dans la caisse, touchez-le peu, mettez-le dans une enveloppe, notez l'heure et ce dont vous vous souvenez, et remettez-le à la police, à la gendarmerie, à votre banque ou à la Banque de France. Il n'est pas remboursé. Notez l'écart de caisse.",
+      page: BANQUE,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("urssaf|impots?|fisc|tresor public|caisse de retraite|mutuelle|prevoyance|douane"),
+      mots(
+        "reclame\\w*|relance\\w*|menace\\w*|mise en demeure|contrainte|penalites?|majorations?|redressement|demande de payer|courrier|lettre",
+      ),
+    ],
+    sauf: mots("combien|quels?|clients?"),
+    dit: {
+      titre: "Un organisme vous réclame de l'argent",
+      texte:
+        "Vérifiez d'abord que le courrier est vrai : connectez-vous à votre compte sur le site officiel, sans suivre le lien d'un e-mail. Regardez la période et la date limite : une mise en demeure se paie ou se conteste dans le délai écrit, souvent un mois ou moins. Si le montant est juste, demandez tout de suite un délai de paiement dans votre espace en ligne et continuez à déclarer. S'il est faux, écrivez pourquoi, avec votre expert-comptable. Ne laissez jamais une contrainte sans réponse.",
+      page: BANQUE,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salaires?|paies?|equipe|salariee?s?"),
+      mots("(?:pas|toujours pas|pas encore) (?:ete )?(?:payee?s?|versee?s?|viree?s?)|en retard de paie|impayee?s?"),
+    ],
+    sauf: mots("combien|quels?|qui|heures?|pauses?|jours? feries?|conges?|normal|droit"),
+    dit: {
+      titre: "Des salaires pas encore payés",
+      texte:
+        "Payez-les aujourd'hui si vous le pouvez : un salaire se verse chaque mois, à la date habituelle, et le retard peut coûter des dommages et intérêts. Vérifiez dans votre banque que le virement est bien parti. Si l'argent manque, passez les salaires avant les autres paiements, versez au moins un acompte, dites à l'équipe la date exacte, et demandez un délai à l'URSSAF et à vos fournisseurs. Si vous ne pouvez pas payer du tout, voyez votre expert-comptable cette semaine.",
+      page: BANQUE,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots(
         "(?:suis|sommes|est|etes|passe|passee?s?|tombe|tombee?s?|encore|deja) (?:\\w+ )?(?:a |en |au )(?:decouvert|negatif)|(?:compte|banque|solde|tresorerie) (?:\\w+ ){0,3}(?:negatif|negative|vide|a sec|a zero|dans le rouge|bloquee?)|(?:est|suis|sommes|etes|passe|passes) (?:\\w+ )?(?:dans le rouge|a sec|fauchee?s?)|(?:n ai|n a|n avons|y a|j ai|on a|ai) (?:presque )?plus (?:un euro|un sou|d argent|de tresorerie|de tresor|de cash|de sous|rien (?:sur le compte|en banque|a la banque))",
       ),
@@ -446,6 +570,40 @@ const CONSTATS: readonly RegleDite[] = [
   },
 
   // L'équipe.
+  {
+    si: [
+      mots(
+        "salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|extra|employee?s?|apprentie?|personne|equipe|il|elle|quelqu un|travaille|bosse",
+      ),
+      mots(
+        "sans contrat|(?:pas|jamais) (?:de|signe de|signe son|signe le|encore signe\\w*(?: \\w+)?) contrat|contrat (?:n est |est )?(?:pas|jamais) (?:encore )?signe|(?:pas|jamais) (?:ete )?declaree?s?|au noir|sans dpae",
+      ),
+    ],
+    sauf: mots("combien|quels?|clients?|fournisseurs?|revenus?|ventes?|location|assurance|accident|bail"),
+    dit: {
+      titre: "Un salarié sans contrat ou non déclaré",
+      texte:
+        "Réglez-le aujourd'hui, avant son prochain service. La déclaration avant l'embauche (DPAE) se fait avant la première heure : sans elle, c'est du travail dissimulé, même pour un extra d'un soir. Un CDD, un temps partiel ou un contrat d'extra doit être écrit ; un CDD non remis dans les deux jours ouvrables peut devenir un CDI. Faites signer le contrat, avec la vraie date de début, et déclarez toutes les heures déjà faites. Demandez conseil à votre cabinet de paie pour rattraper le passé.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("gants|charlottes?|masques?|tabliers?|chaussures? de securite|tenues?|vetements? de travail"),
+      mots(
+        "(?:pas|plus) (?:de|d) (?:gants|charlottes?|masques?|tabliers?|chaussures|tenues?|vetements)|sans (?:gants|charlottes?|masques?|tabliers?|chaussures)",
+      ),
+    ],
+    sauf: mots("combien|obligatoire|obligation|droit|sanction|refuse\\w*"),
+    dit: {
+      titre: "Il manque des protections pour l'équipe",
+      texte:
+        "C'est à vous de les fournir, gratuitement. Achetez-en aujourd'hui, même en dépannage. Des gants anti-coupure et anti-chaleur sont nécessaires pour les tâches qui coupent ou brûlent : ne faites pas ces tâches sans. Pour toucher les aliments, des mains bien lavées valent mieux que des gants sales. Gardez un petit stock d'avance dans la réserve.",
+      page: { href: "/achats/commandes", label: "Commander" },
+      certitude: "partielle",
+    },
+  },
   {
     si: [
       mots("virer|vire|renvoyer|licenci\\w*|mettre dehors"),
@@ -500,7 +658,7 @@ const CONSTATS: readonly RegleDite[] = [
   // Le stock.
   {
     si: [
-      /(?<= |^)(?:(?:n ai|n a|n avons|y a|j ai|on a|reste|avons) (?:presque |deja )?plus (?:du tout )?(?:de|d|aucun|aucune) (?!(?:argent|tresorerie|sous|cash|clients?|monde|personnes?|personnel|temps|places?|tables?|couverts|reservations?|eau|gaz|electricite|courant|lumiere|internet|wifi|reseau|chauffage|clim|papier|batterie|cuisinier\w*|serveu\w*|chef|salarie\w*|staff|equipe|vingt|trente|quarante|cinquante|cent|mille|la|l|le|un|une|deux|trois|quatre|cinq|six|sept|huit|dix|\d+|nouvelles?|problemes?|force|motivation|envie|contrat|conges?|idees?|donnees?|chiffres?|heures?|jours?|marge|frigos?|froid)(?= |$))[a-z]{2,}|(?:en rupture|a court|tombe en panne) (?:de|d) [a-z]{2,}|(?:vendu|servi|utilise|pris|fini) (?:le |la |les |l |mon |ma |mes )?dernie?r?e?s? (?!mois|semaine|service|jour|jours|semaines|heures?|client)[a-z]{2,})(?= |$)|^(?:le|la|les|mes|nos) [a-z]{3,}(?: [a-z]+){0,2} (?:sont (?:tous |toutes )?(?:finie?s|terminee?s)|(?:est|sont) (?:tous |toutes )?epuisee?s?)$/,
+      /(?<= |^)(?:(?:n ai|n a|n avons|y a|j ai|on a|reste|avons) (?:presque |deja )?plus (?:du tout )?(?:de|d|aucun|aucune) (?!(?:argent|tresorerie|sous|cash|clients?|monde|personnes?|personnel|temps|places?|tables?|couverts|reservations?|eau|gaz|electricite|courant|lumiere|internet|wifi|reseau|chauffage|clim|papier|batterie|cuisinier\w*|serveu\w*|chef|salarie\w*|staff|equipe|vingt|trente|quarante|cinquante|cent|mille|la|l|le|un|une|deux|trois|quatre|cinq|six|sept|huit|dix|\d+|nouvelles?|problemes?|force|motivation|envie|contrat|conges?|idees?|donnees?|chiffres?|heures?|jours?|marge|frigos?|froid)(?= |$))[a-z]{2,}|(?:en rupture|a court|tombe en panne) (?:de|d) [a-z]{2,}|(?:vendu|servi|utilise|pris|fini) (?:le |la |les |l |mon |ma |mes )?dernie?r?e?s? (?!mois|semaine|service|jour|jours|semaines|heures?|client)[a-z]{2,})(?= |$)|^(?:il |on )?(?:me |nous )?manque (?:de |du |de la |des |de l |d )(?!(?:argent|justificatifs?|pieces?|tickets?|bons?|notes?|horaires?|photos?|commandes?|livraisons?|controles?|formations?|jours?|informations?|infos?|monde|personnel|personnes?|serveu\w*|cuisinier\w*|bras|temps|place|heures?|clients?|ventes?|factures?|documents?|contrats?|sommeil|couverts|tables?|donnees?|chiffres?|pointages?|releves?|papiers?|signatures?|motivation|tresorerie|marge)(?= |$))[a-z]{3,}$|^(?:le|la|les|mes|nos) [a-z]{3,}(?: [a-z]+){0,2} (?:sont (?:tous |toutes )?(?:finie?s|terminee?s)|(?:est|sont) (?:tous |toutes )?epuisee?s?)$/,
     ],
     sauf: mots(
       "vacances|travaux|fetes?|conges|equipe|salaries|soldes|clients?|heures|a la place|autre chose|je mets quoi|je propose quoi|substitu\\w*|que (?:le|la|l|les|hier|avant|d)|en rupture de contrat|j ai plus de .* que",

@@ -62,6 +62,14 @@ describe("tableaux en cartes au téléphone (C19-008)", () => {
     const of = (n: number) =>
       table(head(...Array.from({ length: n }, (_, i) => `C${i}`)), h("tbody", null, h("tr", null, h("td", null, "1"))));
     expect(of(3)).toContain("@max-xs:table-cartes");
+    // Trois colonnes au contenu large (objectifs du budget) : en cartes aussi sur un téléphone de 390 px.
+    const large = h(
+      PhoneTable,
+      { roomy: true },
+      head("A", "B", "C"),
+      h("tbody", null, h("tr", null, h("td", null, "1"))),
+    );
+    expect(renderToStaticMarkup(large)).toContain("@max-sm:table-cartes");
     expect(of(5)).toContain("@max-lg:table-cartes");
     expect(of(7)).toContain("@max-3xl:table-cartes");
     expect(of(11)).toContain("@max-5xl:table-cartes");
