@@ -410,7 +410,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, tours 34 à 36 (v0.2134) : durées de confidentialité exactes, questions par thème, inscription et mentions légales plus soignées.
 - [x] Audit 360°, chantier 09, site vitrine, tour 37 (v0.2186) : comparaison des restaurants, journal, accès direct aux modules, motifs du journal en français.
 - [x] Audit 360°, chantier 09, site vitrine, tour 38 (v0.2219) : captures de l'accueil, HACCP, pointeuse, Administratif et RH refaites sur un restaurant fictif bien tenu.
-- [x] AltairPDF, 35 outils passés à l'écran (v0.5120) : envoi repris après une coupure, résultat périmé signalé, noms de fichiers lisibles au téléphone.
+- [x] AltairPDF, 35 outils passés à l'écran (v0.2399) : envoi repris après une coupure, résultat périmé signalé, noms de fichiers lisibles au téléphone.
 - [x] AltairPDF, gestes à l'écran (v0.2379) : pages choisies au doigt, travail non enregistré jamais perdu sans question, mauvais fichier refusé dès le choix.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Images d'un objet groupé, photos HEIC et TIFF : faits (v0.1064, v0.997, v0.2245).
 - [x] Audit 360°, chantier 09, site vitrine, tour 39 (v0.3310) : l'essentiel en tête des textes juridiques, six écrans refaits.
