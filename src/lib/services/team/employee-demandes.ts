@@ -1,0 +1,590 @@
+import { withVisibleKinds } from "@/lib/team/absence-privacy";
+import { and, eq, lte, gte, asc, sql, desc, inArray, isNull, notInArray } from "drizzle-orm";
+import { type AwaySpan, awayDuring } from "@/lib/team/absence-overlap";
+import { z } from "zod";
+import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
+import { type AccessContext, assertPermission, canAccessEstablishment } from "@/lib/auth/permissions";
+import { ABSENCE_KINDS, overlapsPart, blocksLeave, postedAbsencesText } from "@/lib/team/planning";
+import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { type PostedAbsence, setAbsence } from "@/lib/services/team/planning";
+import { myEmployee } from "@/lib/services/team/my-employee";
+import { hasActiveAccount } from "@/lib/services/team/planning-notices";
+import { activeMailConfig, enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
+import { absenceRequestMail, absenceDecisionMail } from "@/lib/mail/messages";
+import { departmentOf } from "@/lib/forecast/calendar";
+import { MAX_REQUEST_DAYS, holidaysInLeave } from "@/lib/team/leave-holidays";
+import { type LeaveUnit } from "@/lib/team/leave";
+import {
+  isoDate,
+  SpaceError,
+  requireMe,
+  todayParis,
+  describeRequest,
+  type AbsenceKindCode,
+  isUuid,
+} from "@/lib/services/team/employee-commun";
+
+/* ── Demandes d'absence ────────────────────────────────────────────────── */
+
+/** Ce qu'un salarié peut demander lui-même (la maladie se déclare par l'arrêt de travail transmis à la direction). */
+export const REQUESTABLE_KINDS = ABSENCE_KINDS.filter((k) =>
+  ["conge_paye", "repos_hebdo", "recuperation", "evenement_familial", "sans_solde", "indisponibilite"].includes(k.code),
+);
+export const REQUEST_STATUS_LABEL: Record<string, string> = {
+  en_attente: "En attente",
+  acceptee: "Acceptée",
+  refusee: "Refusée",
+  annulee: "Annulée",
+};
+
+export const absenceRequestSchema = z.object({
+  kind: z.string().refine((k) => REQUESTABLE_KINDS.some((x) => x.code === k), "Type d'absence obligatoire"),
+  part: z.enum(["journee", "matin", "apres_midi"]).default("journee"),
+  startDate: isoDate,
+  endDate: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => v || null),
+  comment: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .nullable()
+    .transform((v) => v || null),
+});
+
+export async function requestAbsence(
+  ctx: AccessContext,
+  input: z.input<typeof absenceRequestSchema>,
+  dbx: DB = defaultDb,
+) {
+  assertNotAssistance((m) => new SpaceError(m));
+  const me = await requireMe(ctx, dbx);
+  if (me.archivedAt) throw new SpaceError("Votre fiche n'est plus active : adressez-vous à votre responsable.");
+  const v = absenceRequestSchema.parse(input);
+  const end = v.endDate ? isoDate.parse(v.endDate) : v.startDate;
+  if (end < v.startDate) throw new SpaceError("La fin précède le début.");
+  if (v.startDate < todayParis()) throw new SpaceError("La date de début est passée.");
+  const days = Math.round((Date.parse(end) - Date.parse(v.startDate)) / 86_400_000) + 1;
+  if (days > MAX_REQUEST_DAYS) throw new SpaceError(`${MAX_REQUEST_DAYS} jours au maximum par demande.`);
+  if (v.part !== "journee" && end !== v.startDate) throw new SpaceError("Une demi-journée porte sur un seul jour.");
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `demande_absence:${me.id}`);
+    // Même demande déjà envoyée (double appui, réseau lent) : une seule suffit au responsable.
+    const A = schema.absenceRequests;
+    const waiting = await tx
+      .select({ kind: A.kind, part: A.part, startDate: A.startDate, endDate: A.endDate })
+      .from(A)
+      .where(
+        and(
+          eq(A.organizationId, ctx.organizationId),
+          eq(A.employeeId, me.id),
+          eq(A.status, "en_attente"),
+          lte(A.startDate, end),
+          gte(A.endDate, v.startDate),
+        ),
+      )
+      .orderBy(asc(A.startDate));
+    if (waiting.some((w) => w.kind === v.kind && w.part === v.part && w.startDate === v.startDate && w.endDate === end))
+      throw new SpaceError("Vous avez déjà envoyé cette demande : elle attend la réponse de votre responsable.");
+    // Dates corrigées sans annuler la première : acceptées toutes les deux, elles posaient aussi les jours abandonnés.
+    // Matin et après-midi du même jour restent deux demandes possibles.
+    const clash = waiting.find((w) => w.part === "journee" || v.part === "journee" || w.part === v.part);
+    if (clash)
+      throw new SpaceError(
+        `Une demande en attente couvre déjà ces jours (${describeRequest(clash)}). Pour changer, annulez-la d'abord dans « Mes demandes ».`,
+      );
+    const [row] = await tx
+      .insert(schema.absenceRequests)
+      .values({
+        organizationId: ctx.organizationId,
+        employeeId: me.id,
+        kind: v.kind as AbsenceKindCode,
+        part: v.part,
+        startDate: v.startDate,
+        endDate: end,
+        comment: v.comment,
+        createdBy: ctx.userId,
+      })
+      .returning({ id: schema.absenceRequests.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "absence_request.create",
+      entityType: "employee",
+      entityId: me.id,
+      after: { id: row!.id, kind: v.kind, from: v.startDate, until: end, part: v.part },
+    });
+    // Responsables (droit équipe, même établissement) : cloche et push selon leurs préférences ; l'e-mail part toujours à la boîte de l'organisation.
+    const what = describeRequest({ kind: v.kind, startDate: v.startDate, endDate: end, part: v.part });
+    const managers = await membersWith(tx, ctx.organizationId, "team.manage", me.establishmentId, ctx.userId);
+    await dispatchNotification(tx, ctx.organizationId, managers, {
+      category: "absences",
+      kind: "absence_demande",
+      title: absenceTitle(me),
+      body: what,
+      href: "/equipe/demandes",
+      establishmentId: me.establishmentId,
+      email: false,
+    });
+    const cfg = await activeMailConfig(ctx.organizationId, tx);
+    if (cfg)
+      await enqueueMail(
+        tx,
+        ctx.organizationId,
+        {
+          kind: "absence_demande",
+          to: cfg.address,
+          ...absenceRequestMail({
+            employee: `${me.firstName} ${me.lastName}`,
+            what,
+            comment: v.comment,
+            link: `${cfg.appUrl}/equipe/demandes`,
+            sender: cfg.senderName,
+          }),
+        },
+        cfg,
+      );
+    return row!.id;
+  });
+}
+
+/** Champs d'identité dont le salarié peut demander la correction (audit ChatGPT PEO-14, v0.564). */
+export const CORRECTION_FIELDS = [
+  { code: "nom", label: "Nom ou prénom" },
+  { code: "civilite", label: "Civilité" },
+  { code: "naissance", label: "Date ou lieu de naissance" },
+  { code: "nationalite", label: "Nationalité" },
+  { code: "securite_sociale", label: "Numéro de sécurité sociale" },
+  { code: "iban", label: "IBAN" },
+  { code: "contrat", label: "Contrat (poste, durée, dates)" },
+] as const;
+const correctionSchema = z.object({
+  field: z.enum(CORRECTION_FIELDS.map((f) => f.code) as [string, ...string[]], {
+    message: "Choisissez l'information à corriger.",
+  }),
+  message: z
+    .string()
+    .trim()
+    .max(300, "300 caractères au plus.")
+    .optional()
+    .transform((v) => v || null),
+});
+
+/**
+ * Le salarié demande la correction d'une information de sa fiche qu'il ne peut pas modifier lui-même. Les responsables
+ * (droit équipe, même établissement) sont prévenus dans ALTAIR ; rien n'est changé avant leur correction. Le journal garde
+ * le champ concerné, jamais le message (qui peut contenir une donnée personnelle).
+ */
+export async function requestProfileCorrection(
+  ctx: AccessContext,
+  input: z.input<typeof correctionSchema>,
+  dbx: DB = defaultDb,
+) {
+  assertNotAssistance((m) => new SpaceError(m));
+  const me = await requireMe(ctx, dbx);
+  const v = correctionSchema.parse(input);
+  const label = CORRECTION_FIELDS.find((f) => f.code === v.field)!.label;
+  await dbx.transaction(async (tx) => {
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "employee.correction_request",
+      entityType: "employee",
+      entityId: me.id,
+      after: { field: v.field },
+    });
+    const managers = await membersWith(tx, ctx.organizationId, "team.manage", me.establishmentId, ctx.userId);
+    await dispatchNotification(tx, ctx.organizationId, managers, {
+      category: "absences",
+      kind: "fiche_correction",
+      title: `${me.firstName} ${me.lastName} demande une correction : ${label}`,
+      body: v.message ?? "Contactez le salarié pour connaître la bonne information.",
+      href: `/equipe/${me.id}`,
+      email: false,
+    });
+  });
+  return label;
+}
+
+export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb) {
+  const me = await myEmployee(ctx, dbx);
+  if (!me) return [];
+  return (
+    dbx
+      .select()
+      .from(schema.absenceRequests)
+      .where(
+        and(
+          eq(schema.absenceRequests.organizationId, ctx.organizationId),
+          eq(schema.absenceRequests.employeeId, me.id),
+        ),
+      )
+      // En attente d'abord : une demande faite tôt reste visible, et annulable, même après beaucoup d'autres.
+      .orderBy(sql`${schema.absenceRequests.status} = 'en_attente' DESC`, desc(schema.absenceRequests.createdAt))
+      .limit(100)
+  );
+}
+
+export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SpaceError(m));
+  const me = await requireMe(ctx, dbx);
+  if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
+  await dbx.transaction(async (tx) => {
+    const [r] = await tx
+      .update(schema.absenceRequests)
+      .set({ status: "annulee" })
+      .where(
+        and(
+          eq(schema.absenceRequests.id, id),
+          eq(schema.absenceRequests.organizationId, ctx.organizationId),
+          eq(schema.absenceRequests.employeeId, me.id),
+          eq(schema.absenceRequests.status, "en_attente"),
+        ),
+      )
+      .returning();
+    if (!r) throw new SpaceError("Seule une demande en attente peut être annulée.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "absence_request.cancel",
+      entityType: "employee",
+      entityId: me.id,
+      after: { id },
+    });
+    await settleAbsence(tx, ctx.organizationId, me, r);
+  });
+}
+
+/** Demande traitée ou annulée : elle n'est plus « non lue » chez les responsables. */
+const settleAbsence = (
+  tx: Parameters<typeof settleNotifications>[0],
+  organizationId: string,
+  e: { firstName: string; lastName: string },
+  r: Parameters<typeof describeRequest>[0],
+) =>
+  settleNotifications(tx, organizationId, {
+    kinds: ["absence_demande"],
+    title: absenceTitle(e),
+    body: describeRequest(r),
+  });
+export const absenceTitle = (e: { firstName: string; lastName: string }) =>
+  `Demande d'absence : ${e.firstName} ${e.lastName}`;
+
+/**
+ * Jours fériés compris dans une demande de congés payés et décomptés comme un congé (v0.889). Un férié chômé n'est pas un
+ * jour de congé ; un férié travaillé par le restaurant en est un : c'est au responsable de le dire en acceptant.
+ */
+export function holidaysInRequest(
+  r: { kind: string; part: string; startDate: string; endDate: string },
+  unit: LeaveUnit,
+  postalCode: string | null,
+): { date: string; label: string }[] {
+  return holidaysInLeave(r, unit, departmentOf(postalCode));
+}
+
+/** Demandes des établissements accessibles : en attente d'abord, puis les 20 dernières décisions. */
+export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const allowed = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!allowed.length) return { pending: [], decided: [] };
+  const found = await dbx
+    .select({
+      r: schema.absenceRequests,
+      firstName: schema.employees.firstName,
+      lastName: schema.employees.lastName,
+      team: schema.employees.team,
+      establishmentId: schema.employees.establishmentId,
+      postalCode: schema.establishments.postalCode,
+    })
+    .from(schema.absenceRequests)
+    .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
+    .where(
+      and(
+        eq(schema.absenceRequests.organizationId, ctx.organizationId),
+        inArray(schema.employees.establishmentId, allowed),
+      ),
+    )
+    .orderBy(asc(schema.absenceRequests.startDate));
+  const rows = found.map((x) => ({ ...x, r: withVisibleKinds(ctx, [x.r])[0]! }));
+  const waiting = found.filter((x) => x.r.status === "en_attente");
+  // Absences déjà posées sur les jours demandés : accepter les garde (C02-074), le responsable le sait avant de répondre.
+  const P = schema.planningAbsences,
+    E = schema.employees;
+  const during = and(
+    eq(P.organizationId, ctx.organizationId),
+    gte(
+      P.date,
+      waiting.reduce((m, x) => (x.r.startDate < m ? x.r.startDate : m), "9999-12-31"),
+    ),
+    lte(
+      P.date,
+      waiting.reduce((m, x) => (x.r.endDate > m ? x.r.endDate : m), "0001-01-01"),
+    ),
+  );
+  // Collègues de la même équipe déjà absents : le responsable les voit avant d'accepter (C02-169).
+  const teamKey = (x: { establishmentId: string | null; team: string }) => `${x.establishmentId}/${x.team}`;
+  const away = waiting.length
+    ? await dbx
+        .select({
+          employeeId: P.employeeId,
+          firstName: E.firstName,
+          lastName: E.lastName,
+          team: E.team,
+          establishmentId: E.establishmentId,
+          date: P.date,
+          part: P.part,
+        })
+        .from(P)
+        .innerJoin(E, eq(E.id, P.employeeId))
+        .where(
+          and(
+            during,
+            isNull(E.archivedAt),
+            notInArray(P.kind, ["repos_hebdo", "ferie"]),
+            inArray(E.establishmentId, [...new Set(waiting.map((x) => x.establishmentId))]),
+          ),
+        )
+    : [];
+  const spans = new Map<string, AwaySpan[]>();
+  const addSpan = (key: string, s: AwaySpan) => spans.set(key, [...(spans.get(key) ?? []), s]);
+  for (const a of away)
+    addSpan(teamKey(a), {
+      employeeId: a.employeeId,
+      name: `${a.firstName} ${a.lastName}`.trim(),
+      from: a.date,
+      to: a.date,
+      part: a.part,
+      waiting: false,
+    });
+  for (const w of waiting)
+    addSpan(teamKey(w), {
+      employeeId: w.r.employeeId,
+      name: `${w.firstName} ${w.lastName}`.trim(),
+      from: w.r.startDate,
+      to: w.r.endDate,
+      part: w.r.part,
+      waiting: true,
+    });
+  const posted = waiting.length
+    ? await dbx
+        .select({ employeeId: P.employeeId, date: P.date, kind: P.kind, part: P.part })
+        .from(P)
+        .where(and(during, inArray(P.employeeId, [...new Set(waiting.map((x) => x.r.employeeId))])))
+    : [];
+  const keptFor = (r: typeof schema.absenceRequests.$inferSelect): PostedAbsence[] =>
+    withVisibleKinds(
+      ctx,
+      posted.filter(
+        (p) =>
+          p.employeeId === r.employeeId &&
+          p.date >= r.startDate &&
+          p.date <= r.endDate &&
+          overlapsPart(p.part, r.part) &&
+          blocksLeave(p.kind, r.kind),
+      ),
+    ).map(({ date, kind, part }) => ({ date, kind, part }));
+  return {
+    pending: rows
+      .filter((x) => x.r.status === "en_attente")
+      .map((x) => ({
+        ...x,
+        kept: keptFor(waiting.find((w) => w.r.id === x.r.id)!.r),
+        away: awayDuring(x.r, spans.get(teamKey(x)) ?? []),
+      })),
+    decided: rows
+      .filter((x) => x.r.status !== "en_attente")
+      .sort((a, b) => (b.r.decidedAt ?? b.r.createdAt).getTime() - (a.r.decidedAt ?? a.r.createdAt).getTime())
+      .slice(0, 20),
+  };
+}
+
+/** Demandes d'absence à décider, pour l'accueil : le nom et les dates, jamais le motif. */
+export async function pendingAbsenceRequests(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  const allowed = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!allowed.length) return [];
+  const R = schema.absenceRequests,
+    E = schema.employees;
+  return dbx
+    .select({
+      id: R.id,
+      establishmentId: E.establishmentId,
+      firstName: E.firstName,
+      lastName: E.lastName,
+      startDate: R.startDate,
+      endDate: R.endDate,
+    })
+    .from(R)
+    .innerJoin(E, eq(E.id, R.employeeId))
+    .where(
+      and(eq(R.organizationId, ctx.organizationId), eq(R.status, "en_attente"), inArray(E.establishmentId, allowed)),
+    )
+    .orderBy(asc(R.startDate), asc(R.createdAt));
+}
+
+export async function pendingRequestCount(ctx: AccessContext, dbx: DB = defaultDb) {
+  try {
+    assertPermission(ctx, "team.view");
+  } catch {
+    return 0;
+  }
+  const rows = await dbx
+    .select({ est: schema.employees.establishmentId })
+    .from(schema.absenceRequests)
+    .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
+    .where(
+      and(
+        eq(schema.absenceRequests.organizationId, ctx.organizationId),
+        eq(schema.absenceRequests.status, "en_attente"),
+      ),
+    );
+  return rows.filter((r) => canAccessEstablishment(ctx, r.est)).length;
+}
+
+/**
+ * Accepter pose l'absence au planning (même règle que la saisie directe) ; refuser garde une trace avec le motif.
+ * Une absence déjà posée (arrêt maladie, férié…) reste : la demande ne prend que les jours libres, et `kept` dit ce qui a
+ * été gardé (C02-074). `holidaysOff` : le restaurant est fermé les jours fériés de la période, posés « Jour férié chômé » et non en congés payés.
+ */
+export async function decideAbsenceRequest(
+  ctx: AccessContext,
+  id: string,
+  accept: boolean,
+  note?: string | null,
+  dbx: DB = defaultDb,
+  opts: { holidaysOff?: boolean } = {},
+): Promise<{ kept: PostedAbsence[] }> {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
+  const [r] = await dbx
+    .select({
+      r: schema.absenceRequests,
+      est: schema.employees.establishmentId,
+      postalCode: schema.establishments.postalCode,
+    })
+    .from(schema.absenceRequests)
+    .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
+    .where(and(eq(schema.absenceRequests.id, id), eq(schema.absenceRequests.organizationId, ctx.organizationId)));
+  if (!r) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, r.est, dbx);
+  if (r.r.status !== "en_attente") throw new SpaceError("Cette demande a déjà été traitée.");
+  const decisionNote = note?.trim().slice(0, 500) || null;
+  let kept: PostedAbsence[] = [];
+  await dbx.transaction(async (tx) => {
+    // Garde sur le statut : une annulation ou une autre décision arrivée entre-temps l'emporte, rien n'est posté au planning.
+    const [done] = await tx
+      .update(schema.absenceRequests)
+      .set({ status: accept ? "acceptee" : "refusee", decidedBy: ctx.userId, decidedAt: new Date(), decisionNote })
+      .where(
+        and(
+          eq(schema.absenceRequests.id, id),
+          eq(schema.absenceRequests.organizationId, ctx.organizationId),
+          eq(schema.absenceRequests.status, "en_attente"),
+        ),
+      )
+      .returning({ id: schema.absenceRequests.id });
+    if (!done) throw new SpaceError("Cette demande a déjà été traitée.");
+    // Dans la même transaction : si la suite échoue, l'absence n'est pas posée et la demande reste en attente.
+    if (accept) {
+      const set = await setAbsence(
+        ctx,
+        {
+          employeeId: r.r.employeeId,
+          date: r.r.startDate,
+          until: r.r.endDate,
+          kind: r.r.kind,
+          part: r.r.part,
+          note: r.r.comment,
+        },
+        tx,
+        { keepExisting: r.r.kind },
+      );
+      if (!set.posted)
+        throw new SpaceError(
+          `Ces jours ont déjà une absence : ${postedAbsencesText(set.kept)}. Refusez la demande, ou retirez d'abord cette absence au planning.`,
+        );
+      kept = set.kept;
+    }
+    // Tous les fériés de la période, quel que soit le décompte (« ouvrables » : le plus large).
+    if (accept && opts.holidaysOff)
+      for (const h of holidaysInRequest(r.r, "ouvrables", r.postalCode))
+        await setAbsence(ctx, { employeeId: r.r.employeeId, date: h.date, kind: "ferie" }, tx, {
+          keepExisting: r.r.kind,
+        });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: accept ? "absence_request.accept" : "absence_request.refuse",
+      entityType: "employee",
+      entityId: r.r.employeeId,
+      after: { id, note: decisionNote, ...(accept && opts.holidaysOff ? { holidaysOff: true } : {}) },
+    });
+    const cfg = await teamMailConfig(ctx.organizationId, tx);
+    const [e] = await tx
+      .select({
+        email: schema.employees.email,
+        firstName: schema.employees.firstName,
+        lastName: schema.employees.lastName,
+        userId: schema.employees.userId,
+      })
+      .from(schema.employees)
+      .where(eq(schema.employees.id, r.r.employeeId));
+    if (e) await settleAbsence(tx, ctx.organizationId, e, r.r);
+    if (e?.userId) {
+      // Salarié avec un accès : centre de notifications (ses préférences décident de l'e-mail).
+      const d = await dispatchNotification(tx, ctx.organizationId, [e.userId], {
+        category: "absences",
+        kind: "absence_reponse",
+        title: `Demande d'absence ${accept ? "acceptée" : "refusée"}`,
+        body: `${describeRequest(r.r)}${decisionNote ? ` · ${decisionNote}` : ""}`,
+        // Absences de Mon espace : « /moi/profil » renvoyait un compte « Mon planning » à son planning, sans la réponse.
+        href: "/mon-planning/absences",
+        email: ({ cfg: c }) =>
+          absenceDecisionMail({
+            firstName: e.firstName,
+            what: describeRequest(r.r),
+            accepted: accept,
+            note: decisionNote,
+            link: `${c.appUrl}/mon-planning/absences`,
+            sender: c.senderName,
+          }),
+      });
+      if (d.inApp || d.email || d.push || d.sms) return;
+      // Alertes d'absence coupées par le salarié lui-même : pas d'e-mail à l'adresse de sa fiche malgré son choix.
+      if (await hasActiveAccount(tx, ctx.organizationId, e.userId)) return;
+    }
+    if (cfg && e?.email)
+      await enqueueMail(
+        tx,
+        ctx.organizationId,
+        {
+          kind: "absence_reponse",
+          to: e.email,
+          ...absenceDecisionMail({
+            firstName: e.firstName,
+            what: describeRequest(r.r),
+            accepted: accept,
+            note: decisionNote,
+            link: `${cfg.appUrl}/mon-planning/absences`,
+            sender: cfg.senderName,
+          }),
+        },
+        cfg,
+      );
+  });
+  return { kept };
+}

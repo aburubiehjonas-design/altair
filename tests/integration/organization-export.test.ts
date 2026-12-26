@@ -9,7 +9,7 @@ import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compl
 import { extractText, getDocumentProxy } from "unpdf";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { createEmployee } from "@/lib/services/team/team";
-import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { exportOrganizationData, extensionFromHeader } from "@/lib/services/account/organization-export";

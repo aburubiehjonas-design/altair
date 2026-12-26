@@ -20,6 +20,8 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "employee-invitations.ts":
+    "invitation acceptée par la personne elle-même : lien personnel secret, à usage unique et daté",
   "notification-envois.ts": "file d'envoi relue par le planificateur : aucune action d'une personne",
   "notification-essai.ts": "essai envoyé seulement aux appareils et à l'adresse de la personne connectée (ctx.userId)",
   "notification-preferences.ts": "chacun règle ses propres notifications : tout est filtré par ctx.userId",

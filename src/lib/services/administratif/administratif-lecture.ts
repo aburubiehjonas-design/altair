@@ -10,7 +10,7 @@ import { logged } from "@/lib/fallback";
 import { ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 import { fileSha256, findDuplicate, type DocFile, type DuplicateInfo } from "@/lib/services/finance/business-docs";
 import { needsPassword } from "@/lib/pdf-engine/print-copy";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 
 export interface DepositReading extends DocumentGuess {
   duplicate: DuplicateInfo;

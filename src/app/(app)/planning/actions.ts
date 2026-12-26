@@ -2,7 +2,7 @@
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { STARTER_SHIFTS } from "@/lib/team/starter-shifts";
-import { todayParis } from "@/lib/services/team/employee-space";
+import { todayParis } from "@/lib/services/team/employee-commun";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";

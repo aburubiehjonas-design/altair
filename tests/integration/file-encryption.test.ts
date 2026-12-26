@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { readEmployeeFile, uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { readEmployeeFile, uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
 import { isSealedFile, openFileData } from "@/lib/team/file-crypt";
 import { makeTenant, resetTestDatabase } from "./helpers";

@@ -3,13 +3,13 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { SpaceError } from "@/lib/services/team/employee-commun";
 import {
-  SpaceError,
   employeeAccess,
   grantEmployeeAccess,
   revokeEmployeeAccess,
   setEmployeeAccessParts,
-} from "@/lib/services/team/employee-space";
+} from "@/lib/services/team/employee-acces";
 import { partsFingerprint } from "@/lib/team/access-parts";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

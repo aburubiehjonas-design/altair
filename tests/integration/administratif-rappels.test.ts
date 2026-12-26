@@ -29,7 +29,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { pdfText } from "@/lib/business-docs/date-detect";
-import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { unzipSync, strFromU8 } from "fflate";
 import { globalSearch } from "@/lib/services/core/search";
 import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";

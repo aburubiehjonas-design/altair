@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { pdfLines, payslipControl } from "@/lib/services/team/payslip-check";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";

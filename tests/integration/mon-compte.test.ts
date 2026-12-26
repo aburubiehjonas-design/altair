@@ -10,7 +10,8 @@ import { disconnectDevices, listDevices } from "@/lib/services/account/connected
 import { completePasswordReset, createResetToken } from "@/lib/services/account/password-reset";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { acceptInvite, employeeAccess, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { employeeAccess, grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° du 23/12/2026, chantier 18 : ce que chacun fait sur son propre compte.

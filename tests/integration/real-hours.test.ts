@@ -15,7 +15,7 @@ import { and, eq } from "drizzle-orm";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { lockRhMonth, unlockRhMonth } from "@/lib/services/team/rh-lock";
-import { todayParis } from "@/lib/services/team/employee-space";
+import { todayParis } from "@/lib/services/team/employee-commun";
 import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

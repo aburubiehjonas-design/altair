@@ -16,7 +16,7 @@ describe("mot de passe et adresse e-mail", () => {
       ["account/account", "validatePasswordPolicy(input.next, u.email)"],
       ["account/password-reset", "validatePasswordPolicy(password, r.user.email)"],
       ["account/signup", "validatePasswordPolicy(v.password, v.email)"],
-      ["team/employee-space", "validatePasswordPolicy(password, u.email)"],
+      ["team/employee-invitations", "validatePasswordPolicy(password, u.email)"],
     ])
       expect(readFileSync(`src/lib/services/${f}.ts`, "utf8")).toContain(appel);
   });

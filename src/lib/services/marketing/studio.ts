@@ -17,7 +17,7 @@ import {
 import { sourceLabel } from "@/lib/reputation/rules";
 import { Money } from "@/lib/finance/money";
 import { writeAudit } from "@/lib/services/core/audit";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { addMediaUnchecked, markMediaUsedUnchecked, recipePhotos } from "@/lib/services/marketing/media";
 import { DomainError } from "@/lib/errors";

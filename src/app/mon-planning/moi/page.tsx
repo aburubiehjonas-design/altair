@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { mustChangePassword } from "@/lib/services/team/own-password";
-import { CORRECTION_FIELDS, myProfile } from "@/lib/services/team/employee-space";
+import { CORRECTION_FIELDS } from "@/lib/services/team/employee-demandes";
+import { myProfile } from "@/lib/services/team/employee-space";
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
 import { initials } from "@/lib/team/emargement";
 import { otherToolsHref } from "@/lib/team/my-space";
