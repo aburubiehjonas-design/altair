@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { MailLink } from "@/components/purchasing/mail-link";
 import { AskForm } from "@/components/ui/ask-form";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
@@ -74,6 +75,7 @@ export default async function CreditRequestPage({
   const mailto = supplier.email ? { to: [supplier.email], ...mail } : null;
   return (
     <>
+      <RestaurantFiche id={r.establishmentId} />
       <PageHeader
         eyebrow="ALTAIR Achats"
         title={`Demande d'avoir ${r.number}`}
