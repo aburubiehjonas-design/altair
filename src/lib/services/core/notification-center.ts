@@ -47,7 +47,7 @@ import { devicesForHref } from "@/lib/notify/devices";
 import { linksToNotice, linksToCompany } from "@/lib/notify/company-link";
 import { inSeveralCompanies } from "@/lib/services/core/company-mail";
 import { dropWaiting, WITHOUT_NOTICE } from "@/lib/services/core/notification-waiting";
-import { organisationOuverte } from "@/lib/services/core/access";
+import { comptesActifs, organisationOuverte } from "@/lib/services/core/access";
 import { teamMailConfig, enqueueMailId } from "@/lib/services/core/mail";
 import { aLieu } from "@/lib/format/lieu";
 import {
@@ -238,8 +238,9 @@ export async function dispatchNotification(
         eq(schema.memberships.organizationId, organizationId),
         inArray(schema.users.id, ids),
         isNull(schema.users.disabledAt),
-        // Société suspendue ou supprimée : plus personne n'y entre, plus aucune alerte n'en part.
-        organisationOuverte(schema.memberships.organizationId),
+        // Société suspendue ou supprimée : plus personne n'y entre, plus aucune alerte n'en part. Accès arrêté faute d'abonnement :
+        // seule la sécurité du compte continue, puisqu'on s'y connecte encore pour s'abonner (C16-158).
+        (cat.code === "securite" ? comptesActifs : organisationOuverte)(schema.memberships.organizationId),
         n.stillAt
           ? or(
               eq(schema.memberships.allEstablishments, true),
