@@ -113,7 +113,7 @@ export default async function SendSignaturePage({
   const auto = await signatureAutoSetting(s.ctx, est.id);
   const checkable = candidates.filter((c) => c.canSign && c.state.status !== "signe");
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl xl:max-w-5xl">
       <PageHeader
         eyebrow={est.name}
         title="Envoyer à signer"
@@ -127,148 +127,160 @@ export default async function SendSignaturePage({
           </Link>
         }
       />
-      <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">Période</p>
-      <div className="mb-4 flex gap-2" data-period-toggle>
-        <Link
-          href={q("semaine")}
-          className={toggle(period === "semaine")}
-          aria-current={period === "semaine" ? "page" : undefined}
-        >
-          Une semaine<span className="block text-xs font-normal text-muted">lundi → dimanche</span>
-        </Link>
-        <Link
-          href={q("mois")}
-          className={toggle(period === "mois")}
-          aria-current={period === "mois" ? "page" : undefined}
-        >
-          Un mois<span className="block text-xs font-normal text-muted">1er → fin du mois</span>
-        </Link>
-      </div>
-      {/* Une ligne au lieu de onze boutons : la liste des salariés arrivait sous l'écran (C02-159). */}
-      <form method="get" action="/planning/signatures" className="mb-5" data-period-pick>
-        <input type="hidden" name="e" value={est.id} />
-        <input type="hidden" name="periode" value={period} />
-        <PeriodNav prev={q(period, near(-1))} next={q(period, near(1))} unit={period}>
-          <Select
-            key={start}
-            name="debut"
-            defaultValue={start}
-            aria-label={period === "semaine" ? "Semaine" : "Mois"}
-            className="h-10 w-full"
-          >
-            {options.map((o) => (
-              <option key={o.start} value={o.start}>
-                {period === "semaine"
-                  ? `Du ${short(o.start)} au ${short(addDays(o.start, 6))}/${addDays(o.start, 6).slice(0, 4)}`
-                  : o.label.charAt(0).toUpperCase() + o.label.slice(1)}
-              </option>
-            ))}
-          </Select>
-        </PeriodNav>
-        <SubmitOnChange />
-        <button type="submit" className={buttonClass("secondary", "sm") + " mt-2"}>
-          Afficher
-        </button>
-      </form>
-      <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
-        Salariés (ceux qui ont travaillé sur la période)
-      </p>
-      {!candidates.length ? (
-        <EmptyState title="Personne au planning sur cette période">
-          Choisissez une autre {period === "semaine" ? "semaine" : "période"}.
-        </EmptyState>
-      ) : (
-        <ActionForm
-          key={period + start}
-          action={sendForSignatureAction}
-          hidden={{ establishmentId: est.id, periode: period, debut: start }}
-          submit={checkable.length ? "Envoyer à signer aux salariés cochés" : null}
-          pending="Envoi…"
-          className="space-y-4"
-          buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
-        >
-          <ul className="divide-y divide-border rounded-xl border border-border bg-surface" data-signature-candidates>
-            {candidates.map((c) => {
-              const can = c.canSign && c.state.status !== "signe";
-              return (
-                <li key={c.id}>
-                  <label
-                    className={cn(
-                      "flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm",
-                      can ? "cursor-pointer" : "opacity-80",
-                    )}
-                  >
+      {/* Grand écran : l'envoi automatique à côté de la liste, pas sous l'écran (C02-201). */}
+      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-8">
+        <div>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">Période</p>
+          <div className="mb-4 flex gap-2" data-period-toggle>
+            <Link
+              href={q("semaine")}
+              className={toggle(period === "semaine")}
+              aria-current={period === "semaine" ? "page" : undefined}
+            >
+              Une semaine<span className="block text-xs font-normal text-muted">lundi → dimanche</span>
+            </Link>
+            <Link
+              href={q("mois")}
+              className={toggle(period === "mois")}
+              aria-current={period === "mois" ? "page" : undefined}
+            >
+              Un mois<span className="block text-xs font-normal text-muted">1er → fin du mois</span>
+            </Link>
+          </div>
+          {/* Une ligne au lieu de onze boutons : la liste des salariés arrivait sous l'écran (C02-159). */}
+          <form method="get" action="/planning/signatures" className="mb-5" data-period-pick>
+            <input type="hidden" name="e" value={est.id} />
+            <input type="hidden" name="periode" value={period} />
+            <PeriodNav prev={q(period, near(-1))} next={q(period, near(1))} unit={period}>
+              <Select
+                key={start}
+                name="debut"
+                defaultValue={start}
+                aria-label={period === "semaine" ? "Semaine" : "Mois"}
+                className="h-10 w-full"
+              >
+                {options.map((o) => (
+                  <option key={o.start} value={o.start}>
+                    {period === "semaine"
+                      ? `Du ${short(o.start)} au ${short(addDays(o.start, 6))}/${addDays(o.start, 6).slice(0, 4)}`
+                      : o.label.charAt(0).toUpperCase() + o.label.slice(1)}
+                  </option>
+                ))}
+              </Select>
+            </PeriodNav>
+            <SubmitOnChange />
+            <button type="submit" className={buttonClass("secondary", "sm") + " mt-2"}>
+              Afficher
+            </button>
+          </form>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+            Salariés (ceux qui ont travaillé sur la période)
+          </p>
+          {!candidates.length ? (
+            <EmptyState title="Personne au planning sur cette période">
+              Choisissez une autre {period === "semaine" ? "semaine" : "période"}.
+            </EmptyState>
+          ) : (
+            <ActionForm
+              key={period + start}
+              action={sendForSignatureAction}
+              hidden={{ establishmentId: est.id, periode: period, debut: start }}
+              submit={checkable.length ? "Envoyer à signer aux salariés cochés" : null}
+              pending="Envoi…"
+              className="space-y-4"
+              buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
+            >
+              <ul
+                className="divide-y divide-border rounded-xl border border-border bg-surface"
+                data-signature-candidates
+              >
+                {candidates.map((c) => {
+                  const can = c.canSign && c.state.status !== "signe";
+                  return (
+                    <li key={c.id}>
+                      <label
+                        className={cn(
+                          "flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm",
+                          can ? "cursor-pointer" : "opacity-80",
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          name="employee"
+                          value={c.id}
+                          defaultChecked={can}
+                          disabled={!can}
+                          className="h-4 w-4 accent-[var(--accent)]"
+                        />
+                        <span className="min-w-0 flex-1 basis-40 font-medium text-fg">
+                          {c.name}
+                          {c.email && (
+                            <span className="block break-words text-xs font-normal text-muted">{c.email}</span>
+                          )}
+                        </span>
+                        <StateBadge st={c.state} reason={c.reason} />
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+              {/* Sans adresse e-mail, le bouton annonçait à tort « Tout le monde a signé » (C02-160). */}
+              {!checkable.length && (
+                <p className="text-sm text-muted" data-signature-none>
+                  {candidates.every((c) => c.state.status === "signe")
+                    ? "Tout le monde a signé."
+                    : "Aucun envoi possible pour l'instant : corrigez ce qui est indiqué en rouge pour chaque salarié."}
+                </p>
+              )}
+            </ActionForm>
+          )}
+        </div>
+        <div>
+          <section className="mt-6 rounded-tile border border-border bg-surface p-4 xl:mt-0" data-signature-auto>
+            <p className="text-sm font-semibold text-fg">Envoi automatique</p>
+            <p className="mb-3 text-xs text-muted">
+              Chaque salarié qui a travaillé reçoit l&apos;e-mail sans que vous ayez à cliquer. Ceux qui ont déjà signé
+              ne sont pas relancés.
+            </p>
+            <ActionForm
+              action={setSignatureAutoAction}
+              hidden={{ establishmentId: est.id }}
+              submit="Enregistrer"
+              pending="Enregistrement…"
+              className="space-y-3"
+              buttonClass="inline-flex h-10 items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg hover:bg-surface-2"
+            >
+              <div className="space-y-2 text-sm">
+                {(
+                  [
+                    ["aucun", "Non, j'envoie à la main", null],
+                    ["semaine", "Chaque semaine", "le lundi à 9 h, la semaine passée"],
+                    ["mois", "Une fois par mois", "le 1er à 9 h, le mois passé"],
+                  ] as const
+                ).map(([v, l, h]) => (
+                  <label key={v} className="flex cursor-pointer items-center gap-2">
                     <input
-                      type="checkbox"
-                      name="employee"
-                      value={c.id}
-                      defaultChecked={can}
-                      disabled={!can}
+                      type="radio"
+                      name="mode"
+                      value={v}
+                      defaultChecked={(auto ?? "aucun") === v}
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
-                    <span className="min-w-0 flex-1 basis-40 font-medium text-fg">
-                      {c.name}
-                      {c.email && <span className="block break-words text-xs font-normal text-muted">{c.email}</span>}
+                    <span className="font-medium text-fg">
+                      {l}
+                      {h && <span className="block text-xs font-normal text-muted">{h}</span>}
                     </span>
-                    <StateBadge st={c.state} reason={c.reason} />
                   </label>
-                </li>
-              );
-            })}
-          </ul>
-          {/* Sans adresse e-mail, le bouton annonçait à tort « Tout le monde a signé » (C02-160). */}
-          {!checkable.length && (
-            <p className="text-sm text-muted" data-signature-none>
-              {candidates.every((c) => c.state.status === "signe")
-                ? "Tout le monde a signé."
-                : "Aucun envoi possible pour l'instant : corrigez ce qui est indiqué en rouge pour chaque salarié."}
-            </p>
-          )}
-        </ActionForm>
-      )}
-      <section className="mt-6 rounded-tile border border-border bg-surface p-4" data-signature-auto>
-        <p className="text-sm font-semibold text-fg">Envoi automatique</p>
-        <p className="mb-3 text-xs text-muted">
-          Chaque salarié qui a travaillé reçoit l&apos;e-mail sans que vous ayez à cliquer. Ceux qui ont déjà signé ne
-          sont pas relancés.
-        </p>
-        <ActionForm
-          action={setSignatureAutoAction}
-          hidden={{ establishmentId: est.id }}
-          submit="Enregistrer"
-          pending="Enregistrement…"
-          className="space-y-3"
-          buttonClass="inline-flex h-10 items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg hover:bg-surface-2"
-        >
-          <div className="space-y-2 text-sm">
-            {(
-              [
-                ["aucun", "Non, j'envoie à la main", null],
-                ["semaine", "Chaque semaine", "le lundi à 9 h, la semaine passée"],
-                ["mois", "Une fois par mois", "le 1er à 9 h, le mois passé"],
-              ] as const
-            ).map(([v, l, h]) => (
-              <label key={v} className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="radio"
-                  name="mode"
-                  value={v}
-                  defaultChecked={(auto ?? "aucun") === v}
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
-                <span className="font-medium text-fg">
-                  {l}
-                  {h && <span className="block text-xs font-normal text-muted">{h}</span>}
-                </span>
-              </label>
-            ))}
-          </div>
-        </ActionForm>
-      </section>
-      <p className="mt-3 text-xs text-muted">
-        Si le planning de la période change après la signature, la signature est à refaire (« à re-signer »). Une
-        semaine est aussi couverte par la signature du mois qui la contient.
-      </p>
+                ))}
+              </div>
+            </ActionForm>
+          </section>
+          <p className="mt-3 text-xs text-muted">
+            Si le planning de la période change après la signature, la signature est à refaire (« à re-signer »). Une
+            semaine est aussi couverte par la signature du mois qui la contient.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

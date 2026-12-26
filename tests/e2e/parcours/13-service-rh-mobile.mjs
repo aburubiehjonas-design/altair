@@ -84,6 +84,13 @@ export default async function parcours({ browser, step, shot, loginAs }) {
           .evaluate((e) => e.scrollWidth - e.clientWidth);
         assert.ok(reste <= 1, `${url} : ${reste} px cachés à ${taille.width} px`);
       }
+    // Feuille de présence du mois (C02-200) : les 31 jours tiennent sur un ordinateur portable.
+    await p.setViewportSize({ width: 1366, height: 768 });
+    await p.goto(BASE + "/rh/presence?vue=mois");
+    const mois = p.locator("div:has(> [data-presence-month])").first();
+    const cache = await mois.evaluate((e) => e.scrollWidth - e.clientWidth);
+    assert.ok(cache <= 1, `feuille de présence : ${cache} px cachés à 1366 px`);
+    await p.goto(BASE + "/equipe/conges");
     if (avant) await p.setViewportSize(avant);
     const row = table.locator("tr[data-leave-row]").filter({ hasNotText: "Non concerné" }).first();
     await row.getByRole("link", { name: "Voir le détail" }).click();
