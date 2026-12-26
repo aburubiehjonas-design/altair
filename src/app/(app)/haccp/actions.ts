@@ -299,7 +299,7 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
       return toError(e);
     }
     revalidatePath("/haccp", "layout");
-    if (id) redirect(`/haccp/equipements?e=${input.establishmentId}`, RedirectType.replace);
+    if (id) redirect(`/haccp/equipements?e=${input.establishmentId}&fait=1`, RedirectType.replace);
     return { status: "success", message: `« ${input.name.trim()} » ajouté.` };
   });
 }
@@ -523,7 +523,7 @@ export async function editCleaningAction(_p: FormState, f: FormData): Promise<Fo
     return toError(e);
   }
   revalidatePath("/haccp", "layout");
-  redirect(`/haccp/nettoyage/plan?e=${est}`, RedirectType.replace);
+  redirect(`/haccp/nettoyage/plan?e=${est}&fait=1`, RedirectType.replace);
 }
 export async function deleteCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -635,7 +635,7 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
     return toError(e);
   }
   revalidatePath("/haccp", "layout");
-  redirect(`/haccp/checklists?e=${est}`, RedirectType.replace);
+  redirect(`/haccp/checklists?e=${est}&fait=1`, RedirectType.replace);
 }
 export async function archiveChecklistTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);

@@ -1,3 +1,4 @@
+import { DitEnregistre } from "@/components/haccp/dit-enregistre";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
@@ -131,6 +132,7 @@ export default async function CleaningPlanPage({
   const base = est ? `/haccp/nettoyage/plan?e=${est.id}${showArchived ? "&archives=1" : ""}` : "/haccp/nettoyage/plan";
   return (
     <>
+      {sp.fait === "1" && <DitEnregistre texte="Plan de nettoyage modifié." />}
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Modifier le plan de nettoyage"

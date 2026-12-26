@@ -40,3 +40,10 @@ describe("« Terminer » montre le résultat (tour 108)", () => {
     expect(lire(`src/app/(app)/haccp/${p}/page.tsx`)).toContain("<ResultatVisible key={fin.id}>");
   });
 });
+
+describe("« Enregistrer » qui ramène à la liste le dit (tour 109)", () => {
+  it.each(["equipements", "nettoyage/plan", "checklists"])("%s", (p) => {
+    expect(lire("src/app/(app)/haccp/actions.ts")).toMatch(new RegExp(`redirect\\(\`/haccp/${p}\\?e=[^\`]*&fait=1\``));
+    expect(lire(`src/app/(app)/haccp/${p}/page.tsx`)).toContain('sp.fait === "1" && <DitEnregistre');
+  });
+});

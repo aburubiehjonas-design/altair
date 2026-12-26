@@ -1,3 +1,4 @@
+import { DitEnregistre } from "@/components/haccp/dit-enregistre";
 import { FormPending } from "@/components/ui/form-pending";
 import { COLD_CONTENT_HINT } from "@/lib/haccp/rules";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -53,6 +54,7 @@ export default async function EquipmentPage({
   const addFirst = Boolean(editing);
   return (
     <>
+      {sp.fait === "1" && <DitEnregistre texte="Équipement modifié." />}
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Équipements"
