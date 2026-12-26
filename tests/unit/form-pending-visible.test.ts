@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 
 const src = readFileSync("src/components/ui/form-pending.tsx", "utf8");
 const prenoms = readFileSync("src/app/tablette/haccp-who-bar.tsx", "utf8");
@@ -17,7 +18,7 @@ describe("un prénom touché réagit tout de suite (appli HACCP, tour 97)", () =
     expect(lire("src/components/shell/restaurant-switcher.tsx")).toContain("<FormFade />");
     expect(lire("src/components/shell/org-switcher-select.tsx")).toContain("<FormFade />");
     for (const f of ["src/app/(app)/layout.tsx", "src/components/shell/app-not-included.tsx"]) {
-      const sorties = lire(f).match(/<form action=\{logoutAction\}[^>]*>\s*<\w+/g)!;
+      const sorties = lirePage(f).match(/<form action=\{logoutAction\}[^>]*>\s*<\w+/g)!;
       expect(sorties.length).toBeGreaterThan(0);
       for (const x of sorties) expect(x).toMatch(/<FormPending$/);
     }
