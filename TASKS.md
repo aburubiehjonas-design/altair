@@ -122,6 +122,7 @@
 - [x] v0.2274.0 : audit 360° Sécurité, tour 57, boutons selon les droits (C06-176, C06-177).
 - [x] v0.2380.0 : audit 360° Sécurité, tour 58, registre et dossier de contrôle d'accord (C06-178, C06-179).
 - [x] v0.2417.0 : audit 360° Sécurité, tour 59, rapport à déposer depuis le registre (C06-180, C06-181).
+- [x] v0.6750.0 : audit 360° Sécurité, tour 61, document unique évalué un risque à la fois (C06-184).
 - [x] v0.2216.0 : audit 360° Sécurité, tour 53, lien du rappel d’accident (C06-169).
 - [x] v0.2186.1 : audit 360° Sécurité, tour 52, rappel d'accident lu au planning (C06-168).
 - [x] v0.2156.0 : audit 360° Sécurité, tour 48 (C06-159 à C06-161).

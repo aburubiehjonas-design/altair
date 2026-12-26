@@ -670,7 +670,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Faire votre document unique (DUERP)",
     steps: [
       "Touchez « Charger le modèle restaurant » : les risques courants sont déjà écrits.",
-      "Pour chaque lieu de travail, gardez ce qui vous concerne et retirez le reste.",
+      "Touchez « Évaluer un par un » : répondez à deux questions pour chaque risque, ou retirez-le s'il n'existe pas chez vous.",
       "Écrivez pourquoi dans « Motif de cette version », puis touchez « Publier une nouvelle version » : elle est gardée avec sa date.",
       "Vous avez 11 salariés ou plus ? Envoyez-la à votre service de santé au travail, puis touchez « J'ai envoyé la version ».",
       "Une action de prévention est faite ? Touchez « Marquer terminée » dans « Actions à mener ».",
@@ -682,6 +682,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     words: [
       "ajouter une unité de travail",
       "action de prévention",
+      "évaluer un risque",
       "remettre un risque",
       "risque retiré par erreur",
       "DUERP",
