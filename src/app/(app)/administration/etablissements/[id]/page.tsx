@@ -210,40 +210,43 @@ export default async function EstablishmentPage({
           </a>
         </nav>
       )}
+      {/* Sur grand écran, les deux formulaires côte à côte et les trames sur toute la largeur (C02-207). */}
       {tab === "employeur" && employer && (
-        <Card className="max-w-3xl" id="mentions-employeur">
-          <CardTitle
-            hint={`Société ${employer.companyName} : reprises dans les contrats, avenants, attestations et certificats`}
-          >
-            Mentions employeur
-          </CardTitle>
-          {needIdentity.length > 0 && (
-            <p className="mb-4 text-sm text-muted" data-contract-identity>
-              Il manque aussi : {needIdentity.join(", ")}.{" "}
-              <Link href={href("identite")} className="text-accent hover:underline">
-                Compléter dans Identité
-              </Link>
-            </p>
+        <div className="grid items-start gap-6 max-xl:max-w-3xl xl:grid-cols-2" data-employeur-cartes>
+          <Card id="mentions-employeur">
+            <CardTitle
+              hint={`Société ${employer.companyName} : reprises dans les contrats, avenants, attestations et certificats`}
+            >
+              Mentions employeur
+            </CardTitle>
+            {needIdentity.length > 0 && (
+              <p className="mb-4 text-sm text-muted" data-contract-identity>
+                Il manque aussi : {needIdentity.join(", ")}.{" "}
+                <Link href={href("identite")} className="text-accent hover:underline">
+                  Compléter dans Identité
+                </Link>
+              </p>
+            )}
+            <EmployerForm key={e.id} establishmentId={e.id} compact locked={locked} values={employer} />
+          </Card>
+          {dpaeLogin && dpaeMandate && (
+            <Card id="dpae-urssaf">
+              <CardTitle hint="Pour « Envoyer la DPAE » depuis la fiche d'un salarié">
+                Envoi des DPAE à l&apos;URSSAF
+              </CardTitle>
+              <DpaeLoginCard
+                establishmentId={e.id}
+                login={dpaeLogin}
+                mandate={dpaeMandate}
+                defaultSiret={e.siret}
+                {...splitName(employer.representativeName)}
+              />
+            </Card>
           )}
-          <EmployerForm key={e.id} establishmentId={e.id} compact locked={locked} values={employer} />
-        </Card>
-      )}
-      {tab === "employeur" && employer && dpaeLogin && dpaeMandate && (
-        <Card className="mt-6 max-w-3xl" id="dpae-urssaf">
-          <CardTitle hint="Pour « Envoyer la DPAE » depuis la fiche d'un salarié">
-            Envoi des DPAE à l&apos;URSSAF
-          </CardTitle>
-          <DpaeLoginCard
-            establishmentId={e.id}
-            login={dpaeLogin}
-            mandate={dpaeMandate}
-            defaultSiret={e.siret}
-            {...splitName(employer.representativeName)}
-          />
-        </Card>
+        </div>
       )}
       {tab === "employeur" && employer && canTeam && (
-        <ContractTramesCard ctx={s.ctx} establishmentId={e.id} className="mt-6 max-w-3xl" />
+        <ContractTramesCard ctx={s.ctx} establishmentId={e.id} className="mt-6 max-xl:max-w-3xl" wide />
       )}
       {tab === "signature" && signatory && (
         <Card className="max-w-3xl" id="signataire">
