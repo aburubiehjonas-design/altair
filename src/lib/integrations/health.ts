@@ -18,7 +18,7 @@ export const HEALTH_LABEL: Record<Health, string> = {
 };
 export const HEALTH_HELP: Record<Health, string> = {
   not_configured: "Aucun accès n'a été enregistré pour ce service.",
-  disabled: "Le service a été déconnecté : accès et données lues effacés.",
+  disabled: "Le service a été déconnecté : son accès est effacé.",
   never_synced: "L'accès est enregistré mais aucune lecture n'a encore réussi.",
   healthy: "La dernière lecture a réussi et elle est récente.",
   stale: "La dernière lecture réussie est trop ancienne : relancez la lecture.",
@@ -106,4 +106,25 @@ export function isValidInterval(h: number): boolean {
 }
 
 export const OUTCOME_LABEL: Record<SyncOutcome, string> = { success: "Réussie", partial: "Partielle", error: "Échec" };
+/** Ce qu'une lecture a rapporté, en français : l'historique montrait « supplier invoice » ou « closures » (C12-147). */
+const COUNT_LABEL: Record<string, string> = {
+  supplier_invoice: "Factures fournisseurs",
+  customer_invoice: "Factures clients",
+  transaction: "Transactions bancaires",
+  bank_account: "Comptes bancaires",
+  closures: "Clôtures lues",
+  imported: "Clôtures importées",
+  tickets: "Tickets",
+};
+export const countsText = (counts: Record<string, number>): string =>
+  Object.entries(counts)
+    .map(([k, n]) => `${COUNT_LABEL[k] ?? k.replace(/_/g, " ")} : ${n}`)
+    .join(" · ");
+/** Fréquence d'une lecture automatique, en toutes lettres : « toutes les semaine » se lisait dans le choix. */
+export function intervalText(hours: number): string {
+  if (hours === 1) return "toutes les heures";
+  if (hours === 168) return "toutes les semaines";
+  if (hours % 24) return `toutes les ${hours} h`;
+  return hours === 24 ? "tous les jours" : `tous les ${hours / 24} jours`;
+}
 export const TRIGGER_LABEL: Record<"manual" | "auto", string> = { manual: "Manuelle", auto: "Automatique" };
