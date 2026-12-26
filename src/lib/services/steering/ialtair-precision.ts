@@ -15,6 +15,7 @@ import {
   references,
   type Demande,
   pct1,
+  nombreFr,
 } from "@/lib/services/steering/ialtair-commun";
 import { CHANNEL_LABELS } from "@/lib/finance/sales-detail";
 import { salesSide } from "@/lib/finance/my-money";
@@ -421,6 +422,79 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
       `Compté : les ventes dont le nom ou la famille contient « ${mot} » dans votre caisse.${complet ? "" : ` ${par === "article" ? "Un produit" : "Une table"} qui porte un autre nom n'y est pas.`}`,
     ],
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
+/** « Si je monte l'entrecôte de 2 € ? » : ce que cela aurait changé sur les quatre dernières semaines, à ventes égales. */
+export async function prixChange(d: Demande, s: { nombre: string; sens: 1 | -1; plat: string }): Promise<Bloc> {
+  const period = { from: addDaysIso(d.today, -28), to: addDaysIso(d.today, -1) };
+  const p: PeriodeLue = {
+    nature: "plage",
+    period,
+    entiere: period,
+    enCours: false,
+    dit: "les 4 dernières semaines",
+    parDefaut: false,
+  };
+  const tout = await salesGrouped(d.ctx, d.ids, period, "article");
+  // « Le café » : ce produit, sans le café gourmand, quand la caisse a exactement ce nom.
+  const exact = tout.filter((x) => x.nom !== null && normaliser(x.nom) === s.plat);
+  const lignes = exact.length ? exact : tout.filter((x) => correspond(x.nom, s.plat));
+  if (!lignes.length) {
+    const proche = avecNomsProches(
+      d,
+      s.plat,
+      tout.flatMap((x) => (x.nom ? [x.nom] : [])),
+    );
+    if (proche) return prixChange(proche, { ...s, plat: remplacer(s.plat, proche.lus!) });
+    return introuvable(d, p, s.plat, tout.length ? somme(tout, "amountHt") : null);
+  }
+  const noms = [...new Set(lignes.map((x) => x.nom!))];
+  const n = lignes.every((x) => x.quantity !== null)
+    ? lignes.reduce((t, x) => t.plus(toDecimal(x.quantity!)), toDecimal("0"))
+    : null;
+  const ttc = somme(lignes, "amountTtc"),
+    ht = somme(lignes, "amountHt");
+  const base = {
+    titre: `Changer un prix : ${noms.length === 1 ? noms[0]! : s.plat}`,
+    chiffres: [],
+    sources: SOURCES,
+    liens: [
+      lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p),
+      { href: "/menus", label: "Ouvrir les fiches techniques" },
+    ],
+  };
+  if (!n?.greaterThan(0) || !ttc.amount.greaterThan(0))
+    return blocChiffres("ca", d, p, {
+      ...base,
+      texte: "Votre caisse ne donne pas le nombre vendu de ce produit : je ne peux pas calculer l'effet du prix.",
+      certitude: "absente",
+    });
+  const prix = ttc.div(n).round(),
+    ecart = Money.of(s.nombre),
+    nouveau = s.sens > 0 ? prix.add(ecart) : prix.sub(ecart);
+  if (!nouveau.amount.greaterThan(0))
+    return blocChiffres("ca", d, p, {
+      ...base,
+      texte: `Ce produit se vend ${formatEUR(prix)} TTC en moyenne : je ne peux pas le baisser de ${formatEUR(ecart)}.`,
+      certitude: "absente",
+    });
+  const effet = ecart.mul(n);
+  const effetHt = effet.mul(ht.amount).div(ttc.amount).round();
+  // À x € de plus, les ventes du produit restent égales tant qu'il n'en part pas plus de x ÷ nouveau prix.
+  const seuil = ecart.amount.div(nouveau.amount).times(100);
+  const nb = nombreFr(n);
+  return blocChiffres("ca", d, p, {
+    ...base,
+    texte: `Avec ${formatEUR(ecart)} de ${s.sens > 0 ? "plus" : "moins"} (de ${formatEUR(prix)} à ${formatEUR(nouveau)} TTC), vous auriez fait ${formatEUR(effetHt)} HT de ${s.sens > 0 ? "plus" : "moins"} en 4 semaines, avec les mêmes ventes (${nb} vendus).`,
+    points: [
+      s.sens > 0
+        ? `Ce produit rapporte autant qu'avant tant que vous n'en vendez pas ${pct1(seuil)} de moins.`
+        : `Pour rapporter autant qu'avant, il faudrait en vendre ${pct1(seuil)} de plus.`,
+      ...(noms.length > 1 ? [`Compté ensemble : ${noms.slice(0, 5).join(", ")}${noms.length > 5 ? "…" : ""}.`] : []),
+    ],
+    certitude: "partielle",
+    aSavoir: ["C'est un calcul, pas une prévision : je ne sais pas comment vos clients réagiraient."],
   });
 }
 

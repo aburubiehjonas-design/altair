@@ -62,6 +62,14 @@ const sujetDesJours = (a: Avant) =>
 /** Des jours au-dessus d'un montant ou une fermeture à chiffrer : « et les samedis ? » continue ce calcul-là. */
 const AUTRE_COMPTE =
   /(?<= |^)(?:ferm\w*|depasse\w*|entre|au dessus|en dessous|(?:plus|moins) de(?! monde)|(?!20\d\d)\d{3,})(?= |$)/;
+const JOURS_DE_CE_SERVICE = new RegExp(
+  `(?<= |^)(?:(?:le |les |des |du |un |chaque )(?:${JOURS.join("|")}|week end)s?|en semaine)(?= |$)`,
+  "g",
+);
+/** « Le samedi soir », « le midi en semaine » : une habitude, et non le dernier samedi. */
+const UN_SERVICE_CES_JOURS = new RegExp(
+  `(?<= |^)(?:(?:le|les|des|chaque|un) (?:${JOURS.join("|")}|week end)s? (?:le |au )?(?:midi|soir)s?|du (?:${JOURS.join("|")}|week end) (?:midi|soir)(?= .*(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|annee|trimestre))|(?:midi|soir)s? (?:en semaine|(?:le|les|du) (?:${JOURS.join("|")}|week end)))(?= |$)`,
+);
 /** Une période assez longue pour y compter plusieurs samedis. */
 const UN_MOIS_OU_PLUS =
   /(?<= |^)(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|annee|an dernier|trimestre|semestre|20\d\d)$/;
@@ -129,6 +137,40 @@ const SUITES: readonly Suite[] = [
     dite: /(?<= |^)assez (?:de |d )(?:monde|personnel|equipe|serveurs?|bras)(?= |$)/,
     ecrite: true,
     question: (_, m) => `est ce que j ai assez de monde pour ${m[1]}`,
+  },
+  // « Clients le samedi soir en novembre », puis « et le midi ? », « et le vendredi ? », « et le vendredi soir ? ».
+  {
+    mots: seule(
+      `(?:celui |celle |ceux )?(?:pour |sur |de |du |le |les |en |au )*(?:(${JOURS.join("|")}|week end|semaine)s?)?(?: ?(?:le )?(midi|soir))?`,
+    ),
+    apres: ["ca", "couverts"],
+    dite: UN_SERVICE_CES_JOURS,
+    ecrite: true,
+    question: (a, m) => {
+      const ecrite = a.derniere && UN_SERVICE_CES_JOURS.test(a.derniere) ? a.derniere : a.question;
+      if ((!m[1] && !m[2]) || AUTRE_COMPTE.test(ecrite)) return null;
+      // Deux jours ou deux services déjà nommés : on ne sait pas lequel changer.
+      if ((ecrite.match(JOURS_DE_CE_SERVICE) ?? []).length > 1 || /(?<= |^)midi .*soir|soir .*midi/.test(ecrite))
+        return null;
+      const service = m[2] ? ecrite.replace(/(?<= |^)(?:midi|soir)s?(?= |$)/, m[2]) : ecrite;
+      return m[1] ? service.replace(JOURS_DE_CE_SERVICE, m[1] === "semaine" ? "en semaine" : `le ${m[1]}`) : service;
+    },
+  },
+  // « CA du jeudi soir en novembre », puis « et combien de couverts ? », « et le ticket moyen ? » : les mêmes soirs.
+  {
+    mots: seule("(?:ca fait )?(?:combien de |le |les |mon |ma )?(couverts|clients|ticket moyen|panier moyen|ca)"),
+    apres: ["ca", "couverts"],
+    dite: UN_SERVICE_CES_JOURS,
+    ecrite: true,
+    question: (a, m) => {
+      const ecrite = a.derniere && UN_SERVICE_CES_JOURS.test(a.derniere) ? a.derniere : a.question;
+      const jours = ecrite.match(JOURS_DE_CE_SERVICE) ?? [],
+        service = /(?<= |^)(?:(?:du |le |au )?midi|(?:du |le |au )?soir)s?(?= |$)/.exec(ecrite);
+      if (jours.length !== 1 || !service || AUTRE_COMPTE.test(ecrite)) return null;
+      // Tout ce qui suit la mesure reste : les jours, le service et la période.
+      const reste = ecrite.slice(Math.min(ecrite.indexOf(jours[0]!), service.index)).replace(/^(?:du|des|les) /, "le ");
+      return `${m[1]!.replace(/ moyen$/, "")} moyen ${reste.replace(/^(le [a-z]+?)s /, "$1 ")}`;
+    },
   },
   // « Mon pire dimanche », puis « et mon meilleur ? » : le même jour de la semaine.
   {

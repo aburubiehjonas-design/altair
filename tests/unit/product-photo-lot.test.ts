@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   fileProductName,
@@ -127,5 +128,16 @@ describe("photos de produits en lot : images écartées (C03-067)", () => {
     expect(
       ["lot/IMG_1.HEIC", "logo.svg", "a.webp", "__MACOSX/lot/._IMG_1.HEIC", "liste.txt"].map(autreFormatDImage),
     ).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe("aperçu du lot : un message ne reste pas quand il n'est plus vrai (C12-138)", () => {
+  const code = readFileSync("src/app/(app)/achats/mercuriales/photos/lot-etat.ts", "utf8");
+  const corps = (nom: string) => code.slice(code.indexOf(`const ${nom} = `)).split("\n  };")[0]!;
+  it("un nouvel essai efface l'erreur du précédent avant d'interroger le serveur", () => {
+    expect(corps("preview")).toMatch(/setError\(null\);[^]*await planPhotoLotAction\(/);
+  });
+  it("« Changer » sur une autre image n'emporte pas le refus de la précédente", () => {
+    expect(corps("changer")).toMatch(/setTaken\(null\);\s*setEditing\(/);
   });
 });

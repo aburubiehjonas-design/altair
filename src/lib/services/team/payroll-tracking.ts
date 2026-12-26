@@ -18,6 +18,7 @@ import {
   type PlannedRow,
 } from "@/lib/finance";
 import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
+import { workRegime } from "@/lib/team/heures-legales";
 import { isActiveOn } from "@/lib/team/hr";
 import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import {
@@ -391,6 +392,7 @@ function trackingOf(read: PeriodRead, period: Period) {
     minutes: workedMinutes(x),
     rate: rateOn(x.employeeId!, x.date),
     contractWeeklyMinutes: weeklyOn(x.employeeId!, x.date),
+    flatRate: workRegime(contractOn(x.employeeId!, x.date)) !== "heures",
     startTime: x.startTime,
     published: publishedForTeam(weekOf.get(mondayOf(x.date)), x.team),
     position: contractOn(x.employeeId!, x.date)?.position ?? null,
@@ -426,6 +428,7 @@ function trackingOf(read: PeriodRead, period: Period) {
       rate: rateOn(v.emp, v.day),
       method: h.method,
       contractWeeklyMinutes: weeklyOn(v.emp, v.day),
+      flatRate: workRegime(contractOn(v.emp, v.day)) !== "heures",
       position: contractOn(v.emp, v.day)?.position ?? null,
     });
   }

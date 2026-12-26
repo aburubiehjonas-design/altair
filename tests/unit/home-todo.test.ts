@@ -464,6 +464,19 @@ describe("accueil « À faire » : rappels, écarts et demandes (tour 11)", () =
     ]);
   });
 
+  it("un rappel étendu à un autre lot n'est compté qu'une fois, avec le rapprochement le plus sûr (C01-292)", () => {
+    const r = fromOpenGaps(
+      [
+        g("rappel_produit", "Rappel produit (à vérifier) : Comté · Dupont"),
+        g("rappel_produit", "Rappel produit (concerné) : Comté · Dupont"),
+      ],
+      o,
+    );
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ level: "urgent", detail: "Comté · Dupont" });
+    expect(r[0]!.title).toMatch(/ne pas servir/);
+  });
+
   it("un lot rappelé par le fournisseur et une suspicion d'intoxication ont leur ligne, avec la consigne (C08-171)", () => {
     const meal = "Suspicion d'intoxication (TIAC) : repas du 24/12/2026";
     const r = fromOpenGaps(

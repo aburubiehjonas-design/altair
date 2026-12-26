@@ -1,10 +1,11 @@
 import { createExpense } from "@/lib/services/finance/expenses";
 import { lateSalesOn } from "@/lib/services/finance/forecast";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { and, eq, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice } from "@/lib/services/purchasing/purchases";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -17,6 +18,19 @@ import {
   runWeeklyPurchasingDigest,
 } from "@/lib/services/account/establishment-comparison";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
+
+/** Personne dont le résumé ne peut pas être préparé (C16-191). */
+const broken = vi.hoisted(() => ({ userId: "" }));
+vi.mock("@/lib/services/purchasing/supplier-control", async (original) => {
+  const real = await original<typeof import("@/lib/services/purchasing/supplier-control")>();
+  return {
+    ...real,
+    supplierGaps: (...a: Parameters<typeof real.supplierGaps>) => {
+      if (a[0].userId === broken.userId) throw new Error("lecture impossible");
+      return real.supplierGaps(...a);
+    },
+  };
+});
 
 // Données fictives uniquement. Lundi 07/12/2026, 9 h à Paris (8 h UTC) : semaine écoulée du 30/11 au 06/12.
 const NOW = new Date("2026-12-07T08:00:00Z");
@@ -162,6 +176,35 @@ describe("comparer les établissements (lot 6 Achats)", () => {
       .from(schema.purchasingWeeklyDigests)
       .where(eq(schema.purchasingWeeklyDigests.organizationId, A.org.id));
     expect(w).toMatchObject({ weekFrom: WEEK.from, recipients: 1 });
+  });
+
+  it("résumé impossible pour une personne (C16-191) : elle le reçoit à la passe suivante, les autres une seule fois", async () => {
+    const next = new Date("2026-12-14T08:00:00Z");
+    const userId = await createUser({
+      email: "co-gerant@test.local",
+      displayName: "Co Gérant",
+      password: "MotDePasseTest-123",
+    });
+    await db.insert(schema.memberships).values({ userId, organizationId: A.org.id, role: "owner" });
+    await setPreference({ ...A.ctx, userId }, { category: "resume_achats", channel: "email", enabled: true });
+    const got = async () =>
+      (
+        await db
+          .select({ to: schema.emailOutbox.toEmail })
+          .from(schema.emailOutbox)
+          .where(like(schema.emailOutbox.subject, "%semaine du 07/12/2026"))
+      ).map((m) => m.to);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    broken.userId = userId;
+    await expect(runWeeklyPurchasingDigest(next)).rejects.toThrow(/en échec/);
+    await expect(runWeeklyPurchasingDigest(next)).rejects.toThrow(/en échec/);
+    expect(await got()).toHaveLength(1);
+    broken.userId = "";
+    log.mockRestore();
+    expect(await runWeeklyPurchasingDigest(next)).toEqual({ organizations: 1, recipients: 1 });
+    expect(await runWeeklyPurchasingDigest(next)).toEqual({ organizations: 0, recipients: 0 });
+    expect(await got()).toHaveLength(2);
+    expect(await got()).toContain("co-gerant@test.local");
   });
 
   it("factures du mois manquantes : ratio matière affiché, signalé, ni classé ni en vert (C03-046)", async () => {

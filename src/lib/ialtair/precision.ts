@@ -718,7 +718,15 @@ export type Simulation =
   | { genre: "couverts"; nombre: string; sens: 1 | -1; par: "jour" | "semaine" | "mois" }
   | { genre: "ticket"; nombre: string; sens: 1 | -1 }
   | { genre: "ventes"; nombre: string; sens: 1 | -1 }
-  | { genre: "atteindre"; nombre: string };
+  | { genre: "atteindre"; nombre: string }
+  | { genre: "prix_plat"; nombre: string; sens: 1 | -1; plat: string };
+/** « Si je monte le prix de l'entrecôte de 2 euros ? » : un seul produit de la carte. */
+const SI_UN_PRIX = ici(
+  "si (?:je |on |j |nous )(augmente|baisse|monte|diminue)\\w* (?:(?:le |les )?(?:prix|tarif) )?(?:(?:de|du|des|d|la|le|les|l|mon|ma|mes) ){0,3}([a-z]{3,}(?: [a-z]{2,}){0,3}?) (?:de |d )(\\d{1,3}(?:,\\d{1,2})?) ?(€|euros?|centimes?|cts?)",
+);
+const PAS_UN_PLAT = ici(
+  "prix|tarifs?|carte|menus|salaires?|paies?|payes?|primes?|smic|heures?|loyers?|charges?|tickets?|paniers?|budgets?|achats?|stocks?|ca|chiffre|ventes?|factures?|assurances?|electricite|gaz|energie|serveurs?|serveuses?|cuisiniers?|commis|plongeurs?|chef|equipe|personnel|salaries?|tous|toutes|tout|toute",
+);
 const SI_PRIX = ici(
   "si (?:\\w+ ){0,3}(augmente|baisse|monte|diminue)\\w* (?:\\w+ ){0,3}(?:prix|tarifs|carte)(?: \\w+){0,3} (\\d{1,2}(?:,\\d+)?) ?(?:%|pour ?cent)",
 );
@@ -739,6 +747,13 @@ export function simulationDemandee(texte: string): Simulation | null {
   const prix = SI_PRIX.exec(texte);
   if (prix && Number.parseInt(prix[2]!, 10) + (prix[2]!.includes(",") ? 1 : 0) > 0)
     return { genre: "prix", nombre: prix[2]!.replace(",", "."), sens: /augmente|monte/.test(prix[1]!) ? 1 : -1 };
+  const un = SI_UN_PRIX.exec(texte);
+  if (un && !PAS_UN_PLAT.test(un[2]!) && /[1-9]/.test(un[3]!)) {
+    // « 50 centimes » : 0,50 €, en déplaçant la virgule et sans calcul.
+    const centimes = /^c/.test(un[4]!) && !un[3]!.includes(",");
+    const n = centimes ? un[3]!.padStart(3, "0").replace(/(\d\d)$/, ".$1") : un[3]!.replace(",", ".");
+    return { genre: "prix_plat", nombre: n, sens: /augmente|monte/.test(un[1]!) ? 1 : -1, plat: un[2]! };
+  }
   const v = SI_VENTES.exec(texte);
   const part = v?.[1] ?? v?.[4];
   if (v && part && /[1-9]/.test(part))

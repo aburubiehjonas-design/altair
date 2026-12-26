@@ -1,26 +1,31 @@
 /** Textes des e-mails envoyés par ALTAIR (texte brut, en français, sans donnée sensible : ni NIR, ni IBAN, ni salaire). */
 import { aLieu, deLieu } from "@/lib/format/lieu";
+import { premierDuMois } from "@/lib/format/premier-du-mois";
 import { withoutAbsenceReason } from "@/lib/notify/private-push";
 
 /** Retirée quand l'e-mail part de la boîte ALTAIR de secours, qui ne transmet pas les réponses (mail.ts). */
 export const REPLY_HINT = " Pour répondre, répondez simplement à cet e-mail.";
 const sign = (sender: string) => `\n\n${sender}\n— Envoyé avec ALTAIR.${REPLY_HINT}`;
 const frDate = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  });
+  premierDuMois(
+    new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    }),
+  );
 const frDateTime = (d: Date) =>
-  d.toLocaleString("fr-FR", {
-    timeZone: "Europe/Paris",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  premierDuMois(
+    d.toLocaleString("fr-FR", {
+      timeZone: "Europe/Paris",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+  );
 
 export function invitationMail(o: {
   firstName: string;

@@ -23,6 +23,7 @@ import { ReputationPolicyError, saveReplyTexts } from "@/lib/services/marketing/
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
+import { premierDuMois } from "@/lib/format/premier-du-mois";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -134,7 +135,7 @@ const parisEnd = (d: Date) => {
   const time = f({ hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
   return f({ dateStyle: "short" }) === f({ dateStyle: "short" }, new Date())
     ? time
-    : `${time} le ${f({ day: "numeric", month: "long" })}`;
+    : `${time} le ${premierDuMois(f({ day: "numeric", month: "long" }))}`;
 };
 
 /**

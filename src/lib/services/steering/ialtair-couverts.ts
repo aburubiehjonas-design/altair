@@ -23,15 +23,26 @@ async function ticketHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: 
   const p = longue ?? lirePeriode("8 dernieres semaines", d.today)!;
   const [v, tout] = await Promise.all([ventes(d, p.period, rangs), ventes(d, p.period)]);
   const n = v.parJour.size;
+  // « Couverts des samedis de novembre contre ceux d'octobre » : les mêmes jours de l'autre période.
+  const autre = longue && d.contre ? await ventes(d, d.contre.period, rangs) : null;
+  const nAutre = autre?.parJour.size ?? 0;
+  const contreCouverts =
+    autre && nAutre && !absent(autre.couverts)
+      ? ` Contre ${toDecimal(autre.couverts.value!).div(nAutre).toDecimalPlaces(0, D.ROUND_HALF_UP).toString()} (${d.contre!.dit}, ${pluriel(nAutre, "jour")} de vente).`
+      : "";
+  const contreTicket =
+    autre && nAutre && !absent(autre.ticket)
+      ? ` Contre ${valeur(autre.ticket)} (${d.contre!.dit}, ${pluriel(nAutre, "jour")} de vente).`
+      : "";
   return blocChiffres("couverts", d, p, {
     titre: `Couverts et ticket moyen ${dit}`,
     texte: absent(v.couverts)
       ? "Je ne peux pas compter les couverts : des ventes ou des couverts manquent sur ces jours."
       : n && /(?<= |^)(?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte) && !/ticket|panier|depens/.test(d.texte)
-        ? `${Math.round(Number(v.couverts.value) / n)} couverts en moyenne ${dit}.`
+        ? `${Math.round(Number(v.couverts.value) / n)} couverts en moyenne ${dit}.${contreCouverts}`
         : absent(v.ticket)
           ? "Je ne peux pas calculer ce ticket moyen : des ventes ou des couverts manquent sur ces jours."
-          : `${valeur(v.ticket)} TTC par couvert en moyenne ${dit}, contre ${valeur(tout.ticket)} tous jours confondus.`,
+          : `${valeur(v.ticket)} TTC par couvert en moyenne ${dit}, contre ${valeur(tout.ticket)} tous jours confondus.${contreTicket}`,
     points: n && !absent(v.couverts) ? [`${valeur(v.couverts)} couverts servis en ${pluriel(n, "jour")}.`] : [],
     chiffres: absent(v.ticket) ? [] : [{ figure: v.ticket, avant: tout.ticket, avantDit: "Tous les jours" }],
     certitude: absent(v.ticket) ? "absente" : "sure",

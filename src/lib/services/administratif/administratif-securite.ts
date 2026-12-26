@@ -18,6 +18,7 @@ import type { TodoTask } from "@/lib/home/todo";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, notedControls, registerOverdue } from "./administratif-registre";
 import { declareTitle, stopsToDeclare } from "./administratif-declaration";
@@ -330,18 +331,22 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
     .from(E)
     .innerJoin(schema.organizations, eq(schema.organizations.id, E.organizationId))
     .where(
-      or(
-        has(sql`select 1 from ${B} where ${and(eq(B.establishmentId, E.id), isNull(B.archivedAt))}`),
-        has(sql`select 1 from ${R} where ${and(eq(R.establishmentId, E.id), isNull(R.archivedAt))}`),
-        has(sql`select 1 from ${V} where ${eq(V.establishmentId, E.id)}`),
-        has(
-          sql`select 1 from employee_trainings t join employees p on p.id = t.employee_id where p.establishment_id = ${E.id} and p.archived_at is null and t.category in ('sst', 'incendie', 'electrique', 'securite') and t.status = 'realisee' and t.valid_until is not null`,
-        ),
-        has(sql`select 1 from ${S} where ${and(eq(S.establishmentId, E.id), isNull(S.archivedAt))}`),
-        has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
-        // Un accident se déclare aussi dans un restaurant qui n'a encore rien rangé dans ALTAIR.
-        has(
-          sql`select 1 from planning_absences l join employees p on p.id = l.employee_id where p.establishment_id = ${E.id} and l.kind in ('accident_travail', 'accident_trajet') and l.created_at > ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}::timestamptz`,
+      and(
+        // Accès arrêté : rien ne part, le rappel non lu ne doit donc pas être remplacé par rien (C16-190).
+        organisationOuverte(E.organizationId),
+        or(
+          has(sql`select 1 from ${B} where ${and(eq(B.establishmentId, E.id), isNull(B.archivedAt))}`),
+          has(sql`select 1 from ${R} where ${and(eq(R.establishmentId, E.id), isNull(R.archivedAt))}`),
+          has(sql`select 1 from ${V} where ${eq(V.establishmentId, E.id)}`),
+          has(
+            sql`select 1 from employee_trainings t join employees p on p.id = t.employee_id where p.establishment_id = ${E.id} and p.archived_at is null and t.category in ('sst', 'incendie', 'electrique', 'securite') and t.status = 'realisee' and t.valid_until is not null`,
+          ),
+          has(sql`select 1 from ${S} where ${and(eq(S.establishmentId, E.id), isNull(S.archivedAt))}`),
+          has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
+          // Un accident se déclare aussi dans un restaurant qui n'a encore rien rangé dans ALTAIR.
+          has(
+            sql`select 1 from planning_absences l join employees p on p.id = l.employee_id where p.establishment_id = ${E.id} and l.kind in ('accident_travail', 'accident_trajet') and l.created_at > ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}::timestamptz`,
+          ),
         ),
       ),
     );
@@ -405,10 +410,8 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         membersWith(dbx, e.org, "documents.manage", e.id),
         membersWith(dbx, e.org, "compliance.manage", e.id),
       ]);
-      // La liste de cette semaine remplace celle d'avant, encore non lue (C16-141).
-      await settleNotifications(dbx, e.org, { kinds: ["securite_a_jour"], title });
       const both = papers.filter((u) => safety.includes(u));
-      let any = false;
+      const messages: { who: string[]; body: string; href: string }[] = [];
       for (const [who, documents, compliance] of [
         [both, true, true],
         [papers.filter((u) => !both.includes(u)), true, false],
@@ -433,16 +436,25 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         const shown = list
           .slice(0, 4)
           .map((r) => `${r.label} (${r.detail.charAt(0).toLowerCase()}${r.detail.slice(1)})`);
-        await dispatchNotification(dbx, e.org, who, {
-          category: "securite_restaurant",
-          kind: "securite_a_jour",
-          title,
+        messages.push({
+          who,
           body: `${shown.join(", ")}${list.length > 4 ? ` et ${pluriel(list.length - 4, "autre")}` : ""}.`,
           href: list.length === 1 ? list[0]!.href : todoHref(e.id),
         });
-        any = true;
       }
-      if (any) sent++;
+      // La liste de cette semaine remplace celle d'avant, encore non lue (C16-141) : d'un seul tenant, jamais l'une sans l'autre.
+      await dbx.transaction(async (tx) => {
+        await settleNotifications(tx, e.org, { kinds: ["securite_a_jour"], title });
+        for (const { who, body, href } of messages)
+          await dispatchNotification(tx, e.org, who, {
+            category: "securite_restaurant",
+            kind: "securite_a_jour",
+            title,
+            body,
+            href,
+          });
+      });
+      if (messages.length) sent++;
     });
   }
   suite.conclure();

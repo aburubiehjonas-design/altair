@@ -9,11 +9,48 @@ const POSTE = "(?:loyer|electricite|gaz|energie|eau|assurance|telephone|entretie
 
 const MOIS_DIT =
   "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?";
+const JOUR_NOMME = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Les samedis de novembre contre ceux d'octobre » : les mêmes jours de deux périodes.
+  [
+    new RegExp(
+      `^(.*(?<= |^)(?:les |des |du |le )?${JOUR_NOMME}s? (?:midi |soir )?(?:de |d |en )(?:l )?.+) (contre|vs|versus|par rapport a|compares? a|face a) (?:ceux|celui|celles) (?:de |d |du |en )(?:l )?(.+)$`,
+    ),
+    (m) => `${m[1]} ${m[2]} ${m[3]}`,
+  ],
+  // « Les vendredis soir de novembre », « le samedi soir a baissé ? » : les ventes de ce service, ces jours-là.
+  [
+    new RegExp(
+      `^((?:.+ (?:des|les|mes) |les |mes )?)(${JOUR_NOMME})s (midi|soir)s? ((?:de |d |en |du |depuis |sur |cette |ce |le ).+)$`,
+    ),
+    (m) =>
+      m.input.search(/(?<= |^)(?:plus|moins|depass\w*|entre|combien de|nombre)(?= |$)/) >= 0 ||
+      (m[1] && !/(?<= |^)(?:ca|chiffre|ventes|couverts?|clients?|tickets?|paniers?)(?= |$)|^(?:les|mes) $/.test(m[1]))
+        ? m.input
+        : `${m[1]!.replace(/(?:des|les|mes) $/, "") || "ca "}le ${m[2]} ${m[3]} ${m[4]!.replace(/^(?:de|d) (?=[a-z]+(?: 20|$))/, "en ")}`,
+  ],
+  [
+    new RegExp(
+      `^(?:est ce que )?(le ${JOUR_NOMME} (?:midi|soir)) (?:a |est ce que ca a |ca a )?((?:baisse|monte|augmente|progresse|recule|chute)(?: .+)?)$`,
+    ),
+    (m) => `ca ${m[1]} ${m[2]}`,
+  ],
   // « CA du samedi 5 décembre contre le samedi 12 décembre » : deux dates, dont le nom du jour n'ajoute rien.
   [
     /^(.*(?<= |^)(?:du |le )?)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) ((?:1er|\d{1,2})(?: [a-z]+)?(?: 20\d\d)?) (contre|vs|versus|par rapport au?|face au?) ((?:(?:le|celui du) )?)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) ((?:1er|\d{1,2}) .+)$/,
     (m) => `${m[1]}${m[2]} ${m[3]} ${m[4]}${m[5]}`,
+  ],
+  // « Mon loyer passe à 6 000 euros, ça change quoi ? » : la même simulation que « si mon loyer passe à ».
+  [
+    new RegExp(
+      `^(mon|ma|mes|le|l|la) (${POSTE}) (?:passe|passera|va passer|monte|descend) a (\\d{2,6}(?:,\\d+)?) ?(?:€|euros?)(?: par mois)?(?: (?:ca|cela) (?:change|fait|donne) quoi| (?:qu est ce que )?ca change(?: quoi)?| quel (?:impact|effet))?$`,
+    ),
+    (m) => `si ${m[1]} ${m[2]} passe a ${m[3]} euros`,
+  ],
+  // « Quels produits arrivent à péremption ? » : les dates limites du stock.
+  [
+    /^(?:quels? |quelles? |des |les )?(?:produits?|aliments?|denrees?|articles?) (?:qui )?(?:\w+ ){0,3}(?:peremption|date limite|dates? courtes?)$/,
+    "quels produits vont perimer",
   ],
   // « Le stock de vin suffit pour le réveillon ? » : ce qu'il en reste.
   [
