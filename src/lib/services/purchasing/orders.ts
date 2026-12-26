@@ -346,6 +346,52 @@ export async function rebalanceGroupFeesUnchecked(
   return out;
 }
 
+/**
+ * Frais de livraison des bons en brouillon, remis à la règle actuelle du fournisseur (C03-305) : gardés de l'enregistrement, ils
+ * restaient dans la liste, le PDF et le bon envoyé alors que la page du bon montrait déjà les nouveaux. `orderId` : ce bon seul.
+ */
+export async function refreshDraftFeesUnchecked(
+  tx: Tx | DB,
+  organizationId: string,
+  supplierId: string,
+  orderId?: string,
+): Promise<number> {
+  const O = schema.purchaseOrders;
+  const [sup] = await tx
+    .select()
+    .from(schema.suppliers)
+    .where(and(eq(schema.suppliers.id, supplierId), eq(schema.suppliers.organizationId, organizationId)));
+  if (!sup) return 0;
+  const drafts = await tx
+    .select({ id: O.id, groupId: O.groupId, linesHt: O.linesHt, feeHt: O.deliveryFeeHt })
+    .from(O)
+    .where(
+      and(
+        eq(O.organizationId, organizationId),
+        eq(O.supplierId, supplierId),
+        eq(O.status, "draft"),
+        orderId ? eq(O.id, orderId) : undefined,
+      ),
+    )
+    .orderBy(asc(O.id))
+    .for("update");
+  let changed = 0;
+  for (const o of drafts) {
+    if (o.groupId) continue;
+    const lines = Money.of(o.linesHt);
+    const fee = lines.isZero() ? Money.zero() : deliveryFee(feeRule(sup), lines);
+    if (fee.compare(Money.of(o.feeHt)) === 0) continue;
+    await tx
+      .update(O)
+      .set({ deliveryFeeHt: fee.toFixed(), totalHt: lines.add(fee).toFixed() })
+      .where(eq(O.id, o.id));
+    changed++;
+  }
+  for (const g of new Set(drafts.flatMap((o) => o.groupId ?? [])))
+    await rebalanceGroupFeesUnchecked(tx, organizationId, g);
+  return changed;
+}
+
 /** Envoi : attribue le numéro BC-AAAA-NNNN. L'envoi effectif au fournisseur reste à faire par l'utilisateur. */
 /** Refuse l'envoi d'une commande dont les produits HT n'atteignent pas le franco (minimum de commande) du fournisseur. */
 export async function assertFranco(
@@ -472,6 +518,7 @@ export async function sendOrder(
     try {
       await dbx.transaction(async (tx) => {
         await lockOrder(tx, ctx, id, ["draft"]);
+        if (!opts.fromGroup) await refreshDraftFeesUnchecked(tx, ctx.organizationId, o.supplierId, id);
         if (!opts.fromGroup && !opts.approved) await assertBudgetUnchecked(tx, ctx, id);
         const [{ k }] = (await tx
           .select({ k: sql<number>`count(*)::int` })
