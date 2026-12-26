@@ -5,23 +5,27 @@ import { contentDisposition } from "@/lib/purchasing/order-pdf-link";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 
+type Session = NonNullable<Awaited<ReturnType<typeof routeSession>>>;
+
 const text = (body: string, status: number) =>
   new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
-/** Réponse d'une route « …/pdf » : session, droit, journal des fichiers remis, puis le document. `null` : introuvable. */
+/** Réponse d'une route « …/pdf » : session, droit, journal des fichiers remis, puis le document. `null` : introuvable. Plusieurs droits : un seul suffit. */
 export async function pdfResponse(
   req: Request,
-  permission: Permission,
-  make: (ctx: AccessContext, org: string) => Promise<{ bytes: Uint8Array; fileName: string } | null>,
+  permission: Permission | readonly Permission[],
+  make: (ctx: AccessContext, org: string, s: Session) => Promise<{ bytes: Uint8Array; fileName: string } | null>,
 ): Promise<Response> {
   const s = await routeSession();
   if (!s?.ctx) return text("Non authentifié", 401);
-  if (!hasPermission(s.ctx, permission)) return text("Accès refusé", 403);
+  const { ctx } = s;
+  const droit = [permission].flat().find((p) => hasPermission(ctx, p));
+  if (!droit) return text("Accès refusé", 403);
   try {
-    const f = await make(s.ctx, s.org?.name ?? "ALTAIR");
+    const f = await make(ctx, s.org?.name ?? "ALTAIR", s);
     if (!f) return text("Document introuvable", 404);
-    await logGeneratedDownload(s.ctx, {
-      permission,
+    await logGeneratedDownload(ctx, {
+      permission: droit,
       source: "generated_report",
       fileName: f.fileName,
       disposition: "inline",

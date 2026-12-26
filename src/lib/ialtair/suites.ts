@@ -734,6 +734,26 @@ const SUITES: readonly Suite[] = [
     dite: /^(?:et )?si .*\d ?%/,
     question: pareil,
   },
+  // « Le CA de la fête des mères », puis « et l'année d'avant ? » : cette fête un an plus tôt, et non la même date.
+  {
+    mots: seule("(?:pour )?(?:l annee d avant|l an dernier|l annee derniere|l an passe|un an avant)"),
+    question: (a) => {
+      const an = /\d{4}/.exec(a.quand)?.[0];
+      const dite = a.derniere ?? "";
+      return an && /(?<= |^)(?:fete des (?:meres|peres)|paques|pentecote|ascension)(?= |$)/.test(dite)
+        ? `${dite.replace(/ 20\d\d(?= |$)/, "")} ${Number(an) - 1}`
+        : null;
+    },
+  },
+  // « Combien de jours ouverts en novembre ? », puis « et en octobre ? » : le même compte, sur l'autre mois.
+  {
+    mots: seule("(?:en |pour )?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)"),
+    apres: ["ventes_detail"],
+    question: (a, m) =>
+      /(?<= |^)combien de jours (?:\w+ ){0,4}ouverte?s?(?= |$)/.test(a.derniere ?? "")
+        ? `combien de jours ouverts en ${m[1]}`
+        : null,
+  },
   // « Ventes de la semaine 50 », puis « et la 49 ? ».
   {
     mots: seule("(?:pour )?(?:la|celle de la) (?:n |numero )?([1-9]|[1-4]\\d|5[0-3])"),
