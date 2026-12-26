@@ -55,6 +55,78 @@ const CONTROLE_HYGIENE: Definition = {
 
 const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
+  // Tour 69.
+  {
+    si: [mots("stagiaires?|stage"), mots("repas|manger|nourri\\w*|titres? restaurants?|tickets? restaurants?")],
+    sauf: mots("combien|qui|liste"),
+    dit: {
+      titre: "Le repas d'un stagiaire",
+      texte:
+        "Il a droit au restaurant d'entreprise ou aux titres-restaurant dans les mêmes conditions que vos salariés. Si vous nourrissez l'équipe, le plus simple est de le nourrir aussi et de l'écrire dans la convention de stage. Pour l'effet sur sa gratification, demandez à votre comptable.",
+      certitude: "partielle",
+      source: {
+        label: "Code de l'éducation, article L124-13 (LégiSocial)",
+        url: "https://www.legisocial.fr/actualites-sociales/1122-restaurant-dentreprise-titres-restaurant-et-prise-en-charge-frais-de-transport-collectif-aussi-pour-les-stagiaires.html",
+      },
+    },
+  },
+  {
+    si: [mots("hotte|extraction|extracteur"), mots("bruit\\w*|vibre\\w*|siffle\\w*|grince\\w*|aspire\\w*|tire")],
+    sauf: mots("combien|quand"),
+    dit: {
+      titre: "La hotte fait du bruit ou aspire mal",
+      texte:
+        "Le plus souvent, les filtres sont pleins de graisse : arrêtez la hotte, démontez-les, lavez-les et remettez-les une fois secs. Si le bruit continue, c'est le moteur ou la courroie : appelez un technicien de ventilation. Sans aspiration, arrêtez les friteuses et les feux vifs. La graisse dans les conduits prend feu : gardez le certificat du dernier ramonage.",
+      certitude: "partielle",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
+  // Tour 68.
+  {
+    si: [
+      mots("debite\\w*|preleve\\w*|encaisse\\w*|passee?|paye\\w*"),
+      mots("deux fois|2 fois|en double"),
+      mots("clients?|clientes?|cartes?|cb|tpe|terminal"),
+    ],
+    sauf: mots(
+      "combien|veu(?:t|lent)|voudrai(?:t|ent)|payer|fournisseurs?|factures?|abonnement|venue?s?|revenue?s?|loyer|urssaf",
+    ),
+    dit: {
+      titre: "Un client débité deux fois",
+      texte:
+        "Vérifiez avant de rembourser : regardez le ticket du terminal et la télécollecte du jour, puis la page Banque. Souvent, un des deux paiements est refusé ou seulement en attente, et disparaît tout seul en quelques jours. Si les deux sont bien passés, annulez le second sur le terminal le jour même, ou faites un remboursement sur la même carte les jours suivants. Donnez le ticket au client et notez-le pour la caisse. Ne remboursez jamais en espèces un paiement par carte.",
+      page: { href: "/banque", label: "Ouvrir la banque" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("offrir|offre|offrons|offert"),
+      mots("cafes?|digestifs?|desserts?|aperitifs?|aperos?|verres?|coups?|boissons?"),
+      mots("clients?|clientes?|habitues?|table"),
+    ],
+    sauf: mots("combien|quels?|quelles?|qui|liste|mineure?s?|ans|alcool|avis|attente|attend\\w*"),
+    dit: {
+      titre: "Offrir un café à un client",
+      texte:
+        "Oui, c'est votre choix, et un petit geste fait revenir. Tapez-le toujours en « offert » sur la caisse, jamais hors caisse : votre stock et votre coût matière restent justes, et vous savez ce que ces gestes coûtent. Dites à l'équipe qui peut offrir, quoi, et combien par service.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("lave (?:verres?|vaisselle)|verres?|vaisselle|assiettes?|couverts"),
+      mots("traces?|voiles?|blancs?|opaques?|ternes?|taches?|mal laves?|pas propres?|sales?"),
+    ],
+    sauf: mots("combien|vin|vins|clients?|panne|vends?|ventes?|vendus?|fuit|nappes?|avis"),
+    dit: {
+      titre: "Des verres ou de la vaisselle avec des traces",
+      texte:
+        "Le plus souvent, c'est le calcaire ou le produit de rinçage. Nettoyez les filtres et les bras de lavage, remplissez le sel et le produit de rinçage, puis relancez un cycle à vide. Ne chargez pas trop le panier, videz les restes avant, et laissez sécher à l'air plutôt qu'au torchon. Un voile blanc qui part au vinaigre est du calcaire ; un verre qui reste opaque est usé. Si l'eau de rinçage n'est plus assez chaude, faites venir le dépanneur.",
+      page: { href: "/administratif/pannes", label: "Signaler une panne" },
+      certitude: "partielle",
+    },
+  },
   // Tour 67.
   {
     si: [
@@ -553,7 +625,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("clients?|clientes?|gens|on me dit|on se plaint"),
-      mots("plaint|plaignent|trouvent?|rale\\w*|disent|dit"),
+      mots("plaint|plaignent|trouve(?:nt)?|estime(?:nt)?|rale\\w*|disent|dit"),
       mots("prix|chere?s?|tarifs?"),
     ],
     sauf: mots("combien|fournisseurs?|avis|google"),
@@ -2954,7 +3026,7 @@ const USAGES: readonly RegleDite[] = [
       mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|equipe|chef|plongeu\\w+|barman"),
       mots("demand\\w+|veut|voudrait|reclame\\w*|refuser|repondre|accepter"),
     ],
-    sauf: mots("combien|prix|fournisseurs?|clients?|\\d+|smic|cette semaine|heures?"),
+    sauf: mots("combien|prix|fournisseurs?|clients?|coute\\w*|smic|cette semaine|heures?"),
     dit: {
       titre: "Un salarié demande une augmentation",
       texte:

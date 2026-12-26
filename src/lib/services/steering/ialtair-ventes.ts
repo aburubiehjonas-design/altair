@@ -1,9 +1,20 @@
-import { type Period, Money, daysInPeriod, formatEUR, D, figureChange, FORECAST_MAX_DAYS } from "@/lib/finance";
+import {
+  type Period,
+  Money,
+  daysInPeriod,
+  formatEUR,
+  toDecimal,
+  D,
+  figureChange,
+  FORECAST_MAX_DAYS,
+} from "@/lib/finance";
+import { majuscule } from "@/lib/ialtair/texte";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso } from "@/lib/reports/period";
 import { rangJour, lirePeriode, nomJour, periodeTexte, nbJours, type PeriodeLue } from "@/lib/ialtair/periode";
 import { cesJoursLa, joursHabituels } from "@/lib/ialtair/precision";
+import { deuxSortesDeJours, partDeCesJours, type SortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import { chiffre, type Bloc, evolution, minuscule, type Chiffre, valeur } from "@/lib/ialtair/reponse";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
@@ -107,7 +118,7 @@ export async function ventes(d: Demande, period: Period, rangs: readonly number[
 }
 
 /** « Combien je fais un dimanche normal ? » : la moyenne de ces jours, sur la période dite ou les 8 dernières semaines. */
-async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
+export async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
   const longue = d.periode && (cesJoursLa(d.texte) || daysInPeriod(d.periode.period) >= 28) ? d.periode : null;
   const p = longue ?? lirePeriode("8 dernieres semaines", d.today)!;
   const v = await ventes(d, p.period, rangs);
@@ -151,7 +162,70 @@ const partDe = (ht: Money, total: Money) =>
     ? "0 % du total"
     : `${ht.amount.div(total.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")} % du total`;
 
+/** « En semaine ou le week-end ? », « le samedi contre le dimanche en novembre » : la moyenne par jour de chacun, sur la période dite ou les 8 dernières semaines. */
+export async function sortesComparees(
+  d: Demande,
+  { reste, sortes }: SortesDeJours,
+  sujet: "ca" | "couverts",
+): Promise<Bloc> {
+  const dite = lirePeriode(reste, d.today);
+  const p = dite && daysInPeriod(dite.period) >= 7 ? dite : lirePeriode("8 dernieres semaines", d.today)!;
+  const part = sujet === "ca" && partDeCesJours(d.texte);
+  const [tout, ...lues] = await Promise.all([
+    part ? ventes(d, p.period) : null,
+    ...sortes.map((x) => ventes(d, p.period, x.rangs)),
+  ]);
+  const duTicket = sujet === "couverts" && /(?<= |^)(?:tickets?|paniers?|depens\w*)(?= |$)/.test(d.texte);
+  const jours = sortes.map((x, i) => {
+    const v = lues[i]!;
+    const total = sujet === "ca" ? v.ca : duTicket ? v.ticket : v.couverts;
+    const vide = absent(total) || !v.parJour.size;
+    const somme = vide ? null : toDecimal(total.value!);
+    return { ...x, v, x: duTicket ? somme : (somme?.div(v.parJour.size) ?? null) };
+  });
+  const dire = (x: ReturnType<typeof toDecimal>) => {
+    if (sujet === "couverts" && !duTicket) return `${x.toDecimalPlaces(0, D.ROUND_HALF_UP).toString()} couverts`;
+    return `${formatEUR(Money.of(x.toFixed(2)))} ${duTicket ? "TTC" : "HT"}`;
+  };
+  const connus = jours.flatMap((j) => (j.x ? [{ ...j, x: j.x }] : [])).sort((a, b) => b.x.comparedTo(a.x));
+  const complet = connus.length === jours.length;
+  const [haut, bas] = [connus[0], connus.at(-1)];
+  const noms = jours
+    .map((j) => minuscule(j.nom))
+    .join(", ")
+    .replace(/, ([^,]+)$/, " et $1");
+  const ecart =
+    haut && bas && !bas.x.isZero()
+      ? haut.x.minus(bas.x).div(bas.x).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")
+      : null;
+  const compare = () =>
+    `${haut!.nom} fait ${jours.length > 2 ? "le plus" : "plus"} : ${dire(haut!.x)} ${duTicket ? "par couvert" : "par jour en moyenne"}${haut!.dit === minuscule(haut!.nom) ? "" : ` ${haut!.dit}`}, contre ${dire(bas!.x)} ${bas!.dit}${ecart ? `, soit +${ecart} %` : ""}.`;
+  const poids = () => {
+    const somme = Money.sum(jours.map((j) => Money.of(j.v.ca.value!)));
+    return `${majuscule(noms)} : ${formatEUR(somme)} HT, soit ${partDe(somme, Money.of(tout!.ca.value!))} (${formatEUR(Money.of(tout!.ca.value!))} HT).`;
+  };
+  return blocChiffres(sujet, d, p, {
+    titre: majuscule(noms),
+    texte: complet ? (part ? poids() : compare()) : `Il manque des ventes ou des couverts pour comparer ${noms}.`,
+    chiffres: [],
+    certitude: complet ? "sure" : "absente",
+    sources: jours[0]!.v.ca.sources,
+    tableau: {
+      colonnes: ["Jours", "Jours de vente", "CA HT", "Couverts"],
+      nombres: [1, 2, 3],
+      lignes: jours.map((j) => [majuscule(j.dit), String(j.v.parJour.size), valeur(j.v.ca), valeur(j.v.couverts)]),
+    },
+    aSavoir: [
+      ...(p === dite ? [] : ["Calculé sur les 8 dernières semaines entières."]),
+      "Les jours sans vente importée ne comptent pas dans la moyenne.",
+    ],
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+}
+
 export const ca: Reponseur = async (d) => {
+  const sortes = deuxSortesDeJours(d.texte);
+  if (sortes) return sortesComparees(d, sortes, "ca");
   const habituels = joursHabituels(d.texte);
   if (habituels) return caHabituel(d, habituels);
   const p = periodeDe(d, "ca");

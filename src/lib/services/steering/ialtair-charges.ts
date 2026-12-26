@@ -64,7 +64,7 @@ export const charges: Reponseur = async (d) => {
   // « Mes charges variables » (C19-160) : celles qui suivent les ventes, comme dans le seuil de rentabilité.
   const variables = !fixes && /(?<= |^)(?:charges?|couts?|frais) variables?(?= |$)/.test(d.texte);
   // « Mes charges hors salaires », « hors loyer » : la même liste, sans ce poste.
-  const retire = fixes || variables ? null : posteRetire(d.texte);
+  const retire = variables ? null : posteRetire(d.texte);
   const rows = r.chargesByCategory
     .filter((x) => !retire?.libelle.test(normaliser(x.label)))
     .filter((x) => (fixes ? isFixedCategory(x.category) : !variables || VARIABLE_CATEGORIES.includes(x.category)))
@@ -203,7 +203,7 @@ export const charges: Reponseur = async (d) => {
     });
   return blocChiffres("charges", d, p, {
     ...(retire
-      ? { titre: `Charges hors ${retire.dit}` }
+      ? { titre: `Charges${fixes ? " fixes" : ""} hors ${retire.dit}` }
       : fixes
         ? { titre: "Charges fixes" }
         : variables
@@ -211,7 +211,7 @@ export const charges: Reponseur = async (d) => {
           : {}),
     texte: rows.length
       ? fixes || variables || retire
-        ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : variables ? "variables" : `hors ${retire!.dit}`}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+        ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${[fixes ? "fixes" : variables ? "variables" : "", retire ? `hors ${retire.dit}` : ""].filter(Boolean).join(" ")}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
         : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
     chiffres: rows.length && !fixes && !variables && !retire ? [k("chargesHt", true)] : [],

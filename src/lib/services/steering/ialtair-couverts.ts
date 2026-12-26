@@ -1,3 +1,4 @@
+import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import { daysInPeriod, toDecimal, D, Money } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { lirePeriode, type PeriodeLue, JOURS_FR, rangJour, nomJour } from "@/lib/ialtair/periode";
@@ -13,7 +14,7 @@ import {
   periodeDe,
   references,
 } from "@/lib/services/steering/ialtair-commun";
-import { ventes } from "@/lib/services/steering/ialtair-ventes";
+import { sortesComparees, ventes } from "@/lib/services/steering/ialtair-ventes";
 import { moisDe, nomMois, frDate, classement, parRestaurant } from "@/lib/services/steering/ialtair-finance-commun";
 
 /** « Mon panier moyen le week-end » : la moyenne des 8 dernières semaines sur ces jours, et non le dernier week-end seul. */
@@ -130,6 +131,8 @@ async function joursDeCouverts(d: Demande): Promise<Bloc | null> {
 export const couverts: Reponseur = async (d) => {
   const enCouverts = demandeJoursDeCouverts(d.texte) ? await joursDeCouverts(d) : null;
   if (enCouverts) return enCouverts;
+  const sortes = deuxSortesDeJours(d.texte);
+  if (sortes) return sortesComparees(d, sortes, "couverts");
   const habituels = joursHabituels(d.texte);
   if (habituels) return ticketHabituel(d, habituels);
   const p = periodeDe(d, "couverts");

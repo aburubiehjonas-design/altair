@@ -1,3 +1,4 @@
+import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import { type IntentionId, INTENTION } from "@/lib/ialtair/intentions";
 import { nbJours } from "@/lib/ialtair/periode";
 import { achatDemande, stockDemande, chezQui } from "@/lib/ialtair/filtres";
@@ -93,6 +94,10 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
   const simulation = id === "ca" || id === "couverts" || id === "resultat" ? simulationDemandee(d.texte) : null;
   if (simulation && (id !== "resultat" || simulation.genre === "ventes" || simulation.genre === "prix"))
     return [await projets.simulation(d, simulation)];
+  // « CA du midi le samedi contre le dimanche » : les deux jours, sans le service, et la réponse le dit.
+  const unService = VENTES_FILTRABLES.has(id) || id === "couverts" ? serviceDemande(d.texte) : null;
+  if (unService && !produitsVendus(d.texte).length && deuxSortesDeJours(d.texte))
+    return [await REPONSEURS[id === "couverts" ? id : "ca"]!(d)].flat().map((b) => sansPrecision(b, [unService]));
   if (VENTES_FILTRABLES.has(id)) {
     const produits = produitsVendus(d.texte),
       lieu = lieuDemande(d.texte),

@@ -112,7 +112,7 @@ describe("Une fermeture", () => {
   it("compare un jour férié à venir au même férié, un an avant", async () => {
     const b = await un("Si je ferme demain, je perds combien ?");
     // Noël 2025 : 500 € au café, 300 € à la brasserie. Le jeudi d'avant ou le vendredi 26 diraient 450 €.
-    expect(b.texte).toContain("Environ 800,00 € HT");
+    expect(b.texte).toContain("D'après les ventes du 25/12/2025 : environ 800,00 € HT");
     expect(b.points.join(" ")).toContain("Noël un an avant");
   });
   it("lit « j'ai intérêt à fermer » et la durée écrite en jours", async () => {

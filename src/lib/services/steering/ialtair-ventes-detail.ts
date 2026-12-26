@@ -1,3 +1,4 @@
+import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import { formatEUR, Money, NOT_PROVIDED, UNCLASSIFIED, toDecimal, D } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso } from "@/lib/reports/period";
@@ -16,7 +17,7 @@ import {
   type Reponseur,
   nombreFr,
 } from "@/lib/services/steering/ialtair-commun";
-import { ventes } from "@/lib/services/steering/ialtair-ventes";
+import { caHabituel, sortesComparees, ventes } from "@/lib/services/steering/ialtair-ventes";
 import { nomMois, frDate, metriques } from "@/lib/services/steering/ialtair-finance-commun";
 import { joursTypes } from "@/lib/services/steering/ialtair-resultat";
 
@@ -139,7 +140,7 @@ async function record(d: Demande): Promise<Bloc> {
 
 /** « Quel est le meilleur créneau du samedi ? » : les 8 derniers samedis, et non le dernier seul. */
 async function servicesDuJour(d: Demande, { dit, rang }: { dit: string; rang: number }): Promise<Bloc> {
-  const p = lirePeriode("8 dernieres semaines", d.today)!;
+  const p = d.periode && nbJours(d.periode.period) >= 28 ? d.periode : lirePeriode("8 dernieres semaines", d.today)!;
   const nom = /heure|pointe/.test(d.texte) ? "heure" : "service";
   const v = await ventes(d, p.period);
   const dates = [...v.parJour.keys()].filter((j) => rangJour(j) === rang);
@@ -161,10 +162,16 @@ async function servicesDuJour(d: Demande, { dit, rang }: { dit: string; rang: nu
       .amount.div(total.amount)
       .gte("0.9");
   const moyenne = (m: Money) => formatEUR(m.div(dates.length).round());
+  // « Le samedi soir, je fais combien ? » : le soir d'abord.
+  const nomme = /(?<= |^)(midi|soir)s?$/.exec(d.texte)?.[1];
+  const ceService = nomme && connus.find(([l]) => normaliser(l) === nomme);
+  const enTete = ceService
+    ? `${majuscule(dit)} ${nomme} : ${complet ? "" : "au moins "}${moyenne(ceService[1])} HT en moyenne. `
+    : "";
   return blocChiffres("ventes_detail", d, p, {
     titre: `Ventes par ${nom} ${dit}`,
     texte: tete
-      ? `${complet ? "Le" : "Parmi les ventes dont ce détail est connu, le"} plus ${creux ? "faible" : "fort"} ${dit} est « ${tete[0]} » : ${moyenne(tete[1])} HT en moyenne, sur ${pluriel(dates.length, "jour")}.`
+      ? `${enTete}${complet ? "Le" : "Parmi les ventes dont ce détail est connu, le"} plus ${creux ? "faible" : "fort"} ${dit} est « ${tete[0]} » : ${moyenne(tete[1])} HT en moyenne, sur ${pluriel(dates.length, "jour")}.`
       : `Vos ventes importées ne donnent pas le détail par ${nom} ${dit}.`,
     chiffres: [],
     certitude: tete ? (complet ? "sure" : "partielle") : "absente",
@@ -188,6 +195,13 @@ async function servicesDuJour(d: Demande, { dit, rang }: { dit: string; rang: nu
 export const ventesDetail: Reponseur = async (d) => {
   if (demandeRecord(d.texte)) return record(d);
   if (demandeParDate(d.texte)) return ventesParDate(d);
+  const sortes = /(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte) ? null : deuxSortesDeJours(d.texte);
+  if (sortes)
+    return sortesComparees(
+      d,
+      sortes,
+      /(?<= |^)(?:monde|clients?|clientes?|gens|couverts?)(?= |$)/.test(d.texte) ? "couverts" : "ca",
+    );
   if (/(?<= |^)combien de jours (?:\w+ ){0,4}(?:ouverte?s?|fermee?s?|travaille|vendu)(?= |$)/.test(d.texte)) {
     const p = periodeDe(d, "ca");
     const v = await ventes(d, p.period);
@@ -207,7 +221,7 @@ export const ventesDetail: Reponseur = async (d) => {
   const parJour =
     /(?<!tou)jours?|(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte) && !/(?:hier|aujourd|heure)/.test(d.texte);
   if (parJour || deuxJours(d.texte)) {
-    const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?la semaine/g, "jour");
+    const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?(?:la )?semaine(?= |$)/g, "jour");
     // « Le lundi vaut-il le coup d'ouvrir ? » : tous les lundis, et non celui de cette semaine.
     const ouvrir = /(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte);
     const nomme = ouvrir ? JOURS_FR.find((j) => new RegExp(`(?<= |^)${j}s?(?= |$)`).test(d.texte)) : undefined;
@@ -278,6 +292,17 @@ export const ventesDetail: Reponseur = async (d) => {
     ? joursPresents(d.texte.replace(/(?<= |^)(?:on a|y a|j ai|a quelles?)(?= |$)/g, ""))
     : null;
   if (habituels?.rangs.length === 1) return servicesDuJour(d, { dit: habituels.dit, rang: habituels.rangs[0]! });
+  // « Combien rapporte un samedi ? », « et le jeudi ? » : ce que fait ce jour, et non le détail par service du dernier.
+  const type = joursPresents(
+    d.texte.replace(/(?<= |^)une? (?=(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?= |$))/, "le "),
+  );
+  if (
+    type &&
+    !/heure|pointe|service|midi|soir|quand|moment|canal|canaux|emporter|sur place|livraison|uber|deliveroo|categorie|famille/.test(
+      d.texte,
+    )
+  )
+    return caHabituel(d, type);
   const p = periodeDe(d, "ventes_detail");
   const m = await metriques(d, p.period);
   const choix = /heure|pointe/.test(d.texte)
