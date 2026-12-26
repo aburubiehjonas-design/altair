@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { loadImageOrGone } from "@/lib/react/use-loaded-image";
 import { avecReprises, estCoupureReseau, selonPanne } from "@/lib/web/coupure-reseau";
 import { useRouter } from "next/navigation";
-import { layoutVisual, parseContent, type Brand, type StudioTemplate } from "@/lib/studio/rules";
+import { layoutVisual, type Brand, type StudioTemplate } from "@/lib/studio/rules";
 import { canvasMeasure, paint } from "@/lib/studio/paint";
 import { attachImageAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
@@ -42,6 +42,8 @@ export function ImageRenderer({ items }: { items: PendingImage[] }) {
             it.photoUrl ? avecReprises(() => loadImageOrGone(it.photoUrl!)) : null,
             it.logoUrl ? avecReprises(() => loadImageOrGone(it.logoUrl!)) : null,
           ]);
+          // Chargé seulement s'il y a une image à dessiner (C10-071).
+          const { parseContent } = await avecReprises(() => import("@/lib/studio/content-schema"));
           const content = parseContent(it.template, it.content);
           const layout = layoutVisual({
             content,

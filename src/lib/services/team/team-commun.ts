@@ -1,7 +1,8 @@
 import { type TypedUnits, typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { canonicalNationality } from "@/lib/team/nationalities";
-import { workPermitsSchema, legacyWorkPermitFields } from "@/lib/team/work-permits";
+import { legacyWorkPermitFields } from "@/lib/team/work-permits";
+import { workPermitsSchema } from "@/lib/team/work-permits-schema";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB } from "@/lib/db/pool";

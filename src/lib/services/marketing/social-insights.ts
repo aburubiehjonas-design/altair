@@ -61,11 +61,13 @@ export async function bestTimesUnchecked(
       return { weekday: weekdayOf(d), hour: Number(parisTime(p.publishedAt!).slice(0, 2)), reach, interactions };
     });
   const E = schema.salesEntries;
-  const rows = await dbx
-    .select({
-      dow: sql<number>`extract(dow from ${E.businessDate})::int`,
-      hour: sql<number>`extract(hour from ${E.soldTime})::int`,
-      tickets: sql<number>`count(distinct (${E.businessDate}::text || coalesce(${E.ticketRef}, ${E.id}::text)))::int`,
+  // Chaque ticket gardé une fois, puis compté par jour de semaine et par heure : « count(distinct …) » triait toutes les
+  // lignes de vente sous forme de texte (C10-068).
+  const tickets = dbx
+    .selectDistinct({
+      day: E.businessDate,
+      hour: sql<number>`extract(hour from ${E.soldTime})::int`.as("heure"),
+      ref: sql<string>`coalesce(${E.ticketRef}, ${E.id}::text)`.as("ticket"),
     })
     .from(E)
     .where(
@@ -77,6 +79,14 @@ export async function bestTimesUnchecked(
         lte(E.businessDate, today),
       ),
     )
+    .as("tickets");
+  const rows = await dbx
+    .select({
+      dow: sql<number>`extract(dow from ${tickets.day})::int`,
+      hour: tickets.hour,
+      tickets: sql<number>`count(*)::int`,
+    })
+    .from(tickets)
     .groupBy(sql`1`, sql`2`);
   return bestPostingTimes({
     posts: postStats,
@@ -338,7 +348,8 @@ export async function socialInsights(
         sql`${M.source} <> 'produit'`,
         sql`${M.mime} IN ('image/jpeg', 'image/png', 'image/webp')`,
         sql`(${M.establishmentId} IS NULL OR ${M.establishmentId} = ${e.id})`,
-        sql`NOT EXISTS (SELECT 1 FROM social_posts sp WHERE ${M.id} = ANY(sp.media_ids) AND sp.establishment_id = ${e.id} AND sp.status NOT IN ('annule', 'echec'))`,
+        // Photos publiées dépliées une fois : avec « = ANY(…) », chaque photo relisait toutes les publications (C10-068).
+        sql`NOT EXISTS (SELECT 1 FROM social_posts sp CROSS JOIN LATERAL unnest(sp.media_ids) AS publiee(id) WHERE publiee.id = ${M.id} AND sp.establishment_id = ${e.id} AND sp.status NOT IN ('annule', 'echec'))`,
       ),
     );
   if (unused && unused.n > 0)
