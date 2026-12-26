@@ -339,20 +339,25 @@ async function finish(
     : [];
   // Contrat retenu pour la semaine : celui en vigueur le dernier jour où le salarié est planifié (avenant le plus récent).
   const employees = ids.map((id) => {
-    const last = shifts
-      .filter((x) => x.employeeId === id)
-      .map((x) => x.date)
-      .sort()
-      .at(-1)!;
-    const k =
+    const dates = [...new Set(shifts.filter((x) => x.employeeId === id).map((x) => x.date))].sort();
+    const contractOn = (day: string) =>
       contracts
-        .filter((c) => c.employeeId === id && isActiveOn(c, last))
+        .filter((c) => c.employeeId === id && isActiveOn(c, day))
         .sort((a, c) => (a.startDate < c.startDate ? -1 : 1))
         .at(-1) ?? null;
+    const k = contractOn(dates.at(-1)!);
     const r = hourlyRateWithMethod(k);
+    // Durée du contrat (majorations) : celle de l'avenant le plus récent. Taux : celui du jour de chaque service (C12-166).
+    const rateByDay = Object.fromEntries(
+      dates.flatMap((day) => {
+        const c = contractOn(day);
+        return c && c.id !== k?.id ? [[day, hourlyRateWithMethod(c)?.rate.toFixed() ?? null]] : [];
+      }),
+    );
     return {
       id,
       rate: r ? r.rate.toFixed() : null,
+      rateByDay,
       weeklyMinutes:
         k && k.kind !== "extra" && k.weeklyHours ? new D(k.weeklyHours).times(60).toDecimalPlaces(0).toNumber() : null,
       flatRate: workRegime(k) !== "heures",
