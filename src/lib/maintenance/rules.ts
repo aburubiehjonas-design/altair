@@ -3,7 +3,7 @@
  * validé (réparateur + montant + date), et tableau des coûts de réparation et d'entretien par mois, équipement et réparateur.
  * Montants en Decimal (jamais de flottant).
  */
-import { D } from "@/lib/finance/decimal";
+import { D, toDecimal } from "@/lib/finance/decimal";
 import { labelSimilarity } from "@/lib/finance/document-match";
 
 export const QUOTE_STATUSES = [
@@ -290,3 +290,23 @@ export function shareOfRevenue(costHt: string, revenueHt: string | null): string
 export const PREMISES = "locaux";
 export const PREMISES_NAME = "Locaux (porte, éclairage, eau)";
 export const isPremises = (e: { kind: string; name: string }) => e.kind === "autre" && e.name === PREMISES_NAME;
+
+interface Totals {
+  amountHt: string | null;
+  amountTtc: string | null;
+}
+/**
+ * Ce que le PDF joint dit des montants affichés : lus dedans, différents de la saisie, ou rien s'il n'en donnait pas. L'écran
+ * disait « montants lus dans le PDF » même pour des montants saisis à la main (C05-107).
+ */
+export function pdfAmounts(kept: Totals, read: unknown): "lus" | { ht: string | null; ttc: string | null } | null {
+  const r = (read ?? {}) as { totalHt?: string | null; totalTtc?: string | null };
+  const pairs = [
+    [kept.amountHt, r.totalHt],
+    [kept.amountTtc, r.totalTtc],
+  ].filter((x): x is [string, string] => !!x[0] && !!x[1]);
+  if (!pairs.length) return null;
+  return pairs.every(([a, b]) => toDecimal(a, "Montant").eq(toDecimal(b, "Montant")))
+    ? "lus"
+    : { ht: r.totalHt ?? null, ttc: r.totalTtc ?? null };
+}

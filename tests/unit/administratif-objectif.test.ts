@@ -20,6 +20,8 @@ import {
   weeksOfMonth,
   type DayGoal,
   type DaySales,
+  shareOf,
+  percent,
 } from "@/lib/administratif/objectives";
 import { heatLevel, priorities } from "@/lib/administratif/objective-pdf";
 import type { MonthReview, ObjectiveMonth } from "@/lib/services/administratif/administratif-objectifs";
@@ -162,5 +164,13 @@ describe("Saisie et créneaux", () => {
     expect([1, 8, 12, 16, 20].map(slotOf)).toEqual([3, 0, 1, 2, 3]);
     expect(heatLevel(0, 100)).toBe(0);
     expect(heatLevel(100, 100)).toBe(4);
+  });
+});
+
+describe("parts arrondies une seule fois (C05-108)", () => {
+  it("55 620 sur 131 000 fait 42 %, pas 43 %", () => {
+    expect(percent(shareOf("55620", "131000"), 0)).toBe("42\u00a0%");
+    expect(percent(shareOf("55620", "131000"))).toBe("42,5\u00a0%");
+    expect(shareOf("1", "0")).toBeNull();
   });
 });

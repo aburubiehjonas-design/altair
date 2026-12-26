@@ -776,6 +776,7 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
         .from(schema.users)
         .where(eq(schema.users.id, r.assignedTo))
     : [];
+  const gone = !!assignee && !r.repliedAt && (await assigneesGone(ctx, [r], dbx)).has(r.id);
   return {
     review: r,
     establishmentName: name,
@@ -788,10 +789,32 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
     tone: policy.tone,
     language,
     forbiddenWords: policy.forbiddenWords,
-    assignee: assignee ?? null,
+    /** `gone` : parti de l'équipe ou sans droit sur les avis de ce restaurant depuis la transmission. */
+    assignee: assignee ? { ...assignee, gone } : null,
     /** Assistant IA non branché sur les réponses (clé absente, K-152) : brouillons par modèle seulement. */
     aiActive: false as const,
   };
+}
+
+/**
+ * Avis sans réponse transmis à une personne qui ne peut plus s'en occuper (partie, compte fermé, droit ou restaurant retiré ;
+ * appli MARKETING, tour 60) : « Transmis » laissait croire que quelqu'un le suivait. Droits relus, rien n'est modifié.
+ */
+export async function assigneesGone(
+  ctx: AccessContext,
+  rows: readonly { id: string; establishmentId: string; assignedTo: string | null; repliedAt: Date | null }[],
+  dbx: DB = defaultDb,
+): Promise<Set<string>> {
+  assertPermission(ctx, "reviews.view");
+  const open = rows.filter((r) => r.assignedTo && !r.repliedAt);
+  const able = new Map<string, boolean>();
+  const gone = new Set<string>();
+  for (const r of open) {
+    const key = `${r.establishmentId}:${r.assignedTo}`;
+    if (!able.has(key)) able.set(key, await isValidAssignee(dbx, ctx.organizationId, r.establishmentId, r.assignedTo!));
+    if (!able.get(key)) gone.add(r.id);
+  }
+  return gone;
 }
 
 /** Transmettre un avis à un responsable (ou le reprendre soi-même : « Je m'en occupe ») ; null = retirer la transmission. */
@@ -937,7 +960,7 @@ export async function lateNegativeReviews(
   if (!establishmentIds.length) return [];
   const limit = new Date(Date.parse(`${today}T12:00:00Z`) - 2 * 86_400_000).toISOString().slice(0, 10);
   const U = alias(schema.users, "assignee");
-  return dbx
+  const rows = await dbx
     .select({
       id: V.id,
       establishmentId: V.establishmentId,
@@ -945,6 +968,8 @@ export async function lateNegativeReviews(
       source: V.source,
       author: V.author,
       reviewedOn: V.reviewedOn,
+      assignedTo: V.assignedTo,
+      repliedAt: V.repliedAt,
       assigneeName: U.displayName,
     })
     .from(V)
@@ -959,6 +984,8 @@ export async function lateNegativeReviews(
       ),
     )
     .orderBy(V.reviewedOn);
+  const gone = rows.some((r) => r.assignedTo) ? await assigneesGone(ctx, rows, dbx) : new Set<string>();
+  return rows.map((r) => ({ ...r, assigneeGone: gone.has(r.id) }));
 }
 
 /**

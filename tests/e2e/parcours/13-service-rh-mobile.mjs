@@ -66,6 +66,25 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await p.goto(BASE + "/equipe/conges?c=tous");
     const table = p.locator("[data-leave-table]");
     await table.waitFor();
+    // C02-194 : sur tablette, les dernières colonnes (« Voir le détail », invitation) étaient hors de l'écran.
+    const avant = p.viewportSize();
+    for (const [url, cadre] of [
+      ["/equipe", "[data-team-list]"],
+      ["/equipe/conges", "div:has(> [data-leave-table])"],
+    ])
+      for (const taille of [
+        { width: 768, height: 1024 },
+        { width: 1024, height: 768 },
+      ]) {
+        await p.setViewportSize(taille);
+        await p.goto(BASE + url);
+        const reste = await p
+          .locator(cadre)
+          .first()
+          .evaluate((e) => e.scrollWidth - e.clientWidth);
+        assert.ok(reste <= 1, `${url} : ${reste} px cachés à ${taille.width} px`);
+      }
+    if (avant) await p.setViewportSize(avant);
     const row = table.locator("tr[data-leave-row]").filter({ hasNotText: "Non concerné" }).first();
     await row.getByRole("link", { name: "Voir le détail" }).click();
     await p.locator("[data-leave-detail]").waitFor();
