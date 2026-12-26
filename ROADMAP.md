@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.7700.0)** : AltairPDF, un très long PDF converti en Word ou en Excel ne ralentit plus les autres personnes (audit 360°, chantier 13, tour 88).
+**26/12/2026 (v0.2520.0)** : AltairPDF, un très long PDF converti en Word ou en Excel ne ralentit plus les autres personnes (audit 360°, chantier 13, tour 88).
 **26/12/2026 (v0.2456.0)** : le contrôle automatique refuse un filtre de lecture comparé à lui-même (audit 360°, chantier 13, tour 84).
 **26/12/2026 (v0.2457)** : Marketing, tour 42 : une année de campagnes clients simulée, cinq défauts corrigés.
 
