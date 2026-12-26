@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.3790.0)** : HACCP, audit 360°, tour 43 : registres plus courts au téléphone, listes de contrôle alignées sur ordinateur (C01-276, C01-277).
+**26/12/2026 (v0.2371.0)** : HACCP, audit 360°, tour 43 : registres plus courts au téléphone, listes de contrôle alignées sur ordinateur (C01-276, C01-277).
 
 **26/12/2026 (v0.2352.0)** : gros PDF lus en entier, fichiers démesurés refusés tout de suite (audit 360°, chantier 13, tour 75).
 **26/12/2026 (v0.2356.0)** : archives de données, la photo de profil et les connexions faites ailleurs restent à la personne (audit 360°, chantier 13, tour 76).
