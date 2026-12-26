@@ -626,6 +626,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Indiquez la masse salariale maximum et, si vous voulez, le chiffre d'affaires visé.",
       "Touchez « Enregistrer les objectifs ».",
       "Le planning vous montre ensuite si la semaine dépasse.",
+      "Pour retirer un objectif, videz sa case et enregistrez : les semaines passées gardent le leur.",
     ],
     href: "/rh/objectifs",
     open: "Objectifs du planning",

@@ -428,6 +428,18 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     guide: "corriger-un-pointage",
   },
   {
+    words: ["restes à emporter", "emporter ses restes", "restes d'un client", "doggy bag", "emporter les restes"],
+    text: "Un client peut demander à emporter ses restes : donnez-lui une boîte réutilisable ou recyclable. C'est obligatoire depuis 2021, sauf pour une formule à volonté.",
+  },
+  {
+    words: ["dollars", "en dollars", "livres sterling", "monnaie étrangère", "devise étrangère"],
+    text: "Vous pouvez refuser une monnaie étrangère : proposez la carte. ALTAIR compte seulement en euros.",
+  },
+  {
+    words: ["perdu la clé", "perdu les clés", "clés du restaurant", "clé de la réserve", "double des clés"],
+    text: "ALTAIR ne suit pas les clés. Clé perdue ? Prévenez votre responsable, changez la serrure s'il y a un risque, et vérifiez ce que demande votre assurance.",
+  },
+  {
     words: ["faux billet", "fausse monnaie"],
     text: "Ne remettez pas un faux billet en caisse : c'est interdit. Notez l'heure, mettez-le dans une enveloppe et remettez-le à la police, à la gendarmerie ou à votre banque. Il n'est pas remboursé.",
   },
@@ -534,7 +546,15 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Cela ne se demande pas dans ALTAIR. Parlez-en à votre responsable.",
   },
   {
-    words: ["application android", "app android", "app iphone", "application iphone", "installer l'application"],
+    words: [
+      "installer sur mon téléphone",
+      "mettre sur mon téléphone",
+      "application android",
+      "app android",
+      "app iphone",
+      "application iphone",
+      "installer l'application",
+    ],
     text: "Cherchez « ALTAIR Planning » dans l'App Store ou sur Google Play, puis connectez-vous avec votre compte.",
   },
   {

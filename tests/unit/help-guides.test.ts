@@ -76,6 +76,7 @@ const NEXT_PAGE: Record<string, string> = {
   "tamponner-une-carte-de-fidelite": "/carte/[code]",
   "faire-un-dossier-pour-la-banque": "/administratif/controles/[code]",
   "suivre-une-panne": "/maintenance/pannes/[id]",
+  "signer-un-document": "/mon-planning/documents/signer/[id]",
 };
 
 const pageFile = (href: string) =>
@@ -637,6 +638,10 @@ describe("aide : dans la recherche générale et sous les chiffres", () => {
     expect(missingAnswer("je veux payer mes salariés")).toMatch(/ne verse pas les salaires/);
     expect(missingAnswer("est-ce que je vais pouvoir payer les salaires")).toBeNull();
     expect(missingAnswer("interdire de pointer en avance")).toMatch(/heure exacte/);
+    expect(missingAnswer("un client veut emporter ses restes")).toMatch(/boîte réutilisable/);
+    expect(missingAnswer("un client paye en dollars")).toMatch(/monnaie étrangère/);
+    expect(missingAnswer("j'ai perdu la clé de la réserve")).toMatch(/ne suit pas les clés/);
+    expect(missingAnswer("ventes à emporter")).toBeNull();
     expect(missingAnswer("planning")).toBeNull();
   });
 });
