@@ -9,7 +9,7 @@ import { matchingShifts, validateEmargement, validateMatching } from "@/lib/serv
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { verifyAuditChain } from "@/lib/services/core/audit-chain";
 import { completeMyFile, myMissingFields, quickHire } from "@/lib/services/account/onboarding";
-import { acceptInvite } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";

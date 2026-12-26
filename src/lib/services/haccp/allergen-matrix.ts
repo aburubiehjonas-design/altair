@@ -5,8 +5,9 @@
  * L'information reste sous la responsabilité de l'exploitant. Un produit sans allergène déclaré et non vérifié est « à vérifier » :
  * en interne il est nommé ; sur la page publique, le plat n'est jamais présenté comme convenant (« demandez au personnel »).
  */
+import { anyUuid } from "@/lib/db/uuid-list";
 import { randomBytes } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -48,7 +49,7 @@ export async function allergenDishesUnchecked(
           updatedAt: I.updatedAt,
         })
         .from(I)
-        .where(and(eq(I.organizationId, organizationId), inArray(I.id, itemIds)))
+        .where(and(eq(I.organizationId, organizationId), anyUuid(I.id, itemIds)))
     : [];
   const itemsById = new Map(items.map((i) => [i.id, i]));
   const byId = new Map(graph.map((g) => [g.recipe.id, g]));

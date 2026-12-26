@@ -1,7 +1,7 @@
 import { CheckCircle2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { mySignatureOnFile, myPendingSignatures } from "@/lib/services/team/planning-signatures";
-import { myEmployee } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { DAY_LABELS, shortDate } from "@/lib/team/planning";
 import { Alert, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";

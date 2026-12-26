@@ -9,7 +9,7 @@ import { pngIntact } from "@/lib/documents/drawn-signature";
 import { photoCoupee } from "@/lib/images/photo-coupee";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import {
   MAX_PUNCH_SIGNATURE,
   ClockError,

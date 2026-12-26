@@ -72,6 +72,7 @@ describe("le bon sujet (C15-470)", () => {
     ["Est-ce que je tiens jusqu'à mars ?", "tresorerie"],
     ["Je veux gagner 5000 par mois", "seuil"],
     ["Est-ce que j'ai assez de couverts pour vivre ?", "seuil"],
+    ["On tient combien de mois ?", "tresorerie"],
     ["Est-ce que le lundi vaut le coup ?", "ventes_detail"],
     ["Qui travaille le plus le week-end ?", "absences"],
     ["Le client de 20h vient avec combien de personnes ?", "reservations"],

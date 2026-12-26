@@ -3,12 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setWeekPublished } from "@/lib/services/team/planning";
-import {
-  employeeAccess,
-  grantEmployeeAccess,
-  myPlanningWeek,
-  setEmployeePassword,
-} from "@/lib/services/team/employee-space";
+import { employeeAccess, grantEmployeeAccess, setEmployeePassword } from "@/lib/services/team/employee-acces";
+import { myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
 import { login } from "@/lib/services/core/auth";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -167,7 +163,7 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
   const pdf = (txt: string) => new TextEncoder().encode(`%PDF-1.4\n${txt}\n%%EOF`);
 
   it("le salarié voit et télécharge son contrat et ses fiches de paie, pas les documents masqués", async () => {
-    const { uploadEmployeeFile, myFiles, readEmployeeFile } = await import("@/lib/services/team/employee-space");
+    const { uploadEmployeeFile, myFiles, readEmployeeFile } = await import("@/lib/services/team/employee-fichiers");
     await uploadEmployeeFile(A.ctx, ids.eva!, {
       category: "contrat",
       title: "Contrat CDI signé",
@@ -206,7 +202,7 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
   });
 
   it("le salarié envoie un arrêt maladie : sur sa fiche, lisible par la direction, notification sans le motif", async () => {
-    const { uploadMyFile, myFiles, listEmployeeFilesDetailed } = await import("@/lib/services/team/employee-space");
+    const { uploadMyFile, myFiles, listEmployeeFilesDetailed } = await import("@/lib/services/team/employee-fichiers");
     const eva = await ctxOf(ids.eva!);
     await expect(uploadMyFile(eva, { category: "bulletin", fileName: "x.pdf", bytes: pdf("x") })).rejects.toThrow(
       /type de document/,
@@ -239,7 +235,7 @@ describe("Application « Mon planning » : documents du salarié (v0.237)", () =
   });
 
   it("un document envoyé par erreur se retire dans les 24 heures, jamais celui d'un autre ni un ancien", async () => {
-    const { uploadMyFile, myFiles, withdrawMyFile } = await import("@/lib/services/team/employee-space");
+    const { uploadMyFile, myFiles, withdrawMyFile } = await import("@/lib/services/team/employee-fichiers");
     const eva = await ctxOf(ids.eva!),
       leo = await ctxOf(ids.leo!);
     const F = schema.employeeFiles;

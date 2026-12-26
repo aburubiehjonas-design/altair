@@ -5,7 +5,7 @@
 import { strFromU8, strToU8, zipSync } from "fflate";
 import { openZip } from "@/lib/files/unzip";
 import { balises, balisesSeules, remplacerBalises } from "@/lib/files/balises";
-import { attr, columnNumber, MAX_UNZIPPED, plain, relsOf } from "./sheet-fit";
+import { attr, columnNumber, MAX_COLUMNS, MAX_UNZIPPED, plain, relsOf } from "./sheet-fit";
 
 type Area = { c0: number; c1: number; r0: number; r1: number };
 /** Feuilles, zones et colonnes masquées au plus : un vrai classeur en a quelques dizaines. */
@@ -58,21 +58,23 @@ export function printedOnly(book: Uint8Array): { bytes: Uint8Array; sheets: stri
       files[path] = strToU8(remplacerBalises(xml, "sheetData", () => "<sheetData/>"));
       continue;
     }
-    const columns = [...balisesSeules(xml, "col")]
-      .filter(shut)
-      .slice(0, MAX_FRAMES)
-      .map((t) => [Number(attr(t, "min")), Number(attr(t, "max"))] as const);
+    // Relu pour chaque cellule : une place par colonne, et non une liste de réglages à parcourir (C13-173).
+    const columns = new Uint8Array(MAX_COLUMNS + 1);
+    for (const t of [...balisesSeules(xml, "col")].filter(shut).slice(0, MAX_FRAMES)) {
+      const [from, to] = [Number(attr(t, "min")), Number(attr(t, "max"))];
+      if (from >= 1 && to >= from) columns.fill(1, from, to + 1);
+    }
+    const someHidden = columns.includes(1);
     const area = areas.get(i);
     const printed = (c: number, r: number) =>
-      !columns.some(([from, to]) => c >= from && c <= to) &&
-      (!area?.length || area.some((a) => c >= a.c0 && c <= a.c1 && r >= a.r0 && r <= a.r1));
+      !columns[c] && (!area?.length || area.some((a) => c >= a.c0 && c <= a.c1 && r >= a.r0 && r <= a.r1));
     let gone = false;
     const next = remplacerBalises(xml, "row", (row, open, close) => {
       if (shut(open)) {
         gone ||= row.includes("<c ");
         return "";
       }
-      if (!columns.length && !area?.length) return row;
+      if (!someHidden && !area?.length) return row;
       const inside = remplacerBalises(row.slice(open.length, -close.length), "c", (cell, head) => {
         const at = /^([A-Z]{1,3})(\d+)$/.exec(attr(head, "r") ?? "");
         if (!at || printed(columnNumber(at[1]!), Number(at[2]))) return cell;

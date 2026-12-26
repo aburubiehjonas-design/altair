@@ -27,7 +27,7 @@ const AVEC_FICHIER: Record<string, string> = {
   "purchasing/supplier-package.ts purchaseFamilies": "export des images",
   "team/clock-preuves.ts clockEventSignatures": "la signature elle-même",
   "team/clock-preuves.ts clockEventPhotos": "la photo elle-même",
-  "team/employee-space.ts employeeFiles": "téléchargement",
+  "team/employee-fichiers.ts employeeFiles": "téléchargement",
   "team/payslip-batches.ts payslipBatches": "découpe du PDF",
   "team/signatures.ts signatureRequests": "document à signer",
   "team/team-development.ts employeeReviews": "fiche d'entretien, un geste",

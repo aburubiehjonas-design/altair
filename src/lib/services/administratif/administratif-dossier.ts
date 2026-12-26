@@ -24,7 +24,7 @@ import { siteUrl } from "@/lib/site/url";
 import { fichierRemplace, pieceOuAvis } from "@/lib/files/piece-illisible";
 import { readPayslip } from "@/lib/services/administratif/administratif-paie";
 import { purchasesPdf } from "@/lib/services/administratif/administratif-achats";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { fileSensitivity } from "@/lib/team/file-rules";
 import { logged } from "@/lib/fallback";
 import { printCopy } from "@/lib/pdf-engine/print-copy";

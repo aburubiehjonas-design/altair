@@ -1,7 +1,7 @@
 import { raisonLisible } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { myCalendarShifts } from "@/lib/services/team/employee-space";
+import { myCalendarShifts } from "@/lib/services/team/employee-mon-planning";
 import { shiftsToIcs } from "@/lib/team/my-calendar";
 import { todayParis } from "@/lib/web/scope";
 

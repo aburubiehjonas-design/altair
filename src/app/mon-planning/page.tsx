@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, PenLine, Pin, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { myEmployee, myPlanningWeek } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
+import { myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
 import { parisHHMM } from "@/lib/team/clock";
 import { runningNightShift } from "@/lib/team/night-shift";

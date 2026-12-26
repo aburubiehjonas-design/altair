@@ -108,6 +108,15 @@ describe("Office : lectures bornées", () => {
     expect(out.match(/<col /g)).toHaveLength(16_001);
   });
 
+  it("un classeur immense garde ses colonnes telles quelles ; de lourdes images n'empêchent rien (C13-173)", () => {
+    const heavy = (name: string) => {
+      const files = unzipSync(book('<col min="1" max="9" width="5"/>', 2));
+      return widenColumns(zipSync({ ...files, [name]: new Uint8Array(61 * MO) }), 14);
+    };
+    expect(heavy("xl/worksheets/sheet9.xml")).toBeNull();
+    expect(heavy("xl/media/photo.png")).not.toBeNull();
+  }, 60_000);
+
   it("une colonne au réglage démesuré est ignorée", () => {
     const out = colsOf(widenColumns(book(`<col min="1" max="9" x="${"y".repeat(5000)}"/>`, 2), 14));
     expect(out).not.toContain("yyyy");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { privatePushBody as body, privatePushTitle as title } from "@/lib/notify/private-push";
-import { describeRequest } from "@/lib/services/team/employee-space";
+import { describeRequest } from "@/lib/services/team/employee-commun";
 import { ABSENCE_KINDS } from "@/lib/team/planning";
 
 describe("alerte lue sur un écran verrouillé (C16-154)", () => {

@@ -1170,6 +1170,13 @@ function relireQuotidien(texte: string): string | null {
       texte,
     )?.[1];
   if (horsPoste) return `mes charges hors ${horsPoste} ${quand(texte)}`.trim();
+  // « On tient combien de mois ? » : les jours d'avance en banque.
+  if (
+    /^(?:je|on|nous) (?:tiens|tient|tenons|peux tenir|peut tenir) (?:encore )?combien de (?:temps|jours|semaines|mois)$/.test(
+      texte,
+    )
+  )
+    return "je tiens combien de temps avec ma tresorerie";
   // « Est-ce que je tiens jusqu'à mars ? » : la banque à venir.
   const tenir =
     /^(?:est ce qu ?e? ?)?(?:je|on|ca|nous) (?:tiens|tient|tenons|tiendrai|tiendra|passe|passerai|vais tenir|va tenir) (?:encore )?jusqu (?:a |en |au )(.*)$/.exec(

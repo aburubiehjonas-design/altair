@@ -17,7 +17,7 @@ import {
   startReviewNow,
   type ReviewSheetInput,
 } from "@/lib/services/team/team-development";
-import { SpaceError } from "@/lib/services/team/employee-space";
+import { SpaceError } from "@/lib/services/team/employee-commun";
 import { reviewReportPdf } from "@/lib/team/review-pdf";
 import type { ReviewKind } from "@/lib/team/development";
 import type { FormState } from "@/components/ui/action-form";

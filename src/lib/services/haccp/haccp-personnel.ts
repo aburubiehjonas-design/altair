@@ -26,7 +26,7 @@ import {
 } from "@/lib/haccp/personnel";
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { todayParis } from "@/lib/web/scope";
-import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-space";
+import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-commun";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";

@@ -1,4 +1,4 @@
-import { Img } from "@/components/ui/img";
+import { ImgOr } from "@/components/ui/img-or";
 import { cn } from "@/components/ui/cn";
 
 const TONES = [
@@ -34,19 +34,9 @@ export function SupplierAvatar({
   className?: string;
 }) {
   const dim = size === "sm" ? "h-8 w-8 text-xs" : size === "lg" ? "h-14 w-14 text-base" : "h-10 w-10 text-xs";
-  if (logo) {
-    return (
-      <Img
-        src={`/fournisseurs/${id}/logo?v=${logo}`}
-        alt=""
-        className={cn(dim, "shrink-0 rounded-xl border border-border bg-white object-contain p-0.5", className)}
-        data-supplier-logo
-      />
-    );
-  }
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return (
+  const initials = (
     <span
       aria-hidden
       className={cn(
@@ -58,5 +48,15 @@ export function SupplierAvatar({
     >
       {supplierInitials(name)}
     </span>
+  );
+  if (!logo) return initials;
+  return (
+    <ImgOr
+      src={`/fournisseurs/${id}/logo?v=${logo}`}
+      alt=""
+      className={cn(dim, "shrink-0 rounded-xl border border-border bg-white object-contain p-0.5", className)}
+      data-supplier-logo
+      fallback={initials}
+    />
   );
 }
