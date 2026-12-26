@@ -14,7 +14,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { open, seal } from "@/lib/auth/secret-box";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
 import { writeAudit } from "@/lib/services/core/audit";
-import { forgetPushAfterPassword } from "@/lib/services/core/notification-center";
+import { forgetPushAfterPassword } from "@/lib/services/core/notification-appareils";
 import {
   MFA_MAX_ATTEMPTS,
   countRecent,

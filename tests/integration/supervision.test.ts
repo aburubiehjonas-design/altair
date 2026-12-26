@@ -11,6 +11,8 @@ import {
   sizeCheckFromBytes,
   systemChecks,
 } from "@/lib/services/platform/supervision";
+import { emergencySwitches } from "@/lib/platform/emergency-switches";
+import { mustAlert } from "@/lib/platform/incidents";
 import { withTenant } from "@/lib/db/tenant";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -84,6 +86,40 @@ describe("supervision", () => {
     const c = await systemChecks(A.userId, new Date(), { ...PROD, ALTAIR_SCHEDULER: "off", ALTAIR_WORKER: "on" });
     expect(c.find((x) => x.code === "planificateur")).toMatchObject({ status: "inconnu" });
     expect(c.find((x) => x.code === "planificateur")!.detail).toContain("worker");
+  });
+
+  it("interrupteur d'urgence resté actif : nommé en ligne, rien hors production (C14-155)", async () => {
+    const line = async (env: Record<string, string>) =>
+      (await systemChecks(A.userId, new Date(), { ...PROD, ...env })).find((x) => x.code === "interrupteurs");
+    expect(await line({ ALTAIR_MAIL_TRANSPORT: "log" })).toBeUndefined();
+    const on = await line({ ALTAIR_ENV: "production", ALTAIR_MAIL_TRANSPORT: "log" });
+    expect(on!.status).toBe("attention");
+    expect(on!.detail).toContain("aucun e-mail ne part");
+    // Compte de la base de test : le constat suit le vrai droit du compte connecté.
+    const me = await pool.query<{ s: boolean }>("SELECT rolsuper AS s FROM pg_roles WHERE rolname = session_user");
+    expect(on!.detail.includes("compte propriétaire")).toBe(me.rows[0]!.s);
+    expect(mustAlert(on!)).toBe(true);
+  });
+
+  it("sauvegardes : ligne présente en ligne seulement (C14-156)", async () => {
+    const line = async (env: Record<string, string>) =>
+      (await systemChecks(A.userId, new Date(), { ...PROD, ...env })).find((x) => x.code === "sauvegarde");
+    expect(await line({ ALTAIR_FILE_DIR: "/dossier/absent" })).toBeUndefined();
+    expect(await line({ ALTAIR_ENV: "production", ALTAIR_FILE_DIR: "/dossier/absent" })).toMatchObject({
+      status: "inconnu",
+    });
+  });
+
+  it("interrupteurs d'urgence : cloisonnement coupé = panne, worker = pas un oubli", () => {
+    const at = (env: Record<string, string>, owner = false) =>
+      emergencySwitches({ NODE_ENV: "production", ALTAIR_ENV: "production", ...env }, owner);
+    expect(at({})).toEqual({ status: "ok", parts: [] });
+    expect(at({ ALTAIR_RLS: "off" })!.status).toBe("panne");
+    expect(at({ ALTAIR_SCHEDULER: "off" })!.parts).toEqual(["tâches automatiques arrêtées (ALTAIR_SCHEDULER)"]);
+    expect(at({ ALTAIR_SCHEDULER: "off", ALTAIR_WORKER: "on" })!.status).toBe("ok");
+    expect(
+      at({ ALTAIR_PUSH_TRANSPORT: "log", ALTAIR_RAPPELCONSO: "off", ALTAIR_CONTEXT_SYNC: "off" }, true)!.parts,
+    ).toHaveLength(4);
   });
 
   it("connexion retirée avec d'anciens échecs : plus d'alerte ; connexion active en échec : signalée (C14-111)", async () => {

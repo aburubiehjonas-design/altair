@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { cancelInvoice, createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
   consumptionBetween,
   createInventory,

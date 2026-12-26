@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
@@ -6,7 +7,7 @@ import { createShift } from "@/lib/services/team/planning";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { serviceDay } from "@/lib/team/clock";
 import { addDays, mondayOf } from "@/lib/team/planning";
-import { pool } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit RH du 21/12, lot 2 « alertes justes » (RH-01, RH-08). Données fictives uniquement.
@@ -126,5 +127,20 @@ describe("audit RH 21/12 · RH › À faire reprend ce qui compte", () => {
     const keys = (await rhWatch(A.ctx, est, today)).items.map((i) => i.key);
     expect(keys).toContain(`cdd-${seul}`);
     expect(keys).not.toContain(`cdd-${suivi}`);
+    // Horaire changé par avenant avant le terme : le CDD finit toujours, l'alerte reste (C02-191).
+    const modifie = await cdd("Lou");
+    const C = schema.employeeContracts;
+    const [c] = await db.select().from(C).where(eq(C.employeeId, modifie));
+    await addContract(A.ctx, modifie, {
+      ...contrat,
+      weeklyHours: "30",
+      kind: "cdd",
+      cddReason: "accroissement",
+      startDate: addDays(today, 5),
+      endDate: fin,
+      amendsId: c!.id,
+    });
+    const after = (await rhWatch(A.ctx, est, today)).items.find((i) => i.key === `cdd-${modifie}`);
+    expect(after?.date).toBe(fin);
   });
 });

@@ -8,7 +8,8 @@ import { ADS_BACK, META_ADS_PROVIDER } from "@/lib/services/marketing/ads";
 import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
 import { MAIL_PROVIDER, PANNE_SIGNALEE } from "@/lib/services/core/mail";
 import { organisationOuverte } from "@/lib/services/core/access";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 
 /**
  * Connexion coupée (audit 360°, C07-048) : boîte d'envoi refusée par Gmail, caisse ou comptabilité dont la lecture automatique

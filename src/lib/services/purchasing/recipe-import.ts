@@ -22,7 +22,7 @@ import { cleNom } from "@/lib/format/sans-accent";
 import type { RecipeFileCandidate } from "@/lib/imports/recipe-file";
 import { guessCategory } from "@/lib/services/purchasing/inventory-import";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases";
+import { restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases-commun";
 import { guessCourseOf, isAlcoholicDrink } from "@/lib/recipes/course";
 import { listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";

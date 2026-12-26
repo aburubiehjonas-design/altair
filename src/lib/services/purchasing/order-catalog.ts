@@ -9,7 +9,7 @@
 import { packKey } from "@/lib/purchasing/cart-packs";
 import { orderAmountHt } from "@/lib/purchasing/order-amount";
 import { francoOf, type Franco } from "@/lib/purchasing/franco";
-import { orderMailboxes } from "@/lib/services/purchasing/purchases";
+import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";

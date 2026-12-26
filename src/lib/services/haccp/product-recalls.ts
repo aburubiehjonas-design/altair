@@ -27,7 +27,8 @@ import {
 import { HaccpError } from "@/lib/haccp/errors";
 import { lotPattern } from "@/lib/haccp/lot-number";
 import { openCorrectiveActionTx, parisDay } from "@/lib/services/haccp/haccp-corrective";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 type Fetch = typeof fetch;

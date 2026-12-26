@@ -11,7 +11,7 @@ import { headers } from "next/headers";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { PART_HOME } from "@/lib/team/access-parts";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
-import { contractChains } from "@/lib/team/hr";
+import { contractChains, wholeContract } from "@/lib/team/hr";
 import { employeeHierarchy, managerCandidates } from "@/lib/services/team/employee-file";
 import { belowMinimum } from "@/lib/team/minimum-wage";
 import { contractWarnings } from "@/lib/team/contract-checks";
@@ -53,7 +53,7 @@ export async function loadEmployeeView(
       ? belowMinimum(current, e.birthDate, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }))
       : null;
   // RHP-08 (v0.597) : erreurs classiques du contrat en cours, signalées sans bloquer.
-  const contractAlerts = current && !e.archivedAt ? contractWarnings(current) : [];
+  const contractAlerts = current && !e.archivedAt ? contractWarnings(wholeContract(contracts, current)) : [];
   const canManage = hasPermission(s.ctx, "team.manage");
   const [ests, teams] =
     canManage && tab === "informations" && sp.modifier === "1"

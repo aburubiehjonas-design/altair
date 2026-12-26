@@ -15,7 +15,8 @@ import { awayAtStart, expectedShift } from "@/lib/services/team/expected-shifts"
 import { parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
 import { kioskStatus, missedClockDue } from "@/lib/team/emargement";
 import { mondayOf } from "@/lib/team/planning";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 
 const S = schema.shifts,
   CE = schema.clockEvents,

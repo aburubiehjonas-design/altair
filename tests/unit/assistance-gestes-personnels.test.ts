@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { savePushSubscription, saveNativePushSubscription } from "@/lib/services/core/notification-center";
+import { savePushSubscription, saveNativePushSubscription } from "@/lib/services/core/notification-appareils";
 import { signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
 import { punchPhone, punchPhoneOffline } from "@/lib/services/team/clock-telephone";
 import { punchQr } from "@/lib/services/team/clock-qr";

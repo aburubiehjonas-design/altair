@@ -10,7 +10,8 @@ import {
   listExpenses,
 } from "@/lib/services/finance/expenses";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { gettingStarted } from "@/lib/services/account/getting-started";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { importSalesFile } from "@/lib/services/finance/sales";

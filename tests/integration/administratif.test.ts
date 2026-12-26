@@ -29,7 +29,7 @@ import { saveActivity } from "@/lib/services/administratif/administratif-activit
 import { ShareUnavailableError } from "@/lib/services/compliance/compliance-share";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { DocError, setDocumentArchived } from "@/lib/services/finance/business-docs";
-import { createReceptionControl } from "@/lib/services/haccp/haccp";
+import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
 import { createEmployee } from "@/lib/services/team/team";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { makeTenant, resetTestDatabase } from "./helpers";

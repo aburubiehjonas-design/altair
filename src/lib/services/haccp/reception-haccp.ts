@@ -7,7 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { ReceptionCategory } from "@/lib/haccp/rules";
-import { createReceptionControl, receptionLineCheck } from "@/lib/services/haccp/haccp";
+import { createReceptionControl, receptionLineCheck } from "@/lib/services/haccp/haccp-livraisons";
 
 export type ReceptionTemperature = {
   lineId: string;

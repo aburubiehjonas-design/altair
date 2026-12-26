@@ -10,6 +10,10 @@ import { describe, expect, it } from "vitest";
 
 const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
+  "notification-center.ts":
+    "trace technique : notifications créées et classées par un service qui écrit déjà son geste au journal",
+  "notification-envois.ts":
+    "trace technique des envois : chaque essai et son résultat sont gardés avec la notification",
   "accounts.ts":
     "état d'accès recalculé après un geste déjà journalisé (facture, abonnement, restaurant), aucune action d'une personne",
   "trials.ts": "empreinte anonyme de la période gratuite, sans personne ni valeur d'avant",

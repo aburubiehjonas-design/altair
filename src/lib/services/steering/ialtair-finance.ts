@@ -47,7 +47,7 @@ import { AU_MOIS, AU_PRORATA, memeAuMois } from "@/lib/ialtair/au-mois";
 import { monthPace } from "@/lib/ialtair/regles";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { listSalesTotals, salesGrouped } from "@/lib/services/finance/sales";
 import { profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";

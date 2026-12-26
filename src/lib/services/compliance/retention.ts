@@ -35,7 +35,8 @@ import {
 import { LINK_KEY_MASK, LINK_KEY_SQL } from "@/lib/mail/liens";
 import { STALE_DAYS } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { DomainError } from "@/lib/errors";
 import { ENVOI_GARDE_MS } from "@/lib/web/envoi-garde";
 import { forgetTabletPeople } from "@/lib/services/account/tablet-people";

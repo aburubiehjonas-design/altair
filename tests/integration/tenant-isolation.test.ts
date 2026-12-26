@@ -18,7 +18,7 @@ import {
   savePayrollParameters,
 } from "@/lib/services/team/payroll-cost";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { getPurchaseControl, savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { archiveOffer, listOffers, offerComparison, saveOffer } from "@/lib/services/purchasing/supplier-offers";

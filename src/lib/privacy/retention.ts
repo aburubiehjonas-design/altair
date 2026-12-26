@@ -203,6 +203,11 @@ export const THROTTLE_HOURS = 24;
 export const EXPIRED_SESSION_DAYS = 30;
 /** Pièces jointes d'e-mails : effacées chaque nuit dès que leur e-mail n'est plus gardé ; 2 jours de marge (C12-019). */
 export const ORPHAN_ATTACHMENT_DAYS = 2;
+/**
+ * Sauvegardes : ce qui est effacé d'ALTAIR y reste encore, au plus ce nombre de jours (C12-133). Durées de `deploy/backup.sh` :
+ * 15 jours pleins, puis effacement au passage de la nuit suivante. Un test compare les deux.
+ */
+export const BACKUP_KEEP_DAYS = 16;
 /** Conversations avec IA.LTAIR : effacées un an après la dernière question (v0.907). */
 export const CONVERSATION_DAYS = 365;
 /**

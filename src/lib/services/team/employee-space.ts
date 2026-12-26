@@ -29,7 +29,7 @@ import {
   type Permission,
 } from "@/lib/auth/permissions";
 import { fileSensitivity, managerCanReadFile } from "@/lib/team/file-rules";
-import { endAfterAmendments, isActiveOn, mask } from "@/lib/team/hr";
+import { contractChains, endAfterAmendments, isActiveOn, mask } from "@/lib/team/hr";
 import {
   ABSENCE_KINDS,
   addDays,
@@ -59,12 +59,9 @@ import { myEmployee } from "@/lib/services/team/my-employee";
 import { hasActiveAccount } from "@/lib/services/team/planning-notices";
 import { assertAttachable, hasMembershipOutside } from "@/lib/services/account/password-reset";
 import { activeMailConfig, teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
-import {
-  dispatchNotification,
-  forgetPushAfterPassword,
-  membersWith,
-  settleNotifications,
-} from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { forgetPushAfterPassword } from "@/lib/services/core/notification-appareils";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { absenceDecisionMail, absenceRequestMail, appInstallMail, invitationMail } from "@/lib/mail/messages";
 import { addedParts, appsForPart, partLabel } from "@/lib/team/app-install";
 import {
@@ -499,6 +496,10 @@ export async function myProfile(ctx: AccessContext, dbx: DB = defaultDb) {
   const { socialSecurityEnc, ibanEnc, notes: _notes, ...rest } = me;
   const t = todayParis();
   const current = contracts.find((c) => isActiveOn(c, t)) ?? null;
+  // L'essai est écrit au contrat d'embauche : un avenant signé pendant l'essai ne le porte pas (C02-191).
+  const hire = current
+    ? (contractChains(contracts).find((ch) => ch.versions.some((v) => v.id === current.id))?.root ?? current)
+    : null;
   const end = current ? endAfterAmendments(contracts, current) : null;
   return {
     employee: rest,
@@ -508,8 +509,8 @@ export async function myProfile(ctx: AccessContext, dbx: DB = defaultDb) {
     currentEnd: end?.endDate ?? null,
     nextAmendment: end?.next ?? null,
     /** Fin d'essai, renouvellement signé compris (C02-155). */
-    trialEndDate: current
-      ? ((await renewedTrialEnds(ctx.organizationId, [current], dbx)).get(current.id) ?? current.trialEndDate)
+    trialEndDate: hire
+      ? ((await renewedTrialEnds(ctx.organizationId, [hire], dbx)).get(hire.id) ?? hire.trialEndDate)
       : null,
     contracts,
     socialSecurity: masked(socialSecurityEnc),

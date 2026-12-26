@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { ORG_KEYS, ORG_KEYS_BLOQUANTES, ORG_KEYS_EXEMPT } from "@/lib/db/org-keys";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, addDays, formatEUR } from "@/lib/finance";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
   ORDER_CONTROL_LABELS,
   PENDING_CREDIT_DAYS,

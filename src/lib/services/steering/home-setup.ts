@@ -13,7 +13,7 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
 import { getEmployer } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { supplierReferenceCounts } from "@/lib/services/purchasing/supplier-directory";
 import { orderCounts } from "@/lib/services/purchasing/orders-lecture";
 import { setupSteps, type SetupFacts, type SetupStep } from "@/lib/home/setup";

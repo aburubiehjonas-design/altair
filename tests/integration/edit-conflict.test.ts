@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { changedByOther, OPENED_SINCE } from "@/lib/services/core/edit-conflict";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder, orderDraftDifferences, saveOrderDraft } from "@/lib/services/purchasing/orders";

@@ -96,6 +96,7 @@ const PACKS = new Set([
 /** Mesures : ramenées à une unité que les fiches connaissent. */
 const MEASURES: Record<string, readonly [unit: string, times: string]> = {
   kgs: ["kg", "1"],
+  grs: ["g", "1"],
   kilogrammes: ["kg", "1"],
   t: ["kg", "1000"],
   tonne: ["kg", "1000"],
@@ -132,7 +133,10 @@ function plain(raw: string): string {
     .slice(0, 200)
     .replace(/\s+/g, " ")
     .slice(0, 80)
+    // « (5 kg) » seul dans la case : c'est l'unité elle-même, pas une précision.
+    .replace(/^ ?\(([^()]*)\) ?$/, "$1")
     .replace(/\([^()]*\)/g, " ")
+    .replace(/(?<![\d.,])(\d{1,2}) 000(?= ?(?:g|gr|ml)(?![a-z]))/gi, "$1000")
     .replace(/[œŒ]/g, "oe")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

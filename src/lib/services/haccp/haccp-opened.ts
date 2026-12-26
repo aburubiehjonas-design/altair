@@ -37,6 +37,26 @@ export function openedStatus(dlc: string, today: string): OpenedStatus | null {
   return null;
 }
 
+/** Premier jour encore rappelé : la veille, ou le dernier jour ouvert s'il est plus ancien (C01-006). */
+async function debutRappel(dbx: DB, establishmentId: string, today: string) {
+  let from = previousDay(today);
+  for (let i = 0; i < CLOSED_LOOKBACK_DAYS && !(await openOnDay(dbx, establishmentId, from)); i++)
+    from = previousDay(from);
+  return from;
+}
+
+/** Le même jour pour le registre de décongélation : un produit dépassé avant lui n'est plus « à jeter » (C01-274). */
+export async function expiredWatchStart(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return debutRappel(dbx, establishmentId, parisDay(now));
+}
+
 /**
  * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui ou de demain, étiquette non annulée, quel
  * que soit son âge : une sauce ouverte il y a deux mois et valable deux mois est aussi à jeter (C01-109). Un produit dépassé reste rappelé jusqu'au dernier jour ouvert compris : après deux jours de fermeture, celui
@@ -51,9 +71,7 @@ export async function openedProductsWatch(
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const today = parisDay(now);
-  let from = previousDay(today);
-  for (let i = 0; i < CLOSED_LOOKBACK_DAYS && !(await openOnDay(dbx, establishmentId, from)); i++)
-    from = previousDay(from);
+  const from = await debutRappel(dbx, establishmentId, today);
   const T = schema.traceLabels;
   const rows = await dbx
     .select({
