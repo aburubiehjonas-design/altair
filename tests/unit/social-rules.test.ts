@@ -234,6 +234,16 @@ describe("client Meta (requêtes simulées)", () => {
         reply(() => [403, { error: { message: "no", code: 10 } }]),
       ),
     ).rejects.toThrow(/Permission Meta manquante.*acceptez toutes les demandes\.$/);
+    // Explication prévue par Meta pour la personne : affichée à la place de la phrase technique (tour 78).
+    await expect(
+      publishFacebook(
+        conn,
+        ["u"],
+        "c",
+        "post",
+        reply(() => [400, { error: { message: "Invalid parameter", code: 100, error_user_msg: "Photo illisible." } }]),
+      ),
+    ).rejects.toThrow("Meta a refusé la requête (Photo illisible).");
     // Meta répond lui-même qu'il est indisponible, ou la connexion n'a pas eu lieu : nouvel essai sans risque de doublon.
     const send = (f: Parameters<typeof publishFacebook>[4]) => publishFacebook(conn, ["u"], "c", "post", f);
     const down = await send(reply(() => [503, { error: { message: "indisponible", code: 2 } }])).catch(
@@ -370,7 +380,7 @@ describe("client Meta (requêtes simulées)", () => {
     expect(b.get("media_type")).toBe("STORIES");
     expect(b.get("caption")).toBeNull();
     const bad = reply((u, m) => (m === "POST" ? [200, { id: "702" }] : [200, { status_code: "ERROR" }]));
-    await expect(publishInstagram(conn, ["https://a/1"], "x", "post", bad)).rejects.toThrow(/JPEG/);
+    await expect(publishInstagram(conn, ["https://a/1"], "x", "post", bad)).rejects.toThrow(/choisissez-en une autre/);
   });
 
   it("Facebook : plusieurs photos dans une publication, story photo", async () => {
