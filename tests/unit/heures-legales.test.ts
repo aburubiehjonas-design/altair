@@ -7,6 +7,7 @@ import {
   mayExceedAverage,
   mergeBounds,
   overText,
+  shiftsWithoutBreak,
   workRegime,
   type DoneDay,
 } from "@/lib/team/heures-legales";
@@ -142,6 +143,24 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
     expect(overText({ kind: "moyenne", date: MON, minutes: 2770, limit: 2760 })).toBe(
       "46h10 en moyenne sur 12 semaines jusqu'à celle du 02/11 (46h au plus)",
     );
+  });
+
+  it("pause légale : 20 min dès 6 h, 30 min au-delà de 4 h 30 avant 18 ans (C02-221)", () => {
+    const one = (end: string, over: object = {}, birth: string | null = null) =>
+      shiftsWithoutBreak(birth, MON, [shift(MON, "10:00", end, over)], [], "validated");
+    expect([one("15:59"), one("16:00"), one("16:00", { breakMinutes: 20 })]).toEqual([0, 1, 0]);
+    // La pause faite passe avant la pause prévue ; un absent n'a pas de service.
+    expect(one("18:00", { breakMinutes: 30, actualBreakMinutes: 10 })).toBe(1);
+    expect(one("18:00", { noShow: true })).toBe(0);
+    expect([one("14:30", {}, "2009-06-01"), one("15:00", { breakMinutes: 20 }, "2009-06-01")]).toEqual([0, 1]);
+    const at = (h: string) => new Date(`${MON}T${h}:00Z`);
+    const ev = (...l: [string, string][]) => l.map(([kind, h]) => ({ kind, at: at(h), status: "ok" }));
+    const clock = (e: ReturnType<typeof ev>) => shiftsWithoutBreak(null, MON, [], e, "clock");
+    expect(clock(ev(["in", "09:00"], ["out", "16:00"]))).toBe(1);
+    expect(clock(ev(["in", "09:00"], ["break_start", "12:00"], ["break_end", "12:25"], ["out", "16:00"]))).toBe(0);
+    // Coupure : deux services de moins de 6 h. Départ inconnu : rien n'est affirmé.
+    expect(clock(ev(["in", "09:00"], ["out", "14:00"], ["in", "17:00"], ["out", "22:00"]))).toBe(0);
+    expect(clock(ev(["in", "09:00"]))).toBe(0);
   });
 
   it("nuit du changement d'heure, arrivée après minuit et départ inconnu", () => {

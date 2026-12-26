@@ -494,6 +494,11 @@ describe("préparation de la paie : changements en cours de mois", () => {
       ]);
     const { rows } = await payrollMonth(A.ctx, est, "2026-09");
     const of = (id: string) => rows.find((r) => r.employee.id === id)!.legalOvers;
+    // Services de 8 h 30 et de 10 h sans pause notée : un rappel, sans changer les heures (C02-221).
+    const view = await monthCloseView(A.ctx, est, "2026-09");
+    const pauses = view.checks.find((c) => c.key === "pauses");
+    expect(pauses).toMatchObject({ severity: "bleu" });
+    expect(pauses?.detail).toContain("Partiel Moyenne (4 jours)");
     expect(of(partiel)).toEqual([{ kind: "partiel", date: "2026-09-07", minutes: 34 * 60, limit: 32 * 60 }]);
     expect(of(long)).toEqual([{ kind: "moyenne", date: "2026-09-07", minutes: 47 * 60, limit: 46 * 60 }]);
   });

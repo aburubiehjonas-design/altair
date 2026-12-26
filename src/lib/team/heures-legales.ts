@@ -9,6 +9,10 @@ import { startsNextDay, type DayClockEvent, type DayHours, type DayShift } from 
 import {
   HCR_12_WEEKS_AVG_MIN,
   HCR_NIGHT_12_WEEKS_AVG_MIN,
+  MINOR_PAUSE_AFTER_MIN,
+  MINOR_PAUSE_MIN,
+  PAUSE_AFTER_MIN,
+  PAUSE_MIN,
   addDays,
   ageOn,
   fmtHours,
@@ -33,6 +37,32 @@ export type WorkRegime = "heures" | "jours" | "dirigeant";
 /** Régime de durée du travail d'un contrat (null : aucun contrat, règles générales). */
 export const workRegime = (c: { kind: string; timeMeasure?: string | null } | null | undefined): WorkRegime =>
   c?.kind === "dirigeant" ? "dirigeant" : c?.timeMeasure === "jours" ? "jours" : "heures";
+
+/**
+ * Services sans la pause légale (C02-221) : 20 min dès 6 h de travail (L3121-16), 30 min au-delà de 4 h 30 avant 18 ans
+ * (L3162-3). Un départ non pointé ne dit rien. La pause a pu être prise sans être notée : c'est à vérifier, pas une faute.
+ */
+export function shiftsWithoutBreak(
+  birthDate: string | null,
+  day: string,
+  shifts: readonly DayShift[],
+  events: readonly DayClockEvent[],
+  method: DayHours["method"],
+): number {
+  const minor = birthDate !== null && ageOn(birthDate, day) < 18;
+  const short = (span: number, pause: number) =>
+    minor ? span > MINOR_PAUSE_AFTER_MIN && pause < MINOR_PAUSE_MIN : span >= PAUSE_AFTER_MIN && pause < PAUSE_MIN;
+  if (method === "validated")
+    return shifts.filter((s) => {
+      if (s.noShow) return false;
+      const { start, end } = shiftInstants(day, s.actualStart ?? s.startTime, s.actualEnd ?? s.endTime);
+      return short((end.getTime() - start.getTime()) / 60_000, s.actualBreakMinutes ?? s.breakMinutes);
+    }).length;
+  if (method !== "clock") return 0;
+  return buildSessions(
+    events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at })),
+  ).sessions.filter((x) => x.end && short((x.end.getTime() - x.start.getTime()) / 60_000, x.breakMinutes)).length;
+}
 
 export interface LegalOver {
   /** `partiel` : temps partiel trop dépassé ; `repos_hebdo` : repos d'affilée de la semaine ; `moyenne` : sur 12 semaines. */

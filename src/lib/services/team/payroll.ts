@@ -16,7 +16,7 @@ import { payrollSpan } from "@/lib/team/payroll-span";
 import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { isActiveOn } from "@/lib/team/hr";
 import { doneDay, payrollLegalOvers, type LegalPerson } from "@/lib/services/team/payroll-legal";
-import { type DoneDay, type LegalOver, workRegime } from "@/lib/team/heures-legales";
+import { type DoneDay, type LegalOver, shiftsWithoutBreak, workRegime } from "@/lib/team/heures-legales";
 import { ABSENCE_KINDS, addDays, weekDates } from "@/lib/team/planning";
 import {
   absentButClocked,
@@ -110,6 +110,8 @@ export type PayrollRow = {
   mixedWeeks: string[];
   /** Durées maximales ou repos non respectés dans les heures faites, validées ou pointées (C02-210). */
   legalOvers: LegalOver[];
+  /** Jours avec un service assez long sans la pause légale, dans les heures faites (C02-221). */
+  withoutBreak: string[];
 };
 
 type ToConfirm = {
@@ -455,6 +457,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         halfAbsentDays: [],
         mixedWeeks: [],
         legalOvers: [],
+        withoutBreak: [],
       };
       const done: DoneDay[] = [];
       const partTime = new Map<string, number>();
@@ -506,6 +509,12 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
               if (!row.days.firstPlannedPast || day < row.days.firstPlannedPast) row.days.firstPlannedPast = day;
             } else row.upcomingMin += worked;
           }
+          if (
+            worked > 0 &&
+            workRegime(own.filter((x) => isActiveOn(x, day)).at(-1)) !== "dirigeant" &&
+            shiftsWithoutBreak(p.birthDate, day, mine, ev, h.method) > 0
+          )
+            row.withoutBreak.push(day);
           if (worked > 0) {
             row.nightMin += dayNightMinutes(mine, ev, h);
             const holiday = publicHolidayOn(day, department);

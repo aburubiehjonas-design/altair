@@ -1,6 +1,6 @@
 /** Les fenêtres de l'onglet « Contrats » : détail, nouveau, corriger, supprimer, terminer, mutuelle et transport. */
 
-import { END_REASONS } from "@/lib/services/team/team-contrats";
+import { endReasonsFor } from "@/lib/services/team/team-contrats";
 import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel } from "@/lib/team/hr";
 import { DISPENSE_REASONS, TRANSPORT_KINDS } from "@/lib/services/team/employee-file";
 import { ActionForm } from "@/components/ui/action-form";
@@ -150,7 +150,12 @@ export function FenetreFin({ v }: { v: DonneesContrats }) {
               />
             )}
           </div>
-          <EndContractForm contractId={current.id} reasons={END_REASONS} defaultDate={current.endDate ?? undefined} />
+          <EndContractForm
+            contractId={current.id}
+            reasons={endReasonsFor(current.kind)}
+            defaultDate={current.endDate ?? undefined}
+            defaultReason={current.endReason ?? undefined}
+          />
         </Modal>
       )}
     </>
