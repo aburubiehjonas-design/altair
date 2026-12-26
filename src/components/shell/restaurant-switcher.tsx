@@ -17,10 +17,12 @@ export type RestaurantGroup = { label: string; options: RestaurantOption[] };
 export function RestaurantSwitcher(props: ComponentProps<typeof Liste>) {
   // L'en-tête n'est pas redessiné par un lien : sans cette lecture, il gardait l'ancien restaurant sur les données d'un
   // autre (audit 360°, C11-086). `key` : la liste repart du bon choix.
+  const adresse = useSearchParams();
   const current = restaurantAffiche(
-    useSearchParams().get("e"),
+    adresse.get("e"),
     props.current,
     props.groups.flatMap((g) => g.options.map((o) => o.value)),
+    adresse.get("ici"),
   );
   return <Liste key={current} {...props} current={current} />;
 }

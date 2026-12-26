@@ -138,6 +138,17 @@ export default async function AccountantPage({
           </div>
         ))}
 
+      {v?.companies
+        .filter((c) => c.gap)
+        .map((c) => (
+          <div key={c.name} className="mb-3" data-balance-gap>
+            <Alert tone="warning" title={`${c.name} : la balance lue ne tombe pas juste`}>
+              Débits et crédits diffèrent de {formatEUR(Money.of(c.gap!))}. Il manque sans doute un compte : vérifiez la
+              balance dans Pennylane avant d&apos;utiliser ces chiffres.
+            </Alert>
+          </div>
+        ))}
+
       {v?.sig && (
         <>
           <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4" data-section="sig-cards">

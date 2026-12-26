@@ -188,6 +188,10 @@ export async function marketingMonthlyReport(
   };
 }
 
+/** Heures d'envoi, à Paris : jamais la nuit, rattrapage compris (C16-175). */
+const SEND_FROM = "08:00",
+  SEND_UNTIL = "20:00";
+
 /**
  * Envoi du rapport du mois à la personne connectée (true) ou arrêt (false). Rend si un e-mail peut partir, et le mois
  * écoulé quand son rapport part dès maintenant (rattrapage du planificateur) : l'écran l'annonce au lieu de surprendre.
@@ -198,7 +202,7 @@ export async function setMonthlyReport(
   on: boolean,
   now = new Date(),
   dbx: DB = defaultDb,
-): Promise<{ mailReady: boolean; sendsNow: string | null }> {
+): Promise<{ mailReady: boolean; sendsNow: string | null; wait: "ce matin" | "demain matin" | null }> {
   assertPermission(ctx, "marketing.manage");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const [before] = await dbx
@@ -231,10 +235,14 @@ export async function setMonthlyReport(
   });
   const today = todayParis(now),
     month = previousMonth(today.slice(0, 7));
-  const early = today.slice(8, 10) === "01" && parisTime(now) < "08:00";
+  const hhmm = parisTime(now);
+  const wait = hhmm < SEND_FROM ? "ce matin" : hhmm >= SEND_UNTIL ? "demain matin" : null;
+  // Le 1er avant 8 h, ou la veille au soir : le prochain envoi est celui du 1er, comme tous les mois.
+  const first = (wait === "demain matin" ? addDaysIso(today, 1) : today).slice(8, 10) === "01" && wait !== null;
   return {
     mailReady: !!(await activeMailConfig(ctx.organizationId, dbx)),
-    sendsNow: on && !early && (!before?.last || before.last < month) ? month : null,
+    wait,
+    sendsNow: on && !first && (!before?.last || before.last < month) ? month : null,
   };
 }
 
@@ -270,7 +278,8 @@ export async function runMonthlyMarketingReports(
   appUrl: string | null,
   dbx: DB = defaultDb,
 ): Promise<{ sent: number; skipped: number }> {
-  if (today.slice(8, 10) === "01" && hhmm < "08:00") return { sent: 0, skipped: 0 };
+  // Le rattrapage non plus ne part pas la nuit (C16-175) : l'e-mail fait sonner le téléphone.
+  if (hhmm < SEND_FROM || hhmm >= SEND_UNTIL) return { sent: 0, skipped: 0 };
   const month = previousMonth(today.slice(0, 7));
   const due = await dbx
     .select({

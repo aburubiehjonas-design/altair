@@ -8,6 +8,7 @@ import type { SupplierDeletionPreview } from "@/lib/services/purchasing/supplier
 import { deleteSuppliersAction, previewSupplierDeletionAction, setSuppliersFamilyAction } from "./actions";
 import { FamilyPicker } from "./family-picker";
 import { envoiSansCoupure, GESTE_COUPURE } from "@/lib/web/coupure-reseau";
+import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("fr-FR")} ${n > 1 ? many : one}`;
 
@@ -65,7 +66,7 @@ export function SupplierSelectList({
         return;
       }
       setPreview(r.preview);
-      dialog.current?.showModal();
+      ouvrirFenetre(dialog.current);
     });
   const confirm = () =>
     start(async () => {
@@ -93,7 +94,7 @@ export function SupplierSelectList({
     setDone(null);
     setFamily("");
     setFamOpen(true);
-    famDialog.current?.showModal();
+    ouvrirFenetre(famDialog.current);
   };
   const applyFamily = () =>
     start(async () => {
@@ -265,6 +266,7 @@ export function SupplierSelectList({
 
       <dialog
         ref={famDialog}
+        onCancel={surAnnulation}
         aria-label="Changer de famille"
         onClose={() => setFamOpen(false)}
         data-supplier-family-dialog
@@ -276,7 +278,7 @@ export function SupplierSelectList({
               <h2 className="text-lg font-bold">Changer de famille</h2>
               <button
                 type="button"
-                onClick={() => famDialog.current?.close()}
+                onClick={() => fermerFenetre(famDialog.current)}
                 aria-label="Fermer"
                 className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface-2"
               >
@@ -295,7 +297,11 @@ export function SupplierSelectList({
               />
             </div>
             <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
-              <button type="button" onClick={() => famDialog.current?.close()} className={buttonClass("ghost", "sm")}>
+              <button
+                type="button"
+                onClick={() => fermerFenetre(famDialog.current)}
+                className={buttonClass("ghost", "sm")}
+              >
                 Annuler
               </button>
               <Button type="button" size="sm" disabled={pending} onClick={applyFamily} data-supplier-family-apply>
@@ -308,6 +314,7 @@ export function SupplierSelectList({
 
       <dialog
         ref={dialog}
+        onCancel={surAnnulation}
         aria-label="Supprimer des fournisseurs"
         onClose={() => setPreview(null)}
         data-supplier-delete-dialog
@@ -321,7 +328,7 @@ export function SupplierSelectList({
               </h2>
               <button
                 type="button"
-                onClick={() => dialog.current?.close()}
+                onClick={() => fermerFenetre(dialog.current)}
                 aria-label="Fermer"
                 className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface-2"
               >
@@ -377,7 +384,11 @@ export function SupplierSelectList({
               </p>
             </div>
             <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
-              <button type="button" onClick={() => dialog.current?.close()} className={buttonClass("ghost", "sm")}>
+              <button
+                type="button"
+                onClick={() => fermerFenetre(dialog.current)}
+                className={buttonClass("ghost", "sm")}
+              >
                 Annuler
               </button>
               <Button

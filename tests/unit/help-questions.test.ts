@@ -3,6 +3,21 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, salarieHelp, searchHelp } f
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  // Tour 62 : nouveautés v0.2401 à v0.2452.
+  "changer-ladresse-des-factures-altair": [
+    "changer l'adresse des factures altair",
+    "recevoir la facture altair sur un autre mail",
+  ],
+  "remettre-une-publication-annulee": ["j'ai annulé une publication instagram par erreur"],
+  // Tour 63 : six pages sans guide à elles, et des phrases dictées avec des fautes.
+  "importer-un-releve-de-banque": ["relevé bancaire", "déposer mon relevé bancaire"],
+  "voir-la-feuille-de-presence": ["qui était là mardi dernier", "feuille de présence pour l'inspecteur"],
+  "comprendre-un-ecart-de-stock": ["on me vole de l'alcool", "il me manque des bouteilles de vin"],
+  "publier-automatiquement-sur-google": ["publier tout seul sur google"],
+  "repondre-aux-anciens-avis": ["répondre à tous les vieux avis d'un coup"],
+  "verifier-ses-infos-en-ligne": ["mes horaires sont faux sur tripadvisor"],
+  "comparer-deux-inventaires": ["comparer deux inventaires", "combien j'ai consommé ce mois ci"],
+  "fixer-les-objectifs-du-planning": ["supprimer un objectif du planning"],
   "recevoir-les-prix-par-email": ["mercuriale par e-mail", "mon fournisseur envoie ses prix par mail"],
   "changer-les-acces-dun-collegue": ["changer les droits d'un membre", "droit de voir les stocks"],
   "demander-un-acces": ["je n'ai pas le droit", "accès refusé", "pourquoi je ne peux pas modifier"],
@@ -244,6 +259,7 @@ const QUESTIONS: Record<string, string[]> = {
   "repondre-aux-commentaires": ["repondre a un commentaire instagram"],
   "choisir-ses-mots-cles": ["etre premier sur google"],
   "changer-ses-horaires-google": [
+    "mettre mes horaires sur google",
     "jour férié google",
     "horaires de réveillon",
     "ouvrir exceptionnellement un dimanche",
@@ -384,6 +400,7 @@ const QUESTIONS: Record<string, string[]> = {
   "importer-un-inventaire": ["inventaire excel", "mon stock est dans un tableur"],
   "importer-ses-fiches-techniques": ["mes recettes sont dans excel", "importer des recettes"],
   "ranger-les-papiers-du-restaurant": [
+    "mon bail se termine",
     "photographier un papier de plusieurs pages",
     "autorisation de terrasse",
     "licence iv",
@@ -400,7 +417,11 @@ const QUESTIONS: Record<string, string[]> = {
   ],
   "faire-le-duerp": ["duerp"],
   "ajouter-une-mutuelle": ["changer de mutuelle", "mutuelle", "mutuelle refusée"],
-  "suivre-la-formation-hygiene": ["formation", "formation haccp obligatoire"],
+  "suivre-la-formation-hygiene": [
+    "le salarié prêté doit signer les règles d'hygiène",
+    "formation",
+    "formation haccp obligatoire",
+  ],
   "telecharger-ses-donnees": ["archive complète", "sauvegarde", "exporter mes données"],
   "inviter-un-collegue": ["ajouter un deuxieme compte", "ajouter mon associé", "donner acces au comptable"],
   "choisir-ses-notifications": [
@@ -515,8 +536,8 @@ const QUESTIONS: Record<string, string[]> = {
     "remettre la recompense",
   ],
   "retirer-sa-page-publique": ["enlever ma page publique", "remettre ma page en ligne"],
-  "montrer-les-allergenes": ["menu allergenes"],
-  "savoir-si-je-gagne-de-largent": ["est ce que je gagne des sous", "bénéfice du mois"],
+  "montrer-les-allergenes": ["un produit à vérifier dans les allergènes", "menu allergenes"],
+  "savoir-si-je-gagne-de-largent": ["combien je peux me payer", "est ce que je gagne des sous", "bénéfice du mois"],
   "demander-un-chiffre": [
     "quel plat est en baisse",
     "comparer deux périodes",
@@ -537,7 +558,6 @@ const QUESTIONS: Record<string, string[]> = {
   "suivre-la-tresorerie": [
     "être prévenu si le solde passe sous le seuil",
     "prévenir trésorerie basse",
-    "relevé bancaire",
     "découvert",
     "l'argent sur le compte en banque",
   ],

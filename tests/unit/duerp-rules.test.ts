@@ -5,10 +5,21 @@ import {
   HAZARDS,
   actionLate,
   duerpState,
+  nextToEvaluate,
   riskPriority,
 } from "@/lib/compliance/duerp";
 
 describe("DUERP : règles (v0.93)", () => {
+  it("évaluation un par un : l'ordre de la page, sans les risques passés, puis plus rien (C06-184)", () => {
+    const risks = [{ id: "a" }, { id: "b" }];
+    expect(nextToEvaluate(risks, [])?.id).toBe("a");
+    expect(nextToEvaluate(risks, ["a"])?.id).toBe("b");
+    expect(nextToEvaluate(risks, ["a", "b"])).toBeNull();
+    // Le risque enregistré quitte la liste : un risque passé avant lui reste passé.
+    expect(nextToEvaluate([{ id: "a" }, { id: "c" }], ["a"])?.id).toBe("c");
+    expect(nextToEvaluate([], [])).toBeNull();
+  });
+
   it("priorité = gravité × probabilité, « à évaluer » sans cotation", () => {
     expect(riskPriority(null, 3)).toEqual({ score: null, priority: "a_evaluer" });
     expect(riskPriority(1, 3)).toEqual({ score: 3, priority: "faible" });

@@ -270,7 +270,7 @@ async function warnStillOutTx(
   const alert = {
     kind: "temperature_hors_plage",
     title,
-    body: `Personne n'a encore ouvert la première alerte (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid, puis mettre les produits à l'abri.`,
+    body: `Aucune action n'est encore notée (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid, puis mettre les produits à l'abri.`,
   };
   await dispatchNotification(tx, s.organizationId, who, { category: "hygiene", href, ...alert });
   await pushToHaccpTablets(tx, s.organizationId, s.establishmentId, { ...alert, href: "/haccp" });

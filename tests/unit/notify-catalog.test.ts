@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   CATEGORIES,
@@ -25,6 +26,21 @@ describe("catalogue du centre de notifications", () => {
 
   it("chaque sujet est rangé dans un seul groupe des réglages (C16-133)", () => {
     expect(TOPIC_GROUPS.flatMap((g) => g.codes).sort()).toEqual(CATEGORIES.map((c) => c.code).sort());
+  });
+
+  it("qui reçoit une alerte par son droit voit le réglage pour la couper (C16-174)", () => {
+    let checked = 0;
+    for (const file of globSync("src/lib/services/**/*.ts")) {
+      const text = readFileSync(file, "utf8");
+      const topics = new Set([...text.matchAll(/category: "([a-z_]+)"/g)].map((m) => m[1]!));
+      // Plusieurs sujets dans un même fichier : on ne sait pas lequel va avec quel droit.
+      const topic = topics.size === 1 ? CATEGORIES.find((c) => topics.has(c.code)) : undefined;
+      if (!topic?.needs) continue;
+      const rights = [...text.matchAll(/membersWith\(\s*\w+,\s*[\w.]+,\s*"([a-z.]+)"/g)].map((m) => m[1]!);
+      for (const right of rights) expect(topic.needs, `${file} : ${topic.code}`).toContain(right);
+      checked += rights.length;
+    }
+    expect(checked).toBeGreaterThan(10);
   });
 
   it("range les anciens kinds des modules dans leur sujet ; un kind inconnu reste visible dans la cloche", () => {
