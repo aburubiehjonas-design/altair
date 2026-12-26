@@ -6,6 +6,7 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
 import { STALE_DAYS } from "@/lib/services/purchasing/order-catalog";
 import { needsTransmission } from "@/lib/purchasing/order-mail-state";
+import { parisHHMM, serviceDay } from "@/lib/team/clock";
 import { splitServices } from "@/lib/home/briefing";
 import { todayParis } from "@/lib/web/scope";
 import { addDaysIso } from "@/lib/reports/period";
@@ -16,7 +17,13 @@ import { addDaysIso } from "@/lib/reports/period";
  * `null` dans une partie = lecture impossible (affichée « Donnée manquante »), `undefined` = pas de droit (non affichée).
  */
 export type ServiceBriefing = {
-  team?: { midi: number; soir: number; open: number; /** Prévus mais absents. */ away: number } | null;
+  team?: {
+    midi: number;
+    soir: number;
+    open: number;
+    /** Prévus mais absents. */ away: number;
+    /** Service d'hier encore en cours après minuit. */ eve?: true;
+  } | null;
   deliveries?: {
     today: string[];
     late: number;
@@ -41,12 +48,25 @@ export async function serviceBriefing(
   const jobs: Promise<void>[] = [];
   if (packs.includes("rh") && hasPermission(ctx, "team.view")) {
     const S = schema.shifts;
-    jobs.push(
+    const shiftsOf = (day: string) =>
       dbx
         .select({ startTime: S.startTime, endTime: S.endTime, employeeId: S.employeeId, noShow: S.noShow })
         .from(S)
-        .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, ids), eq(S.date, today)))
-        .then(async (rows) => {
+        .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, ids), eq(S.date, day)));
+    /** Après minuit, tant qu'un shift d'hier court encore, c'est lui qu'on montre : « Personne » était faux (C11-094). */
+    const current = async () => {
+      const eve = serviceDay(now);
+      if (eve !== today) {
+        const rows = await shiftsOf(eve);
+        const at = parisHHMM(now);
+        if (rows.some((r) => r.employeeId && r.endTime <= r.startTime && r.endTime.slice(0, 5) > at))
+          return { rows, day: eve, eve: true as const };
+      }
+      return { rows: await shiftsOf(today), day: today };
+    };
+    jobs.push(
+      current()
+        .then(async ({ rows, day, eve }) => {
           const people = [...new Set(rows.flatMap((r) => (r.employeeId ? [r.employeeId] : [])))];
           const A = schema.planningAbsences;
           const off = people.length
@@ -57,13 +77,13 @@ export async function serviceBriefing(
                   and(
                     eq(A.organizationId, ctx.organizationId),
                     inArray(A.employeeId, people),
-                    eq(A.date, today),
+                    eq(A.date, day),
                     // Mi-temps thérapeutique : la personne travaille. Shift posé un jour de repos : elle vient, c'est voulu.
                     notInArray(A.kind, ["temps_partiel_therapeutique", "repos_hebdo"]),
                   ),
                 )
             : [];
-          return splitServices(rows, off);
+          return { ...splitServices(rows, off), ...(eve ? { eve } : {}) };
         })
         .then(
           (team) => void (out.team = team),
