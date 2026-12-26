@@ -1,3 +1,4 @@
+import { insecable, notesEtHeures } from "@/lib/format/espaces";
 import { pourquoiManque } from "@/lib/help/manques";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
@@ -224,7 +225,9 @@ export default async function GoogleFichePage({
                   : " (avis lus par ALTAIR)"}
                 .
                 {c.monthsAtPace !== null
-                  ? ` À votre rythme (${c.fivePerMonth} avis 5 ★ sur 30 jours) : environ ${c.monthsAtPace} mois.`
+                  ? notesEtHeures(
+                      ` À votre rythme (${c.fivePerMonth} avis 5 ★ sur 30 jours) : environ ${c.monthsAtPace} mois.`,
+                    )
                   : ""}
               </p>
             </>
@@ -351,7 +354,7 @@ export default async function GoogleFichePage({
                       ["Adresse", f.info.address],
                       ["Téléphone", f.info.phone],
                       ["Site", f.info.website],
-                      ["Horaires", f.info.hours],
+                      ["Horaires", f.info.hours && notesEtHeures(f.info.hours)],
                     ] as const
                   ).map(([k, v]) => (
                     <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-2">
@@ -379,23 +382,23 @@ export default async function GoogleFichePage({
                       <span aria-hidden className="text-danger">
                         ○
                       </span>
-                      {t.label}
+                      {insecable(t.label)}
                     </li>
                   ))}
                   {f.completeness.done.map((t) => (
                     <li key={t.label} className="flex gap-2 text-muted">
                       <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                      {t.label}
+                      {insecable(t.label)}
                     </li>
                   ))}
                 </ul>
               )}
               <p className="mt-3 text-xs text-muted">
-                À compléter dans Google Business Profile ; voir aussi le{" "}
+                {f.completeness.todo.length ? "À compléter" : "À modifier"} dans{" "}
                 <Link href={`/referencement?e=${est.id}`} className="underline">
                   Référencement
-                </Link>
-                .
+                </Link>{" "}
+                : ce que vous enregistrez part sur votre fiche Google.
               </p>
             </Card>
           </>

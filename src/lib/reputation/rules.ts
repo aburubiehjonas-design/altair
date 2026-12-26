@@ -3,6 +3,7 @@
  * Règles pures, sans base de données. Publication sur Google seulement par la publication automatique (v0.132, ADR-141),
  * une fois l'accès à l'API Business Profile accordé par Google (K-221) ; ailleurs, la réponse se copie.
  */
+import { EVERYDAY_FOOD, EVERYDAY_PLACE, EVERYDAY_SERVICE } from "./theme-words";
 import { FOREIGN, isForeign, type ReplyKind } from "./replies-foreign";
 import type { ReplyLanguage } from "./review-language";
 import { memoize } from "@/lib/cache/memo";
@@ -937,6 +938,7 @@ export const REVIEW_THEMES = [
     code: "service",
     label: "Service et accueil",
     words: [
+      ...EVERYDAY_SERVICE,
       "waitress",
       "waiters",
       "owner",
@@ -1009,6 +1011,7 @@ export const REVIEW_THEMES = [
     code: "cuisine",
     label: "Cuisine et qualité des plats",
     words: [
+      ...EVERYDAY_FOOD,
       "meal",
       "meals",
       "dish",
@@ -1111,6 +1114,7 @@ export const REVIEW_THEMES = [
     code: "ambiance",
     label: "Ambiance et bruit",
     words: [
+      ...EVERYDAY_PLACE,
       "setting",
       "terrace",
       "vibe",

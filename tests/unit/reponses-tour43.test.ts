@@ -7,6 +7,14 @@ import { themesOf } from "@/lib/reputation/rules";
 const feel = (rating: number, text: string) => reviewFeel(text, rating);
 const hold = (rating: number, text: string) => checkAutoReply({ rating, text }, "Merci.").hold;
 
+/** Depuis le tour 49, « on mange bien » est un vrai compliment : le cadre reste regretté, les plats sont remerciés. */
+it("un reproche poli suivi d'un vrai compliment garde les deux", () => {
+  expect(reviewFeel("Le cadre mériterait un coup de peinture mais on mange bien", 4)).toEqual({
+    praised: ["cuisine"],
+    regretted: ["ambiance"],
+  });
+});
+
 describe("un reproche poli n'est jamais remercié", () => {
   it.each([
     ["Le plat du jour était un peu sec", ["cuisine"]],
@@ -14,7 +22,6 @@ describe("un reproche poli n'est jamais remercié", () => {
     ["Portions un peu justes pour les gros mangeurs", ["quantite"]],
     ["Service un peu trop rapide, on n'a pas le temps de souffler", ["service"]],
     ["Les prix ont augmenté mais la qualité reste", ["prix"]],
-    ["Le cadre mériterait un coup de peinture mais on mange bien", ["ambiance"]],
     ["J'aurais mis 5 étoiles si le service avait été plus rapide", ["service", "attente"]],
     ["Would have been 5 stars if the service was faster", ["service"]],
     ["L'accueil pourrait être plus souriant", ["service"]],
