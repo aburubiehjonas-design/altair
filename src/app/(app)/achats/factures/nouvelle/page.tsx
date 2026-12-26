@@ -2,7 +2,7 @@ import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { listTrackedItemNames } from "@/lib/services/purchasing/purchases-read";
 import { todayParis } from "@/lib/web/scope";
 import { invoiceDraftKey } from "@/lib/purchasing/form-drafts";

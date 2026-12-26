@@ -8,7 +8,7 @@ import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import {
   haccpPms,
   haccpPmsPdf,

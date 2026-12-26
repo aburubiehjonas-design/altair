@@ -2,10 +2,12 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.2306.0 (Administration ALTAIR, tour 51) : interrupteurs d'urgence oubliés signalés (C14-155), sauvegardes et test de restauration visibles (C14-156).
 - [x] v0.2297.0 : abonnement à 249 € HT (signature en ligne, factures, fichier SEPA, impayés, engagement d'un an), 6 tours d'audit. Reste au porteur : identifiant créancier et IBAN dans Admin › Abonnements › Réglages (K-3380).
 - [x] v0.2284.0 (Administration ALTAIR, tour 50) : santé de la base juste en ligne (C14-152), requêtes des restaurants visibles (C14-153), téléphone et impression (C14-154).
 - [x] v0.2292.0 : audit 360°, chantier 11, tours 47 à 49 : changer de restaurant ou de société garde la page regardée (C11-088) ; « Ajouter l'offre » se vide après l'enregistrement (C11-089) ; réponses de formulaire lues par un lecteur d'écran (C11-090).
 - [x] v0.2295.0 : aide, tour 56. Guide des objectifs de coûts, bouton « Installer » unique au téléphone, écrans d'erreur relus.
+- [x] v0.2298.0 : aide, tour 57, guide « Retrouver un texte écrit mais pas enregistré » et règle de recherche pour une page quittée sans enregistrer (contre-audit de la v0.2267).
 - [x] Audit 360°, chantier 18, tour 9 (v0.2247) : mot de passe redemandé pour fermer le compte et transférer la direction, mots de passe déguisés refusés, faute de frappe dans l'e-mail signalée (C18-048 à C18-052).
 - [x] Audit 360°, chantier 08, tour 50 (v0.2294) : trente demandes de tous les jours ouvrent la bonne page, deux tâches RH ouvrent le bon restaurant (C08-175, C08-176).
 - [x] **Administration ALTAIR : 32 colonnes nommant une personne reconnues comme données personnelles (v0.2259.0, C14-150, C14-151)** ; quatre pages techniques allégées de leurs répétitions.
@@ -577,6 +579,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lot 42 (v0.2305.0) : langue et sens en français d'une réponse étrangère (C21-148).
 - [x] Audit 360°, chantier 21 Google, lot 41 (v0.2268.0) : notes sans texte, compliments, actualités sans fait inventé (C21-145 à C21-147).
 - [x] Audit 360°, chantier 21 Google, lot 40 (v0.2230.0) : avis en langue rare, réponse en anglais ; textes de Présence (C21-143 et C21-144).
 - [x] Audit 360°, chantier 21 Google, lot 39 (v0.2195.0) : réponses étrangères fidèles à la note, langue des avis courts, calendrier des actualités (C21-140 à C21-142).

@@ -2,22 +2,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { cancelInvoice, createInvoice, getInvoice, listInvoices } from "@/lib/services/purchasing/purchases";
 import {
-  cancelInvoice,
-  createInvoice,
   createSupplier,
-  getInvoice,
   getSupplier,
-  listInvoices,
   listSuppliers,
-  listTrackedItems,
-  priceHistory,
-  purchasesSummary,
   setSupplierArchived,
   setSupplierDeliveryDay,
   setSupplierPlanningTerms,
   updateSupplier,
-} from "@/lib/services/purchasing/purchases";
+} from "@/lib/services/purchasing/purchases-fournisseurs";
+import { listTrackedItems, priceHistory, purchasesSummary } from "@/lib/services/purchasing/purchases-analyse";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

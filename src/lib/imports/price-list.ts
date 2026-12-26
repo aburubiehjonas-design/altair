@@ -336,7 +336,7 @@ export const normalizeLabel = (s: string) =>
     .replace(/[^a-z0-9%]+/g, " ")
     .trim();
 
-type Col = "ref" | "name" | "price" | "unit" | "vat";
+type Col = "ref" | "name" | "price" | "unit" | "pack" | "vat";
 function classify(header: string): { col: Col; score: number } | null {
   const h = normalizeLabel(header),
     w = h.split(" ");
@@ -369,6 +369,7 @@ function classify(header: string): { col: Col; score: number } | null {
   )
     return { col: "name", score: aside };
   if (w.some((x) => ["unite", "unites", "uv", "uc", "unit"].includes(x))) return { col: "unit", score: 1 };
+  if (/^(conditionnement|cond|contenance|poids net|format)\b/.test(h)) return { col: "pack", score: 1 };
   return null;
 }
 
@@ -407,13 +408,21 @@ function priceWithUnit(raw: string, column: string | null): { price: string | nu
   return { price: parsePriceCell(m[1]!), unit: detail?.count || detail?.each ? column : m[2]! };
 }
 
+/** « Sac 25 kg » d'une colonne « Conditionnement » : seulement un poids ou un volume, jamais un nombre seul (« 6 »). */
+const packContent = (cell: string | null): string | null => {
+  const file = cell ? readFileUnit(cell) : null;
+  return file && (file.each || isMeasureUnit(file.unit)) ? cell : null;
+};
+
 /**
  * « Prix au kg », « PU HT / litre » : l'unité dite par le titre de la colonne (C03-250). Perdue, le prix au kilo d'un « Colis
- * 5 kg » était lu comme celui du colis. « Prix colis 5 kg » dit un contenant : rien n'est déduit.
+ * 5 kg » était lu comme celui du colis. « Prix colis 5 kg » dit un contenant, « Prix (kg ou unité) » laisse la main à la colonne
+ * « Unité » : rien n'est déduit (C19-240).
  */
 export function headerPriceUnit(header: string): "kg" | "L" | "pièce" | null {
-  const h = normalizeLabel(header);
-  if (/\d|\b(colis|cartons?|caisses?|sacs?|lots?|packs?|palettes?|bouteilles?|uv|uc)\b/.test(h)) return null;
+  // Le « l' » de « Prix de l'unité » n'est pas un litre.
+  const h = normalizeLabel(header.replace(/(?<![a-zà-ÿ])[ld]['’]/gi, " "));
+  if (/\d|\b(ou|unites?|colis|cartons?|caisses?|sacs?|lots?|packs?|palettes?|bouteilles?|uv|uc)\b/.test(h)) return null;
   const units = [
     /\b(kg|kilos?|kilogrammes?)\b/.test(h) && "kg",
     /\b(litres?|l)\b/.test(h) && "L",
@@ -444,7 +453,7 @@ export function extractPriceRows(table: string[][]): PriceList {
         name = at(row, "name"),
         rawPrice = at(row, "price") ?? "";
       if (!ref && !name) continue;
-      const read = priceWithUnit(rawPrice, at(row, "unit"));
+      const read = priceWithUnit(rawPrice, at(row, "unit") ?? packContent(at(row, "pack")));
       rows.push({ line: j + 1, ref, name, unit: read.unit, price: read.price, rawPrice });
       if (rows.length > MAX_PRICE_LIST_ROWS)
         throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);

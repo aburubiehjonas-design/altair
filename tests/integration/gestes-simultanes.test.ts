@@ -18,7 +18,7 @@ import { createCampaign, deleteCampaign } from "@/lib/services/marketing/marketi
 import { markWeeklyTask } from "@/lib/services/marketing/visibility";
 import { applyPendingPriceLines } from "@/lib/services/purchasing/price-list-inbox";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createReservation, setReservationStatus, updateReservation } from "@/lib/services/reservations/reservations";
 import { addToWaitlist, convertWaitlist, removeFromWaitlist } from "@/lib/services/reservations/waitlist";
 import { makeTenant, resetTestDatabase } from "./helpers";

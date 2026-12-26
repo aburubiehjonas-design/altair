@@ -5,7 +5,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import {
   cancelIntervention,
   correctIssue,

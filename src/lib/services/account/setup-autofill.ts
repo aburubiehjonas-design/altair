@@ -13,7 +13,7 @@ import { assertPermission, PermissionDeniedError, type AccessContext } from "@/l
 import { normalizeLabelKey } from "@/lib/finance/sales-metrics";
 import { saveRecipe, COURSES } from "@/lib/services/purchasing/recipes";
 import { setProductMapping } from "@/lib/services/purchasing/sales-recipes";
-import { createSupplier, supplierSchema } from "@/lib/services/purchasing/purchases";
+import { createSupplier, supplierSchema } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
   contractSchema,
   employeeSchema,

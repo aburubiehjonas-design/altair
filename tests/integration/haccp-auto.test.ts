@@ -4,7 +4,9 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
-import { createReceptionControl, listReadings, saveEquipment } from "@/lib/services/haccp/haccp";
+import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
+import { listReadings } from "@/lib/services/haccp/haccp-temperatures";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import {
   createSensor,

@@ -2,13 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
 import {
-  createInvoice,
   createSupplier,
   getSupplier,
   listSuppliers,
   setSupplierArchived,
-} from "@/lib/services/purchasing/purchases";
+} from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
 import { applyPriceList } from "@/lib/services/purchasing/price-import";
 import { saveSupplierLogo } from "@/lib/services/purchasing/supplier-directory";

@@ -20,7 +20,8 @@ import {
 } from "@/lib/services/core/mail";
 import { inviteMember, resendInvite } from "@/lib/services/account/members";
 import { runBounces } from "@/lib/services/core/mail-retours";
-import { dispatchNotification, getPreferences } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { getPreferences } from "@/lib/services/core/notification-preferences";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createCampaign, sendCampaign, sendTest } from "@/lib/services/marketing/marketing";

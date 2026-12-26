@@ -4,6 +4,8 @@ import { Settings2, Snowflake } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { shelfText } from "@/lib/haccp/kitchen-labels";
+import { etatDecongelation, urgentsDAbord, type EtatDecongelation } from "@/lib/haccp/etat-etiquette";
+import { expiredWatchStart } from "@/lib/services/haccp/haccp-opened";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, SEARCH_INPUT } from "@/components/ui/primitives";
@@ -19,7 +21,14 @@ import { pageDemandee } from "@/lib/format/pagination";
 
 export const metadata: Metadata = { title: "Décongélation" };
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
-const nextDay = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+const ETAT: Record<EtatDecongelation, { t: string; tone: "danger" | "warning" | "neutral" | "success" } | null> = {
+  annulee: null,
+  "a-jeter": { t: "Date dépassée : jeter", tone: "danger" },
+  "dernier-jour": { t: "Dernier jour", tone: "warning" },
+  demain: { t: "Demain dernier jour", tone: "neutral" },
+  "en-cours": { t: "En cours", tone: "success" },
+  passee: { t: "Date passée", tone: "neutral" },
+};
 
 /** Tout le registre est lu, cinquante lignes par page (audit 360° C01-060). */
 const PAGE_SIZE = 50;
@@ -41,11 +50,16 @@ export default async function ThawPage({
     canManage = hasPermission(s.ctx, "haccp.manage");
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const today = todayParis();
-  const rows = est
-    ? await listKitchenLabels(s.ctx, est.id, { search: q || null, kind: "decongelation", days: q ? undefined : 90 })
-    : [];
+  const [registre, rappel] = est
+    ? await Promise.all([
+        listKitchenLabels(s.ctx, est.id, { search: q || null, kind: "decongelation", days: q ? undefined : 90 }),
+        expiredWatchStart(s.ctx, est.id),
+      ])
+    : [[], today];
+  const rows = q ? registre : urgentsDAbord(registre, today, rappel);
   const { page, pages, debut } = pageDemandee(sp.p, rows.length, PAGE_SIZE);
   const shown = rows.slice(debut, debut + PAGE_SIZE);
+  const aJeter = rows.filter((r) => etatDecongelation(r, today, rappel) === "a-jeter").length;
   const live = rows.filter((r) => !r.cancelledAt && r.dlc >= today);
   const qs = est ? `?e=${est.id}` : "";
   return (
@@ -92,7 +106,13 @@ export default async function ThawPage({
             </Link>
           )}
           <Card id="registre" className="scroll-mt-20 min-w-0">
-            <CardTitle hint={q ? "3 dernières années" : `${live.length} en cours · 90 derniers jours`}>
+            <CardTitle
+              hint={
+                q
+                  ? "3 dernières années"
+                  : `${aJeter ? `${aJeter} à jeter · ` : ""}${live.length} en cours · 90 derniers jours`
+              }
+            >
               {q ? `Recherche « ${q} »` : "Registre de décongélation"}
             </CardTitle>
             <form method="get" action="/haccp/decongelation" className="mb-4 flex gap-2" role="search">
@@ -121,15 +141,7 @@ export default async function ThawPage({
               <PhoneMore key={page} count={shown.length} partout>
                 <ul className="divide-y divide-border" data-thaw-list>
                   {shown.map((r) => {
-                    const state = r.cancelledAt
-                      ? null
-                      : r.dlc < today
-                        ? { t: "Date dépassée : jeter", tone: "danger" as const }
-                        : r.dlc === today
-                          ? { t: "Dernier jour", tone: "warning" as const }
-                          : r.dlc === nextDay(today)
-                            ? { t: "Demain dernier jour", tone: "neutral" as const }
-                            : { t: "En cours", tone: "success" as const };
+                    const state = ETAT[etatDecongelation(r, today, rappel)];
                     return (
                       <li
                         key={r.id}

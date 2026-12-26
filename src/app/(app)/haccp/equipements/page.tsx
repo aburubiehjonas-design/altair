@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { equipmentThresholdHistory, listEquipment } from "@/lib/services/haccp/haccp";
+import { equipmentThresholdHistory, listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import {
   EQUIPMENT_KINDS,
   RECEPTION_CATEGORIES,

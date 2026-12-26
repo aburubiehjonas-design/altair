@@ -14,11 +14,8 @@ import {
   takePushDeviceCookie,
 } from "@/lib/auth/session";
 import { getSession, logout } from "@/lib/services/core/auth";
-import {
-  forgetNativeDevice,
-  NotificationError,
-  saveNativePushSubscription,
-} from "@/lib/services/core/notification-center";
+import { forgetNativeDevice, saveNativePushSubscription } from "@/lib/services/core/notification-appareils";
+import { NotificationError } from "@/lib/services/core/notification-commun";
 import {
   TABLET_HOME,
   TABLET_MODES,

@@ -28,7 +28,7 @@ import type { TodoLevel } from "@/lib/home/todo";
 import { absenceLabel } from "@/lib/team/planning";
 import { goodsHt } from "@/lib/finance/purchases-check";
 import { MENU_QUADRANTS } from "@/lib/finance/menu-engineering";
-import { purchasesSummary, priceHistory } from "@/lib/services/purchasing/purchases";
+import { purchasesSummary, priceHistory } from "@/lib/services/purchasing/purchases-analyse";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { offerComparison } from "@/lib/services/purchasing/supplier-offers";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";

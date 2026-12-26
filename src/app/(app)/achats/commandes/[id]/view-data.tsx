@@ -1,5 +1,5 @@
 import { requirePage } from "@/lib/auth/session";
-import { orderMailboxes } from "@/lib/services/purchasing/purchases";
+import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { backorderLinks } from "@/lib/services/purchasing/orders-reception";
 import { getOrder, orderCatalog, otherOrderableItems } from "@/lib/services/purchasing/orders-lecture";

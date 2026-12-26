@@ -15,12 +15,8 @@ import { viewOf } from "@/lib/modules/packs";
 import { pluriel } from "@/lib/format/pluriel";
 import type { TodoTask } from "@/lib/home/todo";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import {
-  dispatchNotification,
-  membersWith,
-  settleNotifications,
-  unreadReminders,
-} from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
 import { devicesNeverChecked, registerOverdue } from "./administratif-registre";
 import { declareTitle, stopsToDeclare } from "./administratif-declaration";

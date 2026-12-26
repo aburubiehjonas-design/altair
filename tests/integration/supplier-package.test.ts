@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { saveSupplierLogo } from "@/lib/services/purchasing/supplier-directory";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";

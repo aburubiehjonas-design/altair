@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Download, Phone, Plus, Search, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listSupplierFamilies, listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSupplierFamilies, listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { NO_FAMILY, groupByFamily } from "@/lib/purchasing/supplier-families";
 import { WEEKDAYS, normalizeDays } from "@/lib/purchasing/order-day";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";

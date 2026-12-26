@@ -4,7 +4,7 @@ import Link from "next/link";
 import { BellRing, ClipboardCheck, Download, MoonStar, Plug } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listEquipment } from "@/lib/services/haccp/haccp";
+import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { listSensors, sensorsDemoMode } from "@/lib/services/haccp/haccp-sensors";
 import { SENSOR_SILENT_MINUTES } from "@/lib/haccp/automation";
 import { ActionForm } from "@/components/ui/action-form";

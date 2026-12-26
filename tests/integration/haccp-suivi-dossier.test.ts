@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
 import { openDaysOf, openOnDay } from "@/lib/services/haccp/haccp-corrective";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage, Value } from "@/components/legal/legal-page";
+import { BACKUP_KEEP_DAYS } from "@/lib/privacy/retention";
 import { EDITOR, HOST, SUIVI_ERREURS_DEBUT_LABEL } from "@/lib/site/legal";
 
 export const metadata: Metadata = {
@@ -110,8 +111,8 @@ export default function SousTraitancePage() {
           </li>
           <li>Aider le restaurant pour une analyse d&apos;impact ou une consultation de la CNIL, si besoin.</li>
           <li>
-            En fin de contrat : laisser le restaurant télécharger ses données, puis les supprimer dans les 30 jours
-            (copies de sauvegarde comprises, au fil de leur rotation), sauf obligation légale.
+            En fin de contrat : laisser le restaurant télécharger ses données, puis les supprimer dans les 30 jours,
+            sauf obligation légale. Les copies de sauvegarde les perdent {BACKUP_KEEP_DAYS} jours plus tard au plus.
           </li>
           <li>
             Fournir les informations nécessaires pour démontrer le respect de ce contrat et permettre un audit

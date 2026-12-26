@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createTablet, pairTablet, renewPairingCode, tabletServiceUser } from "@/lib/services/account/tablets";
-import { pushToHaccpTablets, saveNativePushSubscription } from "@/lib/services/core/notification-center";
+import { pushToHaccpTablets } from "@/lib/services/core/notification-envois";
+import { saveNativePushSubscription } from "@/lib/services/core/notification-appareils";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // AP2-11 (audit applis, v0.776) : la tablette HACCP appairée reçoit les alertes de sonde de son établissement.

@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createProduct } from "@/lib/services/purchasing/products";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
-import { priceHistory } from "@/lib/services/purchasing/purchases";
+import { priceHistory } from "@/lib/services/purchasing/purchases-analyse";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { syncPennylane } from "@/lib/services/finance/pennylane";
 import {

@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
-import { setPreference } from "@/lib/services/core/notification-center";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { seal } from "@/lib/auth/secret-box";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

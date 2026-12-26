@@ -8,20 +8,21 @@ import { acceptInvite } from "@/lib/services/team/employee-space";
 import { changePassword } from "@/lib/services/account/account";
 import { completePasswordReset, createResetToken } from "@/lib/services/account/password-reset";
 import { loadAccessContext } from "@/lib/services/core/access";
+import { deliverPendingPush } from "@/lib/services/core/notification-envois";
 import {
-  deliverPendingPush,
   dispatchNotification,
   settleNotifications,
-  getPreferences,
-  keepPushDevice,
   purgeOldNotifications,
+} from "@/lib/services/core/notification-center";
+import { getPreferences, setPreference } from "@/lib/services/core/notification-preferences";
+import {
+  keepPushDevice,
   pushNeedsRenewal,
   removePushSubscription,
   replacePushSubscription,
   savePushSubscription,
-  sendTestNotification,
-  setPreference,
-} from "@/lib/services/core/notification-center";
+} from "@/lib/services/core/notification-appareils";
+import { sendTestNotification } from "@/lib/services/core/notification-essai";
 import {
   deleteNotifications,
   listNotifications,
@@ -123,7 +124,7 @@ describe("contre-audit", () => {
     expect(sentPushLog).toHaveLength(0);
   });
   it("une urgence prévient toutes les applications, le reste seulement la bonne", async () => {
-    const { saveNativePushSubscription } = await import("@/lib/services/core/notification-center");
+    const { saveNativePushSubscription } = await import("@/lib/services/core/notification-appareils");
     await saveNativePushSubscription(staff, { platform: "ios", token: "a".repeat(64), app: "haccp" });
     await saveNativePushSubscription(staff, { platform: "ios", token: "b".repeat(64), app: "planning" });
     expect((await alert("Chambre froide hors plage")).push).toBe(2);

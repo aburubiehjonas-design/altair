@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { todayParis } from "@/lib/web/scope";
 import { dayAdd, proposedDelivery } from "@/lib/purchasing/order-day";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";

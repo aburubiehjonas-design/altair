@@ -20,12 +20,8 @@ import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { chacun } from "@/lib/ops/chacun";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
-import {
-  dispatchNotification,
-  membersWith,
-  settleNotifications,
-  reachedSomeone,
-} from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { cashPosition } from "@/lib/services/finance/cash-position";
 import { overduePayables } from "@/lib/services/finance/payables";
 import { todayParis } from "@/lib/web/scope";

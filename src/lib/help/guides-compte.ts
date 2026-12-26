@@ -519,6 +519,23 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     ],
   },
   {
+    slug: "retrouver-un-texte-non-enregistre",
+    area: "reglages",
+    title: "Retrouver un texte écrit mais pas enregistré",
+    steps: [
+      "Rouvrez la même page, sur le même appareil et avec le même navigateur.",
+      "Fiche technique, commande, facture, avoir, comptage : un message propose de reprendre la saisie. Acceptez.",
+      "Réponse à un avis, texte Instagram ou Facebook : il revient seul pendant 30 minutes, si l'onglet est resté ouvert.",
+      "Rien ne revient ? Le texte n'a pas été gardé : il faut l'écrire de nouveau.",
+      "Vérifiez la saisie retrouvée, puis enregistrez-la.",
+    ],
+    tip: "ALTAIR n'enregistre pas à votre place. Une livraison ou un comptage sans réseau attend sur l'appareil et part au retour du réseau.",
+    href: "/",
+    open: "Accueil",
+    needs: [],
+    words: ["quitté sans enregistrer", "fermé sans enregistrer", "texte perdu"],
+  },
+  {
     slug: "comprendre-un-message-derreur",
     area: "reglages",
     title: "Un message rouge s'affiche : que faire",

@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { SharedSettingError, coversAllEstablishments, coversCompany } from "@/lib/services/core/scope";
 import { createCompany, createEstablishment, updateCompany } from "@/lib/services/account/structure";
-import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
+import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
   getPaymentNoticeSettings,
   setPaymentNoticesEnabled,
@@ -41,7 +41,7 @@ import { resetCorporateTaxSettings, saveCorporateTaxSettings } from "@/lib/servi
 import { saveCalendarSettings } from "@/lib/services/finance/admin-calendar";
 import { TRIGGERS } from "@/lib/automations/rules";
 import { createRule, setPaused } from "@/lib/services/steering/automations";
-import { resetTemplate, saveTemplate } from "@/lib/services/core/notification-center";
+import { resetTemplate, saveTemplate } from "@/lib/services/core/notification-modeles";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**

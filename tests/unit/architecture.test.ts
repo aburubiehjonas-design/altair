@@ -20,6 +20,10 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "notification-envois.ts": "file d'envoi relue par le planificateur : aucune action d'une personne",
+  "notification-essai.ts": "essai envoyé seulement aux appareils et à l'adresse de la personne connectée (ctx.userId)",
+  "notification-preferences.ts": "chacun règle ses propres notifications : tout est filtré par ctx.userId",
+  "purchases-commun.ts": "article archivé rouvert dans la transaction d'un appelant qui a vérifié le droit",
   "invoices.ts":
     "factures de l'abonnement, émises par le planificateur ou par subscription.ts et collections.ts, déjà gardés",
   "einvoices.ts": "factures de l'éditeur transmises par le planificateur, sans personne connectée",

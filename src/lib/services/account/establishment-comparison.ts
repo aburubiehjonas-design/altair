@@ -41,7 +41,8 @@ import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/
 import { supplierGaps } from "@/lib/services/purchasing/supplier-control";
 import { listCreditRequests, pendingTotal } from "@/lib/services/finance/credit-requests";
 import { priceRises } from "@/lib/services/purchasing/price-rises";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { CHANNEL_CODES, resolveEnabled } from "@/lib/notify/catalog";
 
