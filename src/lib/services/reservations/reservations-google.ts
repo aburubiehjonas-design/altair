@@ -2,7 +2,7 @@
  * Marketing › Réservations Google (v0.447) : réservations à venir jour par jour (couverts) et clients récupérés.
  * Lecture seule ; droits `reservations.view` (réservations) et `customers.view` (chiffres clients) ; établissement vérifié.
  */
-import { and, asc, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, isCounted } from "@/lib/reservations/rules";
@@ -94,6 +94,52 @@ export async function upcomingReservations(
     fromGoogle: future.filter((r) => r.source === "google" && r.day <= lastDay && isCounted(r.status)).length,
     pending: future.filter((r) => r.status === "en_attente").length,
   };
+}
+
+/**
+ * Clients qui attendent une réponse du restaurant (C04-259) : réservations à confirmer, à venir, et demandes de groupe que
+ * personne n'a encore rappelées. Seule une alerte à l'arrivée le disait ; lue puis oubliée, le client attendait pour rien.
+ * Chaque partie selon le droit d'y répondre, 0 sans lui.
+ */
+export async function waitingCustomers(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<{ bookings: number; firstDay: string | null; requests: { id: string }[] }> {
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!hasPermission(ctx, "reservations.view")) return { bookings: 0, firstDay: null, requests: [] };
+  const R = schema.reservations,
+    L = schema.leads;
+  const [b] = hasPermission(ctx, "reservations.manage")
+    ? await dbx
+        .select({ n: sql<number>`count(*)::int`, first: sql<string | null>`min(${R.day})::text` })
+        .from(R)
+        .where(
+          and(
+            eq(R.organizationId, ctx.organizationId),
+            eq(R.establishmentId, establishmentId),
+            eq(R.status, "en_attente"),
+            isNull(R.cancelledAt),
+            gte(R.day, today),
+          ),
+        )
+    : [];
+  const requests = hasPermission(ctx, "quotes.manage")
+    ? await dbx
+        .select({ id: L.id })
+        .from(L)
+        .where(
+          and(
+            eq(L.organizationId, ctx.organizationId),
+            eq(L.establishmentId, establishmentId),
+            eq(L.stage, "nouveau"),
+            or(isNull(L.eventDate), gte(L.eventDate, today)),
+          ),
+        )
+        .orderBy(asc(L.createdAt))
+    : [];
+  return { bookings: b?.n ?? 0, firstDay: b?.first ?? null, requests };
 }
 
 /** Clients venus réserver dans l'établissement et leurs accords (null si l'utilisateur ne voit pas les clients). */
