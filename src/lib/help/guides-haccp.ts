@@ -39,6 +39,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "Vérifiez les températures minimum et maximum proposées.",
       "Touchez « Ajouter l'équipement » : il apparaît dans les relevés.",
     ],
+    tip: "Cuisine toute neuve dans ALTAIR ? Cochez vos frigos dans « En un clic », puis touchez « Ajouter les équipements cochés ».",
     href: "/haccp/equipements",
     open: "Équipements",
     needs: ["haccp.view", "haccp.manage"],
@@ -508,7 +509,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Le plan est déjà écrit à partir de vos réglages.",
       "Complétez ce qui est marqué « Donnée manquante » avec les liens proposés.",
-      "Relisez chaque partie.",
+      "Relisez chaque partie : touchez son titre pour l'ouvrir.",
       "Touchez « Valider le plan » : cette version est gardée avec sa date.",
     ],
     tip: "Le bouton pour valider n'apparaît que lorsqu'il ne reste aucune « Donnée manquante ».",
