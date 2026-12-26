@@ -13,9 +13,11 @@ import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
+  recalledLotsNotCited,
   recalledLotsSince,
   RAPPELCONSO_API,
   STRENGTH_LABEL,
+  STRENGTH_RANK,
   strengthOfTitle,
   matchRecall,
   parseRecall,
@@ -208,8 +210,9 @@ function detailOf(r: typeof RC.$inferSelect, m: RecallMatch) {
 
 /**
  * Croise les rappels récents avec chaque établissement (toutes organisations, planificateur) : ouvre une action corrective
- * par rappel et par établissement concerné, et prévient les responsables HACCP. Idempotent (clé de déduplication). Une fois
- * l'écart clos, seul un lot rappelé arrivé ensuite en ouvre un nouveau (C01-167).
+ * par rappel et par établissement concerné, et prévient les responsables HACCP. Idempotent (clé de déduplication). Un
+ * nouvel écart ne s'ouvre que pour un lot rappelé arrivé après la clôture (C01-167), un lot jamais cité ou un
+ * rapprochement devenu plus sûr (C01-292).
  */
 export async function matchRecallsForAll(
   now = new Date(),
@@ -246,16 +249,43 @@ export async function matchRecallsForAll(
       const m = matchRecall(r, products);
       if (!m) continue;
       const base = `rappel:${r.id}:${e.id}`;
+      // Une fiche mise à jour peut revenir sous un autre identifiant : même numéro et même libellé, même rappel.
+      const versions = recent
+        .filter((x) => x.id === r.id || (r.ficheNumber && x.ficheNumber === r.ficheNumber && x.label === r.label))
+        .map((x) => x.id);
       const known = await dbx
-        .select({ closedAt: CA.closedAt })
+        .select({ closedAt: CA.closedAt, title: CA.title, detail: CA.detail })
         .from(CA)
         .where(
-          and(eq(CA.organizationId, e.org), or(eq(CA.dedupKey, base), sql`starts_with(${CA.dedupKey}, ${`${base}#`})`)),
+          and(
+            eq(CA.organizationId, e.org),
+            eq(CA.establishmentId, e.id),
+            eq(CA.source, "rappel_produit"),
+            inArray(CA.sourceId, versions),
+          ),
         );
-      if (known.some((k) => !k.closedAt)) continue;
-      const lastClosed = known.length ? new Date(Math.max(...known.map((k) => k.closedAt!.getTime()))) : null;
+      const allClosed = known.length > 0 && known.every((k) => k.closedAt);
+      const lastClosed = allClosed ? new Date(Math.max(...known.map((k) => k.closedAt!.getTime()))) : null;
       const back = lastClosed ? recalledLotsSince(r, products, lastClosed) : [];
-      if (lastClosed && !back.length) continue;
+      // C01-292 : rappel étendu à d'autres lots, ou autre lot rappelé livré entre-temps, alors qu'un écart existe déjà.
+      const added = known.length
+        ? recalledLotsNotCited(
+            r,
+            products,
+            known.map((k) => k.detail ?? ""),
+          )
+        : [];
+      const surer =
+        known.length > 0 && known.every((k) => STRENGTH_RANK[m.strength] < STRENGTH_RANK[strengthOfTitle(k.title)]);
+      if (known.length && !back.length && !added.length && !surer) continue;
+      const names = (l: typeof back) => [...new Set(l.map((p) => `${p.name}, lot ${p.lot}`))].slice(0, 5).join(" ; ");
+      const why = back.length
+        ? `Un lot rappelé est entré ou a été ouvert après la clôture du premier écart : ${names(back)}.`
+        : added.length
+          ? `Un autre lot est aussi rappelé : ${names(added)}.`
+          : surer
+            ? "La fiche ou vos produits ont changé : le rappel vous concerne plus sûrement qu'au premier écart."
+            : null;
       const dedupKey = known.length ? `${base}#${known.length + 1}` : base;
       await dbx.transaction(async (tx) => {
         await openCorrectiveActionTx(tx, {
@@ -265,14 +295,7 @@ export async function matchRecallsForAll(
           sourceId: r.id,
           dedupKey,
           title: `Rappel produit (${STRENGTH_LABEL[m.strength].toLowerCase()}) : ${r.label}${r.brand ? ` · ${r.brand}` : ""}`,
-          detail: [
-            back.length
-              ? `Un lot rappelé est entré ou a été ouvert après la clôture du premier écart : ${[...new Set(back.map((p) => `${p.name}, lot ${p.lot}`))].slice(0, 5).join(" ; ")}.`
-              : null,
-            detailOf(r, m),
-          ]
-            .filter(Boolean)
-            .join(" "),
+          detail: [why, detailOf(r, m)].filter(Boolean).join(" "),
           detectedAt: now,
         });
         const who = await membersWith(tx, e.org, "haccp.manage", e.id);
@@ -468,7 +491,14 @@ export async function openRecallAlerts(
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await dbx
-    .select({ actionId: CA.id, title: CA.title, label: RC.label, brand: RC.brand, publishedAt: RC.publishedAt })
+    .select({
+      actionId: CA.id,
+      title: CA.title,
+      recallId: RC.id,
+      label: RC.label,
+      brand: RC.brand,
+      publishedAt: RC.publishedAt,
+    })
     .from(CA)
     .innerJoin(RC, eq(RC.id, CA.sourceId))
     .where(
@@ -482,14 +512,17 @@ export async function openRecallAlerts(
     // Tous les rappels ouverts (C01-073) : au-delà de 20, un rappel certain mais ancien passait derrière des « à vérifier ».
     .orderBy(desc(CA.detectedAt))
     .limit(2000);
-  const rank = { certain: 0, probable: 1, a_verifier: 2 } as const;
-  return rows
+  const alerts = rows
     .map((r) => ({
+      recallId: r.recallId,
       actionId: r.actionId,
       label: r.label,
       brand: r.brand,
       publishedAt: r.publishedAt,
       strength: strengthOfTitle(r.title),
     }))
-    .sort((a, b) => rank[a.strength] - rank[b.strength]);
+    .sort((a, b) => STRENGTH_RANK[a.strength] - STRENGTH_RANK[b.strength]);
+  // Un rappel étendu à un autre lot a deux écarts ouverts (C01-292) : une seule ligne au bandeau, la plus sûre.
+  const seen = new Set<string>();
+  return alerts.flatMap(({ recallId, ...a }) => (seen.has(recallId) ? [] : (seen.add(recallId), [a])));
 }

@@ -7,7 +7,7 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext, canReadPayroll, assertPermission } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
-import { isActiveOn, contractChains } from "@/lib/team/hr";
+import { isActiveOn, contractChains, dueWeeklyHours } from "@/lib/team/hr";
 import {
   mondayOf,
   addDays,
@@ -248,9 +248,8 @@ export async function fullWeek(ctx: AccessContext, establishmentId: string, anyD
     const realMinutes = empShifts.reduce((n, s) => n + (realWorkedMinutes(s) ?? 0), 0);
     const meals = empShifts.reduce((n, s) => n + (s.validatedAt ? s.meals : 0), 0);
     const rate = hourlyRate(contract);
-    const contractMinutes = contract?.weeklyHours
-      ? Math.round(Number(new D(contract.weeklyHours).times(60).toFixed(0)))
-      : null;
+    const weekly = dueWeeklyHours(contract);
+    const contractMinutes = weekly ? Math.round(Number(new D(weekly).times(60).toFixed(0))) : null;
     // Heures attendues cette semaine : contrat au prorata des jours, moins les congés et arrêts, comme le cumul (C02-049).
     const due = weekDue(
       days,

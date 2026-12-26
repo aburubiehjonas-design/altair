@@ -28,10 +28,12 @@ import { textFreeCopy } from "./text-edit";
 import { uprightText } from "./upright";
 import { flowPages, takeBand } from "./word-flow";
 import {
+  bareLines,
+  gatherSigns,
+  signedNumbers,
   markedWords,
   pageItems,
   paperOf,
-  solidLine,
   parseStyles,
   type PlacedImage,
   type WordPage,
@@ -279,11 +281,9 @@ async function takeDrawings(
 
 /** Mots soulignés et barrés, confirmés sur la page rendue sans son texte. */
 async function markWords(dir: string, path: string, pages: WordPage[], rules: Map<number, Rules>) {
-  const maybe: number[] = [];
-  for (const [i, page] of pages.entries()) {
-    await setImmediate();
-    if (!page.scan && markedWords(page.blocks.flat(2), rules.get(i + 1), () => true).size) maybe.push(i + 1);
-  }
+  const maybe = pages.flatMap((page, i) =>
+    !page.scan && page.blocks.length && rules.get(i + 1)?.across.length ? [i + 1] : [],
+  );
   if (!maybe.length) return;
   reportStep("Recherche des mots soulignés et barrés");
   const bare = join(dir, "word-traits.pdf");
@@ -291,7 +291,7 @@ async function markWords(dir: string, path: string, pages: WordPage[], rules: Ma
   for (const n of maybe) {
     const image = (await renderPages(dir, bare, [[n, n]], RULES_DPI)).get(n);
     const page = pages[n - 1]!;
-    if (image) page.marks = markedWords(page.blocks.flat(2), rules.get(n), (r) => solidLine(image, RULES_DPI / 72, r));
+    if (image && !tooVast(image)) page.marks = markedWords(page.blocks.flat(2), bareLines(image, page.w, page.h));
   }
 }
 
@@ -334,6 +334,8 @@ export async function editableWord(
   vast: number;
   scans: number;
   read: string;
+  /** Nombres suivis d'un exposant : [collé, séparé]. */
+  signed: [string, string][];
 }> {
   const upright = await uprightText(dir, source.viewPath);
   const scans = await readScans(dir, source, upright.path, upright.pages);
@@ -378,6 +380,13 @@ export async function editableWord(
     new Set(scans.words.keys()),
   );
 
+  const signed: [string, string][] = [];
+  for (const page of pages) {
+    if (page.scan) continue;
+    page.blocks = gatherSigns(page.blocks);
+    signed.push(...signedNumbers(page.blocks.flat(2)));
+    await setImmediate();
+  }
   await markWords(dir, p.viewPath, pages, rules);
 
   const groups: { from: number; pages: WordPage[] }[] = [];
@@ -443,5 +452,5 @@ export async function editableWord(
   const file = join(dir, "document.docx");
   await writeFile(file, await longDocx(sections, title, paper));
   const images = pages.reduce((n, x) => n + x.images.length, 0) - drawings;
-  return { file, tables, images, left, drawings, drawn, vast, scans: scans.words.size, read: read.join(" ") };
+  return { file, tables, images, left, drawings, drawn, vast, scans: scans.words.size, read: read.join(" "), signed };
 }

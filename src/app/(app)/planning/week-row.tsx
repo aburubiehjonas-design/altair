@@ -35,6 +35,8 @@ export type WeekRowData = {
   diffMinutes: number | null;
   contractMinutes: number | null;
   dueMinutes: number | null;
+  /** Forfait en jours : pas d'écart d'heures (C02-214). */
+  inDays?: boolean;
   absences: { id: string; date: string; kind: string; part: string }[];
   shifts: WeekShiftData[];
   balance?: { minutes: number; since: string; bank: boolean };
@@ -211,6 +213,8 @@ export function EmployeeRow({
                 >
                   {signed(r.diffMinutes)}
                 </span>
+              ) : r.inDays ? (
+                <span title="Forfait en jours : pas d'heures à atteindre">forfait jours</span>
               ) : (
                 <span title="Durée du contrat inconnue">contrat ?</span>
               )}

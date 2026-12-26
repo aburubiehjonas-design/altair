@@ -6,9 +6,12 @@ import {
   MAX_DEVICES_PER_USER,
   deviceLabel,
   forgetKnownDevice,
+  linkSessionDevice,
   listKnownDevices,
   noteLoginDevice,
 } from "@/lib/services/account/login-devices";
+import { inviteMember } from "@/lib/services/account/members";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement (P0 §24, ADR-181).
@@ -109,9 +112,49 @@ describe("alerte de connexion depuis un nouvel appareil", () => {
     const tokenB = (await noteLoginDevice(B.userId, null, PC)).token;
     const r = await noteLoginDevice(A.userId, tokenB, PC);
     expect(r.isNew).toBe(true);
-    expect(r.token).not.toBe(tokenB);
+    // Un jeton neuf pour cette personne : jamais celui de l'autre, qui reste gardé derrière pour elle.
+    const [mien, autre] = r.token.split(".");
+    expect(mien).not.toBe(tokenB);
+    expect(autre).toBe(tokenB);
     const garbage = await noteLoginDevice(A.userId, "pas un jeton !", PC);
     expect(garbage.isNew).toBe(true);
+  });
+
+  it("ordinateur partagé : chacun est reconnu à son tour, sans nouvelle alerte ; cinq personnes au plus (C18-074)", async () => {
+    const gens: Awaited<ReturnType<typeof makeTenant>>[] = [];
+    for (let i = 0; i < 6; i++) gens.push(await makeTenant(`Partage ${i}`));
+    let cookie: string | null = null;
+    const passer = async (i: number) => {
+      const r = await noteLoginDevice(gens[i]!.userId, cookie, PC);
+      cookie = r.token;
+      return r.isNew;
+    };
+    for (let i = 0; i < 5; i++) expect(await passer(i)).toBe(true);
+    for (const i of [0, 1, 0, 4, 3, 2, 1]) expect(await passer(i), String(i)).toBe(false);
+    expect(await listKnownDevices(gens[0]!.userId, cookie)).toMatchObject([{ current: true }]);
+    // Une sixième personne : la moins récente (0) est oubliée, les autres restent.
+    expect(await passer(5)).toBe(true);
+    expect(cookie!.split(".")).toHaveLength(5);
+    expect(await passer(1)).toBe(false);
+    expect(await passer(0)).toBe(true);
+    // Cookie trafiqué : rien de reconnu, rien ne casse.
+    const abime = await noteLoginDevice(gens[1]!.userId, "..;drop.é." + "a".repeat(5000), PC);
+    expect(abime.isNew).toBe(true);
+    expect(abime.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it("invité : son premier appareil est appris, le suivant déclenche l'alerte (C18-073)", async () => {
+    const r = await inviteMember(A.ctx, {
+      name: "Invité Fictif",
+      email: "invite-appareil@test.local",
+      role: "manager",
+      allEstablishments: true,
+    });
+    const s = (await acceptInvite(r.token!, "MarmiteApresOrage-42", PC))!;
+    const premier = await noteLoginDevice(s.userId, null, PC);
+    await linkSessionDevice(s.token, premier.deviceId);
+    expect(premier.alerted).toBe(false);
+    expect((await noteLoginDevice(s.userId, null, PHONE)).alerted).toBe(true);
   });
 
   it("liste des appareils, appareil courant repéré, oubli (seulement les siens)", async () => {

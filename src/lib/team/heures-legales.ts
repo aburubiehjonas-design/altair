@@ -63,8 +63,16 @@ export function mergeBounds(ranges: readonly { start: Date; end: Date | null }[]
   return ranges.length ? { start: new Date(start), end: new Date(end) } : null;
 }
 
-/** Journées, semaines et repos hors limites. Une semaine en partie faite compte ses seules heures faites. */
-export function legalOvers(team: string, birthDate: string | null, days: readonly DoneDay[]): LegalOver[] {
+/**
+ * Journées, semaines et repos hors limites. Une semaine en partie faite compte ses seules heures faites. `eve` : la veille du
+ * premier jour, déjà comptée le mois d'avant ; elle sert seulement au repos avant la première reprise (C02-216).
+ */
+export function legalOvers(
+  team: string,
+  birthDate: string | null,
+  days: readonly DoneDay[],
+  eve: DoneDay | null = null,
+): LegalOver[] {
   const done = days
     .filter((d) => d.minutes > 0 && d.regime !== "dirigeant")
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -77,7 +85,7 @@ export function legalOvers(team: string, birthDate: string | null, days: readonl
       const monday = mondayOf(d.date);
       weeks.set(monday, (weeks.get(monday) ?? 0) + d.minutes);
     }
-    const before = done[i - 1];
+    const before = done[i - 1] ?? (eve && eve.minutes > 0 ? eve : null);
     if (!before?.bounds || !d.bounds) continue;
     const rest = Math.floor((d.bounds.start.getTime() - before.bounds.end.getTime()) / 60_000);
     if (rest >= 0 && rest < limits.rest) out.push({ kind: "repos", date: d.date, minutes: rest, limit: limits.rest });

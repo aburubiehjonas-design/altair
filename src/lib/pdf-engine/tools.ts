@@ -38,7 +38,6 @@ import {
   PDFOperator,
   PDFOperatorNames,
   PDFName,
-  PDFStream,
   PDFDict,
   PDFArray,
   PDFHexString,
@@ -74,6 +73,7 @@ import { withFoundTable } from "./xref-rescue";
 import {
   PDF_MIME,
   assertLang,
+  innerDicts,
   embedImage,
   imageForOcr,
   eraseImages,
@@ -460,8 +460,11 @@ async function pivoter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   const pages = [...new Set(pagesOrThrow(o.pages, p.info.pages))];
   const out = join(dir, "pivot.pdf");
   await qpdfOk(dir, [p.path, `--rotate=+${angle}:${pages.join(",")}`, out], "Rotation");
+  // Poppler coupe autrement les mots d'une page couchée : le texte se vérifie sur la même page remise droite.
+  const back = join(dir, "pivot-relu.pdf");
+  await qpdfOk(dir, [out, `--rotate=-${angle}:${pages.join(",")}`, back], "Relecture");
   return {
-    outputs: [await pdfOut(dir, out, `${stem(p.name)}-pivote.pdf`, p, { pages: p.info.pages })],
+    outputs: [await pdfOut(dir, out, `${stem(p.name)}-pivote.pdf`, p, { pages: p.info.pages, readBack: back })],
     notes: [`${pluriel(pages.length, "page tournée")} ${TURN[angle]}.`],
     engines: ["qpdf"],
   };
@@ -1775,18 +1778,6 @@ const ACTIVE_ACTIONS = new Set([
 
 const ACTIVE_ANNOTATIONS = new Set(["/RichMedia", "/Screen", "/Movie", "/Sound", "/3D"]);
 
-/** Entrées d'un objet rangées en lui, listes comprises : une action peut être écrite dans son lien, son signet ou la précédente. */
-function* innerDicts(o: PDFObject, depth = 0): Generator<PDFDict> {
-  // Au-delà, ce n'est plus un document ordinaire : le contrôle final refuse le fichier s'il reste un script.
-  if (depth > 60) return;
-  if (o instanceof PDFStream) yield* innerDicts(o.dict, depth);
-  else if (o instanceof PDFArray) for (const v of o.asArray()) yield* innerDicts(v, depth + 1);
-  else if (o instanceof PDFDict) {
-    yield o;
-    for (const v of o.values()) yield* innerDicts(v, depth + 1);
-  }
-}
-
 /** Retire scripts, actions automatiques, contenus multimédias et (au choix) pièces jointes. Rend le nombre d'éléments retirés. */
 function stripActive(doc: PDFDocument, removeAttachments: boolean): number {
   let n = 0;
@@ -1806,7 +1797,7 @@ function stripActive(doc: PDFDocument, removeAttachments: boolean): number {
     for (const d of innerDicts(o)) {
       drop(d, "AA");
       // Fichiers associés (PDF 2.0, /AF) : autre chemin vers les pièces jointes.
-      if (removeAttachments) drop(d, "AF");
+      if (removeAttachments) drop(d, "AF", "EF");
       // Lien, bouton, signet : son action, et celles qui s'enchaînent après elle.
       if (isActive(d.get(PDFName.of("A")))) drop(d, "A");
       const next = ctx.lookup(d.get(PDFName.of("Next")));
@@ -1816,11 +1807,14 @@ function stripActive(doc: PDFDocument, removeAttachments: boolean): number {
   for (const page of doc.getPages()) {
     const annots = page.node.lookupMaybe(PDFName.of("Annots"), PDFArray);
     if (!annots) continue;
+    const refused = (a: PDFObject | undefined) => {
+      const sub = a instanceof PDFDict ? String(ctx.lookup(a.get(PDFName.of("Subtype")))) : "";
+      return ACTIVE_ANNOTATIONS.has(sub) || (removeAttachments && sub === "/FileAttachment");
+    };
     const keep = annots.asArray().filter((ref) => {
       const a = ctx.lookup(ref);
-      if (!(a instanceof PDFDict)) return false;
-      const sub = String(ctx.lookup(a.get(PDFName.of("Subtype"))));
-      return !ACTIVE_ANNOTATIONS.has(sub) && !(removeAttachments && sub === "/FileAttachment");
+      // La bulle d'une note retirée part avec elle : par elle, la note et son fichier restaient dans le document.
+      return a instanceof PDFDict && !refused(a) && !refused(ctx.lookup(a.get(PDFName.of("Parent"))));
     });
     n += annots.size() - keep.length;
     page.node.set(PDFName.of("Annots"), ctx.obj(keep));
@@ -2124,9 +2118,8 @@ async function compressOne(
     "Compression",
   );
   const engines = ["qpdf"];
-  let path = lossless;
   // Champs à remplir, fichiers joints : Ghostscript les perdrait. Seules les images sont alors allégées.
-  const fragile = p.info.formFields > 0 || p.info.attachments.length > 0;
+  let fragile = p.info.formFields > 0 || p.info.attachments.length > 0;
   const lighten = async (out: string, dpi: number, settings: string) => {
     if (!fragile) {
       if (!engines.includes("Ghostscript")) engines.push("Ghostscript");
@@ -2136,33 +2129,45 @@ async function compressOne(
     const done = await shrinkImages(dir, lossless, draft, dpi);
     await qpdfOk(dir, [done ? draft : lossless, "--object-streams=generate", out], "Compression");
   };
-  if (level === "equilibre" || level === "maximal") {
-    const g = join(dir, `c${i}-gs.pdf`);
-    await lighten(g, GS_PRESET[level]!.dpi, GS_PRESET[level]!.settings);
-    if ((await stat(g)).size < (await stat(path)).size) path = g;
-  } else if (level === "cible") {
-    const target = Math.round(optNum(o, "cible", 2, 0.1, 100, "Taille cible", false) * 1024 * 1024);
-    const ladder = [200, 150, 110, 72].slice(0, TARGET_SIZE_MAX_ATTEMPTS - 1);
-    if ((await stat(path)).size > target) {
-      for (const dpi of ladder) {
-        const g = join(dir, `c${i}-${dpi}.pdf`);
-        await lighten(g, dpi, dpi >= 150 ? "/ebook" : "/screen");
-        if ((await stat(g)).size < (await stat(path)).size) path = g;
-        if ((await stat(path)).size <= target) break;
+  const lightest = async () => {
+    let path = lossless;
+    if (level === "equilibre" || level === "maximal") {
+      const g = join(dir, `c${i}-gs.pdf`);
+      await lighten(g, GS_PRESET[level]!.dpi, GS_PRESET[level]!.settings);
+      if ((await stat(g)).size < (await stat(path)).size) path = g;
+    } else if (level === "cible") {
+      const target = Math.round(optNum(o, "cible", 2, 0.1, 100, "Taille cible", false) * 1024 * 1024);
+      const ladder = [200, 150, 110, 72].slice(0, TARGET_SIZE_MAX_ATTEMPTS - 1);
+      if ((await stat(path)).size > target) {
+        for (const dpi of ladder) {
+          const g = join(dir, `c${i}-${dpi}.pdf`);
+          await lighten(g, dpi, dpi >= 150 ? "/ebook" : "/screen");
+          if ((await stat(g)).size < (await stat(path)).size) path = g;
+          if ((await stat(path)).size <= target) break;
+        }
       }
     }
+    return path;
+  };
+  let path = await lightest();
+  const check = () =>
+    pdfOut(dir, path, `${stem(p.name)}-compresse.pdf`, p, { pages: p.info.pages, sourceInk: inkOf(dir, p) });
+  let res = (await stat(path)).size < before ? await check() : null;
+  // Certaines polices sortent illisibles de Ghostscript (texte qu'on ne peut plus chercher ni copier) : on garde alors le
+  // texte tel quel, et seules les images sont allégées.
+  if (res && path !== lossless && !fragile && res.checks.some((c) => c.status === "echec")) {
+    fragile = true;
+    engines.length = 1;
+    path = await lightest();
+    res = (await stat(path)).size < before ? await check() : null;
   }
   const after = (await stat(path)).size;
-  if (after >= before)
+  if (!res)
     return {
       out: null,
       note: `${p.name} : déjà optimisé (${frBytes(before)}), aucune version plus légère sans dégrader le document.`,
       engines,
     };
-  const res = await pdfOut(dir, path, `${stem(p.name)}-compresse.pdf`, p, {
-    pages: p.info.pages,
-    sourceInk: inkOf(dir, p),
-  });
   res.checks.unshift({
     label: "Poids",
     status: "ok",
