@@ -1,12 +1,14 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pager } from "@/components/ui/pager";
 import { pluriel } from "@/lib/format/pluriel";
-import { pageParam } from "@/lib/web/params";
+import { pageParam, param } from "@/lib/web/params";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import {
   GOOD_P75,
   PEU_DE_MESURES,
+  slowness,
   verdict,
   clientMeasuresReport,
   type ClientMeasureRow,
@@ -39,7 +41,7 @@ const fmt = (m: ClientMeasureRow["metric"], v: number) =>
 export default async function PlatformSpeedPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string | string[] }>;
+  searchParams: Promise<{ page?: string | string[]; tri?: string | string[] }>;
 }) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
@@ -51,11 +53,15 @@ export default async function PlatformSpeedPage({
     cur.m[v.metric] = v;
     byScreen.set(k, cur);
   }
+  const sp = await searchParams;
+  const slowFirst = param(sp.tri) === "lents";
+  const seen = (x: { m: Partial<Record<string, ClientMeasureRow>> }) => x.m.LCP?.n ?? x.m.INP?.n ?? 0;
   const screens = [...byScreen.values()].sort(
-    (a, b) => (b.m.LCP?.n ?? b.m.INP?.n ?? 0) - (a.m.LCP?.n ?? a.m.INP?.n ?? 0),
+    (a, b) => (slowFirst ? slowness(b.m) - slowness(a.m) : 0) || seen(b) - seen(a),
   );
+  const slow = screens.filter((x) => slowness(x.m) > 1).length;
   const pages = Math.max(1, Math.ceil(screens.length / PER_PAGE));
-  const page = Math.min(pages, pageParam((await searchParams).page));
+  const page = Math.min(pages, pageParam(sp.page));
   const shown = screens.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   /** Une seule plateforme : la ligne du dessus la nomme déjà, la répéter à chaque écran n'apprend rien. */
   const several = r.totals.length > 1;
@@ -73,6 +79,21 @@ export default async function PlatformSpeedPage({
             {pluriel(nf.format(total), "mesure")} ·{" "}
             {r.totals.map((t) => `${PLATFORM[t.platform] ?? t.platform} ${nf.format(t.n)}`).join(" · ") || "aucune"}
           </p>
+          {screens.length > 1 ? (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p data-vitesse-lents={slow}>
+                {slow
+                  ? `${pluriel(slow, "écran dépasse", "écrans dépassent")} le seuil`
+                  : "Aucun écran assez mesuré ne dépasse le seuil"}
+              </p>
+              <Link
+                href={slowFirst ? "/plateforme/vitesse" : "/plateforme/vitesse?tri=lents"}
+                className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+              >
+                {slowFirst ? "Trier par nombre d'affichages" : "Voir les plus lents d'abord"}
+              </Link>
+            </div>
+          ) : null}
           {screens.length === 0 ? (
             <EmptyState title="Aucune mesure pour l'instant : elles arrivent au fil des visites." />
           ) : (
@@ -147,7 +168,10 @@ export default async function PlatformSpeedPage({
               <Pager
                 page={page}
                 pages={pages}
-                href={(n) => `/plateforme/vitesse${n > 1 ? `?page=${n}` : ""}`}
+                href={(n) => {
+                  const q = [slowFirst ? "tri=lents" : "", n > 1 ? `page=${n}` : ""].filter(Boolean).join("&");
+                  return `/plateforme/vitesse${q ? `?${q}` : ""}`;
+                }}
                 label="Pages des écrans"
                 className="mt-4"
               />

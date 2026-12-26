@@ -1,4 +1,5 @@
 "use server";
+import { deNom } from "@/lib/format/lieu";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -51,7 +52,7 @@ export async function bulkOffersAction(
             : op.kind === "family"
               ? `${prods} rangé${r.products > 1 ? "s" : ""} ${r.value ? `dans « ${r.value} »` : "sans catégorie"}.`
               : op.kind === "vat"
-                ? `TVA de ${prods} : ${r.value ? vatLabel(r.value) : "à choisir"}.`
+                ? `TVA ${deNom(prods)} : ${r.value ? vatLabel(r.value) : "à choisir"}.`
                 : `${prods} passé${r.products > 1 ? "s" : ""} en « ${label ?? r.value} ».`;
     return { ok: true, message };
   } catch (e) {

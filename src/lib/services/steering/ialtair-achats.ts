@@ -10,7 +10,7 @@ import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { suggestedPrice } from "@/lib/finance/recipe-graph";
 import { addDaysIso } from "@/lib/reports/period";
 import { JOURS_FR, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import {
   achatDemande,
   chezQui,
@@ -479,7 +479,9 @@ export async function prixCarte(d: Demande): Promise<Bloc> {
         : {}),
       aSavoir:
         vendus.length < fiches.length
-          ? [`${pluriel(fiches.length - vendus.length, "fiche")} sans prix de vente : non comptées.`]
+          ? [
+              `${pluriel(fiches.length - vendus.length, "fiche")} sans prix de vente : non ${accord(fiches.length - vendus.length, "comptée")}.`,
+            ]
           : [],
       liens: [lienPeriode(d, "/menus", "Voir la carte", null)],
     });

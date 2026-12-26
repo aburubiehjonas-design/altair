@@ -1,4 +1,5 @@
 /** Nuisibles : contrat du prestataire, anciens contrats et formulaire. */
+import { deNom } from "@/lib/format/lieu";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { todayParis } from "@/lib/web/scope";
@@ -43,7 +44,7 @@ export function CarteContrat({
             Changer de prestataire
           </summary>
           <p className="mt-2 text-xs text-muted">
-            Les passages déjà notés gardent le nom de {c.providerName}. Son contrat reste consultable ci-dessous.
+            Les passages déjà notés gardent le nom {deNom(c.providerName)}. Son contrat reste consultable ci-dessous.
           </p>
           <ContractForm establishmentId={establishmentId} c={null} p="pc-n" />
         </details>

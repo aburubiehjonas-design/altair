@@ -82,7 +82,7 @@ describe("photos prises au téléphone", () => {
     expect([lue.width, lue.height]).toEqual([8064, 6048]);
     lue.free();
     for (const file of [
-      "src/app/(app)/achats/mercuriales/categories/categories-editor.tsx",
+      "src/app/(app)/achats/mercuriales/categories/categories-etat.ts",
       "src/lib/web/retouche-photo.ts",
     ])
       expect(readFileSync(file, "utf8")).not.toContain("createImageBitmap(");

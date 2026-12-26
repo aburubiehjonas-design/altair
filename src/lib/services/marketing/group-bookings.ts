@@ -24,10 +24,12 @@ import {
 import {
   clubGroupSchema,
   coversByDay,
+  groupAlert,
   planGroup,
   type ClubGroup,
   type ClubGroupInput,
   type FieldChange,
+  type GroupEvent,
 } from "@/lib/groups/club";
 import { Money } from "@/lib/finance";
 import { readClubSheet, SHEET_FIELDS, type ClubSheet } from "@/lib/groups/club-pdf";
@@ -35,6 +37,9 @@ import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { connexionInchangee, recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
+import { membersWith } from "@/lib/services/core/notification-commun";
+import { notify } from "@/lib/services/core/feedback";
+import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
@@ -120,6 +125,8 @@ export interface GroupApplySummary {
   cancelled: number;
   unchanged: number;
   skipped: { ref: string; reason: string }[];
+  /** Mouvements de cette lecture, pour prévenir l'équipe. */
+  events: GroupEvent[];
 }
 
 /**
@@ -153,7 +160,7 @@ export async function applyClubGroups(
 ): Promise<GroupApplySummary> {
   assertPermission(ctx, "reservations.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const out: GroupApplySummary = { created: 0, updated: 0, cancelled: 0, unchanged: 0, skipped: [] };
+  const out: GroupApplySummary = { created: 0, updated: 0, cancelled: 0, unchanged: 0, skipped: [], events: [] };
   // Fiches PDF reçues : menu, tarif, TVA, divers, infos lus dedans (une fiche illisible ne bloque rien).
   const sheets = new Map<string, ClubSheet>();
   for (const f of input.pdfs ?? []) {
@@ -243,6 +250,7 @@ export async function applyClubGroups(
           after: { ref: g.externalRef, day: g.day, pax: g.pax, origin },
         });
         out.created++;
+        out.events.push({ id: row!.id, kind: "creation", group: g, changes: [] });
         return;
       }
       const changes: FieldChange[] = plan.kind === "cancel" ? [] : plan.changes;
@@ -277,6 +285,7 @@ export async function applyClubGroups(
         before: { day: ex!.day, pax: ex!.pax, state: ex!.state },
         after: { day: g.day, pax: g.pax, state: g.state, fields: changes.map((c) => c.field), origin },
       });
+      out.events.push({ id: ex!.id, kind, group: g, changes });
       if (plan.kind === "cancel") out.cancelled++;
       else out.updated++;
     });
@@ -627,6 +636,36 @@ export async function disconnectClub(ctx: AccessContext, establishmentId: string
   });
 }
 
+/**
+ * Groupe arrivé, changé ou annulé chez le Club : les personnes qui gèrent les réservations de cet établissement sont
+ * prévenues (C04-250). Avant, 46 couverts annulés la veille ne se voyaient qu'en ouvrant la page.
+ */
+async function announceGroups(
+  ctx: AccessContext,
+  establishmentId: string,
+  events: readonly GroupEvent[],
+  now: Date,
+  trigger: "manual" | "auto",
+  dbx: DB,
+) {
+  const alert = groupAlert(events, todayParis(now));
+  if (!alert) return;
+  const to = await membersWith(
+    dbx,
+    ctx.organizationId,
+    "reservations.manage",
+    establishmentId,
+    trigger === "manual" ? ctx.userId : null,
+  );
+  await notify(dbx, ctx.organizationId, to, {
+    kind: "groupe_club",
+    title: alert.title,
+    body: alert.body,
+    href: alert.groupId ? `/groupes/${alert.groupId}` : `/groupes?e=${establishmentId}`,
+    establishmentId,
+  });
+}
+
 /** Une lecture du compte du Club. L'erreur est gardée sur la connexion (affichée), jamais le mot de passe. */
 export async function syncClub(
   ctx: AccessContext,
@@ -685,6 +724,11 @@ export async function syncClub(
       userId: ctx.userId,
       counts: { créés: s.created, modifiés: s.updated, annulés: s.cancelled, écartés: s.skipped.length },
     });
+    // Première lecture d'un compte : tout est nouveau, la personne qui relie a la liste sous les yeux.
+    if (c.lastSyncAt)
+      await announceGroups(ctx, establishmentId, s.events, now, trigger, dbx).catch(
+        logged("groupes du Club, alerte", undefined),
+      );
     return s;
   } catch (e) {
     const msg =

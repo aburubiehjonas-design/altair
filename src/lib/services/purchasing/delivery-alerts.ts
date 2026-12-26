@@ -17,7 +17,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { parisDate, parisHHMM } from "@/lib/team/clock";
 
 const O = schema.purchaseOrders;
@@ -117,9 +117,8 @@ export async function runDeliveryAlerts(
           const mine = g.filter((r) => claimed.some((c) => c.id === r.id));
           if (!mine.length) return;
           const users = await membersWith(tx, first.org, "purchases.manage", first.est);
-          if (!users.length) return;
           const m = deliveryMessage(kind, first.estName, mine);
-          await dispatchNotification(tx, first.org, users, {
+          const told = await dispatchNotification(tx, first.org, users, {
             category: "achats",
             kind: kind === "du_jour" ? "livraison_du_jour" : "livraison_en_retard",
             title: m.title,
@@ -127,6 +126,19 @@ export async function runDeliveryAlerts(
             establishmentId: first.est,
             href: mine.length === 1 ? `/achats/commandes/${mine[0]!.id}` : `/achats/receptions`,
           });
+          if (!reachedSomeone(told)) {
+            // Personne n'a été prévenu : les livraisons restent à annoncer (C16-192).
+            await tx
+              .update(O)
+              .set(kind === "du_jour" ? { deliveryDueAlertAt: null } : { deliveryLateAlertAt: null })
+              .where(
+                inArray(
+                  O.id,
+                  mine.map((r) => r.id),
+                ),
+              );
+            return;
+          }
           if (kind === "du_jour") nDue += mine.length;
           else nLate += mine.length;
         });

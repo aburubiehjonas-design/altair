@@ -237,9 +237,9 @@ describe("classeur Excel de plusieurs feuilles", () => {
     [{ text: "Total <HT> & co" }, null, { number: "1234.50", euros: true }],
     [{ date: 46000 }, { number: "3" }, { number: "2.35" }],
   ];
-  it("écrit chaque case avec son type et des noms de feuilles valides et uniques", () => {
+  it("écrit chaque case avec son type et des noms de feuilles valides et uniques", async () => {
     const f = unzipSync(
-      xlsxBook([
+      await xlsxBook([
         { name: "Page 1/2", rows },
         { name: "page 1/2", rows: [] },
       ]),
@@ -252,11 +252,11 @@ describe("classeur Excel de plusieurs feuilles", () => {
     const names = [...strFromU8(f["xl/workbook.xml"]!).matchAll(/sheet name="([^"]+)"/g)].map((m) => m[1]);
     expect(names).toEqual(["Page 1 2", "page 1 2 2"]);
   });
-  it("la relecture repère une case absente ou changée", () => {
-    const book = xlsxBook([{ name: "a", rows }]);
-    expect(missingCells(book, [rows])).toBe(0);
-    expect(missingCells(book, [[...rows, [{ text: "oubliée" }]]])).toBe(1);
-    expect(missingCells(book, [[[rows[0]![0]!, null, { number: "9999.00" }], rows[1]!]])).toBe(1);
+  it("la relecture repère une case absente ou changée", async () => {
+    const book = await xlsxBook([{ name: "a", rows }]);
+    expect(await missingCells(book, [rows])).toBe(0);
+    expect(await missingCells(book, [[...rows, [{ text: "oubliée" }]]])).toBe(1);
+    expect(await missingCells(book, [[[rows[0]![0]!, null, { number: "9999.00" }], rows[1]!]])).toBe(1);
   });
 });
 

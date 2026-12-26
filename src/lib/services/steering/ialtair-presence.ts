@@ -6,7 +6,7 @@ import { db, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, toDecimal } from "@/lib/finance";
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import { heuresDUnePersonne, nomReserve, motsPropres, momentDemande, serviceDemande } from "@/lib/ialtair/precision";
 import { nomsProches, remplacer, type NomLu } from "@/lib/ialtair/noms";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
@@ -1042,7 +1042,7 @@ async function reservationsParJour(d: Demande) {
   return blocChiffres("reservations", d, p, {
     titre: "Réservations par jour de la semaine",
     texte: lues.length
-      ? `Le jour avec le ${moins ? "moins" : "plus"} de réservations : ${tete.join(", ")} (${pluriel(tries[0]!.n, "réservation")}), sur ${pluriel(lues.length, "réservation")} notées dans ALTAIR.${moins && !tries[0]!.n ? " Un jour à zéro peut être un jour de fermeture." : ""}`
+      ? `Le jour avec le ${moins ? "moins" : "plus"} de réservations : ${tete.join(", ")} (${pluriel(tries[0]!.n, "réservation")}), sur ${pluriel(lues.length, "réservation")} ${accord(lues.length, "notée")} dans ALTAIR.${moins && !tries[0]!.n ? " Un jour à zéro peut être un jour de fermeture." : ""}`
       : "Aucune réservation enregistrée dans ALTAIR sur cette période : je ne peux pas classer les jours.",
     chiffres: [],
     certitude: lues.length ? "partielle" : "absente",
