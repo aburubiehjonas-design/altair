@@ -4,7 +4,7 @@
  * Le mot de passe et l'identifiant sont dans account.ts, les appareils dans connected-devices.ts. Rien ici ne se fait pendant une assistance ALTAIR.
  */
 import { pairedBy } from "@/lib/services/account/tablets";
-import { and, asc, desc, eq, gt, isNull, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -125,10 +125,13 @@ export async function exportMyAccount(
       K = schema.knownDevices,
       P = schema.pushSubscriptions,
       N = schema.notificationPreferences,
-      L = schema.auditLog;
+      L = schema.auditLog,
+      F = schema.feedbackItems,
+      C = schema.feedbackComments,
+      A = schema.feedbackPulses;
     // Chargé à la demande : l'assistant entier, pour une copie demandée rarement.
     const { copieConversations } = await import("@/lib/services/steering/ialtair-conversations");
-    const [members, sessions, devices, pushes, prefs, talks, logs] = await Promise.all([
+    const [members, sessions, devices, pushes, prefs, talks, logs, asks, replies, opinions] = await Promise.all([
       dbx
         .select({ role: M.role, since: M.createdAt, org: schema.organizations.name })
         .from(M)
@@ -150,6 +153,23 @@ export async function exportMyAccount(
         .where(eq(L.userId, userId))
         .orderBy(desc(L.createdAt))
         .limit(EXPORT_MAX + 1),
+      // Ce que la personne a écrit à l'équipe ALTAIR (C18-061) ; les réponses reçues ne sont pas ses données.
+      dbx
+        .select({ title: F.title, body: F.body, at: F.createdAt })
+        .from(F)
+        .where(eq(F.authorId, userId))
+        .orderBy(desc(F.createdAt)),
+      dbx
+        .select({ title: F.title, body: C.body, at: C.createdAt })
+        .from(C)
+        .innerJoin(F, eq(F.id, C.feedbackId))
+        .where(and(eq(C.userId, userId), eq(C.kind, "commentaire"), isNotNull(C.body)))
+        .orderBy(desc(C.createdAt)),
+      dbx
+        .select({ module: A.module, answer: A.answer, comment: A.comment, at: A.createdAt })
+        .from(A)
+        .where(eq(A.userId, userId))
+        .orderBy(desc(A.createdAt)),
     ]);
     await writeAudit(dbx, {
       organizationId: null,
@@ -190,6 +210,9 @@ export async function exportMyAccount(
         .slice(0, EXPORT_MAX)
         .map((x) => ["Conversation avec IA.LTAIR", x.titre, x.texte && x.texte.slice(0, CELLULE_MAX), d(x.le)]),
       ...coupe("Conversation avec IA.LTAIR", talks.length, "messages"),
+      ...asks.map((x) => ["Demande à ALTAIR", x.title, x.body && x.body.slice(0, CELLULE_MAX), d(x.at)]),
+      ...replies.map((x) => ["Message sur une demande", x.title, x.body && x.body.slice(0, CELLULE_MAX), d(x.at)]),
+      ...opinions.map((x) => ["Avis sur ALTAIR", x.module, [x.answer, x.comment].filter(Boolean).join(" · "), d(x.at)]),
       // Fait par l'équipe ALTAIR pendant une assistance : ce n'est ni le geste ni l'adresse de la personne (C18-042).
       ...logs.slice(0, EXPORT_MAX).map((x) => {
         const aide = x.source === "assistance";

@@ -384,9 +384,11 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
   if (others.some(starts)) return 2;
   // Mots collés, pluriels compris : « plandenettoyage », « fichetechnique ».
   if (typed.length === 1 && q.length >= 8 && all.some((t) => t.includes(" ") && glued(t) === glued(q))) return 2;
+  // « mon comte » : quand un seul mot compte, les petits mots doivent aussi être dans le titre.
+  const phrase = words.length > 1 ? words : typed;
   const near = (text: string) =>
-    words.every((w) => begins(text, w) || (w.length >= 4 && text.split(" ").some((t) => nearWord(w, t))));
-  if (words.length > 1 && all.some((t) => near(t) && words.some((w) => begins(t, w)))) return CLOSE;
+    phrase.every((w) => begins(text, w) || (w.length >= 4 && text.split(" ").some((t) => nearWord(w, t))));
+  if (phrase.length > 1 && all.some((t) => near(t) && phrase.some((w) => begins(t, w)))) return CLOSE;
   // Le mot de la page qui couvre le plus la phrase d'abord : « plat le plus vendu » parle des ventes, pas des fiches.
   const cited = Math.max(0, ...all.filter((w) => w.length >= 4 && ` ${q} `.includes(` ${w} `)).map((w) => w.length));
   if (cited) return 3.9 - (0.9 * cited) / q.length;

@@ -16,7 +16,7 @@ import {
   digestEmailEnabled,
   runWeeklyPurchasingDigest,
 } from "@/lib/services/account/establishment-comparison";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. Lundi 07/12/2026, 9 h à Paris (8 h UTC) : semaine écoulée du 30/11 au 06/12.
 const NOW = new Date("2026-12-07T08:00:00Z");
@@ -142,6 +142,10 @@ describe("comparer les établissements (lot 6 Achats)", () => {
         appUrl: "https://altair.example",
       },
     });
+    // Accès arrêté : la semaine n'est pas notée comme envoyée (C16-167).
+    await accesArrete(A.org.id, true);
+    expect(await runWeeklyPurchasingDigest(NOW)).toEqual({ organizations: 0, recipients: 0 });
+    await accesArrete(A.org.id, false);
     expect(await runWeeklyPurchasingDigest(NOW, "https://altair.example")).toEqual({ organizations: 1, recipients: 1 });
     expect(await runWeeklyPurchasingDigest(NOW, "https://altair.example")).toEqual({ organizations: 0, recipients: 0 });
     const mails = await db

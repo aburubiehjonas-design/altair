@@ -27,6 +27,7 @@ import {
 import { HaccpError } from "@/lib/haccp/errors";
 import { lotPattern } from "@/lib/haccp/lot-number";
 import { openCorrectiveActionTx, parisDay } from "@/lib/services/haccp/haccp-corrective";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -233,7 +234,8 @@ export async function matchRecallsForAll(
             eq(schema.establishments.organizationId, only.organizationId),
             only.establishmentId ? eq(schema.establishments.id, only.establishmentId) : undefined,
           )
-        : sql`true`,
+        : // Accès arrêté ou société suspendue : l'écart s'ouvrait sans que personne soit prévenu, ni plus tard (C16-162).
+          organisationOuverte(schema.establishments.organizationId),
     );
   let opened = 0;
   if (!recent.length) return { opened, checked: 0 };

@@ -15,7 +15,7 @@ import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { CHANNEL_CODES, resolveEnabled } from "@/lib/notify/catalog";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 
@@ -69,6 +69,7 @@ export async function runWeeklyHaccpDigest(
     .where(
       and(
         eq(schema.organizations.isDemo, false),
+        organisationOuverte(schema.organizations.id),
         sql`not exists (select 1 from ${D} d where d.organization_id = ${schema.organizations.id} and d.category = ${HACCP_DIGEST} and (d.created_at AT TIME ZONE 'Europe/Paris')::date >= ${monday}::date)`,
       ),
     );

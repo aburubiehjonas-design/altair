@@ -23,6 +23,8 @@ import {
   atHome,
   erasesAccount,
   lostText,
+  whoIsOn,
+  customerHurt,
   someoneHurt,
 } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
@@ -383,6 +385,22 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "ALTAIR ne suit pas les pourboires. Pour les partager, demandez à IA.LTAIR : « partager 450 € de pourboires entre 6 ». Voyez avec votre comptable comment les déclarer.",
   },
   {
+    words: [
+      "logo sur le bon",
+      "logo sur les bon",
+      "logo sur mes bon",
+      "logo sur mon bon",
+      "logo sur mes commandes",
+      "logo sur la commande",
+    ],
+    text: "Le bon de commande n'affiche pas votre logo. Il porte déjà le nom et l'adresse de votre restaurant.",
+  },
+  {
+    words: [],
+    when: customerHurt,
+    text: "ALTAIR ne déclare pas l'accident d'un client. En cas d'urgence, appelez le 15 ou le 112. Notez ensuite la date, l'heure, les témoins et ses coordonnées, puis prévenez l'assurance du restaurant sous 5 jours.",
+  },
+  {
     words: ["sms", "texto"],
     text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail, ou préparez une « Version SMS » dans une newsletter pour votre outil d'envoi. Pour l'équipe, il y a les notifications.",
   },
@@ -546,6 +564,7 @@ function byRules(asked: string, guides: readonly HelpGuide[]): HelpGuide[] | nul
   if (hurt) return first(hurt === "petit" ? [...HURT_GUIDES].reverse() : HURT_GUIDES);
   if (erasesAccount(asked)) return first(["fermer-son-compte"]);
   if (lostText(asked)) return first(["retrouver-un-texte-non-enregistre"]);
+  if (whoIsOn(asked)) return first(["voir-qui-travaille", "voir-qui-travaille-avec-moi"]);
   return null;
 }
 

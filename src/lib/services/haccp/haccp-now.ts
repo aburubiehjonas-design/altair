@@ -3,6 +3,7 @@
  * des tournées de relevés de l'établissement, et le rappel le jour même au responsable quand une tâche a dépassé son heure.
  * Avant ce lot, un oubli n'était signalé que le lendemain (action corrective de la passe HACCP).
  */
+import { organisationOuverte } from "@/lib/services/core/access";
 import { aLieu } from "@/lib/format/lieu";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -511,8 +512,9 @@ export async function runHaccpLateAlerts(
   const E = schema.establishments,
     A = schema.haccpLateAlerts;
   // Colonnes écrites en entier : sur une seule table, Drizzle ne préfixe pas les colonnes (la sous-requête les confondrait).
-  // Établissements qui ont au moins un équipement suivi, un poste de nettoyage ou une liste de contrôle.
-  const ests = await dbx.select({ id: E.id, org: E.organizationId, name: E.name }).from(E).where(sql`(
+  // Société ouverte (C16-167). Établissements qui ont au moins un équipement suivi, un poste de nettoyage ou une liste de contrôle.
+  const ests = await dbx.select({ id: E.id, org: E.organizationId, name: E.name }).from(E)
+    .where(sql`${organisationOuverte(E.organizationId)} and (
     exists (select 1 from ${schema.equipment} q where q.establishment_id = "establishments"."id" and q.temp_tracked and q.archived_at is null)
     or exists (select 1 from ${schema.cleaningZones} z where z.establishment_id = "establishments"."id" and z.archived_at is null)
     or exists (select 1 from ${schema.checklistTemplates} t where t.establishment_id = "establishments"."id" and t.archived_at is null))`);

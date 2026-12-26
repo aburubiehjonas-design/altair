@@ -12,7 +12,7 @@ import {
 } from "@/lib/services/haccp/product-recalls";
 import { printKitchenLabel } from "@/lib/services/haccp/kitchen-labels";
 import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, estB: string, coA: string;
@@ -235,5 +235,29 @@ describe("veille RappelConso", () => {
     expect(r.fetched).toBeNull();
     const [s] = await db.select().from(schema.contextSources).where(eq(schema.contextSources.source, "rappelconso"));
     expect(s?.lastError).toMatch(/503/);
+  });
+  it("accès arrêté : le rappel attend la réouverture, et l'équipe est alors prévenue (C16-162)", async () => {
+    const bells = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "rappel_produit"))).filter(
+        (n) => /Brie/.test(n.body ?? ""),
+      );
+    await recordTrace(
+      A.ctx,
+      { establishmentId: est, productLabel: "Brie de Meaux", brand: "Laiterie Y", usage: "reception", lotNumber: "C3" },
+      null,
+    );
+    const passe = () =>
+      runRecallWatch(now, {
+        fetchImpl: fakeFetch([
+          record({ id: 9, libelle: "Brie de Meaux", marque_produit: "Laiterie Y", identification_produits: [] }),
+        ]),
+        force: true,
+      });
+    await accesArrete(A.ctx.organizationId, true);
+    expect((await passe()).opened).toBe(0);
+    await accesArrete(A.ctx.organizationId, false);
+    expect(await bells()).toHaveLength(0);
+    expect((await passe()).opened).toBe(1);
+    expect((await bells()).length).toBeGreaterThan(0);
   });
 });
