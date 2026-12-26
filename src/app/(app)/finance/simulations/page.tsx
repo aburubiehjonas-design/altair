@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { LateSalesAlert } from "@/components/finance/late-sales";
@@ -203,9 +204,9 @@ export default async function SimulationsPage({
         <div className="mb-4" data-simulation-gaps>
           <Alert tone="warning" title="Réponses trop optimistes : il manque des charges.">
             Dans la base de calcul : {gaps}. Le vrai résultat est plus bas.{" "}
-            <Link className="text-accent hover:underline" href="/finance/charges">
+            <LienIci className="text-accent hover:underline" href="/finance/charges">
               Compléter les charges
-            </Link>
+            </LienIci>
           </Alert>
         </div>
       )}
@@ -213,9 +214,9 @@ export default async function SimulationsPage({
         <div className="mb-4">
           <Alert tone="info" title="Pas encore de ventes sur les 3 derniers mois.">
             Importez vos ventes dans{" "}
-            <Link className="text-accent hover:underline" href="/ventes">
+            <LienIci className="text-accent hover:underline" href="/ventes">
               Ventes
-            </Link>{" "}
+            </LienIci>{" "}
             pour obtenir des réponses chiffrées.
           </Alert>
         </div>

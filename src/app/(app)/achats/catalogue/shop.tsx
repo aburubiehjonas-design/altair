@@ -2,6 +2,7 @@
 
 import { pluriel } from "@/lib/format/pluriel";
 
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -368,12 +369,12 @@ export function CatalogShop({
         >
           Panier{cart.length > 0 && <span className="num text-sm">{cart.length}</span>}
         </button>
-        <Link
+        <LienIci
           href="/achats/receptions"
           className="-mb-px flex h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-base font-medium sm:h-12 sm:text-lead text-muted hover:text-fg touch-manipulation"
         >
           Réception
-        </Link>
+        </LienIci>
       </nav>
       {cartNotices}
 

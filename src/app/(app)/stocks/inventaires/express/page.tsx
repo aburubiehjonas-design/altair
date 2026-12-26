@@ -1,6 +1,6 @@
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { D, Money, formatEUR } from "@/lib/finance";
@@ -153,9 +153,9 @@ export default async function ExpressCountPage({
       )}
       <p className="mt-4 text-xs text-muted">
         Pour corriger le stock, faites un{" "}
-        <Link href="/stocks/inventaires" className="text-accent hover:underline">
+        <LienIci href="/stocks/inventaires" className="text-accent hover:underline">
           inventaire complet
-        </Link>
+        </LienIci>
         .
       </p>
     </>

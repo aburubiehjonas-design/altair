@@ -1,3 +1,4 @@
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -36,7 +37,19 @@ export default async function MovementsPage({
     `/banque/mouvements?${new URLSearchParams(Object.fromEntries(Object.entries({ e: est, voir: filter, q, ...o }).filter(([, v]) => v)))}`;
   return (
     <>
-      <PageHeader eyebrow="Finance" title="Opérations" description="La banque lue dans Pennylane." />
+      <PageHeader
+        eyebrow="Finance"
+        title="Opérations"
+        description="La banque lue dans Pennylane."
+        actions={
+          <EstablishmentPicker
+            action="/banque/mouvements"
+            establishments={scope.establishments}
+            selected={est}
+            keep={{ voir: filter }}
+          />
+        }
+      />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <FilterChips
           label="Opérations"

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { redirect } from "next/navigation";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
@@ -46,12 +46,12 @@ export default async function EmployerPage({
         title="Mentions employeur"
         description="Ces informations sont reprises automatiquement dans les contrats, avenants, attestations et certificats de travail. Faites relire une fois les modèles par votre expert-comptable."
         actions={
-          <Link
+          <LienIci
             href="/equipe"
             className="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           >
             Retour à l&apos;équipe
-          </Link>
+          </LienIci>
         }
       />
       {scope.establishments.length > 1 && (

@@ -1,4 +1,4 @@
-import { RestaurantFiche } from "@/components/ui/lien-ici";
+import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import { StagedRows } from "@/components/ui/staged-rows";
 import { AskForm } from "@/components/ui/ask-form";
 import { unitCount } from "@/lib/format/quantite";
@@ -98,9 +98,9 @@ export default async function InventoryPage({
         actions={
           <div className="flex items-center gap-3">
             {draft ? <Badge tone="warning">Brouillon</Badge> : <Badge tone="success">Validé</Badge>}
-            <Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg max-sm:hidden">
+            <LienIci href="/stocks/inventaires" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Inventaires
-            </Link>
+            </LienIci>
           </div>
         }
       />
@@ -115,9 +115,9 @@ export default async function InventoryPage({
                 tone="warning"
                 title={`${late.length} commande${late.length > 1 ? "s" : ""} pas encore réceptionnée${late.length > 1 ? "s" : ""}`}
               >
-                <Link href="/achats/commandes?statut=ouvertes" className="underline underline-offset-2">
+                <LienIci href="/achats/commandes?statut=ouvertes" className="underline underline-offset-2">
                   Réceptionner avant de compter
-                </Link>
+                </LienIci>
               </Alert>
             )}
           </div>

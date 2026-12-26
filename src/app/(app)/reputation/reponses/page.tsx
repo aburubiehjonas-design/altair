@@ -1,6 +1,7 @@
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import type { Metadata } from "next";
 import { Fragment } from "react";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -221,9 +222,9 @@ export default async function ReplyRulesPage({
               ) : (
                 <>
                   Reliez d&apos;abord votre fiche Google pour publier toute seule.{" "}
-                  <Link href="/administration/connexions" className="text-accent underline">
+                  <LienIci href="/administration/connexions" className="text-accent underline">
                     Réglages › Connexions
-                  </Link>
+                  </LienIci>
                 </>
               )}
             </p>
