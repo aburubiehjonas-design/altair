@@ -10,6 +10,7 @@ import { Alert, PageHeader } from "@/components/ui/primitives";
 import { AbsencesComptees, ReposCompensateur } from "./absences-et-repos";
 import { CompteursCp } from "./compteurs-cp";
 import { fr, type Detail } from "./conges-commun";
+import { FeriesDus, TravailDeNuit } from "./feries-et-nuit";
 import { Reprises } from "./reprises";
 
 export const metadata: Metadata = { title: "Détail des congés" };
@@ -56,6 +57,8 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <AbsencesComptees leaves={leaves} unit={cp.unit} today={today} />
         <ReposCompensateur rc={rc} />
+        <FeriesDus holidays={d.holidays} />
+        <TravailDeNuit night={d.night} />
       </div>
 
       <Reprises

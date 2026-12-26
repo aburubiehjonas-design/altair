@@ -33,6 +33,7 @@ import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
+import { holidayRights, nightRights } from "@/lib/services/team/holiday-rights";
 import { restRules } from "@/lib/services/team/rest-settings";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { departmentOf } from "@/lib/forecast/calendar";
@@ -372,7 +373,37 @@ export async function leaveDetail(
       )
       .orderBy(asc(schema.leaveAdjustments.effectiveDate)),
   ]);
-  return { row: hideSick(ctx, row!), today, leaves: withVisibleKinds(ctx, leaves), adjustments };
+  const C = schema.employeeContracts,
+    A = schema.planningAbsences;
+  const [contracts, absences] = await Promise.all([
+    dbx
+      .select()
+      .from(C)
+      .where(and(eq(C.organizationId, ctx.organizationId), eq(C.employeeId, e.id))),
+    dbx
+      .select({ employeeId: A.employeeId, date: A.date, kind: A.kind, part: A.part })
+      .from(A)
+      .where(
+        and(
+          eq(A.organizationId, ctx.organizationId),
+          eq(A.employeeId, e.id),
+          gte(A.date, `${Number(today.slice(0, 4)) - 1}-01-01`),
+          absenceWhileEmployed(),
+        ),
+      ),
+  ]);
+  const [holidays, night] = await Promise.all([
+    holidayRights(ctx, contracts, absences, today, dbx),
+    nightRights(ctx, e.id, contracts, absences, today, dbx),
+  ]);
+  return {
+    row: hideSick(ctx, row!),
+    today,
+    leaves: withVisibleKinds(ctx, leaves),
+    adjustments,
+    holidays: holidays.get(e.id) ?? null,
+    night,
+  };
 }
 
 /** Solde du salarié connecté (espace salarié) : sa fiche seulement. Null si le compte n'est relié à aucune fiche. */
