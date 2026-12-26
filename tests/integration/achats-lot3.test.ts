@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -149,6 +149,15 @@ describe("Commandes à valider", () => {
       expectedDate: "2026-12-28",
       lines: [{ itemId: vin, amount: "12", unitPriceHt: "8" }],
     });
+    // C16-214 : l'alerte ne peut pas partir, la commande n'attend pas en silence.
+    await db.execute(
+      sql`alter table notifications add constraint panne_test check (kind <> 'commande_a_valider') not valid`,
+    );
+    try {
+      await expect(sendOrRequestApproval(chef, o.id)).rejects.toThrow();
+    } finally {
+      await db.execute(sql`alter table notifications drop constraint panne_test`);
+    }
     expect(await sendOrRequestApproval(chef, o.id)).toMatchObject({ sent: false });
     expect(await kinds(A.userId)).toContain("commande_a_valider");
     expect(await kinds(chef.userId)).not.toContain("commande_a_valider");
