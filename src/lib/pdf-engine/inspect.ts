@@ -8,12 +8,14 @@
  */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parMorceaux } from "@/lib/files/par-morceaux";
 import { PdfEngineError, qpdfArgFile, runEngine } from "./exec";
 import {
   parsePdfFonts,
   imageShares,
   nativeTextPages,
   scanActiveContent,
+  scanByPieces,
   splitPages,
   type ActiveContent,
   type FontInfo,
@@ -206,7 +208,7 @@ export async function inspectPdf(
     attachments: Object.values(json.attachments ?? {}).map((a) => a.preferredname ?? a.filespec ?? "pièce jointe"),
     formFields: json.acroform?.fields?.length ?? 0,
     outlines: json.outlines?.length ?? 0,
-    active: scanActiveContent(objectsText),
+    active: await parMorceaux(scanByPieces(objectsText)),
     structure: structure.state,
     structureMessages: structure.messages,
   };

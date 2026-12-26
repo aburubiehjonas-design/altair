@@ -171,3 +171,35 @@ it("« Comparer » deux scans : seule la page changée est signalée", async () 
   const said = JSON.stringify(r.data) + r.notes.join(" ");
   expect(said).toContain("exceptionnelle");
 }, 120_000);
+
+it("PDF en Word : titres d'un tableau encadré jamais soulignés, un petit trait sous un mot gardé", async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([595, 842]);
+  const line = (x0: number, y0: number, x1: number, y1: number) =>
+    page.drawLine({ start: { x: x0, y: y0 }, end: { x: x1, y: y1 }, thickness: 0.75 });
+  const wide = (t: string) => font.widthOfTextAtSize(t, 12);
+  page.drawText("Voir la carte", { x: 50, y: 700, size: 12, font });
+  line(50 + wide("Voir la "), 698, 50 + wide("Voir la carte"), 698);
+  // Deuxième page : des cases à la largeur exacte de leur mot, comme un navigateur les trace.
+  const table = doc.addPage([595, 842]);
+  const rows = [
+    ["Designation", "Prix"],
+    ["Tomates rondes", "3,50"],
+  ];
+  const [a, b, c] = [50, 52 + wide("Tomates rondes"), 56 + wide("Tomates rondes") + wide("3,50")];
+  const edge = (x0: number, y0: number, x1: number, y1: number) =>
+    table.drawLine({ start: { x: x0, y: y0 }, end: { x: x1, y: y1 }, thickness: 0.75 });
+  rows.forEach((row, i) => {
+    const y = 700 - i * 14;
+    table.drawText(row[0]!, { x: a + 1, y, size: 12, font });
+    table.drawText(row[1]!, { x: b + 1, y, size: 12, font });
+    edge(a, y - 3, c, y - 3);
+  });
+  edge(a, 711, c, 711);
+  for (const x of [a, b, c]) edge(x, 711, x, 683);
+  const r = await run("pdf-vers-word", await doc.save(), { rendu: "modifiable" });
+  const xml = strFromU8(unzipSync(await first(r))["word/document.xml"]!);
+  const under = xml.split("<w:r>").filter((x) => x.includes("<w:u "));
+  expect(under.map((x) => x.replace(/<[^>]+>/g, "").trim())).toEqual(["carte"]);
+});

@@ -7,6 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { openPdf } from "./open-pdf";
+import { logged } from "@/lib/fallback";
 import { parMorceaux } from "@/lib/files/par-morceaux";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { longDocx, type Repeated, type Section } from "./docx";
@@ -31,6 +32,7 @@ import {
   bareLines,
   gatherSigns,
   signedNumbers,
+  lettersDrawn,
   markedWords,
   pageItems,
   paperOf,
@@ -279,19 +281,27 @@ async function takeDrawings(
   return { rules, drawings, drawn: drawn.join(" "), vast };
 }
 
-/** Mots soulignés et barrés, confirmés sur la page rendue sans son texte. */
-async function markWords(dir: string, path: string, pages: WordPage[], rules: Map<number, Rules>) {
-  const maybe = pages.flatMap((page, i) =>
-    !page.scan && page.blocks.length && rules.get(i + 1)?.across.length ? [i + 1] : [],
-  );
-  if (!maybe.length) return;
+/**
+ * Mots soulignés et barrés, lus sur la page rendue sans son texte. Toute page de texte est regardée : un trait court ou collé
+ * aux lettres ne se voit pas dans les traits de la page entière.
+ */
+async function markWords(dir: string, path: string, pages: WordPage[]) {
+  if (!pages.some((p) => !p.scan && p.blocks.length)) return;
   reportStep("Recherche des mots soulignés et barrés");
   const bare = join(dir, "word-traits.pdf");
-  await writeFile(bare, await textFreeCopy(dir, path));
-  for (const n of maybe) {
-    const image = (await renderPages(dir, bare, [[n, n]], RULES_DPI)).get(n);
-    const page = pages[n - 1]!;
-    if (image && !tooVast(image)) page.marks = markedWords(page.blocks.flat(2), bareLines(image, page.w, page.h));
+  // Un soulignement perdu ne vaut pas de refuser tout le document.
+  const copy = await textFreeCopy(dir, path).catch(logged("altair-pdf.traits-sous-les-mots", null));
+  if (!copy) return;
+  await writeFile(bare, copy);
+  for (let from = 1; from <= pages.length; from += BATCH) {
+    const seen = await renderPages(dir, bare, [[from, Math.min(pages.length, from + BATCH - 1)]], RULES_DPI);
+    for (const [n, image] of seen) {
+      const page = pages[n - 1]!;
+      if (page.scan || !page.blocks.length || tooVast(image)) continue;
+      const words = page.blocks.flat(2);
+      if (!lettersDrawn(image, page.w, words)) page.marks = markedWords(words, bareLines(image, page.w, page.h));
+      await setImmediate();
+    }
   }
 }
 
@@ -387,7 +397,7 @@ export async function editableWord(
     signed.push(...signedNumbers(page.blocks.flat(2)));
     await setImmediate();
   }
-  await markWords(dir, p.viewPath, pages, rules);
+  await markWords(dir, p.viewPath, pages);
 
   const groups: { from: number; pages: WordPage[] }[] = [];
   pages.forEach((page, i) => {

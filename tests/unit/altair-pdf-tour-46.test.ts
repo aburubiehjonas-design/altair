@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { StandardFonts } from "pdf-lib";
+import { parMorceaux } from "@/lib/files/par-morceaux";
 import { pageFrame, raisedLines, slideText } from "@/lib/pdf-engine/office-place";
+import { scanActiveContent, scanByPieces } from "@/lib/pdf-engine/parse";
+import { parseQpdfJson } from "@/lib/pdf-engine/qpdf-json";
 import { lookedLines, standardFont } from "@/lib/pdf-engine/slide-rewrite";
 import { encodeWith, spacedText } from "@/lib/pdf-engine/text-edit";
+import { bareLines, lettersDrawn } from "@/lib/pdf-engine/word-layout";
 
 const E = 12_700;
 const shape = (text: string, font: string, y: number, size: number, high: number, attrs = "") =>
@@ -80,4 +84,57 @@ describe("« Modifier » : police sans espace", () => {
     expect(encodeWith(codes("ab "), "a b")).toEqual({ hex: "612062", missing: [], blanks: 0 });
     expect(spacedText(codes("ab "), "a b", 0)).toBe("[<6120><62>]");
   });
+});
+
+describe("très longue description de qpdf", () => {
+  const inside =
+    '{\n  "a": {\n    "k\\"ey": "u:é, [",\n    "vide": {},\n    "rien": [],\n    "n": -01.50,\n    "nul": null\n  },\n';
+  const long = (end: string) => `${inside}  "b": [\n${"    5.,\n".repeat(2_200_000)}    true\n  ]\n${end}`;
+  it("lue ligne par ligne : mêmes valeurs, et le serveur répond pendant ce temps", async () => {
+    let [last, worst] = [performance.now(), 0];
+    const tick = setInterval(() => {
+      worst = Math.max(worst, performance.now() - last);
+      last = performance.now();
+    }, 5);
+    const read = await parseQpdfJson<{ a: unknown; b: unknown[] }>(Buffer.from(long("}")));
+    clearInterval(tick);
+    expect(read.a).toEqual({ 'k"ey': "u:é, [", vide: {}, rien: [], n: -1.5, nul: null });
+    expect(read.b).toHaveLength(2_200_001);
+    expect(read.b.at(-1)).toBe(true);
+    expect(worst).toBeLessThan(1000);
+  }, 60_000);
+  it("coupée en route : erreur", async () => {
+    await expect(parseQpdfJson(Buffer.from(long("")))).rejects.toThrow();
+  }, 60_000);
+});
+
+it("le bord d'une case n'est pas un soulignement, un trait seul en reste un", () => {
+  const image = { width: 200, height: 100, per: 1, data: new Uint8Array(20_000).fill(255) };
+  const dark = (x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) image.data[y * 200 + x] = 0;
+  };
+  dark(20, 20, 80, 20);
+  dark(20, 40, 80, 40);
+  dark(20, 20, 20, 40);
+  dark(80, 20, 80, 40);
+  dark(120, 60, 180, 60);
+  const lines = bareLines(image as never, 200, 100);
+  expect(lines).toHaveLength(1);
+  expect(lines[0]!.at).toBeGreaterThan(55);
+});
+
+it("contenu actif d'une très longue description : tous les morceaux comptent", async () => {
+  const sig = '"/Type": "/Sig",\n';
+  const text = `${sig}${'"/Font": null,\n'.repeat(600_000)}"/JS": "u:x",\n${sig}`;
+  expect(await parMorceaux(scanByPieces(text))).toEqual(scanActiveContent(text));
+  expect(scanActiveContent(text)).toMatchObject({ signatures: 2, javascript: true, launch: false });
+});
+
+it("page dont les lettres sont dessinées : ses barres ne sont pas des traits", () => {
+  const image = { width: 200, height: 100, per: 1, data: new Uint8Array(20_000).fill(255) };
+  const word = { x0: 20, y0: 20, x1: 60, y1: 32, text: "carte" };
+  for (let x = 20; x < 60; x++) image.data[31 * 200 + x] = 0;
+  expect(lettersDrawn(image as never, 200, [word])).toBe(false);
+  for (let y = 21; y < 30; y++) for (let x = 20; x < 60; x += 5) image.data[y * 200 + x] = 0;
+  expect(lettersDrawn(image as never, 200, [word])).toBe(true);
 });
