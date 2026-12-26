@@ -140,7 +140,10 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     // C04-254 : « publications prêtes » n'attend aucune validation ; elle partait « lue » avant d'avoir été vue.
     kinds: ["xiaohongshu_a_valider"],
     open: sql`select 1 from ${schema.xiaohongshuPosts} x where ${sameScope(sql`x`)}
-      and x.status = case when ${N}.title ~ 'Xiaohongshu prêtes?$' then 'prete' else 'a_valider' end`,
+      and x.status = case when ${N}.title ~ 'Xiaohongshu prêtes?$' then 'prete' else 'a_valider' end
+      and not exists (select 1 from ${schema.notifications} n2 where n2.organization_id = ${N}.organization_id
+        and n2.user_id = ${N}.user_id and n2.kind = ${N}.kind and n2.href = ${N}.href and n2.created_at > ${N}.created_at
+        and n2.title ~ '^[0-9]' and ${N}.title ~ '^[0-9]' and (n2.title like '%à valider') = (${N}.title like '%à valider'))`,
   },
   {
     // C16-109 : republiée, annulée ou supprimée depuis. Un lien vers la liste des échecs compte toutes les publications.

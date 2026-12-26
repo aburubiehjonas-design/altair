@@ -604,6 +604,10 @@
 - [x] Audit 360°, chantier 16, notifications, tour 75 (v0.2596) : limite d'envoi atteinte, les salariés non prévenus du planning sont nommés, avoirs et renvois d'e-mails disent la vraie raison.
 - [ ] Audit 360°, chantier 16, notifications, tour 76 : alertes de sécurité et codes de signature envoyés même à la limite d'envoi, réponse d'absence non reçue signalée, vraie raison affichée.
 - [ ] Audit 360°, chantier 16, notifications, tours 77 et 78 : rappels jamais perdus quand personne ne les reçoit, demandes d'un salarié parti réglées, un seul message pour les plannings à signer et les publications à valider.
+- [x] Audit 360°, chantier 16, notifications, tour 75 (v0.2596) : limite d'envoi atteinte, les salariés non prévenus du planning sont nommés, avoirs et renvois d'e-mails disent la vraie raison.
+- [x] Audit 360°, chantier 16, notifications, tour 76 (v0.2614) : alertes de sécurité et codes de signature envoyés même à la limite d'envoi, réponse d'absence non reçue signalée, vraie raison affichée.
+- [ ] Audit 360°, chantier 16, notifications, tours 77 et 78 : rappels jamais perdus quand personne ne les reçoit, demandes d'un salarié parti réglées, un seul message pour les plannings à signer et les publications à valider.
+- [ ] Audit 360°, chantier 16, notifications, tours 79 et 80 : alertes HACCP et incidents du site jamais notés comme dits sans lecteur, deux refus de livraison donnent deux alertes, un seul message Xiaohongshu à valider.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.

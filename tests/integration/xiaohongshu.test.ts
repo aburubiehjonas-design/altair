@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { and, eq, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
@@ -509,5 +510,26 @@ describe("sans validation et jours choisis (v0.2510)", () => {
     await runXhsReminders(p!.scheduledAt);
     expect(await bells("xiaohongshu_publier")).toHaveLength(before);
     expect((await bells("xiaohongshu_a_valider")).some((b) => /photo a été retirée/.test(b.body ?? ""))).toBe(true);
+  });
+
+  it("une seule annonce non lue, qui compte tout ce qui attend ; « Ne publiez pas encore » reste (C16-210)", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsSettings(A.ctx, est, { autoPhotos: true }, NOW);
+    await photo(est, "Terrasse fictive");
+    await photo(est, "Comptoir fictif");
+    await prepareXhsPosts(NOW);
+    const held = { organizationId: A.org.id, userId: A.userId, kind: "xiaohongshu_a_valider" };
+    await db
+      .insert(N)
+      .values({ ...held, title: "Ne publiez pas encore sur Xiaohongshu", href: `/xiaohongshu?e=${est}` });
+    await prepareXhsPosts(later(36));
+    await settleSolvedAlerts();
+    const waiting = await db.$count(P, and(eq(P.establishmentId, est), eq(P.status, "a_valider")));
+    expect(waiting).toBeGreaterThan(1);
+    const unread = (await bells("xiaohongshu_a_valider")).filter((b) => !b.readAt).map((b) => b.title);
+    expect(unread.sort()).toEqual([
+      `${waiting} publications Xiaohongshu à valider`,
+      "Ne publiez pas encore sur Xiaohongshu",
+    ]);
   });
 });

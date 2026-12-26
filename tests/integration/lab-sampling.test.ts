@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import { db, pool } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
   addLabDocuments,
@@ -112,5 +112,23 @@ describe("prélèvements laboratoire (v0.252)", () => {
     await expect(
       saveLabContract(A.ctx, old!.id, { establishmentId: est, providerName: "Écran resté ouvert" }),
     ).rejects.toThrow(/remplacé/);
+  });
+
+  it("deux analyses non conformes au même motif : deux alertes, chacune datée (C16-209)", async () => {
+    const { userId } = await makeTenant("Chef labo");
+    await db.insert(schema.memberships).values({ userId, organizationId: A.org.id, role: "director" });
+    for (const visitOn of ["2026-11-03", "2026-11-04"])
+      await recordLabVisit(
+        staff,
+        { establishmentId: est, visitOn, samples: "Mousse", result: "non_conforme", resultNote: "Flore élevée" },
+        now,
+      );
+    const rows = await db.execute<{ title: string }>(
+      sql`select title from notifications where user_id = ${userId} and kind = 'ecart_ouvert' order by title`,
+    );
+    expect(rows.rows.map((r) => r.title)).toEqual([
+      "Analyse du laboratoire non conforme (prélèvement du 03/11/2026)",
+      "Analyse du laboratoire non conforme (prélèvement du 04/11/2026)",
+    ]);
   });
 });

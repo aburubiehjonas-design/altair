@@ -161,4 +161,23 @@ describe("C01-295 : un problème trouvé en corrigeant prévient", () => {
     await createReceptionControl(staff, base({ ...hot, ...fix(b.id) }));
     expect(await gaps(false)).toHaveLength(n0 + 1);
   });
+
+  it("deux livraisons du même fournisseur refusées pour le même motif : deux alertes (C16-209)", async () => {
+    const { userId } = await makeTenant("Chef réception");
+    await db.insert(schema.memberships).values({ userId, organizationId: A.org.id, role: "director" });
+    const refused = base({
+      goods: ["frais"],
+      temperatures: { frais: "12" },
+      decision: "refuse",
+      correctiveAction: "Rendu au livreur",
+    });
+    await createReceptionControl(A.ctx, refused);
+    await createReceptionControl(A.ctx, refused);
+    const N = schema.notifications;
+    const got = await db
+      .select()
+      .from(N)
+      .where(and(eq(N.organizationId, A.org.id), eq(N.userId, userId), eq(N.kind, "ecart_ouvert")));
+    expect(got).toHaveLength(2);
+  });
 });
