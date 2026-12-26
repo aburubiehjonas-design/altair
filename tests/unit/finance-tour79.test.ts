@@ -29,6 +29,9 @@ describe("C19-242 : « 1.250 » vaut mille deux cent cinquante euros quand le fi
     const message = "(une seule ligne corrigée suffit pour tout le fichier)";
     expect(() => lire(jours)).toThrow(`montant ambigu « 1.250 » : écrivez « 1250,00 » ou « 1.25 » ${message}`);
     expect(() => lire(["3,105", "1,250", "2,340"])).toThrow("écrivez « 3105.00 » ou « 3,1050 »");
+    // Une dépense garde son signe dans le conseil.
+    for (const m of ["-1.250", "1.250-", "−1.250 €", "(1.250)"])
+      expect(() => lire([m])).toThrow("écrivez « -1250,00 » ou « -1.25 »");
     const v = ventes(jours);
     expect(v.rows).toEqual([]);
     expect(v.errors.map((e) => e.line)).toEqual([2, 3, 4, 5]);

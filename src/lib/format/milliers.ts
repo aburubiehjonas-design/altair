@@ -39,8 +39,10 @@ export function montantsDuFichier(montants: Iterable<string>): (raw: string) => 
     if (!signe) return raw;
     if (signes.size === 1) return signes.has(autre(signe)) ? raw.replace(signe, "") : raw;
     // Les deux écritures proposées portent leur signe des centimes : elles tranchent aussi pour les autres lignes.
-    const milliers = `${s.replace(signe, "")}${autre(signe)}00`,
-      decimales = s.endsWith("0") ? s.slice(0, -1) : `${s}0`;
+    // Le moins (ou les parenthèses d'une banque) reste : recopier le conseil ne change pas une dépense en recette.
+    const moins = /[-−–(]/.test(raw) ? "-" : "";
+    const milliers = `${moins}${s.replace(signe, "")}${autre(signe)}00`,
+      decimales = moins + (s.endsWith("0") ? s.slice(0, -1) : `${s}0`);
     throw new FinancialInputError(
       `montant ambigu « ${raw.trim()} » : écrivez « ${milliers} » ou « ${decimales} »${signes.size ? "" : " (une seule ligne corrigée suffit pour tout le fichier)"}`,
     );
