@@ -8,13 +8,17 @@ import { STORE_APPS, desktopPageUrl, storeAppAllows, storeAppDesktopOnly } from 
  * dans une phrase, pour qu'aucun bouton ne mène à une impasse (règle « pas de bouton inutilisable »).
  * v0.684.0 : une page du module gardée pour l'ordinateur (`desktop`) disparaît des onglets et menus ; ailleurs, son lien
  * ouvre « À faire sur ordinateur », qui donne son adresse.
+ * Appli HACCP, tour 85 : un lien marqué `data-par-le-site` est la seule façon de faire ce que l'écran demande (« Donnée
+ * manquante : complétez… »). Il reste affiché et ouvre « /hors-application », qui propose la page dans le navigateur.
  */
 export function StoreAppLinkGuard({ code }: { code: string }) {
   useEffect(() => {
     const app = STORE_APPS.find((a) => a.code === code);
     if (!app) return;
     const mark = () => {
-      for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href^="/"]:not([data-hors-appli])')) {
+      for (const a of document.querySelectorAll<HTMLAnchorElement>(
+        'a[href^="/"]:not([data-hors-appli], [data-par-le-site])',
+      )) {
         const href = a.getAttribute("href") ?? "/";
         const path = href.split(/[?#]/)[0] || "/";
         // Fichiers (exports, PDF, images) et accueil « / » (ramené au module par le proxy) restent cliquables.

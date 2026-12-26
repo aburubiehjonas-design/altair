@@ -1,7 +1,9 @@
 import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -37,6 +39,7 @@ export default async function HaccpAllergensPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
+  const dansAppli = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const { dishes, unpriced, updatedAt } = await haccpAllergens(s.ctx, est?.id);
@@ -47,11 +50,11 @@ export default async function HaccpAllergensPage({
       <PageHeader eyebrow="ALTAIR HACCP" title="Allergènes" description="Touchez ce que le client ne mange pas." />
       {!dishes.length ? (
         <EmptyState title="Aucun plat à la carte">
-          {sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"))}
+          {sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"), dansAppli)}
           {canFix && (
             <>
               {" "}
-              <Link href="/menus" className="text-accent underline underline-offset-2">
+              <Link href="/menus" data-par-le-site className="text-accent underline underline-offset-2">
                 Ouvrir les fiches techniques
               </Link>
             </>

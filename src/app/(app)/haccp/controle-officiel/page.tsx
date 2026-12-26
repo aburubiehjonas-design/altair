@@ -59,6 +59,7 @@ export default async function OfficialInspectionsPage({
             {hasPermission(s.ctx, "structure.manage") ? (
               <Link
                 href={`/administration/etablissements/${cur.id}`}
+                data-par-le-site
                 className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-accent underline"
               >
                 Ouvrir la fiche de l&apos;établissement
