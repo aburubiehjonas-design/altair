@@ -1,0 +1,107 @@
+import { salesArrivals } from "@/lib/services/finance/forecast";
+import { pennylaneAnswers } from "@/lib/services/finance/pennylane-commun";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { chargesWithoutSales, isProfitGranularity, allMissing } from "@/lib/finance";
+import { moneyLinks, myMoney, type MoneyLinks, type MyMoney } from "@/lib/services/team/my-money";
+import { todayParis } from "@/lib/web/scope";
+import { missingCosts, missingCostsText, purchasesGap } from "@/lib/finance/purchases-check";
+import { loadScope } from "../../scope-data";
+import { one, flatColumn, afterTaxCard, briefOf } from "./mon-argent-commun";
+
+/** Page Mon argent : tout ce qu'elle affiche, lu une seule fois. */
+export async function myMoneyPageData(
+  s: Awaited<ReturnType<typeof requirePage>>,
+  searchParams: Promise<Record<string, string | string[] | undefined>>,
+) {
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { closedDays: true });
+  const granularity = isProfitGranularity(one(sp.maille))
+    ? (one(sp.maille) as "hour" | "day" | "week" | "month")
+    : "day";
+  const hourDate = one(sp.jour) ?? null;
+  const canSales = hasPermission(s.ctx, "sales.view");
+
+  let data: MyMoney | null = null;
+  const error = !canSales ? "Ces chiffres partent des ventes : il faut aussi le droit « Ventes »." : null;
+  if (canSales && !scope.error)
+    data = await myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate });
+  const pennylaneOn = hasPermission(s.ctx, "bank.view") && (await pennylaneAnswers(s.ctx));
+  const canAccounting = hasPermission(s.ctx, "accounting.view");
+  const arrivals = data
+    ? await salesArrivals(s.ctx, scope.establishmentIds, scope.period, todayParis())
+    : { late: [], holes: [] };
+  const links: MoneyLinks | null = data ? await moneyLinks(s.ctx, scope.establishmentIds, data, todayParis()) : null;
+
+  const q = (over: Record<string, string>) =>
+    `/finance/mon-argent?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
+  const [cur, y1, y2] = data?.years ?? [];
+  const b = data?.breakdown;
+  const withLosses = !!data?.canSeeLosses && granularity !== "hour";
+  const avg =
+    b && !b.hourly
+      ? {
+          payroll: flatColumn(
+            b.rows.map((r) => r.line),
+            (l) => l.payroll,
+          ),
+          cogs: flatColumn(
+            b.rows.map((r) => r.line),
+            (l) => l.costOfGoods,
+          ),
+        }
+      : undefined;
+  const idle = b ? chargesWithoutSales(b.rows, b.total.line, granularity) : null;
+  const afterTax = cur && b ? afterTaxCard(cur, b.total.line, b.total.compare?.line ?? null) : null;
+  // C19-237 : des coûts connus l'an dernier ne le sont pas encore : la hausse du bénéfice n'est pas une bonne nouvelle.
+  const unknown = b ? missingCosts(b.total.line, b.total.compare?.line) : [];
+  const brief = cur ? briefOf(cur, y1, afterTax?.cur ?? null) : [];
+  if (brief.length && unknown.length) brief.push(missingCostsText(unknown));
+  // C-02 (audit 21/12) : achats bien plus bas que d'habitude = factures sans doute pas encore arrivées.
+  const amt = (y: typeof cur, k: string) => y?.cards.find((c) => c.key === k)?.amount.value ?? null;
+  const gap =
+    cur && y1
+      ? purchasesGap(
+          { purchasesHt: amt(cur, "purchases"), revenueHt: amt(cur, "revenue") },
+          { purchasesHt: amt(y1, "purchases"), revenueHt: amt(y1, "revenue") },
+        )
+      : null;
+  const incomplete = !!gap || unknown.length > 0;
+  const empty =
+    !!data &&
+    !!b &&
+    !b.hourly &&
+    allMissing([
+      ...data.years.flatMap((y) => y.cards.map((c) => c.amount)),
+      ...Object.values(b.total.line),
+      ...Object.values(b.total.compare?.line ?? {}),
+    ]);
+  const unit =
+    granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : granularity === "month" ? "Mois" : "Heure";
+  return {
+    afterTax,
+    arrivals,
+    avg,
+    b,
+    brief,
+    canAccounting,
+    cur,
+    data,
+    empty,
+    error,
+    gap,
+    granularity,
+    hourDate,
+    idle,
+    incomplete,
+    links,
+    pennylaneOn,
+    q,
+    scope,
+    unit,
+    withLosses,
+    y1,
+    y2,
+  } as const;
+}
+export type MyMoneyPageData = Awaited<ReturnType<typeof myMoneyPageData>>;
