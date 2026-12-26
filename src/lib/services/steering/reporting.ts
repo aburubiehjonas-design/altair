@@ -54,7 +54,7 @@ import {
   uninvoicedWarning,
   type UninvoicedDelivery,
 } from "@/lib/services/purchasing/uninvoiced-deliveries";
-import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
+import { AUCUN_SALAIRE, payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { estimateFees, type FeeRule, type RealCharge } from "@/lib/finance/fee-estimates";
 import { feeRulesUnchecked } from "@/lib/services/purchasing/fee-rules";
 import { depreciationExpenses } from "@/lib/finance/depreciation";
@@ -224,19 +224,35 @@ export async function loadOperatingInputs(
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
+  /** `sansSalaires` : l'appelant ne lit que les achats et les ventes (`monthsShortOfPurchases`), pointages non relus. */
+  { sansSalaires = false }: { sansSalaires?: boolean } = {},
 ) {
   // Audit vitesse du 23/12/2026 : le Pré-bilan, Mon argent et le Bénéfice demandent la même année deux ou trois fois dans la
   // même page. Une seule lecture par affichage (mémoire de requête de React) ; une transaction relit toujours sa base.
-  if (dbx !== defaultDb) return operatingInputsUncached(ctx, establishmentIds, period, dbx);
-  return operatingInputsMemo(ctx.organizationId, ctx.userId, establishmentIds.join(","), period.from, period.to, ctx);
+  if (dbx !== defaultDb) return operatingInputsUncached(ctx, establishmentIds, period, dbx, sansSalaires);
+  return operatingInputsMemo(
+    ctx.organizationId,
+    ctx.userId,
+    establishmentIds.join(","),
+    period.from,
+    period.to,
+    sansSalaires,
+    ctx,
+  );
 }
 
 const operatingInputsMemo = cache(
-  (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
-    operatingInputsUncached(ctx, ests ? ests.split(",") : [], { from, to }, defaultDb),
+  (_org: string, _user: string, ests: string, from: string, to: string, sansSalaires: boolean, ctx: AccessContext) =>
+    operatingInputsUncached(ctx, ests ? ests.split(",") : [], { from, to }, defaultDb, sansSalaires),
 );
 
-async function operatingInputsUncached(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) {
+async function operatingInputsUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB,
+  sansSalaires: boolean,
+) {
   const inventories = await validatedInventorySnapshots(ctx, establishmentIds, period, dbx);
   const dates = inventories.map((i) => i.countDate);
   const wide: Period = {
@@ -268,7 +284,7 @@ async function operatingInputsUncached(ctx: AccessContext, establishmentIds: str
       () => transferValuesByCategoryUnchecked(ctx, establishmentIds, fetch, dbx),
       () => getValuationMethod(ctx, dbx),
       () => lastSalesImport(ctx, establishmentIds, dbx),
-      () => payrollCostInputs(ctx, establishmentIds, period, dbx),
+      async () => (sansSalaires ? AUCUN_SALAIRE : payrollCostInputs(ctx, establishmentIds, period, dbx)),
       () => pennylaneChargeInputs(ctx, establishmentIds, fetch, dbx),
       () =>
         parAffichage(dbx, ["commissions", ctx.organizationId, ...establishmentIds], () =>

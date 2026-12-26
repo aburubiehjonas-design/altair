@@ -121,6 +121,23 @@ interface SoldDay {
   date: string;
 }
 
+/** Jours de ventes lus pour connaître les jours d'ouverture actuels. */
+const RECENT_DAYS = 60;
+/** Fenêtre lue avant une période : une prévision à trois mois doit encore atteindre les dernières ventes reçues. */
+export function recentWindow(from: string): Period {
+  return { from: addDays(from, -FORECAST_MAX_DAYS - RECENT_DAYS), to: addDays(from, -1) };
+}
+/**
+ * Les 60 derniers jours de chaque restaurant, comptés depuis sa dernière vente et non depuis le jour prévu (C19-266) : pour le
+ * mois prochain ou un planning trois semaines à l'avance, la fenêtre tombait dans l'avenir et un lundi désormais fermé
+ * gardait un chiffre d'affaires prévu.
+ */
+export function recentSales<T extends SoldDay>(rows: readonly T[]): T[] {
+  const last = new Map<string, string>();
+  for (const r of rows) if (r.date > (last.get(r.establishmentId) ?? "")) last.set(r.establishmentId, r.date);
+  return rows.filter((r) => r.date > addDays(last.get(r.establishmentId)!, -RECENT_DAYS));
+}
+
 export interface DailyActual {
   establishmentId: string;
   date: string;

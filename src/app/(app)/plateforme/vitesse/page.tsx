@@ -88,16 +88,17 @@ export default async function PlatformSpeedPage({
                         <span className="block">{pluriel(affichages(x.m), "affichage")}</span>
                       </span>
                     </p>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                    <dl className="mt-1 grid grid-cols-[1fr_auto_auto] gap-x-4 text-xs text-muted">
                       {METRICS.map((m) => {
                         const v = x.m[m];
                         return (
-                          <span key={m}>
-                            {METRIC_LABEL[m]} {v ? <Badge tone={verdict(v)}>{fmt(m, v.p75)}</Badge> : "non mesuré"}
-                          </span>
+                          <div key={m}>
+                            <dt>{METRIC_LABEL[m]}</dt>
+                            <dd>{v ? <Badge tone={verdict(v)}>{fmt(m, v.p75)}</Badge> : "Non mesuré"}</dd>
+                          </div>
                         );
                       })}
-                    </p>
+                    </dl>
                   </li>
                 ))}
               </ul>

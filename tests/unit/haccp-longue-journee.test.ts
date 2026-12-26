@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 import { OFFLINE_ACTIONS_KEY, type OfflineAction } from "@/lib/haccp/offline-actions";
 import { OFFLINE_KEY } from "@/lib/haccp/offline-queue";
 import { limiteEnvoi, suiteDe } from "@/lib/haccp/offline-suite";
@@ -47,7 +48,7 @@ describe("longue journée sans réseau (appli HACCP, tour 18)", () => {
   });
 
   it("« Qui êtes-vous ? » envoie aussi, sans préparer d'écrans vides", () => {
-    const page = readFileSync("src/app/(app)/layout.tsx", "utf8");
+    const page = lirePage("src/app/(app)/layout.tsx");
     expect(page).toContain("<EnvoiEnAttente />");
     // Mise en page commune : le code hors ligne ne doit pas peser sur les autres modules.
     expect(page).not.toContain("haccp/offline-sync");

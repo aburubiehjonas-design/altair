@@ -1,7 +1,7 @@
-import { lirePage } from "../lire-page";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { lirePage } from "../lire-page";
 import { MAX_ADDITIONAL_CATEGORIES, promoteCategory } from "@/lib/google/fiche-edit";
 import { menuHint, type PublicMenu } from "@/lib/reservations/group-menu-hint";
 import { inspectMp4 } from "@/lib/social/mp4";

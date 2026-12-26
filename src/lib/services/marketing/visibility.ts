@@ -95,7 +95,13 @@ export async function getVisibility(
   if (days.length)
     google.fields = google.fields!.map((x) =>
       x.field === "hours"
-        ? { ...x, state: "different", reference: hoursLine(weekFromServices(openingHours(seo.services))), days }
+        ? {
+            ...x,
+            state: "different",
+            reference: hoursLine(weekFromServices(openingHours(seo.services))),
+            days,
+            booking: true,
+          }
         : x,
     );
 
@@ -186,6 +192,8 @@ export async function getVisibility(
   return {
     establishment: seo.establishment,
     reference,
+    /** Aucun horaire lu sur Google : ceux de la fiche ne sont que l'estimation tirée des services de réservation. */
+    bookingOnly: !gf?.hasHours && !seo.hoursFromGoogle ? seo.services : null,
     google,
     sites,
     publicPage: { ...pub, url: pub.slug ? publicRestaurantUrl(pub.slug) : null },

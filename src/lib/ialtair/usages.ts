@@ -55,6 +55,51 @@ const CONTROLE_HYGIENE: Definition = {
 
 const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
+  // Tour 70.
+  {
+    si: [
+      mots("primes?|13e mois|treizieme mois|13eme mois"),
+      mots("fin d annee|noel|13e mois|treizieme mois|13eme mois|annuelles?"),
+      mots("obligatoire|obligee?|dois|doit|faut|droit"),
+    ],
+    sauf: mots("combien|noter|saisir|ajouter"),
+    dit: {
+      titre: "La prime de fin d'année",
+      texte:
+        "La loi n'en impose pas. Vous la devez seulement si le contrat, la convention ou un accord la prévoit, ou si c'est devenu un usage : la même prime, versée plusieurs années de suite, à tous, avec la même règle de calcul. Pour arrêter un usage, prévenez chaque salarié par lettre, assez longtemps avant. En cas de doute, demandez à votre cabinet de paie.",
+      certitude: "partielle",
+      source: {
+        label: "Ministère de la Justice, l'usage d'entreprise",
+        url: "https://www.justice.fr/fiche/usage-entreprise",
+      },
+    },
+  },
+  // Tour 69.
+  {
+    si: [mots("stagiaires?|stage"), mots("repas|manger|nourri\\w*|titres? restaurants?|tickets? restaurants?")],
+    sauf: mots("combien|qui|liste"),
+    dit: {
+      titre: "Le repas d'un stagiaire",
+      texte:
+        "Il a droit au restaurant d'entreprise ou aux titres-restaurant dans les mêmes conditions que vos salariés. Si vous nourrissez l'équipe, le plus simple est de le nourrir aussi et de l'écrire dans la convention de stage. Pour l'effet sur sa gratification, demandez à votre comptable.",
+      certitude: "partielle",
+      source: {
+        label: "Code de l'éducation, article L124-13 (LégiSocial)",
+        url: "https://www.legisocial.fr/actualites-sociales/1122-restaurant-dentreprise-titres-restaurant-et-prise-en-charge-frais-de-transport-collectif-aussi-pour-les-stagiaires.html",
+      },
+    },
+  },
+  {
+    si: [mots("hotte|extraction|extracteur"), mots("bruit\\w*|vibre\\w*|siffle\\w*|grince\\w*|aspire\\w*|tire")],
+    sauf: mots("combien|quand"),
+    dit: {
+      titre: "La hotte fait du bruit ou aspire mal",
+      texte:
+        "Le plus souvent, les filtres sont pleins de graisse : arrêtez la hotte, démontez-les, lavez-les et remettez-les une fois secs. Si le bruit continue, c'est le moteur ou la courroie : appelez un technicien de ventilation. Sans aspiration, arrêtez les friteuses et les feux vifs. La graisse dans les conduits prend feu : gardez le certificat du dernier ramonage.",
+      certitude: "partielle",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
   // Tour 68.
   {
     si: [
@@ -599,7 +644,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("clients?|clientes?|gens|on me dit|on se plaint"),
-      mots("plaint|plaignent|trouvent?|rale\\w*|disent|dit"),
+      mots("plaint|plaignent|trouve(?:nt)?|estime(?:nt)?|rale\\w*|disent|dit"),
       mots("prix|chere?s?|tarifs?"),
     ],
     sauf: mots("combien|fournisseurs?|avis|google"),
