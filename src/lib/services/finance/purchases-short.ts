@@ -8,6 +8,7 @@ import type { Period } from "@/lib/finance";
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { goodsHt, purchasesGap, type PurchasesGap } from "@/lib/finance/purchases-check";
 import { getOperatingResult, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
+import { AUCUN_SALAIRE } from "@/lib/services/team/payroll-cost";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 
 type Result = {
@@ -42,10 +43,13 @@ export function monthsShortOfPurchases(
       .sort()
       .at(-1);
   if (!from || !to) return [];
-  const total = goodsOf(operatingResultFromInputs(inputs, { from, to }, establishmentIds, false));
+  // Achats et ventes seulement : salaires, commissions et livraisons sans facture n'y entrent pas, et leur calcul prenait
+  // plus de la moitié du temps, treize fois de suite (audit 360°, chantier 10, tour 46).
+  const utiles = { ...inputs, payrollInputs: AUCUN_SALAIRE, feeRules: [], deliveries: [] };
+  const total = goodsOf(operatingResultFromInputs(utiles, { from, to }, establishmentIds, false));
   return months
     .filter((m) => {
-      const v = goodsOf(operatingResultFromInputs(inputs, m, establishmentIds, false));
+      const v = goodsOf(operatingResultFromInputs(utiles, m, establishmentIds, false));
       return purchasesGap({ ...v, purchasesHt: v.purchasesHt ?? "0" }, total) !== null;
     })
     .map((m) => m.from.slice(0, 7));
