@@ -123,7 +123,9 @@ export async function safetyTrainings(ctx: AccessContext, establishmentId: strin
       /** Dernier jour du contrat d'un salarié parti : sa formation ne compte plus et n'est plus rappelée. */
       leftOn: left.get(r.employeeId) ?? null,
       state:
-        current.has(r.id) && !left.has(r.employeeId) ? dueState(r.validUntil, REGISTER_REMINDER_DAYS, today).state : ("none" as const),
+        current.has(r.id) && !left.has(r.employeeId)
+          ? dueState(r.validUntil, REGISTER_REMINDER_DAYS, today).state
+          : ("none" as const),
     }))
     .sort((a, b) => Number(a.cancelled) - Number(b.cancelled));
 }
