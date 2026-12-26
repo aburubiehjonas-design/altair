@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { SpaceError, uploadMyFile, withdrawMyFile } from "@/lib/services/team/employee-space";
+import { SpaceError } from "@/lib/services/team/employee-commun";
+import { uploadMyFile, withdrawMyFile } from "@/lib/services/team/employee-fichiers";
 import type { FormState } from "@/components/ui/action-form";
 import { ZodError } from "zod";
 import {

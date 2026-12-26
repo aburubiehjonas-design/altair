@@ -29,7 +29,7 @@ import { stillCurrent } from "@/lib/administratif/echeances";
 import { SERIES_PREFIX, checklistSlot } from "@/lib/business-docs/checklist";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { csvTable } from "@/lib/web/csv";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { todayParis } from "@/lib/web/scope";

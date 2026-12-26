@@ -20,7 +20,7 @@ import { listSensitiveViews, recordSensitiveView } from "@/lib/services/complian
 import { ASSISTANCE_BLOCKED } from "@/lib/services/core/assistance-guard";
 import { clearNotifications, deleteNotifications, markNotificationsRead } from "@/lib/services/core/feedback";
 import { saveMailSettings } from "@/lib/services/core/mail";
-import { readEmployeeFile, uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { readEmployeeFile, uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { payslipMonthStatus } from "@/lib/services/team/payslip-batches";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { requestSignature, sendSignatureCode, signatureDocument, signatureView } from "@/lib/services/team/signatures";

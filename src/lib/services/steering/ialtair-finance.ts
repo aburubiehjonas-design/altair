@@ -1754,9 +1754,18 @@ export const charges: Reponseur = async (d) => {
   // « Mon loyer représente combien du CA » : la part, avec les ventes HT de la même période.
   const ventesHt = ligne && r.revenueHt.value !== null ? Money.of(r.revenueHt.value) : null;
   const part =
-    ventesHt && !ventesHt.isZero() && /(?<= |^)(?:represente\w*|part|pourcent\w*|poids|pese\w*|ca)(?= |$)/.test(d.texte)
+    ventesHt &&
+    !ventesHt.isZero() &&
+    /(?<= |^)(?:represente\w*|part|pourcent\w*|poids|pese\w*|ca|trop|chere?|normale?|elevee?|correcte?|raisonnable)(?= |$)/.test(
+      d.texte,
+    )
       ? `C'est ${pct1(Money.of(ligne!.amountHt).amount.div(ventesHt.amount).times(100))} du CA HT. `
       : "";
+  // « Mon loyer est trop cher ? » : le repère du métier à côté de sa part. Les autres charges n'en ont pas de sourcé.
+  const repere =
+    part && dite![2] === "loyer"
+      ? ["Repère pour un loyer de restaurant : souvent entre 6 % et 10 % du CA HT (L'Hôtellerie Restauration)."]
+      : [];
   // « Quelle charge a le plus augmenté ? » : l'écart en euros avec la période d'avant.
   const hausse =
     /(?<= |^)(?:plus (?:augmente|monte|grimpe)|(?:quelles? )?(?:charges?|depenses?|frais) (?:\w+ ){0,3}(?:augment|monte|grimpe|hausse|derape)\w*)(?= |$)/.test(
@@ -1876,6 +1885,7 @@ export const charges: Reponseur = async (d) => {
     aSavoir: fixes
       ? [...(coupe ? [AU_PRORATA] : []), "Les salaires et les achats ne sont pas comptés ici."]
       : [
+          ...repere,
           ...pasRecues,
           ...(coupe && ligne && isFixedCategory(ligne.category) ? [AU_PRORATA] : []),
           ...(variables

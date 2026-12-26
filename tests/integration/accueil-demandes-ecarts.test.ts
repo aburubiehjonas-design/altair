@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { pendingAbsenceRequests } from "@/lib/services/team/employee-space";
+import { pendingAbsenceRequests } from "@/lib/services/team/employee-demandes";
 import { pendingAdvancesByPlace } from "@/lib/services/team/payroll-deductions";
 import { openGaps } from "@/lib/services/haccp/haccp-corrective";
 import { homeTodo } from "@/lib/services/steering/home-todo";

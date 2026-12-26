@@ -15,6 +15,7 @@ import { ensureSize, jpegOrientation } from "./geometry";
 import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
 import { bent, flattenFile, type Bend } from "./flatten";
 import { missedIn } from "./ocr-unread";
+import { loneFigures } from "./lone-figures";
 import { evenLight, strokesOnly } from "./ocr-light";
 import { straighten, tiltOfImage } from "./skew";
 import { embedPixels, pixelsOf, renderPage, writeWorkPng } from "./page-raster";
@@ -172,6 +173,8 @@ export interface OcrWord {
   line: number;
   /** Cadre du mot en pixels de l'image lue. */
   box: { x: number; y: number; w: number; h: number };
+  /** Nombre court lu seul, après la page. */
+  alone?: true;
 }
 
 /** Sortie TSV de Tesseract → texte par lignes + mots avec confiance. Règle pure. */
@@ -216,9 +219,12 @@ export function unbend(box: OcrWord["box"], bend: Bend, width: number, height: n
   return { x: box.x, y, w: box.w, h: Math.min(height, Math.ceil(low)) - y };
 }
 
-/** De deux lectures, la meilleure : chaque mot sûr compte pour, chaque mot douteux contre (une ligne coupée se lit deux fois). */
+/**
+ * De deux lectures, la meilleure : chaque mot sûr compte pour, chaque mot douteux contre (une ligne coupée se lit deux fois).
+ * Un nombre lu seul ne dit rien de la lecture de la page.
+ */
 export const merit = (words: OcrWord[]) =>
-  words.reduce((n, w) => n + (/[\p{L}\d]{2}/u.test(w.text) ? Math.max(w.conf - 70, -20) : 0), 0);
+  words.reduce((n, w) => n + (/[\p{L}\d]{2}/u.test(w.text) && !w.alone ? Math.max(w.conf - 70, -20) : 0), 0);
 
 /** Lecture d'une image telle quelle. `mode` : découpage de Tesseract, 3 = page entière par paragraphes, 11 = mots isolés. */
 async function readAsIs(dir: string, img: string, lang: string, page: number, mode: "3" | "11" = "3") {
@@ -229,6 +235,10 @@ async function readAsIs(dir: string, img: string, lang: string, page: number, mo
   if (r.code !== 0) throw new PdfEngineError("La lecture (OCR) a échoué sur cette image.");
   return parseTesseractTsv(r.stdout.toString("utf8"), page);
 }
+
+/** Quantités oubliées par la lecture `seen` d'une image, et retrouvées en les lisant une par une. */
+export const forgottenFigures = (dir: string, img: string, page: number, seen: OcrWord[]) =>
+  loneFigures(dir, img, seen, page).catch(logged("altair-pdf-chiffres", [] as OcrWord[]));
 
 /**
  * Complète une lecture : `missed` cadres d'écriture sans mot sûr, `again` lit les mots un par un sans chercher de paragraphes.
@@ -322,9 +332,14 @@ async function readImage(
 ): Promise<OcrRead> {
   const read = async (path: string) => {
     const seen = await readAsIs(dir, path, lang, page, mode);
-    return complete
-      ? withMissed(seen, await missedIn(path, seen.words), () => readAsIs(dir, path, lang, page, "11"))
-      : seen;
+    if (!complete) return seen;
+    const more = await withMissed(seen, await missedIn(path, seen.words), () => readAsIs(dir, path, lang, page, "11"));
+    const lone = await forgottenFigures(dir, path, page, more.words);
+    return withMissed(
+      more,
+      lone.map((w) => w.box),
+      async () => ({ words: lone }),
+    );
   };
   const file = join(dir, `plat-${randomUUID()}.png`);
   const bend = await flattenFile(img, file).catch(logged("altair-pdf-plat", null));

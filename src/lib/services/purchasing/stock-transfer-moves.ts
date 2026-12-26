@@ -3,6 +3,7 @@
  * la valorisation (couches d'entrée CUMP / FIFO), le dernier prix connu et le coût des marchandises.
  * Ne vérifie aucun droit : chaque appelant a déjà vérifié la permission et le périmètre. Transferts annulés exclus.
  */
+import { anyUuid } from "@/lib/db/uuid-list";
 import { and, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -47,7 +48,7 @@ export async function transferMovementsUnchecked(
         isNull(t.cancelledAt),
         lte(t.transferDate, toIncl),
         or(eq(t.fromEstablishmentId, establishmentId), eq(t.toEstablishmentId, establishmentId)),
-        itemIds ? inArray(l.itemId, itemIds) : undefined,
+        itemIds ? anyUuid(l.itemId, itemIds) : undefined,
       ),
     );
   const since = sinceExcl ?? "0001-01-01";
@@ -92,7 +93,7 @@ export async function lastTransferPricesUnchecked(
         isNull(t.cancelledAt),
         inArray(t.toEstablishmentId, establishmentIds),
         asOf ? lte(t.transferDate, asOf) : undefined,
-        itemIds ? inArray(l.itemId, itemIds) : undefined,
+        itemIds ? anyUuid(l.itemId, itemIds) : undefined,
       ),
     )
     .orderBy(sql`${t.transferDate} desc`, sql`${t.createdAt} desc`);

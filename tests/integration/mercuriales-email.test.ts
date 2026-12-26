@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
@@ -433,6 +433,57 @@ describe("Mercuriales reçues par e-mail", () => {
     await db.delete(schema.priceListInboxes).where(eq(schema.priceListInboxes.id, box!.id));
   });
 
+  it("lecture jamais finie : trois essais comptés en base, puis rangée illisible et signalée (C13-172)", async () => {
+    const inbox = await createEstablishmentPriceListInbox(C.ctx, estC);
+    const M = schema.priceListMails;
+    const piece = csv("Désignation;Prix HT\nSaumon;21,60\n");
+    const m = mail(`altair+m-${inbox.token}@gmail.com`, {
+      messageId: "<coupee@martin-mer.fr>",
+      attachments: [
+        {
+          fileName: piece.fileName,
+          mime: piece.mime,
+          size: piece.size,
+          get content(): Uint8Array<ArrayBuffer> {
+            throw new Error("serveur arrêté");
+          },
+        },
+      ],
+    });
+    const le = new Date("2027-01-10T09:00:00Z");
+    const rows = (messageId: string) =>
+      db
+        .select({ messageId: M.messageId, status: M.status, error: M.error, fileName: M.fileName, content: M.content })
+        .from(M)
+        .where(like(M.messageId, `${messageId}%`));
+    for (const essai of [1, 2, 3]) {
+      await expect(processPriceListMail(m, le)).rejects.toThrow("serveur arrêté");
+      expect(await rows(m.messageId)).toMatchObject([
+        { messageId: `${m.messageId}#lecture`, error: `essai ${essai}`, content: null },
+      ]);
+    }
+    expect(await processPriceListMail(m, le)).toEqual({ accounts: 0 });
+    expect(await rows(m.messageId)).toMatchObject([
+      { messageId: m.messageId, status: "illisible", fileName: "mercuriale.csv", content: null },
+    ]);
+    expect(await receivedPriceLists(C.ctx)).toContainEqual(
+      expect.objectContaining({ status: "erreur", mailStatus: "illisible", fileName: "mercuriale.csv" }),
+    );
+    // Une interruption passagère n'empêche rien : lue au passage suivant, la marque s'efface.
+    const reprise = mail(`altair+m-${inbox.token}@gmail.com`, {
+      messageId: "<reprise@martin-mer.fr>",
+      attachments: [piece],
+    });
+    await db.insert(M).values({
+      inboxId: inbox.id,
+      messageId: `${reprise.messageId}#lecture`,
+      receivedAt: le,
+      status: "erreur",
+      error: "essai 2",
+    });
+    await processPriceListMail(reprise, le);
+    expect(await rows(reprise.messageId)).toMatchObject([{ messageId: reprise.messageId, status: "traite" }]);
+  });
   it("e-mail trop long à lire : la suite est signalée, puis l'adresse attend sans gêner les autres (C13-125)", async () => {
     const [box] = await db
       .insert(schema.priceListInboxes)

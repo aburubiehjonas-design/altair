@@ -8,7 +8,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, updateShift } from "@/lib/services/team/planning";
 import { monthPlanningData, monthPlanningPdf, monthPlanningXlsx } from "@/lib/services/team/planning-export-mois";
-import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { monthSignatures, sendForSignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
 import type { AccessContext } from "@/lib/auth/permissions";

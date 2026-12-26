@@ -7,7 +7,8 @@ import { createEmployee } from "@/lib/services/team/team";
 import { transferEmployee } from "@/lib/services/team/employee-transfer";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
-import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import {
   duePeriodStart,
   runPlanningSignatureAuto,

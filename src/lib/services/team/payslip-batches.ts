@@ -25,7 +25,8 @@ import {
   type PageMatch,
   type SplitCandidate,
 } from "@/lib/team/payslip-split";
-import { MAX_FILE_BYTES, sniffMime, uploadEmployeeFileDetailed } from "@/lib/services/team/employee-space";
+import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-commun";
+import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-fichiers";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";

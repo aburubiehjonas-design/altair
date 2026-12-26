@@ -1,8 +1,8 @@
 "use client";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
-import { Img } from "@/components/ui/img";
+import { ImgOr } from "@/components/ui/img-or";
 import { startTransition, useActionState, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Package, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/primitives";
 import { IDLE } from "@/components/ui/action-form";
 import { PhotoButtons } from "@/components/purchasing/photo-buttons";
@@ -48,8 +48,14 @@ export function ProductPhoto({
   return (
     <div data-product-photo className="md:max-xl:flex md:max-xl:items-center md:max-xl:gap-5">
       <div className="grid aspect-square w-full max-w-56 shrink-0 md:max-xl:max-w-36 place-items-center overflow-hidden rounded-2xl border border-border bg-surface-2/60">
-        <Img
+        <ImgOr
           src={src}
+          fallback={
+            <span className="grid justify-items-center gap-2 p-3 text-center text-xs text-muted">
+              <Package className="h-8 w-8" aria-hidden />
+              La photo ne s&apos;affiche pas pour le moment.
+            </span>
+          }
           alt={`Photo : ${name}`}
           className={photo ? "h-full w-full object-cover" : "h-1/2 w-1/2 object-contain"}
         />

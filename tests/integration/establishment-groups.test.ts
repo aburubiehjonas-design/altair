@@ -18,7 +18,8 @@ import {
   setGroupEstablishments,
 } from "@/lib/services/account/establishment-groups";
 import { transferEmployee, transferTargets } from "@/lib/services/team/employee-transfer";
-import { grantEmployeeAccess, inviteLinkStatus } from "@/lib/services/team/employee-space";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { inviteLinkStatus } from "@/lib/services/team/employee-invitations";
 import { createDeduction, monthDeductions } from "@/lib/services/team/payroll-deductions";
 import { createPayrollBonus } from "@/lib/services/team/payroll-bonuses";
 import { myMonthHours } from "@/lib/services/team/my-counters";

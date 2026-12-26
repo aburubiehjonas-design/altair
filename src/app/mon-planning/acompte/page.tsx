@@ -4,7 +4,7 @@ import { FoldedList } from "@/components/team/my-space/folded-list";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { NotLinked } from "@/components/team/my-space/not-linked";
-import { myEmployee } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { cancelMyAdvanceAction, requestAdvanceAction } from "../actions";
 import { BackLink } from "@/components/team/my-space/back-link";
 

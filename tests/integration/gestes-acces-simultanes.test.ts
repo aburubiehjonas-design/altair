@@ -5,7 +5,8 @@ import { inviteMember, listMembers, memberResetLink, removeMember, resendInvite 
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { anonymizeCustomer, createCustomer, setConsent, updateCustomer } from "@/lib/services/reservations/customers";
-import { acceptInvite, grantEmployeeAccess, revokeEmployeeAccess } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { grantEmployeeAccess, revokeEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { requestSignature } from "@/lib/services/team/signatures";
 import { addContract, correctContract, deleteContract } from "@/lib/services/team/team-contrats";

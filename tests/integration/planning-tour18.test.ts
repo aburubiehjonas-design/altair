@@ -25,7 +25,8 @@ import { planningMonthTotals, planningRealStrip } from "@/lib/services/team/plan
 import { addDays, mondayOf, shiftInstants } from "@/lib/team/planning";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { myMonthHours } from "@/lib/services/team/my-counters";
-import { grantEmployeeAccess, todayParis } from "@/lib/services/team/employee-space";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { todayParis } from "@/lib/services/team/employee-commun";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;

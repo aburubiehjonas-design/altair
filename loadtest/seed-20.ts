@@ -9,7 +9,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
-import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { punch } from "@/lib/services/team/clock";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
