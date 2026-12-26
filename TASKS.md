@@ -5,7 +5,6 @@
 - [x] Audit 360°, chantier 20, tour 39 (v0.2335) : AltairPDF, quantité seule dans sa case relue à part (CA20-64).
 - [x] Audit 360°, chantier 13, tour 72 (v0.2338.0) : lecture des tarifs par e-mail comptée (C13-172), classeurs immenses en PDF (C13-173).
 - [x] Audit 360°, chantier 13, tour 73 (v0.2343.0) : grands documents lus par morceaux dans AltairPDF (C13-174, C13-175).
-- [x] Audit 360°, chantier 13, tour 72 (v0.4120.0) : lecture des tarifs par e-mail comptée (C13-172), classeurs immenses en PDF (C13-173).
 - [x] v0.2321.0 (Administration ALTAIR, tour 52) : premier contrôle des pages Abonnements : panne de facturation signalée (C14-157), client supprimé (C14-158), somme à recevoir et ordre de la liste (C14-159), verrou partagé avec les avis Google (C14-160), affichage (C14-161).
 - [x] v0.2322.0 : e-mails, un serveur trop lent ne bloque plus les envois (audit 360°, chantier 13, tour 68).
 - [x] v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAIR (audit 360°, chantier 13, tour 69).
