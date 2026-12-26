@@ -4,24 +4,15 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { ACCOUNT_STATE_LABEL, ACCOUNT_STATE_TONE, accountsToConnect } from "@/lib/services/account/accounts-setup";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, Input, Label, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Badge, Card, Input, Label, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { prefillFromSiretAction } from "./actions";
 
 export const metadata: Metadata = { title: "Comptes à relier" };
 
-const one = (v: string | string[] | undefined) => (typeof v === "string" ? v.slice(0, 300) : null);
-
-export default async function AccountsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function AccountsPage() {
   const s = await requirePage("connect.view");
-  const sp = await searchParams;
   const { items, linked, total, incompleteEstablishments } = await accountsToConnect(s.ctx);
   const canStructure = hasPermission(s.ctx, "structure.manage");
-  const ok = one(sp.relie),
-    err = one(sp.erreur);
   return (
     <>
       <PageHeader
@@ -34,16 +25,6 @@ export default async function AccountsPage({
           </Link>
         }
       />
-      {ok && (
-        <div className="mb-4">
-          <Alert tone="success" title={ok} />
-        </div>
-      )}
-      {err && (
-        <div className="mb-4">
-          <Alert tone="danger" title={err} />
-        </div>
-      )}
       <Card className="mb-4 p-4" data-accounts-progress={`${linked}/${total}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-sm">

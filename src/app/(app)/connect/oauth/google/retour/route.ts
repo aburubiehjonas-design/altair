@@ -4,6 +4,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { finishGoogleConnect, GoogleAccountError } from "@/lib/services/account/google-account";
 import { redirectTo } from "@/lib/http/redirect";
 import { raisonLisible } from "@/lib/errors";
+import { messageSigne } from "@/lib/web/message-signe";
 
 const FLOW_COOKIE = "altair_google_oauth";
 
@@ -21,6 +22,8 @@ export async function GET(req: Request) {
   // Réglages › Connexions est la seule page où un compte se relie (« Comptes à relier » est masquée).
   const back = "/administration/connexions";
   jar.delete({ name: "altair_google_back", path: "/connect/oauth" });
+  const avec = (k: "relie" | "erreur", texte: string) =>
+    `${back}?${k}=${encodeURIComponent(messageSigne(s.user.id, texte))}`;
   let target: string;
   try {
     const r = await finishGoogleConnect(
@@ -29,12 +32,15 @@ export async function GET(req: Request) {
       flow,
     );
     target = r.businessProfile
-      ? `${back}?relie=${encodeURIComponent(`Compte Google ${r.email} relié.`)}`
-      : `${back}?erreur=${encodeURIComponent(`Compte Google ${r.email} relié, mais sans l'accès à vos fiches : reliez-le à nouveau et cochez la gestion de vos fiches d'établissement sur la page de Google.`)}`;
+      ? avec("relie", `Compte Google ${r.email} relié.`)
+      : avec(
+          "erreur",
+          `Compte Google ${r.email} relié, mais sans l'accès à vos fiches : reliez-le à nouveau et cochez la gestion de vos fiches d'établissement sur la page de Google.`,
+        );
   } catch (e) {
     const msg =
       e instanceof GoogleAccountError ? e.message : raisonLisible(e, "Connexion Google impossible pour le moment.");
-    target = `${back}?erreur=${encodeURIComponent(msg)}`;
+    target = avec("erreur", msg);
   }
   return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": "no-store" } });
 }

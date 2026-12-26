@@ -187,7 +187,7 @@ async function modulePlan(
   }
 }
 
-async function summary(b: AdminBoard, given: PieceView[], asked: PieceView[], o: DossierInput) {
+async function summary(b: AdminBoard, given: PieceView[], o: DossierInput) {
   const now = o.now ?? new Date();
   const blocks: Block[] = [
     { kind: "title", text: `Dossier de contrôle · ${o.control.label}` },
@@ -200,21 +200,6 @@ async function summary(b: AdminBoard, given: PieceView[], asked: PieceView[], o:
       ? { kind: "list", items: given.map((p, i) => `${String(i + 1).padStart(2, "0")} ${p.label}`) }
       : { kind: "para", text: "Aucune pièce disponible." },
   ];
-  const left = asked.filter((p) => p.state !== "pret" && p.state !== "na");
-  if (!o.external && left.length)
-    blocks.push(
-      { kind: "heading", text: "Suivi interne (absent du lien donné au contrôleur)" },
-      {
-        kind: "table",
-        size: 8,
-        columns: [
-          { label: "Pièce", width: 2.4 },
-          { label: "État", width: 0.8 },
-          { label: "Détail", width: 2.4 },
-        ],
-        rows: left.map((p) => [p.label, STATE_LABEL[p.state], p.detail]),
-      },
-    );
   blocks.push(
     { kind: "space" },
     {
@@ -231,6 +216,39 @@ async function summary(b: AdminBoard, given: PieceView[], asked: PieceView[], o:
   });
 }
 
+/** Dernier fichier du dossier, sur sa propre feuille. */
+const FOLLOW_UP = "99-suivi-interne-a-garder.pdf";
+const leftToDo = (asked: readonly PieceView[]) => asked.filter((p) => p.state !== "pret" && p.state !== "na");
+
+/**
+ * Ce qui manque encore, pour l'établissement seul. Cette liste était sur la feuille du sommaire : un dossier imprimé ou copié sur
+ * une clé remettait au contrôleur la liste des manquements (C05-113). Elle a sa feuille, en dernier, et se retire d'un geste.
+ */
+async function followUp(b: AdminBoard, left: PieceView[], o: DossierInput) {
+  return renderPdf(
+    [
+      { kind: "title", text: "À garder : ne remettez pas cette feuille" },
+      { kind: "subtitle", text: `${b.establishment.name} · suivi interne · ${o.control.label}` },
+      {
+        kind: "table",
+        size: 8,
+        columns: [
+          { label: "Pièce", width: 2.4 },
+          { label: "État", width: 0.8 },
+          { label: "Détail", width: 2.4 },
+        ],
+        rows: left.map((p) => [p.label, STATE_LABEL[p.state], p.detail]),
+      },
+    ],
+    {
+      title: "Suivi interne",
+      author: "ALTAIR",
+      subject: b.establishment.name,
+      footer: `${b.establishment.name} · suivi interne, à garder`,
+    },
+  );
+}
+
 /** Prépare le dossier : le plan est calculé et tracé avant l'envoi du premier fichier. */
 export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB = defaultDb) {
   const codes = cleanPieces(o.pieces);
@@ -241,7 +259,7 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
   const given = asked.filter((p) => p.available);
   if (!given.length) throw new AdminDossierError("Aucun fichier disponible pour l'instant dans ce dossier.");
   const est = b.establishment.id;
-  const used = new Set<string>(["00-sommaire.pdf"]);
+  const used = new Set<string>(["00-sommaire.pdf", FOLLOW_UP]);
   const folders = new Map(given.map((p, i) => [p.code, `${String(i + 1).padStart(2, "0")} ${p.label}`]));
   const folderOf = (code: string) => folders.get(code)!;
 
@@ -305,8 +323,14 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
       return code ? [[f, safeZipName([folderOf(code), ...f.split("/").slice(1)], used)] as const] : [];
     }),
   );
-  const files = [...(o.bare ? [] : ["00-sommaire.pdf"]), ...plan.map((p) => p.path), ...rhPath.values()];
-  if (files.length === (o.bare ? 0 : 1)) throw new AdminDossierError("Aucun fichier disponible pour cette pièce.");
+  const left = o.bare || o.external ? [] : leftToDo(asked);
+  const files = [
+    ...(o.bare ? [] : ["00-sommaire.pdf"]),
+    ...plan.map((p) => p.path),
+    ...rhPath.values(),
+    ...(left.length ? [FOLLOW_UP] : []),
+  ];
+  if (!plan.length && !rhPath.size) throw new AdminDossierError("Aucun fichier disponible pour cette pièce.");
 
   await dbx.transaction(async (tx) => {
     const logged = deposited.filter((x) => mustLogDownload(x.d.sensitivity));
@@ -357,7 +381,7 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
   });
 
   async function* entries(): AsyncGenerator<ZipEntry> {
-    if (!o.bare) yield { name: "00-sommaire.pdf", bytes: await summary(b, given, asked, o) };
+    if (!o.bare) yield { name: "00-sommaire.pdf", bytes: await summary(b, given, o) };
     for (const p of plan) {
       const piece = await pieceOuAvis(p.path, p.load);
       if (!piece) continue;
@@ -371,6 +395,7 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
         const name = rhPath.get(remplace ?? e.name);
         if (name) yield { ...e, name: remplace ? name + e.name.slice(remplace.length) : name };
       }
+    if (left.length) yield { name: FOLLOW_UP, bytes: await followUp(b, left, o) };
   }
   return {
     board: b,

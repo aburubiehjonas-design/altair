@@ -4,7 +4,7 @@ import { type AwaySpan, awayDuring } from "@/lib/team/absence-overlap";
 import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, canAccessEstablishment } from "@/lib/auth/permissions";
-import { ABSENCE_KINDS, overlapsPart, blocksLeave, postedAbsencesText } from "@/lib/team/planning";
+import { ABSENCE_KINDS, addDays, freeParts, overlapsPart, blocksLeave, postedAbsencesText } from "@/lib/team/planning";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
@@ -60,6 +60,55 @@ export const absenceRequestSchema = z.object({
     .transform((v) => v || null),
 });
 
+/**
+ * Demande déjà acceptée et toujours au planning pour tous les jours demandés. Le planning fait foi : une absence retirée par
+ * le responsable après son accord peut être redemandée. Repos et fériés au milieu ne comptent pas.
+ */
+async function alreadyGranted(
+  tx: Pick<DB, "select">,
+  ctx: AccessContext,
+  employeeId: string,
+  r: { kind: string; part: string; startDate: string; endDate: string },
+) {
+  const A = schema.absenceRequests,
+    P = schema.planningAbsences;
+  const [ok] = await tx
+    .select({ kind: A.kind, part: A.part, startDate: A.startDate, endDate: A.endDate })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        eq(A.employeeId, employeeId),
+        eq(A.status, "acceptee"),
+        eq(A.kind, r.kind as AbsenceKindCode),
+        lte(A.startDate, r.endDate),
+        gte(A.endDate, r.startDate),
+      ),
+    )
+    .orderBy(asc(A.startDate));
+  if (!ok) return null;
+  const posted = await tx
+    .select({ date: P.date, kind: P.kind, part: P.part })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.employeeId, employeeId),
+        gte(P.date, r.startDate),
+        lte(P.date, r.endDate),
+      ),
+    );
+  let same = 0;
+  for (let d = r.startDate; d <= r.endDate; d = addDays(d, 1)) {
+    const day = posted.filter((p) => p.date === d);
+    if (day.some((p) => p.kind === "repos_hebdo" || p.kind === "ferie")) continue;
+    const parts = day.filter((p) => p.kind === r.kind).map((p) => p.part);
+    if (!parts.length || freeParts(r.part as "journee", parts).length) return null;
+    same++;
+  }
+  return same ? ok : null;
+}
+
 export async function requestAbsence(
   ctx: AccessContext,
   input: z.input<typeof absenceRequestSchema>,
@@ -100,6 +149,11 @@ export async function requestAbsence(
     if (clash)
       throw new SpaceError(
         `Une demande en attente couvre déjà ces jours (${describeRequest(clash)}). Pour changer, annulez-la d'abord dans « Mes demandes ».`,
+      );
+    const granted = await alreadyGranted(tx, ctx, me.id, { ...v, endDate: end });
+    if (granted)
+      throw new SpaceError(
+        `Ces jours sont déjà acceptés (${describeRequest(granted)}). Pour les changer, parlez-en à votre responsable.`,
       );
     const [row] = await tx
       .insert(schema.absenceRequests)

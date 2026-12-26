@@ -223,7 +223,7 @@ export function PageEditee({
   g,
   images,
 }: Calque & { a: GestesAjouts; l: GestesLignes; o: GestesObjets; g: GestesPage; images: EditorImage[] }) {
-  const { page, box, scale, mode, zoom, fixing, setFixing, fixKey, shot, exactImage } = s;
+  const { page, box, scale, mode, zoom, fixing, setFixing, setRewriting, fixKey, shot, exactImage } = s;
   const { img, fills, fixLine, fixedOn } = l;
   const { down, move, up, place } = g;
   return (
@@ -252,6 +252,7 @@ export function PageEditee({
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
+          onPointerCancel={up}
           onClick={place}
           data-pdf-page={page}
         >
@@ -274,6 +275,7 @@ export function PageEditee({
               pageW={r.widthPt}
               pageH={r.heightPt}
               fill={fills[lineKey(page, fixing)] ?? "#ffffff"}
+              onRewrite={setRewriting}
               onDone={(v) => {
                 fixLine(fixing, v);
                 setFixing(null);

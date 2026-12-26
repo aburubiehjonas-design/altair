@@ -8,6 +8,7 @@ import {
   plannedMinutes,
   serviceDay,
   stateAfter,
+  dueMinutes,
   stillWorking,
   workedMinutes,
 } from "@/lib/team/clock";
@@ -114,6 +115,14 @@ describe("pointeuse : service en cours ou départ oublié (stillWorking)", () =>
   const ouvert = (h: string) => buildSessions([{ kind: "in", at: a(h) }]).sessions;
   const midi = { startTime: "11:00", endTime: "15:00", breakMinutes: 0 };
   const soir = { startTime: "18:00", endTime: "01:00", breakMinutes: 0 };
+
+  it("prévu jusqu'ici : entre midi et soir, le service du soir n'est pas encore dû (C11-093)", () => {
+    expect(dueMinutes([midi, soir], jour, a("10:30"))).toBe(0);
+    expect(dueMinutes([midi, soir], jour, a("16:30"))).toBe(4 * 60);
+    expect(dueMinutes([midi, soir], jour, a("00:30", "2026-11-29"))).toBe(11 * 60);
+    expect(dueMinutes([midi, soir], jour, a("12:00", "2026-11-30"))).toBe(11 * 60);
+    expect(dueMinutes([midi, soir], jour, a("12:00", "2026-11-27"))).toBe(0);
+  });
 
   it("pendant le service, rien à signaler ; une demi-heure après la fin prévue, c'est un oubli", () => {
     expect(stillWorking(ouvert("11:00"), [midi], jour, a("13:00"))).toBe(true);

@@ -329,6 +329,24 @@ describe("Accueil › À faire et Aujourd'hui", () => {
     await setAbsence(D.ctx, { employeeId: malade.id, date: TODAY, kind: "maladie" });
     await setAbsence(D.ctx, { employeeId: repos.id, date: TODAY, kind: "repos_hebdo" });
     expect((await serviceBriefing(D.ctx, ["rh"], NOW)).team).toEqual({ midi: 0, soir: 1, open: 0, away: 1 });
+
+    // Après minuit, le service d'hier qui finit à 1 h est encore là ; une fois fini, la journée qui commence (C11-094).
+    await createShift(D.ctx, {
+      establishmentId: est,
+      employeeId: (await person("Zoé")).id,
+      date: TODAY,
+      startTime: "19:00",
+      endTime: "01:00",
+    } as never);
+    const nuit = (hhmm: string) => new Date(`${addDaysIso(TODAY, 1)}T${hhmm}:00+01:00`);
+    expect((await serviceBriefing(D.ctx, ["rh"], nuit("00:30"))).team).toEqual({
+      midi: 0,
+      soir: 2,
+      open: 0,
+      away: 1,
+      eve: true,
+    });
+    expect((await serviceBriefing(D.ctx, ["rh"], nuit("01:30"))).team).toEqual({ midi: 0, soir: 0, open: 0, away: 0 });
   });
 
   it("commande jamais partie chez le fournisseur : à transmettre, jamais « attendue aujourd'hui » ; retards de 60 jours", async () => {

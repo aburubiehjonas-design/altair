@@ -9,7 +9,7 @@ import { type OrderStatus } from "@/lib/services/purchasing/orders-commun";
 import { type D as Dec } from "@/lib/finance";
 import { D } from "@/lib/finance";
 import { orderVat } from "@/lib/purchasing/product-vat";
-import { type CatalogRow, type OtherItem } from "../order-forms";
+import { type CatalogRow, type OtherItem } from "../editeur-produits";
 import {
   deliveryNoteControl,
   deliveryNotePages,

@@ -5,6 +5,7 @@ import { SocialError } from "@/lib/services/marketing/social-commun";
 import { finishMetaConnect } from "@/lib/services/marketing/social-connexion";
 import { redirectTo } from "@/lib/http/redirect";
 import { ADS_BACK, finishMetaAdsConnect, isAdsFlow } from "@/lib/services/marketing/ads";
+import { messageSigne } from "@/lib/web/message-signe";
 
 const FLOW_COOKIE = "altair_meta_oauth";
 const withParam = (path: string, k: string, v: string) =>
@@ -19,6 +20,7 @@ export async function GET(req: Request) {
   const jar = await cookies();
   const flow = jar.get(FLOW_COOKIE)?.value ?? null;
   jar.delete({ name: FLOW_COOKIE, path: "/connect/oauth" });
+  const signe = (texte: string) => messageSigne(s.user.id, texte);
   let target: string;
   // Publicité Meta (v0.639) : même adresse de retour, reconnue par le cookie chiffré de la demande.
   if (isAdsFlow(flow)) {
@@ -31,14 +33,14 @@ export async function GET(req: Request) {
       target = withParam(
         r.back,
         "pub_relie",
-        r.linked ? `${r.linked} : relié en lecture.` : "Choisissez le compte publicitaire.",
+        signe(r.linked ? `${r.linked} : relié en lecture.` : "Choisissez le compte publicitaire."),
       );
     } catch (e) {
       if (!(e instanceof SocialError)) console.error("[meta] retour publicité", e);
       target = withParam(
         ADS_BACK,
         "pub_erreur",
-        e instanceof SocialError ? e.message : "Connexion impossible pour le moment.",
+        signe(e instanceof SocialError ? e.message : "Connexion impossible pour le moment."),
       );
     }
     return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": "no-store" } });
@@ -50,14 +52,14 @@ export async function GET(req: Request) {
       flow,
     );
     target = r.linked
-      ? withParam(r.back, "meta_relie", `${r.linked} : relié.`)
+      ? withParam(r.back, "meta_relie", signe(`${r.linked} : relié.`))
       : withParam(r.back, "meta_choisir", "1");
   } catch (e) {
     if (!(e instanceof SocialError)) console.error("[meta] retour de connexion", e);
     target = withParam(
       "/administration/connexions",
       "meta_erreur",
-      e instanceof SocialError ? e.message : "Connexion à Facebook impossible pour le moment.",
+      signe(e instanceof SocialError ? e.message : "Connexion à Facebook impossible pour le moment."),
     );
   }
   return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": "no-store" } });
