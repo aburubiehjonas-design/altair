@@ -1,4 +1,5 @@
 "use server";
+import { deNom } from "@/lib/format/lieu";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
@@ -63,14 +64,14 @@ export async function saveBudgetAction(_p: FormState, f: FormData): Promise<Form
     if (r.deleted)
       return {
         status: "success",
-        message: r.months > 1 ? `Objectifs retirés de ${name} à décembre.` : `Objectif de ${name} retiré.`,
+        message: r.months > 1 ? `Objectifs retirés ${deNom(name)} à décembre.` : `Objectif ${deNom(name)} retiré.`,
       };
     return {
       status: "success",
       message:
         r.months > 1
-          ? `Objectif enregistré de ${name} à décembre (${r.months} mois).`
-          : `Objectif de ${name} enregistré.`,
+          ? `Objectif enregistré ${deNom(name)} à décembre (${r.months} mois).`
+          : `Objectif ${deNom(name)} enregistré.`,
     };
   } catch (e) {
     if (e instanceof ZodError)

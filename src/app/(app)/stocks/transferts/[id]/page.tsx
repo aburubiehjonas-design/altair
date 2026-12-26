@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
@@ -35,7 +36,7 @@ export default async function TransferPage({
       <PageHeader
         eyebrow="Transfert de stock"
         title={`${tr.number} · ${t.fromName} → ${t.toName}`}
-        description={`Le ${day(tr.transferDate)}${t.authorName ? `, par ${t.authorName}` : ""}. Valeur au coût de sortie de ${t.fromName} (estimation de gestion).`}
+        description={`Le ${day(tr.transferDate)}${t.authorName ? `, par ${t.authorName}` : ""}. Valeur au coût de sortie ${deLieu(t.fromName)} (estimation de gestion).`}
         actions={
           <LienIci href="/stocks/transferts" className="text-sm text-muted hover:text-fg">
             ← Transferts

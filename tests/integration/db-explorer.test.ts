@@ -60,6 +60,18 @@ describe("Admin ALTAIR › Base de données", () => {
     expect(o.tables.find((t) => t.name === "employees")!.rows).toBe(1);
   });
 
+  it("petite table jamais mesurée par PostgreSQL : vrai nombre de lignes, liste et fiche (C14-184)", async () => {
+    await pool.query("CREATE TABLE essai_petite (id int)");
+    try {
+      await pool.query("INSERT INTO essai_petite SELECT generate_series(1, 7)");
+      await pool.query("SELECT pg_stat_reset_single_table_counters('essai_petite'::regclass)");
+      expect((await dbOverview(admin.userId)).tables.find((t) => t.name === "essai_petite")!.rows).toBe(7);
+      expect((await dbTable(admin.userId, "essai_petite")).rows).toBe(7);
+    } finally {
+      await pool.query("DROP TABLE essai_petite");
+    }
+  });
+
   it("fiche d'une table : jamais de valeur personnelle ni secrète, ouverture journalisée une fois par heure", async () => {
     const t = await dbTable(admin.userId, "employees");
     const flat = JSON.stringify(t.preview);
@@ -71,6 +83,8 @@ describe("Admin ALTAIR › Base de données", () => {
     expect(t.columns.find((c) => c.name === "first_name")!.cls).toBe("personnel");
     expect(t.columns.find((c) => c.name === "organization_id")!.link).toBe("organizations");
     expect(t.inLinks.length).toBeGreaterThan(3);
+    // Le client de la ligne par son nom, pas par un identifiant (C14-185).
+    expect(t.preview[0]![t.columns.findIndex((c) => c.name === "organization_id")]).toBe(client.org.name);
     const views = await db
       .select()
       .from(schema.auditLog)
@@ -128,6 +142,22 @@ describe("Admin ALTAIR › Base de données", () => {
     expect((await dbActivity(admin.userId, { q: "mot introuvable" })).events).toEqual([]);
   });
 
+  it("qui a fait quoi : « jusqu'au » prend tout le jour à l'heure de Paris, date impossible ignorée (C14-187)", async () => {
+    // 26/12 à 23 h 30 à Paris, puis 27/12 à 0 h 30.
+    await pool.query(
+      `INSERT INTO audit_log (organization_id, action, entity_type, created_at)
+       VALUES ($1, 'essai.soir', 'essai', '2025-12-26T22:30:00Z'), ($1, 'essai.nuit', 'essai', '2025-12-26T23:30:00Z')`,
+      [client.org.id],
+    );
+    const actions = async (until: string) =>
+      (await dbActivity(admin.userId, { q: "essai.", until })).events.map((e) => e.action);
+    expect(await actions("2025-12-26")).toEqual(["essai.soir"]);
+    expect(await actions("2025-12-27")).toEqual(["essai.nuit", "essai.soir"]);
+    for (const faux of ["2025-02-31", "hier", ""]) expect(await actions(faux)).toHaveLength(2);
+    expect(await actions("0000-01-01")).toBeInstanceOf(Array);
+    expect(await actions("9999-12-31")).toHaveLength(2);
+  });
+
   it("sources : connecteur débranché exprès, client suspendu ou supprimé jamais comptés en erreur (C14-056)", async () => {
     const IC = schema.integrationConnections;
     const read = async () => (await dbSources(admin.userId)).connectors.find((c) => c.provider === "pennylane");
@@ -137,8 +167,18 @@ describe("Admin ALTAIR › Base de données", () => {
       .insert(IC)
       .values({ organizationId: client.org.id, provider: "pennylane", status: "error", lastError: "Refusé" });
     expect(await read()).toMatchObject({ orgs: 1, connected: 0, errors: 1 });
+    // La connexion en erreur est nommée, sa raison sans donnée personnelle (C14-190).
+    await db
+      .update(IC)
+      .set({ lastError: "Refusé pour camille@test.local" })
+      .where(eq(IC.organizationId, client.org.id));
+    const failing = async () => (await dbSources(admin.userId)).failing;
+    expect(await failing()).toMatchObject([
+      { orgId: client.org.id, org: client.org.name, provider: "pennylane", error: "Refusé pour <e-mail>" },
+    ]);
     await org({ suspendedAt: new Date() });
     expect(await read()).toBeUndefined();
+    expect(await failing()).toEqual([]);
     await org({ suspendedAt: null, deletedAt: new Date() });
     expect(await read()).toBeUndefined();
     await org({ deletedAt: null });

@@ -11,7 +11,8 @@ import { placeName } from "@/lib/google-posts/rules";
 import { otherCuisine, ownWords, searchCaution } from "./claims";
 import { cuisineKeywords } from "./rules";
 import { isBranded } from "./weekly";
-import { THEMES, plainText, textCovers, tokens } from "./words";
+import { THEMES, plainText, textCovers, themesCited, tokens } from "./words";
+import { nombre } from "@/lib/format/nombre";
 
 export type KeywordSource = "quartier" | "cuisine" | "categorie" | "plat" | "avis" | "google";
 export const SOURCE_LABELS: Record<KeywordSource, string> = {
@@ -115,7 +116,8 @@ export function citedInReviews(
     if (!need.length) return 0;
     return docs.filter((d) => need.every((w) => d.has(w))).length;
   };
-  const themes = THEMES.filter((t) => cited(t) >= min);
+  const told = reviews.map(themesCited);
+  const themes = THEMES.filter((t) => told.filter((x) => x.includes(t)).length >= min);
   const seen = new Set<string>();
   const ds = dishes
     .map(clean)
@@ -134,15 +136,19 @@ export function citedInReviews(
   return { themes: [...themes], dishes: ds };
 }
 
-/** Recherche Google la plus proche d'un mot-clé dans un mois : même texte, sinon une recherche qui contient tous ses mots. */
-function matchIn(month: MonthKeywords, keyword: string) {
+/**
+ * Recherche Google la plus proche d'un mot-clé dans un mois : même texte, sinon une recherche qui contient tous ses mots.
+ * `branded` : « lion d'argent restaurant paris » cherche déjà ce restaurant, elle ne prouve pas que Google le montre sur
+ * « restaurant paris ».
+ */
+function matchIn(month: MonthKeywords, keyword: string, branded: (search: string) => boolean) {
   const key = plainText(keyword);
   const need = tokens(keyword);
   let best: { keyword: string; count: number | null; below: number | null } | null = null;
   const val = (k: { count: number | null; below: number | null }) => k.count ?? k.below ?? 0;
   for (const k of month.keywords) {
     const exact = plainText(k.keyword) === key;
-    const covers = !exact && need.length > 0 && need.every((w) => tokens(k.keyword).includes(w));
+    const covers = !exact && need.length > 0 && need.every((w) => tokens(k.keyword).includes(w)) && !branded(k.keyword);
     if (!exact && !covers) continue;
     if (exact) return k;
     if (!best || val(k) > val(best)) best = k;
@@ -157,16 +163,17 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
   const areas = [...new Set([place, city].filter((x): x is string => !!x).map(clean))];
   const at = areas[0] ?? null;
   const out = new Map<string, { keyword: string; sources: Set<KeywordSource> }>();
-  const add = (k: string, s: KeywordSource) => {
+  const add = (k: string, s: KeywordSource, always = false) => {
     const t = clean(k);
-    if (t.length < 4 || t.length > 60) return;
+    // Un mot-clé choisi se voit toujours, même court (« bar », « phở ») : sinon il compte parmi les choisis sans pouvoir être retiré.
+    if (!t || (!always && (t.length < 4 || t.length > 60))) return;
     const key = plainText(t);
     const cur = out.get(key);
     if (cur) cur.sources.add(s);
     else out.set(key, { keyword: t, sources: new Set([s]) });
   };
   // Mots-clés choisis d'abord (ils restent en tête même sans autre source).
-  for (const k of i.chosen) add(k, "quartier");
+  for (const k of i.chosen) add(k, "quartier", true);
   const chosenKeys = new Set(i.chosen.map((k) => plainText(clean(k))));
   for (const k of i.chosen) out.get(plainText(clean(k)))?.sources.clear();
 
@@ -209,8 +216,9 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
   const cuisineWords = i.cuisines.length || i.googleCategories.length ? ownWords([...mine, i.description]) : null;
   const posts = i.recentPosts.join("\n");
   const keywords: PlannedKeyword[] = [...out.entries()].map(([key, v]) => {
+    const ownName = isBranded(v.keyword, i.name, i.city);
     const months = history.map((m) => {
-      const hit = matchIn(m, v.keyword);
+      const hit = matchIn(m, v.keyword, (x) => !ownName && isBranded(x, i.name, i.city));
       return { month: m.month, count: hit?.count ?? null, below: hit?.below ?? null, search: hit?.keyword ?? null };
     });
     const lastHit = months[months.length - 1];
@@ -254,8 +262,8 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
 
 /** Affichage d'une valeur Google : « 120 », « moins de 15 », ou null (absent ce mois-là). */
 export function searchesText(v: { count: number | null; below: number | null }): string | null {
-  if (v.count !== null) return String(v.count);
-  if (v.below !== null) return `moins de ${v.below}`;
+  if (v.count !== null) return nombre(v.count);
+  if (v.below !== null) return `moins de ${nombre(v.below)}`;
   return null;
 }
 

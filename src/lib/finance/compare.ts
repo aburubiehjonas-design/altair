@@ -4,7 +4,7 @@
  */
 import { toDecimal, type DecimalInput } from "./decimal";
 import type { Figure } from "./data-status";
-import { formatEUR, Money } from "./money";
+import { formatEcart, Money } from "./money";
 
 export type FigureChange = { text: string | null; direction: "up" | "down" | "flat" | null };
 
@@ -47,7 +47,7 @@ export function amountChange(current: DecimalInput, previous: DecimalInput): str
     prev = toDecimal(previous, "montant d'avant");
   if (prev.isZero()) return null;
   const diff = cur.minus(prev);
-  if (prev.isNegative()) return `${diff.isPositive() && !diff.isZero() ? "+" : ""}${formatEUR(Money.of(diff))}`;
+  if (prev.isNegative()) return formatEcart(Money.of(diff));
   return evolutionText(diff.div(prev).times(100).toDecimalPlaces(1).toFixed(1));
 }
 

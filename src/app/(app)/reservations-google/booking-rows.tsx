@@ -4,13 +4,16 @@ import { formatPhone } from "@/lib/contact";
 import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
 import type { upcomingReservations } from "@/lib/services/reservations/reservations-google";
 import { EditBooking, StatusButton } from "./booking-form";
+import { premierDuMois } from "@/lib/format/premier-du-mois";
 
 type Day = Awaited<ReturnType<typeof upcomingReservations>>["days"][number];
 type Row = Day["rows"][number];
 
 const dayTitle = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
-    new Date(`${iso}T12:00:00Z`),
+  premierDuMois(
+    new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
+      new Date(`${iso}T12:00:00Z`),
+    ),
   );
 const small =
   "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-2.5 text-xs font-semibold shadow-xs sm:px-3 hover:bg-surface-2 disabled:opacity-50 lg:h-9";

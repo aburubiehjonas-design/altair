@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { notifyStored, readStored, useStored, writeStored } from "@/lib/react/use-stored";
@@ -575,7 +576,7 @@ function Row({
       )}
       <div
         role="group"
-        aria-label={`Saisie de ${r.name}`}
+        aria-label={`Saisie ${deNom(r.name)}`}
         className="mt-3 flex items-center gap-2"
         hidden={mode === "sonde" || folded}
       >

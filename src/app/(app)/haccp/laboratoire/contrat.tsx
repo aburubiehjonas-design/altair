@@ -1,4 +1,5 @@
 /** Prélèvements laboratoire : le contrat. */
+import { deNom } from "@/lib/format/lieu";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { todayParis } from "@/lib/web/scope";
@@ -69,7 +70,7 @@ export function ContratDuLaboratoire({
             Changer de laboratoire
           </summary>
           <p className="mt-2 text-xs text-muted">
-            Les passages déjà notés gardent le nom de {c.providerName}. Son contrat reste consultable ci-dessous.
+            Les passages déjà notés gardent le nom {deNom(c.providerName)}. Son contrat reste consultable ci-dessous.
           </p>
           <LabContractForm establishmentId={establishmentId} c={null} p="lc-n" />
         </details>

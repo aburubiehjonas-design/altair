@@ -19,7 +19,7 @@ import { attachInvoice } from "@/lib/services/compliance/maintenance-factures";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { todayParis } from "@/lib/web/scope";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 const now = new Date();
 const later = new Date(now.getTime() + 3 * 86_400_000);
@@ -145,6 +145,11 @@ describe("rappels de pannes et d'entretien", () => {
       .update(schema.notificationDeliveries)
       .set({ createdAt: new Date(later.getTime() - 8 * 86_400_000) })
       .where(eq(schema.notificationDeliveries.category, "maintenance"));
+    // Accès arrêté : le rappel non lu reste, puisque rien ne le remplace (C16-190).
+    await accesArrete(A.ctx.organizationId, true);
+    expect(await runMaintenanceReminders(later, 12)).toBe(0);
+    expect((await bell(chef.userId)).filter((n) => !n.readAt)).toHaveLength(1);
+    await accesArrete(A.ctx.organizationId, false);
     expect(await runMaintenanceReminders(later, 12)).toBe(1);
     const mine = await bell(chef.userId);
     expect(mine).toHaveLength(2);

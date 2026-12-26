@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -61,11 +62,11 @@ export default async function InterviewSheetPage({
         <Card data-review-signed>
           <CardTitle>Fiche signée</CardTitle>
           {rv.fileId ? (
-            <p className="text-sm">Rangée dans le dossier de {name}.</p>
+            <p className="text-sm">Rangée dans le dossier {deNom(name)}.</p>
           ) : (
             <>
               <p className="mb-3 text-sm">
-                Les signatures sont enregistrées, mais le PDF n&apos;est pas dans le dossier de {name}.
+                Les signatures sont enregistrées, mais le PDF n&apos;est pas dans le dossier {deNom(name)}.
               </p>
               <ActionForm action={fileInterviewPdfAction} hidden={{ id: rv.id }} submit="Ranger le PDF signé" />
             </>

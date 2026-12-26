@@ -4,6 +4,7 @@
  * le plan du mois qui commence. L'envoi attend les ventes du dernier jour jusqu'au lendemain, et ne part jamais sans vente.
  * Chaque membre reçoit ce que ses droits du moment lui montrent (sans « finance.view » : la version équipe, sans salaires).
  */
+import { deLieu } from "@/lib/format/lieu";
 import { allFor } from "@/lib/db/concurrency";
 import { chacun } from "@/lib/ops/chacun";
 import { and, asc, between, eq, isNull, or, sql } from "drizzle-orm";
@@ -196,7 +197,7 @@ function mailFor(kind: ObjectivePdf, at: string, establishment: string, link: st
     text: [
       "Bonjour,",
       "",
-      `${what} de ${establishment}, en pièce jointe.`,
+      `${what} ${deLieu(establishment)}, en pièce jointe.`,
       "Les chiffres viennent des ventes importées de la caisse et du planning. Ce sont des chiffres de gestion, pas la comptabilité.",
       "",
       `Voir le détail : ${link}`,

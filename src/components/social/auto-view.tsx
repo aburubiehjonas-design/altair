@@ -10,6 +10,7 @@ import { spreadWeekdays } from "@/lib/google-posts/rules";
 import { getMetaStatus } from "@/lib/services/marketing/social-connexion";
 import { getSocialAuto } from "@/lib/services/marketing/social-auto";
 import { SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/social/rules";
+import { premierDuMois } from "@/lib/format/premier-du-mois";
 
 const box = "mt-0.5 h-5 w-5 shrink-0 accent-accent";
 const when = new Intl.DateTimeFormat("fr-FR", {
@@ -100,7 +101,7 @@ export async function NetworkAuto({
           {a.enabled && (
             <span className="text-sm">
               {a.requireApproval ? "À valider avant de partir" : "Part sans validation"}, sur {names}
-              {a.next && a.hasPhoto && !a.paused && <> · prochaine : {when.format(a.next)}</>}
+              {a.next && a.hasPhoto && !a.paused && <> · prochaine : {premierDuMois(when.format(a.next))}</>}
             </span>
           )}
         </div>

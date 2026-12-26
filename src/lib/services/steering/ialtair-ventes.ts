@@ -117,6 +117,10 @@ export async function ventes(d: Demande, period: Period, rangs: readonly number[
   };
 }
 
+const ecartEnPourCent = (a: Money, b: Money) => {
+  const e = a.amount.minus(b.amount).div(b.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP);
+  return `${e.isNegative() ? "−" : "+"}${e.abs().toString().replace(".", ",")} %`;
+};
 /** « Combien je fais un dimanche normal ? » : la moyenne de ces jours, sur la période dite ou les 8 dernières semaines. */
 export async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
   const longue = d.periode && (cesJoursLa(d.texte) || daysInPeriod(d.periode.period) >= 28) ? d.periode : null;
@@ -128,6 +132,13 @@ export async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rang
         .div(jours.length)
         .round()
     : null;
+  // « Les samedis de novembre contre ceux d'octobre » : l'écart entre les deux moyennes.
+  const autres = longue && d.contre && moyenne ? [...(await ventes(d, d.contre.period, rangs)).parJour.values()] : [];
+  const reference = autres.length ? Money.sum(autres).div(autres.length).round() : null;
+  const contre =
+    reference && moyenne && !reference.isZero()
+      ? ` Contre ${formatEUR(reference)} HT (${d.contre!.dit}, ${pluriel(autres.length, "jour")} de vente), soit ${ecartEnPourCent(moyenne, reference)}.`
+      : "";
   const jour = ([j, m]: [string, Money]) => `${nomJour(j)} ${frDate(j)}, ${formatEUR(m)} HT`;
   const figure = chiffre({
     key: "ialtair.ca_moyen_jour",
@@ -143,7 +154,7 @@ export async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rang
   return blocChiffres("ca", d, p, {
     titre: `Chiffre d'affaires moyen ${dit}`,
     texte: moyenne
-      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${longue ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
+      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${longue ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}${contre}`
       : `Aucune vente ${dit} sur cette période.`,
     points: jours.length > 1 ? [`Le plus fort : ${jour(jours[0]!)}.`, `Le plus faible : ${jour(jours.at(-1)!)}.`] : [],
     chiffres: moyenne ? [{ figure }] : [],
@@ -365,6 +376,13 @@ export const prevision: Reponseur = async (d) => {
     return noms.length ? [{ date: j.date, noms, tous: noms.length === j.byEstablishment.length }] : [];
   });
   const tousFermes = f.days.length > 0 && fermes.filter((x) => x.tous).length === f.days.length;
+  // Un restaurant sans vente passée bloque le total de tous : il est nommé (C19-273).
+  const sansPasse = absent(total)
+    ? d.sites.filter((s) => {
+        const jours = f.days.flatMap((j) => j.byEstablishment.filter((x) => x.establishmentId === s.id && !x.closed));
+        return jours.length > 0 && jours.every((x) => x.central === null);
+      })
+    : [];
   // « Quel jour sera le plus fort ? » : le jour d'abord, le total ensuite.
   const classes = QUEL_JOUR_SERA.test(d.texte)
     ? f.days
@@ -394,7 +412,9 @@ export const prevision: Reponseur = async (d) => {
         : absent(total)
           ? partiel
             ? `Prévision incomplète : ${formatEUR(Money.of(f.knownTotal!))} HT sur ${pluriel(f.knownDays, "jour connu", "jours connus")} de la période. Les autres jours n'ont pas assez de ventes passées.`
-            : "Il n'y a pas assez de ventes passées pour prévoir cette période."
+            : sansPasse.length && sansPasse.length < d.sites.length
+              ? `Je ne peux pas prévoir le total : ${sansPasse.map((s) => s.name).join(", ")} n'${sansPasse.length > 1 ? "ont" : "a"} pas assez de ventes passées. Demandez la prévision d'un autre restaurant en le nommant.`
+              : "Il n'y a pas assez de ventes passées pour prévoir cette période."
           : `${notes}${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.`,
     chiffres: absent(total) ? [] : [{ figure: total }],
     certitude: absent(total) ? (partiel ? "partielle" : "absente") : "partielle",

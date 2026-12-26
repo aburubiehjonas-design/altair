@@ -27,6 +27,7 @@ import {
   repondreLimite,
   refuserDonnee,
 } from "@/lib/services/steering/ialtair-gestes";
+import { repondreComptable } from "@/lib/services/steering/ialtair-comptable";
 import { lirePortee, repondreSansSujet } from "@/lib/services/steering/ialtair-portee";
 import { lecteurDePeriode, repondreAuxSujets } from "@/lib/services/steering/ialtair-reponse";
 import { conclure } from "@/lib/services/steering/ialtair-conclusion";
@@ -73,6 +74,7 @@ export async function repondre(
   const sansChiffre =
     (await montrerPage(e, c, a)) ??
     repondreFeries(e, c) ??
+    (await repondreComptable(e, c)) ??
     (await repondreLimite(e, c, a)) ??
     (await refuserDonnee(e, c));
   if (sansChiffre) return sansChiffre;

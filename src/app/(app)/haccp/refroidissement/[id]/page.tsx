@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -71,7 +72,7 @@ export default async function CoolingDetailPage({
             targetTemp={p.targetTemp ?? "10"}
             maxMinutes={p.maxMinutes ?? 120}
             nowMinutes={p.status === "en_cours" ? a.elapsedMinutes : null}
-            label={`Courbe de refroidissement de ${p.productLabel}`}
+            label={`Courbe de refroidissement ${deNom(p.productLabel)}`}
           />
           <div className="mt-4 overflow-x-auto">
             <table className={tableClass} data-testid="cooling-points">

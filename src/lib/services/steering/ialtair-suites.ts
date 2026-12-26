@@ -1,5 +1,6 @@
+import { servicesDesJours } from "@/lib/ialtair/services-des-jours";
 import { type IntentionId } from "@/lib/ialtair/intentions";
-import { lirePeriode, seulementPeriode } from "@/lib/ialtair/periode";
+import { nbJours, lirePeriode, seulementPeriode } from "@/lib/ialtair/periode";
 import { stockDemande } from "@/lib/ialtair/filtres";
 import { ventesParServeur, motsPropres, demandeEffectif } from "@/lib/ialtair/precision";
 import { type Relance } from "@/lib/ialtair/relance";
@@ -39,6 +40,9 @@ export function suiteChiffree(ecrit: string, avant: Contexte, today: string): Re
   const c = avant.precision
     ? compteDe(avant.precision, today, avant.periode ? lirePeriode(avant.periode, today) : null)
     : null;
+  // « Clients les samedis soir », puis « et le midi ? » : toujours les samedis, donc pas le midi de tous les jours.
+  const longue = nbJours(lirePeriode(avant.periode ?? "", today)?.entiere ?? { from: today, to: today }) > 7;
+  if (c?.genre === "ticket_service" && servicesDesJours(avant.derniere ?? avant.precision!, longue)) return null;
   const suite = c ? suiteDuCalcul(ecrit, c) : null;
   return suite ? { genre: "autre", question: phraseDuCalcul(suite), sujets: [calculs.sujetDuCalcul(suite)] } : null;
 }

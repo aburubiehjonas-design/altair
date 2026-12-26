@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
@@ -186,7 +187,9 @@ export default async function SupplierPage({
       )}
       {canPrices && !sup.archivedAt && (cree || !offers.length) && (
         <Card className="mb-6" data-supplier-mercuriale>
-          <CardTitle hint="Excel ou CSV : désignation, référence, prix HT, unité">Mercuriale de {sup.name}</CardTitle>
+          <CardTitle hint="Excel ou CSV : désignation, référence, prix HT, unité">
+            Mercuriale {deNom(sup.name)}
+          </CardTitle>
           <PriceImportLater
             supplierId={sup.id}
             today={todayParis()}
@@ -247,7 +250,7 @@ export default async function SupplierPage({
                     submit="Supprimer toute la mercuriale"
                     hidden={{ supplierId: sup.id }}
                     buttonClass="text-sm font-semibold text-danger hover:underline"
-                    confirm={`Supprimer toute la mercuriale de ${sup.name} (${offers.length} ligne${offers.length > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`}
+                    confirm={`Supprimer toute la mercuriale ${deNom(sup.name)} (${offers.length} ligne${offers.length > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`}
                     className="space-y-0"
                   />
                 </div>
@@ -267,7 +270,7 @@ export default async function SupplierPage({
                   href={`/achats/mercuriales?fournisseur=${sup.id}`}
                   className="mt-2 inline-block text-sm font-medium text-accent hover:underline"
                 >
-                  Chercher dans la mercuriale de {sup.name} →
+                  Chercher dans la mercuriale {deNom(sup.name)} →
                 </Link>
               )}
             </>
