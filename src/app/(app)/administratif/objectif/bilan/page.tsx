@@ -185,7 +185,9 @@ export default async function BilanPage({
         after={next <= today.slice(0, 7) ? { href: link(next), label: `Mois d'après : ${monthTitle(next)}` } : null}
       />
       {!r.until ? (
-        <NoSales />
+        <NoSales
+          last={r.source.through ? { through: r.source.through, href: link(r.source.through.slice(0, 7)) } : null}
+        />
       ) : (
         <>
           <Hero r={r} />

@@ -87,7 +87,7 @@ export default async function SemainePage({
         after={next <= mondayOf(today) ? { href: link(next), label: "Semaine d'après" } : null}
       />
       {!r.until || r.totals.sales === null ? (
-        <NoSales />
+        <NoSales last={r.source.through ? { through: r.source.through, href: link(r.source.through) } : null} />
       ) : (
         <>
           {r.partial && (

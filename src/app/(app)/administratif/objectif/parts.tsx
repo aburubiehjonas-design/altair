@@ -3,7 +3,7 @@ import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DATA_STATUS_LABEL, type DataStatus } from "@/lib/finance";
-import { dayLabel, isNegative, monthName, signed } from "@/lib/administratif/objectives";
+import { dayLabel, isNegative, monthName, monthTitle, signed } from "@/lib/administratif/objectives";
 import type { periodKpis } from "@/lib/administratif/objective-pdf";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { Badge, Card } from "@/components/ui/primitives";
@@ -271,11 +271,23 @@ export function Provenance({
   );
 }
 
-export const NoSales = () => (
+/** Aucune vente sur la période. `last` : des ventes existent ailleurs, la caisse n'est donc plus « à relier » (C05-133). */
+export const NoSales = ({ last }: { last: { through: string; href: string } | null }) => (
   <Card className="text-sm">
     <p className="font-semibold">Donnée manquante : aucune vente importée sur cette période.</p>
+    {last && (
+      <p className="mt-1">
+        Les dernières ventes reçues sont celles du {dayLabel(last.through)} {monthTitle(last.through.slice(0, 7))}.{" "}
+        <LienIci
+          href={last.href}
+          className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline"
+        >
+          Voir les dernières ventes
+        </LienIci>
+      </p>
+    )}
     <p className="mt-1 text-muted">
-      Reliez votre caisse dans{" "}
+      {last ? "S'il en manque, vérifiez l'import de la caisse dans " : "Reliez votre caisse dans "}
       <LienIci href="/administration/connexions" className="font-semibold text-accent hover:underline">
         Réglages › Connexions
       </LienIci>
