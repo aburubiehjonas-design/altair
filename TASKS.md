@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 13, tour 77 (v0.4520.0) : promesses de confidentialité comparées au code, notes Google effacées avec le compte (C13-188, C13-189).
 - [x] Audit 360°, chantier 13, tour 74 (v0.2347.0) : textes, styles et liens d'un classeur comptés pendant la lecture (C13-176).
 - [x] Audit 360°, chantier 20, tour 39 (v0.2335) : AltairPDF, quantité seule dans sa case relue à part (CA20-64).
 - [x] Audit 360°, chantier 13, tour 72 (v0.2338.0) : lecture des tarifs par e-mail comptée (C13-172), classeurs immenses en PDF (C13-173).
