@@ -78,7 +78,7 @@ export function lineCells({ line, prev, incomplete }: { line: ProfitLine; prev?:
         )}
       </td>
       <td className="num text-right text-muted">
-        {line.netMargin.value === null ? "—" : `${line.netMargin.value.replace(".", ",")} %`}
+        {line.netMargin.value === null ? "—" : `${line.netMargin.value.replace(".", ",").replace(/^-/, "−")} %`}
       </td>
     </>
   );

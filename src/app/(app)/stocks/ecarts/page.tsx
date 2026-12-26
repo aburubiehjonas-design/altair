@@ -2,6 +2,7 @@ import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_CARDS_TABLETTE, vide } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { pluriel } from "@/lib/format/pluriel";
@@ -137,9 +138,9 @@ export default async function GapPage({
           <EmptyState
             title="Deux inventaires validés sont nécessaires"
             action={
-              <Link href="/stocks/inventaires" className={buttonClass("secondary", "sm")}>
+              <LienIci href="/stocks/inventaires" className={buttonClass("secondary", "sm")}>
                 Inventaires
-              </Link>
+              </LienIci>
             }
           >
             L&apos;écart se mesure entre deux comptages validés du même établissement.

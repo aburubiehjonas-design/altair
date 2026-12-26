@@ -22,6 +22,7 @@ import {
   shortNoticeDays,
   publishedForTeam,
 } from "@/lib/team/planning";
+import { workRegime } from "@/lib/team/heures-legales";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { employeeForOthers, contractForOthers } from "@/lib/services/team/team-commun";
 import { employeeWorkPermits, currentWorkPermit } from "@/lib/team/work-permits";
@@ -332,6 +333,7 @@ export async function fullWeek(ctx: AccessContext, establishmentId: string, anyD
     alerts.push(
       ...checkEmployeeWeek(r.employee.id, r.employee.team, monday, weekShifts, absences, {
         idle: idleShifts,
+        regime: workRegime(r.contract),
         birthDate: r.employee.birthDate,
         previousWeeksMinutes: [...previousWeeks(r.employee.id)],
         partTime: r.contractMinutes !== null && r.contractMinutes < 35 * 60,

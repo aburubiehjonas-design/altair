@@ -1,9 +1,18 @@
-import { type Period, Money, daysInPeriod, formatEUR, D, figureChange, FORECAST_MAX_DAYS } from "@/lib/finance";
+import {
+  type Period,
+  Money,
+  daysInPeriod,
+  formatEUR,
+  toDecimal,
+  D,
+  figureChange,
+  FORECAST_MAX_DAYS,
+} from "@/lib/finance";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso } from "@/lib/reports/period";
 import { rangJour, lirePeriode, nomJour, periodeTexte, nbJours, type PeriodeLue } from "@/lib/ialtair/periode";
-import { cesJoursLa, joursHabituels } from "@/lib/ialtair/precision";
+import { cesJoursLa, joursHabituels, semaineOuWeekEnd } from "@/lib/ialtair/precision";
 import { chiffre, type Bloc, evolution, minuscule, type Chiffre, valeur } from "@/lib/ialtair/reponse";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
@@ -151,7 +160,57 @@ const partDe = (ht: Money, total: Money) =>
     ? "0 % du total"
     : `${ht.amount.div(total.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")} % du total`;
 
+/** « En semaine ou le week-end ? » : la moyenne par jour des deux, sur la période dite ou les 8 dernières semaines. */
+export async function semaineEtWeekEnd(d: Demande, reste: string, sujet: "ca" | "couverts"): Promise<Bloc> {
+  const dite = lirePeriode(reste, d.today);
+  const p = dite && daysInPeriod(dite.period) >= 7 ? dite : lirePeriode("8 dernieres semaines", d.today)!;
+  const [semaine, fin] = await Promise.all([ventes(d, p.period, [0, 1, 2, 3, 4]), ventes(d, p.period, [5, 6])]);
+  const duTicket = sujet === "couverts" && /(?<= |^)(?:tickets?|paniers?|depens\w*)(?= |$)/.test(d.texte);
+  const mesure = (v: typeof semaine) => {
+    const total = sujet === "ca" ? v.ca : duTicket ? v.ticket : v.couverts;
+    if (absent(total) || !v.parJour.size) return null;
+    return duTicket ? toDecimal(total.value!) : toDecimal(total.value!).div(v.parJour.size);
+  };
+  const dire = (x: ReturnType<typeof toDecimal>) => {
+    if (sujet === "couverts" && !duTicket) return `${x.toDecimalPlaces(0, D.ROUND_HALF_UP).toString()} couverts`;
+    return `${formatEUR(Money.of(x.toFixed(2)))} ${duTicket ? "TTC" : "HT"}`;
+  };
+  const jours = [
+    { qui: "La semaine", quand: "du lundi au vendredi", x: mesure(semaine) },
+    { qui: "Le week-end", quand: "le week-end", x: mesure(fin) },
+  ];
+  const [haut, bas] =
+    jours[0]!.x && jours[1]!.x && jours[1]!.x.gt(jours[0]!.x) ? [jours[1]!, jours[0]!] : [jours[0]!, jours[1]!];
+  const ecart =
+    haut.x && bas.x && !bas.x.isZero()
+      ? haut.x.minus(bas.x).div(bas.x).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")
+      : null;
+  const ligne = (nom: string, v: typeof semaine) => [nom, String(v.parJour.size), valeur(v.ca), valeur(v.couverts)];
+  return blocChiffres(sujet, d, p, {
+    titre: "En semaine et le week-end",
+    texte:
+      haut.x && bas.x
+        ? `${haut.qui} fait plus : ${dire(haut.x)} ${duTicket ? "par couvert" : "par jour en moyenne"} ${haut.quand}, contre ${dire(bas.x)} ${bas.quand}${ecart ? `, soit +${ecart} %` : ""}.`
+        : "Il manque des ventes ou des couverts pour comparer la semaine et le week-end.",
+    chiffres: [],
+    certitude: haut.x && bas.x ? "sure" : "absente",
+    sources: semaine.ca.sources,
+    tableau: {
+      colonnes: ["Jours", "Jours de vente", "CA HT", "Couverts"],
+      nombres: [1, 2, 3],
+      lignes: [ligne("Du lundi au vendredi", semaine), ligne("Le week-end", fin)],
+    },
+    aSavoir: [
+      ...(p === dite ? [] : ["Calculé sur les 8 dernières semaines entières."]),
+      "Les jours sans vente importée ne comptent pas dans la moyenne.",
+    ],
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+}
+
 export const ca: Reponseur = async (d) => {
+  const reste = semaineOuWeekEnd(d.texte);
+  if (reste !== null) return semaineEtWeekEnd(d, reste, "ca");
   const habituels = joursHabituels(d.texte);
   if (habituels) return caHabituel(d, habituels);
   const p = periodeDe(d, "ca");

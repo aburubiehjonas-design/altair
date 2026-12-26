@@ -4,7 +4,7 @@ import { D, formatUnitPrice } from "@/lib/finance";
 export const PAGE = 50;
 export const DAYS = ["L", "M", "M", "J", "V", "S", "D"];
 export const missing = <span className="text-xs text-muted">Donnée manquante</span>;
-export const pct = (v: D) => `${v.gt(0) ? "+" : ""}${v.toString().replace(".", ",")} %`;
+export const pct = (v: D) => `${v.gt(0) ? "+" : ""}${v.toString().replace(".", ",").replace(/^-/, "−")} %`;
 /** Prix ramené au kg, au L ou à la pièce : 2 décimales, 3 sous 1 € (0,225 € la pièce). */
 export const unitPrice = (v: D) => formatUnitPrice(v.toDecimalPlaces(v.lt(1) ? 3 : 2, D.ROUND_HALF_UP));
 export const day = (iso: string) => iso.split("-").reverse().join("/");

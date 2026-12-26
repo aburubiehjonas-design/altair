@@ -1,5 +1,6 @@
 import { RECENT_ORDERS, moreOrders, ordersShown } from "@/lib/purchasing/order-history";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -119,14 +120,14 @@ export default async function OrdersPage({
         actions={
           <div className="flex flex-wrap gap-2">
             {scope.establishments.length > 1 && (
-              <Link href="/achats/commandes-groupees" className={buttonClass("secondary", "sm") + " h-10"}>
+              <LienIci href="/achats/commandes-groupees" className={buttonClass("secondary", "sm") + " h-10"}>
                 Commandes groupées
-              </Link>
+              </LienIci>
             )}
             {canManage && (
-              <Link href="/achats/catalogue" className={buttonClass("primary", "sm") + " h-10"}>
+              <LienIci href="/achats/catalogue" className={buttonClass("primary", "sm") + " h-10"}>
                 <Plus className="h-4 w-4" /> Nouvelle commande
-              </Link>
+              </LienIci>
             )}
           </div>
         }
@@ -140,7 +141,7 @@ export default async function OrdersPage({
             key: "recurrentes",
             label: "Récurrentes",
             count: templates.filter((t) => t.active).length,
-            href: "/achats/commandes/recurrentes",
+            href: `/achats/commandes/recurrentes${scope.selection === "all" ? "" : `?e=${scope.selection}`}`,
           },
         ]}
       />
@@ -180,9 +181,9 @@ export default async function OrdersPage({
           title={q ? "Aucune commande ne correspond" : status === "bon" ? "Aucun bon en photo" : "Aucune commande"}
           action={
             canManage ? (
-              <Link href="/achats/catalogue" className={buttonClass("secondary", "sm")}>
+              <LienIci href="/achats/catalogue" className={buttonClass("secondary", "sm")}>
                 Commander
-              </Link>
+              </LienIci>
             ) : undefined
           }
         />

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fragment } from "react";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -313,9 +314,9 @@ export default async function GooglePostSettingsPage({
           ) : !canAuto ? (
             <p className="text-sm" data-autopublish-unavailable>
               Disponible une fois le compte Google relié et la fiche choisie.{" "}
-              <Link href="/administration/connexions" className="text-accent underline">
+              <LienIci href="/administration/connexions" className="text-accent underline">
                 Réglages › Connexions
-              </Link>
+              </LienIci>
             </p>
           ) : (
             <ActionForm

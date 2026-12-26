@@ -4,6 +4,7 @@
  */
 import { join } from "node:path";
 import { runEngine } from "./exec";
+import { pageByPage } from "./page-by-page";
 import type { PlacedWord } from "./rows";
 import { parseLayout } from "./word-layout";
 
@@ -30,7 +31,7 @@ export async function uprightText(dir: string, path: string) {
       cwd: dir,
       maxOutputBytes: 512 * 1024 * 1024,
     });
-    return parseLayout(r.stdout.toString("utf8"));
+    return pageByPage(r.stdout.toString("utf8"), parseLayout);
   };
   const pages = await read(path);
   const turns = pages.map((p) => turnOf(p.blocks.flat()));

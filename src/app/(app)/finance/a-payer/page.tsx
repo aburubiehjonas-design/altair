@@ -1,6 +1,7 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { ownKey } from "@/lib/web/params";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -354,9 +355,9 @@ export default async function PayablesPage({
           {unprocessed?.count
             ? "Aucune facture « à payer » dans Pennylane."
             : "Toutes les factures lues dans Pennylane sont payées."}{" "}
-          <Link href="/finance/factures" className="font-medium text-accent hover:underline">
+          <LienIci href="/finance/factures" className="font-medium text-accent hover:underline">
             Factures
-          </Link>
+          </LienIci>
         </EmptyState>
       )}
     </>

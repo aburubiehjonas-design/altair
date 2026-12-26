@@ -1,4 +1,4 @@
-import { RestaurantFiche } from "@/components/ui/lien-ici";
+import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
@@ -63,9 +63,9 @@ export default async function InvoicePage({
           </>
         }
         actions={
-          <Link href="/achats" className="text-sm text-muted hover:text-fg">
+          <LienIci href="/achats" className="text-sm text-muted hover:text-fg">
             ← Retour aux achats
-          </Link>
+          </LienIci>
         }
       />
       <div className="mb-4 space-y-3">

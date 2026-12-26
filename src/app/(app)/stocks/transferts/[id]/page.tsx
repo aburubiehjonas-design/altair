@@ -2,6 +2,7 @@ import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -36,9 +37,9 @@ export default async function TransferPage({
         title={`${tr.number} · ${t.fromName} → ${t.toName}`}
         description={`Le ${day(tr.transferDate)}${t.authorName ? `, par ${t.authorName}` : ""}. Valeur au coût de sortie de ${t.fromName} (estimation de gestion).`}
         actions={
-          <Link href="/stocks/transferts" className="text-sm text-muted hover:text-fg">
+          <LienIci href="/stocks/transferts" className="text-sm text-muted hover:text-fg">
             ← Transferts
-          </Link>
+          </LienIci>
         }
       />
       {cree && !tr.cancelledAt && (

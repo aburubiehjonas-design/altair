@@ -3,6 +3,8 @@
  * Longueurs en points. Règles pures : aucune lecture de fichier, aucun calcul d'argent.
  */
 import { strToU8, zipSync, type Zippable } from "fflate";
+import { compteur, parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
+import { zipHorsDuFil } from "@/lib/files/zip-hors-du-fil";
 import { isRtl } from "./right-to-left";
 
 export type Run = {
@@ -107,7 +109,22 @@ const esc = (s: string) =>
 /** Seuls un site ou une adresse e-mail deviennent un lien : jamais un fichier ni un programme. */
 export const safeLink = (href: string | undefined) => (href && /^(https?:\/\/|mailto:)/i.test(href) ? href : undefined);
 
-export function docx(sections: Section[], title: string, paper: string | null = null): Uint8Array {
+type Document = [sections: Section[], title: string, paper?: string | null];
+
+/** Document court, écrit d'une traite. */
+export function docx(...document: Document): Uint8Array {
+  const work = docxFiles(...document);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return zipSync(step.value, { level: 6 });
+  }
+}
+
+/** Le même document, écrit page par page et compressé hors du fil principal : 300 pages arrêtaient le serveur (C13-198). */
+export const longDocx = async (...document: Document): Promise<Uint8Array> =>
+  zipHorsDuFil(await parMorceaux(docxFiles(...document)));
+
+function* docxFiles(sections: Section[], title: string, paper: string | null = null): Morceaux<Zippable> {
   let k = 1;
   /** Points en vingtièmes de point, l'unité de Word. */
   const tw = (pt: number) => Math.round(pt * k * 20);
@@ -162,11 +179,13 @@ export function docx(sections: Section[], title: string, paper: string | null = 
     const href = safeLink(r.link);
     return href ? `<w:hyperlink r:id="${linkId(href)}">${xml}</w:hyperlink>` : xml;
   };
-  const para = (p: Para, extra = "", before = p.before) => {
+  /** Paragraphe jusqu'à ses mots, qui se ferme par `</w:p>`. */
+  const paraStart = (p: Para, extra = "", before = p.before) => {
     const line = p.line > 0 ? ` w:line="${tw(p.line)}" w:lineRule="exact"` : "";
     const first = p.first > 0 ? ` w:firstLine="${tw(p.first)}"` : p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : "";
-    return `<w:p><w:pPr>${p.title ? `<w:pStyle w:val="Titre${p.title}"/>` : ""}${extra}${p.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${p.shade}"/>` : ""}<w:spacing w:before="${tw(before)}" w:after="0"${line}/><w:ind w:left="${tw(p.left)}" w:right="${tw(p.right)}"${first}/><w:jc w:val="${p.align}"/></w:pPr>${p.runs.map(run).join("")}</w:p>`;
+    return `<w:p><w:pPr>${p.title ? `<w:pStyle w:val="Titre${p.title}"/>` : ""}${extra}${p.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${p.shade}"/>` : ""}<w:spacing w:before="${tw(before)}" w:after="0"${line}/><w:ind w:left="${tw(p.left)}" w:right="${tw(p.right)}"${first}/><w:jc w:val="${p.align}"/></w:pPr>`;
   };
+  const para = (p: Para) => `${paraStart(p)}${p.runs.map(run).join("")}</w:p>`;
   const picture = (m: Picture, extra: string) => {
     let name = media.get(m.bytes);
     if (!name) {
@@ -191,7 +210,7 @@ export function docx(sections: Section[], title: string, paper: string | null = 
       const down = c.down === "start" ? '<w:vMerge w:val="restart"/>' : c.down === "more" ? "<w:vMerge/>" : "";
       return `<w:tc><w:tcPr><w:tcW w:w="${tw(width)}" w:type="dxa"/>${c.span > 1 ? `<w:gridSpan w:val="${c.span}"/>` : ""}${down}${c.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${c.shade}"/>` : ""}</w:tcPr>${c.content.length ? c.content.map((p) => (p.kind === "image" ? picture(p, "") : para(p))).join("") : gap(1)}</w:tc>`;
     };
-    const rows = t.rows.map((r, n) => {
+    const row = (r: Table["rows"][number], n: number) => {
       let at = 0;
       const cells = r.cells.map((c) => {
         const xml = cell(c, at);
@@ -199,12 +218,18 @@ export function docx(sections: Section[], title: string, paper: string | null = 
         return xml;
       });
       return `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${tw(r.height)}" w:hRule="atLeast"/>${n < (t.head ?? 0) ? "<w:tblHeader/>" : ""}</w:trPr>${cells.join("")}</w:tr>`;
-    });
+    };
     const sides = ["top", "left", "bottom", "right", "insideH", "insideV"].map(side).join("");
-    return `<w:tbl><w:tblPr><w:tblW w:w="${tw(t.cols.reduce((s, w) => s + w, 0))}" w:type="dxa"/><w:tblInd w:w="${tw(t.left)}" w:type="dxa"/><w:tblBorders>${sides}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="30" w:type="dxa"/><w:right w:w="30" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${t.cols.map((w) => `<w:gridCol w:w="${tw(w)}"/>`).join("")}</w:tblGrid>${rows.join("")}</w:tbl>${gap(1)}`;
+    const start = `<w:tbl><w:tblPr><w:tblW w:w="${tw(t.cols.reduce((s, w) => s + w, 0))}" w:type="dxa"/><w:tblInd w:w="${tw(t.left)}" w:type="dxa"/><w:tblBorders>${sides}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="30" w:type="dxa"/><w:right w:w="30" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${t.cols.map((w) => `<w:gridCol w:w="${tw(w)}"/>`).join("")}</w:tblGrid>`;
+    return { start, row, end: `</w:tbl>${gap(1)}` };
+  };
+  const wholeTable = (t: Table) => {
+    const { start, row, end } = table(t);
+    return `${start}${t.rows.map(row).join("")}${end}`;
   };
 
-  const itemXml = (it: Item) => (it.kind === "para" ? para(it) : it.kind === "image" ? picture(it, "") : table(it));
+  const itemXml = (it: Item) =>
+    it.kind === "para" ? para(it) : it.kind === "image" ? picture(it, "") : wholeTable(it);
   const repeated: string[] = [];
   const partRels = (list: Set<string>) =>
     strToU8(
@@ -229,7 +254,8 @@ export function docx(sections: Section[], title: string, paper: string | null = 
   const anyBottom = sections.some((s) => s.bottom);
 
   const body: string[] = [];
-  sections.forEach((s, si) => {
+  const tired = compteur();
+  for (const [si, s] of sections.entries()) {
     const { margin: m } = s;
     k = Math.min(1, PAGE_MOST / Math.max(s.w, s.h));
     const cover = !!(s.top?.cover || s.bottom?.cover);
@@ -238,23 +264,39 @@ export function docx(sections: Section[], title: string, paper: string | null = 
     const refs = `${anyTop ? both("header", s.top) : ""}${anyBottom ? both("footer", s.bottom) : ""}`;
     const extras = `${s.start === undefined ? "" : `<w:pgNumType w:start="${s.start}"/>`}${cover ? "<w:titlePg/>" : ""}`;
     const props = `<w:sectPr>${refs}<w:pgSz w:w="${tw(s.w)}" w:h="${tw(s.h)}"${s.w > s.h ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="${tw(s.top?.edge ?? 0)}" w:footer="${tw(s.bottom?.edge ?? 0)}" w:gutter="0"/>${extras}</w:sectPr>`;
-    s.pages.forEach((items, pi) => {
+    for (const [pi, items] of s.pages.entries()) {
+      yield;
       const fresh = pi ? "<w:pageBreakBefore/>" : "";
-      if (!items.length) return void body.push(gap(1, fresh));
-      items.forEach((it, i) => {
+      if (!items.length) body.push(gap(1, fresh));
+      for (const [i, it] of items.entries()) {
         const extra = i ? "" : fresh;
-        if (it.kind === "para") return void body.push(para(it, extra));
-        if (it.kind === "image") return void body.push(picture(it, extra));
-        if (extra || it.before > 1 || !i) body.push(gap(it.before, extra));
-        body.push(table(it));
-      });
-    });
+        // Des pages réunies font un seul paragraphe ou un seul tableau, parfois très long : lui aussi s'écrit par morceaux.
+        if (it.kind === "para") {
+          body.push(paraStart(it, extra));
+          for (const r of it.runs) {
+            if (tired(r.text.length)) yield;
+            body.push(run(r));
+          }
+          body.push("</w:p>");
+        } else if (it.kind === "image") body.push(picture(it, extra));
+        else {
+          if (extra || it.before > 1 || !i) body.push(gap(it.before, extra));
+          const { start, row, end } = table(it);
+          body.push(start);
+          for (const [n, line] of it.rows.entries()) {
+            if (tired(line.cells.length * 400)) yield;
+            body.push(row(line, n));
+          }
+          body.push(end);
+        }
+      }
+    }
     body.push(
       si < sections.length - 1
         ? `<w:p><w:pPr><w:spacing w:after="0" w:line="20" w:lineRule="exact"/>${props}</w:pPr></w:p>`
         : props,
     );
-  });
+  }
 
   const heading = (n: number) =>
     `<w:style w:type="paragraph" w:styleId="Titre${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:outlineLvl w:val="${n - 1}"/></w:pPr></w:style>`;
@@ -279,5 +321,5 @@ export function docx(sections: Section[], title: string, paper: string | null = 
   files["[Content_Types].xml"] = strToU8(
     `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="${type}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${type}.styles+xml"/>${repeated.map((n) => `<Override PartName="/word/${n}" ContentType="${type}.${n.startsWith("h") ? "header" : "footer"}+xml"/>`).join("")}${paper ? `<Override PartName="/word/settings.xml" ContentType="${type}.settings+xml"/>` : ""}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
   );
-  return zipSync(files, { level: 6 });
+  return files;
 }

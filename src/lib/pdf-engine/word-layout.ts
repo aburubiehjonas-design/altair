@@ -93,9 +93,11 @@ export function fontOf(name: string): { font: string; bold: boolean; italic: boo
   };
 }
 
-/** Pages de `pdftohtml -xml` : style de chaque morceau de texte, en points. */
-export function parseStyles(xml: string, zoom: number): StyledZone[][] {
-  const fonts = new Map<string, Style>();
+/**
+ * Pages de `pdftohtml -xml` : style de chaque morceau de texte, en points.
+ * `fonts` : polices déjà déclarées, quand les pages sont lues une à une (chaque police n'est décrite qu'à sa première page).
+ */
+export function parseStyles(xml: string, zoom: number, fonts = new Map<string, Style>()): StyledZone[][] {
   return xml
     .split("<page ")
     .slice(1)

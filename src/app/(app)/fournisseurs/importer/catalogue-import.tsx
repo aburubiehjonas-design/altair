@@ -2,6 +2,7 @@
 import { PhoneTable } from "@/components/ui/phone-table";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
 import { useRef, useState, useTransition } from "react";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { CheckCircle2, FileSpreadsheet, Upload, X } from "lucide-react";
 import { importCatalogueAction, previewCatalogueAction, type CatalogueState } from "../actions";
@@ -90,12 +91,12 @@ export function CatalogueImport() {
           >
             Voir mes fournisseurs
           </Link>
-          <Link
+          <LienIci
             href="/achats/catalogue"
             className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold"
           >
             Commander
-          </Link>
+          </LienIci>
         </div>
       </div>
     );

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
@@ -68,12 +68,12 @@ export function AVerifier({ m }: { m: FinDeMois }) {
                   <b>{c.title}</b> · {c.detail}
                 </span>
                 {href && (
-                  <Link
+                  <LienIci
                     href={href}
                     className="ml-auto shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
                   >
                     {href === c.href ? c.action : "Voir"}
-                  </Link>
+                  </LienIci>
                 )}
               </li>
             );

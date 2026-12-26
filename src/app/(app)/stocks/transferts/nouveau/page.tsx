@@ -1,6 +1,6 @@
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { compatibleUnits } from "@/lib/finance";
 import { listItems } from "@/lib/services/purchasing/stock";
@@ -23,9 +23,9 @@ export default async function NewTransferPage() {
         title="Nouveau transfert"
         description="La quantité sort du stock de départ et entre dans celui d'arrivée, au même coût. Vous devez avoir accès aux deux établissements."
         actions={
-          <Link href="/stocks/transferts" className="text-sm text-muted hover:text-fg">
+          <LienIci href="/stocks/transferts" className="text-sm text-muted hover:text-fg">
             ← Transferts
-          </Link>
+          </LienIci>
         }
       />
       <Card>

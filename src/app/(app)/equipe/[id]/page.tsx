@@ -1,4 +1,4 @@
-import { RestaurantFiche } from "@/components/ui/lien-ici";
+import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import { ActiveTabInView } from "@/components/ui/active-tab-in-view";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -39,12 +39,12 @@ export default async function EmployeePage({
     <>
       <RestaurantFiche id={e.establishmentId} />
       {/* Au téléphone, « ‹ Équipe » du fil d'Ariane suffit (audit 360°, C02-008). */}
-      <Link
+      <LienIci
         href="/equipe"
         className="mb-6 hidden items-center gap-2 text-body font-semibold text-fg hover:text-accent sm:inline-flex"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden /> Retour à la liste des collaborateurs
-      </Link>
+      </LienIci>
       <FicheHeader v={v} />
       <FicheNotices v={v} />
       <nav

@@ -392,4 +392,45 @@ describe("préparation de la paie : changements en cours de mois", () => {
     const check = (await monthCloseView(A.ctx, est, "2026-09")).checks.find((c) => c.key === "avenant-semaine");
     expect(check?.detail).toContain("Avenant Essai (semaine du 14/09)");
   });
+
+  it("forfait en jours : aucune heure supplémentaire à payer ; heures faites hors limites signalées (C02-210, C02-213)", async () => {
+    const contract = { kind: "cdi", startDate: "2026-01-05", position: "Directeur", hourlyRateGross: "20" } as const;
+    const add = async (firstName: string) =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: est,
+          team: "Salle",
+          firstName,
+          birthName: "Essai",
+          contract: { ...contract, weeklyHours: "39" },
+        })
+      ).id;
+    const heures = await add("Heures"),
+      jours = await add("Forfait");
+    await db
+      .update(schema.employeeContracts)
+      .set({ timeMeasure: "jours", category: "cadre" })
+      .where(eq(schema.employeeContracts.employeeId, jours));
+    // Prévu 10 h - 18 h (40 h), fait 10 h - 21 h (55 h) : le planning seul ne montrait aucun dépassement.
+    for (const employeeId of [heures, jours])
+      for (const d of ["07", "08", "09", "10", "11"]) {
+        const s = await createShift(A.ctx, {
+          establishmentId: est,
+          employeeId,
+          date: `2026-09-${d}`,
+          startTime: "10:00",
+          endTime: "18:00",
+        });
+        await validateShift(A.ctx, s.id, { actualStart: "10:00", actualEnd: "21:00" });
+      }
+    const { rows } = await payrollMonth(A.ctx, est, "2026-09");
+    const of = (id: string) => rows.find((r) => r.employee.id === id)!;
+    expect(of(heures).split.ot50).toBeGreaterThan(0);
+    expect(of(heures).legalOvers).toEqual([{ kind: "semaine", date: "2026-09-07", minutes: 55 * 60, limit: 48 * 60 }]);
+    expect(of(jours)).toMatchObject({ workedMin: 55 * 60, legalOvers: [], split: { ot10: 0, ot20: 0, ot50: 0 } });
+    const view = await monthCloseView(A.ctx, est, "2026-09");
+    expect(view.checks.find((c) => c.key === "durees-legales")?.detail).toContain(
+      "Heures Essai : 55h la semaine du 07/09",
+    );
+  });
 });

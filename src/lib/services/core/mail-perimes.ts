@@ -1,8 +1,10 @@
 /**
  * E-mails restés en file (boîte coupée, Gmail en panne) dont le sujet est passé entre-temps : ils partaient encore pendant
- * 7 jours. Réglés juste avant l'envoi, avec le motif dans « Derniers e-mails » (C16-176 à C16-178) :
+ * 7 jours. Réglés juste avant l'envoi, avec le motif dans « Derniers e-mails » (C16-176 à C16-181) :
  * - bon de commande : la commande a été annulée, livrée ou rouverte, ou son jour de livraison est passé ;
  * - réservation : le jour et l'heure du client sont passés ;
+ * - document à signer : demande annulée, déjà signée ou refusée, expirée, ou lien remplacé par un plus récent ;
+ * - invitation et nouveau mot de passe : lien déjà utilisé, remplacé ou expiré ;
  * - code de signature : il n'est plus valable, et le salarié en a redemandé un.
  */
 import { and, eq, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
@@ -14,13 +16,15 @@ const O = schema.emailOutbox;
 export const PAST_REASON = {
   order: "Commande annulée, déjà livrée ou date de livraison passée avant l'envoi : cet e-mail n'est pas parti.",
   booking: "Date de la réservation passée avant l'envoi.",
+  link: "Lien déjà utilisé, remplacé ou expiré avant l'envoi : l'e-mail n'aurait plus servi.",
   code: "Code expiré avant l'envoi : la personne doit en redemander un.",
 } as const;
+export const PAST_REASONS: readonly string[] = Object.values(PAST_REASON);
 
 /** Marque « en échec » les e-mails dont le sujet est passé. Rend leur nombre. */
 export async function dropPastMails(organizationId: string, dbx: DB, now: Date): Promise<number> {
   const at = sql`${now.toISOString()}::timestamptz`;
-  const drop = async (which: SQL | undefined, lastError: string, hidden?: { subject: string; text: string }) =>
+  const drop = async (which: SQL | undefined, lastError: string, hidden?: { subject?: string; text: string }) =>
     (
       await dbx
         .update(O)
@@ -41,6 +45,8 @@ export async function dropPastMails(organizationId: string, dbx: DB, now: Date):
   // Sans date à venir, et avec au moins une date passée depuis l'écriture de l'e-mail : une réservation notée après l'heure
   // d'arrivée garde sa confirmation.
   const passed = (dates: SQL) => sql`(select max(d.t) <= ${at} and max(d.t) > ${O.createdAt} from (${dates}) d)`;
+  // Même empreinte que hashToken (auth.ts) : le lien lui-même n'est jamais gardé ailleurs que dans l'e-mail.
+  const linkHash = sql`encode(sha256(convert_to(substring(${O.text} from '#jeton=([A-Za-z0-9_-]+)'), 'UTF8')), 'hex')`;
   return (
     (await drop(
       and(
@@ -71,6 +77,23 @@ export async function dropPastMails(organizationId: string, dbx: DB, now: Date):
         ),
       ),
       PAST_REASON.booking,
+    )) +
+    (await drop(
+      and(
+        inArray(O.kind, ["signature_demande", "signature_relance"]),
+        sql`exists (select 1 from ${schema.signatureRequests} s where s.id = ${O.signatureRequestId}
+          and (s.status <> 'en_attente' or s.expires_at <= ${at} or (${linkHash} is not null and s.token_hash <> ${linkHash})))`,
+      ),
+      PAST_REASON.link,
+    )) +
+    // « Mot de passe oublié » passe aussi par ce genre d'e-mail quand il part de la boîte du restaurant.
+    (await drop(
+      and(
+        eq(O.kind, "invitation"),
+        sql`exists (select 1 from ${schema.accountInvites} i where i.token_hash = ${linkHash} and (i.used_at is not null or i.expires_at <= ${at}))`,
+      ),
+      PAST_REASON.link,
+      { text: "(lien expiré)" },
     )) +
     (await drop(
       and(eq(O.kind, "signature_code"), lte(O.createdAt, new Date(now.getTime() - CODE_MINUTES * 60_000))),

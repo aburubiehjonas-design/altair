@@ -1,3 +1,4 @@
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -34,12 +35,21 @@ export default async function ChecklistTemplatePage({
         description="Un point de contrôle par ligne. Les listes de contrôle déjà remplies gardent leurs points d'origine."
         actions={
           est && (
-            <Link
-              href={`/haccp/checklists?e=${est.id}`}
-              className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-            >
-              Retour aux listes
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {!t && (
+                <EstablishmentPicker
+                  action="/haccp/checklists/modeles"
+                  establishments={scope.establishments}
+                  selected={est.id}
+                />
+              )}
+              <Link
+                href={`/haccp/checklists?e=${est.id}`}
+                className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              >
+                Retour aux listes
+              </Link>
+            </div>
           )
         }
       />

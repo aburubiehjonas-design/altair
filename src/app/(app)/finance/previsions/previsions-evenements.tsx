@@ -58,7 +58,7 @@ export function ForecastEventsCard({
                 {ev.impactPct === null ? (
                   <span className="text-muted">effet non chiffré</span>
                 ) : (
-                  `${ev.impactPct.startsWith("-") ? "" : "+"}${Number(ev.impactPct).toLocaleString("fr-FR")} %`
+                  `${ev.impactPct.startsWith("-") ? "" : "+"}${Number(ev.impactPct).toLocaleString("fr-FR").replace(/^-/, "−")} %`
                 )}
                 {ev.note ? <span className="text-muted"> · {ev.note}</span> : null}
               </span>

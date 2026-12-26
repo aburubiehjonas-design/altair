@@ -7,6 +7,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { trainingRenewal } from "@/lib/admin/safety";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
+  addSafetySession,
   addSafetyTraining,
   safetyTrainings,
   setSafetyTrainingCancelled,
@@ -156,5 +157,32 @@ describe("formations à la sécurité (C06-153)", () => {
     expect(logs.map((l) => (l.before as { doneOn: string }).doneOn)).toContain("2025-02-01");
     await setSafetyTrainingCancelled(A.ctx, t.id, true);
     await expect(fix({ provider: "X" })).rejects.toThrow(/annulée/);
+  });
+
+  it("une session de groupe : une ligne par salarié, ou aucune si l'un est refusé (C06-186)", async () => {
+    const session = { establishmentId: est.id, category: "incendie" as const, doneOn: "2026-11-03" };
+    // Une équipe à part : les tests précédents ont fait partir des salariés.
+    const person = async (firstName: string) =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: est.id,
+          team: "Salle",
+          firstName,
+          birthName: "Fictif",
+          lastName: "Fictif",
+        })
+      ).id;
+    const [lou, max] = [await person("Lou"), await person("Max")];
+    const mine = async () => (await list()).filter((r) => r.category === "incendie" && r.doneOn === "2026-11-03");
+    const stranger = "00000000-0000-4000-8000-000000000000";
+    await expect(addSafetySession(A.ctx, { ...session, employeeIds: [lou, stranger] }, T)).rejects.toThrow(
+      /introuvable/,
+    );
+    await expect(addSafetySession(A.ctx, { ...session, employeeIds: [""] }, T)).rejects.toThrow(/Choisissez/);
+    await expect(addSafetySession(B.ctx, { ...session, employeeIds: [lou] }, T)).rejects.toThrow();
+    expect(await mine()).toEqual([]);
+    // Le salarié du menu, coché une seconde fois, ne compte qu'une fois.
+    expect(await addSafetySession(A.ctx, { ...session, employeeIds: [lou, max, lou] }, T)).toHaveLength(2);
+    expect((await mine()).map((r) => r.employeeId).sort()).toEqual([lou, max].sort());
   });
 });

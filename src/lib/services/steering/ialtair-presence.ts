@@ -1070,9 +1070,14 @@ export const reservations: Reponseur = async (d) => {
   // « Combien de no-shows » : les tables réservées qui ne sont pas venues, depuis le début du mois.
   const absents = /(?<= |^)(?:no shows?|pas (?:venue?s?|presentee?s?|honoree?s?))(?= |$)/.test(d.texte);
   // « Des groupes cette semaine ? » : les grandes tables seulement.
-  const groupes = /(?<= |^)(?:groupes?|(?<!plus )grandes? tables?)(?= |$)/.test(d.texte);
-  const dePlus = groupes ? /(?<= )de plus de (\d{1,3})(?= |$)/.exec(d.texte)?.[1] : undefined;
-  const mini = dePlus ? parseInt(dePlus, 10) + 1 : GRANDE_TABLE;
+  const grande = /(?<= |^)(?:groupes?|(?<!plus )grandes? tables?)(?= |$)/.test(d.texte);
+  const dePlus = (
+    grande
+      ? /(?<= |^)(?:plus de|a partir de|au moins) (\d{1,3})(?= |$)/
+      : /(?<= |^)(?:plus de|a partir de|au moins) (\d{1,3}) (?:personnes?|couverts?|clients?)(?= |$)/
+  ).exec(d.texte);
+  const groupes = grande || !!dePlus;
+  const mini = dePlus ? parseInt(dePlus[1]!, 10) + (dePlus[0].startsWith("plus") ? 1 : 0) : GRANDE_TABLE;
   const lue = d.periode
     ? d.periode
     : cherche || groupes

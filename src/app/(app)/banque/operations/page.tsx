@@ -1,3 +1,4 @@
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Link2 } from "lucide-react";
@@ -61,6 +62,9 @@ export default async function OperationsPage({
       <PageHeader
         eyebrow="Finance"
         title="Opérations des relevés"
+        actions={
+          <EstablishmentPicker action="/banque/operations" establishments={scope.establishments} selected={est.id} />
+        }
         meta={
           nothing
             ? undefined

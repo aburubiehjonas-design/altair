@@ -1,5 +1,6 @@
 import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { redirect } from "next/navigation";
@@ -292,13 +293,13 @@ export default async function MarketingTodayPage({
             </Link>
           )}
           {scope.establishments.length > 1 && hasPermission(s.ctx, "marketing.view") && (
-            <Link
+            <LienIci
               href="/marketing-aujourdhui/campagnes"
               className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-2"
               data-today-campaigns
             >
               Campagnes du groupe : écrire une fois, chaque établissement valide
-            </Link>
+            </LienIci>
           )}
 
           {t.bookings && (

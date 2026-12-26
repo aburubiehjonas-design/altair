@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { LienIci } from "@/components/ui/lien-ici";
 import { EmptyState } from "@/components/ui/primitives";
 
@@ -14,17 +13,17 @@ export function FirstFigures({ children }: { children?: React.ReactNode }) {
       <EmptyState title="Aucun chiffre sur cette période">
         {children ?? "Aucune vente, aucun achat, aucune charge et aucune heure de travail connus."} Cette page se
         remplit toute seule dès que vos données arrivent :{" "}
-        <Link href="/ventes" className={link}>
+        <LienIci href="/ventes" className={link}>
           importer les ventes
-        </Link>
+        </LienIci>
         ,{" "}
         <LienIci href="/banque/pennylane" className={link}>
           relier Pennylane
         </LienIci>{" "}
         ou{" "}
-        <Link href="/finance/charges" className={link}>
+        <LienIci href="/finance/charges" className={link}>
           saisir une charge
-        </Link>
+        </LienIci>
         .
       </EmptyState>
     </div>

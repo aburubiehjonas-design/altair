@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
 import {
+  addControlVisit,
   addRegisterEntry,
   cancelRegisterEntry,
   correctRegisterEntry,
@@ -25,7 +26,7 @@ import {
 } from "@/lib/services/administratif/administratif-registre";
 import { markDeclared } from "@/lib/services/administratif/administratif-declaration";
 import {
-  addSafetyTraining,
+  addSafetySession,
   setSafetyTrainingCancelled,
   updateSafetyTraining,
 } from "@/lib/services/administratif/administratif-formations";
@@ -40,11 +41,16 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 type Ctx = Awaited<ReturnType<typeof requirePage>>["ctx"];
 
 /** Une écriture du registre : droit de gestion, une seule exécution par envoi, erreurs métier lisibles. */
-async function run(f: FormData, message: string, write: (ctx: Ctx) => Promise<unknown>): Promise<FormState> {
+async function run<R>(
+  f: FormData,
+  message: string | ((written: R) => string),
+  write: (ctx: Ctx) => Promise<R>,
+): Promise<FormState> {
   const s = await requirePage("compliance.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
+    let written: R;
     try {
-      await write(s.ctx);
+      written = await write(s.ctx);
     } catch (e) {
       if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
       if (e instanceof DomainError || e instanceof PermissionDeniedError)
@@ -53,7 +59,7 @@ async function run(f: FormData, message: string, write: (ctx: Ctx) => Promise<un
       return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
     }
     revalidatePath("/administratif", "layout");
-    return { status: "success", message };
+    return { status: "success", message: typeof message === "string" ? message : message(written) };
   });
 }
 
@@ -71,6 +77,18 @@ const entryOf = (f: FormData) => ({
 
 export async function addEntryAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  if (str(f, "kind") === "controle")
+    return run(
+      f,
+      (rows: unknown[]) => (rows.length > 1 ? `${rows.length} contrôles ajoutés au registre.` : "Ajouté au registre."),
+      (ctx) =>
+        addControlVisit(
+          ctx,
+          { establishmentId: str(f, "establishmentId"), ...entryOf(f) },
+          f.getAll("also").map(String),
+          todayParis(),
+        ),
+    );
   return run(f, "Ajouté au registre.", (ctx) =>
     addRegisterEntry(
       ctx,
@@ -126,16 +144,19 @@ const trainingOf = (f: FormData) => ({
 
 export async function addTrainingAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Formation notée.", (ctx) =>
-    addSafetyTraining(
-      ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        employeeId: str(f, "employeeId"),
-        ...trainingOf(f),
-      },
-      todayParis(),
-    ),
+  return run(
+    f,
+    (rows: unknown[]) => (rows.length > 1 ? `Formation notée pour ${rows.length} salariés.` : "Formation notée."),
+    (ctx) =>
+      addSafetySession(
+        ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          employeeIds: [str(f, "employeeId"), ...f.getAll("alsoEmployee").map(String)],
+          ...trainingOf(f),
+        },
+        todayParis(),
+      ),
   );
 }
 

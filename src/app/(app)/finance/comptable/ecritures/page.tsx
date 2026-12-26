@@ -1,3 +1,4 @@
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -54,7 +55,19 @@ export default async function EntriesPage({
     `/finance/comptable/ecritures?${new URLSearchParams(Object.fromEntries(Object.entries({ e: est, du: from, au: to, j: journal, ...o }).filter(([, v]) => v)))}`;
   return (
     <>
-      <PageHeader eyebrow="Finance" title="Écritures" description="La comptabilité lue dans Pennylane." />
+      <PageHeader
+        eyebrow="Finance"
+        title="Écritures"
+        description="La comptabilité lue dans Pennylane."
+        actions={
+          <EstablishmentPicker
+            action="/finance/comptable/ecritures"
+            establishments={scope.establishments}
+            selected={est}
+            keep={{ du: from, au: to }}
+          />
+        }
+      />
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="e" value={est} />
         <label className="text-xs text-muted">

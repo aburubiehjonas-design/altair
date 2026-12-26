@@ -5,6 +5,7 @@ import {
   fromOpenGaps,
   groupAcrossPlaces,
   dayMoment,
+  momentText,
   fitInTime,
   laterText,
   sortedByMoment,
@@ -375,6 +376,15 @@ describe("ordre selon le moment de la journée (UX-35)", () => {
       "bureau",
     ]);
     expect(dayMoment(12).label).toBe("Trié pour le service du midi : HACCP et équipe d'abord");
+    // Une urgence passe avant l'ordre du moment : la phrase ne dit plus « équipe et finance d'abord » (C08-201).
+    expect(momentText(dayMoment(12), false)).toBe(dayMoment(12).label);
+    expect([8, 12, 16, 20, 23].map((h) => momentText(dayMoment(h), true))).toEqual([
+      "Urgences, puis réceptions et relevés",
+      "Urgences, puis HACCP et équipe",
+      "Urgences, puis équipe et finance",
+      "Urgences, puis HACCP et équipe",
+      "Urgences, puis équipe et finance",
+    ]);
   });
 
   it("le matin : réceptions et relevés d'abord ; pendant le service : HACCP et équipe ; l'après-midi : équipe et finance", () => {

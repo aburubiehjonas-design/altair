@@ -1,4 +1,4 @@
-import { RestaurantFiche } from "@/components/ui/lien-ici";
+import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -56,9 +56,9 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
         <EmptyState
           title={e.message}
           action={
-            <Link href="/groupes" className="text-accent underline">
+            <LienIci href="/groupes" className="text-accent underline">
               Retour aux groupes
-            </Link>
+            </LienIci>
           }
         />
       );

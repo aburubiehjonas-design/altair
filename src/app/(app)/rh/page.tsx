@@ -1,5 +1,6 @@
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -109,12 +110,12 @@ export default async function RhWatchPage({
                   <b>{i.title}</b> · {i.detail}
                 </span>
                 {href && (
-                  <Link
+                  <LienIci
                     href={href}
                     className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
                   >
                     {href === voulu ? i.action : "Voir"}
-                  </Link>
+                  </LienIci>
                 )}
               </li>
             );

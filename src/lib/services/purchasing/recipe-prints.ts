@@ -34,7 +34,7 @@ const MISSING = "Donnée manquante";
 const longDay = (d: Date) =>
   d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
 const portions = (n: string) => pluriel(formatQuantity(n), "portion");
-const pct = (d: { toString(): string }) => `${d.toString().replace(".", ",")} %`;
+const pct = (d: { toString(): string }) => `${d.toString().replace(".", ",").replace(/^-/, "−")} %`;
 const courseLabel = (code: string) => COURSES.find((c) => c.code === code)?.label ?? code;
 /** Nom de fichier lisible : sans barre, guillemet ni retour à la ligne. */
 const named = (what: string, name?: string) =>

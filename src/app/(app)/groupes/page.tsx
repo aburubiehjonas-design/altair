@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -227,12 +228,12 @@ export default async function GroupesPage({
                 </Alert>
               </div>
             )}
-            <Link
+            <LienIci
               href="/administration/connexions#cx-club"
               className="mt-2 inline-flex min-h-11 items-center text-sm text-accent underline"
             >
               Ouvrir Connexions
-            </Link>
+            </LienIci>
           </Card>
           {list.stats.toValidate > 0 && (
             <Alert tone="warning" title={`${pluriel(list.stats.toValidate, "fiche")} à valider sous 48 h`}>

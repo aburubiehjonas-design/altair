@@ -1,5 +1,6 @@
 import { FirstFigures } from "@/components/finance/first-figures";
 import { PhoneTable } from "@/components/ui/phone-table";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -284,26 +285,26 @@ export default async function ProfitPage({
                     <ul className="list-disc space-y-1 pl-4 text-xs">
                       <li>
                         Chiffre d&apos;affaires : ventes de la caisse importées (
-                        <Link className="text-accent hover:underline" href="/ventes">
+                        <LienIci className="text-accent hover:underline" href="/ventes">
                           Ventes
-                        </Link>
+                        </LienIci>
                         ). La caisse Cashpad n&apos;a pas d&apos;accès automatique vérifié pour l&apos;instant : dès
                         qu&apos;elle sera reliée, les ventes et leur heure arriveront seules, sans rien changer ici.
                       </li>
                       <li>
                         Coût des marchandises : entre deux inventaires validés, consommation réelle ; les autres jours,
                         factures d&apos;achat (reprises de Pennylane une fois relié,{" "}
-                        <Link className="text-accent hover:underline" href="/administration/connexions">
+                        <LienIci className="text-accent hover:underline" href="/administration/connexions">
                           Connexions
-                        </Link>
+                        </LienIci>
                         ).
                       </li>
                       <li>
                         Masse salariale : planning publié, pointages et contrats de l&apos;équipe × coefficient de
                         charges patronales (
-                        <Link className="text-accent hover:underline" href="/finance/masse-salariale">
+                        <LienIci className="text-accent hover:underline" href="/finance/masse-salariale">
                           Masse salariale
-                        </Link>
+                        </LienIci>
                         ).
                       </li>
                       <li>

@@ -249,7 +249,10 @@ export const ROLES: SiteRole[] = frDeep<SiteRole[]>([
       alt: "Visite blanche : ce qu'un inspecteur remarquerait, et où le corriger",
     },
     day: [
-      { module: "multi-etablissements", text: "Votre organisation est isolée : personne d'autre ne voit vos données." },
+      {
+        module: "multi-etablissements",
+        text: "Vos données sont séparées de toutes les autres : aucun autre client ne les voit.",
+      },
       { module: "haccp", text: "Un dossier d'hygiène toujours prêt pour un audit de l'enseigne." },
       { module: "rh-planning", text: "Planning et pointeuse pour votre équipe." },
     ],

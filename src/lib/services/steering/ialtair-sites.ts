@@ -1,3 +1,4 @@
+import { semaineOuWeekEnd } from "@/lib/ialtair/precision";
 import { lireQuestion } from "@/lib/ialtair/intentions";
 import { type PeriodeLue } from "@/lib/ialtair/periode";
 import { normaliser } from "@/lib/ialtair/texte";
@@ -7,6 +8,8 @@ import { BANALS } from "@/lib/services/steering/ialtair-base";
 export function separerComparaison(texte: string): { principal: string; contre: string | null } {
   // « A dépassé 4 degrés en novembre » : une limite, et non deux choses comparées.
   if (/(?<= |^)depasse\w* (?:les )?\d+(?:,\d+)? ?degres?(?= |$)/.test(texte)) return { principal: texte, contre: null };
+  // « Couverts en semaine contre le week-end en novembre » : deux sortes de jours sur la même période.
+  if (semaineOuWeekEnd(texte) !== null) return { principal: texte, contre: null };
   const m =
     /^(.*?) (?:par rapport (?:a|au|aux)|compare(?:e?s|e)? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(
       texte,

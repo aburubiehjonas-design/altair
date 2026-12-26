@@ -1,6 +1,6 @@
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { subscriptionsOverview } from "@/lib/services/finance/subscriptions";
 import { SUBSCRIPTION_FREQUENCIES, subscriptionDueSoon } from "@/lib/finance/subscriptions";
@@ -110,9 +110,9 @@ export default async function SubscriptionsPage({
         <EmptyState title="Aucun abonnement repéré">
           Il faut au moins 3 paiements réguliers d&apos;un même fournisseur (2 pour un abonnement annuel), d&apos;un
           montant stable. Reliez Pennylane dans{" "}
-          <Link href="/administration/connexions" className="text-accent underline underline-offset-2">
+          <LienIci href="/administration/connexions" className="text-accent underline underline-offset-2">
             Connexions
-          </Link>{" "}
+          </LienIci>{" "}
           pour que les factures arrivent seules.
         </EmptyState>
       ) : (
@@ -127,9 +127,9 @@ export default async function SubscriptionsPage({
             Payés eux aussi chaque mois ou chaque année, mais ce ne sont pas des abonnements
             {list.length ? " : ils ne sont pas dans le total du haut." : "."}{" "}
             {fixedTotals.count ? `Ensemble : ${eur(fixedTotals.monthlyHt)} HT par mois.` : ""} Leur détail est dans{" "}
-            <Link href="/finance/charges-fixes" className="text-accent hover:underline">
+            <LienIci href="/finance/charges-fixes" className="text-accent hover:underline">
               Charges fixes
-            </Link>
+            </LienIci>
             .
           </p>
           <SubscriptionTable list={fixed} today={today} first="Charge" />
