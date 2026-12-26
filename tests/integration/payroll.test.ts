@@ -430,6 +430,7 @@ describe("préparation de la paie : changements en cours de mois", () => {
     const of = (id: string) => rows.find((r) => r.employee.id === id)!;
     expect(of(heures).split.ot50).toBeGreaterThan(0);
     expect(of(heures).legalOvers).toEqual([{ kind: "semaine", date: "2026-09-07", minutes: 55 * 60, limit: 48 * 60 }]);
+    expect([of(heures).contract?.inDays, of(jours).contract?.inDays]).toEqual([false, true]);
     expect(of(jours)).toMatchObject({ workedMin: 55 * 60, legalOvers: [], split: { ot10: 0, ot20: 0, ot50: 0 } });
     const view = await monthCloseView(A.ctx, est, "2026-09");
     expect(view.checks.find((c) => c.key === "durees-legales")?.detail).toContain(

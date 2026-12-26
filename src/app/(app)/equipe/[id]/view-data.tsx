@@ -14,7 +14,8 @@ import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { contractChains, wholeContract } from "@/lib/team/hr";
 import { employeeHierarchy, managerCandidates } from "@/lib/services/team/employee-file";
 import { belowMinimum } from "@/lib/team/minimum-wage";
-import { contractWarnings } from "@/lib/team/contract-checks";
+import { cddSequenceWarnings, contractWarnings } from "@/lib/team/contract-checks";
+import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { transferTargets } from "@/lib/services/team/employee-transfer";
 import { logged } from "@/lib/fallback";
 import { TABS, TabKey } from "./fiche-format";
@@ -53,14 +54,22 @@ export async function loadEmployeeView(
       ? belowMinimum(current, e.birthDate, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }))
       : null;
   // RHP-08 (v0.597) : erreurs classiques du contrat en cours, signalées sans bloquer.
-  const contractAlerts = current && !e.archivedAt ? contractWarnings(wholeContract(contracts, current)) : [];
   const canManage = hasPermission(s.ctx, "team.manage");
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const contractAlerts = e.archivedAt
+    ? []
+    : [
+        ...(current ? contractWarnings(wholeContract(contracts, current)) : []),
+        // Motifs de départ réservés à qui tient les dossiers : sans eux, un départ voulu passerait pour une fin de CDD (C02-223).
+        ...(canManage && tab === "contrats"
+          ? cddSequenceWarnings(await withAgreedEnds(s.ctx.organizationId, contracts), today)
+          : []),
+      ];
   const [ests, teams] =
     canManage && tab === "informations" && sp.modifier === "1"
       ? await Promise.all([listEstablishments(s.ctx), teamNames(s.ctx)])
       : [[], []];
   const chains = contractChains(contracts);
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const canSensitiveFiles = hasPermission(s.ctx, "team.sensitive");
   const canPrivacyExport = hasPermission(s.ctx, "privacy.manage") && canSensitiveFiles;
   const access = await employeeAccess(s.ctx, e.id);

@@ -265,7 +265,7 @@ export default async function PayrollPage({
                         </td>
                         <td className="whitespace-nowrap text-xs">
                           {r.contract ? (
-                            `${contractKindLabel(r.contract.kind)}${r.contract.weeklyHours ? ` ${r.contract.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}`
+                            `${contractKindLabel(r.contract.kind)}${r.contract.inDays ? " forfait jours" : r.contract.weeklyHours ? ` ${r.contract.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}`
                           ) : (
                             <span className="text-warning">Aucun contrat</span>
                           )}
