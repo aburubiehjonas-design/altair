@@ -76,10 +76,10 @@ describe("historique mensuel des ventes", () => {
   });
 
   it("budget depuis l'historique : sans vente ce mois-là, la base vient de l'historique importé", async () => {
-    const p = await budgetFromHistory(A.ctx, est, "2027-01", "last_year", "10");
+    const p = await budgetFromHistory(A.ctx, est, "2027-01", "last_year", "10", "2026-12-26");
     expect(p.base).toMatchObject({ revenueHt: "1010.00", covers: "40", revenueFrom: "historique" });
     expect(p.targets.revenueHt).toBe("1111.00");
-    const none = await budgetFromHistory(A.ctx, est, "2027-03", "last_year", "10");
+    const none = await budgetFromHistory(A.ctx, est, "2027-03", "last_year", "10", "2026-12-26");
     expect(none.base).toMatchObject({ revenueHt: null, revenueFrom: "ventes" });
   });
 
@@ -109,7 +109,7 @@ describe("historique mensuel des ventes", () => {
       .update(H)
       .set({ importedAt: new Date("2026-01-15T09:00:00Z") })
       .where(eq(H.month, "2026-01-01"));
-    const p = await budgetFromHistory(A.ctx, est, "2027-01", "last_year", "10");
+    const p = await budgetFromHistory(A.ctx, est, "2027-01", "last_year", "10", "2026-12-26");
     expect(p.base.revenueHt).toBeNull();
   });
 });

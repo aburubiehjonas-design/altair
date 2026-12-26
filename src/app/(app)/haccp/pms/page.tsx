@@ -1,8 +1,8 @@
+import { LienIci } from "@/components/ui/lien-ici";
 import { insecable } from "@/lib/format/espaces";
 import type { PermissionSubject } from "@/lib/auth/permissions";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -37,14 +37,14 @@ function BlockView({ b, ctx }: { b: PmsBlock; ctx: PermissionSubject }) {
           </Badge>
           {b.text}
           {b.href && b.action && (
-            <Link
+            <LienIci
               href={b.href}
               data-pms-fix
               data-par-le-site
               className="mt-2 flex min-h-11 w-fit items-center rounded-xl border border-accent/40 bg-surface px-4 text-sm font-semibold text-accent touch-manipulation hover:border-accent"
             >
               {b.action}
-            </Link>
+            </LienIci>
           )}
         </p>
       );
@@ -63,14 +63,14 @@ function BlockView({ b, ctx }: { b: PmsBlock; ctx: PermissionSubject }) {
           </span>
           {/* HX-28 (audit v0.610) : lien vers la section à compléter en vrai bouton de 44 px (il mesurait 20 px au doigt). */}
           {lienOuvrable(ctx, b.href) && (
-            <Link
+            <LienIci
               href={b.href}
               data-pms-fix
               data-par-le-site
               className="inline-flex min-h-11 items-center rounded-xl border border-accent/40 bg-surface px-4 text-sm font-semibold text-accent touch-manipulation hover:border-accent"
             >
               {b.action}
-            </Link>
+            </LienIci>
           )}
         </p>
       );
@@ -207,7 +207,7 @@ export default async function PmsPage({
               {todo.length > 0 && (
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" data-testid="pms-todo">
                   {todo.map((t, i) => (
-                    <Link
+                    <LienIci
                       key={i}
                       href={t.href}
                       title={t.text}
@@ -215,7 +215,7 @@ export default async function PmsPage({
                       className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3.5 py-2 text-sm font-medium text-accent shadow-xs hover:border-border-strong hover:bg-surface-2"
                     >
                       {t.action}
-                    </Link>
+                    </LienIci>
                   ))}
                 </div>
               )}

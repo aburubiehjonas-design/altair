@@ -18,8 +18,8 @@ import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-errors";
 import { asForm } from "@/lib/web/action-args";
+import { str } from "@/app/(app)/haccp/champ";
 
-const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function docsOf(f: FormData) {
   const files = f.getAll("doc").filter((x): x is File => x instanceof File && x.size > 0);
   return Promise.all(files.map(async (x) => ({ bytes: await octetsRecus(x), name: x.name })));

@@ -348,7 +348,7 @@ describe("affichage obligatoire (RH) et affichage numérique pour le salarié", 
     await expect(
       fillPostingFields(as("rh"), est, [{ code: "licence", key: "numero", value: "x" }], undefined, { rh: true }),
     ).rejects.toThrow(/Rien à enregistrer/);
-    const n = await fillPostingFields(
+    const done = await fillPostingFields(
       as("rh"),
       est,
       [
@@ -362,7 +362,7 @@ describe("affichage obligatoire (RH) et affichage numérique pour le salarié", 
       undefined,
       { rh: true },
     );
-    expect(n).toBe(2);
+    expect(done).toEqual({ saved: 2, kept: [] });
     const l = await listPostings(as("rh"), est, undefined, { rh: true });
     const get = (c: string) => l.postings.find((p) => p.model.code === c)!;
     expect(get("inspection_travail").values).toMatchObject({

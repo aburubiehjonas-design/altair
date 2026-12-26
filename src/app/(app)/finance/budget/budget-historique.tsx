@@ -91,6 +91,25 @@ export function BudgetHistoryCard({
               </span>
             )}
           </p>
+          {preview.basePartial && (
+            <Alert tone="info" title="La base ne compte qu'une partie du mois.">
+              ALTAIR prend les jours connus et les ramène à un mois entier. Vérifiez l&apos;objectif si ces jours ne
+              ressemblent pas au reste du mois.
+            </Alert>
+          )}
+          {preview.baseSalesUntil && (
+            <Alert tone="warning" title={`Dernière vente reçue le ${frDate(preview.baseSalesUntil)}.`}>
+              Il manque des ventes dans la base : l&apos;objectif calculé est trop bas. Importez-les avant
+              d&apos;enregistrer.
+            </Alert>
+          )}
+          {preview.basePurchasesGap && (
+            <Alert tone="warning" title="Il manque sans doute des factures d'achat dans la base.">
+              Achats lus : {pctFr(preview.basePurchasesGap.currentPct)} du chiffre d&apos;affaires, contre{" "}
+              {pctFr(preview.basePurchasesGap.usualPct)} d&apos;habitude. Les charges, le coût nourriture et le coût
+              boissons ne sont pas calculés ; vos valeurs déjà saisies restent.
+            </Alert>
+          )}
           <div className="overflow-x-auto">
             <PhoneTable roomy className={tableClass}>
               <thead>
@@ -154,8 +173,8 @@ export function BudgetHistoryCard({
           )}
           {preview.targets.missing.length > 0 && (
             <Alert tone="info" title="Certaines valeurs n'ont pas de base : Donnée manquante.">
-              Sans ventes, couverts ou charges sur la période de base, ALTAIR ne calcule pas d&apos;objectif pour cette
-              ligne et garde la valeur déjà saisie.
+              Sans ventes, couverts ou charges fiables sur la période de base, ALTAIR ne calcule pas d&apos;objectif
+              pour cette ligne et garde la valeur déjà saisie.
             </Alert>
           )}
           {canEdit && (

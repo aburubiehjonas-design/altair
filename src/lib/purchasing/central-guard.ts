@@ -1,3 +1,4 @@
+import { suiteIci } from "@/lib/web/suite-ici";
 import { redirect } from "next/navigation";
 import { requirePage, requestPath } from "@/lib/auth/session";
 import { isCentralPurchasing, reservedPageFallback } from "./central";
@@ -8,6 +9,6 @@ import { isCentralPurchasing, reservedPageFallback } from "./central";
  */
 export async function requireCentralPurchasingPage() {
   const s = await requirePage();
-  if (!isCentralPurchasing(s.user)) redirect(reservedPageFallback(await requestPath()));
+  if (!isCentralPurchasing(s.user)) redirect(await suiteIci(reservedPageFallback(await requestPath())));
   return s;
 }

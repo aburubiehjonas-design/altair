@@ -5,6 +5,7 @@
  *
  * Mémoire : le journal d'audit (action haccp.hygiene_training.reminder), sans nouvelle table.
  */
+import { organisationOuverte } from "@/lib/services/core/access";
 import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { addDays } from "@/lib/finance";
@@ -65,8 +66,7 @@ export async function runHygieneTrainingReminders(
           gte(T.validUntil, addDays(today, -LATE_DAYS)),
           isNull(E.archivedAt),
           eq(O.isDemo, false),
-          isNull(O.suspendedAt),
-          isNull(O.deletedAt),
+          organisationOuverte(T.organizationId),
           sql`not exists (select 1 from ${T} n where n.employee_id = ${T.employeeId} and n.category = 'hygiene'
             and n.status = 'realisee' and n.id <> ${T.id} and (n.done_on, n.created_at) > (${T.doneOn}, ${T.createdAt}))`,
           sql`not exists (select 1 from ${L} l where l.organization_id = ${T.organizationId} and l.action = ${ACTION}

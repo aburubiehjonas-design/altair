@@ -6,7 +6,7 @@
  *
  * Mémoire : le journal d'audit (action treasury.reminder), sans nouvelle table.
  */
-import { and, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -18,7 +18,7 @@ import {
 } from "@/lib/finance/treasury-reminders";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { chacun } from "@/lib/ops/chacun";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
@@ -87,8 +87,7 @@ export async function runTreasuryReminders(
         isNotNull(C.secretEnc),
         gte(C.lastSyncAt, new Date(now.getTime() - STALE_MS)),
         eq(O.isDemo, false),
-        isNull(O.suspendedAt),
-        isNull(O.deletedAt),
+        organisationOuverte(E.organizationId),
       ),
     );
   let sent = 0;

@@ -1,8 +1,8 @@
 "use client";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { ChevronDown } from "lucide-react";
+import { LienIci } from "@/components/ui/lien-ici";
 import { crumbTrail, useNavCategories } from "./crumb-trail";
 import { NavHereMarker, subPageActive, useRegisterSubPages, type SubPage } from "./sub-pages";
 
@@ -91,7 +91,7 @@ export function SubNav({
               {items.map((i) => {
                 const active = i === current;
                 return (
-                  <Link
+                  <LienIci
                     prefetch={false}
                     key={i.href}
                     href={i.href}
@@ -105,7 +105,7 @@ export function SubNav({
                         {i.badge}
                       </span>
                     ) : null}
-                  </Link>
+                  </LienIci>
                 );
               })}
             </nav>
@@ -117,7 +117,7 @@ export function SubNav({
         <div className="page-subnav relative mb-7 hidden border-b border-border">
           <nav aria-label={label} className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
             {items.map((i) => (
-              <Link
+              <LienIci
                 prefetch={false}
                 key={i.href}
                 href={i.href}
@@ -125,7 +125,7 @@ export function SubNav({
                 className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-t-lg border-b-2 px-3 py-2.5 text-sm ${i === current ? "border-accent font-semibold text-fg" : "border-transparent font-medium text-muted hover:bg-surface-2/60 hover:text-fg"}`}
               >
                 {i.label}
-              </Link>
+              </LienIci>
             ))}
           </nav>
         </div>

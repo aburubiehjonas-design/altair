@@ -10,7 +10,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, priceGapWithinTolerance, unitPriceGap } from "@/lib/finance";
+import { D, Money, priceGapWithinTolerance, claimablePriceGap, unitPriceGap } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -814,16 +814,18 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
     const settled =
       !c?.invoicedUnitPrice &&
       pl.match?.lines.some((m) => m.expected?.lineId === l.id && m.priceGap !== null && m.priceGap.lte(0));
-    if (billed.gt(0) && gap.gt(0) && !settled && !priceGapWithinTolerance(gap, price, tolerance))
+    if (billed.gt(0) && gap.gt(0) && !settled && !priceGapWithinTolerance(gap, price, tolerance)) {
+      const claimed = claimablePriceGap(c?.invoicedUnitPrice ?? rprice, price, gap, billed);
       out.push({
         ...base,
         reason: "erreur_prix",
         quantity: billed.toString(),
-        unitPriceHt: gap.toString(),
+        unitPriceHt: claimed.toString(),
         note: "",
         expectedUnitPriceHt: price.toString(),
-        deliveredUnitPriceHt: price.plus(gap).toString(),
+        deliveredUnitPriceHt: price.plus(claimed).toString(),
       });
+    }
     // Prix plus haut noté sur le bon, facture au prix commandé : rien n'a été payé en trop.
     if (rprice.gt(price) && (settled || (c?.invoicedUnitPrice && gap.lte(0))))
       cleared.push({ itemId: l.itemId, reason: "erreur_prix", quantity: null, text: name });
@@ -852,13 +854,15 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
         !has("erreur_prix")
       ) {
         // Au centime, sauf un produit à quelques centimes dont l'écart est plus petit : au dix-millième.
-        const places = m.priceGap.decimalPlaces() > 2 ? 4 : 2;
+        const quantity = D.min(m.docQuantity, m.expected.quantity);
+        const exact = claimablePriceGap(m.docUnitPrice, ordered, m.priceGap, quantity);
+        const places = exact.decimalPlaces() > 2 || !exact.eq(m.priceGap) ? 4 : 2;
         const billed = m.docUnitPrice.toDecimalPlaces(places, D.ROUND_HALF_UP),
           agreed = ordered.toDecimalPlaces(places, D.ROUND_HALF_UP);
         fromPennylane.push({
           ...base,
           reason: "erreur_prix",
-          quantity: D.min(m.docQuantity, m.expected.quantity).toDecimalPlaces(4, D.ROUND_HALF_UP).toString(),
+          quantity: quantity.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(),
           unitPriceHt: billed.minus(agreed).toString(),
           expectedUnitPriceHt: agreed.toString(),
           deliveredUnitPriceHt: billed.toString(),
