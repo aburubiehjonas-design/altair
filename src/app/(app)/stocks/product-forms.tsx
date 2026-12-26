@@ -1,4 +1,5 @@
 "use client";
+import { ChevronDown } from "lucide-react";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { ChampsLus, ValeurLue } from "@/components/ui/champs-lus";
@@ -283,14 +284,15 @@ export function ProductForm({
         </div>
       </div>
       <details
-        className="rounded-xl border border-border bg-surface-2/60 px-4 py-3"
+        className="group rounded-xl border border-border bg-surface-2/60 px-4 py-1"
         open={!!(initial.allergens?.length || initial.allergenTraces?.length)}
       >
-        <summary className="text-sm font-medium">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium">
           <span>
             Allergènes{" "}
             <span className="font-normal text-muted">(repris automatiquement dans les fiches techniques)</span>
           </span>
+          <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
         </summary>
         <AllergenPicker contains={initial.allergens ?? []} traces={initial.allergenTraces ?? []} />
         <input type="hidden" name="allergensVerifiedShown" value="1" />
