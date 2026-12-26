@@ -76,6 +76,10 @@ const withFormats = (codes: string[]) =>
         )
     : STYLES;
 
+/** Prix de plus de deux décimales (« 0,2436 € » la pièce) : affiché en entier, l'œuf à 0,24 € faisait douter du calcul (C03-303). */
+const PRECISE_EUROS = '#,##0.00##\\ "€"';
+const euroStyle = (num: string) => (/\.\d{2}\d*[1-9]/.test(num) ? 8 : 2);
+
 export function xlsxDoc(
   sheetName: string,
   head: string[],
@@ -85,7 +89,7 @@ export function xlsxDoc(
   const money = new Set(head.flatMap((h, j) => (opts.moneyColumns?.includes(h) ? [j] : [])));
   const cell = (v: string | number | null, ref: string, bold = false, col = -1) => {
     const num = bold ? null : numericCell(v);
-    if (num !== null) return `<c r="${ref}"${money.has(col) ? ' s="2"' : ""}><v>${num}</v></c>`;
+    if (num !== null) return `<c r="${ref}"${money.has(col) ? ` s="${euroStyle(num)}"` : ""}><v>${num}</v></c>`;
     const serial = bold ? null : dateSerial(v);
     if (serial !== null) return `<c r="${ref}" s="3"><v>${serial}</v></c>`;
     if (v === null || v === "") return "";
@@ -107,7 +111,7 @@ export function xlsxDoc(
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets></workbook>`),
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
-    "xl/styles.xml": strToU8(STYLES),
+    "xl/styles.xml": strToU8(withFormats([PRECISE_EUROS])),
     "xl/worksheets/sheet1.xml": strToU8(sheet),
   });
 }

@@ -1,5 +1,5 @@
-import { trouveMots } from "@/lib/format/sans-accent";
-import { closeNames, closeNote } from "@/lib/purchasing/product-search";
+import { closeNote } from "@/lib/purchasing/product-search";
+import { filterStock, isFiltered, stockFilter } from "@/lib/purchasing/stock-filter";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
@@ -15,12 +15,11 @@ import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primi
 import { Pager } from "@/components/ui/pager";
 import { loadScope } from "../scope-data";
 import { ChiffresDuStock } from "./chiffres";
-import { day, STALE_DAYS } from "./commun";
+import { day } from "./commun";
 import { FiltresDuStock } from "./filtres";
 import { TableauDuStock } from "./tableau";
 
 export const metadata: Metadata = { title: "Stock" };
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 /** Produits par page : 210 lignes faisaient 15 600 px au téléphone (C03-022). */
 const PAGE = 30;
 
@@ -50,28 +49,9 @@ export default async function StockPage({
     productVocabulary(s.ctx),
     itemDisplayPhotos(s.ctx),
   ]);
-  const q = one("q").trim().toLowerCase(),
-    fam = one("famille"),
-    zone = one("zone"),
-    view = one("vue") || "tous";
-  const matches = (r: (typeof all)[number]) =>
-    trouveMots(`${r.item.name} ${r.item.supplierRef ?? ""}`, q) || (r.item.barcode ?? "") === q.replace(/\s/g, "");
-  const close =
-    q && !all.some(matches)
-      ? closeNames(
-          all.map((r) => r.item.name),
-          q,
-        )
-      : null;
-  const rows = all.filter(
-    (r) =>
-      (!q || (close ? close.has(r.item.name) : matches(r))) &&
-      (!fam || r.item.family === fam) &&
-      (!zone || r.item.storageZone === zone) &&
-      (view === "tous" ||
-        (view === "alertes" && (r.status === "rupture" || r.status === "sous_minimum")) ||
-        (view === "sans-mouvement" && (!r.lastMovement || daysBetween(r.lastMovement, today) > STALE_DAYS))),
-  );
+  const filter = stockFilter(one);
+  const { famille: fam, zone, vue: view } = filter;
+  const { rows, close } = filterStock(all, filter, today);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(one("p"))) || 1));
   const shown = rows.slice((page - 1) * PAGE, page * PAGE);
@@ -82,7 +62,8 @@ export default async function StockPage({
   const noInventory = all.length > 0 && !known.length && !uncounted;
   // Colonne vide sur chaque ligne tant qu'aucun seuil n'est réglé : elle revient au premier (C03-254).
   const withLevels = all.some((r) => r.minStock || r.targetStock);
-  const exportQs = new URLSearchParams({ e: est }).toString();
+  const filtered = isFiltered(filter);
+  const exportQs = new URLSearchParams({ e: est, ...(filtered ? filter : {}) }).toString();
   return (
     <>
       <PageHeader
@@ -91,8 +72,12 @@ export default async function StockPage({
         description="Stock en continu : dernier inventaire validé + achats − pertes. Les seuils déclenchent les alertes et les quantités à commander."
         actions={
           <div className="flex flex-wrap gap-2">
-            <a href={`/stocks/export?${exportQs}`} className={buttonClass("secondary", "sm") + " h-9"}>
-              <Download className="h-4 w-4" /> Exporter
+            <a
+              href={`/stocks/export?${rows.length ? exportQs : `e=${est}`}`}
+              className={buttonClass("secondary", "sm") + " h-9"}
+            >
+              <Download className="h-4 w-4" />{" "}
+              {filtered && rows.length ? `Exporter la liste (${rows.length})` : "Exporter"}
             </a>
             {canManage && (
               <Link href="/stocks/produits/nouveau" className={buttonClass("primary", "sm") + " h-9"}>
