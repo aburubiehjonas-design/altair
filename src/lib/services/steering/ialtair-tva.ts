@@ -1,0 +1,191 @@
+import { Money, type Period, formatEUR, toDecimal } from "@/lib/finance";
+import { hasPermission } from "@/lib/auth/permissions";
+import { addDaysIso } from "@/lib/reports/period";
+import { type PeriodeLue, periodeTexte, lirePeriode } from "@/lib/ialtair/periode";
+import { paiementDemande } from "@/lib/ialtair/precision";
+import { normaliser, majuscule } from "@/lib/ialtair/texte";
+import { valeur, chiffre } from "@/lib/ialtair/reponse";
+import { cashPosition } from "@/lib/services/finance/cash-position";
+import {
+  type Demande,
+  type Reponseur,
+  periodeDe,
+  aVenir,
+  blocChiffres,
+  absent,
+  lienSite,
+  lienPeriode,
+} from "@/lib/services/steering/ialtair-commun";
+import { frDate, nomMois, metriques } from "@/lib/services/steering/ialtair-finance-commun";
+
+/** « La TVA à reverser », « à mettre de côté » : ce qui sort de la banque, et non la TVA encaissée sur les ventes. */
+const demandeTvaDue = (texte: string) =>
+  /(?<= |^)(?:pay(?:e|er|e?rai|ons)|paie|revers\w*|dois|doit|devons|dus?|due|devoir|cote|declarer?)(?= |$)/.test(texte);
+
+/**
+ * C19-162 : la TVA à payer estimée par la page Trésorerie (ventes moins achats, régime renseigné). La période nommée
+ * d'abord ; sans période, la prochaine échéance. Un établissement sans estimation : aucun total, chacun est nommé.
+ */
+async function tvaDue(d: Demande, p: PeriodeLue) {
+  const lus = await Promise.all(
+    d.sites.map(async (s) => {
+      const { settings, vat } = await cashPosition(d.ctx, s.id, d.today, 90);
+      const v = vat.find((x) =>
+        p.parDefaut
+          ? x.dueDate >= d.today
+          : x.dueDate >= d.today &&
+            ((x.period.from <= p.entiere.from && x.period.to >= p.entiere.to) ||
+              (x.period.from >= p.entiere.from && x.period.to <= p.entiere.to)),
+      );
+      return { s, regle: !!settings.vatRegime, v: v?.net ? { ...v, net: Money.of(v.net) } : null };
+    }),
+  );
+  const connus = lus.flatMap(({ s, v }) => (v ? [{ s, v }] : []));
+  const premier = connus[0]?.v;
+  const ensemble =
+    premier &&
+    connus.length === lus.length &&
+    connus.every(
+      ({ v }) =>
+        v.dueDate === premier.dueDate && v.period.from === premier.period.from && v.period.to === premier.period.to,
+    );
+  return {
+    sansRegime: lus.filter((x) => !x.regle).map((x) => x.s.name),
+    connus,
+    total: ensemble ? { ...premier, net: Money.sum(connus.map(({ v }) => v.net)) } : null,
+  };
+}
+const phraseTva = (v: { net: Money; dueDate: string; period: Period }) =>
+  v.net.isNegative()
+    ? `environ ${formatEUR(v.net.negate())} de TVA en votre faveur (${periodeTexte(v.period)})`
+    : `environ ${formatEUR(v.net)} de TVA à payer le ${frDate(v.dueDate)} (${periodeTexte(v.period)})`;
+
+/** Un mois sans année, où la TVA se paie. */
+const TVA_DU_MOIS =
+  /(?<= |^)tva (?:\w+ ){0,4}?(?:payer|verser|regler|declarer|reverser) (?:en |pour |au mois d(?:e )?)(?!.*(?:20\d\d|dernier|passe))/;
+
+export const tva: Reponseur = async (d) => {
+  const lue = periodeDe(d, "tva");
+  // « TVA à payer en janvier », demandée en décembre : le mois de janvier qui vient, et non le dernier passé (CA15-51).
+  const prochain =
+    lue.nature === "mois" && TVA_DU_MOIS.test(d.texte) && addDaysIso(lue.entiere.to, 180) < d.today
+      ? lirePeriode(normaliser(nomMois(addDaysIso(lue.entiere.from, 367))), d.today)
+      : null;
+  const voulue: typeof lue = prochain ? { ...prochain, parDefaut: false } : lue;
+  // « La TVA que je vais payer en janvier » : celle des ventes du mois d'avant, quand la déclaration est mensuelle.
+  const deja =
+    aVenir(d, voulue) && voulue.nature === "mois"
+      ? lirePeriode(normaliser(nomMois(addDaysIso(voulue.entiere.from, -1))), d.today)
+      : null;
+  const p = deja && !aVenir(d, deja) ? deja : voulue;
+  const [m, due] = await Promise.all([
+    metriques(d, p.period),
+    demandeTvaDue(d.texte) && hasPermission(d.ctx, "bank.view") ? tvaDue(d, p) : null,
+  ]);
+  const aPayerTva = due?.total ? `${majuscule(phraseTva(due.total))}, estimation. ` : "";
+  return blocChiffres("tva", d, p, {
+    ...(due?.connus.length ? { titre: "TVA à payer, estimation" } : {}),
+    points: due && !due.total ? due.connus.map(({ s, v }) => `${s.name} : ${phraseTva(v)}, estimation.`) : [],
+    texte: absent(m.vatCollected)
+      ? aPayerTva || "Aucune vente importée sur cette période : pas de TVA à calculer."
+      : `${aPayerTva || (due || demandeTvaDue(d.texte) ? "La TVA à payer n'est pas connue ici. " : "")}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
+    chiffres: [
+      ...(due?.total
+        ? [
+            {
+              figure: chiffre({
+                key: "ialtair.tva_a_payer",
+                label: due.total.net.isNegative() ? "TVA en votre faveur, estimation" : "TVA à payer, estimation",
+                value: (due.total.net.isNegative() ? due.total.net.negate() : due.total.net).toFixed(),
+                unit: "EUR",
+                formula:
+                  "TVA collectée (ventes de caisse + factures clients) − TVA déductible (factures fournisseurs) de la période, prolongée si elle est en cours",
+                sources: ["Ventes de caisse", "Factures fournisseurs", "Pennylane, s'il est relié"],
+                period: due.total.period,
+                status: "estimated",
+                reliability: "low",
+                isDemo: d.isDemo,
+              }),
+            },
+          ]
+        : []),
+      ...(absent(m.vatCollected) ? [] : [{ figure: m.vatCollected }]),
+    ],
+    // La TVA à payer demandée, mais seule celle des ventes connue : la réponse n'est pas celle attendue.
+    certitude:
+      absent(m.vatCollected) && !due?.connus.length ? "absente" : due || demandeTvaDue(d.texte) ? "partielle" : "sure",
+    ...(m.vatByRate.length
+      ? {
+          tableau: {
+            colonnes: ["Taux", "Ventes HT", "TVA"],
+            nombres: [1, 2],
+            lignes: m.vatByRate.map((r) => [r.label, valeur(r.ht), valeur(r.vat)]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(due?.connus.length
+        ? [
+            "TVA à payer : celle des ventes moins celle des achats connus. La déclaration officielle se fait dans Pennylane ou avec votre expert-comptable.",
+            ...new Set(
+              due.connus.flatMap(({ s, v }) => v.warnings.map((w) => (d.sites.length > 1 ? `${s.name} : ${w}` : w))),
+            ),
+          ]
+        : [
+            "C'est la TVA des ventes seulement. La TVA à déclarer retire celle de vos achats : elle se lit dans Pennylane, votre comptabilité officielle.",
+          ]),
+      ...(due?.sansRegime.length
+        ? [
+            `Pour estimer la TVA à payer, renseignez le régime et le jour d'échéance dans les réglages de Trésorerie (${due.sansRegime.join(", ")}).`,
+          ]
+        : []),
+    ],
+    liens: [
+      ...(due ? [lienSite(d, "/banque", "Voir la trésorerie")] : []),
+      lienPeriode(d, "/ventes", "Voir les ventes", p),
+    ],
+  });
+};
+
+export const paiements: Reponseur = async (d) => {
+  const p = periodeDe(d, "paiements");
+  const m = await metriques(d, p.period);
+  const rows = m.paymentSplit.filter((r) => r.ttc.value !== null);
+  const connu = rows.length > 0 && m.paymentCoverage.value !== null;
+  const tete = [...rows].sort((a, b) => toDecimal(b.ttc.value!).comparedTo(toDecimal(a.ttc.value!)))[0];
+  // Un moyen nommé reçoit son montant, pas celui du moyen le plus utilisé.
+  const voulu = paiementDemande(d.texte);
+  const trouves = voulu ? rows.filter((r) => voulu.libelle.test(normaliser(r.method))) : [];
+  const mixte = voulu ? rows.find((r) => /mixte/.test(normaliser(r.method))) : undefined;
+  const montant = Money.sum(trouves.map((r) => Money.of(r.ttc.value!)));
+  return blocChiffres("paiements", d, p, {
+    texte:
+      connu && voulu
+        ? trouves.length
+          ? `${formatEUR(montant)} TTC en ${voulu.dit}${trouves.length === 1 && !absent(trouves[0]!.sharePct) ? `, soit ${valeur(trouves[0]!.sharePct)} des encaissements` : ""}.`
+          : `Aucun encaissement en ${voulu.dit} n'est connu sur cette période.`
+        : connu && tete
+          ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC${absent(tete.sharePct) ? "" : ` (${valeur(tete.sharePct)})`}.`
+          : "Vos ventes importées ne disent pas comment les clients ont payé.",
+    chiffres: [],
+    certitude: !connu || (voulu && !trouves.length) ? "absente" : mixte ? "partielle" : "sure",
+    ...(mixte
+      ? {
+          aSavoir: [
+            `${valeur(mixte.ttc)} sont notés « ${mixte.method} » par la caisse : la part en ${voulu!.dit} n'y est pas connue.`,
+          ],
+        }
+      : {}),
+    sources: tete?.ttc.sources ?? [],
+    ...(connu
+      ? {
+          tableau: {
+            colonnes: ["Paiement", "Montant TTC", "Part"],
+            nombres: [1, 2],
+            lignes: rows.map((r) => [r.method, valeur(r.ttc), valeur(r.sharePct)]),
+          },
+        }
+      : {}),
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+};

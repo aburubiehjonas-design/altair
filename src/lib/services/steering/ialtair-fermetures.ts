@@ -17,7 +17,7 @@ import {
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
 import { partDuService } from "@/lib/services/steering/ialtair-precision";
-import { ventes } from "@/lib/services/steering/ialtair-finance";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
 const ACCENTS: Record<string, string> = {

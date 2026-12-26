@@ -29,7 +29,8 @@ import {
   periodeDe,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
-import { chargeDite, ventes } from "@/lib/services/steering/ialtair-finance";
+import { chargeDite } from "@/lib/services/steering/ialtair-postes";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import {
   achatsA,
   coutDuPlanning,

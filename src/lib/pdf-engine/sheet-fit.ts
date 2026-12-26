@@ -4,9 +4,10 @@
  *
  * Une feuille dont l'auteur a réglé l'impression (échelle, paysage, zone, sauts de page) garde ses réglages.
  */
-import { strFromU8, strToU8, zipSync } from "fflate";
+import { strFromU8, strToU8 } from "fflate";
 import { openZip } from "@/lib/files/unzip";
 import { balises, balisesSeules, contenuDe } from "@/lib/files/balises";
+import { compteur, type Morceaux, parMorceaux, zipParMorceaux } from "@/lib/files/par-morceaux";
 
 /** Largeur utile d'une page A4, en points, avec les marges d'Excel. */
 const PORTRAIT = 495;
@@ -45,13 +46,25 @@ export function columnNumber(ref: string): number {
 /** Colonnes au plus dans une feuille Excel. */
 export const MAX_COLUMNS = 16_384;
 
+/** Les `max` premiers, sans lire la suite : un vrai classeur n'en a pas davantage. */
+export function premiers<T>(items: Iterable<T>, max: number): T[] {
+  const out: T[] = [];
+  if (max > 0)
+    for (const x of items) {
+      out.push(x);
+      if (out.length >= max) break;
+    }
+  return out;
+}
+/** Réglages de colonnes d'une feuille. */
+export const colTags = (xml: string) => premiers(balisesSeules(xml, "col"), MAX_COLUMNS);
+
 /** Largeur en points des colonnes 1 à `last`, colonnes masquées exclues ; les colonnes ne sont lues qu'une fois. */
 function widths(xml: string): (last: number) => number {
   const usual = Number(attr(attrsOf(xml, "sheetFormatPr"), "defaultColWidth") ?? 9.14);
   const points = (chars: number) => chars * 5.25;
   const cols: { from: number; to: number; more: number }[] = [];
-  for (const tag of balisesSeules(xml, "col")) {
-    if (cols.length >= MAX_COLUMNS) break;
+  for (const tag of colTags(xml)) {
     const [from, to] = [Number(attr(tag, "min")), Number(attr(tag, "max"))];
     if (!(from >= 1) || !(to >= from)) continue;
     const hidden = /\shidden="(1|true)"/.test(tag);
@@ -109,20 +122,25 @@ function withFitToPage(xml: string): string {
 
 const FILLED = /^<(?:v|f|is)[\s>/]/;
 /** Dernière colonne occupée par une cellule remplie. */
-function lastFilled(xml: string): number {
+function* lastFilled(xml: string): Morceaux<number> {
   let last = 0;
-  for (const c of balises(xml, "c"))
+  const fatigue = compteur();
+  for (const c of balises(xml, "c")) {
+    if (fatigue(c.fin - c.debut)) yield;
     if (c.contenu !== null && FILLED.test(c.contenu))
       last = Math.max(last, columnNumber(/\sr="([A-Z]{1,3})\d/.exec(c.attributs)?.[1] ?? ""));
+  }
   return Math.min(last, MAX_COLUMNS);
 }
 
 /** Bord droit de chaque dessin : après `columns` colonnes, plus `more` points. */
-function drawingEdges(xml: string): { columns: number; more: number }[] {
+function* drawingEdges(xml: string): Morceaux<{ columns: number; more: number }[]> {
+  const fatigue = compteur();
   const points = (emu: string | null | undefined) => Number(/^-?\d+/.exec(emu ?? "")?.[0] ?? 0) / 12700;
   const far = new Map<number, number>();
   for (const kind of ["one", "two"])
     for (const { contenu } of balises(xml, `${kind}CellAnchor`, true)) {
+      if (fatigue(contenu?.length ?? 0)) yield;
       if (contenu === null) continue;
       const corner = contenuDe(contenu, kind === "one" ? "from" : "to", true) ?? "";
       let more = points(contenuDe(corner, "colOff", true));
@@ -140,18 +158,22 @@ function drawingEdges(xml: string): { columns: number; more: number }[] {
 }
 
 /** Lignes figées, ou première ligne d'une feuille filtrée : ce sont ses titres. */
-function headRows(xml: string): number {
+function* headRows(xml: string): Morceaux<number> {
   const pane = attrsOf(xml, "pane");
   const frozen = /state="frozen/.test(pane) ? Number(attr(pane, "ySplit") ?? 0) : 0;
   if (frozen >= 1 && frozen <= 10) return Math.floor(frozen);
   if (/^\$?[A-Z]+\$?1(:|$)/.test(attr(attrsOf(xml, "autoFilter"), "ref") ?? "")) return 1;
   // Première ligne tout en texte, présentée autrement que la deuxième : des titres de colonnes.
   const top: Record<string, string[]> = {};
+  const fatigue = compteur();
   for (const row of balises(xml, "row")) {
+    if (fatigue(0)) yield;
     const n = Number(attr(row.attributs, "r"));
     if (n > 2) break;
     if (n && row.contenu !== null)
-      top[n] ??= [...balises(row.contenu, "c")].filter((c) => FILLED.test(c.contenu ?? "")).map((c) => c.attributs);
+      top[n] ??= premiers(balises(row.contenu, "c"), MAX_COLUMNS)
+        .filter((c) => FILLED.test(c.contenu ?? ""))
+        .map((c) => c.attributs);
   }
   const [first, second] = [top[1] ?? [], top[2] ?? []];
   const words = first.length >= 3 && second.length >= 3 && first.every((t) => /\st="(s|inlineStr)"/.test(t));
@@ -160,11 +182,13 @@ function headRows(xml: string): number {
 
 /** Feuilles et liens au plus : un vrai classeur en a quelques dizaines. */
 const MAX_PARTS = 1000;
+/** Noms donnés à des cellules, au plus : ils accompagnent les feuilles. */
+const MAX_NAMES = 100_000;
 
 export const relsOf = (files: Record<string, Uint8Array>, part: string) => {
   const cut = part.lastIndexOf("/");
   const rels = files[`${part.slice(0, cut)}/_rels/${part.slice(cut + 1)}.rels`];
-  return [...balisesSeules(rels ? strFromU8(rels) : "", "Relationship")].slice(0, MAX_PARTS).map((t) => {
+  return premiers(balisesSeules(rels ? strFromU8(rels) : "", "Relationship"), MAX_PARTS).map((t) => {
     const target = attr(t, "Target") ?? "";
     const path = target.startsWith("/") ? target.slice(1) : `${part.slice(0, cut)}/${target}`;
     const steps: string[] = [];
@@ -179,7 +203,9 @@ export const relsOf = (files: Record<string, Uint8Array>, part: string) => {
  * Classeur .xlsx dont les feuilles trop larges tiennent dans la page, titres répétés en haut de chaque page. `titled` : la
  * première ligne est un titre (CSV). Rend null s'il n'y a rien à changer.
  */
-export function fitSheets(book: Uint8Array, titled = false): { bytes: Uint8Array; fitted: number } | null {
+export const fitSheets = (book: Uint8Array, titled = false) => parMorceaux(fitted(book, titled));
+
+function* fitted(book: Uint8Array, titled: boolean): Morceaux<{ bytes: Uint8Array; fitted: number } | null> {
   let size = 0;
   let files: Record<string, Uint8Array>;
   try {
@@ -192,13 +218,15 @@ export function fitSheets(book: Uint8Array, titled = false): { bytes: Uint8Array
   let workbook = strFromU8(main);
   const rels = relsOf(files, "xl/workbook.xml");
   const named = new Set(
-    [...balisesSeules(workbook, "definedName")].map((t) => `${attr(t, "localSheetId")}:${attr(t, "name")}`),
+    premiers(balisesSeules(workbook, "definedName"), MAX_NAMES).map(
+      (t) => `${attr(t, "localSheetId")}:${attr(t, "name")}`,
+    ),
   );
-  const sheets = [...balisesSeules(workbook, "sheet")];
+  const sheets = premiers(balisesSeules(workbook, "sheet"), MAX_PARTS + 1);
   if (sheets.length > MAX_PARTS) return null;
   const has = (name: string, sheet: number) => named.has(`${sheet}:${name}`);
   const titles: string[] = [];
-  let fitted = 0;
+  let count = 0;
   // Chaque partie n'est lue qu'une fois : mille feuilles qui désignent la même ne la font pas relire mille fois.
   const seen = new Set<string>();
   const once = (path: string | undefined) => {
@@ -206,32 +234,33 @@ export function fitSheets(book: Uint8Array, titled = false): { bytes: Uint8Array
     seen.add(path);
     return files[path];
   };
-  sheets.forEach((tag, i) => {
+  for (const [i, tag] of sheets.entries()) {
     const path = rels.find((r) => r.id === attr(tag, "r:id"))?.path;
-    if (attr(tag, "state") === "hidden" || attr(tag, "state") === "veryHidden") return;
+    if (attr(tag, "state") === "hidden" || attr(tag, "state") === "veryHidden") continue;
     const data = once(path);
-    if (!data || !path) return;
+    if (!data || !path) continue;
+    yield;
     const xml = strFromU8(data);
-    if (!xml.includes("<sheetData")) return;
-    const head = titled ? 1 : headRows(xml);
+    if (!xml.includes("<sheetData")) continue;
+    const head = titled ? 1 : yield* headRows(xml);
     if (head && !has("_xlnm.Print_Titles", i))
       titles.push(
         `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${escaped(plain(attr(tag, "name") ?? "").replace(/'/g, "''"))}'!$1:$${head}</definedName>`,
       );
-    if (hasPrintSetup(xml) || has("_xlnm.Print_Area", i)) return;
+    if (hasPrintSetup(xml) || has("_xlnm.Print_Area", i)) continue;
     const upTo = widths(xml);
-    let width = upTo(lastFilled(xml));
+    let width = upTo(yield* lastFilled(xml));
     // Graphiques et images posés à droite des cellules.
     for (const r of relsOf(files, path).filter((x) => x.type.endsWith("/drawing")))
-      for (const edge of drawingEdges(strFromU8(once(r.path) ?? new Uint8Array())))
+      for (const edge of yield* drawingEdges(strFromU8(once(r.path) ?? new Uint8Array())))
         width = Math.max(width, upTo(edge.columns) + edge.more);
     const fit = fitFor(width);
-    if (!fit) return;
+    if (!fit) continue;
     const setup = `<pageSetup paperSize="9" orientation="${fit.landscape ? "landscape" : "portrait"}" fitToWidth="${fit.across}" fitToHeight="0"/>`;
     files[path] = strToU8(withFitToPage(withPageSetup(xml, setup)));
-    fitted++;
-  });
-  if (!fitted && !titles.length) return null;
+    count++;
+  }
+  if (!count && !titles.length) return null;
   if (titles.length) {
     const list = titles.join("");
     // À sa place dans l'ordre imposé par le format : après les feuilles, leurs fonctions et les liens externes.
@@ -241,5 +270,5 @@ export function fitSheets(book: Uint8Array, titled = false): { bytes: Uint8Array
     else if (before) workbook = workbook.replace(before, () => `${before}<definedNames>${list}</definedNames>`);
     files["xl/workbook.xml"] = strToU8(workbook);
   }
-  return { bytes: zipSync(files, { level: 1 }), fitted };
+  return { bytes: yield* zipParMorceaux(files), fitted: count };
 }

@@ -88,8 +88,8 @@ describe("Feuilles Excel trop larges", () => {
     expect(fitFor(2000)).toEqual({ landscape: true, across: 2 });
   });
 
-  it("feuille large : paysage, une page de large, titres répétés, marges avant le réglage", () => {
-    const fit = fitSheets(book(sheetOf(14, `<pageMargins left="1"/><tableParts count="0"/>`)))!;
+  it("feuille large : paysage, une page de large, titres répétés, marges avant le réglage", async () => {
+    const fit = (await fitSheets(book(sheetOf(14, `<pageMargins left="1"/><tableParts count="0"/>`))))!;
     expect(fit.fitted).toBe(1);
     const xml = read(fit.bytes, SHEET);
     expect(xml).toMatch(/^<worksheet><sheetPr><pageSetUpPr fitToPage="1"\/><\/sheetPr>/);
@@ -99,27 +99,27 @@ describe("Feuilles Excel trop larges", () => {
     );
   });
 
-  it("réglages de l'auteur respectés, petite feuille intacte", () => {
+  it("réglages de l'auteur respectés, petite feuille intacte", async () => {
     expect(hasPrintSetup(`<pageSetup orientation="landscape"/>`)).toBe(true);
     expect(hasPrintSetup(`<pageSetup paperSize="9" scale="60"/>`)).toBe(true);
     expect(hasPrintSetup(`<pageSetup paperSize="9" scale="100" orientation="portrait"/>`)).toBe(false);
     expect(
-      fitSheets(book(`<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>`)),
+      await fitSheets(book(`<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>`)),
     ).toBeNull();
-    const own = fitSheets(book(sheetOf(14, `<pageSetup scale="60"/>`)));
+    const own = await fitSheets(book(sheetOf(14, `<pageSetup scale="60"/>`)));
     expect(own!.fitted).toBe(0);
     expect(read(own!.bytes, SHEET)).toContain(`scale="60"`);
-    expect(fitSheets(new Uint8Array([1, 2, 3]))).toBeNull();
+    expect(await fitSheets(new Uint8Array([1, 2, 3]))).toBeNull();
   });
 
-  it("graphique posé à droite des cellules compté dans la largeur", () => {
+  it("graphique posé à droite des cellules compté dans la largeur", async () => {
     const anchor = `<oneCellAnchor><from><col>3</col><colOff>0</colOff><row>0</row></from><ext cx="7920000" cy="1"/></oneCellAnchor>`;
     const files = {
       "xl/worksheets/_rels/sheet1.xml.rels": `<Relationship Id="d" Type="x/drawing" Target="../drawings/drawing1.xml"/>`,
       "xl/drawings/drawing1.xml": `<wsDr>${anchor}</wsDr>`,
     };
-    expect(fitSheets(book(sheetOf(3), files))!.fitted).toBe(1);
-    expect(fitSheets(book(sheetOf(3)))!.fitted).toBe(0);
+    expect((await fitSheets(book(sheetOf(3), files)))!.fitted).toBe(1);
+    expect((await fitSheets(book(sheetOf(3))))!.fitted).toBe(0);
   });
 });
 
