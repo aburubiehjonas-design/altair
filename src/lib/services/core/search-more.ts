@@ -27,6 +27,7 @@ export interface MoreSearch {
   montant: string | null;
   /** Restaurants accessibles. */
   ests: readonly string[];
+  today: string;
   dbx: DB;
 }
 export interface MoreFamily {
@@ -35,7 +36,7 @@ export interface MoreFamily {
   run: (max: number) => Promise<FoundItem[]>;
 }
 
-export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFamily[] {
+export function moreFamilies({ ctx, q, montant, ests, today, dbx }: MoreSearch): MoreFamily[] {
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
   if (!ests.length) return [];
   const org = ctx.organizationId;
@@ -310,7 +311,14 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
             })
             .from(G)
             .where(and(eq(G.organizationId, org), inArray(G.establishmentId, ids), ref))
-            .orderBy(desc(G.day), asc(G.id))
+            // Le prochain groupe de l'agence d'abord, pas celui de l'an prochain ; les annulés en dernier (C08-194).
+            .orderBy(
+              sql`${G.state} = 'annulee'`,
+              sql`${G.day} < ${today}`,
+              sql`case when ${G.day} >= ${today} then ${G.day} end asc`,
+              desc(G.day),
+              asc(G.id),
+            )
             .limit(max)
         ).map((x) => ({
           id: x.id,

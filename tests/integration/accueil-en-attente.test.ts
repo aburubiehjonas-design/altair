@@ -5,6 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { recurringDrafts } from "@/lib/services/purchasing/order-templates";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { postsToApprove } from "@/lib/services/marketing/social-suivi";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -235,5 +236,16 @@ describe("« À faire » : thermomètres et Marketing", () => {
     // Lecture seule : rien à faire chez les autres. Le comptable ne passe pas les commandes.
     expect((await of({ ...A.ctx, role: "viewer" })).map((t) => t.module)).not.toContain("achats");
     expect((await of({ ...A.ctx, role: "accountant" })).map((t) => t.module)).not.toContain("achats");
+  });
+
+  it("fournisseur archivé : son brouillon de commande récurrente n'est plus réclamé (C08-198)", async () => {
+    const S = schema.suppliers;
+    const archive = (at: Date | null) =>
+      db.update(S).set({ archivedAt: at }).where(eq(S.organizationId, A.ctx.organizationId));
+    const drafts = () => recurringDrafts(A.ctx, [est], "2026-12-23");
+    expect((await drafts()).length).toBeGreaterThan(0);
+    await archive(now);
+    expect(await drafts()).toEqual([]);
+    await archive(null);
   });
 });
