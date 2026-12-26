@@ -361,6 +361,27 @@ describe("préparation automatique", () => {
       await db.delete(schema.setMenus);
     }
   });
+  it("photo d'un verre de vin jamais validée : les photos suivantes sont quand même préparées (C04-232)", async () => {
+    const M = schema.mediaAssets;
+    const wine = await photo(est, "Verre de Chablis"),
+      soup = await photo(est, "Soupe à l'oignon");
+    // Les plus récentes d'abord : le vin, puis la soupe.
+    for (const [id, h] of [[wine, 20_000] as const, [soup, 19_000] as const])
+      await db
+        .update(M)
+        .set({ createdAt: later(h) })
+        .where(eq(M.id, id));
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsSettings(A.ctx, est, { autoPhotos: true, autoReady: true }, NOW);
+    for (const day of [0, 7]) await prepareXhsPosts(later(day * 24));
+    const rows = await db.select().from(P).where(eq(P.establishmentId, est)).orderBy(P.scheduledAt);
+    expect(rows.map((r) => [r.mediaIds[0], r.status])).toMatchObject([
+      [wine, "annulee"],
+      [soup, "prete"],
+    ]);
+    await db.delete(P);
+    await db.delete(M).where(inArray(M.id, [wine, soup]));
+  });
   it("grande photothèque (tour 36) : une photo ancienne se reprend d'Instagram, et reste proposée avec son plat", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
     await saveXhsSettings(A.ctx, est, { autoInstagram: true }, NOW);

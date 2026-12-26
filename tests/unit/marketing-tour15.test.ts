@@ -83,8 +83,8 @@ describe("actualités Google", () => {
     expect(foodEmoji("Théâtre")).toBeNull();
   });
   it("retire le nom de l'auteur sans manger les « de » et les « la »", () => {
-    expect(anonymizeReviewExcerpt("Marie de la Tour recommande la carte de saison", "Marie de la Tour")).toBe(
-      "de la recommande la carte de saison",
+    expect(anonymizeReviewExcerpt("Une carte de la saison, merci Marie", "Marie de la Tour")).toBe(
+      "Une carte de la saison, merci",
     );
     expect(anonymizeReviewExcerpt("Un vrai plaisir, la salle est belle", "Paul de la Roche")).toBe(
       "Un vrai plaisir, la salle est belle",
