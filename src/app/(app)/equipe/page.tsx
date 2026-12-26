@@ -255,16 +255,16 @@ export default async function TeamPage({
           <div className="overflow-x-auto max-md:hidden" data-team-list>
             {/* Audit design D-17 (v0.754) : sur tablette, l'e-mail et le mobile partagent une colonne « Contact » ; le tableau
                 tient dans l'écran sans défiler de côté, et rien n'est retiré. */}
-            <table className="w-full min-w-[700px] border-separate border-spacing-0 text-sm lg:min-w-[860px]">
+            <table className="w-full min-w-[700px] border-separate border-spacing-0 text-sm xl:min-w-[860px]">
               <thead>
                 <tr className="text-left text-meta font-semibold text-fg">
                   <th className="rounded-l-full bg-surface-2 py-3.5 pl-6 pr-3">Collaborateur</th>
                   <th className="bg-surface-2 px-3 py-3.5">Rôle</th>
                   <th className="bg-surface-2 px-3 py-3.5">
-                    <span className="lg:hidden">Contact</span>
-                    <span className="max-lg:hidden">Email</span>
+                    <span className="xl:hidden">Contact</span>
+                    <span className="max-xl:hidden">Email</span>
                   </th>
-                  <th className="bg-surface-2 px-3 py-3.5 max-lg:hidden">Mobile</th>
+                  <th className="bg-surface-2 px-3 py-3.5 max-xl:hidden">Mobile</th>
                   <th className="bg-surface-2 px-3 py-3.5">Rattachement</th>
                   <th className="rounded-r-full bg-surface-2 py-3.5 pl-3 pr-6">Invitation</th>
                 </tr>
@@ -297,7 +297,10 @@ export default async function TeamPage({
                       </td>
                       <td className="px-3 py-3.5">
                         {r ? (
-                          <Badge tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"} className="text-xs font-medium">
+                          <Badge
+                            tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"}
+                            className="rounded-2xl text-xs font-medium max-xl:whitespace-normal"
+                          >
                             {ROLE_LABEL[r]}
                           </Badge>
                         ) : (
@@ -314,7 +317,7 @@ export default async function TeamPage({
                         ) : (
                           <span className="text-muted">Non renseigné</span>
                         )}
-                        <span className="num mt-0.5 block whitespace-nowrap text-muted lg:hidden">
+                        <span className="num mt-0.5 block whitespace-nowrap text-muted xl:hidden">
                           {e.phone ? (
                             <a href={`tel:${e.phone}`} className="hover:text-accent">
                               {formatPhone(e.phone)}
@@ -324,7 +327,7 @@ export default async function TeamPage({
                           )}
                         </span>
                       </td>
-                      <td className="num whitespace-nowrap px-3 py-3.5 max-lg:hidden">
+                      <td className="num whitespace-nowrap px-3 py-3.5 max-xl:hidden">
                         {e.phone ? (
                           <a href={`tel:${e.phone}`} className="hover:text-accent">
                             {formatPhone(e.phone)}
