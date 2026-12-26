@@ -8,6 +8,7 @@ import {
 } from "@/lib/services/finance/credit-requests";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { type Block, renderPdf } from "@/lib/documents/pdf";
+import { pluriel } from "@/lib/format/pluriel";
 import { unitCount } from "@/lib/format/quantite";
 import { publicPhoto } from "@/lib/images/public-photo";
 
@@ -101,7 +102,7 @@ export async function creditRequestPdf(
           {
             kind: "para",
             size: 8,
-            text: `${photos.length - jpegs.length} photo(s) illisible(s), à demander au restaurant.`,
+            text: `${pluriel(photos.length - jpegs.length, "photo illisible", "photos illisibles")}, à demander au restaurant.`,
           },
         ] as Block[])
       : []),
