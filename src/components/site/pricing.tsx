@@ -9,7 +9,7 @@ import {
   monthQuote,
   priceLabel,
 } from "@/lib/billing/pricing";
-import { PACKS } from "@/lib/modules/packs";
+import { MODULES } from "@/lib/site/catalog";
 
 /** Places restantes : le nombre réel, avec une pastille par place. `null` : nombre indisponible, rien n'est inventé. */
 export function LaunchPlaces({ places }: { places: number | null }) {
@@ -36,7 +36,7 @@ export function LaunchPlaces({ places }: { places: number | null }) {
         <>
           <p className="mt-6 font-display text-5xl font-extrabold tracking-[-0.04em]">
             <span className="num">{places}</span>{" "}
-            <span className="text-2xl font-bold">
+            <span className="text-2xl font-bold tracking-[-0.01em]">
               place{places > 1 ? "s" : ""} restante{places > 1 ? "s" : ""}
             </span>
           </p>
@@ -47,7 +47,7 @@ export function LaunchPlaces({ places }: { places: number | null }) {
           </ul>
         </>
       )}
-      <p className="mx-auto mt-5 max-w-xl text-body text-white/80">
+      <p className="mx-auto mt-5 max-w-xl text-balance text-body text-white/80">
         {open
           ? `Tous les modules, sans carte bancaire. Ensuite, chaque nouveau membre a ${TRIAL_MONTHS}\u00a0mois d'essai.`
           : `Les ${LAUNCH_PLACES} places de lancement sont prises. Vous essayez tous les modules avant de choisir.`}
@@ -75,8 +75,8 @@ const Tick = ({ children }: { children: string }) => (
   </li>
 );
 
-/** La formule unique et le tarif groupe. Prix hors taxes, avec le montant TTC juste en dessous. */
-export function PriceCards({ signupOpen }: { signupOpen: boolean }) {
+/** La formule unique et le tarif groupe. Prix hors taxes, avec le montant TTC juste en dessous. `steps` : page Tarifs seule. */
+export function PriceCards({ signupOpen, steps = false }: { signupOpen: boolean; steps?: boolean }) {
   const start = signupOpen
     ? { href: "/inscription", label: "Créer mon compte" }
     : { href: "/login", label: "Se connecter" };
@@ -107,8 +107,8 @@ export function PriceCards({ signupOpen }: { signupOpen: boolean }) {
           <div>
             <p className="text-meta font-semibold text-muted">Les modules</p>
             <ul className="mt-2 space-y-1.5">
-              {PACKS.map((p) => (
-                <Tick key={p.code}>{p.label}</Tick>
+              {[...MODULES.map((m) => m.name), "IA.LTAIR"].map((x) => (
+                <Tick key={x}>{x}</Tick>
               ))}
             </ul>
           </div>
@@ -122,7 +122,7 @@ export function PriceCards({ signupOpen }: { signupOpen: boolean }) {
           </div>
         </div>
       </div>
-      <div className="st-card mx-auto mt-4 max-w-4xl p-7 sm:p-8" data-reveal data-tarif-groupe>
+      <div className="st-card mx-auto mt-4 max-w-4xl p-7 sm:px-10" data-reveal data-tarif-groupe>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 flex-1 basis-72">
             <h2 className="font-display text-xl font-bold tracking-[-0.02em]">
@@ -138,15 +138,17 @@ export function PriceCards({ signupOpen }: { signupOpen: boolean }) {
           </p>
         </div>
       </div>
-      <ol className="mx-auto mt-12 grid max-w-4xl gap-4 sm:grid-cols-3">
-        {STEPS.map((s, i) => (
-          <li key={s.t} className="st-card p-6" data-reveal style={delay(i * 100)}>
-            <p className="num font-display text-2xl font-extrabold text-accent">{i + 1}</p>
-            <h3 className="mt-2 font-display text-lead font-bold">{s.t}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted">{s.d}</p>
-          </li>
-        ))}
-      </ol>
+      {steps && (
+        <ol className="mx-auto mt-12 grid max-w-4xl gap-4 sm:grid-cols-3">
+          {STEPS.map((s, i) => (
+            <li key={s.t} className="st-card p-6" data-reveal style={delay(i * 100)}>
+              <p className="num font-display text-2xl font-extrabold text-accent">{i + 1}</p>
+              <h3 className="mt-2 font-display text-lead font-bold">{s.t}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{s.d}</p>
+            </li>
+          ))}
+        </ol>
+      )}
     </>
   );
 }

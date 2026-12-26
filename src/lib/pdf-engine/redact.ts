@@ -482,19 +482,20 @@ async function readBoxes(
   const weak: Box[] = [];
   let sure = 0;
   const read = async (file: string, mode: "3" | "11", lang: string, back: (b: Box) => Box) => {
-    const { words, other } = await ocrImageFile(dir, file, lang, page, mode);
-    take(words, back);
+    const { words, other } = await ocrImageFile(dir, file, lang, page, mode, false);
+    take(words, back, !other);
     // Page déformée, lue deux fois : un mot vu par une seule des deux lectures est masqué aussi.
-    if (other) take(other, back);
+    if (other) take(other, back, false);
   };
-  const take = (words: OcrWord[], back: (b: Box) => Box) => {
+  /** `trusted` : ses mots sûrs dispensent de relire leur place. Jamais sur une page crue déformée, un mot penché y ressemble. */
+  const take = (words: OcrWord[], back: (b: Box) => Box, trusted: boolean) => {
     const place = ({ box }: (typeof words)[number]) =>
       back({ x0: box.x, y0: box.y, x1: box.x + box.w, y1: box.y + box.h });
     all.push(...words.filter((w) => w.conf >= GUESSED).map(place));
     weak.push(...words.filter((w) => w.conf < GUESSED && /\p{L}{3}/u.test(w.text)).map(place));
     for (const w of words) {
       if (w.conf < SURE || !/[\p{L}\d]{2}/u.test(w.text)) continue;
-      known.push(place(w));
+      if (trusted) known.push(place(w));
       if (/\p{L}{4}/u.test(w.text)) sure++;
     }
     for (const t of terms)

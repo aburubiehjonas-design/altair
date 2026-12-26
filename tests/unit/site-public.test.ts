@@ -315,6 +315,12 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     const text = SECURITY.find((s) => /sauvegard/i.test(s.title))!.text;
     expect(text).toContain("sept derniers jours");
   });
+  it("page Tarifs : tous les modules du site sont dits compris, essai jamais annoncé en plus des 6 mois (tour 44)", () => {
+    const tarifs = readFileSync("src/components/site/pricing.tsx", "utf8");
+    expect(tarifs).toContain("MODULES.map((m) => m.name)");
+    expect(tarifs).not.toContain("modules/packs");
+    expect(readFileSync("src/app/inscription/page.tsx", "utf8")).not.toMatch(/Ensuite, \{TRIAL_MONTHS\}/);
+  });
   it("aucune promesse de gratuité permanente ; prix et offre tirés du module de tarifs (offre payante du 21/12)", () => {
     // L'offre de lancement et l'essai sont gratuits pour une durée annoncée : jamais « à vie », « jamais payant » ni « 0 € ».
     const PROMISE =
@@ -908,6 +914,13 @@ describe("inscription et mentions légales : l'étape suivante se voit", () => {
     const box = readFileSync("src/app/inscription/confirmer/confirm-box.tsx", "utf8");
     expect(box).toMatch(/href="\/inscription\/renvoyer" className=\{`\$\{buttonClass\(\)\}/);
     expect(box).toContain("<PasswordInput");
+  });
+  it("lien parti : une adresse mal tapée se corrige, saisie gardée sauf le mot de passe (tour 43)", () => {
+    const f = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    expect(f).toContain("Corriger mon adresse e-mail");
+    expect(f).toContain('!["password", "confirm"].includes(nom)');
+    for (const page of ["signup-form", "renvoyer/resend-form"])
+      expect(readFileSync(`src/app/inscription/${page}.tsx`, "utf8"), page).toContain("<AuthResult");
   });
   it("mentions légales : téléphone et e-mail se touchent, les montants ne se coupent pas", () => {
     const page = readFileSync("src/app/mentions-legales/page.tsx", "utf8");
