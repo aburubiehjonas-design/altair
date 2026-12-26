@@ -702,10 +702,19 @@ export async function getIssue(ctx: AccessContext, id: string, dbx: DB = default
       servicePhone: schema.equipment.servicePhone,
       equipmentName: schema.equipment.name,
       equipmentKind: schema.equipment.kind,
+      // Ce que le dépanneur demande au téléphone (C06-200).
+      brand: schema.equipment.brand,
+      model: schema.equipment.model,
+      serialNumber: schema.equipment.serialNumber,
+      establishmentName: schema.establishments.name,
+      address: sql<
+        string | null
+      >`nullif(concat_ws(', ', nullif(btrim(${schema.establishments.addressLine}), ''), nullif(concat_ws(' ', nullif(btrim(${schema.establishments.postalCode}), ''), nullif(btrim(${schema.establishments.city}), '')), '')), '')`,
       by: schema.users.displayName,
     })
     .from(p)
     .innerJoin(schema.equipment, eq(schema.equipment.id, p.equipmentId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, p.establishmentId))
     .innerJoin(schema.users, eq(schema.users.id, p.reportedBy))
     .where(and(eq(p.id, id), eq(p.organizationId, ctx.organizationId)));
   if (!r) throw new MaintenanceError("Panne introuvable.", { code: "introuvable" });

@@ -1,4 +1,4 @@
-import { and, eq, ne, isNull, sql, asc, inArray, gte, lte, type SQL } from "drizzle-orm";
+import { and, eq, ne, isNull, sql, asc, inArray, gt, gte, lte, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -163,6 +163,8 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
       and(
         eq(schema.purchaseInvoiceLines.organizationId, ctx.organizationId),
         eq(schema.purchaseInvoiceLines.itemId, itemId),
+        // Ligne offerte (0 €) : pas un prix payé (C03-285).
+        gt(schema.purchaseInvoiceLines.unitPriceHt, "0"),
         isNull(schema.purchaseInvoices.cancelledAt),
         eq(schema.purchaseInvoices.kind, "invoice"),
         scope
@@ -195,7 +197,7 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
         eq(O.organizationId, ctx.organizationId),
         eq(OL.itemId, itemId),
         eq(O.status, "received"),
-        sql`${O.receivedDate} is not null and ${OL.receivedQuantity} > 0 and ${OL.receivedUnitPriceHt} is not null`,
+        sql`${O.receivedDate} is not null and ${OL.receivedQuantity} > 0 and ${OL.receivedUnitPriceHt} > 0`,
         sql`not exists (select 1 from purchase_invoices f where f.purchase_order_id = ${O.id} and f.cancelled_at is null and f.kind = 'invoice')`,
         scope ? inArray(O.establishmentId, scope.length ? scope : ["00000000-0000-0000-0000-000000000000"]) : undefined,
       ),
@@ -220,6 +222,7 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
       and(
         eq(P.organizationId, ctx.organizationId),
         eq(P.itemId, itemId),
+        gt(P.unitPriceHt, "0"),
         scope ? inArray(P.establishmentId, scope.length ? scope : ["00000000-0000-0000-0000-000000000000"]) : undefined,
       ),
     )
@@ -275,7 +278,7 @@ export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) 
       join purchase_orders o on o.id = l.order_id
       join suppliers s on s.id = o.supplier_id
       where o.organization_id = ${ctx.organizationId} and o.status = 'received' and o.received_date is not null
-        and l.received_quantity > 0 and l.received_unit_price_ht is not null ${within(sql`o.establishment_id`)}
+        and l.received_quantity > 0 and l.received_unit_price_ht > 0 ${within(sql`o.establishment_id`)}
         and not exists (select 1 from purchase_invoices f where f.purchase_order_id = o.id and f.cancelled_at is null
           and f.kind = 'invoice')
       union all
@@ -284,11 +287,11 @@ export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) 
       join purchase_invoices f on f.id = l.invoice_id
       join suppliers s on s.id = f.supplier_id
       where f.organization_id = ${ctx.organizationId} and f.cancelled_at is null and f.kind = 'invoice'
-        and l.item_id is not null ${within(sql`f.establishment_id`)}
+        and l.item_id is not null and l.unit_price_ht > 0 ${within(sql`f.establishment_id`)}
       union all
       select p.item_id, p.invoice_date, p.unit_price_ht, coalesce(p.supplier_name, 'Facture Pennylane'), 2, p.created_at
       from pennylane_item_prices p
-      where p.organization_id = ${ctx.organizationId} ${within(sql`p.establishment_id`)}
+      where p.organization_id = ${ctx.organizationId} and p.unit_price_ht > 0 ${within(sql`p.establishment_id`)}
     ), ordre as (
       -- Le relevé précédent est la ligne suivante du même tri : le chercher par une seconde lecture des relevés coûtait
       -- (articles × relevés), 80 ms pour 95 articles et 13 000 livraisons.

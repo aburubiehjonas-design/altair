@@ -67,6 +67,16 @@ describe("frigo qui reste hors plage", () => {
     expect(got[1]).toContain(`Frigo ${n} : toujours hors plage depuis plus d'une heure (10 °C)`);
   });
 
+  it("personne pour recevoir la seconde : elle part à la mesure suivante (C16-207)", async () => {
+    await send(0, "9");
+    await db.update(schema.users).set({ disabledAt: new Date() });
+    expect(await send(61, "10")).toMatchObject({ stored: true });
+    await db.update(schema.users).set({ disabledAt: null });
+    expect(await alerts()).toHaveLength(1);
+    await send(76, "10");
+    expect(await alerts()).toHaveLength(2);
+  });
+
   it("alerte ouverte par un responsable : pas de seconde", async () => {
     await send(0, "9");
     await db.update(N).set({ readAt: sql`${N.createdAt} + interval '1 minute'` });

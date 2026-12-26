@@ -5,6 +5,7 @@ import { compteDeCaisse } from "@/lib/ialtair/precision";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { salesGrouped } from "@/lib/services/finance/sales";
 import { getSalesDetail } from "@/lib/services/finance/sales-detail";
+import { metriques } from "@/lib/services/steering/ialtair-finance-commun";
 import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import { blocChiffres, lienPeriode, periodeDe, references, type Demande } from "@/lib/services/steering/ialtair-commun";
 
@@ -80,6 +81,9 @@ export async function caisse(d: Demande): Promise<Bloc> {
   }
   const remises = k.discountsTtc.value !== null,
     offerts = k.compsTtc.value !== null;
+  const part = /(?<= |^)(?:pourcentage|pour ?cent|taux|part)(?= |$)|%/.test(d.texte)
+    ? (await metriques(d, p.period)).discountRatePct
+    : null;
   const dit = [
     remises ? `${valeur(k.discountsTtc)} TTC de remises` : null,
     offerts ? `${valeur(k.compsTtc)} TTC d'offerts, au prix de la carte` : null,
@@ -89,7 +93,7 @@ export async function caisse(d: Demande): Promise<Bloc> {
     texte: !lineCount
       ? vide
       : dit.length
-        ? `${dit.join(" et ")}.`
+        ? `${dit.join(" et ")}${part?.value ? `, soit ${valeur(part)} de vos ventes au prix de la carte` : ""}.`
         : "Votre caisse ne m'envoie ni les remises ni les offerts : je ne peux pas les compter.",
     chiffres: [...(remises ? [{ figure: k.discountsTtc }] : []), ...(offerts ? [{ figure: k.compsTtc }] : [])],
     ...(dit.length ? {} : { certitude: "absente" as const }),

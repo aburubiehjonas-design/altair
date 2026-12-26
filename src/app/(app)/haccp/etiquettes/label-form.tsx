@@ -5,7 +5,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChefHat, Package, Printer, Search, Snowflake, Soup } from "lucide-react";
 import { SEARCH_INPUT } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { KITCHEN_LABEL_KINDS, type KitchenLabelKind, type LabelFormat } from "@/lib/haccp/kitchen-labels";
+import {
+  KITCHEN_LABEL_KINDS,
+  nomLibrePossible,
+  type KitchenLabelKind,
+  type LabelFormat,
+} from "@/lib/haccp/kitchen-labels";
 import { smoothPrintUrl } from "@/lib/haccp/brother";
 import { printLabelAction, type LabelPrintState } from "./actions";
 import { pushRecent, usePrinter, useRecents, type PrinterSettings } from "./printer";
@@ -258,15 +263,22 @@ export function LabelForm({
         </div>
       ) : (
         <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 2xl:grid-cols-4" aria-label="Produits">
-          {!q && (
+          {nomLibrePossible(
+            choices.map((c) => c.name),
+            q,
+          ) && (
             <li>
               <button
                 type="button"
-                onClick={() => open(freeChoice(""))}
+                data-label-free
+                onClick={() => open(freeChoice(q.trim()))}
                 className="flex h-full min-h-[88px] w-full flex-col items-start justify-center rounded-2xl border border-dashed border-border bg-surface p-3 text-left text-sm text-muted touch-manipulation hover:bg-surface-2"
               >
-                <span className="font-semibold text-fg">Autre {freeNoun}</span>
-                {kind === "production" ? "sans fiche technique" : "hors de la base"}, nom à taper
+                <span className="line-clamp-2 max-w-full wrap-anywhere font-semibold text-fg">
+                  {q.trim() ? `« ${q.trim()} »` : `Autre ${freeNoun}`}
+                </span>
+                {kind === "production" ? "sans fiche technique" : "hors de la base"}
+                {q.trim() ? ", à ce nom" : ", nom à taper"}
               </button>
             </li>
           )}

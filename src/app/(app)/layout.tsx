@@ -4,7 +4,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
 import { logged } from "@/lib/fallback";
 import { CURRENT_RELEASE } from "@/lib/releases";
-import { TabBar } from "@/components/shell/tab-bar";
+import { UnifiedTabBar } from "@/components/shell/unified-tab-bar";
 import { ActiveSidebar } from "./active-sidebar";
 import { seenRelease } from "@/lib/services/account/account";
 import { requestDashboardLayout, requestMyEmployee } from "./request-cache";
@@ -40,6 +40,7 @@ import {
   PullToRefresh,
   StoreAppFiles,
   StoreAppLinkGuard,
+  TabBar,
 } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
@@ -191,6 +192,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <PageHelp all={planningOnly ? (storeApp?.code === "pointeuse" ? null : MY_HELP) : undefined} />
       {platformConsole ? (
         <TabBar tabs={[]} />
+      ) : !storeApp && !limited ? (
+        <UnifiedTabBar categories={categories} home="/" actions={quickActionsFor(s.ctx, viewOf(s.org))} />
       ) : (
         <TabBar
           tabs={tabs}
@@ -214,8 +217,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           }
           haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null}
           categories={storeApp ? [] : categories}
-          home={!storeApp && !limited ? "/" : null}
-          actions={!storeApp && !limited ? quickActionsFor(s.ctx, viewOf(s.org)) : []}
         />
       )}
     </div>

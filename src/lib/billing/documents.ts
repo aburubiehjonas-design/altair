@@ -6,6 +6,7 @@ import { dayFr } from "./calendar";
 import { parseContract } from "./contract";
 import { drawInvoice, type InvoiceSheet } from "./invoice-layout";
 import { VAT_PERCENT, centsLabel } from "./pricing";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const LEGAL_NOTICES = {
   late_payment_penalties: "En cas de retard de paiement : pénalités au taux de trois fois l'intérêt légal.",
@@ -84,7 +85,7 @@ export type ContractPdf = {
   ip: string | null;
 };
 export function contractPdf(m: ContractPdf): Promise<Uint8Array> {
-  const when = m.signedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "medium" });
+  const when = dateFr({ timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "medium" }).format(m.signedAt);
   return renderPdf(
     [
       { kind: "title", text: "Abonnement ALTAIR" },

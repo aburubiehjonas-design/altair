@@ -348,8 +348,8 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
     const told = await dispatchNotification(dbx, org, who, {
       category: "securite",
       kind: "conservation_preavis",
-      title: `Données personnelles : ${pluriel(upcoming.length, "fiche arrive", "fiches arrivent")} au bout de leur durée de conservation`,
-      body: `${rule.label} : ${rule.action === "effacer" ? "effacement" : "anonymisation"} après ${durationLabel(rule.months)} (${rule.start.toLowerCase()}), dans ${NOTICE_DAYS} jours au plus tôt. Gardez une fiche avec un motif si besoin.`,
+      title: `Données personnelles : ${pluriel(upcoming.length, "fiche arrive", "fiches arrivent")} au bout de ${upcoming.length > 1 ? "leur" : "sa"} durée de conservation`,
+      body: `${rule.label} : ${rule.action === "effacer" ? "effacement" : "anonymisation"} après ${durationLabel(rule.months)} (${rule.start.toLowerCase().replace(/ \((.+)\)$/, " : $1")}), dans ${NOTICE_DAYS} jours au plus tôt. Gardez une fiche avec un motif si besoin.`,
       href: `/administration/donnees/conservation#${key}`,
     });
     if (reachedSomeone(told)) {

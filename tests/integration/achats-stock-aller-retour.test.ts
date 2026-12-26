@@ -8,8 +8,8 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
-import { makeTenant, resetTestDatabase } from "./helpers";
 import { todayParis } from "@/lib/web/scope";
+import { makeTenant, resetTestDatabase } from "./helpers";
 
 const session = vi.hoisted(() => ({ ctx: null as unknown }));
 vi.mock("server-only", () => ({}));
@@ -21,6 +21,7 @@ vi.mock("@/lib/auth/session", async (original) => ({
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, sup: string;
 const ids: string[] = [];
+/** Jour de Paris : de minuit à une ou deux heures, celui du serveur est encore la veille, avant les prix saisis. */
 const today = todayParis();
 
 beforeAll(async () => {

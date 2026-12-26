@@ -11,6 +11,7 @@ import {
   previewHaccpImport,
   type ImportPreview,
 } from "@/lib/services/haccp/haccp-import";
+import { relireHaccpImport } from "@/lib/services/haccp/haccp-import-relecture";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { asForm } from "@/lib/web/action-args";
 
@@ -69,4 +70,18 @@ export async function cancelImportAction(_p: FormState, f: FormData): Promise<Fo
   }
   revalidatePath("/haccp/importer");
   return { status: "success", message: "Import annulé : les lignes de ce fichier ne comptent plus." };
+}
+
+/** Reprend un import mal lu depuis le fichier gardé : rien à renvoyer. */
+export async function relireImportAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("haccp.manage");
+  let message: string;
+  try {
+    message = (await relireHaccpImport(s.ctx, String(f.get("id") ?? ""))).message;
+  } catch (e) {
+    return { status: "error", message: fail(e).message };
+  }
+  revalidatePath("/haccp/importer");
+  return { status: "success", message };
 }

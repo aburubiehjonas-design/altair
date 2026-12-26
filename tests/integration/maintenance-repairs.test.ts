@@ -203,7 +203,7 @@ describe("cycle complet d'une panne", () => {
       amountTtc: "552.0000",
       repairer: "Froid Service 75",
     });
-    expect(inv.matchReason).toMatch(/2,2 % du devis/);
+    expect(inv.matchReason).toMatch(/2,2 % près du devis/);
     expect(await bell(A.userId, "facture_rattachee")).toHaveLength(1);
     const [audit] = await db
       .select()
@@ -567,6 +567,11 @@ describe("audit 360°, chantier 06, tour 3", () => {
     // Le devis refusé pour son prix reste refusé.
     expect(await status()).toEqual({ [one]: "refuse", [two]: "a_valider", [three]: "refuse" });
     expect((await bell(chef.userId, "devis_decide")).some((n) => n.title === "Devis abandonné : Hotte")).toBe(true);
+    // C16-205 : l'auteur du devis écarté apprend qu'il compte de nouveau.
+    expect((await bell(gerant.userId, "devis_decide")).map((n) => [n.title, n.body])).toContainEqual([
+      "Devis de nouveau à l'étude : Hotte",
+      "Vent Sud · Le devis retenu est abandonné",
+    ]);
     await decideQuote(A.ctx, { id: two, decision: "valide" }, now);
     expect((await issueRepairs(A.ctx, issue)).validated!.repairer).toBe("Vent Sud");
 
@@ -700,7 +705,7 @@ describe("audit 360°, chantier 06, tour 15", () => {
     await attachInvoice(A.ctx, { equipmentId: hood, amountTtc: "240", invoiceDate: "2026-12-01" }, null, now);
     const r = await maintenanceCostReport(A.ctx, other.id, 2026, now);
     expect(r.totalFigure).toMatchObject({ value: null, status: "missing" });
-    expect(r.totalFigure.warnings[0]).toContain("240,00 € TTC");
+    expect(r.totalFigure.warnings[0]).toMatch(/240,00\s€ TTC/);
     // Aucun devis en attente : zéro engagé, c'est une vraie valeur ; un devis en TTC seul n'est pas additionné au HT.
     expect(r.committedFigure.value).toBe("0.00");
     const i = await reportIssue(A.ctx, { equipmentId: hood, title: "Moteur", severity: "bloquant" }, null);

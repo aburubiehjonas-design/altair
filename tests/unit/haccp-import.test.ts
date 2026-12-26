@@ -126,6 +126,12 @@ describe("valeurs d'un export HACCP", () => {
     expect(lire("Écart", "2").detail).toContain("Écart : 2");
     expect(lire("Non-conformité corrigée", "Non").conform).toBeNull();
     expect(lire("Non-conformité corrigée", "Non").detail).toContain("Non-conformité corrigée : Non");
+    // Titres et réponses abrégés (C01-320).
+    for (const t of ["N.C.", "Nb NC", "Écart constaté", "Hors norme", "Non conforme (O/N)", "NC (O/N)"])
+      expect([lire(t, "Oui").conform, lire(t, "Non").conform], t).toEqual([false, true]);
+    expect(["O", "N"].map((v) => lire("Conforme (O/N)", v).conform)).toEqual([true, false]);
+    expect(["O", "N"].map((v) => lire("Non conforme (O/N)", v).conform)).toEqual([false, true]);
+    expect(["O", "N"].map((v) => lire("Conforme", v).conform)).toEqual([null, null]);
     // Ces titres restent dans le sens habituel.
     for (const t of ["Conforme", "Conformité", "Conforme / Non conforme", "Sans non-conformité"])
       expect([lire(t, "Oui").conform, lire(t, "Non").conform], t).toEqual([true, false]);

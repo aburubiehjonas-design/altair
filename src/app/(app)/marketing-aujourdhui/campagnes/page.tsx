@@ -5,7 +5,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance/money";
-import { CAMPAIGN_SITE_STATES } from "@/lib/marketing/campaign";
+import { CAMPAIGN_SITE_STATES, campaignPostState, type CampaignSiteState } from "@/lib/marketing/campaign";
 import { SOCIAL_NETWORKS } from "@/lib/social/rules";
 import { listGroupCampaigns, sharedCampaignPhotos } from "@/lib/services/marketing/group-campaigns";
 import { ActionForm } from "@/components/ui/action-form";
@@ -14,6 +14,7 @@ import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/
 import { loadScope } from "../../scope-data";
 import { createGroupCampaignAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
+import { requestNow } from "@/lib/request-now";
 
 export const metadata: Metadata = { title: "Campagnes du groupe" };
 
@@ -21,6 +22,12 @@ const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", da
 const area =
   "min-h-24 w-full rounded-btn border border-border bg-field px-3 py-2 text-sm text-fg shadow-xs placeholder:text-muted";
 type Tone = "neutral" | "success" | "warning" | "danger" | "info";
+/** Ce qui reste à faire sur une publication : le lien l'ouvre directement. */
+const NEXT: Partial<Record<CampaignSiteState, string>> = {
+  a_valider: "à valider",
+  partiel: "à compléter",
+  echec: "en échec",
+};
 
 /**
  * Marketing › Aujourd'hui › Campagnes du groupe (v0.638, audit Marketing lot 5, MKX-18) : un texte écrit une fois,
@@ -39,6 +46,7 @@ export default async function GroupCampaignsPage({
     listGroupCampaigns(s.ctx),
     manage ? sharedCampaignPhotos(s.ctx) : Promise.resolve([]),
   ]);
+  const now = requestNow();
   return (
     <>
       <PageHeader
@@ -156,7 +164,7 @@ export default async function GroupCampaignsPage({
           {campaigns.map((c) => (
             <Card key={c.id} data-campaign={c.id}>
               <CardTitle
-                hint={`Publication prévue le ${dt(c.scheduledAt)}`}
+                hint={`Publication ${c.scheduledAt < now ? "était prévue" : "prévue"} le ${dt(c.scheduledAt)}`}
                 action={
                   c.budget ? (
                     <span className="text-sm font-semibold" data-campaign-budget>
@@ -170,7 +178,9 @@ export default async function GroupCampaignsPage({
               <p className="mt-1 text-sm text-muted">
                 {c.counts.aValider} à valider · {pluriel(c.counts.valide, "validée")} ·{" "}
                 {pluriel(c.counts.publie, "publiée")}
+                {c.counts.partiel ? ` · ${pluriel(c.counts.partiel, "publiée en partie", "publiées en partie")}` : ""}
                 {c.counts.echec ? ` · ${c.counts.echec} en échec` : ""}
+                {c.counts.expire ? ` · ${pluriel(c.counts.expire, "pas validée à temps", "pas validées à temps")}` : ""}
                 {c.counts.annule
                   ? ` · ${pluriel(c.counts.annule, "refusée ou non créée", "refusées ou non créées")}`
                   : ""}
@@ -181,29 +191,31 @@ export default async function GroupCampaignsPage({
                   return (
                     <li key={site.establishmentId} className="flex flex-wrap items-center gap-2 py-2">
                       <span className="min-w-40 font-medium">{site.name}</span>
-                      <Badge tone={st.tone as Tone}>{st.label}</Badge>
+                      <Badge tone={st.tone as Tone}>
+                        {/* Rien n'a pu être préparé ici : personne n'a refusé, la raison suit. */}
+                        {site.note && !site.google && !site.social ? "Non créée" : st.label}
+                      </Badge>
                       {site.budget && <span className="text-muted">{formatEUR(Money.of(site.budget))}</span>}
                       {site.note && <span className="text-danger">{site.note}</span>}
-                      {site.state === "a_valider" && (
-                        <span className="ml-auto flex gap-3">
-                          {site.google && (
+                      <span className="flex flex-wrap gap-x-3 sm:ml-auto">
+                        {(
+                          [
+                            ["Actualité", "/reputation/actualites", site.google],
+                            ["Publication", "/reseaux-sociaux", site.social],
+                          ] as const
+                        ).map(([what, path, post]) => {
+                          const next = post && NEXT[campaignPostState(post.status) ?? "annule"];
+                          return next ? (
                             <Link
-                              href={`/reputation/actualites?e=${site.establishmentId}`}
+                              key={path}
+                              href={`${path}/${post.id}`}
                               className="inline-flex min-h-11 items-center underline"
                             >
-                              Actualité à valider
+                              {what} {next}
                             </Link>
-                          )}
-                          {site.social && (
-                            <Link
-                              href={`/reseaux-sociaux?e=${site.establishmentId}`}
-                              className="inline-flex min-h-11 items-center underline"
-                            >
-                              Publication à valider
-                            </Link>
-                          )}
-                        </span>
-                      )}
+                          ) : null;
+                        })}
+                      </span>
                     </li>
                   );
                 })}

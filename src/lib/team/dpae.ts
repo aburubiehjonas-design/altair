@@ -8,6 +8,7 @@
 import type { Block } from "@/lib/documents/pdf";
 import type { ContractData, Employer, Person } from "./documents";
 import { frDate } from "./documents";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 /** Contrats sans DPAE : un stagiaire ou un dirigeant non salarié n'est pas embauché comme salarié. */
 export const DPAE_NOT_APPLICABLE: Record<string, string> = {
@@ -146,7 +147,7 @@ export function dpaeDoc(
   sent?: { fluxId: string | null; test: boolean },
 ): Block[] {
   const lines = dpaeLines(em, p, c);
-  const at = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" });
+  const at = dateFr({ timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" }).format(now);
   const blocks: Block[] = [
     { kind: "title", text: "Déclaration préalable à l'embauche (DPAE)" },
     { kind: "subtitle", text: `${p.firstName} ${p.lastName} · embauche le ${frDate(c.startDate)}` },

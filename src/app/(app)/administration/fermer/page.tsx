@@ -15,13 +15,13 @@ import { ArchiveStep } from "@/components/admin/archive-step";
 import { recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { CLOSURE_DAYS, closureBlockedBy, closureDate } from "@/lib/services/account/account-closure";
 import { cancelClosureAction, requestClosureAction } from "./actions";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Fermer le compte du restaurant" };
 
 const fr = (d: Date | null) =>
   d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : null;
-const day = (d: Date) =>
-  d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
+const day = (d: Date) => dateFr({ timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" }).format(d);
 
 const panel = "rounded-[var(--radius-card)] border border-border bg-surface p-5";
 

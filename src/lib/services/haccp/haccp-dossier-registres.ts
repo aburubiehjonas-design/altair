@@ -227,7 +227,7 @@ export const productTempBlocks = ({ productTemps }: DossierRows): Block[] => [
             t(p.startTemp),
             p.endAt
               ? `${t(p.endTemp)} à ${fmtDateTime(p.endAt).slice(-5)} (${Math.round((new Date(p.endAt).getTime() - new Date(p.startAt).getTime()) / 60_000)} min)`
-              : p.status === "en_cours"
+              : p.status === "en_cours" && !p.cancelledAt
                 ? "en cours"
                 : "-",
             join(ok(p.conform), p.correctiveAction, p.comment) + cancelled(p),
@@ -304,7 +304,7 @@ export const checklistBlocks = ({ checklists }: DossierRows): Block[] => [
             { label: "Date et heure", width: 2 },
             { label: "Liste de contrôle", width: 2 },
             { label: "Oui / Non / N.É.", width: 1.6 },
-            { label: "Points « Non »", width: 4.4 },
+            { label: "Points « Non », commentaire", width: 4.4 },
             { label: "Par", width: 1.4 },
           ],
           rows: asc(checklists).map(({ run: r, by }) => [
@@ -314,6 +314,8 @@ export const checklistBlocks = ({ checklists }: DossierRows): Block[] => [
             (r.answers
               .filter((a) => a.answer === "non")
               .map((a) => join(a.label, a.comment))
+              // C01-301 : le commentaire général se lisait à l'écran, pas dans le dossier.
+              .concat(r.comment ? [`Commentaire : ${r.comment}`] : [])
               .join("\n") || "-") + cancelled(r),
             by,
           ]),

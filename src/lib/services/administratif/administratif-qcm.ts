@@ -13,6 +13,7 @@ import {
   errorsByStep,
   markOf,
   shownOrder,
+  type Unoffered,
 } from "@/lib/administratif/sales-steps";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
@@ -238,8 +239,6 @@ export async function submitMyQuiz(
   return { mark: markOf(correct, n) };
 }
 
-/** Pourquoi le QCM ne s'est pas ouvert : note d'information pas signée, ou aucun pointage depuis ce QCM. */
-export type Unoffered = "note" | "repos";
 /**
  * Salariés à qui le QCM n'a jamais été proposé. « Pas répondu » les mettait en faute devant la direction (C05-109). Le repos ne
  * se déduit que d'un restaurant qui pointe : sinon, rien n'est supposé.
@@ -269,7 +268,7 @@ async function notOffered(
   const here = new Set(came.filter((x) => x.since).map((x) => x.id));
   const out = new Map<string, Unoffered>();
   for (const id of ids)
-    if (notes.get(id) !== "signee") out.set(id, "note");
+    if (notes.get(id) !== "signee") out.set(id, notes.get(id) === "envoyee" ? "note" : "envoi");
     else if (came.length && !here.has(id)) out.set(id, "repos");
   return out;
 }

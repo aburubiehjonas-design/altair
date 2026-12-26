@@ -7,8 +7,8 @@ import { inventoryExport } from "@/lib/purchasing/inventory-export";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createInventory, getInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
-import { makeTenant, resetTestDatabase } from "./helpers";
 import { todayParis } from "@/lib/web/scope";
+import { makeTenant, resetTestDatabase } from "./helpers";
 
 const session = vi.hoisted(() => ({ ctx: null as unknown }));
 vi.mock("server-only", () => ({}));
@@ -16,6 +16,7 @@ vi.mock("@/lib/auth/session", () => ({
   routeSession: async () => (session.ctx ? { ctx: session.ctx, user: {}, org: {} } : null),
 }));
 
+/** Jour de Paris : de minuit à une ou deux heures, celui du serveur est encore la veille, avant les prix saisis. */
 const today = todayParis();
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let inv: string, draft: string, est2: string;

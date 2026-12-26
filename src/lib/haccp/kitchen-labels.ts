@@ -11,6 +11,7 @@
  *   consommable) et ne plafonne plus la date imprimée.
  * - N° de lot interne : L-AAMMJJ-NN, séquence par établissement et par jour.
  */
+import { sansAccent } from "@/lib/format/sans-accent";
 import { chiffresLatins } from "@/lib/format/nombre-saisi";
 import { D } from "@/lib/finance";
 import { allergenLabel, normalizeAllergens } from "@/lib/recipes/allergens";
@@ -347,3 +348,10 @@ export const allergenLine = (codes: readonly string[]) =>
   normalizeAllergens(codes)
     .map((c) => allergenLabel(c).toUpperCase())
     .join(", ");
+
+/**
+ * Proposer l'étiquette au nom tapé, sauf s'il est déjà dans la liste. C01-317 : « Sauce » trouvait « Sauce tomate », et
+ * plus rien ne permettait de faire l'étiquette « Sauce ».
+ */
+export const nomLibrePossible = (noms: readonly string[], tape: string): boolean =>
+  !noms.some((n) => sansAccent(n.trim()) === sansAccent(tape.trim()));

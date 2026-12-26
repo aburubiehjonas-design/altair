@@ -12,16 +12,17 @@ import { Alert, Card, CardTitle, EmptyState, Input } from "@/components/ui/primi
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { loadScope } from "../../../scope-data";
 import { saveExpressCountAction } from "./actions";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Inventaire express" };
 
 const longDay = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
+  dateFr({
     weekday: "long",
     day: "numeric",
     month: "long",
     timeZone: "UTC",
-  });
+  }).format(new Date(`${iso}T12:00:00Z`));
 const euros = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
 
 function GapTable({ lines }: { lines: ExpressCountLine[] }) {

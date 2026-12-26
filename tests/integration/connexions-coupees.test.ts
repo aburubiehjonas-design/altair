@@ -112,10 +112,13 @@ describe("connexions coupées", () => {
         .map((n) => n.title)
         .sort();
     await settleSolvedAlerts();
-    expect(await open()).toEqual(["Club des restaurants : groupes plus lus", "Publicité Meta : dépenses plus lues"]);
+    expect(await open()).toEqual([
+      "Club des restaurants : les groupes ne sont plus lus",
+      "Publicité Meta : les dépenses ne sont plus lues",
+    ]);
     await db.update(C).set({ consecutiveFailures: 0 }).where(mine("club_groupes"));
     await settleSolvedAlerts();
-    expect(await open()).toEqual(["Publicité Meta : dépenses plus lues"]);
+    expect(await open()).toEqual(["Publicité Meta : les dépenses ne sont plus lues"]);
     await signalerConnexionsCoupees();
     await db.update(C).set({ consecutiveFailures: 6 }).where(mine("club_groupes"));
     expect(await signalerConnexionsCoupees()).toBe(1);

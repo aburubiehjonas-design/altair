@@ -6,6 +6,7 @@
  * Montants individuels : droit « team.sensitive » (direction, comptable) ; audit de chaque écriture. ALTAIR ne calcule
  * pas la quotité saisissable : le montant vient de l'acte de saisie transmis par le greffe ou le créancier.
  */
+import { monthName } from "@/lib/team/transport";
 import { toDecimal } from "@/lib/finance/decimal";
 import { deMois } from "@/lib/home/dates";
 import { typedNumber } from "@/lib/format/nombre-saisi";
@@ -334,7 +335,7 @@ export async function decideAdvance(
         category: "absences",
         kind: "acompte_reponse",
         title: `Demande d'acompte ${accept ? "acceptée" : "refusée"}`,
-        body: `${fmtAmount(r.amount)} sur ${r.monthFrom.slice(5)}/${r.monthFrom.slice(0, 4)}${decisionNote ? ` · ${decisionNote}` : ""}`,
+        body: `${fmtAmount(r.amount)} sur la paie ${deMois(monthName(r.monthFrom))}${decisionNote ? ` · ${decisionNote}` : ""}`,
         href: "/mon-planning/acompte",
         email: false,
       });
@@ -432,7 +433,7 @@ export async function deleteDeduction(
         category: "absences",
         kind: "acompte_reponse",
         title: "Acompte annulé",
-        body: `${fmtAmount(r.amount)} sur ${r.monthFrom.slice(5)}/${r.monthFrom.slice(0, 4)} : il ne sera pas déduit de votre paie`,
+        body: `${fmtAmount(r.amount)} sur la paie ${deMois(monthName(r.monthFrom))} : il ne sera pas déduit de votre paie`,
         href: "/mon-planning/acompte",
         email: false,
       });

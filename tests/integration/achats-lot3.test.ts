@@ -125,7 +125,11 @@ describe("Notifications de livraison", () => {
           await setPreference(c, { category: "achats", channel, enabled });
     };
     await cut(false);
+    // C16-208 : ni une ligne d'historique de plus à chaque passe.
+    const lines = () => db.$count(schema.notificationDeliveries);
+    const before = await lines();
     expect(await runDeliveryAlerts(new Date("2026-12-22T07:00:00Z"))).toEqual({ due: 0, late: 0 });
+    expect(await lines()).toBe(before);
     await cut(true);
     expect(await runDeliveryAlerts(new Date("2026-12-22T08:00:00Z"))).toEqual({ due: 0, late: 1 });
     await db.update(schema.purchaseOrders).set({ status: "received" }).where(eq(schema.purchaseOrders.id, id));

@@ -45,7 +45,6 @@ async function orgIsDemo(ctx: AccessContext, dbx: DB) {
   return !!o?.d;
 }
 
-/** Premier prix connu par produit dans ]start ; today] : factures, réceptions et changements de prix catalogue. */
 /** Prix d'avant le passage au litre ou au kilo : un prix par fût ne se compare pas à un prix par litre (C03-077). */
 function oldUnitPrice(convertedAt: Date | undefined, c: { date: string; createdAt?: Date }): boolean {
   if (!convertedAt) return false;
@@ -53,6 +52,7 @@ function oldUnitPrice(convertedAt: Date | undefined, c: { date: string; createdA
   return c.date < day || (c.date === day && (!c.createdAt || c.createdAt < convertedAt));
 }
 
+/** Premier prix payé par produit dans ]start ; today], hors lignes offertes à 0 € : factures, réceptions et prix catalogue. */
 async function firstPricesInWindow(
   ctx: AccessContext,
   establishmentIds: string[],
@@ -81,6 +81,7 @@ async function firstPricesInWindow(
         inArray(schema.purchaseInvoices.establishmentId, establishmentIds),
         isNull(schema.purchaseInvoices.cancelledAt),
         eq(schema.purchaseInvoices.kind, "invoice"),
+        gt(schema.purchaseInvoiceLines.unitPriceHt, "0"),
         gt(schema.purchaseInvoices.invoiceDate, start),
         lte(schema.purchaseInvoices.invoiceDate, today),
         inArray(schema.purchaseInvoiceLines.itemId, itemIds),
@@ -104,6 +105,7 @@ async function firstPricesInWindow(
         eq(schema.purchaseOrders.organizationId, ctx.organizationId),
         inArray(schema.purchaseOrders.establishmentId, establishmentIds),
         eq(schema.purchaseOrders.status, "received"),
+        gt(schema.purchaseOrderLines.receivedUnitPriceHt, "0"),
         sql`${schema.purchaseOrderLines.receivedQuantity} > 0`,
         gt(schema.purchaseOrders.receivedDate, start),
         lte(schema.purchaseOrders.receivedDate, today),
@@ -153,6 +155,7 @@ async function firstPricesInWindow(
       and(
         eq(schema.pennylaneItemPrices.organizationId, ctx.organizationId),
         inArray(schema.pennylaneItemPrices.establishmentId, establishmentIds),
+        gt(schema.pennylaneItemPrices.unitPriceHt, "0"),
         gt(schema.pennylaneItemPrices.invoiceDate, start),
         lte(schema.pennylaneItemPrices.invoiceDate, today),
         inArray(schema.pennylaneItemPrices.itemId, itemIds),

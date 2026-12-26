@@ -100,6 +100,27 @@ describe("planning à publier", () => {
     expect(await weeksToPublish(A.ctx, [est], TODAY)).toEqual([{ establishmentId: est, weekStart: NEXT, empty: true }]);
   });
 
+  it("C08-221 : semaine en cours encore vide, rappelée tant qu'il reste un jour ouvert", async () => {
+    const H = schema.haccpDaySettings;
+    const at = (day: string) => weeksToPublish(A.ctx, [est], day);
+    const empty = { establishmentId: est, weekStart: NEXT, empty: true };
+    expect(await at(NEXT)).toEqual([empty]);
+    // Fermé le dimanche : le dimanche, il n'y a plus rien à préparer pour cette semaine.
+    await db.insert(H).values({ organizationId: A.ctx.organizationId, establishmentId: est, closedWeekdays: [6] });
+    expect(await at("2026-12-26")).toContainEqual(empty);
+    expect(await at("2026-12-27")).not.toContainEqual(empty);
+    // Ouvert ce dimanche-là, par exception.
+    await db
+      .update(H)
+      .set({ openDays: ["2026-12-27"] })
+      .where(eq(H.establishmentId, est));
+    expect(await at("2026-12-27")).toContainEqual(empty);
+    await db.delete(H).where(eq(H.establishmentId, est));
+    // Plus de quatre semaines sans rien publier : le restaurant ne se sert plus du planning, on ne le presse pas.
+    expect(await at("2027-01-11")).toHaveLength(1);
+    expect(await at("2027-01-18")).toEqual([]);
+  });
+
   it("semaine de fermeture : rien à préparer, sauf si des shifts y sont posés", async () => {
     await db.insert(schema.haccpDaySettings).values({
       organizationId: A.ctx.organizationId,

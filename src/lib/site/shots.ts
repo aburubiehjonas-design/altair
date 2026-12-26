@@ -42,6 +42,7 @@ export const PHONE_TWINS = [
   "equipe",
   "fiches_techniques",
   "finance",
+  "finance_benefice",
   "finance_restaurants",
   "haccp",
   "haccp_nettoyage",

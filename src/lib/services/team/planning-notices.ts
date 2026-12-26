@@ -210,6 +210,7 @@ export async function sendWeekNotice(
   if (!e.email && !e.userId) return null;
   const sunday = addDays(o.monday, 6),
     total = fmtHours(o.minutes),
+    planned = !o.minutes ? "Aucune heure prévue." : `${total} ${o.minutes < 120 ? "prévue" : "prévues"}.`,
     href = weekHref(o.monday);
   const mail = (link: string, sender: string) =>
     planningMail({
@@ -234,8 +235,8 @@ export async function sendWeekNotice(
       bellOnly: past ? [e.userId] : [],
       title: weekTitle(o.changed ? "modifié" : "publié", o.monday, o.place),
       body: o.changedDays.length
-        ? `Jours changés : ${daysLabel(o.changedDays)}. ${total} prévues.`
-        : `${total} prévues.`,
+        ? `${o.changedDays.length > 1 ? "Jours changés" : "Jour changé"} : ${daysLabel(o.changedDays)}. ${planned}`
+        : planned,
       href,
       nightOk: (o.changedDays.length ? o.changedDays : [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(o.monday, i))).some(
         (d) => nightDays(new Date()).includes(d),

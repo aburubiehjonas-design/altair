@@ -16,6 +16,7 @@ import {
   listGroupCampaigns,
   sharedCampaignPhotos,
 } from "@/lib/services/marketing/group-campaigns";
+import { createUser } from "@/lib/services/core/auth";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-12-19T09:00:00Z");
@@ -26,7 +27,7 @@ const IC = schema.integrationConnections;
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Groupe");
+  A = await makeTenant("Groupe", "owner", ["marketing"]);
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Groupe SAS" });
   lyon = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot", city: "Lyon" })).id;
@@ -69,6 +70,23 @@ beforeAll(async () => {
       .returning({ id: schema.mediaAssets.id });
     return m!.id;
   };
+  // Sur place : une responsable par restaurant, chacune limitée au sien.
+  for (const [who, est] of [
+    ["lyon", lyon],
+    ["paris", paris],
+    ["sansville", sansVille],
+  ] as const) {
+    const userId = await createUser({
+      email: `${who}@test.local`,
+      displayName: who,
+      password: "MotDePasseTest-123",
+    });
+    const [m] = await db
+      .insert(schema.memberships)
+      .values({ userId, organizationId: A.org.id, role: "director", allEstablishments: false })
+      .returning({ id: schema.memberships.id });
+    await db.insert(schema.membershipEstablishments).values({ membershipId: m!.id, establishmentId: est });
+  }
   photo = await add(null, "Dessert du groupe");
   localPhoto = await add(paris, "Terrasse Paris");
 });
@@ -153,6 +171,21 @@ describe("campagnes de groupe", () => {
       caption: "Saint-Valentin au Bistrot ❤️",
       mediaIds: [photo],
     });
+    // Chaque équipe est prévenue de ce qui l'attend, une fois ; l'auteur et le restaurant sans version, non (C04-260).
+    const N = schema.notifications;
+    const told = await db
+      .select({ who: schema.users.displayName, title: N.title, body: N.body, href: N.href })
+      .from(N)
+      .innerJoin(schema.users, eq(schema.users.id, N.userId));
+    const news = (est: string) => `/reputation/actualites/${gp.find((p) => p.establishmentId === est)!.id}`;
+    expect(told.map((t) => [t.who, t.href!.split("?")[0]]).sort()).toEqual(
+      [
+        ["lyon", news(lyon)],
+        ["lyon", `/reseaux-sociaux/${sp[0]!.id}`],
+        ["paris", news(paris)],
+      ].sort(),
+    );
+    expect(told.every((t) => t.body!.includes(" · Campagne du groupe « Saint-Valentin » : relisez"))).toBe(true);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "group_campaign.create"));
     expect(audit).toHaveLength(1);
   });
@@ -170,6 +203,17 @@ describe("campagnes de groupe", () => {
     [c] = await listGroupCampaigns(A.ctx);
     expect(c!.sites.find((s) => s.name === "Le Bistrot")!.state).toBe("valide");
     expect(c!.counts).toMatchObject({ aValider: 1, valide: 1, annule: 1 });
+    // Heure passée sans validation : ni « refusée » ni « publiée » (C04-264). Chaque lien ouvre la bonne publication.
+    const G = schema.googlePosts;
+    const [gParis] = await db.select().from(G).where(eq(G.establishmentId, paris));
+    await db.update(G).set({ status: "expire" }).where(eq(G.id, gParis!.id));
+    [c] = await listGroupCampaigns(A.ctx);
+    expect(c!.sites.find((s) => s.name === "La Brasserie")).toMatchObject({
+      state: "expire",
+      google: { id: gParis!.id, status: "expire" },
+      social: null,
+    });
+    expect(c!.counts).toMatchObject({ aValider: 0, expire: 1, annule: 1 });
   });
 
   it("un responsable d'établissement ne voit que le sien, sans budget ; isolation des organisations", async () => {
