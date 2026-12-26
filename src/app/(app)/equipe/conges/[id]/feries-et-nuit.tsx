@@ -11,15 +11,19 @@ import {
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { fr, type Detail } from "./conges-commun";
 
-function Annee({ y, over }: { y: HolidayYear; over: boolean }) {
+function Annee({ y, over, today }: { y: HolidayYear; over: boolean; today: string }) {
   return (
     <div data-feries={y.year}>
       <p className="text-sm">
         <strong>{y.year}</strong> ·{" "}
         {y.dueHalves > 0 ? (
           <>
-            <strong className="tabular-nums">{halvesText(y.dueHalves)}</strong> à rendre en repos ou à payer
-            {over && `, repos avant le ${fr(holidayCatchUpEnd(y.year))}`}
+            <strong className="tabular-nums">{halvesText(y.dueHalves)}</strong>{" "}
+            {over && today > holidayCatchUpEnd(y.year) ? "à payer" : "à rendre en repos ou à payer"}
+            {over &&
+              (today <= holidayCatchUpEnd(y.year)
+                ? `, repos avant le ${fr(holidayCatchUpEnd(y.year))}`
+                : ` : le délai pour les prendre en repos est passé depuis le ${fr(holidayCatchUpEnd(y.year))}`)}
           </>
         ) : (
           "rien à rendre à ce jour"
@@ -47,7 +51,7 @@ function Annee({ y, over }: { y: HolidayYear; over: boolean }) {
   );
 }
 
-export function FeriesDus({ holidays }: { holidays: Detail["holidays"] }) {
+export function FeriesDus({ holidays, today }: { holidays: Detail["holidays"]; today: string }) {
   const years = holidays ? [holidays.current, holidays.previous].filter((y) => y.days.length) : [];
   return (
     <div id="feries" className="scroll-mt-24">
@@ -61,12 +65,13 @@ export function FeriesDus({ holidays }: { holidays: Detail["holidays"] }) {
         ) : (
           <div className="space-y-3">
             {years.map((y) => (
-              <Annee key={y.year} y={y} over={y !== holidays?.current} />
+              <Annee key={y.year} y={y} over={y !== holidays?.current} today={today} />
             ))}
             <p className="text-xs text-muted">
               Convention HCR, art. 11 : un férié travaillé donne un jour de repos ou de paie en plus, et{" "}
               {GUARANTEED_HOLIDAYS} fériés sont garantis chaque année, vérifiés une fois l&apos;année finie. Le 1er mai
-              est à part : travaillé, il est payé double. ALTAIR ne sait pas ce qui a déjà été payé sur un bulletin.
+              est à part : travaillé, il est payé double. La journée de solidarité, si elle a été faite un férié, ne
+              donne rien en plus. ALTAIR ne sait pas ce qui a déjà été payé sur un bulletin.
             </p>
           </div>
         )}
@@ -92,7 +97,7 @@ export function TravailDeNuit({ night }: { night: Detail["night"] }) {
             <strong className="tabular-nums">
               {night.flat ? `${NIGHT_FLAT_DAYS} jours` : fmtRestHours(night.restMin)}
             </strong>{" "}
-            de repos {night.flat ? "pour l'année" : "gagnées"} · {halvesText(night.takenHalves)} posé
+            de repos {night.flat ? "pour l'année" : "gagné"} · {halvesText(night.takenHalves)} posé
             {night.takenHalves >= 4 ? "s" : ""}
           </p>
           <ul className="divide-y divide-border text-xs text-muted">

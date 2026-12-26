@@ -57,7 +57,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <AbsencesComptees leaves={leaves} unit={cp.unit} today={today} />
         <ReposCompensateur rc={rc} />
-        <FeriesDus holidays={d.holidays} />
+        <FeriesDus holidays={d.holidays} today={today} />
         <TravailDeNuit night={d.night} />
       </div>
 
