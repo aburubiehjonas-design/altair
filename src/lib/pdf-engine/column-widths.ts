@@ -3,41 +3,56 @@
  * tient pas devient « ### », et un texte est coupé par la cellule voisine : illisible, et sans recours dans un PDF.
  * Élargit seulement les colonnes concernées. Règle pure.
  */
-import { strFromU8, strToU8, zipSync } from "fflate";
+import { strFromU8, strToU8 } from "fflate";
 import { openZip } from "@/lib/files/unzip";
-import { balises, balisesSeules, contenuDe } from "@/lib/files/balises";
-import { MAX_COLUMNS, MAX_UNZIPPED, attr, columnNumber, plain, relsOf } from "./sheet-fit";
+import { balises, contenuDe } from "@/lib/files/balises";
+import { compteur, type Morceaux, parMorceaux, zipParMorceaux } from "@/lib/files/par-morceaux";
+import { MAX_COLUMNS, MAX_UNZIPPED, attr, colTags, columnNumber, plain, premiers, relsOf } from "./sheet-fit";
 
 /** Un texte plus long reste coupé : l'élargir écraserait toute la feuille. */
 const LONGEST = 60;
 const MAX_SHEETS = 1000;
-/** Texte des feuilles : au-delà, le classeur est converti sans élargir ses colonnes : chaque case relue arrêterait le serveur trop longtemps (C13-173). */
-export const MAX_WIDENED = 60 * 1024 * 1024;
+/** Contenu d'une cellule au plus (Excel s'arrête à 32 767 signes) : au-delà, elle n'est pas lue. */
+const MAX_CELL = 1_000_000;
+/** Styles et textes partagés au plus ; Excel en accepte moins. */
+const MAX_STYLES = 65_536;
+const MAX_STRINGS = 4_000_000;
 
 type Column = { from: number; to: number; attrs: string };
 
 /** Longueur de la plus longue ligne d'un texte de cellule (`<t>` mis bout à bout). */
 const textLength = (xml: string) =>
-  plain([...balises(xml, "t")].map((t) => t.contenu ?? "").join(""))
-    .split("\n")
-    .reduce((longest, l) => Math.max(longest, l.length), 0);
+  xml.length > MAX_CELL
+    ? LONGEST + 1
+    : plain([...balises(xml, "t")].map((t) => t.contenu ?? "").join(""))
+        .split("\n")
+        .reduce((longest, l) => Math.max(longest, l.length), 0);
 
 /** Par style de cellule : nombre mis en forme (montant, date) ; renvoi à la ligne. */
 function stylesOf(xml: string): { formatted: boolean; wraps: boolean }[] {
-  return [...balises(contenuDe(xml, "cellXfs") ?? "", "xf")].map((x) => ({
+  return premiers(balises(contenuDe(xml, "cellXfs") ?? "", "xf"), MAX_STYLES).map((x) => ({
     formatted: (attr(x.attributs, "numFmtId") ?? "0") !== "0",
     wraps: /\swrapText="(1|true)"/.test(x.contenu ?? ""),
   }));
 }
 
 /** Largeur voulue par colonne, en caractères. */
-function wanted(xml: string, strings: number[], styles: ReturnType<typeof stylesOf>, numberChars: number) {
+function* wanted(
+  xml: string,
+  strings: number[],
+  styles: ReturnType<typeof stylesOf>,
+  numberChars: number,
+): Morceaux<Map<number, number>> {
+  const fatigue = compteur();
   const need = new Map<number, number>();
   const ask = (col: number, chars: number) => need.set(col, Math.max(need.get(col) ?? 0, chars));
   for (const row of balises(xml, "row")) {
+    if (fatigue(0)) yield;
     // Texte en attente : coupé seulement si la cellule juste à droite est remplie.
     let left = { col: 0, chars: 0 };
     for (const c of balises(row.contenu ?? "", "c")) {
+      if (fatigue(c.fin - c.debut)) yield;
+      if (c.contenu && c.contenu.length > MAX_CELL) continue;
       const value = contenuDe(c.contenu ?? "", "v");
       const type = attr(c.attributs, "t") ?? "n";
       if (value === null && type !== "inlineStr") continue;
@@ -66,8 +81,7 @@ function widened(xml: string, need: Map<number, number>): string | null {
   const start = xml.search(/<cols\b/);
   const end = start < 0 ? -1 : xml.indexOf("</cols>", start);
   const known: Column[] = [];
-  for (const t of balisesSeules(end < 0 ? "" : xml.slice(start, end), "col")) {
-    if (known.length >= MAX_COLUMNS) break;
+  for (const t of colTags(end < 0 ? "" : xml.slice(start, end))) {
     // Recopié à chaque coupure : une vraie colonne tient en une centaine de signes.
     if (t.length > 1000) continue;
     const [from, to] = [Number(attr(t, "min")), Number(attr(t, "max"))];
@@ -117,24 +131,24 @@ function widened(xml: string, need: Map<number, number>): string | null {
 }
 
 /** Classeur .xlsx aux colonnes élargies ; `numberChars` : place donnée aux montants et aux dates. Null si rien à changer. */
-export function widenColumns(book: Uint8Array, numberChars: number): Uint8Array | null {
-  let size = 0,
-    text = 0;
+export const widenColumns = (book: Uint8Array, numberChars: number) => parMorceaux(widenedBook(book, numberChars));
+
+function* widenedBook(book: Uint8Array, numberChars: number): Morceaux<Uint8Array | null> {
+  let size = 0;
   let files: Record<string, Uint8Array>;
   try {
-    files = openZip(book, {
-      filter: (f) => {
-        size += f.originalSize;
-        if (f.name.endsWith(".xml")) text += f.originalSize;
-        return size <= MAX_UNZIPPED && text <= MAX_WIDENED;
-      },
-    });
+    files = openZip(book, { filter: (f) => (size += f.originalSize) <= MAX_UNZIPPED });
   } catch {
     return null;
   }
-  if (size > MAX_UNZIPPED || text > MAX_WIDENED || !files["xl/workbook.xml"]) return null;
+  if (size > MAX_UNZIPPED || !files["xl/workbook.xml"]) return null;
   const read = (path: string) => (Object.hasOwn(files, path) ? strFromU8(files[path]!) : "");
-  const strings = [...balises(read("xl/sharedStrings.xml"), "si")].map((s) => textLength(s.contenu ?? ""));
+  const strings: number[] = [];
+  const fatigue = compteur();
+  for (const s of balises(read("xl/sharedStrings.xml"), "si")) {
+    if (fatigue(s.fin - s.debut)) yield;
+    if (strings.push(textLength(s.contenu ?? "")) >= MAX_STRINGS) break;
+  }
   const styles = stylesOf(read("xl/styles.xml"));
   const sheets = new Set(
     relsOf(files, "xl/workbook.xml")
@@ -143,11 +157,12 @@ export function widenColumns(book: Uint8Array, numberChars: number): Uint8Array 
   );
   let changed = false;
   for (const path of [...sheets].slice(0, MAX_SHEETS)) {
+    yield;
     const xml = read(path);
-    const next = xml && widened(xml, wanted(xml, strings, styles, numberChars));
+    const next = xml && widened(xml, yield* wanted(xml, strings, styles, numberChars));
     if (!next) continue;
     files[path] = strToU8(next);
     changed = true;
   }
-  return changed ? zipSync(files, { level: 1 }) : null;
+  return changed ? yield* zipParMorceaux(files) : null;
 }

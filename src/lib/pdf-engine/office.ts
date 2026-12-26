@@ -316,9 +316,9 @@ async function fittedBook(
     book = await onlyFile(out, "xlsx");
   }
   const asGiven = new Uint8Array(await readFile(book));
-  const wide = numberChars ? widenColumns(asGiven, numberChars) : null;
+  const wide = numberChars ? await widenColumns(asGiven, numberChars) : null;
   if (numberChars && !wide) return null;
-  const fit = fitSheets(wide ?? asGiven, fmt.ext === "csv") ?? (wide && { bytes: wide, fitted: 0 });
+  const fit = (await fitSheets(wide ?? asGiven, fmt.ext === "csv")) ?? (wide && { bytes: wide, fitted: 0 });
   if (!fit) return null;
   const inside = join(dir, `ajuste-${i}`);
   await mkdir(inside);
@@ -351,10 +351,10 @@ export function sheetChecks(source: string, result: string): QcCheck[] {
 /** Classeur réduit à ce qui s'imprime, pour le comparer au PDF ; null si tout s'imprime. Dit ce qui n'est pas repris. */
 async function printedBook(dir: string, i: number, src: string, fmt: OfficeFormat, name: string, notes: string[]) {
   // Un .xlsx se lit tel quel ; il n'est réécrit par LibreOffice (valeurs calculées) que s'il cache quelque chose.
-  if (["xlsx", "xlsm"].includes(fmt.ext) && !printedOnly(new Uint8Array(await readFile(src)))) return null;
+  if (["xlsx", "xlsm"].includes(fmt.ext) && !(await printedOnly(new Uint8Array(await readFile(src))))) return null;
   const out = join(dir, `complet-${i}`);
   await soffice(dir, ["--convert-to", "xlsx:Calc MS Excel 2007 XML", src], out);
-  const shown = printedOnly(new Uint8Array(await readFile(await onlyFile(out, "xlsx"))));
+  const shown = await printedOnly(new Uint8Array(await readFile(await onlyFile(out, "xlsx"))));
   if (!shown) return null;
   if (shown.sheets.length)
     notes.push(
@@ -374,7 +374,7 @@ async function printedBook(dir: string, i: number, src: string, fmt: OfficeForma
 
 /** Même classeur aux colonnes larges : LibreOffice exporte les nombres comme affichés, « 1,20E+03 » s'ils manquent de place. */
 async function roomyBook(dir: string, i: number, book: string): Promise<string> {
-  const wide = /\.xls[xm]$/.test(book) ? widenColumns(new Uint8Array(await readFile(book)), 26) : null;
+  const wide = /\.xls[xm]$/.test(book) ? await widenColumns(new Uint8Array(await readFile(book)), 26) : null;
   if (!wide) return book;
   const inside = join(dir, `large-${i}`);
   await mkdir(inside);
