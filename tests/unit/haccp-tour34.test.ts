@@ -17,8 +17,8 @@ describe("HACCP, tour 34", () => {
   });
   it("C01-254 : une mesure sans fin ne montre pas deux lignes « — » au téléphone, et garde qui l'a faite", () => {
     const src = page("temperatures-produit/page.tsx");
-    expect(src).toMatch(/data-label="Fin" data-vide=\{p\.endTemp \? undefined : ""\}/);
-    expect(src).toMatch(/data-label="Durée" data-vide=\{p\.endAt \? undefined : ""\}/);
+    expect(src).toMatch(/data-label="Fin"\s[^>]*?data-vide=\{p\.endTemp \? undefined : ""\}/);
+    expect(src).toMatch(/data-label="Durée"\s[^>]*?data-vide=\{p\.endAt \? undefined : ""\}/);
     expect(src).toMatch(/par \{by\}/);
   });
   it("C01-257 : le motif d'annulation ne s'ouvre plus sous la barre du haut", () => {
