@@ -1,7 +1,6 @@
 # Feuille de route
 
 **26/12/2026 (v0.2481.0)** : mots de passe sans nom ni identifiant, e-mails de connexion effacés avec le compte (audit 360°, chantier 18, tour 14).
-**26/12/2026 (v0.2466.0)** : mot de passe oublié et droits réglés page par page, mieux expliqués (audit 360°, chantier 18, tour 13).
 **26/12/2026 (v0.2456.0)** : le contrôle automatique refuse un filtre de lecture comparé à lui-même (audit 360°, chantier 13, tour 84).
 **26/12/2026 (v0.2457)** : Marketing, tour 42 : une année de campagnes clients simulée, cinq défauts corrigés.
 
