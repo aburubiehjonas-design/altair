@@ -57,6 +57,111 @@ const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
   {
     si: [
+      mots("cuisini\\w*|commis|chef|second|plongeu\\w*|serveu\\w*|salariee?s?|employee?s?|equipier|apprentie?|extra"),
+      mots("covid|corona\\w*|grippe|angine|bronchite"),
+    ],
+    sauf: mots("combien|paye\\w*|salaire|clients?|cliente|vaccin\\w*"),
+    dit: {
+      titre: "Le covid ou la grippe dans l'équipe",
+      texte:
+        "La loi n'impose plus d'isolement pour le covid : c'est le médecin qui décide d'un arrêt. Avec de la fièvre ou une forte toux, la personne rentre chez elle et consulte. Si elle travaille quand même, donnez-lui un masque et un poste loin des plats prêts et des collègues fragiles, faites laver les mains et aérez. Prévoyez un remplaçant pour plusieurs jours. L'arrêt de travail vous arrive dans les 48 heures : notez-le pour la paie.",
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("frites?|panures?|beignets?"),
+      mots("molles?|(?:pas|plus) (?:assez )?(?:croustillant\\w*|croquant\\w*|bonnes?)|grasses?|pales?"),
+    ],
+    sauf: mots("combien|vendu\\w*"),
+    dit: {
+      titre: "Des frites molles",
+      texte:
+        "Rincez et séchez bien les pommes de terre, puis cuisez en deux fois : un premier bain vers 150 °C, un repos, puis un second bain à 175 °C au plus. Mettez peu de frites à la fois : un panier trop plein refroidit l'huile. Une huile foncée ou qui mousse se change. Salez à la sortie, ne couvrez pas, et envoyez tout de suite. Des frites surgelées se cuisent sans décongeler. C'est un usage du métier.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("vins?"),
+      mots("avec|accord\\w*|accompagn\\w*"),
+      mots("quels?|proposer|conseill\\w*|servir|va|choisir|accords?"),
+    ],
+    sauf: mots(
+      "combien|vendu\\w*|prix|fournisseur|marge|mineure?s?|1\\d ans|enfants?|marche|rapporte|ventes?|temperature",
+    ),
+    dit: {
+      titre: "Accorder un vin et un plat",
+      texte:
+        "Un repère simple : un blanc sec avec le poisson et les fruits de mer, un rouge léger avec la volaille et la charcuterie, un rouge plus fort avec la viande rouge, un blanc avec beaucoup de fromages, un vin doux avec le dessert. Un plat du Sud va souvent avec un vin du Sud. Demandez deux propositions à votre caviste ou à votre fournisseur, goûtez avec l'équipe, et écrivez un accord sous trois plats : cela aide à vendre un verre de plus. C'est un usage, je ne connais pas votre cave.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("apprentie?s?|alternante?s?"),
+      mots("cours|cfa|ecole"),
+      mots("rate\\w*|seche\\w*|manque\\w*|absente?s?|(?:va|vont|vient) (?:pas|plus)|absences?"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un apprenti absent au CFA",
+      texte:
+        "Appelez le CFA pour connaître les dates et demandez à l'apprenti un justificatif : il doit l'envoyer sous 48 heures. Une absence sans justificatif peut être retirée du salaire, pour la durée exacte et rien de plus. Écrivez-lui une lettre de rappel, et prévenez les parents s'il est mineur. Avant une sanction, parlez-en avec le CFA. Ne le faites jamais travailler pendant ses heures de cours. Source : Dreets Nouvelle-Aquitaine.",
+      source: {
+        label: "Dreets Nouvelle-Aquitaine, l'absentéisme en CFA",
+        url: "https://nouvelle-aquitaine.dreets.gouv.fr/sites/nouvelle-aquitaine.dreets.gouv.fr/IMG/pdf/absenteismecfa-2.pdf",
+      },
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|enfants?"),
+      mots("casse\\w*|abime\\w*|renverse\\w*"),
+      mots("payer|paie|paye|facturer|rembourser|doit"),
+    ],
+    sauf: mots("combien|serveu\\w*|salariee?s?|dent|manteau|robe|chemise|veste|telephone"),
+    dit: {
+      titre: "Un client casse quelque chose",
+      texte:
+        "Pour un verre ou une assiette, l'usage est de ne rien demander : un geste aimable coûte moins cher qu'un mauvais avis. Vérifiez que personne n'est coupé, ramassez tout et changez les plats voisins. Pour un objet de valeur ou un geste volontaire, vous pouvez demander la réparation : prenez une photo, ses coordonnées et la facture d'achat, et proposez son assurance responsabilité civile. N'ajoutez pas la casse de force sur l'addition. Notez la perte.",
+      page: { href: "/stocks/pertes", label: "Noter la casse" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("dimanches?"), mots("stagiaires?|mineure?s?|1[5-7] ans"), mots("travaill\\w*|bosser|venir|planning")],
+    sauf: mots("apprentie?s?|combien|qui|1er mai|ferie"),
+    dit: {
+      titre: "Un jeune qui travaille le dimanche",
+      texte:
+        "Un apprenti, oui : la restauration fait partie des métiers où même un apprenti mineur peut travailler le dimanche, avec deux jours de repos de suite chaque semaine. Un stagiaire suit sa convention de stage : si le dimanche n'y est pas écrit, demandez l'accord de l'école avant. Vérifiez aussi les horaires du soir avant 18 ans. Source : Service-Public.",
+      source: {
+        label: "Service-Public, travail le dimanche",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F13887",
+      },
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:je veux|j aimerais|je voudrais|je pense|envie d|comment|faut il quoi pour) .*ouvrir"),
+      mots("le (?:dimanche|lundi)|un jour de plus|le midi|le soir|7 jours sur 7"),
+    ],
+    sauf: mots("combien|ferie|noel|1er|terrasse|quel jour"),
+    dit: {
+      titre: "Ouvrir un jour ou un service de plus",
+      texte:
+        "Un restaurant n'a pas d'autorisation à demander pour ouvrir le dimanche, mais lisez votre bail et le règlement de l'immeuble. Chaque salarié garde ses jours de repos : il faut donc souvent une personne de plus. Demandez-moi « Combien me rapporte le samedi ? » pour un jour proche, puis comptez les salaires, l'énergie et les marchandises. Essayez huit semaines, annoncez-le sur Google, et comparez les ventes de toute la semaine : une partie des clients change juste de jour.",
+      page: { href: "/ventes/analyse", label: "Voir les ventes par jour" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("mineure?s?|1[2-7] ans|moins de 18 ans"),
       mots(
         "trancheuses?|hachoirs?|petrins?|cutters?|laminoirs?|batteurs?|robots?|coupe (?:legumes|jambon)|machines?(?! a cafe)",
@@ -1278,12 +1383,12 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu|boit|boivent|buvait|(?:sent|sentait|pue) (?:l |la |le )?(?:alcool|vin|biere)",
+        "ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|defonce\\w*|cannabis|cocaine|a bu|boit|boivent|buvait|(?:sent|sentait|pue) (?:l |la |le )?(?:alcool|vin|biere)",
       ),
-      mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|quelqu un"),
+      mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|second|barman|commis|equipe|quelqu un"),
     ],
     dit: {
-      titre: "Un salarié ivre au travail",
+      titre: "Un salarié ivre ou drogué au travail",
       texte:
         "Ne le laissez ni travailler ni conduire : éloignez-le des couteaux et du feu, et mettez-le au calme avec quelqu'un. Appelez un proche, ou le 15 s'il va mal. Notez l'heure, les faits et les témoins. Voyez la suite le lendemain, à froid, avec votre cabinet de paie ou un avocat avant toute sanction.",
     },

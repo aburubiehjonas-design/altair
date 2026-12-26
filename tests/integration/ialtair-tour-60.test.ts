@@ -45,7 +45,7 @@ describe("une personne ou un aliment en danger (CA15-95)", () => {
     ["Pain rassis, je fais quoi ?", "Du pain rassis"],
     ["Mon fournisseur ne livre plus", "Un fournisseur qui ne livre plus"],
     ["Le thermomètre est cassé", "Un thermomètre hors d'usage"],
-    ["Mon serveur boit pendant le service", "Un salarié ivre au travail"],
+    ["Mon serveur boit pendant le service", "Un salarié ivre ou drogué au travail"],
     ["Le serveur est tombé malade", "Une personne manque aujourd'hui"],
   ])("%s", async (question, titre) => {
     expect((await dire(question)).titre).toBe(titre);
