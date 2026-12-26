@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from "node:fs";
 import { Fragment, createElement as h, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -113,4 +114,14 @@ describe("graphique de trésorerie (C19-007)", () => {
     expect(chart([], "0")).toBe("");
     expect(chart(["0"], "0")).not.toContain("NaN");
   });
+});
+
+/** Audit 360°, chantier 10, tour 46 : des lignes confiées à un autre composant perdaient leurs cartes au téléphone. */
+it("PhoneTable reçoit ses lignes directement, sans StagedRows ni Ensuite autour", () => {
+  const fautifs = globSync("src/**/*.tsx").filter((f) =>
+    [...readFileSync(f, "utf8").matchAll(/<PhoneTable\b[\s\S]*?<\/PhoneTable>/g)].some(([t]) =>
+      /<(StagedRows|Ensuite|LongList)\b/.test(t),
+    ),
+  );
+  expect(fautifs).toEqual([]);
 });

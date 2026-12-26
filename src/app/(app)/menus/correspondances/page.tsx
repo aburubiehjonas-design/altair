@@ -1,5 +1,6 @@
 import { KeptSelect } from "@/components/ui/kept-select";
 import { PhoneTable } from "@/components/ui/phone-table";
+import { Ensuite } from "@/components/ui/ensuite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -380,86 +381,88 @@ export default async function MappingsPage({
         </Card>
       )}
 
-      <Card className="mt-6">
-        <CardTitle hint="Une fiche par produit vendu. Majuscules, accents et espaces ne comptent pas. Si le produit a un code article, le lien reste bon même quand son nom change en caisse.">
-          Correspondances ({mappings.length})
-        </CardTitle>
-        {!mappings.length ? (
-          <p className="text-sm text-muted">Aucune correspondance pour l&apos;instant.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <PhoneTable className={tableClass + " [&_th]:whitespace-nowrap"}>
-              <thead>
-                <tr>
-                  <th>Produit vendu</th>
-                  <th>Code article</th>
-                  <th>Fiche</th>
-                  <th className="!text-right">Portions / vente</th>
-                  {canMap && <th>Modifier</th>}
-                  {canMap && <th />}
-                </tr>
-              </thead>
-              <tbody>
-                {mappings.map((m, i) => (
-                  <tr key={m.id} data-mapping={m.matchLabel}>
-                    <td className="min-w-40 font-medium">{m.matchLabel}</td>
-                    <td className="text-muted">{m.matchCode ?? "—"}</td>
-                    <td>
-                      {m.ignored ? (
-                        <Badge>Hors stock</Badge>
-                      ) : (
-                        <>
-                          <Link href={`/menus/${m.recipeId}`} className="hover:underline">
-                            {m.recipeName ?? "Fiche introuvable"}
-                          </Link>
-                          {m.course && <span className="ml-2 text-xs text-muted">{courseLabel(m.course)}</span>}
-                          {m.archived && (
-                            <Badge tone="warning" className="ml-2">
-                              fiche archivée
-                            </Badge>
-                          )}
-                        </>
-                      )}
-                    </td>
-                    <td className="num text-right">{m.portionsPerSale ? formatQuantity(m.portionsPerSale) : "—"}</td>
-                    {canMap && (
+      <Ensuite telephone>
+        <Card className="mt-6">
+          <CardTitle hint="Une fiche par produit vendu. Majuscules, accents et espaces ne comptent pas. Si le produit a un code article, le lien reste bon même quand son nom change en caisse.">
+            Correspondances ({mappings.length})
+          </CardTitle>
+          {!mappings.length ? (
+            <p className="text-sm text-muted">Aucune correspondance pour l&apos;instant.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <PhoneTable className={tableClass + " [&_th]:whitespace-nowrap"}>
+                <thead>
+                  <tr>
+                    <th>Produit vendu</th>
+                    <th>Code article</th>
+                    <th>Fiche</th>
+                    <th className="!text-right">Portions / vente</th>
+                    {canMap && <th>Modifier</th>}
+                    {canMap && <th />}
+                  </tr>
+                </thead>
+                <tbody>
+                  {mappings.map((m, i) => (
+                    <tr key={m.id} data-mapping={m.matchLabel}>
+                      <td className="min-w-40 font-medium">{m.matchLabel}</td>
+                      <td className="text-muted">{m.matchCode ?? "—"}</td>
                       <td>
-                        {mappingForm(
-                          m.matchLabel,
-                          `m${i}`,
-                          { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale },
-                          m.matchCode,
+                        {m.ignored ? (
+                          <Badge>Hors stock</Badge>
+                        ) : (
+                          <>
+                            <Link href={`/menus/${m.recipeId}`} className="hover:underline">
+                              {m.recipeName ?? "Fiche introuvable"}
+                            </Link>
+                            {m.course && <span className="ml-2 text-xs text-muted">{courseLabel(m.course)}</span>}
+                            {m.archived && (
+                              <Badge tone="warning" className="ml-2">
+                                fiche archivée
+                              </Badge>
+                            )}
+                          </>
                         )}
                       </td>
-                    )}
-                    {canMap && (
-                      <td>
-                        <ActionForm
-                          action={deleteMappingAction}
-                          hidden={{ id: m.id, scope: "aujourdhui" }}
-                          submit="Supprimer"
-                          pending="…"
-                          confirm={`Supprimer la correspondance « ${m.matchLabel} » ? Le produit redeviendra « sans fiche » à partir d'aujourd'hui ; les ventes d'avant gardent leur association.`}
-                          className="space-y-0"
-                          buttonClass={small}
-                        />
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </PhoneTable>
-          </div>
-        )}
-        {sold.rows.length > 0 && (
-          <p className="mt-3 text-xs text-muted">
-            Période du {day(period.from)} au {day(period.to)} · {pluriel(sold.rows.length, "produit vendu")} dont{" "}
-            {pluriel(sold.rows.filter((r) => r.state === "mapped").length, "associé")},{" "}
-            {sold.rows.filter((r) => r.state === "ignored").length} hors stock · {STATE_LABEL.failed.toLowerCase()} :{" "}
-            {failed.length}.
-          </p>
-        )}
-      </Card>
+                      <td className="num text-right">{m.portionsPerSale ? formatQuantity(m.portionsPerSale) : "—"}</td>
+                      {canMap && (
+                        <td>
+                          {mappingForm(
+                            m.matchLabel,
+                            `m${i}`,
+                            { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale },
+                            m.matchCode,
+                          )}
+                        </td>
+                      )}
+                      {canMap && (
+                        <td>
+                          <ActionForm
+                            action={deleteMappingAction}
+                            hidden={{ id: m.id, scope: "aujourdhui" }}
+                            submit="Supprimer"
+                            pending="…"
+                            confirm={`Supprimer la correspondance « ${m.matchLabel} » ? Le produit redeviendra « sans fiche » à partir d'aujourd'hui ; les ventes d'avant gardent leur association.`}
+                            className="space-y-0"
+                            buttonClass={small}
+                          />
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </PhoneTable>
+            </div>
+          )}
+          {sold.rows.length > 0 && (
+            <p className="mt-3 text-xs text-muted">
+              Période du {day(period.from)} au {day(period.to)} · {pluriel(sold.rows.length, "produit vendu")} dont{" "}
+              {pluriel(sold.rows.filter((r) => r.state === "mapped").length, "associé")},{" "}
+              {sold.rows.filter((r) => r.state === "ignored").length} hors stock · {STATE_LABEL.failed.toLowerCase()} :{" "}
+              {failed.length}.
+            </p>
+          )}
+        </Card>
+      </Ensuite>
     </>
   );
 }

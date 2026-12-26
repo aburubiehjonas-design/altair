@@ -11,6 +11,8 @@ import { TeamRows } from "./team-rows";
 
 /** Salariés dessinés avec le haut de la page : de quoi remplir un écran d'ordinateur. */
 const FIRST_ROWS = 9;
+/** Au téléphone, l'écran en montre un ou deux. */
+const FIRST_ROWS_PHONE = 2;
 const peopleBefore = ({ shownTeams, w }: PlanningView, i: number) =>
   w.rows.filter((r) => shownTeams.slice(0, i).includes(r.employee.team)).length;
 
@@ -21,6 +23,9 @@ export function WeekTable({ v }: { v: PlanningView }) {
   const cut = shownTeams.findIndex((_, i) => peopleBefore(v, i) >= FIRST_ROWS);
   const first = cut < 0 ? shownTeams : shownTeams.slice(0, cut),
     later = cut < 0 ? [] : shownTeams.slice(cut);
+  const cutPhone = first.findIndex((_, i) => peopleBefore(v, i) >= FIRST_ROWS_PHONE);
+  const top = cutPhone < 0 ? first : first.slice(0, cutPhone),
+    underPhone = cutPhone < 0 ? [] : first.slice(cutPhone);
   return (
     <>
       <div
@@ -86,9 +91,16 @@ export function WeekTable({ v }: { v: PlanningView }) {
                 ))}
               </tr>
             )}
-            {first.map((team) => (
+            {top.map((team) => (
               <TeamRows v={v} key={team} team={team} />
             ))}
+            {underPhone.length > 0 && (
+              <Ensuite lignes telephone>
+                {underPhone.map((team) => (
+                  <TeamRows v={v} key={team} team={team} />
+                ))}
+              </Ensuite>
+            )}
             {later.length > 0 && (
               <Ensuite lignes>
                 {later.map((team) => (

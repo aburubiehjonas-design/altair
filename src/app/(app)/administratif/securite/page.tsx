@@ -1,3 +1,4 @@
+import { Ensuite } from "@/components/ui/ensuite";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -707,127 +708,131 @@ export default async function SafetyPage({
         ))}
       </div>
       <TodoCard points={points} />
-      <div className="grid items-start gap-x-5 lg:grid-cols-2">
-        <div className="min-w-0">
-          <DueCard
-            due={r.due}
-            est={manage ? est.id : null}
-            deposit={hasPermission(s.ctx, "documents.manage") ? est.id : null}
-          >
-            {manage && (
-              <div id="noter" className="mt-3 scroll-mt-24 space-y-2" data-safety-add>
-                <AddFold label="Noter un contrôle ou une visite" open={isSafetyTopic(noter)}>
-                  <EntryForm
-                    kind="controle"
-                    est={est.id}
-                    today={today}
-                    topic={isSafetyTopic(noter) ? noter : ""}
-                    due={dueAfterRepair(
-                      r.due.find((l) => l.kind === "controle" && l.topic === noter),
-                      today,
-                    )}
-                  />
-                </AddFold>
-                <AddFold label="Noter un exercice d'évacuation" open={isDrill}>
-                  <EntryForm kind="exercice_incendie" est={est.id} today={today} topic={isDrill ? noter : ""} />
-                </AddFold>
-                <p className="text-xs text-muted">Un rapport déposé dans Documents s&apos;ajoute tout seul.</p>
-              </div>
+      <Ensuite telephone>
+        <div className="grid items-start gap-x-5 lg:grid-cols-2">
+          <div className="min-w-0">
+            <DueCard
+              due={r.due}
+              est={manage ? est.id : null}
+              deposit={hasPermission(s.ctx, "documents.manage") ? est.id : null}
+            >
+              {manage && (
+                <div id="noter" className="mt-3 scroll-mt-24 space-y-2" data-safety-add>
+                  <AddFold label="Noter un contrôle ou une visite" open={isSafetyTopic(noter)}>
+                    <EntryForm
+                      kind="controle"
+                      est={est.id}
+                      today={today}
+                      topic={isSafetyTopic(noter) ? noter : ""}
+                      due={dueAfterRepair(
+                        r.due.find((l) => l.kind === "controle" && l.topic === noter),
+                        today,
+                      )}
+                    />
+                  </AddFold>
+                  <AddFold label="Noter un exercice d'évacuation" open={isDrill}>
+                    <EntryForm kind="exercice_incendie" est={est.id} today={today} topic={isDrill ? noter : ""} />
+                  </AddFold>
+                  <p className="text-xs text-muted">Un rapport déposé dans Documents s&apos;ajoute tout seul.</p>
+                </div>
+              )}
+            </DueCard>
+            <DevicesCard r={r} retired={retired} est={est.id} manage={manage} today={today} />
+            {(names.length > 0 || gear.length > 0) && (
+              <PeopleProvider people={names}>
+                <GearCard gear={gear} est={est.id} today={today} />
+              </PeopleProvider>
             )}
-          </DueCard>
-          <DevicesCard r={r} retired={retired} est={est.id} manage={manage} today={today} />
-          {(names.length > 0 || gear.length > 0) && (
-            <PeopleProvider people={names}>
-              <GearCard gear={gear} est={est.id} today={today} />
-            </PeopleProvider>
-          )}
+          </div>
+          <div className="min-w-0">
+            {r.accidents && (
+              <PeopleProvider people={names}>
+                <AccidentsCard
+                  accidents={r.accidents}
+                  toErase={r.accidentsToErase}
+                  duerpBefore={r.duerpBefore}
+                  est={est.id}
+                  today={today}
+                />
+              </PeopleProvider>
+            )}
+            {(names.length > 0 || trainings.length > 0) && (
+              <PeopleProvider people={names}>
+                <TrainingsCard rows={trainings} est={est.id} today={today} />
+              </PeopleProvider>
+            )}
+            {vigilance && <VigilanceCard v={vigilance} est={est.id} today={today} />}
+          </div>
         </div>
-        <div className="min-w-0">
-          {r.accidents && (
-            <PeopleProvider people={names}>
-              <AccidentsCard
-                accidents={r.accidents}
-                toErase={r.accidentsToErase}
-                duerpBefore={r.duerpBefore}
-                est={est.id}
-                today={today}
-              />
-            </PeopleProvider>
-          )}
-          {(names.length > 0 || trainings.length > 0) && (
-            <PeopleProvider people={names}>
-              <TrainingsCard rows={trainings} est={est.id} today={today} />
-            </PeopleProvider>
-          )}
-          {vigilance && <VigilanceCard v={vigilance} est={est.id} today={today} />}
-        </div>
-      </div>
-      <Card data-safety-history>
-        <CardTitle>Historique ({r.entries.length})</CardTitle>
-        {!r.entries.length ? (
-          <p className="text-sm text-muted">Aucune ligne pour l&apos;instant.</p>
-        ) : (
-          <PhoneFold label={pluriel(r.entries.length, "ligne")}>
-            <LongList
-              rows={r.entries.slice(0, 100).map((e) => (
-                <li
-                  key={e.id}
-                  className={`flex flex-wrap items-start justify-between gap-x-4 py-2.5 text-sm ${e.cancelledAt ? "text-muted" : ""}`}
-                  data-entry={e.topic}
-                >
-                  <div className="min-w-0 flex-1 basis-60">
-                    <p className="break-words font-medium">
-                      {fr(e.performedOn)} · {e.title}
-                    </p>
-                    <p className="break-words text-xs text-muted">
-                      {[
-                        e.organism,
-                        e.participants !== null && pluriel(e.participants, "participant"),
-                        e.durationMinutes && `${e.durationMinutes} min`,
-                        e.observations,
-                        e.source === "document" ? "rapport dans Documents" : `noté par ${e.by}`,
-                        e.cancelledAt && `annulé le ${fr(todayParis(e.cancelledAt))} : ${e.cancelReason}`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                    {e.file && (
-                      <a
-                        href={`/administratif/documents/fichier/${e.file}`}
-                        target="_blank"
-                        rel="noopener"
-                        className="inline-flex min-h-11 items-center text-xs text-accent hover:underline lg:min-h-8"
-                      >
-                        Voir le rapport
-                      </a>
-                    )}
-                  </div>
-                  {e.result && (
-                    <Badge tone={e.result === "conforme" ? "success" : e.result === "reserves" ? "warning" : "danger"}>
-                      {resultLabel(e.result)}
-                    </Badge>
-                  )}
-                  {manage && (
-                    <div className={`${rowActions} max-sm:basis-full`}>
-                      {e.cancelledAt ? (
-                        <Restore id={e.id} action={restoreEntryAction} name={`${e.title}, ${fr(e.performedOn)}`} />
-                      ) : (
-                        <>
-                          {e.typed && <EntryCorrect e={e} today={today} />}
-                          <CancelRow id={e.id} of="entry" name={`${e.title}, ${fr(e.performedOn)}`} />
-                        </>
+        <Card data-safety-history>
+          <CardTitle>Historique ({r.entries.length})</CardTitle>
+          {!r.entries.length ? (
+            <p className="text-sm text-muted">Aucune ligne pour l&apos;instant.</p>
+          ) : (
+            <PhoneFold label={pluriel(r.entries.length, "ligne")}>
+              <LongList
+                rows={r.entries.slice(0, 100).map((e) => (
+                  <li
+                    key={e.id}
+                    className={`flex flex-wrap items-start justify-between gap-x-4 py-2.5 text-sm ${e.cancelledAt ? "text-muted" : ""}`}
+                    data-entry={e.topic}
+                  >
+                    <div className="min-w-0 flex-1 basis-60">
+                      <p className="break-words font-medium">
+                        {fr(e.performedOn)} · {e.title}
+                      </p>
+                      <p className="break-words text-xs text-muted">
+                        {[
+                          e.organism,
+                          e.participants !== null && pluriel(e.participants, "participant"),
+                          e.durationMinutes && `${e.durationMinutes} min`,
+                          e.observations,
+                          e.source === "document" ? "rapport dans Documents" : `noté par ${e.by}`,
+                          e.cancelledAt && `annulé le ${fr(todayParis(e.cancelledAt))} : ${e.cancelReason}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                      {e.file && (
+                        <a
+                          href={`/administratif/documents/fichier/${e.file}`}
+                          target="_blank"
+                          rel="noopener"
+                          className="inline-flex min-h-11 items-center text-xs text-accent hover:underline lg:min-h-8"
+                        >
+                          Voir le rapport
+                        </a>
                       )}
                     </div>
-                  )}
-                </li>
-              ))}
-            />
-            {r.entries.length > 100 && (
-              <p className="text-xs text-muted">Les 100 dernières lignes sont affichées, toutes sont dans le PDF.</p>
-            )}
-          </PhoneFold>
-        )}
-      </Card>
+                    {e.result && (
+                      <Badge
+                        tone={e.result === "conforme" ? "success" : e.result === "reserves" ? "warning" : "danger"}
+                      >
+                        {resultLabel(e.result)}
+                      </Badge>
+                    )}
+                    {manage && (
+                      <div className={`${rowActions} max-sm:basis-full`}>
+                        {e.cancelledAt ? (
+                          <Restore id={e.id} action={restoreEntryAction} name={`${e.title}, ${fr(e.performedOn)}`} />
+                        ) : (
+                          <>
+                            {e.typed && <EntryCorrect e={e} today={today} />}
+                            <CancelRow id={e.id} of="entry" name={`${e.title}, ${fr(e.performedOn)}`} />
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              />
+              {r.entries.length > 100 && (
+                <p className="text-xs text-muted">Les 100 dernières lignes sont affichées, toutes sont dans le PDF.</p>
+              )}
+            </PhoneFold>
+          )}
+        </Card>
+      </Ensuite>
     </AdminShell>
   );
 }

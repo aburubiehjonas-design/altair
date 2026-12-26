@@ -1,5 +1,6 @@
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { FormPending } from "@/components/ui/form-pending";
+import { Ensuite } from "@/components/ui/ensuite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -251,59 +252,61 @@ export default async function PennylanePricesPage({
               </ItemsProvider>
             )}
           </Card>
-          <Card>
-            <CardTitle hint="Dernière facture Pennylane de chaque article, prix par unité de stock">
-              Prix tirés des factures
-            </CardTitle>
-            {!review.latest.length ? (
-              <p className="text-sm text-muted">
-                Rien pour l&apos;instant : aucune ligne de facture n&apos;est encore reliée à un article.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className={`${tableClass} ${PHONE_CARDS}`} data-pennylane-prices>
-                  <thead>
-                    <tr>
-                      <th>Article</th>
-                      <th className="text-right">Prix HT</th>
-                      <th>Fournisseur, date</th>
-                      <th>Libellé lu</th>
-                      <th className="text-right">Lignes</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {review.latest.map((l) => (
-                      <tr key={l.itemId}>
-                        <td>
-                          <Link href={`/achats/prix/${l.itemId}`} className="font-medium hover:text-accent">
-                            {l.name}
-                          </Link>
-                        </td>
-                        <td data-label="Prix HT" className="num text-right whitespace-nowrap">
-                          {formatUnitPrice(l.price)} / {l.unit}
-                        </td>
-                        <td data-label="Fournisseur, date" className="text-xs">
-                          <div className="min-w-0 max-md:text-right">
-                            {l.supplier ?? "—"}
-                            <br />
-                            <span className="text-muted">{day(l.date)}</span>
-                          </div>
-                        </td>
-                        <td data-label="Libellé lu" className="text-xs">
-                          <div className="min-w-0 max-md:text-right">
-                            {l.label} <Badge tone="neutral">{METHOD[l.method] ?? l.method}</Badge>
-                          </div>
-                        </td>
-                        <td data-label="Lignes" className="num text-right">
-                          {l.lines}
-                        </td>
+          <Ensuite telephone>
+            <Card>
+              <CardTitle hint="Dernière facture Pennylane de chaque article, prix par unité de stock">
+                Prix tirés des factures
+              </CardTitle>
+              {!review.latest.length ? (
+                <p className="text-sm text-muted">
+                  Rien pour l&apos;instant : aucune ligne de facture n&apos;est encore reliée à un article.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className={`${tableClass} ${PHONE_CARDS}`} data-pennylane-prices>
+                    <thead>
+                      <tr>
+                        <th>Article</th>
+                        <th className="text-right">Prix HT</th>
+                        <th>Fournisseur, date</th>
+                        <th>Libellé lu</th>
+                        <th className="text-right">Lignes</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
+                    </thead>
+                    <tbody>
+                      {review.latest.map((l) => (
+                        <tr key={l.itemId}>
+                          <td>
+                            <Link href={`/achats/prix/${l.itemId}`} className="font-medium hover:text-accent">
+                              {l.name}
+                            </Link>
+                          </td>
+                          <td data-label="Prix HT" className="num text-right whitespace-nowrap">
+                            {formatUnitPrice(l.price)} / {l.unit}
+                          </td>
+                          <td data-label="Fournisseur, date" className="text-xs">
+                            <div className="min-w-0 max-md:text-right">
+                              {l.supplier ?? "—"}
+                              <br />
+                              <span className="text-muted">{day(l.date)}</span>
+                            </div>
+                          </td>
+                          <td data-label="Libellé lu" className="text-xs">
+                            <div className="min-w-0 max-md:text-right">
+                              {l.label} <Badge tone="neutral">{METHOD[l.method] ?? l.method}</Badge>
+                            </div>
+                          </td>
+                          <td data-label="Lignes" className="num text-right">
+                            {l.lines}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          </Ensuite>
         </>
       )}
     </>

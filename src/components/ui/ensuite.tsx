@@ -4,6 +4,7 @@ import { cibleAncre, montreCible } from "@/lib/web/ancre";
 import { estUnRetour } from "@/lib/web/retour-arriere";
 
 const jamais = () => () => {};
+const petitEcran = () => window.matchMedia("(max-width: 767.98px)").matches;
 
 /**
  * Bas d'une longue page : dessiné juste après le haut, sans rien demander à la personne (audit 360°, chantier 10, tour 17).
@@ -16,10 +17,13 @@ const jamais = () => () => {};
  */
 export function Ensuite({
   lignes = false,
+  telephone = false,
   children,
 }: {
   /** Le contenu est fait de lignes de tableau (<tr>). */
   lignes?: boolean;
+  /** Sous l'écran d'un téléphone seulement : sur un écran plus large, ce contenu se voit tout de suite et n'attend pas. */
+  telephone?: boolean;
   children: ReactNode;
 }) {
   const duServeur = useSyncExternalStore(
@@ -27,7 +31,7 @@ export function Ensuite({
     () => false,
     () => true,
   );
-  const [pret, setPret] = useState(() => duServeur || estUnRetour());
+  const [pret, setPret] = useState(() => duServeur || estUnRetour() || (telephone && !petitEcran()));
   const ancreAttendue = useRef(false);
   useEffect(() => {
     if (pret) {
