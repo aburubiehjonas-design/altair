@@ -137,6 +137,38 @@ describe("Mot de passe et identifiant", () => {
     expect(await openLinks(t.userId)).toHaveLength(0);
   });
 
+  it("une alerte pas encore partie suit la nouvelle adresse, pas celle de la sécurité ni celle d'un collègue (C18-060)", async () => {
+    const t = await makeTenant("Suit");
+    const old = (await userRow(t.userId)).email;
+    const other = await makeTenant("Voisin");
+    const wait = async (userId: string, category: string, subject: string, status = "en_attente") => {
+      const [m] = await db
+        .insert(schema.emailOutbox)
+        .values({ organizationId: t.org.id, kind: "notification", toEmail: old, subject, text: "Texte", status })
+        .returning();
+      await db.insert(schema.notificationDeliveries).values({
+        organizationId: t.org.id,
+        userId,
+        category,
+        channel: "email",
+        status,
+        title: subject,
+        emailOutboxId: m!.id,
+      });
+    };
+    await wait(t.userId, "hygiene", "Frigo");
+    await wait(t.userId, "securite", "Sécurité");
+    await wait(t.userId, "hygiene", "Déjà parti", "envoye");
+    await wait(other.userId, "hygiene", "Collègue");
+    await withTenant(t.org.id, () =>
+      changeLogin(t.userId, { current: PW, email: "suivie@test.local", username: "" }, meta),
+    );
+    expect((await mails("suivie@test.local")).map((m) => m.subject)).toEqual(["Frigo"]);
+    expect((await mails(old)).map((m) => m.subject)).toEqual(
+      expect.arrayContaining(["Sécurité", "Déjà parti", "Collègue"]),
+    );
+  });
+
   it("un e-mail pris dans une autre organisation donne un message clair, même sous l'isolation", async () => {
     const t = await makeTenant("Isole"),
       other = await makeTenant("Ailleurs");
@@ -183,6 +215,39 @@ describe("Mes données", () => {
     expect(text).toContain("iPhone");
     expect(text).not.toContain((await userRow(other.userId)).email);
     expect(text).not.toContain((await userRow(t.userId)).passwordHash);
+  });
+
+  it("reprend ce que la personne a écrit à l'équipe ALTAIR, pas les réponses ni les demandes des autres (C18-061)", async () => {
+    const t = await makeTenant("Demande"),
+      other = await makeTenant("Collegue");
+    const ask = async (authorId: string, number: number, title: string) =>
+      (
+        await db
+          .insert(schema.feedbackItems)
+          .values({
+            organizationId: t.org.id,
+            number,
+            kind: "idee",
+            title,
+            body: `Texte de ${title}`,
+            appVersion: "1",
+            authorRole: "owner",
+            authorId,
+          })
+          .returning()
+      )[0]!.id;
+    const mine = await ask(t.userId, 1, "Mon idée");
+    await ask(other.userId, 2, "Idée voisine");
+    const say = (userId: string, kind: string, body: string) =>
+      db.insert(schema.feedbackComments).values({ organizationId: t.org.id, feedbackId: mine, userId, kind, body });
+    await say(t.userId, "commentaire", "Ma précision");
+    await say(other.userId, "reponse", "Réponse reçue");
+    const { rows } = await withTenant(t.org.id, () => exportMyAccount(t.userId, meta));
+    expect(rows).toContainEqual(["Demande à ALTAIR", "Mon idée", "Texte de Mon idée", expect.any(String)]);
+    expect(rows).toContainEqual(["Message sur une demande", "Mon idée", "Ma précision", expect.any(String)]);
+    const text = JSON.stringify(rows);
+    expect(text).not.toContain("Idée voisine");
+    expect(text).not.toContain("Réponse reçue");
   });
 });
 
