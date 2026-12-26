@@ -5,6 +5,7 @@ import { createInventoryAction, setValuationAction, type StockState } from "./ac
 import { VALUATION_METHODS, type ValuationMethod } from "@/lib/finance/valuation";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { useChanged } from "@/lib/react/use-changed";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: StockState = { status: "idle", message: null };
@@ -26,6 +27,7 @@ export function NewInventoryForm({
 }) {
   const [place, setPlace] = useState(defaults.establishmentId);
   const [day, setDay] = useState(defaults.countDate);
+  if (useChanged(defaults.establishmentId)) setPlace(defaults.establishmentId);
   const open = drafts.find((d) => d.establishmentId === place && d.countDate === day);
   const [s, a, p] = useActionState(sansCoupure(createInventoryAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
