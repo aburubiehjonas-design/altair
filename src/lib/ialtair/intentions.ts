@@ -793,7 +793,7 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [15, "reste (?:\\w+ ){0,2}a (?:payer|regler)"],
       [13, "en retard (?:\\w+ ){0,3}(?:paiements?|reglements?|factures?)"],
-      [12, "(?:pas|pas encore|jamais) payee?s?|reste a payer"],
+      [12, "(?:pas|pas encore|jamais|non) (?:payee?s?|reglee?s?)|reste a payer"],
       [11, "(?:dois|doit|devons|faut)(?: je| on| il| t il)? (?:regler|payer)"],
       [
         12,
@@ -838,6 +838,10 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: null,
     sens: "futur",
     motifs: [
+      [
+        15,
+        "(?:ai|a|avons|ont)(?: je| on)? (?:bien |deja )?recu (?:du |de la |de l |des |le |la |les |l )(?!avis|mails?|messages?|courriers?|factures?|argent|virements?|paiements?|reservations?|appels?|aide|convocation|controle|inspect\\w*|prime|reponses?|clients?|facturation|subvention|acompte|arrhes)[a-z]{3,}",
+      ],
       [
         15,
         "(?:j ai|on a|ai je|a t on|nous avons) (?:\\w+ )?(?:recu|ete livrees?|ete livres?) (?:quoi|quelles? commandes?)|qu est ce (?:que j ai|qu on a|que nous avons) recu(?= |$)(?! comme)|(?:qu est ce qui|quoi) (?:\\w+ )?(?:a ete|est) livre",

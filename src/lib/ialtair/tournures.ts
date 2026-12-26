@@ -158,6 +158,66 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     (m) =>
       `no show ${/(?:le mois dernier|cette semaine|la semaine derniere|cette annee|en [a-z]+bre|hier)(?= |$)/.exec(m[1]!)?.[0] ?? "ce mois ci"}`,
   ],
+  // « Combien je ferais avec 20 couverts de plus par jour ? » : une simulation.
+  [
+    /^(?=.*(?<= |^)combien(?= |$))(?!.*(?<= |^)si(?= |$))(?=.*(?<= |^)(?:ferai[st]?|gagnerai[st]?|rapport\w+)(?= |$))(?:.* )?(\d{1,4}) (couverts?|clients?|personnes?) (?:de|en) plus( (?:par|chaque) (?:jour|semaine|mois))?(?: .*)?$/,
+    (m) => `si je fais ${m[1]} couverts de plus${m[3] ?? ""}`,
+  ],
+  // « Quel est le dernier fournisseur livré ? » : la dernière livraison reçue.
+  [
+    /^(?:quel est |c est quoi |c est qui |qui est )?(?:le |mon )?dernier fournisseur (?:qui (?:a|m a|nous a) livre|livre|venu|passe)$/,
+    "derniere livraison recue",
+  ],
+  // « Quelqu'un a demandé un congé ? » : les demandes à traiter, et non les absences.
+  [
+    /^(?:est ce que |est ce qu )?(?:quelqu un|un salarie|un employe|quelqu un de l equipe) (?:m )?a (?:demande|pose) (?:un |des |ses |une )?(?:conges?|vacances|jours?(?: de conges?| off)?|absence)$/,
+    "demandes de conge en attente",
+  ],
+  // « Combien je peux dépenser en salaires ce mois-ci ? » : la somme permise par les ventes.
+  [
+    /^combien (?:est ce que )?(?:(?:je|on|nous) (?:peux|peut|pouvons)|(?:puis|peut|pouvons) (?:je|on|nous)) (?:depenser|mettre|payer|consacrer) (?:en |de |pour (?:les |mes )?|aux |dans les )(?:salaires?|personnel|masse salariale|paies?)(?= |$)(.*)$/,
+    (m) => `masse salariale maximum pour rester a 35 %${m[1]}`,
+  ],
+  // « Combien d'habitués j'ai ? » : les clients déjà venus.
+  [
+    /^(?:j ai |on a )?combien (?:de |d )(?:clients )?habitues?(?: (?:j ai|ai je|on a|a t on|il y a|avons nous))?$/,
+    "combien de clients fideles",
+  ],
+  // « Un produit rappelé me concerne ? » : les rappels comparés aux produits de l'établissement.
+  [
+    /^(?:est ce que |est ce qu )?(?:(?:il y a |y a t il |j ai )?(?:un |des |les )produits? rappeles? (?:qui )?(?:me|nous) concernent?|(?:un |des |les )?rappels? (?:de produits? )?(?:qui )?(?:me|nous) concernent?|(?:je suis|on est) concernee? par (?:un |des |les )?rappels?(?: de produits?)?)$/,
+    "rappels de produits",
+  ],
+  // « Combien d'euros par salarié ? » : le coût moyen d'une personne.
+  [
+    /^combien (?:d euros|d argent|de salaire|ca coute|je depense) par (?:salarie|employe|personne de l equipe)(?= |$)(.*)$/,
+    (m) => `cout moyen d un salarie${m[1] || " ce mois ci"}`,
+  ],
+  // « Combien me coûte un café ? » : la recette servie, et non le prix d'achat des grains.
+  [
+    /^combien (?:me |nous )(?:coute|revient)(?: a preparer)? (?:un |une )(cafe|expresso|the|verre de vin|biere|cocktail|dessert|tiramisu|burger|pizza|salade|entrecote)$/,
+    (m) => `prix de revient du ${m[1]}`,
+  ],
+  // « Est-ce que je paie trop de loyer ? » : comparé au CA.
+  [
+    /^(?:est ce que )?(?:je |on |nous )(?:paie|paye|payons) trop (?:de |cher (?:de |mon |le )?)loyer$/,
+    "loyer en part du ca",
+  ],
+  // « Où en est l'inventaire ? » : le dernier validé.
+  [
+    /^(?:ou en est (?:l |mon |notre )inventaire|(?:l |mon |notre )inventaire (?:est (?:il )?)?(?:fait|a jour|termine|valide))$/,
+    "dernier inventaire",
+  ],
+  // « Est-ce que Lou dépasse ses heures ? » : ses heures supplémentaires.
+  [
+    /^(?:est ce que |est ce qu )?(?!(?:on|je|tu|il|elle|ca|qui|equipe|le|la|les|mon|ma|mes|frigo)(?= ))([a-z]{3,}) (?:a )?depass\w* (?:de )?(?:ses|son|les) (?:heures?|contrat|horaires?)( .+)?$/,
+    (m) => `heures supplementaires de ${m[1]}${m[2] ?? " ce mois ci"}`,
+  ],
+  // « Est-ce que janvier est calme d'habitude ? » : ce mois parmi les douze derniers.
+  [
+    /^(?:est ce que )?(?:le mois de )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:est|c est)(?: il)? (?:un (?:bon |mauvais )?mois )?(?:plutot |tres )?(?:calme|creux|faible|fort|bon|mauvais|charge)?(?: (?:d habitude|en general|normalement|chaque annee))$/,
+    "quel mois a ete le plus calme",
+  ],
   // « Le SMIC augmente en janvier ? » : son montant et sa date.
   [
     /^(?:est ce que )?(?:le )?(?:nouveau )?smic (?:a |va |il )*(?:augmente|augmenter|change|changer|monte|monter|bouge|bouger|passe)(?: .*)?$/,
