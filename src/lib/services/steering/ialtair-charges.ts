@@ -97,10 +97,15 @@ export const charges: Reponseur = async (d) => {
   const dite = retire ? null : chargeDite(d.texte);
   const ligne = dite && rows.find((x) => dite[1].test(normaliser(x.label)));
   const avantLigne = ligne && avantPar.get(ligne.category);
+  // « Mon loyer par jour » : ce poste réparti sur les jours du calendrier, avant son montant (C15-466).
+  const ligneParJour =
+    ligne && nbJours(p.period) > 1 && /(?<= |^)(?:par jour|chaque jour|journalieres?)(?= |$)/.test(d.texte)
+      ? `Environ ${formatEUR(Money.of(ligne.amountHt).div(nbJours(p.period)).round())} HT par jour, en comptant tous les jours du calendrier. `
+      : "";
   const seule = !dite
     ? ""
     : ligne
-      ? `${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} ${d.contre ? `pour ${minuscule(c.avantDit)}` : anDernier ? "un an avant" : "la période d'avant"}` : ""}. `
+      ? `${ligneParJour}${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} ${d.contre ? `pour ${minuscule(c.avantDit)}` : anDernier ? "un an avant" : "la période d'avant"}` : ""}. `
       : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
   // « Mon loyer représente combien du CA » : la part, avec les ventes HT de la même période.
   const ventesHt = ligne && r.revenueHt.value !== null ? Money.of(r.revenueHt.value) : null;

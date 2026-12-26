@@ -226,10 +226,44 @@ const SAIGNANT = /(?<= |^)(?:saignante?s?|bleue?s?|rosee?s?)(?= |$)/;
 const MONTER =
   /(?<= |^)(?:mont\w*|atteindre|atteint|arriver|sortir|sors|sert|servir|sers|servie?s?|envoyer)(?= ).*(?<= )(?:combien|temperatures?|degres?)(?= |$)|(?<= |^)(?:temperatures?|degres?)(?= ).*(?<= )(?:mont\w*|atteindre|sortir|sert|servir|sers|servie?s?)(?= |$)/;
 
+/** « La viande est rouge à cœur », « le poulet est rosé », « pas assez cuit » : un défaut de cuisson, vu à l'œil (CA15-82). */
+const PAS_CUIT =
+  /(?<= |^)(?:(?:est|sont|encore|reste|restent|trop|tout|toute|un peu) (?:\w+ )?(?:rouges?|roses?|rosee?s?|crue?s?|sanguinolente?s?)|(?:rouges?|roses?|rosee?s?|crue?s?) (?:a coeur|au coeur|a l interieur|dedans|au milieu|au centre|a l os)|(?:pas|mal|peu) (?:assez |bien |tout a fait )?cuite?s?|(?:du |de )sang (?:a l os|a l interieur|dedans))(?= |$)/;
+const CUIRE_VOLAILLE: Definition = {
+  titre: "Une viande pas assez cuite",
+  texte:
+    "Ne la servez pas : remettez-la à cuire, puis contrôlez au milieu avec une sonde propre. La volaille et le porc se cuisent à cœur, au-dessus de 65 °C ; pour un poulet, la jointure de la cuisse ne doit être ni rosée ni avec des traces de sang. Si elle a déjà été servie, reprenez l'assiette et changez les couverts. Source : Anses.",
+  page: PAGE_PRODUIT,
+  source: { label: "Anses, campylobactériose", url: "https://www.anses.fr/fr/content/campylobacteriose" },
+};
+const CUIRE_SELON: Definition = {
+  titre: "Une viande encore rouge",
+  texte:
+    "Tout dépend du produit. Volaille, porc et viande hachée : ne servez pas, remettez à cuire et contrôlez au milieu avec une sonde. La volaille et le porc se cuisent au-dessus de 65 °C à cœur (Anses) ; pour la viande hachée, 70 °C est conseillé aux enfants, aux femmes enceintes et aux personnes fragiles (Santé.fr). Une pièce entière de bœuf, d'agneau ou de canard peut se servir rouge si le client l'a demandée ainsi et si votre plan de maîtrise sanitaire le prévoit.",
+  page: PAGE_PRODUIT,
+  source: { label: "Anses, campylobactériose", url: "https://www.anses.fr/fr/content/campylobacteriose" },
+};
+
 /** « Le client veut son steak bleu », « le rôti de porc doit monter à combien ? » : la cuisson, sans degré annoncé. */
 function cuissonDemandee(texte: string, viande: boolean): Definition | null {
   const hache = HACHE.test(texte) && !BLANCHE.test(texte);
   if (MESURE.test(texte) || !(viande || hache) || AU_FROID.test(texte)) return null;
+  // « Le poulet est rosé », « la viande est rouge à cœur, je la sers ? » : la consigne selon le produit.
+  if (
+    PAS_CUIT.test(texte) &&
+    !/(?<= |^)(?:veut|veulent|aime\w*|prefere\w*|combien|vins?|sauces?|cordons?|recettes?|tartares?|carpaccios?|sushis?|sashimis?|fiches?|stocks?|vend\w*|ventes?|prix)(?= |$)/.test(
+      texte,
+    )
+  ) {
+    if (
+      /(?<= |^)(?:poulets?|poulardes?|chapons?|volailles?|dindes?|dindonneaux?|pintades?|cailles?|coquelets?|nuggets?|tenders?|porcs?|cochons?|echine|travers|saucisses?|merguez)(?= |$)/.test(
+        texte,
+      )
+    )
+      return CUIRE_VOLAILLE;
+    if (hache || /(?<= |^)(?:viandes?|rotis?|brochettes?|escalopes?|cotelettes?|cuisses?|kebabs?)(?= |$)/.test(texte))
+      return CUIRE_SELON;
+  }
   const saignant =
     SAIGNANT.test(texte) &&
     !/(?<= |^)(?:cordons?|sauces?|fromages?|vins?|bouteilles?|au bleu|du bleu|vend\w*|ventes?|combien|recettes?|fiches?|stocks?)(?= |$)/.test(

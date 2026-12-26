@@ -777,7 +777,7 @@ function relireQuotidien(texte: string): string | null {
   )
     return "ventes mois par mois";
   if (
-    /^combien (?:de |d )(?:personnes|clients|couverts|monde|gens) (?:(?:sont |est )?(?:prevue?s?|attendue?s?|reservee?s?) )?pour (?:le |la )?(?:soir du )?(?:reveillon|31|31 decembre|nouvel an|saint sylvestre)$/.test(
+    /^(?:(?:combien (?:de |d )|les |mes |des |nos )?(?:personnes|clients|couverts|monde|gens|reservations?|tables?) (?:(?:sont |est )?(?:prevue?s?|attendue?s?|reservee?s?) )?|(?:j ai|on a) (?:combien de |des )(?:reservations|tables) )(?:pour |a |au )(?:le |la )?(?:soir du |soir de )?(?:reveillon(?: du (?:nouvel an|31|31 decembre))?|31|31 decembre|nouvel an|saint sylvestre)$/.test(
       texte,
     )
   )
@@ -1086,6 +1086,73 @@ function relireQuotidien(texte: string): string | null {
     /(?<= |^)heures? (?:d affilee|de suite|d un coup|sans pause)(?= |$)/.test(texte)
   )
     return "pause obligatoire au bout de combien d heures";
+  // « La date du jambon est dépassée de 2 jours », « le lait est périmé depuis hier » : on jette, quel que soit le délai.
+  if (
+    /(?<= |^)(?:(?:est|sont|etait|etaient) (?:perimee?s?|depassee?s?)|perimee?s? (?:depuis|d hier|de \d+)|(?:date|dlc) (?:\w+ ){0,4}(?:depassee?s?|passee?s?))(?= |$)/.test(
+      texte,
+    ) &&
+    !/(?<= |^)(?:combien|quels?|quelles?|qui|liste|ddm|preference|documents?|contrats?|titres?|cartes?|permis|passeport|assurances?|extincteurs?|visites?|attestations?|certificats?|factures?|licences?|sejour|paiement|delais?|budget|objectifs?|temperatures?|seuils?|heures?|horaires?|demain|bientot|quand|j ai|a t on|y a t il)(?= |$)/.test(
+      texte,
+    )
+  )
+    return "la dlc est depassee je le jette";
+  // « Qui m'a livré en retard ? » : les livraisons, et non les retards de l'équipe.
+  if (
+    /(?<= |^)(?:qui|quels?|quelles?|fournisseurs?|livreurs?)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:livre|livree?s?|livrent|livraisons?|fournisseurs?) (?:\w+ ){0,3}?(?:en|du) retard(?= |$)/.test(texte)
+  )
+    return "livraisons en retard";
+  // « Quelqu'un a annulé pour ce soir ? » : les tables annulées, et non le planning.
+  if (
+    /^(?:est ce qu )?(?:quelqu un a|il y a (?:des gens )?qui (?:a|ont)|des (?:clients|gens) ont|on a|une table a) (?:\w+ )?annulee?(?= |$)/.test(
+      texte,
+    )
+  )
+    return `combien de reservations annulees ${/(?<= |^)(?:ce soir|ce midi|aujourd hui|demain(?: soir| midi)?|hier(?: soir| midi)?|ce week end|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: soir| midi)?)(?= |$)/.exec(texte)?.[0] ?? quand(texte)}`.trim();
+  // « Quel mois je vais avoir du mal en trésorerie ? » : la banque à venir, et non les ventes de chaque mois.
+  if (
+    /(?<= |^)(?:tresorerie|banque|argent)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:du mal|difficultes?|problemes?|dans le rouge|juste|serree?|tendue?|coince\w*)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:vais|va|allons|serai|sera|serons|quand|quel mois)(?= |$)/.test(texte)
+  )
+    return "quand est ce que je serai a decouvert";
+  // « Quel plat je vends jamais ? » : les moins vendus, et non leur marge.
+  if (
+    /^(?:quels? |quelles? |les )(?:plats?|produits?|desserts?|boissons?|vins?) (?:\w+ ){0,3}?(?:jamais|presque pas|presque jamais|personne ne (?:prend|commande|mange))(?= |$)/.test(
+      texte,
+    )
+  )
+    return `${/(?:plats?|produits?|desserts?|boissons?|vins?)/.exec(texte)![0].replace(/s?$/, "s")} les moins vendus ${quand(texte)}`.trim();
+  // « Qui remplace Sacha s'il est malade ? » : trouver un remplaçant, et non la liste de ses absences.
+  const remplace =
+    /^(?:mais )?qui (?:peut |va |pourrait )?rempla(?:ce|cer|cera) (?:le |la |l |mon |ma )?([a-z]{2,}) (?:si |s |quand |pendant |demain|ce soir|aujourd hui)/.exec(
+      texte,
+    )?.[1];
+  if (remplace && !/(?:jours?|heures?|produits?)/.test(remplace))
+    return `qui peut remplacer ${remplace} ${/(?:demain|ce soir)/.exec(texte)?.[0] ?? ""}`.trim();
+  // « Yanis peut faire 12 heures demain ? », « combien d'heures dans une journée ? » : la durée la plus longue permise.
+  if (
+    /(?<= |^)(?:peut|peuvent|a le droit de|ont le droit de) (?:faire|travailler) (?:plus de |jusqu a )?(?:1\d|combien d) ?(?:h|heures)(?= |$)(?!.*(?:semaine|mois|affilee|de suite|d un coup|sans pause))/.test(
+      texte,
+    ) ||
+    /^combien (?:de temps|d heures) (?:max(?:imum)? )?(?:un |une |mon |ma )?(?:salariee?|employee?|serveu\w+|cuisinier\w*|commis|apprentie?) (?:adulte )?(?:peut|a le droit de) (?:faire|travailler)(?! .*(?:semaine|mois|affilee|de suite|sans pause))/.test(
+      texte,
+    )
+  )
+    return "combien d heures maximum par jour";
+  // « Quel temps passe-t-on à table ? » : une durée que la caisse ne donne pas, et non les réservations.
+  if (/^(?:combien de|quel) temps (?:passe|passent|reste|restent)(?: \w+){0,3} (?:a table|sur place)$/.test(texte))
+    return "combien de temps passe un client a table";
+  // « Mes stocks de vin valent combien ? »
+  if (/^(?:mon |mes |le |les )stocks?(?: (?:de |d |du |des )\w+)? (?:vaut|valent)(?: combien)?$/.test(texte))
+    return "valeur du stock";
+  // « Prépare ma commande de la semaine » : ce qui manque au stock, et non les livraisons déjà prévues.
+  if (
+    /^(?:prepare|fais|faire|preparer|propose)(?: moi)? (?:ma |la |une |mes |les )(?:prochaine )?commandes?(?= |$)(?!.*(?:chez|a l equipe))/.test(
+      texte,
+    )
+  )
+    return "que dois je commander";
   // « Imprime le planning » : ALTAIR n'imprime pas à votre place, il montre comment faire.
   if (/^(?:imprime\w*|sors|sort) (?:moi )?(?:le |mon |les )?plannings?(?= |$)/.test(texte))
     return "comment imprimer le planning";
