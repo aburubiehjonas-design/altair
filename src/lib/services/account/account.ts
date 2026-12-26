@@ -13,6 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { open, seal } from "@/lib/auth/secret-box";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
+import { effacerMailsDeCompte } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { forgetPushAfterPassword } from "@/lib/services/core/notification-appareils";
 import {
@@ -299,7 +300,11 @@ async function changeLoginUnscoped(
       .update(schema.users)
       .set({ email, username: username || null })
       .where(eq(schema.users.id, userId));
-    if (emailChanged) await redirectWaitingAlerts(tx, userId, email);
+    if (emailChanged) {
+      await redirectWaitingAlerts(tx, userId, email);
+      // Leurs liens viennent d'être annulés, et plus rien ne relierait cette adresse au compte le jour où il est supprimé (C18-077).
+      await effacerMailsDeCompte(tx, [u.email.toLowerCase()]);
+    }
     await writeAudit(tx, {
       organizationId: null,
       userId,

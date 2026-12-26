@@ -322,6 +322,34 @@ describe("Supprimer mon compte", () => {
     expect((await userRow(staff.userId)).disabledAt).toBeNull();
   });
 
+  it("e-mail changé puis compte supprimé : l'ancienne adresse ne reste nulle part (C18-076, C18-077)", async () => {
+    const boss = await makeTenant("Restaurant adresse"),
+      staff = await makeTenant("Mobile", "manager");
+    const ancienne = (await userRow(staff.userId)).email,
+      nouvelle = "nouvelle-adresse@exemple.test";
+    await db.insert(schema.memberships).values({ userId: staff.userId, organizationId: boss.org.id, role: "manager" });
+    await db.insert(schema.emailOutbox).values(
+      (["invitation", "mot_de_passe_plateforme", "document_travail"] as const).map((kind) => ({
+        organizationId: boss.org.id,
+        kind,
+        toEmail: ancienne,
+        subject: "Lien",
+        text: "Bonjour",
+      })),
+    );
+    await changeLogin(staff.userId, { current: PW, email: nouvelle, username: "mobile.fictif" }, meta);
+    const restants = async () =>
+      (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.toEmail, ancienne))).map((m) => m.kind);
+    // L'alerte de sécurité part bien à l'ancienne adresse, celle du vrai titulaire.
+    expect((await restants()).sort()).toEqual(["compte_email", "document_travail"]);
+    const journal = async () =>
+      JSON.stringify(await db.select().from(schema.auditLog).where(eq(schema.auditLog.userId, staff.userId)));
+    expect(await journal()).toContain("account.login_changed");
+    await deleteMyAccount(staff.userId, { password: PW, confirm: "SUPPRIMER" }, meta);
+    expect(await restants()).toEqual(["document_travail"]);
+    for (const trace of [ancienne, nouvelle, "mobile.fictif"]) expect(await journal()).not.toContain(trace);
+  });
+
   it("retire l'accès partout, efface l'identifiant, garde le nom sur les relevés et prévient le propriétaire", async () => {
     const boss = await makeTenant("Restaurant"),
       second = await makeTenant("Deuxieme"),
