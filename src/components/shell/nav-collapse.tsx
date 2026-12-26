@@ -10,8 +10,11 @@ export function NavCollapse() {
   const rail = chosen ?? initial;
   const toggle = () => {
     const next = !rail;
-    if (next) document.documentElement.dataset.nav = "rail";
-    else delete document.documentElement.dataset.nav;
+    const root = document.documentElement;
+    root.dataset.navAnime = "";
+    window.setTimeout(() => delete root.dataset.navAnime, 300);
+    if (next) root.dataset.nav = "rail";
+    else delete root.dataset.nav;
     try {
       localStorage.setItem("altair-nav", next ? "rail" : "large");
     } catch {
