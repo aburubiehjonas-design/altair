@@ -44,7 +44,7 @@ import {
 } from "@/lib/services/marketing/google-posts-reglages";
 import { publishDueGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
 import { readPublicGooglePostImage } from "@/lib/services/marketing/google-posts-visuels";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
 process.env.GOOGLE_OAUTH_CLIENT_SECRET = "test-client-secret";
@@ -281,6 +281,10 @@ describe("préparation des brouillons", () => {
       "Marie Curie",
       "Accueil chaleureux et blanquette parfaite, un vrai régal, merci Marie Curie !",
     );
+    // Accès arrêté : rien n'est préparé (C16-168).
+    await accesArrete(A.ctx.organizationId, true);
+    expect(await generateGooglePostDrafts(T)).toBe(0);
+    await accesArrete(A.ctx.organizationId, false);
     expect(await generateGooglePostDrafts(T)).toBe(1);
     const [p] = await db.select().from(G).where(eq(G.establishmentId, est1));
     expect(p).toMatchObject({
@@ -1145,6 +1149,19 @@ describe("audit 360°, tour 14 : une actualité rendue à une personne peut enco
     const co = await createCompany(F.ctx, { legalName: "F SAS" });
     est = (await createEstablishment(F.ctx, { companyId: co.id, name: "Le Zinc" })).id;
     await connectGoogle(F.ctx.organizationId, F.userId, [[est, "accounts/1/locations/99"]]);
+  });
+
+  it("accès arrêté : ni publiée ni expirée en silence ; à la réouverture elle expire, avec son alerte (C16-168)", async () => {
+    const id = await createGooglePost(F.ctx, est, MANUAL("2026-02-03T11:00", "Notre velouté est là."), DAY);
+    await accesArrete(F.ctx.organizationId, true);
+    expect((await publishDueGooglePosts(after(1), null, db, fake)).published).toBe(0);
+    await expireGoogleDrafts(after(25 * 60));
+    expect((await postOf(id)).status).toBe("planifie");
+    await accesArrete(F.ctx.organizationId, false);
+    await expireGoogleDrafts(after(25 * 60));
+    expect((await postOf(id)).status).toBe("expire");
+    expect(await bell(/à temps/)).toHaveLength(1);
+    await db.delete(schema.notifications).where(eq(schema.notifications.organizationId, F.ctx.organizationId));
   });
 
   it("bloquée à l'heure de l'envoi : encore corrigeable au passage suivant, expirée après 24 h sans accuser Google", async () => {

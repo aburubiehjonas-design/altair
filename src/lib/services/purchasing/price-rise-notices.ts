@@ -6,13 +6,13 @@
  *
  * Mémoire : le journal d'audit (action price_rise.notice), sans nouvelle table.
  */
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { chacun } from "@/lib/ops/chacun";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
@@ -46,7 +46,7 @@ export async function runPriceRiseNotices(
   const orgs = await dbx
     .select({ id: O.id, packs: O.modulePacks })
     .from(O)
-    .where(and(eq(O.isDemo, false), isNull(O.suspendedAt), isNull(O.deletedAt)));
+    .where(and(eq(O.isDemo, false), organisationOuverte(O.id)));
   let sent = 0;
   const suite = chacun("hausses de prix");
   for (const o of orgs) {
