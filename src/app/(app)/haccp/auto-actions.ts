@@ -126,8 +126,10 @@ export async function decideCorrectiveActionAction(_p: FormState, f: FormData): 
   const s = await requirePage("haccp.manage");
   const decision = str(f, "decision") === "refuser" ? "refuser" : "valider";
   try {
-    await decideCorrectiveAction(s.ctx, str(f, "id"), decision, str(f, "note"));
+    await decideCorrectiveAction(s.ctx, str(f, "id"), decision, str(f, "note"), undefined, str(f, "lue") || null);
   } catch (e) {
+    // Proposition changée entre-temps : la page montre la nouvelle, avec le motif du refus.
+    revalidatePath("/haccp", "layout");
     return toError(e);
   }
   revalidatePath("/haccp", "layout");

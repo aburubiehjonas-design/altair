@@ -122,6 +122,22 @@ describe("HX-01 : un salarié propose, un responsable clôt", () => {
     expect(await dbRefusal(db.update(CA).set({ title: "autre" }).where(eq(CA.id, id)))).toMatch(/close/);
   });
 
+  it("C01-291 : une proposition réécrite pendant sa lecture n'est ni validée ni refusée", async () => {
+    const id = await reportCorrectiveAction(staff, { establishmentId: est, title: "Sac de farine percé" });
+    await closeCorrectiveAction(staff, id, { actionTaken: "Sac mis de côté dans la réserve" });
+    const lue = (await action(id)).proposedAt!.toISOString();
+    await new Promise((r) => setTimeout(r, 5));
+    await closeCorrectiveAction(staff, id, { actionTaken: "Sac remis en rayon après tri" });
+    for (const d of ["valider", "refuser"] as const)
+      await expect(decideCorrectiveAction(chef, id, d, "Il faut jeter le sac", undefined, lue)).rejects.toThrow(
+        /vient d'être modifiée/,
+      );
+    const row = await action(id);
+    expect([row.closedAt, row.proposedAction]).toEqual([null, "Sac remis en rayon après tri"]);
+    await decideCorrectiveAction(chef, id, "valider", null, undefined, row.proposedAt!.toISOString());
+    expect((await action(id)).actionTaken).toBe("Sac remis en rayon après tri");
+  });
+
   it("hors plage : clôture refusée sans relevé revenu dans la plage, sauf produits jetés", async () => {
     await recordTemperatures(staff, {
       establishmentId: est,

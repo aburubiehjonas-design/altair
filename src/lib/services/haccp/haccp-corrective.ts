@@ -402,11 +402,15 @@ export async function decideCorrectiveAction(
   decision: "valider" | "refuser",
   note?: string | null,
   dbx: DB = defaultDb,
+  /** Date de la proposition affichée : l'employé peut la réécrire pendant que le responsable la lit (C01-291). */
+  lue: string | null = null,
 ) {
   assertPermission(ctx, "haccp.manage");
   const row = await loadOpenAction(ctx, id, dbx);
   if (!row.proposedAt || !row.proposedAction || !row.proposedBy)
     throw new HaccpError("Aucune action proposée pour cet écart : traitez-le directement.");
+  if (lue && row.proposedAt.toISOString() !== lue)
+    throw new HaccpError("La proposition vient d'être modifiée. Relisez-la, puis décidez.");
   const why = (note ?? "").trim();
   if (decision === "refuser" && why.length < 5)
     throw new HaccpError("Dites pourquoi vous refusez (ex. produits à jeter).");
