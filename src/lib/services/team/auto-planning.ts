@@ -10,6 +10,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
+import { objectifEnVigueur } from "@/lib/finance/planning-objectives";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
 import { permitCheck } from "@/lib/services/team/planning-semaine";
@@ -221,7 +222,7 @@ export async function autoPlanningProposal(
   }
   for (const d of days) source[d] ??= "aucune";
   const weeksWithShifts = new Set(history.map((s) => mondayOf(s.date))).size;
-  const minProd = params.find((p) => p.minProductivityHt !== null)?.minProductivityHt ?? null;
+  const minProd = objectifEnVigueur(params, "minProductivityHt");
 
   const result = proposePlanning({
     monday,

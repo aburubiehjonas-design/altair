@@ -316,6 +316,19 @@ export default async function parcours({ step, shot, loginAs }) {
     await strip.locator("[data-dock-mode=reel]").click();
     await strip.getByText("Heures travaillées").waitFor();
     await shot(g.page, "planning-bandeau");
+    // C02-202 : une case vidée dans RH › Objectifs retire l'objectif, l'historique le dit.
+    await g.page.goto(`${BASE}/rh/objectifs`);
+    const cout = g.page.locator("#ob-maxWeeklyCost");
+    if (!(await cout.inputValue())) await cout.fill("9000");
+    await g.page.getByRole("button", { name: "Enregistrer les objectifs" }).click();
+    await g.page.getByText(/^Objectifs enregistrés/).waitFor();
+    await g.page.goto(`${BASE}/rh/objectifs`);
+    await cout.fill("");
+    await g.page.getByRole("button", { name: "Enregistrer les objectifs" }).click();
+    await g.page.getByText("Objectifs enregistrés, les cases vidées sont retirées.").waitFor();
+    await g.page.goto(`${BASE}/rh/objectifs`);
+    if (await cout.inputValue()) throw new Error("L'objectif retiré est encore affiché");
+    await g.page.locator("[data-objectives-history]").getByText("Retiré", { exact: true }).first().waitFor();
     await g.ctx.close();
   });
 }
