@@ -430,6 +430,7 @@ export async function haccpImportFile(ctx: AccessContext, id: string, dbx: DB = 
       mime: B.mime,
       file: B.file,
       kind: B.kind,
+      createdAt: B.createdAt,
       cancelledAt: B.cancelledAt,
     })
     .from(B)

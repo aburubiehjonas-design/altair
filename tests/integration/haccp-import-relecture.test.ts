@@ -127,6 +127,24 @@ describe("C01-319 : historiques importés avant une correction de lecture", () =
     expect(await runImportRechecks()).toEqual({ checked: 0, wrong: 0 });
   });
 
+  it("une ligne datée d'après l'import d'origine reste écartée à la reprise (C01-321)", async () => {
+    const line = (day: string) => [`${day} 08:42`, "Frigo bar", "3.50", "Non", "Camille"];
+    const bytes = csv([HEAD, line("20/12/2026"), line("24/12/2026")]);
+    await commitHaccpImport(A.ctx, { establishmentId: est, fileName: "avance.csv", bytes }, NOW);
+    const [b] = await db.select().from(B).where(eq(B.fileName, "avance.csv"));
+    expect(b).toMatchObject({ recordCount: 1, unreadableCount: 1 });
+    const c = await pool.connect();
+    try {
+      await c.query("begin");
+      await c.query("set local session_replication_role = replica");
+      await c.query("update haccp_import_batches set created_at = $2 where id = $1", [b!.id, NOW]);
+      await c.query("commit");
+    } finally {
+      c.release();
+    }
+    expect(await relireHaccpImport(A.ctx, b!.id, new Date("2027-02-10T09:00:00Z"))).toMatchObject({ added: 1 });
+  });
+
   it("un fichier qui ne se lit plus est noté, sans alerte ni nouvel essai", async () => {
     const id = await ancien("06");
     const c = await pool.connect();

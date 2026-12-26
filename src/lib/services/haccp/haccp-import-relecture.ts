@@ -66,7 +66,7 @@ export function lignesAReprendre(stored: readonly Verdict[], read: readonly Verd
 async function relire(b: { fileName: string; kind: string; file: Uint8Array; createdAt: Date }) {
   try {
     const { tables } = await openHistoryFile(b.fileName, b.file);
-    // Lu avec la date de l'import : une date sans année ou « aujourd'hui » garde le même sens.
+    // Lu avec la date de l'import : une ligne écartée alors comme datée du futur le reste.
     const forced = isImportKind(b.kind) ? b.kind : null;
     const rows: ImportedRow[] = (await parEtapes(etapesHaccpHistory(b.fileName, tables, forced, parisNow(b.createdAt))))
       .rows;
@@ -212,7 +212,8 @@ export async function relireHaccpImport(ctx: AccessContext, id: string, now = ne
         bytes: old.file,
         kind: isImportKind(old.kind) ? old.kind : null,
       },
-      now,
+      // Date de l'import d'origine, comme au repérage : une ligne écartée alors comme datée du futur le reste (C01-321).
+      old.createdAt,
       tx as unknown as DB,
     );
     return {
