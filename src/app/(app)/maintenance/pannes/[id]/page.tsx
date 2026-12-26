@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { AddFold } from "@/components/ui/add-fold";
 import { Img } from "@/components/ui/img";
@@ -128,6 +129,7 @@ export default async function IssuePage({
   const pending = quotes.filter((q) => q.status === "a_valider");
   return (
     <>
+      <RestaurantFiche id={issue.establishmentId} />
       {!hasPermission(s.ctx, "compliance.view") && (
         // L'équipe n'a pas le menu Administratif, donc pas de fil d'Ariane.
         <Link

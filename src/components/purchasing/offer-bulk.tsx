@@ -6,6 +6,7 @@ import { Button, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { bulkOffersAction } from "@/app/(app)/achats/mercuriales/actions";
 import { envoiSansCoupure, GESTE_COUPURE } from "@/lib/web/coupure-reseau";
+import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 
 /**
  * Références fournisseurs à cocher (v0.425, demande du porteur du 13/12/2026) : « Sélectionner », cocher des lignes
@@ -87,7 +88,7 @@ export function OfferBulkSelection({
     setDone(null);
     setOpen(d);
     if (d === "family") setFamily("");
-    dialog.current?.showModal();
+    ouvrirFenetre(dialog.current);
   };
   const run = (kind: "hide" | "show" | "delete" | "family" | "category" | "vat", value?: string) =>
     start(async () => {
@@ -252,6 +253,7 @@ export function OfferBulkSelection({
 
       <dialog
         ref={dialog}
+        onCancel={surAnnulation}
         aria-label={open === "delete" ? "Supprimer des références" : TITLES[open ?? "category"]}
         onClose={() => setOpen(null)}
         data-offer-bulk-dialog={open ?? ""}
@@ -265,7 +267,7 @@ export function OfferBulkSelection({
               </h2>
               <button
                 type="button"
-                onClick={() => dialog.current?.close()}
+                onClick={() => fermerFenetre(dialog.current)}
                 aria-label="Fermer"
                 className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface-2"
               >
@@ -350,7 +352,11 @@ export function OfferBulkSelection({
               )}
             </div>
             <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
-              <button type="button" onClick={() => dialog.current?.close()} className={buttonClass("ghost", "sm")}>
+              <button
+                type="button"
+                onClick={() => fermerFenetre(dialog.current)}
+                className={buttonClass("ghost", "sm")}
+              >
                 Annuler
               </button>
               {open === "delete" ? (
