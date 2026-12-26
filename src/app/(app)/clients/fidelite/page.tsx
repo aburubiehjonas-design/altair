@@ -61,7 +61,7 @@ export default async function LoyaltyPage({
         <div className="mb-4">
           <Alert
             tone="warning"
-            title="Programme en pause : les visites continuent d'être comptées, mais aucune récompense ne peut être remise et les segments de campagne « fidélité » sont vides."
+            title="Programme en pause : les visites continuent d'être comptées, mais personne ne peut prendre de nouvelle carte, aucune récompense ne peut être remise et les segments de campagne « fidélité » sont vides."
           />
         </div>
       )}
@@ -77,7 +77,8 @@ export default async function LoyaltyPage({
             </EmptyState>
           ) : o.members.length === 0 ? (
             <EmptyState title="Aucun membre pour l'instant">
-              Les clients apparaissent ici dès leur première visite honorée depuis le {fmt(p.startsOn)}.
+              Les clients apparaissent ici dès qu&apos;ils prennent leur carte, ou dès leur première réservation honorée
+              depuis le {fmt(p.startsOn)}.
             </EmptyState>
           ) : (
             <ListeDesMembres
@@ -92,7 +93,16 @@ export default async function LoyaltyPage({
         </div>
 
         <div className="space-y-4">
-          {p && <CarteDuClient establishmentId={est.id} signup={signup} qr={qr} wallets={wallets} manage={manage} />}
+          {p && (
+            <CarteDuClient
+              establishmentId={est.id}
+              active={p.active}
+              signup={signup}
+              qr={qr}
+              wallets={wallets}
+              manage={manage}
+            />
+          )}
           <RegleDuProgramme establishmentId={est.id} p={p} today={today} manage={manage} />
           <Card>
             <h2 className="mb-1 text-lead font-semibold text-fg">Faire revenir les membres</h2>

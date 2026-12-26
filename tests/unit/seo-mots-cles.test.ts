@@ -128,6 +128,7 @@ describe("outils du plan", () => {
   });
   it("affiche la valeur Google exacte ou « moins de N »", () => {
     expect(searchesText({ count: 40, below: null })).toBe("40");
+    expect(searchesText({ count: 12500, below: null })!.replace(/\s/g, " ")).toBe("12 500");
     expect(searchesText({ count: null, below: 15 })).toBe("moins de 15");
     expect(searchesText({ count: null, below: null })).toBeNull();
   });

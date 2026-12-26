@@ -38,11 +38,6 @@ export const otherCuisine = (search: string, own: ReadonlySet<string>): boolean 
     .map(claimKey)
     .some((w) => CUISINES.has(w) && !own.has(w));
 
-export const isPraise = (search: string): boolean =>
-  plainText(search)
-    .split(" ")
-    .some((w) => PRAISE.has(claimKey(w)));
-
 /** La recherche n'affirme rien que le restaurant n'ait déjà dit de lui-même (« brasserie paris 11 », ou sa propre cuisine). */
 export function claimsSupported(search: string, own: ReadonlySet<string>): boolean {
   return plainText(search)
