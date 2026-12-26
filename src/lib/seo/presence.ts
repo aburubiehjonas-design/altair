@@ -11,7 +11,7 @@
  */
 import { DAYS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
 import { formatPhone, normalizePhoneLikeDb } from "@/lib/contact";
-import { compareNap, type FieldCompare, type NapRecord } from "./consistency";
+import { bookingConflicts, compareNap, type BookingService, type FieldCompare, type NapRecord } from "./consistency";
 import { DESCRIPTION_MIN } from "./rules";
 
 export type PresencePlatform = "google" | "facebook" | "sites";
@@ -91,6 +91,11 @@ export function weekFromPageHours(h: Record<string, string>): WeekHours {
 export interface PresenceInput {
   /** Fiche de référence ALTAIR (établissement, fiche Référencement, horaires de réservation). */
   reference: NapRecord;
+  /**
+   * Services de réservation, quand les horaires de la fiche ALTAIR n'en sont que l'estimation (aucun horaire lu sur Google) :
+   * seule une vraie contradiction est alors signalée, et l'estimation n'est jamais proposée à la publication.
+   */
+  bookingOnly?: readonly BookingService[] | null;
   establishmentId: string;
   google: {
     linked: boolean;
@@ -126,6 +131,14 @@ function onlyDays(line: string | null, days?: readonly Day[]): string {
     : (line ?? "");
 }
 
+/** Horaires d'un site face à des heures de réservation seulement : contradiction réelle, absence, ou rien à dire. */
+function againstBookings(f: FieldCompare, week: WeekHours | null, services: readonly BookingService[]): FieldCompare {
+  if (f.field !== "hours") return f;
+  if (f.state !== "different" || !week) return { ...f, booking: true };
+  const days = bookingConflicts(services, week);
+  return days.length ? { ...f, days, booking: true } : { ...f, state: "identique", days: undefined };
+}
+
 function napIssues(platform: PresencePlatform, fields: FieldCompare[], href: string): PresenceIssue[] {
   const name = PLATFORM_LABELS[platform];
   const show = (f: FieldCompare, v: string | null) =>
@@ -142,8 +155,12 @@ function napIssues(platform: PresencePlatform, fields: FieldCompare[], href: str
           : `${FIELD_LABELS[f.field]} absent${ACCORD[f.field][0]} de ${name}`,
       advice:
         f.state === "different"
-          ? `${name} affiche « ${show(f, f.site)} » au lieu de « ${show(f, f.reference)} ».`
-          : `Ajoutez-${ACCORD[f.field][1]} : « ${show(f, f.reference)} ».`,
+          ? f.booking
+            ? `${name} affiche « ${show(f, f.site)} », mais vous prenez des réservations « ${show(f, f.reference)} » : corrigez l'un ou l'autre.`
+            : `${name} affiche « ${show(f, f.site)} » au lieu de « ${show(f, f.reference)} ».`
+          : f.booking
+            ? "Ajoutez vos vrais horaires d'ouverture : ALTAIR ne connaît que vos heures de réservation."
+            : `Ajoutez-${ACCORD[f.field][1]} : « ${show(f, f.reference)} ».`,
       weight: FIELD_WEIGHT[f.field],
       href,
     }));
@@ -161,7 +178,9 @@ export function presenceReport(i: PresenceInput): { platforms: PlatformReport[];
     let total = 0;
     if (i.google.linked && i.google.fields) {
       // Une information absente de la fiche ALTAIR elle-même ne compte pas (rien à comparer).
-      const fields = i.google.fields.filter((f) => f.state !== "absent_reference");
+      const fields = i.google.fields
+        .filter((f) => f.state !== "absent_reference")
+        .map((f) => (i.bookingOnly ? againstBookings(f, null, i.bookingOnly) : f));
       total += fields.reduce((s, f) => s + FIELD_WEIGHT[f.field], 0);
       issues.push(...napIssues("google", fields, href));
       total += 2 + 1;
@@ -220,6 +239,7 @@ export function presenceReport(i: PresenceInput): { platforms: PlatformReport[];
     let total = 0;
     const p = i.facebook.page;
     if (i.facebook.linked && p) {
+      const pageWeek = weekFromPageHours(p.hours);
       const fields = compareNap(
         { ...i.reference, name: null, address: null },
         {
@@ -227,9 +247,11 @@ export function presenceReport(i: PresenceInput): { platforms: PlatformReport[];
           address: null,
           phone: p.phone,
           website: p.website,
-          hours: weekFromPageHours(p.hours),
+          hours: pageWeek,
         },
-      ).filter((f) => f.field !== "name" && f.field !== "address" && f.state !== "absent_reference");
+      )
+        .filter((f) => f.field !== "name" && f.field !== "address" && f.state !== "absent_reference")
+        .map((f) => (i.bookingOnly ? againstBookings(f, pageWeek, i.bookingOnly) : f));
       total += fields.reduce((s, f) => s + FIELD_WEIGHT[f.field], 0) + 2;
       issues.push(...napIssues("facebook", fields, href));
       if (!p.about?.trim())

@@ -15,7 +15,11 @@ export default async function PreferencesPage() {
       <PageHeader
         eyebrow="Réglages · Mon compte"
         title="Mes notifications"
-        description="Où ALTAIR vous prévient, sujet par sujet. Ces choix sont les vôtres et valent pour tous vos restaurants."
+        description={`Où ALTAIR vous prévient, sujet par sujet. Ces choix sont les vôtres et valent ${
+          s.orgs.length > 1
+            ? `pour ${s.org.name} : vos autres comptes ont leurs propres choix.`
+            : "pour tous vos restaurants."
+        }`}
       />
       <NotificationSettings ctx={s.ctx} view={viewOf(s.org)} />
     </>
