@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.10040.0)** : Aide, audit 360°, tours 69 à 71 : relier une tablette en mots simples, trois guides pour l'équipe.
+**26/12/2026 (v0.2655.0)** : Aide, audit 360°, tours 69 à 71 : relier une tablette en mots simples, trois guides pour l'équipe.
 
 **26/12/2026 (v0.2622.0)** : audit 360°, chantier 13, tours 94 et 95 : planning proposé, analyse des ventes, clôtures, Mon argent et budget calculés en plusieurs temps.
 **26/12/2026 (v0.9580.0)** : audit 360°, chantier 13, tour 93 : très gros restaurant ouvert page par page ; exports, comparaison, mercuriales et clôtures n'arrêtent plus le site.
