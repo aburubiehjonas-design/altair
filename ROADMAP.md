@@ -1,5 +1,7 @@
 # Feuille de route
 
+**26/12/2026 (v0.6110)** : Marketing, tour 42 : une année de campagnes clients simulée, cinq défauts corrigés.
+
 **26/12/2026 (v0.2424.0)** : Mon compte, alertes en attente envoyées à la nouvelle adresse, copie de ses données complétée (audit 360°, chantier 18, tour 12).
 **26/12/2026 (v0.2397.0)** : compte ALTAIR effacé, son accès Google est aussi retiré chez Google (audit 360°, chantier 13, tour 82).
 **26/12/2026 (v0.2408.0)** : Achats, frais de livraison en clair et écrans plus courts (audit 360°, chantier 03, tour 42).
