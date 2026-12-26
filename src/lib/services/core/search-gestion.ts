@@ -13,6 +13,7 @@ import { trouveMots } from "@/lib/format/sans-accent";
 import { statusInfo } from "@/lib/google-posts/rules";
 import { codeSerre } from "@/lib/search/numbers";
 import { SOCIAL_STATUSES } from "@/lib/social/rules";
+import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
 import { CREDIT_STATUS_LABELS } from "@/lib/services/finance/credit-requests";
 import type { FoundItem } from "@/lib/services/core/search-commun";
 import type { MoreFamily, MoreSearch } from "@/lib/services/core/search-more";
@@ -193,6 +194,47 @@ export function gestionFamilies({ ctx, q, montant, ests, today, dbx }: MoreSearc
           };
         });
       },
+    });
+  }
+
+  if (can("haccp.view")) {
+    const R = schema.receptionControls;
+    out.push({
+      key: "receptions",
+      label: "HACCP : réceptions",
+      run: async (max) =>
+        (
+          await dbx
+            .select({
+              id: R.id,
+              est: R.establishmentId,
+              supplier: R.supplierName,
+              note: R.deliveryNote,
+              decision: R.decision,
+              cancelled: R.cancelledAt,
+              day: parisDay(R.receivedAt),
+            })
+            .from(R)
+            .where(
+              and(
+                eq(R.organizationId, org),
+                inArray(R.establishmentId, ids),
+                or(contientMots([R.supplierName, R.deliveryNote], q), memeCode(R.deliveryNote)),
+              ),
+            )
+            .orderBy(isNotNull(R.cancelledAt), desc(R.receivedAt), asc(R.id))
+            .limit(max)
+        ).map((x) => ({
+          id: x.id,
+          title: `Réception ${x.supplier}`,
+          detail: parts(
+            frDate(x.day),
+            x.note && `bon de livraison ${x.note}`,
+            x.cancelled ? "contrôle annulé" : decisionLabel(x.decision).toLowerCase(),
+          ),
+          href: `/haccp/receptions/${x.id}`,
+          est: x.est,
+        })),
     });
   }
 

@@ -87,6 +87,38 @@ async function fill(t: Tenant, from: string, to: string, tag: string) {
       createdBy,
     },
   ]);
+  const [fish] = await db
+    .insert(schema.purchaseItems)
+    .values({ ...org, name: `Lieu noir ${tag}`, unit: "kg", category: "food", supplierRef: `REF-88 ${tag}` })
+    .returning({ id: schema.purchaseItems.id });
+  await db.insert(schema.supplierOffers).values({
+    ...org,
+    itemId: fish!.id,
+    supplierId: s!.id,
+    supplierRef: "POI-4412",
+    label: `Filet sans arête ${tag}`,
+    priceHt: "12.00",
+    contentQuantity: "1",
+    contentUnit: "kg",
+    createdBy,
+  });
+  const [stock, dish] = await db
+    .insert(schema.recipes)
+    .values([
+      { ...org, name: `Fond ${tag}`, createdBy },
+      { ...org, name: `Assiette du port ${tag}`, createdBy },
+      { ...org, name: `Lieu noir rôti ${tag}`, createdBy },
+    ])
+    .returning({ id: schema.recipes.id });
+  await db.insert(schema.recipeLines).values([
+    { ...org, recipeId: dish!.id, position: 1, itemId: fish!.id, quantity: "0.2", unit: "kg" },
+    { ...org, recipeId: dish!.id, position: 2, subRecipeId: stock!.id, quantity: "1", unit: "piece" },
+  ]);
+  const reception = { ...at, supplierName: `Marée ${tag}`, conform: true, decision: "accepte", recordedBy: createdBy };
+  await db.insert(schema.receptionControls).values([
+    { ...reception, deliveryNote: "BL 77-120", receivedAt: new Date("2026-12-20T08:00:00Z"), cancelledAt: new Date() },
+    { ...reception, deliveryNote: "BL 77-119", receivedAt: new Date("2026-12-10T08:00:00Z") },
+  ]);
   await db.insert(schema.marketingCampaigns).values({
     ...at,
     title: `Carte d'hiver ${tag}`,
@@ -141,7 +173,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("recherche : gestion (tour 59)", () => {
+describe("recherche : gestion (tours 59 et 60)", () => {
   it("demande d'avoir : par numéro, même sans tirets, montant ou fournisseur, celle en attente d'abord", async () => {
     for (const q of ["DA-2026-0003", "da 2026 0003", "48,50"]) {
       const items = await find(A.ctx, q, "avoirs");
@@ -206,5 +238,54 @@ describe("recherche : gestion (tour 59)", () => {
       expect(await find(none, q, key), key).toEqual([]);
     for (const key of ["avoirs", "transferts", "charges", "communications"])
       expect(await find(A.ctx, "secret", key), key).toEqual([]);
+  });
+
+  it("fiche technique : aussi par un ingrédient ou une préparation, le nom du plat d'abord (tour 60)", async () => {
+    const items = await find(A.ctx, "lieu noir", "fiches");
+    expect(items.map((x) => x.title)).toEqual(["Lieu noir rôti Zinnia", "Assiette du port Zinnia"]);
+    expect(items.map((x) => x.detail)).toEqual(["plat", "plat · avec Lieu noir Zinnia"]);
+    expect((await find(A.ctx, "fond", "fiches")).map((x) => x.title)).toEqual([
+      "Fond Zinnia",
+      "Assiette du port Zinnia",
+    ]);
+  });
+
+  it("produit : par sa référence ou son nom chez le fournisseur (tour 60)", async () => {
+    for (const q of ["REF-88", "POI-4412", "filet arête"])
+      expect(
+        (await find(A.ctx, q, "produits")).map((x) => x.title),
+        q,
+      ).toEqual(["Lieu noir Zinnia"]);
+  });
+
+  it("réception HACCP : par bon de livraison ou fournisseur, un contrôle annulé en dernier (tour 60)", async () => {
+    expect((await find(A.ctx, "bl77119", "receptions")).map((x) => x.detail)).toEqual([
+      "10/12/2026 · bon de livraison BL 77-119 · livraison acceptée · Le Phare",
+    ]);
+    const both = await find(A.ctx, "livraison marée", "receptions");
+    expect(both).toHaveLength(2);
+    expect(both[1]!.detail).toContain("contrôle annulé");
+    expect(await find(without(A.ctx, "haccp.view"), "marée", "receptions")).toEqual([]);
+  });
+
+  it("salarié : par son poste, après ceux qui portent ce nom (tour 60)", async () => {
+    const at = { organizationId: A.ctx.organizationId, establishmentId: est, createdBy: A.ctx.userId };
+    const person = { ...at, team: "Salle" };
+    const [one] = await db
+      .insert(schema.employees)
+      .values([
+        { ...person, registryNumber: 901, firstName: "Ana", birthName: "Aubier", lastName: "Aubier" },
+        { ...person, registryNumber: 902, firstName: "Zoé", birthName: "Serveur", lastName: "Serveur" },
+      ])
+      .returning({ id: schema.employees.id });
+    await db.insert(schema.employeeContracts).values({
+      ...at,
+      employeeId: one!.id,
+      kind: "cdi",
+      position: "Serveur",
+      startDate: "2026-01-05",
+      weeklyHours: "35",
+    });
+    expect((await find(A.ctx, "serveur", "equipe")).map((x) => x.title)).toEqual(["Zoé Serveur", "Ana Aubier"]);
   });
 });

@@ -94,7 +94,8 @@ export async function listEmployees(
         (!f.kind || r.contract?.kind === f.kind) &&
         (!q ||
           trouveMots(
-            `${r.employee.firstName} ${r.employee.lastName} ${r.employee.birthName} ${r.employee.registryNumber} ${r.employee.email ?? ""}`,
+            // Le poste aussi : « chef de rang » montre qui l'est (C08-207).
+            `${r.employee.firstName} ${r.employee.lastName} ${r.employee.birthName} ${r.employee.registryNumber} ${r.employee.email ?? ""} ${r.contract?.position ?? ""}`,
             q,
           ) ||
           (phone.length >= 4 && (r.employee.phone ?? "").replace(/\D/g, "").includes(phone))),

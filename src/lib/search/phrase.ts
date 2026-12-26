@@ -48,7 +48,10 @@ const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
   ["avoir avoirs", ["avoirs", "factures", "pennylane"]],
   ["transfert transferts", ["transferts"]],
   ["newsletter newsletters campagne publication publications post posts", ["communications"]],
-  ["commande commandes commander livraison livraisons reception receptions", ["commandes", "fournisseurs"]],
+  [
+    "commande commandes commander livraison livraisons reception receptions",
+    ["commandes", "receptions", "fournisseurs"],
+  ],
   ["temperature temperatures releve releves", ["haccp"]],
   [
     "virement virements paiement paiements paye prelevement prelevements remise cheque cheques",
