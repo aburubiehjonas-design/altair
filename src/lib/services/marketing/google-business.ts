@@ -32,6 +32,7 @@ import { RECHECK_DAYS, REPLY_NOT_VISIBLE } from "@/lib/google/moderation";
 import { sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { levelOf, reviewFingerprint, type Level } from "@/lib/reputation/rules";
 import { fetchInsights, locationId } from "@/lib/google/insights";
+import { CLOSED_LABELS, closedStatus } from "@/lib/seo/opening-ld";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
@@ -636,6 +637,7 @@ export async function syncGoogleReviews(
       const sch = await scheduleAutoReplies(tx, ctx, establishmentId, fresh, now);
       result.scheduled = sch.scheduled + (await releaseLanguageHolds(tx, ctx, establishmentId, now));
       result.blocked = sch.blocked;
+      await notifyListingClosed(tx, ctx.organizationId, establishmentId, prevCfg.insights?.info, insights?.info);
       // « Mes notes partout » (v0.396) : relevé du jour de la note Google, pour la tendance.
       if (rating) await recordGoogleRating(tx, ctx.organizationId, establishmentId, rating, now);
       await tx
@@ -654,6 +656,9 @@ export async function syncGoogleReviews(
             backfillError,
             backfillFailures,
             accessAlertAt: null,
+            // Fiche renommée ou déplacée sur Google (tour 81) : ALTAIR gardait le nom et l'adresse du jour de la liaison.
+            ...(insights?.info?.title ? { title: insights.info.title } : {}),
+            ...(insights?.info?.address ? { address: insights.info.address } : {}),
             ...(rating ? { rating: { ...rating, at: now.toISOString() } } : {}),
           } satisfies GoogleEstConfig,
         })
@@ -717,6 +722,37 @@ export async function syncGoogleReviews(
     });
     return { ...result, error };
   }
+}
+
+/**
+ * Fiche passée « fermée » sur Google (tour 81) : Google le décide parfois seul, sur la suggestion d'un internaute, et les
+ * clients ne viennent plus. Prévenu une fois, au changement ; l'alerte reste sur Aujourd'hui tant que la fiche est fermée.
+ */
+async function notifyListingClosed(
+  tx: Tx,
+  organizationId: string,
+  establishmentId: string,
+  before: { openStatus: string | null } | null | undefined,
+  after: { openStatus: string | null } | null | undefined,
+) {
+  const closed = closedStatus(after?.openStatus);
+  if (!closed || !before || before.openStatus === after!.openStatus) return;
+  const [est] = await tx
+    .select({ name: schema.establishments.name })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.id, establishmentId));
+  const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
+  await notify(
+    tx,
+    organizationId,
+    people.map((p) => p.id),
+    {
+      kind: "avis_alerte",
+      title: `Google affiche « ${CLOSED_LABELS[closed]} » : ${est?.name ?? "établissement"}`,
+      body: "Si c'est voulu, il n'y a rien à faire. Sinon, rouvrez vite la fiche dans Google Maps : les clients vous croient fermé.",
+      href: `/marketing-aujourdhui?e=${establishmentId}`,
+    },
+  );
 }
 
 /**
