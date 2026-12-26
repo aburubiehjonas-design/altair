@@ -68,7 +68,7 @@ export async function passwordRoles(dir: string, path: string, password?: string
   const pw = await passwordArgs(dir, password);
   const j = await runEngine("qpdf", [...pw, "--json=2", "--json-key=encrypt", path], { cwd: dir });
   try {
-    const { encrypt } = parseQpdfJson<{
+    const { encrypt } = await parseQpdfJson<{
       encrypt?: { ownerpasswordmatched?: boolean; userpasswordmatched?: boolean };
     }>(j.stdout);
     return { owner: Boolean(encrypt?.ownerpasswordmatched), opens: Boolean(encrypt?.userpasswordmatched) };

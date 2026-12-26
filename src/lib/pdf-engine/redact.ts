@@ -387,7 +387,7 @@ async function allStrings(dir: string, path: string): Promise<string> {
     } else if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === "object") Object.values(v).forEach(walk);
   };
-  walk(parseQpdfJson(j.stdout));
+  walk(await parseQpdfJson(j.stdout));
   return out.join("\n");
 }
 

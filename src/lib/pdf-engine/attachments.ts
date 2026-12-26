@@ -49,7 +49,7 @@ async function pinned(path: string): Promise<JoinedFile[]> {
 /** Tous les fichiers joints, chacun une fois. */
 export async function joinedFiles(dir: string, path: string): Promise<JoinedFile[]> {
   const j = await runEngine("qpdf", ["--json=2", "--json-key=attachments", path], { cwd: dir });
-  const { attachments = {} } = parseQpdfJson<{
+  const { attachments = {} } = await parseQpdfJson<{
     attachments?: Record<string, { preferredname?: string; preferredcontents?: string }>;
   }>(j.stdout);
   const whole = Object.entries(attachments).map(([key, a]) => ({

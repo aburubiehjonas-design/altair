@@ -15,18 +15,26 @@ const row = (texts: string[], y: number, x = 50, gap = 3, size = 10): PlacedWord
 
 describe("description de qpdf", () => {
   const read = (text: string) => parseQpdfJson<unknown>(Buffer.from(text));
-  it("nombres écrits comme un PDF les permet", () => {
-    expect(read('{\n  "a": 5.,\n  "b": -1.,\n  "c": [\n    +.5,\n    00.5,\n    -.25\n  ]\n}')).toEqual({
+  it("nombres écrits comme un PDF les permet", async () => {
+    expect(await read('{\n  "a": 5.,\n  "b": -1.,\n  "c": [\n    +.5,\n    00.5,\n    -.25\n  ]\n}')).toEqual({
       a: 5,
       b: -1,
       c: [0.5, 0.5, -0.25],
     });
   });
-  it("un texte qui ressemble à un nombre n'est pas touché", () => {
-    expect(read('{\n  "a": "u:5.",\n  "5.": 5.\n}')).toEqual({ a: "u:5.", "5.": 5 });
+  it("un texte qui ressemble à un nombre n'est pas touché", async () => {
+    expect(await read('{\n  "a": "u:5.",\n  "5.": 5.\n}')).toEqual({ a: "u:5.", "5.": 5 });
   });
-  it("description coupée : erreur", () => {
-    expect(() => read('{\n  "a": 5.,')).toThrow();
+  it("description coupée : erreur", async () => {
+    await expect(read('{\n  "a": 5.,')).rejects.toThrow();
+  });
+  it("très longue suite de nombres : lue par morceaux, le serveur répond pendant ce temps", async () => {
+    let turns = 0;
+    const tick = setInterval(() => turns++, 5);
+    const long = (await read(`[\n${"5.,\n".repeat(1_000_000)}5.\n]`)) as number[];
+    clearInterval(tick);
+    expect(long).toHaveLength(1_000_001);
+    expect(turns).toBeGreaterThan(3);
   });
 });
 

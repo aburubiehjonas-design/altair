@@ -145,7 +145,7 @@ export async function inspectPdf(
     );
   let json: QpdfJson;
   try {
-    json = parseQpdfJson<QpdfJson>(meta.stdout);
+    json = await parseQpdfJson<QpdfJson>(meta.stdout);
   } catch {
     throw new PdfEngineError("Ce fichier n'est pas un PDF lisible : essayez l'outil « Réparer ».", {
       reason: "illisible",

@@ -42,7 +42,7 @@ export async function checkStructure(dir: string, file: string, pw: string[]): P
   });
   let pages: PageJson[] = [];
   try {
-    pages = parseQpdfJson<{ pages?: PageJson[] }>(list.stdout).pages ?? [];
+    pages = (await parseQpdfJson<{ pages?: PageJson[] }>(list.stdout)).pages ?? [];
   } catch {
     // Liste illisible : contrôle complet, qui dira pourquoi.
   }
