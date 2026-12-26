@@ -158,7 +158,17 @@ export default async function SupplierPage({
             [sup.addressLine, sup.postalCode, sup.city].filter(Boolean).join(" "),
           ]
             .filter(Boolean)
-            .join(" · ") || "Fiche à compléter"}
+            .join(" · ") ||
+            (canManage && !sup.archivedAt ? (
+              <Link
+                href={`/fournisseurs/${sup.id}?modifier=1#modifier`}
+                className="font-medium text-accent hover:underline"
+              >
+                Compléter la fiche
+              </Link>
+            ) : (
+              "SIRET et adresse non renseignés"
+            ))}
         </p>
         {canManage && !sup.archivedAt && (
           <div className="ml-auto">
@@ -205,7 +215,11 @@ export default async function SupplierPage({
       )}
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Card>
-          <CardTitle hint={`${pluriel(invoices.length, "pièce")} · ${formatEUR(total)} HT au total`}>
+          <CardTitle
+            hint={
+              invoices.length ? `${pluriel(invoices.length, "pièce")} · ${formatEUR(total)} HT au total` : undefined
+            }
+          >
             Factures et avoirs
           </CardTitle>
           {!invoices.length ? (
@@ -221,6 +235,43 @@ export default async function SupplierPage({
             Note du fournisseur
           </CardTitle>
           <SupplierScoreDetail rating={rating} />
+        </Card>
+        <Card className="xl:col-span-2" data-supplier-offers>
+          <CardTitle
+            hint="Prix normalisé au kg, au litre ou à l'unité de stock"
+            action={
+              canChangeShared && offers.length > 0 ? (
+                <div data-supplier-mercuriale-delete>
+                  <ActionForm
+                    action={archiveSupplierOffersAction}
+                    submit="Supprimer toute la mercuriale"
+                    hidden={{ supplierId: sup.id }}
+                    buttonClass="text-sm font-semibold text-danger hover:underline"
+                    confirm={`Supprimer toute la mercuriale de ${sup.name} (${offers.length} ligne${offers.length > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`}
+                    className="space-y-0"
+                  />
+                </div>
+              ) : undefined
+            }
+          >{`Mercuriale (${offers.length})`}</CardTitle>
+          {!offers.length ? (
+            <EmptyState title="Aucune offre active">
+              L&apos;import d&apos;une mercuriale crée les offres de ce fournisseur ; une offre peut aussi être saisie
+              sur la fiche prix d&apos;un produit.
+            </EmptyState>
+          ) : (
+            <>
+              <OfferTable rows={offerRows} first={OFFERS_SHOWN} canDelete={canChangeShared} />
+              {offers.length > OFFERS_SHOWN && (
+                <Link
+                  href={`/achats/mercuriales?fournisseur=${sup.id}`}
+                  className="mt-2 inline-block text-sm font-medium text-accent hover:underline"
+                >
+                  Chercher dans la mercuriale de {sup.name} →
+                </Link>
+              )}
+            </>
+          )}
         </Card>
         <Card className="xl:col-span-2" data-supplier-customer-refs>
           <CardTitle hint="Imprimé sur le bon de commande de l'établissement qui commande, jamais celui d'un autre">
@@ -306,43 +357,6 @@ export default async function SupplierPage({
                 </Button>
               </form>
             ))}
-        </Card>
-        <Card className="xl:col-span-2" data-supplier-offers>
-          <CardTitle
-            hint="Prix normalisé au kg, au litre ou à l'unité de stock"
-            action={
-              canChangeShared && offers.length > 0 ? (
-                <div data-supplier-mercuriale-delete>
-                  <ActionForm
-                    action={archiveSupplierOffersAction}
-                    submit="Supprimer toute la mercuriale"
-                    hidden={{ supplierId: sup.id }}
-                    buttonClass="text-sm font-semibold text-danger hover:underline"
-                    confirm={`Supprimer toute la mercuriale de ${sup.name} (${offers.length} ligne${offers.length > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`}
-                    className="space-y-0"
-                  />
-                </div>
-              ) : undefined
-            }
-          >{`Mercuriale (${offers.length})`}</CardTitle>
-          {!offers.length ? (
-            <EmptyState title="Aucune offre active">
-              L&apos;import d&apos;une mercuriale crée les offres de ce fournisseur ; une offre peut aussi être saisie
-              sur la fiche prix d&apos;un produit.
-            </EmptyState>
-          ) : (
-            <>
-              <OfferTable rows={offerRows} first={OFFERS_SHOWN} canDelete={canChangeShared} />
-              {offers.length > OFFERS_SHOWN && (
-                <Link
-                  href={`/achats/mercuriales?fournisseur=${sup.id}`}
-                  className="mt-2 inline-block text-sm font-medium text-accent hover:underline"
-                >
-                  Chercher dans la mercuriale de {sup.name} →
-                </Link>
-              )}
-            </>
-          )}
         </Card>
       </div>
     </>

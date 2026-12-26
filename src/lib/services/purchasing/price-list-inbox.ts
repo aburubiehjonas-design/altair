@@ -26,7 +26,7 @@ import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { platformInboxBox } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { applyPriceList, previewPriceList, type PreviewLine } from "@/lib/services/purchasing/price-import";
-import { extractPriceRows, readTable, type PriceListRow } from "@/lib/imports/price-list";
+import { readPriceFile, type PriceListRow } from "@/lib/imports/price-list";
 import { priceCount, priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
 import { ocrBest, type OcrMime } from "@/lib/ocr/tesseract";
 import { todayParis } from "@/lib/web/scope";
@@ -325,14 +325,8 @@ async function readPriceList(a: { fileName: string; mime: string; content: Uint8
     const text = await ocrBest(a.content, mime, priceCount, Infinity);
     return { rows: priceRowsFromText(text).rows, text };
   }
-  const table = readTable(a.fileName, a.content);
-  return {
-    rows: extractPriceRows(table).rows,
-    text: table
-      .slice(0, 40)
-      .map((r) => r.join(" "))
-      .join("\n"),
-  };
+  const file = readPriceFile(a.fileName, a.content);
+  return { rows: file.list().rows, text: file.text };
 }
 
 type OrgOutcome = {

@@ -303,7 +303,7 @@ const PriceRow = memo(function PriceRow({
         <span className="font-medium">{x.name ?? x.ref}</span>
         {x.ref && x.name && <span className="ml-1.5 text-xs text-muted">{x.ref}</span>}
         <span className="block text-xs text-muted">
-          ligne {x.line} · {x.rawPrice || "sans prix"}
+          {x.place ?? `ligne ${x.line}`} · {x.rawPrice.replace(/^(\d+)\.(\d+)$/, "$1,$2") || "sans prix"}
           {x.fileUnit && ` · ${x.fileUnit}`}
         </span>
       </td>
@@ -514,8 +514,12 @@ function Preview({
           </span>
         )}
         {state.fileName} ·{" "}
-        {state.headerLine ? `en-tête ligne ${state.headerLine}` : "lu sur la photo, vérifiez les prix"} · colonnes lues
-        : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} ·{" "}
+        {state.sheets.length
+          ? `${pluriel(state.sheets.length, "feuille")} lues : ${state.sheets.join(", ")}`
+          : state.headerLine
+            ? `en-tête ligne ${state.headerLine}`
+            : "lu sur la photo, vérifiez les prix"}{" "}
+        · colonnes lues : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} ·{" "}
         {pluriel(state.rows.length, "ligne")}
       </p>
       <div className="flex flex-wrap gap-2 text-xs">

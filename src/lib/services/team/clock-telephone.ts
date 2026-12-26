@@ -25,7 +25,7 @@ import {
   myEmployeeFor,
   record,
 } from "@/lib/services/team/clock-commun";
-import { punchSignature } from "@/lib/services/team/clock-preuves";
+import { offlinePunchSignature, punchSignature } from "@/lib/services/team/clock-preuves";
 import { recordOfflineEvent } from "@/lib/services/team/clock-hors-ligne";
 
 /* ───────────── Pointage depuis le téléphone (v0.101) ───────────── */
@@ -369,8 +369,8 @@ export async function punchPhoneOffline(
   assertNotAssistance((m) => new ClockError(m));
   assertPermission(ctx, "self.view");
   const v = phoneOfflineSchema.parse(input);
-  const sign = punchSignature(signature);
-  if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
+  const { sign, abimee } = offlinePunchSignature(signature);
+  if (!sign && !abimee) throw new ClockError("Signature obligatoire pour pointer.");
   // Téléphone mal réglé : en avance, son pointage était refusé (« dans le futur ») et perdu ; en retard, gardé à une
   // heure fausse. La borne corrigeait déjà la sienne (tour 58).
   const ecart = Math.abs(v.ecartMs) >= ECART_MIN_MS ? Math.round(v.ecartMs) : 0;
@@ -403,6 +403,7 @@ export async function punchPhoneOffline(
     {
       via: "telephone",
       ...(geo ? { distanceM: geo.distanceM } : {}),
+      ...(abimee ? { signatureAbimee: true } : {}),
       ...(ecart ? { heureTelephone: v.at, ecartMs: ecart } : {}),
     },
   );

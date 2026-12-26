@@ -48,8 +48,8 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
           title: str(f, "title"),
           issuedOn: str(f, "issuedOn"),
           expiresOn: str(f, "expiresOn"),
-          // « remplacer:<document> » : la pièce peut en avoir plusieurs, la personne dit lequel.
-          mode: mode === "ajouter" ? mode : mode.startsWith("remplacer") ? "remplacer" : null,
+          // « remplacer:<document> » ou « suite:<document> » : la pièce peut en avoir plusieurs, la personne dit lequel.
+          mode: (["ajouter", "remplacer", "suite"] as const).find((m) => mode.split(":")[0] === m) ?? null,
           replaceId: mode.split(":")[1] || null,
         },
         { fileName: file.name, bytes: await octetsRecus(file) },

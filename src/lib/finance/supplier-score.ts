@@ -101,7 +101,9 @@ export function scoreSupplier(input: {
       rate: rate(stable, input.prices.length),
       good: stable,
       total: input.prices.length,
-      detail: `${pluriel(stable, "produit")} sans hausse de plus de ${input.riseThresholdPct.replace(".", ",")} % sur ${pluriel(input.prices.length, "acheté")} au moins deux fois`,
+      detail: !input.prices.length
+        ? "Aucun produit acheté au moins deux fois : rien à comparer"
+        : `${pluriel(stable, "produit")} sans hausse de plus de ${input.riseThresholdPct.replace(".", ",")} % sur ${pluriel(input.prices.length, "acheté")} au moins deux fois`,
     },
     disputes: {
       rate: disputesTotal ? rate(disputesGood, disputesTotal) : null,

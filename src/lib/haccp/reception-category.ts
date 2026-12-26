@@ -33,7 +33,7 @@ const RULES: readonly [string, ReceptionCategory][] = [
     "laitier",
   ],
   [
-    "4e gamme|4eme gamme|5e gamme|salade lavee|mesclun|jeunes pousses|oeuf liquide|ovoproduit|blanc d oeuf|jaune d oeuf|pate fraiche|pates fraiches|surimi|escargot|grenouille|cuisse de grenouille|tofu|tempeh|houmous|guacamole|tzatziki",
+    "4e gamme|4eme gamme|5e gamme|salade lavee|mesclun|jeunes pousses|oeuf liquide|ovoproduit|blanc d oeuf|jaune d oeuf|pate fraiche|pates fraiches|surimi|escargot|grenouille|cuisse de grenouille|tofu|tempeh|seitan|houmous|feuilles? de brick|betteraves? cuite|tortilla de pommes? de terre|guacamole|tzatziki",
     "frais",
   ],
 ];

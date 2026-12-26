@@ -136,6 +136,8 @@ export default async function StockPage({
   const uncounted = all.filter((r) => r.uncounted).length;
   const noPrice = known.filter((r) => r.value === null && r.quantity!.gt(0)).length;
   const noInventory = all.length > 0 && !known.length && !uncounted;
+  // Colonne vide sur chaque ligne tant qu'aucun seuil n'est réglé : elle revient au premier (C03-254).
+  const withLevels = all.some((r) => r.minStock || r.targetStock);
   const exportQs = new URLSearchParams({ e: est }).toString();
   const coverage = all[0]?.theoretical?.coverage ?? null;
   return (
@@ -197,7 +199,7 @@ export default async function StockPage({
       <Card>
         <form
           method="get"
-          className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]"
+          className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-[1.1fr_1.3fr_1fr_1fr_1.1fr_auto]"
           aria-label="Filtrer le stock"
         >
           <div className="col-span-2 sm:col-span-1">
@@ -255,7 +257,7 @@ export default async function StockPage({
             </Select>
           </div>
           <div className="flex items-end">
-            <button className={buttonClass("secondary", "sm") + " h-9 w-full"}>Filtrer</button>
+            <button className={buttonClass("secondary", "sm") + " h-9 w-full pointer-coarse:h-12"}>Filtrer</button>
           </div>
         </form>
         {all.some((r) => r.levelSource === "theorique") && (
@@ -307,7 +309,7 @@ export default async function StockPage({
                       Théorique
                     </th>
                   )}
-                  <th className="text-right">Minimum / cible</th>
+                  {withLevels && <th className="text-right">Minimum / cible</th>}
                   {!noInventory && <th className="text-right">À commander</th>}
                   <th className="text-right">Dernier prix HT</th>
                   {!noInventory && <th className="text-right">Valeur HT</th>}
@@ -362,14 +364,16 @@ export default async function StockPage({
                         {theoCell(r)}
                       </td>
                     )}
-                    <td
-                      data-label="Minimum / cible"
-                      className={`num whitespace-nowrap text-right text-muted ${vide(!r.minStock && !r.targetStock)}`}
-                    >
-                      {r.minStock || r.targetStock
-                        ? `${r.minStock ? formatQuantity(r.minStock) : "—"} / ${r.targetStock ? formatQuantity(r.targetStock) : "—"}`
-                        : "—"}
-                    </td>
+                    {withLevels && (
+                      <td
+                        data-label="Minimum / cible"
+                        className={`num whitespace-nowrap text-right text-muted ${vide(!r.minStock && !r.targetStock)}`}
+                      >
+                        {r.minStock || r.targetStock
+                          ? `${r.minStock ? formatQuantity(r.minStock) : "—"} / ${r.targetStock ? formatQuantity(r.targetStock) : "—"}`
+                          : "—"}
+                      </td>
+                    )}
                     {!noInventory && (
                       <td data-label="À commander" className={`num text-right ${vide(!r.toOrder?.gt(0))}`}>
                         {r.toOrder && r.toOrder.gt(0) ? unitCount(r.toOrder, r.item.unit) : "—"}
