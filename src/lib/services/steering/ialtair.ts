@@ -71,7 +71,10 @@ export async function repondre(
   if (consigne) return consigne;
   const a = aidesPour(e);
   const sansChiffre =
-    (await montrerPage(e, c, a)) ?? repondreFeries(e, c) ?? (await repondreLimite(e, c, a)) ?? refuserDonnee(e, c);
+    (await montrerPage(e, c, a)) ??
+    repondreFeries(e, c) ??
+    (await repondreLimite(e, c, a)) ??
+    (await refuserDonnee(e, c));
   if (sansChiffre) return sansChiffre;
   const p = lirePortee(e, a);
   const sansSujet = await repondreSansSujet(e, c, a, p);

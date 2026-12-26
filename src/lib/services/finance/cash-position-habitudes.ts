@@ -3,17 +3,20 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
-import { addMonths, bankCategoryLabel, occurrences } from "@/lib/bank/rules";
-import { classifyTransaction } from "@/lib/bank/cash-rules";
-import { ESSENTIAL_CATEGORIES, habitualOutflows, upcomingPurchases, type PastTx } from "@/lib/bank/habitual";
+import { addMonths, bankCategoryLabel, occurrences, type BankCategory } from "@/lib/bank/rules";
+import {
+  ESSENTIAL_CATEGORIES,
+  habitualOutflows,
+  plannedOver,
+  upcomingPurchases,
+  type HabitualFlow,
+  type PastTx,
+} from "@/lib/bank/habitual";
 import { addDays } from "@/lib/reservations/rules";
-import { listRules } from "@/lib/services/finance/bank";
 import { listPlanItems, statementHistory } from "@/lib/services/finance/bank-tresorerie";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
   TX_HISTORY_DAYS,
-  type Rec,
-  txCategories,
   type CashScope,
   type CashTx,
   type DueItem,
@@ -22,34 +25,25 @@ import {
 /** Ajoute les sorties habituelles à l'échéancier `due` et rend celles qui manquent. */
 export async function addHabitualOutflows(
   { ctx, establishmentId, today, end, dbx }: CashScope,
-  { txs, plTx, rules }: { txs: CashTx[]; plTx: Rec[]; rules: Awaited<ReturnType<typeof listRules>> },
+  history: CashTx[],
   planItems: Awaited<ReturnType<typeof listPlanItems>>,
   due: DueItem[],
 ) {
   const habitualWarnings: string[] = [];
   let missingOutflows: string[] = [];
-  const invoicedIds = new Set(txs.filter((t) => t.match?.kind === "invoice").map((t) => t.id));
-  const categoryOf = new Map(txs.map((t) => [t.id, t.category]));
-  const past: PastTx[] = plTx
-    .filter((r) => r.date && r.amount && r.date >= addDays(today, -TX_HISTORY_DAYS))
-    .map((r) => ({
-      date: r.date!,
-      amount: r.amount!,
-      category: categoryOf.has(r.externalId)
-        ? categoryOf.get(r.externalId)!
-        : classifyTransaction({ label: r.label, amount: r.amount!, categories: txCategories(r) }, rules).category,
-      invoiced: invoicedIds.has(r.externalId),
-    }));
+  const past: PastTx[] = history.map((t) => ({
+    date: t.date,
+    amount: t.amount,
+    category: t.category,
+    invoiced: t.match?.kind === "invoice",
+  }));
   // Sans transaction Pennylane, les relevés importés donnent les mêmes habitudes (salaires, loyer, achats).
   const fromStatements = !past.length;
   if (fromStatements)
     past.push(...(await statementHistory(ctx, establishmentId, addDays(today, -TX_HISTORY_DAYS), today, dbx)));
-  const planned = new Set(
-    planItems
-      .filter((p) => Money.of(p.amount).isNegative() && p.category && occurrences(p, today, end).length)
-      .map((p) => p.category!),
-  );
-  const habitual = habitualOutflows(past, today, end, planned);
+  const planned = plannedOver(planItems, today, end);
+  const known = habitualOutflows(past, today, end, planned.replaced);
+  const habitual = planned.keep(known);
   const purchases = upcomingPurchases(
     past,
     [
@@ -72,9 +66,9 @@ export async function addHabitualOutflows(
       estimated: true,
       ref: null,
     });
-  const seen = new Set<string>([...planned, ...habitual.map((f) => f.category)]);
+  const seen = new Set<string>([...planned.replaced, ...known.map((f) => f.category)]);
   // Une sortie reconnue dont l'échéance tombe après la période, ou déjà réglée ce mois-ci, n'est pas « absente ».
-  for (const f of habitualOutflows(past, today, addDays(today, 100), planned)) seen.add(f.category);
+  for (const f of habitualOutflows(past, today, addDays(today, 100), planned.replaced)) seen.add(f.category);
   const needPay = !seen.has("salaires") && !seen.has("charges_sociales");
   // Loyer : seulement sans achats lus dans la banque (un loyer payé sur facture y est déjà compté avec les fournisseurs).
   const needRent = !seen.has("loyer") && !purchases;
@@ -87,23 +81,15 @@ export async function addHabitualOutflows(
       { from: month, to: addDays(addMonths(month, 1, 1), -1) },
       dbx,
     );
-    const add = (date: string, amount: Money, label: string) =>
-      due.push({
-        date,
-        amount: amount.round().negate().toFixed(),
-        label,
-        kind: "habituel",
-        overdue: false,
-        source: "Charges de la période (Mon argent)",
-        estimated: true,
-        ref: null,
-      });
+    const fallback: HabitualFlow[] = [];
+    const add = (category: BankCategory, date: string, amount: Money, label: string) =>
+      fallback.push({ date, amount: amount.round().negate().toFixed(), category, label });
     const payroll = Money.of(books.payrollChargesHt.value ?? "0");
     if (needPay && payroll.compare(Money.zero()) > 0) {
       for (let k = 1; k <= 4; k++) {
         const date = addDays(addMonths(month, k + 1, 1), -1);
         if (date > end) break;
-        add(date, payroll, "Salaires et cotisations (dernier mois complet)");
+        add("salaires", date, payroll, "Salaires et cotisations (dernier mois complet)");
       }
       seen.add("salaires").add("charges_sociales");
     }
@@ -123,12 +109,25 @@ export async function addHabitualOutflows(
       for (let k = 2; k <= 5; k++) {
         const date = addMonths(month, k, 1);
         if (date > end) break;
-        if (!invoiced(date)) add(date, rent, "Loyer HT (dernier mois complet)");
+        if (!invoiced(date)) add("loyer", date, rent, "Loyer HT (dernier mois complet)");
       }
       seen.add("loyer");
     }
+    for (const f of planned.keep(fallback))
+      due.push({
+        date: f.date,
+        amount: f.amount,
+        label: f.label,
+        kind: "habituel",
+        overdue: false,
+        source: "Charges de la période (Mon argent)",
+        estimated: true,
+        ref: null,
+      });
   }
-  missingOutflows = ESSENTIAL_CATEGORIES.filter((c) => !seen.has(c)).map((c) => bankCategoryLabel(c));
+  missingOutflows = ESSENTIAL_CATEGORIES.filter((c) => !seen.has(c) && !planned.categories.has(c)).map((c) =>
+    bankCategoryLabel(c),
+  );
   if (missingOutflows.length)
     habitualWarnings.push(
       `Solde prévu trop optimiste : ces sorties ne sont ni reconnues dans la banque ni saisies dans Flux prévus : ${missingOutflows.join(", ")}.`,

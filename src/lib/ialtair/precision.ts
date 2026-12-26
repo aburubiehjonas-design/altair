@@ -13,7 +13,7 @@ const FIN =
   "ai|as|a|ont|avons|on|je|j|nous|vous|il|ils|est|sont|vend|vends|vendons|vendu|vendus|vendue|vendues|fait|faites|faits|encaisse|servi|servis|achete|achetes|depense|hier|avant|aujourd|demain|en|dans|au|aux|par|pour|sur|depuis|entre|du|ce|cet|cette|ces|la|le|les|l|chez|qui|que|qu|et|ou|avec|pendant|cumule|total|svp|stp|merci|contre|vs|combien|represente|rapporte|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|dernier|derniere|derniers|dernieres|prochain|prochaine|moyen|moyenne|ht|ttc";
 /** Mots qui suivent « ventes de » sans désigner un produit. */
 const PAS_UN_PRODUIT = new Set(
-  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel toussaint assomption armistice ascension pentecote paques ete hiver printemps automne ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes cash liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix douze quinze vingt trente pont premier premiere premiers premieres deuxieme troisieme quatrieme cinquieme seconde second eme quinzaine quinzaines meme memes epoque date dates`.split(
+  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel toussaint assomption armistice ascension pentecote paques ete hiver printemps automne ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes cash liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges paiements paiement encaissements reglements cartes depenses loyer energie fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix douze quinze vingt trente pont premier premiere premiers premieres deuxieme troisieme quatrieme cinquieme seconde second eme quinzaine quinzaines meme memes epoque date dates`.split(
     " ",
   ),
 );
@@ -28,7 +28,9 @@ const PRODUIT = [
   // « Le café représente combien de mes ventes » : sa part.
   ici(`^(?:le|la|les|l) ${NOM}(?= (?:represente\\w*|pese\\w*) .*(?:ventes|ca|chiffre))`),
   // « La part des boissons dans le CA », « top 3 des desserts ».
-  ici(`(?:part|poids|proportion) ${DE} ${NOM}(?= (?:dans|sur) |$)`),
+  ici(
+    `(?:part|poids|proportion) ${DE} ${NOM}(?= (?:dans|sur|en|hier|ce|cette|aujourd|la semaine|le mois|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi)(?= |$)|$)`,
+  ),
   ici(`top (?:\\d+ )?${DE} (?:meilleure?s? )?${NOM}`),
   ici(`combien ${DE} ${NOM}(?= .*${VENDRE}|$)`),
   // « Combien de cafés hier », « combien de desserts par jour » : une période suffit à dire qu'on parle de ventes.
@@ -311,15 +313,22 @@ export const motsPropres = (texte: string): string[] =>
     );
 
 /** « Quel serveur vend le plus ? » : la caisse importée ne dit pas qui a fait chaque vente. */
+/** « Le plongeur est rentable ? » : une personne de la cuisine ne vend rien, le classement des serveurs n'y répond pas. */
+export const rapportDUnPoste = (texte: string): boolean =>
+  /(?<= |^)(?:plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?)(?= |$)/.test(texte) &&
+  /(?<= |^)(?:rentables?|rapporte\w*)(?= |$)/.test(texte) &&
+  ventesParServeur(texte);
 export const ventesParServeur = (texte: string): boolean =>
   // « Le plongeur est rentable ? », « ce que rapporte un serveur » : aucune vente n'est liée à une personne.
   /^(?:est ce que )?(?:le |la |mon |ma |un |une )?(?:serveu\w+|plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?) (?:est (?:il |elle )?rentable|rapporte (?:combien|quoi|assez))$|^(?:combien |ce que )?rapporte (?:un |une |mon |ma |le |la )(?:serveu\w+|plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?)$/.test(
     texte,
   ) ||
-  (/(?<= |^)(?:(?:quels?|quelles?|meilleure?s?|chaque|par|mon|mes) serveu(?:r|se)s?|meilleure?s? vendeu(?:r|se)s?|^qui (?:est ce qui )?(?:vend|a vendu|fait) (?:le |la )?plus (?:de |d )(?!heures?|sup|retards?|absences?|pauses?|jours?|services?)\w+)(?= |$)/.test(
+  (/(?<= |^)(?:(?:quels?|quelles?|meilleure?s?|chaque|par|mon|mes) serveu(?:r|se)s?|meilleure?s? vendeu(?:r|se)s?|classement des (?:serveu(?:r|se)s?|vendeu(?:r|se)s?)|^qui (?:a |est ce qui )?(?:vend|vendu) le (?:plus|moins)(?= $|$| (?:hier|ce|cette|aujourd|en|la semaine|le mois|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi))|^qui (?:est ce qui )?(?:vend|a vendu|fait) (?:le |la )?plus (?:de |d )(?!heures?|sup|retards?|absences?|pauses?|jours?|services?)\w+)(?= |$)/.test(
     texte,
   ) &&
-    /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte));
+    /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|classement|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(
+      texte,
+    ));
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
   /(?<= |^)(?:effectif total|salaries a \d+(?:,\d+)? heures au contrat|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:salaries?|employes?|personnes?|contrats?) (?:\w+ )?(?:a |de )?(?:plus|moins) de \d+(?:,\d+)? ?(?:h|heures?)(?: par semaine)?$|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|j avais|on avait|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra)|en (?:cuisine|salle)$)|$)|on est combien dans l equipe|combien d extras(?! (?:\w+ ){0,2}(?:demain|hier|aujourd|soir|midi|samedi|dimanche|vendredi))|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras))(?= |$)/.test(

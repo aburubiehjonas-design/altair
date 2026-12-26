@@ -200,6 +200,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 41 et 42 (v0.2282) : clé du numéro de TVA (C07-108), SIRET d'une autre société signalé (C07-109), URSSAF, santé au travail, secteur et caméras par restaurant (C07-110).
 - [x] Audit 360°, chantier 07, Réglages, tours 43 et 44 (v0.2375) : autorisation DPAE à redonner signalée dès la correction du SIRET (C07-111), mentions employeur effacées avec le restaurant (C07-112).
 - [x] Audit 360°, chantier 07, Réglages, tours 45 et 46 : adresse et e-mail des factures ALTAIR (C07-113), société renommée (C07-114), restaurant en trop supprimable quand l'accès est fermé (C07-115), société abonnée protégée (C07-116), refus annoncé dès l'ouverture (C07-117).
+- [x] Audit 360°, chantier 07, Réglages, tours 47 et 48 : autorisation de prélèvement close avec l'abonnement (C07-118), lien trop petit et titre manquant (C07-119).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

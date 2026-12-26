@@ -17,6 +17,8 @@ describe("Convention du restaurant autre que HCR", () => {
   it("la fiche de poste cite la convention réglée, HCR sinon", () => {
     expect(sheetFooter("1501")).toMatch(/^Convention collective Restauration rapide \(IDCC 1501\)\. /);
     expect(sheetFooter("0843")).toMatch(/^Convention collective IDCC 0843\. /);
-    for (const x of ["1979", null]) expect(sheetFooter(x)).toMatch(/^Convention collective HCR \(IDCC 1979\)\. /);
+    expect(sheetFooter("1979")).toMatch(/^Convention collective HCR \(IDCC 1979\)\. /);
+    // Pas renseignée : la fiche ne nomme aucune convention, comme l'affiche qui la dit « À compléter » (C05-114).
+    for (const x of [null, "", "12"]) expect(sheetFooter(x)).toMatch(/^Document remis au salarié/);
   });
 });

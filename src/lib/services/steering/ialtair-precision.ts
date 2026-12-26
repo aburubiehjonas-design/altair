@@ -373,6 +373,11 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
   const e = evolution(ca, caAvant, minuscule(c.avantDit));
   const total = somme(ici.tout, "amountHt");
   // Trouvé par sa famille, le compte est complet ; par le seul nom des produits, un vin appelé « Bordeaux » manquerait.
+  const partEcrite = total.isZero()
+    ? null
+    : `${toDecimal(ca.value!).div(total.amount).times(100).toDecimalPlaces(1).toString().replace(".", ",")} %`;
+  // « Part du vin dans les ventes » : la part est la réponse, et passe devant le montant.
+  const veutPart = /(?<= |^)(?:part|poids|proportion|pourcentage|represente\w*|pese\w*)(?= |$)/.test(d.texte);
   const complet = ici.lignes.every((x) => correspond(x.groupe, mot));
   const sansPrix = rangs.filter((r) => r.ht.isZero()).length;
   const reparties = par === "article" && demandeProduitParJour(d.texte) ? await repartiesParJour(d, p, mot) : null;
@@ -381,13 +386,9 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
     /(?:plus|moins|mieux|bien) (?:vend|command|demand)|se vend|marche|(?:^| )(?:top|meilleure?s?) /.test(d.texte);
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${mot}`,
-    texte: `${vendus && par === "article" ? `${valeur(vendus)} ${vendus.value !== null && toDecimal(vendus.value).eq(1) ? "vendu" : "vendus"}, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${e && d.contre ? ` Ventes ${e} (${valeur(caAvant)} HT).` : ""}${classe && rangs.length > 1 ? ` ${moins ? "En bas de la liste" : "En tête"} : ${rangs[0]!.nom}.` : ""}${classe && rangs.length === 1 ? ` Je ne trouve qu'un produit dans « ${mot} » : ${rangs[0]!.nom}.` : ""}${reparties ? ` ${reparties.texte}` : ""}`,
+    texte: `${veutPart && partEcrite ? `${partEcrite} du CA HT de la période. ` : ""}${vendus && par === "article" ? `${valeur(vendus)} ${vendus.value !== null && toDecimal(vendus.value).eq(1) ? "vendu" : "vendus"}, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${e && d.contre ? ` Ventes ${e} (${valeur(caAvant)} HT).` : ""}${classe && rangs.length > 1 ? ` ${moins ? "En bas de la liste" : "En tête"} : ${rangs[0]!.nom}.` : ""}${classe && rangs.length === 1 ? ` Je ne trouve qu'un produit dans « ${mot} » : ${rangs[0]!.nom}.` : ""}${reparties ? ` ${reparties.texte}` : ""}`,
     points: [
-      ...(total.isZero()
-        ? []
-        : [
-            `C'est ${toDecimal(ca.value!).div(total.amount).times(100).toDecimalPlaces(1).toString().replace(".", ",")} % du CA HT de la période (${formatEUR(total)}).`,
-          ]),
+      ...(partEcrite ? [`C'est ${partEcrite} du CA HT de la période (${formatEUR(total)}).`] : []),
       ...(e && !d.contre ? [`Ventes ${e}.`] : []),
     ],
     chiffres: [
