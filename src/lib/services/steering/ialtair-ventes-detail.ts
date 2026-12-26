@@ -52,7 +52,15 @@ async function ventesParDate(d: Demande): Promise<Bloc> {
 
 /** « Quel est mon meilleur mois ? » : chaque mois de l'année demandée, le mois en cours à part car il n'est pas fini. */
 async function ventesParMois(d: Demande): Promise<Bloc> {
-  const annee = d.periode && d.periode.nature === "annee" ? d.periode : lirePeriode("cette annee", d.today)!;
+  // « Du 1er juin au 30 novembre » : ces mois-là, s'ils sont entiers et qu'il y en a au moins deux.
+  const lue = d.periode?.period;
+  const plusieurs =
+    !!lue &&
+    lue.from.endsWith("-01") &&
+    lue.from.slice(0, 7) !== lue.to.slice(0, 7) &&
+    (addDaysIso(lue.to, 1).endsWith("-01") || lue.to.slice(0, 7) === d.today.slice(0, 7));
+  const annee =
+    d.periode && (d.periode.nature === "annee" || plusieurs) ? d.periode : lirePeriode("cette annee", d.today)!;
   const v = await ventes(d, annee.period);
   const par = new Map<string, Money[]>();
   for (const [j, m] of v.parJour) par.set(j.slice(0, 7), [...(par.get(j.slice(0, 7)) ?? []), m]);

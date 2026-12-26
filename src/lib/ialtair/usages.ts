@@ -87,6 +87,98 @@ const EMBAUCHER_UN_MINEUR: RegleDite["dit"] = {
 
 const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
+  // Tour 76.
+  {
+    si: [mots("apprentie?s?|alternante?s?"), mots("vacances|conges?")],
+    sauf: mots("qui|combien de jours (?:il |elle )?reste|solde|cette semaine|semaine prochaine|pris|pose\\w*"),
+    dit: {
+      titre: "Les congés d'un apprenti",
+      texte:
+        "Comme les autres salariés : 5 semaines de congés payés par an, et c'est vous qui fixez les dates. Il a en plus 5 jours ouvrables payés, dans le mois avant ses examens, pour les préparer. S'il avait moins de 21 ans au 30 avril de l'année d'avant, il peut demander des jours sans solde en plus, jusqu'à 30 jours ouvrables de congés en tout. Source : Service-Public.",
+      source: {
+        label: "Service-Public, contrat d'apprentissage",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2918",
+      },
+    },
+  },
+  {
+    si: [
+      mots("qui"),
+      mots("a acces|ont acces|peut (?:voir|acceder)|peuvent (?:voir|acceder)|voit|voient"),
+      mots("altair|chiffres?|comptes?|donnees|salaires?|resultats?|finances?|ca|ventes"),
+    ],
+    sauf: mots("clients?|avis"),
+    dit: {
+      titre: "Qui a accès à vos chiffres",
+      texte:
+        "La page Membres montre chaque personne invitée et ce qu'elle peut voir, module par module. Vous pouvez y changer un droit ou couper un accès. Je ne donne pas cette liste ici.",
+      page: { href: "/administration/membres", label: "Ouvrir les membres" },
+    },
+  },
+  {
+    si: [
+      mots("inspect\\w*|controle|hygiene|services? veterinaires?|ddpp|administrative|prefet"),
+      mots("ferm\\w*"),
+      mots("peut|peuvent|risque\\w*|administrative|droit|quand"),
+    ],
+    sauf: mots("exceptionnelle|frigos?|porte|heures?|ce soir|demain|caisse"),
+    dit: {
+      titre: "Après un contrôle d'hygiène",
+      texte:
+        "Oui, si la santé des clients est en danger, l'établissement peut être fermé. Pour un défaut mineur, c'est un avertissement. Entre les deux, un procès-verbal. Corrigez tout de suite ce qui est noté et gardez les preuves : photos, relevés, factures. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, règles d'hygiène en restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      page: { href: "/haccp", label: "Ouvrir HACCP" },
+    },
+  },
+  {
+    si: [
+      mots("formations?|formee?s?"),
+      mots("hygiene|haccp"),
+      mots("obligatoires?|oblige|obligee?s?|doit|doivent|faut|dois|combien de personnes"),
+    ],
+    sauf: mots("qui a|attestations?|expire\\w*|liste"),
+    dit: {
+      titre: "La formation à l'hygiène",
+      texte:
+        "Oui. En restauration commerciale, au moins une personne de l'établissement doit avoir suivi la formation : 14 heures au minimum, sans date de fin. Elle est facultative pour qui a au moins 3 ans d'expérience comme exploitant ou responsable dans l'alimentaire. Toute personne qui touche aux aliments doit aussi connaître les règles d'hygiène. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, règles d'hygiène en restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+    },
+  },
+  {
+    si: [
+      mots("baisser|diminuer|reduire|changer|modifier"),
+      mots(
+        "(?:un|le|son|leur|les|leurs|des) (?:salaires?|paies?|payes?)|(?:les|ses|leurs) (?:horaires?|heures) (?:de |d )(?:travail|un|une|mon|ma|mes)",
+      ),
+      mots("peux|peut|puis je|droit|sans (?:son|leur) accord|salariee?|serveu\\w+|cuisini\\w+|employee?"),
+    ],
+    sauf: mots("masse salariale|planning|part|ratio|pourcentage|charges?|total|comment"),
+    dit: {
+      titre: "Changer le salaire ou les horaires d'un salarié",
+      texte:
+        "Le salaire et la durée du travail ne changent pas sans l'accord du salarié, par un avenant écrit. Passer du jour à la nuit demande aussi son accord. Répartir autrement les mêmes heures est possible sans avenant, dans les règles du planning. S'il refuse une baisse de salaire, vous gardez le contrat ou demandez conseil avant toute rupture. Source : Service-Public.",
+      source: {
+        label: "Service-Public, modification du contrat de travail",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2339",
+      },
+    },
+  },
+  {
+    si: [mots("smic"), mots("(?:en |de |pour |au 1er janvier )20\\d\\d|l an prochain|l annee prochaine")],
+    sauf: mots("combien de salariee?s?|qui"),
+    dit: {
+      titre: "Le SMIC d'une autre année",
+      texte:
+        "Je ne connais que le montant en vigueur aujourd'hui : demandez « SMIC ». D'habitude, il est relevé le 1er janvier. Le nouveau montant est publié en décembre.",
+      certitude: "partielle",
+    },
+  },
   // Tour 75.
   {
     si: [
@@ -2605,8 +2697,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
+      // « Virer quelqu'un » parle d'un salarié : le mot « client » est demandé.
       mots("refuser|virer|mettre dehors|sortir"),
-      mots("(?:un|une|des|ce|cette|le|la|les) clien(?:te?s?)|clientes?|quelqu un"),
+      mots("(?:un|une|des|ce|cette|le|la|les) clien(?:te?s?)|clientes?|(?:refuser|mettre dehors|sortir) quelqu un"),
     ],
     sauf: mots("tickets?|titres?|cheques?|especes|cartes?|salariee?s?|combien|alcool"),
     dit: {

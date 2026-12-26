@@ -1030,6 +1030,37 @@ export const heuresTravail: Reponseur = async (d) => {
       (l) => !borne || (borne[1] === "plus" ? l.minutes > Number(borne[2]) * 60 : l.minutes < Number(borne[2]) * 60),
     )
     .sort((a, b) => b.minutes - a.minutes);
+  // « Combien de dimanches a travaillé Lou ? » : ces jours-là, comptés un par un.
+  const lu = /(?<= |^)combien de (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s(?= |$)/.exec(
+    normaliser(d.ecrit),
+  )?.[1];
+  if (lu && lignes.length) {
+    const comptes = equipe
+      .map((e) => {
+        const jours = joursDe(e.id);
+        return { nom: nomDe(e), tous: jours.length, n: jours.filter((j) => nomJour(j.date) === lu).length };
+      })
+      .sort((a, b) => b.n - a.n);
+    const seul = comptes.length === 1 ? comptes[0]! : null;
+    return blocChiffres("absences", d, p, {
+      ...base,
+      titre: `${majuscule(lu)}s travaillés`,
+      texte: seul
+        ? `${seul.nom} : ${pluriel(seul.n, lu)} sur ${pluriel(seul.tous, "jour travaillé connu", "jours travaillés connus")}.`
+        : `${pluriel(comptes.filter((c) => c.n).length, "personne")} ${comptes.filter((c) => c.n).length > 1 ? "ont" : "a"} travaillé au moins un ${lu}.`,
+      certitude: "partielle",
+      ...(seul
+        ? {}
+        : {
+            tableau: {
+              colonnes: ["Personne", `${majuscule(lu)}s`],
+              nombres: [1],
+              lignes: comptes.map((c) => [c.nom, String(c.n)]),
+            },
+          }),
+      aSavoir: ["Compté d'après les heures validées, sinon pointées, sinon prévues au planning."],
+    });
+  }
   const total = lignes.reduce((n, l) => n + l.minutes, 0),
     jours = lignes.reduce((n, l) => n + l.jours, 0);
   const semaines = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1) / 7;

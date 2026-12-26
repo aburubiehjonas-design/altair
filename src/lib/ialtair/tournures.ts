@@ -163,6 +163,98 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?=.*(?<= |^)combien(?= |$))(?!.*(?<= |^)si(?= |$))(?=.*(?<= |^)(?:ferai[st]?|gagnerai[st]?|rapport\w+)(?= |$))(?:.* )?(\d{1,4}) (couverts?|clients?|personnes?) (?:de|en) plus( (?:par|chaque) (?:jour|semaine|mois))?(?: .*)?$/,
     (m) => `si je fais ${m[1]} couverts de plus${m[3] ?? ""}`,
   ],
+  // « Combien j'ai payé le beurre la dernière fois ? » : le dernier prix d'achat.
+  [
+    /^combien (?:est ce que )?(?:j ai|on a|nous avons) (?:paye|achete) (?:le |la |les |l |du |de la |mon |mes )(.+?) la derniere fois$|^(?:le |la |les |l )(.+?) (?:je l |on l |je les |on les )(?:ai|a) (?:payee?s?|achetee?s?) combien(?: la derniere fois)?$/,
+    (m) => `dernier prix du ${m[1] ?? m[2]}`,
+  ],
+  // « On a dépassé notre record ? » : les meilleures journées de l'année.
+  [
+    /^(?:est ce que |est ce qu )?(?:je |j |on |nous )(?:ai |a |avons )?(?:depasse\w*|battu|bats|bat|fait) (?:mon|notre|le|un)(?: nouveau)? record(?: (?:de )?(?:ca|chiffre|ventes?))?$/,
+    "record de chiffre",
+  ],
+  // « Combien ont rapporté les menus enfant ? » : leurs ventes.
+  [
+    /^combien (?:m |nous )?(?:ont|a) rapporte (?:les |le |la |l |mes |mon |ma )((?:menus?|formules?|desserts?|cafes?|vins?|boissons?|cocktails?|bieres?|plats?|entrees?)(?: [a-z]+)?)(?= |$)(.*)$/,
+    (m) => `ventes de ${m[1]}${m[2]}`,
+  ],
+  // « Combien de temps Camille travaille demain ? » : ses heures.
+  [
+    /^combien de temps ([a-z]{3,}) (?:va travailler|travaille|bosse|a travaille)(?= |$)(.*)$/,
+    (m) => `combien d heures travaille ${m[1]}${m[2]}`,
+  ],
+  // « Est-ce que Camille a trop travaillé ? » : ses heures supplémentaires.
+  [
+    /^(?:est ce que |est ce qu )?(?!(?:on|je|tu|il|elle|qui|equipe|le|la|les|un|une|mon|ma|mes)(?= ))([a-z]{3,}) (?:a |fait |travaille |bosse )*(?:trop)(?: (?:travaille|bosse|d heures))?(?: (cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier))?$/,
+    (m) => `heures supplementaires de ${m[1]} ${m[2] ?? "ce mois ci"}`,
+  ],
+  // « Combien de dimanches a travaillé Lou ? » : ces jours comptés dans ses heures, depuis janvier sans autre période.
+  [
+    /^combien de (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s (?:a |ont )?(?:travaille|travaillent|bosse|fait)(?: par)? (?!le |la |les |un |mon |ma )([a-z]{3,})(?= |$)(.*)$|^([a-z]{3,}) (?:a |a t (?:il|elle) )?(?:travaille|bosse|fait) combien de (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s(?= |$)(.*)$/,
+    (m) => `combien d heures a fait ${m[1] ?? m[3]}${m[2] || m[4] || " cette annee"}`,
+  ],
+  // « Est-ce que je dois déclarer Maël ? » : la déclaration d'embauche.
+  [
+    /^(?:est ce que )?(?:je |on |il )?(?:dois|doit|faut|ai|a)(?: je| on| il)? (?:bien )?declaree?r? (?!(?:la|le|les|un|une|mes|mon|ma|des|tva|impots?|urssaf|vol|accident|sinistre)(?= |$))[a-z]{3,}$/,
+    "declaration d embauche",
+  ],
+  // « Où acheter moins cher ? » : les tarifs comparés, dans leur page.
+  [
+    /^(?:ou|chez qui|comment) (?:est ce que )?(?:je |on )?(?:peux |peut |puis je )?(?:acheter|achete|commander|payer) (?:mes produits |mes marchandises )?moins cher$|^(?:compare\w*|comparatif|comparaison) (?:de |des )?(?:les )?(?:prix|tarifs) (?:de |des |entre )?(?:mes |les )?fournisseurs$/,
+    "comparatif des fournisseurs",
+  ],
+  // « Mes salariés mangent gratuitement ? » : la règle des repas.
+  [
+    /^(?:est ce que )?(?:mes |les |mon |ma |l |un )?(?:salariee?s?|employee?s?|equipe|personnel|serveurs?|cuisiniers?) (?:mange(?:nt)?|dejeune(?:nt)?|dine(?:nt)?|(?:peut|peuvent|doit|doivent) manger)(?: (?:gratuitement|gratuit|a l oeil|gratis))$/,
+    "repas du personnel obligatoire",
+  ],
+  // « Le taux horaire minimum » : le SMIC, avec sa date.
+  [
+    /^(?:quel est |c est quoi |combien est )?(?:le |mon )?(?:taux|salaire|tarif) (?:horaire )?minimum(?: legal)?(?: horaire)?$|^taux horaire du smic$/,
+    "le smic horaire",
+  ],
+  // « J'ai un plat à jeter aujourd'hui ? » : les dates limites.
+  [
+    /^(?:est ce que |est ce qu )?(?:j ai |on a |il y a |y a t il )?(?:un |des |quelque chose |quoi )(?:plats?|produits?|aliments?|choses?)? ?(?:a|que je dois) jeter(?: aujourd hui| ce soir| demain)?$/,
+    "quels produits periment bientot",
+  ],
+  // « Que ferais-tu à ma place ? » : des pistes chiffrées.
+  [/^(?:que|qu est ce que) (?:tu )?ferais(?: tu)? a ma place$/, "que me conseilles tu"],
+  // « Je paie combien pour les produits d'entretien ? » : la charge la plus proche.
+  [
+    /^(?:combien )?(?:je |on )?(?:paie|paye|depense|coutent?)(?: combien)? (?:pour |en |de )?(?:les |mes |des )?produits? (?:d entretien|menagers?|de nettoyage)(?= |$)(.*)$/,
+    (m) => `charges produits d entretien${m[1]}`,
+  ],
+  // « Quel jour il me manque du monde ? » : le planning, et non une absence d'aujourd'hui.
+  [
+    /^(?:quels? jours?|quand)(?: est ce qu)? (?:il )?(?:me |nous )?(?:manque|va manquer)(?: t il)? (?:du monde|quelqu un|du personnel|des gens)(.*)$/,
+    (m) => `manque t il du monde${m[1] || " la semaine prochaine"}`,
+  ],
+  // « Combien de couverts en plus pour payer un salarié ? » : il faut son salaire.
+  [
+    /^combien (?:de |d )(?:couverts?|clients?|ventes?|ca|chiffre)(?: (?:de|en) plus)?(?: (?:il )?faut(?: il)?)? pour (?:payer|financer|embaucher|couvrir) (?:un |une )(?:nouveau |nouvelle )?(?:salariee?|serveu\w+|cuisini\w+|employee?|commis|personne)(?: de plus| en plus)?$|^si (?:je |on )(?:prends?|embauche|recrute|rajoute|ajoute) (?:un |une )(?:salariee?|serveu\w+|cuisini\w+|employee?|commis|personne)(?: (?:de|en) plus)?(?: (?:ca |cela )?(?:me |nous )?(?:coute|couterait|coutera) combien)?$/,
+    "si j embauche un serveur ca me coute combien",
+  ],
+  // « Est-ce que le réveillon va bien marcher ? » : la prévision de ce jour.
+  [
+    /^(?:est ce que )?(?:le )?reveillon (?:du nouvel an |du jour de l an |de la saint sylvestre )?(?:va |sera |devrait )(?:\w+ ){0,3}(?:marcher|bon|calme|rempli|plein|cartonner)$/,
+    "prevision du 31 decembre",
+  ],
+  // « Combien je perds avec les invendus ? » : les pertes notées.
+  [
+    /^combien (?:je |on |nous )?(?:perds?|perdons|ai perdu|a perdu|jette|coutent?|me coutent) (?:avec |a cause de |de |d |en )?(?:les |mes |des )?invendus(?= |$)(.*)$/,
+    (m) => `pertes et gaspillage${m[1]}`,
+  ],
+  // « Combien me rapporte un couvert ? » : le ticket moyen.
+  [
+    /^combien (?:me |nous )?(?:rapporte|depense|laisse) (?:un |chaque )(?:couvert|client)(?= |$)(?!.*(?<= )(?:en moyenne|boissons?|vins?|cafes?|desserts?|alcools?|nourriture)(?= |$))(.*)$/,
+    (m) => `ticket moyen${m[1]}`,
+  ],
+  // « Il reste combien de jours pour faire l'inventaire ? » : ALTAIR ne connaît que le dernier.
+  [
+    /^(?:il )?(?:me |nous )?reste (?:t il )?combien de (?:jours?|temps) (?:pour (?:faire )?|avant )(?:l |mon |le prochain )inventaire$/,
+    "dernier inventaire",
+  ],
   // « Quel est le dernier fournisseur livré ? » : la dernière livraison reçue.
   [
     /^(?:quel est |c est quoi |c est qui |qui est )?(?:le |mon )?dernier fournisseur (?:qui (?:a|m a|nous a) livre|livre|venu|passe)$/,

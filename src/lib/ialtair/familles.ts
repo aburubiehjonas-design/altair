@@ -36,6 +36,13 @@ export function deuxProduits(texte: string): [string, string, string] | null {
     new RegExp(
       `^(?:est ce que |est ce qu )?(?:le |la |les |l |mon |ma |mes )?(${PRODUIT}) (?:se )?(?:vend\\w*|marche\\w*|part\\w*|sort\\w*|rapporte\\w*|cartonne\\w*)(?: (?:il|elle|ils|elles))? (?:plus|moins|mieux|autant|aussi bien) (?:que|qu) (?:de |d )?(?:le |la |les |l |mon |ma |mes )?(${PRODUIT})(?= |$)`,
     ).exec(texte) ??
+    // « Entre le café et le vin, lequel rapporte le plus ? », « le vin ou le café, qu'est-ce qui se vend le plus ? »
+    new RegExp(
+      `^(?:entre )?(?:le |la |les |l |mon |ma |mes )?(${PRODUIT}) (?:et|ou) (?:le |la |les |l |mon |ma |mes )?(${PRODUIT}) (?:lequel|laquelle|lesquels|qu est ce qui|qui|c est quoi|quel est) (?=.*(?:plus|moins|mieux))(?:.*(?<= ))?(?:vend\\w*|marche\\w*|rapporte\\w*|part\\w*|sort\\w*|plait|vendue?)(?= |$)`,
+    ).exec(texte) ??
+    new RegExp(
+      `^(?:lequel|laquelle|qu est ce qui) (?:se )?(?:vend|marche|rapporte|part|sort|plait) (?:le )?(?:plus|moins|mieux) (?:entre )?(?:le |la |les |l )?(${PRODUIT}) (?:et|ou) (?:le |la |les |l )?(${PRODUIT})(?= |$)`,
+    ).exec(texte) ??
     new RegExp(
       `^(?:compare|comparer|comparaison|difference)(?: moi)?(?: (?:entre|ventes?|de|des|d))* (?:le |la |les |l )?(${PRODUIT}) (?:et|avec|a|contre|ou) (?:de |d |le |la |les |l |des )?(${PRODUIT})(?= |$)`,
     ).exec(texte);
