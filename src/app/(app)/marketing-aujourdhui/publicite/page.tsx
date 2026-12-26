@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
+import { lireMessage } from "@/lib/web/message-signe";
 import { hasPermission } from "@/lib/auth/permissions";
 import { formatEUR, Money } from "@/lib/finance/money";
 import { todayParis } from "@/lib/web/scope";
@@ -12,7 +13,6 @@ import { chooseAdAccountAction, disconnectAdsAction, setAdBudgetAction } from ".
 
 export const metadata: Metadata = { title: "Publicité" };
 
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 const missing = <span className="text-sm font-normal text-muted">Donnée manquante</span>;
 const eur = (v: string | null) => (v === null ? null : formatEUR(Money.of(v)));
 
@@ -34,8 +34,8 @@ export default async function AdsPage({
   const m = o.meta;
   const manage = hasPermission(s.ctx, "marketing.manage");
   const connect = hasPermission(s.ctx, "connect.manage");
-  const ok = one(sp.pub_relie),
-    err = one(sp.pub_erreur);
+  const ok = lireMessage(s.user.id, sp.pub_relie),
+    err = lireMessage(s.user.id, sp.pub_erreur);
   const pct =
     m.spend && m.budget && m.level ? m.spend.mul("100").div(m.budget).round().toFixed().replace(/\.00$/, "") : null;
   return (

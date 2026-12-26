@@ -154,7 +154,11 @@ export async function unpaidView(adminUserId: string, dbx: DB = defaultDb) {
   return withoutTenant(async () => {
     await assertPlatformAdmin(adminUserId, dbx);
     const [owed, received] = await Promise.all([
-      dbx.select().from(I).where(eq(I.status, "a-regler")).orderBy(I.periodStart, I.number),
+      dbx
+        .select()
+        .from(I)
+        .where(eq(I.status, "a-regler"))
+        .orderBy(sql`${I.declaredAt} IS NULL`, I.periodStart, I.number),
       dbx
         .select()
         .from(I)

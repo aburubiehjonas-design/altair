@@ -229,22 +229,24 @@
   color: var(--color-muted);
 }
 /* Appli HACCP, tour 58 : entre le téléphone (fiches) et l'ordinateur, un registre tient dans la largeur de la tablette. Avant,
-   « Conformité » et « Fait par » étaient cachés à droite. Une date se coupe entre le jour et l'heure, jamais au milieu. */
-@media screen and (min-width: 640px) and (max-width: 1279.98px) {
+   « Conformité » et « Fait par » étaient cachés à droite. Une date se coupe entre le jour et l'heure, jamais au milieu.
+   Tour 90 : aussi sur un portable ou un grand iPad couché, où le registre partage la largeur avec un formulaire (Huiles). */
+@media screen and (min-width: 640px) and (max-width: 1919.98px) {
   [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) :is(th, td) { min-width: 0; padding-inline: 0.375rem; overflow-wrap: break-word; }
   [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td.whitespace-nowrap { white-space: normal; }
   [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td.text-right { white-space: nowrap; }
   /* Le nom du produit, avec son lot : un numéro sans espace se coupe pour laisser la place aux colonnes de droite. */
   [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td:nth-child(2) { overflow-wrap: anywhere; min-width: 8rem; }
   [data-haccp] .overflow-x-auto > table:not(.border-spacing-1) td.wrap-anywhere { overflow-wrap: anywhere; }
+  [data-haccp] .overflow-x-auto > table[data-serre] td:is(:first-child, :nth-child(3)) { overflow-wrap: anywhere; min-width: 6.5rem; }
 }
 /* C01-272 : arbre de décision du plan de maîtrise sanitaire, « Résultat » visible au téléphone ; la case garde ses 44 px. */
 @media screen and (max-width: 639.98px) {
   table[data-arbre] :is(th, td) { padding-inline: 0; font-size: 0.75rem; }
 }
-/* C01-271 : même chose sur un ordinateur portable pour un registre placé à côté d'un formulaire (« Conformité » sortait du cadre).
-   C01-278 : `--text-xs` et non une taille en rem, que le zoom de l'ordinateur ramène sous 12 px (11,4 px affichés). */
+/* C01-271 : même chose sur un ordinateur portable pour un registre placé à côté d'un formulaire (« Conformité » sortait du cadre). */
 @media screen and (min-width: 1280px) and (max-width: 1535.98px) {
+  /* C01-278 et tour 90 : `--text-xs` compense le zoom de densité du site, jamais sous 12 px à l'écran (13 px en rem donnaient 11,4 px). */
   table[data-serre] :is(th, td) { min-width: 0; padding-inline: 0.375rem; font-size: var(--text-xs); }
   table[data-serre] td.whitespace-nowrap { white-space: normal; }
 }

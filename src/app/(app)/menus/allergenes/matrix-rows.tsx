@@ -33,7 +33,10 @@ export function MatrixRows({ dishes }: { dishes: readonly DishAllergens[] }) {
         <span className="font-medium text-fg">{d.name}</span> <span className="text-xs text-muted">{d.course}</span>
         {d.hidden && <span className="ml-1 text-xs text-muted">· pas servi ici</span>}
         {d.undeclared && (
-          <span className="ml-1 text-xs text-warning" title={`Allergènes non vérifiés : ${d.undeclared}`}>
+          <span
+            className="ml-1 text-xs whitespace-nowrap text-warning"
+            title={`Allergènes non vérifiés : ${d.undeclared}`}
+          >
             à vérifier
           </span>
         )}

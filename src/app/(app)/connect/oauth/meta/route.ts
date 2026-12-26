@@ -5,6 +5,7 @@ import { SocialError } from "@/lib/services/marketing/social-commun";
 import { beginMetaConnect, metaBack } from "@/lib/services/marketing/social-connexion";
 import { redirectTo } from "@/lib/http/redirect";
 import { ADS_BACK, beginMetaAdsConnect } from "@/lib/services/marketing/ads";
+import { messageSigne } from "@/lib/web/message-signe";
 
 const META_FLOW_COOKIE = "altair_meta_oauth";
 const withParam = (path: string, k: string, v: string) =>
@@ -35,7 +36,10 @@ export async function GET(req: Request) {
     const msg = e instanceof SocialError ? e.message : "Connexion à Facebook impossible pour le moment.";
     return new Response(null, {
       status: 302,
-      headers: { Location: withParam(back, "meta_erreur", msg), "Cache-Control": "no-store" },
+      headers: {
+        Location: withParam(back, ads ? "pub_erreur" : "meta_erreur", messageSigne(s.user.id, msg)),
+        "Cache-Control": "no-store",
+      },
     });
   }
 }
