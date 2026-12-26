@@ -231,6 +231,36 @@ describe("Mes données", () => {
     expect(text).not.toContain((await userRow(t.userId)).passwordHash);
   });
 
+  it("dit les pages sensibles ouvertes et les fichiers téléchargés, sans nommer un collègue (C18-079)", async () => {
+    const t = await makeTenant("Consultations"),
+      other = await makeTenant("Ailleurs");
+    const vue = (x: typeof t, area: string) => ({
+      organizationId: x.org.id,
+      userId: x.userId,
+      area,
+      path: "/equipe/fiche-collegue",
+    });
+    await db
+      .insert(schema.sensitiveViews)
+      .values([vue(t, "team.sensitive"), vue(t, "droit.retire"), vue(other, "bank.view")]);
+    await db.insert(schema.fileDownloads).values({
+      organizationId: t.org.id,
+      userId: t.userId,
+      source: "business_document",
+      fileName: "Contrat - Collègue Fictive.pdf",
+      disposition: "attachment",
+      ip: "203.0.113.9",
+    });
+    const { rows } = await withTenant(t.org.id, () => exportMyAccount(t.userId, meta));
+    const de = (rubrique: string) => rows.filter((r) => r[0] === rubrique).map((r) => r.slice(1, 3));
+    expect(de("Page sensible ouverte").sort()).toEqual([
+      ["Page confidentielle", t.org.name],
+      ["Salaires et données RH sensibles", t.org.name],
+    ]);
+    expect(de("Fichier téléchargé")).toEqual([[t.org.name, "203.0.113.9"]]);
+    expect(JSON.stringify(rows)).not.toMatch(/ollègue|collegue|Banque/);
+  });
+
   it("parle comme les pages : sujets, canaux, restaurant et avis en français, aucun code (C18-069)", async () => {
     const t = await makeTenant("Lisible");
     const pref = (category: string, channel: "in_app" | "email" | "push", enabled: boolean) =>
@@ -320,6 +350,34 @@ describe("Supprimer mon compte", () => {
       /équipe ALTAIR/,
     );
     expect((await userRow(staff.userId)).disabledAt).toBeNull();
+  });
+
+  it("e-mail changé puis compte supprimé : l'ancienne adresse ne reste nulle part (C18-076, C18-077)", async () => {
+    const boss = await makeTenant("Restaurant adresse"),
+      staff = await makeTenant("Mobile", "manager");
+    const ancienne = (await userRow(staff.userId)).email,
+      nouvelle = "nouvelle-adresse@exemple.test";
+    await db.insert(schema.memberships).values({ userId: staff.userId, organizationId: boss.org.id, role: "manager" });
+    await db.insert(schema.emailOutbox).values(
+      (["invitation", "mot_de_passe_plateforme", "document_travail"] as const).map((kind) => ({
+        organizationId: boss.org.id,
+        kind,
+        toEmail: ancienne,
+        subject: "Lien",
+        text: "Bonjour",
+      })),
+    );
+    await changeLogin(staff.userId, { current: PW, email: nouvelle, username: "mobile.fictif" }, meta);
+    const restants = async () =>
+      (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.toEmail, ancienne))).map((m) => m.kind);
+    // L'alerte de sécurité part bien à l'ancienne adresse, celle du vrai titulaire.
+    expect((await restants()).sort()).toEqual(["compte_email", "document_travail"]);
+    const journal = async () =>
+      JSON.stringify(await db.select().from(schema.auditLog).where(eq(schema.auditLog.userId, staff.userId)));
+    expect(await journal()).toContain("account.login_changed");
+    await deleteMyAccount(staff.userId, { password: PW, confirm: "SUPPRIMER" }, meta);
+    expect(await restants()).toEqual(["document_travail"]);
+    for (const trace of [ancienne, nouvelle, "mobile.fictif"]) expect(await journal()).not.toContain(trace);
   });
 
   it("retire l'accès partout, efface l'identifiant, garde le nom sur les relevés et prévient le propriétaire", async () => {
