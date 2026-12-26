@@ -52,6 +52,8 @@ export class MetaError extends Error {
     readonly retryable = false,
     /** Publication ou commentaire qui n'existe plus chez Meta (code 100, sous-code 33). */
     readonly gone = false,
+    /** Accès retiré ou expiré (code 190) : plus rien ne passera tant que la page n'est pas reliée de nouveau. */
+    readonly revoked = false,
   ) {
     super(message);
   }
@@ -144,12 +146,16 @@ async function call(
   if (goesLive && err.code === 1) throw new MetaError(unsure);
   const msg = typeof err.message === "string" ? err.message.slice(0, 200) : `HTTP ${res.status}`;
   // Refus connus : l'équipe lit quoi faire, pas la phrase anglaise de Meta ; ses codes vont au journal du serveur (C04-258).
-  const known = (text: string, retryable = false) => {
+  const known = (text: string, retryable = false, revoked = false) => {
     console.error("[meta] refus", res.status, err.code ?? "", err.error_subcode ?? "");
-    return new MetaError(text, retryable);
+    return new MetaError(text, retryable, false, revoked);
   };
   if (res.status === 401 || err.code === 190)
-    throw known("Accès Meta refusé ou expiré : reliez de nouveau le compte dans Réglages › Connexions.");
+    throw known(
+      "Accès Meta refusé ou expiré : reliez de nouveau le compte dans Réglages › Connexions.",
+      false,
+      err.code === 190,
+    );
   if (res.status === 403 || err.code === 10 || err.code === 200)
     throw known(
       "Permission Meta manquante : reliez de nouveau le compte dans Réglages › Connexions et acceptez toutes les demandes.",
