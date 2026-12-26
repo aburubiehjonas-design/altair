@@ -1,0 +1,60 @@
+import { type Figure, toDecimal, type Period, type OperatingResult } from "@/lib/finance";
+import { monthOf, addDaysIso } from "@/lib/reports/period";
+import { type PeriodeLue, periodeTexte, MOIS_FR } from "@/lib/ialtair/periode";
+import { valeur } from "@/lib/ialtair/reponse";
+import { getSalesMetrics } from "@/lib/services/steering/reporting";
+import { type Demande, achatsIncomplets, ACHATS_INCOMPLETS, sansFacture } from "@/lib/services/steering/ialtair-commun";
+
+export const frDate = (d: string) => d.split("-").reverse().join("/");
+
+export const PAR_RAPPORT_A_L_AN =
+  /(?<= |^)(?:par rapport|compare(?:e?s|e)?|que|qu) (?:\w+ ){0,3}(?:an dernier|annee derniere|an passe|annee passee)(?= |$)/;
+
+/** « Quel restaurant marche le mieux ? », « par établissement » : la réponse se lit site par site. */
+export const parRestaurant = (d: Demande) =>
+  d.sites.length > 1 && /(?<= |^)(?:restaurants?|etablissements?|sites?|adresses?)(?= |$)/.test(d.texte);
+
+/** « Lequel est le pire ? » après deux périodes : celle qui est demandée est nommée, avec les deux montants. */
+export function classement(d: Demande, p: PeriodeLue, ici: Figure, autre: Figure, unite: string): string {
+  if (!d.classer || !d.contre || ici.value === null || autre.value === null) return "";
+  const ecart = toDecimal(ici.value).comparedTo(toDecimal(autre.value));
+  if (ecart === 0) return "Les deux sont à égalité. ";
+  const nommee = (x: PeriodeLue) => (x.period.from === x.period.to ? x.dit : periodeTexte(x.period));
+  const rangs = [
+    { dit: nommee(p), f: ici },
+    { dit: nommee(d.contre), f: autre },
+  ];
+  const [un, deux] = ecart > 0 === (d.classer === "haut") ? rangs : rangs.reverse();
+  return `Le plus ${d.classer === "haut" ? "haut" : "bas"} : ${un!.dit}, ${valeur(un!.f)}${unite}, contre ${valeur(deux!.f)}${unite} pour ${deux!.dit}. `;
+}
+
+export const nomMois = (jour: string) => `${MOIS_FR[Number(jour.slice(5, 7)) - 1]} ${jour.slice(0, 4)}`;
+
+/** Les mois touchés par une période, bornés à elle. */
+export function moisDe(p: PeriodeLue): Period[] {
+  const out: Period[] = [];
+  for (let from = p.period.from; from <= p.period.to;) {
+    const fin = monthOf(from).to;
+    out.push({ from, to: fin < p.period.to ? fin : p.period.to });
+    from = addDaysIso(fin, 1);
+  }
+  return out;
+}
+
+export const metriques = (d: Demande, period: Period) => getSalesMetrics(d.ctx, d.ids, period);
+
+/** Deux périodes ne se comparent que si leurs achats sont complets : sinon « +69 % de marge » ne mesure qu'un oubli de saisie. */
+export const comparable = (r: OperatingResult, avant: OperatingResult) =>
+  !achatsIncomplets(r) && !achatsIncomplets(avant);
+/** Des charges ou des factures d'achat manquent : tout chiffre qui en dépend est trop beau, et la réponse le dit. */
+export const manque = (r: OperatingResult) => [
+  ...(r.missingCategories.length
+    ? [
+        "Des charges manquent encore sur la période (salaires, loyer, factures…) : le résultat réel sera plus bas. Le détail est dans la page Résultat.",
+      ]
+    : []),
+  ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : []),
+  ...[sansFacture(r)].filter((x) => x !== null),
+];
+export const douteux = (r: OperatingResult) =>
+  r.missingCategories.length > 0 || achatsIncomplets(r) || sansFacture(r) !== null;

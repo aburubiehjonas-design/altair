@@ -1,0 +1,353 @@
+import { type Period, Money, daysInPeriod, formatEUR, D, figureChange, FORECAST_MAX_DAYS } from "@/lib/finance";
+import { hasPermission } from "@/lib/auth/permissions";
+import { pluriel } from "@/lib/format/pluriel";
+import { addDaysIso } from "@/lib/reports/period";
+import { rangJour, lirePeriode, nomJour, periodeTexte, nbJours, type PeriodeLue } from "@/lib/ialtair/periode";
+import { cesJoursLa, joursHabituels } from "@/lib/ialtair/precision";
+import { chiffre, type Bloc, evolution, minuscule, type Chiffre, valeur } from "@/lib/ialtair/reponse";
+import { listSalesTotals } from "@/lib/services/finance/sales";
+import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
+import {
+  type Demande,
+  blocChiffres,
+  lienPeriode,
+  type Reponseur,
+  periodeDe,
+  aVenir,
+  references,
+  avecDates,
+  absent,
+  dernieresVentes,
+  LIGNES_MAX,
+} from "@/lib/services/steering/ialtair-commun";
+import { frDate, PAR_RAPPORT_A_L_AN, parRestaurant, classement } from "@/lib/services/steering/ialtair-finance-commun";
+
+/** CA HT, TTC et couverts d'une période depuis les ventes : le seul droit nécessaire est « Voir les ventes ». */
+export async function ventes(d: Demande, period: Period, rangs: readonly number[] | null = null) {
+  const toutes = await listSalesTotals(d.ctx, d.ids, period);
+  const rows = rangs ? toutes.filter((r) => rangs.includes(rangJour(r.businessDate))) : toutes;
+  const base = { period, isDemo: d.isDemo, sources: ["Ventes importées dans ALTAIR (la caisse reste la référence)"] };
+  const vide = !rows.length;
+  const sansCouverts = rows.some((r) => r.covers === null);
+  const couverts = rows.reduce((n, r) => n + (r.covers ?? 0), 0);
+  const parSite = new Map<string, Money>();
+  const parJour = new Map<string, Money>();
+  /** Couverts (null : au moins une vente du jour n'en a pas) et TTC de chaque jour. */
+  const couvertsParJour = new Map<string, number | null>();
+  const ttcParJour = new Map<string, Money>();
+  for (const r of rows) {
+    const deja = couvertsParJour.get(r.businessDate);
+    couvertsParJour.set(r.businessDate, r.covers === null || deja === null ? null : (deja ?? 0) + r.covers);
+    ttcParJour.set(r.businessDate, (ttcParJour.get(r.businessDate) ?? Money.zero()).add(Money.of(r.amountTtc)));
+    parSite.set(r.establishmentId, (parSite.get(r.establishmentId) ?? Money.zero()).add(Money.of(r.amountHt)));
+    parJour.set(r.businessDate, (parJour.get(r.businessDate) ?? Money.zero()).add(Money.of(r.amountHt)));
+  }
+  const jours = parJour.size,
+    attendus = daysInPeriod(period);
+  const rien = vide ? ["Aucune vente importée sur la période."] : [];
+  const ht = Money.sum(rows.map((r) => Money.of(r.amountHt))),
+    ttc = Money.sum(rows.map((r) => Money.of(r.amountTtc)));
+  const fiable = vide ? ("none" as const) : ("high" as const);
+  const ca = chiffre({
+    ...base,
+    key: "ialtair.ca_ht",
+    label: "CA HT",
+    value: vide ? null : ht.toFixed(),
+    unit: "EUR",
+    formula: "Somme des ventes HT importées de la période",
+    reliability: fiable,
+    warnings: rien,
+  });
+  return {
+    ca,
+    caTtc: chiffre({
+      ...base,
+      key: "ialtair.ca_ttc",
+      label: "CA TTC",
+      value: vide ? null : ttc.toFixed(),
+      unit: "EUR",
+      formula: "Somme des ventes TTC importées de la période",
+      reliability: fiable,
+      warnings: rien,
+    }),
+    couverts: chiffre({
+      ...base,
+      key: "ialtair.couverts",
+      label: "Couverts",
+      value: vide || couverts === 0 ? null : String(couverts),
+      unit: "count",
+      formula: "Somme des couverts des ventes importées",
+      reliability: sansCouverts ? "medium" : fiable,
+      warnings: vide
+        ? rien
+        : couverts === 0
+          ? ["Votre caisse ne transmet pas le nombre de couverts."]
+          : sansCouverts
+            ? ["Des ventes n'ont pas de nombre de couverts : le total réel est plus élevé."]
+            : [],
+    }),
+    ticket: chiffre({
+      ...base,
+      key: "ialtair.ticket_moyen",
+      label: "Ticket moyen TTC par couvert",
+      // Des couverts manquent : diviser tout le CA par une partie des clients gonflerait le ticket.
+      value: vide || couverts === 0 || sansCouverts ? null : ttc.div(couverts).round().toFixed(),
+      unit: "EUR_per_cover",
+      formula: "CA TTC ÷ couverts",
+      reliability: fiable,
+      warnings: vide ? rien : sansCouverts ? ["Couverts incomplets : le ticket moyen par couvert serait faux."] : [],
+    }),
+    parSite,
+    parJour,
+    couvertsParJour,
+    ttcParJour,
+    jours,
+    attendus,
+  };
+}
+
+/** « Combien je fais un dimanche normal ? » : la moyenne de ces jours, sur la période dite ou les 8 dernières semaines. */
+async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
+  const longue = d.periode && (cesJoursLa(d.texte) || daysInPeriod(d.periode.period) >= 28) ? d.periode : null;
+  const p = longue ?? lirePeriode("8 dernieres semaines", d.today)!;
+  const v = await ventes(d, p.period, rangs);
+  const jours = [...v.parJour].sort((a, b) => b[1].compare(a[1]));
+  const moyenne = jours.length
+    ? Money.sum(jours.map(([, m]) => m))
+        .div(jours.length)
+        .round()
+    : null;
+  const jour = ([j, m]: [string, Money]) => `${nomJour(j)} ${frDate(j)}, ${formatEUR(m)} HT`;
+  const figure = chiffre({
+    key: "ialtair.ca_moyen_jour",
+    label: "CA HT moyen par jour",
+    value: moyenne ? moyenne.toFixed() : null,
+    unit: "EUR",
+    formula: "CA HT de ces jours ÷ nombre de jours de vente",
+    sources: v.ca.sources,
+    period: p.period,
+    isDemo: d.isDemo,
+    reliability: moyenne ? "high" : "none",
+  });
+  return blocChiffres("ca", d, p, {
+    titre: `Chiffre d'affaires moyen ${dit}`,
+    texte: moyenne
+      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${longue ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
+      : `Aucune vente ${dit} sur cette période.`,
+    points: jours.length > 1 ? [`Le plus fort : ${jour(jours[0]!)}.`, `Le plus faible : ${jour(jours.at(-1)!)}.`] : [],
+    chiffres: moyenne ? [{ figure }] : [],
+    certitude: moyenne ? (jours.length < 3 ? "partielle" : "sure") : "absente",
+    aSavoir: [
+      ...(longue ? [] : ["Calculé sur les 8 dernières semaines entières."]),
+      "Les jours sans vente importée ne comptent pas dans la moyenne.",
+    ],
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+}
+
+/** « 71,6 % du total » ; rien si le total est nul. */
+const partDe = (ht: Money, total: Money) =>
+  total.isZero()
+    ? "0 % du total"
+    : `${ht.amount.div(total.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")} % du total`;
+
+export const ca: Reponseur = async (d) => {
+  const habituels = joursHabituels(d.texte);
+  if (habituels) return caHabituel(d, habituels);
+  const p = periodeDe(d, "ca");
+  if (aVenir(d, p)) return prevision(d);
+  const c = references(d, p);
+  const [v, avant, an] = await Promise.all([ventes(d, p.period), ventes(d, c.avant), ventes(d, c.an)]);
+  const dit = p.period.from === p.period.to ? p.dit : periodeTexte(p.period);
+  const points = [
+    evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant)),
+    // « Depuis l'ouverture » : sur plus d'un an, la même durée un an plus tôt recouvre la période et ne compare rien.
+    nbJours(p.period) > 366 ? null : evolution(v.ca, an.ca, avecDates(minuscule(c.anDit), c.an)),
+  ]
+    .filter((x) => x !== null)
+    .map((t) => `CA HT ${t}.`);
+  // Comparaison demandée (« on fait plus que l'an dernier ? ») : elle est la réponse, donc dans la phrase principale.
+  // « Meilleur que celui d'avant » : la période d'avant est déjà celle de la comparaison.
+  const avantDemande =
+    /(?<= |^)(?:que|qu) (?:celui|celle|le|la|ceux|l)? ?(?:mois |semaine |jour |annee )?(?:d avant|precedente?)(?= |$)/.test(
+      d.texte,
+    );
+  // « Novembre par rapport à l'an dernier » : le même mois un an avant est la réponse.
+  const anDemande = !d.contre && !avantDemande && PAR_RAPPORT_A_L_AN.test(d.texte);
+  const [base, baseDite] = anDemande
+    ? [an, avecDates(minuscule(c.anDit), c.an)]
+    : [avant, avecDates(minuscule(c.avantDit), c.avant)];
+  const verdict = (d.contre || avantDemande || anDemande) && !absent(v.ca) ? evolution(v.ca, base.ca, baseDite) : null;
+  // L'écart en euros, seulement quand il se calcule sur des périodes finies de même nature.
+  const euros =
+    verdict && base.ca.value !== null && !p.enCours ? Money.of(v.ca.value!).sub(Money.of(base.ca.value)).round() : null;
+  if (verdict) {
+    // La comparaison dite dans la phrase n'est pas répétée dessous.
+    const i = points.indexOf(`CA HT ${verdict}.`);
+    if (i >= 0) points.splice(i, 1);
+  }
+  // « Combien on a fait hier ? », avant l'arrivée des ventes : le dernier jour reçu, avec sa date.
+  const recu = absent(v.ca) ? dernieresVentes(d, p) : null;
+  const duRecu = recu ? await ventes(d, { from: recu, to: recu }) : null;
+  // D'où vient l'écart : plus de clients, ou des clients qui dépensent plus.
+  const dc = figureChange(v.couverts, avant.couverts),
+    dt = figureChange(v.ticket, avant.ticket);
+  if (dc.text && dt.text)
+    points.push(
+      `D'où vient l'écart (${minuscule(c.avantDit)}) : couverts ${dc.text.replace(/^-/, "−")}, ticket moyen ${dt.text.replace(/^-/, "−")}.`,
+    );
+  const meilleur = [...v.parJour].sort((a, b) => b[1].compare(a[1]))[0];
+  if (v.parJour.size >= 5 && meilleur)
+    points.push(`Meilleure journée : ${nomJour(meilleur[0])} ${frDate(meilleur[0])}, ${formatEUR(meilleur[1])} HT.`);
+  // « Le CA moyen par jour » : la moyenne est la réponse, le total vient après.
+  const moyenne =
+    /moyen/.test(d.texte) && /jour/.test(d.texte) && v.parJour.size > 1
+      ? Money.sum([...v.parJour.values()])
+          .div(v.parJour.size)
+          .round()
+      : null;
+  // « Quel restaurant marche le mieux ? » : son nom est la réponse.
+  const sites = parRestaurant(d)
+    ? d.sites
+        .map((s) => ({ nom: s.name, ht: v.parSite.get(s.id) }))
+        .filter((x): x is { nom: string; ht: Money } => !!x.ht)
+        .sort((a, b) => b.ht.compare(a.ht))
+    : [];
+  const premier =
+    sites.length > 1
+      ? `${sites[0]!.nom} vend le plus : ${formatEUR(sites[0]!.ht)} HT, soit ${partDe(sites[0]!.ht, Money.sum(sites.map((x) => x.ht)))}, contre ${formatEUR(sites[1]!.ht)} HT pour ${sites[1]!.nom}. En tout : `
+      : "";
+  const compare = (k: "ca" | "couverts" | "ticket"): Chiffre => ({
+    figure: v[k],
+    avant: avant[k],
+    avantDit: c.avantDit,
+    an: an[k],
+    anDit: c.anDit,
+  });
+  return blocChiffres("ca", d, p, {
+    texte: absent(v.ca)
+      ? `Je n'ai aucune vente (${dit}) : je ne peux pas donner de chiffre d'affaires.${duRecu && !absent(duRecu.ca) ? ` Dernières ventes reçues : ${valeur(duRecu.ca)} HT, le ${nomJour(recu!)} ${frDate(recu!)}.` : ""}`
+      : `${verdict ? classement(d, p, v.ca, avant.ca, " HT") : ""}${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}${euros && !euros.isZero() ? `, soit ${formatEUR(euros.isNegative() ? euros.negate() : euros)} HT de ${euros.isNegative() ? "moins" : "plus"}` : ""}.` : ""}`,
+    points,
+    chiffres: absent(v.ca) ? [] : [compare("ca"), compare("couverts"), compare("ticket")],
+    certitude: absent(v.ca) ? "absente" : v.jours < v.attendus && v.jours < 0.6 * v.attendus ? "partielle" : "sure",
+    aSavoir: [
+      ...(!absent(v.ca) && v.jours < v.attendus
+        ? [`Ventes trouvées sur ${v.jours} des ${v.attendus} jours : les autres sont fermés ou pas encore importés.`]
+        : []),
+      ...(absent(v.ca) ? ["Vérifiez que votre caisse est reliée et que les ventes de ces jours sont importées."] : []),
+    ],
+    ...(d.ids.length > 1 && !absent(v.ca) && d.ids.length <= 40
+      ? {
+          tableau: {
+            titre: "Par établissement",
+            colonnes: ["Établissement", "CA HT", "Avant"],
+            nombres: [1, 2],
+            lignes: d.sites
+              .map((s) => ({ s, x: v.parSite.get(s.id) ?? null, y: avant.parSite.get(s.id) ?? null }))
+              .sort((a, b) => (b.x ?? Money.zero()).compare(a.x ?? Money.zero()))
+              .slice(0, LIGNES_MAX)
+              .map(({ s, x, y }) => [
+                s.name,
+                x ? formatEUR(x) : "Donnée manquante",
+                y ? formatEUR(y) : "Donnée manquante",
+              ]),
+            ...(d.sites.length > LIGNES_MAX ? { reste: `${d.sites.length - LIGNES_MAX} autres établissements.` } : {}),
+          },
+        }
+      : {}),
+    liens: [
+      absent(v.ca) && hasPermission(d.ctx, "connect.view")
+        ? { href: "/ventes/caisse", label: "Relier ma caisse" }
+        : lienPeriode(d, "/ventes", "Voir les ventes", p),
+    ],
+  });
+};
+
+/* ───────── Avenir ───────── */
+
+/** « Quel jour sera le plus fort la semaine prochaine ? » : les jours prévus, et non la moyenne des jours passés. */
+export const QUEL_JOUR_SERA =
+  /^(?:quel(?:le)?s? (?:sera |est )?(?:le |la )?(?:(?:meilleure?|plus (?:gros|grosse|forte?)) )?(?:jours?|journees?)(?: (?:sera|seront|va etre|vont etre))? ?(?:le |la |les )?(?:meilleure?|plus (?:forte?|calme|faible|grosse?|gros|chargee?))|(?:meilleur|pire) jour)(?= |$)/;
+
+export const prevision: Reponseur = async (d) => {
+  const p = d.periode ?? lirePeriode("semaine prochaine", d.today)!;
+  // Seuls les jours à venir se prévoient : une période en cours commence aujourd'hui.
+  const from = p.entiere.from < d.today ? d.today : p.entiere.from;
+  if (p.entiere.to < d.today) return ca(d);
+  const max = addDaysIso(from, FORECAST_MAX_DAYS - 1);
+  const period = { from, to: p.entiere.to > max ? max : p.entiere.to };
+  const lue: PeriodeLue = { ...p, period, entiere: period, enCours: false, parDefaut: false };
+  const f = await calendarForecast(d.ctx, d.ids, period);
+  const total = f.total;
+  const partiel = absent(total) && f.knownTotal !== null;
+  const montre = f.days.slice(0, 14);
+  // Un restaurant noté fermé fait baisser le total, ou le met à zéro : il est nommé (CA15-33).
+  const nomDuSite = (id: string) => d.sites.find((s) => s.id === id)?.name;
+  const fermes = f.days.flatMap((j) => {
+    const noms = j.byEstablishment
+      .flatMap((e) => (e.closed ? [nomDuSite(e.establishmentId) ?? ""] : []))
+      .filter(Boolean);
+    return noms.length ? [{ date: j.date, noms, tous: noms.length === j.byEstablishment.length }] : [];
+  });
+  const tousFermes = f.days.length > 0 && fermes.filter((x) => x.tous).length === f.days.length;
+  // « Quel jour sera le plus fort ? » : le jour d'abord, le total ensuite.
+  const classes = QUEL_JOUR_SERA.test(d.texte)
+    ? f.days
+        .filter((j) => !j.closed && j.revenue.value !== null)
+        .sort((a, b) => Money.of(b.revenue.value!).compare(Money.of(a.revenue.value!)))
+    : [];
+  const dire = (j: (typeof classes)[number]) =>
+    `le ${nomJour(j.date)} ${frDate(j.date)}, ${valeur(j.revenue)} HT prévus`;
+  // « On est fermés quand ? » : les jours notés d'abord.
+  const notes =
+    /(?<= |^)fermeture(?= |$)/.test(d.texte) && fermes.length && !tousFermes
+      ? `Fermé : ${fermes
+          .slice(0, 5)
+          .map((x) => `${nomJour(x.date)} ${frDate(x.date)}${x.tous ? "" : ` (${x.noms.join(", ")})`}`)
+          .join(", ")}${fermes.length > 5 ? ` et ${pluriel(fermes.length - 5, "autre jour", "autres jours")}` : ""}. `
+      : "";
+  const rang =
+    classes.length > 1
+      ? `Le plus fort devrait être ${dire(classes[0]!)}. Le plus calme : ${dire(classes.at(-1)!)}. En tout : `
+      : "";
+  return blocChiffres("prevision_ca", d, lue, {
+    ...(/(?<= |^)fermeture(?= |$)/.test(d.texte) ? { titre: "Ouvert ou fermé" } : {}),
+    texte: tousFermes
+      ? `${f.days.length === 1 ? `Fermé le ${nomJour(f.days[0]!.date)} ${frDate(f.days[0]!.date)}` : "Fermé sur toute la période"} : aucune vente prévue.`
+      : /(?<= |^)fermeture(?= |$)/.test(d.texte) && !fermes.length
+        ? `Aucune fermeture n'est notée ${f.days.length === 1 ? "ce jour-là" : "sur cette période"} dans ALTAIR.${absent(total) ? "" : ` Environ ${valeur(total)} HT prévus.`}`
+        : absent(total)
+          ? partiel
+            ? `Prévision incomplète : ${formatEUR(Money.of(f.knownTotal!))} HT sur ${pluriel(f.knownDays, "jour connu", "jours connus")} de la période. Les autres jours n'ont pas assez de ventes passées.`
+            : "Il n'y a pas assez de ventes passées pour prévoir cette période."
+          : `${notes}${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.`,
+    chiffres: absent(total) ? [] : [{ figure: total }],
+    certitude: absent(total) ? (partiel ? "partielle" : "absente") : "partielle",
+    ...(montre.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Jour", "CA HT prévu", "Fourchette", "À noter"],
+            nombres: [1, 2],
+            lignes: montre.map((j) => [
+              `${nomJour(j.date)} ${frDate(j.date).slice(0, 5)}`,
+              j.closed ? "Fermé" : j.revenue.value === null ? "Donnée manquante" : valeur(j.revenue),
+              j.low && j.high && !j.closed ? `${formatEUR(Money.of(j.low))} à ${formatEUR(Money.of(j.high))}` : "—",
+              j.labels.join(", ") || "—",
+            ]),
+            ...(f.days.length > montre.length ? { reste: `${f.days.length - montre.length} autres jours.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(tousFermes
+        ? []
+        : fermes
+            .slice(0, 5)
+            .map((x) => `${x.noms.join(", ")} : fermé le ${nomJour(x.date)} ${frDate(x.date)}, compté à zéro.`)),
+      "C'est une prévision, pas un résultat : elle part des mêmes jours de la semaine un an plus tôt, des réservations, des jours fériés et des vacances.",
+      ...(p.entiere.to > max ? [`Prévision limitée à ${FORECAST_MAX_DAYS} jours.`] : []),
+    ],
+    liens: [lienPeriode(d, "/finance/previsions", "Voir les prévisions", lue)],
+  });
+};

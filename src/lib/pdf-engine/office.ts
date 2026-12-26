@@ -14,9 +14,10 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { strFromU8, strToU8, zipSync } from "fflate";
+import { strFromU8, strToU8 } from "fflate";
+import { compteur, type Morceaux, parMorceaux, remplacerParMorceaux, zipParMorceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
-import { balisesSeules, remplacerBalises } from "@/lib/files/balises";
+import { balisesSeules } from "@/lib/files/balises";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { withoutExternalLinks } from "./external-links";
 import { putInput } from "./inspect";
@@ -316,9 +317,9 @@ async function fittedBook(
     book = await onlyFile(out, "xlsx");
   }
   const asGiven = new Uint8Array(await readFile(book));
-  const wide = numberChars ? widenColumns(asGiven, numberChars) : null;
+  const wide = numberChars ? await widenColumns(asGiven, numberChars) : null;
   if (numberChars && !wide) return null;
-  const fit = fitSheets(wide ?? asGiven, fmt.ext === "csv") ?? (wide && { bytes: wide, fitted: 0 });
+  const fit = (await fitSheets(wide ?? asGiven, fmt.ext === "csv")) ?? (wide && { bytes: wide, fitted: 0 });
   if (!fit) return null;
   const inside = join(dir, `ajuste-${i}`);
   await mkdir(inside);
@@ -351,10 +352,10 @@ export function sheetChecks(source: string, result: string): QcCheck[] {
 /** Classeur réduit à ce qui s'imprime, pour le comparer au PDF ; null si tout s'imprime. Dit ce qui n'est pas repris. */
 async function printedBook(dir: string, i: number, src: string, fmt: OfficeFormat, name: string, notes: string[]) {
   // Un .xlsx se lit tel quel ; il n'est réécrit par LibreOffice (valeurs calculées) que s'il cache quelque chose.
-  if (["xlsx", "xlsm"].includes(fmt.ext) && !printedOnly(new Uint8Array(await readFile(src)))) return null;
+  if (["xlsx", "xlsm"].includes(fmt.ext) && !(await printedOnly(new Uint8Array(await readFile(src))))) return null;
   const out = join(dir, `complet-${i}`);
   await soffice(dir, ["--convert-to", "xlsx:Calc MS Excel 2007 XML", src], out);
-  const shown = printedOnly(new Uint8Array(await readFile(await onlyFile(out, "xlsx"))));
+  const shown = await printedOnly(new Uint8Array(await readFile(await onlyFile(out, "xlsx"))));
   if (!shown) return null;
   if (shown.sheets.length)
     notes.push(
@@ -374,7 +375,7 @@ async function printedBook(dir: string, i: number, src: string, fmt: OfficeForma
 
 /** Même classeur aux colonnes larges : LibreOffice exporte les nombres comme affichés, « 1,20E+03 » s'ils manquent de place. */
 async function roomyBook(dir: string, i: number, book: string): Promise<string> {
-  const wide = /\.xls[xm]$/.test(book) ? widenColumns(new Uint8Array(await readFile(book)), 26) : null;
+  const wide = /\.xls[xm]$/.test(book) ? await widenColumns(new Uint8Array(await readFile(book)), 26) : null;
   if (!wide) return book;
   const inside = join(dir, `large-${i}`);
   await mkdir(inside);
@@ -413,7 +414,9 @@ export function hasTrackedChanges(bytes: Uint8Array): boolean {
  * Document Word sans ses passages masqués (Police, « Masqué »), que Word n'imprime pas ; null s'il n'en a pas. Sert au seul
  * contrôle du PDF, qui les croyait perdus. Règle pure.
  */
-export function withoutHiddenText(bytes: Uint8Array): Uint8Array | null {
+export const withoutHiddenText = (bytes: Uint8Array) => parMorceaux(visibleText(bytes));
+
+function* visibleText(bytes: Uint8Array): Morceaux<Uint8Array | null> {
   const main = "word/document.xml";
   try {
     let size = 0;
@@ -421,11 +424,16 @@ export function withoutHiddenText(bytes: Uint8Array): Uint8Array | null {
     const xml = strFromU8(files[main]!);
     if (!xml.includes("<w:vanish")) return null;
     // Un passage qui en contient d'autres (zone de texte) reste entier.
-    const shown = remplacerBalises(xml, "w:r", (run, open) =>
-      /<w:vanish(\s+w:val="(1|true|on)")?\s*\/>/.test(run) && !/<w:r[ >]/.test(run.slice(open.length)) ? "" : run,
-    );
+    const fatigue = compteur();
+    const shown = yield* remplacerParMorceaux(xml, "w:r", fatigue, function* (run, open) {
+      if (fatigue(run.length)) yield;
+      return /<w:vanish(\s+w:val="(1|true|on)")?\s*\/>/.test(run) && !/<w:r[ >]/.test(run.slice(open.length))
+        ? ""
+        : run;
+    });
     if (shown === xml) return null;
-    return zipSync({ ...files, [main]: strToU8(shown) }, { level: 1 });
+    files[main] = strToU8(shown);
+    return yield* zipParMorceaux(files);
   } catch {
     return null;
   }
@@ -458,7 +466,7 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
     const inside = join(dir, `entree-${i}`);
     await mkdir(inside);
     const label = stem(f.name).replace(/[^\p{L}\p{N} _()-]/gu, "_");
-    const alone = withoutExternalLinks(fmt.ext, bytes);
+    const alone = await withoutExternalLinks(fmt.ext, bytes);
     if (alone.removed)
       notes.push(
         `${f.name} : ${pluriel(alone.removed, "élément")} à aller chercher dans un autre fichier ou sur un site (image liée, par exemple) : non repris. Pour l'avoir dans le PDF, insérez-le dans le document.`,
@@ -482,7 +490,7 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
     let sourceText = "";
     if (fmt.family === "texte") {
       const t = join(dir, `texte-${i}`);
-      const shown = fmt.ext.startsWith("doc") ? withoutHiddenText(alone.bytes) : null;
+      const shown = fmt.ext.startsWith("doc") ? await withoutHiddenText(alone.bytes) : null;
       if (shown)
         notes.push(`${f.name} contient du texte masqué : il n'est pas dans le PDF, comme à l'impression dans Word.`);
       const read = shown ? await putInput(inside, "visible.docx", shown) : src;

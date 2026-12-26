@@ -39,7 +39,8 @@ import {
   type Reponseur,
 } from "@/lib/services/steering/ialtair-commun";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
-import { aPayer, objectif, tresorerie } from "@/lib/services/steering/ialtair-finance";
+import { aPayer, tresorerie } from "@/lib/services/steering/ialtair-tresorerie";
+import { objectif } from "@/lib/services/steering/ialtair-previsions";
 
 export interface DemandeVue extends Demande {
   view: ModuleView;
