@@ -1,0 +1,155 @@
+import { Money, formatEUR, toDecimal, D } from "@/lib/finance";
+import { pluriel } from "@/lib/format/pluriel";
+import { monthOf, addDaysIso } from "@/lib/reports/period";
+import { type PeriodeLue, periodeParDefaut, nbJours } from "@/lib/ialtair/periode";
+import { monthPace } from "@/lib/ialtair/regles";
+import { valeur } from "@/lib/ialtair/reponse";
+import { profitability } from "@/lib/services/finance/forecast";
+import { budgetVsActual } from "@/lib/services/finance/budget";
+import {
+  type Reponseur,
+  periodeDe,
+  blocChiffres,
+  absent,
+  lienSite,
+  lienPeriode,
+} from "@/lib/services/steering/ialtair-commun";
+import { frDate, manque } from "@/lib/services/steering/ialtair-finance-commun";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
+
+export const objectif: Reponseur = async (d) => {
+  const p = periodeDe(d, "objectif");
+  // Une année en cours finit plus tard : son objectif est celui du mois. « Objectif janvier » garde le mois demandé.
+  const mois =
+    p.nature !== "mois" && p.entiere.to.slice(0, 7) > d.today.slice(0, 7)
+      ? d.today.slice(0, 7)
+      : p.entiere.to.slice(0, 7);
+  const b = await budgetVsActual(d.ctx, d.ids, mois, d.today);
+  const lue: PeriodeLue = { ...p, nature: "mois", period: b.period, entiere: monthOf(`${mois}-01`), enCours: false };
+  // Les ventes s'arrêtent au 23, les charges d'hier comprises : le taux de coût paraissait trop haut (CA15-32).
+  const jusqua = d.ids.reduce((m, id) => ((d.ventesAu?.get(id) ?? "") > m ? d.ventesAu!.get(id)! : m), "");
+  const arrete =
+    b.current && jusqua >= b.period.from && jusqua < addDaysIso(d.today, -1)
+      ? await budgetVsActual(d.ctx, d.ids, mois, addDaysIso(jusqua, 1))
+      : null;
+  const lignes = b.lines.map((x) => (x.unit === "percent" && arrete?.lines.find((y) => y.key === x.key)) || x);
+  const l = b.lines.find((x) => x.key === "revenueHt");
+  if (!l?.target)
+    return blocChiffres("objectif", d, lue, {
+      texte: "Aucun objectif de chiffre d'affaires n'est fixé pour ce mois.",
+      chiffres: [],
+      certitude: "absente",
+      aSavoir: ["Un objectif se fixe une fois, ou se calcule depuis l'an dernier dans la page Budget."],
+      liens: [{ href: "/finance/budget", label: "Fixer un objectif" }],
+    });
+  const rythme = monthPace({
+    target: l.target,
+    actualToDate: l.actual.value,
+    elapsed: b.elapsed,
+    daysInMonth: b.daysInMonth,
+  });
+  const cible = Money.of(l.target);
+  const jusquA = b.current && b.elapsed ? " jusqu'à hier" : "";
+  return blocChiffres("objectif", d, lue, {
+    texte: absent(l.actual)
+      ? `Objectif : ${formatEUR(cible)} HT. Aucune vente n'est encore importée ce mois-ci.`
+      : rythme
+        ? `${valeur(l.actual)} HT réalisés sur ${formatEUR(cible)}${jusquA}. Il reste ${formatEUR(rythme.remaining)}, soit ${formatEUR(rythme.perDay)} par jour pendant ${pluriel(rythme.daysLeft, "jour")}.`
+        : `${valeur(l.actual)} HT réalisés pour un objectif de ${formatEUR(cible)}${jusquA}.`,
+    points: l.attainment
+      ? [
+          b.elapsed >= b.daysInMonth
+            ? `Objectif ${l.favourable ? "atteint" : "non atteint"} : ${l.attainment.replace(".", ",")} %.`
+            : `Vous êtes à ${l.attainment.replace(".", ",")} % de l'objectif attendu à ce jour${l.favourable === null ? "" : l.favourable ? ", en avance ou dans les temps" : ", en retard"}.`,
+        ]
+      : [],
+    chiffres: [{ figure: l.actual }],
+    certitude: absent(l.actual) || !b.complete ? "partielle" : "sure",
+    tableau: {
+      colonnes: ["", "Objectif", "Réalisé"],
+      nombres: [1, 2],
+      lignes: lignes
+        .filter((x) => x.target !== null)
+        .map((x) => [
+          x.label,
+          valeur({ ...x.actual, value: x.target, unit: x.unit }),
+          x.actual.value === null ? "Donnée manquante" : valeur(x.actual),
+        ]),
+    },
+    aSavoir: [
+      ...(b.complete ? [] : ["Au moins un établissement n'a pas d'objectif ce mois-ci : le total est partiel."]),
+      ...(b.salesLate.length
+        ? [
+            `Ventes pas toutes reçues (dernière journée le ${frDate(b.salesLate.map((x) => x.until).sort()[0]!)}) : le réalisé est trop bas.`,
+          ]
+        : []),
+    ],
+    liens: [lienSite(d, "/finance/budget", "Voir le budget")],
+  });
+};
+
+export const seuil: Reponseur = async (d) => {
+  // Les charges se comptent au mois : le seuil d'un seul jour est celui du mois, réparti sur ses jours.
+  const unJour = d.periode?.nature === "jour";
+  const p = unJour ? { ...periodeParDefaut("mois", d.today), parDefaut: false } : periodeDe(d, "seuil");
+  const { breakEven: s, result, salesLate } = await profitability(d.ctx, d.ids, p.period, {}, undefined, d.today);
+  const connu = !absent(s.breakEvenRevenue);
+  // « Combien dois-je vendre par jour » : la période entière du seuil, répartie sur ses jours.
+  const parJour =
+    connu && (unJour || /par jour|chaque jour|quotidien|journee/.test(d.texte))
+      ? Money.of(s.breakEvenRevenue.value!).div(nbJours(p.period)).round()
+      : null;
+  // « Avec un ticket à 45 € » : ce ticket TTC à la place du ticket actuel, le seuil en euros ne change pas.
+  const vise =
+    /(?<= |^)(?:tickets?|paniers?)(?: moyens?)? (?:\w+ ){0,3}?(\d{1,4}(?:,\d{1,2})?) ?(?:€|euros?)(?= |$)/.exec(
+      d.texte,
+    );
+  const actuel = vise && connu ? (await ventes(d, p.period)).ticket : null;
+  const change =
+    vise && actuel && !absent(actuel) ? toDecimal(vise[1]!.replace(",", ".")).div(toDecimal(actuel.value!)) : null;
+  // « Combien de couverts pour être rentable ? » : le seuil, divisé par ce que laisse un couvert.
+  const servis = result.covers.value === null ? null : toDecimal(result.covers.value);
+  const parCouvert =
+    connu &&
+    servis?.gt(0) &&
+    !absent(result.revenueHt) &&
+    (vise || /(?<= |^)(?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte))
+      ? toDecimal(result.revenueHt.value!)
+          .div(servis)
+          .times(change ?? 1)
+      : null;
+  const nombre = (ventesHt: D) =>
+    ventesHt
+      .div(parCouvert!)
+      .toDecimalPlaces(0, D.ROUND_UP)
+      .toString()
+      .replace(/\B(?=(\d{3})+$)/g, " ");
+  const enCouverts = parCouvert?.gt(0)
+    ? `${change ? `Avec un ticket moyen de ${formatEUR(Money.of(vise![1]!.replace(",", ".")))} TTC (${valeur(actuel!)} aujourd'hui) : ` : ""}${
+        parJour ? `environ ${nombre(parJour.amount)} couverts par jour, soit ` : "environ "
+      }${nombre(toDecimal(s.breakEvenRevenue.value!))} couverts sur la période, à ${formatEUR(Money.of(parCouvert.toFixed(2)))} HT chacun en moyenne. `.replace(
+        /^e/,
+        "E",
+      )
+    : "";
+  return blocChiffres("seuil", d, p, {
+    texte: connu
+      ? `${enCouverts}${parJour ? `Environ ${formatEUR(parJour)} HT par jour, en comptant tous les jours du calendrier. ` : ""}Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`
+      : "Je ne peux pas calculer le seuil de rentabilité : il faut des ventes et des charges sur la période.",
+    points: connu ? [`Vos ventes sur la période : ${valeur(result.revenueHt)} HT.`] : [],
+    chiffres: connu
+      ? [{ figure: s.breakEvenRevenue }, { figure: s.fixedCharges }, { figure: s.contributionMarginRate }]
+      : [],
+    certitude: connu ? "partielle" : "absente",
+    aSavoir: [
+      ...manque(result),
+      ...(salesLate.length
+        ? [
+            `Ventes pas toutes reçues (dernière journée le ${frDate(salesLate.map((x) => x.until).sort()[0]!)}) : le seuil est peut-être déjà atteint.`,
+          ]
+        : []),
+      "Marchandises et commissions suivent les ventes ; loyer, énergie et salaires sont comptés comme fixes.",
+    ],
+    liens: [lienPeriode(d, "/finance/previsions", "Voir le calcul", p)],
+  });
+};
