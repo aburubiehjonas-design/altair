@@ -267,12 +267,58 @@ export function degreAnnonce(ecrit: string, avant?: string | null): Definition |
   );
 }
 
+/** Ce qui demande vraiment un relevé, une page ou un autre renseignement. */
+const DEMANDE_PRECISE =
+  /(?<= |^)(?:combien|quels?|quelles?|quand|comment|temperatures?|releve\w*|degres?|conformes?|limites?|normes?|historique|liste|montre\w*|donne\w*|controle\w*|qui a (?!laisse|oublie)|ou (?:est|sont|trouver)|nettoy\w*|lav(?:e|er|ee|ees)|menage|degivrer|rang\w*|stock\w*|achet\w*|achat|ajout\w*|cree\w*|supprim\w*|prix|cout\w*|factures?|entretien|revision|garantie|devis|inventaire)(?= |$)/;
+/** « Chaud », « ne ferme plus », « de l'eau dessous », « a décongelé » : ce que la personne voit. */
+const SYMPTOME =
+  /(?<= |^)(?:chaude?s?|tiedes?|chauff\w*|decongel\w*|fond|fondent|fondue?s?|mous?|molles?|ramolli\w*|givre\w*|gele\w*|glace partout|degivre\w*|ouverte?s?|(?:pas|mal|plus) (?:bien )?(?:ferme\w*|froid\w*|etanche)|(?:ferme|fait|refroidi\w*|marche|fonctionne|tourne|demarre|s allume)(?:nt)? (?:plus|pas|mal)|bruits?|odeurs?|sent|pue\w*|eau|fuites?|fuit|coule\w*|goutte\w*|flaques?|bizarres?|tourne\w*|perime\w*|pourri\w*|hs|mort\w*|lache\w*|eteinte?s?|arrete\w*|debranche\w*|saute|disjonct\w*|problemes?|soucis?|(?:monte|grimpe|augmente)(?:nt)?|trop (?:haute?|elevee?)|anormale?)(?= |$)/;
+/** « La température du frigo monte », « trop haute » : décrit un défaut, même avec le mot « température ». */
+const TEMPERATURE_ANORMALE =
+  /(?<= |^)temperatures? (?:\w+ ){0,4}(?:(?:monte|grimpe|augmente)(?:nt)?|(?:trop|tres) (?:haute?s?|elevee?s?)|anormale?s?|bizarres?)(?= |$)/;
+/** « Le frigo va bien ? », « les frigos sont ok » : une question sur l'état, et le dernier relevé y répond. */
+const QUESTION_D_ETAT =
+  /^(?:est ce qu|y a t il|qu est ce)|(?<= |^)(?:ok|bons?|bonnes?|va bien|vont bien|ca va|tout va|est il|est elle|sont ils|sont elles|a t il|marchent? bien|fonctionnent? bien|il fait froid|a tenu|ont tenu|tient|tiennent|restee?s? froide?s?|bien reglee?s?)(?= |$)/;
+/** « Le frigo a-t-il chauffé cette semaine ? », « un frigo trop chaud ce mois-ci » : les relevés de la période répondent. */
+const QUESTION_SUR_LES_RELEVES =
+  /^est ce qu(?:e|il|elle|un)? (?!c est|ca |c )|(?<= |^)(?:a t|ont|est|sont) (?:il|elle|ils|elles)(?= |$)|(?<= |^)(?:previen\w*|preven\w*|alert\w*)(?= |$)|(?<= |^)(?:a|ont) eu (?:un|des) (?:problemes?|soucis?)(?= |$)|^(?:un|des|les?|mes) frigos? trop chauds? (?:ce mois|cette semaine|hier|en )/;
+/** « Le frigo de la cuisine hier », « chambre froide ce matin » : un nom et une date, sans rien décrire. */
+const NOM_SEUL = new RegExp(
+  `^(?:(?:et|puis|pour|dans|le|la|les|l|mon|ma|mes|nos|notre|du|de|des|celui|celle) )*${APPAREIL}(?: (?:(?:du|de la|de l|des|de|d|au) )?[a-z]+)?(?: \\d{1,2})?(?: (?:hier|aujourd hui|ce|cette|la|le|en|soir|matin|midi|nuit|semaine|mois|derniere?|passee?|week|end|\\d{1,2}|[a-z]+bre|janvier|fevrier|mars|avril|mai|juin|juillet|aout|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))*$`,
+);
+
+/**
+ * « La chambre froide est chaude », « les produits du congélateur ont décongelé » : la personne décrit un défaut. Un ancien relevé
+ * « dans les limites » la rassurerait à tort (CA15-87). La règle est inversée : un relevé n'est donné que s'il est demandé, toute
+ * autre phrase sur un appareil froid demande de mesurer maintenant.
+ */
+export function appareilDecrit(ecrit: string, avant?: string | null): Definition | null {
+  const dit = ecrit.replace(PLACE, "$1").replace(CHALEUR, "");
+  const deja = !NOMME.test(dit) && /^(?:et )?(?:il|elle|ils|elles|ca) /.test(dit) ? NOMME.exec(avant ?? "")?.[0] : null;
+  const texte = deja ? `${deja} ${dit}` : dit;
+  if (!NOMME.test(texte)) return null;
+  if (QUESTION_SUR_LES_RELEVES.test(texte)) return null;
+  const defaut = TEMPERATURE_ANORMALE.test(texte) || (SYMPTOME.test(texte) && !DEMANDE_PRECISE.test(texte));
+  if (!defaut && (DEMANDE_PRECISE.test(texte) || QUESTION_D_ETAT.test(texte) || NOM_SEUL.test(texte))) return null;
+  // « Les plats en vitrine se vendent bien » : une vitrine n'est un appareil froid que si un défaut est décrit.
+  if (!defaut && /(?<= |^)vitrines?(?= |$)/.test(texte)) return null;
+  const appareil = EQUIPEMENTS.find(([mots]) => mots.test(texte));
+  const e = appareil && EQUIPMENT_KINDS.find((k) => k.code === appareil[1]);
+  if (!e) return null;
+  return {
+    ...(defaut ? {} : { certitude: "partielle" as const }),
+    titre: "Un appareil froid à vérifier",
+    texte: `Mesurez la température maintenant : un ancien relevé ne dit rien de ce que vous voyez. ${e.label} : ${plage(e.min, e.max)}. Au-dessus, fermez la porte, déplacez les produits dans un autre appareil froid et signalez la panne. Jetez les produits fragiles trop chauds, ou si vous ne savez pas depuis combien de temps.${e.min === null ? " Un produit décongelé ne se recongèle pas." : ""} Dans les limites, refaites un relevé dans l'heure et faites contrôler l'appareil si le défaut continue.`,
+    page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+  };
+}
+
 /** « Que faire si la livraison arrive chaude ? » : la règle à l'arrivée, sans degré donné dans la question. */
 const LIVRAISON_CHAUDE =
   /(?<= |^)(?:livraisons?|marchandises?|produits?|camion|livreur)(?= ).*(?<= )(?:chaude?s?|tiedes?|pas (?:assez )?froide?s?|decongelee?s?|mauvaise temperature)(?= |$)/;
 /** « Le poisson est arrivé tiède », « le livreur a apporté de la viande chaude » : un aliment reçu trop chaud. */
 const RECU_CHAUD =
-  /^(?!.*(?<= |^)(?:clients?|assiettes?|table|salle|combien)(?= |$))(?=.*(?<= |^)(?:livr\w*|apport\w*|recue?s?|recoit|arrivee?s?|camion)(?= |$)).*(?<= |^)(?:poissons?|viandes?|poulets?|volailles?|steaks?|saumons?|thons?|fruits de mer|coquillages?|huitres?|moules?|homards?|crabes?|crevettes?|surgeles?|oeufs?|glaces?|yaourts?|lait|creme|fromages?|beurre|charcuterie|produits? (?:frais|laitiers?))(?= ).*(?<= )(?:chaude?s?|tiedes?|pas (?:assez )?froide?s?|decongelee?s?|fondue?s?)(?= |$)/;
+  /^(?!.*(?<= |^)(?:clients?|assiettes?|table|salle|combien)(?= |$))(?=.*(?<= |^)(?:livr\w*|apport\w*|recue?s?|recoit|arrivee?s?|camion)(?= |$)).*(?<= |^)(?:poissons?|viandes?|poulets?|volailles?|steaks?|saumons?|thons?|fruits de mer|coquillages?|huitres?|moules?|homards?|crabes?|crevettes?|surgeles?|oeufs?|glaces?|yaourts?|lait|creme|fromages?|beurre|charcuterie|produits? (?:frais|laitiers?))(?= ).*(?<= )(?:chaude?s?|tiedes?|pas (?:assez )?froide?s?|decongelee?s?|fondue?s?|mous?|molles?|ramollie?s?)(?= |$)/;
 const limiteDe = (code: string) => {
   const c = RECEPTION_CATEGORIES.find((x) => x.code === code);
   return c?.max ? formatTemperature(c.max) : "";

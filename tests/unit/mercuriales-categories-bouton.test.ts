@@ -1,14 +1,14 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CATEGORY_PRESETS, familyVisual, missingCategoryPresets } from "@/lib/purchasing/family-settings";
 import { familyIconName } from "@/lib/purchasing/product-images";
+import { lirePage } from "../lire-page";
 
 /**
  * Régression du 13/12/2026 (porteur : « dans Mercuriales on ne voit plus les catégories à déplacer, modifier, supprimer,
  * changer les icônes ») : le crayon n'apparaissait qu'avec au moins deux catégories visibles ET le droit stock.manage.
  */
 describe("bouton Catégories de Mercuriales (v0.419)", () => {
-  const page = readFileSync("src/app/(app)/achats/mercuriales/page.tsx", "utf8");
+  const page = lirePage("src/app/(app)/achats/mercuriales/page.tsx");
   it("toujours affiché pour qui gère les achats, même avec une seule catégorie", () => {
     expect(page).toContain("(families.length > 1 || canEditCategories)");
     expect(page).toMatch(/canEditCategories = canImport \|\| canDelete/);
@@ -18,7 +18,7 @@ describe("bouton Catégories de Mercuriales (v0.419)", () => {
 });
 
 describe("noms touchables au téléphone (C03-209, contrôle UX de nuit du 25/12)", () => {
-  const page = readFileSync("src/app/(app)/achats/mercuriales/page.tsx", "utf8");
+  const page = lirePage("src/app/(app)/achats/mercuriales/page.tsx");
   it("20 px de texte et deux marges de 12 px : 44 px ; « N offres » a sa propre cible", () => {
     expect(page).toMatch(/PHONE_TAP = "[^"]*max-md:-my-3 max-md:py-3"/);
     for (const mark of ["data-product-link", "data-offer-link"])

@@ -1,12 +1,15 @@
 import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 
 /** Audit 360°, chantier 17 (Aide), tour 21 : les colonnes difficiles sont expliquées sous le tableau. */
 const blocks = globSync("src/app/**/*.tsx").flatMap((file) => {
   const code = readFileSync(file, "utf8");
+  // Les titres de colonnes partagés sont dans un autre morceau de la même page.
+  const page = lirePage(file);
   return [...code.matchAll(/<MotsDuTableau\s+mots=\{\{([\s\S]*?)\}\}/g)].map((m) => ({
     file,
-    code: code.replaceAll(m[0], ""),
+    code: page.replaceAll(m[0], ""),
     mots: [...m[1]!.matchAll(/(?:"([^"]+)"|([\p{L}]+)):\s*"([^"]+)"/gu)].map((x) => ({
       mot: x[1] ?? x[2]!,
       sens: x[3]!,
