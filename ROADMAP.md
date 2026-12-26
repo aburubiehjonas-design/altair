@@ -169,6 +169,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 - v0.2591.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 64. Périodicité demandée au premier entretien, équipement d'une arrivée noté en une fois (C06-188, C06-189).
 - v0.2600.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 65. Équipements courants et moyens de secours ajoutés en une fois (C06-190, C06-191).
 - v0.2621.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tours 66 et 67. Document unique : unités choisies, reprise d'un autre restaurant, actions terminées ajoutées aux mesures (C06-192 à C06-196).
+- v0.2628.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tours 68 et 69. Nouvelles d'une panne, réparations passées, lignes annulées repliées (C06-197 à C06-199).
 - v0.2546.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 63. Un passage du réparateur pour plusieurs équipements se note en une fois (C06-187).
 - v0.2518.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 62. Une visite de plusieurs contrôles ou une formation de groupe se note en une fois (C06-185, C06-186).
 - v0.2463.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 60. Le nom de la personne qui s'occupe de chaque panne (C06-182, C06-183).
