@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { employedSince, halvesText, hcrHolidays, holidayYears, nightYear } from "@/lib/team/holiday-rights";
+import { exitLeftText } from "@/lib/team/exit-left";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { watchItems, type WatchEmployee } from "@/lib/team/rh";
 
@@ -143,4 +144,15 @@ it("À faire : un rappel groupé en janvier et en juin, muet le reste de l'anné
   expect(seen("2027-06-15", [who("Ana", 3)])).toHaveLength(1);
   expect(seen("2027-02-01", [who("Ana", 3)])).toEqual([]);
   expect(seen("2027-01-04", [who("Bob", 0)])).toEqual([]);
+});
+
+it("départ : compteurs restants en clair (C02-232)", () => {
+  const text = (o: Partial<Parameters<typeof exitLeftText>[0]>) =>
+    exitLeftText({ cp: null, restMin: 0, holidayHalves: 0, ...o });
+  expect(text({ cp: { days: "12.50", toConfirm: false }, restMin: 90, holidayHalves: 4 })).toBe(
+    "12,5 j de congés restants, 1 h 30 de repos compensateur, 2 jours de férié à compenser, sauf si déjà payés",
+  );
+  expect(text({ cp: { days: "-1.00", toConfirm: false } })).toBe("1 j de congés pris en trop");
+  expect(text({ cp: { days: "70.00", toConfirm: true } })).toContain("à confirmer");
+  expect(text({})).toBe("");
 });

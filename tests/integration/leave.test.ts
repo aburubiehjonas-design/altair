@@ -16,6 +16,7 @@ import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import {
   addLeaveAdjustment,
   adoptPayslipBalance,
+  balancesOnExit,
   deleteLeaveAdjustment,
   getLeaveSettings,
   leaveBalancesFor,
@@ -433,6 +434,10 @@ describe("jours fériés et travail de nuit (HCR, C02-229)", () => {
     expect(holidays!.current).toMatchObject({ worked: 2, topUp: null, takenHalves: 2, dueHalves: 2 });
     expect(night).toMatchObject({ nightMin: 7 * 240, nightWorker: true, flat: true, takenHalves: 2 });
     expect(night.quarters.map((q) => q.restMin)).toEqual([0, 0, 0, 14]);
+    // Départ le 20 novembre : les fériés travaillés non rendus partent avec le solde de tout compte (C02-232).
+    const left = (await balancesOnExit(A.ctx, [{ id, date: "2026-11-20" }])).get(id)!;
+    expect(left).toMatchObject({ holidayHalves: 2, restMin: 0, cp: { toConfirm: true } });
+    expect((await balancesOnExit(B.ctx, [{ id, date: "2026-11-20" }])).size).toBe(0);
     // Le rappel de janvier porte sur l'année finie.
     const { rhWatch } = await import("@/lib/services/team/rh-overview");
     const { items } = await rhWatch(A.ctx, one, "2027-01-05", undefined, { staffOnly: true });
