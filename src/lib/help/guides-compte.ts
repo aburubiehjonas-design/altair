@@ -70,6 +70,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Touchez « Inviter un membre ».",
       "Tapez son nom et son e-mail.",
       "Choisissez ce qu'il peut voir et modifier, module par module.",
+      "Vous avez plusieurs restaurants ? Choisissez « Seulement certains » et cochez les siens.",
       "Touchez « Inviter » : il reçoit un lien pour créer son mot de passe.",
     ],
     tip: "Pour changer ses droits plus tard, touchez « Gérer l'accès » à côté de son nom.",
@@ -865,7 +866,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     title: "Changer ce qu'un collègue peut voir ou faire",
     steps: [
       "À côté de son nom, touchez « Gérer l'accès ».",
-      "Changez son rôle, ses restaurants ou ses modules, puis touchez « Enregistrer l'accès ».",
+      "Changez son rôle, ses modules ou ses restaurants (« Seulement certains »), puis touchez « Enregistrer l'accès ».",
       "Un seul droit à changer ? Ouvrez « Réglage fin », cochez ou décochez, puis touchez « Enregistrer les accès ».",
     ],
     tip: "Trompé dans les cases ? « Revenir aux accès du rôle » remet tout comme avant.",
