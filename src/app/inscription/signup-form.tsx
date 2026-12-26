@@ -2,7 +2,7 @@
 import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import { apeExample } from "@/lib/structure/naf";
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronDown, MailCheck } from "lucide-react";
 import { signupAction, signupSiretAction, type SignupState } from "./actions";
 import { Button, Input, Label, buttonClass } from "@/components/ui/primitives";
@@ -12,6 +12,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import type { CompanyFacts } from "@/lib/structure/company-facts";
 import { AuthResult } from "./auth-result";
+import { premiereFaute } from "@/lib/structure/controles-inscription";
 import { SIGNUP_DONE, SIGNUP_NOT_RECEIVED } from "./texts";
 
 /** Champs remplis par l'annuaire public : identifiant HTML = nom du champ envoyé. */
@@ -45,6 +46,12 @@ const MoreSummary = ({ children }: { children: ReactNode }) => (
   </summary>
 );
 
+/** Une case fautive repliée n'est pas montrée par le navigateur : le bouton d'envoi semblait ne rien faire. */
+const ouvrirAutour = (el: Element | null) => {
+  const repli = el?.closest("details");
+  if (repli) repli.open = true;
+};
+
 const Auto = () => (
   <span
     className="ml-1.5 rounded-full bg-success/12 px-1.5 py-px align-middle text-xs font-semibold text-success"
@@ -73,7 +80,33 @@ export function SignupForm({ stamp }: { stamp: string }) {
     saisie.current = f;
     action(f);
   };
-  const submit = useKeptSubmit(state, envoyer);
+  const envoi = useKeptSubmit(state, envoyer);
+  // Faute de frappe vue avant l'envoi : rien ne part, les mots de passe restent. La réponse du serveur prend la même place.
+  const [avant, setAvant] = useState<SignupState | null>(null);
+  const [corrige, setCorrige] = useState<SignupState | null>(null);
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    const f = premiereFaute(new FormData(e.currentTarget));
+    setAvant(f && { done: false, ...f });
+    if (!f) return envoi(e);
+    e.preventDefault();
+  };
+  const faute = avant ?? state;
+  const champFautif = faute.error && faute.field !== "acceptTerms" ? faute.field : undefined;
+  useEffect(() => {
+    if (!champFautif) return;
+    const el = document.getElementById(champFautif);
+    ouvrirAutour(el);
+    el?.focus();
+  }, [faute, champFautif]);
+  const enFaute = (id: string) => champFautif === id && corrige !== faute;
+  const surFaute = (id: string) =>
+    enFaute(id) ? { "aria-invalid": true, "aria-describedby": `${id}-erreur` } : undefined;
+  const messageFaute = (id: string) =>
+    enFaute(id) && (
+      <p id={`${id}-erreur`} role="alert" className="mt-1 text-sm text-danger" data-signup-erreur>
+        {faute.error}
+      </p>
+    );
   const parti = state.done && repris !== state;
   useEffect(() => {
     if (parti) window.scrollTo({ top: 0 });
@@ -192,6 +225,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
           name={id}
           maxLength={max}
           {...extra}
+          {...surFaute(id)}
           className={auto.has(id) ? "border-success/50 bg-success/6" : undefined}
           onInput={() =>
             auto.has(id) &&
@@ -202,6 +236,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
             })
           }
         />
+        {messageFaute(id)}
         {help && <p className="mt-1 text-xs text-muted">{help}</p>}
       </div>
     );
@@ -216,7 +251,23 @@ export function SignupForm({ stamp }: { stamp: string }) {
   );
 
   return (
-    <form action={envoyer} onSubmit={submit} onInput={verifierConfirmation} className="space-y-8" data-signup-form>
+    <form
+      action={envoyer}
+      onSubmit={submit}
+      onInvalidCapture={(e) => {
+        const el = e.target as HTMLInputElement;
+        // L'e-mail de la société recopie celui du compte : la même faute se corrige dans la case visible.
+        const copie =
+          el.id === "contactEmail" && el.value === e.currentTarget.querySelector<HTMLInputElement>("#email")?.value;
+        if (!copie) ouvrirAutour(el);
+      }}
+      onInput={(e) => {
+        verifierConfirmation(e);
+        if ((e.target as Element).id === champFautif) setCorrige(faute);
+      }}
+      className="space-y-8"
+      data-signup-form
+    >
       <input type="hidden" name="stamp" value={state.stamp ?? stamp} />
       {/* Champ piège invisible : laissé vide par une personne, rempli par les robots. */}
       <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
@@ -235,7 +286,9 @@ export function SignupForm({ stamp }: { stamp: string }) {
           maxLength={20}
           placeholder="123 456 789 00012"
           className="h-12! text-lg! font-semibold tracking-[0.08em]"
+          {...surFaute("siret")}
         />
+        {messageFaute("siret")}
         <SiretAutofill
           inputId="siret"
           lookup={signupSiretAction}
@@ -328,7 +381,9 @@ export function SignupForm({ stamp }: { stamp: string }) {
               required
               autoComplete="new-password"
               aria-describedby="password-aide"
+              {...surFaute("password")}
             />
+            {messageFaute("password")}
             <p id="password-aide" className="mt-1 text-xs text-muted">
               12 caractères au minimum.
             </p>
@@ -360,9 +415,9 @@ export function SignupForm({ stamp }: { stamp: string }) {
           .
         </span>
       </label>
-      {state.error && (
+      {faute.error && !champFautif && (
         <p role="alert" className="text-sm text-danger">
-          {state.error}
+          {faute.error}
         </p>
       )}
       <Button type="submit" className="h-11 w-full pointer-coarse:h-12" disabled={pending}>

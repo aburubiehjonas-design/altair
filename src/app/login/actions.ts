@@ -70,7 +70,7 @@ const schema = z.object({
   email: z
     .string()
     .trim()
-    .min(1, "E-mail ou nom d'utilisateur obligatoire")
+    .min(1, "E-mail ou identifiant obligatoire")
     .max(200)
     .refine(
       (v) => (v.includes("@") ? z.string().email().safeParse(v).success : /^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(v)),
