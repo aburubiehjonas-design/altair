@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.3730)** : AltairPDF, audit 360°, tour 38 : montants oubliés relus sur une facture photographiée de côté ou dans l'ombre.
+**26/12/2026 (v0.2315)** : AltairPDF, audit 360°, tour 38 : montants oubliés relus sur une facture photographiée de côté ou dans l'ombre.
 
 **25/12/2026 (v0.2297.0)** : abonnement à ALTAIR, 249 € HT par mois et par restaurant, signé en ligne et prélevé par la banque de l'éditeur, sans prestataire de paiement (ADR-470, migration 0323).
 
