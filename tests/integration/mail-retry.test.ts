@@ -412,9 +412,12 @@ describe("sujet passé pendant que l'e-mail attendait (C16-176 à C16-178)", () 
         createdBy: A.userId,
       });
     }
-    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 2, failed: 2 });
+    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 2, failed: 0 });
     expect(await states(ids)).toEqual(["echec", "echec", "envoye", "envoye"]);
     expect((await row(ids[0]!)).lastError).toBe(PAST_REASON.order);
+    // Renvoyé à la main : le motif est dit, pas un nouvel essai qui n'aura jamais lieu.
+    await db.update(schema.emailOutbox).set({ createdAt: new Date() }).where(eq(schema.emailOutbox.id, ids[0]!));
+    await expect(retryFailedMails(A.ctx, ids[0]!)).rejects.toThrow(PAST_REASON.order);
   });
 
   it("réservation et table proposée : rien après l'heure du client", async () => {
@@ -461,7 +464,7 @@ describe("sujet passé pendant que l'e-mail attendait (C16-176 à C16-178)", () 
       await wait("reservation_liste_attente", "midi@client.example", old),
       await wait("reservation_liste_attente", "soir@client.example", old),
     ];
-    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 3, failed: 2 });
+    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 3, failed: 0 });
     expect(await states(ids)).toEqual(["echec", "envoye", "envoye", "echec", "envoye"]);
   });
 
@@ -470,7 +473,7 @@ describe("sujet passé pendant que l'e-mail attendait (C16-176 à C16-178)", () 
       await wait("signature_code", "vieux@salarie.example", "2027-03-10T16:44:00Z"),
       await wait("signature_code", "neuf@salarie.example", "2027-03-10T16:50:00Z"),
     ];
-    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 1, failed: 1 });
+    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 1, failed: 0 });
     expect(await states([old, fresh])).toEqual(["echec", "envoye"]);
     expect((await row(old)).text).not.toContain("123456");
   });
