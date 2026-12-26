@@ -6,6 +6,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tour 44 (v0.2534) : noms accordés dans les campagnes, SMS et réponses, horaires tirés des réservations (C04-247 à C04-249).
 - [x] Audit 360°, chantier 18, tour 15 (v0.2535.0) : copie des données (C18-069), appareils (C18-070), menu et notifications (C18-071, C18-072).
 - [x] v0.2538.0 : audit 360°, chantier 03, tour 46 : contenu du colis lu dans le fichier (C03-276), export du stock (C03-277), fractions à l'import de recettes (C03-278).
+- [x] v0.2540.0 : Aide, tour 64 (chiffres expliqués, cinq guides, contre-audit).
 - [x] v0.2494.0 : audit 360°, chantier 11, tour 60 : avec plusieurs restaurants, le retour et les onglets d'une fiche restent sur son restaurant (C11-101).
 - [x] v0.2503.0 : audit 360°, chantier 03, tour 45 : mercuriale exportée puis réimportée au bon prix (C03-274), carton gardé (C03-275), fournisseurs d'un même groupe (C03-272, C03-273).
 - [x] Audit 360°, chantier 18, tour 14 (v0.2515.0) : e-mails de connexion effacés avec le compte (C18-067), mot de passe sans nom d'utilisateur ni nom (C18-068).
