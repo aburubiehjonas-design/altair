@@ -35,6 +35,7 @@ export function chercherPersonnes(r: Recherche) {
             .filter(Boolean)
             .join(" · "),
           href: `/equipe/${x.employee.id}`,
+          est: x.employee.establishmentId,
         })),
       })),
     );
