@@ -4,10 +4,10 @@ import {
   calculDemande,
   phraseDuCalcul,
   relireEcart,
-  relireRaccourci,
   suiteDuCalcul,
   type Calcul,
 } from "@/lib/ialtair/calculs";
+import { relireRaccourci } from "@/lib/ialtair/raccourcis";
 import { lirePeriode } from "@/lib/ialtair/periode";
 
 const JEUDI = "2026-12-24";
