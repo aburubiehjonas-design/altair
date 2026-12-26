@@ -15,6 +15,8 @@ import {
   computeRevenueForecast,
   daysInPeriod,
   historyWindow,
+  recentSales,
+  recentWindow,
   simulate,
   type DailyActual,
   type DataStatus,
@@ -254,18 +256,13 @@ export async function revenueForecast(
   if (daysInPeriod(period) > FORECAST_MAX_DAYS)
     throw new ForecastError(`La prévision couvre au plus ${FORECAST_MAX_DAYS} jours.`);
   const r = schema.reservations,
-    b = schema.salesImportBatches;
+    b = schema.salesImportBatches,
+    open = recentWindow(period.from);
   const [org, history, recent, recentLastYear, reserved, closures, last] = await allFor(dbx, [
     () => getOrganization(ctx, dbx),
     () => dailyActuals(ctx, establishmentIds, historyWindow(period), dbx),
-    () => dailyActuals(ctx, establishmentIds, { from: addDays(period.from, -60), to: addDays(period.from, -1) }, dbx),
-    () =>
-      dailyActuals(
-        ctx,
-        establishmentIds,
-        { from: addDays(period.from, -60 - 364), to: addDays(period.from, -1 - 364) },
-        dbx,
-      ),
+    () => dailyActuals(ctx, establishmentIds, open, dbx),
+    () => dailyActuals(ctx, establishmentIds, { from: addDays(open.from, -364), to: addDays(open.to, -364) }, dbx),
     () =>
       establishmentIds.length
         ? dbx
@@ -306,7 +303,7 @@ export async function revenueForecast(
     period,
     establishmentIds,
     history,
-    recent,
+    recent: recentSales(recent),
     recentLastYear,
     reservations,
     closures,
