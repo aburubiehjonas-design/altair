@@ -1,6 +1,7 @@
 "use client";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { KeptSelect } from "@/components/ui/kept-select";
+import { ChampsLus } from "@/components/ui/champs-lus";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { Alert, Badge } from "@/components/ui/primitives";
@@ -130,11 +131,21 @@ export function PmsSettingsForm({
 }
 
 /** Le responsable valide le plan tel qu'il est affiché. */
-export function PmsValidateButton({ establishmentId, label }: { establishmentId: string; label: string }) {
+export function PmsValidateButton({
+  establishmentId,
+  empreinte,
+  label,
+}: {
+  establishmentId: string;
+  /** Empreinte du plan affiché : un plan changé entre-temps par un collègue n'est pas validé sans avoir été relu (C01-289). */
+  empreinte: string;
+  label: string;
+}) {
   const [s, action, pending] = useActionState(sansCoupure(validatePmsAction), idle);
   return (
     <form action={action} data-testid="pms-validate">
       <input type="hidden" name="establishmentId" value={establishmentId} />
+      <input type="hidden" name="empreinte" value={empreinte} />
       <button
         type="submit"
         disabled={pending}
@@ -173,6 +184,7 @@ export function PmsFamiliesForm({
   return (
     <form action={action} className="space-y-3" data-testid="pms-families">
       <input type="hidden" name="establishmentId" value={establishmentId} />
+      <ChampsLus valeurs={{ family: selected.join(",") }} reponse={s} />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {families.map((f) => (
           <label key={f.code} className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 text-sm">
@@ -213,6 +225,10 @@ export function PmsCcpForm({
     <form action={action} className="space-y-3" data-testid={`pms-ccp-${family}`}>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="family" value={family} />
+      <ChampsLus
+        valeurs={Object.fromEntries(steps.flatMap((x) => x.answers.map((v, i) => [`${x.step}.${i}`, v ? "on" : ""])))}
+        reponse={s}
+      />
       {/* C01-272 : au téléphone, les questions écrites en tête de colonne poussaient « Résultat » hors de l'écran. */}
       <p className="text-xs text-muted sm:hidden">{CCP_QUESTIONS_SHORT.map((q, i) => `Q${i + 1} ${q}`).join(" · ")}</p>
       <div className="overflow-x-auto">

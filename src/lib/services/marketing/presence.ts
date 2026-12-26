@@ -53,6 +53,7 @@ export async function getPresence(
     }
   const report = presenceReport({
     reference: v.reference,
+    bookingOnly: v.bookingOnly,
     establishmentId,
     google: {
       linked: v.google.linked,

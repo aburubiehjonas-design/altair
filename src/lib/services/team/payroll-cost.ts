@@ -178,24 +178,26 @@ async function clockEventsByDay(
   }));
 }
 
+/** Rien à valoriser : aucun établissement, ou un calcul qui ne regarde pas les salaires. */
+export const AUCUN_SALAIRE: PayrollCostInputs = {
+  days: [],
+  versions: [],
+  notes: [],
+  employeeNames: {},
+  bonuses: [],
+  contextDays: [],
+  leaveDays: [],
+  siblingDays: [],
+  companyOf: {},
+};
+
 async function payrollCostInputsUncached(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
 ): Promise<PayrollCostInputs> {
-  if (!establishmentIds.length)
-    return {
-      days: [],
-      versions: [],
-      notes: [],
-      employeeNames: {},
-      bonuses: [],
-      contextDays: [],
-      leaveDays: [],
-      siblingDays: [],
-      companyOf: {},
-    };
+  if (!establishmentIds.length) return AUCUN_SALAIRE;
   const inPeriod = (d: string) => d >= period.from && d <= period.to;
   // Semaines entières (lundi → dimanche) qui touchent la période : une semaine coupée par la fin du mois garde ses heures
   // supplémentaires (FIN-011) ; les jours hors période ne sont jamais chiffrés.
