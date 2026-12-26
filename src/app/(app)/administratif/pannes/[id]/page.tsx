@@ -161,6 +161,7 @@ export default async function EquipmentPage({
       )}
       <AdminShell
         path="/administratif/pannes"
+        detail
         title={e.name}
         description={[e.location, e.brand, e.model].filter(Boolean).join(" · ") || "Fiche de l'équipement"}
         est={{ id: e.establishmentId }}
