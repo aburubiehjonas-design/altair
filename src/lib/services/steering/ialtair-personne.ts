@@ -19,7 +19,7 @@ import { suggestReplacements } from "@/lib/services/team/planning-remplacant";
 import { listEmployees } from "@/lib/services/team/team-lecture";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { SITES_MAX, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
-import { ventes } from "@/lib/services/steering/ialtair-finance";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import { joursTravailles, nomDe, nommees } from "@/lib/services/steering/ialtair-presence";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
