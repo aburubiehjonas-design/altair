@@ -4,6 +4,9 @@
  * elle-même, sans erreur : "customer_id" = "customer_id" est toujours vrai, r.equipment_id = "id" toujours faux. Deux
  * chiffres affichés étaient faux ainsi. Toute requête de ce genre fait échouer le test qui la lance.
  * Correction : `${sql`${T.id}`}` à la place de `${T.id}` (un fragment imbriqué garde "table"."colonne").
+ * Même panne avec le nom complet (C13-196) : une sous-requête qui relit la table du dehors sans la renommer écrit
+ * "organizations"."id" = "organizations"."id", et une société suspendue passait. Correction : renommer la table
+ * (`FROM ${O} soc WHERE soc.id = …`), comme `organisationOuverte`.
  */
 import pg from "pg";
 
@@ -19,11 +22,12 @@ interface Occupe {
 
 const SEULE = `(?<![\\w."])"(\\w+)"`;
 const ELLE_MEME = new RegExp(`${SEULE}\\s*=\\s*"\\1"(?![."])`);
+const ELLE_MEME_NOMMEE = /(?<![\w."])("\w+"|\w+)\.("?\w+"?)\s*=\s*\1\.\2(?![\w".]|\s*[-+*/|])/;
 const ID_SEUL = /(?:"\w+"|\b\w+)\."?\w+_id"?\s*=\s*"id"(?![."])/;
 
 /** Morceau fautif d'une requête, ou null. */
 export function comparaisonMuette(texte: string): string | null {
-  return (ELLE_MEME.exec(texte) ?? ID_SEUL.exec(texte))?.[0] ?? null;
+  return (ELLE_MEME.exec(texte) ?? ELLE_MEME_NOMMEE.exec(texte) ?? ID_SEUL.exec(texte))?.[0] ?? null;
 }
 
 const g = globalThis as { __altairSqlVerifie?: boolean };
