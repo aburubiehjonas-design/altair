@@ -156,7 +156,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     // C16-109 : republiée, annulée ou supprimée depuis. Un lien vers la liste des échecs compte toutes les publications.
     // Accès retiré par Facebook (tour 72) : réglé quand la page de ce restaurant est de nouveau reliée, ou déliée exprès.
     kinds: ["social_echec"],
+    // Instagram détaché de la page (tour 80) : réglé une fois un compte retrouvé. Compte remplacé : une information, à lire.
     open: sql`select 1 where case
+      when ${HREF} like '/administration/connexions?instagram=change%' then true
+      when ${HREF} like '/administration/connexions?instagram=detache%' then exists (
+        select 1 from ${schema.integrationConnections} x where x.provider = ${META_PROVIDER} and x.status = 'connected'
+          and x.public_config->>'igUserId' is null and ${sameScope(sql`x`)})
       when ${HREF} like '/administration/connexions%' then exists (
         select 1 from ${schema.integrationConnections} x where x.provider = ${META_PROVIDER} and x.status = 'error' and ${sameScope(sql`x`)})
       else exists (
