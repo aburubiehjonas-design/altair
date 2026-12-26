@@ -66,9 +66,13 @@ export default async function GapPage({
   const askedOpening = invs.find((i) => i.id === one("debut"));
   const openingReplaced = !!askedOpening && askedOpening.id !== openingId;
   const form = (
-    <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Choisir les inventaires">
+    <form
+      method="get"
+      className="mb-6 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2"
+      aria-label="Choisir les inventaires"
+    >
       {scope.establishments.length > 1 ? (
-        <div>
+        <div className="max-sm:col-span-2">
           <label htmlFor="g-e" className="mb-1.5 block text-meta font-medium text-fg">
             Établissement
           </label>
@@ -179,13 +183,13 @@ export default async function GapPage({
           />
         </div>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <FigureCard figure={f.actual} />
-        <FigureCard figure={f.theoretical} />
-        <FigureCard figure={f.lost} />
-        <FigureCard figure={f.unexplained} emphasis />
-        <FigureCard figure={f.coverage} />
-        <FigureCard figure={gap.rotation.figure} />
+      <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-3">
+        <FigureCard compact figure={f.actual} />
+        <FigureCard compact figure={f.theoretical} />
+        <FigureCard compact figure={f.lost} />
+        <FigureCard compact figure={f.unexplained} emphasis />
+        <FigureCard compact figure={f.coverage} />
+        <FigureCard compact figure={gap.rotation.figure} />
       </div>
       <Card>
         <CardTitle

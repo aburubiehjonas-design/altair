@@ -11,6 +11,7 @@ import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-errors";
 import { asForm } from "@/lib/web/action-args";
+import { messageSigne } from "@/lib/web/message-signe";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -87,7 +88,7 @@ export async function signHygieneRulesAction(_p: FormState, f: FormData): Promis
   revalidatePath("/haccp", "layout");
   // Retour direct à la liste : la personne suivante touche son nom (aucune étape de plus).
   redirect(
-    `/haccp/personnel?e=${encodeURIComponent(str(f, "establishmentId"))}&signe=${encodeURIComponent(name)}`,
+    `/haccp/personnel?e=${encodeURIComponent(str(f, "establishmentId"))}&signe=${encodeURIComponent(messageSigne(s.user.id, `Merci ${name.slice(0, 80)} : règles signées.`))}`,
     RedirectType.replace,
   );
 }
