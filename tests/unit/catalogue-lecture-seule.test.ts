@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
  * « gérer les achats » : la page partait vers « Accès refusé » une seconde après son affichage.
  */
 describe("Commander en lecture seule", () => {
-  const shop = readFileSync("src/app/(app)/achats/catalogue/shop.tsx", "utf8");
+  const shop = readFileSync("src/app/(app)/achats/catalogue/panier-partage.ts", "utf8");
   const effets = shop.split("  useEffect(() => {").slice(1);
 
   it("le panier partagé n'est demandé qu'à ceux qui gèrent les achats", () => {

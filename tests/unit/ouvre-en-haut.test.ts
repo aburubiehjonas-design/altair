@@ -33,7 +33,7 @@ describe("une nouvelle page s'ouvre en haut", () => {
   });
 
   it("redessine d'emblée toute la page du catalogue au retour en arrière, pour retrouver le même produit", () => {
-    expect(readFileSync("src/app/(app)/achats/catalogue/shop.tsx", "utf8")).toContain("useState(estUnRetour)");
+    expect(readFileSync("src/app/(app)/achats/catalogue/liste-produits.ts", "utf8")).toContain("useState(estUnRetour)");
     expect(readFileSync("src/instrumentation-client.ts", "utf8")).toContain("suisLesRetours(window)");
   });
 });
