@@ -7,11 +7,9 @@ import { schema } from "@/lib/db/pool";
 import { extensionSure } from "@/lib/files/nom-fichier";
 import { pieceOuAvis } from "@/lib/files/piece-illisible";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
-import { readProfilePhoto } from "@/lib/services/account/profile-photo";
 import { csvEntry, iso, type SalarieExporte } from "@/lib/services/compliance/privacy-export-commun";
 import { PrivacyExportTooLargeError } from "@/lib/services/compliance/privacy-commun";
 import { MAX_ZIP_BYTES } from "@/lib/services/finance/business-docs";
-import { sniffMime } from "@/lib/services/team/employee-commun";
 import { fileCategoryLabel } from "@/lib/services/team/employee-fichiers";
 import { lirePreuve, type SortePreuve } from "@/lib/services/team/preuves-pointage";
 import { openFileData } from "@/lib/team/file-crypt";
@@ -194,7 +192,7 @@ async function preuvesExportees({ dbx, org, mine }: SalarieExporte, used: Set<st
 }
 
 /** Tous les fichiers de la personne. Refuse avant toute lecture au-delà de 200 Mo. */
-export async function fichiersExportes(q: SalarieExporte, userId: string | null): Promise<FichiersExportes> {
+export async function fichiersExportes(q: SalarieExporte): Promise<FichiersExportes> {
   const used = new Set<string>();
   const docs = await documentsExportes(q, used);
   const preuves = await preuvesExportees(q, used);
@@ -203,14 +201,7 @@ export async function fichiersExportes(q: SalarieExporte, userId: string | null)
     throw new PrivacyExportTooLargeError(
       "Export trop volumineux (plus de 200 Mo de fichiers) : il n'a pas été préparé. Voir les problèmes connus (K-133).",
     );
-  const portrait = userId ? await readProfilePhoto(userId, q.dbx) : null;
-  const pieces = [...docs.pieces, ...preuves.pieces];
-  if (portrait)
-    pieces.push({
-      name: `photo_de_profil${extensionSure("", sniffMime(portrait) ?? "")}`,
-      lire: async () => portrait,
-    });
-  return { lignes: [...docs.lignes, ...preuves.lignes], pieces, octets: octets + (portrait?.length ?? 0) };
+  return { lignes: [...docs.lignes, ...preuves.lignes], pieces: [...docs.pieces, ...preuves.pieces], octets };
 }
 
 /** L'archive, fichier par fichier : jamais tous les contenus en mémoire. */

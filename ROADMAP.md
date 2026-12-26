@@ -1,5 +1,7 @@
 # Feuille de route
 
+**26/12/2026 (v0.4500.0)** : archives de données, la photo de profil et les connexions faites ailleurs restent à la personne (audit 360°, chantier 13, tour 76).
+
 **26/12/2026 (v0.2347.0)** : fichiers Excel importés, un classeur trop chargé en textes ou en styles est refusé tout de suite (audit 360°, chantier 13, tour 74).
 
 **26/12/2026 (v0.2335)** : AltairPDF, audit 360°, tour 39 : quantités d'un seul chiffre retrouvées sur une facture photographiée.

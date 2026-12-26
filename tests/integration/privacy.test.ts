@@ -399,7 +399,42 @@ describe("export RGPD d'un salarié", () => {
     expect(log).toMatchObject({ userId: A.userId, disposition: "zip", ip: "198.51.100.1" });
   });
 
-  it("remet ses photos et signatures de pointage et sa photo de profil, jamais celles d'un collègue (C12-135)", async () => {
+  it("compte qui sert aussi ailleurs : ni appareils, ni adresse IP, ni dernière connexion (C13-186)", async () => {
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, X));
+    const uid = e!.userId!;
+    const vuLe = new Date("2026-10-07T21:14:00Z");
+    await db.update(schema.users).set({ lastLoginAt: vuLe }).where(eq(schema.users.id, uid));
+    await db.insert(schema.knownDevices).values({
+      userId: uid,
+      tokenHash: "empreinte-appareil-fictive",
+      label: "Téléphone fictif",
+      lastIp: "203.0.113.77",
+    });
+    const compte = async () => {
+      const z = await unzip((await exportEmployeeData(A.ctx, X)).entries);
+      return { texte: strFromU8(z["compte.json"]!), lisezMoi: strFromU8(z["LISEZMOI.txt"]!) };
+    };
+    // Compte de cette seule organisation : tout est joint.
+    const seul = await compte();
+    expect(seul.texte).toContain("203.0.113.77");
+    expect(seul.texte).toContain("2026-10-07T21:14");
+    // La même personne travaille aussi dans une autre organisation.
+    await db.insert(schema.memberships).values({ organizationId: B.org.id, userId: uid, role: "staff" });
+    try {
+      const partage = await compte();
+      for (const interdit of ["203.0.113.77", "Téléphone fictif", "2026-10-07", "doubleAuthentification"])
+        expect(partage.texte, interdit).not.toContain(interdit);
+      expect(partage.texte).toContain("roleDansOrganisation");
+      expect(partage.lisezMoi).toContain("sert aussi dans une autre organisation");
+    } finally {
+      await db
+        .delete(schema.memberships)
+        .where(and(eq(schema.memberships.userId, uid), eq(schema.memberships.organizationId, B.org.id)));
+      await db.delete(schema.knownDevices).where(eq(schema.knownDevices.userId, uid));
+    }
+  });
+
+  it("remet ses photos et signatures de pointage, jamais celles d'un collègue (C12-135) ; sa photo de profil reste à elle (C13-187)", async () => {
     const at = new Date("2026-12-20T09:00:00Z");
     const pointer = async (employeeId: string, photo: Uint8Array, signature: Uint8Array) => {
       const [k] = await db
@@ -438,13 +473,14 @@ describe("export RGPD d'un salarié", () => {
     ]);
     expect(Buffer.from(z["pointages/2026-12-20 photo.jpg"]!).equals(Buffer.from(photo))).toBe(true);
     expect(Buffer.from(z["pointages/2026-12-20 signature.png"]!).equals(Buffer.from(signature))).toBe(true);
-    expect(Buffer.from(z["photo_de_profil.jpg"]!).equals(Buffer.from(photo))).toBe(true);
+    // « Vous seul la voyez » : l'archive passe par le responsable, elle dit où la personne la retrouve.
+    expect(Object.keys(z).some((n) => n.startsWith("photo_de_profil"))).toBe(false);
+    expect(strFromU8(z["LISEZMOI.txt"]!)).toContain("photo de profil, vue par la personne seule");
     expect(strFromU8(z["pointages_images.csv"]!)).toContain("2026-12-20T09:00:00.000Z");
     expect(strFromU8(z["pointages.csv"]!)).toMatch(/Repas pris sur place[\s\S]*oui/);
     expect(strFromU8(z["LISEZMOI.txt"]!)).toContain("pointages_images.csv");
     const chezY = await unzip((await exportEmployeeData(A.ctx, Y)).entries);
     expect(Buffer.from(chezY["pointages/2026-12-20 signature.png"]!).equals(Buffer.from(collegue))).toBe(true);
-    expect(Object.keys(chezY).some((n) => n.startsWith("photo_de_profil"))).toBe(false);
   });
 
   it("un fichier illisible (clé changée) est remplacé par un avis, le reste de l'archive est remis (C13-153)", async () => {
