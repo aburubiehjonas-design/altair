@@ -409,6 +409,16 @@ export function plannedMinutes(s: PlannedShift): number {
   return Math.max(0, r.end - r.start - s.breakMinutes);
 }
 
+/**
+ * Minutes prévues des shifts déjà commencés à cet instant. Entre midi et soir, le service du soir n'est pas encore dû :
+ * comparé à la journée entière, l'écart annonçait « −4 h » à toute l'équipe de coupure (C11-093).
+ */
+export function dueMinutes(shifts: readonly PlannedShift[], day: string, now: Date): number {
+  const daysLater = Math.round((Date.parse(serviceDay(now)) - Date.parse(day)) / 86_400_000);
+  const at = serviceMinutes(parisHHMM(now)) + daysLater * 1440;
+  return shifts.reduce((t, s) => (plannedRange(s).start <= at ? t + plannedMinutes(s) : t), 0);
+}
+
 const OPEN_KINDS: readonly ClockKind[] = ["in", "break_start", "break_end"];
 /** Au-delà, une période restée ouverte la veille est un oubli de départ, pas un service de nuit en cours. */
 export const NIGHT_SERVICE_MAX_MS = 16 * 3600_000;
