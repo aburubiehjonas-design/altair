@@ -65,6 +65,44 @@ describe("alertes réglées", () => {
       },
     ],
     [
+      "absence_demande",
+      "/equipe/demandes",
+      async () => {
+        const T = schema.absenceRequests,
+          E = schema.employees;
+        await db.insert(T).values({
+          organizationId: org,
+          employeeId: emp,
+          kind: "conge_paye",
+          startDate: day(20),
+          endDate: day(21),
+          createdBy: A.userId,
+        });
+        // Salarié parti avant les jours demandés : plus rien à décider (C16-203).
+        return () => db.update(E).set({ archivedAt: new Date() }).where(eq(E.id, emp));
+      },
+    ],
+    [
+      "acompte_demande",
+      "/rh/acomptes",
+      async () => {
+        const T = schema.payrollDeductions;
+        await db.update(schema.employees).set({ archivedAt: null }).where(eq(schema.employees.id, emp));
+        await db.insert(T).values({
+          organizationId: org,
+          establishmentId: est,
+          employeeId: emp,
+          kind: "acompte",
+          status: "demande",
+          monthFrom: day(0).slice(0, 7),
+          monthTo: day(0).slice(0, 7),
+          amount: "150.00",
+          requestedByEmployee: true,
+        });
+        return () => db.delete(T);
+      },
+    ],
+    [
       "livraison_en_retard",
       "/achats/receptions",
       async () => {

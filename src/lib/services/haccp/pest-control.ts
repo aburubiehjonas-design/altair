@@ -455,7 +455,8 @@ async function openForActivity(
   });
   // Une aggravation garde le lien vers le premier écart : un passage signé ne se modifie plus (garde en base).
   if (!v.correctiveActionId) await tx.update(V).set({ correctiveActionId: id }).where(eq(V.id, v.id));
-  const who = await membersWith(tx, v.organizationId, "haccp.manage", v.establishmentId);
+  // Qui vient de le noter le sait déjà ; quand le technicien signe, tous les responsables sont prévenus (C16-202).
+  const who = await membersWith(tx, v.organizationId, "haccp.manage", v.establishmentId, by);
   await dispatchNotification(tx, v.organizationId, who, {
     category: "hygiene",
     kind: "nuisibles_activite",

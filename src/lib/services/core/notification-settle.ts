@@ -72,6 +72,18 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         and x.approval_requested_at is null and ${HREF} like '/achats/commandes/' || x.id::text || '%')`,
   },
   {
+    // C16-203 : salarié parti (ses jours demandés d'après le départ ne sont plus à décider), ou fiche supprimée.
+    kinds: ["absence_demande"],
+    open: sql`select 1 from ${schema.absenceRequests} x join ${schema.employees} e on e.id = x.employee_id
+      where x.status = 'en_attente' and ${sameScope(sql`e`)}
+        and (e.archived_at is null or x.start_date <= (e.archived_at at time zone 'Europe/Paris')::date)`,
+  },
+  {
+    kinds: ["acompte_demande"],
+    open: sql`select 1 from ${schema.payrollDeductions} x where x.kind = 'acompte' and x.status = 'demande'
+      and ${sameScope(sql`x`)}`,
+  },
+  {
     kinds: ["mercuriale_recue"],
     open: sql`select 1 from ${schema.priceListMailResults} x where x.organization_id = ${N}.organization_id
       and x.reviewed_at is null and ${HREF} like '%#r-' || x.id::text || '%'`,

@@ -34,7 +34,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -515,12 +515,12 @@ export async function runThermometerReminders(now: Date = new Date(), dbx: DB = 
           r.createdAt.getTime() < now.getTime() - 86_400_000,
       );
       if (!names.some((r) => !r.lastReminderAt || r.lastReminderAt < since)) return;
-      await dbx.transaction(async (tx) => {
+      const told = await ifSomeoneTold(dbx, async (tx) => {
         const who = await membersWith(tx, e.org, "haccp.manage", e.est);
         const href = `/haccp/thermometres?e=${e.est}`;
         // Le nouveau rappel nomme tous ceux à vérifier : il remplace le précédent, encore non lu (C16-141).
         await settleNotifications(tx, e.org, { kinds: ["thermometre_a_verifier"], href });
-        await dispatchNotification(tx, e.org, who, {
+        const r = await dispatchNotification(tx, e.org, who, {
           category: "hygiene",
           kind: "thermometre_a_verifier",
           title:
@@ -530,6 +530,8 @@ export async function runThermometerReminders(now: Date = new Date(), dbx: DB = 
           body: `${names.map((n) => `${n.name} (${n.status === "non_fiable" ? "non fiable" : n.last ? "plus d'un mois" : "jamais vérifié"})`).join(", ")}. Eau glacée, 3 minutes, la valeur doit être entre −1 et +1 °C.`,
           href,
         });
+        // Personne ne l'a reçu : pas « rappelé », sinon le suivant attend une semaine (C16-201).
+        mustReach(r);
         await tx
           .update(H)
           .set({ lastReminderAt: now })
@@ -539,8 +541,9 @@ export async function runThermometerReminders(now: Date = new Date(), dbx: DB = 
               names.map((n) => n.id),
             ),
           );
+        return true;
       });
-      sent++;
+      if (told) sent++;
     });
   }
   suite.conclure();
