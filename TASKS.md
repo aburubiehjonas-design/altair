@@ -9,7 +9,7 @@
 - [x] Audit 360°, chantier 03, tour 44 (v0.2469.0) : ruptures chiffrées, montant d'avoir exact, facture au bon fournisseur (C03-269 à C03-271), trois tests de tirages au hasard.
 - [x] Audit 360°, chantier 18, tour 13 (v0.2479.0) : ancien mot de passe refusé par le lien (C18-065), personne prévenue quand ses droits changent (C18-066).
 - [x] Audit 360°, chantier 18, tour 12 (v0.2424.0) : alertes vers la nouvelle adresse (C18-060), copie des données (C18-061), pages du compte (C18-062 à C18-064).
-- [x] Audit 360°, chantier 08, tour 58 (v0.7850.0) : produit rappelé avant la mise en place, ordre annoncé juste, recherche d'un nom sans guide hors sujet, commandes annulées en dernier (C08-199 à C08-202).
+- [x] Audit 360°, chantier 08, tour 58 (v0.2517.0) : produit rappelé avant la mise en place, ordre annoncé juste, recherche d'un nom sans guide hors sujet, commandes annulées en dernier (C08-199 à C08-202).
 - [x] Audit 360°, chantier 08, tour 57 (v0.7650.0) : plus de tâche à l'accueil pour un salarié parti ou un fournisseur archivé, document en cours avant ses anciennes versions (C08-196 à C08-198).
 - [x] Audit 360°, chantier 08, tour 56 (v0.7250.0) : la recherche montre d'abord ce qui est en cours (salariés présents, prochain groupe), un lot cherché dans un seul restaurant est signalé (C08-192 à C08-195).
 - [x] Audit 360°, chantier 08, tour 55 (v0.2472.0) : restaurant nommé dans chaque résultat de recherche, lot cherché partout, lettres gardées à l'ouverture de Ctrl K (C08-189 à C08-191).
