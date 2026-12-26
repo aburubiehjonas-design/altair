@@ -21,7 +21,7 @@ import {
   lienSite,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
-import { ventes } from "@/lib/services/steering/ialtair-finance";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
 const pct = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")} %`;
