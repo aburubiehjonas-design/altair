@@ -25,7 +25,7 @@ describe("imprimer dans l'appli Commande", () => {
       "/menus/allergenes/pdf?e=1",
       "/menus/mise-en-place/pdf",
       "/achats/avoirs/x/pdf",
-      "/ialtair/x/pdf?r=y",
+      "/ialtair/x/pdf/y",
     ])
       expect(isAppFileRoute(p)).toBe(true);
     for (const p of ["/menus/x", "/menus/x/fabrication", "/menus/allergenes", "/achats/avoirs/x"])
