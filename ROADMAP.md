@@ -1,5 +1,6 @@
 # Feuille de route
 
+**26/12/2026 (v0.9276.0)** : copie des données plus complète, alertes sur le code de connexion ALTAIR (audit 360°, chantier 18, tours 18 et 19).
 **26/12/2026 (v0.8956.0)** : adresse e-mail masquée dans le journal, anciens liens effacés au changement d'e-mail (audit 360°, chantier 18, tour 17).
 **26/12/2026 (v0.2531.0)** : HACCP, audit 360°, tours 48 et 49 : plan de maîtrise et réponse à un écart relus avant validation s'ils viennent de changer, réponses des collègues gardées (C01-289 à C01-291).
 **26/12/2026 (v0.2534)** : Marketing, tour 44 : noms accordés dans les textes à marqueurs, horaires estimés jamais donnés pour vrais.
