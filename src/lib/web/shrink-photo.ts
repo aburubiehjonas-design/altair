@@ -27,7 +27,7 @@ async function redrawPhoto(file: File, opts: Redraw): Promise<Blob | null> {
   const maxSide = opts.maxSide ?? MAX_SIDE,
     quality = opts.quality ?? 0.82;
   try {
-    const { image, width, height, free } = await decode(file);
+    const { image, width, height, free } = await decodePhoto(file);
     try {
       const k = Math.min(1, maxSide / Math.max(width, height));
       const c = document.createElement("canvas");
@@ -62,8 +62,8 @@ async function redrawPhoto(file: File, opts: Redraw): Promise<Blob | null> {
  * Image prête à dessiner, à l'endroit. `createImageBitmap` manque de mémoire sur une photo de 50 ou 100 Mpx, et d'anciens
  * Safari n'acceptent pas l'orientation demandée : la balise image prend alors le relais (appli HACCP, tour 16).
  */
-async function decode(
-  file: File,
+export async function decodePhoto(
+  file: Blob,
 ): Promise<{ image: CanvasImageSource; width: number; height: number; free: () => void }> {
   try {
     const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });

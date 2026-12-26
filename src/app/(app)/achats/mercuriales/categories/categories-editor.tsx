@@ -9,6 +9,7 @@ import { ProductThumb } from "@/components/purchasing/module-header";
 import { IconPicker } from "@/components/ui/icon-picker";
 import { Alert } from "@/components/ui/primitives";
 import { FAMILY_IMAGE_SIZE, NO_FAMILY, moveFamily } from "@/lib/purchasing/family-settings";
+import { decodePhoto } from "@/lib/web/shrink-photo";
 import {
   createFamilyAction,
   deleteFamilyAction,
@@ -26,7 +27,7 @@ type Row = { family: string; count: number; visual: string; icon: string; custom
  * WebP si le navigateur sait l'écrire, sinon PNG.
  */
 export async function toIconImage(file: File, size = FAMILY_IMAGE_SIZE): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await decodePhoto(file);
   const side = Math.min(bitmap.width, bitmap.height);
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -34,8 +35,8 @@ export async function toIconImage(file: File, size = FAMILY_IMAGE_SIZE): Promise
   const g = canvas.getContext("2d");
   if (!g) throw new Error("canvas");
   g.imageSmoothingQuality = "high";
-  g.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
-  bitmap.close();
+  g.drawImage(bitmap.image, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+  bitmap.free();
   const as = (type: string) => new Promise<Blob | null>((ok) => canvas.toBlob(ok, type, 0.9));
   const webp = await as("image/webp");
   const blob = webp?.type === "image/webp" ? webp : await as("image/png");

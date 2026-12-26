@@ -308,14 +308,6 @@ export async function allergenPosterPdf(
   return { bytes, fileName: named("QR allergènes", est.name) };
 }
 
-/** Couverts prévus lus dans l'adresse (« q_<fiche>=<couverts> »), pour la page et pour son PDF. */
-export function planFrom(entries: Iterable<[string, string | string[] | undefined]>) {
-  return [...entries]
-    .filter(([k]) => k.startsWith("q_"))
-    .map(([k, v]) => ({ recipeId: k.slice(2), servings: Number(Array.isArray(v) ? v[0] : v) }))
-    .filter((p) => Number.isInteger(p.servings) && p.servings > 0 && p.servings <= 5000);
-}
-
 export async function productionPlanPdf(
   ctx: AccessContext,
   plan: { recipeId: string; servings: number }[],
