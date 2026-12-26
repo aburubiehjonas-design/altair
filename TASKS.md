@@ -18,7 +18,7 @@
 - [x] v0.2454.0 : audit 360°, chantier 11, tours 57 et 58 : dossier de contrôle, « Voir » seulement s'il y a un fichier (C11-095) ; accueil, les tuiles ouvrent le restaurant concerné (C11-096) ; Administratif, nombres des tuiles comme dans les pages (C11-097, C11-098).
 - [x] Audit 360°, chantier 13, tour 84 (v0.2456.0) : contrôle des sous-requêtes comparées à elles-mêmes, nom de table compris (C13-196).
 - [x] Audit 360°, chantier 04 Marketing, tour 42 (v0.2457) : une année de campagnes clients simulée, relances, prénoms, SMS et rapport du mois (C04-237 à C04-241).
-- [x] v0.9210.0 (Administration ALTAIR, tours 60 et 61) : vrais comptes de lignes, fiches de table lisibles au téléphone, journal à une date, connexions en erreur nommées, écrans les plus lents d'abord (C14-184 à C14-192).
+- [x] v0.2582.0 (Administration ALTAIR, tours 60 et 61) : vrais comptes de lignes, fiches de table lisibles au téléphone, journal à une date, connexions en erreur nommées, écrans les plus lents d'abord (C14-184 à C14-192).
 - [x] v0.2541.0 (Administration ALTAIR, tours 58 et 59) : reçu, coût et reste par mois, nombre de restaurants qui paient les coûts, six défauts d'affichage au téléphone (C14-177 à C14-183).
 - [x] Audit 360°, chantier 03, tour 44 (v0.2469.0) : ruptures chiffrées, montant d'avoir exact, facture au bon fournisseur (C03-269 à C03-271), trois tests de tirages au hasard.
 - [x] Audit 360°, chantier 18, tour 13 (v0.2479.0) : ancien mot de passe refusé par le lien (C18-065), personne prévenue quand ses droits changent (C18-066).
