@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { lirePage } from "../lire-page";
 import { MAX_ADDITIONAL_CATEGORIES, promoteCategory } from "@/lib/google/fiche-edit";
 import { menuHint, type PublicMenu } from "@/lib/reservations/group-menu-hint";
 import { inspectMp4 } from "@/lib/social/mp4";
@@ -58,7 +58,7 @@ describe("liens d'un établissement à l'autre (C04-106)", () => {
       "reputation/[id]/page.tsx",
     ];
     for (const p of pages)
-      expect(readFileSync(`src/app/(app)/${p}`, "utf8"), p).not.toMatch(
+      expect(lirePage(`src/app/(app)/${p}`), p).not.toMatch(
         /href="\/(marketing\/nouvelle|reputation(\/\w+)*(\?[^"]*)?|groupes|referencement)"/,
       );
   });
