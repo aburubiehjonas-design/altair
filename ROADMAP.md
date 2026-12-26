@@ -1,6 +1,6 @@
 # Feuille de route
 
-v0.3820.0 : e-mails, un serveur trop lent ne bloque plus les envois (audit 360°, chantier 13, tour 68).
+v0.2322.0 : e-mails, un serveur trop lent ne bloque plus les envois (audit 360°, chantier 13, tour 68).
 
 **25/12/2026 (v0.2297.0)** : abonnement à ALTAIR, 249 € HT par mois et par restaurant, signé en ligne et prélevé par la banque de l'éditeur, sans prestataire de paiement (ADR-470, migration 0323).
 

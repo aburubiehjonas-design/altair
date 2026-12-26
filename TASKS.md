@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.3820.0 : e-mails, un serveur trop lent ne bloque plus les envois (audit 360°, chantier 13, tour 68).
+- [x] v0.2322.0 : e-mails, un serveur trop lent ne bloque plus les envois (audit 360°, chantier 13, tour 68).
 - [x] v0.2306.0 (Administration ALTAIR, tour 51) : interrupteurs d'urgence oubliés signalés (C14-155), sauvegardes et test de restauration visibles (C14-156).
 - [x] v0.2297.0 : abonnement à 249 € HT (signature en ligne, factures, fichier SEPA, impayés, engagement d'un an), 6 tours d'audit. Reste au porteur : identifiant créancier et IBAN dans Admin › Abonnements › Réglages (K-3380).
 - [x] v0.2284.0 (Administration ALTAIR, tour 50) : santé de la base juste en ligne (C14-152), requêtes des restaurants visibles (C14-153), téléphone et impression (C14-154).
