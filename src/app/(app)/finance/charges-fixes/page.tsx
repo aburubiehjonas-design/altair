@@ -2,6 +2,7 @@ import { PurchasesGapAlert } from "@/components/finance/purchases-gap-alert";
 import { yearPurchasesGap } from "@/lib/services/finance/purchases-short";
 import { FormPending } from "@/components/ui/form-pending";
 import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -126,9 +127,9 @@ export default async function FixedChargesPage({
       {data.pennylaneConnected === false && (
         <div className="mb-4">
           <Alert tone="info" title="Reliez Pennylane : le bail et les factures d'énergie arriveront tout seuls">
-            <Link href="/banque/pennylane" className="underline">
+            <LienIci href="/banque/pennylane" className="underline">
               Relier Pennylane
-            </Link>{" "}
+            </LienIci>{" "}
             ou ajoutez vos charges fixes ci-dessous en attendant.
           </Alert>
         </div>

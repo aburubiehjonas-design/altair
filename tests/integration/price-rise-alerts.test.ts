@@ -10,7 +10,7 @@ import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { alertingPriceRises, priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 const TODAY = "2026-11-28";
@@ -100,7 +100,12 @@ describe("Alertes de hausse de prix (lot Achats 5)", () => {
     await db.update(schema.organizations).set({ modulePacks: ["haccp"] });
     expect(await run(TODAY)).toBe(0);
     await db.update(schema.organizations).set({ modulePacks: ["haccp", "achats"] });
-    const both = await Promise.all([run(TODAY), run(TODAY)]);
+    const sansForcer = () => runPriceRiseNotices(new Date(`${TODAY}T09:00:00Z`));
+    // Accès arrêté : rien n'est contrôlé, et le jour n'est pas compté comme déjà fait à la réouverture (C16-169).
+    await accesArrete(A.org.id, true);
+    expect(await sansForcer()).toBe(0);
+    await accesArrete(A.org.id, false);
+    const both = await Promise.all([sansForcer(), sansForcer()]);
     expect(both[0]! + both[1]!).toBe(1);
     const list = await bell();
     expect(list).toHaveLength(1);

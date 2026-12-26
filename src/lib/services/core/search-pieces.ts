@@ -1,0 +1,194 @@
+/** Recherche générale : documents, tickets, factures et commandes. */
+import { pluriel } from "@/lib/format/pluriel";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { readableLevels } from "@/lib/business-docs/rules";
+import { motSingulier, motsTapes } from "@/lib/format/sans-accent";
+import { contientCode, contientMots } from "@/lib/db/contient";
+import { contentMatches } from "@/lib/services/administratif/administratif-contenu";
+import { schema } from "@/lib/db/pool";
+import { Money, formatEUR } from "@/lib/finance";
+import { frDate, type Recherche } from "@/lib/services/core/search-commun";
+
+/** État d'un bon de commande, en un mot. */
+const ORDER_STATE: Record<string, string> = {
+  draft: "brouillon",
+  sent: "envoyée",
+  confirmed: "confirmée",
+  received: "reçue",
+  cancelled: "annulée",
+};
+/** Documents, tickets de caisse, factures d'achat et bons de commande. */
+export function chercherPieces(r: Recherche) {
+  const { ctx, dbx, q, like, can, org, estIn, memeCode, montant, chercher } = r;
+  // La page Documents demande aussi « Voir la conformité » : sans ce droit, le résultat mènerait à un refus.
+  if (can("documents.view") && can("compliance.view")) {
+    const b = schema.businessDocuments;
+    // Un document trouvé seulement par son contenu le dit, et passe après ceux trouvés par leur fiche.
+    const champs = [b.title, b.party, b.reference, b.fileName, b.notes];
+    const fiche = contientMots(champs, q);
+    chercher("documents", (max) =>
+      dbx
+        .select({
+          id: b.id,
+          est: b.establishmentId,
+          title: b.title,
+          party: b.party,
+          expiresOn: b.expiresOn,
+          parFiche: sql<boolean>`coalesce(${fiche}, false)`,
+        })
+        .from(b)
+        .where(
+          and(
+            eq(b.organizationId, org),
+            estIn(b.establishmentId),
+            isNull(b.archivedAt),
+            inArray(b.sensitivity, readableLevels(ctx)),
+            // Un mot peut être dans la fiche et l'autre dans le fichier (C05-081).
+            or(
+              fiche,
+              q.length >= 3
+                ? and(...motsTapes(q).map((w) => or(contientMots(champs, w), contentMatches([motSingulier(w)]))))
+                : undefined,
+            ),
+          ),
+        )
+        .orderBy(sql`coalesce(${fiche}, false) desc`, asc(b.title))
+        .limit(max)
+        .then((rows) => ({
+          key: "documents",
+          label: "Documents",
+          items: rows.map((x) => ({
+            id: x.id,
+            title: x.title,
+            detail: [
+              x.party,
+              x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : "",
+              x.parFiche ? "" : "trouvé dans le texte du document",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            href: `/administratif/documents?e=${x.est}&doc=${x.id}`,
+          })),
+        })),
+    );
+  }
+
+  if (can("sales.view")) {
+    // Tickets de caisse importés (v0.102) : par numéro de ticket exact ou partiel, les plus récents d'abord, un résultat par ticket.
+    const e = schema.salesEntries;
+    chercher("tickets", (max) =>
+      dbx
+        .select({
+          est: e.establishmentId,
+          day: e.businessDate,
+          ref: e.ticketRef,
+          ttc: sql<string>`sum(${e.amountTtc})::text`,
+          lines: sql<number>`count(*)::int`,
+        })
+        .from(e)
+        .where(and(eq(e.organizationId, org), estIn(e.establishmentId), contientCode(e.ticketRef, like)))
+        .groupBy(e.establishmentId, e.businessDate, e.ticketRef)
+        .orderBy(desc(e.businessDate), asc(e.ticketRef))
+        .limit(max)
+        .then((rows) => ({
+          key: "tickets",
+          label: "Tickets de caisse",
+          items: rows.map((x) => ({
+            id: `${x.est}|${x.day}|${x.ref}`,
+            title: `Ticket ${x.ref}`,
+            detail: `${frDate(x.day)} · ${pluriel(x.lines, "ligne")} · ${formatEUR(Money.of(x.ttc))} TTC`,
+            href: `/ventes/tickets/detail?${new URLSearchParams({ e: x.est, d: x.day, ref: x.ref })}`,
+          })),
+        })),
+    );
+  }
+
+  if (can("purchases.view")) {
+    // Audit 100/100 C-12 : factures d'achat par numéro ou par fournisseur, les plus récentes d'abord.
+    const P = schema.purchaseInvoices,
+      S = schema.suppliers;
+    chercher("factures", (max) =>
+      dbx
+        .select({ id: P.id, number: P.invoiceNumber, date: P.invoiceDate, ttc: P.totalTtc, supplier: S.name })
+        .from(P)
+        .innerJoin(S, eq(S.id, P.supplierId))
+        .where(
+          and(
+            eq(P.organizationId, org),
+            estIn(P.establishmentId),
+            isNull(P.cancelledAt),
+            or(
+              contientMots([P.invoiceNumber, S.name], q),
+              memeCode(P.invoiceNumber),
+              // Une ligne de banque à retrouver : « 185,26 » cherche le montant exact, hors taxes ou toutes taxes comprises.
+              montant ? or(eq(P.totalTtc, montant), eq(P.totalHt, montant)) : undefined,
+            ),
+          ),
+        )
+        .orderBy(desc(P.invoiceDate))
+        .limit(max)
+        .then((rows) => ({
+          key: "factures",
+          label: "Factures d'achat",
+          items: rows.map((x) => ({
+            id: x.id,
+            title: `Facture ${x.number}`,
+            detail: [x.supplier, frDate(String(x.date)), x.ttc ? `${formatEUR(Money.of(x.ttc))} TTC` : ""]
+              .filter(Boolean)
+              .join(" · "),
+            href: `/achats/factures/${x.id}`,
+          })),
+        })),
+    );
+  }
+
+  if (can("purchases.view")) {
+    // Bons de commande par numéro (BC-2026-0012), bon de livraison ou fournisseur, les plus récents d'abord.
+    const O = schema.purchaseOrders,
+      S = schema.suppliers;
+    chercher("commandes", (max) =>
+      dbx
+        .select({
+          id: O.id,
+          number: O.number,
+          expected: O.expectedDate,
+          status: O.status,
+          cancelledAt: O.cancelledAt,
+          ht: O.totalHt,
+          supplier: S.name,
+        })
+        .from(O)
+        .innerJoin(S, eq(S.id, O.supplierId))
+        .where(
+          and(
+            eq(O.organizationId, org),
+            estIn(O.establishmentId),
+            or(
+              contientMots([O.number, O.deliveryNoteNumber, S.name], q),
+              memeCode(O.number),
+              memeCode(O.deliveryNoteNumber),
+            ),
+          ),
+        )
+        .orderBy(desc(O.expectedDate), desc(O.id))
+        .limit(max)
+        .then((rows) => ({
+          key: "commandes",
+          label: "Commandes fournisseurs",
+          items: rows.map((x) => ({
+            id: x.id,
+            title: x.number ? `Commande ${x.number}` : `Commande ${x.supplier}`,
+            detail: [
+              x.number ? x.supplier : "",
+              x.cancelledAt ? "annulée" : ORDER_STATE[x.status],
+              `livraison ${frDate(x.expected)}`,
+              `${formatEUR(Money.of(x.ht))} HT`,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            href: `/achats/commandes/${x.id}`,
+          })),
+        })),
+    );
+  }
+}

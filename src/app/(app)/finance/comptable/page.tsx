@@ -1,5 +1,6 @@
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -124,9 +125,9 @@ export default async function AccountantPage({
 
       {v && !v.connected && (
         <Alert tone="info" title="Pennylane n'est pas relié pour ces établissements.">
-          <Link className="font-medium text-accent hover:underline" href="/banque/pennylane">
+          <LienIci className="font-medium text-accent hover:underline" href="/banque/pennylane">
             Relier Pennylane
-          </Link>
+          </LienIci>
         </Alert>
       )}
       {v?.companies

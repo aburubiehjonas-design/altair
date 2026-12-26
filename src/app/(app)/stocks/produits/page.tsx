@@ -1,3 +1,4 @@
+import { suiteIci } from "@/lib/web/suite-ici";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
@@ -8,5 +9,5 @@ import { isCentralPurchasing } from "@/lib/purchasing/central";
  */
 export default async function ProductsIndex() {
   const s = await requirePage();
-  redirect(isCentralPurchasing(s.user) ? "/stocks" : "/achats/mercuriales");
+  redirect(await suiteIci(isCentralPurchasing(s.user) ? "/stocks" : "/achats/mercuriales"));
 }

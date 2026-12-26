@@ -1,3 +1,4 @@
+import { LienIci } from "@/components/ui/lien-ici";
 import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -83,9 +84,9 @@ export default async function HaccpAllergensPage({
               </details>
               <p className="mt-2">
                 {canFix ? (
-                  <Link href="/menus/allergenes" className="font-semibold underline underline-offset-2">
+                  <LienIci href="/menus/allergenes" className="font-semibold underline underline-offset-2">
                     Compléter
-                  </Link>
+                  </LienIci>
                 ) : (
                   "Prévenez le responsable."
                 )}

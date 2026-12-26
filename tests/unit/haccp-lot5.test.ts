@@ -10,7 +10,10 @@ import { newcomerSteps, personnelHint, personnelStatus, HYGIENE_RULES } from "@/
 import { HACCP_REGISTER_GROUPS } from "@/lib/haccp/sections";
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 /** Lot 5 de l'audit HACCP (v0.615) : finitions. */
 describe("UX-A4 : congélateur, le signe « − » est prérempli d'après la plage", () => {

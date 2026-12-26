@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** Journaux du serveur : lus par l'équipe technique, jamais affichés. */
-const LOGS = new Set(["src/lib/scheduler.ts"]);
+const LOGS = /^src\/lib\/scheduler(?:-etapes-\w+)?\.ts$/;
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
@@ -16,7 +16,7 @@ describe("textes affichés", () => {
   it("un nombre est suivi du mot accordé (« 3 factures »), jamais de « facture(s) »", () => {
     const bad: string[] = [];
     for (const f of files("src")) {
-      if (LOGS.has(f.replaceAll("\\", "/"))) continue;
+      if (LOGS.test(f.replaceAll("\\", "/"))) continue;
       readFileSync(f, "utf8")
         .split("\n")
         .forEach((line, i) => {

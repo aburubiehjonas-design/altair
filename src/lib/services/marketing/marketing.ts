@@ -4,14 +4,16 @@
  * Aucun envoi pour l'organisation de démonstration ; aucun envoi sans boîte Gmail configurée.
  */
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
+  INACTIVE_DAYS,
   MAX_MARKETING_PER_DAY,
   MAX_PER_CAMPAIGN,
   MAX_SMS_LENGTH,
+  REPEAT_DAYS,
   RESULT_DAYS,
   SEGMENTS,
   campaignLinks,
@@ -80,6 +82,10 @@ async function audience(
       lastVisit: sql<string | null>`max(${r.day}) filter (where ${r.status} in ('arrivee','terminee'))`.as(
         "last_visit",
       ),
+      upcoming:
+        sql<boolean>`bool_or((${r.status} = 'en_attente' and ${r.day} >= ${today}::date) or (${r.status} = 'confirmee' and ${r.day} >= ${today}::date - ${INACTIVE_DAYS}::int))`.as(
+          "upcoming",
+        ),
     })
     .from(r)
     .where(
@@ -117,6 +123,7 @@ async function audience(
       visits: sql<number>`coalesce(${st.visits}, 0) + coalesce(${sp.n}, 0)`,
       firstVisit: sql<string | null>`least(${st.firstVisit}, ${sp.first})`,
       lastVisit: sql<string | null>`greatest(${st.lastVisit}, ${sp.last})`,
+      upcoming: sql<boolean>`coalesce(${st.upcoming}, false)`,
     })
     .from(c)
     .leftJoin(st, eq(st.customerId, c.id))
@@ -136,10 +143,43 @@ async function audience(
   const loyalty = await loyaltyStatesFor(ctx.organizationId, establishmentId, today, dbx);
   const loyaltyOf = (id: string) =>
     loyalty ? (loyalty.states.get(id) ?? { available: 0, toNext: loyalty.program.visitsPerReward }) : null;
+  // Un SMS part d'un autre outil : ALTAIR ne sait pas qui l'a reçu, seul l'e-mail est limité.
+  const solicited = channel === "email" ? await alreadySolicited(ctx, establishmentId, today, dbx) : null;
   return mergeContacts(
-    rows.map((x) => ({ ...x, email: (x.email ?? "").toLowerCase(), loyalty: loyaltyOf(x.id) })),
+    rows.map((x) => {
+      const email = (x.email ?? "").toLowerCase();
+      return { ...x, email, loyalty: loyaltyOf(x.id), solicited: solicited?.get(email) ?? [] };
+    }),
     (x) => (channel === "email" ? x.email : x.phone!),
   ).filter((x) => inSegment(segment, x, today));
+}
+
+/** Adresses déjà écrites pour un motif (anniversaire, relance…) dans la fenêtre de ce motif, avec les segments concernés. */
+async function alreadySolicited(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+  const cr = schema.campaignRecipients,
+    mc = schema.marketingCampaigns;
+  const rows = await dbx
+    .selectDistinct({ email: sql<string>`lower(${cr.email})`, segment: mc.segment })
+    .from(cr)
+    .innerJoin(mc, eq(mc.id, cr.campaignId))
+    .where(
+      and(
+        eq(cr.organizationId, ctx.organizationId),
+        eq(mc.establishmentId, establishmentId),
+        eq(mc.status, "envoyee"),
+        or(
+          ...Object.entries(REPEAT_DAYS).map(([segment, days]) =>
+            and(
+              eq(mc.segment, segment),
+              sql`(${mc.sentAt} at time zone 'Europe/Paris')::date > ${today}::date - ${days}::int`,
+            ),
+          ),
+        ),
+      ),
+    );
+  const out = new Map<string, string[]>();
+  for (const x of rows) out.set(x.email, [...(out.get(x.email) ?? []), x.segment]);
+  return out;
 }
 
 /** Nombre de destinataires par segment (pour choisir avant d'écrire). */
@@ -468,7 +508,7 @@ export async function sendTest(ctx: AccessContext, id: string, to: string, dbx: 
     {
       kind: "campagne_test",
       to,
-      subject: `[Test] ${personalize(c.subject, "Camille")}`,
+      subject: `[Test] ${personalize(c.subject, "Camille", est?.name)}`,
       text: campaignText(c.body, "Camille", {
         establishment: est?.name ?? "",
         unsubscribe: "(lien personnel dans l'envoi réel)",
@@ -573,7 +613,7 @@ export async function sendCampaign(
         {
           kind: "campagne",
           to: p.email,
-          subject: personalize(c.subject, p.firstName),
+          subject: personalize(c.subject, p.firstName, est?.name),
           text: campaignText(c.body, p.firstName, {
             establishment: est?.name ?? "",
             unsubscribe: `${cfg.appUrl}/desabonnement#jeton=${token}`,
@@ -763,6 +803,10 @@ export async function smsExport(ctx: AccessContext, id: string, today: string, d
   const c = await load(ctx, id, dbx);
   if (!c.smsText) throw new CampaignError("Cette campagne n'a pas de version SMS.");
   const list = await audience(ctx, c.establishmentId, c.segment, today, dbx, "sms");
+  const [est] = await dbx
+    .select({ name: schema.establishments.name })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.id, c.establishmentId));
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
@@ -776,7 +820,7 @@ export async function smsExport(ctx: AccessContext, id: string, today: string, d
     rows: list.map((p) => ({
       phone: p.phone!,
       firstName: p.firstName ?? "",
-      message: personalize(c.smsText!, p.firstName),
+      message: personalize(c.smsText!, p.firstName, est?.name),
     })),
   };
 }
