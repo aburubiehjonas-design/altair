@@ -150,6 +150,7 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
   await setSessionCookie(r.token, r.expiresAt);
   await oublierAppareilRetire();
   await retenirAppareil(r.userId, r.token);
+  if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
   redirect(
     r.usedRecoveryCode
       ? "/profil?secours=1"

@@ -231,6 +231,36 @@ describe("Mes données", () => {
     expect(text).not.toContain((await userRow(t.userId)).passwordHash);
   });
 
+  it("dit les pages sensibles ouvertes et les fichiers téléchargés, sans nommer un collègue (C18-079)", async () => {
+    const t = await makeTenant("Consultations"),
+      other = await makeTenant("Ailleurs");
+    const vue = (x: typeof t, area: string) => ({
+      organizationId: x.org.id,
+      userId: x.userId,
+      area,
+      path: "/equipe/fiche-collegue",
+    });
+    await db
+      .insert(schema.sensitiveViews)
+      .values([vue(t, "team.sensitive"), vue(t, "droit.retire"), vue(other, "bank.view")]);
+    await db.insert(schema.fileDownloads).values({
+      organizationId: t.org.id,
+      userId: t.userId,
+      source: "business_document",
+      fileName: "Contrat - Collègue Fictive.pdf",
+      disposition: "attachment",
+      ip: "203.0.113.9",
+    });
+    const { rows } = await withTenant(t.org.id, () => exportMyAccount(t.userId, meta));
+    const de = (rubrique: string) => rows.filter((r) => r[0] === rubrique).map((r) => r.slice(1, 3));
+    expect(de("Page sensible ouverte").sort()).toEqual([
+      ["Page confidentielle", t.org.name],
+      ["Salaires et données RH sensibles", t.org.name],
+    ]);
+    expect(de("Fichier téléchargé")).toEqual([[t.org.name, "203.0.113.9"]]);
+    expect(JSON.stringify(rows)).not.toMatch(/ollègue|collegue|Banque/);
+  });
+
   it("parle comme les pages : sujets, canaux, restaurant et avis en français, aucun code (C18-069)", async () => {
     const t = await makeTenant("Lisible");
     const pref = (category: string, channel: "in_app" | "email" | "push", enabled: boolean) =>

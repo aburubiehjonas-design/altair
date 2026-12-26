@@ -85,6 +85,10 @@ export const NIGHT_OK = new Set([
   // Compte ou IBAN changé : au matin, il serait trop tard pour réagir.
   "compte_mot_de_passe",
   "compte_identifiant",
+  "compte_code_retire",
+  "compte_code_active",
+  "compte_codes_secours",
+  "compte_secours_utilise",
   "compte_email",
   "iban_modifie",
   // Décision grave sur tout le compte (C13-075, C13-076) : même raison.
