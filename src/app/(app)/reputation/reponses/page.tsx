@@ -25,7 +25,7 @@ const parisWhen = (d: Date) => {
 /** Ordre d'affichage : à réécrire (avec raison), à envoyer, en file. */
 const rank = (b: { stuck: string | null; pending: boolean; after: string | null }) =>
   b.stuck || !b.after ? 0 : b.pending ? 2 : 1;
-const area = "min-h-24 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
+const area = "min-h-32 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:min-h-24 lg:text-sm";
 const EXAMPLE: Record<string, string> = {
   "5": "Merci beaucoup {prenom} pour votre avis ! Toute l'équipe de {etablissement} a hâte de vous revoir.",
   "4": "Merci {prenom} pour votre avis ! Nous serons ravis de vous accueillir à nouveau à {etablissement}.",
@@ -200,8 +200,8 @@ export default async function ReplyRulesPage({
                       className="h-6 w-6 shrink-0"
                     />
                     {negative(k)
-                      ? "Publier toute seule aussi pour cette note, 1 h après l'avis (sinon ALTAIR la prépare et vous prévient)"
-                      : "Publier toute seule, 1 h après l'avis"}
+                      ? "Publier toute seule aussi pour cette note, 1\u00a0h après l'avis (sinon ALTAIR la prépare et vous prévient)"
+                      : "Publier toute seule, 1\u00a0h après l'avis"}
                   </label>
                   {auto.previews[k as "5"]?.hold.length ? (
                     <p className="mt-1 text-sm text-danger" data-hold={k}>

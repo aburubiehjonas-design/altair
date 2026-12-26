@@ -5,6 +5,7 @@
  * reproche, puis écrit une phrase qui y répond. La tournure change d'un avis à l'autre (choisie à partir du texte), pour
  * que deux réponses ne se ressemblent pas mot pour mot.
  */
+import { EVERYDAY_FOOD, EVERYDAY_PLACE, EVERYDAY_SERVICE } from "./theme-words";
 import type { ReviewTheme } from "./rules";
 
 type Lang = "fr" | "en";
@@ -41,6 +42,7 @@ const PHRASE: Record<Lang, Record<ReviewTheme, string>> = {
 /** Mots des thèmes (sans accents), repris de la liste des thèmes : un passage qui en contient un parle de ce thème. */
 const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
   service: [
+    ...EVERYDAY_SERVICE,
     "waitress",
     "waiters",
     "owner",
@@ -106,6 +108,7 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
     "waited",
   ],
   cuisine: [
+    ...EVERYDAY_FOOD,
     "pasta",
     "pizza",
     "chicken",
@@ -208,6 +211,7 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
     "faim",
   ],
   ambiance: [
+    ...EVERYDAY_PLACE,
     "setting",
     "terrace",
     "vibe",
@@ -359,6 +363,17 @@ const NEGATIVE = [
   "tasteless",
 ];
 const POSITIVE = [
+  "regal",
+  "regale",
+  "regales",
+  "regalee",
+  "regalees",
+  "gentillesse",
+  "bienveillance",
+  "bienveillant",
+  "bienveillante",
+  "bienveillants",
+  "professionnalisme",
   "bon",
   "bonne",
   "bons",
@@ -493,6 +508,9 @@ const POSITIVE = [
 ];
 /** Tournures négatives qui veulent dire du bien (en plus de « pas cher », « jamais déçu », reconnues par `NOT_BAD`). */
 const POSITIVE_PHRASES = [
+  " bien mange ",
+  " mange bien ",
+  " petits soins ",
   " pas mal ",
   " rien a redire ",
   " rien a reprocher ",
@@ -511,6 +529,11 @@ const POSITIVE_PHRASES = [
 ];
 /** Excès et manques : un vrai reproche, même dans un avis de 4 ou 5 étoiles. */
 const NEGATIVE_PHRASES = [
+  " pas bien mange ",
+  " pas regal",
+  " mal mange ",
+  " mange mal ",
+  " immangeable",
   " trop salee ",
   " trop cuit ",
   " trop cuite ",
