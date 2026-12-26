@@ -8,7 +8,7 @@
  *   fournisseurs ne donnent qu'une URL (`categories.url`), d'où une lecture par facture.
  * Aucun appel réel n'a encore été fait (jeton du restaurant pilote à venir) : lecture tolérante, pièce brute conservée.
  */
-import { memoize } from "@/lib/cache/memo";
+import { groupBy, memoize } from "@/lib/cache/memo";
 import { D, Money, allocate, EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/finance";
 
 export interface PennylaneCategoryLink {
@@ -790,18 +790,13 @@ export function replacedByPennylane<
 >(expenses: readonly T[], lines: readonly PennylaneChargeLine[]): { kept: T[]; replaced: T[] } {
   const kept: T[] = [],
     replaced: T[] = [];
+  const typed = (e: T) => (e.source === undefined || e.source === "expense") && e.category !== "payroll";
+  // Pièces rangées par restaurant et poste : les relire toutes pour chaque charge arrêtait le site (C13-212).
+  const shelf = (x: { establishmentId?: string; category: string }) => `${x.establishmentId}|${x.category}`;
+  const byShelf = groupBy(expenses.some(typed) ? lines : [], shelf);
   for (const e of expenses) {
-    const manual = e.source === undefined || e.source === "expense";
     const hit =
-      manual &&
-      e.category !== "payroll" &&
-      lines.some(
-        (l) =>
-          l.establishmentId === e.establishmentId &&
-          l.category === e.category &&
-          l.periodStart <= e.periodEnd &&
-          l.periodEnd >= e.periodStart,
-      );
+      typed(e) && !!byShelf.get(shelf(e))?.some((l) => l.periodStart <= e.periodEnd && l.periodEnd >= e.periodStart);
     (hit ? replaced : kept).push(e);
   }
   return { kept, replaced };

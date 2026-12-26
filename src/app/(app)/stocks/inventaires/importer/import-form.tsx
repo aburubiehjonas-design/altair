@@ -21,6 +21,7 @@ const TONE: Record<ImportStatus, "success" | "info" | "warning" | "danger" | "ne
   converti: "info",
   a_creer: "info",
   non_reconnu: "warning",
+  non_compte: "neutral",
   quantite_illisible: "danger",
   unite_incompatible: "danger",
   doublon: "neutral",
@@ -30,6 +31,7 @@ const LABEL: Record<ImportStatus, string> = {
   converti: "Unité convertie",
   a_creer: "Produit créé à l'import",
   non_reconnu: "Non reconnu",
+  non_compte: "Non compté",
   quantite_illisible: "Quantité illisible",
   unite_incompatible: "Unité incompatible",
   doublon: "Additionné",
@@ -292,7 +294,7 @@ function Preview({
                       : `${fr(stock.quantity)} ${(chosen ? it?.unit : (r.itemUnit ?? r.create?.unit)) ?? ""}`}
                   </td>
                   <td className="px-3 py-2">
-                    {chosen ? (
+                    {chosen && r.readQuantity !== null ? (
                       <>
                         <Badge tone={chosen.quantity === null ? "danger" : "success"}>
                           {chosen.quantity === null ? "Unité incompatible" : "Choisi à la main"}

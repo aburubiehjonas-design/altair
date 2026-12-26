@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONNECTORS } from "@/lib/integrations/registry";
+import { lirePage } from "../lire-page";
 
-const page = (p: string) => readFileSync(`src/app/(app)/${p}/page.tsx`, "utf8");
+const page = (p: string) => lirePage(`src/app/(app)/${p}/page.tsx`);
 
 describe("pages Google, tour 38", () => {
   it("compte Google : jamais « rien n'est écrit », puisqu'ALTAIR publie les réponses validées", () => {

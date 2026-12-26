@@ -11,9 +11,9 @@ describe("Achats en lecture seule : rien n'invite à une action refusée", () =>
     );
   });
   it("l'accueil ne rappelle ni bon à transmettre ni brouillon à finir", () => {
-    const s = lire("accueil/page.tsx");
+    const s = lire("accueil/accueil-gestes.ts");
     expect(s).toContain("(canOrder ? transmit : [])");
-    expect(s).toContain("(canOrder ? unfinished : [])");
+    expect(s).toContain("const drafts = canOrder ? unfinished : [];");
   });
   it("le catalogue n'affiche ni onglets de commande ni panier", () => {
     const s = lire("catalogue/shop.tsx");

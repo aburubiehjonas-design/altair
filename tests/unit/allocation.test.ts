@@ -22,6 +22,12 @@ describe("Répartition analytique (plus fort reste)", () => {
   it("gère les montants négatifs", () => {
     expect(Money.sum(allocate(Money.of("-0.05"), ["1", "1"])).toFixed()).toBe("-0.05");
   });
+  it("une seule clé : même montant qu'avec une seconde clé nulle, au centime (C13-212)", () => {
+    for (const v of ["0", "0.005", "-0.005", "12.345", "-1234.5678", "99999999.995"])
+      expect(allocate(Money.of(v), ["0.37"])[0]!.toFixed()).toBe(allocate(Money.of(v), ["0.37", "0"])[0]!.toFixed());
+    expect(() => allocate(Money.of("1"), ["0"])).toThrow();
+    expect(() => allocate(Money.of("1"), ["-1"])).toThrow();
+  });
   it("refuse des poids invalides", () => {
     expect(() => allocate(Money.of("1"), [])).toThrow();
     expect(() => allocate(Money.of("1"), ["0", "0"])).toThrow();

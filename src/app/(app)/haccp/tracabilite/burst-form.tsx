@@ -143,6 +143,7 @@ export function BurstForm({
     setSaving(true);
     setError(null);
     let n = 0;
+    let coupure = false;
     for (const s of shots) {
       setProgress({ n: n + 1, total: shots.length });
       const fd = new FormData();
@@ -159,7 +160,8 @@ export function BurstForm({
       );
       if (r.status !== "success") {
         // Refus du serveur (et non coupure) : le prochain essai est un nouvel envoi.
-        if (!estMessageCoupure(r.message)) {
+        coupure = estMessageCoupure(r.message);
+        if (!coupure) {
           const cle = crypto.randomUUID();
           void dropBurstPhoto(s.cle);
           void keepBurstPhoto({ cle, establishmentId, at: s.at, blob: s.blob, usage });
@@ -175,7 +177,8 @@ export function BurstForm({
     setSaved(n);
     setSaving(false);
     setProgress(null);
-    if (n) router.refresh();
+    // Sans réseau, actualiser remplaçait la page par l'écran d'erreur du navigateur, travail en cours perdu (C14-194).
+    if (n && !coupure) router.refresh();
   };
 
   const tile =

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Input, Select } from "@/components/ui/primitives";
 import { useSeen } from "@/components/ui/use-seen";
 import { filterProducts } from "@/lib/purchasing/product-filter";
+import { closeNames } from "@/lib/purchasing/product-search";
 import { pluriel } from "@/lib/format/pluriel";
 
 /** En dessous, la liste se lit d'un coup d'œil : pas de case de recherche. */
@@ -58,7 +59,16 @@ export function ProductPicker({
   }, [initial]);
   // Longue liste : ses choix sont écrits une fois le champ à l'écran (la fenêtre s'ouvre sans les attendre).
   const seen = useSeen(select, items.length < SEARCH_FROM);
-  const found = seen || query.trim() ? filterProducts(items, query) : [];
+  const exact = seen || query.trim() ? filterProducts(items, query) : [];
+  // Proposés dans la liste, jamais choisis tout seuls.
+  const close =
+    query.trim() && !exact.length
+      ? closeNames(
+          items.map((i) => i.name),
+          query,
+        )
+      : null;
+  const found = close ? items.filter((i) => close.has(i.name)) : exact;
   const kept = found.some((i) => i.id === selected) ? undefined : items.find((i) => i.id === selected);
   return (
     <div className="space-y-2">
@@ -91,9 +101,11 @@ export function ProductPicker({
         <option value="">
           {!query.trim()
             ? "Choisir un produit…"
-            : found.length
-              ? `${pluriel(found.length, "produit trouvé", "produits trouvés")} : choisir…`
-              : "Aucun produit trouvé"}
+            : close
+              ? `Aucun nom exact, ${pluriel(found.length, "proche")} : choisir…`
+              : found.length
+                ? `${pluriel(found.length, "produit trouvé", "produits trouvés")} : choisir…`
+                : "Aucun produit trouvé"}
         </option>
         {(kept ? [kept, ...found] : found).map((i) => (
           <option key={i.id} value={i.id}>

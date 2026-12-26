@@ -79,8 +79,8 @@ export default async function PlatformJournalPage({
                             {l.times.length > 1 && <span className="tabular-nums"> × {l.times.length}</span>}
                           </span>
                           {l.client && (
-                            <>
-                              {" · "}
+                            <span className="max-sm:block">
+                              <span className="max-sm:hidden">{" · "}</span>
                               {l.client.deleted ? (
                                 <span className="text-muted">{l.client.name} (supprimé)</span>
                               ) : (
@@ -91,7 +91,7 @@ export default async function PlatformJournalPage({
                                   {l.client.name}
                                 </Link>
                               )}
-                            </>
+                            </span>
                           )}
                           {l.detail && <span className="block break-words text-xs text-muted">{l.detail}</span>}
                           {l.times.length > 1 && (
