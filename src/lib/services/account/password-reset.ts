@@ -22,10 +22,12 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { forgetPushAfterPassword } from "@/lib/services/core/notification-appareils";
 import {
   clearAccountFailures,
+  countRecent,
   hashPassword,
   hashToken,
   isThrottled,
   recordFailure,
+  resetCheckKey,
   validatePasswordPolicy,
   verifyPassword,
 } from "@/lib/services/core/auth";
@@ -375,6 +377,9 @@ export async function resetInfo(token: string, dbx: DB = defaultDb) {
   return r ? { name: r.user.displayName, email: r.user.email } : null;
 }
 
+/** Essais par le lien, par compte : comme le mot de passe actuel dans Mon compte. */
+export const RESET_CHECK_MAX = 5;
+export const RESET_CHECK_MINUTES = 15;
 export const SAME_PASSWORD =
   "C'est déjà votre mot de passe actuel : connectez-vous avec, ou choisissez-en un autre ici.";
 
@@ -391,6 +396,11 @@ export async function completePasswordReset(
   const policy = validatePasswordPolicy(password, r.user.email);
   if (policy) throw new ResetError(policy);
   // Même règle que Mon compte (C18-065) : après une alerte, reprendre le mot de passe volé ne protégerait de rien.
+  // Compté avant la vérification : des envois simultanés ne servent pas à deviner le mot de passe en cours. Le lien reste bon.
+  const key = resetCheckKey(r.user.id);
+  await recordFailure(key, "account_password", dbx);
+  if ((await countRecent(key, "account_password", RESET_CHECK_MINUTES, dbx)) > RESET_CHECK_MAX)
+    throw new ResetError(`Trop d'essais. Réessayez dans ${RESET_CHECK_MINUTES} minutes : ce lien sert encore.`);
   const [now] = await dbx
     .select({ hash: schema.users.passwordHash })
     .from(schema.users)
