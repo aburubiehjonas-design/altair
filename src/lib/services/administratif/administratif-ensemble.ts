@@ -36,6 +36,8 @@ const isToDeposit = (p: PieceView) => p.state === "manquant" && !(p.days !== nul
  * ou Affichage tient à jour restent dans « À traiter ».
  */
 export async function papersToDeposit(ctx: AccessContext, pieces: readonly PieceView[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.view");
+  assertPermission(ctx, "documents.view");
   const here = new Set(depositedCodes(await openPacks(ctx, dbx)));
   return toHandle(pieces).filter((p) => isToDeposit(p) && here.has(p.code));
 }
