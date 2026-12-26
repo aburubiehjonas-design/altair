@@ -33,7 +33,8 @@ export default async function LotSearchPage({
 }) {
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp, { allowAll: true });
+  // Un rappel concerne tous les restaurants : celui retenu dans l'en-tête ne limite pas la recherche (C08-189).
+  const scope = await loadScope(s.ctx, { ...sp, e: sp.e ?? "all" }, { allowAll: true });
   const q = typeof sp.q === "string" ? sp.q : "";
   const [r, { rows: imported, incomplete }] = await Promise.all([
     searchLot(s.ctx, scope.establishmentIds, q),

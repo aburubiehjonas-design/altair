@@ -15,6 +15,7 @@ import { contentMatches } from "@/lib/services/administratif/administratif-conte
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "@/lib/services/reservations/customers";
+import { avecLieu } from "@/lib/home/lieu";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { listEmployees } from "@/lib/services/team/team-lecture";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
@@ -97,6 +98,19 @@ const frDate = (iso: string) => iso.split("-").reverse().join("/");
 /** Motif ILIKE sûr : %, _ et \ sont échappés. */
 export const likePattern = (term: string) => `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
 
+/** Résultat trouvé, avec son restaurant quand il en a un. */
+export type FoundItem = SearchGroup["items"][number] & { est?: string | null };
+
+/**
+ * Compte de plusieurs restaurants : chaque résultat dit de quel restaurant il vient et s'ouvre sur lui (C08-190). Avant,
+ * la commande d'un restaurant s'ouvrait sous le nom d'un autre dans l'en-tête.
+ */
+export function placed({ est, ...item }: FoundItem, names: ReadonlyMap<string, string>): SearchGroup["items"][number] {
+  const name = est && names.size > 1 ? names.get(est) : undefined;
+  if (!name) return item;
+  return { ...item, detail: [item.detail, name].filter(Boolean).join(" · "), href: avecLieu(item.href, est) };
+}
+
 type Found = { q: string; groups: SearchGroup[]; incomplete: boolean };
 
 /**
@@ -170,9 +184,24 @@ async function searchOnce(
   const limit = family ? SEARCH_FAMILY_LIMIT : SEARCH_LIMIT;
   const tasks: Promise<SearchGroup | null>[] = [];
   /** Un résultat de plus que ce qui est affiché : c'est ainsi qu'on sait qu'il y en a d'autres. */
-  const chercher = (key: SearchFamily, run: (max: number) => Promise<SearchGroup>) => {
-    if (!family || family === key)
-      tasks.push(run(limit + 1).then((g) => ({ ...g, items: g.items.slice(0, limit), more: g.items.length > limit })));
+  const names: Promise<ReadonlyMap<string, string>> =
+    ests.length > 1
+      ? listEstablishments(ctx, dbx).then(
+          (rows) => new Map(rows.map(({ e }) => [e.id, e.name])),
+          logged("recherche-restaurants", new Map<string, string>()),
+        )
+      : Promise.resolve(new Map());
+  const chercher = (
+    key: SearchFamily,
+    run: (max: number) => Promise<Omit<SearchGroup, "items"> & { items: FoundItem[] }>,
+  ) => {
+    if (family && family !== key) return;
+    tasks.push(
+      run(limit + 1).then(async (g) => {
+        const byId = await names;
+        return { ...g, items: g.items.slice(0, limit).map((x) => placed(x, byId)), more: g.items.length > limit };
+      }),
+    );
   };
 
   if (can("customers.view"))
@@ -203,6 +232,7 @@ async function searchOnce(
             .filter(Boolean)
             .join(" · "),
           href: `/equipe/${x.employee.id}`,
+          est: x.employee.establishmentId,
         })),
       })),
     );
@@ -323,7 +353,15 @@ async function searchOnce(
     // Réservations à venir d'abord, puis les plus récentes.
     chercher("reservations", (max) =>
       dbx
-        .select({ id: r.id, name: r.name, day: r.day, time: r.time, covers: r.covers, status: r.status })
+        .select({
+          id: r.id,
+          est: r.establishmentId,
+          name: r.name,
+          day: r.day,
+          time: r.time,
+          covers: r.covers,
+          status: r.status,
+        })
         .from(r)
         .where(
           and(
@@ -348,6 +386,7 @@ async function searchOnce(
             title: x.name,
             detail: `${frDate(x.day)} à ${x.time} · ${pluriel(x.covers, "couvert")}`,
             href: `/reservations/${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -357,7 +396,14 @@ async function searchOnce(
     const d = schema.quotes;
     chercher("devis", (max) =>
       dbx
-        .select({ id: d.id, number: d.number, title: d.title, client: d.clientName, company: d.clientCompany })
+        .select({
+          id: d.id,
+          est: d.establishmentId,
+          number: d.number,
+          title: d.title,
+          client: d.clientName,
+          company: d.clientCompany,
+        })
         .from(d)
         .where(
           and(
@@ -376,6 +422,7 @@ async function searchOnce(
             title: `${x.number} · ${x.title}`,
             detail: [x.client, x.company].filter(Boolean).join(" · "),
             href: `/devis/${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -401,6 +448,7 @@ async function searchOnce(
             title: x.title,
             detail: [x.contact, x.company].filter(Boolean).join(" · "),
             href: leadHref(x.est, x.id),
+            est: x.est,
           })),
         })),
     );
@@ -454,6 +502,7 @@ async function searchOnce(
               .filter(Boolean)
               .join(" · "),
             href: `/administratif/documents?e=${x.est}&doc=${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -484,6 +533,7 @@ async function searchOnce(
             title: `Ticket ${x.ref}`,
             detail: `${frDate(x.day)} · ${pluriel(x.lines, "ligne")} · ${formatEUR(Money.of(x.ttc))} TTC`,
             href: `/ventes/tickets/detail?${new URLSearchParams({ e: x.est, d: x.day, ref: x.ref })}`,
+            est: x.est,
           })),
         })),
     );
@@ -495,7 +545,14 @@ async function searchOnce(
       S = schema.suppliers;
     chercher("factures", (max) =>
       dbx
-        .select({ id: P.id, number: P.invoiceNumber, date: P.invoiceDate, ttc: P.totalTtc, supplier: S.name })
+        .select({
+          id: P.id,
+          est: P.establishmentId,
+          number: P.invoiceNumber,
+          date: P.invoiceDate,
+          ttc: P.totalTtc,
+          supplier: S.name,
+        })
         .from(P)
         .innerJoin(S, eq(S.id, P.supplierId))
         .where(
@@ -523,6 +580,7 @@ async function searchOnce(
               .filter(Boolean)
               .join(" · "),
             href: `/achats/factures/${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -536,6 +594,7 @@ async function searchOnce(
       dbx
         .select({
           id: O.id,
+          est: O.establishmentId,
           number: O.number,
           expected: O.expectedDate,
           status: O.status,
@@ -573,6 +632,7 @@ async function searchOnce(
               .filter(Boolean)
               .join(" · "),
             href: `/achats/commandes/${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -587,14 +647,12 @@ async function searchOnce(
       dbx
         .select({
           id: E.id,
-          estId: E.establishmentId,
+          est: E.establishmentId,
           name: E.name,
           kind: E.kind,
           location: E.location,
-          est: schema.establishments.name,
         })
         .from(E)
-        .innerJoin(schema.establishments, eq(schema.establishments.id, E.establishmentId))
         .where(
           and(
             eq(E.organizationId, org),
@@ -614,8 +672,9 @@ async function searchOnce(
           items: rows.map((x) => ({
             id: x.id,
             title: x.name,
-            detail: [equipmentKindLabel(x.kind), x.location, x.est].filter(Boolean).join(" · "),
-            href: `/haccp/equipements?e=${x.estId}#equipement-${x.id}`,
+            detail: [equipmentKindLabel(x.kind), x.location].filter(Boolean).join(" · "),
+            href: `/haccp/equipements?e=${x.est}#equipement-${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -630,7 +689,8 @@ async function searchOnce(
               id: `lot:${q}`,
               title: `Chercher le lot « ${q} »`,
               detail: "Réceptions, étiquettes et préparations qui portent ce numéro ou ce produit",
-              href: `/haccp/tracabilite/lot?${new URLSearchParams({ q })}`,
+              // Un rappel concerne tous les restaurants, même quand un seul est choisi dans l'en-tête (C08-189).
+              href: `/haccp/tracabilite/lot?${new URLSearchParams({ ...(ests.length > 1 && { e: "all" }), q })}`,
             },
           ],
         }),
