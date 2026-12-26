@@ -38,7 +38,9 @@ export default async function AdsPage({
   const ok = lireMessage(s.user.id, sp.pub_relie),
     err = lireMessage(s.user.id, sp.pub_erreur);
   const pct =
-    m.spend && m.budget && m.level ? m.spend.mul("100").div(m.budget).round().toFixed().replace(/\.00$/, "") : null;
+    m.spend && m.budget && m.level
+      ? m.spend.mul("100").div(m.budget).round().toFixed().replace(/\.00$/, "").replace(".", ",")
+      : null;
   return (
     <>
       <PageHeader
@@ -90,6 +92,11 @@ export default async function AdsPage({
                 </a>
               )}
             </div>
+          )}
+          {m.state === "choisir" && !connect && (
+            <p className="mt-2 text-sm text-muted">
+              Compte publicitaire à choisir : demandez à la personne qui gère les connexions.
+            </p>
           )}
           {m.state === "choisir" && connect && (
             <div className="mt-2 space-y-2 text-sm">

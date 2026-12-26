@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { AlcoholHint } from "@/components/marketing/alcohol-hint";
-import { hasPhone } from "@/lib/google-posts/telephone";
+import { ContactHint } from "@/components/marketing/contact-hint";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
 const area = "min-h-40 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
@@ -106,12 +106,7 @@ export function PostFields({
           {text.length} / {SUMMARY_LIMIT} caractères{over ? " : trop long pour Google" : ""}
         </p>
         <AlcoholHint text={text} onAdd={setText} google />
-        {hasPhone(text) && (
-          <p className="mt-2 rounded-btn bg-warning/10 px-3 py-2 text-sm" role="status" data-phone-hint>
-            Google peut refuser un texte avec un numéro de téléphone.{" "}
-            {topic === "OFFER" ? "Retirez-le." : "Retirez-le et choisissez le bouton « Appeler »."}
-          </p>
-        )}
+        <ContactHint text={text} offer={topic === "OFFER"} />
       </div>
       {topic === "OFFER" ? (
         <p className="text-sm text-muted" data-offer-button>
