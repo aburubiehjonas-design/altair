@@ -1,3 +1,4 @@
+import { StagedRows } from "@/components/ui/staged-rows";
 import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -117,95 +118,98 @@ export default async function MesFichiersPage({
           className="grid scroll-mt-20 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"
           data-files-list
         >
-          {items.map((f) => (
-            <li
-              key={f.id}
-              className="flex min-w-0 overflow-hidden rounded-card sm:flex-col border border-border bg-surface shadow-xs"
-              data-file
-            >
-              <a
-                href={`/mes-fichiers/${f.id}`}
-                target="_blank"
-                rel="noopener"
-                className="grid h-32 w-24 shrink-0 place-items-center overflow-hidden bg-surface-2 sm:aspect-[4/3] sm:h-auto sm:w-auto"
-                aria-label={`Ouvrir ${f.title}`}
+          <StagedRows
+            first={8}
+            rows={items.map((f) => (
+              <li
+                key={f.id}
+                className="flex min-w-0 overflow-hidden rounded-card sm:flex-col border border-border bg-surface shadow-xs"
+                data-file
               >
-                {f.mime.startsWith("image/") ? (
-                  <Img
-                    src={`/mes-fichiers/${f.id}?vignette=1`}
-                    alt=""
-                    loading="lazy"
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <span className="flex flex-col items-center gap-1 text-muted">
-                    <FileText className="h-10 w-10" aria-hidden />
-                    <span className="text-xs font-semibold">PDF</span>
-                  </span>
-                )}
-              </a>
-              <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold" title={f.title}>
-                    {f.title}
-                  </p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                    <Badge tone="neutral">{kindLabel(f.kind)}</Badge>
-                    {f.fileDate && <span className="num">{frDate(f.fileDate)}</span>}
-                    <span className="num">{frSize(f.size)}</span>
-                  </p>
-                </div>
-                <div className="mt-auto flex flex-wrap gap-2">
-                  <a href={`/mes-fichiers/${f.id}`} target="_blank" rel="noopener" className={small} data-file-open>
-                    <Printer className="h-4 w-4" aria-hidden />
-                    Ouvrir
-                  </a>
-                  <a href={`/mes-fichiers/${f.id}?dl=1`} className={small} data-file-download>
-                    <Download className="h-4 w-4" aria-hidden />
-                    Télécharger
-                  </a>
-                </div>
-                {manage && (
-                  <details className="text-sm">
-                    <summary className="cursor-pointer text-muted hover:text-fg">Modifier</summary>
-                    <div className="mt-2 space-y-3">
-                      <ActionForm action={updateFileAction} hidden={{ id: f.id }} submit="Enregistrer">
-                        <OpenedSince />
-                        <div>
-                          <Label htmlFor={`t-${f.id}`}>Nom</Label>
-                          <Input id={`t-${f.id}`} name="title" defaultValue={f.title} maxLength={120} required />
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={`/mes-fichiers/${f.id}`}
+                  target="_blank"
+                  rel="noopener"
+                  className="grid h-32 w-24 shrink-0 place-items-center overflow-hidden bg-surface-2 sm:aspect-[4/3] sm:h-auto sm:w-auto"
+                  aria-label={`Ouvrir ${f.title}`}
+                >
+                  {f.mime.startsWith("image/") ? (
+                    <Img
+                      src={`/mes-fichiers/${f.id}?vignette=1`}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <span className="flex flex-col items-center gap-1 text-muted">
+                      <FileText className="h-10 w-10" aria-hidden />
+                      <span className="text-xs font-semibold">PDF</span>
+                    </span>
+                  )}
+                </a>
+                <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold" title={f.title}>
+                      {f.title}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                      <Badge tone="neutral">{kindLabel(f.kind)}</Badge>
+                      {f.fileDate && <span className="num">{frDate(f.fileDate)}</span>}
+                      <span className="num">{frSize(f.size)}</span>
+                    </p>
+                  </div>
+                  <div className="mt-auto flex flex-wrap gap-2">
+                    <a href={`/mes-fichiers/${f.id}`} target="_blank" rel="noopener" className={small} data-file-open>
+                      <Printer className="h-4 w-4" aria-hidden />
+                      Ouvrir
+                    </a>
+                    <a href={`/mes-fichiers/${f.id}?dl=1`} className={small} data-file-download>
+                      <Download className="h-4 w-4" aria-hidden />
+                      Télécharger
+                    </a>
+                  </div>
+                  {manage && (
+                    <details className="text-sm">
+                      <summary className="cursor-pointer text-muted hover:text-fg">Modifier</summary>
+                      <div className="mt-2 space-y-3">
+                        <ActionForm action={updateFileAction} hidden={{ id: f.id }} submit="Enregistrer">
+                          <OpenedSince />
                           <div>
-                            <Label htmlFor={`k-${f.id}`}>Rangement</Label>
-                            <Select id={`k-${f.id}`} name="kind" defaultValue={f.kind}>
-                              {FILE_KINDS.map((k) => (
-                                <option key={k.code} value={k.code}>
-                                  {k.one}
-                                </option>
-                              ))}
-                            </Select>
+                            <Label htmlFor={`t-${f.id}`}>Nom</Label>
+                            <Input id={`t-${f.id}`} name="title" defaultValue={f.title} maxLength={120} required />
                           </div>
-                          <div>
-                            <Label htmlFor={`d-${f.id}`}>Date</Label>
-                            <Input id={`d-${f.id}`} name="fileDate" type="date" defaultValue={f.fileDate ?? ""} />
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <Label htmlFor={`k-${f.id}`}>Rangement</Label>
+                              <Select id={`k-${f.id}`} name="kind" defaultValue={f.kind}>
+                                {FILE_KINDS.map((k) => (
+                                  <option key={k.code} value={k.code}>
+                                    {k.one}
+                                  </option>
+                                ))}
+                              </Select>
+                            </div>
+                            <div>
+                              <Label htmlFor={`d-${f.id}`}>Date</Label>
+                              <Input id={`d-${f.id}`} name="fileDate" type="date" defaultValue={f.fileDate ?? ""} />
+                            </div>
                           </div>
-                        </div>
-                      </ActionForm>
-                      <ActionForm
-                        action={archiveFileAction}
-                        hidden={{ id: f.id }}
-                        submit="Retirer"
-                        pending="…"
-                        confirm={`Retirer « ${f.title} » de Mes fichiers ? Vous pourrez le remettre depuis « Fichiers retirés », en bas de la page.`}
-                        buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-10"
-                      />
-                    </div>
-                  </details>
-                )}
-              </div>
-            </li>
-          ))}
+                        </ActionForm>
+                        <ActionForm
+                          action={archiveFileAction}
+                          hidden={{ id: f.id }}
+                          submit="Retirer"
+                          pending="…"
+                          confirm={`Retirer « ${f.title} » de Mes fichiers ? Vous pourrez le remettre depuis « Fichiers retirés », en bas de la page.`}
+                          buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-10"
+                        />
+                      </div>
+                    </details>
+                  )}
+                </div>
+              </li>
+            ))}
+          />
         </ul>
       )}
       <Pager
