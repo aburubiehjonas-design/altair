@@ -7,7 +7,6 @@ import { cn } from "./cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { confirmSubmit, type ConfirmOptions } from "@/components/ui/confirm-dialog";
 import { useActionGardee } from "@/components/ui/action-gardee";
-import { inViewport, showToast } from "@/components/ui/toast";
 
 export type FormState = {
   status: "idle" | "success" | "error";
@@ -49,17 +48,13 @@ export function ActionForm({
   /** Fiche existante : ce que les cases affichaient à l'ouverture (`champsInchanges` côté serveur). */
   lus?: Record<string, string>;
 }) {
-  const [s, a, p] = useActionGardee(action, { uneFois });
+  const live = useRef<HTMLDivElement>(null);
+  const [s, a, p] = useActionGardee(action, { uneFois }, live);
   const aSubmit = useKeptSubmit(s, a);
   const ref = useRef<HTMLFormElement>(null);
-  const live = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (reset && s.status === "success") ref.current?.reset();
   }, [s, reset]);
-  // Message hors de l'écran (formulaire en bas de page) : le même accusé de réception en bas de l'écran (UX-22).
-  useEffect(() => {
-    if (s.status === "success" && s.message && !inViewport(live.current)) showToast(s.message);
-  }, [s]);
   return (
     <form
       ref={ref}
