@@ -7,12 +7,12 @@ import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 /** L'équipe se gère-t-elle depuis le HACCP ? Oui quand la page Équipe est fermée à ce restaurant. */
 export const equipeDansHaccp = (view: ModuleView): boolean => pathHidden("/equipe", view);
 
-/** Ce qu'il faut faire quand il n'y a aucune fiche technique, selon ce que la personne peut vraiment ouvrir. */
-export function sansFicheTechnique(view: ModuleView, peutCreer: boolean): string {
+/** Ce qu'il faut faire quand il n'y a aucune fiche technique, selon ce que la personne peut vraiment ouvrir (Menus n'est pas dans l'appli HACCP). */
+export function sansFicheTechnique(view: ModuleView, peutCreer: boolean, dansAppli = false): string {
   if (pathHidden("/menus", view))
     return "Les plats viennent des fiches techniques du module Achats, qui n'est pas activé pour votre restaurant.";
   return peutCreer
-    ? "Créez vos plats dans Menus, avec un prix de vente pour ceux de la carte."
+    ? `Créez vos plats dans Menus${dansAppli ? ", sur le site altair.paris" : ""}, avec un prix de vente pour ceux de la carte.`
     : "Demandez à votre responsable de créer les fiches techniques.";
 }
 

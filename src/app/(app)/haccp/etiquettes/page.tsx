@@ -4,9 +4,11 @@ import { expiredWatchStart } from "@/lib/services/haccp/haccp-opened";
 import { PRINT_MAX_LABELS } from "@/lib/haccp/print-link";
 import { HACCP_DAY_CUTOFF_HOUR, serviceDay } from "@/lib/haccp/service-time";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Settings2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
 import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -54,6 +56,7 @@ export default async function LabelsPage({
 }) {
   const sp = await searchParams;
   const s = await requirePage("haccp.view");
+  const dansAppli = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canRecord = hasPermission(s.ctx, "haccp.record"),
@@ -125,7 +128,11 @@ export default async function LabelsPage({
                 items={choices.items}
                 free={free}
                 canManage={canManage}
-                sansFiche={sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"))}
+                sansFiche={sansFicheTechnique(
+                  viewOf(s.org!),
+                  !s.tablet && hasPermission(s.ctx, "recipes.manage"),
+                  dansAppli,
+                )}
                 today={today}
                 preparers={preparers}
                 me={s.tablet ? null : s.user.displayName}

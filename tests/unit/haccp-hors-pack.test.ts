@@ -17,6 +17,9 @@ describe("appli HACCP, tour 27 : restaurant qui n'a que le HACCP", () => {
     expect(sansFicheTechnique(seul, false)).not.toContain("Demandez");
     expect(sansFicheTechnique(complet, false)).toContain("responsable");
     expect(sansFicheTechnique(complet, true)).toContain("Menus");
+    // Tour 85 : Menus n'existe pas dans l'appli HACCP, la phrase dit où aller.
+    expect(sansFicheTechnique(complet, true, true)).toContain("sur le site altair.paris");
+    expect(sansFicheTechnique(complet, true)).not.toContain("altair.paris");
   });
 
   it("le conseil sur le contrat s'adresse à la personne qui peut l'enregistrer (tour 45)", () => {
