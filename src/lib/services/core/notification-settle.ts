@@ -187,6 +187,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and ${HREF} like '%demande=' || x.id::text || '%'`,
   },
   {
+    // C04-250 : groupe du Club ouvert par un responsable, ou passé.
+    kinds: ["groupe_club"],
+    open: sql`select 1 from ${schema.groupBookings} x where x.unseen and x.day >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')::date
+      and x.organization_id = ${N}.organization_id
+      and (${HREF} = '/groupes/' || x.id::text or ${HREF} = '/groupes?e=' || x.establishment_id::text)`,
+  },
+  {
     // C16-134 : jour de la réservation passé (sa date est dans le lien), ou plus aucune réservation à confirmer ce jour-là.
     kinds: ["reservation_en_ligne", "reservation_annulee_client", "reservation_non_remise"],
     open: sql`select 1 where coalesce(substring(${HREF} from '[?&][dj]=([0-9]{4}-[0-9]{2}-[0-9]{2})'), '9999')

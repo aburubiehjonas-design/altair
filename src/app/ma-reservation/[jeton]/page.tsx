@@ -5,6 +5,7 @@ import { SELF_CANCEL_MESSAGES } from "@/lib/reservations/self-cancel";
 import { formatPhone, statusLabel } from "@/lib/reservations/rules";
 import { publicReservationView } from "@/lib/services/reservations/reservation-self-service";
 import { CancelForm } from "./cancel-form";
+import { premierDuMois } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Ma réservation", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -13,24 +14,26 @@ const linkBtn =
   "flex min-h-11 w-full items-center justify-center gap-2 rounded-btn border border-border bg-surface px-4 py-2 text-center text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 const frDate = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${iso}T00:00:00Z`));
+  premierDuMois(
+    new Intl.DateTimeFormat("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${iso}T00:00:00Z`)),
+  );
 const frInstant = (d: Date) =>
-  new Intl.DateTimeFormat("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Europe/Paris",
-  })
-    .format(d)
-    .replace(":", " h ");
+  premierDuMois(
+    new Intl.DateTimeFormat("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Europe/Paris",
+    }).format(d),
+  ).replace(":", " h ");
 
 export default async function MyReservationPage({ params }: { params: Promise<{ jeton: string }> }) {
   const { jeton } = await params;
