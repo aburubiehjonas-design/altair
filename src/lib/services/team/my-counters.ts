@@ -10,7 +10,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
-import { isActiveOn } from "@/lib/team/hr";
+import { dueWeeklyHours, isActiveOn } from "@/lib/team/hr";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { absenceLabel, addDays, isoWeekNumber, mondayOf, realWorkedMinutes, weekDates } from "@/lib/team/planning";
 import { weekDue } from "@/lib/services/team/planning-commun";
@@ -216,7 +216,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     weeklyHours: string | null = null;
   for (let d = from; d <= to; d = addDays(d, 1)) {
     monthDays++;
-    const hours = contractOn(d)?.weeklyHours;
+    const hours = dueWeeklyHours(contractOn(d));
     if (!hours) continue;
     contractDays++;
     weeklySum += Math.round(Number(hours) * 60);

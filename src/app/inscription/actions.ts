@@ -1,6 +1,7 @@
 "use server";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { redirect } from "next/navigation";
+import { retenirAppareil } from "@/lib/web/retenir-appareil";
 import { requestMeta, setSessionCookie } from "@/lib/auth/session";
 import { login } from "@/lib/services/core/auth";
 import {
@@ -121,18 +122,19 @@ export async function confirmAction(token: string, password: string): Promise<Co
   token = asText(token);
   if (typeof token !== "string" || !token || token.length > 256) return { result: "invalid" };
   if (typeof password !== "string" || password.length > 256) return { result: "password" };
-  let session: { token: string; expiresAt: Date } | null = null;
+  let session: { token: string; expiresAt: Date; userId: string } | null = null;
   try {
     const meta = await requestMeta();
     const r = await confirmSignupEmail(token, password, meta);
     if (!r.ok) return { result: r.reason };
     const l = await login(r.email, password, meta);
-    if (l.ok === true) session = { token: l.token, expiresAt: l.expiresAt };
+    if (l.ok === true) session = { token: l.token, expiresAt: l.expiresAt, userId: l.userId };
   } catch (e) {
     console.error("[inscription › confirmation]", e);
     return { result: "invalid" };
   }
   if (!session) return { result: "ok" };
   await setSessionCookie(session.token, session.expiresAt);
+  await retenirAppareil(session.userId, session.token);
   redirect("/");
 }
