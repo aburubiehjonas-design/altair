@@ -8,6 +8,7 @@ import {
   type ClockKind,
   compareWithPlan,
   stillWorking,
+  dueMinutes,
   plannedMinutes,
   workedMinutes,
   stateAfter,
@@ -88,6 +89,8 @@ export async function clockDayRowsUnchecked(
         sessions,
         worked: workedMinutes(sessions),
         planned: mineShifts.reduce((t, s) => t + plannedMinutes(s), 0),
+        /** Prévu jusqu'ici : ce à quoi se compare le temps pointé en cours de journée. */
+        due: dueMinutes(mineShifts, d, now),
         // Pointé sans réseau : la personne est là, même si le responsable n'a pas encore accepté son pointage.
         state: stateAfter((valid[valid.length - 1]?.kind ?? null) as ClockKind | null),
         /** Service en cours : le départ n'est pas encore attendu, il n'est donc pas « à regarder ». */
@@ -228,6 +231,7 @@ export async function weekBoard(
           day,
           worked: workedMinutes(sessions),
           planned,
+          due: dueMinutes(mine, day, now),
           running: stillWorking(sessions, mine, day, now),
           /** Pointages hors ligne pas encore acceptés : hors du compte, et la journée n'est ni vide ni sans départ (AP-110). */
           pending: valid.length - counted.length,

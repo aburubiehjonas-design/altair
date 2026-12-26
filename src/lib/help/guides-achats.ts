@@ -704,7 +704,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Écrivez le nom du produit et choisissez son unité (kg, litre, pièce…).",
       "Choisissez sa catégorie et, si vous voulez, son fournisseur habituel.",
-      "Cochez les allergènes : ils seront repris dans les fiches techniques.",
+      "Ouvrez « Allergènes » et cochez ceux du produit : ils seront repris dans les fiches techniques.",
       "Touchez « Créer le produit ».",
     ],
     href: "/stocks/produits/nouveau",
@@ -759,7 +759,8 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Regardez « Jours de couverture » : le temps que chaque produit peut encore tenir.",
       "« Stocks dormants » montre ce qui ne se vend plus.",
-      "Notez un seuil en jours : les produits qui le dépassent sont signalés dans cette page.",
+      "Pour être averti, ouvrez « Réglages de l'établissement » et remplissez « Trop de stock au-delà de (jours) ».",
+      "Touchez « Enregistrer les réglages » : les produits au-delà sont signalés dans cette page.",
     ],
     tip: "Il faut un inventaire compté et des fiches techniques reliées aux ventes.",
     href: "/stocks/rotation",

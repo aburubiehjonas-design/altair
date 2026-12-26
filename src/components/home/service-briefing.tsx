@@ -32,7 +32,7 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
     const none = t !== null && t.midi + t.soir + t.open + t.away === 0;
     out.push({
       key: "team",
-      label: "Équipe",
+      label: t?.eve ? "Équipe, service d'hier" : "Équipe",
       href: "/planning",
       icon: CalendarRange,
       tone: "rh",

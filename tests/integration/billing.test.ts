@@ -37,6 +37,7 @@ import {
   debitsView,
   setFreeUntil,
   stopNow,
+  unpaidView,
 } from "@/lib/services/billing/billing-admin";
 import { membersWithoutOffer, openOfferToMembers, runBilling } from "@/lib/services/billing/billing-run";
 import { issueDue } from "@/lib/services/billing/invoices";
@@ -533,7 +534,14 @@ describe("payer", () => {
     const org = async () =>
       (await db.select().from(schema.organizations).where(eq(schema.organizations.id, m.org.id)))[0]!;
     expect((await org()).serviceStoppedAt).not.toBeNull();
+    // Impayés : un virement annoncé passe devant les autres (C14-169).
+    const autre = await member("Autre virement", "2027-05-01");
+    const attendu = (await sign(autre, "2027-05-04")).toTransfer[0]!.id;
+    await db.update(I).set({ periodStart: "2027-05-01" }).where(eq(I.id, attendu));
+    const ordre = async () => (await unpaidView(admin)).owed.map((i) => i.id);
+    expect(await ordre()).toEqual([attendu, toTransfer[0]!.id]);
     await declareTransfer(m.ctx, toTransfer[0]!.id, at("2027-05-04"));
+    expect(await ordre()).toEqual([toTransfer[0]!.id, attendu]);
     expect((await state(m, "2027-05-04"))?.kind).toBe("coupe");
     await markTransfer(admin, toTransfer[0]!.id, meta, at("2027-05-05"));
     expect(await state(m, "2027-05-05")).toEqual({ kind: "abonne" });

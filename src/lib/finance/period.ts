@@ -7,7 +7,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Jour (nombre de jours depuis 1970) d'une date AAAA-MM-JJ vérifiée ; gardé en mémoire (audit vitesse du 23/12/2026). */
 const toUTCDay = memoize((iso: string): number => {
-  if (!ISO.test(iso)) throw new FinancialInputError(`Date invalide « ${iso} » (attendu AAAA-MM-JJ)`);
+  if (!ISO.test(iso)) throw new FinancialInputError(`Date invalide « ${iso.slice(0, 12)} » (attendu AAAA-MM-JJ)`);
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
   const t = Date.UTC(y, m - 1, d);
   const back = new Date(t);

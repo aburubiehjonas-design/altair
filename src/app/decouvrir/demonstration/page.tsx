@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
 import { DemoSandbox } from "@/components/site/demo";
+import { PAGES } from "@/lib/site/nav";
 import { FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
 import { siteSignupOpen } from "@/lib/site/signup";
 
@@ -27,7 +28,7 @@ export default async function DemoPage() {
       <section className="st-wrap relative z-10 -mt-10 pb-20 sm:pb-28">
         <div data-reveal="scale">
           <h2 className="sr-only">Essayer ALTAIR</h2>
-          <DemoSandbox />
+          <DemoSandbox signupOpen={signupOpen} />
         </div>
       </section>
       <section className="border-t border-border bg-bg py-20 sm:py-28">
@@ -56,7 +57,7 @@ export default async function DemoPage() {
           </ul>
         </div>
       </section>
-      <FinalCta signupOpen={signupOpen} />
+      <FinalCta signupOpen={signupOpen} second={{ href: PAGES.tarifs.href, label: "Voir les tarifs" }} />
     </>
   );
 }

@@ -18,12 +18,15 @@ import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import { DAYS, SHIFTS, STAFF, WEEK } from "@/lib/site/demo-semaine";
 import { formatEuros } from "@/lib/site/format";
 import { pluriel } from "@/lib/format/pluriel";
+import { SiteLink } from "@/components/site/link";
 
 /**
  * Démonstration publique (v0.310) : un bac à sable qui reprend les gestes des vrais écrans d'ALTAIR avec des données
  * FICTIVES. Tout reste dans la page : aucun compte, aucune requête, aucune écriture en base. Ce n'est pas le mode
  * « Démonstration » de l'application (retiré en v0.199 et non réintroduit).
  */
+/** Bouton d'un geste déjà fait : il dit le résultat au lieu de reproposer l'action. */
+const DONE = "bg-success/12 text-success";
 type Tab = "haccp" | "planning" | "achats" | "pointeuse";
 const TABS: { id: Tab; label: string; icon: typeof ShieldCheck; color: string; soft: string }[] = [
   { id: "haccp", label: "HACCP", icon: ShieldCheck, color: "var(--mod-haccp)", soft: "var(--mod-haccp-soft)" },
@@ -32,7 +35,7 @@ const TABS: { id: Tab; label: string; icon: typeof ShieldCheck; color: string; s
   { id: "pointeuse", label: "Pointeuse", icon: Timer, color: "var(--mod-rh)", soft: "var(--mod-rh-soft)" },
 ];
 
-export function DemoSandbox() {
+export function DemoSandbox({ signupOpen }: { signupOpen: boolean }) {
   const [tab, setTab] = useState<Tab>("haccp");
   const [run, setRun] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -132,6 +135,11 @@ export function DemoSandbox() {
               Suivant : {suivant.label}
               <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
+          ) : signupOpen ? (
+            <SiteLink href="/inscription" className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
+              Créer mon compte
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </SiteLink>
           ) : (
             <button
               type="button"
@@ -444,9 +452,9 @@ function PlanningDemo() {
         <button
           type="button"
           onClick={() => setPublished(true)}
-          className="h-10 rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent"
+          className={`h-10 rounded-full px-5 text-sm font-semibold ${published ? DONE : "bg-accent text-white shadow-accent"}`}
         >
-          Publier la semaine
+          {published ? "Semaine publiée" : "Publier la semaine"}
         </button>
       </div>
       {/* Téléphone et tablette : les jours en lignes et l'équipe en colonnes, la semaine entière tient sans défilement latéral. */}
@@ -556,7 +564,8 @@ function OrderDemo() {
     <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr] lg:items-start">
       <section aria-label="Catalogue" className="rounded-card border border-border bg-surface p-5 shadow-xs">
         <h3 className="font-display text-lg font-bold">
-          Grossiste fictif <span className="ml-1 text-sm font-normal text-muted">livre mardi, jeudi et samedi</span>
+          Grossiste fictif
+          <span className="mt-1 block text-sm font-normal text-muted">Livre mardi, jeudi et samedi</span>
         </h3>
         <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
           {PRODUCTS.map((p) => {
@@ -574,6 +583,7 @@ function OrderDemo() {
                 {n === 0 ? (
                   <button
                     type="button"
+                    aria-label={`Ajouter : ${p.name}`}
                     onClick={() => bump(p.id, 1)}
                     className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-border-strong px-3 text-xs font-semibold hover:bg-surface-2"
                   >
@@ -632,16 +642,16 @@ function OrderDemo() {
           type="button"
           disabled={count === 0}
           onClick={() => setSent(true)}
-          className="mt-5 h-11 w-full rounded-full bg-accent text-sm font-semibold text-white shadow-accent disabled:opacity-45 disabled:shadow-none"
+          className={`mt-5 h-11 w-full rounded-full text-sm font-semibold disabled:opacity-45 disabled:shadow-none ${sent ? DONE : "bg-accent text-white shadow-accent"}`}
         >
-          Valider la commande
+          {sent ? "Commande validée" : "Valider la commande"}
         </button>
         <div role="status">
           {sent && (
             <div className="st-tab-in mt-4 rounded-2xl border border-success/40 bg-success/8 p-4">
               <p className="flex items-center gap-2 text-sm font-semibold text-success">
                 <Truck className="h-4 w-4" aria-hidden />
-                Commande validée (simulation)
+                C&apos;est une simulation&nbsp;: rien n&apos;est parti
               </p>
               <p className="mt-1 text-xs text-muted">
                 Dans ALTAIR, le fournisseur reçoit le bon de commande en PDF par e-mail et la livraison apparaît dans

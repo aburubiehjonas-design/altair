@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import type { BillingState } from "@/lib/billing/state";
 import { REFUSALS } from "@/lib/services/billing/collections";
 import { ActionForm } from "@/components/ui/action-form";
@@ -28,6 +29,16 @@ export function Tiles({ items }: { items: [string, ReactNode, string][] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Nom du client facturé, avec un lien vers sa fiche tant que son compte existe (C14-169). */
+export function MemberName({ name, id }: { name: string; id: string | null }) {
+  if (!id) return name;
+  return (
+    <Link href={`/plateforme/${id}`} className="inline-flex min-h-6 items-center text-accent hover:underline">
+      {name}
+    </Link>
   );
 }
 

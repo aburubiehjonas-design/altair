@@ -3,6 +3,7 @@ import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { lireMessage } from "@/lib/web/message-signe";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pennylanePriceReview } from "@/lib/services/finance/pennylane-prices";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
@@ -63,8 +64,8 @@ export default async function PennylanePricesPage({
   const est = scope.selection !== "all" ? scope.selection : null;
   const canEdit = hasPermission(s.ctx, "purchases.manage");
   const review = est ? await pennylanePriceReview(s.ctx, est) : null;
-  const ok = typeof sp.ok === "string" ? sp.ok : null,
-    err = typeof sp.err === "string" ? sp.err : null;
+  const ok = lireMessage(s.user.id, sp.ok),
+    err = lireMessage(s.user.id, sp.err);
   return (
     <>
       <PageHeader

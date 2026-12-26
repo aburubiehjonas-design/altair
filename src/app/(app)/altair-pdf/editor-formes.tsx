@@ -201,18 +201,20 @@ export function SignaturePad({
         viewBox={`0 0 ${W} ${H}`}
         className="h-[120px] w-[300px] touch-none rounded-btn border border-dashed border-border-strong bg-white"
         onPointerDown={(e) => {
+          if (!e.isPrimary) return;
           (e.target as Element).setPointerCapture?.(e.pointerId);
           drawing.current = true;
           setStrokes([...strokes, [pt(e)]]);
         }}
         onPointerMove={(e) => {
-          if (!drawing.current || !strokes.length) return;
+          if (!drawing.current || !e.isPrimary || !strokes.length) return;
           const p = pt(e);
           const cur = strokes.at(-1)!;
           const last = cur.at(-1)!;
           if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.01) setStrokes([...strokes.slice(0, -1), [...cur, p]]);
         }}
-        onPointerUp={() => (drawing.current = false)}
+        onPointerUp={(e) => e.isPrimary && (drawing.current = false)}
+        onPointerCancel={(e) => e.isPrimary && (drawing.current = false)}
         aria-label="Cadre de signature"
         data-pdf-signature
       >
@@ -243,6 +245,7 @@ export function LineBox({
   pageW,
   pageH,
   fill,
+  onRewrite,
   onDone,
 }: {
   line: TextLine;
@@ -251,6 +254,8 @@ export function LineBox({
   pageW: number;
   pageH: number;
   fill: string;
+  /** Vrai dès que la frappe change la ligne. */
+  onRewrite: (changed: boolean) => void;
   onDone: (v: string) => void;
 }) {
   const [v, setV] = useState(value);
@@ -264,7 +269,11 @@ export function LineBox({
     <input
       autoFocus
       value={v}
-      onChange={(e) => setV(e.target.value.slice(0, 500))}
+      onChange={(e) => {
+        const next = e.target.value.slice(0, 500);
+        setV(next);
+        onRewrite(next !== value);
+      }}
       onBlur={() => finish(v)}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
