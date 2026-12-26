@@ -74,38 +74,44 @@ it.each([
 });
 
 // Vraie lecture OCR de la page, plusieurs fois : 15 à 30 s mesurées sur les machines de la CI.
-it.each([0.35, 0.16])("page aux trois quarts dans l'ombre (%d) : tous les noms sont masqués", async (light) => {
-  const c = createCanvas(1240, 1754);
-  const g = c.getContext("2d");
-  g.fillStyle = "#eee";
-  g.fillRect(0, 0, 1240, 1754);
-  g.fillStyle = "#222";
-  g.font = "30px Helvetica, Arial, sans-serif";
-  const at = Array.from({ length: 7 }, (_, i) => 320 + i * 190);
-  for (let y = 130; y < 1650; y += 63.33) g.fillText("Contrat de travail entre la brasserie et le salarié", 130, y);
-  g.fillStyle = "#eee";
-  for (const y of at) g.fillRect(120, y - 45, 1000, 70);
-  g.fillStyle = "#222";
-  for (const y of at) g.fillText("Entre la brasserie et Dupontel pour le service", 130, y);
-  g.filter = "blur(12px)";
-  g.fillStyle = `rgba(0,0,0,${1 - light})`;
-  g.fillRect(-50, 420, 1400, 1400);
-  g.filter = "none";
-  // Le grain d'une photo de téléphone.
-  const px = g.getImageData(0, 0, 1240, 1754);
-  for (let i = 0, r = 7; i < px.data.length; i += 4) {
-    r = (r * 48271) % 2147483647;
-    for (let k = i; k < i + 3; k++) px.data[k] = px.data[k]! + (r % 13) - 6;
-  }
-  g.putImageData(px, 0, 0);
-  const doc = await PDFDocument.create();
-  const image = await doc.embedJpg(await c.encode("jpeg", 90));
-  doc.addPage([595, 842]).drawImage(image, { x: 0, y: 0, width: 595, height: 842 });
-  const r = await runPdfTool(owner, "caviarder", [{ name: "a.pdf", bytes: await doc.save() }], { termes: "Dupontel" });
-  const [out] = await shown(new Uint8Array((await readResult(owner, r.token!, 0))!.data), 150);
-  // Au milieu du nom, sous le cache, tout est du même gris.
-  for (const y of at) {
-    const row = Array.from({ length: 60 }, (_, i) => out!.px[((y - 11) * out!.w + 445 + i) * 4]!);
-    expect(Math.max(...row) - Math.min(...row), `ligne ${y}`).toBeLessThan(12);
-  }
-}, 90_000);
+it.each([0.35, 0.16])(
+  "page aux trois quarts dans l'ombre (%d) : tous les noms sont masqués",
+  async (light) => {
+    const c = createCanvas(1240, 1754);
+    const g = c.getContext("2d");
+    g.fillStyle = "#eee";
+    g.fillRect(0, 0, 1240, 1754);
+    g.fillStyle = "#222";
+    g.font = "30px Helvetica, Arial, sans-serif";
+    const at = Array.from({ length: 7 }, (_, i) => 320 + i * 190);
+    for (let y = 130; y < 1650; y += 63.33) g.fillText("Contrat de travail entre la brasserie et le salarié", 130, y);
+    g.fillStyle = "#eee";
+    for (const y of at) g.fillRect(120, y - 45, 1000, 70);
+    g.fillStyle = "#222";
+    for (const y of at) g.fillText("Entre la brasserie et Dupontel pour le service", 130, y);
+    g.filter = "blur(12px)";
+    g.fillStyle = `rgba(0,0,0,${1 - light})`;
+    g.fillRect(-50, 420, 1400, 1400);
+    g.filter = "none";
+    // Le grain d'une photo de téléphone.
+    const px = g.getImageData(0, 0, 1240, 1754);
+    for (let i = 0, r = 7; i < px.data.length; i += 4) {
+      r = (r * 48271) % 2147483647;
+      for (let k = i; k < i + 3; k++) px.data[k] = px.data[k]! + (r % 13) - 6;
+    }
+    g.putImageData(px, 0, 0);
+    const doc = await PDFDocument.create();
+    const image = await doc.embedJpg(await c.encode("jpeg", 90));
+    doc.addPage([595, 842]).drawImage(image, { x: 0, y: 0, width: 595, height: 842 });
+    const r = await runPdfTool(owner, "caviarder", [{ name: "a.pdf", bytes: await doc.save() }], {
+      termes: "Dupontel",
+    });
+    const [out] = await shown(new Uint8Array((await readResult(owner, r.token!, 0))!.data), 150);
+    // Au milieu du nom, sous le cache, tout est du même gris.
+    for (const y of at) {
+      const row = Array.from({ length: 60 }, (_, i) => out!.px[((y - 11) * out!.w + 445 + i) * 4]!);
+      expect(Math.max(...row) - Math.min(...row), `ligne ${y}`).toBeLessThan(12);
+    }
+  },
+  90_000,
+);
