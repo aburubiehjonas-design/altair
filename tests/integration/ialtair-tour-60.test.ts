@@ -54,3 +54,28 @@ describe("une personne ou un aliment en danger (CA15-95)", () => {
     expect((await dire("Quel fournisseur ne livre plus ?")).sujet).toBe("livraisons");
   });
 });
+
+describe("questions neuves (C15-513 à 521)", () => {
+  it.each([
+    ["J'ai perdu un gros client", "Un bon client perdu"],
+    ["Un client me demande la recette", "Un client demande la recette"],
+  ])("%s", async (question, titre) => {
+    expect((await dire(question)).titre).toBe(titre);
+  });
+  it("le repère des salaires après « je paye trop de salaires ? »", async () => {
+    expect((await dire("Quelle part de salaires est normale en restauration ?")).titre).toBe(
+      "La part habituelle des salaires",
+    );
+  });
+  it.each([
+    ["Qui a annulé samedi ?", "reservations"],
+    ["Combien de temps il me reste pour payer la TVA ?", "echeances"],
+    ["Fais le point sur l'équipe", "absences"],
+    ["Comment payer moins de charges ?", "rentabilite"],
+  ])("%s", async (question, sujet) => {
+    expect((await dire(question)).sujet).toBe(sujet);
+  });
+  it("une pâte qui ne lève pas n'est pas un produit à jeter", async () => {
+    expect((await dire("La pâte à pain gonfle pas")).titre).not.toBe("Un produit douteux");
+  });
+});

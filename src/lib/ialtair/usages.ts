@@ -47,6 +47,48 @@ const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
   {
     si: [
+      mots("ratio|pourcentage|part|moyenne|repere"),
+      mots("personnel|salaires?|masse salariale|equipe"),
+      mots("normale?|moyenne|metier|habituel\\w*|conseillee?|en restauration|dans la restauration"),
+    ],
+    sauf: mots("age|ages|anciennete|mon|ma|mes|notre|nos|hier|semaine|mois|annee|combien d heures"),
+    dit: {
+      titre: "La part habituelle des salaires",
+      texte: `Un repère courant du métier : ${BENCHMARKS.laborPct.toString()} % des ventes HT au plus, cotisations comprises. Avec les marchandises, visez ${BENCHMARKS.primePct.toString()} % au plus. Un restaurant gastronomique dépasse souvent, un service au comptoir reste en dessous. C'est un usage, pas une norme.`,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:perdu|perds|parti|partie|quitte|nous quitte)"),
+      mots(
+        "(?:gros|bon|grand|meilleur|fidele|important|vieux) clients?|clients? (?:regulier|fidele|important)|un habitue",
+      ),
+    ],
+    sauf: mots("combien|sans payer|quels?"),
+    dit: {
+      titre: "Un bon client perdu",
+      texte:
+        "Appelez-le vous-même, sans chercher à vous défendre : demandez ce qui n'allait pas et proposez un geste simple, comme une table offerte. Notez la raison : si deux clients disent la même chose, c'est cela qu'il faut corriger. S'il venait avec un groupe ou une entreprise, comptez ce qu'il pesait dans vos ventes et cherchez une ou deux entreprises voisines pour remplir les mêmes jours. C'est un usage du métier.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|quelqu un"),
+      mots("(?:demande|veut|voudrait|reclame) (?:\\w+ )?(?:la |une |notre |ma )recette(?: .+)?"),
+    ],
+    sauf: mots("combien|du jour|hier|semaine|mois"),
+    dit: {
+      titre: "Un client demande la recette",
+      texte:
+        "Rien ne vous oblige à la donner : vous pouvez dire gentiment que c'est le secret de la maison. En revanche, vous devez dire quels allergènes le plat contient. Beaucoup de restaurants donnent les ingrédients principaux, sans les quantités.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("fournisseurs?|livreurs?|boucher|boulanger|poissonnier|primeur|grossiste|brasseur|caviste"),
       mots(
         "(?:livre|livrent|vient|repond|travaille|fournit)(?:nt)? (?:plus|pas)|(?:a |est )?(?:ferme|en faillite|en liquidation|en greve|en rupture)|arrete (?:de livrer|son activite)",
@@ -794,7 +836,7 @@ const USAGES: readonly RegleDite[] = [
         "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?",
       ),
     ],
-    sauf: mots("combien|avis|ventes?|vendu\\w*|prix|marge"),
+    sauf: mots("combien|gonfle pas|leve pas|pate a pain|avis|ventes?|vendu\\w*|prix|marge"),
     dit: {
       titre: "Un produit douteux",
       texte:
