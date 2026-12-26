@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
-import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDays, type Period } from "@/lib/finance";
