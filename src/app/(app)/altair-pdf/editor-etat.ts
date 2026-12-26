@@ -56,17 +56,24 @@ export function useEtatEditeur({
   loadPage,
   history,
   previewEdits,
+  onTyping,
 }: {
   loadPage: (page: number) => Promise<PageRender | string>;
   history: EditHistory<Edit[]>;
   previewEdits: ApercuExact;
+  onTyping: (on: boolean) => void;
 }) {
   const { value: edits, set: setEdits, undo, redo } = history;
   const [page, setPageRaw] = useState(1);
   const [renders, setRenders] = useState<Record<number, PageRender>>({});
   const [error, setError] = useState<string | null>(null);
+  /** Pages qui n'ont pas pu être chargées, avec la raison. */
+  const [missing, setMissing] = useState<Record<number, string>>({});
+  const retryPage = () => setMissing((c) => Object.fromEntries(Object.entries(c).filter(([n]) => Number(n) !== page)));
   const [mode, setMode] = useState<Mode>("corriger");
   const [fixing, setFixing] = useState<TextLine | null>(null);
+  /** La ligne en cours de correction n'est plus celle du document. */
+  const [rewriting, setRewriting] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [color, setColor] = useState<EditColor>("noir");
   const [size, setSize] = useState(12);
@@ -81,6 +88,7 @@ export function useEtatEditeur({
   const exact = useApercuExact(page, edits, previewEdits);
   const setPage = (n: number) => {
     setPageRaw(n);
+    setError(null);
     setPicked(null);
     setTyping(null);
     setFixing(null);
@@ -97,11 +105,11 @@ export function useEtatEditeur({
   useAnnulerAuClavier(undoOnce, redoOnce);
 
   useEffect(() => {
-    if (renders[page]) return;
+    if (renders[page] || missing[page]) return;
     let live = true;
     void loadPage(page).then((res) => {
       if (!live) return;
-      if (typeof res === "string") setError(res);
+      if (typeof res === "string") setMissing((c) => ({ ...c, [page]: res }));
       else {
         setRenders((c) => ({ ...c, [page]: res }));
         // Un formulaire s'ouvre prêt à remplir.
@@ -111,7 +119,7 @@ export function useEtatEditeur({
     return () => {
       live = false;
     };
-  }, [page, renders, loadPage]);
+  }, [page, renders, missing, loadPage]);
 
   useEffect(() => {
     const el = box.current;
@@ -120,6 +128,13 @@ export function useEtatEditeur({
     ro.observe(el);
     return () => ro.disconnect();
   }, [r]);
+
+  // Un texte en cours de frappe n'est pas encore dans les ajouts : « Enregistrer » et la sortie doivent en tenir compte.
+  const pending = (fixing !== null && rewriting) || !!typing?.e.v.trim();
+  useEffect(() => {
+    onTyping(pending);
+    return () => onTyping(false);
+  }, [pending, onTyping]);
 
   const scale = r ? px / r.widthPt : 1;
   const hasFields = Object.values(renders).some((x) => x.fields.length);
@@ -137,6 +152,9 @@ export function useEtatEditeur({
     hasFields,
     error,
     setError,
+    unread: missing[page],
+    retryPage,
+    setRewriting,
     mode,
     setMode,
     fixing,

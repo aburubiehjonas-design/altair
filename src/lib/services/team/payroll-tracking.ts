@@ -6,7 +6,7 @@
 import { mealValueFor } from "@/lib/team/meal-value";
 import { and, asc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   computePayrollTracking,
@@ -301,6 +301,7 @@ async function readPeriod(ctx: AccessContext, establishmentId: string, period: P
               eq(pa.kind, "conge_paye"),
               gte(pa.date, wFrom),
               lte(pa.date, wTo),
+              absenceWhileEmployed(),
             ),
           ),
       ])
