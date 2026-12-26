@@ -46,12 +46,29 @@ export function CardTitle({
   /** Au téléphone, l'action passe sous un titre trop long au lieu de le couper au milieu d'un mot. */
   wrap?: boolean;
 }) {
+  // Au téléphone, l'explication passe sous le titre et l'action, sur toute la largeur (C14-166).
+  const under = !!hint && !!action && !wrap;
   return (
-    <header className={cn("mb-3 flex items-start justify-between gap-3", wrap && "max-sm:flex-wrap max-sm:gap-y-1")}>
-      <div className="min-w-0">
+    <header
+      className={cn(
+        "mb-3 flex items-start justify-between gap-3",
+        wrap && "max-sm:flex-wrap max-sm:gap-y-1",
+        under && "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_fit-content(60%)] max-sm:gap-y-1",
+      )}
+    >
+      <div className={cn("min-w-0", under && "max-sm:contents")}>
         {/* Audit design D-03 (v0.752) : titre de carte à 17 px, au-dessus du texte courant (15 px) qu'il annonce. */}
         <h2 className="text-lead font-semibold leading-snug tracking-[-0.01em] text-fg">{children}</h2>
-        {hint && <p className="mt-1 text-meta leading-snug text-muted">{hint}</p>}
+        {hint && (
+          <p
+            className={cn(
+              "mt-1 text-meta leading-snug text-muted",
+              under && "max-sm:order-last max-sm:col-span-2 max-sm:mt-0",
+            )}
+          >
+            {hint}
+          </p>
+        )}
       </div>
       {action}
     </header>
@@ -141,7 +158,7 @@ const CODE_NAMES =
   /^(supplierRef|lotNumber|supplierLot|deliveryNoteNumber|invoiceNumber|vatNumber|certibiocideNumber)$/;
 /** Nom d'une personne ou d'une société : « corrigé » en mot du dictionnaire, il changeait sur le registre (tour 68). */
 export const NAME_INPUT = { autoCapitalize: "words", autoCorrect: "off", spellCheck: false } as const;
-const PERSON_NAMES = /^(firstName|lastName|birthName|technicianName)$/;
+const PERSON_NAMES = /^(firstName|lastName|birthName|technicianName|emergencyContact)$/;
 /** Recherche d'un produit ou d'un lot : le mot cherché part tel qu'il est tapé. */
 export const SEARCH_INPUT = { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
 const EMAIL_LIST = { inputMode: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;

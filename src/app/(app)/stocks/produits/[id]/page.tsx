@@ -236,9 +236,13 @@ export default async function ProductPage({
             >
               Fiche produit
             </CardTitle>
-            <PhoneFold label="Voir et modifier la fiche" open={!item.catalogPriceHt && !r?.price}>
+            <PhoneFold
+              label="Voir et modifier la fiche"
+              open={sp.allergenes === "1" || (!item.catalogPriceHt && !r?.price)}
+            >
               <ProductForm
                 unitLocked={p.used}
+                openAllergens={sp.allergenes === "1"}
                 units={PURCHASE_UNITS}
                 categories={productCategories(item.category)}
                 suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))}
@@ -395,7 +399,7 @@ export default async function ProductPage({
                 </thead>
                 <tbody>
                   {moves.map((m, i) => (
-                    <tr key={i} className={m.cancelled ? "opacity-50 line-through" : undefined}>
+                    <tr key={i} className={m.cancelled ? "text-muted line-through" : undefined}>
                       <td data-label="Date" className="num">
                         {day(m.date)}
                       </td>

@@ -255,7 +255,8 @@ export function PageHero({
   );
 }
 
-export function FinalCta({ signupOpen }: { signupOpen: boolean }) {
+/** `second` : page Démonstration, où le deuxième bouton menait à la page elle-même (tour 48). */
+export function FinalCta({ signupOpen, second }: { signupOpen: boolean; second?: { href: string; label: string } }) {
   return (
     <section className="st-wrap st-ecran py-20 sm:py-28">
       <div
@@ -276,8 +277,8 @@ export function FinalCta({ signupOpen }: { signupOpen: boolean }) {
             {signupOpen ? "Créer mon compte" : "Se connecter"}
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
-          <Link href="/decouvrir/demonstration" className="st-btn st-btn-white">
-            Découvrir la démonstration
+          <Link href={second?.href ?? "/decouvrir/demonstration"} className="st-btn st-btn-white">
+            {second?.label ?? "Découvrir la démonstration"}
           </Link>
         </div>
       </div>

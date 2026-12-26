@@ -1,5 +1,6 @@
 import "./allergenes.css";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { Printer } from "lucide-react";
 import QRCode from "qrcode";
@@ -32,7 +33,7 @@ export default async function AllergenMatrixPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const { dishes, updatedAt } = await allergenMatrix(s.ctx);
+  const { dishes, updatedAt, toVerify } = await allergenMatrix(s.ctx);
   const page = est ? await getAllergenPage(s.ctx, est.id) : null;
   const canManage = hasPermission(s.ctx, "recipes.manage");
   const h = await headers();
@@ -40,6 +41,10 @@ export default async function AllergenMatrixPage({
   const url = page?.enabled ? `${origin}/allergenes/${page.token}` : null;
   const qr = url ? await QRCode.toString(url, { type: "svg", margin: 1 }) : null;
   const toCheck = dishes.filter((d) => d.undeclared.length);
+  // Chaque produit nommé s'ouvre sur ses cases à cocher ; une fiche vide ou en boucle reste du texte (C03-266).
+  const productOf = new Map(toVerify.map((i) => [i.name, i.id]));
+  const toCheckNames = [...new Set(toCheck.flatMap((d) => d.undeclared))];
+  const canOpenProduct = hasPermission(s.ctx, "stock.manage");
   const hiddenOnPage = new Set(page?.hiddenRecipeIds ?? []);
   const rows: DishAllergens[] = dishes.map((d) => ({
     id: d.id,
@@ -82,8 +87,23 @@ export default async function AllergenMatrixPage({
                 Vérifiez sur l&apos;étiquette du fournisseur, cochez les allergènes de ces produits puis « J&apos;ai
                 vérifié les allergènes » (même s&apos;ils n&apos;en ont aucun). D&apos;ici là, ces plats ne sont jamais
                 présentés comme sans allergène :{" "}
-                {[...new Set(toCheck.flatMap((d) => d.undeclared))].slice(0, 12).join(", ")}
-                {new Set(toCheck.flatMap((d) => d.undeclared)).size > 12 ? "…" : ""}.
+                {toCheckNames.slice(0, 12).map((name, i) => (
+                  <span key={name}>
+                    {i > 0 && ", "}
+                    {canOpenProduct && productOf.has(name) ? (
+                      <Link
+                        href={`/stocks/produits/${productOf.get(name)}?allergenes=1#allergenes`}
+                        className="font-medium text-accent underline underline-offset-2"
+                        data-allergen-product
+                      >
+                        {name}
+                      </Link>
+                    ) : (
+                      name
+                    )}
+                  </span>
+                ))}
+                {toCheckNames.length > 12 ? "…" : ""}.
               </Alert>
             </div>
           )}
