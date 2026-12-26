@@ -10,8 +10,8 @@ import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { VERDICT_LABEL, deltaText } from "@/lib/quality/dish";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { str } from "@/app/(app)/haccp/champ";
 
-const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function run(
   perm: Permission,
   fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,

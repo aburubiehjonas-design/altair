@@ -7,7 +7,7 @@ import { absencesOfMonth } from "@/lib/services/team/rh-overview";
 import { latenessOfMonth, presenceKnownInMonth } from "@/lib/services/team/lateness";
 import { pluriel } from "@/lib/format/pluriel";
 import { absenceLabel, fmtHours } from "@/lib/team/planning";
-import { gridStyle } from "@/lib/team/planning-month-pdf";
+import { gridStyle } from "@/lib/team/planning-month-grille";
 import { frShort, monthShort, nextMonth } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
 import { Ailleurs } from "@/components/ui/ailleurs";

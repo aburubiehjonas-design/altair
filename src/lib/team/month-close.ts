@@ -275,7 +275,7 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       severity: "orange",
       title: "Sous contrat, sans heure ni absence",
       detail: `${names(i.idle)} : rien au planning, aucun pointage ni absence ce mois-ci ; la ligne part quand même à la comptable`,
-      href: i.idle.length === 1 ? `/equipe/${i.idle[0]!.id}` : "/planning",
+      href: i.idle.length === 1 ? `/equipe/${i.idle[0]!.id}` : `/planning${e}`,
       action: i.idle.length === 1 ? "Fiche" : "Planning",
     });
   if (i.pendingAdvances > 0)

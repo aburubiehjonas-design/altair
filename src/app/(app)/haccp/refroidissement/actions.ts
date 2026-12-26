@@ -17,6 +17,7 @@ import {
 } from "@/lib/services/haccp/haccp-cooling";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { str } from "@/app/(app)/haccp/champ";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -25,7 +26,6 @@ function toError(e: unknown): FormState {
   console.error("[haccp-refroidissement]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
-const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 async function run(
   perm: "haccp.record" | "haccp.manage",

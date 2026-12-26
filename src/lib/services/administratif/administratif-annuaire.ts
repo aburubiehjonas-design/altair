@@ -201,7 +201,7 @@ export async function contactDirectory(ctx: AccessContext, establishmentId: stri
       detail: p.visits ? `Contrat, ${p.visits} passage${p.visits > 1 ? "s" : ""} par an` : "Contrat",
       phone: formatPhone(p.phone) ?? p.phone,
       email: p.email,
-      href: "/haccp/nuisibles",
+      href: `/haccp/nuisibles?e=${est.id}`,
       source: "HACCP" as const,
     })),
     ...suppliers.map((x) => ({

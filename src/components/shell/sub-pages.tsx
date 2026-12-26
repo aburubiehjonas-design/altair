@@ -1,7 +1,7 @@
 "use client";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useSyncExternalStore } from "react";
+import { LienIci } from "@/components/ui/lien-ici";
 
 /**
  * Sous-pages d'un module (audit UX lot 2b, UX-01) : une seule navigation. Les onglets de page (SubNav, onglets RH)
@@ -124,7 +124,7 @@ export function SubPagesList({
           const active = i === current;
           return (
             <li key={i.href}>
-              <Link
+              <LienIci
                 prefetch={false}
                 href={i.href}
                 aria-current={active && !all[depth + 1] ? "page" : active ? "true" : undefined}
@@ -139,7 +139,7 @@ export function SubPagesList({
                     {i.badge}
                   </span>
                 ) : null}
-              </Link>
+              </LienIci>
               {active && render(depth + 1)}
             </li>
           );

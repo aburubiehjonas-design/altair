@@ -12,8 +12,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-errors";
 import { asForm } from "@/lib/web/action-args";
 import { messageSigne } from "@/lib/web/message-signe";
-
-const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+import { str } from "@/app/(app)/haccp/champ";
 
 export async function addHygieneProofAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
