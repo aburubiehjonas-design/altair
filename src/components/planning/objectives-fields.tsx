@@ -65,7 +65,7 @@ export function ObjectivesFields({
           inputMode="decimal"
           value={v[k]}
           onChange={set(k)}
-          placeholder={example}
+          placeholder={`ex. ${example}`}
           disabled={disabled}
           className={auto ? "bg-surface-2 pr-12" : "pr-12"}
           data-auto={auto ? "" : undefined}
