@@ -9,6 +9,11 @@ const QUESTIONS: Record<string, string[]> = {
     "recevoir la facture altair sur un autre mail",
   ],
   "remettre-une-publication-annulee": ["j'ai annulé une publication instagram par erreur"],
+  // Tour 64 : questions du contre-audit sur la v0.2435.
+  "suivre-les-visites-medicales": ["retour de congé maternité", "un salarié revient de congé maternité"],
+  "noter-une-reservation-par-telephone": ["prendre une réservation par téléphone", "un client appelle pour réserver"],
+  "couper-un-pdf-en-plusieurs": ["scinder un pdf en deux", "couper un pdf en plusieurs"],
+  "retirer-une-photo-de-google": ["supprimer une photo sur ma fiche google"],
   // Tour 63 : six pages sans guide à elles, et des phrases dictées avec des fautes.
   "importer-un-releve-de-banque": ["relevé bancaire", "déposer mon relevé bancaire"],
   "voir-la-feuille-de-presence": ["qui était là mardi dernier", "feuille de présence pour l'inspecteur"],
@@ -223,7 +228,6 @@ const QUESTIONS: Record<string, string[]> = {
     "confirmer une réservation",
     "annuler une reservation",
     "le client n'est pas venu",
-    "un client appelle pour réserver",
   ],
   "fermer-les-reservations-un-jour": ["fermer les reservations", "bloquer les reservations samedi", "salle privatisée"],
   "arreter-une-charge-fixe": ["arreter une charge", "j'ai changé d'assurance"],
@@ -436,7 +440,11 @@ const QUESTIONS: Record<string, string[]> = {
   "prevoir-lentretien-dun-equipement": ["ramonage", "annuler une intervention", "la hotte doit être nettoyée"],
   "cocher-le-nettoyage": ["qui a nettoyé hier"],
   "changer-le-plan-de-nettoyage": ["ajouter une tache de menage"],
-  "controler-une-livraison": ["la viande est arrivée chaude", "refuser une livraison"],
+  "controler-une-livraison": [
+    "on m'a livré du poulet trop chaud",
+    "la viande est arrivée chaude",
+    "refuser une livraison",
+  ],
   "decongeler-un-produit": ["poisson congelé a sortir"],
   "suivre-un-refroidissement": ["refroidir une soupe"],
   "controler-lhuile-de-friture": ["huile noire", "changer l'huile"],
@@ -565,7 +573,13 @@ const QUESTIONS: Record<string, string[]> = {
   "prevoir-la-tva": ["déclarer la tva", "tva"],
   "relier-la-caisse": ["la caisse n'envoie plus", "relier ma caisse"],
   "importer-les-ventes": ["ventes manquantes", "importer z de caisse"],
-  "publier-sur-instagram": ["hashtags", "programmer un post", "poster sur instagram", "poster une photo sur insta"],
+  "publier-sur-instagram": [
+    "faire une publication pour la st valentin",
+    "hashtags",
+    "programmer un post",
+    "poster sur instagram",
+    "poster une photo sur insta",
+  ],
   "repondre-a-un-groupe": [
     "groupe à valider",
     "devis pour un groupe",

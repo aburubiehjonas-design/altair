@@ -53,6 +53,16 @@ describe("chiffres expliqués en clair", () => {
     expect(labels.size).toBeGreaterThan(50);
     expect([...labels].filter((l) => !SANS_PHRASE.has(l) && !plainFigure(l))).toEqual([]);
   });
+  it("tour 64 : les chiffres des autres modules aussi", () => {
+    const appel = /(?:igure|fig|count|money|pct)\w*\(\s*["`][a-z_0-9.${}]+["`],\s*(?:"([A-ZÉÀÊ][^"]+)"|`([^`]+)`),/gi;
+    // IA.LTAIR écrit déjà une phrase entière autour de ses chiffres.
+    const labels = fichiers("src/lib/services")
+      .filter((f) => !f.includes("ialtair"))
+      .flatMap((f) => [...readFileSync(f, "utf8").matchAll(appel)])
+      .map((m) => (m[1] ?? m[2]!).replace(/\$\{[^}]*\}/g, "2026"));
+    expect(labels.length).toBeGreaterThan(50);
+    expect([...new Set(labels)].filter((l) => !SANS_PHRASE.has(l) && !plainFigure(l))).toEqual([]);
+  });
   it("le cas précis passe avant le cas général", () => {
     expect(textForFigure("Masse salariale / CA (planning)")).toMatch(/planning/);
     expect(textForFigure("Masse salariale")).toMatch(/toute l'équipe/);
