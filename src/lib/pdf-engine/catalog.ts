@@ -56,6 +56,8 @@ export interface ToolDef {
   keywords: string;
   /** La page montre les miniatures et permet le glisser-déposer des pages (ordre). */
   pageOrder?: boolean;
+  /** Les pages à choisir s'affichent dès le choix du fichier. */
+  pickPages?: boolean;
   /** Images envoyées avec le document (ajoutées ou remplacées dans « Modifier »), en plus de `maxFiles`. */
   extraImages?: number;
   /** Éditeur sur la page (outil « Modifier ») : les ajouts sont posés à la souris ou au doigt. */
@@ -162,6 +164,7 @@ export const TOOLS: ToolDef[] = [
     icon: "FileOutput",
     ...PDF1,
     options: [{ key: "pages", label: "Pages", type: "pages" }],
+    pickPages: true,
     keywords: "garder sélectionner pages",
   },
   {
@@ -175,6 +178,7 @@ export const TOOLS: ToolDef[] = [
       { key: "pages", label: "Pages à retirer", type: "pages" },
       { key: "blanches", label: "Retirer les pages blanches (scan recto verso)", type: "checkbox", default: false },
     ],
+    pickPages: true,
     keywords: "enlever retirer effacer pages blanches vides scan recto verso",
   },
   {
