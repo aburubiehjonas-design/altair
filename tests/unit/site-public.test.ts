@@ -289,7 +289,7 @@ describe("site public : seuils de connexion non publiés", () => {
   it("aucun chiffre ni durée dans le bloc mots de passe", () => {
     const bloc = SECURITY.find((s) => s.icon === "KeyRound");
     expect(bloc).toBeDefined();
-    expect(bloc!.text.replace("argon2id", "")).not.toMatch(/\d|cinq|quinze|minute/i);
+    expect(`${bloc!.text} ${bloc!.detail}`.replace("argon2id", "")).not.toMatch(/\d|cinq|quinze|minute/i);
   });
   it("aucune page du site ne cite le nombre d'erreurs ou la durée de blocage", () => {
     expect(SITE_TEXT).not.toMatch(/(cinq|5) erreurs|verrouill\S* (quinze|15) minutes/i);
@@ -314,6 +314,21 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     expect(days).toBe(7);
     const text = SECURITY.find((s) => /sauvegard/i.test(s.title))!.text;
     expect(text).toContain("sept derniers jours");
+  });
+  it("lien de confirmation parti : l'offre n'est plus rappelée, la suite se passe dans la boîte mail (tour 50)", () => {
+    expect(readFileSync("src/app/inscription/page.tsx", "utf8")).toMatch(
+      /<SignupForm[\s\S]*offre=\{[\s\S]*data-signup-offer/,
+    );
+    const form = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    expect(form.indexOf("{offre}")).toBeGreaterThan(form.indexOf("data-signup-form"));
+  });
+  it("sécurité : le texte se lit sans connaître l'informatique, le terme exact reste à côté (tour 50)", () => {
+    for (const s of SECURITY)
+      expect(s.text, s.title).not.toMatch(
+        /argon2|hach|AES|HTTPS|serveur|script|témoin|horodat|journal d'audit|ajout seul/i,
+      );
+    expect(SECURITY.map((s) => s.detail ?? "").join(" ")).toMatch(/argon2id[\s\S]*AES-256/);
+    expect(SITE_TEXT).not.toMatch(/horodat/i);
   });
   it("page Tarifs : tous les modules du site sont dits compris, essai jamais annoncé en plus des 6 mois (tour 44)", () => {
     const tarifs = readFileSync("src/components/site/pricing.tsx", "utf8");

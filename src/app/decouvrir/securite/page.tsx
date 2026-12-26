@@ -9,7 +9,7 @@ import { frShown } from "@/lib/site/typo";
 export const metadata: Metadata = sitePageMeta({
   title: "Sécurité, confidentialité et fiabilité d'ALTAIR",
   description:
-    "Données cloisonnées, mots de passe hachés, rôles par module, journal d'audit, sauvegardes chaque nuit : ce qui protège réellement vos données dans ALTAIR.",
+    "Données cloisonnées, mots de passe illisibles, accès par rôle, journal des changements, sauvegardes chaque nuit : ce qui protège vraiment vos données.",
   path: "/decouvrir/securite",
 });
 
@@ -46,6 +46,11 @@ export default async function SecurityPage() {
               <div>
                 <h2 className="font-display text-xl font-bold tracking-[-0.02em]">{s.title}</h2>
                 <p className="mt-2 text-body leading-relaxed text-muted">{frShown(s.text)}</p>
+                {s.detail && (
+                  <p className="mt-3 text-sm leading-relaxed text-muted" data-securite-detail>
+                    <span className="font-semibold">En termes techniques&nbsp;:</span> {frShown(s.detail)}
+                  </p>
+                )}
               </div>
             </li>
           ))}

@@ -39,7 +39,8 @@ export function ModuleChooser({ firstName, summary }: { firstName: string; summa
           {summary.establishmentName ? (
             <>
               {" "}
-              et le restaurant « {summary.establishmentName} »{summary.address ? <> ({summary.address})</> : null}
+              et le restaurant «&nbsp;{summary.establishmentName}&nbsp;»
+              {summary.address ? <> ({summary.address})</> : null}
             </>
           ) : null}{" "}
           sont enregistrés

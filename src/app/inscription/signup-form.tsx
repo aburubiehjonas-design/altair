@@ -67,8 +67,8 @@ const Auto = () => (
  * L'annuaire ne publie ni e-mail ni téléphone : l'e-mail de la société reprend l'e-mail de connexion, le téléphone est à taper.
  * Les modules ne se choisissent plus ici : écran de choix à la première connexion.
  * Audit 60 métiers A-23 (v0.552) : seuls les champs obligatoires restent visibles ; le reste est replié (« facultatif »).
- */
-export function SignupForm({ stamp }: { stamp: string }) {
+ * `offre` : rappel de la période gratuite, retiré une fois le lien parti (il annonçait encore des places à prendre). */
+export function SignupForm({ stamp, offre }: { stamp: string; offre?: ReactNode }) {
   const [state, action, pending] = useActionState<SignupState, FormData>(sansCoupureErreur(signupAction), {
     done: false,
     error: null,
@@ -148,7 +148,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
         data-signup-done
         actions={
           <>
-            <Link href="/inscription/renvoyer" className={buttonClass("primary")}>
+            <Link href="/inscription/renvoyer" className={buttonClass("secondary")}>
               Recevoir un nouveau lien
             </Link>
             <button type="button" className={buttonClass("secondary")} onClick={() => setRepris(state)}>
@@ -268,6 +268,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
       className="space-y-8"
       data-signup-form
     >
+      {offre}
       <input type="hidden" name="stamp" value={state.stamp ?? stamp} />
       {/* Champ piège invisible : laissé vide par une personne, rempli par les robots. */}
       <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">

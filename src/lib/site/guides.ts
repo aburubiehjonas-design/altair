@@ -107,7 +107,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       "HACCP sur tablette : températures, refroidissement, réceptions, nettoyage, traçabilité par photo et dossier prêt pour le contrôle sanitaire.",
     eyebrow: "Logiciel HACCP pour restaurant",
     h1: "Votre plan de maîtrise sanitaire, sans classeur.",
-    lead: "Le module HACCP d'ALTAIR remplace les classeurs de la cuisine par une tablette : chaque relevé prend quelques secondes, tout est horodaté, et le jour du contrôle le dossier est déjà prêt.",
+    lead: "Le module HACCP d'ALTAIR remplace les classeurs de la cuisine par une tablette : chaque relevé prend quelques secondes, l'heure est notée toute seule, et le jour du contrôle le dossier est déjà prêt.",
     sections: [
       {
         h2: "Ce que la réglementation vous demande",
@@ -138,7 +138,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
         },
         paragraphs: [
           "L'historique se retrouve par période et s'exporte vers Excel ; le dossier HACCP sort en PDF pour les dates choisies. Vous pouvez aussi remettre à l'inspecteur un accès en lecture seule, par lien ou QR code, sans compte ni papier.",
-          "Chaque saisie est horodatée et signée, et ne peut plus être modifiée : une correction s'ajoute à l'historique, elle n'efface rien.",
+          "Chaque saisie garde son heure et sa signature, et ne peut plus être modifiée : une correction s'ajoute à l'historique, elle n'efface rien.",
         ],
       },
       {
@@ -151,7 +151,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
     faq: [
       {
         q: "Un logiciel HACCP est-il obligatoire ?",
-        a: "Non : la réglementation impose de tenir et de pouvoir présenter vos enregistrements, pas d'utiliser un logiciel. Un logiciel évite les oublis, horodate chaque relevé et rend le dossier consultable en quelques secondes.",
+        a: "Non : la réglementation impose de tenir et de pouvoir présenter vos enregistrements, pas d'utiliser un logiciel. Un logiciel évite les oublis, note l'heure de chaque relevé et rend le dossier consultable en quelques secondes.",
       },
       {
         q: "Suis-je prévenu quand un produit que j'ai reçu est rappelé ?",
