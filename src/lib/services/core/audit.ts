@@ -73,6 +73,12 @@ const PEOPLE = new Set([
   "privacy_request",
 ]);
 /**
+ * Comptes : l'adresse et le nom d'utilisateur sont effacés quand la personne supprime son compte, le journal ne s'efface pas
+ * (C18-076). L'empreinte suffit à vérifier une ancienne adresse que la personne donne elle-même.
+ */
+const ACCOUNTS = new Set(["user", "membership"]);
+const ACCOUNT_FIELDS = new Set(["email", "username", "notificationPhone"]);
+/**
  * Clients : leur nom et ce qu'on note sur eux sont masqués aussi (C13-124). Le client peut demander son effacement, le journal
  * ne s'efface pas : le nom se relit sur la fiche tant qu'elle existe (`entityNames`, audit-journal.ts). Un salarié garde son
  * nom au journal.
@@ -103,7 +109,8 @@ export function maskPersonalData(entityType: string, v: unknown, key: Buffer | n
   if (Array.isArray(v)) return v.map((x) => maskPersonalData(entityType, x, key, depth + 1));
   if (typeof v !== "object" || v instanceof Date) return v;
   const people = PEOPLE.has(entityType),
-    client = CLIENTS.has(entityType);
+    client = CLIENTS.has(entityType),
+    account = ACCOUNTS.has(entityType);
   const out: Record<string, unknown> = {};
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
     if (
@@ -113,7 +120,8 @@ export function maskPersonalData(entityType: string, v: unknown, key: Buffer | n
       (ALWAYS_MASKED.has(k) ||
         isSecretField(k, x) ||
         (people && (CONTACT.has(k) || FREE_TEXT.has(k))) ||
-        (client && CLIENT_FIELDS.has(k)))
+        (client && CLIENT_FIELDS.has(k)) ||
+        (account && ACCOUNT_FIELDS.has(k)))
     )
       out[k] = typeof x === "string" && DEJA_MASQUE.test(x) ? x : masked(k, x, key);
     else out[k] = maskPersonalData(entityType, x, key, depth + 1);

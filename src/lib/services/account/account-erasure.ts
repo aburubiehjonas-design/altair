@@ -53,6 +53,13 @@ export async function eraseSignupDetails(tx: Pick<DB, "update">, organizationId:
     .where(eq(E.organizationId, organizationId));
 }
 
+/** Liens de connexion envoyés à ces adresses (en minuscules) : effacés, même en attente (leurs liens ne marchent plus). */
+export async function effacerMailsDeCompte(tx: Pick<DB, "delete">, adresses: string[]): Promise<void> {
+  const O = schema.emailOutbox;
+  if (adresses.length)
+    await tx.delete(O).where(and(inArray(O.kind, [...MAILS_DE_COMPTE]), inArray(sql`lower(${O.toEmail})`, adresses)));
+}
+
 /** À appeler dans une transaction, avec des comptes dont l'appelant a vérifié qu'ils n'ont plus d'autre société. */
 export async function anonymizeAccounts(
   tx: Tx,
@@ -68,15 +75,9 @@ export async function anonymizeAccounts(
     .select({ email: sql<string>`lower(${schema.users.email})` })
     .from(schema.users)
     .where(inArray(schema.users.id, userIds));
-  const O = schema.emailOutbox;
-  await tx.delete(O).where(
-    and(
-      inArray(O.kind, [...MAILS_DE_COMPTE]),
-      inArray(
-        sql`lower(${O.toEmail})`,
-        adresses.map((a) => a.email),
-      ),
-    ),
+  await effacerMailsDeCompte(
+    tx,
+    adresses.map((a) => a.email),
   );
   for (const id of userIds)
     await tx

@@ -124,6 +124,8 @@ export function lecture9(texte: string): string | null {
   const cout = new RegExp(
     `^(?:combien (?:me |nous |ca me )?(?:coute(?:nt)?|revien(?:t|nent)) |combien (?:je |on |nous )(?:paie|paye|payons|depense)(?:s|nt)? (?:pour |en )?|(?:ca |cela )?(?:me |nous )?coute(?:nt)? combien )${ARTICLE}(${METIER})(?= |$)(?!.* (?:smic|heures?|jour|jours)(?= |$))`,
   ).exec(texte)?.[1];
+  // « Combien coûte un apprenti ? » : sa rémunération a ses propres règles.
+  if (cout && /^(?:apprenti|alternant)/.test(cout)) return null;
   // « Combien je paie mon cuisinier » : une seule personne, dont la paie n'est jamais donnée ici.
   if (cout && /s$|^plonge$/.test(cout) === false && /(?<= |^)(?:mon|ma|notre) /.test(texte))
     return `combien gagne mon ${cout}`;

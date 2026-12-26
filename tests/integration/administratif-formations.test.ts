@@ -9,6 +9,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import {
   addSafetySession,
   addSafetyTraining,
+  alreadyTrained,
   safetyTrainings,
   setSafetyTrainingCancelled,
   updateSafetyTraining,
@@ -184,5 +185,30 @@ describe("formations à la sécurité (C06-153)", () => {
     // Le salarié du menu, coché une seconde fois, ne compte qu'une fois.
     expect(await addSafetySession(A.ctx, { ...session, employeeIds: [lou, max, lou] }, T)).toHaveLength(2);
     expect((await mine()).map((r) => r.employeeId).sort()).toEqual([lou, max].sort());
+  });
+});
+
+describe("deux personnes notent la même formation (C05-126)", () => {
+  it("prévient en nommant le salarié, sans rien refuser", async () => {
+    const person = async (firstName: string) =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: est.id,
+          team: "Salle",
+          firstName,
+          birthName: "Fictif",
+          lastName: "Fictif",
+        })
+      ).id;
+    const [lou, max] = [await person("Lou"), await person("Max")];
+    const day = { category: "incendie" as const, doneOn: "2026-09-14" };
+    const first = await add({ employeeId: lou, ...day });
+    expect(await alreadyTrained(A.ctx, est.id, [first])).toEqual([]);
+    const session = await addSafetySession(A.ctx, { establishmentId: est.id, employeeIds: [lou, max], ...day }, T);
+    expect(session).toHaveLength(2);
+    expect(await alreadyTrained(A.ctx, est.id, session)).toEqual(["Lou Fictif"]);
+    await setSafetyTrainingCancelled(A.ctx, first.id, true);
+    expect(await alreadyTrained(A.ctx, est.id, session)).toEqual([]);
+    await expect(alreadyTrained(B.ctx, est.id, session)).rejects.toThrow();
   });
 });

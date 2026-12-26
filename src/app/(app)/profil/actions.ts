@@ -118,7 +118,8 @@ export async function enrollAction(prev: EnrollState, f: FormData): Promise<Enro
     if (intent === "confirm") {
       // Pas de revalidation ici : la page serait redessinée et les codes de secours, affichés une seule fois, disparaîtraient.
       // L'affichage est actualisé quand l'utilisateur confirme les avoir notés (router.refresh côté client).
-      const codes = await confirmTotpEnrollment(s.user.id, String(f.get("code") ?? ""), meta);
+      const { codes, mailOrganizationId } = await confirmTotpEnrollment(s.user.id, String(f.get("code") ?? ""), meta);
+      if (mailOrganizationId) deliverAfterResponse(mailOrganizationId);
       return { step: "codes", status: "success", message: "Double authentification activée.", codes };
     }
     if (intent === "cancel") {
@@ -138,7 +139,8 @@ export async function regenerateCodesAction(_p: CodesState, f: FormData): Promis
   if (!p.success) return { status: "error", message: p.error.issues[0]!.message };
   return guard(
     async () => {
-      const codes = await regenerateRecoveryCodes(s.user.id, p.data, await requestMeta());
+      const { codes, mailOrganizationId } = await regenerateRecoveryCodes(s.user.id, p.data, await requestMeta());
+      if (mailOrganizationId) deliverAfterResponse(mailOrganizationId);
       return {
         status: "success",
         message: "Nouveaux codes générés. Les anciens ne fonctionnent plus.",
@@ -156,7 +158,8 @@ export async function disableMfaAction(_p: FormState, f: FormData): Promise<Form
   if (!p.success) return { status: "error", message: p.error.issues[0]!.message };
   return guard(
     async () => {
-      await disableTotp(s.user.id, p.data, await requestMeta());
+      const { mailOrganizationId } = await disableTotp(s.user.id, p.data, await requestMeta());
+      if (mailOrganizationId) deliverAfterResponse(mailOrganizationId);
       revalidatePath("/", "layout");
       return { status: "success", message: "Double authentification désactivée." } as FormState;
     },

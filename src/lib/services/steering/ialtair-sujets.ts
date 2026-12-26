@@ -1,5 +1,5 @@
 import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
-import { joursDuProduit, servicesDesJours } from "@/lib/ialtair/services-des-jours";
+import { casDuProduit, joursDuProduit, servicesDesJours } from "@/lib/ialtair/services-des-jours";
 import { type IntentionId, INTENTION } from "@/lib/ialtair/intentions";
 import { nbJours, nomJour } from "@/lib/ialtair/periode";
 import { achatDemande, stockDemande, chezQui } from "@/lib/ialtair/filtres";
@@ -15,6 +15,7 @@ import {
   lieuDemande,
   limiteIgnoree,
   prixDeVenteDemande,
+  prixMoyenDemande,
   prixDeRevientDemande,
   documentDemande,
   nonPrisEnCompte,
@@ -52,11 +53,12 @@ import {
   ventesDe,
   ventesDuService,
   prixDeVente,
+  prixMoyen,
   prixChange,
   documentsQuiParlent,
 } from "@/lib/services/steering/ialtair-precision";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
-import { produitCesJours, ventesDesServices } from "@/lib/services/steering/ialtair-services-jours";
+import { produitCesJours, produitCompare, ventesDesServices } from "@/lib/services/steering/ialtair-services-jours";
 import { moisClasses } from "@/lib/services/steering/ialtair-mois";
 import * as calculs from "@/lib/services/steering/ialtair-calculs";
 import * as achats from "@/lib/services/steering/ialtair-achats";
@@ -168,6 +170,9 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
   const unService = VENTES_FILTRABLES.has(id) || id === "couverts" ? serviceDemande(d.texte) : null;
   if (unService && !produitsVendus(d.texte).length && deuxSortesDeJours(d.texte))
     return [await REPONSEURS[id === "couverts" ? id : "ca"]!(d)].flat().map((b) => sansPrecision(b, [unService]));
+  const moyen = id === "ca" || id === "prix_produit" || id === "plats" ? prixMoyenDemande(d.texte) : null;
+  if (moyen && sujetOuvert(d, "ca"))
+    return ["produit" in moyen ? await prixDeVente(d, moyen.produit) : await prixMoyen(d, moyen.famille)];
   if (VENTES_FILTRABLES.has(id)) {
     const produits = produitsVendus(d.texte),
       lieu = lieuDemande(d.texte),
@@ -177,7 +182,15 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
           : null;
     if (produits.length) {
       // « Combien de cafés en semaine ? », « le vin du vendredi soir en novembre » : ces jours-là seulement.
-      const q = lieu ? null : joursDuProduit(d.texte, !!d.periode && nbJours(d.periode.entiere) > 7);
+      const longue = !!d.periode && nbJours(d.periode.entiere) > 7;
+      // « Plus de café le midi ou le soir ? », « plus de formules le mardi ou le jeudi ? » : les deux, comparés.
+      const cas = lieu ? [] : casDuProduit(d.texte, longue, !d.periode);
+      const compares = cas.length > 1 ? await Promise.all(produits.map((x) => produitCompare(d, x, cas))) : null;
+      if (compares?.every((b) => b !== null)) return compares.filter((b) => b !== null);
+      // « Combien de vins hier soir ? » : ce soir-là, et non la journée.
+      const ceService = /quel|meilleur|pire|(?:le|les) (?:plus|moins)/.test(d.texte) ? null : serviceDemande(d.texte);
+      const seul = ceService && !cas.length && (!d.periode || nbJours(d.periode.entiere) === 1);
+      const q = lieu ? null : (joursDuProduit(d.texte, longue) ?? (seul ? { service: ceService, jours: null } : null));
       const cesJours = q && (await Promise.all(produits.map((x) => produitCesJours(d, x, q))));
       if (cesJours?.every((b) => b !== null)) return cesJours.filter((b) => b !== null);
       const blocs = await Promise.all(produits.map((x) => ventesDe(d, x, x === lieu ? "endroit" : "article")));

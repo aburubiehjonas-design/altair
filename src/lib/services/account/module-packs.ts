@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
@@ -10,11 +11,15 @@ export class ModulePacksError extends DomainError {}
 
 /** Packs choisis par l'organisation (tous pour un compte d'avant v0.194). */
 export async function getModulePacks(ctx: AccessContext, dbx: DB = defaultDb): Promise<PackCode[]> {
-  const [o] = await dbx
-    .select({ p: schema.organizations.modulePacks })
-    .from(schema.organizations)
-    .where(eq(schema.organizations.id, ctx.organizationId));
-  return normalizePacks(o?.p);
+  // Relu cinq fois pour un seul accueil (C08-220).
+  const packs = await parAffichage(dbx, ["packs", ctx.organizationId], async () => {
+    const [o] = await dbx
+      .select({ p: schema.organizations.modulePacks })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, ctx.organizationId));
+    return normalizePacks(o?.p);
+  });
+  return [...packs];
 }
 
 /**

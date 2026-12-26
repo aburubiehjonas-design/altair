@@ -252,17 +252,23 @@ export function DeviceFields({ d, today }: { d?: Device; today: string }) {
           ))}
         </Select>
       </Field>
-      <Field id={`${k}-l`} label="Emplacement" required>
-        <Input
-          id={`${k}-l`}
-          name="location"
-          required
-          minLength={2}
-          maxLength={120}
-          defaultValue={d?.location}
-          placeholder="Cuisine, près du four"
-        />
-      </Field>
+      {d ? (
+        <Field id={`${k}-l`} label="Emplacement" required>
+          <Input id={`${k}-l`} name="location" required minLength={2} maxLength={120} defaultValue={d.location} />
+        </Field>
+      ) : (
+        <Field id={`${k}-l`} label="Emplacement, un par ligne si vous en avez plusieurs" required wide>
+          <textarea
+            id={`${k}-l`}
+            name="location"
+            required
+            rows={3}
+            maxLength={6000}
+            placeholder={"Cuisine, près du four\nSalle, à l'entrée\nRéserve"}
+            className={area}
+          />
+        </Field>
+      )}
       <Field id={`${k}-d`} label="Précision">
         <Input
           id={`${k}-d`}

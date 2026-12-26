@@ -6,9 +6,11 @@
  * Droits : compliance.view pour ouvrir ; chaque pièce garde en plus le droit de son module (documents.view et niveau de
  * confidentialité, haccp.view, team.view) : sans lui elle est « Réservé », jamais « Manquant ».
  */
+import { parAffichage } from "@/lib/cache/par-affichage";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { getModulePacks } from "@/lib/services/account/module-packs";
 import {
   FAMILIES,
   PIECES,
@@ -213,7 +215,17 @@ export function documentVerdict(
   return v("pret", text.charAt(0).toUpperCase() + text.slice(1));
 }
 
+/** Fichiers en cours d'un restaurant, lus une fois par affichage : « À faire » les demande pour la sécurité et pour les papiers. */
 export async function loadDocs(
+  ctx: Pick<AccessContext, "organizationId">,
+  establishmentId: string,
+  dbx: DB,
+): Promise<AdminDoc[]> {
+  return parAffichage(dbx, ["documents administratifs", ctx.organizationId, establishmentId], () =>
+    readDocs(ctx, establishmentId, dbx),
+  );
+}
+async function readDocs(
   ctx: Pick<AccessContext, "organizationId">,
   establishmentId: string,
   dbx: DB,
@@ -393,15 +405,12 @@ export async function adminBoard(
     give: hasPermission(ctx, "team.manage"),
     docs: hasPermission(ctx, "documents.view"),
   };
-  const [[org], activity, allDocs] = await Promise.all([
-    dbx
-      .select({ modulePacks: schema.organizations.modulePacks })
-      .from(schema.organizations)
-      .where(eq(schema.organizations.id, ctx.organizationId)),
+  const [modulePacks, activity, allDocs] = await Promise.all([
+    getModulePacks(ctx, dbx),
     loadActivity(ctx, est.id, dbx),
     loadDocs(ctx, est.id, dbx),
   ]);
-  const packs = viewOf(org ?? { modulePacks: null }).packs;
+  const packs = viewOf({ modulePacks }).packs;
   const modules = { haccp: packs.includes("haccp"), rh: packs.includes("rh"), achats: packs.includes("achats") };
   const live = (src: PieceSource) =>
     src === "affichage" || (src === "haccp" && modules.haccp) || (src === "rh" && modules.rh);

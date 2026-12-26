@@ -1,0 +1,201 @@
+/** Page Aide : réponses à une question. */
+import { headers } from "next/headers";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { ownGuide, type HelpHits } from "@/lib/help";
+import { elsewhereGuide, lockedGuide, otherModuleGuide } from "@/lib/help/access";
+import { HURT_GUIDES } from "@/lib/help/search-rules";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
+import { searchPages } from "@/lib/search/pages";
+import { Elsewhere } from "@/components/help/elsewhere";
+import { UnknownWords } from "@/components/help/unknown-words";
+import { GuideList } from "@/components/help/guide-list";
+import { TermText } from "@/components/help/steps";
+import { Card, CardTitle, buttonClass } from "@/components/ui/primitives";
+import { menuCategories } from "../menu-categories";
+
+type Trouve = {
+  s: Awaited<ReturnType<typeof requirePage>>;
+  q: string;
+  ask: string;
+  search: boolean;
+  categories: Awaited<ReturnType<typeof menuCategories>>;
+  hits: HelpHits;
+  other: Awaited<ReturnType<typeof otherModuleGuide>>;
+  away: Awaited<ReturnType<typeof elsewhereGuide>>;
+  own: ReturnType<typeof ownGuide>;
+  locked: Awaited<ReturnType<typeof lockedGuide>>;
+};
+
+/** Réponses à la question : guides, pages du menu, mots du lexique ; sinon, la question part à ALTAIR. */
+export async function reponsesAide({ s, q, ask, search, categories, hits, other, away, own, locked }: Trouve) {
+  // L'application masque les liens de ses autres modules : sans ce filtre, la carte « Ouvrir une page » restait vide.
+  const app = storeAppFromUserAgent((await headers()).get("user-agent"));
+  const pages =
+    search && !(hits.offTopic && q.includes(" "))
+      ? (
+          searchPages(categories, q, (p) => hasPermission(s.ctx, p as Parameters<typeof hasPermission>[1]), 4)?.items ??
+          []
+        ).filter((p) => !app || storeAppAllows(app, p.href))
+      : [];
+  const chooses = other !== null && hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
+  const maybe = other || away || own || locked ? [] : (hits.maybe ?? []);
+  // « Un salarié s'est brûlé » sur un compte sans ce droit : « Changer son mot de passe » n'aide personne.
+  const hurt = !!locked && HURT_GUIDES.some((x) => x === locked.slug);
+  const none =
+    !maybe.length &&
+    !other &&
+    !away &&
+    !own &&
+    !locked &&
+    !hits.guides.length &&
+    !hits.terms.length &&
+    !hits.missing &&
+    !pages.length;
+  return (
+    <div className="max-w-3xl space-y-6" data-help-results>
+      <GesteAilleurs other={other} chooses={chooses} away={away} locked={locked} own={own} missing={hits.missing} />
+      {/* Le geste est ailleurs : les guides et les mots qui restent répondent moins bien, ils brouilleraient la réponse. */}
+      {!away && !hurt && hits.guides.length > 0 && (
+        <Card>
+          {/* Le vrai geste est refusé à ce compte : ceux qui restent ne sont que des voisins (tour 55). */}
+          <CardTitle>{locked ? "Peut-être aussi" : "Comment faire"}</CardTitle>
+          {!other && !locked && <UnknownWords words={hits.unknown} />}
+          <GuideList guides={hits.guides.slice(0, locked ? 3 : hits.sure)} />
+          {!locked && hits.sure !== undefined && hits.sure < hits.guides.length && (
+            <div className="mt-4 border-t border-border pt-4" data-help-also>
+              <h3 className="mb-1 text-meta font-semibold text-muted">Peut-être aussi</h3>
+              <GuideList guides={hits.guides.slice(hits.sure)} />
+            </div>
+          )}
+        </Card>
+      )}
+      {maybe.length > 0 && (
+        <Card data-help-maybe>
+          <CardTitle hint="L'un de ces guides peut vous aider.">{`Rien de sûr pour «\u00a0${q}\u00a0»`}</CardTitle>
+          <UnknownWords words={hits.unknown} />
+          <GuideList guides={maybe} />
+        </Card>
+      )}
+      {!away && hits.terms.length > 0 && <MotsTrouves terms={hits.terms} />}
+      {pages.length > 0 && <PagesTrouvees pages={pages} />}
+      <Card data-help-none={none ? "" : undefined}>
+        <CardTitle hint="L'équipe ALTAIR lit votre question et vous répond ici.">
+          {none ? `Rien trouvé pour «\u00a0${q}\u00a0»` : "Ce n'est pas ce que vous cherchez ?"}
+        </CardTitle>
+        {none && hits.offTopic && (
+          <p className="mb-3 text-body text-fg" data-help-off-topic>
+            L&apos;aide répond aux questions sur ALTAIR et votre restaurant : planning, achats, hygiène, factures, avis…
+            Essayez avec d&apos;autres mots.
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Link href={ask} className={buttonClass(none ? "primary" : "secondary")} data-help-ask>
+            Poser cette question
+          </Link>
+          <Link href="/aide" className={buttonClass("ghost")}>
+            Voir toute l&apos;aide
+          </Link>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function GesteAilleurs({
+  other,
+  chooses,
+  away,
+  locked,
+  own,
+  missing,
+}: Pick<Trouve, "other" | "away" | "locked" | "own"> & { chooses: boolean; missing: HelpHits["missing"] }) {
+  return (
+    <>
+      {missing && (
+        <Card data-help-missing>
+          <p className="text-body text-fg">{missing}</p>
+        </Card>
+      )}
+      {other && (
+        <Card data-help-other-module>
+          <p className="text-body text-fg">
+            « {other.guide.title} » se fait dans le module {other.module}, que votre restaurant n&apos;affiche pas.
+            {!chooses && " Demandez à la direction de l'afficher."}
+          </p>
+          {chooses && (
+            <Link href="/?modules=1#gerer-modules" className={`${buttonClass("secondary")} mt-3`}>
+              Gérer mes modules
+            </Link>
+          )}
+        </Card>
+      )}
+      {away && (
+        <Card data-help-elsewhere>
+          <p className="mb-3 text-body font-semibold text-fg">{away.guide.title}</p>
+          <Elsewhere place={away.place} />
+        </Card>
+      )}
+      {locked && (
+        <Card data-help-locked>
+          <p className="text-body text-fg">
+            Votre compte n&apos;a pas le droit de faire ce geste : « {locked.title} ». Demandez à la personne qui gère
+            ALTAIR dans votre restaurant.
+          </p>
+        </Card>
+      )}
+      {own && (
+        <Card data-help-own>
+          <CardTitle>Pour vous, dans Mon espace</CardTitle>
+          <GuideList guides={[own]} />
+        </Card>
+      )}
+    </>
+  );
+}
+
+function MotsTrouves({ terms }: { terms: HelpHits["terms"] }) {
+  return (
+    <Card>
+      <CardTitle>En clair</CardTitle>
+      <dl className="space-y-4">
+        {terms.map((t) => (
+          <div key={t.slug}>
+            <dt className="mb-1 text-body font-semibold text-fg">{t.term}</dt>
+            <dd>
+              <TermText term={t} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
+function PagesTrouvees({ pages }: { pages: NonNullable<ReturnType<typeof searchPages>>["items"] }) {
+  return (
+    <Card>
+      <CardTitle>Ouvrir une page</CardTitle>
+      <ul className="-mx-2">
+        {pages.map((p) => (
+          <li key={p.id}>
+            <Link
+              prefetch={false}
+              href={p.href}
+              className="flex min-h-12 items-center gap-3 rounded-xl px-2 py-2 text-body font-medium text-fg hover:bg-surface-2 hover:text-accent"
+            >
+              <span className="min-w-0 flex-1">
+                {p.title}
+                {p.detail && <span className="block truncate text-meta font-normal text-muted">{p.detail}</span>}
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}

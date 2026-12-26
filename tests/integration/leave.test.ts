@@ -3,7 +3,7 @@ import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { postedAbsencesText } from "@/lib/team/planning";
-import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { createShift, removeAbsence, setAbsence } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import {
   decideAbsenceRequest,
@@ -155,6 +155,25 @@ describe("compteurs de congés payés", () => {
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["leave.settings", "leave.adjustment.create"]));
     await deleteLeaveAdjustment(A.ctx, d.adjustments[0]!.id);
     expect((await leaveDetail(A.ctx, max, { today: TODAY })).row.cp.total).toBe("-0.92");
+  });
+
+  it("C12-142 : qui ne lit pas les motifs d'absence ne devine pas un arrêt maladie dans le détail", async () => {
+    const jours = ["2026-10-20", "2026-10-21"];
+    for (const date of jours) await setAbsence(A.ctx, { employeeId: eva, date, kind: "maladie", part: "journee" });
+    const mois = (d: Awaited<ReturnType<typeof leaveDetail>>) =>
+      d.row.cp.periods.flatMap((p) => p.months).find((m) => m.month === "2026-10")!;
+    const rh = await leaveDetail(A.ctx, eva, { today: TODAY });
+    expect(mois(rh).reducedDays).toBe("0.40"); // 2 jours d'arrêt × 0,20
+    const chef = await leaveDetail({ ...A.ctx, role: "chef" }, eva, { today: TODAY });
+    expect(mois(chef)).toMatchObject({ reducedDays: null, eligibleDays: null, acquired: mois(rh).acquired });
+    expect(chef.leaves.filter((l) => jours.includes(l.date)).map((l) => l.kind)).toEqual(["absent", "absent"]);
+    const [ligne] = await leaveCounters(
+      { ...A.ctx, role: "chef" },
+      { establishmentIds: [est], search: "eva", today: TODAY },
+    );
+    expect(ligne!.sickReturn).toBeNull();
+    expect(ligne!.cp.total).toBe(rh.row.cp.total);
+    for (const l of rh.leaves.filter((x) => jours.includes(x.date))) await removeAbsence(A.ctx, l.id);
   });
 
   it("repos compensateur : heures sup réelles converties, jour de récupération décompté", async () => {

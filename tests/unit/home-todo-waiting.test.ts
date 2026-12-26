@@ -53,6 +53,23 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
       ["2 publications à valider", "semaine", "/reseaux-sociaux/p1"],
       ["Publication Xiaohongshu à valider", "semaine", "/xiaohongshu?e=e1"],
     ]);
+    // Clients sans réponse : avant tout le reste (C04-259).
+    const none = { failed: null, toApprove: [], groups: 0, broken: 0, stuckNews: [], xhs: 0 };
+    const calls = (bookings: number, ids: string[]) =>
+      fromMarketingWaiting(
+        { ...none, groups: 1, waiting: { bookings, href: "/jour", requests: ids.map((id) => ({ id })) } },
+        { id: "e1", name: null },
+      ).map((x) => [x.title, x.level, x.href]);
+    expect(calls(1, ["d1"])).toEqual([
+      ["Réservation à confirmer", "urgent", "/jour"],
+      ["Demande de groupe à rappeler", "urgent", "/groupes?e=e1&demande=d1#demande-d1"],
+      ["Groupe à valider sous 48 h", "urgent", "/groupes?e=e1"],
+    ]);
+    expect(calls(2, ["d1", "d2"]).map((x) => x[0])).toEqual([
+      "2 réservations à confirmer",
+      "2 demandes de groupe à rappeler",
+      "Groupe à valider sous 48 h",
+    ]);
     const two = fromMarketingWaiting(
       { failed: null, toApprove: [], groups: 0, broken: 0, stuckNews: [{ id: "n1" }, { id: "n2" }], xhs: 2 },
       place,
