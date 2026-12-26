@@ -53,6 +53,7 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
         "panne_signalee",
         "rappel_fournisseur",
         "rappel_produit",
+        "refroidissement_hors_delai",
         "refroidissement_non_conforme",
         "temperature_hors_plage",
         "temperature_produit_non_conforme",

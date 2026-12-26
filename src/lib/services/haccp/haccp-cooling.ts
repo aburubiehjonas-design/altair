@@ -15,6 +15,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { HaccpError } from "@/lib/haccp/errors";
 import { correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
 import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
+import { settleRunningLate } from "@/lib/services/haccp/haccp-suivis-retard";
 import { parseTemperature } from "@/lib/haccp/rules";
 import {
   COOLING_LIMIT,
@@ -554,6 +555,7 @@ export async function finishCooling(
       .where(and(eq(P.id, r.id), eq(P.status, "en_cours"), isNull(P.cancelledAt)))
       .returning();
     if (!row) throw new HaccpError("Ce contrôle est déjà terminé.");
+    await settleRunningLate(tx, r);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
