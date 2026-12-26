@@ -10,6 +10,7 @@ import { addDays } from "@/lib/reservations/rules";
 import {
   daysBetween,
   frDay,
+  txCategories,
   type Rec,
   type Synced,
   type CashScope,
@@ -17,17 +18,29 @@ import {
   type VatEstimate,
 } from "@/lib/services/finance/cash-position-commun";
 
+/** Au-delà de cet écart avec l'échéance, un prélèvement ou un flux de TVA concerne une autre période. */
+const PAID_EARLY_DAYS = 12;
+
 /** Rend les périodes estimées et ajoute la TVA à payer à l'échéancier `due`. */
 export async function estimatedVat(
   { ctx, establishmentId, today, end, dbx }: CashScope,
   settings: { vatRegime: VatRegime | null; vatDueDay: number | null },
-  { suppliers, customers }: { suppliers: Rec[]; customers: Rec[] },
+  { suppliers, customers, plTx }: { suppliers: Rec[]; customers: Rec[]; plTx: Rec[] },
   synced: Synced,
   duplicated: (r: Rec) => boolean,
   due: DueItem[],
 ) {
   const vat: VatEstimate[] = [];
   const i = schema.purchaseInvoices;
+  // TVA prélevée quelques jours avant le jour renseigné : elle est déjà sortie du solde, la prévoir la comptait deux fois (C19-252).
+  const vatDebits = plTx.filter(
+    (r) =>
+      !!r.date &&
+      r.date <= today &&
+      !!r.amount &&
+      Money.of(r.amount).isNegative() &&
+      [r.label ?? "", ...txCategories(r)].some((x) => /\btva/i.test(x)),
+  );
   if (settings.vatRegime && settings.vatDueDay) {
     for (const p of vatPeriods(settings.vatRegime, settings.vatDueDay, today, end)) {
       let w: string[] = [];
@@ -138,6 +151,18 @@ export async function estimatedVat(
           w = ["Période trop récente pour estimer la TVA."];
         }
       }
+      const paid = vatDebits.find((r) => r.date! > p.to && r.date! >= addDays(p.dueDate, -PAID_EARLY_DAYS));
+      if (paid) w.push(`TVA prélevée le ${frDay(paid.date!)} : déjà dans le solde, non recomptée dans la prévision.`);
+      // TVA saisie dans Flux prévus autour de la même échéance : le montant saisi l'emporte sur l'estimation (C19-255).
+      const typed = due.find(
+        (d) =>
+          d.kind === "prevu" &&
+          Money.of(d.amount).isNegative() &&
+          /\btva/i.test(d.label) &&
+          Math.abs(daysBetween(d.date, p.dueDate)) <= PAID_EARLY_DAYS,
+      );
+      if (!paid && typed)
+        w.push(`TVA déjà saisie dans Flux prévus le ${frDay(typed.date)} : ce montant compte, pas l'estimation.`);
       vat.push({
         period: { from: p.from, to: p.to },
         dueDate: p.dueDate,
@@ -147,7 +172,7 @@ export async function estimatedVat(
         partial,
         warnings: w,
       });
-      if (net && !Money.of(net).isNegative() && !Money.of(net).isZero())
+      if (!paid && !typed && net && !Money.of(net).isNegative() && !Money.of(net).isZero())
         due.push({
           date: p.dueDate,
           amount: Money.of(net).negate().toFixed(),

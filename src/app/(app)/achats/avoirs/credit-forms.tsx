@@ -29,6 +29,12 @@ const idle: CreditState = { status: "idle", message: null };
 const norm = (v: string) => typedNumber(v);
 const fr = (v: string) => v.replace(".", ",");
 const cell = "h-10 text-meta xl:h-9";
+/** Sous l'ordinateur, chaque case porte son titre : le tableau n'a plus de ligne d'en-tête (C03-265). */
+const Titre = ({ children }: { children: string }) => (
+  <span className="mb-1 block text-xs font-medium text-muted xl:hidden" aria-hidden>
+    {children}
+  </span>
+);
 const GRID = "xl:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
 
 export type CreditLineInit = {
@@ -306,14 +312,18 @@ export function CreditRequestForm({
         </div>
         <ul className="divide-y divide-border/60">
           {lines.map((l, i) => (
-            <li key={l.key} className={`${GRID} grid grid-cols-2 items-start gap-x-2 gap-y-2 px-3 py-2.5`}>
+            <li
+              key={l.key}
+              className={`${GRID} grid grid-cols-2 items-start lg:grid-cols-4 gap-x-2 gap-y-2 px-3 py-2.5`}
+            >
               <div className="col-span-2 xl:col-span-1">
+                <Titre>Produit</Titre>
                 <Input
                   aria-label={`Produit ${i + 1}`}
                   list="cr-items"
                   value={l.label}
                   onChange={(e) => pickLabel(l.key, e.target.value)}
-                  placeholder="Produit"
+                  placeholder="Nom du produit"
                   className={cell}
                 />
                 <Input
@@ -324,63 +334,78 @@ export function CreditRequestForm({
                   className="mt-1 h-8 text-xs"
                 />
               </div>
-              <Select
-                aria-label={`Motif ${i + 1}`}
-                value={l.reason}
-                onChange={(e) => pickReason(l.key, e.target.value)}
-                className={`${cell} col-span-2 xl:col-span-1`}
-              >
-                {reasons.map((r) => (
-                  <option key={r.code} value={r.code}>
-                    {r.label}
-                  </option>
-                ))}
-              </Select>
-              <Stepper
-                label={`Quantité ${i + 1}`}
-                value={l.quantity}
-                onChange={(v) => update(l.key, { quantity: v })}
-                size="sm"
-              />
-              <Input
-                aria-label={`Unité ${i + 1}`}
-                value={l.unit}
-                disabled={!!l.itemId}
-                onChange={(e) => update(l.key, { unit: e.target.value })}
-                className={`${cell} w-28! justify-self-end xl:w-20! xl:px-2 xl:justify-self-auto`}
-              />
-              {l.reason === "erreur_prix" ? (
-                <p
-                  className="num self-center text-right text-meta text-muted xl:h-9 xl:self-start xl:leading-9"
-                  data-credit-gap
+              <div className="col-span-2 xl:col-span-1">
+                <Titre>Motif</Titre>
+                <Select
+                  aria-label={`Motif ${i + 1}`}
+                  value={l.reason}
+                  onChange={(e) => pickReason(l.key, e.target.value)}
+                  className={cell}
                 >
-                  {priceGap(l) ? `${fr(priceGap(l)!.toDecimalPlaces(4).toString())} €` : "—"}
-                </p>
-              ) : (
-                <Input
-                  aria-label={`Prix HT ${i + 1}`}
-                  inputMode="decimal"
-                  value={l.unitPriceHt}
-                  onChange={(e) => update(l.key, { unitPriceHt: e.target.value })}
-                  placeholder="Prix HT"
-                  className={`${cell} w-28! text-right xl:w-full!`}
+                  {reasons.map((r) => (
+                    <option key={r.code} value={r.code}>
+                      {r.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Titre>Quantité</Titre>
+                <Stepper
+                  label={`Quantité ${i + 1}`}
+                  value={l.quantity}
+                  onChange={(v) => update(l.key, { quantity: v })}
+                  size="sm"
                 />
-              )}
-              <p className="num self-center text-right font-medium xl:h-9 xl:self-start xl:leading-9 xl:font-normal">
-                {amounts[i] ? formatEUR(amounts[i]!) : "—"}
-              </p>
+              </div>
+              <div>
+                <Titre>Unité</Titre>
+                <Input
+                  aria-label={`Unité ${i + 1}`}
+                  value={l.unit}
+                  disabled={!!l.itemId}
+                  onChange={(e) => update(l.key, { unit: e.target.value })}
+                  className={`${cell} xl:px-2`}
+                />
+              </div>
+              <div>
+                <Titre>{l.reason === "erreur_prix" ? "Écart HT" : "Prix HT"}</Titre>
+                {l.reason === "erreur_prix" ? (
+                  <p
+                    className="num text-right text-meta text-muted flex h-10 items-center justify-end xl:h-9"
+                    data-credit-gap
+                  >
+                    {priceGap(l) ? `${fr(priceGap(l)!.toDecimalPlaces(4).toString())} €` : "—"}
+                  </p>
+                ) : (
+                  <Input
+                    aria-label={`Prix HT ${i + 1}`}
+                    inputMode="decimal"
+                    value={l.unitPriceHt}
+                    onChange={(e) => update(l.key, { unitPriceHt: e.target.value })}
+                    placeholder="0,00"
+                    className={`${cell} text-right`}
+                  />
+                )}
+              </div>
+              <div className="text-right">
+                <Titre>Montant HT</Titre>
+                <p className="num flex h-10 items-center justify-end font-medium xl:h-9 xl:font-normal">
+                  {amounts[i] ? formatEUR(amounts[i]!) : "—"}
+                </p>
+              </div>
               <button
                 type="button"
                 aria-label={`Retirer la ligne ${i + 1}`}
                 onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                className="col-span-2 flex h-10 items-center justify-center gap-1 rounded-btn text-xs text-muted hover:bg-surface-2 hover:text-danger xl:col-span-1 xl:w-9"
+                className="col-span-full flex h-10 items-center justify-center gap-1 rounded-btn text-xs text-muted hover:bg-surface-2 hover:text-danger xl:col-span-1 xl:w-9"
               >
                 <Trash2 className="h-4 w-4" aria-hidden />
                 <span className="xl:hidden">Retirer la ligne</span>
               </button>
               {l.reason === "erreur_prix" && (
                 <div
-                  className="col-span-2 flex flex-wrap items-end gap-3 rounded-lg bg-surface-2/60 px-3 py-2 xl:col-span-7"
+                  className="col-span-full flex flex-wrap items-end gap-3 rounded-lg bg-surface-2/60 px-3 py-2"
                   data-credit-price-gap
                 >
                   <label className="text-xs text-muted">

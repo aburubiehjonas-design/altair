@@ -41,6 +41,12 @@ const PHRASE: Record<Lang, Record<ReviewTheme, string>> = {
 /** Mots des thèmes (sans accents), repris de la liste des thèmes : un passage qui en contient un parle de ce thème. */
 const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
   service: [
+    "waitress",
+    "waiters",
+    "owner",
+    "owners",
+    "hostess",
+    "waitstaff",
     "service",
     "serveur",
     "serveurs",
@@ -73,6 +79,11 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
     "rude",
   ],
   attente: [
+    "waiting",
+    "forever",
+    "fast",
+    "quick",
+    "prompt",
     "attente",
     "attendu",
     "attendre",
@@ -95,6 +106,35 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
     "waited",
   ],
   cuisine: [
+    "pasta",
+    "pizza",
+    "chicken",
+    "fish",
+    "salad",
+    "lamb",
+    "beef",
+    "pork",
+    "duck",
+    "risotto",
+    "sauce",
+    "coffee",
+    "salty",
+    "meal",
+    "meals",
+    "dish",
+    "dishes",
+    "dinner",
+    "lunch",
+    "breakfast",
+    "steak",
+    "fries",
+    "soup",
+    "bread",
+    "burger",
+    "flavour",
+    "flavours",
+    "flavor",
+    "flavors",
     "salee",
     "plat",
     "plats",
@@ -137,6 +177,8 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
     "delicious",
   ],
   prix: [
+    "pricing",
+    "value",
     "prix",
     "cher",
     "chere",
@@ -166,6 +208,11 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
     "faim",
   ],
   ambiance: [
+    "setting",
+    "terrace",
+    "vibe",
+    "vibes",
+    "decoration",
     "ambiance",
     "cadre",
     "decor",
@@ -184,7 +231,22 @@ const THEME_WORDS: Record<ReviewTheme, readonly string[]> = {
     "music",
     "loud",
   ],
-  proprete: ["proprete", "propre", "sale", "sales", "salete", "toilettes", "wc", "hygiene", "dirty", "clean"],
+  proprete: [
+    "toilets",
+    "restroom",
+    "restrooms",
+    "spotless",
+    "proprete",
+    "propre",
+    "sale",
+    "sales",
+    "salete",
+    "toilettes",
+    "wc",
+    "hygiene",
+    "dirty",
+    "clean",
+  ],
   // « table » et « complet » seuls (« une bonne table », « petit déjeuner complet ») ne parlent pas de la réservation.
   reservation: ["reservation", "reserve", "booking"],
 };
@@ -288,6 +350,13 @@ const NEGATIVE = [
   "expeditive",
   "expeditifs",
   "perfectible",
+  "average",
+  "bland",
+  "stale",
+  "soggy",
+  "overcooked",
+  "undercooked",
+  "tasteless",
 ];
 const POSITIVE = [
   "bon",
@@ -402,6 +471,20 @@ const POSITIVE = [
   "serviable",
   "serviables",
   "dynamique",
+  "incredible",
+  "fantastic",
+  "wonderful",
+  "awesome",
+  "divine",
+  "superb",
+  "loved",
+  "enjoyed",
+  "welcoming",
+  "reasonable",
+  "cozy",
+  "decent",
+  "kind",
+  "patient",
   "convivial",
   "conviviale",
   "professionnel",
@@ -419,6 +502,9 @@ const POSITIVE_PHRASES = [
   " pas attendu ",
   " sans attendre ",
   " no wait ",
+  " not have to wait ",
+  " never had to wait ",
+  " not wait ",
   " aucun bemol ",
   " sans bemol ",
   " pas de bemol ",
@@ -459,11 +545,13 @@ const NEGATIVE_PHRASES = [
   " trop rapide ",
   " trop vite ",
   " too loud ",
+  " room for improvement ",
   " coup de peinture ",
   " coup de neuf ",
 ];
 /** Reproches sur un prix ou une portion, que les mots seuls ne montrent pas (« le prix est élevé », « portions petites »). */
 const NEGATIVE_PATTERNS = [
+  / (?:took|taking|takes|waited|wait) (?:[a-z]+ )?(?:forever|ages) /,
   / (?:prix|tarifs?|addition) (?:[a-z]+ ){0,3}(?:elevee?s?|excessi(?:fs?|ves?)|exageree?s?|exorbitante?s?|abusi(?:fs?|ves?)|gonflee?s?|salee) /,
   / portions? (?:[a-z]+ ){0,3}(?:petites?|maigres?|chiches?|legeres?|ridicules?) /,
   / petites? portions? /,
@@ -479,7 +567,10 @@ const NEGATIVE_PATTERNS = [
   / pourrai(?:t|ent) etre (?:[a-z]+ )?(?:plus|moins|mieux|meilleure?s?) | could (?:be|have been) (?:[a-z]+ )?(?:better|quicker|faster|warmer|friendlier|bigger|cleaner|quieter|more) /,
   / laiss\w* (?:un peu |vraiment |parfois )?a desirer /,
   / (?:est|sont|reste|restent) a (?:travailler|revoir|ameliorer) /,
-  / prices? (?:[a-z]+ ){0,2}high /,
+  / prices? (?:[a-z]+ ){0,3}(?:high|steep) | high prices? /,
+  / (?<!(?:not|never|without) )(?:had to|have to) wait | long wait | wait was (?:[a-z]+ )?long | waited (?:[a-z]+ )?(?:an?|half|\d+) /,
+  / (?:small|tiny|smaller) portions? | portions? (?:[a-z]+ ){0,3}(?:small|tiny|smaller) /,
+  / (?:pretty|quite|very|so|really) (?:loud|noisy) /,
   / if (?:[a-z]+ ){1,4}(?:was|were|had been) (?:[a-z]+ ){0,2}(?:faster|quicker|better|warmer|friendlier|bigger|cheaper|cleaner|quieter|more|less) /,
   /(?<! (?:ne|n)) manqu(?:e|ent|ait|aient) (?!de rien)(?:un peu |cruellement |clairement |vraiment )?d(?:e|u)? /,
 ];
@@ -517,7 +608,10 @@ export function reviewPlain(s: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
-    .trim()} `.replace(/ au long /g, " ");
+    .trim()} `
+    .replace(/ au long /g, " ")
+    // « Didn't have to wait » : la négation collée au verbe se lit comme « not ».
+    .replace(/ (is|are|was|were|do|does|did|has|had|have|would|could)n t (?=[a-z])/g, " $1 not ");
   return DIRT.test(p) ? p : p.replace(/ trop sales? /g, " trop salee ");
 }
 
@@ -618,7 +712,7 @@ const WAITING =
 const COLD_WEATHER = / (?:dehors|exterieur|hiver|terrasse|salle|faisait|fait) /;
 const COLD_FOOD = / (?:plats?|viande|poisson|cuisine|assiettes?|repas|entrees?|desserts?|servie?s?) /;
 function withoutFalseFriends(p: string, rating: number): string {
-  let out = p;
+  let out = p.replace(/ cold (?=(?:beers?|drinks?|wines?|cocktails?|water) )/g, " ");
   if (rating >= 4 && !WAITING.test(out)) out = out.replace(/ long(?:ue)? /g, " ");
   if (COLD_WEATHER.test(out) && !COLD_FOOD.test(out)) out = out.replace(/ froide? /g, " ");
   return out;
@@ -629,7 +723,7 @@ const PLACE =
 const PLACE_WORDS = / (?:sympas?|sympathiques?|accueillante?s?|desagreables?|friendly)(?= )/g;
 /** « Un peu long pour le dessert » regrette l'attente, pas le dessert. */
 const WAITED =
-  / (?:long|longue|longs|longues|lent|lente|lents|lentes|attente|attendu|attendre|retard|tard|slow|wait|waited) /;
+  / (?:long|longue|longs|longues|lent|lente|lents|lentes|attente|attendu|attendre|retard|tard|slow|wait|waited|forever|ages) /;
 const SLOW_WORDS = [
   "long",
   "longue",
@@ -693,7 +787,7 @@ export function reviewFeel(text: string | null, rating: number): ReviewFeel {
     if (/ trop (?:rapide|vite) /.test(p)) topics = topics.replace(/ rapide /g, " ");
     if (LATE_BILL.test(p)) topics = topics.replace(/ addition /g, " attente ");
     if (WAITED.test(topics) && !has(p, FOOD_FAULT) && !has(p, POSITIVE))
-      topics = topics.replace(/ (?:plats?|desserts?|entrees?|repas)(?= )/g, " ");
+      topics = topics.replace(/ (?:plats?|desserts?|entrees?|repas|food|meals?|dish|dishes)(?= )/g, " ");
     before = p;
     const themes = (Object.keys(THEME_WORDS) as ReviewTheme[]).filter((t) => has(topics, THEME_WORDS[t]));
     if (!themes.length) continue;
@@ -705,6 +799,8 @@ export function reviewFeel(text: string | null, rating: number): ReviewFeel {
       } else if (feel === "bad") regretted.add(t);
     }
   }
+  if (rating >= 4 && / worth the wait | (?:so|well|totally|really) worth it /.test(reviewPlain(text)))
+    regretted.delete("attente");
   if (rating >= 4 && WORTH.test(reviewPlain(text))) regretted.delete("prix");
   for (const t of regretted) praised.delete(t);
   return { praised: [...praised].slice(0, 3), regretted: [...regretted].slice(0, 3) };

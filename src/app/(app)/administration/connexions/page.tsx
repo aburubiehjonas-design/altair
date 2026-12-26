@@ -27,6 +27,7 @@ import { getPennylaneSettings } from "@/lib/services/finance/pennylane-connexion
 import { getCashpadSettings } from "@/lib/services/finance/cashpad";
 import { GoogleConnectionView } from "@/components/google/google-connection-view";
 import { CONNECTIONS_PATH, NetworkConnection } from "@/components/social/network-views";
+import { lireMessage } from "@/lib/web/message-signe";
 import { ClubConnectionView, clubStates } from "@/components/groups/club-connection-view";
 import { XhsConnectionView, xhsStates } from "@/components/xiaohongshu/connection-view";
 import { Alert, Badge, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -146,7 +147,7 @@ export default async function ConnectionsPage({
   const sp = await searchParams;
   const view = viewOf(s.org);
   const { google, meta, xhs, club, gmail, cashpad, pennylane } = comptesARelier(s.ctx, view);
-  const flash = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).slice(0, 300) : null);
+  const flash = (k: string) => lireMessage(s.user.id, sp[k]);
 
   const ests = (await loadScope(s.ctx, sp, { allowAll: false })).establishments.map((e) => ({
     id: e.id,
@@ -213,7 +214,7 @@ export default async function ConnectionsPage({
       )
     : null;
   // Retour de Meta ou changement d'établissement dans la ligne Facebook et Instagram : elle reste ouverte.
-  const metaFlash = !!(flash("meta_relie") || flash("meta_erreur") || flash("e"));
+  const metaFlash = !!(flash("meta_relie") || flash("meta_erreur") || sp.e);
 
   return (
     <>

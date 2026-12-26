@@ -1,4 +1,4 @@
-import "../globals.css";
+import "../application.css";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { CircleHelp, LogOut } from "lucide-react";

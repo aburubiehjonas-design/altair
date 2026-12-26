@@ -41,8 +41,8 @@ import {
 import { listEstablishments } from "@/lib/services/account/structure";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { monthAlreadySent } from "@/lib/services/finance/month-close";
-import { busiest } from "@/lib/home/briefing";
 import { controlsIn } from "@/lib/haccp/now";
+import { busiestPlace, type TilePlace } from "@/lib/home/lieu";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { openGaps } from "@/lib/services/haccp/haccp-corrective";
@@ -111,8 +111,7 @@ export interface HomeTodo {
     left: number;
     late: number;
     /** Service de la veille (avant 4 h). */ eve: boolean;
-    /** Plusieurs restaurants : celui qui a le plus de retards, sinon le plus de contrôles à faire (C11-096). */
-    at?: string;
+    /** Restaurant à ouvrir. */ at?: TilePlace;
   } | null;
 }
 
@@ -147,8 +146,7 @@ export async function homeTodo(
   };
   // Avant 4 h, le HACCP est encore dans le service de la veille : l'accueil le dit.
   const haccpDay = { done: 0, left: 0, late: 0, eve: serviceDay(now) !== today };
-  const haccpEach: { id: string; left: number; late: number }[] = [];
-  let haccpOpen = false;
+  const haccpPlaces: Parameters<typeof busiestPlace>[0][number][] = [];
 
   if (packs.includes("rh") && can("team.manage")) {
     for (const e of ests)
@@ -296,13 +294,12 @@ export async function homeTodo(
         safe("haccp", "haccp", async () => {
           const r = await haccpNow(ctx, e.id, now);
           if (r.open) {
-            haccpOpen = true;
-            haccpDay.done += r.doneToday;
             const left = controlsIn(r.tasks),
               late = controlsIn(r.tasks.filter((t) => t.state === "en_retard"));
+            haccpDay.done += r.doneToday;
             haccpDay.left += left;
             haccpDay.late += late;
-            haccpEach.push({ id: e.id, left, late });
+            haccpPlaces.push({ ...e, problems: late, activity: left || (r.doneToday ? 0.5 : 0) });
           }
           return r.open && act
             ? fromHaccpNow(r.tasks, today, {
@@ -452,7 +449,11 @@ export async function homeTodo(
   if (packs.includes("marketing") && can("reviews.manage")) {
     jobs.push(
       safe("marketing", "avis", async () => {
-        const { count, low } = await unansweredReviews(ctx, "all");
+        const { count, low } = await unansweredReviews(
+          ctx,
+          // Accueil d'un seul restaurant : ses avis, pas ceux de tout le compte (C08-186).
+          only?.length === 1 ? only[0]! : "all",
+        );
         if (!count) return [];
         return [
           {
@@ -580,6 +581,9 @@ export async function homeTodo(
   // UX-28 (lot 4) : la même tâche dans plusieurs restaurants, une seule ligne.
   const moment = dayMoment(parisHourOf(now));
   const tasks = groupAcrossPlaces(rankTodos((await Promise.all(jobs)).flat(), moment));
+  const haccpAt = busiestPlace(
+    ests.map((e) => haccpPlaces.find((p) => p.id === e.id) ?? { ...e, problems: 0, activity: 0 }),
+  );
   const byModule: Record<TodoModule, number> = {
     haccp: 0,
     rh: 0,
@@ -589,8 +593,6 @@ export async function homeTodo(
     administratif: 0,
   };
   for (const t of tasks) byModule[t.module] += 1;
-  const haccpAt =
-    allEsts.length > 1 ? (busiest(haccpEach, (x) => x.late) ?? busiest(haccpEach, (x) => x.left)) : undefined;
   return {
     tasks,
     byModule,
@@ -601,8 +603,8 @@ export async function homeTodo(
     failed: MODULE_ORDER.filter((m) => failed.has(m)),
     ...(failed.has("haccp")
       ? { haccp: null }
-      : haccpOpen
-        ? { haccp: { ...haccpDay, ...(haccpAt ? { at: haccpAt } : {}) } }
+      : haccpPlaces.length
+        ? { haccp: { ...haccpDay, ...(haccpAt && { at: haccpAt }) } }
         : {}),
   };
 }

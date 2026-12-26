@@ -90,6 +90,25 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const mois = p.locator("div:has(> [data-presence-month])").first();
     const cache = await mois.evaluate((e) => e.scrollWidth - e.clientWidth);
     assert.ok(cache <= 1, `feuille de présence : ${cache} px cachés à 1366 px`);
+    // C02-204 : une colonne vide pour toute l'équipe n'est pas montrée, une phrase le dit.
+    await p.goto(BASE + "/pointeuse/paie");
+    const paie = await p.locator("[data-payroll]").evaluate((t) => {
+      const titres = [...t.querySelectorAll("thead th")].map((x) => x.textContent.trim());
+      const lignes = [...t.querySelectorAll("tbody tr")];
+      return ["Complém. +10 %", "Complém. +25 %", "Repas"].map((titre) => {
+        const i = titres.indexOf(titre);
+        return { titre, montree: i >= 0, remplie: lignes.some((l) => l.cells[i] && !("vide" in l.cells[i].dataset)) };
+      });
+    });
+    const [c10, c25, repas] = paie;
+    assert.equal(c10.montree, c25.montree, "les deux colonnes d'heures complémentaires vont ensemble");
+    if (c10.montree) assert.ok(c10.remplie || c25.remplie, "colonnes d'heures complémentaires vides");
+    if (repas.montree) assert.ok(repas.remplie, "colonne Repas vide");
+    assert.equal(
+      await p.locator("[data-paie-colonnes-vides]").count(),
+      c10.montree && repas.montree ? 0 : 1,
+      "colonne absente sans explication",
+    );
     await p.goto(BASE + "/equipe/conges");
     if (avant) await p.setViewportSize(avant);
     const row = table.locator("tr[data-leave-row]").filter({ hasNotText: "Non concerné" }).first();

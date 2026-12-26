@@ -76,6 +76,8 @@ export default async function LeaveCountersPage({
   const first = rows.find((r) => r.cp.eligible)?.cp;
   const negatives = rows.filter((r) => isNegative(r.cp.total) || (r.rc.shown && r.rc.balanceMin < 0)).length;
   const toConfirm = rows.filter((r) => r.cp.eligible && r.cp.toConfirm).length;
+  // Un seul restaurant affiché : son nom est déjà dans le filtre, la colonne ne dirait que lui (C02-204).
+  const several = new Set(rows.map((r) => r.employee.establishment)).size > 1;
   const anyRc = rows.some((r) => r.rc.shown);
   const exportHref = `/equipe/conges/export?${new URLSearchParams({ e: scope.selection, c: filter, ...(q ? { q } : {}) })}`;
   const unitLabel = (u: string) => LEAVE_UNITS.find((x) => x.code === u)?.label.toLowerCase() ?? u;
@@ -193,7 +195,7 @@ export default async function LeaveCountersPage({
               <thead>
                 <tr>
                   <th>Collaborateur</th>
-                  <th className="md:max-xl:hidden">Établissement</th>
+                  {several && <th className="md:max-xl:hidden">Établissement</th>}
                   <th className="md:max-xl:hidden">Équipe</th>
                   <th className="border-l border-border">Acquis N-1</th>
                   <th>Pris N-1</th>
@@ -221,12 +223,14 @@ export default async function LeaveCountersPage({
                       </Link>
                       {/* Tablette : ces deux colonnes passent sous le nom, le tableau tient dans l'écran (C02-194). */}
                       <span className="hidden text-xs text-muted md:max-xl:block">
-                        {[r.employee.establishment, r.employee.team].filter(Boolean).join(" · ")}
+                        {[several && r.employee.establishment, r.employee.team].filter(Boolean).join(" · ")}
                       </span>
                     </td>
-                    <td data-label="Établissement" className="md:max-xl:hidden">
-                      {r.employee.establishment}
-                    </td>
+                    {several && (
+                      <td data-label="Établissement" className="md:max-xl:hidden">
+                        {r.employee.establishment}
+                      </td>
+                    )}
                     <td data-label="Équipe" className="case-large md:max-xl:hidden">
                       {r.employee.team}
                     </td>

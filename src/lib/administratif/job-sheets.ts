@@ -2,7 +2,7 @@
  * Fiches de poste (Administratif, v0.801) : parties d'une fiche, modèles de la restauration à adapter, et rattachement d'une fiche
  * à l'intitulé du contrat. Les modèles sont des textes de travail d'ALTAIR, modifiables, ni officiels ni tirés de la convention.
  */
-import { horsHcr, idccLabel } from "@/lib/structure/identifiers";
+import { horsHcr, idccLabel, isValidIdcc } from "@/lib/structure/identifiers";
 
 export const SHEET_SECTIONS = [
   { code: "avant", label: "Avant le service" },
@@ -18,9 +18,9 @@ export type SheetSections = Partial<Record<SectionCode, string[]>>;
 /** Kind des demandes de signature d'une fiche de poste (voir services/team/signatures.ts). */
 export const JOB_SHEET_KIND = "fiche_poste";
 export const JOB_SHEET_LABEL = "Fiche de poste";
-/** Pied d'une fiche de poste : la convention réglée pour le restaurant (C07-107), HCR si elle n'est pas renseignée. */
+/** Pied d'une fiche de poste : la convention réglée pour le restaurant (C07-107) ; pas renseignée, elle n'est pas supposée (C05-114). */
 export const sheetFooter = (idcc: string | null | undefined) =>
-  `Convention collective ${horsHcr(idcc) ? idccLabel(idcc) : "HCR (IDCC 1979)"}. Document remis au salarié : il complète le contrat de travail sans le modifier.`;
+  `${isValidIdcc(idcc) ? `Convention collective ${horsHcr(idcc) ? idccLabel(idcc) : "HCR (IDCC 1979)"}. ` : ""}Document remis au salarié : il complète le contrat de travail sans le modifier.`;
 
 export interface SheetTemplate {
   code: string;

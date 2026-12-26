@@ -30,7 +30,11 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
 }));
 vi.mock("@/lib/auth/session", () => ({
-  requirePage: async () => ({ ctx, org: { id: ctx.organizationId, visibleModules: null, packs: ["marketing"] } }),
+  requirePage: async () => ({
+    ctx,
+    user: { id: ctx.userId },
+    org: { id: ctx.organizationId, visibleModules: null, packs: ["marketing"] },
+  }),
 }));
 
 const { saveReplyRulesAction } = await import("@/app/(app)/reputation/google-actions");

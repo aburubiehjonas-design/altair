@@ -611,10 +611,9 @@ describe("Accueil : la tuile ouvre le restaurant concerné (C11-096)", () => {
     const haccp = { done: 0, left: 4, late: 2, eve: false };
     const href = (b: Parameters<typeof dayTiles>[0], h: Parameters<typeof dayTiles>[1]) =>
       dayTiles(b, h, null).map((t) => t.href);
-    expect(href({ team: { ...team, openAt: "r2", awayAt: "r1" } }, { ...haccp, at: "r3" })).toEqual([
-      "/planning?e=r2",
-      "/haccp?e=r3",
-    ]);
+    expect(href({ team: { ...team, openAt: "r2", awayAt: "r1" } }, { ...haccp, at: { id: "r3", name: null } })).toEqual(
+      ["/planning?e=r2", "/haccp?e=r3"],
+    );
     expect(href({ team }, haccp)).toEqual(["/planning", "/haccp"]);
     const lines = homeBrief({
       urgent: { count: 0, first: null },

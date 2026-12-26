@@ -47,9 +47,13 @@ export default async function FoodCostPage({
   const openingCandidates = invs.filter((i) => closing && i.countDate < closing.countDate);
   const opening = openingCandidates.find((i) => i.id === one("debut")) ?? openingCandidates[0];
   const form = (
-    <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Choisir la période">
+    <form
+      method="get"
+      className="mb-6 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2"
+      aria-label="Choisir la période"
+    >
       {scope.establishments.length > 1 && (
-        <div>
+        <div className="max-sm:col-span-2">
           <label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg">
             Établissement
           </label>
@@ -148,13 +152,13 @@ export default async function FoodCostPage({
           </Alert>
         </div>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-foodcost-figures>
-        <FigureCard figure={f.actualRatio} emphasis lowerIsBetter />
-        <FigureCard figure={f.theoreticalRatio} lowerIsBetter />
-        <FigureCard figure={f.gapPts} lowerIsBetter />
-        {f.revenue && <FigureCard figure={f.revenue} />}
-        <FigureCard figure={f.actual} lowerIsBetter />
-        <FigureCard figure={f.lost} lowerIsBetter />
+      <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-3" data-foodcost-figures>
+        <FigureCard compact figure={f.actualRatio} emphasis lowerIsBetter />
+        <FigureCard compact figure={f.theoreticalRatio} lowerIsBetter />
+        <FigureCard compact figure={f.gapPts} lowerIsBetter />
+        {f.revenue && <FigureCard compact figure={f.revenue} />}
+        <FigureCard compact figure={f.actual} lowerIsBetter />
+        <FigureCard compact figure={f.lost} lowerIsBetter />
       </div>
 
       <Card className="mb-6">
