@@ -55,6 +55,144 @@ const CONTROLE_HYGIENE: Definition = {
 
 const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
+  // Tour 66.
+  {
+    si: [mots("carte vitale")],
+    dit: {
+      titre: "Une carte Vitale perdue",
+      texte:
+        "Le salarié la déclare perdue et en demande une autre depuis son compte ameli. Vous n'avez rien à faire pour la paie : c'est son numéro de sécurité sociale qui compte, et il est aussi sur son attestation de droits, à télécharger sur ameli. S'il se blesse au travail, il montre la feuille d'accident.",
+      certitude: "partielle",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("retour|reviens?|revient|reprend|reprise|rentre|revenir|reprendre|droit a quoi|ses droits|droits"),
+      mots("(?:conges? )?(?:de )?maternite|(?:conges? )(?:de )?(?:naissance|parental)"),
+    ],
+    sauf: mots(
+      "^qui|(?:c est|est ce|sait on|savoir|dis moi) qui|quelle salariee|quelles salariees|combien|planning|liste|paternite|quand",
+    ),
+    dit: {
+      titre: "Le retour d'un congé maternité",
+      texte:
+        "Elle retrouve son poste, ou un poste semblable, avec un salaire au moins égal et les augmentations données pendant son absence. Demandez la visite de reprise au médecin du travail dans les 8 jours, et proposez-lui un entretien professionnel. Pendant les 10 semaines après le congé, elle est protégée contre le licenciement, sauf faute grave ou motif étranger à la maternité. Regardez avec elle ses congés restants. Sources : ministère de l'Économie, et Code du travail, R4624-31 pour les 8 jours.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      source: {
+        label: "Ministère de l'Économie, congé maternité",
+        url: "https://www.economie.gouv.fr/entreprises/conge-maternite-obligations-entreprises",
+      },
+    },
+  },
+  {
+    si: [
+      mots("voisins?|voisinage|riverains?|mairie|immeuble|copropriete"),
+      mots("odeurs?|fumees?|graillon|sentent?|pue|puent"),
+    ],
+    dit: {
+      titre: "Un voisin se plaint des odeurs",
+      texte:
+        "Allez le voir et demandez les heures et l'endroit de l'odeur. Regardez ensuite les filtres de la hotte, le conduit, le bac à graisse et les poubelles : la cause est presque toujours là. Faites nettoyer ce qui est en retard et gardez l'attestation de ramonage du conduit. Prévenez-le de ce que vous faites, et notez la date. Si le conduit fuit ou sort trop bas, parlez-en au bailleur.",
+      certitude: "partielle",
+      page: { href: "/haccp/nettoyage", label: "Voir le nettoyage" },
+    },
+  },
+  {
+    si: [
+      mots("stocks?|articles?|produits?"),
+      mots("a moins \\d+|negatifs?|negative|en dessous de (?:0|zero)|moins (?:0|zero)"),
+    ],
+    sauf: mots("quels?|quelles?|liste|montre|lesquels|lesquelles|avis|combien|resultat|marge"),
+    dit: {
+      titre: "Un stock négatif",
+      texte:
+        "ALTAIR a compté plus de sorties que d'entrées. Le plus souvent, une réception n'a pas été enregistrée, l'unité n'est pas la même (pièce, kilo ou carton), ou une fiche technique retire trop. Regardez les derniers mouvements du produit, enregistrez la réception oubliée, puis recomptez-le.",
+      certitude: "partielle",
+      page: { href: "/stocks", label: "Ouvrir les stocks" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "invendus?|(?:pas|non) (?:vendue?s?|servie?s?|ecoulee?s?)|restent? (?:ce soir|en fin de (?:service|journee))",
+      ),
+      mots("que faire|quoi faire|(?:je |on |j en )?(?:fais|fait) quoi|garder?|jeter|reutiliser|resservir|demain"),
+    ],
+    sauf: mots("combien|quels?|quelles?|liste|carte|cette semaine|ce mois"),
+    dit: {
+      titre: "Ce qui n'est pas vendu en fin de service",
+      texte:
+        "Jetez ce qui est passé en salle ou resté hors du froid ou du chaud. Ce qui est resté au froid peut se garder avec une étiquette et sa date limite, selon les durées de votre plan de maîtrise sanitaire. Pour les fruits de mer ouverts, la viande hachée et les préparations aux œufs crus, ne gardez rien. Notez les quantités jetées : vous saurez quoi préparer en moins. Si vous ne savez pas depuis quand un produit est ouvert, jetez-le.",
+      certitude: "partielle",
+      page: { href: "/stocks/pertes", label: "Noter une perte" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "mentions?|infos?|informations?|quoi (?:mettre|ecrire|marquer)|(?:mettre|ecrire|marquer) quoi|obligatoires?|doi(?:t|vent) (?:indiquer|comporter|contenir|mentionner)",
+      ),
+      mots("factures?"),
+      mots("mes|ma|mon|une|clients?|clientes?|societe|entreprise|professionnel|pro|obligatoires?"),
+    ],
+    sauf: mots("combien|retard|impayee?s?|payer|fournisseurs?|recue?s?"),
+    dit: {
+      titre: "Les mentions d'une facture à une entreprise",
+      texte:
+        "Demandez au client le nom de sa société, son adresse et son numéro SIREN. La facture porte un numéro qui se suit, la date, votre nom de société, votre adresse, votre SIREN et votre numéro de TVA. Elle donne ensuite le détail, le prix HT, le taux de TVA, les totaux HT et TTC, la date de règlement, les pénalités de retard et l'indemnité de 40 €. Faites-la sur votre caisse ou dans Pennylane, pas dans ALTAIR. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, mentions d'une facture",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F31808",
+      },
+    },
+  },
+  {
+    si: [
+      mots("livreur|chauffeur|camion|livraison"),
+      mots("(?:est |deja )*(?:parti|partie|reparti|repartie)|s en est alle"),
+      mots("temperature|chaude?s?|degres?|tiedes?|refuser|reserves?|abimee?s?|casse\\w*|mauvaise?s?"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un problème vu après le départ du livreur",
+      texte:
+        "Mettez le produit à part avec un mot « ne pas utiliser », prenez une photo du produit, de l'étiquette et du thermomètre. Appelez le fournisseur, puis confirmez par écrit le jour même et demandez la reprise ou un avoir. Un produit reçu trop chaud ne se rattrape pas en le remettant au froid : ne le servez pas. Notez la réception avec sa température.",
+      certitude: "partielle",
+      page: { href: "/achats/avoirs", label: "Demander un avoir" },
+    },
+  },
+  {
+    si: [
+      mots("(?:peut|peux|pouvons|faut il|doit) (?:\\w+ )?(?:attendre|reporter|patienter)|c est urgent|urgence"),
+      mots("panne|fuites?|fuit"),
+    ],
+    sauf: mots("combien|gaz|clients?|frigos?|congelateurs?|chambres? froides?"),
+    dit: {
+      titre: "Une panne qui attend ou non",
+      texte:
+        "N'attendez pas s'il y a une odeur de gaz, de l'eau près de l'électricité, du froid qui ne tient plus ou un risque pour l'équipe : arrêtez l'appareil et appelez tout de suite. Cela peut attendre si l'appareil est débranché, l'eau coupée et si vous avez une autre solution propre pour le service. Demandez quand même un rendez-vous aujourd'hui, car un dépannage prend souvent plusieurs jours.",
+      certitude: "partielle",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
+  {
+    si: [
+      mots("cartes? (?:bleues?|bancaires?|de credit|pro|de la societe|du (?:restaurant|resto))|cb|numero de carte"),
+      mots("vole|volee|volees|voler|perdue?s?|egaree?s?|pirate\\w*|fraude\\w*|avalee"),
+    ],
+    sauf: mots("clients?|clientes?|combien|terminal|tpe|quels?|quelles?|liste"),
+    dit: {
+      titre: "Votre carte bancaire perdue ou volée",
+      texte:
+        "Faites opposition tout de suite auprès de votre banque, ou au 0 892 705 705 (payant, ouvert jour et nuit). Notez le numéro d'opposition et l'heure. En cas de vol, il est conseillé de porter plainte. Vérifiez ensuite les derniers paiements du compte et signalez à la banque ceux que vous n'avez pas faits. Pensez aux abonnements payés avec cette carte. Source : Service-Public.",
+      page: { href: "/banque", label: "Voir les mouvements en banque" },
+      source: {
+        label: "Service-Public, perte ou vol de carte bancaire",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F35460/0_2",
+      },
+    },
+  },
   {
     si: [
       mots("caisse|argent|recette|especes|tiroir"),
@@ -1583,7 +1721,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("especes?|liquide|cash"),
       mots(
-        "max\\w*|limite|plafond|jusqu a combien|combien (?:un |une )?(?:client|cliente|touriste|etranger) (?:peut|a le droit)|refuser|obliges?|droit|accepter|interdit|(?:payer|regler|paye|regle)(?= ).*(?<= )[1-9]\\d{3,} ?(?:€|euros?)",
+        "max\\w*|limite|plafond|jusqu a combien|combien (?:un |une )?(?:client|cliente|touriste|etranger) (?:peut|a le droit)|(?:client|cliente|touriste|etranger) (?:peut|a le droit de) (?:me |nous )?(?:payer|regler)|refuser|obliges?|droit|accepter|interdit|(?:payer|regler|paye|regle)(?= ).*(?<= )[1-9]\\d{3,} ?(?:€|euros?)",
       ),
     ],
     sauf: mots("salariee?s?|salaires?|extras?|hier|mois|semaine|encaiss\\w*|recu\\w*"),
@@ -1955,7 +2093,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("concurrents?|voisins?|restaurant d en face|resto d en face|restaurant d a cote"),
+      mots(
+        "concurrents?|voisins?|(?:bar|resto|restaurant|brasserie|cafe|pizzeria|bistrot) (?:d |a )?(?:a )?(?:cote|en face)|restaurant d en face|resto d en face|restaurant d a cote",
+      ),
       mots("baisse\\w*|moins chers?|casse les prix|ouvre\\w*|ouvert|promos?|vole\\w*"),
       mots("je fais quoi|que faire|quoi faire|comment reagir|je reagis|on fait quoi|dois je|je dois"),
     ],
@@ -2232,7 +2372,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("annule\\w*|desiste\\w*|decommande\\w*|n est pas venue?"),
-      mots("clients?|clientes?|groupe|table \\d+"),
+      mots("clients?|clientes?|groupe|table (?:de |pour )?\\d+"),
       mots("tables?|reservations?|groupe|\\d+ (?:personnes|couverts)"),
     ],
     sauf: mots("combien|qui|quels?|liste|taux|arrhes|acompte"),

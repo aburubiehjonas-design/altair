@@ -1,5 +1,6 @@
 /** Première étape d'IA.LTAIR : la question est complétée par la conversation, puis lue. */
 
+import { deuxPeriodes } from "@/lib/ialtair/tournures";
 import { hasPermission } from "@/lib/auth/permissions";
 import { lireQuestion, INTENTION } from "@/lib/ialtair/intentions";
 import { lirePeriode, seulementPeriode, periodeParDefaut, periodeRelative } from "@/lib/ialtair/periode";
@@ -197,7 +198,13 @@ export function situerQuestion(
   const posee = normaliser(rel?.genre === "autre" ? rel.question : site.texte || brut);
   const relu = relireRaccourci(posee);
   // « Évolution des salaires sur 6 mois », puis « et la marge » : les six mêmes mois, et non les douze d'une première question.
-  const l = lireQuestion(rel && avant?.periode && / sur les 12 derniers mois$/.test(relu) ? posee : relu);
+  const lue = lireQuestion(rel && avant?.periode && / sur les 12 derniers mois$/.test(relu) ? posee : relu);
+  // « Les charges d'octobre », puis « et octobre contre septembre ? » : toujours les charges.
+  const suite = posee.replace(/^(?:et|puis) (?:pour )?/, "");
+  const l =
+    avant?.sujets.length && deuxPeriodes(suite)
+      ? { ...lue, texte: suite, intentions: [], autres: [], devine: false, incertain: false }
+      : lue;
   return { brut, avant, suiteLue, site, rel, rang, posee, l };
 }
 
@@ -238,7 +245,9 @@ export async function reprendreConversation(
           ? null
           : periodeParDefaut(INTENTION[avant.sujets[0]!]?.defaut ?? "mois", today)
       : null;
-  const relative = base && periodeRelative(l.texte, base);
+  // « Septembre et le mois d'avant » dit ses deux périodes : rien ne part de la réponse précédente.
+  const dite = /^(?:et )?(.+?) (?:et|contre|par rapport a|face a|compare a) /.exec(l.texte)?.[1];
+  const relative = base && !(dite && lirePeriode(dite, today)) ? periodeRelative(l.texte, base) : null;
   // « Et le vin ? », « et le midi ? » après une réponse : la même question, sur ce mot.
   if (avant && l.suite && !relative && lirePeriode(l.texte, today) === null) {
     const s = avant.sujets.find((x) => MEME_QUESTION[x]);

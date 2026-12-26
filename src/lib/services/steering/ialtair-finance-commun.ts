@@ -8,7 +8,7 @@ import { type Demande, achatsIncomplets, ACHATS_INCOMPLETS, sansFacture } from "
 export const frDate = (d: string) => d.split("-").reverse().join("/");
 
 export const PAR_RAPPORT_A_L_AN =
-  /(?<= |^)(?:par rapport|compare(?:e?s|e)?|que|qu) (?:\w+ ){0,3}(?:an dernier|annee derniere|an passe|annee passee)(?= |$)/;
+  /(?<= |^)(?:par rapport|compare(?:e?s|e)?|que|qu) (?:\w+ ){0,3}(?:an dernier|annee derniere|an passe|annee passee)(?= |$)|(?<= |^)(?:par rapport|compare(?:e?s|e)?|que|qu|contre) (?:\w+ ){0,4}memes? \w+ (?:de )?(?:l (?:an|annee) (?:derniere?|passee?|d avant)|(?:il y a )?(?:un|1) an (?:avant|plus tot))(?= |$)/;
 
 /** « Quel restaurant marche le mieux ? », « par établissement » : la réponse se lit site par site. */
 export const parRestaurant = (d: Demande) =>
