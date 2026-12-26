@@ -1266,4 +1266,20 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     words: ["e-mail d'un fournisseur", "téléphone du fournisseur", "nouveau commercial", "adresse du fournisseur"],
     pages: ["/fournisseurs/[id]"],
   },
+  {
+    slug: "comparer-deux-inventaires",
+    area: "achats",
+    title: "Savoir ce que vous avez vraiment consommé",
+    steps: [
+      "Il faut deux inventaires validés du même restaurant : un au début, un à la fin de la période.",
+      "Plus bas, dans « Consommation réelle », choisissez « Inventaire initial » puis « Inventaire final ».",
+      "Touchez « Calculer » : ALTAIR part du premier comptage, ajoute les achats et retire le second.",
+      "Un message signale les produits comptés une seule fois : complétez-les, sinon le résultat est faussé.",
+    ],
+    tip: "Pour ce que les plats vendus auraient dû consommer, ouvrez la page Théorique / réel.",
+    href: "/stocks/inventaires",
+    open: "Inventaires",
+    needs: ["stock.view"],
+    words: ["comparer deux inventaires", "consommation réelle", "consommé entre deux inventaires"],
+  },
 ];
