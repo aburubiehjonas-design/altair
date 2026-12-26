@@ -22,7 +22,7 @@ describe("tablette HACCP : prénom expiré ou changé pendant une saisie", () =>
     expect(garde).toBeLessThan(corps.indexOf("redirect("));
   });
   it("la mise en page de la tablette dit à KeepInput qui est choisi et pourquoi l'envoi a été refusé", () => {
-    const page = lire("src/app/(app)/layout.tsx");
+    const page = lire("src/app/(app)/cadre-tablette.tsx");
     expect(page).toContain("prenom={people.length > 0 ? (s.tablet.operator?.employeeId ?? null) : undefined}");
     expect(page).toContain("prenomRefuse={!!refusal?.endsWith(REFUS_PRENOM)}");
   });

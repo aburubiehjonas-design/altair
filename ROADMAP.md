@@ -1,5 +1,14 @@
 # Feuille de route
 
+**26/12/2026 (v0.2531.0)** : HACCP, audit 360°, tours 48 et 49 : plan de maîtrise et réponse à un écart relus avant validation s'ils viennent de changer, réponses des collègues gardées (C01-289 à C01-291).
+**26/12/2026 (v0.2534)** : Marketing, tour 44 : noms accordés dans les textes à marqueurs, horaires estimés jamais donnés pour vrais.
+
+**26/12/2026 (v0.2535.0)** : Mon compte, copie des données en mots clairs, appareils plus courts (audit 360°, chantier 18, tour 15).
+**26/12/2026 (v0.2538.0)** : mercuriale au colis lue avec le contenu du fichier, stock exporté réimportable, fractions dans l'import de recettes (audit 360°, chantier 03, tour 46).
+**26/12/2026 (v0.2540.0)** : Aide, audit 360°, tour 64 : une phrase simple sous chaque chiffre, cinq guides de plus, questions du contre-audit corrigées.
+
+**26/12/2026 (v0.2544.0)** : AltairPDF, audit 360°, chantier 13, tour 90 : longs PDF comparés, caviardés et contrôlés par morceaux ; limite claire pour Word et Excel. Reste : écrire le très gros classeur Excel par morceaux.
+**26/12/2026 (v0.2551.0)** : Google, audit 360°, chantier 21, tour 49 : phrases courantes des avis français reconnues, avis étrangers graves mieux retenus. Reste : essais avec le vrai compte Google.
 **26/12/2026 (v0.2496.0)** : Aide, audit 360°, tour 63 : aide relue sur les 429 pages, six guides pour les pages qui n'en avaient pas, 37 questions neuves dont 29 dictées ou avec des fautes. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 **26/12/2026 (v0.2498)** : Marketing, tour 43 : publications et conseils de référencement qui ne promettent rien de faux.
 
@@ -133,6 +142,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
 
+- v0.2546.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 63. Un passage du réparateur pour plusieurs équipements se note en une fois (C06-187).
 - v0.2518.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 62. Une visite de plusieurs contrôles ou une formation de groupe se note en une fois (C06-185, C06-186).
 - v0.2463.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 60. Le nom de la personne qui s'occupe de chaque panne (C06-182, C06-183).
 - v0.2493.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 61. Risques du document unique évalués un par un (C06-184).

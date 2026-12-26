@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 import { databaseName, demoSeedEnvRefusal } from "@/lib/demo/seed-guard";
 
 describe("seed de démonstration : refus en production", () => {
@@ -40,7 +41,7 @@ describe("seed de démonstration : refus en production", () => {
   it("mode démonstration retiré (v0.199) : plus de bouton ni d'ouverture d'une organisation de démonstration", () => {
     expect(existsSync("src/lib/demo/demo-mode.ts")).toBe(false);
     expect(existsSync("src/components/shell/demo-toggle.tsx")).toBe(false);
-    expect(readFileSync("src/app/(app)/layout.tsx", "utf8")).not.toContain("DemoToggle");
+    expect(lirePage("src/app/(app)/layout.tsx")).not.toContain("DemoToggle");
     expect(readFileSync("src/app/(app)/actions.ts", "utf8")).not.toMatch(/enterDemo|leaveDemo/);
   });
 });

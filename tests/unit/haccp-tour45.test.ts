@@ -16,7 +16,7 @@ it.each(["laboratoire", "nuisibles"])(
 it("C08-212 : venu de l'accueil pour noter un résultat, le passage visé est montré même au-delà du dixième", () => {
   const src = read("laboratoire");
   expect(src).toContain("ouvert={vise >= 10}");
-  expect(src).toContain("<details open={v.id === sp.resultat || undefined}>");
+  expect(src).toContain("ouvert={v.id === sp.resultat}");
 });
 
 it("C01-283 : DLC et lot non notés ne prennent pas une ligne au téléphone", () => {

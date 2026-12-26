@@ -12,7 +12,14 @@ import { completePng, loadImageSafe, readImageHeader } from "@/lib/images/safe-i
 import { tooManyAnnots } from "./stream-bytes";
 import { PdfEngineError, runEngine } from "./exec";
 import { ensureSize, jpegOrientation } from "./geometry";
-import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
+import {
+  IMAGE_MAX_PIXELS,
+  IMAGE_MAX_SIDE,
+  REBUILT_MAX_WORDS,
+  RENDER_MAX_PIXELS,
+  RENDER_MAX_SIDE,
+  TIFF_MAX_PAGES,
+} from "./limits";
 import { bent, flattenFile, type Bend } from "./flatten";
 import { missedIn } from "./ocr-unread";
 import { loneFigures } from "./lone-figures";
@@ -100,6 +107,17 @@ export async function pdfOut(
       detail: "Le document était signé : cette copie modifiée n'est plus couverte par sa signature. Gardez l'original.",
     });
   return { name, path, mime: PDF_MIME, checks };
+}
+
+/** Refuse, avant de commencer, un document dont tous les mots ne tiendraient pas en mémoire une fois repris un par un. */
+export function refuseTooManyWords(pages: string[], into: keyof typeof REBUILT_MAX_WORDS): void {
+  let words = 0;
+  for (const text of pages) words += text.match(/\S+/g)?.length ?? 0;
+  const max = REBUILT_MAX_WORDS[into];
+  if (words > max)
+    throw new PdfEngineError(
+      `Ce document contient ${words.toLocaleString("fr-FR")} mots, ${max.toLocaleString("fr-FR")} au plus en une fois : divisez-le avec « Diviser », puis convertissez chaque partie.`,
+    );
 }
 
 export async function withPdfLib(

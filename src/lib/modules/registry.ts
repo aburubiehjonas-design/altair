@@ -186,7 +186,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/finance/budget",
     specSection: 10,
     summary:
-      "Objectifs mensuels par établissement (CA HT, couverts, charges, coût nourriture, coût boissons et coût du personnel) face au réalisé estimé, au prorata du mois en cours ; objectifs calculés depuis le même mois N-1 ou le mois précédent avec un % choisi, et objectif jour par jour (J-364).",
+      "Objectifs mensuels par établissement (CA HT, couverts, charges, coût nourriture, coût boissons et coût du personnel) face au réalisé estimé, à ce jour pour le mois en cours (jours forts et fermetures compris) ; objectifs calculés depuis le même mois N-1 ou le mois précédent avec un % choisi, et objectif jour par jour (J-364).",
   },
   {
     slug: "previsions",

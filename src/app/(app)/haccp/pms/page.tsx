@@ -194,6 +194,7 @@ export default async function PmsPage({
                   {canManage && plan.counts.manquant === 0 && (
                     <PmsValidateButton
                       establishmentId={est.id}
+                      empreinte={plan.fingerprint}
                       label={plan.validation?.upToDate ? "Valider à nouveau" : "Valider le plan"}
                     />
                   )}
