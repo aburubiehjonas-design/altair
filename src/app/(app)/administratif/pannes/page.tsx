@@ -237,6 +237,7 @@ export default async function IssuesPage({
                     id: r.equipment.id,
                     name: r.equipment.name,
                     kind: r.equipment.kind,
+                    every: r.equipment.serviceEveryMonths,
                   }))}
                   kinds={INTERVENTION_KINDS}
                   known={open.map((i) => ({ id: i.id, equipmentId: i.equipmentId, title: i.title }))}

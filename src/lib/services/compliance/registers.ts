@@ -197,6 +197,37 @@ export async function addRegisterEntry(
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /**
+ * Plusieurs équipements remis le même jour à un salarié, comme à son arrivée : une ligne chacun, toutes ou aucune (C06-189).
+ * La taille, la quantité et la date de remplacement ne valent que pour le premier.
+ */
+export async function addHandover(
+  ctx: AccessContext,
+  input: Omit<RegisterEntryInput, "kind">,
+  also: readonly string[],
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  const others = [...new Set(also)].filter((t) => t && t !== input.topic);
+  if (others.includes("autre")) throw new RegisterError("Un autre équipement se note à part, avec son nom.");
+  return dbx.transaction(async (tx) => {
+    const t = tx as unknown as DB;
+    const rows = [await addRegisterEntry(ctx, { ...input, kind: "epi" }, today, t)];
+    const { establishmentId, employeeId, performedOn } = input;
+    for (const topic of others)
+      rows.push(
+        await addRegisterEntry(
+          ctx,
+          { establishmentId, employeeId, performedOn, kind: "epi", topic, quantity: 1 },
+          today,
+          t,
+        ),
+      );
+    return rows;
+  });
+}
+
+/**
  * Une visite qui couvre plusieurs contrôles : une ligne chacun, toutes ou aucune, au lieu de ressaisir la même date et le même
  * organisme (C06-185). Chaque ligne a sa propre échéance. Des réserves, une prochaine date ou une observation écrites dans le
  * formulaire ne concernent que le premier contrôle : elles ne sont jamais recopiées sur les autres.

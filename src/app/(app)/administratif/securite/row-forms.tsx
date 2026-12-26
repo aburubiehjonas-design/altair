@@ -464,6 +464,14 @@ function GearFields({ g, today }: { g?: WorkGear; today: string }) {
       <Field id={`${k}-r`} label="À remplacer le (pour être prévenu)">
         <Input id={`${k}-r`} name="nextDueOn" type="date" defaultValue={g?.nextDueOn ?? ""} />
       </Field>
+      {!g && (
+        <AlsoFold
+          name="alsoGear"
+          label="D'autres équipements remis en même temps"
+          hint="Une ligne chacun, quantité 1, sans taille. Pour noter une taille ou une date de remplacement, corrigez la ligne ensuite."
+          choices={TOPICS.epi.filter((t) => t.code !== "autre").map((t) => ({ id: t.code, name: t.label }))}
+        />
+      )}
     </div>
   );
 }

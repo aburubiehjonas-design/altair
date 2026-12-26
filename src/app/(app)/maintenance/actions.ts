@@ -13,6 +13,8 @@ import {
 } from "@/lib/services/compliance/maintenance";
 import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
 import { attachInvoice, detachInvoice } from "@/lib/services/compliance/maintenance-factures";
+import { db } from "@/lib/db/pool";
+import { visitMessage } from "@/lib/maintenance/visit";
 import { recordVisit } from "@/lib/services/compliance/maintenance-visite";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
@@ -140,12 +142,11 @@ export async function recordInterventionAction(_p: FormState, f: FormData): Prom
         registerTopic: str(f, "registerTopic"),
       },
       f.getAll("alsoEquipment").map(String),
+      new Date(),
+      db,
+      str(f, "everyMonths"),
     );
-    if (rows.length > 1) return `Passage noté pour ${rows.length} équipements.`;
-    const r = rows[0]!;
-    return r.nextDueOn
-      ? `Intervention enregistrée. Prochain entretien le ${r.nextDueOn.split("-").reverse().join("/")}.`
-      : "Intervention enregistrée.";
+    return visitMessage(rows);
   });
 }
 
