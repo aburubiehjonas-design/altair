@@ -14,14 +14,11 @@ export {
   EXPENSE_CATEGORIES,
   type ExpenseCategory,
   EXPENSE_CATEGORY_CODES,
-  ESSENTIAL_CATEGORIES,
   BOOKS_BATCH,
   type SaleInput,
   type ExpenseInput,
   type OperatingResultInput,
-  type ExcludedExpense,
   type OperatingResult,
-  FEE_ESTIMATE_SOURCE_LABEL,
   COGS_METHOD_LABEL,
 } from "./operating-result-commun";
 
