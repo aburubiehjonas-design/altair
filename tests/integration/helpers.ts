@@ -130,3 +130,10 @@ export async function abimer(cond: SQL): Promise<void> {
   const lignes = await db.update(F).set({ data: autre }).where(cond).returning({ id: F.id });
   if (!lignes.length) throw new Error("abimer : aucune pièce trouvée");
 }
+
+/** Accès arrêté faute d'abonnement (ou rouvert), comme le pose la facturation. */
+export const accesArrete = (organizationId: string, arrete: boolean) =>
+  db
+    .update(schema.organizations)
+    .set({ serviceStoppedAt: arrete ? new Date() : null })
+    .where(eq(schema.organizations.id, organizationId));

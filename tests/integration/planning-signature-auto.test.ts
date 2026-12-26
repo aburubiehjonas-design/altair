@@ -19,7 +19,7 @@ import {
 import { parisDate } from "@/lib/team/clock";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { ALWAYS_COUNTED, gridSummary, gridStyle } from "@/lib/team/planning-month-pdf";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, lina: string;
@@ -92,6 +92,10 @@ describe("envoi automatique du planning à signer", () => {
     expect((await runPlanningSignatureAuto(new Date("2026-12-14T06:00:00Z"))).sent).toBe(0); // 7 h à Paris : trop tôt
     // C07-094 : « Enregistrer » sans rien changer avant 9 h ne fait pas sauter l'envoi du jour.
     await setSignatureAuto(A.ctx, est, "semaine", "2026-12-14");
+    // Accès arrêté : l'envoi attend la reprise au lieu d'être noté comme fait (C16-161).
+    await accesArrete(A.org.id, true);
+    expect(await runPlanningSignatureAuto(MONDAY_10H)).toEqual({ sent: 0, establishments: 0 });
+    await accesArrete(A.org.id, false);
     expect(await runPlanningSignatureAuto(MONDAY_10H)).toEqual({ sent: 1, establishments: 1 });
     expect((await weekSignatures(A.ctx, est, "2026-12-07")).get(lina)!.status).toBe("envoye");
     expect(await runPlanningSignatureAuto(new Date("2026-12-14T15:00:00Z"))).toEqual({ sent: 0, establishments: 0 });
