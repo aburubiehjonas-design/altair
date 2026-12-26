@@ -282,7 +282,14 @@ export default async function EquipmentPage({
                         href={`/maintenance/pannes/${i.id}`}
                         className="flex min-h-14 items-center justify-between gap-3 py-2.5 text-sm hover:text-accent"
                       >
-                        <span className="min-w-0 break-words font-medium">{i.title}</span>
+                        <span className="min-w-0 break-words">
+                          <span className="block font-medium">{i.title}</span>
+                          <span className="block text-xs text-muted">
+                            {i.resolvedAt
+                              ? `${fr(todayParis(i.resolvedAt))} : ${i.resolution ?? "Donnée manquante"}`
+                              : `signalée le ${fr(todayParis(i.reportedAt))}`}
+                          </span>
+                        </span>
                         <Badge tone={i.status === "resolu" ? "success" : "warning"}>{issueStatusLabel(i.status)}</Badge>
                       </Link>
                     </li>

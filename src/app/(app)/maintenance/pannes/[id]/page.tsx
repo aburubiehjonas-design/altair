@@ -13,13 +13,22 @@ import {
   issuesTakenBy,
   listInterventions,
 } from "@/lib/services/compliance/maintenance";
+import { issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
 import { INTERVENTION_KINDS, ISSUE_SEVERITIES, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
-import { INVOICE_SOURCES, ISSUE_STAGES, pdfAmounts, quoteStatusLabel, skippedStages } from "@/lib/maintenance/rules";
+import {
+  INVOICE_SOURCES,
+  ISSUE_STAGES,
+  isPremises,
+  pdfAmounts,
+  quoteStatusLabel,
+  skippedStages,
+} from "@/lib/maintenance/rules";
 import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import {
   CorrectIssueForm,
@@ -32,6 +41,8 @@ import {
   QuoteForm,
   ReleaseQuoteForm,
 } from "../../forms";
+import { addIssueNoteAction } from "../../actions";
+import { LongList } from "../../../administratif/long-list";
 import { InterventionList } from "../../intervention-list";
 
 import { Check, Phone } from "lucide-react";
@@ -116,11 +127,14 @@ export default async function IssuePage({
   const canManage = hasPermission(s.ctx, "maintenance.manage"),
     canApprove = hasPermission(s.ctx, "maintenance.approve");
   const canCorrect = canCorrectIssue(s.ctx, issue);
-  const [interventions, others, callable, taken] = await Promise.all([
+  const [interventions, others, callable, taken, notes, past] = await Promise.all([
     listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id }),
     canCorrect ? equipmentForCorrection(s.ctx, issue.id) : [],
     issue.status !== "resolu" && !issue.retired ? whoToCall(s.ctx, issue, validated?.repairer ?? null) : [],
     issuesTakenBy(s.ctx, [issue]).then((m) => m.get(issue.id)),
+    issueNotes(s.ctx, [issue.id]).then((m) => m.get(issue.id) ?? []),
+    // Les locaux réunissent tout : une ampoule n'éclaire pas une fuite.
+    isPremises({ name: issue.equipmentName, kind: issue.equipmentKind }) ? [] : pastRepairs(s.ctx, issue),
   ]);
   const active = invoices.find((i) => !i.cancelledAt) ?? null;
   const today = todayParis();
@@ -195,6 +209,18 @@ export default async function IssuePage({
                 Prise en charge par {taken.by} le {fmtDateTime(taken.at)}
               </p>
             )}
+            {notes.length > 0 && (
+              <ul className="mb-3 space-y-1.5" data-issue-notes>
+                {notes.map((n) => (
+                  <li key={n.id} className="break-words text-sm">
+                    <span className="font-medium">{n.text}</span>{" "}
+                    <span className="text-xs text-muted">
+                      {n.by}, le {fmtDateTime(n.at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {issue.description && <p className="mb-3 whitespace-pre-line text-sm">{issue.description}</p>}
             {issue.hasPhoto && (
               <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener">
@@ -213,6 +239,25 @@ export default async function IssuePage({
             {canManage && (
               <div className="mt-4">
                 <IssueStatusForm id={issue.id} status={issue.status} />
+              </div>
+            )}
+            {canManage && issue.status !== "resolu" && (
+              <div className="mt-3">
+                <AddFold label="Donner une nouvelle à l'équipe">
+                  <ActionForm action={addIssueNoteAction} hidden={{ id: issue.id }} submit="Noter" reset>
+                    <Label htmlFor="iss-n" required>
+                      Nouvelle
+                    </Label>
+                    <Input
+                      id="iss-n"
+                      name="note"
+                      required
+                      minLength={3}
+                      maxLength={300}
+                      placeholder="Réparateur attendu jeudi à 14 h"
+                    />
+                  </ActionForm>
+                </AddFold>
               </div>
             )}
             {canCorrect && (
@@ -263,6 +308,24 @@ export default async function IssuePage({
                   {canManage && !issue.servicePartner ? "Noter le dépanneur" : "Fiche de l'équipement"}
                 </Link>
               </div>
+            </Card>
+          )}
+          {past.length > 0 && (
+            <Card className="min-w-0" data-past-repairs>
+              <CardTitle hint={issue.equipmentName}>Déjà réparé ({past.length})</CardTitle>
+              <LongList
+                first={3}
+                rows={past.map((x) => (
+                  <li key={x.id}>
+                    <Link href={`/maintenance/pannes/${x.id}`} className="block py-2.5 text-sm hover:text-accent">
+                      <span className="block break-words font-medium">{x.title}</span>
+                      <span className="block break-words text-xs text-muted">
+                        {fr(x.resolvedAt && todayParis(x.resolvedAt))} : {x.resolution ?? "Donnée manquante"}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              />
             </Card>
           )}
           <Card className="min-w-0">

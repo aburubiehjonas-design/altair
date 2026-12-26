@@ -962,6 +962,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Signaler une panne », choisissez l'équipement, ou « Locaux » pour une porte, une ampoule ou une fuite, et ajoutez une photo.",
       "Ouvrez la panne. Vous vous en occupez ? Touchez « Prendre en charge ». Le devis arrive ? Touchez « Ajouter le devis du réparateur ».",
+      "Le réparateur vient jeudi ? Touchez « Donner une nouvelle à l'équipe » : tout le monde la lit dans la liste des pannes.",
       "La direction valide ou refuse le devis. Si le réparateur renonce ensuite, elle touche « Ce devis ne tient plus ».",
       "Une fois l'appareil réparé, touchez « Marquer réparée ».",
     ],
