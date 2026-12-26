@@ -787,7 +787,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Vérifiez la nouvelle date de fin.",
       "Touchez « Enregistrer le document ».",
     ],
-    tip: "L'ancien papier n'est pas perdu : il reste dans les anciennes versions.",
+    tip: "L'ancien reste dans les anciennes versions. S'il est encore valable, ALTAIR propose de garder les deux jusqu'à sa date de fin.",
     href: "/administratif/documents",
     open: "Documents du restaurant",
     needs: ["compliance.view", "documents.manage"],

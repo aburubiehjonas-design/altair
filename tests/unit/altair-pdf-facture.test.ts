@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toDecimal } from "@/lib/finance/decimal";
-import { checkFinancialText, explainGap } from "@/lib/pdf-engine/finance-check";
+import { checkFinancialText, explainGap, financeTries } from "@/lib/pdf-engine/finance-check";
 
 const check = (lines: string) => {
   const r = checkFinancialText(`Facture 77\n03/11/2026\n${lines}`);
@@ -167,5 +167,26 @@ describe("C19-195 : une TVA mal lue ne laisse plus passer un total faux", () => 
     expect(r.verdict).toBe("a_verifier");
     expect(r.says).toContain("Montant de TVA non lu : le passage de 100,00 HT à 125,00 TTC");
     expect(wine("Prix nets, TVA comprise 12,00\nTotal TTC 120,00").verdict).toBe("a_verifier");
+  });
+});
+
+describe("facture démesurée (C13-170)", () => {
+  // Des nombres tous différents : aucune combinaison ne tombe juste, elles sont donc toutes essayées.
+  const numbers = (n: number) => Array.from({ length: n }, (_, i) => String(1237 + i * 97)).join(" ");
+  const loaded = `Remise produit 7,3 % ${numbers(38)} 20\n`;
+  it("des lignes chargées de nombres : refusée avec un message, jamais vérifiée à moitié", () => {
+    expect(() => checkFinancialText(loaded.repeat(60))).toThrow(/trop de nombres pour une facture/);
+  });
+  it("les deux lectures d'un même document se partagent les essais", () => {
+    const left = financeTries();
+    const before = left.tries;
+    checkFinancialText(loaded, left);
+    expect(left.tries).toBeLessThan(before);
+    left.tries = 10;
+    expect(() => checkFinancialText(loaded, left)).toThrow(/trop de nombres/);
+  });
+  it("une longue facture ordinaire passe, même quand toutes ses lignes sont fausses", () => {
+    const r = checkFinancialText("Tomates grappe 12 2,35 5,50 31,00\n".repeat(3_000));
+    expect(r.findings.filter((f) => f.kind === "ligne")).toHaveLength(3_000);
   });
 });
