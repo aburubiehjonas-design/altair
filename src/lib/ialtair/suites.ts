@@ -1034,6 +1034,21 @@ const SUITES: readonly Suite[] = [
     apres: ["rentabilite", "resultat", "marge", "matiere"],
     question: avec("comment etre plus rentable"),
   },
+  // « Fais le point sur la semaine », puis « et par rapport à celle d'avant ? », « qu'est-ce qui a changé ? ».
+  {
+    mots: seule(
+      "(?:compare |compare a |par rapport )?(?:a )?(?:celle|celui|la|le) (?:d avant|precedente?|derniere?|passee?)|(?:c est mieux |mieux )(?:que|qu) (?:la|le) (?:derniere fois|precedente?)|(?:qu est ce qui|quoi) a change|ce qui a change|qu est ce qui change",
+    ),
+    apres: ["compte_rendu"],
+    question: (a) => {
+      const quoi = /(?<= |^)(semaine|mois|annee|trimestre)(?= |$)/.exec(`${a.quand} ${a.derniere ?? ""}`)?.[1];
+      const quand =
+        a.quand.replace(/^sur /, "") ||
+        { semaine: "cette semaine", mois: "ce mois ci", annee: "cette annee" }[quoi ?? ""];
+      const article = quoi === "semaine" ? "a la" : quoi === "annee" ? "a l" : "au";
+      return quoi && quand ? `ca ${quand} par rapport ${article} ${quoi} d avant` : null;
+    },
+  },
   // « Fais-moi le point de la semaine », puis « et par rapport à la semaine d'avant ? ».
   {
     mots: seule("(?:compare |compare a |par rapport )(?:a |au |aux )?((?:la |le |l |mois |semaine |annee |an ).+)"),

@@ -7,7 +7,17 @@ import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
-import { heuresDUnePersonne, nomReserve, motsPropres, momentDemande, serviceDemande } from "@/lib/ialtair/precision";
+import {
+  demandeJoursPris,
+  estCePoste,
+  heuresDUnePersonne,
+  momentDemande,
+  motifAbsence,
+  motsPropres,
+  nomReserve,
+  posteNomme,
+  serviceDemande,
+} from "@/lib/ialtair/precision";
 import { nomsProches, remplacer, type NomLu } from "@/lib/ialtair/noms";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { lirePeriode, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
@@ -117,17 +127,40 @@ export async function personnesDites(
 
 /** « Quand est-ce que Lou est en congé ? » : les dates de cette personne, sur les douze mois à venir sans autre période. */
 export async function absencesDe(d: Demande): Promise<Bloc | null> {
-  const cites = nommees(
-    (await listEmployees(d.ctx, d.ids)).map((x) => x.employee),
+  const equipe = await listEmployees(d.ctx, d.ids);
+  const nommes = nommees(
+    equipe.map((x) => x.employee),
     d.ecrit,
   );
+  const ecrit = normaliser(d.ecrit);
+  // « Les congés pris par Alex », « combien de jours de maladie pour le chef de rang ? » : des jours passés, à compter.
+  const compte = demandeJoursPris(ecrit);
+  const poste = compte && !nommes.length ? posteNomme(ecrit) : null;
+  const auPoste = poste ? equipe.filter((x) => estCePoste(poste, normaliser(x.contract?.position ?? ""))) : [];
+  const cites = poste ? auPoste.map((x) => x.employee) : nommes;
+  const postes = [...new Set(equipe.flatMap((x) => (x.contract?.position ? [x.contract.position] : [])))].slice(0, 8);
+  if (poste && !cites.length)
+    return blocChiffres("absences", d, null, {
+      titre: `Absences : ${poste}`,
+      texte: `Personne n'a le poste « ${poste} » dans les contrats de l'équipe : je ne peux pas compter ces jours.${postes.length ? ` Postes notés : ${postes.join(", ")}.` : ""}`,
+      chiffres: [],
+      certitude: "absente",
+      liens: [{ href: "/equipe", label: "Voir l'équipe" }],
+    });
   if (!cites.length) return null;
-  const passe = DEJA_FAIT.test(d.texte);
+  const passe = compte || DEJA_FAIT.test(ecrit) || DEJA_FAIT.test(d.texte);
   const venir = passe
     ? { from: addDaysIso(d.today, -365), to: d.today }
     : { from: d.today, to: addDaysIso(d.today, 365) };
   const p: PeriodeLue = d.periode
-    ? { ...d.periode, period: d.periode.entiere, enCours: false }
+    ? {
+        ...d.periode,
+        period:
+          compte && d.periode.entiere.from <= d.today && d.periode.entiere.to > d.today
+            ? { from: d.periode.entiere.from, to: d.today }
+            : d.periode.entiere,
+        enCours: false,
+      }
     : {
         nature: "plage",
         period: venir,
@@ -137,7 +170,7 @@ export async function absencesDe(d: Demande): Promise<Bloc | null> {
         parDefaut: false,
       };
   const A = schema.planningAbsences;
-  const jours = await db
+  const toutes = await db
     .select({ employeeId: A.employeeId, date: A.date, kind: A.kind, part: A.part })
     .from(A)
     .where(
@@ -154,6 +187,22 @@ export async function absencesDe(d: Demande): Promise<Bloc | null> {
     .orderBy(A.employeeId, A.date);
   // Le motif (maladie, accident) est une donnée de santé : réservé au droit « données sensibles ».
   const sensible = hasPermission(d.ctx, "team.sensitive");
+  // « Congés pris » ne compte pas les jours de maladie, et l'inverse.
+  const vise = compte ? motifAbsence(ecrit) : null;
+  const motifs = vise
+    ? { dit: vise.dit, garde: (k: string) => vise.codes.includes(k) }
+    : compte && /(?<= |^)(?:conges?|vacances)(?= |$)/.test(ecrit)
+      ? { dit: "congés", garde: (k: string) => k.startsWith("conge_") || k === "sans_solde" }
+      : null;
+  if (motifs && !sensible)
+    return blocChiffres("absences", d, p, {
+      titre: `Absences : ${motifs.dit}`,
+      texte: "Votre compte ne voit pas le motif des absences : c'est une donnée personnelle.",
+      chiffres: [],
+      certitude: "absente",
+      liens: [{ href: `/rh/absences?mois=${p.period.from.slice(0, 7)}`, label: "Voir les absences" }],
+    });
+  const jours = motifs ? toutes.filter((j) => motifs.garde(j.kind)) : toutes;
   const suites: { id: string; du: string; au: string; motif: string; demi: boolean }[] = [];
   for (const j of jours) {
     const motif = sensible ? absenceLabel(j.kind) : "Absence";
@@ -167,13 +216,19 @@ export async function absencesDe(d: Demande): Promise<Bloc | null> {
   const dates = (x: (typeof suites)[number]) =>
     x.du === x.au ? `le ${frDate(x.du)}${x.demi ? " (demi-journée)" : ""}` : `du ${frDate(x.du)} au ${frDate(x.au)}`;
   const premiere = suites[0];
+  const nombre = (id: string) =>
+    jours.filter((j) => j.employeeId === id).reduce((s, j) => s.plus(j.part === "journee" ? 1 : "0.5"), toDecimal("0"));
+  const enJours = (n: D) => `${n.toString().replace(".", ",")} ${n.gte(2) ? "jours" : "jour"}`;
+  const quoi = motifs ? ` (${motifs.dit})` : " d'absence";
   return blocChiffres("absences", d, p, {
-    titre: `Absences : ${cites.map(nomDe).join(", ")}`,
+    titre: `Absences : ${poste ? `${poste}, ` : ""}${cites.map(nomDe).join(", ")}`,
     texte: !premiere
-      ? `Aucune absence notée pour ${cites.map(nomDe).join(", ")} sur cette période.`
-      : suites.length === 1
-        ? `${nom(premiere.id)} : ${minuscule(premiere.motif)} ${dates(premiere)}.`
-        : `${pluriel(suites.length, "absence notée", "absences notées")}.`,
+      ? `Aucune absence${motifs ? quoi : ""} notée pour ${cites.map(nomDe).join(", ")} sur cette période.`
+      : compte
+        ? `${cites.map((e) => `${nomDe(e)} : ${enJours(nombre(e.id))}${quoi}`).join(". ")}${suites.length === 1 ? `, ${dates(premiere)}` : ""}.`
+        : suites.length === 1
+          ? `${nom(premiere.id)} : ${minuscule(premiere.motif)} ${dates(premiere)}.`
+          : `${pluriel(suites.length, "absence notée", "absences notées")}.`,
     chiffres: [],
     certitude: "sure",
     sources: ["Planning › absences"],

@@ -425,9 +425,32 @@ export function motifAbsence(texte: string): { dit: string; codes: readonly stri
 export const demandeHuile = (texte: string): boolean => ici("huiles?|friteuses?").test(texte);
 /** « Qui a pris le plus de congés ? », « qui n'a pas pris de vacances ? » : les congés pris, et non le solde. */
 export const demandeCongesPris = (texte: string): boolean =>
-  /^(?:et )?(?:qui|lesquels|quels? (?:salaries?|employes?|serveurs?|cuisiniers?)|personne) /.test(texte) &&
-  /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
-  /(?<= |^)(?:(?:pris|eu) le (?:plus|moins)|(?:pas|jamais) (?:encore )?(?:pris|eu)|a (?:deja )?pris)(?= |$)/.test(
+  // « Combien de congés pris cette année ? » : toute l'équipe, sans les jours de maladie.
+  /^(?:(?:combien|nombre) de (?:jours de )?|les |total des )?(?:conges?|cp|vacances) (?:payes? )?(?:deja )?pris(?: par (?:l equipe|tout le monde|chacun|personne|salarie))?(?: (?:cette|en|ce|le mois|l an|l annee|depuis|sur) .*)?$/.test(
+    texte,
+  ) ||
+  (/^(?:et )?(?:qui|lesquels|quels? (?:salaries?|employes?|serveurs?|cuisiniers?)|personne) /.test(texte) &&
+    /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:(?:pris|eu) le (?:plus|moins)|(?:pas|jamais) (?:encore )?(?:pris|eu)|a (?:deja )?pris)(?= |$)/.test(
+      texte,
+    ));
+/** « Les congés pris par le serveur », « combien de jours de maladie pour le chef de rang » : un poste, et non toute l'équipe. */
+const POSTE_NOMME =
+  /(?<= |^)(serveu(?:r|se)|chef de rang|chef de cuisine|sous chef|second|commis|cuisini(?:er|ere)|barman|barmaid|barista|plongeu(?:r|se)|manager|runner|apprentie?|patissi(?:er|ere)|pizzaiolo|chef)s?(?= |$)/;
+export const posteNomme = (texte: string): string | null =>
+  POSTE_NOMME.exec(texte.replace(/chefs de/g, "chef de"))?.[1] ?? null;
+/** Le poste écrit au contrat est-il celui de la question ? « cuisinier » compte aussi « Commis de cuisine ». */
+export function estCePoste(poste: string, contrat: string): boolean {
+  const debut = poste.startsWith("cuisini") ? "cuisin" : poste.replace(/(?:r|se|ere?|ier|iere)$/, "");
+  return contrat.split(" ").some((_, i, w) => w.slice(i).join(" ").startsWith(debut));
+}
+/** « Les congés pris par Alex », « combien de jours de maladie pour Alex » : un compte de jours déjà passés. */
+export const demandeJoursPris = (texte: string): boolean =>
+  /(?<= |^)(?:conges?|cp|vacances|absen\w*|malad\w*|arrets?|sans solde)(?= |$)/.test(texte) &&
+  !/(?<= |^)(?:reste|restent|restants?|soldes?|prochaine?s?|prevu\w*|a venir|pose\w*|prendra|prendre|demain)(?= |$)/.test(
+    texte,
+  ) &&
+  /(?<= |^)(?:pris|prise?s|eu|combien (?:de |d )(?:jours?|conges?|cp|vacances|absences?|fois)|nombre (?:de |d )(?:jours?|conges?|absences?))(?= |$)/.test(
     texte,
   );
 /** « Combien de jours de congés reste-t-il à Camille ? » : un solde, et non les absences posées. */
@@ -578,6 +601,21 @@ export function prixDeVenteDemande(texte: string): string | null {
   // « Le plat du jour » est un nom de la carte, et non une date.
   const nomme = suite && /^plats? du (?:jour|midi|soir)(?= |$)/.exec(suite)?.[0];
   return nomme || (suite ? nomDeProduit(suite) : null);
+}
+/** « Quel est le prix moyen de mes plats ? » : la famille dont on veut le prix de vente moyen ; vide pour toute la carte. */
+export function prixMoyenDemande(texte: string): string | null {
+  const m =
+    /(?<= |^)prix (?:de vente )?moyens?(?: de vente)?(?: (?:de |d |du |des |sur )(?:la |l |les |mes |ma |mon |nos |un |une )?(plats?|entrees?|desserts?|boissons?|vins?|bieres?|cocktails?|cafes?|menus?|formules?|pizzas?|burgers?|cartes?|produits?|articles?))?(?: .*)?$/.exec(
+      texte,
+    );
+  if (
+    !m ||
+    /(?<= |^)(?:achats?|achete\w*|fournisseurs?|matieres?|revient|tickets?|couverts?|clients?|kilo|kg)(?= |$)/.test(
+      texte,
+    )
+  )
+    return null;
+  return m[1] && !/^(?:cartes?|produits?|articles?)$/.test(m[1]) ? m[1] : "";
 }
 /** « Prix de revient du café » : ce que coûte le plat, lu dans sa fiche technique. */
 export function prixDeRevientDemande(texte: string): string | null {

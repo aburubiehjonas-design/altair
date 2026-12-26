@@ -2,7 +2,7 @@
 import { and, between, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
-import { demandeNouveaux } from "@/lib/ialtair/precision";
+import { demandeNouveaux, estCePoste, posteNomme } from "@/lib/ialtair/precision";
 import { toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { normaliser } from "@/lib/ialtair/texte";
@@ -572,7 +572,10 @@ export async function congesPris(d: Demande): Promise<Bloc> {
   for (const s of d.ids.slice(0, SITES_MAX))
     for (const l of (await absencesOfPeriod(d.ctx, s, du)).lines)
       demies.set(l.id, (demies.get(l.id) ?? 0) + (l.byKind.conge_paye ?? 0));
+  // « Quels serveurs n'ont pas pris de congés ? » : ce poste seulement.
+  const poste = posteNomme(d.texte);
   const tous = (await fiches(d))
+    .filter((x) => !poste || estCePoste(poste, normaliser(x.contract?.position ?? "")))
     .map((x) => ({ nom: nomDe(x.employee), n: toDecimal(demies.get(x.employee.id) ?? 0).div(2) }))
     .sort((a, b) => b.n.comparedTo(a.n) || a.nom.localeCompare(b.nom, "fr"));
   const jours = (x: (typeof tous)[number]) => `${nombreFr(x.n.toFixed())} j`;
@@ -586,13 +589,15 @@ export async function congesPris(d: Demande): Promise<Bloc> {
     {
       ...base,
       texte: !tous.length
-        ? "Aucune fiche de salarié dans l'équipe."
+        ? poste
+          ? `Personne n'a le poste « ${poste} » dans les contrats de l'équipe.`
+          : "Aucune fiche de salarié dans l'équipe."
         : aucun
           ? sans.length
             ? `${pluriel(sans.length, "personne n'a", "personnes n'ont")} aucun congé payé noté sur cette période : ${enListe(sans.map((x) => x.nom))}.`
             : `Tout le monde a pris des congés payés. Le moins : ${avec.at(-1)!.nom}, ${jours(avec.at(-1)!)}.`
           : avec.length
-            ? `Le plus : ${avec[0]!.nom}, ${jours(avec[0]!)} de congé payé.`
+            ? `${/(?<= |^)(?:combien|nombre|total)(?= |$)/.test(d.texte) ? `En tout : ${nombreFr(avec.reduce((t, x) => t.plus(x.n), toDecimal("0")).toFixed())} j. ` : ""}Le plus : ${avec[0]!.nom}, ${jours(avec[0]!)} de congé payé.`
             : "Aucun congé payé n'est noté sur cette période.",
       certitude: tous.length ? "sure" : "absente",
       sources: ["RH › absences"],
