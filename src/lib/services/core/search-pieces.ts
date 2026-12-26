@@ -68,6 +68,7 @@ export function chercherPieces(r: Recherche) {
               .filter(Boolean)
               .join(" · "),
             href: `/administratif/documents?e=${x.est}&doc=${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -98,6 +99,7 @@ export function chercherPieces(r: Recherche) {
             title: `Ticket ${x.ref}`,
             detail: `${frDate(x.day)} · ${pluriel(x.lines, "ligne")} · ${formatEUR(Money.of(x.ttc))} TTC`,
             href: `/ventes/tickets/detail?${new URLSearchParams({ e: x.est, d: x.day, ref: x.ref })}`,
+            est: x.est,
           })),
         })),
     );
@@ -109,7 +111,14 @@ export function chercherPieces(r: Recherche) {
       S = schema.suppliers;
     chercher("factures", (max) =>
       dbx
-        .select({ id: P.id, number: P.invoiceNumber, date: P.invoiceDate, ttc: P.totalTtc, supplier: S.name })
+        .select({
+          id: P.id,
+          est: P.establishmentId,
+          number: P.invoiceNumber,
+          date: P.invoiceDate,
+          ttc: P.totalTtc,
+          supplier: S.name,
+        })
         .from(P)
         .innerJoin(S, eq(S.id, P.supplierId))
         .where(
@@ -137,6 +146,7 @@ export function chercherPieces(r: Recherche) {
               .filter(Boolean)
               .join(" · "),
             href: `/achats/factures/${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -150,6 +160,7 @@ export function chercherPieces(r: Recherche) {
       dbx
         .select({
           id: O.id,
+          est: O.establishmentId,
           number: O.number,
           expected: O.expectedDate,
           status: O.status,
@@ -187,6 +198,7 @@ export function chercherPieces(r: Recherche) {
               .filter(Boolean)
               .join(" · "),
             href: `/achats/commandes/${x.id}`,
+            est: x.est,
           })),
         })),
     );
