@@ -1,6 +1,6 @@
 "use client";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
-import { Img } from "@/components/ui/img";
+import { ImgOr } from "@/components/ui/img-or";
 import { startTransition, useActionState, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/primitives";
@@ -43,8 +43,13 @@ export function RecipePhoto({
   return (
     <div>
       {photoUrl ? (
-        <Img
+        <ImgOr
           src={photoUrl}
+          fallback={
+            <div className="grid aspect-[4/3] w-full place-items-center rounded-2xl border border-dashed border-border-strong bg-surface/60 p-3 text-center text-sm text-muted">
+              La photo ne s&apos;affiche pas pour le moment.
+            </div>
+          }
           alt={`Photo du plat : ${name}`}
           className="aspect-[4/3] w-full rounded-2xl border border-border bg-surface-2 object-cover"
           data-recipe-photo

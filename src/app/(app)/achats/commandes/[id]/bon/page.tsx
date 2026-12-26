@@ -6,7 +6,9 @@ import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/component
 import { requirePage } from "@/lib/auth/session";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
-import { PrintButton } from "../../order-forms";
+import { PrintButton } from "@/components/ui/print-button";
+import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
+import { OrderPdfButton } from "../pdf-button";
 import { formatPhone } from "@/lib/contact";
 import { todayParis } from "@/lib/web/scope";
 
@@ -22,13 +24,18 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
   if (!data || !data.order.number) notFound();
   const { order: o, supplier, lines } = data;
   const comment = supplierComment(o.comment);
+  const file = orderPdfFileName({
+    number: o.number!,
+    supplier: supplier.name,
+    orderedOn: todayParis(o.orderedAt ?? o.createdAt),
+  });
   return (
     <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-4 text-meta sm:p-8 text-black print:max-w-none print:border-0 print:p-0">
       <div className="mb-6 flex items-center justify-between print:hidden">
         <Link href={`/achats/commandes/${id}`} className="text-sm text-gray-600 hover:underline">
           ← Retour à la commande
         </Link>
-        <PrintButton />
+        <PrintButton app={<OrderPdfButton orderId={id} fileName={file} />} />
       </div>
       <header className="flex justify-between gap-6 border-b border-gray-300 pb-4">
         <div>
