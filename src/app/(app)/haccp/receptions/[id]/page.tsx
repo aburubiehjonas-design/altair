@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { ReceptionDraftDone } from "../reception-form";
 import { RetourApresReception } from "@/components/haccp/retour-apres-reception";
 import { Img } from "@/components/ui/img";
@@ -46,6 +47,7 @@ export default async function ReceptionPage({
       );
   return (
     <>
+      <RestaurantFiche id={c.establishmentId} />
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title={`Réception ${c.supplierName}`}

@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { KeptSelect } from "@/components/ui/kept-select";
 import { InvoiceLink } from "@/components/purchasing/invoice-link";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
@@ -44,6 +45,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
     .join(" ");
   return (
     <>
+      <RestaurantFiche id={t.establishmentId} />
       <PageHeader
         eyebrow="Finance"
         title={formatEUR(Money.of(t.amount))}

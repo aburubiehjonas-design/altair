@@ -276,7 +276,7 @@ describe("inscription : création et confirmation de l'adresse e-mail", () => {
   it("fiche invalide : SIRET, code postal ou e-mail de la société refusés avec un message clair", async () => {
     expect(
       await registerRestaurant(input("bad1@test.local", { siret: "12345678901234" }), META, guard()),
-    ).toMatchObject({ ok: false });
+    ).toMatchObject({ ok: false, field: "siret" });
     expect(await registerRestaurant(input("bad2@test.local", { postalCode: "7500" }), META, guard())).toMatchObject({
       ok: false,
       error: "Code postal : 5 chiffres.",

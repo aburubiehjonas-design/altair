@@ -34,8 +34,15 @@ export async function readTrialBalance(
     )) as { items?: unknown; has_more?: unknown; next_cursor?: unknown };
     if (!Array.isArray(body?.items)) throw new PennylaneError("Format de balance inattendu (champ « items » absent).");
     for (const o of body.items) {
-      const l = o && typeof o === "object" ? parseTrialBalanceLine(o as Record<string, unknown>) : null;
+      const row = o && typeof o === "object" ? (o as Record<string, unknown>) : {};
+      const l = parseTrialBalanceLine(row);
       if (l) lines.push(l);
+      // C19-260 : un compte écarté en silence faussait le résultat. Sans montant lisible, aucun chiffre n'est donné.
+      else {
+        const known = parseTrialBalanceLine({ ...row, debits: "0", credits: "0" });
+        if (known)
+          throw new PennylaneError(`Montant illisible au compte ${known.number.slice(0, 20)} : chiffres non calculés.`);
+      }
     }
     cursor = typeof body.next_cursor === "string" && body.next_cursor ? body.next_cursor : null;
     if (!(body.has_more && cursor)) return { lines, truncated: false };
@@ -103,7 +110,8 @@ export async function readBooksRevenue(
   const zero = (v: string) => /^-?0(\.0+)?$/.test(v);
   for (const m of months) {
     try {
-      const { lines } = await readTrialBalance(token, { from: monthStart(m), to: monthEnd(m) }, fetcher);
+      const { lines, truncated } = await readTrialBalance(token, { from: monthStart(m), to: monthEnd(m) }, fetcher);
+      if (truncated) throw new PennylaneError("Balance trop longue : lue en partie seulement.");
       const ca = computeSig(lines).chiffreAffaires;
       out[m] = ca && !zero(ca) ? ca : null;
       const p = payrollAccounts(lines);

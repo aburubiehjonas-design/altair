@@ -29,6 +29,7 @@ import {
   type GoogleLocation,
 } from "@/lib/google/business";
 import { RECHECK_DAYS, REPLY_NOT_VISIBLE } from "@/lib/google/moderation";
+import { sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { levelOf, reviewFingerprint, type Level } from "@/lib/reputation/rules";
 import { fetchInsights, locationId } from "@/lib/google/insights";
 import { todayParis } from "@/lib/web/scope";
@@ -504,10 +505,14 @@ export async function syncGoogleReviews(
               ...(copyReply || newerReply ? reply : {}),
             })
             .where(eq(V.id, same.id));
-          if (same.rating !== g.rating)
-            await ratingChanged(tx, ctx.organizationId, establishmentId, same.id, {
+          // Sujet sensible (hygiène, intoxication…) ajouté par le client dans un avis déjà lu.
+          const known = new Set(sensitiveTopics(same.text).map((t) => t.code));
+          const topics = sensitiveTopics(g.text).filter((t) => !known.has(t.code));
+          if (same.rating !== g.rating || topics.length)
+            await reviewRewritten(tx, ctx.organizationId, establishmentId, same.id, {
               from: same.rating,
               to: g.rating,
+              topics: topics.map((t) => t.label),
               answered: !!(same.replyText || g.reply),
               settled: !!g.reply && g.reply.at > g.externalUpdatedAt,
             });
@@ -717,21 +722,24 @@ export async function syncGoogleReviews(
 /**
  * Note changée par le client. La règle de l'avis suit la nouvelle note. Tombée à 3 étoiles ou moins : les responsables sont
  * prévenus, car rien ne le montrait, surtout quand la réponse déjà en ligne remercie encore pour l'ancienne note.
+ * Même chose si un avis de 3 étoiles ou moins parle maintenant d'un sujet sensible (C16-173).
  */
-async function ratingChanged(
+async function reviewRewritten(
   tx: Tx,
   organizationId: string,
   establishmentId: string,
   reviewId: string,
   /** `settled` : réponse écrite sur Google depuis le changement, il n'y a plus rien à revoir. */
-  r: { from: number; to: number; answered: boolean; settled: boolean },
+  r: { from: number; to: number; topics: string[]; answered: boolean; settled: boolean },
 ) {
   const policy = (await reputationPolicyFor({ organizationId }, [establishmentId], tx)).get(establishmentId)!;
   await tx
     .update(V)
     .set({ ruleAction: policy.levels[Number(levelOf(r.to)) as Level].action })
     .where(and(eq(V.id, reviewId), eq(V.organizationId, organizationId)));
-  if (r.to >= r.from || r.to > 3 || r.settled) return;
+  const lower = r.to < r.from;
+  if ((!lower && !r.topics.length) || r.to > 3 || r.settled) return;
+  const about = r.topics.join(", ");
   const [est] = await tx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
@@ -743,10 +751,15 @@ async function ratingChanged(
     people.map((p) => p.id),
     {
       kind: "avis_alerte",
-      title: `Avis passé de ${r.from} à ${r.to} ★ : ${est?.name ?? "établissement"}`,
-      body: r.answered
-        ? "Le client a changé sa note après votre réponse : relisez-la, elle peut encore parler de l'ancien avis."
-        : "Le client a changé sa note. À lire et à traiter.",
+      title: `${lower ? `Avis passé de ${r.from} à ${r.to} ★` : `Avis sensible (${about})`} : ${est?.name ?? "établissement"}`,
+      body: [
+        r.answered
+          ? `Le client a changé ${lower ? "sa note" : "son avis"} après votre réponse : relisez-la, elle peut encore parler de l'ancien avis.`
+          : `Le client a changé ${lower ? "sa note" : "son avis"}. À lire et à traiter.`,
+        about && `Sujet repéré dans le texte : ${about}.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
       href: `/reputation/${reviewId}`,
       establishmentId,
     },

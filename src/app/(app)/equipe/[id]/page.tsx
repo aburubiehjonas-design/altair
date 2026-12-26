@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { ActiveTabInView } from "@/components/ui/active-tab-in-view";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -36,6 +37,7 @@ export default async function EmployeePage({
   const smicCheck = tab === "contrats" && smic ? await legalRatesCheck() : null;
   return (
     <>
+      <RestaurantFiche id={e.establishmentId} />
       {/* Au téléphone, « ‹ Équipe » du fil d'Ariane suffit (audit 360°, C02-008). */}
       <Link
         href="/equipe"

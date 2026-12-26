@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -146,6 +147,7 @@ export default async function EquipmentPage({
   const today = todayParis();
   return (
     <>
+      <RestaurantFiche id={e.establishmentId} />
       {!menu && (
         // L'équipe n'a pas le menu Administratif, donc pas de fil d'Ariane.
         <Link

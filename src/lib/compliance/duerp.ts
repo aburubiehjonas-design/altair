@@ -88,6 +88,10 @@ export function riskPriority(
   return { score, priority: score >= 9 ? "elevee" : score >= 4 ? "moyenne" : "faible" };
 }
 
+/** Prochain risque à évaluer, dans l'ordre de la page, sans ceux que la personne a passés (C06-184). */
+export const nextToEvaluate = <T extends { id: string }>(risks: readonly T[], skipped: readonly string[]): T | null =>
+  risks.find((r) => !skipped.includes(r.id)) ?? null;
+
 export const ACTION_STATUSES = [
   { code: "a_faire", label: "À faire" },
   { code: "en_cours", label: "En cours" },

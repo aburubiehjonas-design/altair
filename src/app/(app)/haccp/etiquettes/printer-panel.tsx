@@ -4,6 +4,7 @@ import { Printer, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { LABEL_FORMATS, type LabelFormat } from "@/lib/haccp/kitchen-labels";
 import type { PrinterSettings } from "./printer";
+import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 
 const SMOOTH_PRINT_IOS = "https://apps.apple.com/app/smooth-print/id1629559918";
 const SMOOTH_PRINT_DOC = "https://support.brother.com/g/s/es/dev/en/specific/smooth_print/index.html";
@@ -26,7 +27,7 @@ export function PrinterPanel({
     <>
       <button
         type="button"
-        onClick={() => ref.current?.showModal()}
+        onClick={() => ouvrirFenetre(ref.current)}
         data-printer-settings
         aria-label="Imprimante de cet appareil"
         className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
@@ -36,17 +37,18 @@ export function PrinterPanel({
       </button>
       <dialog
         ref={ref}
+        onCancel={surAnnulation}
         aria-label="Imprimante de cet appareil"
         className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
         onClick={(e) => {
-          if (e.target === ref.current) ref.current?.close();
+          if (e.target === ref.current) fermerFenetre(ref.current);
         }}
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h2 className="text-lg font-bold">Imprimante de cet appareil</h2>
           <button
             type="button"
-            onClick={() => ref.current?.close()}
+            onClick={() => fermerFenetre(ref.current)}
             aria-label="Fermer"
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-surface-2"
           >

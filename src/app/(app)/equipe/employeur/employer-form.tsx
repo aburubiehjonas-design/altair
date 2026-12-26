@@ -220,7 +220,7 @@ export function EmployerForm({
           )}
           <div className="sm:col-span-2">{f("occupationalHealth", "Service de prévention et de santé au travail")}</div>
           {f("urssafCode", "Code URSSAF (DPAE)", { maxLength: 3, placeholder: "3 caractères, sur un accusé de DPAE" })}
-          {f("occupationalHealthCode", "Code du service de santé au travail (DPAE)", {
+          {f("occupationalHealthCode", "Code santé au travail (DPAE)", {
             maxLength: 3,
             inputMode: "numeric",
             placeholder: "3 chiffres, sur un accusé de DPAE",

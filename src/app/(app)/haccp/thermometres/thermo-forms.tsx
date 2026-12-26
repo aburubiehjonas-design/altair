@@ -16,6 +16,7 @@ import {
 } from "./actions";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 
 const idle: ThermoCheckState = { status: "idle", message: null };
 export interface Preparer {
@@ -54,7 +55,7 @@ export function CheckButton({
         type="button"
         onClick={() => {
           setOpen(true);
-          requestAnimationFrame(() => dialog.current?.showModal());
+          requestAnimationFrame(() => ouvrirFenetre(dialog.current));
         }}
         data-thermo-check={thermometer.name}
         className={cn(
@@ -68,15 +69,21 @@ export function CheckButton({
       </button>
       <dialog
         ref={dialog}
+        onCancel={surAnnulation}
         aria-label={`Vérifier ${thermometer.name}`}
         onClose={() => setOpen(false)}
         className="m-auto w-[min(520px,calc(100vw-1rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
         onClick={(e) => {
-          if (e.target === dialog.current) dialog.current?.close();
+          if (e.target === dialog.current) fermerFenetre(dialog.current);
         }}
       >
         {open && (
-          <CheckSheet thermometer={thermometer} preparers={preparers} me={me} onClose={() => dialog.current?.close()} />
+          <CheckSheet
+            thermometer={thermometer}
+            preparers={preparers}
+            me={me}
+            onClose={() => fermerFenetre(dialog.current)}
+          />
         )}
       </dialog>
     </>

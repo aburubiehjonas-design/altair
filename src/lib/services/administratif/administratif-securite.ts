@@ -3,7 +3,7 @@
  * (DUERP) à relire, action de prévention dépassée. Une seule liste, lue par l'accueil « À faire » et par la cloche. Un contrôle
  * jamais déposé n'est pas rappelé, la page Contrôles le montre déjà, sauf si un moyen de secours daté le demande.
  */
-import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -351,9 +351,9 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
   for (const e of ests) {
     await suite.essayer(`établissement ${e.id}`, async () => {
       const toldThisWeek = async (title: string) =>
-        !!(
+        (
           await dbx
-            .select({ id: D.id })
+            .select({ at: D.createdAt })
             .from(D)
             .where(
               and(
@@ -363,20 +363,26 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
                 gt(D.createdAt, new Date(now.getTime() - REMIND_EVERY_DAYS * 86_400_000)),
               ),
             )
+            .orderBy(desc(D.createdAt))
             .limit(1)
-        ).length;
+        )[0]?.at;
       const rh = viewOf(e).packs.includes("rh");
       // Un accident se déclare sous 48 heures : il n'attend pas le rappel de la semaine (C06-151).
       const urgent = declareTitle(e.name);
-      const stop = rh && (await stopsToDeclare(e.org, e.id, now, today, dbx)).find((s) => !s.declared);
-      if (stop && !(await toldThisWeek(urgent))) {
+      const stops = rh ? (await stopsToDeclare(e.org, e.id, now, today, dbx)).filter((s) => !s.declared) : [];
+      const told = stops.length ? await toldThisWeek(urgent) : undefined;
+      // Un autre accident noté depuis a son propre délai : l'alerte de la semaine ne le couvre pas (C16-170).
+      const fresh = told ? stops.filter((s) => s.notedAt > told) : stops;
+      if (fresh.length) {
+        const stop = fresh[0]!;
         const who = await membersWith(dbx, e.org, "compliance.manage", e.id);
         if (who.length) {
+          const more = stops.length - 1;
           await dispatchNotification(dbx, e.org, who, {
             category: "securite_restaurant",
             kind: "securite_a_jour",
             title: urgent,
-            body: `Un arrêt pour accident vient d'être noté. ${stop.late ? "Déclarez-le à la CPAM sans attendre" : `Déclarez-le à la CPAM au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`}, si ce n'est pas déjà fait.`,
+            body: `Un arrêt pour accident vient d'être noté. ${stop.late ? "Déclarez-le à la CPAM sans attendre" : `Déclarez-le à la CPAM au plus tard le ${fr(stop.by.date)} à ${stop.by.time}`}, si ce n'est pas déjà fait.${more ? ` ${pluriel(more, "autre accident attend", "autres accidents attendent")} aussi d'être ${more > 1 ? "déclarés" : "déclaré"}.` : ""}`,
             href: `/administratif/securite?e=${e.id}#a-declarer`,
           });
           sent++;

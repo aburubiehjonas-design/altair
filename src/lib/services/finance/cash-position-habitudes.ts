@@ -141,5 +141,7 @@ export async function addHabitualOutflows(
         .toFixed()
         .replace(".", ",")} €) : non prolongées dans la prévision.`,
     );
-  return { habitualWarnings, missingOutflows };
+  const far = addDays(today, 230);
+  const planNotes = [...planned.notes, ...planned.smaller(habitualOutflows(past, today, far, new Set()), far)];
+  return { habitualWarnings: [...planNotes, ...habitualWarnings], missingOutflows, planNotes };
 }

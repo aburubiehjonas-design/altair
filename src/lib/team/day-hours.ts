@@ -166,7 +166,9 @@ function dayMinutesIn(
   shifts: readonly DayShift[],
   events: readonly DayClockEvent[],
   hours: Pick<DayHours, "minutes" | "method">,
-  between: (start: string, end: string, from: { at?: Date; nextDay?: boolean }) => number,
+  between: (start: string, end: string, from: { nextDay: boolean }) => number,
+  /** Même plage pour un instant pointé. */
+  inRange: (at: Date) => boolean,
 ): number {
   if (!hours.method || hours.minutes <= 0) return 0;
   let total = 0;
@@ -183,9 +185,17 @@ function dayMinutesIn(
   if (hours.method === "validated") total = shifts.reduce((t, s) => t + ofShift(s, true), 0);
   else if (hours.method === "clock") {
     const ok = events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
+    // Durée réelle, quart d'heure par quart d'heure : les nuits de changement d'heure, l'heure affichée saute ou se répète (C02-209).
     const span = (start: Date, end: Date) => {
-      const [a, b] = [parisHHMM(start), parisHHMM(end)];
-      return a === b ? 0 : between(a, b, { at: start });
+      let t = Math.floor(start.getTime() / 60_000);
+      const last = Math.floor(end.getTime() / 60_000);
+      let minutes = 0;
+      while (t < last) {
+        const next = Math.min(last, (Math.floor(t / 15) + 1) * 15);
+        if (inRange(new Date(t * 60_000))) minutes += next - t;
+        t = next;
+      }
+      return minutes;
     };
     for (const x of buildSessions(ok).sessions)
       if (x.end) {
@@ -202,7 +212,11 @@ export const dayNightMinutes = (
   shifts: readonly DayShift[],
   events: readonly DayClockEvent[],
   hours: Pick<DayHours, "minutes" | "method">,
-): number => dayMinutesIn(shifts, events, hours, nightMinutesBetween);
+): number =>
+  dayMinutesIn(shifts, events, hours, nightMinutesBetween, (at) => {
+    const m = hm(parisHHMM(at));
+    return m < NIGHT_TO || m >= NIGHT_FROM;
+  });
 
 /**
  * Minutes d'une journée de service qui tombent le lendemain au calendrier (service qui passe minuit, veille ou soir d'un jour
@@ -214,9 +228,11 @@ export const dayMinutesAfterMidnight = (
   events: readonly DayClockEvent[],
   hours: Pick<DayHours, "minutes" | "method">,
 ): number =>
-  dayMinutesIn(shifts, events, hours, (start, end, from) =>
+  dayMinutesIn(
+    shifts,
+    events,
+    hours,
     // Commencé après minuit, rattaché à la journée de la veille : tout tombe le lendemain.
-    from.nextDay || (from.at && parisDate(from.at) > day)
-      ? Math.max(0, hm(end) - hm(start))
-      : minutesAfterMidnight(start, end),
+    (start, end, from) => (from.nextDay ? Math.max(0, hm(end) - hm(start)) : minutesAfterMidnight(start, end)),
+    (at) => parisDate(at) > day,
   );

@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -37,6 +38,7 @@ export default async function ChecklistResultPage({
   const photos = r.photoCount > 0 ? await checklistRunPhotoIndexes(s.ctx, r.id) : [];
   return (
     <div className="max-w-2xl">
+      <RestaurantFiche id={r.establishmentId} />
       <PageHeader
         eyebrow="ALTAIR HACCP · Liste de contrôle"
         title={r.templateName}

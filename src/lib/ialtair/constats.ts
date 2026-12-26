@@ -143,10 +143,12 @@ const CONSTATS: readonly RegleDite[] = [
       new RegExp(
         `(?<= |^)(?:clients?|tables?|groupes?|couverts?|reservations?) (?:\\w+ ){0,6}(?:absente?s?|annulee?s?|annule|annulent|decommande\\w*|(?:pas|jamais) (?:venue?s?|arrivee?s?|la)|(?:ne )?(?:viennent|vient|viendra|viendront) (?:pas|plus))(?= |$)|^personne ne (?:vient|est venue?)(?= |$)`,
       ),
-      mots("ce (?:soir|midi)|demain|aujourd hui|ce week end|samedi|dimanche|groupe|(?:de |pour )\\d+|personne ne"),
+      mots(
+        "ce (?:soir|midi)|demain|aujourd hui|ce week end|samedi|dimanche|groupe|(?:de |pour )\\d+|personne ne|dernier moment|derniere minute",
+      ),
     ],
     sauf: mots(
-      "mois|semaine|hier|dernier|derniere|livr\\w*|travailler|frais|acompte|reservations annulees|sa table de|table de \\d+|est ce",
+      "mois|semaine|hier|dernier(?! moment)|derniere(?! minute)|livr\\w*|travailler|frais|acompte|reservations annulees|sa table de|table de \\d+|est ce",
     ),
     dit: {
       titre: "Des clients qui annulent ou ne viennent pas",
