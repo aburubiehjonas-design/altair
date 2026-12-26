@@ -395,7 +395,7 @@ export default async function ProductPage({
                 </thead>
                 <tbody>
                   {moves.map((m, i) => (
-                    <tr key={i} className={m.cancelled ? "opacity-50 line-through" : undefined}>
+                    <tr key={i} className={m.cancelled ? "text-muted line-through" : undefined}>
                       <td data-label="Date" className="num">
                         {day(m.date)}
                       </td>

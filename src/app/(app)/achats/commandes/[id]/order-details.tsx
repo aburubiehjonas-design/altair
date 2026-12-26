@@ -120,12 +120,12 @@ export function OrderDetails({ v }: { v: OrderView }) {
               <dt className="font-semibold">Total commandé HT</dt>
               <dd className="num text-right font-semibold">{formatEUR(Money.of(o.totalHt))}</dd>
               {vat.rates.map((r) => (
-                <span key={r.rate} className="contents" data-order-vat={r.label}>
+                <div key={r.rate} className="contents" data-order-vat={r.label}>
                   <dt className="text-muted">
                     TVA {r.label} sur {formatEUR(r.ht)}
                   </dt>
                   <dd className="num text-right">{formatEUR(r.vat)}</dd>
-                </span>
+                </div>
               ))}
               {vat.missing > 0
                 ? manager && (
