@@ -9,6 +9,13 @@ const QUESTIONS: Record<string, string[]> = {
     "recevoir la facture altair sur un autre mail",
   ],
   "remettre-une-publication-annulee": ["j'ai annulé une publication instagram par erreur"],
+  // Tour 63 : six pages sans guide à elles, et des phrases dictées avec des fautes.
+  "importer-un-releve-de-banque": ["relevé bancaire", "déposer mon relevé bancaire"],
+  "voir-la-feuille-de-presence": ["qui était là mardi dernier", "feuille de présence pour l'inspecteur"],
+  "comprendre-un-ecart-de-stock": ["on me vole de l'alcool", "il me manque des bouteilles de vin"],
+  "publier-automatiquement-sur-google": ["publier tout seul sur google"],
+  "repondre-aux-anciens-avis": ["répondre à tous les vieux avis d'un coup"],
+  "verifier-ses-infos-en-ligne": ["mes horaires sont faux sur tripadvisor"],
   "comparer-deux-inventaires": ["comparer deux inventaires", "combien j'ai consommé ce mois ci"],
   "fixer-les-objectifs-du-planning": ["supprimer un objectif du planning"],
   "recevoir-les-prix-par-email": ["mercuriale par e-mail", "mon fournisseur envoie ses prix par mail"],
@@ -551,7 +558,6 @@ const QUESTIONS: Record<string, string[]> = {
   "suivre-la-tresorerie": [
     "être prévenu si le solde passe sous le seuil",
     "prévenir trésorerie basse",
-    "relevé bancaire",
     "découvert",
     "l'argent sur le compte en banque",
   ],

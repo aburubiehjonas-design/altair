@@ -1244,4 +1244,20 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     words: ["photo de la pointeuse", "photo au pointage", "pointage par QR", "réglages de la borne"],
     pages: ["/pointeuse/borne"],
   },
+  {
+    slug: "voir-la-feuille-de-presence",
+    area: "rh",
+    title: "Voir qui était présent, et avec quelle preuve",
+    steps: [
+      "Choisissez « Mois », « Semaine » ou « Jour ».",
+      "Changez de période avec les flèches. « Aujourd'hui » vous ramène au jour même.",
+      "Comparez les heures réalisées, en gras, avec les heures prévues, en gris.",
+      "Pour un contrôle, touchez « PDF pour un contrôle ».",
+    ],
+    tip: "Une heure est fausse ? Elle se corrige dans la Pointeuse, page Émargement.",
+    href: "/rh/presence",
+    open: "Feuille de présence",
+    needs: ["team.view"],
+    words: ["feuille de présence", "qui était présent", "heures prévues et réalisées", "présence du mois"],
+  },
 ];
