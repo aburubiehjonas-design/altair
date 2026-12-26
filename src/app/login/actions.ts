@@ -18,34 +18,22 @@ import {
   readSessionToken,
   requestMeta,
   requestPath,
-  setDeviceCookie,
   setMfaCookie,
   oublierAppareilRetire,
   setSessionCookie,
   setPushBackCookie,
   takePushDeviceCookie,
 } from "@/lib/auth/session";
-import { linkSessionDevice, noteLoginDevice } from "@/lib/services/account/login-devices";
+import { retenirAppareil } from "@/lib/web/retenir-appareil";
 import { alertAccountTargeted, alertPlatformBurst } from "@/lib/services/account/security-alerts";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { loginAfterLogout, logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
 import { directReturn } from "@/lib/notify/company-link";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
+import { estIdentifiant } from "@/lib/format/adresse-mail";
 import { asForm } from "@/lib/web/action-args";
 import { withoutTenant } from "@/lib/db/tenant";
-
-/** Connexion réussie : appareil reconnu ou appris, alerte si l'appareil est nouveau (jamais bloquant pour la connexion). */
-async function checkDevice(userId: string, sessionToken: string) {
-  try {
-    const d = await noteLoginDevice(userId, await readDeviceToken(), await requestMeta());
-    await setDeviceCookie(d.token);
-    await linkSessionDevice(sessionToken, d.deviceId);
-    if (d.mailOrganizationId) deliverAfterResponse(d.mailOrganizationId);
-  } catch (e) {
-    console.error("[auth] contrôle de l'appareil", e);
-  }
-}
 
 /** Alertes de sécurité après un refus (S-02, S-10) : jamais bloquantes pour la réponse. */
 async function sendLoginAlerts(a: { accountUserId: string | null; burst: boolean }) {
@@ -75,7 +63,7 @@ const schema = z.object({
     .min(1, "E-mail ou identifiant obligatoire")
     .max(200)
     .refine(
-      (v) => (v.includes("@") ? z.string().email().safeParse(v).success : /^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(v)),
+      (v) => (v.includes("@") ? z.string().email().safeParse(v).success : estIdentifiant(v)),
       "E-mail ou nom d'utilisateur invalide",
     ),
   password: z.string().min(1, "Mot de passe obligatoire").max(256),
@@ -124,7 +112,7 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   }
   await setSessionCookie(result.token, result.expiresAt);
   await oublierAppareilRetire();
-  await checkDevice(result.userId, result.token);
+  await retenirAppareil(result.userId, result.token);
   // Retour à la page demandée (icône d'un module sur l'écran d'accueil), sinon l'accueil ; dans une application des stores,
   // la page de départ de son module (jamais « / », qui n'appartient à aucune application).
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
@@ -161,7 +149,7 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
   await clearMfaCookie();
   await setSessionCookie(r.token, r.expiresAt);
   await oublierAppareilRetire();
-  await checkDevice(r.userId, r.token);
+  await retenirAppareil(r.userId, r.token);
   redirect(
     r.usedRecoveryCode
       ? "/profil?secours=1"

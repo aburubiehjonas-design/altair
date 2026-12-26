@@ -29,7 +29,7 @@ export function situerLesHeures(input: PayrollTrackingInput, { today, inWin }: L
   for (const set of [fullPlanned, fullActual] as readonly TrackingRow[][]) {
     const groups = new Map<string, TrackingRow[]>();
     for (const r of set)
-      if (r.contractWeeklyMinutes !== undefined && r.minutes > 0) {
+      if (r.contractWeeklyMinutes !== undefined && !r.flatRate && r.minutes > 0) {
         const k = `${r.employeeId}|${mondayKey(r.date)}`;
         const g = groups.get(k);
         if (g) g.push(r);

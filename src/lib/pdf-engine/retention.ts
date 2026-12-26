@@ -34,9 +34,10 @@ export function hasWords(text: string): boolean {
 
 /**
  * Part des mots de `before` retrouvés dans `after` (multiensemble), de 0 à 1. 1 si `before` est vide. Un mot collé à un
- * ajout voisin (« Total » suivi d'un numéro de page lu « TotalPage ») compte comme retrouvé : il est toujours là.
+ * ajout voisin (« Total » suivi d'un numéro de page lu « TotalPage ») compte comme retrouvé : il est toujours là. Avec
+ * `cuts`, un mot coupé en fin de ligne (« cli- » puis « mate ») et rendu en deux morceaux aussi ; jamais un nombre.
  */
-function* wordRetentionParts(before: string, after: string): Morceaux<number> {
+function* wordRetentionParts(before: string, after: string, cuts: boolean): Morceaux<number> {
   const bag = new Map<string, number>();
   yield* eachWord(after, (w) => bag.set(w, (bag.get(w) ?? 0) + 1));
   let kept = 0;
@@ -59,6 +60,18 @@ function* wordRetentionParts(before: string, after: string): Morceaux<number> {
       kept++;
       spare[i] = spare[i]!.replace(w, " ");
     }
+    const loose = new Map<string, number>();
+    for (const s of cuts ? spare : []) loose.set(s, (loose.get(s) ?? 0) + 1);
+    for (const w of cuts ? lost : []) {
+      if (w.length > 60 || !/^[\p{L}-]+$/u.test(w)) continue;
+      const [a, b] =
+        Array.from({ length: Math.max(0, w.length - 1) }, (_, i) => [w.slice(0, i + 1), w.slice(i + 1)]).find(
+          ([x, y]) => loose.get(x!) && loose.get(y!),
+        ) ?? [];
+      if (!a || !b) continue;
+      kept++;
+      for (const x of [a, b]) loose.set(x, Math.max(0, loose.get(x)! - 1));
+    }
   }
   return kept / total;
 }
@@ -66,7 +79,8 @@ function* wordRetentionParts(before: string, after: string): Morceaux<number> {
 const MOST_LOST = 200;
 
 /** Comparés par morceaux : les autres personnes sont servies pendant le contrôle d'un long document (C13-199). */
-export const wordRetention = (before: string, after: string) => parMorceaux(wordRetentionParts(before, after));
+export const wordRetention = (before: string, after: string, cuts = false) =>
+  parMorceaux(wordRetentionParts(before, after, cuts));
 
 const isDigit = (c: string | undefined) => c !== undefined && c >= "0" && c <= "9";
 
