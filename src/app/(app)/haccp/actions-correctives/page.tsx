@@ -167,14 +167,14 @@ export default async function CorrectivePage({
                         <div className="flex flex-wrap items-start gap-3">
                           <ActionForm
                             action={decideCorrectiveActionAction}
-                            hidden={{ id: a.id, decision: "valider" }}
+                            hidden={{ id: a.id, decision: "valider", lue: a.proposedAt?.toISOString() ?? "" }}
                             submit="Valider et clore"
                           />
                           <details>
                             <summary className="cursor-pointer py-2 text-sm text-muted">Refuser</summary>
                             <ActionForm
                               action={decideCorrectiveActionAction}
-                              hidden={{ id: a.id, decision: "refuser" }}
+                              hidden={{ id: a.id, decision: "refuser", lue: a.proposedAt?.toISOString() ?? "" }}
                               submit="Refuser"
                               className="mt-2"
                             >

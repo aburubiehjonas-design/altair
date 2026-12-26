@@ -6,7 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { savePmsCcpAnswers, savePmsFamilies, savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
 import { parseFamilyAnswers } from "@/lib/haccp/ccp";
-import { champsInchanges } from "@/lib/web/saisie-fusion";
+import { casesChangees, champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm } from "@/lib/web/action-args";
 
 export type PmsFormState = { status: "idle" | "success" | "error"; message: string | null };
@@ -46,7 +46,9 @@ export async function validatePmsAction(_p: PmsFormState, f: FormData): Promise<
   f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
-    const r = await validatePms(s.ctx, str(f, "establishmentId"), s.user.displayName || s.user.email);
+    const r = await validatePms(s.ctx, str(f, "establishmentId"), s.user.displayName || s.user.email, {
+      vu: str(f, "empreinte") || null,
+    });
     revalidatePath("/haccp/pms");
     return {
       status: "success",
@@ -55,6 +57,8 @@ export async function validatePmsAction(_p: PmsFormState, f: FormData): Promise<
         : `Plan validé (version ${r.version}).`,
     };
   } catch (e) {
+    // Plan changé ou complété par un collègue : la page montre sa version, avec le motif du refus.
+    revalidatePath("/haccp/pms");
     return fail(e);
   }
 }
@@ -64,10 +68,12 @@ export async function savePmsFamiliesAction(_p: PmsFormState, f: FormData): Prom
   f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
-    await savePmsFamilies(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      families: f.getAll("family").map(String),
-    });
+    await savePmsFamilies(
+      s.ctx,
+      { establishmentId: str(f, "establishmentId"), families: f.getAll("family").map(String) },
+      undefined,
+      casesChangees(f, "family"),
+    );
   } catch (e) {
     return fail(e);
   }
@@ -81,11 +87,16 @@ export async function savePmsCcpAction(_p: PmsFormState, f: FormData): Promise<P
   const s = await requirePage("haccp.manage");
   try {
     const family = str(f, "family");
-    await savePmsCcpAnswers(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      family,
-      answers: parseFamilyAnswers(family, (n) => f.get(n) === "on"),
-    });
+    await savePmsCcpAnswers(
+      s.ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        family,
+        answers: parseFamilyAnswers(family, (n) => f.get(n) === "on"),
+      },
+      undefined,
+      champsInchanges(f),
+    );
   } catch (e) {
     return fail(e);
   }
