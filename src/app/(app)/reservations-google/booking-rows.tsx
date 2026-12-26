@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge, Card } from "@/components/ui/primitives";
 import { formatPhone } from "@/lib/contact";
+import { premierDuMois } from "@/lib/format/premier-du-mois";
 import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
 import type { upcomingReservations } from "@/lib/services/reservations/reservations-google";
 import { EditBooking, StatusButton } from "./booking-form";
