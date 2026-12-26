@@ -9,6 +9,7 @@
  * son équipe et pas encore terminées sont suivies.
  */
 import { aLieu } from "@/lib/format/lieu";
+import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -18,6 +19,7 @@ import { planningMail, planningWithdrawnMail } from "@/lib/mail/messages";
 import { addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { NOTICE_QUIET_MINUTES, changedDays, daysLabel, weekLines, type NoticeLine } from "@/lib/team/planning-notices";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { enqueueMail, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
 import { nightDays } from "@/lib/notify/priority";
@@ -88,6 +90,27 @@ export async function weekNotices(dbx: DB | Tx, organizationId: string, establis
     );
 }
 
+/** « parti » : e-mail mis en file. « manque » : il fallait un e-mail et il n'est pas entré en file. Null : rien à envoyer par e-mail. */
+export type NoticeMail = "parti" | "manque" | null;
+
+/** E-mail à l'adresse de la fiche, pour un salarié qui n'a pas d'accès à ALTAIR : il n'a aucun autre moyen de savoir. */
+async function mailToFile(
+  dbx: DB | Tx,
+  organizationId: string,
+  e: Employee,
+  cfg: MailConfig | null,
+  mail: (cfg: MailConfig) => { subject: string; text: string },
+): Promise<NoticeMail> {
+  if (!e.email) return null;
+  const queued =
+    !!cfg && (await enqueueMail(dbx, organizationId, { kind: "planning", to: e.email, ...mail(cfg) }, cfg));
+  return queued ? "parti" : "manque";
+}
+
+/** « Léa Martin, Tom Bernard et 2 autres » */
+export const missedNames = (names: readonly string[]) =>
+  names.slice(0, 3).join(", ") + (names.length > 3 ? ` et ${pluriel(names.length - 3, "autre")}` : "");
+
 /** Compte encore ouvert dans cette organisation : ses préférences décident, on n'écrit pas à l'adresse de la fiche à sa place. */
 export async function hasActiveAccount(dbx: DB | Tx, organizationId: string, userId: string): Promise<boolean> {
   const [acc] = await dbx
@@ -139,7 +162,7 @@ export async function sendWithdrawnNotice(
   organizationId: string,
   e: Employee,
   o: { monday: string; cfg: MailConfig | null; place?: string | null },
-): Promise<boolean> {
+): Promise<NoticeMail> {
   const mail = (sender: string) =>
     planningWithdrawnMail({
       firstName: e.firstName,
@@ -158,20 +181,16 @@ export async function sendWithdrawnNotice(
       nightOk: [0, 1, 2, 3, 4, 5, 6].some((i) => nightDays(new Date()).includes(addDays(o.monday, i))),
       email: ({ cfg }) => mail(cfg.senderName),
     });
-    if (r.email) return true;
-    if (await hasActiveAccount(dbx, organizationId, e.userId)) return false;
+    if (r.email) return "parti";
+    if (await hasActiveAccount(dbx, organizationId, e.userId)) return null;
   }
-  return !!(
-    o.cfg &&
-    e.email &&
-    (await enqueueMail(dbx, organizationId, { kind: "planning", to: e.email, ...mail(o.cfg.senderName) }, o.cfg))
-  );
+  return mailToFile(dbx, organizationId, e, o.cfg, (cfg) => mail(cfg.senderName));
 }
 
 /**
  * Prévient un salarié de son planning de la semaine (publié ou modifié). Salarié avec un accès : centre de notifications
- * (ses préférences) ; sinon e-mail à l'adresse de la fiche si la boîte de l'organisation est reliée. Renvoie true si un
- * e-mail est parti (compteur affiché au responsable).
+ * (ses préférences) ; sinon e-mail à l'adresse de la fiche si la boîte de l'organisation est reliée. Dit si un
+ * e-mail est parti, ou s'il a manqué (affiché au responsable).
  */
 export async function sendWeekNotice(
   dbx: DB | Tx,
@@ -187,8 +206,8 @@ export async function sendWeekNotice(
     /** Restaurant qui accueille le salarié en prêt : écrit dans l'alerte, pour ne pas la confondre avec son planning habituel. */
     place?: string | null;
   },
-) {
-  if (!e.email && !e.userId) return false;
+): Promise<NoticeMail> {
+  if (!e.email && !e.userId) return null;
   const sunday = addDays(o.monday, 6),
     total = fmtHours(o.minutes),
     planned = !o.minutes ? "Aucune heure prévue." : `${total} ${o.minutes < 120 ? "prévue" : "prévues"}.`,
@@ -224,20 +243,11 @@ export async function sendWeekNotice(
       ),
       email: ({ cfg: c }) => mail(`${c.appUrl}${href}`, c.senderName),
     });
-    if (r.email) return true;
+    if (r.email) return "parti";
     // Compte rattaché mais e-mail coupé ou compte désactivé : on n'écrit pas à l'adresse de la fiche à sa place.
-    if (await hasActiveAccount(dbx, organizationId, e.userId)) return false;
+    if (await hasActiveAccount(dbx, organizationId, e.userId)) return null;
   }
-  return !!(
-    o.cfg &&
-    e.email &&
-    (await enqueueMail(
-      dbx,
-      organizationId,
-      { kind: "planning", to: e.email, ...mail(`${o.cfg.appUrl}${href}`, o.cfg.senderName) },
-      o.cfg,
-    ))
-  );
+  return mailToFile(dbx, organizationId, e, o.cfg, (cfg) => mail(`${cfg.appUrl}${href}`, cfg.senderName));
 }
 
 /** Ce que le planning d'une semaine contient pour chaque salarié (minutes prévues et lignes). */
@@ -344,6 +354,28 @@ export async function loadWeek(dbx: DB | Tx, organizationId: string, establishme
 }
 
 /**
+ * Horaires changés après la publication et e-mail impossible (limite d'envoi atteinte, C16-195) : le salarié sans accès à
+ * ALTAIR n'en savait rien et la version était pourtant notée comme envoyée. Une seule alerte pour toute la semaine.
+ */
+async function tellMissed(
+  tx: Tx,
+  w: { organizationId: string; establishmentId: string; weekStart: string; publishedBy: string | null },
+  names: string[],
+) {
+  const managers = await membersWith(tx, w.organizationId, "team.manage", w.establishmentId);
+  const to = w.publishedBy && managers.includes(w.publishedBy) ? [w.publishedBy] : managers;
+  await dispatchNotification(tx, w.organizationId, to, {
+    category: "planning",
+    kind: "planning_non_prevenu",
+    establishmentId: w.establishmentId,
+    title: `Planning modifié : ${pluriel(names.length, "salarié pas prévenu", "salariés pas prévenus")}`,
+    body: `${missedNames(names)}. L'e-mail n'a pas pu partir. ${names.length > 1 ? "Donnez-leur leurs" : "Donnez-lui ses"} nouveaux horaires vous-même.`,
+    href: `/planning?e=${w.establishmentId}&semaine=${w.weekStart}`,
+    email: false,
+  });
+}
+
+/**
  * Passe du planificateur : semaines publiées, pas terminées, modifiées depuis la publication et sans nouvelle modification
  * depuis 10 minutes. Une semaine publiée avant la v0.395 (aucune version gardée) sert d'abord de référence, sans alerte.
  */
@@ -360,6 +392,7 @@ export async function runPlanningNotices(
       establishmentId: W.establishmentId,
       weekStart: W.weekStart,
       publishedAt: W.publishedAt,
+      publishedBy: W.publishedBy,
       teams: W.publishedTeams,
       changedAt: W.changedAt,
     })
@@ -388,7 +421,8 @@ export async function runPlanningNotices(
         const baseline = notices.length === 0;
         const cfg = baseline ? null : await teamMailConfig(w.organizationId, tx);
         let n = 0;
-        const told: string[] = [];
+        const told: string[] = [],
+          missed: string[] = [];
         const people = [
           ...week.emps
             .filter((e) => !e.archivedAt && (!w.teams || w.teams.includes(e.team)))
@@ -426,7 +460,7 @@ export async function runPlanningNotices(
             changedDays: news,
           });
           // Un salarié qui n'avait rien cette semaine et reçoit un shift est prévenu comme d'une modification.
-          await sendWeekNotice(tx, w.organizationId, e, {
+          const mailed = await sendWeekNotice(tx, w.organizationId, e, {
             monday: w.weekStart,
             lines: cur.lines,
             minutes: cur.minutes,
@@ -435,9 +469,11 @@ export async function runPlanningNotices(
             cfg,
             place,
           });
+          if (mailed === "manque") missed.push(`${e.firstName} ${e.lastName}`.trim());
           told.push(e.id);
           n++;
         }
+        if (missed.length) await tellMissed(tx, w, missed);
         if (n)
           await writeAudit(tx, {
             organizationId: w.organizationId,

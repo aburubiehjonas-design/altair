@@ -15,6 +15,12 @@ export type Extra = {
   packagingOk: boolean;
   labelOk: boolean;
   itemId: string | null;
+  /** Correction d'un contrôle : repris tels quels, rien ne se perd (C01-293). */
+  quantity?: string | null;
+  note?: string | null;
+  /** Correction : la date ou l'état du produit étaient notés, ils se corrigent aussi (C01-294). */
+  avecDate?: boolean;
+  avecEtat?: boolean;
 };
 export type ReceptionInitial = {
   id: string;
@@ -37,7 +43,11 @@ export type ReceptionInitial = {
     packagingOk: boolean;
     labelOk: boolean;
     itemId: string | null;
+    quantity?: string | null;
+    note?: string | null;
   }[];
+  /** Jour de la livraison : une date limite se juge ce jour-là. */
+  jour?: string;
 };
 export type Cat = { code: string; label: string; max: string | null };
 

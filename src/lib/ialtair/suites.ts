@@ -156,6 +156,15 @@ const SUITES: readonly Suite[] = [
       return m[1] ? service.replace(JOURS_DE_CE_SERVICE, m[1] === "semaine" ? "en semaine" : `le ${m[1]}`) : service;
     },
   },
+  // « Combien de cafés par jour ? », puis « et en semaine ? », « et le samedi ? » : le même produit, ces jours-là.
+  {
+    mots: seule(`(?:pour |sur )?(?:(?:le|les) (${JOURS.join("|")}|week end)s?|en semaine)`),
+    apres: ["ca", "meilleures_ventes"],
+    question: (a, m) =>
+      a.produit
+        ? `combien de ${a.produit} je vends ${m[1] ? `le ${m[1]}` : "en semaine"} ${UN_MOIS_OU_PLUS.test(a.quand) ? a.quand : ""}`.trim()
+        : null,
+  },
   // « CA du jeudi soir en novembre », puis « et combien de couverts ? », « et le ticket moyen ? » : les mêmes soirs.
   {
     mots: seule("(?:ca fait )?(?:combien de |le |les |mon |ma )?(couverts|clients|ticket moyen|panier moyen|ca)"),
@@ -453,7 +462,38 @@ const SUITES: readonly Suite[] = [
   {
     mots: /^et (?:(?:pour|sur) )?(?:le |la |les |l |mon |mes )(?!mois|an |annee|semaine|midi|soir|reste|total|plus|moins|pire|matin|jour|week|dernier|prochain|baisse|charges?|loyer|salaires?)([a-z]{4,})$/,
     apres: ["hausses", "prix_produit"],
-    question: (_, m) => `prix ${/s$/.test(m[1]!) ? "des" : "du"} ${m[1]}`,
+    question: (a, m) => {
+      const depuis = /(?<= )augmente(?= |$)( depuis .+| cette annee)?/.exec(a.question);
+      return depuis
+        ? `le prix du ${m[1]} a augmente${depuis[1] ?? ""}`
+        : `prix ${/s$/.test(m[1]!) ? "des" : "du"} ${m[1]}`;
+    },
+  },
+  // « Plus de chiffre le midi ou le soir ? », puis « et en nombre de couverts ? ».
+  {
+    mots: seule("(?:en |combien (?:en |de ))(?:nombre de )?(?:couverts?|clients?)"),
+    apres: ["ventes_detail", "ca"],
+    dite: /(?<= |^)midi(?: .*)? soir(?= |$)|(?<= |^)soir(?: .*)? midi(?= |$)/,
+    ecrite: true,
+    question: (a) => `couverts du midi contre couverts du soir ${a.quand}`.trim(),
+  },
+  // « Ma meilleure journée de l'année ? », puis « c'était quand ? » : la même réponse, qui donne le jour et la date.
+  {
+    mots: seule(
+      "(?:c est|c etait|ca tombait) (?:quand|(?:un |le )?quel (?:jour|mois|date)|quelle date)|quel jour(?: c etait)?",
+    ),
+    apres: ["ventes_detail"],
+    dite: /(?<= |^)(?:journee|jour|date|record)(?= |$)/,
+    ecrite: true,
+    question: (a) => a.derniere ?? null,
+  },
+  // « Combien de factures reçues ce mois-ci ? », puis « de qui ? » : le détail par fournisseur.
+  {
+    mots: seule("(?:de |par |chez )(?:qui|quels? fournisseurs?)"),
+    apres: ["achats"],
+    // « La plus grosse facture ? » nomme déjà son fournisseur, et « mes achats de viande » gardent leur produit.
+    dite: /^(?!.*(?<= |^)(?:gros\w*|petite?s?|derniere?s?|chere?s?)(?= |$)).*(?<= |^)factures?(?= |$)/,
+    question: avec("achats par fournisseur"),
   },
   // « Combien hier midi », « et hier soir », puis « lequel des deux est le mieux ? ».
   {
@@ -792,7 +832,9 @@ const SUITES: readonly Suite[] = [
     question: pareil,
   },
   {
-    mots: seule("(?:combien )?par jour(?: en moyenne)?|(?:en )?moyenne par jour"),
+    mots: seule(
+      "(?:(?:ca|cela) (?:fait|represente) |soit |c est )?(?:combien )?par jour(?: en moyenne)?|(?:en )?moyenne par jour",
+    ),
     apres: ["ca", "meilleures_ventes"],
     question: (a) =>
       // « Pour faire 220 000 € » dit déjà combien par jour.
@@ -1330,6 +1372,13 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:combien de temps|combien d annees|jusqu a quand) .*(?:gard|conserv|archiv)\w*(?= |$)/,
     question: (m) => `combien de temps garder ${m[1]}`,
+  },
+  // « Quel serveur a le plus gros ticket moyen en novembre ? », puis « et le plus petit ? ».
+  {
+    mots: /^(?:et )?(?:le |la )?(?:plus (?:petit|faible|bas)e?|moins bone?|moins bonne?|pire|dernier|derniere)$/,
+    dite: /^(?:quel |qui |quelle )(?:.*(?<= ))?(?:serveu\w+|vendeu\w+|ticket moyen)(?= |$).*(?<= )(?:plus|meilleure?)(?= |$)/,
+    question: (_, derniere) =>
+      derniere.replace(/(?<= )(?:(?:plus|meilleure?)(?: (?:gros|grand|haut|eleve|bon)e?)?)(?= |$)/, "moins bon"),
   },
   // « Combien de tables ce soir ? », puis « et combien de personnes ? » : les réservations du même moment.
   {

@@ -441,7 +441,7 @@ export function InterventionForm({
   registerTopics = [],
   others,
 }: {
-  equipment: { id: string; name: string; kind?: string }[];
+  equipment: { id: string; name: string; kind?: string; every?: number | null }[];
   /** Autres équipements vus au même passage ; par défaut, ceux de la liste. */
   others?: readonly { id: string; name: string }[];
   /** Pannes en cours : une réparation notée depuis la liste ou la fiche dit laquelle elle clôt. */
@@ -461,7 +461,9 @@ export function InterventionForm({
   const ref = useRef<HTMLFormElement>(null);
   const [eq, setEq] = useState(equipment[0]?.id ?? "");
   const [picked, setIssue] = useState("");
-  const kind = equipment.find((e) => e.id === eq)?.kind;
+  const [type, setType] = useState(defaultKind);
+  const chosen = equipment.find((e) => e.id === eq);
+  const kind = chosen?.kind;
   const open = issueId ? [] : known.filter((k) => k.equipmentId === eq);
   // Une panne réparée quitte la liste : elle n'est plus choisie.
   const issue = open.some((k) => k.id === picked) ? picked : "";
@@ -509,7 +511,7 @@ export function InterventionForm({
           <Label htmlFor="in-k" required>
             Type
           </Label>
-          <Select id="in-k" name="kind" defaultValue={defaultKind}>
+          <Select id="in-k" name="kind" value={type} onChange={(e) => setType(e.target.value)}>
             {kinds.map((k) => (
               <option key={k.code} value={k.code}>
                 {k.label}
@@ -548,10 +550,29 @@ export function InterventionForm({
           <Label htmlFor="in-n">Prochain entretien</Label>
           <Input id="in-n" name="nextDueOn" type="date" />
         </div>
+        {type !== "curative" && !issueId && !chosen?.every && (
+          <div className="col-span-2" data-visit-rhythm>
+            <Label htmlFor="in-m">À refaire tous les (mois)</Label>
+            <Input
+              id="in-m"
+              name="everyMonths"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={60}
+              placeholder="Ex. 6"
+              className="max-w-32"
+            />
+          </div>
+        )}
       </div>
-      <p className="text-xs text-muted">
-        Sans date de prochain entretien, ALTAIR la calcule avec la périodicité de la fiche (sauf pour une réparation).
-      </p>
+      {type !== "curative" && (
+        <p className="text-xs text-muted">
+          {chosen?.every
+            ? `Cet équipement s'entretient tous les ${chosen.every} mois : sans date choisie, ALTAIR calcule la prochaine.`
+            : "Sans prochaine date ni nombre de mois, ALTAIR ne peut pas vous prévenir du prochain entretien."}
+        </p>
+      )}
       {open.length > 0 && (
         <div data-intervention-issue>
           <Label htmlFor="in-i">Panne en cours concernée</Label>

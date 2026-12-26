@@ -517,7 +517,7 @@ function Preview({
         )}
         {state.fileName} ·{" "}
         {state.sheets.length
-          ? `${pluriel(state.sheets.length, "feuille")} lues : ${state.sheets.join(", ")}`
+          ? `${pluriel(state.sheets.length, "feuille lue")} : ${state.sheets.join(", ")}`
           : state.headerLine
             ? `en-tête ligne ${state.headerLine}`
             : "lu sur la photo, vérifiez les prix"}{" "}

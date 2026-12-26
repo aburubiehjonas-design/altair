@@ -175,6 +175,8 @@ export async function getGoogleFiche(
     formula: "",
     missingReason: "Aucun avis Google enregistré.",
   };
+  // « 12 derniers mois » à l'écran : la lecture remonte au 1er du mois, jusqu'à 13 mois.
+  const lastYear = rows.filter((r) => r.reviewedOn > addDaysIso(today, -365) && r.reviewedOn <= today);
   const last90 = rows.filter((r) => r.reviewedOn > addDaysIso(today, -90) && r.reviewedOn <= today);
   const responseRate = percentFigure(
     "google.fiche.response_rate",
@@ -239,8 +241,8 @@ export async function getGoogleFiche(
     prevFigure,
     rating,
     counter,
-    stars: starSplit(rows.map((r) => r.rating)),
-    starsCount: rows.length,
+    stars: starSplit(lastYear.map((r) => r.rating)),
+    starsCount: lastYear.length,
     responseRate,
     completeness: ficheCompleteness(items),
   };

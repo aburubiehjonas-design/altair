@@ -1,12 +1,11 @@
 "use client";
-import { createContext, useContext, useRef, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import { Check, Eye, EyeOff, ListChecks, Percent, Shapes, Tag, Trash2, X } from "lucide-react";
-import { Button, Select, buttonClass } from "@/components/ui/primitives";
+import { createContext, useContext, type ReactNode } from "react";
+import { Check, ListChecks } from "lucide-react";
+import { buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { bulkOffersAction } from "@/app/(app)/achats/mercuriales/actions";
-import { envoiSansCoupure, GESTE_COUPURE } from "@/lib/web/coupure-reseau";
-import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
+import { BarreOffres } from "./offer-bulk-barre";
+import { useChoixOffres, type OffresProps } from "./offer-bulk-etat";
+import { FenetreOffres } from "./offer-bulk-fenetre";
 
 /**
  * Références fournisseurs à cocher (v0.425, demande du porteur du 13/12/2026) : « Sélectionner », cocher des lignes
@@ -21,9 +20,6 @@ type Ctx = {
   pageIds: string[];
 };
 const SelectionContext = createContext<Ctx | null>(null);
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString("fr-FR")} ${n > 1 ? many : one}`;
-type Dialog = "family" | "category" | "vat" | "delete" | null;
-const TITLES = { family: "Changer de catégorie", category: "Changer de type", vat: "Mettre la TVA" } as const;
 
 export function OfferBulkSelection({
   pageIds,
@@ -35,79 +31,9 @@ export function OfferBulkSelection({
   canClassify,
   vatOptions = [],
   children,
-}: {
-  pageIds: string[];
-  allIds: string[];
-  families: string[];
-  categories: { code: string; label: string }[];
-  canHide: boolean;
-  canRemove: boolean;
-  canClassify: boolean;
-  /** Taux proposés ; vide : la personne ne peut pas changer la TVA. */
-  vatOptions?: { value: string; label: string }[];
-  children: ReactNode;
-}) {
-  const router = useRouter();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [open, setOpen] = useState<Dialog>(null);
-  const [family, setFamily] = useState("");
-  const [category, setCategory] = useState(categories[0]?.code ?? "");
-  const [vat, setVat] = useState("0.055");
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-
-  const toggle = (id: string) =>
-    setSelected((cur) => {
-      const n = new Set(cur);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  const setMany = (ids: string[], on: boolean) =>
-    setSelected((cur) => {
-      const n = new Set(cur);
-      for (const id of ids) {
-        if (on) n.add(id);
-        else n.delete(id);
-      }
-      return n;
-    });
-  const stop = () => {
-    setSelecting(false);
-    setSelected(new Set());
-    setError(null);
-  };
-  const pageAll = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
-  const everything = allIds.length > pageIds.length && allIds.every((id) => selected.has(id));
-
-  const show = (d: Dialog) => {
-    setError(null);
-    setDone(null);
-    setOpen(d);
-    if (d === "family") setFamily("");
-    ouvrirFenetre(dialog.current);
-  };
-  const run = (kind: "hide" | "show" | "delete" | "family" | "category" | "vat", value?: string) =>
-    start(async () => {
-      setError(null);
-      setDone(null);
-      const r = await envoiSansCoupure(bulkOffersAction([...selected], kind, value), {
-        ok: false as const,
-        error: GESTE_COUPURE,
-      });
-      dialog.current?.close();
-      if (!r.ok) {
-        setError(r.error);
-        return;
-      }
-      setDone(r.message);
-      stop();
-      router.refresh();
-    });
-  const n = selected.size;
+}: OffresProps & { children: ReactNode }) {
+  const c = useChoixOffres({ pageIds, allIds, categories });
+  const { selecting, selected, toggle, setMany, pageAll, everything, done, commencer, toutesLesPages } = c;
 
   return (
     <SelectionContext.Provider value={{ selecting, selected, toggle, setMany, pageIds }}>
@@ -130,7 +56,7 @@ export function OfferBulkSelection({
             {allIds.length > pageIds.length && (
               <button
                 type="button"
-                onClick={() => (everything ? setSelected(new Set()) : setMany(allIds, true))}
+                onClick={toutesLesPages}
                 className="font-medium text-muted hover:text-fg hover:underline"
                 data-offer-select-all
               >
@@ -143,10 +69,7 @@ export function OfferBulkSelection({
         ) : (
           <button
             type="button"
-            onClick={() => {
-              setSelecting(true);
-              setDone(null);
-            }}
+            onClick={commencer}
             className={buttonClass("secondary", "sm") + " h-10"}
             data-offer-select-start
           >
@@ -157,234 +80,10 @@ export function OfferBulkSelection({
       <div className={cn(selecting && "pb-28")}>{children}</div>
 
       {selecting && (
-        <div
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-4 py-3 shadow-float backdrop-blur"
-          data-offer-bulk-bar
-        >
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2">
-            <p className="mr-2 text-sm font-semibold" aria-live="polite">
-              {n ? plural(n, "référence cochée", "références cochées") : "Cochez des références"}
-            </p>
-            {error && (
-              <p role="alert" className="text-sm text-danger">
-                {error}
-              </p>
-            )}
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={stop}>
-                Annuler
-              </Button>
-              {canHide && (
-                <>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={!n || pending}
-                    onClick={() => run("hide")}
-                    data-offer-bulk-hide
-                  >
-                    <EyeOff className="h-4 w-4" aria-hidden /> Masquer
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={!n || pending}
-                    onClick={() => run("show")}
-                    data-offer-bulk-show
-                  >
-                    <Eye className="h-4 w-4" aria-hidden /> Afficher
-                  </Button>
-                </>
-              )}
-              {canClassify && (
-                <>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={!n || pending}
-                    onClick={() => show("family")}
-                    data-offer-bulk-family
-                  >
-                    <Shapes className="h-4 w-4" aria-hidden /> Catégorie
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={!n || pending}
-                    onClick={() => show("category")}
-                    data-offer-bulk-category
-                  >
-                    <Tag className="h-4 w-4" aria-hidden /> Type
-                  </Button>
-                </>
-              )}
-              {vatOptions.length > 0 && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={!n || pending}
-                  onClick={() => show("vat")}
-                  data-offer-bulk-vat
-                >
-                  <Percent className="h-4 w-4" aria-hidden /> TVA
-                </Button>
-              )}
-              {canRemove && (
-                <Button
-                  type="button"
-                  variant="danger"
-                  size="sm"
-                  disabled={!n || pending}
-                  onClick={() => show("delete")}
-                  data-offer-bulk-delete
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden /> Supprimer
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
+        <BarreOffres c={c} canHide={canHide} canClassify={canClassify} canRemove={canRemove} vatOptions={vatOptions} />
       )}
 
-      <dialog
-        ref={dialog}
-        onCancel={surAnnulation}
-        aria-label={open === "delete" ? "Supprimer des références" : TITLES[open ?? "category"]}
-        onClose={() => setOpen(null)}
-        data-offer-bulk-dialog={open ?? ""}
-        className="m-auto w-[min(460px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
-      >
-        {open && (
-          <>
-            <div className="flex items-center justify-between border-b border-border px-6 py-4">
-              <h2 className="text-lg font-bold">
-                {open === "delete" ? `Supprimer ${plural(n, "référence", "références")} ?` : TITLES[open]}
-              </h2>
-              <button
-                type="button"
-                onClick={() => fermerFenetre(dialog.current)}
-                aria-label="Fermer"
-                className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface-2"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="space-y-3 px-6 py-5 text-sm">
-              {open === "delete" && (
-                <>
-                  <p>Elles ne seront plus proposées chez ces fournisseurs dans Commandes.</p>
-                  <p className="text-muted">
-                    Les produits restent dans vos fiches techniques et inventaires ; les commandes, réceptions et
-                    factures passées restent intactes.
-                  </p>
-                </>
-              )}
-              {open === "family" && (
-                <>
-                  <p className="text-muted">
-                    {plural(n, "référence cochée", "références cochées")} : leurs produits passent dans la catégorie
-                    choisie (les pastilles en haut de Mercuriales et de Commander).
-                  </p>
-                  <Select
-                    aria-label="Catégorie"
-                    value={family}
-                    onChange={(e) => setFamily(e.target.value)}
-                    data-offer-bulk-family-select
-                  >
-                    <option value="">Sans catégorie (Autres)</option>
-                    {families.map((f) => (
-                      <option key={f} value={f}>
-                        {f}
-                      </option>
-                    ))}
-                  </Select>
-                  <p className="text-xs text-muted">
-                    Une catégorie manque ? Créez-la d&apos;abord avec le bouton « Catégories ».
-                  </p>
-                </>
-              )}
-              {open === "category" && (
-                <>
-                  <p className="text-muted">
-                    {plural(n, "référence cochée", "références cochées")} : type de leurs produits, qui range
-                    l&apos;inventaire (liquide, solide alimentaire, non alimentaire).
-                  </p>
-                  <Select
-                    aria-label="Type de produit"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    data-offer-bulk-category-select
-                  >
-                    {categories.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </Select>
-                </>
-              )}
-              {open === "vat" && (
-                <>
-                  <p className="text-muted">
-                    {plural(n, "référence cochée", "références cochées")} : ce taux remplace celui de leurs produits.
-                  </p>
-                  <Select
-                    aria-label="Taux de TVA"
-                    value={vat}
-                    onChange={(e) => setVat(e.target.value)}
-                    data-offer-bulk-vat-select
-                  >
-                    {vatOptions.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </Select>
-                </>
-              )}
-              {open !== "delete" && (
-                <p className="text-xs text-muted">Toutes les références d&apos;un même produit suivent.</p>
-              )}
-            </div>
-            <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
-              <button
-                type="button"
-                onClick={() => fermerFenetre(dialog.current)}
-                className={buttonClass("ghost", "sm")}
-              >
-                Annuler
-              </button>
-              {open === "delete" ? (
-                <Button
-                  type="button"
-                  variant="danger"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => run("delete")}
-                  data-offer-bulk-confirm
-                >
-                  {pending ? "Suppression…" : "Supprimer"}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => run(open, { family, category, vat }[open])}
-                  data-offer-bulk-confirm
-                >
-                  {pending ? "Enregistrement…" : "Appliquer"}
-                </Button>
-              )}
-            </div>
-          </>
-        )}
-      </dialog>
+      <FenetreOffres c={c} families={families} categories={categories} vatOptions={vatOptions} />
     </SelectionContext.Provider>
   );
 }

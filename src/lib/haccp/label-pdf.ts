@@ -5,7 +5,7 @@
  * avec une police du serveur (C01-264), les autres signes hors WinAnsi sont remplacés.
  */
 import "@/lib/documents/pdf-rapide";
-import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import { fitText, canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
@@ -179,12 +179,8 @@ function sizeToFit(f: Fonts, segs: readonly Segment[], width: number, height: nu
   return 4.5;
 }
 
-function fitText(f: Fonts, text: string, font: PDFFont, size: number, width: number) {
-  let t = f.clean(text);
-  if (textWidth(font, t, size) <= width) return t;
-  while (t.length > 1 && textWidth(font, `${t}...`, size) > width) t = t.slice(0, -1);
-  return `${t}...`;
-}
+const cleanFit = (f: Fonts, text: string, font: PDFFont, size: number, width: number) =>
+  fitText(font, f.clean(text), size, width);
 
 function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: number, qr: PDFImage | null) {
   const W = wMm * MM,
@@ -195,7 +191,7 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   const k = wMm >= 100 ? 1.55 : 1;
   let y = H - pad;
   const text = (t: string, size: number, bold = false, x = pad, width = inner) => {
-    drawText(page, fitText(f, t, bold ? f.bold : f.reg, size, width), {
+    drawText(page, cleanFit(f, t, bold ? f.bold : f.reg, size, width), {
       x,
       y: y - size,
       size,
@@ -313,7 +309,7 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   y -= drawRich(page, f, allergenSegs, pad, y, inner, asz, Math.max(1, room(asz))) * asz * 1.18;
   if (traceSegs.length && room(asz) > 0) y -= drawRich(page, f, traceSegs, pad, y, inner, asz, room(asz)) * asz * 1.18;
   // Pied : auteur et QR code du lot.
-  drawText(page, fitText(f, `Préparé par ${l.printedBy}`, f.reg, 5.5 * k, inner - qrSize - 4), {
+  drawText(page, cleanFit(f, `Préparé par ${l.printedBy}`, f.reg, 5.5 * k, inner - qrSize - 4), {
     x: pad,
     y: pad,
     size: 5.5 * k,

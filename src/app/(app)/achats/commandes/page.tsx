@@ -206,9 +206,10 @@ export default async function OrdersPage({
                   supplierName,
                   logo: logos.get(o.supplierId) ?? null,
                   sub: [
-                    o.number ?? (o.approvalRequestedAt ? "À valider" : "Brouillon"),
+                    // Sans numéro, l'état est déjà écrit à droite : pas de second « Brouillon » (C03-283).
+                    o.number,
                     isCostCenter(o.costCenter) ? COST_CENTER_LABELS[o.costCenter] : null,
-                    `${lineCount} référence${lineCount > 1 ? "s" : ""}`,
+                    `${lineCount}\u00a0référence${lineCount > 1 ? "s" : ""}`,
                     scope.establishments.length > 1 && scope.selection === "all" ? establishmentName : null,
                   ]
                     .filter(Boolean)
@@ -249,7 +250,11 @@ export default async function OrdersPage({
                   invoiceMissing: st === "received" && !invoiceId,
                   // Bon vide (ouvert sans produit) : « Vide » plutôt qu'un 0,00 € qui ressemble à un montant (ACH100-04).
                   amount: lineCount === 0 && st === "draft" ? "Vide" : formatEUR(orderAmountHt(o)),
-                  phoneStatus: late ? "En retard" : STATUS_LABEL[st],
+                  phoneStatus: late
+                    ? "En retard"
+                    : st === "draft" && o.approvalRequestedAt
+                      ? "À valider"
+                      : STATUS_LABEL[st],
                 };
               }),
             }))}

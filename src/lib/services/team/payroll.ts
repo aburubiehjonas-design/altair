@@ -15,14 +15,8 @@ import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@
 import { payrollSpan } from "@/lib/team/payroll-span";
 import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { isActiveOn } from "@/lib/team/hr";
-import {
-  type DoneDay,
-  type LegalOver,
-  doneBounds,
-  legalOvers,
-  mergeBounds,
-  workRegime,
-} from "@/lib/team/heures-legales";
+import { doneDay, payrollLegalOvers, type LegalPerson } from "@/lib/services/team/payroll-legal";
+import { type DoneDay, type LegalOver, shiftsWithoutBreak, workRegime } from "@/lib/team/heures-legales";
 import { ABSENCE_KINDS, addDays, weekDates } from "@/lib/team/planning";
 import {
   absentButClocked,
@@ -35,6 +29,7 @@ import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { serviceDay } from "@/lib/team/clock";
 import {
   EMPTY_SPLIT,
+  LEGAL_WEEK_MIN,
   addSplits,
   mondaysOfMonth,
   paidLeaveThresholdMinutes,
@@ -115,6 +110,8 @@ export type PayrollRow = {
   mixedWeeks: string[];
   /** Durées maximales ou repos non respectés dans les heures faites, validées ou pointées (C02-210). */
   legalOvers: LegalOver[];
+  /** Jours avec un service assez long sans la pause légale, dans les heures faites (C02-221). */
+  withoutBreak: string[];
 };
 
 type ToConfirm = {
@@ -424,59 +421,9 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         )
     : [];
 
-  // Veille du premier lundi : comptée le mois d'avant, elle dit si le repos avant la reprise est suffisant (C02-216).
-  const eveDay = addDays(from, -1);
   // Restaurant hors du périmètre de l'utilisateur : ses heures ne sont montrées nulle part.
   const ownSites = [establishmentId, ...siblings.filter((x) => canAccessEstablishment(ctx, x))];
-  const [eveShifts, eveEvents] = peopleIds.length
-    ? await Promise.all([
-        dbx
-          .select()
-          .from(schema.shifts)
-          .where(
-            and(
-              org,
-              inArray(schema.shifts.establishmentId, ownSites),
-              inArray(schema.shifts.employeeId, peopleIds),
-              expectedShift(),
-              eq(schema.shifts.date, eveDay),
-            ),
-          ),
-        dbx
-          .select()
-          .from(schema.clockEvents)
-          .where(
-            and(
-              eq(schema.clockEvents.organizationId, ctx.organizationId),
-              inArray(schema.clockEvents.establishmentId, ownSites),
-              inArray(schema.clockEvents.employeeId, peopleIds),
-              eq(schema.clockEvents.day, eveDay),
-            ),
-          )
-          .orderBy(asc(schema.clockEvents.at)),
-      ])
-    : [[], []];
-  /** Journée faite dans un ou plusieurs restaurants : heures validées ou pointées seulement. */
-  const doneDay = (
-    date: string,
-    regime: DoneDay["regime"],
-    sites: { shifts: typeof shifts; events: typeof events }[],
-  ): DoneDay | null => {
-    const parts = sites.flatMap((x) => {
-      const h = chooseDayMinutes(x.shifts, x.events, { plannedFallback: "any" });
-      return h.minutes > 0 && (h.method === "validated" || h.method === "clock")
-        ? [{ minutes: h.minutes, bounds: doneBounds(date, x.shifts, x.events, h.method) }]
-        : [];
-    });
-    return parts.length
-      ? {
-          date,
-          minutes: parts.reduce((t, x) => t + x.minutes, 0),
-          bounds: parts.every((x) => x.bounds) ? mergeBounds(parts.map((x) => x.bounds!)) : null,
-          regime,
-        }
-      : null;
-  };
+  const legal: LegalPerson[] = [];
 
   const rows: PayrollRow[] = people
     .map((p) => {
@@ -510,8 +457,10 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         halfAbsentDays: [],
         mixedWeeks: [],
         legalOvers: [],
+        withoutBreak: [],
       };
       const done: DoneDay[] = [];
+      const partTime = new Map<string, number>();
       for (const monday of mondays) {
         const sunday = addDays(monday, 6);
         const wc = own.filter((x) => x.startDate <= sunday && (!x.endDate || x.endDate >= monday)).at(-1) ?? null;
@@ -523,6 +472,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         const mixed = mixedWeekMinutes(daily);
         const contractMin = mixed ?? lastMin;
         const comp = row.split.complementary;
+        if (wc && wc.kind !== "extra" && contractMin && contractMin < LEGAL_WEEK_MIN) partTime.set(monday, contractMin);
         let week = 0;
         const parts: { date: string; establishmentId: string; minutes: number }[] = [];
         for (let i = 0; i < 7; i++) {
@@ -559,6 +509,12 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
               if (!row.days.firstPlannedPast || day < row.days.firstPlannedPast) row.days.firstPlannedPast = day;
             } else row.upcomingMin += worked;
           }
+          if (
+            worked > 0 &&
+            workRegime(own.filter((x) => isActiveOn(x, day)).at(-1)) !== "dirigeant" &&
+            shiftsWithoutBreak(p.birthDate, day, mine, ev, h.method) > 0
+          )
+            row.withoutBreak.push(day);
           if (worked > 0) {
             row.nightMin += dayNightMinutes(mine, ev, h);
             const holiday = publicHolidayOn(day, department);
@@ -592,7 +548,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           }
           const d = doneDay(
             day,
-            workRegime(own.filter((x) => isActiveOn(x, day)).at(-1)),
+            own,
             ownSites.map((est) => ({
               shifts: shiftsBy.get(cell(est, p.id, day)) ?? [],
               events: eventsBy.get(cell(est, p.id, day)) ?? [],
@@ -650,19 +606,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         row.elsewherePendingMin = 0;
         row.elsewhereHidden = true;
       }
-      row.legalOvers = legalOvers(
-        p.team,
-        p.birthDate,
-        done,
-        doneDay(
-          eveDay,
-          workRegime(own.filter((x) => isActiveOn(x, eveDay)).at(-1)),
-          ownSites.map((est) => ({
-            shifts: eveShifts.filter((s) => s.establishmentId === est && s.employeeId === p.id),
-            events: eveEvents.filter((x) => x.establishmentId === est && x.employeeId === p.id),
-          })),
-        ),
-      );
+      legal.push({ id: p.id, team: p.team, birthDate: p.birthDate, contracts: own, done, partTime });
       for (const a of absences.filter((x) => x.employeeId === p.id)) {
         row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);
         (row.absenceDates[a.kind] ??= []).push(a.date);
@@ -679,6 +623,9 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         r.absentClocked.length > 0,
     )
     .sort((a, b) => a.employee.team.localeCompare(b.employee.team) || a.employee.name.localeCompare(b.employee.name));
+
+  const overs = await payrollLegalOvers(ctx.organizationId, ownSites, from, legal, dbx);
+  for (const r of rows) r.legalOvers = overs.get(r.employee.id) ?? [];
 
   return {
     month,

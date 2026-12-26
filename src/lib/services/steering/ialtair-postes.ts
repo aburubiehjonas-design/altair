@@ -15,6 +15,8 @@ const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
   [/(?<= |^)comptables?(?= |$)/, /honoraire|comptab/, "comptable"],
   [/(?<= |^)(?:telephone|internet|telecom)(?= |$)/, /telecom|telephon|internet/, "téléphone"],
   [/(?<= |^)(?:publicite|pub|marketing)(?= |$)/, /marketing|publicite/, "publicité"],
+  // C19-270 : la redevance de franchise est une charge, et non un salaire.
+  [/(?<= |^)redevances?(?= |$)/, /redevance/, "redevances"],
   [
     /(?<= |^)(?:bancaires?|banque|carte bleue|cb|tpe|terminal)(?= |$)/,
     /bancaire/,

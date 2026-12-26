@@ -426,7 +426,7 @@ describe("bon sujet, ou limite dite", () => {
     ["comment faire une dpae", "DPAE"],
     ["quels documents pour embaucher", "Embaucher quelqu'un"],
     ["si j'embauche un serveur", "Simuler une embauche"],
-    ["si j'augmente le café de 20 centimes", "Ventes : cafe"],
+    ["si j'augmente le café de 20 centimes", "Changer un prix : cafe"],
     ["si j'augmente mes prix de 2 euros", "Changer un prix"],
     ["quels sont mes concurrents", "Concurrents"],
     ["qui a fait le relevé de température", "Qui a fait le contrôle"],

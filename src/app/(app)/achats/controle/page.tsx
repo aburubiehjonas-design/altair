@@ -28,6 +28,7 @@ const FLASH: Record<string, { ok: boolean; text: string }> = {
   envoyee: { ok: true, text: "E-mail envoyé au fournisseur." },
   sans_adresse: { ok: false, text: "Pas d'adresse e-mail sur la fiche du fournisseur." },
   sans_boite: { ok: false, text: "Boîte d'envoi non configurée (Réglages)." },
+  limite_envoi: { ok: false, text: "Limite d'envoi d'e-mails atteinte : réessayez plus tard." },
   adresse_invalide: { ok: false, text: "Adresse e-mail du fournisseur invalide." },
   erreur: { ok: false, text: "Envoi impossible, réessayez." },
 };

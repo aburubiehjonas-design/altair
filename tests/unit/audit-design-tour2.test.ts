@@ -9,7 +9,7 @@ const CHIPS = [
   "src/app/(app)/rh/controle/page.tsx",
   "src/app/(app)/rh/acomptes/page.tsx",
   "src/app/(app)/finance/benefice/page.tsx",
-  "src/app/(app)/administration/journal/page.tsx",
+  "src/app/(app)/administration/journal/journal-filtres.tsx",
 ];
 
 describe("audit design tour 2 : pastilles", () => {

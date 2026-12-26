@@ -33,7 +33,8 @@ export function NavProgress() {
       if (a.dataset.helpTrigger && document.querySelector("[data-help-ready]")) return;
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      // Page déjà affichée : un autre onglet touché juste avant est abandonné, sa barre aussi (tour 98 des applis).
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return setFrom(null);
       for (const x of document.querySelectorAll(`[${OUVERTURE}]`)) x.removeAttribute(OUVERTURE);
       a.setAttribute(OUVERTURE, "");
       setFrom(`${window.location.pathname}?${window.location.search.replace(/^\?/, "")}`);

@@ -11,6 +11,7 @@ import { addManualEvent } from "@/lib/services/team/clock-corrections";
 import { monthCloseView } from "@/lib/services/finance/month-close";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { payrollMonth } from "@/lib/services/team/payroll";
+import { addDays } from "@/lib/team/planning";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -456,5 +457,49 @@ describe("préparation de la paie : changements en cours de mois", () => {
     const again = (await payrollMonth(A.ctx, est, "2026-09")).rows.find((r) => r.employee.id === heures)!;
     expect(again.workedMin).toBe(55 * 60);
     expect(again.legalOvers).toContainEqual({ kind: "repos", date: "2026-09-07", minutes: 9 * 60, limit: 11 * 60 });
+  });
+
+  it("temps partiel dépassé et moyenne de 12 semaines, lus sur les heures faites (C02-217, C02-219)", async () => {
+    const add = async (firstName: string, weeklyHours: string) =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: est,
+          team: "Salle",
+          firstName,
+          birthName: "Moyenne",
+          contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", hourlyRateGross: "14", weeklyHours },
+        })
+      ).id;
+    const partiel = await add("Partiel", "24"),
+      long = await add("Long", "39");
+    const day = (employeeId: string, date: string, endTime: string) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      employeeId,
+      team: "Salle",
+      date,
+      startTime: "10:00",
+      endTime,
+      breakMinutes: 0,
+      validatedAt: new Date(`${date}T22:00:00Z`),
+      createdBy: A.ctx.userId,
+    });
+    // 47 h par semaine pendant 12 semaines (jamais 48 h), la dernière commence le lundi 7 septembre.
+    const weeks = Array.from({ length: 12 }, (_, i) => addDays("2026-09-07", -7 * i));
+    await db
+      .insert(schema.shifts)
+      .values([
+        ...weeks.flatMap((m) => [0, 1, 2, 3, 4].map((i) => day(long, addDays(m, i), i === 4 ? "17:00" : "20:00"))),
+        ...[0, 1, 2, 3].map((i) => day(partiel, addDays("2026-09-07", i), "18:30")),
+      ]);
+    const { rows } = await payrollMonth(A.ctx, est, "2026-09");
+    const of = (id: string) => rows.find((r) => r.employee.id === id)!.legalOvers;
+    // Services de 8 h 30 et de 10 h sans pause notée : un rappel, sans changer les heures (C02-221).
+    const view = await monthCloseView(A.ctx, est, "2026-09");
+    const pauses = view.checks.find((c) => c.key === "pauses");
+    expect(pauses).toMatchObject({ severity: "bleu" });
+    expect(pauses?.detail).toContain("Partiel Moyenne (4 jours)");
+    expect(of(partiel)).toEqual([{ kind: "partiel", date: "2026-09-07", minutes: 34 * 60, limit: 32 * 60 }]);
+    expect(of(long)).toEqual([{ kind: "moyenne", date: "2026-09-07", minutes: 47 * 60, limit: 46 * 60 }]);
   });
 });

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createExpense } from "@/lib/services/finance/expenses";
@@ -63,6 +63,7 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
       "Charges sociales": ["payroll", "auto", "0.00"],
     });
     expect(o.unsorted).toHaveLength(1);
+    expect(o.unsortedCount).toBe(1);
     expect(o.unsortedHt).toBe("300.00");
   });
 
@@ -179,6 +180,28 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
       ],
     );
     expect(await db.select().from(schema.pennylaneCategorySpreads)).toHaveLength(0);
+  });
+
+  it("C12-141 : plus de 200 factures non comptées, la liste s'arrête mais le nombre et le montant les disent toutes", async () => {
+    const avant = await pennylaneCategoriesOverview(A.ctx, [est], today);
+    const R = schema.pennylaneRecords;
+    const [modele] = await db.select({ raw: R.raw }).from(R).where(eq(R.id, avant.unsorted[0]!.id));
+    await db.insert(R).values(
+      Array.from({ length: 205 }, (_, i) => ({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        kind: "supplier_invoice",
+        externalId: `c12-141-${i}`,
+        date: addDays(today, -1),
+        raw: modele!.raw,
+        categories: [],
+      })),
+    );
+    const o = await pennylaneCategoriesOverview(A.ctx, [est], today);
+    expect(o.unsorted).toHaveLength(200);
+    expect(o.unsortedCount).toBe(avant.unsortedCount + 205);
+    expect(o.unsortedHt).toBe("205300.00"); // 300,00 (30 % d'une facture de 1 000) + 205 × 1 000,00
+    await db.delete(R).where(like(R.externalId, "c12-141-%"));
   });
 
   it("déconnexion : correspondances effacées avec les pièces", async () => {

@@ -16,6 +16,11 @@ export function pluriel(n: number | string | bigint | null | undefined, one: str
   return `${typeof n === "number" ? n.toLocaleString("fr-FR") : (n ?? 0)} ${plural ? (many ?? pluralWords(one)) : one}`;
 }
 
+/** Le mot seul, accordé au nombre : `${pluriel(n, "facture")} sans montant : ${accord(n, "non comptée")}` (C08-218). */
+export function accord(n: number, one: string, many: string = pluralWords(one)): string {
+  return Math.abs(n) >= 2 ? many : one;
+}
+
 /** « shift validé » → « shifts validés » ; un mot qui finit déjà par s, x ou z ne change pas. */
 export function pluralWords(words: string): string {
   return words

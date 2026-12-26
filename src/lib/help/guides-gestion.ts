@@ -917,7 +917,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "administratif",
     title: "Noter un équipement remis à un salarié ou l'attestation URSSAF d'un prestataire",
     steps: [
-      "Dans « Équipements remis aux salariés », touchez « Noter un équipement remis », choisissez le salarié et l'équipement.",
+      "Dans « Équipements remis aux salariés », touchez « Noter un équipement remis », choisissez le salarié et l'équipement. Cochez le reste dessous s'il en a reçu plusieurs.",
       "Une erreur de taille ou de date ? Touchez « Corriger » sous la ligne.",
       "Touchez « Fiches de remise à signer » pour imprimer une fiche par salarié.",
       "Dans « Attestations de vigilance URSSAF », touchez « Noter l'attestation reçue » sous le prestataire.",
@@ -997,7 +997,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Dans « Entretien des équipements », touchez l'équipement. Sur un téléphone, ouvrez d'abord la liste.",
       "Touchez « Modifier la fiche », puis indiquez tous les combien de mois l'entretien revient et le dépanneur.",
-      "Après chaque passage, touchez « Noter un entretien ou une réparation » : la date suivante se calcule seule.",
+      "Après chaque passage, touchez « Noter un entretien ou une réparation » : la date suivante se calcule seule. La première fois, indiquez dans combien de mois l'entretien revient.",
       "Un passage pour plusieurs équipements ? Cochez-les sous « Ce passage concernait aussi un autre équipement ».",
       "Pour une hotte ou un équipement de sécurité, choisissez le contrôle dans « Noter aussi au registre de sécurité ».",
     ],

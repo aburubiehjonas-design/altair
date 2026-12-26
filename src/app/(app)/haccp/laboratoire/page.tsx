@@ -28,6 +28,8 @@ export default async function LabPage({
     canManage = hasPermission(s.ctx, "haccp.manage");
   const o = est ? await labOverview(s.ctx, est.id) : null;
   const c = o?.contract ?? null;
+  // Venu de l'accueil pour noter un résultat (C08-212) : le passage est visé, son formulaire ouvert, la liste dépliée s'il est plus bas.
+  const vise = typeof sp.resultat === "string" ? (o?.visits.findIndex((v) => v.id === sp.resultat) ?? -1) : -1;
   return (
     <>
       <PageHeader
@@ -64,11 +66,11 @@ export default async function LabPage({
               </EmptyState>
             ) : (
               // C01-282 : trois ans de passages faisaient plus de 13 000 px ; dix, puis un bouton. Tout sort à l'impression.
-              <PhoneMore count={o.visits.length} step={10} partout>
+              <PhoneMore count={o.visits.length} step={10} partout ouvert={vise >= 10}>
                 <ul className="space-y-4">
                   {o.visits.map((v) => (
-                    <li key={v.id}>
-                      <FichePassage v={v} canRecord={canRecord} canManage={canManage} />
+                    <li key={v.id} id={`passage-${v.id}`} className="scroll-mt-20">
+                      <FichePassage v={v} ouvert={v.id === sp.resultat} canRecord={canRecord} canManage={canManage} />
                     </li>
                   ))}
                 </ul>

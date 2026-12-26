@@ -1,7 +1,7 @@
 import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
-import { servicesDesJours } from "@/lib/ialtair/services-des-jours";
+import { joursDuProduit, servicesDesJours } from "@/lib/ialtair/services-des-jours";
 import { type IntentionId, INTENTION } from "@/lib/ialtair/intentions";
-import { nbJours } from "@/lib/ialtair/periode";
+import { nbJours, nomJour } from "@/lib/ialtair/periode";
 import { achatDemande, stockDemande, chezQui } from "@/lib/ialtair/filtres";
 import {
   enSemaine,
@@ -56,7 +56,7 @@ import {
   documentsQuiParlent,
 } from "@/lib/services/steering/ialtair-precision";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
-import { ventesDesServices } from "@/lib/services/steering/ialtair-services-jours";
+import { produitCesJours, ventesDesServices } from "@/lib/services/steering/ialtair-services-jours";
 import { moisClasses } from "@/lib/services/steering/ialtair-mois";
 import * as calculs from "@/lib/services/steering/ialtair-calculs";
 import * as achats from "@/lib/services/steering/ialtair-achats";
@@ -86,6 +86,40 @@ export async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Blo
   const service = blocs[0]?.titre.startsWith("Ventes : ") ? serviceDemande(d.texte) : null;
   if (service && !blocs[0]!.texte.toLowerCase().includes(service))
     return blocs.map((b, i) => (i ? b : sansPrecision(b, [service])));
+  // « Combien de couverts prévoir vendredi soir ? » : ce que font d'habitude ces jours-là, en plus des réservations.
+  const aVenir = blocs[0]?.sujet;
+  const jourAVenir =
+    d.periode && d.periode.entiere.from === d.periode.entiere.to && d.periode.entiere.from >= d.today
+      ? d.periode.entiere.from
+      : null;
+  if (
+    (aVenir === "reservations" || aVenir === "prevision_ca") &&
+    jourAVenir &&
+    DU_MONDE.test(d.texte) &&
+    !/(?<= |^)(?:reserv|resa|table)/.test(d.texte) &&
+    sujetOuvert(d, "couverts")
+  ) {
+    const moment = serviceDemande(d.texte);
+    const habitude = await repondreSujetBrut("couverts", {
+      ...d,
+      texte: `combien de couverts en moyenne le ${nomJour(jourAVenir)}${moment ? ` ${moment}` : ""}`,
+      periode: null,
+      contre: null,
+    });
+    const b = habitude[0];
+    if (b && b.certitude !== "absente") {
+      const dit: Bloc = {
+        ...b,
+        titre: "Couverts d'habitude",
+        certitude: "partielle",
+        aSavoir: [
+          ...(b.aSavoir ?? []),
+          "C'est une habitude, pas une prévision : une fête ou un événement change tout.",
+        ],
+      };
+      return aVenir === "reservations" ? [...blocs, dit] : [dit, ...blocs];
+    }
+  }
   // « Est-ce que je peux embaucher ? » : la réponse dit ce qui manque, au lieu de laisser deviner (CA15-36).
   if (id === "personnel" && /(?<= |^)(?:embaucher|recruter)(?= |$)/.test(d.texte) && blocs[0])
     return blocs.map((b, i) =>
@@ -142,6 +176,10 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
           ? serviceDemande(d.texte)
           : null;
     if (produits.length) {
+      // « Combien de cafés en semaine ? », « le vin du vendredi soir en novembre » : ces jours-là seulement.
+      const q = lieu ? null : joursDuProduit(d.texte, !!d.periode && nbJours(d.periode.entiere) > 7);
+      const cesJours = q && (await Promise.all(produits.map((x) => produitCesJours(d, x, q))));
+      if (cesJours?.every((b) => b !== null)) return cesJours.filter((b) => b !== null);
       const blocs = await Promise.all(produits.map((x) => ventesDe(d, x, x === lieu ? "endroit" : "article")));
       return service ? blocs.map((b) => sansPrecision(b, [service])) : blocs;
     }
@@ -177,6 +215,8 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
   const inconnus = nonCompris(d.texte, dit && connu(INTENTION, dit) ? dit : id, !!d.periode);
   return inconnus.length ? blocs.map((b, i) => (i ? b : motsInconnus(b, inconnus))) : blocs;
 }
+const DU_MONDE =
+  /(?<= |^)(?:combien|prevoir|attendre|attend|attends) (?:\w+ ){0,5}(?:monde|clients?|couverts?|personnes?)(?= |$)|(?<= |^)(?:couverts?|clients?|monde) (?:\w+ ){0,3}(?:prevoir|prevus?|attendus?)(?= |$)/;
 const ENDROIT = /(?<= |^)(?:terrasse|comptoir|bar|emporter|livraisons?|salle)(?= |$)/;
 /** Précisions que la réponse sur un service certains jours prend déjà en compte. */
 const DIT_LE_SERVICE = /midi|soir|dejeuner|diner|semaine|week|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche/;

@@ -38,6 +38,7 @@ const ADMIN: Record<string, string> = {
   "/plateforme/securite": "Sécurité",
   "/plateforme/vitesse": "Vitesse réelle",
   "/plateforme/base-de-donnees": "Base, Tables",
+  "/plateforme/base-de-donnees/:table": "Base, fiche d'une table",
   "/plateforme/base-de-donnees/sources": "Base, Sources",
   "/plateforme/base-de-donnees/qui-a-fait-quoi": "Base, Qui a fait quoi",
   "/plateforme/base-de-donnees/cube": "Base, Cube",

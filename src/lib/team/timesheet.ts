@@ -4,7 +4,7 @@
  * Document de suivi signé par les deux parties, pas un bulletin de paie : aucun montant.
  */
 import { deNom } from "@/lib/format/lieu";
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import type { Block } from "@/lib/documents/pdf";
 import { ABSENCE_KINDS, addDays } from "./planning";
 import { buildSessions, parisHHMM, type ClockKind } from "./clock";
@@ -191,7 +191,7 @@ export function timesheetBlocks(
     },
     {
       kind: "para",
-      text: `Écart retenu - planifié : ${hm(t.minutes - t.plannedMin)}.${t.byMethod.planning ? ` ${pluriel(t.byMethod.planning, "jour retenu")} sur le planning faute de pointage ou de validation.` : ""}${t.pendingClock ? ` ${pluriel(t.pendingClock, "pointage")} à valider, non comptés.` : ""}`,
+      text: `Écart retenu - planifié : ${hm(t.minutes - t.plannedMin)}.${t.byMethod.planning ? ` ${pluriel(t.byMethod.planning, "jour retenu")} sur le planning faute de pointage ou de validation.` : ""}${t.pendingClock ? ` ${pluriel(t.pendingClock, "pointage")} à valider, non ${accord(t.pendingClock, "compté")}.` : ""}`,
       size: 9,
     },
     {
