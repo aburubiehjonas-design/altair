@@ -767,6 +767,8 @@ export async function stockRotation(
     rows,
     coverage,
     alertable,
+    /** Au moins une vente détaillée par produit : sans elle, la couverture à 0 % ne dit rien des fiches (tour 121). */
+    detailedSales: firstV2 !== null,
     stale,
     lastSale: lastV2,
     warnings,
