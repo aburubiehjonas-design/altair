@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { lirePage } from "../lire-page";
 import { donneesReception, temperaturesDeDepart } from "@/app/(app)/haccp/receptions/reception-form-envoi";
 import { str } from "@/app/(app)/haccp/champ";
 import { OpenedCard } from "@/app/(app)/haccp/opened-card";
@@ -24,7 +25,7 @@ describe("étiquettes", () => {
     const jour = { kind: "production" as const, day: "2026-12-26" };
     expect(labelDlc({ ...jour, days: MAX_LABEL_DAYS })?.dlc).toBe("2027-03-26");
     expect(labelDlc({ ...jour, days: MAX_LABEL_DAYS + 1 })).toBeNull();
-    const f = read("etiquettes/label-form.tsx");
+    const f = lirePage("src/app/(app)/haccp/etiquettes/label-form.tsx");
     expect(f).toContain("n > MAX_LABEL_DAYS");
     expect(f).toContain("setDays(joursSaisis(e.target.value))");
     expect(joursSaisis("120")).toBe("120");
@@ -40,7 +41,7 @@ describe("étiquettes", () => {
   });
   it("C01-137 : la date affichée suit le jour choisi", () => {
     expect(labelDlc({ kind: "production", day: "2026-12-25", days: 3 })?.dlc).toBe("2026-12-28");
-    expect(read("etiquettes/label-form.tsx")).toContain("day: day || today,");
+    expect(lirePage("src/app/(app)/haccp/etiquettes/label-form.tsx")).toContain("day: day || today,");
   });
 });
 
