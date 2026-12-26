@@ -144,7 +144,7 @@ export default async function LabPage({
               </EmptyState>
             ) : (
               // C01-282 : trois ans de passages faisaient plus de 13 000 px ; dix, puis un bouton. Tout sort à l'impression.
-              <PhoneMore count={vise >= 10 ? 0 : o.visits.length} step={10} partout>
+              <PhoneMore count={o.visits.length} step={10} partout ouvert={vise >= 10}>
                 <ul className="space-y-4">
                   {o.visits.map((v) => (
                     <li key={v.id} id={`passage-${v.id}`} className="scroll-mt-20">
