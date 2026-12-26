@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { ActionForm } from "@/components/ui/action-form";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { Alert, Card, CardTitle } from "@/components/ui/primitives";
@@ -63,9 +63,9 @@ export function Sendings({ s, establishmentId }: { s: SendingSettings; establish
       {s.manage && !s.mailReady && (
         <Alert tone="warning" title="L'envoi d'e-mails n'est pas activé">
           Rien ne partira avant :{" "}
-          <Link href="/administration/connexions" className="font-semibold text-accent hover:underline">
+          <LienIci href="/administration/connexions" className="font-semibold text-accent hover:underline">
             activer l&apos;envoi dans Réglages › Connexions
-          </Link>
+          </LienIci>
           .
         </Alert>
       )}

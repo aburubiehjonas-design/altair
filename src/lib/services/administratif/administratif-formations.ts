@@ -201,6 +201,24 @@ export async function addSafetyTraining(
   });
 }
 
+/** Une session suivie par plusieurs salariés : une ligne chacun, toutes ou aucune (C06-186). */
+export async function addSafetySession(
+  ctx: AccessContext,
+  { employeeIds, ...input }: Omit<z.input<typeof schemaIn>, "employeeId"> & { employeeIds: readonly string[] },
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  const people = [...new Set(employeeIds.filter(Boolean))];
+  if (!people.length) throw new DomainError("Choisissez le salarié.");
+  return dbx.transaction(async (tx) => {
+    const rows = [];
+    for (const employeeId of people)
+      rows.push(await addSafetyTraining(ctx, { ...input, employeeId }, today, tx as unknown as DB));
+    return rows;
+  });
+}
+
 /**
  * Corrige une formation notée avec une erreur (C06-163), sans l'annuler puis la ressaisir : l'attestation, les heures et le coût
  * déjà rangés avec elle restent. Le salarié ne change pas. L'ancienne version est au journal.
