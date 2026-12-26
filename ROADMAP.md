@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.3790.0)** : lecture des PDF, audit 360°, chantier 13, tour 66 : chaque restaurant à son tour, durée maximale par lot (C13-163).
+**26/12/2026 (v0.2313.0)** : lecture des PDF, audit 360°, chantier 13, tour 66 : chaque restaurant à son tour, durée maximale par lot (C13-163).
 **25/12/2026 (v0.2297.0)** : abonnement à ALTAIR, 249 € HT par mois et par restaurant, signé en ligne et prélevé par la banque de l'éditeur, sans prestataire de paiement (ADR-470, migration 0323).
 
 **25/12/2026 (v0.2295.0)** : Aide, audit 360°, tour 56. Guide des objectifs de coûts, installation d'une appli en un bouton, écran d'erreur et guide introuvable plus clairs.
