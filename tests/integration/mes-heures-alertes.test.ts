@@ -13,7 +13,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { db, pool, schema } from "@/lib/db/pool";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. Lot RH E (v0.395) : heures, compteurs et alerte de planning modifié côté salarié.
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -128,6 +128,10 @@ describe("Alerte « mes horaires ont changé » (v0.395)", () => {
     const w = await myPlanningWeek(await ctxOf(ids.eva!), MON);
     expect(w.myChange?.days).toEqual([MON]);
     expect(await runPlanningNotices(new Date())).toMatchObject({ notified: 0 });
+    // Accès arrêté entre-temps : l'alerte attend la reprise au lieu d'être notée comme partie (C16-161).
+    await accesArrete(A.org.id, true);
+    expect(await runPlanningNotices(later(11))).toMatchObject({ notified: 0 });
+    await accesArrete(A.org.id, false);
     expect(await runPlanningNotices(later(11))).toMatchObject({ notified: 1 });
     const evaN = await planningNotifs(ids.eva!);
     expect(evaN).toHaveLength(2);

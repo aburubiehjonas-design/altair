@@ -1,3 +1,4 @@
+import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -109,6 +110,24 @@ describe("C07-108 et C07-109 : TVA et SIRET cohérents avec la société", () =>
     // Société d'un autre compte : rien n'est révélé.
     expect(await siretOtherCompany(B.ctx, e)).toBeNull();
     await db.delete(schema.establishments).where(eq(schema.establishments.id, e.id));
+  });
+});
+
+describe("C07-112 : restaurant supprimé", () => {
+  it("ses mentions employeur quittent la fiche de la société, celles des autres restent", async () => {
+    const c = (await createCompany(A.ctx, { legalName: "Mentions SAS" })).id;
+    const [gone, kept] = [
+      (await createEstablishment(A.ctx, { companyId: c, name: "Parti" })).id,
+      (await createEstablishment(A.ctx, { companyId: c, name: "Gardé" })).id,
+    ];
+    for (const id of [gone, kept])
+      await updateEmployer(A.ctx, id, { representativeName: "Alex Fictif", occupationalHealth: `Santé ${id}` });
+    await deleteEstablishment(A.ctx, { establishmentId: gone, confirmName: "Parti" });
+    const [row] = await db.select().from(schema.companies).where(eq(schema.companies.id, c));
+    expect(row!.hrSettings).toEqual({
+      representativeName: "Alex Fictif",
+      restaurants: { [kept]: { occupationalHealth: `Santé ${kept}` } },
+    });
   });
 });
 

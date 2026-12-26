@@ -1,9 +1,10 @@
+import { MailLink } from "@/components/purchasing/mail-link";
 import type { Metadata } from "next";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
-import { Mail, Phone } from "lucide-react";
+import { Phone } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { formatEUR, Money } from "@/lib/finance";
@@ -67,9 +68,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
   const toSend = status === "sent" && orders.some(({ order: o }) => o.status === "sent" || o.status === "confirmed");
   const waiting = orders.some(({ order: o }) => o.status === "sent");
   const mail = toSend && boxes.length ? groupEmailText(d, s.org.name) : null;
-  const mailto = mail
-    ? `mailto:${boxes.join(",")}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`
-    : null;
+  const mailto = mail && { to: boxes, ...mail };
   const others =
     manage && draft
       ? (await listEstablishments(s.ctx))
@@ -87,11 +86,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
             <Badge tone={status === "sent" ? "warning" : status === "cancelled" ? "danger" : "neutral"}>
               {GROUP_STATUS[status]}
             </Badge>
-            {mailto && (
-              <a href={mailto} className={buttonClass("secondary", "sm")}>
-                <Mail className="h-4 w-4" /> E-mail au fournisseur
-              </a>
-            )}
+            {mailto && <MailLink mail={mailto} label="E-mail au fournisseur" />}
             <Link href="/achats/commandes-groupees" className="text-sm text-muted hover:text-fg">
               ← Commandes groupées
             </Link>

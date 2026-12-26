@@ -520,7 +520,7 @@ describe("aide : recherche comme on parle", () => {
     ["budget nourriture semaine", "fixer-un-budget-dachat"],
     // Tour 3 : questions neuves et CA17-04.
     ["mon cuisinier s'est coupé", "declarer-un-accident-du-travail"],
-    ["qui travaille demain", "demander-un-chiffre"],
+    ["qui travaille demain", "voir-qui-travaille"],
     ["un client a eu une intoxication", "declarer-une-intoxication"],
     ["fermeture annuelle", "indiquer-les-jours-fermes"],
     ["fermer le restaurant pendant les vacances", "indiquer-les-jours-fermes"],

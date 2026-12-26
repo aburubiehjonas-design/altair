@@ -281,7 +281,7 @@ it("bandeau du panier : une seule ligne de détail au téléphone, message hors 
 });
 
 it("écran bas (téléphone couché, zoom de l'ordinateur) : filtres du catalogue et total d'une fiche ne restent pas collés", () => {
-  for (const fin of ["achats/catalogue/barre-produits.tsx", "menus/recipe-form.tsx"]) {
+  for (const fin of ["achats/catalogue/barre-produits.tsx", "menus/recipe-form-pied.tsx"]) {
     const colles = tsx
       .find(({ f }) => f.endsWith(fin))!
       .code.match(/"[^"]*(?:sticky top-16|sm:sticky)[^"]*"|"sticky \[[^"]*"/g);

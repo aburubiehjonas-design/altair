@@ -228,7 +228,7 @@ function MonthTable({
           <thead>
             <tr className="bg-surface-2/70 text-xs text-muted">
               <th className="sticky left-0 z-10 bg-surface-2 px-3 py-1 text-left font-semibold">Semaine</th>
-              <td colSpan={2} className="border-l border-border" />
+              <td className="border-l border-border" />
               {mondays.map((m) => {
                 const n = dates.filter((d) => mondayOf(d) === m).length;
                 return (
@@ -242,7 +242,7 @@ function MonthTable({
             </tr>
             <tr className="text-xs text-muted">
               <th className="sticky left-0 z-10 min-w-34 border-b border-border bg-surface px-3 py-1.5 text-left font-semibold">
-                Salarié
+                Salarié, signature
               </th>
               <th
                 className="border-b border-l border-border px-2 text-right font-semibold"
@@ -250,13 +250,12 @@ function MonthTable({
               >
                 Réalisé
               </th>
-              <th className="min-w-36 border-b border-border px-2 text-left font-semibold">Signature du planning</th>
               {dates.map((d) => (
                 <th
                   key={d}
                   className={cn(
                     // Audit RH du 21/12 (RH-14) : au doigt, chaque jour fait au moins 44 px (le tableau défile).
-                    "min-w-[2.15rem] border-b border-l border-border px-0.5 py-1 text-center font-semibold [@media(pointer:coarse)]:min-w-11",
+                    "min-w-7 border-b border-l border-border px-0.5 py-1 text-center font-semibold [@media(pointer:coarse)]:min-w-11",
                     (wd(d) === 0 || wd(d) === 6) && "bg-surface-2/60",
                     d === today && "text-accent",
                   )}

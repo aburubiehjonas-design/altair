@@ -4,7 +4,7 @@
  * le plan du mois qui commence. L'envoi attend les ventes du dernier jour jusqu'au lendemain, et ne part jamais sans vente.
  * Chaque membre reçoit ce que ses droits du moment lui montrent (sans « finance.view » : la version équipe, sans salaires).
  */
-import { allFor, mapLimit } from "@/lib/db/concurrency";
+import { allFor } from "@/lib/db/concurrency";
 import { chacun } from "@/lib/ops/chacun";
 import { and, asc, between, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -29,7 +29,7 @@ import {
   objectiveMonth,
   weekReview,
 } from "@/lib/services/administratif/administratif-objectifs";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, loadAccessContexts } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { textForMember } from "@/lib/services/core/company-mail";
 import { activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
@@ -90,9 +90,13 @@ async function candidates(organizationId: string, establishmentId: string, dbx: 
     .innerJoin(U, eq(U.id, M.userId))
     .where(and(eq(M.organizationId, organizationId), isNull(U.disabledAt)))
     .orderBy(sql`${M.role} <> 'owner'`, U.displayName);
-  const access = await mapLimit(dbx, rows, 5, (r) => loadAccessContext(r.id, organizationId, dbx));
-  return rows.flatMap((r, i) => {
-    const c = access[i];
+  const access = await loadAccessContexts(
+    rows.map((r) => r.id),
+    organizationId,
+    dbx,
+  );
+  return rows.flatMap((r) => {
+    const c = access.get(r.id);
     const sees =
       !!c && hasPermission(c, "sales.view") && (c.establishmentIds?.includes(establishmentId) ?? true) && !!r.email;
     return sees ? [{ ...r, light: teamOnly(c) }] : [];

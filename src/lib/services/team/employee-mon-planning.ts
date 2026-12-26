@@ -1,11 +1,11 @@
 import { trouveMots } from "@/lib/format/sans-accent";
 import { changedDays, weekLines } from "@/lib/team/planning-notices";
-import { and, eq, gte, lte, or, inArray, isNotNull, asc, sql, isNull } from "drizzle-orm";
+import { and, eq, gte, lte, ne, or, inArray, isNotNull, asc, desc, sql, isNull } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext, assertPermission, canAccessEstablishment } from "@/lib/auth/permissions";
 import { isActiveOn } from "@/lib/team/hr";
-import { mondayOf, addDays, weekDates, workedMinutes, realWorkedMinutes } from "@/lib/team/planning";
+import { mondayOf, addDays, weekDates, workedMinutes, realWorkedMinutes, shiftInstants } from "@/lib/team/planning";
 import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { publicHolidayOn, departmentOf } from "@/lib/forecast/calendar";
 import { sansFichiers } from "@/lib/db/sans-fichiers";
@@ -331,6 +331,36 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
     absences,
     minutes: shifts.reduce((n, s) => n + s.minutes, 0),
   };
+}
+
+/**
+ * Service de la nuit déjà fini avant l'heure prévue : départ pointé, heures validées ou absence constatée par le responsable.
+ * Sans cela, « Votre service en cours » restait affiché jusqu'à la fin prévue (tour 69).
+ */
+export async function myNightShiftOver(
+  ctx: AccessContext,
+  shift: { date: string; startTime: string; endTime: string; validated: boolean; noShow: boolean },
+  dbx: DB = defaultDb,
+): Promise<boolean> {
+  if (shift.validated || shift.noShow) return true;
+  const me = await requireMe(ctx, dbx);
+  const C = schema.clockEvents;
+  // Le dernier geste depuis le début de ce service : un départ suivi d'un retour n'est pas une fin de service.
+  const [last] = await dbx
+    .select({ kind: C.kind })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        eq(C.employeeId, me.id),
+        eq(C.day, shift.date),
+        ne(C.status, "annule"),
+        gte(C.at, shiftInstants(shift.date, shift.startTime, shift.endTime).start),
+      ),
+    )
+    .orderBy(desc(C.at))
+    .limit(1);
+  return last?.kind === "out";
 }
 
 /* ── Annuaire ──────────────────────────────────────────────────────────── */

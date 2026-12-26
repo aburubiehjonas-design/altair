@@ -74,7 +74,7 @@ export default async function AidePage({
   const locked = !hits || own || other || away || hits.missing ? null : await lockedGuide(s, q, guides);
   const found =
     other || away || locked || (own && !hits?.guides.length) ? "Une réponse trouvée." : hits && foundText(hits);
-  const categories = menuCategories(s);
+  const categories = await menuCategories(s);
   // Audit du 23/12 (CO-01) : la recherche suit le même droit que la loupe de l'en-tête (sinon « Accès refusé »).
   const search = !s.tablet && canSearch(s.ctx);
   const ask = `/idees?${new URLSearchParams({ ...(from ? { depuis: from } : {}), type: "question", ...(q ? { sujet: q } : {}) })}`;
@@ -180,6 +180,7 @@ export default async function AidePage({
         {maybe.length > 0 && (
           <Card data-help-maybe>
             <CardTitle hint="L'un de ces guides peut vous aider.">{`Rien de sûr pour «\u00a0${q}\u00a0»`}</CardTitle>
+            <UnknownWords words={hits.unknown} />
             <GuideList guides={maybe} />
           </Card>
         )}

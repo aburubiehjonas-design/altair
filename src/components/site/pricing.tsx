@@ -95,8 +95,11 @@ export function PriceCards({ signupOpen, steps = false }: { signupOpen: boolean;
             <span className="text-sm font-medium text-muted">HT par mois et par restaurant</span>
           </p>
           <p className="mt-2 text-meta text-muted">Soit {priceLabel(one.ttc)} TTC. Engagement d&apos;un an.</p>
-          <p className="mb-7 mt-5 text-body leading-relaxed">
+          <p className="mt-5 text-body leading-relaxed">
             Un seul prix, quel que soit le nombre de salariés. Il commence après votre période gratuite.
+          </p>
+          <p className="mb-7 mt-4 text-sm leading-relaxed text-muted">
+            Votre caisse, votre comptabilité et votre logiciel de paie restent à part&nbsp;: ALTAIR ne les remplace pas.
           </p>
           <Link href={start.href} className="st-btn st-btn-red mt-auto">
             {start.label}

@@ -14,10 +14,11 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { coversAllEstablishments, requireAllEstablishments } from "@/lib/services/core/scope";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
-import { settleNightMails } from "@/lib/services/core/night-mails";
+import { dropRefusedAlerts, settleNightMails } from "@/lib/services/core/night-mails";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionCommuneTenue, connexionInchangee } from "@/lib/services/core/sync-journal";
 import { dansLaDuree } from "@/lib/mail/duree-totale";
+import { categoryOf } from "@/lib/notify/catalog";
 import { maskLinkKeys } from "@/lib/mail/liens";
 import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { SEND_ID_HEADER } from "@/lib/mail/retours";
@@ -64,6 +65,11 @@ export const SCRUBBED_TEXT = "(lien masqué après envoi)";
  * suspension ; la règle « suspendue : rien ne part » le retenait, et il partait à la réactivation (C14-049).
  */
 export const SUSPENSION_KIND = "suspension";
+/**
+ * Accès arrêté faute d'abonnement : les e-mails du restaurant attendent, mais la sécurité du compte part, puisque ses membres
+ * s'y connectent encore (C16-158).
+ */
+const KINDS_ACCES_ARRETE: string[] = [SUSPENSION_KIND, ...categoryOf("securite").kinds];
 /** Types d'e-mails qu'on ne renvoie pas à la main : code expiré entre-temps, essai, ou lien effacé de la file. */
 const NOT_RESENDABLE: string[] = ["signature_code", "test", "campagne_test", SUSPENSION_KIND, ...ALWAYS_SCRUBBED];
 
@@ -161,8 +167,8 @@ export async function mailboxSummary(organizationId: string, dbx: DB | Tx = defa
 /** Organisation suspendue, ou de démonstration (aucun e-mail ne part jamais d'une démonstration). */
 const isSuspended = async (organizationId: string, dbx: DB | Tx) => (await sendingBlock(organizationId, dbx)) !== null;
 
-/** Ce qui retient les e-mails d'une organisation : démonstration, suspension, ou rien. */
-async function sendingBlock(organizationId: string, dbx: DB | Tx): Promise<"demo" | "suspendue" | null> {
+/** Ce qui retient les e-mails d'une organisation : démonstration, suspension, accès arrêté faute d'abonnement, ou rien. */
+async function sendingBlock(organizationId: string, dbx: DB | Tx): Promise<"demo" | "suspendue" | "arretee" | null> {
   const [o] = await dbx
     .select({
       suspendedAt: schema.organizations.suspendedAt,
@@ -174,7 +180,7 @@ async function sendingBlock(organizationId: string, dbx: DB | Tx): Promise<"demo
     .limit(1);
   // Démonstration : rien ne part (seul le transport « log » des tests et de l'e2e construit les messages sans les envoyer).
   if (o?.isDemo && !logTransport()) return "demo";
-  return o?.suspendedAt || o?.serviceStoppedAt ? "suspendue" : null;
+  return o?.suspendedAt ? "suspendue" : o?.serviceStoppedAt ? "arretee" : null;
 }
 
 export async function activeMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
@@ -724,6 +730,7 @@ export async function deliverOutbox(
       const cfg = (await activeMailConfig(organizationId, dbx)) ?? (await platformMail())?.cfg;
       return cfg?.appUrl ?? null;
     });
+    await dropRefusedAlerts(organizationId, dbx, now);
     const c = await connection(organizationId, dbx);
     const own =
       c?.secretEnc && c.status === "connected"
@@ -772,6 +779,7 @@ export async function deliverOutbox(
             or(isNull(schema.emailOutbox.nextAttemptAt), lte(schema.emailOutbox.nextAttemptAt, now)),
             route,
             block === "suspendue" ? eq(schema.emailOutbox.kind, SUSPENSION_KIND) : undefined,
+            block === "arretee" ? inArray(schema.emailOutbox.kind, KINDS_ACCES_ARRETE) : undefined,
           ),
         )
         // La newsletter en dernier : une alerte de température attendait derrière des centaines de clients (C16-139).

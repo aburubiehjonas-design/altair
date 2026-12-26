@@ -12,10 +12,11 @@
  * L'alerte part par le centre de notifications de l'organisation active du compte (sa boîte Gmail) ; jamais par une autre.
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { hashToken } from "@/lib/services/core/auth";
+import { societeDuCompte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 
@@ -130,15 +131,9 @@ export async function noteLoginDevice(
       .orderBy(desc(K.lastSeenAt))
       .offset(MAX_DEVICES_PER_USER - 1);
     for (const e of extra) await tx.delete(K).where(eq(K.id, e.id));
-    const [m] = await tx
-      .select({ org: schema.memberships.organizationId })
-      .from(schema.memberships)
-      .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
-      .where(and(eq(schema.memberships.userId, userId), sql`${schema.organizations.suspendedAt} is null`))
-      .orderBy(asc(schema.memberships.createdAt))
-      .limit(1);
+    const org = await societeDuCompte(userId, tx);
     await writeAudit(tx, {
-      organizationId: m?.org ?? null,
+      organizationId: org,
       userId,
       action: first ? "auth.device_learned" : "auth.new_device",
       entityType: "user",
@@ -146,10 +141,10 @@ export async function noteLoginDevice(
       ip: meta.ip,
       after: { device: label },
     });
-    if (first || !m) return { token, deviceId: row!.id, isNew: true, alerted: false, mailOrganizationId: null };
+    if (first || !org) return { token, deviceId: row!.id, isNew: true, alerted: false, mailOrganizationId: null };
     const when = parisDateTime(now);
     const where = meta.ip ? ` depuis l'adresse IP ${meta.ip}` : "";
-    const r = await dispatchNotification(tx, m.org, [userId], {
+    const r = await dispatchNotification(tx, org, [userId], {
       category: "securite",
       kind: "connexion_nouvel_appareil",
       title: `Nouvelle connexion à votre compte : ${label}`,
@@ -177,7 +172,7 @@ export async function noteLoginDevice(
       deviceId: row!.id,
       isNew: true,
       alerted: r.inApp + r.email + r.push > 0,
-      mailOrganizationId: r.email ? m.org : null,
+      mailOrganizationId: r.email ? org : null,
     };
   });
 }

@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type DragEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import {
   BookOpen,
@@ -73,6 +74,7 @@ import { useChanged } from "@/lib/react/use-changed";
 import { GESTE_COUPURE, envoiSansCoupure } from "@/lib/web/coupure-reseau";
 import { pluriel } from "@/lib/format/pluriel";
 import { useClientValue } from "@/lib/react/use-client-value";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Badge, Button, Card, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { optionShown, searchTools, type OptionSpec, type ToolCategory, type ToolDef } from "@/lib/pdf-engine/catalog";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
@@ -98,6 +100,9 @@ import {
 import { PdfEditor, editLabel } from "./editor";
 import { packImages, type EditorImage } from "./editor-items";
 import { useHistory } from "./history";
+import { useLeaving, type AtRisk } from "./leaving";
+import { chosenPages, togglePage } from "./page-choice";
+import { wrongFile } from "./wrong-file";
 import { PdfReader } from "./reader";
 import type { Edit } from "@/lib/pdf-engine/annotate";
 
@@ -147,6 +152,9 @@ const Icon = ({ name, className = "h-5 w-5" }: { name: string; className?: strin
 
 /** Montant décimal du moteur (« 160.30 ») affiché à la française (« 160,30 € »), sans passer par un flottant. */
 const fr = (v: string | null | undefined) => (v ? `${v.replace(".", ",")} €` : "Donnée manquante");
+
+/** Au-delà, les pages ne s'affichent qu'à la demande : l'envoi d'un gros scan prend du temps. */
+const AUTO_BYTES = 20 * 1024 * 1024;
 
 const FAV_KEY = "altair-pdf-favoris";
 const RECENT_KEY = "altair-pdf-recents";
@@ -224,20 +232,35 @@ export function Studio(props: {
   const favs = useLocalList(FAV_KEY);
   const recents = useLocalList(RECENT_KEY);
   const search = useRef<HTMLInputElement>(null);
+  const riskRef = useRef<AtRisk | null>(null);
+  const toList = useCallback(() => {
+    setToolId(null);
+    // Les fichiers qui viennent d'être produits apparaissent dans « Vos derniers fichiers ».
+    router.refresh();
+  }, [router]);
+  const { leave, entered } = useLeaving({
+    riskRef,
+    known: (id) => props.tools.some((t) => t.id === id),
+    toolId,
+    setToolId,
+    toList,
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select");
       if (e.key === "/" && !typing) {
+        if (riskRef.current?.files) return;
         e.preventDefault();
-        setToolId(null);
+        leave();
         setTimeout(() => search.current?.focus(), 0);
       }
-      if (e.key === "Escape" && !typing) setToolId(null);
+      // Un fichier est ouvert : Échap ne ferme plus l'outil, elle emportait tout le travail en cours.
+      if (e.key === "Escape" && !typing && !riskRef.current?.files) leave();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [leave]);
 
   const toggleFav = (id: string) => {
     const next = favs.includes(id) ? favs.filter((f) => f !== id) : [id, ...favs].slice(0, 12);
@@ -247,14 +270,8 @@ export function Studio(props: {
     const next = [id, ...recents.filter((r) => r !== id)].slice(0, 6);
     writeList(RECENT_KEY, next);
     setToolId(id);
-    window.history.replaceState(null, "", `/altair-pdf?outil=${id}`);
+    entered(id);
     window.scrollTo({ top: 0 });
-  };
-  const back = () => {
-    setToolId(null);
-    window.history.replaceState(null, "", "/altair-pdf");
-    // Les fichiers qui viennent d'être produits apparaissent dans « Vos derniers fichiers ».
-    router.refresh();
   };
 
   const tool = props.tools.find((t) => t.id === toolId) ?? null;
@@ -263,7 +280,8 @@ export function Studio(props: {
       <ToolPanel
         key={tool.id}
         tool={tool}
-        onBack={back}
+        onBack={leave}
+        riskRef={riskRef}
         maxFileBytes={props.maxFileBytes}
         canSave={props.canSave}
         establishments={props.establishments}
@@ -583,6 +601,7 @@ function defaults(tool: ToolDef): Record<string, string> {
 function ToolPanel({
   tool,
   onBack,
+  riskRef,
   maxFileBytes,
   canSave,
   establishments,
@@ -593,6 +612,8 @@ function ToolPanel({
 }: {
   tool: ToolDef;
   onBack: () => void;
+  /** Ce que quitter l'outil ferait perdre, tenu à jour pour l'écran qui l'entoure. */
+  riskRef: RefObject<AtRisk | null>;
   maxFileBytes: number;
   canSave: boolean;
   establishments: { id: string; name: string }[];
@@ -612,6 +633,7 @@ function ToolPanel({
   const [over, setOver] = useState(false);
   const [order, setOrder] = useState<number[] | null>(null);
   const [thumbs, setThumbs] = useState<string[]>([]);
+  const [pageCount, setPageCount] = useState(0);
   const history = useHistory<Edit[]>([]);
   const { value: edits, set: setEdits, reset: resetEdits } = history;
   const [images, setImages] = useState<EditorImage[]>([]);
@@ -628,20 +650,41 @@ function ToolPanel({
     if (result) resultBox.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [result]);
   const busy = step !== null;
+  /** Dernier état enregistré : s'il n'a pas changé depuis, quitter ne perd rien. */
+  const [saved, setSaved] = useState<{ edits: Edit[]; order: number[] | null } | null>(null);
+  const moved = !!order && (order.length !== pageCount || order.some((p, i) => p !== i + 1));
+  const lost =
+    edits.length && edits !== saved?.edits
+      ? "Vos ajouts sur ce PDF seront perdus."
+      : tool.pageOrder && moved && order !== saved?.order
+        ? "Le nouvel ordre des pages sera perdu."
+        : null;
+  useEffect(() => {
+    riskRef.current = { files: files.length > 0, lost };
+    return () => {
+      riskRef.current = null;
+    };
+  }, [riskRef, files.length, lost]);
 
   const addFiles = async (list: FileList | File[]) => {
     const arr: File[] = [];
     for (const f of [...list]) arr.push(tool.accepts === "pdf" ? f : await readablePhoto(f));
     const room = tool.maxFiles - files.length;
-    const tooBig = arr.filter((f) => f.size > maxFileBytes);
+    const wrong = arr.map((f) => wrongFile(f.name, tool)).find((m) => m !== null);
+    const fit = arr.filter((f) => wrongFile(f.name, tool) === null);
+    const tooBig = fit.filter((f) => f.size > maxFileBytes);
     setError(
-      tooBig.length
-        ? `${tooBig.map((f) => f.name).join(", ")} : ${frBytes(maxFileBytes)} au plus.`
-        : arr.length > room
-          ? `${pluriel(tool.maxFiles, "fichier")} au plus pour cet outil.`
-          : null,
+      wrong
+        ? wrong
+        : tooBig.length
+          ? `${tooBig.map((f) => f.name).join(", ")} : ${frBytes(maxFileBytes)} au plus.`
+          : fit.length > room
+            ? `${pluriel(tool.maxFiles, "fichier")} au plus pour cet outil.`
+            : null,
     );
-    const ok = arr.filter((f) => f.size <= maxFileBytes).slice(0, Math.max(0, room));
+    const ok = fit.filter((f) => f.size <= maxFileBytes).slice(0, Math.max(0, room));
+    // Rien de gardé : le travail en cours sur les fichiers déjà là n'a pas à être effacé.
+    if (!ok.length) return;
     setFiles((cur) => [
       ...cur,
       ...ok.map((file) => ({ id: `${file.name}-${file.size}-${Math.random()}`, file, uploadId: null })),
@@ -695,7 +738,8 @@ function ToolPanel({
     [upload],
   );
 
-  const loadThumbs = async () => {
+  /** `quiet` : ouverture automatique ; seul un mot de passe manquant est dit, les numéros peuvent toujours être écrits. */
+  const loadThumbs = async (quiet = false) => {
     setError(null);
     setStep("Envoi…");
     try {
@@ -705,10 +749,11 @@ function ToolPanel({
       const r = await previewPdfPagesAction({ uploadId: ids[0]!, password: opts.password });
       if (!r.ok) {
         if (r.reason === "mot_de_passe") setNeedPassword(true);
-        setError(r.message);
+        if (!quiet || r.reason === "mot_de_passe") setError(r.message);
         return;
       }
       setThumbs(r.preview.thumbs);
+      setPageCount(r.preview.pages);
       setOrder(Array.from({ length: r.preview.pages }, (_, i) => i + 1));
     } catch {
       setError("L'envoi a été interrompu : vérifiez votre connexion et réessayez.");
@@ -796,12 +841,15 @@ function ToolPanel({
     setImages((c) => [...c, image]);
     return { i: images.length, image };
   };
-  // « Modifier » ouvre le PDF tout de suite : envoi + miniatures dès que le fichier est choisi.
-  const opening = useRef(false);
+  // « Modifier » ouvre le PDF tout de suite, comme les outils où l'on choisit des pages : envoi + miniatures dès le choix du fichier.
+  const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (!(tool.editor || tool.reader) || files.length !== 1 || order || busy || error || opening.current) return;
-    opening.current = true;
-    void loadThumbs().finally(() => (opening.current = false));
+    const file = files[0];
+    const always = !!(tool.editor || tool.reader);
+    if (!file || files.length !== 1 || order || busy || error || opened.current === file.id) return;
+    if (!always && !((tool.pageOrder || tool.pickPages) && file.file.size < AUTO_BYTES)) return;
+    opened.current = file.id;
+    queueMicrotask(() => void loadThumbs(!always));
   });
 
   const run = async () => {
@@ -840,13 +888,17 @@ function ToolPanel({
         setError(r.message);
         return;
       }
-      if ("result" in r) return setResult(r.result);
+      const done = (result: PdfToolResult) => {
+        setResult(result);
+        if (result.files.length) setSaved({ edits, order });
+      };
+      if ("result" in r) return done(r.result);
       setJobId(r.jobId);
       const end = await followJob(r.jobId, (s, n) => {
         setStep(s);
         setSeconds(n);
       });
-      if (end.ok) return setResult(end.result);
+      if (end.ok) return done(end.result);
       if (end.reason === "mot_de_passe") setNeedPassword(true);
       setError(end.message);
     } catch {
@@ -867,6 +919,7 @@ function ToolPanel({
       return n;
     });
 
+  const pagesOpt = tool.options.find((o) => o.type === "pages" && optionShown(o, opts));
   const hasPasswordOpt = tool.options.some((o) => o.key === "password");
 
   const dropProps = {
@@ -987,7 +1040,12 @@ function ToolPanel({
                     )}
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
+                        if (
+                          lost &&
+                          !(await askConfirm({ message: `Retirer ce fichier ? ${lost}`, confirmLabel: "Retirer" }))
+                        )
+                          return;
                         setFiles((cur) => cur.filter((x) => x.id !== p.id));
                         setResult(null);
                         setOrder(null);
@@ -1049,9 +1107,18 @@ function ToolPanel({
                 thumbs={thumbs}
                 order={order}
                 setOrder={setOrder}
-                onLoad={loadThumbs}
+                onLoad={() => loadThumbs()}
                 busy={busy}
-                readOnly={!tool.pageOrder}
+                pick={
+                  tool.pageOrder
+                    ? undefined
+                    : pagesOpt
+                      ? {
+                          value: opts[pagesOpt.key] ?? "",
+                          onChange: (v) => setOpts((c) => ({ ...c, [pagesOpt.key]: v })),
+                        }
+                      : null
+                }
               />
             )}
             {error && <Alert tone="danger" title={error} />}
@@ -1144,7 +1211,7 @@ function ToolPanel({
                   </Button>
                 )}
                 {tool.reader && needPassword && !order && (
-                  <Button type="button" onClick={loadThumbs} disabled={busy} className="h-12 w-full text-base">
+                  <Button type="button" onClick={() => loadThumbs()} disabled={busy} className="h-12 w-full text-base">
                     Ouvrir
                   </Button>
                 )}
@@ -1336,15 +1403,15 @@ function PageOrder({
   setOrder,
   onLoad,
   busy,
-  readOnly = false,
+  pick,
 }: {
   thumbs: string[];
   order: number[] | null;
   setOrder: (o: number[]) => void;
   onLoad: () => void;
   busy: boolean;
-  /** Aperçu seul (outils qui ne changent pas l'ordre des pages). */
-  readOnly?: boolean;
+  /** Pages à choisir en les touchant ; `null` : aperçu seul ; absent : pages à remettre dans l'ordre. */
+  pick?: { value: string; onChange: (v: string) => void } | null;
 }) {
   const [drag, setDrag] = useState<number | null>(null);
   if (!order)
@@ -1353,22 +1420,63 @@ function PageOrder({
         <LayoutGrid className="h-4 w-4" aria-hidden /> Afficher les pages
       </Button>
     );
-  if (readOnly)
+  if (pick !== undefined) {
+    const chosen = pick ? chosenPages(pick.value, order.length) : [];
     return (
-      <ol className="grid grid-cols-3 gap-3 sm:grid-cols-5 xl:grid-cols-6" data-pdf-pages>
-        {order.map((p) => (
-          <li key={p} className="rounded-btn border border-border bg-surface p-1 text-center text-xs">
-            {thumbs[p - 1] ? (
-              // eslint-disable-next-line @next/next/no-img-element -- vignette en data: URL produite par le serveur, pas d'optimisation possible
-              <img src={thumbs[p - 1]} alt={`Page ${p}`} className="mx-auto h-36 w-auto object-contain" />
-            ) : (
-              <div className="grid h-36 place-items-center text-muted">Page {p}</div>
-            )}
-            <span className="num">{p}</span>
-          </li>
-        ))}
-      </ol>
+      <div>
+        {pick && (
+          <p className="mb-2 text-sm text-muted" role="status" data-pdf-chosen>
+            {chosen.length
+              ? `${pluriel(chosen.length, "page choisie", "pages choisies")} sur ${order.length}`
+              : "Touchez les pages à choisir, ou écrivez leurs numéros."}
+          </p>
+        )}
+        <ol className="grid grid-cols-3 gap-3 sm:grid-cols-5 xl:grid-cols-6" data-pdf-pages>
+          {order.map((p) => {
+            const on = chosen.includes(p);
+            const view = (
+              <>
+                {thumbs[p - 1] ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- vignette en data: URL produite par le serveur, pas d'optimisation possible
+                  <img
+                    src={thumbs[p - 1]}
+                    alt={pick ? "" : `Page ${p}`}
+                    className="mx-auto h-36 w-auto object-contain"
+                  />
+                ) : (
+                  <span className="grid h-36 place-items-center text-muted">Page {p}</span>
+                )}
+                <span className="num">{p}</span>
+              </>
+            );
+            return (
+              <li key={p} className="text-center text-xs">
+                {pick ? (
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={`Page ${p}`}
+                    onClick={() => pick.onChange(togglePage(pick.value, p, order.length))}
+                    className={`relative w-full rounded-btn border p-1 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong"}`}
+                  >
+                    {view}
+                    {on && (
+                      <CircleCheck
+                        className="absolute right-1 top-1 h-5 w-5 rounded-full bg-surface text-accent"
+                        aria-hidden
+                      />
+                    )}
+                  </button>
+                ) : (
+                  <div className="rounded-btn border border-border bg-surface p-1">{view}</div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     );
+  }
   const moveTo = (from: number, to: number) => {
     if (from === to) return;
     const n = [...order];

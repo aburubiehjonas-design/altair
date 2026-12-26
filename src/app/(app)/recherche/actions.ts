@@ -40,7 +40,7 @@ export async function quickSearchAction(raw: string): Promise<{
   // Tour 2 (pages communes 100/100) : comme /recherche, les pages qui ne sont pas dans la colonne du menu (onglets RH,
   // écrans HACCP) et les mots courants (« fiche de paie », « frigo ») ; la fenêtre retire celles qu'elle montre déjà.
   const session = { ...s, ctx, org: s.org };
-  const pages = searchPages(menuCategories(session), q, (permission) =>
+  const pages = searchPages(await menuCategories(session), q, (permission) =>
     hasPermission(ctx, permission as Parameters<typeof hasPermission>[1]),
   );
   const help = helpGroup(q, await guidesOf(session));

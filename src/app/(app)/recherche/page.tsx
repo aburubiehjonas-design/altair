@@ -56,7 +56,7 @@ export default async function SearchPage({
   const q = found.q;
   // Audit 100/100 C-12 : les pages du menu de ce compte d'abord (même calcul que le menu : aucune page refusée).
   const central = isCentralPurchasing(s.user);
-  const menu = menuCategories(s);
+  const menu = await menuCategories(s);
   const pages = family
     ? null
     : searchPages(

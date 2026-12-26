@@ -59,6 +59,11 @@ describe("publications automatiques, tour 36", () => {
       "Place au beaujolais nouveau",
       "Coupe de bulles",
       "Un Chablis et des huîtres",
+      "Notre Saint-Émilion arrive",
+      "Une coupette pour fêter ça",
+      "Verre de porto",
+      "Un Puligny-Montrachet à la carte",
+      "Côte-Rôtie 2019",
     ].filter((t) => !mentionsAlcohol(t));
     expect(missed).toEqual([]);
     const wrong = [
@@ -77,6 +82,9 @@ describe("publications automatiques, tour 36", () => {
       "Glace rhum raisin",
       "Tarte aux poires",
       "Coupe de glace",
+      "Porto, notre voyage culinaire au Portugal",
+      "Champagne-Ardenne : nos producteurs",
+      "Melon au porto",
     ].filter((t) => mentionsAlcohol(t));
     expect(wrong).toEqual([]);
   });

@@ -1,5 +1,6 @@
-import { and, eq, isNull, sql, type Column, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNull, sql, type Column, type SQL } from "drizzle-orm";
 import { withoutTenant } from "@/lib/db/tenant";
+import { anyUuid } from "@/lib/db/uuid-list";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { memberSubject, type AccessContext } from "@/lib/auth/permissions";
 
@@ -39,6 +40,42 @@ export async function loadAccessContext(
 }
 
 /**
+ * Mêmes contextes que `loadAccessContext` pour plusieurs comptes d'une seule organisation, en deux requêtes. Un compte
+ * qui n'est pas membre, ou une organisation suspendue, n'a pas d'entrée.
+ */
+export async function loadAccessContexts(
+  userIds: readonly string[],
+  organizationId: string,
+  dbx: DB = defaultDb,
+): Promise<Map<string, AccessContext>> {
+  const out = new Map<string, AccessContext>();
+  if (!userIds.length) return out;
+  const M = schema.memberships,
+    E = schema.membershipEstablishments;
+  const rows = await dbx
+    .select({ m: M })
+    .from(M)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, M.organizationId))
+    .where(
+      and(anyUuid(M.userId, userIds), eq(M.organizationId, organizationId), isNull(schema.organizations.suspendedAt)),
+    );
+  const limited = rows.filter((r) => !r.m.allEstablishments).map((r) => r.m.id);
+  const sites = new Map<string, string[]>(limited.map((id) => [id, []]));
+  if (limited.length)
+    for (const r of await dbx
+      .select({ membershipId: E.membershipId, id: E.establishmentId })
+      .from(E)
+      .where(anyUuid(E.membershipId, limited)))
+      sites.get(r.membershipId)!.push(r.id);
+  for (const { m } of rows) {
+    const { role, permissions } = memberSubject(m);
+    const establishmentIds = sites.get(m.id) ?? null;
+    out.set(m.userId, { userId: m.userId, organizationId, role, permissions, establishmentIds });
+  }
+  return out;
+}
+
+/**
  * Condition SQL : la société de cette ligne est ouverte (ni suspendue par la plateforme, ni arrêtée faute de
  * paiement, ni supprimée). À poser sur tout ce
  * qui travaille sans membre connecté : lien public qui enregistre une demande, tâche automatique qui lit un compte relié.
@@ -46,6 +83,32 @@ export async function loadAccessContext(
 export function organisationOuverte(organizationId: Column): SQL {
   const O = schema.organizations;
   return sql`EXISTS (SELECT 1 FROM ${O} WHERE ${O.id} = ${organizationId} AND ${O.suspendedAt} IS NULL AND ${O.serviceStoppedAt} IS NULL AND ${O.deletedAt} IS NULL)`;
+}
+
+/**
+ * Comme `organisationOuverte`, mais une société dont l'accès est arrêté faute d'abonnement compte encore : ses membres s'y
+ * connectent pour s'abonner, reprendre leurs données ou changer de mot de passe. À réserver à la sécurité du compte (C16-158).
+ */
+export function comptesActifs(organizationId: Column): SQL {
+  const O = schema.organizations;
+  return sql`EXISTS (SELECT 1 FROM ${O} WHERE ${O.id} = ${organizationId} AND ${O.suspendedAt} IS NULL AND ${O.deletedAt} IS NULL)`;
+}
+
+/**
+ * Société par laquelle prévenir une personne de ce qui touche son propre compte : la plus ancienne où le service tourne,
+ * sinon une société à l'accès arrêté. Null : plus aucune.
+ */
+export async function societeDuCompte(userId: string, dbx: Pick<DB, "select">): Promise<string | null> {
+  const O = schema.organizations,
+    M = schema.memberships;
+  const [m] = await dbx
+    .select({ org: M.organizationId })
+    .from(M)
+    .innerJoin(O, eq(O.id, M.organizationId))
+    .where(and(eq(M.userId, userId), isNull(O.suspendedAt), isNull(O.deletedAt)))
+    .orderBy(sql`${O.serviceStoppedAt} is not null`, asc(M.createdAt))
+    .limit(1);
+  return m?.org ?? null;
 }
 
 /** Organisations accessibles au compte (les organisations suspendues n'y figurent pas). */
