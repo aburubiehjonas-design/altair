@@ -1,3 +1,5 @@
+import { StagedRows } from "@/components/ui/staged-rows";
+import { Ensuite } from "@/components/ui/ensuite";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -161,139 +163,148 @@ export default async function OrderControlPage({
         <Card className="mb-6">
           <h2 className="mb-3 text-body font-semibold">Avoirs à relancer</h2>
           <ul className="divide-y divide-border">
-            {pending.map((p) => (
-              <li
-                key={p.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-                data-pending-credit
-              >
-                {/* Au téléphone, le numéro, le fournisseur et le restaurant se coupaient n'importe où (C03-264). */}
-                <span className="min-w-0 flex-1 basis-60">
-                  <Link
-                    href={`/achats/avoirs/${p.id}`}
-                    className="inline-flex items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
-                  >
-                    {p.supplierName}
-                  </Link>
-                  <span className="block text-xs text-muted">
-                    {[p.number, p.orderNumber ? `commande ${p.orderNumber}` : null, multi ? p.establishmentName : null]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </span>
-                <span className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
-                  <span>
-                    <span className="num block font-semibold">{formatEUR(p.totalHt)} HT</span>
-                    <span className="block text-xs text-warning">
-                      {p.status === "open" ? "pas encore envoyé · " : ""}
-                      {p.days} j{p.reminders ? ` · ${p.reminders} relance${p.reminders > 1 ? "s" : ""}` : ""}
+            <StagedRows
+              first={8}
+              rows={pending.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                  data-pending-credit
+                >
+                  {/* Au téléphone, le numéro, le fournisseur et le restaurant se coupaient n'importe où (C03-264). */}
+                  <span className="min-w-0 flex-1 basis-60">
+                    <Link
+                      href={`/achats/avoirs/${p.id}`}
+                      className="inline-flex items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                    >
+                      {p.supplierName}
+                    </Link>
+                    <span className="block text-xs text-muted">
+                      {[
+                        p.number,
+                        p.orderNumber ? `commande ${p.orderNumber}` : null,
+                        multi ? p.establishmentName : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </span>
-                  {canManage && (
-                    <form action={remindCreditAction}>
-                      <FormPending />
-                      <input type="hidden" name="id" value={p.id} />
-                      <input type="hidden" name="back" value={link(statut)} />
-                      <button className={buttonClass(p.status === "open" ? "primary" : "secondary", "sm")}>
-                        {p.status === "open" ? "Envoyer" : "Relancer"}
-                      </button>
-                    </form>
-                  )}
-                </span>
-              </li>
-            ))}
+                  <span className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
+                    <span>
+                      <span className="num block font-semibold">{formatEUR(p.totalHt)} HT</span>
+                      <span className="block text-xs text-warning">
+                        {p.status === "open" ? "pas encore envoyé · " : ""}
+                        {p.days} j{p.reminders ? ` · ${p.reminders} relance${p.reminders > 1 ? "s" : ""}` : ""}
+                      </span>
+                    </span>
+                    {canManage && (
+                      <form action={remindCreditAction}>
+                        <FormPending />
+                        <input type="hidden" name="id" value={p.id} />
+                        <input type="hidden" name="back" value={link(statut)} />
+                        <button className={buttonClass(p.status === "open" ? "primary" : "secondary", "sm")}>
+                          {p.status === "open" ? "Envoyer" : "Relancer"}
+                        </button>
+                      </form>
+                    )}
+                  </span>
+                </li>
+              ))}
+            />
           </ul>
         </Card>
       )}
 
-      <Card>
-        <PhoneFold
-          label="Choisir le fournisseur et les dates"
-          className="max-sm:mb-4"
-          open={!scope.defaulted || !!supplierId || !!scope.error}
-        >
-          <AutoForm
-            className="mb-4 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2 md:[&>div]:min-w-0 md:[&>div]:max-w-56 md:[&>div]:flex-1"
-            label="Filtrer les commandes"
+      <Ensuite telephone>
+        <Card>
+          <PhoneFold
+            label="Choisir le fournisseur et les dates"
+            className="max-sm:mb-4"
+            open={!scope.defaulted || !!supplierId || !!scope.error}
           >
-            {multi && (
+            <AutoForm
+              className="mb-4 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2 md:[&>div]:min-w-0 md:[&>div]:max-w-56 md:[&>div]:flex-1"
+              label="Filtrer les commandes"
+            >
+              {multi && (
+                <div>
+                  <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
+                    Établissement
+                  </label>
+                  <Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-meta">
+                    <option value="all">Tous</option>
+                    {scope.establishments.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
               <div>
-                <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
-                  Établissement
+                <label htmlFor="c-f" className="mb-1.5 block text-meta font-medium text-fg">
+                  Fournisseur
                 </label>
-                <Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-meta">
-                  <option value="all">Tous</option>
-                  {scope.establishments.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.name}
+                <Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-meta">
+                  <option value="">Tous les fournisseurs</option>
+                  {suppliers.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
                     </option>
                   ))}
                 </Select>
               </div>
-            )}
-            <div>
-              <label htmlFor="c-f" className="mb-1.5 block text-meta font-medium text-fg">
-                Fournisseur
-              </label>
-              <Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-meta">
-                <option value="">Tous les fournisseurs</option>
-                {suppliers.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg">
-                Livrées du
-              </label>
-              <Input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 text-meta" />
-            </div>
-            <div>
-              <label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg">
-                au
-              </label>
-              <Input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 text-meta" />
-            </div>
-            {statut && <input type="hidden" name="statut" value={statut} />}
-            <button className={buttonClass("secondary", "sm") + " h-9 max-sm:col-span-2"}>Afficher</button>
-          </AutoForm>
-        </PhoneFold>
-        {scope.error && <p className="mb-3 text-sm text-danger">{scope.error}</p>}
-        <nav className="mb-4 flex flex-wrap gap-1.5" aria-label="Statut du contrôle">
-          {TABS.map((t) => {
-            const n = t.key ? totals.counts[t.key] : rows.length;
-            return (
-              <Link
-                key={t.key || "all"}
-                href={link(t.key)}
-                aria-current={statut === t.key ? "page" : undefined}
-                className={`rounded-full border px-3 py-1 text-meta ${statut === t.key ? "border-accent bg-accent/10 font-semibold text-accent" : "border-border text-muted hover:bg-muted/10"}`}
-              >
-                {t.label} <span className="num text-muted">{n}</span>
-              </Link>
-            );
-          })}
-        </nav>
-        {truncated && (
-          <p className="mb-3 text-xs text-warning">
-            Plus de 300 commandes sur la période : seules les 300 plus récentes sont contrôlées. Resserrez les dates.
+              <div>
+                <label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg">
+                  Livrées du
+                </label>
+                <Input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 text-meta" />
+              </div>
+              <div>
+                <label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg">
+                  au
+                </label>
+                <Input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 text-meta" />
+              </div>
+              {statut && <input type="hidden" name="statut" value={statut} />}
+              <button className={buttonClass("secondary", "sm") + " h-9 max-sm:col-span-2"}>Afficher</button>
+            </AutoForm>
+          </PhoneFold>
+          {scope.error && <p className="mb-3 text-sm text-danger">{scope.error}</p>}
+          <nav className="mb-4 flex flex-wrap gap-1.5" aria-label="Statut du contrôle">
+            {TABS.map((t) => {
+              const n = t.key ? totals.counts[t.key] : rows.length;
+              return (
+                <Link
+                  key={t.key || "all"}
+                  href={link(t.key)}
+                  aria-current={statut === t.key ? "page" : undefined}
+                  className={`rounded-full border px-3 py-1 text-meta ${statut === t.key ? "border-accent bg-accent/10 font-semibold text-accent" : "border-border text-muted hover:bg-muted/10"}`}
+                >
+                  {t.label} <span className="num text-muted">{n}</span>
+                </Link>
+              );
+            })}
+          </nav>
+          {truncated && (
+            <p className="mb-3 text-xs text-warning">
+              Plus de 300 commandes sur la période : seules les 300 plus récentes sont contrôlées. Resserrez les dates.
+            </p>
+          )}
+          {!shown.length ? (
+            <EmptyState title={rows.length ? "Rien dans cet onglet" : "Aucune livraison sur la période"}>
+              {rows.length
+                ? "Les autres onglets, juste au-dessus, disent combien de livraisons ils contiennent."
+                : "Élargissez les dates pour retrouver des livraisons plus anciennes."}
+            </EmptyState>
+          ) : (
+            <OrderCards rows={shown.map((r) => toView(r, multi))} canManage={canManage} />
+          )}
+          <p className="mt-4 text-xs text-muted">
+            Écart = payé en trop, ligne par ligne (facture Pennylane, sinon bon de livraison).
           </p>
-        )}
-        {!shown.length ? (
-          <EmptyState title={rows.length ? "Rien dans cet onglet" : "Aucune livraison sur la période"}>
-            {rows.length
-              ? "Les autres onglets, juste au-dessus, disent combien de livraisons ils contiennent."
-              : "Élargissez les dates pour retrouver des livraisons plus anciennes."}
-          </EmptyState>
-        ) : (
-          <OrderCards rows={shown.map((r) => toView(r, multi))} canManage={canManage} />
-        )}
-        <p className="mt-4 text-xs text-muted">
-          Écart = payé en trop, ligne par ligne (facture Pennylane, sinon bon de livraison).
-        </p>
-      </Card>
+        </Card>
+      </Ensuite>
     </>
   );
 }

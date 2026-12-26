@@ -1,3 +1,4 @@
+import { Ensuite } from "@/components/ui/ensuite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -121,7 +122,9 @@ export default async function MappingsPage({
 
       {failed.length > 0 && <NonCalculables failed={failed} />}
 
-      <Liste mappings={mappings} rows={sold.rows} period={period} canMap={canMap} recipes={recipeOptions} />
+      <Ensuite telephone>
+        <Liste mappings={mappings} rows={sold.rows} period={period} canMap={canMap} recipes={recipeOptions} />
+      </Ensuite>
     </>
   );
 }

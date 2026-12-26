@@ -1,3 +1,4 @@
+import { Ensuite } from "@/components/ui/ensuite";
 import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import { unitCount } from "@/lib/format/quantite";
 import Link from "next/link";
@@ -49,6 +50,184 @@ export function MercurialesTable({
   rows: MercurialesData["rows"];
   view: MercurialesData["view"];
 }) {
+  const produit = ({ best: r, count, hidden }: MercurialesData["pageProducts"][number]) => (
+    <tr key={r.offer.itemId} className="border-b border-border last:border-0">
+      <td className="px-4 py-3">
+        <span className="flex items-center gap-3">
+          <ProductThumb src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))} size="md" />
+          <span className="min-w-0">
+            <LienOuTexte
+              href={canProduct ? `/stocks/produits/${r.offer.itemId}` : null}
+              className={`${PHONE_TAP} font-semibold hover:text-accent`}
+              title={r.itemName}
+              data-product-link
+            >
+              <span className="line-clamp-3 break-words">{r.itemName}</span>
+            </LienOuTexte>
+            {r.family && <p className="text-xs text-muted">{r.family}</p>}
+            {/* Tour 13 (v0.865) : nom de produit sur 3 lignes au plus, fournisseur sur 2 (noms de 80 caractères). */}
+            <p className="line-clamp-2 text-xs text-muted md:hidden" data-mercuriale-phone-supplier>
+              {r.supplierName}
+            </p>
+            {count > 1 && (
+              <Link
+                href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
+                className="-mb-3 -mt-2 inline-flex min-h-11 items-center text-xs font-medium text-accent md:hidden"
+                data-phone-offers-link
+              >
+                {count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}
+              </Link>
+            )}
+          </span>
+        </span>
+      </td>
+      <td className="num px-3 py-3">
+        <span className="font-semibold">
+          {r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}
+        </span>
+        <p className="text-xs text-muted">{packPrice(r.offer, r.base.unit)}</p>
+      </td>
+      <td className="px-3 py-3 max-md:hidden">
+        <span className="flex items-center gap-2">
+          <SupplierAvatar
+            id={r.offer.supplierId}
+            name={r.supplierName}
+            logo={logos.get(r.offer.supplierId) ?? null}
+            size="sm"
+          />
+          {r.supplierName}
+        </span>
+      </td>
+      <td className="num px-3 py-3 text-right max-md:hidden">
+        {count > 1 ? (
+          <Link
+            href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
+            title="Voir les offres, masquer la plus chère dans Commandes"
+            data-offers-link
+          >
+            <Badge tone="info">
+              {count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}
+            </Badge>
+          </Link>
+        ) : (
+          <span className="text-muted">1</span>
+        )}
+      </td>
+    </tr>
+  );
+  const reference = (r: MercurialesData["pageRows"][number]) => (
+    <tr key={r.offer.id} className="border-b border-border last:border-0">
+      <OfferCheckCell id={r.offer.id} label={r.offer.label ?? r.itemName} />
+      {/* Largeur minimale : au téléphone le nom tombait à 48 px (« Prod / uit »), audit 23/12. Tour 12
+                            (v0.859) : au téléphone, prix, fournisseur, conditionnement et date passent sous le nom, les
+                            boutons Masquer et Supprimer restent à l'écran (ils sortaient à droite). */}
+      <td className="px-4 py-3 max-md:min-w-0 max-md:flex-1 max-md:pr-14 md:min-w-56">
+        <span className="flex items-center gap-3">
+          <ProductThumb src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))} size="md" />
+          <span className="min-w-0">
+            <LienOuTexte
+              href={canProduct ? `/stocks/produits/${r.offer.itemId}?offre=${r.offer.id}#offre-${r.offer.id}` : null}
+              className={`${PHONE_TAP} font-medium hover:text-accent`}
+              title={r.offer.label ?? r.itemName}
+              data-offer-link
+            >
+              <span className="line-clamp-3 break-words">{r.offer.label ?? r.itemName}</span>
+            </LienOuTexte>
+            <p className="text-xs text-muted">
+              {[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}
+            </p>
+            <p className="text-xs text-muted md:hidden" data-mercuriale-phone-offer>
+              <span className="font-semibold text-fg">
+                {r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}
+              </span>
+              {["", packPrice(r.offer, r.base.unit), r.supplierName, day(r.offer.priceDate), vatText(r.vatRate)]
+                .filter((x) => x !== null)
+                .join(" · ")}
+            </p>
+            {r.offer.hiddenAt && (
+              <p className="md:hidden">
+                <Badge tone="warning">Masqué dans Commandes</Badge>
+              </p>
+            )}
+          </span>
+        </span>
+      </td>
+      <td className="num px-3 py-3 max-md:hidden">
+        <span className="font-semibold">
+          {r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}
+        </span>
+        <p className="text-xs text-muted">{packPrice(r.offer, r.base.unit)}</p>
+      </td>
+      <td className="px-3 py-3 max-md:hidden">
+        <span className="flex items-center gap-2">
+          <SupplierAvatar
+            id={r.offer.supplierId}
+            name={r.supplierName}
+            logo={logos.get(r.offer.supplierId) ?? null}
+            size="sm"
+          />
+          {r.supplierName}
+        </span>
+      </td>
+      <td className="num px-3 py-3 text-xs max-md:hidden">
+        1 conditionnement = {unitCount(r.offer.contentQuantity, r.offer.contentUnit)}
+        <span className="block text-muted">{vatText(r.vatRate)}</span>
+      </td>
+      <td className="px-3 py-3 text-xs text-muted max-md:hidden">
+        {day(r.offer.priceDate)}
+        {r.offer.hiddenAt && (
+          <p data-offer-hidden>
+            <Badge tone="warning">Masqué dans Commandes</Badge>
+          </p>
+        )}
+      </td>
+      {canDelete && (
+        <td className="px-3 py-3 text-right max-md:basis-full max-md:py-0 max-md:pl-24">
+          <RowActions label={`Masquer ou supprimer ${r.offer.label ?? r.itemName}`}>
+            <div className="flex flex-wrap items-center justify-end gap-x-3 max-md:justify-start">
+              {perRestaurant && r.offer.platformOfferId ? (
+                <OfferHiddenRestaurants
+                  offerId={r.offer.platformOfferId}
+                  clients={perRestaurant.clients}
+                  hidden={perRestaurant.hiddenByOffer.get(r.offer.platformOfferId) ?? []}
+                  label={r.offer.label ?? r.itemName}
+                />
+              ) : (
+                <ActionForm
+                  action={setOfferHiddenAction}
+                  submit={r.offer.hiddenAt ? "Afficher" : "Masquer"}
+                  hidden={{ id: r.offer.id, hidden: r.offer.hiddenAt ? "0" : "1" }}
+                  buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline"
+                  className="space-y-0"
+                />
+              )}
+              {canDeleteShared && (
+                <ActionForm
+                  action={archiveOfferAction}
+                  submit="Supprimer"
+                  hidden={{ id: r.offer.id }}
+                  buttonClass="text-xs font-medium text-danger hover:underline"
+                  confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
+                  className="space-y-0"
+                />
+              )}
+              {canDeleteShared && (
+                <ActionForm
+                  action={deleteProductAction}
+                  submit="Supprimer le produit"
+                  hidden={{ itemId: r.offer.itemId }}
+                  buttonClass="text-xs font-medium text-danger hover:underline"
+                  confirm={`Supprimer le produit « ${r.itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
+                  className="space-y-0"
+                />
+              )}
+            </div>
+          </RowActions>
+        </td>
+      )}
+    </tr>
+  );
+  const lignes = view === "produits" ? pageProducts.map(produit) : pageRows.map(reference);
   return (
     <MaybeBulk
       on={bulk}
@@ -92,202 +271,12 @@ export function MercurialesTable({
             </tr>
           </thead>
           <tbody>
-            {view === "produits"
-              ? pageProducts.map(({ best: r, count, hidden }) => (
-                  <tr key={r.offer.itemId} className="border-b border-border last:border-0">
-                    <td className="px-4 py-3">
-                      <span className="flex items-center gap-3">
-                        <ProductThumb
-                          src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))}
-                          size="md"
-                        />
-                        <span className="min-w-0">
-                          <LienOuTexte
-                            href={canProduct ? `/stocks/produits/${r.offer.itemId}` : null}
-                            className={`${PHONE_TAP} font-semibold hover:text-accent`}
-                            title={r.itemName}
-                            data-product-link
-                          >
-                            <span className="line-clamp-3 break-words">{r.itemName}</span>
-                          </LienOuTexte>
-                          {r.family && <p className="text-xs text-muted">{r.family}</p>}
-                          {/* Tour 13 (v0.865) : nom de produit sur 3 lignes au plus, fournisseur sur 2 (noms de 80 caractères). */}
-                          <p className="line-clamp-2 text-xs text-muted md:hidden" data-mercuriale-phone-supplier>
-                            {r.supplierName}
-                          </p>
-                          {count > 1 && (
-                            <Link
-                              href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
-                              className="-mb-3 -mt-2 inline-flex min-h-11 items-center text-xs font-medium text-accent md:hidden"
-                              data-phone-offers-link
-                            >
-                              {count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}
-                            </Link>
-                          )}
-                        </span>
-                      </span>
-                    </td>
-                    <td className="num px-3 py-3">
-                      <span className="font-semibold">
-                        {r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}
-                      </span>
-                      <p className="text-xs text-muted">{packPrice(r.offer, r.base.unit)}</p>
-                    </td>
-                    <td className="px-3 py-3 max-md:hidden">
-                      <span className="flex items-center gap-2">
-                        <SupplierAvatar
-                          id={r.offer.supplierId}
-                          name={r.supplierName}
-                          logo={logos.get(r.offer.supplierId) ?? null}
-                          size="sm"
-                        />
-                        {r.supplierName}
-                      </span>
-                    </td>
-                    <td className="num px-3 py-3 text-right max-md:hidden">
-                      {count > 1 ? (
-                        <Link
-                          href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
-                          title="Voir les offres, masquer la plus chère dans Commandes"
-                          data-offers-link
-                        >
-                          <Badge tone="info">
-                            {count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}
-                          </Badge>
-                        </Link>
-                      ) : (
-                        <span className="text-muted">1</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              : pageRows.map((r) => (
-                  <tr key={r.offer.id} className="border-b border-border last:border-0">
-                    <OfferCheckCell id={r.offer.id} label={r.offer.label ?? r.itemName} />
-                    {/* Largeur minimale : au téléphone le nom tombait à 48 px (« Prod / uit »), audit 23/12. Tour 12
-                            (v0.859) : au téléphone, prix, fournisseur, conditionnement et date passent sous le nom, les
-                            boutons Masquer et Supprimer restent à l'écran (ils sortaient à droite). */}
-                    <td className="px-4 py-3 max-md:min-w-0 max-md:flex-1 max-md:pr-14 md:min-w-56">
-                      <span className="flex items-center gap-3">
-                        <ProductThumb
-                          src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))}
-                          size="md"
-                        />
-                        <span className="min-w-0">
-                          <LienOuTexte
-                            href={
-                              canProduct
-                                ? `/stocks/produits/${r.offer.itemId}?offre=${r.offer.id}#offre-${r.offer.id}`
-                                : null
-                            }
-                            className={`${PHONE_TAP} font-medium hover:text-accent`}
-                            title={r.offer.label ?? r.itemName}
-                            data-offer-link
-                          >
-                            <span className="line-clamp-3 break-words">{r.offer.label ?? r.itemName}</span>
-                          </LienOuTexte>
-                          <p className="text-xs text-muted">
-                            {[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}
-                          </p>
-                          <p className="text-xs text-muted md:hidden" data-mercuriale-phone-offer>
-                            <span className="font-semibold text-fg">
-                              {r.normalized
-                                ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}`
-                                : "Donnée manquante"}
-                            </span>
-                            {[
-                              "",
-                              packPrice(r.offer, r.base.unit),
-                              r.supplierName,
-                              day(r.offer.priceDate),
-                              vatText(r.vatRate),
-                            ]
-                              .filter((x) => x !== null)
-                              .join(" · ")}
-                          </p>
-                          {r.offer.hiddenAt && (
-                            <p className="md:hidden">
-                              <Badge tone="warning">Masqué dans Commandes</Badge>
-                            </p>
-                          )}
-                        </span>
-                      </span>
-                    </td>
-                    <td className="num px-3 py-3 max-md:hidden">
-                      <span className="font-semibold">
-                        {r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}
-                      </span>
-                      <p className="text-xs text-muted">{packPrice(r.offer, r.base.unit)}</p>
-                    </td>
-                    <td className="px-3 py-3 max-md:hidden">
-                      <span className="flex items-center gap-2">
-                        <SupplierAvatar
-                          id={r.offer.supplierId}
-                          name={r.supplierName}
-                          logo={logos.get(r.offer.supplierId) ?? null}
-                          size="sm"
-                        />
-                        {r.supplierName}
-                      </span>
-                    </td>
-                    <td className="num px-3 py-3 text-xs max-md:hidden">
-                      1 conditionnement = {unitCount(r.offer.contentQuantity, r.offer.contentUnit)}
-                      <span className="block text-muted">{vatText(r.vatRate)}</span>
-                    </td>
-                    <td className="px-3 py-3 text-xs text-muted max-md:hidden">
-                      {day(r.offer.priceDate)}
-                      {r.offer.hiddenAt && (
-                        <p data-offer-hidden>
-                          <Badge tone="warning">Masqué dans Commandes</Badge>
-                        </p>
-                      )}
-                    </td>
-                    {canDelete && (
-                      <td className="px-3 py-3 text-right max-md:basis-full max-md:py-0 max-md:pl-24">
-                        <RowActions label={`Masquer ou supprimer ${r.offer.label ?? r.itemName}`}>
-                          <div className="flex flex-wrap items-center justify-end gap-x-3 max-md:justify-start">
-                            {perRestaurant && r.offer.platformOfferId ? (
-                              <OfferHiddenRestaurants
-                                offerId={r.offer.platformOfferId}
-                                clients={perRestaurant.clients}
-                                hidden={perRestaurant.hiddenByOffer.get(r.offer.platformOfferId) ?? []}
-                                label={r.offer.label ?? r.itemName}
-                              />
-                            ) : (
-                              <ActionForm
-                                action={setOfferHiddenAction}
-                                submit={r.offer.hiddenAt ? "Afficher" : "Masquer"}
-                                hidden={{ id: r.offer.id, hidden: r.offer.hiddenAt ? "0" : "1" }}
-                                buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline"
-                                className="space-y-0"
-                              />
-                            )}
-                            {canDeleteShared && (
-                              <ActionForm
-                                action={archiveOfferAction}
-                                submit="Supprimer"
-                                hidden={{ id: r.offer.id }}
-                                buttonClass="text-xs font-medium text-danger hover:underline"
-                                confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
-                                className="space-y-0"
-                              />
-                            )}
-                            {canDeleteShared && (
-                              <ActionForm
-                                action={deleteProductAction}
-                                submit="Supprimer le produit"
-                                hidden={{ itemId: r.offer.itemId }}
-                                buttonClass="text-xs font-medium text-danger hover:underline"
-                                confirm={`Supprimer le produit « ${r.itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
-                                className="space-y-0"
-                              />
-                            )}
-                          </div>
-                        </RowActions>
-                      </td>
-                    )}
-                  </tr>
-                ))}
+            {lignes.slice(0, 10)}
+            {lignes.length > 10 && (
+              <Ensuite lignes telephone>
+                {lignes.slice(10)}
+              </Ensuite>
+            )}
           </tbody>
         </table>
       </div>

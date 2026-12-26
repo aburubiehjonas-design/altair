@@ -29,8 +29,9 @@ import {
   reopenPeriod,
 } from "@/lib/services/finance/period-close";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { yearPurchasesGap } from "@/lib/services/finance/purchases-short";
-import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { monthBounds } from "@/lib/services/finance/period-guard";
+import { monthsShortOfPurchases, yearPurchasesGap } from "@/lib/services/finance/purchases-short";
+import { getOperatingResult, loadOperatingInputs } from "@/lib/services/steering/reporting";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -301,6 +302,13 @@ describe("Factures d'achat pas toutes arrivées avant la clôture (C19-233)", ()
       expect.objectContaining({ establishmentId: id, month: "2026-11" }),
       expect.objectContaining({ establishmentId: id, month: "2026-10" }),
     ]);
+    // Lecture sans les salaires (tour 46) : mêmes mois signalés qu'avec tout le résultat.
+    const an = { from: "2025-12-01", to: "2026-11-30" };
+    const mois = ["2026-08", "2026-09", "2026-10", "2026-11"].map((m) => monthBounds(m));
+    const complet = await loadOperatingInputs(A.ctx, [id], an);
+    const leger = await loadOperatingInputs(A.ctx, [id], an, undefined, { sansSalaires: true });
+    expect(monthsShortOfPurchases(complet, [id], mois)).toEqual(["2026-10", "2026-11"]);
+    expect(monthsShortOfPurchases(leger, [id], mois)).toEqual(["2026-10", "2026-11"]);
     const nov = { from: "2026-11-01", to: "2026-11-30" };
     const gap = await yearPurchasesGap(A.ctx, [id], nov, await getOperatingResult(A.ctx, [id], nov));
     expect(gap).toEqual({ currentPct: "2.0", usualPct: "30.0", missingHt: "280.00" });

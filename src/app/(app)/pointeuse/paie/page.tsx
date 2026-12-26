@@ -1,6 +1,7 @@
 import "@/components/ui/phone-cards.css";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { deMois } from "@/lib/home/dates";
+import { Ensuite } from "@/components/ui/ensuite";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import { Hint } from "@/components/ui/hint";
@@ -390,12 +391,14 @@ export default async function PayrollPage({
             </Card>
           )}
           {hasPermission(s.ctx, "team.sensitive") && (
-            <DeductionsCard
-              ctx={s.ctx}
-              establishmentId={est.id}
-              month={month}
-              employees={p.rows.map((r) => ({ id: r.employee.id, name: r.employee.name }))}
-            />
+            <Ensuite telephone>
+              <DeductionsCard
+                ctx={s.ctx}
+                establishmentId={est.id}
+                month={month}
+                employees={p.rows.map((r) => ({ id: r.employee.id, name: r.employee.name }))}
+              />
+            </Ensuite>
           )}
         </div>
       )}
