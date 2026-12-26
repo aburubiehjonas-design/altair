@@ -297,10 +297,12 @@ export function plannedOver(plans: readonly PlannedOutflow[], today: string, end
           `${name} : ${euros(total(ps))} saisis le ${listed(ps.map((p) => p.startDate))}`;
         const usual = (fs: HabitualFlow[]) =>
           `${euros(total(fs))} habituels ${fs.some((f) => f.late) ? "pas encore vus en banque" : `du ${listed(fs.map((f) => f.date))}`}`;
-        if (gone.length)
-          notes.push(
-            `${say(used)} remplacent les ${usual(gone)}. Si c'est un paiement en plus, saisissez aussi les ${euros(total(gone))}.`,
-          );
+        if (gone.length) {
+          // Salaire et 13e mois déjà saisis tous les deux : rien à ajouter.
+          const both = total(used).compare(total(gone).mul("1.8")) >= 0;
+          const advice = both ? "" : ` Si c'est un paiement en plus, saisissez aussi les ${euros(total(gone))}.`;
+          notes.push(`${say(used)} remplacent les ${usual(gone)}.${advice}`);
+        }
         const added = typed.filter((p) => !used.includes(p));
         const left = same.filter((f) => !gone.includes(f));
         if (left.some((f) => total(added).compare(Money.of(f.amount).negate().mul("0.8")) >= 0))

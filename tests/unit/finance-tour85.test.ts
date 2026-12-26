@@ -38,7 +38,10 @@ describe("13e mois, primes et salaire habituel (C19-258)", () => {
       "Salaires : 3 000,00 € saisis le 28/12/2026 remplacent les 3 000,00 € habituels du 28/12/2026. Si c'est un paiement en plus, saisissez aussi les 3 000,00 €.",
     ]);
     // Les deux saisis : le mois compte 6 000 €, tous saisis.
-    expect(run(pay, plan("2026-12-28", "-3000.00"), plan("2026-12-28", "-3000.00")).kept).toEqual([]);
+    expect(run(pay, plan("2026-12-28", "-3000.00"), plan("2026-12-28", "-3000.00"))).toEqual({
+      kept: [],
+      notes: ["Salaires : 6 000,00 € saisis le 28/12/2026 remplacent les 3 000,00 € habituels du 28/12/2026."],
+    });
   });
   it("salaires saisis personne par personne : ils remplacent le total du mois", () => {
     expect(run(pay, plan("2026-12-28", "-1500.00"), plan("2026-12-31", "-1500.00")).kept).toEqual([]);
