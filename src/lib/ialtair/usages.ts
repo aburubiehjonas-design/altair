@@ -101,10 +101,10 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Le volume de la musique",
       texte:
-        "Baissez dès que les clients doivent hausser la voix pour se parler, ou qu'on l'entend chez les voisins : le bruit ne doit pas les gêner, surtout la nuit. Si vous passez souvent de la musique forte, la loi fixe un maximum de 102 décibels en moyenne sur 15 minutes. Demandez alors à votre mairie si vous devez faire une étude de bruit. Source : ministère de la Santé.",
+        "Baissez dès que les clients doivent hausser la voix pour se parler, ou qu'on l'entend chez les voisins : le bruit ne doit pas les gêner, surtout la nuit. Si vous passez souvent de la musique forte, la loi fixe un maximum de 102 décibels en moyenne sur 15 minutes. Demandez alors à votre mairie si vous devez faire une étude de bruit. Source : ARS Île-de-France.",
       source: {
-        label: "Ministère de la Santé, bruit et sons amplifiés",
-        url: "https://sante.gouv.fr/reglementation-en-matiere-de-prevention-des-risques-lies-au-bruit-et-aux-sons-amplifies",
+        label: "ARS Île-de-France, lieux diffusant des sons amplifiés",
+        url: "https://www.iledefrance.ars.sante.fr/les-lieux-diffusant-des-sons-amplifies-ldsa",
       },
       certitude: "partielle",
     },
