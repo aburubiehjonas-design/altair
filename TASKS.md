@@ -679,6 +679,7 @@
 - [x] Chantier appli Planning, tour 80 (v0.9850) : responsable prévenu quand un salarié change ses coordonnées.
 - [x] Chantier appli Planning, tour 81 (v0.9850) : pointage au téléphone refusé expliqué et boutons à jour, double signature sans effet.
 - [x] Chantier appli Planning, tour 82 (v0.9850) : responsable prévenu d'un changement de disponibilités, salarié prévenu d'un justificatif de transport corrigé.
+- [x] Chantier appli Planning, tour 83 (v0.9850) : toute l'appli rejouée sur la v0.2597, titre d'un document plus facile à toucher.
 - [x] Chantier appli Planning, tour 79 (v0.9850) : type et dates d'une demande d'absence relus au salarié, année de travers refusée.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
