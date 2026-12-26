@@ -9,6 +9,14 @@ const QUESTIONS: Record<string, string[]> = {
     "recevoir la facture altair sur un autre mail",
   ],
   "remettre-une-publication-annulee": ["j'ai annulé une publication instagram par erreur"],
+  // Tour 65 : questions sur les versions 0.2506 à 0.2529.
+  "convertir-un-pdf": ["pdf en excel", "word en pdf", "transformer un pdf en powerpoint"],
+  "mettre-un-mot-de-passe-sur-un-pdf": ["pdf avec mot de passe", "protéger mon pdf par un code"],
+  "verifier-les-durees-de-travail": [
+    "quelqu'un a fait plus de 48 heures cette semaine",
+    "mon commis finit à minuit et reprend à 8 h",
+    "combien d'heures maximum par semaine",
+  ],
   // Tour 64 : questions du contre-audit sur la v0.2435.
   "exporter-les-prix": ["exporter la mercuriale d'un fournisseur", "récupérer mes prix dans un fichier excel"],
   "copier-ses-fournisseurs": ["copier mes fournisseurs", "reprendre les fournisseurs de mon autre restaurant"],
@@ -389,11 +397,8 @@ const QUESTIONS: Record<string, string[]> = {
   "envoyer-une-newsletter": ["campagne noel", "faire une promo", "newsletter"],
   "modifier-un-pdf": [
     "corriger un texte dans un pdf",
-    "pdf avec mot de passe",
     "extraire les images",
-    "pdf en excel",
     "mot de passe sur un pdf",
-    "word en pdf",
     "fusionner deux pdf",
   ],
   "faire-signer-un-contrat": ["signer un document"],

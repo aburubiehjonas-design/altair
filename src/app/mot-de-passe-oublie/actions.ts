@@ -1,6 +1,6 @@
 "use server";
 import { after } from "next/server";
-import { estAdresseMail } from "@/lib/format/adresse-mail";
+import { estIdentifiant } from "@/lib/format/adresse-mail";
 import { requestMeta } from "@/lib/auth/session";
 import { withoutTenant } from "@/lib/db/tenant";
 import { requestPasswordReset } from "@/lib/services/account/password-reset";
@@ -16,8 +16,8 @@ export type ForgotState = { done: boolean; error: string | null };
 export async function forgotAction(_p: ForgotState, f: FormData): Promise<ForgotState> {
   f = asForm(f);
   const email = String(f.get("email") ?? "").trim();
-  if (!estAdresseMail(email))
-    return { done: false, error: "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr)." };
+  if (!estIdentifiant(email))
+    return { done: false, error: "Tapez votre e-mail en entier (ex. nom@exemple.fr), ou votre nom d'utilisateur." };
   const meta = await requestMeta();
   after(() =>
     withoutTenant(async () => {
