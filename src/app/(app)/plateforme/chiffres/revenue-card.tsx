@@ -4,7 +4,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import type { Revenue } from "@/lib/services/billing/revenue";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 
-/** Tableau entier au téléphone : colonnes resserrées, titres sur deux lignes, jamais coupé à droite (C14-163). */
+/** Tableau entier au téléphone : colonnes resserrées, titres sur deux lignes, jamais coupé à droite (C14-162). */
 export const fitTable = `${tableClass} max-sm:table! max-sm:[&_td]:min-w-0! max-sm:[&_td]:px-1.5! max-sm:[&_th]:px-1.5!`;
 
 export const moisFr = (m: string) => {

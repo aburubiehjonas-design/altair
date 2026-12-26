@@ -146,7 +146,10 @@ export default async function PlatformDataRoomPage() {
                   <td className="text-sm">{moisFr(c.month)}</td>
                   <td className="num text-right">{nf.format(c.size)}</td>
                   {c.retention.map((r, i) => (
-                    <td key={i} className={r === null ? "text-right text-xs tracking-tight text-muted" : "num text-right"}>
+                    <td
+                      key={i}
+                      className={r === null ? "text-right text-xs tracking-tight text-muted" : "num text-right"}
+                    >
                       {r === null ? MANQUANTE : `${String(r).replace(".", ",")} %`}
                     </td>
                   ))}
