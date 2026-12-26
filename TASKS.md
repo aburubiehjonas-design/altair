@@ -5,6 +5,7 @@
 - [x] v0.2567.0 : audit 360°, chantier 11, tour 65 : noms accordés avec « de » dans les pages, contrats et e-mails (C11-106) ; écart nul sans signe (C11-107).
 - [x] v0.2545.0 : audit 360°, chantier 11, tour 63 : une période en perte se compare en euros, jamais en pourcentage (C11-104) ; même signe moins partout (C11-105).
 - [x] v0.2563.0 : audit 360°, chantier 18, tour 16 : appareil retenu dès l'invitation, ordinateur partagé, mot de passe oublié par identifiant (C18-073 à 075).
+- [x] v0.2570.0 : audit 360°, chantier 13, tour 92 : gros classeurs Excel écrits par morceaux (C13-203).
 - [x] v0.2516.0 : audit 360°, chantier 11, tours 61 et 62 : avec plusieurs restaurants, les boutons des pages gardent le restaurant regardé (C11-102, CA11-10) ; huit pages disent quel restaurant elles montrent (C11-103).
 - [x] Audit 360°, chantier 04 Marketing, tour 44 (v0.2534) : noms accordés dans les campagnes, SMS et réponses, horaires tirés des réservations (C04-247 à C04-249).
 - [x] Audit 360°, chantier 18, tour 15 (v0.2535.0) : copie des données (C18-069), appareils (C18-070), menu et notifications (C18-071, C18-072).

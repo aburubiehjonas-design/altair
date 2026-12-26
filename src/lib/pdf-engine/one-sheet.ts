@@ -48,21 +48,27 @@ export function oneSheet(all: Rows[]): { rows: Rows; dropped: number } {
   const foot = common(pages.map((p) => [...p].reverse()));
   const rows: Rows = [];
   let dropped = 0;
+  /** Début du dernier groupe écrit, tenu à jour : le rechercher relisait tout le tableau à chaque page (C13-203). */
+  let start = 0;
+  const add = (body: Rows) => {
+    const last = body.findLastIndex(blank);
+    if (last >= 0) start = rows.length + last + 1;
+    for (const r of body) rows.push(r);
+  };
   pages.forEach((page, i) => {
     const from = i && head ? head + 1 : 0;
     const to = foot && i < pages.length - 1 ? page.length - foot - 1 : page.length;
     let body = from < to ? page.slice(from, to) : page;
     dropped += page.length - body.length;
-    if (!i) return void rows.push(...body);
+    if (!i) return add(body);
     // Dernier groupe écrit : le tableau continue si la page reprend ses titres.
-    const start = rows.findLastIndex(blank) + 1;
     const titles = rows[start];
     const joins = titles && titles.filter((c) => c.trim()).length > 1 && rows.length > start + 1;
     if (joins && body[0] && key(titles) === key(body[0])) {
       body = body.slice(1);
       dropped++;
-    } else rows.push([]);
-    rows.push(...body);
+    } else add([[]]);
+    add(body);
   });
   return { rows, dropped };
 }
