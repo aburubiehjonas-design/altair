@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.8550.0 : audit 360°, chantier 13, tour 90 : longs PDF traités par morceaux dans tous les outils (C13-199 à C13-202).
+- [x] v0.2544.0 : audit 360°, chantier 13, tour 90 : longs PDF traités par morceaux dans tous les outils (C13-199 à C13-202).
 - [x] v0.2494.0 : audit 360°, chantier 11, tour 60 : avec plusieurs restaurants, le retour et les onglets d'une fiche restent sur son restaurant (C11-101).
 - [x] v0.2503.0 : audit 360°, chantier 03, tour 45 : mercuriale exportée puis réimportée au bon prix (C03-274), carton gardé (C03-275), fournisseurs d'un même groupe (C03-272, C03-273).
 - [x] Audit 360°, chantier 18, tour 14 (v0.2515.0) : e-mails de connexion effacés avec le compte (C18-067), mot de passe sans nom d'utilisateur ni nom (C18-068).
