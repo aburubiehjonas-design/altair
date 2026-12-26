@@ -2,9 +2,11 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.2471.0 : audit 360°, chantier 11, tour 59 : avec plusieurs restaurants, onglets et fil d'Ariane restent sur le restaurant ouvert (C11-099) ; « Tout le HACCP » ouvre le restaurant en cause (C11-100).
 - [x] v0.2454.0 : audit 360°, chantier 11, tours 57 et 58 : dossier de contrôle, « Voir » seulement s'il y a un fichier (C11-095) ; accueil, les tuiles ouvrent le restaurant concerné (C11-096) ; Administratif, nombres des tuiles comme dans les pages (C11-097, C11-098).
 - [x] Audit 360°, chantier 13, tour 84 (v0.2456.0) : contrôle des sous-requêtes comparées à elles-mêmes, nom de table compris (C13-196).
 - [x] Audit 360°, chantier 04 Marketing, tour 42 (v0.2457) : une année de campagnes clients simulée, relances, prénoms, SMS et rapport du mois (C04-237 à C04-241).
+- [x] Audit 360°, chantier 03, tour 44 (v0.2469.0) : ruptures chiffrées, montant d'avoir exact, facture au bon fournisseur (C03-269 à C03-271), trois tests de tirages au hasard.
 - [x] Audit 360°, chantier 18, tour 12 (v0.2424.0) : alertes vers la nouvelle adresse (C18-060), copie des données (C18-061), pages du compte (C18-062 à C18-064).
 - [x] v0.2431.0 : Aide, audit 360°, tour 61 : tous les guides rejoués au téléphone et à l'ordinateur, quatre corrigés, un guide de plus (borne de pointage), trois réponses franches. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2433.0 : audit 360°, chantier 11, tour 56 : écart de la Pointeuse juste entre midi et soir (C11-093), équipe du service de nuit visible sur l'accueil après minuit (C11-094).
@@ -15,6 +17,7 @@
 - [x] Audit 360°, chantier 08, tour 54 (v0.2455.0) : l'accueil garde le restaurant affiché dans tous ses liens, avis et papiers comptés comme la page ouverte (C08-185 à C08-188).
 - [x] v0.2401.0 : audit 360°, chantier 11, tour 54 : une page sans donnée ne dit plus « tout va bien » (borne, retards, transports, fin de mois, anciens avis, présence, avoirs, heures HACCP, proposition de planning) (C11-092).
 - [x] v0.2408.0 : Achats, tour 42 de l'audit 360° (C03-260 à C03-264).
+- [x] v0.2468.0 (Administration ALTAIR, tour 56) : recherche et pages dans Impayés et Prélèvements (C14-171, C14-172), Chiffres clés rapides avec des milliers de factures (C14-170).
 - [x] v0.2410.0 (Administration ALTAIR, tour 54) : journal des abonnements lisible, liste des membres avec recherche et filtres, factures du mois pour le comptable (C14-163 à C14-165).
 - [x] Audit 360°, chantier 04 Marketing, tour 41 (v0.2415) : une année de publications automatiques simulée, photos et avis (C04-232 à C04-236).
 - [x] v0.2419.0 : Aide, audit 360°, tour 60 : les 8 questions ratées du contre-audit corrigées, 3 guides de plus (plat témoin, congés restants, facture en double), guides remis à jour après les v0.2364 à v0.2394. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
@@ -126,6 +129,7 @@
 - [x] v0.2274.0 : audit 360° Sécurité, tour 57, boutons selon les droits (C06-176, C06-177).
 - [x] v0.2380.0 : audit 360° Sécurité, tour 58, registre et dossier de contrôle d'accord (C06-178, C06-179).
 - [x] v0.2417.0 : audit 360° Sécurité, tour 59, rapport à déposer depuis le registre (C06-180, C06-181).
+- [x] v0.2463.0 : audit 360° Sécurité, tour 60, pannes prises en charge par qui (C06-182, C06-183).
 - [x] v0.2216.0 : audit 360° Sécurité, tour 53, lien du rappel d’accident (C06-169).
 - [x] v0.2186.1 : audit 360° Sécurité, tour 52, rappel d'accident lu au planning (C06-168).
 - [x] v0.2156.0 : audit 360° Sécurité, tour 48 (C06-159 à C06-161).
@@ -531,6 +535,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 64 (v0.2388) : accès arrêté, les envois automatiques attendent la reprise.
 - [x] Audit 360°, chantier 16, notifications, tour 65 (v0.2421) : accès arrêté, rappels de produits, préavis d'effacement, avis Google et Xiaohongshu attendent la reprise.
 - [x] Audit 360°, chantier 16, notifications, tour 66 (v0.2428) : accès arrêté, plus d'écart HACCP ouvert à la charge du restaurant, rappels et résumés gardés.
+- [ ] Audit 360°, chantier 16, notifications, tour 67 : accès arrêté, plus de publication automatique, rappels du jour repris dès la réouverture.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.

@@ -70,7 +70,7 @@ afterAll(async () => {
 
 describe("objectifs automatiques depuis l'historique", () => {
   it("aperçu : même mois N−1 + 10 %, et objectif jour par jour J−364", async () => {
-    const p = await budgetFromHistory(A.ctx, est, "2026-12", "last_year", "10");
+    const p = await budgetFromHistory(A.ctx, est, "2026-12", "last_year", "10", "2026-11-29");
     expect(p.basePeriod).toEqual({ from: "2025-12-01", to: "2025-12-31" });
     expect(p.base).toMatchObject({ covers: "40", food: "600.00", payroll: null });
     expect(p.targets).toMatchObject({ revenueHt: "2200.00", covers: 44, foodCostPct: "30.00", laborCostPct: null });
@@ -83,8 +83,10 @@ describe("objectifs automatiques depuis l'historique", () => {
   });
 
   it("évolution invalide et autre organisation refusées", async () => {
-    await expect(budgetFromHistory(A.ctx, est, "2026-12", "last_year", "1000")).rejects.toThrow(/Évolution invalide/);
-    await expect(budgetFromHistory(A.ctx, estB, "2026-12", "last_year", "5")).rejects.toThrow();
+    await expect(budgetFromHistory(A.ctx, est, "2026-12", "last_year", "1000", "2026-11-29")).rejects.toThrow(
+      /Évolution invalide/,
+    );
+    await expect(budgetFromHistory(A.ctx, estB, "2026-12", "last_year", "5", "2026-11-29")).rejects.toThrow();
   });
 
   it("enregistrement : direction seulement, garde les valeurs sans base, audit", async () => {
@@ -92,7 +94,7 @@ describe("objectifs automatiques depuis l'historique", () => {
     await expect(
       applyBudgetFromHistory(
         { ...A.ctx, role: "manager" },
-        { establishmentId: est, month: "2026-12", basis: "last_year", growthPct: "10" },
+        { establishmentId: est, month: "2026-12", basis: "last_year", growthPct: "10", today: "2026-11-29" },
       ),
     ).rejects.toThrow(PermissionDeniedError);
     await expect(
@@ -101,6 +103,7 @@ describe("objectifs automatiques depuis l'historique", () => {
         month: "2026-11",
         basis: "previous_month",
         growthPct: "10",
+        today: "2026-11-29",
         untilDecember: true,
       }),
     ).rejects.toThrow(/Jusqu'en décembre/);
@@ -109,6 +112,7 @@ describe("objectifs automatiques depuis l'historique", () => {
       month: "2026-12",
       basis: "last_year",
       growthPct: "10",
+      today: "2026-11-29",
     });
     expect(r).toEqual({ written: 1, skipped: 0 });
     const dec = (await budgetYear(A.ctx, est, 2026))[11]!.budget;
@@ -132,6 +136,7 @@ describe("objectifs automatiques depuis l'historique", () => {
       month: "2026-11",
       basis: "last_year",
       growthPct: "5",
+      today: "2026-11-29",
       untilDecember: true,
     });
     expect(r).toEqual({ written: 1, skipped: 1 });
@@ -171,10 +176,16 @@ describe("objectifs automatiques depuis l'historique", () => {
           vatRate: "5.5",
           dataStatus: "real_unvalidated",
         });
-    const p = await budgetFromHistory(A.ctx, e2, "2026-10", "last_year", "0");
+    const p = await budgetFromHistory(A.ctx, e2, "2026-10", "last_year", "0", "2026-11-29");
     // 300 ÷ 1 000 de nourriture et 200 ÷ 1 000 de boissons ; sur le CA total, 15 % et 10 %.
     expect(p.targets).toMatchObject({ foodCostPct: "30.00", beverageCostPct: "20.00" });
-    await applyBudgetFromHistory(A.ctx, { establishmentId: e2, month: "2026-10", basis: "last_year", growthPct: "0" });
+    await applyBudgetFromHistory(A.ctx, {
+      establishmentId: e2,
+      month: "2026-10",
+      basis: "last_year",
+      growthPct: "0",
+      today: "2026-11-29",
+    });
     const b = await budgetVsActual(A.ctx, [e2], "2026-10", "2026-11-29");
     const gapOf = (k: string) => b.lines.find((l) => l.key === k)!;
     expect(gapOf("foodCostPct")).toMatchObject({ gapPts: "0.00", favourable: true });

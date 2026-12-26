@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import {
   ChevronDown,
   ChevronRight,
@@ -103,7 +103,7 @@ function LinkRow({
   href: string;
 }) {
   return (
-    <Link
+    <LienIci
       id={`cx-${id}`}
       data-connection={id}
       href={href}
@@ -128,7 +128,7 @@ function LinkRow({
         )}
       </span>
       <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted" />
-    </Link>
+    </LienIci>
   );
 }
 

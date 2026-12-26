@@ -28,6 +28,19 @@ export function restaurantAffiche(e: string | null, retenu: string, proposes: re
   return proposes.includes(page) ? page : retenu;
 }
 
+/**
+ * Lien d'une page ouverte sur un restaurant précis (« ?e= ») : il reste sur ce restaurant. Sans cela, un onglet ou le fil
+ * d'Ariane ramenait, sans le dire, au restaurant retenu ou au premier de la liste (C11-099). « all » n'est pas repris : la
+ * page d'arrivée peut ne montrer qu'un restaurant et doit alors suivre le choix retenu.
+ */
+export function resteIci(href: string, e: string | null): string {
+  const ici = establishmentFromQuery(e);
+  if (!ici || ici === "all" || !href.startsWith("/")) return href;
+  const [, chemin = "", q = "", ancre = ""] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(href) ?? [];
+  if (new URLSearchParams(q).has("e")) return href;
+  return `${chemin}${q ? `${q}&` : "?"}e=${ici}${ancre}`;
+}
+
 /** En-tête Cookie avec `name=value` remplacé ou ajouté (pour que la page servie lise déjà le nouveau choix). */
 export function withCookie(header: string | null, name: string, value: string): string {
   const parts = (header ?? "")

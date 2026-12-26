@@ -7,7 +7,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { monthPlanningData, monthPlanningPdf, monthPlanningXlsx } from "@/lib/services/team/planning-export-mois";
 import { validateShift } from "@/lib/services/team/planning-validation";
-import { rowCounts } from "@/lib/team/planning-month-pdf";
+import { rowCounts } from "@/lib/team/planning-month-grille";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

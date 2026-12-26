@@ -9,6 +9,7 @@ import { applyBudgetFromHistory, BudgetError, saveBudget } from "@/lib/services/
 import { isBudgetBasis } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { todayParis } from "@/lib/web/scope";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const MONTHS = [
@@ -92,6 +93,7 @@ export async function applyHistoryAction(_p: FormState, f: FormData): Promise<Fo
       month: str(f, "month"),
       basis,
       growthPct: str(f, "growthPct"),
+      today: todayParis(),
       untilDecember: str(f, "untilDecember") === "1",
     });
     revalidatePath("/", "layout");
@@ -99,7 +101,7 @@ export async function applyHistoryAction(_p: FormState, f: FormData): Promise<Fo
       return { status: "error", message: "Aucune donnée sur la période de base : rien n'a été enregistré." };
     return {
       status: "success",
-      message: `Objectifs calculés enregistrés pour ${r.written} mois${r.skipped ? ` (${r.skipped} mois sans historique, sans changement)` : ""}.`,
+      message: `Objectifs calculés enregistrés pour ${r.written} mois${r.skipped ? ` (${r.skipped} mois sans historique ou trop récent, sans changement)` : ""}.`,
     };
   } catch (e) {
     if (e instanceof BudgetError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)

@@ -18,7 +18,7 @@ import { HYGIENE_RULES_VERSION } from "@/lib/haccp/personnel";
 import { HaccpError } from "@/lib/haccp/errors";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { testPngDataUrl } from "../fixtures/png";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
 const TODAY = "2026-12-13";
@@ -170,6 +170,10 @@ describe("HACCP › Personnel", () => {
     expect(await runHygieneTrainingReminders()).toBe(0);
     await setHygieneRenewal(A.ctx, est, t!.id, day(-1));
     expect(await runHygieneTrainingReminders(new Date(), { hour: 3 })).toBe(0);
+    // Accès arrêté : rien n'est contrôlé, et le jour n'est pas compté comme déjà fait à la réouverture (C16-169).
+    await accesArrete(A.org.id, true);
+    expect(await runHygieneTrainingReminders()).toBe(0);
+    await accesArrete(A.org.id, false);
     const both = await Promise.all([runHygieneTrainingReminders(), runHygieneTrainingReminders()]);
     expect(both[0]! + both[1]!).toBe(1);
     await settleSolvedAlerts();

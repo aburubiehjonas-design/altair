@@ -1,7 +1,7 @@
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -273,13 +273,13 @@ export default async function CashpadPage({
               <ul className="divide-y divide-border">
                 {links.map((l) => (
                   <li key={l.href}>
-                    <Link
+                    <LienIci
                       href={l.href}
                       className="flex min-h-12 items-center gap-3 text-sm font-semibold no-underline hover:text-accent"
                     >
                       <span className="flex-1">{l.label}</span>
                       <ChevronRight aria-hidden className="h-4 w-4 text-muted" />
-                    </Link>
+                    </LienIci>
                   </li>
                 ))}
               </ul>

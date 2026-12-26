@@ -87,20 +87,27 @@ describe("vue « Tous les établissements » (audit ChatGPT OPS-07)", () => {
     const ok = { tone: "success" as const, label: "À jour" };
     const r = mergeHubStatuses([
       {
+        id: "bistrot",
         name: "Bistrot",
         statuses: { "/haccp/temperatures": { tone: "danger", label: "Urgent" }, "/haccp/huiles": ok },
       },
-      { name: "Brasserie", statuses: { "/haccp/temperatures": ok, "/haccp/huiles": ok, "/haccp/nuisibles": ok } },
-      { name: "Cantine", statuses: null },
+      {
+        id: "brasserie",
+        name: "Brasserie",
+        statuses: { "/haccp/temperatures": ok, "/haccp/huiles": ok, "/haccp/nuisibles": ok },
+      },
+      { id: "cantine", name: "Cantine", statuses: null },
     ]);
-    expect(r.statuses["/haccp/temperatures"]).toEqual({ tone: "danger", label: "Urgent · Bistrot" });
+    expect(r.statuses["/haccp/temperatures"]).toEqual({ tone: "danger", label: "Urgent · Bistrot", at: "bistrot" });
     expect(r.statuses["/haccp/huiles"]).toEqual(ok);
     expect(r.statuses["/haccp/nuisibles"]).toBeUndefined();
     expect(r.notEvaluated).toEqual(["Cantine"]);
     const two = mergeHubStatuses([
-      { name: "A", statuses: { x: { tone: "warning", label: "À reprendre" } } },
-      { name: "B", statuses: { x: { tone: "warning", label: "À reprendre" } } },
+      { id: "a", name: "A", statuses: { x: { tone: "warning", label: "À reprendre" } } },
+      { id: "b", name: "B", statuses: { x: { tone: "warning", label: "À reprendre" } } },
     ]);
     expect(two.statuses.x!.label).toBe("À reprendre · 2 sites");
+    // L'entrée s'ouvre sur un restaurant en cause, jamais sur le premier de la liste (C11-099).
+    expect(two.statuses.x!.at).toBe("a");
   });
 });

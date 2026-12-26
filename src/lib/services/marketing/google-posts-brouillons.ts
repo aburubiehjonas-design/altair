@@ -26,7 +26,7 @@ import { findForbiddenWords } from "@/lib/reputation/rules";
 import { parisDay, parisInstant, addDaysIso } from "@/lib/social/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automations";
 import { aiConnection, type AiBudgetConfig, aiMonthSpend } from "@/lib/services/steering/ai-budget";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -267,7 +267,14 @@ export async function expireGoogleDrafts(
       topicType: P.topicType,
     })
     .from(P)
-    .where(and(inArray(P.status, ["planifie", "echec", "brouillon", "bloque"]), lt(P.scheduledFor, now)));
+    // Accès arrêté : l'expiration et son alerte attendent la réouverture (C16-168).
+    .where(
+      and(
+        inArray(P.status, ["planifie", "echec", "brouillon", "bloque"]),
+        lt(P.scheduledFor, now),
+        organisationOuverte(P.organizationId),
+      ),
+    );
   const byEst = new Map<
     string,
     { id: string; organizationId: string; from: string; motif: string; reason: string }[]
@@ -356,7 +363,9 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
     .select({ s: S })
     .from(S)
     .innerJoin(O, eq(O.id, S.organizationId))
-    .where(and(eq(S.enabled, true), eq(O.isDemo, false), isNull(O.suspendedAt), isNotNull(S.updatedBy)));
+    .where(
+      and(eq(S.enabled, true), eq(O.isDemo, false), organisationOuverte(S.organizationId), isNotNull(S.updatedBy)),
+    );
   const today = parisDay(now);
   let created = 0;
   for (const { s: st } of list) {

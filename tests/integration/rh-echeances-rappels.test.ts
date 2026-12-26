@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { runRhDeadlineReminders } from "@/lib/services/team/rh-deadlines";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
@@ -53,7 +53,11 @@ describe("échéances RH", () => {
     await setEmp(paul, { medicalVisitNextDue: "2030-01-01" });
     expect((await run("2027-02-01")).reminders).toBe(0);
     expect(await runRhDeadlineReminders(at("2027-02-13"), { hour: 6 })).toEqual({ establishments: 0, reminders: 0 });
-    expect(await run("2027-02-13")).toEqual({ establishments: 1, reminders: 1 });
+    // Accès arrêté : rien n'est contrôlé, et le jour n'est pas compté comme déjà fait à la réouverture (C16-169).
+    await accesArrete(A.org.id, true);
+    expect(await runRhDeadlineReminders(at("2027-02-13"))).toEqual({ establishments: 0, reminders: 0 });
+    await accesArrete(A.org.id, false);
+    expect(await runRhDeadlineReminders(at("2027-02-13"))).toEqual({ establishments: 1, reminders: 1 });
     expect((await run("2027-02-14")).reminders).toBe(0);
     const [n] = await bell(true);
     expect(n).toMatchObject({ title: "DPAE à faire : Paul Fictif, embauche le 20/02", href: `/rh?e=${est}` });

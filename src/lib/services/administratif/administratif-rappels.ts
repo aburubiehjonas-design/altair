@@ -20,7 +20,7 @@ import {
   type Reminder,
 } from "@/lib/administratif/echeances";
 import { canReadSensitivity } from "@/lib/business-docs/rules";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
 import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
@@ -67,7 +67,7 @@ export async function runDocumentReminders(
     .selectDistinct({ org: B.organizationId, est: B.establishmentId })
     .from(B)
     .innerJoin(O, eq(O.id, B.organizationId))
-    .where(and(isNull(B.archivedAt), eq(O.isDemo, false), isNull(O.suspendedAt), isNull(O.deletedAt), near));
+    .where(and(isNull(B.archivedAt), eq(O.isDemo, false), organisationOuverte(B.organizationId), near));
   const suite = chacun("papiers à renouveler");
   for (const p of places) {
     if (unheard.get(p.est) === today) continue;

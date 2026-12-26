@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useRef, type MouseEvent } from "react";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { adresseRetour, type ListeQuittee } from "@/lib/web/retour-liste";
+import { LienIci } from "@/components/ui/lien-ici";
 import { crumbTrail, useNavCategories } from "./crumb-trail";
 import { useSubPageLevels } from "./sub-pages";
 
@@ -57,7 +57,7 @@ export function Breadcrumbs() {
   };
   return (
     <nav aria-label="Fil d'Ariane" className="mb-3 print:hidden" data-breadcrumbs>
-      <Link
+      <LienIci
         prefetch={false}
         href={parent.href}
         onClick={versParent}
@@ -68,19 +68,19 @@ export function Breadcrumbs() {
       >
         <ChevronLeft className="h-4 w-4" aria-hidden />
         {parent.label}
-      </Link>
+      </LienIci>
       <ol className="hidden flex-wrap items-center gap-1 text-meta text-muted sm:flex">
         {crumbs.map((c, i) => (
           <li key={`${c.href}-${i}`} className="flex items-center gap-1">
             {i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-            <Link
+            <LienIci
               prefetch={false}
               href={c.href}
               onClick={c === parent ? versParent : undefined}
               className="rounded px-0.5 py-1 hover:text-fg hover:underline pointer-coarse:-my-3 pointer-coarse:py-3"
             >
               {c.label}
-            </Link>
+            </LienIci>
           </li>
         ))}
       </ol>

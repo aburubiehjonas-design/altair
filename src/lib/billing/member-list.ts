@@ -1,8 +1,7 @@
 /** Liste des membres de l'Admin › Abonnements (C14-164) : recherche, filtres et pages. Fonctions pures. */
 import type { BillingState } from "@/lib/billing/state";
+import { pageOf } from "@/lib/billing/invoice-list";
 import { trouve } from "@/lib/format/sans-accent";
-
-export const MEMBERS_PER_PAGE = 25;
 
 type Row = {
   name: string;
@@ -41,13 +40,5 @@ export function membersShown<T extends Row>(
   rows: readonly T[],
   { q, filter, page }: { q: string; filter: MemberFilter; page: number },
 ) {
-  const found = searched(rows, q).filter(keep(filter));
-  const pages = Math.max(1, Math.ceil(found.length / MEMBERS_PER_PAGE));
-  const shown = Math.min(pages, Math.max(1, page));
-  return {
-    rows: found.slice((shown - 1) * MEMBERS_PER_PAGE, shown * MEMBERS_PER_PAGE),
-    total: found.length,
-    page: shown,
-    pages,
-  };
+  return pageOf(searched(rows, q).filter(keep(filter)), page);
 }

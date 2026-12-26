@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -407,9 +408,9 @@ export default async function ReservationsGooglePage({
                       Newsletter
                     </Link>
                   )}
-                  <Link href="/whatsapp" className={small}>
+                  <LienIci href="/whatsapp" className={small}>
                     WhatsApp
-                  </Link>
+                  </LienIci>
                 </div>
               </>
             ) : (
