@@ -528,7 +528,7 @@
 **25/12/2026 (v0.2249)** : site public (audit 360°, chantier 09, tour 40) : fonctions récentes ajoutées (bon de livraison en photo, publications automatiques, départ d'un salarié), neuf questions de plus pour IA.LTAIR.
 **25/12/2026 (v0.2290)** : site public (audit 360°, chantier 09, tour 41) : captures téléchargées à la taille exacte de l'écran, espacement régulier de la page Inscription.
 **25/12/2026 (v0.2291)** : site public (audit 360°, chantier 09, tour 42) : un fichier de moins avant l'affichage de chaque écran, grand titre de l'accueil aéré.
-**25/12/2026 (v0.3800)** : site public (audit 360°, chantier 09, tour 43) : après l'inscription, une adresse e-mail mal tapée se corrige sans tout retaper ; tour 44 : page Tarifs complète et offre plus claire à l'inscription.
+**25/12/2026 (v0.2316)** : site public (audit 360°, chantier 09, tour 43) : après l'inscription, une adresse e-mail mal tapée se corrige sans tout retaper ; tour 44 : page Tarifs complète et offre plus claire à l'inscription.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
