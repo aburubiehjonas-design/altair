@@ -52,7 +52,14 @@ export function chercherPieces(r: Recherche) {
             ),
           ),
         )
-        .orderBy(sql`coalesce(${fiche}, false) desc`, asc(b.title))
+        // Le document qui vaut encore avant ses anciennes versions, la plus récente d'abord (C08-197).
+        .orderBy(
+          sql`coalesce(${fiche}, false) desc`,
+          sql`coalesce(${b.expiresOn} < ${today}, false)`,
+          asc(b.title),
+          sql`${b.expiresOn} desc nulls last`,
+          desc(b.createdAt),
+        )
         .limit(max)
         .then((rows) => ({
           key: "documents",

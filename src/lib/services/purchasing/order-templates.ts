@@ -532,6 +532,8 @@ export async function recurringDrafts(
         isNull(O.cancelledAt),
         // Déjà soumise à un responsable : elle a sa propre ligne « à valider ».
         isNull(O.approvalRequestedAt),
+        // Fournisseur archivé : on ne lui commande plus (C08-198).
+        isNull(schema.suppliers.archivedAt),
         gte(O.expectedDate, today),
       ),
     )

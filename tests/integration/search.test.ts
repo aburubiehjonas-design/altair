@@ -374,11 +374,16 @@ describe("recherche globale", () => {
     const doc = { organizationId: A.org.id, establishmentId: est, category: "autre", createdBy: A.ctx.userId };
     await db.insert(schema.businessDocuments).values([
       { ...doc, title: "Bail Verveine A", expiresOn: "2026-01-31" },
+      { ...doc, title: "Bail Verveine A", expiresOn: "2024-01-31" },
+      { ...doc, title: "Bail Verveine B", expiresOn: "2027-01-31" },
       { ...doc, title: "Bail Verveine B", expiresOn: "2030-01-31" },
     ]);
+    // Celui qui vaut encore d'abord, puis les anciennes versions, la plus récente en premier (C08-197).
     expect(await items("verveine", "documents")).toEqual([
-      ["Bail Verveine A", "échéance dépassée depuis le 31/01/2026 · Le Phare"],
       ["Bail Verveine B", "échéance 31/01/2030 · Le Phare"],
+      ["Bail Verveine B", "échéance 31/01/2027 · Le Phare"],
+      ["Bail Verveine A", "échéance dépassée depuis le 31/01/2026 · Le Phare"],
+      ["Bail Verveine A", "échéance dépassée depuis le 31/01/2024 · Le Phare"],
     ]);
   });
 
