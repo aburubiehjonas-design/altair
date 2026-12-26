@@ -8,6 +8,7 @@
  * déclencheur d'automatisation « ecart_fournisseur » et, au moment de la lecture du bon, une notification immédiate.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { oncePerPair } from "@/lib/cache/memo";
 import { souffleur } from "@/lib/web/souffleur";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { effectiveLines } from "@/lib/pennylane/invoice-file";
@@ -23,7 +24,6 @@ import {
   MATCH_THRESHOLD,
   labelMatcher,
   labelSimilarity,
-  oncePerPair,
   matchDocument,
   normalizeLabel,
   overchargedHt,

@@ -1,3 +1,4 @@
+import { groupBy } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { D } from "./decimal";
 import { Money, formatEUR } from "./money";
@@ -77,12 +78,7 @@ export function detectDoubleCounting(
   };
   // Factures rangées par restaurant et catégorie : tout relire pour chaque charge arrêtait le serveur (C13-208).
   const shelf = (x: { establishmentId: string; category: string }) => `${x.establishmentId}|${x.category}`;
-  const byShelf = new Map<string, CogsPurchaseInput[]>();
-  for (const p of expenses.some(isDedupCandidate) ? purchases : []) {
-    const row = byShelf.get(shelf(p));
-    if (row) row.push(p);
-    else byShelf.set(shelf(p), [p]);
-  }
+  const byShelf = groupBy(expenses.some(isDedupCandidate) ? purchases : [], shelf);
   for (const e of expenses) {
     if (!isDedupCandidate(e)) {
       kept.push(strip(e));
