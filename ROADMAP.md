@@ -1,5 +1,6 @@
 # Feuille de route
 
+**26/12/2026 (v0.9850.0)** : Achats, audit 360°, tour 48 : export de la mercuriale sur la fiche du fournisseur, ligne offerte à 0 € jamais prise comme prix, délais longs sans rupture (C03-284 à C03-286).
 **26/12/2026 (v0.2574)** : Marketing, tours 45 et 46 : alerte quand un groupe du Club arrive, change ou s'annule, historique lisible, « 1er janvier » dans les e-mails de réservation, alertes éteintes une fois réglées.
 
 **26/12/2026 (v0.2584.0)** : Google, audit 360°, chantier 21, tour 50 : mots-clés et carte d'avis plus justes. Reste : essais avec le vrai compte Google.
