@@ -33,6 +33,7 @@ const NOT_URGENT = new Set([
   "formation_hygiene",
   "thermometre_a_verifier",
   "sonde_muette",
+  "suivi_a_terminer",
   "releve_saisi_en_retard",
   "ecart_ouvert",
   "ecart_a_valider",

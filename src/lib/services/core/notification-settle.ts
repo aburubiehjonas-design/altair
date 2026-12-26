@@ -103,6 +103,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         else x.expected_date <= (now() at time zone 'Europe/Paris')::date and ${sameScope(sql`x`)} end`,
   },
   {
+    // C01-296 : mesure de fin prise, ou suivi annulé.
+    kinds: ["refroidissement_hors_delai", "suivi_a_terminer"],
+    open: sql`select 1 from ${schema.productTemperatures} x where x.organization_id = ${N}.organization_id
+      and x.status = 'en_cours' and x.cancelled_at is null and ${HREF} like '%#suivi-' || x.id::text`,
+  },
+  {
     kinds: ["ecart_ouvert", "ecart_en_retard"],
     open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null and ${sameScope(sql`x`)}`,
   },
