@@ -5,6 +5,7 @@ import { PDFDocument } from "pdf-lib";
 import { seal } from "@/lib/auth/secret-box";
 import { pool, db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { inviteMember, resendInvite } from "@/lib/services/account/members";
 import { createEmployee } from "@/lib/services/team/team";
 import { rectifyContract } from "@/lib/services/team/employee-file";
 import { createShift, setWeekPublished, updateShift } from "@/lib/services/team/planning";
@@ -40,7 +41,7 @@ import {
 } from "@/lib/services/team/signatures";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { mondayOf } from "@/lib/team/planning";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement ; ALTAIR_MAIL_TRANSPORT=log : aucun envoi réseau.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -243,7 +244,9 @@ describe("Notifications", () => {
 
     const d = await deliverOutbox(A.org.id);
     expect(d.failed).toBe(0);
-    expect((await outbox()).every((m) => m.status === "envoye")).toBe(true);
+    // L'invitation a déjà servi : son e-mail, encore en file ici, n'a plus de lien valable (C16-181).
+    const rest = (await outbox()).filter((m) => m.kind !== "invitation");
+    expect(rest.every((m) => m.status === "envoye")).toBe(true);
   });
 });
 
@@ -490,6 +493,68 @@ describe("Signature électronique", () => {
       await db.update(E).set({ email: "lea@test.local" }).where(eq(E.id, emp));
       await cancelSignature(A.ctx, id);
     }
+  });
+
+  it("lien mort (C16-180) : demande annulée ou lien remplacé, l'e-mail encore en file ne part pas", async () => {
+    await deliverOutbox(A.org.id);
+    const ask = async () => (await requestSignature(A.ctx, emp, "contrat", contractId)).id;
+    const states = async (id: string) =>
+      (await outbox("signature_demande")).filter((m) => m.signatureRequestId === id).map((m) => m.status);
+    const cancelled = await ask();
+    await cancelSignature(A.ctx, cancelled);
+    const id = await ask();
+    await resendSignature(A.ctx, id);
+    try {
+      expect(await deliverOutbox(A.org.id)).toEqual({ sent: 1, failed: 0 });
+      expect(await states(cancelled)).toEqual(["echec"]);
+      expect(await states(id)).toEqual(["echec", "envoye"]);
+    } finally {
+      await cancelSignature(A.ctx, id);
+    }
+  });
+
+  it("accès arrêté (C16-182) : la relance par la boîte d'ALTAIR ne remplace pas le lien reçu", async () => {
+    const O = schema.organizations,
+      C = schema.integrationConnections;
+    const id = (await requestSignature(A.ctx, emp, "contrat", contractId)).id;
+    const p = await makeTenant("Plateforme");
+    await db.update(O).set({ isTest: true }).where(eq(O.id, p.org.id));
+    await connectPlatformMailbox(p.org.id);
+    const box = (status: "error" | "connected") => db.update(C).set({ status }).where(eq(C.organizationId, A.org.id));
+    const late = new Date(Date.now() + 4 * 86_400_000);
+    try {
+      await box("error");
+      await accesArrete(A.org.id, true);
+      expect(await runSignatureReminders(late, 10)).toEqual({ sent: 0 });
+      await accesArrete(A.org.id, false);
+      expect(await runSignatureReminders(late, 10)).toEqual({ sent: 1 });
+    } finally {
+      await box("connected");
+      await db.delete(C).where(eq(C.organizationId, p.org.id));
+      await accesArrete(A.org.id, false);
+      await cancelSignature(A.ctx, id);
+    }
+  });
+
+  it("invitation (C16-181) : lien remplacé ou déjà utilisé, l'e-mail en file ne part pas", async () => {
+    await deliverOutbox(A.org.id);
+    await inviteMember(A.ctx, {
+      email: "vieux.lien@test.local",
+      name: "Vieux Lien",
+      role: "manager",
+      allEstablishments: true,
+    });
+    const [m] = await db
+      .select({ id: schema.memberships.id })
+      .from(schema.memberships)
+      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(eq(schema.users.email, "vieux.lien@test.local"));
+    await resendInvite(A.ctx, m!.id);
+    const mine = async () => (await outbox("invitation")).filter((m) => m.toEmail === "vieux.lien@test.local");
+    expect(await mine()).toHaveLength(2);
+    expect(await deliverOutbox(A.org.id)).toEqual({ sent: 1, failed: 0 });
+    expect((await mine()).map((m) => m.status)).toEqual(["echec", "envoye"]);
+    expect((await mine())[0]!.text).not.toContain("jeton");
   });
 
   it("code : des essais simultanés ne dépassent pas 5, chacun journalisé", async () => {
