@@ -24,6 +24,7 @@ import { serviceDay } from "@/lib/haccp/service-time";
 import { HaccpError } from "@/lib/haccp/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
+import { lotsEnStock } from "@/lib/haccp/lots-en-stock";
 
 const DAY = 86_400_000;
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -108,13 +109,13 @@ export async function startSupplierRecall(
   const perSite = (id: string) => ({
     receptions: found.receptions.filter((x) => x.establishmentId === id).length,
     labels: found.labels.filter((x) => x.establishmentId === id).length,
-    lots: found.lots.filter((x) => x.establishmentId === id).length,
+    lots: found.lots.filter((x) => x.establishmentId === id),
     preparations: found.preparations.filter((x) => x.establishmentId === id),
     imported: old.rows.filter((x) => x.establishmentId === id).length,
   });
   const touched = ests.filter((e) => {
     const s = perSite(e.id);
-    return s.receptions + s.labels + s.lots + s.preparations.length + s.imported > 0;
+    return s.receptions + s.labels + s.lots.length + s.preparations.length + s.imported > 0;
   });
   const fallback = ests.filter((e) => e.id === data.fallbackEstablishmentId);
   // Recherche coupée (trop de résultats) : un site peut manquer, tous les sites choisis sont donc prévenus.
@@ -126,7 +127,7 @@ export async function startSupplierRecall(
       const preps = listeCourte(s.preparations.map((p) => `${p.productLabel} (${p.lotNumber})`));
       const lines = [
         `${data.product}, lot ${data.lot}${data.supplier ? `, fournisseur ${data.supplier}` : ""}${data.reason ? ` : ${data.reason}` : ""}.`,
-        `Trouvé ici : ${pluriel(s.receptions, "livraison")}, ${pluriel(s.labels, "étiquette")}, ${pluriel(s.lots, "lot")} en stock, ${pluriel(s.preparations.length, "préparation")}${preps ? ` : ${preps}` : ""}.`,
+        `Trouvé ici : ${pluriel(s.receptions, "livraison")}, ${pluriel(s.labels, "étiquette")}, ${lotsEnStock(s.lots)}, ${pluriel(s.preparations.length, "préparation")}${preps ? ` : ${preps}` : ""}.`,
         ...(s.imported
           ? [`Dans l'historique importé : ${pluriel(s.imported, "ligne")}, à relire dans « Retrouver un lot ».`]
           : []),

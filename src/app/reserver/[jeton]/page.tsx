@@ -6,6 +6,7 @@ import { isLinkPlacement } from "@/lib/reservations/channels";
 import { PublicBooking } from "./booking";
 import { headers } from "next/headers";
 import { publicJsonLd } from "@/lib/services/marketing/seo";
+import { formatPhone } from "@/lib/contact";
 import { publicOrigin } from "@/lib/http/public-origin";
 
 export const metadata: Metadata = { title: "Réserver une table", robots: { index: false } };
@@ -28,6 +29,8 @@ export default async function ReservePage({
     const origin = publicOrigin(h);
     ld = await publicJsonLd(info.establishmentId, info.organizationId, `${origin}/reserver/${jeton}`);
   }
+  // La page dit « appelez le restaurant » quand c'est complet : le numéro public est donc à portée de doigt.
+  const phone = typeof ld?.telephone === "string" ? ld.telephone : null;
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8">
       {ld && (
@@ -54,6 +57,15 @@ export default async function ReservePage({
             <div className="mb-6 text-center">
               <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg">{info.restaurant}</h1>
               {info.address && <p className="mt-1 text-sm text-muted">{info.address}</p>}
+              {phone && (
+                <a
+                  href={`tel:${phone.replace(/[^+\d]/g, "")}`}
+                  className="inline-flex min-h-11 items-center text-sm text-accent underline"
+                  data-call
+                >
+                  Appeler : {formatPhone(phone)}
+                </a>
+              )}
               <p className="mt-2 text-sm">Réserver une table</p>
               {info.message && (
                 <p className="mt-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-sm">{info.message}</p>

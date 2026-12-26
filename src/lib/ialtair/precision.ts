@@ -440,7 +440,7 @@ export const demandeCongesPris = (texte: string): boolean =>
     ));
 /** « Les congés pris par le serveur », « combien de jours de maladie pour le chef de rang » : un poste, et non toute l'équipe. */
 const POSTE_NOMME =
-  /(?<= |^)(serveu(?:r|se)|chef de rang|chef de cuisine|sous chef|second|commis|cuisini(?:er|ere)|barman|barmaid|barista|plongeu(?:r|se)|manager|runner|apprentie?|patissi(?:er|ere)|pizzaiolo|chef)s?(?= |$)/;
+  /(?<= |^)(serveu(?:r|se)|chef de rang|chef de cuisine|sous chef|second|commis|cuisini(?:er|ere)|barman|barmaid|barista|plongeu(?:r|se)|manager|runner|apprentie?|patissi(?:er|ere)|pizzaiolo|sommeli(?:er|ere)|maitre d hotel|hotesse|caissi(?:er|ere)|livreu(?:r|se)|boulang(?:er|ere)|chef)s?(?= |$)/;
 export const posteNomme = (texte: string): string | null =>
   POSTE_NOMME.exec(texte.replace(/chefs de/g, "chef de"))?.[1] ?? null;
 /** Le poste écrit au contrat est-il celui de la question ? « cuisinier » compte aussi « Commis de cuisine ». */
@@ -540,7 +540,7 @@ export const demandeCouvertsParJour = (texte: string): boolean =>
 export const demandeRecord = (texte: string): boolean =>
   ici(
     "jours? records?|(?:meilleure|pire|(?:plus )?mauvaise|plus (?:grosse|forte|faible)) journee|(?:pire|(?:plus )?mauvais) jour (?:cette annee|ce mois|en )|(?:jour|journee) (?:la |le )(?:plus|moins) (?:faible|forte?|basse?|bonne?|mauvaise?) (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|record|meilleur chiffre|quel jour (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \\w+){1,4}|(?:meilleur|pire|mauvais) jour (?:de l annee|du mois|ce mois(?: ci)?|cette annee|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|de (?:20\\d\\d|\\w+))(?! semaine)",
-  ).test(texte) && !ici("la semaine").test(texte);
+  ).test(texte) && !ici("la semaine(?! (?:derniere|passee))").test(texte);
 /** « Combien d'heures sup cette semaine ? » : le compte, et non la règle (« les heures sup sont payées combien »). */
 export const demandeHeuresSup = (texte: string, periode: boolean): boolean =>
   /(?<= |^)heures? sup(?:p\w*)?(?= |$)/.test(texte) &&

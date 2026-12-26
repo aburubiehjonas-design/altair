@@ -8,6 +8,7 @@ import { Alert, Badge, Button, Select } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import type { ImportPreview } from "@/lib/services/haccp/haccp-import";
 import { commitImportAction, previewImportAction } from "./actions";
+import { estCoupureReseau } from "@/lib/web/coupure-reseau";
 
 type Item = {
   key: string;
@@ -74,6 +75,7 @@ export function HaccpImportForm({
   }
   async function save() {
     setBusy(true);
+    let coupure = false;
     for (const i of items.filter(ready)) {
       patch(i.key, { state: "envoi" });
       try {
@@ -91,12 +93,14 @@ export function HaccpImportForm({
               }
             : { state: "refus", message: r.message },
         );
-      } catch {
+      } catch (e) {
+        coupure = estCoupureReseau(e);
         patch(i.key, { state: "refus", message: LOST });
       }
     }
     setBusy(false);
-    router.refresh();
+    // Sans réseau, actualiser remplaçait la page par l'écran d'erreur du navigateur, travail en cours perdu (C14-194).
+    if (!coupure) router.refresh();
   }
 
   const toSave = items.filter(ready);

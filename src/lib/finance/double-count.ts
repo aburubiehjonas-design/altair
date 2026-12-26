@@ -42,7 +42,10 @@ export function normalizeSupplier(s: string | null | undefined): string {
   return (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-const isPositive = (amount: string) => !Money.of(amount).isNegative() && !Money.of(amount).isZero();
+const isPositive = (amount: string) => {
+  const m = Money.of(amount);
+  return !m.isNegative() && !m.isZero();
+};
 
 /** Une charge (ou échéance) manuelle d'une catégorie qui recoupe les factures d'achat (K-020). */
 export const isDedupCandidate = (e: ExpenseInput) =>
@@ -94,14 +97,12 @@ export function detectDoubleCounting(
       continue;
     }
     const supplier = normalizeSupplier(e.supplier);
-    const certain = matches.some(
-      (p) =>
-        Money.of(p.amountHt).equals(Money.of(e.amountHt)) &&
-        supplier !== "" &&
-        normalizeSupplier(p.supplier) === supplier,
-    );
+    const charged = Money.of(e.amountHt);
+    const certain =
+      supplier !== "" &&
+      matches.some((p) => Money.of(p.amountHt).equals(charged) && normalizeSupplier(p.supplier) === supplier);
     const excluded = e.decision !== "keep";
-    const share = Money.of(e.amountHt).mul(prorataFactor({ from: e.periodStart, to: e.periodEnd }, period));
+    const share = charged.mul(prorataFactor({ from: e.periodStart, to: e.periodEnd }, period));
     const cur = flags.get(e.id);
     if (cur) {
       cur.amount = cur.amount.add(share);

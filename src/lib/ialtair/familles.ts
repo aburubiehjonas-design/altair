@@ -32,10 +32,23 @@ export function deuxProduits(texte: string): [string, string, string] | null {
     new RegExp(
       `^(?:est ce que |est ce qu )?(?:je |on |nous )(?:vends?|vendons|fais|fait|sers|sert) (?:plus|moins|autant) (?:de |d )?(${PRODUIT}) (?:que|qu|ou) (?:de |d |les? |la |des )?(${PRODUIT})(?= |$)`,
     ).exec(texte) ??
+    // « La formule midi marche mieux que le plat du soir ? », « le café se vend plus que le vin ? »
+    new RegExp(
+      `^(?:est ce que |est ce qu )?(?:le |la |les |l |mon |ma |mes )?(${PRODUIT}) (?:se )?(?:vend\\w*|marche\\w*|part\\w*|sort\\w*|rapporte\\w*|cartonne\\w*)(?: (?:il|elle|ils|elles))? (?:plus|moins|mieux|autant|aussi bien) (?:que|qu) (?:de |d )?(?:le |la |les |l |mon |ma |mes )?(${PRODUIT})(?= |$)`,
+    ).exec(texte) ??
     new RegExp(
       `^(?:compare|comparer|comparaison|difference)(?: moi)?(?: (?:entre|ventes?|de|des|d))* (?:le |la |les |l )?(${PRODUIT}) (?:et|avec|a|contre|ou) (?:de |d |le |la |les |l |des )?(${PRODUIT})(?= |$)`,
     ).exec(texte);
   return m && m[1] !== m[2] ? [m[1]!, m[2]!, quand(texte)] : null;
+}
+
+/** « Combien d'argent entre et sort cette semaine ? » : sa période, ou `null` si la question ne demande pas les deux sens. */
+export function entreesEtSorties(texte: string): string | null {
+  const m =
+    /^(?:combien d argent (?:va )?|(?:l |mon )argent qui |(?:les |mes )?)(?:(?:r?entre\w*|r?entrees?) et (?:qui )?(?:ressort|sort\w*)|sort\w* et (?:qui )?r?entre\w*)(?: d argent)?(?: (.+))?$/.exec(
+      texte,
+    );
+  return m ? (m[1] ?? "") : null;
 }
 
 /** « Je voudrais savoir si… », « dis-moi si… » : la question vient après. */

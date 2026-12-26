@@ -26,7 +26,14 @@ import { valeurDe } from "@/lib/format/dictionnaire";
 export class InventoryImportError extends DomainError {}
 
 export type ImportStatus =
-  "ok" | "converti" | "a_creer" | "non_reconnu" | "quantite_illisible" | "unite_incompatible" | "doublon";
+  | "ok"
+  | "converti"
+  | "a_creer"
+  | "non_reconnu"
+  | "non_compte"
+  | "quantite_illisible"
+  | "unite_incompatible"
+  | "doublon";
 
 export interface ImportPreviewRow {
   line: number;
@@ -136,6 +143,13 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
   return rows.map(rowMatcher(items));
 }
 
+/**
+ * Case vide, tiret ou « Donnée manquante » (l'export du stock d'ALTAIR) : le produit n'a pas été compté (C03-303). Ces lignes
+ * s'affichaient en rouge « Quantité illisible » et cachaient les vraies erreurs de saisie.
+ */
+const notCounted = (raw: string) =>
+  /^(donnee manquante|non compte)?$/.test(normalizeLabel(raw)) && !/[^\s\-–—.a-zà-ÿ]/i.test(raw);
+
 /** Produits préparés une fois, puis une ligne à la fois et dans l'ordre du fichier (les doublons en dépendent). */
 function rowMatcher(items: readonly Item[]): (r: InventoryFileRow) => ImportPreviewRow {
   const byRef = new Map<string, Item[]>(),
@@ -210,7 +224,7 @@ function rowMatcher(items: readonly Item[]): (r: InventoryFileRow) => ImportPrev
         itemName: it?.name ?? null,
         itemUnit: it?.unit ?? null,
         quantity: null,
-        status: "quantite_illisible" as const,
+        status: notCounted(r.rawQuantity) ? ("non_compte" as const) : ("quantite_illisible" as const),
       };
     if (!it) {
       const unit = stockUnitOf(r.unit);

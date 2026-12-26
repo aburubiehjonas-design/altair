@@ -86,7 +86,7 @@ const DEFINITIONS: readonly Entree[] = [
     page: { href: "/menus", label: "Fiches techniques" },
   },
   {
-    mots: mots("ebe|excedent brut d exploitation"),
+    mots: mots("ebe|excedent brut(?: d exploitation)?"),
     titre: "Excédent brut d'exploitation (EBE)",
     texte: "Ce que l'activité rapporte avant les amortissements, les intérêts d'emprunt et l'impôt sur les bénéfices.",
     formule: "marge brute − autres achats et charges externes − impôts et taxes − personnel",

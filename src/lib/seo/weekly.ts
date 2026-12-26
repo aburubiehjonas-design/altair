@@ -6,7 +6,7 @@
 import { DAYS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
 import { nombre } from "@/lib/format/nombre";
 import { normName } from "./consistency";
-import { claimsSupported, isPraise, otherCuisine, ownWords, searchCaution } from "./claims";
+import { claimsSupported, isPraise, otherCuisine, ownWords, searchCaution, writable } from "./claims";
 import { THEMES, textCovers, tokens } from "./words";
 
 export interface WeeklyKeyword {
@@ -120,7 +120,7 @@ export function weeklyTasks(i: WeeklyInput): WeeklyTask[] {
   // 1. Recherches fréquentes absentes de la description (2 au plus).
   for (const k of generic
     // Même règle que la page Mots-clés : « restaurant italien à Paris » cite déjà « restaurant italien paris ».
-    .filter((x) => !textCovers(i.description, x.keyword) && !closedDay(x.keyword))
+    .filter((x) => writable(x.keyword) && !textCovers(i.description, x.keyword) && !closedDay(x.keyword))
     .slice(0, 2)) {
     const searches =
       k.count != null

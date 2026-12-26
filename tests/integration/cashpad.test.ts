@@ -222,6 +222,10 @@ describe("Caisse Cashpad", () => {
     const d = await connectorDetail(A.ctx, "cashpad");
     expect(d!.perEstablishment).toBe(true);
     expect(d!.connections.find((c) => c.establishmentId === est)!.hasSecret).toBe(true);
+    // C12-146 : les ventes importées se voient, et la déconnexion n'annonce pas leur effacement.
+    expect(d!.held).toMatchObject([{ label: "Clôtures importées dans les ventes", count: 3 }]);
+    expect(d!.erasesData).toBe(false);
+    expect((await connectorDetail(B.ctx, "cashpad"))!.held).toEqual([]);
     await expect(getCashpadSettings(B.ctx, est)).rejects.toThrow();
   });
 
@@ -230,6 +234,7 @@ describe("Caisse Cashpad", () => {
     const st = await getCashpadSettings(A.ctx, est);
     expect(st).toMatchObject({ linked: false, status: "disabled", tokenHint: null });
     expect(await salesOf(est)).toHaveLength(4);
+    expect((await connectorDetail(A.ctx, "cashpad"))!.held).toHaveLength(1);
     await expect(syncCashpad(A.ctx, est, db, fake)).rejects.toThrow(/pas relié/);
   });
 });

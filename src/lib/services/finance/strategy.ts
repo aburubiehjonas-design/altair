@@ -2,6 +2,7 @@
  * Questions stratégiques (FIN-STRATEGY-001 à 003) : lecture seule, droit « finance.view », filtrage par organisation et
  * contrôle de chaque établissement. Base = résultat opérationnel estimé des 3 derniers mois complets.
  */
+import { souffleur } from "@/lib/web/souffleur";
 import { and, desc, eq, inArray, lte, min } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -9,7 +10,7 @@ import { Money, addDays, type Period, type StrategyBase } from "@/lib/finance";
 import { addMonthsClamped } from "@/lib/finance/recurrence";
 import { goodsHt } from "@/lib/finance/purchases-check";
 import { monthsShortOfPurchases } from "@/lib/services/finance/purchases-short";
-import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
+import { loadOperatingInputs, operatingResultFromInputs, readyInputs } from "@/lib/services/steering/reporting";
 import { getOrganization } from "@/lib/services/account/structure";
 import { salesArrivals } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -80,10 +81,14 @@ export async function strategyBase(
     : [];
   // Chiffre d'affaires de chaque mois plein (caisse, sinon comptable).
   const inputs = await loadOperatingInputs(ctx, establishmentIds, full, dbx);
-  const known = monthsOf(full).map((m) => {
+  await readyInputs(inputs, establishmentIds);
+  const known: (Period & { known: boolean })[] = [];
+  const souffler = souffleur();
+  for (const m of monthsOf(full)) {
+    await souffler();
     const v = operatingResultFromInputs(inputs, m, establishmentIds, false).revenueHt.value;
-    return { ...m, known: v !== null && !Money.of(v).isZero() };
-  });
+    known.push({ ...m, known: v !== null && !Money.of(v).isZero() });
+  }
   const till = sinceFirstSale(full, first?.day ?? null);
   // Caisse branchée récemment, mais mois entiers d'avant connus par le comptable : ils restent dans la moyenne.
   const shortened = till.months < STRATEGY_MONTHS && !known.some((m) => m.known && m.to < first!.day!);
@@ -117,7 +122,7 @@ export async function strategyBase(
     payroll: !has("payroll"),
     rent: !has("rent"),
     goods: total.purchasesHt === null,
-    shortMonths: monthsShortOfPurchases(inputs, establishmentIds, monthsOf(period)),
+    shortMonths: await monthsShortOfPurchases(inputs, establishmentIds, monthsOf(period)),
   };
   // Taux de charges : le plus récent renseigné (un seul établissement en pratique ; en groupe, le premier trouvé, signalé à l'écran).
   const pct = params.find((x) => x.pct !== null)?.pct ?? null;

@@ -53,6 +53,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/rh\/bulletins\/[^/]+\/page\/[^/]+$/,
   /^\/signer\/document$/,
   /^\/stocks\/export$/,
+  /^\/stocks\/inventaires\/[^/]+\/export$/,
   /^\/ventes\/modele$/,
   /^\/whatsapp\/contacts$/,
   /^\/xiaohongshu\/photo\/[^/]+\/[^/]+$/,

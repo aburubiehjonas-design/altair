@@ -8,7 +8,7 @@ import { assertPermission, canSeePayByPerson, hasPermission, type AccessContext 
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { listExpenses } from "@/lib/services/finance/expenses";
-import { pennylaneChargeLines } from "@/lib/pennylane/categories";
+import { pennylaneChargeLines, replacedByPennylane } from "@/lib/pennylane/categories";
 import {
   EXPENSE_CATEGORIES,
   FIXED_CATEGORIES,
@@ -26,6 +26,8 @@ export interface FixedChargeRow {
   amountHt: string | null;
   /** Factures Pennylane du poste qui touchent le mois (part mensuelle). */
   pennylane: { id: string; label: string; supplier: string | null; amountHt: string }[];
+  /** Au moins une saisie à la main de ce poste compte dans le montant (non remplacée par Pennylane). */
+  manual: boolean;
 }
 
 export async function fixedChargesOfMonth(
@@ -57,6 +59,13 @@ export async function fixedChargesOfMonth(
       l.periodStart <= period.to &&
       l.periodEnd >= period.from,
   );
+  // Une saisie n'est remplacée que par une facture du même restaurant : même règle que le résultat (FIN-PENNY-002, C12-144).
+  const typed = replacedByPennylane(
+    inputs.expenses.filter((x) => ests.has(x.establishmentId) && isFixedCategory(x.category)),
+    pennyLines,
+  );
+  const counted = new Set(typed.kept.map((x) => x.id));
+  const countedCategories = new Set<string>(typed.kept.map((x) => x.category));
   const byCat = new Map(result.chargesByCategory.map((c) => [c.category, c.amountHt] as const));
   const rows: FixedChargeRow[] = FIXED_CATEGORIES.map((category) => ({
     category,
@@ -65,6 +74,7 @@ export async function fixedChargesOfMonth(
     pennylane: pennyLines
       .filter((l) => l.category === category)
       .map((l) => ({ id: l.id, label: l.label, supplier: l.supplier, amountHt: l.amountHt })),
+    manual: countedCategories.has(category),
   }));
   const fixed = rows.filter((r) => r.amountHt !== null);
   const fixedTotalHt = fixed.length ? Money.sum(fixed.map((r) => Money.of(r.amountHt!))).toFixed() : null;
@@ -76,7 +86,8 @@ export async function fixedChargesOfMonth(
     rows,
     fixedTotalHt,
     manual,
-    pennylaneCategories: [...new Set(pennyLines.map((l) => l.category))],
+    /** Saisies dont aucune échéance du mois ne compte : une facture Pennylane du même restaurant les remplace. */
+    replacedManualIds: [...new Set(typed.replaced.map((x) => x.id))].filter((id) => !counted.has(id)),
     pennylaneConnected: hasPermission(ctx, "bank.view") ? await pennylaneAnswers(ctx, dbx) : null,
   };
 }
