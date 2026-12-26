@@ -12,14 +12,14 @@ const SUIT = /useChanged\([^)]*(?:stablishment\w*|page|first|selected)\)/;
 
 describe("Un formulaire suit le restaurant de l'en-tête", () => {
   const fichiers = readdirSync("src", { recursive: true, encoding: "utf8" })
-    .filter((f) => f.endsWith(".tsx"))
+    .filter((f) => /\.tsx?$/.test(f))
     .map((f) => join("src", f));
   /** Liste « Restaurant » tenue par React. */
   const LISTE = /<[Ss]elect\b[^>]*name="establishmentId"[^>]*\svalue=\{/;
   const ranges = fichiers.filter((f) => [RANGE, LISTE].some((x) => x.test(readFileSync(f, "utf8"))));
 
   it("le contrôle voit les formulaires concernés", () => {
-    expect(ranges.some((f) => f.endsWith("credit-forms.tsx"))).toBe(true);
+    expect(ranges.some((f) => f.endsWith("avoirs/avoir-etat.ts"))).toBe(true);
     expect(ranges.some((f) => f.endsWith("import-form.tsx"))).toBe(true);
     expect(ranges.some((f) => f.endsWith("establishment-post.tsx"))).toBe(true);
   });
