@@ -61,6 +61,7 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "supprimer-un-restaurant",
   ],
   "/administration/etablissements/[id]/supprimer": ["supprimer-un-restaurant", "telecharger-ses-donnees"],
+  "/administration/modules": ["afficher-ou-masquer-un-module", "trouver-une-page"],
   "/administration/journal": ["savoir-qui-a-fait-un-changement", "telecharger-ses-donnees"],
   "/administration/membres/[id]": ["changer-les-acces-dun-collegue", "retirer-un-acces", "renvoyer-une-invitation"],
   "/administration/societes/[id]/supprimer": ["supprimer-un-restaurant", "telecharger-ses-donnees"],
@@ -146,6 +147,7 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "distribuer-les-bulletins",
     "suivre-un-titre-de-sejour",
   ],
+  "/rh/presence": ["voir-la-feuille-de-presence", "corriger-un-pointage", "faire-signer-le-planning"],
   "/rh/masse-salariale": [
     "voir-le-cout-de-lequipe",
     "fixer-les-objectifs-du-planning",
@@ -159,6 +161,8 @@ export const PAGE_GUIDES: Record<string, readonly string[]> = {
     "regler-les-seuils-de-stock",
     "retirer-un-produit",
   ],
+  "/stocks/ecarts": ["comprendre-un-ecart-de-stock", "faire-un-inventaire", "relier-les-ventes-aux-fiches"],
+  "/stocks/ratio-matiere": ["comparer-deux-inventaires", "comprendre-un-ecart-de-stock", "faire-un-inventaire"],
   "/stocks/produits": [
     "creer-un-produit",
     "retirer-un-produit",

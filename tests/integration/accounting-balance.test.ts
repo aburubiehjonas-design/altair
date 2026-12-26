@@ -101,7 +101,7 @@ describe("Finance › Chiffres du comptable (SIG)", () => {
     calls.length = 0;
     const v = await accountingView(A.ctx, [e1, e2, e3], NOV, { fetcher: fake });
     expect(v.connected).toBe(true);
-    expect(v.companies).toEqual([{ name: "Groupe SAS", establishments: 2, error: null, accounts: 4 }]);
+    expect(v.companies).toEqual([{ name: "Groupe SAS", establishments: 2, error: null, accounts: 4, gap: "2999.00" }]);
     expect(calls.sort()).toEqual(["2024-11-01|-", "2025-11-01|-", "2026-11-01|-", "2026-11-01|p2"]);
     expect([v.sig!.chiffreAffaires, v.sig!.ebe, v.sig!.resultatNet]).toEqual(["10000.00", "3000.00", "3000.00"]);
     expect(v.sigPrevious!.chiffreAffaires).toBe("9000.00");
@@ -114,6 +114,12 @@ describe("Finance › Chiffres du comptable (SIG)", () => {
     // Un seul des deux restaurants reliés à la même société choisi : l'autre est signalé aussi.
     expect((await accountingView(A.ctx, [e1], NOV, { fetcher: fake })).sharedBooks).toBe(2);
     expect(v.compare.find((c) => c.key === "payroll")!.altair).toBeNull(); // aucune estimation : Donnée manquante, jamais 0
+  });
+
+  it("février : le mois entier de l'an dernier, 29 février compris (C19-261)", async () => {
+    const FEB = { from: "2026-02-01", to: "2026-02-28" };
+    const v = await accountingView(A.ctx, [e1], FEB, { fetcher: fake });
+    expect([v.previousPeriod.to, v.previousPeriod2]).toEqual(["2025-02-28", { from: "2024-02-01", to: "2024-02-29" }]);
   });
 
   it("ventes pas toutes reçues dans ALTAIR : dites à côté de l'écart, restaurants comparés seulement (C19-143)", async () => {

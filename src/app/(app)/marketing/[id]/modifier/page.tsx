@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import { versionCampagne } from "@/lib/marketing/version-vue";
 import { notFound, redirect } from "next/navigation";
@@ -25,6 +26,7 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
   const counts = await segmentCounts(s.ctx, c.establishmentId, today);
   return (
     <>
+      <RestaurantFiche id={c.establishmentId} />
       <PageHeader eyebrow="Marketing · Newsletter" title={`Modifier « ${c.title} »`} />
       <Card className="max-w-3xl">
         <ActionForm

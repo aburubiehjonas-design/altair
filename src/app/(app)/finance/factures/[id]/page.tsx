@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
@@ -118,6 +119,7 @@ export default async function InvoicePage({
 
   return (
     <>
+      <RestaurantFiche id={r.establishmentId} />
       <PageHeader
         eyebrow="Finance › Factures"
         title={r.thirdParty ?? "Fournisseur inconnu"}

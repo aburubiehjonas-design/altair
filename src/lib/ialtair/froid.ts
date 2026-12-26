@@ -87,7 +87,11 @@ const PLACE =
 /** « Il fait 30 degrés et le frigo est en panne » : la chaleur du jour, et non celle de l'appareil. */
 const CHALEUR = /(?<= |^)il (?:fait|faisait|a fait) (?:moins )?\d{1,2}(?:,\d)? ?(?:°c?|degres?|c)(?= |$)(?! dans)/g;
 
+/** « Le stock de beurre est à −3 » : une quantité, et non une température. */
+const QUANTITE = /^(?!.*(?:°|degre|temperature)).*(?<= |^)(?:stocks?|inventaire|quantites?)(?= |$)/;
+
 function horsLimite(ecrit: string): Definition | null {
+  if (QUANTITE.test(ecrit)) return null;
   // « Depuis ce matin » dit la durée, pas un relevé à lire.
   const texte = ecrit
     .replace(PLACE, "$1")

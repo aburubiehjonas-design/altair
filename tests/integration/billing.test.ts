@@ -413,6 +413,26 @@ describe("signer", () => {
     });
   });
 
+  it("facture créée à minuit : l'e-mail attend 7 h, et le préavis compte depuis l'envoi (C16-175)", async () => {
+    const m = await member("Nuit", "2027-05-01");
+    await sign(m, "2027-03-05");
+    await db.delete(schema.emailOutbox);
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    try {
+      await runBilling(new Date("2027-04-09T22:15:00Z"));
+    } finally {
+      process.env.ALTAIR_PUSH_NIGHT = "off";
+    }
+    const seven = new Date("2027-04-10T05:00:00Z");
+    const out = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "abonnement"));
+    // Le contrat répond à la signature : lui seul n'attend pas.
+    const [contract, rest] = [/est signé$/, /^(?!.*est signé$)/].map((r) => out.filter((x) => r.test(x.subject)));
+    expect(contract!.map((x) => x.nextAttemptAt)).toEqual([null]);
+    expect(rest!.length).toBeGreaterThan(0);
+    for (const x of rest!) expect(x.nextAttemptAt, x.subject).toEqual(seven);
+    expect((await invoices(m))[0]!.mailedAt).toEqual(seven);
+  });
+
   it("seul le propriétaire signe ; un compte ne voit ni ne télécharge rien d'un autre", async () => {
     const [a, b] = [await member("IsoA", "2027-02-01"), await member("IsoB", "2027-02-01")];
     for (const role of ["manager", "director"] as const)
