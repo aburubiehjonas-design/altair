@@ -607,6 +607,10 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 - Le reste à encaisser vient des factures client lues dans Pennylane : `toCollect` (`src/lib/pennylane/sale-state.ts`), le même sur la page Factures client et dans IA.LTAIR (C19-274). Un reste inconnu est compté à part, jamais 0 €.
 
+## FIN-JOURS-001 — Ventes connues au mois seulement
+
+- Un restaurant sans vente datée, dont le chiffre d'affaires vient du comptable au mois, n'entre pas dans les réponses par jour d'IA.LTAIR : il y est nommé (C19-284). Dans le bénéfice par jour, ses ventes ne sont que dans le total, et c'est écrit sous le tableau (C19-285).
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements autres que linéaires (FIN-008 : linéaire seulement ; valeur nette restante à la sortie d'un bien non comptée), provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), majorations, congés payés (10 %), primes et cotisations sur les repas valorisés depuis v0.187 (section 16), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).
 

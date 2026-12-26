@@ -95,7 +95,7 @@ describe("objectif annuel (C19-013)", () => {
 });
 
 describe("export de Mon argent (C19-015)", () => {
-  const f = (value: string | null) => ({ value, warnings: [] }) as unknown as Figure;
+  const f = (value: string | null) => ({ value, warnings: [], sources: [] }) as unknown as Figure;
   const line = (ca: string | null, achats: string | null, paie: string | null, autres: string, profit: string | null) =>
     ({
       revenueHt: f(ca),
