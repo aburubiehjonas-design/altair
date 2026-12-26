@@ -424,6 +424,60 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         )
     : [];
 
+  // Veille du premier lundi : comptée le mois d'avant, elle dit si le repos avant la reprise est suffisant (C02-216).
+  const eveDay = addDays(from, -1);
+  // Restaurant hors du périmètre de l'utilisateur : ses heures ne sont montrées nulle part.
+  const ownSites = [establishmentId, ...siblings.filter((x) => canAccessEstablishment(ctx, x))];
+  const [eveShifts, eveEvents] = peopleIds.length
+    ? await Promise.all([
+        dbx
+          .select()
+          .from(schema.shifts)
+          .where(
+            and(
+              org,
+              inArray(schema.shifts.establishmentId, ownSites),
+              inArray(schema.shifts.employeeId, peopleIds),
+              expectedShift(),
+              eq(schema.shifts.date, eveDay),
+            ),
+          ),
+        dbx
+          .select()
+          .from(schema.clockEvents)
+          .where(
+            and(
+              eq(schema.clockEvents.organizationId, ctx.organizationId),
+              inArray(schema.clockEvents.establishmentId, ownSites),
+              inArray(schema.clockEvents.employeeId, peopleIds),
+              eq(schema.clockEvents.day, eveDay),
+            ),
+          )
+          .orderBy(asc(schema.clockEvents.at)),
+      ])
+    : [[], []];
+  /** Journée faite dans un ou plusieurs restaurants : heures validées ou pointées seulement. */
+  const doneDay = (
+    date: string,
+    regime: DoneDay["regime"],
+    sites: { shifts: typeof shifts; events: typeof events }[],
+  ): DoneDay | null => {
+    const parts = sites.flatMap((x) => {
+      const h = chooseDayMinutes(x.shifts, x.events, { plannedFallback: "any" });
+      return h.minutes > 0 && (h.method === "validated" || h.method === "clock")
+        ? [{ minutes: h.minutes, bounds: doneBounds(date, x.shifts, x.events, h.method) }]
+        : [];
+    });
+    return parts.length
+      ? {
+          date,
+          minutes: parts.reduce((t, x) => t + x.minutes, 0),
+          bounds: parts.every((x) => x.bounds) ? mergeBounds(parts.map((x) => x.bounds!)) : null,
+          regime,
+        }
+      : null;
+  };
+
   const rows: PayrollRow[] = people
     .map((p) => {
       const own = contracts.filter((x) => x.employeeId === p.id);
@@ -520,9 +574,6 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             const nextHoliday = late > 0 ? publicHolidayOn(next, department) : null;
             if (nextHoliday) row.holidays.push({ date: next, label: nextHoliday, minutes: late, eve: day });
           }
-          const ranges = [] as { minutes: number; bounds: DoneDay["bounds"] }[];
-          if (worked > 0 && (h.method === "validated" || h.method === "clock"))
-            ranges.push({ minutes: worked, bounds: doneBounds(day, mine, ev, h.method) });
           week += worked;
           if (worked > 0) parts.push({ date: day, establishmentId, minutes: worked });
           // Heures des autres établissements : validées ou pointées seulement (un planning non validé ailleurs, par exemple un
@@ -537,26 +588,17 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             if (o.method === "validated" || o.method === "clock") {
               parts.push({ date: day, establishmentId: est, minutes: o.minutes });
               row.elsewhereMin += o.minutes;
-              // Restaurant hors du périmètre de l'utilisateur : ses heures ne sont montrées nulle part.
-              if (canAccessEstablishment(ctx, est))
-                ranges.push({
-                  minutes: o.minutes,
-                  bounds: doneBounds(
-                    day,
-                    shiftsBy.get(cell(est, p.id, day)) ?? [],
-                    eventsBy.get(cell(est, p.id, day)) ?? [],
-                    o.method,
-                  ),
-                });
             } else row.elsewherePendingMin += o.minutes;
           }
-          if (ranges.length)
-            done.push({
-              date: day,
-              minutes: ranges.reduce((t, x) => t + x.minutes, 0),
-              bounds: ranges.every((x) => x.bounds) ? mergeBounds(ranges.map((x) => x.bounds!)) : null,
-              regime: workRegime(own.filter((x) => isActiveOn(x, day)).at(-1)),
-            });
+          const d = doneDay(
+            day,
+            workRegime(own.filter((x) => isActiveOn(x, day)).at(-1)),
+            ownSites.map((est) => ({
+              shifts: shiftsBy.get(cell(est, p.id, day)) ?? [],
+              events: eventsBy.get(cell(est, p.id, day)) ?? [],
+            })),
+          );
+          if (d) done.push(d);
         }
         row.workedMin += week;
         // Bande d'heures (v0.241) : payé sur la base du contrat ; seules les heures sup « structurelles » du contrat (39 h → 36e à
@@ -608,7 +650,19 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         row.elsewherePendingMin = 0;
         row.elsewhereHidden = true;
       }
-      row.legalOvers = legalOvers(p.team, p.birthDate, done);
+      row.legalOvers = legalOvers(
+        p.team,
+        p.birthDate,
+        done,
+        doneDay(
+          eveDay,
+          workRegime(own.filter((x) => isActiveOn(x, eveDay)).at(-1)),
+          ownSites.map((est) => ({
+            shifts: eveShifts.filter((s) => s.establishmentId === est && s.employeeId === p.id),
+            events: eveEvents.filter((x) => x.establishmentId === est && x.employeeId === p.id),
+          })),
+        ),
+      );
       for (const a of absences.filter((x) => x.employeeId === p.id)) {
         row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);
         (row.absenceDates[a.kind] ??= []).push(a.date);

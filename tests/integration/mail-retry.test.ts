@@ -326,6 +326,18 @@ describe("refus de Gmail et e-mails trop anciens (audit du 23/12/2026)", () => {
     await db.update(schema.emailOutbox).set({ toEmail: "y@test.local" }).where(eq(schema.emailOutbox.id, id));
     expect(await deliverAllPending(db, at(1241))).toEqual({ sent: 2, failed: 0 });
   });
+  it("serveur injoignable toute une journée : aucun essai compté, tout part à la reprise (C16-186)", async () => {
+    const id = await add("panne@boite-injoignable.invalid");
+    const next = await add("suivant-panne@test.local");
+    // Une passe par heure : avec cinq essais comptés, l'e-mail était perdu avant le soir.
+    for (let h = 1; h <= 24; h++)
+      expect(await deliverOutbox(A.org.id, db, at(2000 + h * 60))).toEqual({ sent: 0, failed: 1 });
+    expect(await row(id)).toMatchObject({ status: "en_attente", attempts: 0 });
+    expect((await row(id)).lastError).toMatch(/Impossible de joindre/);
+    expect(await row(next)).toMatchObject({ status: "en_attente", attempts: 0, nextAttemptAt: null });
+    await db.update(schema.emailOutbox).set({ toEmail: "panne@test.local" }).where(eq(schema.emailOutbox.id, id));
+    expect(await deliverOutbox(A.org.id, db, at(2000 + 25 * 60))).toEqual({ sent: 2, failed: 0 });
+  });
   it("resté plus de 7 jours en file : jamais envoyé en retard", async () => {
     const id = await add("vieux@test.local");
     const old = new Date(T0.getTime() - 8 * 86_400_000);

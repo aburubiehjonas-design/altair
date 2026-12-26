@@ -20,6 +20,8 @@ export interface PayrollDayInput {
   rateMethod: RateMethod | null;
   /** Durée hebdomadaire du contrat ce jour-là, en minutes (null : extra ou inconnu), pour signaler les heures majorées. */
   contractWeeklyMinutes: number | null;
+  /** Forfait en jours ou dirigeant : heures au taux normal, jamais majorées (C02-215). */
+  flatRate?: boolean;
 }
 
 export interface ChargeRateVersion {

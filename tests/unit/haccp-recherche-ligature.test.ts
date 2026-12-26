@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 import { matchesSearch } from "@/lib/services/haccp/haccp-history";
 
 describe("C01-128 : « boeuf » trouve « Bœuf » dans les recherches HACCP", () => {
@@ -14,7 +14,7 @@ describe("C01-128 : « boeuf » trouve « Bœuf » dans les recherches HACCP", (
       "etiquettes/label-form.tsx",
       "etiquettes/conservation/page.tsx",
     ]) {
-      const src = readFileSync(`src/app/(app)/haccp/${f}`, "utf8");
+      const src = lirePage(`src/app/(app)/haccp/${f}`);
       expect(src, f).toContain("sansAccent(");
       expect(src, f).not.toContain('normalize("NFD")');
     }

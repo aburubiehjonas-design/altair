@@ -82,6 +82,28 @@ describe("mot de passe oublié", () => {
     expect((await login("oubli@test.local", "NouveauMotDePasse-2026", META)).ok).toBe(true);
   });
 
+  it("par nom d'utilisateur : même lien, envoyé à l'e-mail du compte ; jamais à un compte de tablette (C18-075)", async () => {
+    const r = await inviteMember(A.ctx, {
+      name: "Identifiant",
+      email: "par-identifiant@test.local",
+      role: "manager",
+      allEstablishments: true,
+    });
+    await acceptInvite(r.token!, PW, META);
+    const poser = (v: { username: string; email?: string }, email: string) =>
+      db.update(schema.users).set(v).where(eq(schema.users.email, email));
+    await poser({ username: "Chef.Salle" }, "par-identifiant@test.local");
+    expect(await requestPasswordReset("chef.inconnu", META)).toEqual({ ok: true, sent: false });
+    expect((await requestPasswordReset(" chef.SALLE ", META)).sent).toBe(true);
+    expect(await resetInfo((await lastToken("par-identifiant@test.local"))!)).toMatchObject({
+      email: "par-identifiant@test.local",
+    });
+    const tablette = "t1@tablettes.altair.invalid";
+    await poser({ username: "Chef.Salle", email: tablette }, "par-identifiant@test.local");
+    expect(await requestPasswordReset("chef.salle", META)).toEqual({ ok: true, sent: false });
+    expect(await lastToken(tablette)).toBeNull();
+  });
+
   it("au plus 3 demandes par heure ; la demande suivante annule le lien précédent", async () => {
     await requestPasswordReset("oubli@test.local", META);
     const t1 = (await lastToken("oubli@test.local"))!;

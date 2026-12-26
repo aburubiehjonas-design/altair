@@ -17,6 +17,8 @@ export interface TrackingRow {
    * (FIN-PAYROLL-013, mêmes règles que le bandeau du planning) ; absente (undefined) : heures au taux normal.
    */
   contractWeeklyMinutes?: number | null;
+  /** Forfait en jours ou dirigeant : heures au taux normal, jamais majorées (C02-215). */
+  flatRate?: boolean;
   /** Heure de début (ordre des heures dans la semaine pour les majorations). */
   startTime?: string;
   /** Poste du contrat ce jour-là (v0.386, regroupement « par poste » de RH › Masse salariale) ; absent : « Poste non renseigné ». */
