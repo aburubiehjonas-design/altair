@@ -629,7 +629,7 @@ describe("questions de gérant (C15-240 à C15-247)", () => {
     ["que se passe-t-il si je perds 15 % de clients", "ca", "Simulation"],
     ["si j'embauche un serveur à 2500 euros par mois", "seuil", "Ventes pour financer 2 500,00 €"],
     ["si j'embauche un serveur à 2000 euros ça donne quoi", "seuil", "Ventes pour financer 2 000,00 €"],
-    ["combien coûte un apprenti", "incompris", "Simuler une embauche"],
+    ["combien coûte un apprenti", "definition", "Embaucher un apprenti"],
     ["mon chiffre est-il meilleur que les autres restaurants", "incompris", "Comparer aux autres restaurants"],
     ["prépare-moi le mois de janvier", "prevision_ca", "Prévision du chiffre d'affaires"],
     ["est-ce que je dois payer double", "definition", "Jour férié travaillé"],

@@ -121,6 +121,12 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:donne(?:z)? moi |il me faut |je veux |tu as )?(?:une?|des|deux|trois|\d) (?:idees?|pistes?|conseils?|astuces?) pour (?:vendre plus|faire plus(?: de (?:ca|chiffre|monde))?|avoir (?:plus de |du )monde|attirer (?:du |plus de )monde|remplir) (?:le |les |un )?((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|midi|soir)s?)$/,
     (m) => `que faire pour remplir le ${m[1]}`,
   ],
+  // « Mes clients prennent-ils plus de café le midi ? », « combien de cafés le midi et le soir ? » : ce produit, à ces moments.
+  [
+    /^(?:est ce que )?(?:(?:mes |les )?clients? (?:prennent|commandent|boivent|mangent|achetent)(?: ils)? |(?:je |on |nous )(?:vends?|vendons|fais|fait) )?(plus|moins|autant|combien) (?:de |d )(cafes?|thes?|vins?|bieres?|sodas?|cocktails?|boissons?|desserts?|glaces?|entrees?|salades?|pizzas?|burgers?|formules?|menus?|viandes?|poissons?) ((?:le |en )(?:midi|soir|semaine|week end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?= |$).*)$/,
+    (m) =>
+      m[1] === "combien" ? `combien de ${m[2]} vendus ${m[3]}` : `est ce que je vends ${m[1]} de ${m[2]} ${m[3]}`,
+  ],
   // « Plus de couverts le midi ou le soir ? », « combien de couverts par service ? » : les couverts, et non les euros.
   [
     /^(?=.*(?<= |^)(?:couverts?|clients?|monde)(?= |$))(?=.*(?<= )(?:midi(?: .*)? soir|soir(?: .*)? midi|par service)(?= |$))(?!.*(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaine|week|demain|hier|aujourd|prevu\w*|prevoir|reserv\w*|ticket|part|ferm\w*|ouvr\w*)s?(?= |$))(.*)$/,
@@ -131,6 +137,45 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   [
     /^(?:le |la |les |l |mon |ma |mes )?([a-z]{3,}(?: [a-z]+){0,3}?) (?:a ete |est |sont |ont ete |s est )?vendue?s? combien(?: de fois)?( .+)?$/,
     (m) => `combien de ${m[1]} vendus${m[2] ?? ""}`,
+  ],
+  // « Combien de temps Lou travaille par semaine en moyenne ? », « combien d'heures fait Yanis d'habitude ? » : ses heures.
+  [
+    /^combien (?:de temps|d heures?) (?:(?:est ce que |que )?(?!(?:on|je|tu|il|elle|nous|vous|ils|elles|un|une|le|la|les|mon|ma|mes|chaque|faut|de|par|l|d)(?= |$))([a-z]{3,}) (?:travaille|bosse|fait)|(?:travaille|bosse|fait) (?!(?:on|je|tu|un|une|le|la|les|mon|ma|mes|chaque|l)(?= |$))([a-z]{3,}))(?: t (?:il|elle))?(?= (?:par|en|d|habituel|normale)\w*)(?: (?:par semaine|en moyenne|d habitude|habituellement|normalement))+$/,
+    (m) => `combien d heures fait ${m[1] ?? m[2]} par semaine`,
+  ],
+  // « Montre-moi les pertes de la semaine » : ce qui a été jeté, et non une perte d'argent.
+  [
+    /^(?:montre(?:z)? moi |affiche(?:z)?(?: moi)? |voir |je veux voir )(?:les |mes )pertes( (?:de |du |d |ce|cette|hier).+)?$/,
+    (m) => `pertes et gaspillage${m[1] ?? ""}`,
+  ],
+  // « Quelle est la meilleure vente du dimanche ? » : un produit.
+  [
+    /^(?:quelle est |c est quoi )?(?:la |ma |les |mes )?meilleures? ventes? (?:du |le |les )((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end|midi|soir)s?)$/,
+    (m) => `produits les plus vendus le ${m[1]}`,
+  ],
+  // « Quel produit a disparu de mes ventes ? », « quels produits baissent ? ».
+  [
+    /^(?:quels?|quelles?) (?:produits?|plats?|articles?|boissons?) (?:a|ont) disparu(?: (?:de |des )(?:mes |la |les )?(?:ventes?|carte|caisse))?$/,
+    "quels produits ne se vendent plus",
+  ],
+  [
+    /^(?:quels?|quelles?) (?:produits?|plats?|articles?) (?:baisse\w*|chute\w*|recule\w*|(?:est|sont) en baisse)$/,
+    "quels plats se vendent moins qu avant",
+  ],
+  // « La Boucherie livre quand ? », « livraisons de la Boucherie » : ce fournisseur.
+  [
+    /^(?:quand (?:est ce que )?)?(?:le |la |l |les )?((?!fournisseur|livreur|commande|marchandise|on |il |elle )[a-z]{4,}(?: (?!livre)[a-z]{3,}){0,2}) (?:me |nous )?livre(?:nt)?(?: quand| quel jour)$/,
+    (m) => `livraisons chez ${m[1]}`,
+  ],
+  [
+    /^(?:les |mes )?livraisons? (?:de la |de l |du )((?!jour|semaine|mois|matin|midi|soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week|restaurant)[a-z]{4,}(?: [a-z]{4,}){0,2})$/,
+    (m) => `livraisons chez ${m[1]}`,
+  ],
+  // « Combien j'ai perdu avec les absences aux réservations ? » : les réservations non honorées.
+  [
+    /^(?=.*(?:reserv|resa))(?=.*(?:absences?|pas venus?|non venus?|manquees?|non honorees?)(?= |$))(?=.*(?:perdu|coute|combien|perte))(.*)$/,
+    (m) =>
+      `no show ${/(?:le mois dernier|cette semaine|la semaine derniere|cette annee|en [a-z]+bre|hier)(?= |$)/.exec(m[1]!)?.[0] ?? "ce mois ci"}`,
   ],
   // « Le SMIC augmente en janvier ? » : son montant et sa date.
   [

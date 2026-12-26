@@ -38,6 +38,11 @@ const NOTIONS: readonly Notion[] = [
     mots: /(?<= |^)(?:electricite|energie|gaz|loyer|assurances?|charges?|frais) (?:\w+ ){0,3}?(par (?:jour|couvert|client|semaine))(?= |$)/,
     repris: /par (?:jour|couvert|client|semaine)|en moyenne/,
   },
+  // « Le café se vend mieux le matin ou l'après-midi ? » : les ventes ne sont comptées que par service.
+  {
+    mots: /(?<= |^)(?:vend\w*|ventes?) (?:\w+ ){0,6}?(matin|apres midi)(?= |$)/,
+    repris: /(?<= |^)(?:matin|apres midi|heures?|\d+ ?h)(?= |$)/,
+  },
   { mots: mot("couverts?"), repris: /couvert|reserv|table/, dit: true },
   { mots: /(?<= |^)(?:couverts?|repas|clients|assiettes) (par service)(?= |$)/, repris: /par service/, dit: true },
   { mots: mot("ticket moyen|panier moyen"), repris: /ticket|panier|par couvert/ },
