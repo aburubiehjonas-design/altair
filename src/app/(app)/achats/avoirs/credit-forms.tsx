@@ -312,7 +312,10 @@ export function CreditRequestForm({
         </div>
         <ul className="divide-y divide-border/60">
           {lines.map((l, i) => (
-            <li key={l.key} className={`${GRID} grid grid-cols-2 items-start lg:grid-cols-4 gap-x-2 gap-y-2 px-3 py-2.5`}>
+            <li
+              key={l.key}
+              className={`${GRID} grid grid-cols-2 items-start lg:grid-cols-4 gap-x-2 gap-y-2 px-3 py-2.5`}
+            >
               <div className="col-span-2 xl:col-span-1">
                 <Titre>Produit</Titre>
                 <Input
