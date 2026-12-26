@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.4120.0)** : tarifs reçus par e-mail, un fichier impossible à lire est signalé et ne bloque plus les suivants (audit 360°, chantier 13, tour 72).
+**26/12/2026 (v0.2338.0)** : tarifs reçus par e-mail, un fichier impossible à lire est signalé et ne bloque plus les suivants (audit 360°, chantier 13, tour 72).
 
 **26/12/2026 (v0.2313.0)** : lecture des PDF, audit 360°, chantier 13, tour 66 : chaque restaurant à son tour, durée maximale par lot (C13-163).
 **26/12/2026 (v0.2315)** : AltairPDF, audit 360°, tour 38 : montants oubliés relus sur une facture photographiée de côté ou dans l'ombre.
