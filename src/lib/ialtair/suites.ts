@@ -786,6 +786,8 @@ const SUITES: readonly Suite[] = [
         : null;
     },
   },
+  // « Mes dépenses d'eau », puis « sur un an ? » : le même sujet sur l'année, et non le chiffre d'affaires (CA15-90).
+  { mots: seule("sur (?:un|1) an"), question: () => "et cette annee" },
   // « Le CA du trimestre », puis « hors taxe » : le même chiffre, qui donne déjà les deux.
   {
     mots: seule("(?:en |c est )?(?:hors taxes?|ht|ttc|toutes taxes(?: comprises)?)(?: ou (?:ttc|ht))?"),

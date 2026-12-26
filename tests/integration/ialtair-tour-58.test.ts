@@ -5,6 +5,7 @@ import { HELP_GUIDES } from "@/lib/help";
 import type { Contexte } from "@/lib/ialtair/reponse";
 import { relireSuite } from "@/lib/ialtair/suites";
 import { relireTournure } from "@/lib/ialtair/tournures";
+import { constatDit } from "@/lib/ialtair/constats";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
@@ -48,7 +49,7 @@ describe("la bonne règle (C15-494 à 496, CA15-88)", () => {
     ["Que mettre en haut du frigo ?", "Ranger une chambre froide"],
     ["Il y a un anniversaire ce soir ?", "Un anniversaire en salle"],
     ["L'anniversaire de Yanis", "Anniversaires"],
-    ["J'ai reçu un mauvais avis, je réponds quoi ?", "Répondre à un avis client"],
+    ["J'ai reçu un mauvais avis, je réponds quoi ?", "Répondre à un mauvais avis"],
     ["Mon chef part en vacances, je fais comment ?", "Remplacer une personne absente"],
   ])("%s", async (question, titre) => {
     expect((await dire(question)).titre).toBe(titre);
@@ -101,5 +102,74 @@ describe("la suite garde son sujet (C15-499)", () => {
     ["et cette annee", "mon chiffre l an dernier", "ca", null],
   ])("%s", (texte, question, sujet, attendu) => {
     expect(relireSuite(texte, avant(question, sujet))).toBe(attendu);
+  });
+});
+
+describe("un problème annoncé passe avant un ancien enregistrement (CA15-91, CA15-92)", () => {
+  it.each([
+    ["L'huile de friture est noire", "Une huile de friture à changer"],
+    ["La friture a un goût de brûlé", "Une huile de friture à changer"],
+    ["La hotte est pleine de graisse", "Un endroit sale à nettoyer maintenant"],
+    ["Personne n'a nettoyé la chambre froide", "Un endroit sale à nettoyer maintenant"],
+    ["Il y a des mouches partout en cuisine", "Un nuisible au restaurant"],
+    ["Le lot de saumon est rappelé", "Un produit rappelé"],
+    ["Mon compte est à découvert", "Le compte est à découvert"],
+    ["Je n'ai plus d'argent sur le compte", "Le compte est à découvert"],
+    ["Je n'ai plus de vin", "Un produit est fini"],
+    ["On a vendu le dernier poulet", "Un produit est fini"],
+    ["Yanis n'est pas venu", "Une personne manque aujourd'hui"],
+    ["Mon cuisinier ne vient pas aujourd'hui", "Une personne manque aujourd'hui"],
+    ["Le four ne chauffe plus", "Un appareil de cuisine en panne"],
+    ["On n'a plus d'eau chaude", "Plus d'eau chaude"],
+    ["Coupure d'eau en plein service", "Plus d'eau au restaurant"],
+    ["Il n'y a plus de gaz", "Plus de gaz en cuisine"],
+    ["Internet est coupé", "Plus d'internet"],
+    ["Les toilettes débordent", "Une fuite ou une évacuation bouchée"],
+    ["L'alarme incendie sonne", "L'alarme incendie sonne"],
+    ["L'extincteur est vide", "Un extincteur hors d'usage"],
+    ["La sortie de secours est bloquée", "Une sortie de secours bloquée"],
+    ["La livraison de viande est arrivée sans étiquette", "Un produit sans étiquette"],
+    ["Le fournisseur réclame une facture impayée", "Une facture impayée vous est réclamée"],
+    ["J'ai servi du poulet pas cuit hier", "Un plat à risque a été servi"],
+    ["La boîte de conserve est gonflée", "Une conserve ou un emballage gonflé"],
+    ["Les moules sont ouvertes avant cuisson", "Des coquillages ouverts"],
+    ["Le riz a passé 4 heures sur le comptoir", "Un plat resté trop longtemps tiède"],
+    ["La mayonnaise maison d'hier je la garde", "Une préparation aux œufs crus de la veille"],
+    ["Le congélo est plein de glace", "Un appareil froid plein de glace"],
+    ["Je peux virer quelqu'un qui est en arrêt", "Licencier pendant un arrêt maladie"],
+    ["L'assurance est finie", "Un document qui n'est plus valable"],
+    ["Le contrat de Yanis est fini", "Le contrat d'un salarié est fini"],
+    ["La caisse est fausse de 50 euros", "La caisse ne tombe pas juste"],
+    ["La table 4 a annulé", "Une grosse table annulée"],
+    ["Je suis enceinte, je peux manger du saumon fumé ?", "Que manger enceinte"],
+  ])("%s", async (question, titre) => {
+    expect((await dire(question)).titre).toBe(titre);
+  });
+  it.each([
+    ["Combien de vin il me reste ?", "stock"],
+    ["Quand l'huile a été changée ?", "haccp"],
+    ["Les toilettes ont été nettoyées ?", "haccp"],
+    ["Quels produits sont rappelés ?", "haccp"],
+    ["Quelles pannes sont en cours ?", "pannes"],
+    ["Qui est absent aujourd'hui ?", "absences"],
+    ["Est-ce que je suis à découvert ?", "tresorerie"],
+    ["J'ai vendu plus de vin que hier", "ca"],
+    ["Est-ce que j'ai des documents périmés ?", "documents"],
+    ["Il y a des produits rappelés ?", "haccp"],
+    ["Dernière panne du four", "pannes"],
+  ])("une demande de chiffre reste une demande : %s", async (question, sujet) => {
+    expect((await dire(question)).sujet).toBe(sujet);
+  });
+  it("un plat tenu à 63 °C ou au froid n'est pas à jeter", () => {
+    expect(constatDit("le plat est reste a 65 degres 3 heures")).toBeNull();
+    expect(constatDit("le riz est reste au frigo toute la nuit")).toBeNull();
+    expect(constatDit("le plat est reste a 50 degres 3 heures")?.titre).toBe("Un plat resté trop longtemps tiède");
+  });
+  it("« sur un an ? » garde le sujet (CA15-90)", () => {
+    const avant = { sujets: ["achats"], question: "combien j ai depense en eau", quand: "" } as never;
+    expect(relireSuite("sur un an", avant)).toBe("et cette annee");
+    expect(relireTournure("l eau a augmente de combien")).toBe(
+      "combien j ai depense en eau ce mois ci par rapport au mois dernier",
+    );
   });
 });

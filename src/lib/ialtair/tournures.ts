@@ -67,10 +67,10 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:mon |le |la |ma )?(?:expert )?(?:comptable|banquier|banque|associe) (?:me |nous )?(?:demande|reclame|veut)(?: d avoir| de connaitre| de savoir)? ((?:le |la |les |l |mes |mon |ma |mes )?(?:ca|chiffre d affaires|charges|resultat|benefice|masse salariale|achats|ventes|marge)(?: .+)?)$/,
     (m) => m[1]!,
   ],
-  // « J'ai reçu un mauvais avis, je réponds quoi ? » : le guide, et non la note moyenne.
+  // « L'eau a augmenté de combien ? » : la dépense, et non le prix d'une bouteille.
   [
-    /(?<= |^)avis (?:.+ )?(?:(?:je|on) (?:lui )?(?:reponds?|dis|dois repondre|peux repondre) quoi|quoi repondre|comment (?:je |on )?(?:lui )?repond\w*)$/,
-    "comment repondre a un avis",
+    /^(?:l |le |la )?(eau) (?:a )?(?:augmente|monte|baisse|pris) (?:de )?combien( .+)?$/,
+    (m) => `combien j ai depense en ${m[1]}${m[2] ?? " ce mois ci"} par rapport au mois dernier`,
   ],
   // « Le stock du congélateur » : les produits, et non les degrés.
   [new RegExp(`^(?:le |mon |les )?(?:stocks?|inventaire) (?:du|de la|dans le|dans la) ${APPAREIL}$`), "mon stock"],
