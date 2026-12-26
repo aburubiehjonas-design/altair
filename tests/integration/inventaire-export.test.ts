@@ -8,6 +8,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createInventory, getInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { todayParis } from "@/lib/web/scope";
 
 const session = vi.hoisted(() => ({ ctx: null as unknown }));
 vi.mock("server-only", () => ({}));
@@ -15,7 +16,7 @@ vi.mock("@/lib/auth/session", () => ({
   routeSession: async () => (session.ctx ? { ctx: session.ctx, user: {}, org: {} } : null),
 }));
 
-const today = new Date().toISOString().slice(0, 10);
+const today = todayParis();
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let inv: string, draft: string, est2: string;
 const call = async (ctx: AccessContext | null, id: string, format = "xlsx") => {

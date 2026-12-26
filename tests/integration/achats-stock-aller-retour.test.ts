@@ -9,6 +9,7 @@ import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { todayParis } from "@/lib/web/scope";
 
 const session = vi.hoisted(() => ({ ctx: null as unknown }));
 vi.mock("server-only", () => ({}));
@@ -20,7 +21,7 @@ vi.mock("@/lib/auth/session", async (original) => ({
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, sup: string;
 const ids: string[] = [];
-const today = new Date().toISOString().slice(0, 10);
+const today = todayParis();
 
 beforeAll(async () => {
   await resetTestDatabase();

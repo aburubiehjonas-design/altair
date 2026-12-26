@@ -32,6 +32,7 @@ import { supplierUsage } from "@/lib/services/purchasing/supplier-usage";
 import { saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { todayParis } from "@/lib/web/scope";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string, sup: string, other: string, lait: string, oeufs: string, sel: string;
@@ -195,7 +196,7 @@ describe("Bon de commande", () => {
       .select({ expectedDate: schema.purchaseOrders.expectedDate })
       .from(schema.purchaseOrders)
       .where(eq(schema.purchaseOrders.id, po))) as [{ expectedDate: string }];
-    await prevue(new Date().toISOString().slice(0, 10));
+    await prevue(todayParis());
     expect((await orderCatalog(A.ctx, second)).find((c) => c.itemId === lait)!.incoming.toString()).toBe("24");
     await prevue(initiale);
     await saveOrderDraft(A.ctx, second, {
