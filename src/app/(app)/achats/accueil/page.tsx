@@ -1,5 +1,6 @@
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import {
   Check,
@@ -236,13 +237,13 @@ export default async function PurchasingHome({
                 {!st.done && st.links.length > 0 && (
                   <div className="flex gap-2 max-sm:w-full max-sm:pl-10">
                     {st.links.map((l) => (
-                      <Link
+                      <LienIci
                         key={l.href}
                         href={l.href}
                         className="inline-flex min-h-11 items-center rounded-btn bg-accent px-3 text-sm font-semibold text-white touch-manipulation"
                       >
                         {l.label}
-                      </Link>
+                      </LienIci>
                     ))}
                   </div>
                 )}
@@ -259,7 +260,7 @@ export default async function PurchasingHome({
               key={t.key}
               className={`rounded-2xl border bg-surface shadow-xs ${t.tone ? "border-danger/40" : "border-border"}`}
             >
-              <Link
+              <LienIci
                 href={t.href}
                 className="flex min-h-16 items-center gap-3 px-4 py-3 touch-manipulation"
                 data-now-item
@@ -284,7 +285,7 @@ export default async function PurchasingHome({
                   </span>
                 </span>
                 <ChevronRight className="h-5 w-5 text-muted" aria-hidden />
-              </Link>
+              </LienIci>
             </div>
           ))}
         </section>
@@ -349,7 +350,7 @@ export default async function PurchasingHome({
       )}
       <section aria-label="Gestes du quotidien" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((t) => (
-          <Link
+          <LienIci
             key={t.href}
             href={t.href}
             className="lift flex min-h-28 flex-col justify-between gap-3 rounded-2xl border border-border bg-surface p-4 touch-manipulation"
@@ -364,14 +365,14 @@ export default async function PurchasingHome({
               {t.value && <span className="num block text-2xl font-semibold leading-tight">{t.value}</span>}
               <span className={`block text-xs ${t.alert ? "font-semibold text-danger" : "text-muted"}`}>{t.hint}</span>
             </span>
-          </Link>
+          </LienIci>
         ))}
       </section>
       {/* Une colonne sur téléphone (AP-17, audit applis v0.571) : « Fournisseurs et prix » était coupé à 390 px. */}
       {more.length > 0 && (
         <nav aria-label="Plus" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {more.map((t) => (
-            <Link
+            <LienIci
               key={t.href}
               href={t.href}
               className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong touch-manipulation"
@@ -379,7 +380,7 @@ export default async function PurchasingHome({
               <t.icon className="h-5 w-5 shrink-0 text-accent" aria-hidden />
               <span className="min-w-0 flex-1 text-sm font-semibold leading-tight">{t.title}</span>
               <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
-            </Link>
+            </LienIci>
           ))}
         </nav>
       )}

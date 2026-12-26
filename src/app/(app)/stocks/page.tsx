@@ -3,6 +3,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { productImage } from "@/lib/purchasing/product-images";
@@ -277,9 +278,9 @@ export default async function StockPage({
           <p className="mb-4 rounded-tile border border-info/25 bg-info/8 px-4 py-3 text-xs leading-relaxed text-info">
             Aucun inventaire validé pour cet établissement : quantités, valeur et état sont une donnée manquante. Ils
             s&apos;affichent dès le premier comptage.{" "}
-            <Link href="/stocks/inventaires" className="underline">
+            <LienIci href="/stocks/inventaires" className="underline">
               Faire un inventaire
-            </Link>
+            </LienIci>
           </p>
         )}
         {!all.length ? (

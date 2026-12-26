@@ -29,6 +29,7 @@ import {
   emptyTodoMessage,
   fitInTime,
   laterText,
+  momentText,
   sortedByMoment,
   offersTimeChoice,
   formatMinutes,
@@ -173,6 +174,8 @@ export function PacksHome({
   const { shown, hidden: later, hiddenUrgent } = fitInTime(todo.tasks, time);
   const minutes = totalMinutes(shown);
   const urgent = todo.tasks.some((t) => t.level === "urgent");
+  // Produit rappelé, intoxication, accident : ces tâches passent aussi devant la mise en place au téléphone (C08-200).
+  const setupOnTop = setupFirst && !todo.tasks.some((t) => t.first);
   const empty = emptyTodoMessage(todo.covered, todo.failed, !!setup);
   return (
     <>
@@ -274,9 +277,9 @@ export function PacksHome({
         </div>
       )}
       {/* Un produit rappelé ou un relevé en retard passe avant la mise en place d'un compte neuf. */}
-      {setupFirst && !urgent && setup}
+      {setupOnTop && !urgent && setup}
       {figures}
-      {setupFirst && urgent && <div className="mt-6">{setup}</div>}
+      {setupOnTop && urgent && <div className="mt-6">{setup}</div>}
       {briefing}
       <div className="grid items-start gap-x-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="a-faire" className="min-w-0">
@@ -294,7 +297,7 @@ export function PacksHome({
                   {sortedByMoment(todo.tasks) && (
                     <span className="max-sm:hidden" data-home-moment={todo.moment.code}>
                       {" "}
-                      · {todo.moment.label}
+                      · {momentText(todo.moment, urgent)}
                     </span>
                   )}
                 </p>
@@ -399,7 +402,7 @@ export function PacksHome({
         </section>
         <div className="min-w-0 xl:-mt-8" data-home-side>
           {/* Téléphone : après les tâches ; grand écran : à droite, où la place était vide sous les modules. */}
-          {!setupFirst && setup && <div className="mt-8">{setup}</div>}
+          {!setupOnTop && setup && <div className="mt-8">{setup}</div>}
           {!hidden.has("pages") && <RecentPagesStrip />}
           {!hidden.has("modules") && (
             <>

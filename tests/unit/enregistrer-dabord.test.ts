@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 
 /** Un bouton d'envoi posé à côté d'une zone de saisie envoyait l'ancien texte (tour 53 de l'appli Marketing). */
 const bloc = (page: string, action: string) => {
-  const s = readFileSync(`src/app/(app)/reputation/${page}`, "utf8");
+  const s = lirePage(`src/app/(app)/reputation/${page}`);
   const i = s.indexOf(`action={${action}}`);
   expect(i, action).toBeGreaterThan(0);
   return { s, form: s.slice(i, s.indexOf("</ActionForm>", i)) };

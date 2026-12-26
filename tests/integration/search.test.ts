@@ -306,6 +306,22 @@ describe("recherche globale", () => {
     expect(await found(A.ctx, "0042 marée")).toHaveLength(1);
     expect(await found({ ...A.ctx, role: "manager", establishmentIds: [est] }, "0042")).toEqual([]);
     expect(await found(B.ctx, "0042")).toEqual([]);
+    // Annulée, elle passe après les autres, même si sa livraison était prévue plus tard (C08-202).
+    await db.insert(schema.purchaseOrders).values({
+      organizationId: A.org.id,
+      establishmentId: est2,
+      supplierId: sup!.id,
+      number: "BC-2026-0099",
+      status: "sent",
+      cancelledAt: new Date(),
+      expectedDate: "2027-01-15",
+      totalHt: "80",
+      createdBy: A.ctx.userId,
+    });
+    expect((await found(A.ctx, "marée")).map((x) => x.title)).toEqual([
+      "Commande BC-2026-0042",
+      "Commande BC-2026-0099",
+    ]);
     await db.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.organizationId, A.org.id));
   });
 
@@ -325,6 +341,65 @@ describe("recherche globale", () => {
     expect(docs.map((d) => [d.title, d.detail])).toEqual([
       ["Ramonage 2026", "Le Phare"],
       ["Attestation", "trouvé dans le texte du document · Le Phare"],
+    ]);
+  });
+
+  it("les anciens salariés ne cachent pas la personne présente ; ils passent après et le disent (C08-193)", async () => {
+    const add = (firstName: string) =>
+      createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Tamaris",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-05",
+          position: "Runner",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      });
+    const E = schema.employees;
+    for (const n of ["Abel", "Basile", "Côme", "Denis", "Élie", "Fabien"]) await add(n);
+    await db.update(E).set({ archivedAt: new Date() }).where(eq(E.birthName, "Tamaris"));
+    await add("Zacharie");
+    const team = (await globalSearch(A.ctx, "tamaris", TODAY)).groups.find((g) => g.key === "equipe")!;
+    expect(team.more).toBe(true);
+    expect(team.items[0]).toMatchObject({ title: "Zacharie Tamaris", detail: "Runner · Salle · Le Phare" });
+    expect(team.items[1]!.detail).toContain("sorti(e) des effectifs");
+    await db.update(E).set({ archivedAt: new Date() }).where(eq(E.birthName, "Tamaris"));
+  });
+
+  it("une demande close passe après et le dit ; une échéance dépassée aussi (C08-195)", async () => {
+    const lead = {
+      organizationId: A.org.id,
+      establishmentId: est,
+      contactName: "Agence Fictive",
+      createdBy: A.ctx.userId,
+    };
+    await db.insert(schema.leads).values([
+      { ...lead, title: "Banquet ouvert", createdAt: new Date("2026-01-01T10:00:00Z") },
+      { ...lead, title: "Banquet perdu", stage: "perdu", lostReason: "Trop cher" },
+    ]);
+    const items = async (q: string, key: string) =>
+      (await globalSearch(A.ctx, q, TODAY)).groups.find((g) => g.key === key)!.items.map((x) => [x.title, x.detail]);
+    expect(await items("banquet", "commercial")).toEqual([
+      ["Banquet ouvert", "Agence Fictive · Le Phare"],
+      ["Banquet perdu", "Agence Fictive · perdue · Le Phare"],
+    ]);
+    const doc = { organizationId: A.org.id, establishmentId: est, category: "autre", createdBy: A.ctx.userId };
+    await db.insert(schema.businessDocuments).values([
+      { ...doc, title: "Bail Verveine A", expiresOn: "2026-01-31" },
+      { ...doc, title: "Bail Verveine A", expiresOn: "2024-01-31" },
+      { ...doc, title: "Bail Verveine B", expiresOn: "2027-01-31" },
+      { ...doc, title: "Bail Verveine B", expiresOn: "2030-01-31" },
+    ]);
+    // Celui qui vaut encore d'abord, puis les anciennes versions, la plus récente en premier (C08-197).
+    expect(await items("verveine", "documents")).toEqual([
+      ["Bail Verveine B", "échéance 31/01/2030 · Le Phare"],
+      ["Bail Verveine B", "échéance 31/01/2027 · Le Phare"],
+      ["Bail Verveine A", "échéance dépassée depuis le 31/01/2026 · Le Phare"],
+      ["Bail Verveine A", "échéance dépassée depuis le 31/01/2024 · Le Phare"],
     ]);
   });
 

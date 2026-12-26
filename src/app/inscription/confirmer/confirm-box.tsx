@@ -20,6 +20,10 @@ export function ConfirmBox() {
   useEffect(() => {
     if (token) hideUrlToken();
   }, [token]);
+  // Le bouton désactivé pendant l'envoi a perdu le curseur : il revient sur la case à corriger (tour 50).
+  useEffect(() => {
+    if (result === "password" && !pending) document.getElementById("password")?.focus();
+  }, [result, pending]);
   if (token === undefined)
     return (
       <p role="status" className="text-sm text-muted">
@@ -89,12 +93,18 @@ export function ConfirmBox() {
           autoComplete="current-password"
           required
           maxLength={256}
+          aria-invalid={result === "password"}
+          aria-describedby={result === "password" ? "password-erreur" : undefined}
           value={password}
           onChange={(ev) => setPassword(ev.target.value)}
         />
       </div>
       {result === "password" && (
-        <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-danger">
+        <p
+          id="password-erreur"
+          role="alert"
+          className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-danger"
+        >
           Mot de passe incorrect. Si vous avez rempli le formulaire d&apos;inscription plusieurs fois, c&apos;est le mot
           de passe de la dernière fois (le lien du dernier e-mail). Vous pouvez aussi refaire l&apos;inscription.
         </p>

@@ -50,12 +50,12 @@ export default async function SalesPage({
             <LienIci href="/ventes/analyse" className={buttonClass("secondary", "sm")}>
               Ventes détaillées
             </LienIci>
-            <a href="/ventes/tickets" className={buttonClass("secondary", "sm")}>
+            <LienIci href="/ventes/tickets" className={buttonClass("secondary", "sm")}>
               Tickets
-            </a>
-            <a href="/ventes/reglages" className={buttonClass("secondary", "sm")}>
+            </LienIci>
+            <LienIci href="/ventes/reglages" className={buttonClass("secondary", "sm")}>
               Réglages (familles, services)
-            </a>
+            </LienIci>
           </span>
         }
       />

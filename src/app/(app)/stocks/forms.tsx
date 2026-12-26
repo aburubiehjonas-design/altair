@@ -1,9 +1,11 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import Link from "next/link";
 import { createInventoryAction, setValuationAction, type StockState } from "./actions";
 import { VALUATION_METHODS, type ValuationMethod } from "@/lib/finance/valuation";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { useChanged } from "@/lib/react/use-changed";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: StockState = { status: "idle", message: null };
@@ -16,10 +18,17 @@ const Result = ({ s }: { s: StockState }) => (
 export function NewInventoryForm({
   establishments,
   defaults,
+  drafts,
 }: {
   establishments: { id: string; name: string }[];
   defaults: { establishmentId: string; countDate: string };
+  /** Comptages déjà ouverts : deux personnes en commençaient chacune un pour le même jour (tour 127). */
+  drafts: { id: string; establishmentId: string; countDate: string }[];
 }) {
+  const [place, setPlace] = useState(defaults.establishmentId);
+  const [day, setDay] = useState(defaults.countDate);
+  if (useChanged(defaults.establishmentId)) setPlace(defaults.establishmentId);
+  const open = drafts.find((d) => d.establishmentId === place && d.countDate === day);
   const [s, a, p] = useActionState(sansCoupure(createInventoryAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
@@ -28,7 +37,7 @@ export function NewInventoryForm({
         <Label htmlFor="n-est" required>
           Établissement
         </Label>
-        <Select id="n-est" name="establishmentId" defaultValue={defaults.establishmentId}>
+        <Select id="n-est" name="establishmentId" value={place} onChange={(e) => setPlace(e.target.value)}>
           {establishments.map((e) => (
             <option key={e.id} value={e.id}>
               {e.name}
@@ -45,7 +54,8 @@ export function NewInventoryForm({
             id="n-date"
             type="date"
             name="countDate"
-            defaultValue={defaults.countDate}
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
             max={defaults.countDate}
             required
           />
@@ -59,6 +69,14 @@ export function NewInventoryForm({
         Le comptage vaut pour la fin de cette journée. Vous comptez le matin, avant les livraisons ? Choisissez la
         veille.
       </p>
+      {open && (
+        <p className="text-sm text-warning" role="status" data-inventory-open>
+          Un inventaire de ce jour est déjà en cours ici.{" "}
+          <Link href={`/stocks/inventaires/${open.id}`} className="font-medium text-accent underline">
+            Continuer cet inventaire
+          </Link>
+        </p>
+      )}
       <Button type="submit" size="sm" disabled={p}>
         Commencer l&apos;inventaire
       </Button>
