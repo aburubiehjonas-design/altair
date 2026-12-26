@@ -336,10 +336,6 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     expect(css).toMatch(/\.site \.st-card \{ overflow-wrap: anywhere; \}/);
     expect(css).toMatch(/\.st-ligne > :last-child \{[^}]*overflow-wrap: anywhere/);
   });
-  it("inscription et assistance : le lien partagé a son aperçu (tour 47)", () => {
-    for (const f of ["src/app/inscription/page.tsx", "src/app/assistance/page.tsx"])
-      expect(readFileSync(f, "utf8")).toContain("= sitePageMeta({");
-  });
   it("aucune promesse de gratuité permanente ; prix et offre tirés du module de tarifs (offre payante du 21/12)", () => {
     // L'offre de lancement et l'essai sont gratuits pour une durée annoncée : jamais « à vie », « jamais payant » ni « 0 € ».
     const PROMISE =

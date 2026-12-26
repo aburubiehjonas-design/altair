@@ -4,9 +4,10 @@ import { useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { Input } from "@/components/ui/primitives";
-import { mySubmit } from "@/components/team/my-space/styles";
 import { saveMySignatureAction } from "../actions";
 
+const primary =
+  "inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
 const label = "mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted";
 
 /** Ma signature (v0.286) : signature gardée (ou cadre à tracer), « Refaire ma signature », paraphe automatique modifiable. */
@@ -27,7 +28,7 @@ export function MySignatureForm({
       action={saveMySignatureAction}
       submit="Enregistrer"
       pending="Enregistrement…"
-      buttonClass={mySubmit}
+      buttonClass={primary}
       className="space-y-4"
     >
       <div>

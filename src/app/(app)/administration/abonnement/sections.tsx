@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { Building2, Download, FileText, Landmark } from "lucide-react";
 import { dayFr } from "@/lib/billing/calendar";
 import { GROUP_DISCOUNT_PERCENT, centsLabel, groupEligible, monthQuote, priceLabel } from "@/lib/billing/pricing";
@@ -10,7 +9,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import { CopyButton } from "@/components/ui/copy-button";
 import { declareTransferAction, resumeAction, stopAction } from "./actions";
-import { IbanForm, InvoiceContactForm } from "./sign-form";
+import { IbanForm } from "./sign-form";
 
 /** Bandeau du haut : l'essentiel en un regard (montant ou temps gratuit restant, prochaine date). */
 export function Hero({
@@ -181,14 +180,6 @@ export function Places({
                   </Badge>
                 </div>
               </div>
-              {!s && (
-                <Link
-                  href={`/administration/etablissements/${p.id}/supprimer`}
-                  className="mt-2 inline-flex min-h-11 items-center pl-[3.25rem] text-sm text-muted underline underline-offset-2 hover:text-fg"
-                >
-                  Supprimer ce restaurant
-                </Link>
-              )}
               {s && (
                 <ActionForm
                   action={s.endsOn ? resumeAction : stopAction}
@@ -252,17 +243,6 @@ export function BankAccounts({ mandates }: { mandates: Mandate[] }) {
               <summary className="cursor-pointer py-2 text-sm font-medium text-accent">Changer de compte</summary>
               <div className="mt-2">
                 <IbanForm companyId={m.companyId} name={m.debtorName} />
-              </div>
-            </details>
-            <details className="mt-1" data-adresse-factures>
-              <summary className="cursor-pointer py-2 text-sm font-medium text-accent">
-                Changer l&apos;adresse ou l&apos;e-mail des factures
-              </summary>
-              <div className="mt-2">
-                <InvoiceContactForm
-                  companyId={m.companyId}
-                  contact={{ email: m.email, address: m.address, postalCode: m.postalCode, city: m.city }}
-                />
               </div>
             </details>
           </li>

@@ -65,10 +65,8 @@ export default async function OldReviewsPreviewPage({
         }
       />
       {p.total === 0 ? (
-        <EmptyState title={p.anyRead ? "Aucun ancien avis sans réponse" : "Aucun avis Google pour l'instant"}>
-          {p.anyRead
-            ? "Tous vos anciens avis ont une réponse. Vous n'avez rien à faire."
-            : "Vos avis arrivent ici quand votre fiche Google est reliée à ALTAIR."}
+        <EmptyState title="Aucun ancien avis sans réponse">
+          Tous vos anciens avis ont une réponse. Vous n&apos;avez rien à faire.
         </EmptyState>
       ) : (
         <>

@@ -65,21 +65,14 @@ async function nextNumber(tx: Tx, issuedOn: string): Promise<string> {
   return `ALT-${year}-${String(r!.last).padStart(4, "0")}`;
 }
 
-/**
- * Acheteur tel qu'il est écrit sur la facture : la société du mandat, au jour de l'émission. Renommée depuis la signature
- * (même SIREN), elle est facturée sous son nom actuel (C07-114).
- */
+/** Acheteur tel qu'il est écrit sur la facture : la société du mandat, au jour de l'émission. */
 async function buyerOf(tx: Tx, m: Mandate): Promise<InvoiceParty> {
   const [c] = await tx
-    .select({
-      vatNumber: schema.companies.vatNumber,
-      siren: schema.companies.siren,
-      legalName: schema.companies.legalName,
-    })
+    .select({ vatNumber: schema.companies.vatNumber })
     .from(schema.companies)
     .where(eq(schema.companies.id, m.companyId));
   return {
-    name: c && c.siren === m.siren ? c.legalName : m.debtorName,
+    name: m.debtorName,
     siren: m.siren,
     vatNumber: c?.vatNumber ?? null,
     address: m.address,

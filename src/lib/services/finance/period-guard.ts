@@ -121,9 +121,22 @@ export async function stockIntervalOf(
   // Sans inventaire suivant, aucune chaîne ne couvre la date : seule elle bouge (les achats comptent au jour de leur date).
   // Un inventaire, lui, crée la chaîne avec le précédent : tout l'intervalle depuis le précédent est recalculé.
   if (!next && !opts.inventory) return { from: date, to: date };
-  // L'intervalle est recalculé en entier, même quand l'inventaire précédent est le premier et tombe en cours de mois :
-  // depuis C19-244, ce mois-là compte lui aussi sa consommation à partir de cet inventaire.
-  const from = prev ? dayAfter(prev.d) : date;
+  let from = prev ? dayAfter(prev.d) : date;
+  // Un mois sans inventaire à son premier jour (ou avant) est chiffré sur ses achats, pas par la chaîne : l'intervalle ne
+  // remonte pas dans ce mois (premier inventaire le 15/11 : novembre reste chiffré sur ses achats).
+  if (prev) {
+    const monthStart = `${from.slice(0, 7)}-01`;
+    const [opening] = await dbx
+      .select({ d: I.countDate })
+      .from(I)
+      .where(and(base, lte(I.countDate, monthStart)))
+      .limit(1);
+    if (!opening) {
+      const [y, m] = from.split("-").map(Number) as [number, number];
+      const nextMonth = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+      from = nextMonth < date ? nextMonth : date;
+    }
+  }
   return { from, to: next ? next.d : date };
 }
 

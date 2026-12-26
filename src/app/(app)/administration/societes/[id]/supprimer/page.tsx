@@ -28,8 +28,7 @@ const fr = (d: Date | null) =>
 
 export default async function DeleteCompanyPage({ params }: { params: Promise<{ id: string }> }) {
   // Pas de permission de rôle ici : le super-administrateur de la plateforme peut supprimer quel que soit son rôle, dans une organisation de test seulement (canDeleteStructure).
-  // Ouverte aussi quand l'accès est arrêté : supprimer un restaurant créé par erreur suffit à le rouvrir (C07-115).
-  const s = await requirePage(undefined, { arret: true });
+  const s = await requirePage();
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   if (!(await canDeleteStructure(s.ctx))) {
@@ -134,14 +133,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
                 <Alert tone="warning" title={LAST_COMPANY_MESSAGE} />
               </div>
             )}
-            {p.subscription ? (
-              <Alert tone="warning" title="Suppression impossible pour le moment.">
-                <span data-deletion-subscription>{p.subscription}</span>{" "}
-                <Link href="/administration/abonnement" className="underline">
-                  Ouvrir Abonnement
-                </Link>
-              </Alert>
-            ) : p.blockers.length > 0 ? (
+            {p.blockers.length > 0 ? (
               <Alert tone="danger" title="Suppression impossible pour le moment.">
                 Des données d&apos;un établissement d&apos;une autre société en dépendent : {p.blockers.join(", ")}.
                 {p.blockers.some(isTransferBlocker) && <TransferBlockerHelp central={isCentralPurchasing(s.user)} />}

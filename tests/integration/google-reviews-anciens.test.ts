@@ -348,9 +348,7 @@ describe("répondre à tous les anciens avis", () => {
     const t = new Date("2026-12-12T10:00:00Z");
     await syncGoogleReviews(A.ctx, est1, t, db, fake);
     const p = await oldReviewsPreview(A.ctx, est1);
-    expect(p).toMatchObject({ total: 4, ready: 2, held: 2, anyRead: true });
-    // Sans aucun avis lu, la page ne dit pas « tous vos avis ont une réponse » (C11-092).
-    expect(await oldReviewsPreview(A.ctx, est2)).toMatchObject({ total: 0, anyRead: false });
+    expect(p).toMatchObject({ total: 4, ready: 2, held: 2 });
     const why = (ext: string) =>
       p.items.find((i) => i.author === store.find((r) => r.reviewId === ext)!.reviewer.displayName)!.hold;
     expect(why(en)).toBeNull();

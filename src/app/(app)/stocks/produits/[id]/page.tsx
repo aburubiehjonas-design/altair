@@ -190,7 +190,7 @@ export default async function ProductPage({
       {/* v0.357 : fiche complète, ouverte depuis Mercuriales (Produits et Références fournisseurs) ; tout se modifie ici. */}
       <div className="grid gap-6 xl:grid-cols-[1fr_1.6fr]">
         <Card>
-          <CardTitle hint="Affichée dans Commander, le panier, les mercuriales et le stock">Photo du produit</CardTitle>
+          <CardTitle hint="Commander, panier, mercuriales et stock">Photo du produit</CardTitle>
           <ProductPhoto
             itemId={id}
             name={item.name}

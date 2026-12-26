@@ -291,8 +291,8 @@ export default async function ProfitPage({
                         qu&apos;elle sera reliée, les ventes et leur heure arriveront seules, sans rien changer ici.
                       </li>
                       <li>
-                        Coût des marchandises : entre deux inventaires validés, consommation réelle ; les autres jours,
-                        factures d&apos;achat (reprises de Pennylane une fois relié,{" "}
+                        Coût des marchandises : inventaires validés si deux encadrent la période, sinon factures
+                        d&apos;achat (reprises de Pennylane une fois relié,{" "}
                         <Link className="text-accent hover:underline" href="/administration/connexions">
                           Connexions
                         </Link>

@@ -13,7 +13,7 @@ import { SettingsPage } from "@/components/ui/settings-list";
 import { cn } from "@/components/ui/cn";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { recentExportAt } from "@/lib/services/account/export-archive-gate";
-import { CLOSURE_DAYS, closureBlockedBy, closureDate } from "@/lib/services/account/account-closure";
+import { CLOSURE_DAYS, closureDate } from "@/lib/services/account/account-closure";
 import { cancelClosureAction, requestClosureAction } from "./actions";
 
 export const metadata: Metadata = { title: "Fermer le compte du restaurant" };
@@ -113,7 +113,7 @@ export default async function CloseAccountPage() {
       </>
     );
   }
-  const [archivedAt, subscription] = await Promise.all([recentExportAt(s.org.id), closureBlockedBy(s.ctx)]);
+  const archivedAt = await recentExportAt(s.org.id);
   return (
     <>
       <PageHeader
@@ -122,14 +122,6 @@ export default async function CloseAccountPage() {
         description={`Compte effacé dans ${CLOSURE_DAYS} jours. Vous pouvez annuler d'ici là.`}
       />
       <SettingsPage>
-        {subscription && (
-          <Alert tone="warning" title="Fermeture impossible pour le moment.">
-            <span data-closure-subscription>{subscription}</span>{" "}
-            <Link href="/administration/abonnement" className="underline">
-              Ouvrir Abonnement
-            </Link>
-          </Alert>
-        )}
         <section className={panel} aria-labelledby="ce-qui-se-passe">
           <h2 id="ce-qui-se-passe" className="mb-3 text-lead font-semibold text-fg">
             Ce qui se passe
@@ -154,10 +146,8 @@ export default async function CloseAccountPage() {
           <Step n={1} title="Gardez une archive" done={archivedAt !== null} data-archive-card>
             <ArchiveStep archivedAt={fr(archivedAt)} />
           </Step>
-          <Step n={2} title="Confirmez la fermeture" waiting={!archivedAt || !!subscription} data-closure-confirm>
-            {subscription ? (
-              <p className="text-sm text-muted">Possible une fois l&apos;abonnement terminé.</p>
-            ) : archivedAt ? (
+          <Step n={2} title="Confirmez la fermeture" waiting={!archivedAt} data-closure-confirm>
+            {archivedAt ? (
               <ActionForm
                 action={requestClosureAction}
                 submit={`Fermer dans ${CLOSURE_DAYS} jours`}

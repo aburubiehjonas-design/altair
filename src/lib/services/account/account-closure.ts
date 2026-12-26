@@ -8,7 +8,7 @@
  * - Refusée pour la société de test interne (is_test) et pour un compte dont un administrateur ALTAIR est membre.
  * Chaque écriture : propriétaire vérifié (assertCanDeleteStructure), filtrage organization_id, audit.
  */
-import { assertNoSubscription, subscriptionBlock } from "@/lib/services/billing/accounts";
+import { assertNoSubscription } from "@/lib/services/billing/accounts";
 import { memeNom } from "@/lib/platform/texte";
 import { and, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -48,12 +48,6 @@ async function guard(ctx: AccessContext, dbx: DB) {
     .where(and(eq(schema.organizations.id, ctx.organizationId), isNull(schema.organizations.deletedAt)));
   if (!org) throw new AccountClosureError("Compte introuvable.", { code: "introuvable" });
   return org;
-}
-
-/** Abonnement en cours, dit avant de faire télécharger l'archive ; null : la fermeture est possible (C07-117). */
-export async function closureBlockedBy(ctx: AccessContext, dbx: DB = defaultDb): Promise<string | null> {
-  const org = await guard(ctx, dbx);
-  return subscriptionBlock(dbx, org.id);
 }
 
 /** Programme la fermeture dans 30 jours. Exige l'archive téléchargée (7 jours) et le nom du compte retapé. */

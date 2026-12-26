@@ -34,19 +34,14 @@ export default async function parcours({ browser, step, loginAs }) {
     const { ctx, page } = await loginAs("demo.gerant@altair.local");
     await page.waitForURL(BASE + "/");
     await page.goto(BASE + "/haccp/historique");
-    // Un seul restaurant autorisé : pas de liste (tour 119 de l'appli Commande), le filtre envoie toujours le sien.
-    const own = async () => {
-      await page.locator("#f-from").waitFor();
-      assert.equal(await page.locator("#f-e").count(), 0);
-      assert.equal(await page.locator("main").getByText("Brasserie Démo").count(), 0);
-      return page.locator('form:has(#f-from) input[name="e"]').inputValue();
-    };
-    const mine = await own();
-    assert.match(mine, /^[0-9a-f-]{36}$/);
+    await page.locator("#f-e").waitFor();
+    const opts = await page.locator("#f-e option").allInnerTexts();
+    assert.deepEqual(opts, ["Café Démo"]);
     await page.goto(BASE + "/administration");
     assert.equal(await page.getByText("Brasserie Démo", { exact: true }).count(), 0);
     await page.goto(BASE + "/haccp/historique?e=00000000-0000-0000-0000-000000000000");
-    assert.equal(await own(), mine);
+    await page.locator("#f-e").waitFor();
+    assert.deepEqual(await page.locator("#f-e option").allInnerTexts(), ["Café Démo"]);
     await ctx.close();
   });
 

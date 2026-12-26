@@ -172,11 +172,9 @@ export default async function RhTransportsPage({
       <Card>
         {!shown.length ? (
           <p className="text-sm text-muted" data-transport-empty>
-            {!board.rows.length
+            {all
               ? "Aucun salarié sous contrat ce mois-ci."
-              : board.rows.every((r) => r.status === "non_concerne")
-                ? "Rien à faire ce mois-ci : aucun abonnement n'est suivi."
-                : "Rien à faire ce mois-ci : tous les dossiers sont à jour."}
+              : "Rien à faire ce mois-ci : tous les dossiers sont à jour."}
           </p>
         ) : (
           <div className="overflow-x-auto">

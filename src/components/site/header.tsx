@@ -138,7 +138,7 @@ export function SiteHeader({
               key={m.id}
               type="button"
               aria-expanded={open === m.id}
-              aria-controls={open === m.id ? `menu-${m.id}` : undefined}
+              aria-controls={`menu-${m.id}`}
               onPointerEnter={(e) => e.pointerType === "mouse" && hoverOpen(m.id)}
               onPointerDown={(e) => {
                 pointer.current = e.pointerType;

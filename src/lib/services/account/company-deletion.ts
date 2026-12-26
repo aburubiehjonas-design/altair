@@ -16,7 +16,6 @@ import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
-import { assertNoSubscription, refreshAfterDeletion, subscriptionBlock } from "@/lib/services/billing/accounts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { archiveHaccpBeforePurge } from "@/lib/services/haccp/haccp-archive";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
@@ -54,8 +53,6 @@ export interface CompanyDeletionPreview {
   holdings: { direction: "détient" | "détenue par"; otherName: string; pct: string }[];
   isLast: boolean;
   blockers: string[];
-  /** Abonnement en cours d'un de ses restaurants. */
-  subscription: string | null;
   groups: DeletionGroup[];
   total: number;
   accessesRemoved: number;
@@ -169,7 +166,6 @@ export async function previewCompanyDeletion(
     holdings: await holdingsOf(ctx, company.id, dbx),
     isLast,
     blockers: p.blockers,
-    subscription: ids.length ? await subscriptionBlock(dbx, ctx.organizationId, ids) : null,
     groups: p.groups,
     total: p.total,
     accessesRemoved: p.accessesRemoved,
@@ -183,7 +179,7 @@ export async function deleteCompany(
   input: { companyId: string; confirmName: string },
   dbx: DB = defaultDb,
 ) {
-  const done = await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     const first = await guard(ctx, input.companyId, tx);
     const legalName = first.company.legalName;
     if (!memeNom(input.confirmName, legalName))
@@ -200,8 +196,6 @@ export async function deleteCompany(
     // Relecture après verrou : la dernière société peut être supprimée (v0.156), le compte reste alors sans établissement.
     const { company, establishments } = await guard(ctx, input.companyId, tx);
     const ids = establishments.map((e) => e.id);
-    // Comme pour un restaurant seul : sinon l'abonnement continuait d'être facturé pour un restaurant effacé (C07-116).
-    if (ids.length) await assertNoSubscription(tx, ctx.organizationId, (m) => new CompanyDeletionError(m), ids);
     const holdings = await holdingsOf(ctx, company.id, tx);
     // HX-22 : registres HACCP des établissements figés en PDF (lecture seule) avant l'effacement.
     await archiveHaccpBeforePurge(tx as unknown as DB, ctx, ids);
@@ -261,6 +255,4 @@ export async function deleteCompany(
     });
     return { legalName, establishments: establishments.length, ...s };
   });
-  await refreshAfterDeletion(ctx.organizationId, undefined, dbx);
-  return done;
 }

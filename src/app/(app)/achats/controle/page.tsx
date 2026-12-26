@@ -143,7 +143,7 @@ export default async function OrderControlPage({
         </Card>
         <Card>
           <p className="text-meta font-medium text-muted">Argent récupéré</p>
-          <p className={`${kpi} ${recovered.count ? "text-success" : "text-fg"}`}>{formatEUR(recovered.total)}</p>
+          <p className={`${kpi} text-success`}>{formatEUR(recovered.total)}</p>
           <p className="mt-2 text-xs text-muted">
             HT · {recovered.count} avoir{recovered.count > 1 ? "s" : ""}
           </p>
@@ -167,27 +167,21 @@ export default async function OrderControlPage({
                 className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
                 data-pending-credit
               >
-                {/* Au téléphone, le numéro, le fournisseur et le restaurant se coupaient n'importe où (C03-264). */}
-                <span className="min-w-0 flex-1 basis-60">
+                <span>
                   <Link
                     href={`/achats/avoirs/${p.id}`}
                     className="inline-flex items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
                   >
-                    {p.supplierName}
-                  </Link>
-                  <span className="block text-xs text-muted">
-                    {[p.number, p.orderNumber ? `commande ${p.orderNumber}` : null, multi ? p.establishmentName : null]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
+                    {p.number}
+                  </Link>{" "}
+                  · {p.supplierName}
+                  {p.orderNumber ? ` · commande ${p.orderNumber}` : ""}
+                  {multi ? ` · ${p.establishmentName}` : ""}
                 </span>
-                <span className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
-                  <span>
-                    <span className="num block font-semibold">{formatEUR(p.totalHt)} HT</span>
-                    <span className="block text-xs text-warning">
-                      {p.status === "open" ? "pas encore envoyé · " : ""}
-                      {p.days} j{p.reminders ? ` · ${p.reminders} relance${p.reminders > 1 ? "s" : ""}` : ""}
-                    </span>
+                <span className="flex items-center gap-3">
+                  <span className="num">{formatEUR(p.totalHt)} HT</span>
+                  <span className="text-xs text-warning">
+                    {p.days} j{p.reminders ? ` · ${p.reminders} relance${p.reminders > 1 ? "s" : ""}` : ""}
                   </span>
                   {canManage && (
                     <form action={remindCreditAction}>

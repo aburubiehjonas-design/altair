@@ -12,8 +12,8 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { describeAction } from "@/lib/compliance/journal-labels";
 import {
   ADMIN_JOURNAL_OTHERS,
+  ADMIN_JOURNAL_PREFIXES,
   adminJournalDetail,
-  inAdminJournalKind,
   type AdminJournalKind,
 } from "@/lib/platform/admin-journal";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
@@ -28,6 +28,9 @@ export type AdminJournalLine = {
   client: { id: string; name: string; deleted: boolean } | null;
   detail: string | null;
 };
+
+const isOneOf = (action: string, prefixes: readonly string[]) =>
+  prefixes.some((p) => action.startsWith(`platform.${p}`));
 
 /**
  * Les noms de gestes présents au journal, lus en sautant d'un nom au suivant dans l'index (quelques millisecondes). Chercher
@@ -67,7 +70,11 @@ export async function adminJournal(
     const autres = kind === "actions" ? Object.values(ADMIN_JOURNAL_OTHERS).flat() : ADMIN_JOURNAL_OTHERS[kind];
     const famille = inArray(
       l.action,
-      (await actionNames(dbx)).filter((a) => inAdminJournalKind(a, kind)),
+      (await actionNames(dbx)).filter((a) =>
+        kind === "actions"
+          ? a.startsWith("platform.") && !isOneOf(a, ADMIN_JOURNAL_PREFIXES.consultations)
+          : isOneOf(a, ADMIN_JOURNAL_PREFIXES[kind]),
+      ),
     );
     conds.push(autres ? or(famille, others(autres))! : famille);
     const q = uneLigne(input.q ?? "").slice(0, 100);
@@ -122,14 +129,6 @@ export async function adminJournal(
     const groups = groupIds.length
       ? await dbx.select({ id: g.id, name: g.name }).from(g).where(inArray(g.id, groupIds))
       : [];
-    // Lecture d'un fichier de prélèvements : la référence n'était pas écrite au journal, elle est relue (C14-163).
-    const L = schema.billingBatches;
-    const batchIds = rows
-      .filter((r) => r.action === "platform.billing_batch_read" && z.string().uuid().safeParse(r.entityId).success)
-      .map((r) => r.entityId!);
-    const batches = batchIds.length
-      ? await dbx.select({ id: L.id, reference: L.reference }).from(L).where(inArray(L.id, batchIds))
-      : [];
     // Boîte d'envoi : le journal garde l'identifiant de la société, son nom est relu (C14-101).
     const boxOf = (v: unknown) => {
       const id = (v as { mailOrganizationId?: unknown } | null)?.mailOrganizationId;
@@ -152,10 +151,7 @@ export async function adminJournal(
     // « E-mail envoyé » ou un motif ne disent pas de quel groupe il s'agit : son nom passe devant.
     const detailOf = (r: (typeof rows)[number]) => {
       if (r.action === "platform.mail_organization") return `${boxName(r.before)} → ${boxName(r.after)}`;
-      const reference = batches.find((x) => x.id === r.entityId)?.reference;
-      const detail = adminJournalDetail(
-          reference && r.after && typeof r.after === "object" ? { ...r, after: { ...r.after, reference } } : r,
-        ),
+      const detail = adminJournalDetail(r),
         group = groupName(r);
       if (!detail || !group) return detail ?? group;
       const named = ["platform.group_create", "platform.group_rename", "platform.group_delete"].includes(r.action);
@@ -168,8 +164,7 @@ export async function adminJournal(
         label: describeAction(r.action).label,
         admin: r.admin ?? "Automatique",
         client: r.orgId ? { id: r.orgId, name: r.orgName ?? "Client", deleted: !!r.orgDeletedAt } : null,
-        // Client supprimé : son nom est déjà sur la ligne.
-        detail: ((d) => (d === r.orgName ? null : d))(detailOf(r)),
+        detail: detailOf(r),
       })),
       total,
       page,

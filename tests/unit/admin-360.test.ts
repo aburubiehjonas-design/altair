@@ -2,13 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { matchesClientFilter, parseClientSort, sortClients } from "@/lib/platform/client-filters";
-import { memberFilters, membersShown, parseMemberFilter } from "@/lib/billing/member-list";
-import {
-  adminJournalDetail,
-  groupRepeated,
-  inAdminJournalKind,
-  parseAdminJournalKind,
-} from "@/lib/platform/admin-journal";
+import { adminJournalDetail, parseAdminJournalKind } from "@/lib/platform/admin-journal";
 import { loadCheck, parseMeminfo, serverResources, usageCheck } from "@/lib/platform/server-resources";
 import { churnByMonth } from "@/lib/services/platform/data-room";
 import { describeAction } from "@/lib/compliance/journal-labels";
@@ -39,78 +33,7 @@ describe("liste des clients", () => {
   });
 });
 
-describe("membres abonnés (C14-164)", () => {
-  const m = (name: string, kind: "gratuit" | "abonne" | "coupe", more: object = {}) => ({
-    name,
-    state: { kind },
-    live: kind === "abonne" ? [{ place: `Terrasse ${name}` }] : [],
-    owedTtc: 0,
-    alert: null,
-    ...more,
-  });
-  const rows = [
-    m("Écume", "coupe", { owedTtc: 29880, alert: "à voir" }),
-    ...Array.from({ length: 30 }, (_, i) => m(`Membre ${i}`, "abonne")),
-    m("Zinc", "gratuit"),
-  ];
-  const shown = (q: string, f?: string, page = 1) => membersShown(rows, { q, filter: parseMemberFilter(f), page });
-  it("cherche par nom ou restaurant, sans les accents, filtre et découpe en pages", () => {
-    expect(shown("ecume").rows.map((x) => x.name)).toEqual(["Écume"]);
-    expect(shown("terrasse membre 7").total).toBe(1);
-    expect(shown("", "doivent").total).toBe(1);
-    expect(shown("", "abonnes", 2)).toMatchObject({ total: 30, page: 2, pages: 2, rows: { length: 5 } });
-    expect(shown("", "abonnes", 99).page).toBe(2);
-    expect(shown("rien")).toMatchObject({ total: 0, page: 1, pages: 1 });
-    expect(parseMemberFilter("xx")).toBe("tous");
-  });
-  it("ne montre que les pastilles utiles, et toujours celle choisie", () => {
-    expect(memberFilters(rows.slice(1), "", "tous").map((f) => [f.key, f.count])).toEqual([
-      ["tous", 31],
-      ["abonnes", 30],
-      ["gratuits", 1],
-    ]);
-    expect(memberFilters(rows.slice(1), "", "fermes").at(-1)).toMatchObject({ key: "fermes", count: 0 });
-  });
-});
-
 describe("journal de l'administration", () => {
-  it("range les lectures à part et regroupe un geste répété à la suite (C14-163)", () => {
-    expect(inAdminJournalKind("platform.billing_batch_read", "actions")).toBe(false);
-    expect(inAdminJournalKind("platform.billing_batch_read", "abonnements")).toBe(false);
-    expect(inAdminJournalKind("platform.billing_batch_read", "consultations")).toBe(true);
-    expect(inAdminJournalKind("platform.billing_batch", "abonnements")).toBe(true);
-    expect(inAdminJournalKind("auth.login", "actions")).toBe(false);
-    const l = (label: string, detail: string | null = null) => ({
-      at: d("2026-12-26"),
-      label,
-      admin: "A",
-      client: null,
-      detail,
-    });
-    const g = groupRepeated([l("Lu", "F1"), l("Lu", "F1"), l("Lu", "F2"), l("Lu", "F1")]);
-    expect(g.map((x) => [x.detail, x.times.length])).toEqual([
-      ["F1", 2],
-      ["F2", 1],
-      ["F1", 1],
-    ]);
-  });
-  it("nomme la facture, le fichier, la date et le restaurant (C14-163)", () => {
-    const j = (action: string, after: unknown, reason: string | null = null) =>
-      adminJournalDetail({ action, before: null, after, reason });
-    expect(j("platform.billing_refused", { number: "F-1" }, "compte fermé")).toBe("Facture F-1 · Motif : compte fermé");
-    expect(j("platform.billing_transfer", { number: "F-1", status: "payee" })).toBe("Facture F-1");
-    expect(j("platform.billing_batch_read", { reference: "ALT-1", what: "xml" })).toBe("ALT-1, fichier téléchargé");
-    expect(j("platform.billing_free_until", { freeUntil: "2027-06-30T22:00:00.000Z" })).toBe(
-      "Gratuit jusqu'au 30 juin 2027",
-    );
-    const reglages = (before: unknown, after: unknown) =>
-      adminJournalDetail({ action: "platform.billing_settings", before, after, reason: null });
-    expect(reglages(null, { creditorId: "[masqué]", iban: "[masqué]", pennylane: false })).toBe(
-      "Identifiant créancier, IBAN",
-    );
-    expect(reglages({ iban: "a", fileVersion: "02" }, { iban: "b", fileVersion: "02" })).toBe("IBAN");
-    expect(j("platform.billing_stopped", { place: "Terrasse" })).toBe("Terrasse");
-  });
   it("précise le motif, le nom, les modules ou l'e-mail", () => {
     const j = (before: unknown, after: unknown, reason: string | null = null) =>
       adminJournalDetail({ before, after, reason });

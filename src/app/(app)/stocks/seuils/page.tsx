@@ -84,23 +84,19 @@ export default async function SettingsPage({
         </PhoneFold>
       )}
       <Card>
-        <form method="get" className="mb-4 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2">
-          {scope.establishments.length > 1 ? (
-            <div>
-              <label htmlFor="t-e" className="mb-1.5 block text-meta font-medium text-fg">
-                Établissement
-              </label>
-              <Select id="t-e" name="e" defaultValue={est} className="h-10 text-sm">
-                {scope.establishments.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : (
-            <input type="hidden" name="e" value={est} />
-          )}
+        <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
+          <div>
+            <label htmlFor="t-e" className="mb-1.5 block text-meta font-medium text-fg">
+              Établissement
+            </label>
+            <Select id="t-e" name="e" defaultValue={est} className="h-10 text-sm">
+              {scope.establishments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </Select>
+          </div>
           <div>
             <label htmlFor="t-f" className="mb-1.5 block text-meta font-medium text-fg">
               Famille

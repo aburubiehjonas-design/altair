@@ -75,17 +75,6 @@ export const KIOSK_STATUS_LABEL: Record<KioskStatus, string> = {
 };
 
 /**
- * Phrase de la borne quand personne ne manque. Avant le premier service, personne n'est encore attendu : « Tout le monde
- * attendu est arrivé » faisait croire que l'équipe était là (C11-092).
- */
-export const kioskNobodyMissing = (statuses: readonly string[]): string =>
-  !statuses.length
-    ? "Personne n'est prévu aujourd'hui."
-    : statuses.every((x) => x === "a_venir")
-      ? "Personne n'est attendu pour l'instant."
-      : "Tout le monde attendu est arrivé.";
-
-/**
  * Statut d'un salarié sur la borne, d'après ses shifts du jour, son dernier pointage et l'heure.
  * Après un départ, s'il reste un shift plus tard (coupure) encore sans pointage, le statut redevient « à venir » ou « en retard ».
  */

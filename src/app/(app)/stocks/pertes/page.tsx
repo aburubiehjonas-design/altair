@@ -123,15 +123,12 @@ export default async function LossesPage({
           to={scope.period.to}
           hidden={motif ? { motif } : undefined}
         />
-        {/* Rien de déclaré : il ne manque aucune donnée, la liste vide le dit déjà. */}
-        {counted.length > 0 && (
-          <p className="text-sm text-muted">
-            Valeur HT de l&apos;onglet :{" "}
-            <span className="num font-semibold text-fg">
-              {valued.length ? formatEUR(shownValue) : "Donnée manquante"}
-            </span>
-          </p>
-        )}
+        <p className="text-sm text-muted">
+          Valeur HT de l&apos;onglet :{" "}
+          <span className="num font-semibold text-fg">
+            {valued.length ? formatEUR(shownValue) : "Donnée manquante"}
+          </span>
+        </p>
       </div>
       {scope.error && (
         <div className="mb-4">

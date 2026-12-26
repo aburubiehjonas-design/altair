@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { absencesOfMonth } from "@/lib/services/team/rh-overview";
-import { latenessOfMonth, presenceKnownInMonth } from "@/lib/services/team/lateness";
+import { latenessOfMonth } from "@/lib/services/team/lateness";
 import { pluriel } from "@/lib/format/pluriel";
 import { absenceLabel, fmtHours } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-pdf";
@@ -38,7 +38,6 @@ export default async function RhAbsencesPage({
     absencesOfMonth(s.ctx, est.id, month),
     hasPermission(s.ctx, "clock.manage") ? latenessOfMonth(s.ctx, est.id, month) : null,
   ]);
-  const presenceKnown = lateness?.length === 0 ? await presenceKnownInMonth(s.ctx, est.id, month) : true;
   const nav = (m: string, label: string) => (
     <Link
       href={`/rh/absences?e=${est.id}&mois=${m}`}
@@ -161,11 +160,7 @@ export default async function RhAbsencesPage({
         <Card className="mt-4" data-lateness>
           <CardTitle>Retards du mois</CardTitle>
           {!lateness.length ? (
-            <p className="text-sm text-muted">
-              {presenceKnown
-                ? "Aucun retard de plus de 5 minutes ni shift manqué ce mois-ci."
-                : "Personne n'a pointé ce mois-ci : les retards ne peuvent pas être calculés."}
-            </p>
+            <p className="text-sm text-muted">Aucun retard de plus de 5 minutes ni shift manqué ce mois-ci.</p>
           ) : (
             <ul className="divide-y divide-border text-sm">
               {lateness.map((l) => (

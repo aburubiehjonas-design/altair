@@ -175,45 +175,23 @@ export async function refreshAccess(tx: Tx, organizationId: string, now: Date): 
   return state;
 }
 
-/** Pourquoi ces restaurants (tous ceux du compte par défaut) ne se suppriment pas encore ; null : aucun abonnement en cours. */
-export async function subscriptionBlock(
-  dbx: DB | Tx,
-  organizationId: string,
-  establishmentIds?: readonly string[],
-  now = new Date(),
-): Promise<string | null> {
-  const live = (await liveSubscriptions(dbx, organizationId, now)).filter(
-    (s) => !establishmentIds || establishmentIds.includes(s.establishmentId),
-  );
-  if (!live.length) return null;
-  const last = live
-    .map((s) => s.endsOn ?? s.engagedUntil)
-    .sort()
-    .at(-1)!;
-  return `L'abonnement de ${live.map((s) => s.place).join(", ")} court jusqu'au ${dayFr(last)}. Demandez son arrêt dans Réglages › Abonnement : la suppression sera possible après cette date. Restaurant vendu ou fermé avant : écrivez à l'assistance.`;
-}
-
-/** Refuse de supprimer un restaurant, une société ou un compte dont l'abonnement court encore. */
+/** Refuse de supprimer un restaurant ou un compte dont l'abonnement court encore. */
 export async function assertNoSubscription(
   dbx: DB | Tx,
   organizationId: string,
   refuse: (message: string) => Error,
-  establishmentIds?: readonly string[],
+  establishmentId?: string,
   now = new Date(),
 ): Promise<void> {
-  const why = await subscriptionBlock(dbx, organizationId, establishmentIds, now);
-  if (why) throw refuse(why);
-}
-
-/**
- * Restaurant supprimé : s'il était le seul sans abonnement, l'accès rouvre tout de suite, sans attendre la passe
- * automatique (C07-115). À appeler une fois la suppression enregistrée ; un échec ici est rattrapé par cette passe.
- */
-export async function refreshAfterDeletion(organizationId: string, now = new Date(), dbx: DB = defaultDb) {
-  try {
-    // Les réglages de l'éditeur sont fermés aux comptes (C13-166).
-    await withoutTenant(() => withAccount(organizationId, dbx, (tx) => refreshAccess(tx, organizationId, now)));
-  } catch (e) {
-    console.error("[abonnement] accès non relu après une suppression", e);
-  }
+  const live = (await liveSubscriptions(dbx, organizationId, now)).filter(
+    (s) => !establishmentId || s.establishmentId === establishmentId,
+  );
+  if (!live.length) return;
+  const last = live
+    .map((s) => s.endsOn ?? s.engagedUntil)
+    .sort()
+    .at(-1)!;
+  throw refuse(
+    `L'abonnement de ${live.map((s) => s.place).join(", ")} court jusqu'au ${dayFr(last)}. Demandez son arrêt dans Réglages › Abonnement : la suppression sera possible après cette date. Restaurant vendu ou fermé avant : écrivez à l'assistance.`,
+  );
 }

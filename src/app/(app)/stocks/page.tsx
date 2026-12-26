@@ -199,25 +199,21 @@ export default async function StockPage({
       <Card>
         <form
           method="get"
-          className={`mb-4 grid grid-cols-2 gap-2 ${scope.establishments.length > 1 ? "lg:grid-cols-[1.1fr_1.3fr_1fr_1fr_1.1fr_auto]" : "lg:grid-cols-[1.3fr_1fr_1fr_1.1fr_auto]"}`}
+          className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-[1.1fr_1.3fr_1fr_1fr_1.1fr_auto]"
           aria-label="Filtrer le stock"
         >
-          {scope.establishments.length > 1 ? (
-            <div className="col-span-2 sm:col-span-1">
-              <label htmlFor="s-e" className="mb-1.5 block text-meta font-medium text-fg">
-                Établissement
-              </label>
-              <Select id="s-e" name="e" defaultValue={est} className="h-9 text-meta">
-                {scope.establishments.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : (
-            <input type="hidden" name="e" value={est} />
-          )}
+          <div className="col-span-2 sm:col-span-1">
+            <label htmlFor="s-e" className="mb-1.5 block text-meta font-medium text-fg">
+              Établissement
+            </label>
+            <Select id="s-e" name="e" defaultValue={est} className="h-9 text-meta">
+              {scope.establishments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </Select>
+          </div>
           <div className="col-span-2 sm:col-span-1">
             <label htmlFor="s-q" className="mb-1.5 block text-meta font-medium text-fg">
               Rechercher

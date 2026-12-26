@@ -140,7 +140,7 @@ export async function billingRevenue(adminUserId: string, dbx: DB = defaultDb, n
   });
 }
 
-export const euros = (cents: number) => `${cents < 0 ? "-" : ""}${euroParts(Math.abs(cents))}`;
+const euros = (cents: number) => `${cents < 0 ? "-" : ""}${euroParts(Math.abs(cents))}`;
 const euroParts = (cents: number) => `${Math.trunc(cents / 100)},${String(cents % 100).padStart(2, "0")}`;
 
 /** Suite du fichier CSV des chiffres clés. */

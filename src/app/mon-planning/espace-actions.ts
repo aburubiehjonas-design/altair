@@ -106,27 +106,12 @@ export async function requestCorrectionAction(_p: FormState, f: FormData): Promi
 export async function completeMyFileAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("self.view");
-  // Code postal et ville déjà connus, affichés pour accompagner la rue : les renvoyer tels quels n'est pas un ajout.
-  const sent = SELF_FILL_FIELDS.filter((k) => str(f, k).trim() && str(f, k) !== str(f, `connu-${k}`));
-  let kept = 0;
-  const r = await run(
-    async () => {
-      const filled = await completeMyFile(
-        s.ctx,
-        Object.fromEntries(SELF_FILL_FIELDS.filter((k) => f.has(k)).map((k) => [k, str(f, k)])),
-      );
-      kept = sent.filter((k) => !filled.includes(k)).length;
-    },
+  return run(
+    () =>
+      completeMyFile(s.ctx, Object.fromEntries(SELF_FILL_FIELDS.filter((k) => f.has(k)).map((k) => [k, str(f, k)]))),
     "Merci : votre fiche est complétée, votre responsable va la vérifier.",
     "/mon-planning/moi",
   );
-  // Page ouverte depuis longtemps : le responsable a rempli une case entre-temps, sa valeur reste. On le dit.
-  return r.status === "success" && kept
-    ? {
-        ...r,
-        message: `${r.message} ${kept > 1 ? `${kept} informations déjà remplies par votre responsable n'ont pas changé.` : "Une information déjà remplie par votre responsable n'a pas changé."}`,
-      }
-    : r;
 }
 
 /** A-15 (v0.559) : « Mes disponibilités », déclarées par le salarié lui-même. */

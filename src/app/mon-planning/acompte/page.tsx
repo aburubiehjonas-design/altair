@@ -2,9 +2,8 @@ import { requirePage } from "@/lib/auth/session";
 import { fmtAmount, myAdvances } from "@/lib/services/team/payroll-deductions";
 import { FoldedList } from "@/components/team/my-space/folded-list";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Input, Label, Select } from "@/components/ui/primitives";
+import { Input, Label, Select } from "@/components/ui/primitives";
 import { NotLinked } from "@/components/team/my-space/not-linked";
-import { myQuiet, mySubmit } from "@/components/team/my-space/styles";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { cancelMyAdvanceAction, requestAdvanceAction } from "../actions";
 import { BackLink } from "@/components/team/my-space/back-link";
@@ -26,10 +25,10 @@ const MONTHS = [
   "décembre",
 ];
 const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
-const STATUS: Record<string, { label: string; tone: "warning" | "success" | "danger" }> = {
-  demande: { label: "En attente", tone: "warning" },
-  accepte: { label: "Accepté", tone: "success" },
-  refuse: { label: "Refusé", tone: "danger" },
+const STATUS: Record<string, { label: string; cls: string }> = {
+  demande: { label: "En attente", cls: "bg-rust-soft text-rust-deep" },
+  accepte: { label: "Accepté", cls: "bg-ok-soft text-ok" },
+  refuse: { label: "Refusé", cls: "bg-ko-soft text-ko" },
 };
 
 /** Application salarié « Mon planning », onglet Acompte (v0.267) : demander un acompte sur le salaire du mois et suivre la réponse. */
@@ -54,7 +53,7 @@ export default async function MyAdvance() {
           uneFois
           reset
           className="space-y-3"
-          buttonClass={mySubmit}
+          buttonClass="inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
         >
           <div>
             <Label htmlFor="adv-amount" required>
@@ -94,11 +93,11 @@ export default async function MyAdvance() {
                   {a.decisionNote && <span className="block text-xs text-muted">{a.decisionNote}</span>}
                 </span>
                 <span className="flex items-center gap-2">
-                  <Badge tone={STATUS[a.status]?.tone}>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS[a.status]?.cls ?? ""}`}>
                     {a.status === "accepte" && a.paidOn
                       ? `Versé le ${a.paidOn.slice(8, 10)}/${a.paidOn.slice(5, 7)}`
                       : (STATUS[a.status]?.label ?? a.status)}
-                  </Badge>
+                  </span>
                   {a.status === "demande" && a.requestedByEmployee && (
                     <ActionForm
                       action={cancelMyAdvanceAction}
@@ -110,7 +109,7 @@ export default async function MyAdvance() {
                         confirmLabel: "Retirer la demande",
                       }}
                       className="space-y-0"
-                      buttonClass={myQuiet}
+                      buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
                     />
                   )}
                 </span>

@@ -3,7 +3,7 @@ import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import { apeExample } from "@/lib/structure/naf";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, MailCheck } from "lucide-react";
+import { MailCheck } from "lucide-react";
 import { signupAction, signupSiretAction, type SignupState } from "./actions";
 import { Button, Input, Label, buttonClass } from "@/components/ui/primitives";
 import { EmailInput } from "@/components/ui/email-input";
@@ -36,14 +36,6 @@ const setIfEmpty = (id: string, v: string | null | undefined) => {
   el.value = v;
   return true;
 };
-
-/** Cases facultatives repliées : toute la ligne s'ouvre au doigt, et une flèche la distingue d'une case à remplir. */
-const MoreSummary = ({ children }: { children: ReactNode }) => (
-  <summary className="flex min-h-11 items-center justify-between gap-2 px-3 text-sm font-medium text-muted">
-    {children}
-    <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
-  </summary>
-);
 
 const Auto = () => (
   <span
@@ -253,9 +245,9 @@ export function SignupForm({ stamp }: { stamp: string }) {
           autoComplete: "organization",
           placeholder: "Ex. SAS Les Tilleuls",
         })}
-        <details className="group rounded-lg border border-border" data-signup-more>
-          <MoreSummary>Plus d’informations (facultatif)</MoreSummary>
-          <div className="grid px-3 pb-3 gap-3 sm:grid-cols-2">
+        <details className="rounded-lg border border-border px-3 py-2" data-signup-more>
+          <summary className="cursor-pointer text-sm font-medium text-muted">Plus d’informations (facultatif)</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {field("legalForm", "Forme juridique", 40, { placeholder: "Ex. SAS" })}
             {field("vatNumber", "N° TVA intracommunautaire", 20, { placeholder: "FR…" })}
             {field("registeredAddress", "Siège social", 200)}
@@ -293,9 +285,11 @@ export function SignupForm({ stamp }: { stamp: string }) {
           {field("postalCode", "Code postal", 5, { inputMode: "numeric", autoComplete: "postal-code" })}
           {field("city", "Ville", 80, { required: true, autoComplete: "address-level2" })}
         </div>
-        <details className="group rounded-lg border border-border" data-signup-more>
-          <MoreSummary>Code APE et convention collective (facultatif)</MoreSummary>
-          <div className="grid px-3 pb-3 gap-3 sm:grid-cols-2">
+        <details className="rounded-lg border border-border px-3 py-2" data-signup-more>
+          <summary className="cursor-pointer text-sm font-medium text-muted">
+            Code APE et convention collective (facultatif)
+          </summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {field("apeCode", "Code APE", 6, { placeholder: `Ex. ${apeExample()}` })}
             {field(
               "idcc",

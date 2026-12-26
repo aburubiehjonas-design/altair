@@ -519,58 +519,6 @@ export async function changeIban(
   );
 }
 
-/**
- * Adresse et e-mail des prochaines factures d'une société déjà abonnée (C07-113) : un déménagement ou un nouveau comptable
- * n'oblige plus à signer un autre mandat. Le document signé et les factures déjà émises ne changent pas.
- */
-export async function changeInvoiceContact(
-  ctx: AccessContext,
-  input: { companyId: string; address: string; postalCode: string; city: string; email: string },
-  meta: Meta,
-  dbx: DB = defaultDb,
-): Promise<void> {
-  guard(ctx);
-  const org = ctx.organizationId;
-  await withoutTenant(() =>
-    withAccount(org, dbx, async (tx) => {
-      const m = await activeMandate(tx, org, input.companyId);
-      if (!m) throw new BillingError("Cette société n'a pas encore d'abonnement.");
-      const { address, postalCode, city, email } = readDebtor(m.debtorName, {
-        ...input,
-        siren: m.siren,
-        iban: "",
-        accepted: true,
-        terms: "",
-      });
-      const next = { address, postalCode, city, email };
-      const before = { address: m.address, postalCode: m.postalCode, city: m.city, email: m.email };
-      if (JSON.stringify(next) === JSON.stringify(before)) return;
-      await tx
-        .update(M)
-        .set(next)
-        .where(and(eq(M.id, m.id), eq(M.organizationId, org)));
-      await writeAudit(tx, {
-        organizationId: org,
-        userId: ctx.userId,
-        action: "billing.contact_changed",
-        entityType: "billing_mandate",
-        entityId: m.id,
-        before,
-        after: next,
-        ip: meta.ip,
-      });
-      // Les factures partent ailleurs : le propriétaire l'apprend, comme pour un changement de compte bancaire (C13-164).
-      if (email !== m.email)
-        await noticeOwners(tx, org, {
-          kind: "mandat_signe",
-          title: "Les factures ALTAIR partent à une autre adresse",
-          body: `${m.debtorName} : les prochaines factures partent à ${email}. Si ce n'était pas vous, changez votre mot de passe et prévenez tout de suite l'équipe ALTAIR.`,
-          href: "/administration/abonnement",
-        });
-    }),
-  );
-}
-
 /** Le rappel de reprise est parti assez tôt pour que l'engagement reprenne un an. */
 export const renewalKey = (s: Pick<Subscription, "id" | "engagedUntil">) => `reprise:${s.id}:${s.engagedUntil}`;
 export const warnedInTime = (

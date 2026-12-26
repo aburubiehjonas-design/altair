@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EyeOff, KeyRound, LogIn, Mail, Phone, UserX, WifiOff } from "lucide-react";
 import { LegalPage, Value } from "@/components/legal/legal-page";
-import { sitePageMeta } from "@/lib/site/social";
 import { EDITOR } from "@/lib/site/legal";
 import { formatPhone } from "@/lib/contact";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
@@ -10,12 +9,12 @@ import { storeAppIcon } from "@/components/site/stores";
 import { Img } from "@/components/ui/img";
 import { telHref } from "@/components/purchasing/order-mail-notice";
 
-export const metadata: Metadata = sitePageMeta({
+export const metadata: Metadata = {
   title: "Assistance",
   description:
     "Aide et contact ALTAIR : connexion, mot de passe oublié, applications HACCP, Planning, Pointeuse, Commande et Marketing, suppression du compte et des données.",
-  path: "/assistance",
-});
+  alternates: { canonical: "/assistance" },
+};
 
 const CARD = "rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-6";
 const CONTACT_LINK = "flex min-h-14 items-center gap-3 rounded-btn px-4 py-2.5";

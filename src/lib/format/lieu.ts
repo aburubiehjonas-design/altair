@@ -1,14 +1,9 @@
-const OWN_PLACE = /^(?:chez|aux?|à)\s+(?=\S)/i;
-
 /**
  * « à » devant le nom d'un restaurant : « au Bistrot du Port » (Le Bistrot du Port), « aux Halles » (Les Halles), « à La Table »,
  * « à Brasserie Martin ». Les alertes et les e-mails écrivaient « à Le Bistrot » ou « au Le Bistrot ».
  */
 export function aLieu(nom: string): string {
   const n = nom.trim();
-  // « Chez Paul », « Au Pied de Cochon » portent déjà leur préposition : jamais « à Chez Paul ».
-  const own = OWN_PLACE.exec(n);
-  if (own) return `${own[0].toLocaleLowerCase("fr-FR")}${n.slice(own[0].length)}`;
   const m = /^(le|les)\s+(?=\S)/i.exec(n);
   if (!m) return `à ${n}`;
   return `${m[1]!.toLowerCase() === "le" ? "au" : "aux"} ${n.slice(m[0].length)}`;
@@ -20,50 +15,4 @@ export function deLieu(nom: string): string {
   const m = /^(le|les)\s+(?=\S)/i.exec(n);
   if (m) return `${m[1]!.toLowerCase() === "le" ? "du" : "des"} ${n.slice(m[0].length)}`;
   return /^[aeiouyàâäéèêëîïôöùûüœæ]/i.test(n) ? `d'${n}` : `de ${n}`;
-}
-
-/** « chez » devant le nom d'un restaurant : « chez Allard », « au Patio » (Le Patio), « chez Paul » (Chez Paul). */
-export function chezLieu(nom: string): string {
-  const n = nom.trim();
-  return OWN_PLACE.test(n) || /^les?\s+\S/i.test(n) ? aLieu(n) : `chez ${n}`;
-}
-
-const LOWER_WORDS = new Set([
-  "le",
-  "la",
-  "les",
-  "de",
-  "du",
-  "des",
-  "et",
-  "à",
-  "au",
-  "aux",
-  "en",
-  "sur",
-  "sous",
-  "chez",
-  "par",
-  "pour",
-  "un",
-  "une",
-]);
-/**
- * Nom affiché : une raison sociale en capitales (« LE LION D'ARGENT ») devient « Le Lion d'Argent » ; un nom déjà écrit avec des
- * minuscules est gardé tel quel.
- */
-export function displayName(name: string): string {
-  const n = name.replace(/\s+/g, " ").trim();
-  // Un sigle (« KFC », « B12 ») reste tel quel.
-  if (/^\S{1,4}$/u.test(n)) return n;
-  if (!n || /\p{Ll}/u.test(n) || !/\p{Lu}.*\p{Lu}/u.test(n)) return n;
-  let first = true;
-  return n.toLowerCase().replace(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu, (w) => {
-    const isFirst = first;
-    first = false;
-    const ap = w.match(/^([dlj])(['’])(.+)$/u);
-    if (ap) return `${isFirst ? ap[1]!.toUpperCase() : ap[1]}${ap[2]}${ap[3]!.replace(/^./u, (c) => c.toUpperCase())}`;
-    if (!isFirst && LOWER_WORDS.has(w)) return w;
-    return w.replace(/^./u, (c) => c.toUpperCase());
-  });
 }

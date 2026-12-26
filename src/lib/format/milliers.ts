@@ -3,8 +3,7 @@
  *
  * Un seul signe suivi de trois chiffres ne se lit pas seul : avant, il valait toujours 1,25 €, sans message. Le reste du
  * fichier tranche : « 45,30 » ailleurs dit que la virgule sépare les centimes, donc que le point sépare les milliers. Sans
- * indice, le montant est refusé avec la façon de l'écrire, jamais deviné, même quand tout le fichier est écrit ainsi (« un
- * total par jour, sans centimes », C19-245) ; une seule ligne réécrite suffit alors pour tout le fichier. À réserver aux montants : « 1,250 » kg reste 1,25 kg.
+ * indice, le montant est refusé avec la façon de l'écrire, jamais deviné. À réserver aux montants : « 1,250 » kg reste 1,25 kg.
  */
 import { FinancialInputError } from "@/lib/finance";
 
@@ -28,23 +27,25 @@ function preuve(s: string): Signe | null {
 /** Lecteur des montants d'un fichier : rend l'écriture sans séparateur de milliers quand elle prêterait à confusion. */
 export function montantsDuFichier(montants: Iterable<string>): (raw: string) => string {
   const signes = new Set<Signe>();
+  let ambigus = 0,
+    entiers = 0;
   for (const m of montants) {
-    const p = preuve(nu(m));
+    const s = nu(m);
+    const p = preuve(s);
     if (p) signes.add(p);
+    else if (AMBIGU.test(s)) ambigus++;
+    else if (/^[1-9]\d{0,2}$/.test(s)) entiers++;
   }
+  // Tous les montants du fichier ont trois décimales (« 45.300 », « 12.000 »…) : c'est l'écriture du logiciel.
+  const troisDecimales = !signes.size && !entiers && ambigus >= 3;
   return (raw) => {
     const s = nu(raw);
     if (REPETE.test(s)) return raw.replace(/[.,]/g, "");
     const signe = AMBIGU.exec(s)?.[1] as Signe | undefined;
-    if (!signe) return raw;
+    if (!signe || troisDecimales) return raw;
     if (signes.size === 1) return signes.has(autre(signe)) ? raw.replace(signe, "") : raw;
-    // Les deux écritures proposées portent leur signe des centimes : elles tranchent aussi pour les autres lignes.
-    // Le moins (ou les parenthèses d'une banque) reste : recopier le conseil ne change pas une dépense en recette.
-    const moins = /[-−–(]/.test(raw) ? "-" : "";
-    const milliers = `${moins}${s.replace(signe, "")}${autre(signe)}00`,
-      decimales = moins + (s.endsWith("0") ? s.slice(0, -1) : `${s}0`);
     throw new FinancialInputError(
-      `montant ambigu « ${raw.trim()} » : écrivez « ${milliers} » ou « ${decimales} »${signes.size ? "" : " (une seule ligne corrigée suffit pour tout le fichier)"}`,
+      `montant ambigu « ${raw.trim()} » : écrivez « ${s.replace(signe, "")} » ou « ${s.replace(signe, ",").slice(0, -1)} »`,
     );
   };
 }

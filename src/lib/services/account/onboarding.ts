@@ -6,7 +6,7 @@
  *   « Mon planning » est ouvert tout de suite (lien d'invitation, comme depuis la fiche).
  * - `completeMyFile` : depuis Mon espace › Moi, le salarié remplit lui-même ce qui MANQUE sur sa fiche (naissance,
  *   nationalité, adresse, contact d'urgence, sécurité sociale, IBAN). Jamais d'écrasement : un champ déjà rempli se corrige
- *   par le responsable. Seule exception : le code postal et la ville suivent la rue quand c'est elle qui manquait. NIR et IBAN vérifiés puis chiffrés comme à la saisie du responsable. Les responsables de
+ *   par le responsable. NIR et IBAN vérifiés puis chiffrés comme à la saisie du responsable. Les responsables de
  *   l'établissement sont prévenus (« fiche complétée, à vérifier ») et tout est inscrit au journal.
  */
 import { contactInputError } from "@/lib/contact";
@@ -142,52 +142,40 @@ export async function myMissingFields(ctx: AccessContext, dbx: DB = defaultDb): 
 export async function completeMyFile(ctx: AccessContext, input: z.input<typeof selfFillSchema>, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new TeamError(m));
   assertPermission(ctx, "self.view");
-  const mine = await myEmployee(ctx, dbx);
-  if (!mine) throw new TeamError("Votre compte n'est relié à aucune fiche salarié.");
+  const me = await myEmployee(ctx, dbx);
+  if (!me) throw new TeamError("Votre compte n'est relié à aucune fiche salarié.");
+  if (me.archivedAt) throw new TeamError("Votre fiche est close : adressez-vous à votre responsable.");
   const v = selfFillSchema.parse(input);
-  return dbx.transaction(async (tx) => {
-    // Fiche relue et tenue : ce que le responsable enregistre au même moment n'est jamais écrasé.
-    const [me] = await tx
-      .select()
-      .from(schema.employees)
-      .where(and(eq(schema.employees.id, mine.id), eq(schema.employees.organizationId, ctx.organizationId)))
-      .for("update");
-    if (!me || me.archivedAt) throw new TeamError("Votre fiche est close : adressez-vous à votre responsable.");
-    // Rue ajoutée sur une fiche qui a déjà une ville : les trois vont ensemble, sinon la rue d'une ville portait l'autre.
-    const street = !!v.addressLine && !me.addressLine;
-    const free = (f: "postalCode" | "city") => !me[f] || (street && v[f] !== me[f]);
-    const wrong = contactInputError(
-      { ...v, postalCode: free("postalCode") ? v.postalCode : null },
-      { phone: me.phone, postalCode: me.postalCode },
-    );
-    if (wrong) throw new TeamError(wrong);
-    const set: Record<string, unknown> = {};
-    const filled: string[] = [];
-    for (const f of [
-      "birthDate",
-      "birthPlace",
-      "nationality",
-      "addressLine",
-      "postalCode",
-      "city",
-      "emergencyContact",
-      "emergencyPhone",
-    ] as const) {
-      const val = v[f];
-      if (val && (f === "postalCode" || f === "city" ? free(f) : !me[f])) {
-        set[f] = val;
-        filled.push(f);
-      }
+  const wrong = contactInputError(v, { phone: me.phone });
+  if (wrong) throw new TeamError(wrong);
+  const set: Record<string, unknown> = {};
+  const filled: string[] = [];
+  for (const f of [
+    "birthDate",
+    "birthPlace",
+    "nationality",
+    "addressLine",
+    "postalCode",
+    "city",
+    "emergencyContact",
+    "emergencyPhone",
+  ] as const) {
+    const val = v[f];
+    if (val && !me[f]) {
+      set[f] = val;
+      filled.push(f);
     }
-    if (v.socialSecurity?.trim() && !me.socialSecurityEnc) {
-      set.socialSecurityEnc = sealSensitive("nir", v.socialSecurity);
-      filled.push("socialSecurity");
-    }
-    if (v.iban?.trim() && !me.ibanEnc) {
-      set.ibanEnc = sealSensitive("iban", v.iban);
-      filled.push("iban");
-    }
-    if (!filled.length) throw new TeamError("Rien de nouveau à enregistrer : remplissez au moins un champ vide.");
+  }
+  if (v.socialSecurity?.trim() && !me.socialSecurityEnc) {
+    set.socialSecurityEnc = sealSensitive("nir", v.socialSecurity);
+    filled.push("socialSecurity");
+  }
+  if (v.iban?.trim() && !me.ibanEnc) {
+    set.ibanEnc = sealSensitive("iban", v.iban);
+    filled.push("iban");
+  }
+  if (!filled.length) throw new TeamError("Rien de nouveau à enregistrer : remplissez au moins un champ vide.");
+  await dbx.transaction(async (tx) => {
     await tx
       .update(schema.employees)
       .set({ ...set, updatedAt: new Date() })
@@ -209,6 +197,6 @@ export async function completeMyFile(ctx: AccessContext, input: z.input<typeof s
       href: `/equipe/${me.id}`,
       email: false,
     });
-    return filled;
   });
+  return filled;
 }

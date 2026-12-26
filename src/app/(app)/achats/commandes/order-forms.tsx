@@ -795,7 +795,7 @@ export function ReceptionForm({
           l.id,
           {
             q: fmtQ(pq != null ? (l.size ? new D(pq).div(l.size).toString() : pq) : l.quantity),
-            p: frPrice(pp != null ? (l.size ? new D(pp).times(l.size).toString() : pp) : l.unitPriceHt),
+            p: fmtQ(pp != null ? (l.size ? new D(pp).times(l.size).toString() : pp) : l.unitPriceHt),
           },
         ];
       }),

@@ -1,4 +1,3 @@
-import { aLieu } from "@/lib/format/lieu";
 import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -32,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const r = await publicRestaurantPage(slug);
   if (!r) return { title: "Restaurant", robots: { index: false, follow: false } };
-  const where = r.city ? ` ${aLieu(r.city)}` : "";
+  const where = r.city ? ` à ${r.city}` : "";
   const what = r.cuisines.length ? `Restaurant ${r.cuisines.slice(0, 2).join(", ")}${where}` : `Restaurant${where}`;
   const kitchen = r.cuisines.length ? `, cuisine ${r.cuisines.slice(0, 2).join(", ").toLocaleLowerCase("fr-FR")}` : "";
   const description = clip(

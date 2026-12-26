@@ -18,7 +18,6 @@ import { uploadMyFileAction, withdrawMyFileAction } from "../actions";
 import { ownAttestationBlocker } from "@/lib/services/team/hr-documents";
 import { logged } from "@/lib/fallback";
 import { NotLinked } from "@/components/team/my-space/not-linked";
-import { myQuiet, mySubmit } from "@/components/team/my-space/styles";
 
 export const metadata = { title: "Mes documents" };
 
@@ -84,7 +83,7 @@ function FileRow({ f, label }: { f: File; label: string }) {
             confirmLabel: "Retirer le document",
           }}
           className="space-y-0"
-          buttonClass={myQuiet}
+          buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
         />
       )}
     </li>
@@ -185,7 +184,7 @@ export default async function MyDocuments() {
                 </span>
                 <Link
                   href={`/mon-planning/documents/signer/${x.id}`}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3 text-meta font-semibold text-white shadow-accent hover:bg-accent-strong"
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-accent px-3 text-meta font-semibold text-white shadow-accent hover:bg-accent-strong"
                 >
                   <PenLine className="h-4 w-4" aria-hidden />
                   Lire et signer
@@ -312,7 +311,7 @@ export default async function MyDocuments() {
           pending="Envoi…"
           reset
           className="space-y-3"
-          buttonClass={mySubmit}
+          buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
         >
           <div>
             <Label htmlFor="d-cat" required>

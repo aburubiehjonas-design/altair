@@ -14,7 +14,6 @@ import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { LeaveCount } from "./leave-count";
 import { cancelMyRequestAction, requestMyAbsenceAction } from "../espace-actions";
 import { NotLinked } from "@/components/team/my-space/not-linked";
-import { myDateField, myQuiet, mySubmit } from "@/components/team/my-space/styles";
 
 export const metadata = { title: "Absences" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -117,7 +116,7 @@ export default async function MyAbsences() {
             pending="Envoi…"
             reset
             className="space-y-3"
-            buttonClass={mySubmit}
+            buttonClass="inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
           >
             <div className="grid grid-cols-2 gap-3">
               {/* R2-03 (v0.776) : type et durée sur toute la largeur du téléphone (« Toute la journée » était coupé). */}
@@ -148,11 +147,24 @@ export default async function MyAbsences() {
                 <Label htmlFor="ab-start" required>
                   Du
                 </Label>
-                <Input id="ab-start" name="startDate" type="date" min={todayParis()} required className={myDateField} />
+                <Input
+                  id="ab-start"
+                  name="startDate"
+                  type="date"
+                  min={todayParis()}
+                  required
+                  className="w-full min-w-0 appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
+                />
               </div>
               <div className="min-w-0">
                 <Label htmlFor="ab-end">Au (inclus)</Label>
-                <Input id="ab-end" name="endDate" type="date" min={todayParis()} className={myDateField} />
+                <Input
+                  id="ab-end"
+                  name="endDate"
+                  type="date"
+                  min={todayParis()}
+                  className="w-full min-w-0 appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
+                />
               </div>
             </div>
             {leave?.cp.eligible && (
@@ -206,7 +218,7 @@ export default async function MyAbsences() {
                           confirmLabel: "Retirer la demande",
                         }}
                         className="space-y-0"
-                        buttonClass={myQuiet}
+                        buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
                       />
                     )}
                   </span>

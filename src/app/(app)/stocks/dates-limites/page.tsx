@@ -94,26 +94,24 @@ export default async function ExpiryPage({
   return (
     <>
       {header}
-      {scope.establishments.length > 1 && (
-        <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
-          <div>
-            <label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg">
-              Établissement
-            </label>
-            <Select id="d-e" name="e" defaultValue={est} className="h-9 text-meta">
-              {scope.establishments.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <SubmitOnChange />
-          <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-9"}>
-            Afficher
-          </button>
-        </form>
-      )}
+      <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
+        <div>
+          <label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg">
+            Établissement
+          </label>
+          <Select id="d-e" name="e" defaultValue={est} className="h-9 text-meta">
+            {scope.establishments.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <SubmitOnChange />
+        <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-9"}>
+          Afficher
+        </button>
+      </form>
       <div className="mb-6 grid grid-cols-2 gap-3 max-sm:[&>*]:p-4 max-sm:[&>*:last-child]:col-span-2 sm:grid-cols-3 sm:gap-4">
         <Card>
           <p className="text-xs text-muted">Dates dépassées</p>

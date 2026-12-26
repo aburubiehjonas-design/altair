@@ -75,11 +75,11 @@ describe("Chaîne d'inventaires (FIN-RESULT-001)", () => {
     expect(c.chain?.map((i) => i.id)).toEqual(["a", "b", "c"]);
   });
   it("donne le motif quand la chaîne est incomplète", () => {
-    expect(inventoryChain([inv("c", "2026-11-30", {})], nov)).toEqual({
+    expect(inventoryChain([inv("a", "2026-11-01", {}), inv("c", "2026-11-30", {})], nov)).toEqual({
       chain: null,
       reason: "aucun inventaire validé avant le 01/11/2026",
     });
-    expect(inventoryChain([inv("a", "2026-10-31", {})], nov)).toEqual({
+    expect(inventoryChain([inv("a", "2026-10-31", {}), inv("c", "2026-11-29", {})], nov)).toEqual({
       chain: null,
       reason: "aucun inventaire validé le 30/11/2026 ou après",
     });
@@ -87,79 +87,6 @@ describe("Chaîne d'inventaires (FIN-RESULT-001)", () => {
       chain: null,
       reason: "aucun inventaire validé avant le 01/11/2026, ni à partir du 30/11/2026",
     });
-  });
-});
-
-describe("C19-244 : les mois s'additionnent au total, même quand un inventaire manque au début ou à la fin", () => {
-  const Q = { from: "2026-10-01", to: "2026-12-31" };
-  const inventories = [
-    inv("A", "2026-10-10", { food: "1000.00", beverage: "300.00" }),
-    inv("B", "2026-11-15", { food: "700.00" }),
-    inv("C", "2026-12-20", { food: "900.00", beverage: "100.00" }),
-  ];
-  const purchases = [
-    buy("F1", "2026-10-05", "500.00"),
-    buy("F2", "2026-10-10", "80.00"),
-    buy("F3", "2026-10-25", "3300.00"),
-    buy("F4", "2026-12-01", "1950.00"),
-    buy("F5", "2026-12-28", "640.00"),
-    buy("W1", "2026-10-20", "210.00", "beverage"),
-    { ...buy("transfert:T", "2026-11-20", "-90.00"), source: "transfer" as const },
-  ];
-  const food = (period: { from: string; to: string }) => {
-    const r = result(run(inventories, purchases, ["E1"], period), [], period);
-    return Money.of(r.chargesByCategory.find((x) => x.category === "food")?.amountHt ?? "0");
-  };
-
-  it("achats des jours sans inventaire de part et d'autre, consommation entre les deux", () => {
-    // 580 (avant le 10/10) + (1000 + 3300 − 700) + (700 + 1950 − 90 − 900) + 640 (après le 20/12).
-    expect(food(Q).toFixed()).toBe("6480.00");
-    const months = [
-      { from: "2026-10-01", to: "2026-10-31" },
-      { from: "2026-11-01", to: "2026-11-30" },
-      { from: "2026-12-01", to: "2026-12-31" },
-    ];
-    expect(Money.sum(months.map(food)).toFixed()).toBe("6480.00");
-  });
-
-  it("la méthode est dite, avec les jours comptés à la date de facture", () => {
-    const d = run(inventories, purchases, ["E1"], Q).detail[0]!;
-    expect(d).toMatchObject({ method: "stock_variation_prorata", reliability: "medium" });
-    expect(d.reason).toBe(
-      "Variation de stock (stock initial + achats − stock final), inventaires du 10/10/2026, du 15/11/2026, du 20/12/2026, et achats à la date de facture pour les autres jours.",
-    );
-    expect(d.warnings).toEqual([
-      "Marchandises comptées à la date de facture du 01/10/2026 au 10/10/2026 et du 21/12/2026 au 31/12/2026 : pas d'inventaire validé de part et d'autre.",
-    ]);
-    // Boissons absentes de l'inventaire du milieu : aucune paire voisine, tout reste aux achats.
-    expect(d.fallbackCategories.map((f) => f.category)).toEqual(["beverage"]);
-  });
-
-  it("mois entamé : un inventaire à la veille de la fin ne fait plus perdre celui du début", () => {
-    const c = run(
-      [inv("A", "2026-10-31", { food: "1000" }), inv("B", "2026-11-29", { food: "400" })],
-      [buy("F1", "2026-11-10", "500"), buy("F2", "2026-11-30", "70")],
-    );
-    expect(result(c).costOfGoods.value).toBe("1170.00");
-    expect(c.detail[0]!.warnings).toEqual([
-      "Marchandises comptées à la date de facture le 30/11/2026 : pas d'inventaire validé après.",
-    ]);
-  });
-
-  it("une catégorie absente d'un seul inventaire garde la consommation des autres intervalles", () => {
-    const c = run(
-      [
-        inv("A", "2026-10-31", { food: "10", beverage: "100" }),
-        inv("B", "2026-11-10", { food: "10", beverage: "60" }),
-        inv("C", "2026-11-20", { food: "10" }),
-        inv("D", "2026-11-30", { food: "10", beverage: "5" }),
-      ],
-      [buy("W1", "2026-11-05", "20", "beverage"), buy("W2", "2026-11-25", "33", "beverage")],
-    );
-    expect(result(c).chargesByCategory.find((x) => x.category === "beverage")?.amountHt).toBe("93.00"); // 100 + 20 − 60, puis 33
-    expect(c.detail[0]!.warnings).toEqual([
-      "Boissons : achats à la date de facture autour de l'inventaire du 20/11/2026 (catégorie absente).",
-    ]);
   });
 });
 

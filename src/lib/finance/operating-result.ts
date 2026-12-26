@@ -174,7 +174,7 @@ export const COGS_METHOD_LABEL: Record<CogsMethod | "mixed", string> = {
   stock_variation: "Consommation entre deux inventaires (stock initial + achats − stock final)",
   stock_variation_prorata:
     "Consommation entre inventaires (stock initial + achats − stock final), proratisée aux jours de la période",
-  purchases: "Achats à la date de facture (moins de deux inventaires validés autour de la période)",
+  purchases: "Achats à la date de facture (pas d'inventaires encadrant la période)",
   mixed: "Méthode différente selon l'établissement (voir le détail)",
 };
 

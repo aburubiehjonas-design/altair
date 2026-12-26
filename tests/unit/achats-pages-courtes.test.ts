@@ -53,8 +53,8 @@ it("tableau de bord : sans aucun achat un an avant, « Donnée manquante » est 
   expect(s.match(/<NoLastYear \/>/g)).toHaveLength(2);
 });
 
-it("téléphone et tablette : photo du produit à côté de ses boutons, commande contrôlée sur une ligne (C03-245, C03-246)", () => {
-  expect(read("src/app/(app)/stocks/produits/[id]/product-photo.tsx")).toContain("max-xl:flex max-xl:items-center");
+it("tablette : photo du produit à côté de ses boutons, commande contrôlée sur une ligne (C03-245, C03-246)", () => {
+  expect(read("src/app/(app)/stocks/produits/[id]/product-photo.tsx")).toContain("md:max-xl:flex");
   expect(read("src/app/(app)/achats/controle/order-cards.tsx")).toContain("md:justify-between");
 });
 

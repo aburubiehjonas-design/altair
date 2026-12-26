@@ -218,7 +218,7 @@ export default async function RhMonthClosePage({
         )}
         {!v.checks.length ? (
           <p className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" data-checks-empty>
-            {v.rows.length ? "Tout est complet." : "Rien à vérifier : aucun salarié ni heure ce mois-ci."}
+            Tout est complet.
           </p>
         ) : (
           <ul className="space-y-2" data-checks>
