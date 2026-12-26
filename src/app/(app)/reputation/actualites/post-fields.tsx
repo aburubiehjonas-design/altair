@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { AlcoholHint } from "@/components/marketing/alcohol-hint";
+import { ContactHint } from "@/components/marketing/contact-hint";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
 const area = "min-h-40 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
@@ -105,6 +106,7 @@ export function PostFields({
           {text.length} / {SUMMARY_LIMIT} caractères{over ? " : trop long pour Google" : ""}
         </p>
         <AlcoholHint text={text} onAdd={setText} google />
+        <ContactHint text={text} />
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         <div>
