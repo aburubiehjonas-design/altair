@@ -505,6 +505,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 63 (v0.2370) : accès arrêté, la sécurité du compte prévient encore ; e-mail d'abonnement refusé, signalé.
 - [x] Audit 360°, chantier 16, notifications, tour 64 (v0.2388) : accès arrêté, les envois automatiques attendent la reprise.
 - [x] Audit 360°, chantier 16, notifications, tour 65 (v0.5345) : accès arrêté, rappels de produits, préavis d'effacement, avis Google et Xiaohongshu attendent la reprise.
+- [x] Audit 360°, chantier 16, notifications, tour 66 (v0.5605) : accès arrêté, plus d'écart HACCP ouvert à la charge du restaurant, rappels et résumés gardés.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
