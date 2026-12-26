@@ -3,7 +3,7 @@
  * Fonctions pures et testées. Les modèles s'appuient sur le Code du travail et la convention HCR (IDCC 1979) ;
  * ils doivent être relus une fois par l'expert-comptable ou le conseil de l'employeur avant usage.
  */
-import { deNom } from "@/lib/format/lieu";
+import { aLieu, deNom, queNom } from "@/lib/format/lieu";
 import { MENTION_ADRESSE, MENTION_SIRET, MENTION_URSSAF } from "./contract-mentions";
 import { horsAlphabetLatin } from "@/lib/format/sans-accent";
 import { D, Money, formatEUR } from "@/lib/finance";
@@ -154,11 +154,11 @@ function employerIdentity(em: Employer): string {
   const ids = [
     em.siret ? `SIRET ${em.siret}` : em.siren ? `SIREN ${em.siren}` : null,
     em.apeCode ? `code APE ${em.apeCode}` : null,
-    em.urssaf ? `cotisations versées à l'URSSAF ${em.urssaf}` : null,
+    em.urssaf ? `cotisations versées à l'URSSAF ${em.urssaf.replace(/^\s*urssaf\s+/i, "")}` : null,
   ]
     .filter(Boolean)
     .join(", ");
-  return `La société ${em.companyName}${em.legalForm ? ` (${em.legalForm})` : ""}, ${ids ? `${ids}, ` : ""}exploitant l'établissement ${em.establishmentName}${em.address ? ` situé ${em.address}` : ""}, représentée par ${em.representativeName ?? "son représentant légal"}${em.representativeTitle ? ` en qualité de ${em.representativeTitle}` : ""},`;
+  return `La société ${em.companyName}${em.legalForm ? ` (${em.legalForm})` : ""}, ${ids ? `${ids}, ` : ""}exploitant l'établissement ${em.establishmentName}${em.address ? ` situé ${em.address}` : ""}, représentée par ${em.representativeName ?? "son représentant légal"}${em.representativeTitle ? ` en qualité ${deNom(em.representativeTitle)}` : ""},`;
 }
 function personIdentity(p: Person): string {
   const born = p.birthDate
@@ -379,7 +379,7 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
   } else
     b.push({
       kind: "para",
-      text: `Les horaires de travail sont ceux de la mission, fixés par l'Employeur et communiqués à ${salarie(p)}.`,
+      text: `Les horaires de travail sont ceux de la mission, fixés par l'Employeur et communiqués ${p.gender === "F" ? "à la Salariée" : "au Salarié"}.`,
     });
   art("Rémunération");
   if (c.monthlyGross)
@@ -433,7 +433,7 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
   art("Obligations professionnelles");
   b.push({
     kind: "para",
-    text: `${Salarie(p)} s'engage à respecter le règlement intérieur s'il existe, les consignes d'hygiène et de sécurité alimentaire de l'établissement, ainsi qu'une stricte discrétion sur les informations dont ${e(p, "il", "elle")} aurait connaissance dans l'exercice de ses fonctions.`,
+    text: `${Salarie(p)} s'engage à respecter le règlement intérieur s'il existe, les consignes d'hygiène et de sécurité alimentaire de l'établissement, ainsi qu'une stricte discrétion sur les informations dont ${p.gender === "F" ? "elle" : p.gender === "M" ? "il" : "il/elle"} aurait connaissance dans l'exercice de ses fonctions.`,
   });
   art("Fin du contrat");
   b.push({
@@ -444,7 +444,7 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
   });
   b.push({
     kind: "para",
-    text: `Fait en deux exemplaires originaux${em.city ? `, à ${em.city}` : ""}, le ____________________.`,
+    text: `Fait en deux exemplaires originaux${em.city ? `, ${aLieu(em.city)}` : ""}, le ____________________.`,
   });
   b.push({
     kind: "signatures",
@@ -525,7 +525,7 @@ export function amendmentDoc(
     },
     {
       kind: "para",
-      text: `Fait en deux exemplaires originaux${em.city ? `, à ${em.city}` : ""}, le ____________________.`,
+      text: `Fait en deux exemplaires originaux${em.city ? `, ${aLieu(em.city)}` : ""}, le ____________________.`,
     },
     {
       kind: "signatures",
@@ -560,14 +560,14 @@ export function attestationDoc(
     { kind: "space", size: 18 },
     {
       kind: "para",
-      text: `Je ${e({ gender: null }, "soussigné", "soussignée")}, ${em.representativeName ?? "____________________"}, agissant en qualité de ${em.representativeTitle ?? "représentant légal"} de la société ${em.companyName}, atteste que ${fullName(p)}${p.birthDate ? `, ${e(p, "né", "née")} le ${frDate(p.birthDate)}` : ""}, ${body}`,
+      text: `Je ${e({ gender: null }, "soussigné", "soussignée")}, ${em.representativeName ?? "____________________"}, agissant en qualité ${deNom(em.representativeTitle ?? "représentant légal")} de la société ${em.companyName}, atteste ${queNom(fullName(p))}${p.birthDate ? `, ${e(p, "né", "née")} le ${frDate(p.birthDate)}` : ""}, ${body}`,
     },
     {
       kind: "para",
       text: "La présente attestation est délivrée à la demande de l'intéressé(e) pour servir et valoir ce que de droit.",
     },
     { kind: "space", size: 18 },
-    { kind: "para", text: `Fait${em.city ? ` à ${em.city}` : ""}, le ${frDate(today)}.`, align: "right" },
+    { kind: "para", text: `Fait${em.city ? ` ${aLieu(em.city)}` : ""}, le ${frDate(today)}.`, align: "right" },
     {
       kind: "signatures",
       left: [],
@@ -596,7 +596,7 @@ export function certificateDoc(
     { kind: "space", size: 18 },
     {
       kind: "para",
-      text: `Je ${e({ gender: null }, "soussigné", "soussignée")}, ${em.representativeName ?? "____________________"}, agissant en qualité de ${em.representativeTitle ?? "représentant légal"} de la société ${em.companyName}, certifie avoir employé ${fullName(p)}${p.birthDate ? `, ${e(p, "né", "née")} le ${frDate(p.birthDate)}` : ""}, du ${frDate(periods[0]?.from)} au ${frDate(exitDate)}, en qualité de :`,
+      text: `Je ${e({ gender: null }, "soussigné", "soussignée")}, ${em.representativeName ?? "____________________"}, agissant en qualité ${deNom(em.representativeTitle ?? "représentant légal")} de la société ${em.companyName}, certifie avoir employé ${fullName(p)}${p.birthDate ? `, ${e(p, "né", "née")} le ${frDate(p.birthDate)}` : ""}, du ${frDate(periods[0]?.from)} au ${frDate(exitDate)}, en qualité de :`,
     },
     {
       kind: "list",
@@ -614,7 +614,7 @@ export function certificateDoc(
     { kind: "space", size: 18 },
     {
       kind: "para",
-      text: `Fait${em.city ? ` à ${em.city}` : ""}, le ${frDate(today)}, pour servir et valoir ce que de droit.`,
+      text: `Fait${em.city ? ` ${aLieu(em.city)}` : ""}, le ${frDate(today)}, pour servir et valoir ce que de droit.`,
       align: "right",
     },
     {

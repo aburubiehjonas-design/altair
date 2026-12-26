@@ -5,6 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { equipmentRegister, saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
 import { otherEquipment, recordVisit } from "@/lib/services/compliance/maintenance-visite";
+import { visitMessage } from "@/lib/maintenance/visit";
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -63,5 +64,42 @@ describe("un passage, plusieurs équipements (C06-187)", () => {
     // Même envoi reçu deux fois : rien de plus.
     await recordVisit(A.ctx, o, [cold], now);
     expect(await rowsOf(cold)).toHaveLength(1);
+  });
+
+  it("première périodicité donnée avec la visite, celle d'une fiche jamais remplacée (C06-188)", async () => {
+    const lone = (
+      await saveEquipment(A.ctx, null, {
+        establishmentId: est,
+        name: "Friteuse",
+        kind: "four",
+        location: "",
+        tempTracked: false,
+      })
+    ).id;
+    const every = async (id: string) =>
+      (await equipmentRegister(A.ctx, est, now)).find((r) => r.equipment.id === id)!.equipment.serviceEveryMonths;
+    const o = visit({ equipmentId: lone, performedOn: "2026-12-21" });
+    // Une réparation ne crée pas de rythme ; un nombre faux est refusé sans rien écrire.
+    await recordVisit(A.ctx, { ...o, kind: "curative" }, [], now, db, "3");
+    expect(await every(lone)).toBeNull();
+    await expect(recordVisit(A.ctx, o, [], now, db, "80")).rejects.toThrow(/1 à 60 mois/);
+    await expect(recordVisit(B.ctx, o, [], now, db, "3")).rejects.toThrow();
+    await expect(recordVisit(A.ctx, o, [elsewhere], now, db, "3")).rejects.toThrow(/plus en service/);
+    expect(await every(lone)).toBeNull();
+    const rows = await recordVisit(A.ctx, o, [cold], now, db, "3");
+    expect(rows.map((r) => r.nextDueOn)).toEqual(["2027-03-21", "2027-06-21"]);
+    expect([await every(lone), await every(cold)]).toEqual([3, 6]);
+  });
+
+  it("le message dit quand aucun prochain entretien n'est prévu", () => {
+    const [with_, without] = [
+      { kind: "preventive", nextDueOn: "2027-03-21" },
+      { kind: "preventive", nextDueOn: null },
+    ];
+    expect(visitMessage([with_])).toContain("le 21/03/2027");
+    expect(visitMessage([without])).toContain("Aucun prochain entretien prévu");
+    expect(visitMessage([{ kind: "curative", nextDueOn: null }])).toBe("Intervention enregistrée.");
+    expect(visitMessage([with_, without, without])).toMatch(/3 équipements\. Aucun prochain entretien prévu pour 2/);
+    expect(visitMessage([with_, with_])).toBe("Passage noté pour 2 équipements.");
   });
 });

@@ -93,6 +93,8 @@ const NO_PERMISSION: Record<string, string> = {
   "stock-expiry-auto.ts": "tâche planifiée du serveur (dates limites), aucune personne derrière",
   "edit-conflict.ts":
     "lit seulement le nom et l'heure du dernier changement d'une fiche, appelé par des actions déjà gardées",
+  "haccp-suivis-retard.ts":
+    "planificateur : pose la marque d'une alerte de refroidissement en retard pour tous les restaurants, sans rien écrire au registre ; l'alerte se règle depuis les services de mesure, gardés",
   "sync-journal.ts": "journal technique des synchronisations, appelé par des services déjà gardés",
   "close-invites.ts":
     "annule les liens d'invitation d'un compte, appelé dans la transaction d'un retrait d'accès ou d'un mot de passe fixé (services gardés), ou du départ d'un salarié",

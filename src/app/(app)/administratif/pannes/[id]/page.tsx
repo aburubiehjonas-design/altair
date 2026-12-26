@@ -303,7 +303,7 @@ export default async function EquipmentPage({
                 <div className="mt-3">
                   <AddFold label="Noter un entretien ou une réparation" open={noting}>
                     <InterventionForm
-                      equipment={[{ id: e.id, name: e.name, kind: e.kind }]}
+                      equipment={[{ id: e.id, name: e.name, kind: e.kind, every: e.serviceEveryMonths }]}
                       others={others}
                       kinds={INTERVENTION_KINDS}
                       known={issues

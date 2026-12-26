@@ -6,6 +6,7 @@ import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
 import { runClubSyncs } from "@/lib/services/marketing/group-bookings";
 import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
 import { runThermometerReminders } from "@/lib/services/haccp/haccp-thermometers";
+import { runRunningLateAlerts } from "@/lib/services/haccp/haccp-suivis-retard";
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
 import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective";
 import { runGooglePosts } from "@/lib/services/marketing/google-posts-envoi";
@@ -35,6 +36,13 @@ export const etapesTerrain = (now: Date): SchedulerStep[] => [
     run: async () => {
       const h = await runHaccpLateAlerts(now);
       if (h.sent) info(`HACCP en retard : ${h.sent} rappel(s) envoyé(s), ${h.establishments} établissement(s)`);
+    },
+  },
+  {
+    name: "refroidissements en retard",
+    run: async () => {
+      const r = await runRunningLateAlerts(now);
+      if (r.sent) info(`suivis de température en retard : ${r.sent} alerte(s)`);
     },
   },
   // Écarts HACCP encore ouverts (HX-11, v0.611) : relance à 2 h, puis direction à 24 h et 72 h.

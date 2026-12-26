@@ -8,6 +8,7 @@
  * Transport simulé (ALTAIR_BOOKING_PARTNERS_TRANSPORT=mock) pour les tests et la démonstration uniquement : il renvoie des
  * réservations fictives clairement marquées, jamais présentées comme venant d'une vraie plateforme en production.
  */
+import { deNom } from "@/lib/format/lieu";
 import { addDays } from "@/lib/reservations/rules";
 import type { BookingPartner, PartnerBookingInput } from "@/lib/reservations/partners";
 
@@ -32,7 +33,7 @@ export function partnerUnavailableReason(
       : partner === "opentable"
         ? "OpenTable"
         : "Google (programme « Réserver avec Google »)";
-  return `API non confirmée : l'accès partenaire de ${who} n'a pas encore été obtenu ni vérifié. Aucune connexion n'est simulée.`;
+  return `API non confirmée : l'accès partenaire ${deNom(who)} n'a pas encore été obtenu ni vérifié. Aucune connexion n'est simulée.`;
 }
 
 /** Réservations fictives et stables (mêmes références à chaque lecture) : sert aux tests et au parcours de démonstration. */

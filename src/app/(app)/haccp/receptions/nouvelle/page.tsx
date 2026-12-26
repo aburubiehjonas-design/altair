@@ -8,6 +8,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { getReceptionControl, receptionChoices } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { RECEPTION_CATEGORIES, RECEPTION_GOODS, type ReceptionGoods } from "@/lib/haccp/rules";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ReceptionForm } from "../reception-form";
@@ -73,6 +74,8 @@ export default async function NewReceptionPage({
         packagingOk: l.packagingOk,
         labelOk: l.labelOk,
         itemId: l.itemId,
+        quantity: l.quantity,
+        note: l.note,
       });
     }
     const initial: ReceptionInitial = {
@@ -88,6 +91,7 @@ export default async function NewReceptionPage({
       comment: c.comment ?? "",
       temps,
       extras,
+      jour: todayParis(c.receivedAt),
     };
     return (
       <div className="max-w-xl md:max-w-3xl">
@@ -98,7 +102,12 @@ export default async function NewReceptionPage({
         />
         <ReceptionForm
           establishmentId={c.establishmentId}
-          suppliers={choices.suppliers}
+          // Fournisseur archivé depuis : il reste celui de cette livraison (C01-293).
+          suppliers={
+            c.supplierId && !choices.suppliers.some((x) => x.id === c.supplierId)
+              ? [...choices.suppliers, { id: c.supplierId, name: c.supplierName }]
+              : choices.suppliers
+          }
           otherSuppliers={choices.otherSuppliers}
           categories={RECEPTION_CATEGORIES}
           canManageSuppliers={canManageSuppliers}

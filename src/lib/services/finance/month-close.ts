@@ -596,6 +596,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     absentClocked: p.rows.map((r) => ({ name: r.employee.name, days: r.absentClocked })),
     mixedWeeks: p.rows.map((r) => ({ name: r.employee.name, days: r.mixedWeeks })),
     legalOvers: p.rows.map((r) => ({ name: r.employee.name, overs: r.legalOvers })),
+    withoutBreak: p.rows.map((r) => ({ name: r.employee.name, days: r.withoutBreak })),
     noShows: p.rows.map((r) => ({ name: r.employee.name, count: r.noShows })),
     withoutContract,
     withoutHours,

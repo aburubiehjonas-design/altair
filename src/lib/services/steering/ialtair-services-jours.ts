@@ -183,6 +183,15 @@ export async function produitCesJours(d: Demande, mot: string, q: JoursDuProduit
     ? lignes.reduce((s, x) => s.plus(toDecimal(x.quantity!)), toDecimal("0"))
     : null;
   const ht = Money.sum(lignes.map((x) => Money.of(x.amountHt)));
+  // « Café (182), Café gourmand offert (4) » : ce que le total additionne, le plus vendu d'abord.
+  const vendus = [...noms]
+    .map((nom) => ({
+      nom,
+      n: q.service
+        ? null
+        : parJour.filter((x) => x.nom === nom).reduce((s, x) => s.plus(toDecimal(x.quantity ?? "0")), toDecimal("0")),
+    }))
+    .sort((a, b) => (a.n && b.n ? b.n.comparedTo(a.n) : 0) || a.nom.localeCompare(b.nom, "fr"));
   const quand = !q.jours ? `le ${q.service}` : q.service ? ditDuService(q.jours.dit, q.service) : q.jours.dit;
   const un = (x: D) => x.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",");
   return blocChiffres("ca", d, p, {
@@ -191,7 +200,14 @@ export async function produitCesJours(d: Demande, mot: string, q: JoursDuProduit
       ? `${un(n.div(ouverts))} par jour en moyenne ${quand}. En tout : ${un(n)} vendus en ${pluriel(ouverts, "jour")}, ${formatEUR(ht)} HT.`
       : `${formatEUR(ht.div(ouverts).round())} HT par jour en moyenne ${quand}. En tout : ${formatEUR(ht)} HT en ${pluriel(ouverts, "jour")}.`,
     points: [
-      ...(noms.size > 1 ? [`Compté ensemble : ${[...noms].slice(0, 5).join(", ")}${noms.size > 5 ? "…" : ""}.`] : []),
+      ...(noms.size > 1
+        ? [
+            `Compté ensemble : ${vendus
+              .slice(0, 5)
+              .map((x) => (x.n && n ? `${x.nom} (${un(x.n)})` : x.nom))
+              .join(", ")}${noms.size > 5 ? "…" : ""}.`,
+          ]
+        : []),
       ...(flou.isZero()
         ? []
         : [`${formatEUR(flou)} HT de ce produit n'ont ni service ni heure : ils ne sont pas comptés.`]),

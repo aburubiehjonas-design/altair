@@ -126,12 +126,12 @@ function Fournisseur({ f }: { f: Reception }) {
 
 /** Frais, surgelé, sec ou autres. */
 function ProduitsLivres({ f }: { f: Reception }) {
-  const { goods, setGoods } = f;
+  const { goods, setGoods, sansCategorie } = f;
   return (
     <fieldset>
       <legend className={titreChamp}>
         Produits livrés
-        <Requis />
+        {sansCategorie ? <span className="font-normal text-muted"> (facultatif)</span> : <Requis />}
       </legend>
       <div className="grid grid-cols-2 gap-2">
         {GOODS.map(({ code, label: l, Icon }) => {

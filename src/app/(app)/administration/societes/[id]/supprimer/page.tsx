@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
@@ -103,7 +104,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
                     <li key={i}>
                       {h.direction === "détient" ? (
                         <>
-                          détient <span className="num">{h.pct} %</span> de {h.otherName}
+                          détient <span className="num">{h.pct} %</span> {deNom(h.otherName)}
                         </>
                       ) : (
                         <>

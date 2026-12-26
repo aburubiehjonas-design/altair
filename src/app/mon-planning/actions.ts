@@ -229,7 +229,8 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
       v("defaultMonth"),
     );
     // Lu sur le PDF et différent du formulaire : on le dit, pour que le salarié puisse signaler une erreur.
-    const corrected = kind !== v("kind") || coverStart !== v("coverStart") || coverEnd !== v("coverEnd");
+    const corrected =
+      kind !== v("kind") || amount !== v("amount") || coverStart !== v("coverStart") || coverEnd !== v("coverEnd");
     if (!amount || !coverStart || !coverEnd)
       return { status: "error", message: "Indiquez le prix et les dates de validité écrits sur le justificatif." };
     try {
@@ -241,16 +242,16 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
       );
       revalidatePath("/mon-planning/transport");
       revalidatePath("/mon-planning/documents");
+      // Le prix et les dates relus, comme pour un acompte : « 908 » tapé pour « 90,80 » se voit et se retire aussitôt (tour 78).
+      const sent = `${passKindLabel(kind)}, ${fmtAmount(r.amount)}, du ${frDate(coverStart)} au ${frDate(coverEnd)}`;
       if (r.holderOk === false)
         return {
           status: "success",
-          message: "Envoyé. Le nom lu sur le document ne semble pas être le vôtre : votre responsable vérifiera.",
+          message: `Envoyé. Le nom lu sur le document ne semble pas être le vôtre : votre responsable vérifiera. ${sent}.`,
         };
       return {
         status: "success",
-        message: corrected
-          ? `Envoyé à votre responsable. Lu sur le PDF : ${passKindLabel(kind)}, du ${frDate(coverStart)} au ${frDate(coverEnd)}.`
-          : "Envoyé à votre responsable pour vérification.",
+        message: `Envoyé à votre responsable. ${corrected ? "Lu sur le PDF : " : ""}${sent}.`,
       };
     } catch (e) {
       if (e instanceof TransportError || e instanceof PermissionDeniedError)
@@ -279,6 +280,7 @@ export async function withdrawMyPassAction(_p: FormState, f: FormData): Promise<
     return { status: "error", message: "Erreur technique : le justificatif n'a pas été retiré." };
   }
   revalidatePath("/mon-planning/transport");
+  revalidatePath("/mon-planning/documents");
   return { status: "success", message: "Justificatif retiré." };
 }
 
@@ -289,9 +291,13 @@ export async function declareNoPassAction(_p: FormState, f: FormData): Promise<F
   try {
     await declareNoPass(s.ctx, String(f.get("month") ?? ""));
   } catch (e) {
-    if (e instanceof TransportError) return { status: "error", message: e.message };
+    if (e instanceof TransportError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
     console.error("[mon planning, transport]", e);
-    return { status: "error", message: "Erreur technique." };
+    return {
+      status: "error",
+      message: "Erreur technique : votre réponse n'a pas été enregistrée. Réessayez dans un instant.",
+    };
   }
   revalidatePath("/mon-planning/transport");
   return { status: "success", message: "C'est noté : plus de demande de justificatif." };
