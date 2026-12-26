@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import { versionCampagne } from "@/lib/marketing/version-vue";
 import Link from "next/link";
@@ -47,6 +48,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   const tooMany = (c.audienceCount ?? 0) > MAX_PER_CAMPAIGN;
   return (
     <>
+      <RestaurantFiche id={c.establishmentId} />
       <PageHeader
         eyebrow={`Marketing · Newsletter · ${c.establishment}`}
         title={c.title}

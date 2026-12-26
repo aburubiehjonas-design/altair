@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -90,6 +91,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
   const toldOn = told && told.returnOn === row.sickReturn?.returnOn ? told.on : null;
   return (
     <>
+      <RestaurantFiche id={row.employee.establishmentId} />
       <PageHeader
         eyebrow="RH & Planning"
         title={row.employee.name}

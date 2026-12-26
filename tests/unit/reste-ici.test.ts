@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { resteIci } from "@/lib/web/establishment-choice";
+import { choixDepuisFiche, resteIci, restaurantAffiche } from "@/lib/web/establishment-choice";
 
 const R = "1bdc9e2c-9a2a-405e-aa8a-10178280f295";
 const AUTRE = "4d470396-a1c6-4d78-be4b-defc73012c3e";
@@ -45,5 +45,29 @@ describe("page ouverte sur un restaurant précis : les liens y restent (C11-099)
       "src/app/(app)/reservations-google/page.tsx",
     ])
       expect(readFileSync(f, "utf8"), f).not.toMatch(/<(Link|a)\b[^>]*href="\/(banque\/pennylane|whatsapp)"/);
+  });
+});
+
+describe("fiche d'un restaurant (panne, commande, bulletin) : le retour et les onglets restent chez lui (C11-101)", () => {
+  it("le lien porte « ici », jamais en plus d'un choix déjà dans l'adresse", () => {
+    expect(resteIci("/administratif/pannes", R, "ici")).toBe(`/administratif/pannes?ici=${R}`);
+    expect(resteIci(`/rh?e=${AUTRE}`, R, "ici")).toBe(`/rh?e=${AUTRE}`);
+    expect(resteIci(`/rh?ici=${AUTRE}`, R, "ici")).toBe(`/rh?ici=${AUTRE}`);
+  });
+  it("remplace un autre restaurant retenu, garde « Tous », sert de repli aux pages d'un seul restaurant", () => {
+    const acces = [AUTRE, R];
+    expect(choixDepuisFiche(R, AUTRE, acces)).toEqual({ choix: R, defaut: R });
+    expect(choixDepuisFiche(R, "all", acces)).toEqual({ choix: "all", defaut: R });
+    expect(choixDepuisFiche(R, null, acces)).toEqual({ choix: null, defaut: R });
+  });
+  it("un restaurant hors de portée du compte est ignoré", () => {
+    expect(choixDepuisFiche(R, AUTRE, [AUTRE])).toEqual({ choix: AUTRE, defaut: null });
+    expect(choixDepuisFiche([R], null, [R])).toEqual({ choix: null, defaut: null });
+  });
+  it("l'en-tête dit le même restaurant que la page", () => {
+    const p = ["e:all", `e:${AUTRE}`, `e:${R}`];
+    expect(restaurantAffiche(null, `e:${AUTRE}`, p, R)).toBe(`e:${R}`);
+    expect(restaurantAffiche(null, "e:all", p, R)).toBe("e:all");
+    expect(restaurantAffiche(AUTRE, `e:${AUTRE}`, p, R)).toBe(`e:${AUTRE}`);
   });
 });
