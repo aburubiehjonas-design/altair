@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDays, type Period } from "@/lib/finance";
@@ -102,9 +102,9 @@ export default async function MappingsPage({
             title="Aucune vente avec produit et quantité"
             action={
               s.tablet ? undefined : (
-                <Link href="/ventes" className={buttonClass("secondary", "sm")}>
+                <LienIci href="/ventes" className={buttonClass("secondary", "sm")}>
                   Importer des ventes
-                </Link>
+                </LienIci>
               )
             }
           >

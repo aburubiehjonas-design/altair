@@ -2,6 +2,7 @@ import { pourquoiManque } from "@/lib/help/manques";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import { Fragment } from "react";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { getGoogleFiche, googleReadingProblems, type FicheKpi } from "@/lib/services/marketing/google-fiche";
@@ -109,9 +110,9 @@ export default async function GoogleFichePage({
         <div className="mb-4" data-fiche-waiting>
           <Alert tone={f.insightsError ? "warning" : "info"} title={f.missingReason}>
             {!f.location ? (
-              <Link href="/administration/connexions" className="underline">
+              <LienIci href="/administration/connexions" className="underline">
                 Relier ma fiche Google
-              </Link>
+              </LienIci>
             ) : (
               "Les vues, appels, itinéraires et recherches s'afficheront ici dès la première lecture chez Google. Les avis ci-dessous sont déjà à jour."
             )}
