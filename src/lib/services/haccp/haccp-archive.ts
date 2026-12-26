@@ -18,7 +18,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { DossierTooLargeError, HaccpError } from "@/lib/haccp/errors";
 import type { Period } from "@/lib/finance";
-import { DOSSIER_MAX_ROWS, haccpDossier } from "@/lib/services/haccp/haccp-dossier";
+import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
+import { DOSSIER_MAX_ROWS } from "@/lib/services/haccp/haccp-dossier-commun";
 
 const CHUNK_DAYS = 182;
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);

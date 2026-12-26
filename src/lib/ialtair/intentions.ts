@@ -1969,8 +1969,11 @@ function deuxSujets(texte: string): IntentionId[] | null {
 const PARLE_DE_L_EQUIPE =
   /(?<= |^)(?:combien|cout\w*|cher\w*|depens\w*|charges?|pay\w*|paie\w*|salaires?|salari\w*|masse|personnel|equipe|staff|monde|personnes?|gens|heures?|ratio|taux|serveu\w*|cuisinier\w*)(?= |$)|[€%]/;
 
+/** La question sans ses fautes de frappe, avec les mots de la personne. */
+export const sansFautes = (brut: string) => corriger(normaliser(brut), VOCABULAIRE, COURANTS);
+
 export function lireQuestion(brut: string): Lecture {
-  const entier = corriger(normaliser(brut), VOCABULAIRE, COURANTS);
+  const entier = sansFautes(brut);
   // « Bonjour, on en est où ce mois-ci » : la politesse ne cache pas la question.
   const texte = entier.replace(/^(?:bonjour|bonsoir|salut|hello|coucou)(?: ia ltair| ialtair)? (?=\w+ \w)/, "");
   // « Il va faire beau demain ? » n'est pas une prévision de CA.

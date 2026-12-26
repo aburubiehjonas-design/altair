@@ -139,8 +139,12 @@ export default function PrivacyPage() {
           <li>
             <strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture, et les
             écritures que le restaurant demande lui-même : facture, catégorie, paiement, selon les droits de son jeton),
-            Google (fiche d&apos;établissement), Meta (Instagram, Facebook), URSSAF (déclaration d&apos;embauche envoyée
-            par le restaurant).
+            Cashpad (lecture des ventes), Google (fiche d&apos;établissement), Meta (Instagram, Facebook), URSSAF
+            (déclaration d&apos;embauche envoyée par le restaurant).
+          </li>
+          <li>
+            <strong>Recherche d&apos;adresse</strong> : l&apos;adresse tapée dans une fiche est envoyée par notre
+            serveur à l&apos;IGN, service public français, pour proposer la suite. Jamais le nom ni une autre donnée.
           </li>
           <li>
             <strong>IA.LTAIR</strong> : les réponses sont calculées sur nos serveurs, par des règles, avec les données

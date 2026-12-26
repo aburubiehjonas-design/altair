@@ -1060,8 +1060,29 @@ describe("publication automatique", () => {
     const rows = () =>
       db.select().from(schema.reviewAutopublish).where(eq(schema.reviewAutopublish.establishmentId, est2));
     expect(await rows()).toHaveLength(1);
+    const notes = () =>
+      db
+        .select()
+        .from(schema.reviewPlatformRatings)
+        .where(
+          and(
+            eq(schema.reviewPlatformRatings.establishmentId, est2),
+            eq(schema.reviewPlatformRatings.origin, "google"),
+          ),
+        );
+    await db.insert(schema.reviewPlatformRatings).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est2,
+      platform: "google",
+      recordedOn: "2026-11-01",
+      rating: "4.2",
+      reviewCount: 80,
+      origin: "google",
+    });
     await setEstablishmentLocation(A.ctx, est2, null, T0, db, fake);
     expect(await rows()).toHaveLength(0);
+    // Les notes de l'ancienne fiche ne font plus la tendance de la nouvelle (C13-188).
+    expect(await notes()).toHaveLength(0);
     // Relier de nouveau ne réactive rien : il faut retaper la confirmation.
     await setEstablishmentLocation(A.ctx, est2, LOC11, T0, db, fake);
     expect(await rows()).toHaveLength(0);
@@ -1159,6 +1180,18 @@ describe("accès retiré et déconnexion", () => {
       disconnectGoogleAccount({ ...A.ctx, role: "admin", establishmentIds: [est1] }, db, http),
     ).rejects.toThrow(/tous les établissements/);
     expect(await gAccount(A.ctx.organizationId)).toBeTruthy();
+    // Notes du jour : celles lues chez Google partent avec l'accès, celle tapée à la main reste (C13-188).
+    const note = { rating: "4.6", reviewCount: 120, recordedOn: "2026-12-01" };
+    await db.insert(schema.reviewPlatformRatings).values([
+      { ...note, organizationId: A.ctx.organizationId, establishmentId: est1, platform: "google", origin: "google" },
+      {
+        ...note,
+        organizationId: A.ctx.organizationId,
+        establishmentId: est1,
+        platform: "tripadvisor",
+        origin: "saisie",
+      },
+    ]);
     calls.length = 0;
     const r = (await disconnectGoogleAccount(A.ctx, db, http))!;
     expect(calls).toEqual(["POST oauth2.googleapis.com/revoke"]);
@@ -1221,6 +1254,11 @@ describe("accès retiré et déconnexion", () => {
         )
     )[0]!;
     expect(audit.after).toMatchObject({ reviewsUnlinked: 1 });
+    const notes = await db
+      .select({ platform: schema.reviewPlatformRatings.platform, origin: schema.reviewPlatformRatings.origin })
+      .from(schema.reviewPlatformRatings)
+      .where(eq(schema.reviewPlatformRatings.organizationId, A.ctx.organizationId));
+    expect(notes).toEqual([{ platform: "tripadvisor", origin: "saisie" }]);
     // L'autre organisation n'est pas touchée.
     expect(await gAccount(B.ctx.organizationId)).toBeTruthy();
     expect(

@@ -307,7 +307,10 @@ export async function exportOrganizationData(
       places: sql<
         string | null
       >`(SELECT string_agg(e.name, ', ' ORDER BY e.name) FROM membership_establishments me JOIN establishments e ON e.id = me.establishment_id WHERE me.membership_id = ${m.id})`,
-      lastLoginAt: sql<string | null>`${u.lastLoginAt}::text`,
+      // Compte partagé créé ailleurs : sa dernière connexion ne regarde pas cette organisation, comme à l'écran (C13-186).
+      lastLoginAt: sql<string | null>`CASE WHEN ${u.createdByOrganizationId} IS DISTINCT FROM ${org.id}
+        AND EXISTS (SELECT 1 FROM memberships autre WHERE autre.user_id = ${u.id} AND autre.organization_id <> ${org.id})
+        THEN NULL ELSE ${u.lastLoginAt}::text END`,
     })
     .from(m)
     .innerJoin(u, eq(u.id, m.userId))

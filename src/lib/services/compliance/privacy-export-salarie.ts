@@ -4,6 +4,7 @@ import { type AccessContext, assertPermission, ROLE_LABEL } from "@/lib/auth/per
 import { type ZipEntry } from "@/lib/files/zip";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { hasMembershipOutside } from "@/lib/services/account/password-reset";
 import { todayParis } from "@/lib/web/scope";
 import { lecteurReel } from "@/lib/services/core/assistance-guard";
 import {
@@ -68,11 +69,19 @@ async function compteExporte({ dbx, org }: SalarieExporte, e: { id: string; user
       .where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, org)));
     // Appareils connus (adresse IP comprise) : ils sont conservés 12 mois, donc remis à la personne (audit du 23/12/2026).
     const KD = schema.knownDevices;
-    const devices = await dbx
-      .select({ label: KD.label, ip: KD.lastIp, firstSeenAt: KD.firstSeenAt, lastSeenAt: KD.lastSeenAt })
-      .from(KD)
-      .where(eq(KD.userId, e.userId))
-      .orderBy(asc(KD.firstSeenAt));
+    // Compte qui sert aussi dans une autre organisation : ses connexions ne regardent pas celle-ci (C13-186), comme à l'écran.
+    const ailleurs = await hasMembershipOutside(dbx, e.userId, org);
+    if (ailleurs)
+      extra.push(
+        "compte.json : dernière connexion, double authentification et appareils non joints, car ce compte sert aussi dans une autre organisation ; la personne les obtient elle-même (Mon compte, copie de mes données)",
+      );
+    const devices = ailleurs
+      ? []
+      : await dbx
+          .select({ label: KD.label, ip: KD.lastIp, firstSeenAt: KD.firstSeenAt, lastSeenAt: KD.lastSeenAt })
+          .from(KD)
+          .where(eq(KD.userId, e.userId))
+          .orderBy(asc(KD.firstSeenAt));
     entries.push(
       json(
         "compte.json",
@@ -81,16 +90,19 @@ async function compteExporte({ dbx, org }: SalarieExporte, e: { id: string; user
               email: u.email,
               nom: u.name,
               creeLe: u.createdAt,
-              derniereConnexion: u.lastLoginAt,
-              doubleAuthentification: !!u.totp,
+              ...(ailleurs ? {} : { derniereConnexion: u.lastLoginAt, doubleAuthentification: !!u.totp }),
               roleDansOrganisation: m ? ROLE_LABEL[m.role] : null,
               membreDepuis: m?.createdAt ?? null,
-              appareils: devices.map((d) => ({
-                appareil: d.label,
-                derniereAdresseIp: d.ip,
-                premiereConnexion: d.firstSeenAt,
-                derniereConnexion: d.lastSeenAt,
-              })),
+              ...(ailleurs
+                ? {}
+                : {
+                    appareils: devices.map((d) => ({
+                      appareil: d.label,
+                      derniereAdresseIp: d.ip,
+                      premiereConnexion: d.firstSeenAt,
+                      derniereConnexion: d.lastSeenAt,
+                    })),
+                  }),
             }
           : null,
       ),
@@ -170,7 +182,7 @@ export async function exportEmployeeData(
     mine: (t) => and(eq(t.organizationId as never, org), eq(t.employeeId as never, e.id)),
   };
   const compte = await compteExporte(q, e);
-  const fichiers = await fichiersExportes(q, e.userId);
+  const fichiers = await fichiersExportes(q);
   const entries = [
     await ficheExportee(q, e),
     ...(await contratsExportes(q)),

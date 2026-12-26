@@ -32,7 +32,11 @@ export const EMPLOYEE_EXPORT_TABLES: Record<
     included: true,
     file: "pointages/ et pointages_images.csv (signatures gardées 31 jours au plus)",
   },
-  user_photos: { included: true, file: "photo_de_profil (si la personne en a mis une)" },
+  // Mon compte promet « Vous seul la voyez » : l'archive passe par les mains du responsable (C13-187).
+  user_photos: {
+    included: false,
+    reason: "photo de profil, vue par la personne seule ; elle la retrouve dans Mon compte",
+  },
   tablet_devices: { included: false, reason: "salarié identifié sur une tablette HACCP, pour quelques minutes" },
   sales_server_links: {
     included: true,

@@ -1744,7 +1744,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("dlc|dates? limites?(?: de consommation)?|perimee?s?"),
+      mots("dlc|dates?(?: limites?)?(?: de consommation)?|perimee?s?"),
       // « Qui périme demain » n'est pas dépassé : jeter serait une perte pour rien.
       mots("depassee?s?|passee?s?|perimee?s?"),
       mots("jett?e\\w*|gard\\w*|serv\\w+|utilis\\w*|cuisin\\w*|cui(?:re|s|t)|congel\\w*|que faire|je fais quoi"),
@@ -2134,6 +2134,134 @@ const USAGES: readonly RegleDite[] = [
         label: "Règlement européen 852/2004, annexe II, chapitre VIII",
         url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
       },
+    },
+  },
+  {
+    si: [
+      mots("(?:lave (?:vaisselle|verres?)|plonge|machine a laver la vaisselle)"),
+      mots("temperatures?|degres?|°|chauffe|\\d{2}|chaud|tiede|froide?"),
+    ],
+    sauf: mots(
+      "combien (?:coute|d heures)|(?:ne |n )?(?:chauffe|marche|fonctionne) (?:plus|pas)|prix|panne|loyer|achete\\w*",
+    ),
+    dit: {
+      titre: "La température du lave-vaisselle",
+      texte:
+        "Repère du métier : 65 °C au lavage et 80 °C au rinçage. En dessous, les microbes ne sont pas bien détruits et la vaisselle sèche mal. Attendez la fin de la chauffe, videz et nettoyez la cuve et les filtres, puis regardez de nouveau. Si cela ne remonte pas, relavez à la main à l'eau très chaude et appelez le dépanneur. La notice de votre machine passe avant ces chiffres.",
+      page: { href: "/administratif/pannes", label: "Signaler une panne" },
+      source: {
+        label: "L'Hôtellerie Restauration, température du lave-vaisselle",
+        url: "https://www.lhotellerie-restauration.fr/sos-experts/question-reponse/lave-vaisselle-a-quelle-temperature-doit-il-monter-pour-detruire-les-germes-42265",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("heures passees par tache")],
+    dit: {
+      titre: "Les heures par tâche",
+      texte:
+        "ALTAIR connaît les heures de chaque personne, pas ce qu'elle fait pendant ces heures : je ne peux pas compter le ménage, la plonge ou la mise en place à part. Pour le suivre, créez un poste à ce nom dans le planning.",
+      page: { href: "/planning", label: "Voir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("reserve sur le bon de livraison que faire")],
+    dit: {
+      titre: "Le bon de livraison",
+      texte:
+        "Écrivez dessus ce qui ne va pas avant de signer : le produit, la quantité, la température ou l'état. Faites signer le livreur et gardez une photo. Ne signez jamais « sous réserve » sans détail : cela ne prouve rien. Notez ensuite la réception dans ALTAIR et demandez l'avoir au fournisseur.",
+      page: { href: "/achats/avoirs", label: "Demander un avoir" },
+    },
+  },
+  {
+    si: [mots("fournisseurs?|artisan|prestataire|livreur|installateur"), mots("acomptes?|avance|arrhes")],
+    sauf: mots("combien|salariee?s?"),
+    dit: {
+      titre: "Un acompte demandé par un fournisseur",
+      texte:
+        "C'est courant pour un gros achat ou des travaux, pas pour une livraison de tous les jours. Ne payez qu'avec un devis signé qui dit le montant, la date de livraison et ce qui se passe en cas d'annulation. Demandez une facture d'acompte et payez par virement, après avoir vérifié le RIB par téléphone au numéro que vous connaissez déjà.",
+    },
+  },
+  {
+    si: [mots("duerp|document unique")],
+    sauf: mots("ou (?:est|trouver|se trouve)|imprim\\w*|telecharg\\w*"),
+    dit: {
+      titre: "Le document unique des risques (DUERP)",
+      texte:
+        "C'est la liste écrite des risques pour l'équipe, avec ce que vous faites pour les réduire. Il est obligatoire dès le premier salarié. À partir de 11 salariés, il se met à jour au moins une fois par an. Quel que soit l'effectif, il se met à jour aussi quand vous changez les conditions de travail ou découvrez un risque. Chaque version se garde 40 ans.",
+      page: { href: "/rh/duerp", label: "Voir le DUERP" },
+      source: {
+        label: "Entreprendre.Service-Public, DUERP",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F35360",
+      },
+    },
+  },
+  {
+    si: [
+      mots("livreur|livraison|camion|fournisseur"),
+      mots("en retard|pas (?:encore )?(?:arrivee?|la|passe|venu)|toujours pas|n arrive pas"),
+    ],
+    sauf: mots("quels?|quelles?|combien|qui|facture|souvent|est ce que|liste|commandes?"),
+    dit: {
+      titre: "Un livreur en retard",
+      texte:
+        "Appelez le fournisseur et demandez une heure précise. Pendant ce temps, regardez ce qui manque pour le service et retirez les plats concernés de la carte, ou achetez le minimum ailleurs. À l'arrivée, mesurez la température des produits frais : un camion en retard a pu chauffer. Notez l'heure et le problème sur le bon de livraison.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("plats?|assiettes?|soupe|viande|frites"),
+      mots("froide?s?|tiedes?"),
+      mots("clients?|cliente|table|dit|renvoie|renvoye|plaint"),
+    ],
+    sauf: mots("combien|degres?|°|chambre|buffet|livr\\w*|temperature"),
+    dit: {
+      titre: "Un plat servi froid",
+      texte:
+        "Excusez-vous et refaites l'assiette tout de suite, plutôt que de réchauffer celle qui a été touchée. Prévenez la cuisine et revenez voir la table. Si cela se répète, regardez le temps passé au passe, la chaleur des assiettes et le nombre de plats envoyés d'un coup. Un plat chaud se garde au-dessus de 63 °C jusqu'au service.",
+    },
+  },
+  {
+    si: [
+      mots("fideliser|garder|motiver|retenir|souder|remotiver"),
+      mots("equipe|salaries?|employes?|personnel|serveurs?|cuisiniers?|gars"),
+    ],
+    sauf: mots("combien|papiers?|documents?|bulletins?|clients?|contrats?"),
+    dit: {
+      titre: "Garder et motiver son équipe",
+      texte:
+        "Ce qui compte le plus au quotidien : un planning donné tôt et tenu, des heures toutes payées, deux jours de repos de suite quand c'est possible et un merci dit devant les autres. Voyez chacun seul à seul quelques minutes par mois. Confiez une vraie responsabilité à ceux qui veulent avancer. Regardez aussi les retards et les heures en trop : ils préviennent souvent d'un départ.",
+      page: { href: "/planning", label: "Voir le planning" },
+    },
+  },
+  {
+    si: [mots("enceintes?|grossesse")],
+    sauf: mots("salariee?s?|serveuse|employee?s?|cuisiniere|conge|planning|travail\\w*|contrat|licenci\\w*|equipe"),
+    dit: {
+      titre: "Une cliente enceinte à table",
+      texte:
+        "Proposez des plats bien cuits, servis chauds. À éviter : viande crue ou saignante, charcuterie, poisson cru, fumé ou mariné, coquillages crus, fromages au lait cru et à pâte molle, œufs crus ou peu cuits comme dans une mayonnaise, une mousse ou un tiramisu faits maison, crudités mal lavées, et tout alcool, même dans une sauce ou un dessert. Dites-lui ce que contient le plat ; c'est elle qui choisit, avec l'avis de son médecin.",
+      source: {
+        label: "Santé.fr, aliments à éviter pendant la grossesse",
+        url: "https://www.sante.fr/quels-aliments-eviter-et-quelles-precautions-prendre-quand-est-enceinte",
+      },
+    },
+  },
+  {
+    si: [
+      mots("pains?|baguettes?|brioches?|viennoiseries"),
+      mots("rassis|dur|secs?|d hier|de la veille|reste|restes|moisi\\w*"),
+    ],
+    sauf: mots("combien|commander|fournisseur|boulanger|stock"),
+    dit: {
+      titre: "Du pain rassis",
+      texte:
+        "Rassis mais sain, il se cuisine : pain perdu, croûtons, chapelure, farce. Gardez-le au sec, avec la date, et servez-vous-en vite. Une seule trace de moisi : jetez tout le pain, pas seulement le morceau. Ne resservez jamais le pain revenu d'une table. Pour en avoir moins, notez ce qui reste chaque soir et baissez la commande.",
+      page: { href: "/stocks/pertes", label: "Noter une perte" },
     },
   },
 ];

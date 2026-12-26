@@ -1,7 +1,9 @@
 import { sansAccent } from "@/lib/format/sans-accent";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
 import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -17,6 +19,7 @@ export default async function ShelfLifePage({
 }) {
   const sp = await searchParams;
   const s = await requirePage("haccp.view");
+  const dansAppli = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const data = await shelfLifeSettings(s.ctx);
@@ -70,7 +73,7 @@ export default async function ShelfLifePage({
           </CardTitle>
           {!recipes.length ? (
             <EmptyState title="Aucune fiche technique">
-              {sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"))}
+              {sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"), dansAppli)}
             </EmptyState>
           ) : (
             <ShelfList

@@ -3,7 +3,7 @@
  * Google, google-account.ts) ou qui change la fiche suivie (google-business.ts). Sans contrôle de droits : l'appelant a vérifié
  * `connect.manage` et le périmètre. Ne dépend que du schéma (aucun appel à Google).
  */
-import { and, eq, inArray, isNotNull, like, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, like } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -70,11 +70,27 @@ export async function releaseGooglePostData(
   return { postsCancelled: posts.length, postAutopublishReset: reset.length };
 }
 
+/** Notes relevées chez Google (note et nombre d'avis du jour) : retirées avec l'accès ; les notes tapées à la main restent (C13-188). */
+async function forgetGoogleRatings(tx: Tx, organizationId: string, establishmentId?: string) {
+  const R = schema.reviewPlatformRatings;
+  await tx
+    .delete(R)
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.origin, "google"),
+        establishmentId ? eq(R.establishmentId, establishmentId) : undefined,
+      ),
+    );
+}
+
 /**
  * Avis lus chez Google : ceux créés par la synchronisation (empreinte `google:<id>`) sont supprimés (avec leurs publications, en
  * cascade) ; un avis saisi ou importé à la main puis rattaché à Google reste, simplement détaché (réponse et note interne conservées).
  */
-export async function forgetSyncedReviews(tx: Tx, organizationId: string, where: SQL | undefined, now: Date) {
+export async function forgetSyncedReviews(tx: Tx, organizationId: string, establishmentId: string | null, now: Date) {
+  const where = establishmentId ? eq(V.establishmentId, establishmentId) : undefined;
+  await forgetGoogleRatings(tx, organizationId, establishmentId ?? undefined);
   const base = and(eq(V.organizationId, organizationId), eq(V.source, "google"), isNotNull(V.externalId), where);
   const deleted = await tx
     .delete(V)
@@ -133,7 +149,7 @@ export async function releaseGoogleReviewData(tx: Tx, organizationId: string, no
     .where(eq(schema.reviewAutopublish.organizationId, organizationId))
     .returning({ id: schema.reviewAutopublish.establishmentId });
   await tx.update(C).set({ status: "disabled", publicConfig: {}, lastError: null, lastSyncAt: null }).where(listings);
-  const forgot = await forgetSyncedReviews(tx, organizationId, undefined, now);
+  const forgot = await forgetSyncedReviews(tx, organizationId, null, now);
   const posts = await releaseGooglePostData(tx, organizationId, null, "Compte Google déconnecté.", now);
   return {
     publicationsCancelled: cancelled.length,

@@ -7,13 +7,8 @@ import { createExpense } from "@/lib/services/finance/expenses";
 import { addDays } from "@/lib/reservations/rules";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { disconnectPennylane, savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
-import {
-  cashAlertsOf,
-  cashPosition,
-  getCashSettings,
-  saveCashSettings,
-  treasuryAlerts,
-} from "@/lib/services/finance/cash-position";
+import { cashPosition, getCashSettings, saveCashSettings } from "@/lib/services/finance/cash-position";
+import { cashAlertsOf, treasuryAlerts } from "@/lib/services/finance/cash-position-alertes";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders";
 import { homeTodo } from "@/lib/services/steering/home-todo";

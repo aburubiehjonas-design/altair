@@ -142,6 +142,12 @@ function numberAndWord(raw: string): { number: string; word: string } | null {
   const number = m && parseNumberCell(m[1]!);
   return number ? { number, word: m[2]! } : null;
 }
+/** Le décilitre, courant dans les recettes, n'est une unité d'aucune fiche : 2 dl = 20 cl (la fiche entière était bloquée). */
+function readMeasure(quantity: string | null, word: string): { quantity: string | null; unit: string | null } {
+  if (/^(dl|decilitres?)$/.test(normalizeLabel(word)))
+    return { quantity: quantity && new D(quantity).times(10).toFixed(), unit: "cl" };
+  return { quantity, unit: normalizeUnit(word) };
+}
 const PORTION_WORD = /^(portions?|personnes?|pers|p|couverts?|cvts?|parts?|assiettes?)$/i;
 /** Portions lues ; « illisible » bloque la fiche : comptée pour 1, une recette pour 10 coûtait dix fois trop (C03-214). */
 function readPortions(raw: string): { value: string | null; unreadable: boolean } {
@@ -205,22 +211,24 @@ export function extractRecipes(table: string[][]): {
     cur.sellingPriceTtc ??= parseNumberCell(cell(r, "price").replace(/ttc/i, ""));
     cur.category ??= cell(r, "category") || null;
     const made = numberAndWord(cell(r, "yield")),
-      madeUnit = made && normalizeUnit(made.word);
-    if (madeUnit && cur.yieldQuantity === null) {
-      cur.yieldQuantity = made.number;
-      cur.yieldUnit = madeUnit;
+      madeMeasure = made && readMeasure(made.number, made.word);
+    if (madeMeasure?.unit && cur.yieldQuantity === null) {
+      cur.yieldQuantity = madeMeasure.quantity;
+      cur.yieldUnit = madeMeasure.unit;
     }
-    cur.yieldQuantity ??= parseNumberCell(cell(r, "yield"));
-    cur.yieldUnit ??= normalizeUnit(cell(r, "yieldUnit")) ?? null;
+    if (cur.yieldQuantity === null) {
+      const read = readMeasure(parseNumberCell(cell(r, "yield")), cell(r, "yieldUnit"));
+      cur.yieldQuantity = read.quantity;
+      cur.yieldUnit ??= read.unit;
+    } else cur.yieldUnit ??= normalizeUnit(cell(r, "yieldUnit"));
     if (!ingredient) continue;
     const rawQ = cell(r, "quantity"),
       rawU = cell(r, "unit"),
       rawW = cell(r, "waste");
     // « 150 g » dans la colonne Quantité : la ligne était refusée, unité ou non.
     const mixed = numberAndWord(rawQ),
-      mixedUnit = mixed && normalizeUnit(mixed.word);
-    const quantity = mixedUnit ? mixed.number : parseNumberCell(rawQ);
-    const unit = mixedUnit ?? (rawU ? normalizeUnit(rawU) : null);
+      mixedRead = mixed && readMeasure(mixed.number, mixed.word);
+    const { quantity, unit } = mixedRead?.unit ? mixedRead : readMeasure(parseNumberCell(rawQ), rawU);
     const waste = rawW ? parseNumberCell(rawW) : null;
     const problem =
       !quantity || new D(quantity).isZero()

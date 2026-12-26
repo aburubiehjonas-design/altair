@@ -74,4 +74,30 @@ describe("Import de fiches techniques : lecture du fichier (v0.325)", () => {
       "pièce",
     ]);
   });
+
+  it("décilitres : « 2 dl » de crème et un rendement en dl deviennent des cl", () => {
+    const f = extractRecipes([
+      ["Fiche", "Rendement", "Unité de rendement", "Ingrédient", "Quantité", "Unité"],
+      ["Crème anglaise", "5", "dl", "Crème", "2,5", "dl"],
+      ["", "", "", "Lait", "3 dl", ""],
+      ["Fond blanc", "15 dl", "", "Eau", "0,2", "décilitres"],
+    ]);
+    expect(f.recipes.map((r) => [r.yieldQuantity, r.yieldUnit])).toEqual([
+      ["50", "cl"],
+      ["150", "cl"],
+    ]);
+    expect(f.recipes.flatMap((r) => r.lines.map((l) => [l.quantity, l.unit, l.problem]))).toEqual([
+      ["25", "cl", null],
+      ["30", "cl", null],
+      ["2", "cl", null],
+    ]);
+  });
+
+  it.each(["utf-16le", "utf-16be"])("fichier « Texte Unicode » d'Excel (%s)", (kind) => {
+    const text = "\uFEFFFiche\tIngrédient\tQuantité\tUnité\r\nPurée\tCrème épaisse\t20\tcl\r\n";
+    const bytes = Uint8Array.from(Buffer.from(text, "utf16le"));
+    if (kind === "utf-16be") Buffer.from(bytes.buffer).swap16();
+    const f = readRecipeFile("fiches.txt", bytes);
+    expect(f.recipes[0]).toMatchObject({ name: "Purée", lines: [{ ingredient: "Crème épaisse", quantity: "20" }] });
+  });
 });
