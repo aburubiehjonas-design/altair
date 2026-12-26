@@ -11,7 +11,7 @@ import {
   canResend,
   getMailSettings,
   recentMails,
-  teamMailConfig,
+  teamMailState,
 } from "@/lib/services/core/mail";
 import { mailKindLabel } from "@/lib/mail/kinds";
 import { ActionForm } from "@/components/ui/action-form";
@@ -48,8 +48,7 @@ export default async function MailSettingsPage() {
   const mails = canEdit ? await recentMails(s.ctx) : [];
   const st = STATUS[m.status] ?? STATUS.not_configured!;
   // Boîte ALTAIR en secours (v0.323) : utilisée tant que le restaurant n'a pas relié sa boîte Gmail.
-  const fallback =
-    m.status !== "connected" ? (await teamMailConfig(s.ctx.organizationId))?.via === "plateforme" : false;
+  const fallback = m.status !== "connected" ? await teamMailState(s.ctx.organizationId) : null;
   const now = new Date();
   const resendable = m.status === "connected" ? mails.filter((x) => canResend(x, now)).length : 0;
   return (

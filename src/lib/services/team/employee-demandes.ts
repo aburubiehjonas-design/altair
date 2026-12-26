@@ -12,7 +12,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { type PostedAbsence, setAbsence } from "@/lib/services/team/planning";
 import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
 import { hasActiveAccount } from "@/lib/services/team/planning-notices";
-import { activeMailConfig, enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
+import { activeMailConfig, enqueueMail, mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { absenceRequestMail, absenceDecisionMail } from "@/lib/mail/messages";
@@ -549,7 +549,7 @@ export async function decideAbsenceRequest(
   note?: string | null,
   dbx: DB = defaultDb,
   opts: { holidaysOff?: boolean } = {},
-): Promise<{ kept: PostedAbsence[] }> {
+): Promise<{ kept: PostedAbsence[]; notTold: "limite" | "sans_email" | "envoi" | null }> {
   assertPermission(ctx, "team.manage");
   if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   const [r] = await dbx
@@ -567,7 +567,8 @@ export async function decideAbsenceRequest(
   if (r.r.status !== "en_attente") throw new SpaceError("Cette demande a déjà été traitée.");
   const decisionNote = note?.trim().slice(0, 500) || null;
   let kept: PostedAbsence[] = [];
-  await dbx.transaction(async (tx) => {
+  // Réponse que le salarié n'a reçue nulle part (C16-198) : la personne qui décide l'apprend et le lui dit elle-même.
+  const notTold = await dbx.transaction(async (tx) => {
     // Garde sur le statut : une annulation ou une autre décision arrivée entre-temps l'emporte, rien n'est posté au planning.
     const [done] = await tx
       .update(schema.absenceRequests)
@@ -646,12 +647,14 @@ export async function decideAbsenceRequest(
             sender: c.senderName,
           }),
       });
-      if (d.inApp || d.email || d.push || d.sms) return;
+      if (d.inApp || d.email || d.push || d.sms) return null;
       // Alertes d'absence coupées par le salarié lui-même : pas d'e-mail à l'adresse de sa fiche malgré son choix.
-      if (await hasActiveAccount(tx, ctx.organizationId, e.userId)) return;
+      if (await hasActiveAccount(tx, ctx.organizationId, e.userId)) return null;
     }
-    if (cfg && e?.email)
-      await enqueueMail(
+    if (!e?.email) return "sans_email" as const;
+    const queued =
+      !!cfg &&
+      (await enqueueMail(
         tx,
         ctx.organizationId,
         {
@@ -667,7 +670,9 @@ export async function decideAbsenceRequest(
           }),
         },
         cfg,
-      );
+      ));
+    if (queued) return null;
+    return (await mailLimitReached(ctx.organizationId, tx)) ? ("limite" as const) : ("envoi" as const);
   });
-  return { kept };
+  return { kept, notTold };
 }
