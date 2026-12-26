@@ -130,6 +130,56 @@ const SUITES: readonly Suite[] = [
     ecrite: true,
     question: (_, m) => `est ce que j ai assez de monde pour ${m[1]}`,
   },
+  // « Mon pire dimanche », puis « et mon meilleur ? » : le même jour de la semaine.
+  {
+    mots: seule("(?:mon |le |la |ma )?(meilleure?|pire)"),
+    apres: ["ca", "ventes_detail"],
+    dite: new RegExp(`(?<= |^)(?:meilleur|pire|plus (?:gros|faible|fort)) (?:${JOURS.join("|")})(?= |$)`),
+    ecrite: true,
+    question: (a, m) => {
+      const jour = new RegExp(`(?<= |^)(?:${JOURS.join("|")})(?= |$)`).exec(`${a.derniere ?? ""} ${a.question}`)?.[0];
+      return `mon ${m[1]!.replace(/e$/, (e) => (m[1] === "pire" ? e : ""))} ${jour} ${a.quand}`.trim();
+    },
+  },
+  // « CA depuis le début du mois », puis « et à la même date le mois dernier ? » : la même durée des deux côtés.
+  {
+    mots: seule(
+      "(?:a la meme date|au meme (?:jour|moment|stade)|a la meme (?:periode|epoque)) (?:du |le )?(mois dernier|mois d avant)",
+    ),
+    apres: ["ca", "couverts", "resultat"],
+    question: (a) => `${sujetDesJours(a)} de ce mois par rapport au mois dernier`,
+  },
+  // « Quelle part du CA vient des boissons ? », puis « et des desserts ? » : encore une part.
+  {
+    mots: seule("(?:de |des |du |les |la |le )([a-z]{4,}(?: [a-z]{3,})?)"),
+    apres: ["ca"],
+    dite: /(?<= |^)(?:quelle part|quel pourcentage|quelle proportion) (?:de |du |des )(?:mes |mon )?(?:ca|chiffre|ventes)(?= |$).*(?<= |^)(?:vien\w*|provien\w*|fait|font|represente\w*)(?= |$)/,
+    ecrite: true,
+    question: (_, m) => (seulementPeriode(m[1]!) ? null : `quelle part du ca vient des ${m[1]}`),
+  },
+  // « Qui est mon plus gros fournisseur ? », puis « il me coûte combien par mois ? ».
+  {
+    mots: seule(
+      "(?:il |elle |ca |lui )?(?:me |nous )?(?:coute|revient)(?: a)? combien(?: par mois| le mois dernier)?|combien (?:il |elle )(?:me |nous )?coute(?: par mois)?",
+    ),
+    dite: /(?<= |^)(?:plus gros|principal|premier|meilleur) fournisseur(?= |$)/,
+    ecrite: true,
+    question: () => "quel fournisseur coute le plus le mois dernier",
+  },
+  // « Je peux investir 20 000 euros ? », puis « et 50 000 ? ».
+  {
+    mots: seule("(?:avec |si c est |pour )?(\\d{3,})(?: ?€| euros?)?"),
+    apres: ["tresorerie"],
+    dite: /(?<= |^)(?:investi\w*|achete\w*|depense\w*|mettre) .*\d{3,}/,
+    ecrite: true,
+    question: (_, m) => `je peux investir ${m[1]} euros`,
+  },
+  // « Les avis de la semaine », puis « les mauvais seulement ? ».
+  {
+    mots: seule("(?:seulement |juste |que )?les (?:mauvais|negatifs)(?: avis)?(?: seulement| uniquement)?"),
+    apres: ["avis"],
+    question: () => "mes mauvais avis",
+  },
   // « Et les samedis ? », puis « contre le dimanche ? » : les deux jours sur la même période.
   {
     mots: seule(`(?:contre|et contre|par rapport a|par rapport au|face a|face au) (?:le |les )?(${JOURS.join("|")})s?`),

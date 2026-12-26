@@ -186,6 +186,16 @@ export function dateEcrite({ today, futur, has, faire, jour, fr }: Lecture): Per
 /** Un week-end, un ou deux jours nommés, hier, demain. */
 export function jourNomme({ today, futur, has, hier, faire, jour, fr }: Lecture): PeriodeLue | null {
   let m: RegExpExecArray | null;
+  // « Le week-end le mois dernier » : le mois est la période, et le week-end dit quels jours y compter.
+  const longue = has(
+    "mois (?:dernier|passe|precedent|ci)|ce mois|cette annee|an (?:dernier|passe)|annee (?:derniere|passee|precedente)|ce trimestre|trimestre (?:dernier|passe|precedent)",
+  );
+  if (
+    longue &&
+    has(`(?:le|les|du|des) (?:week end|${J})s?(?! (?:dernier|passe|precedent|prochain|1er|\\d))`) &&
+    !has(`(?:premiere?|1ere?|deuxieme|seconde?|troisieme|quatrieme|derniere?) (?:week end|${J})`)
+  )
+    return null;
   if (has("(?:ce |le |du |au |les )?week end(?:s)?")) {
     const lundi = weekOf(today).from;
     const dernier = has("week end (?:dernier|passe|precedent)");
