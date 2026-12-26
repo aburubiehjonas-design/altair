@@ -9,7 +9,7 @@ import { euroCents } from "@/lib/format/nombre-saisi";
 import { MEASURE_UNITS } from "@/lib/finance/stock";
 import { D } from "@/lib/finance";
 import { cleNom } from "@/lib/format/sans-accent";
-import { PriceListError, normalizeLabel, readTable, scientificCell } from "./price-list";
+import { PriceListError, normalizeLabel, readTable, scientificCell, fractionCell } from "./price-list";
 import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const MAX_RECIPE_FILE_ROWS = 5000;
@@ -75,18 +75,20 @@ function classify(header: string): RecipeColumn | null {
       : "price";
   if (/\b(categorie|famille|rubrique)\b/.test(h)) return "category";
   if (/\b(perte|dechet|freinte)\b/.test(h)) return "waste";
-  if (/\b(quantite|qte|qty|poids|dose)\b/.test(h)) return "quantity";
+  if (/\b(quantites?|qtes?|qty|poids|dose|grammages?)\b/.test(h)) return "quantity";
   if (/\b(unite|unites|u)\b/.test(h)) return "unit";
-  if (/\b(ingredient|ingredients|produit|article|composant|matiere)\b/.test(h)) return "ingredient";
+  if (/\b(ingredients?|produits?|articles?|composants?|matieres?)\b/.test(h)) return "ingredient";
   if (/\b(fiche|recette|plat|preparation|cocktail)\b/.test(h) || h === "nom") return "recipe";
   return null;
 }
 
 /** Nombre décimal français ou anglais (« 0,25 », « 1 500 », « 12.5 ») ; null si illisible. */
 export function parseNumberCell(raw: string): string | null {
-  const v = euroCents(scientificCell(raw) ?? raw)
-    .replace(/[\s  €%]/g, "")
-    .replace(",", ".");
+  let v = euroCents(scientificCell(raw) ?? fractionCell(raw)).replace(/[\s  €%]/g, "");
+  // « 1.500,5 » : le dernier des deux signes est la virgule, comme dans une mercuriale (C03-300).
+  if (v.includes(",") && v.includes("."))
+    v = v.lastIndexOf(",") > v.lastIndexOf(".") ? v.replace(/\./g, "") : v.replace(/,/g, "");
+  v = v.replace(",", ".");
   if (!v) return null;
   // Un calcul Excel laisse parfois quinze décimales (0.30000000000000004) : arrondi à six.
   if (!/^\d{1,9}(\.\d{1,20})?$/.test(v)) return null;
@@ -138,7 +140,7 @@ export function normalizeUnit(raw: string): string | null {
 
 /** Nombre et mot de la même cellule : « 150 g », « 10 personnes ». */
 function numberAndWord(raw: string): { number: string; word: string } | null {
-  const m = /^\s*(\d[\d\s.,]*?)\s*([a-zà-ÿ]+)\.?\s*$/i.exec(raw);
+  const m = /^\s*(\d[\d\s.,]*?)\s*([a-zà-ÿ]+)\.?\s*$/i.exec(fractionCell(raw));
   const number = m && parseNumberCell(m[1]!);
   return number ? { number, word: m[2]! } : null;
 }
@@ -173,6 +175,11 @@ export function extractRecipes(table: string[][]): {
       const k = classify(c);
       if (k && m[k] === undefined) m[k] = j;
     });
+    // « Plat | Désignation | Qté » : sans colonne « Ingrédient », la désignation dit l'ingrédient (C03-300).
+    if (m.ingredient === undefined) {
+      const j = table[i]!.findIndex((c) => /^(designation|libelle)s?$/.test(normalizeLabel(c)));
+      if (j >= 0) m.ingredient = j;
+    }
     if (m.recipe !== undefined && m.ingredient !== undefined) {
       headerLine = i;
       map = m;
@@ -185,6 +192,7 @@ export function extractRecipes(table: string[][]): {
   const cell = (r: string[], k: RecipeColumn) => (map[k] === undefined ? "" : String(r[map[k]!] ?? "").trim());
   const recipes: RecipeFileCandidate[] = [];
   let cur: RecipeFileCandidate | null = null;
+  let pricesDiffer = false;
   for (let i = headerLine + 1; i < table.length; i++) {
     const r = table[i]!;
     const name = cell(r, "recipe");
@@ -208,7 +216,9 @@ export function extractRecipes(table: string[][]): {
     cur.portions ??= portions.value;
     if (portions.unreadable && cur.portions === null)
       cur.issues = [`portions « ${cell(r, "portions").slice(0, 40)} » illisibles : écrivez un nombre`];
-    cur.sellingPriceTtc ??= parseNumberCell(cell(r, "price").replace(/ttc/i, ""));
+    const price = parseNumberCell(cell(r, "price").replace(/ttc/i, ""));
+    if (price && cur.sellingPriceTtc && !new D(price).eq(cur.sellingPriceTtc)) pricesDiffer = true;
+    cur.sellingPriceTtc ??= price;
     cur.category ??= cell(r, "category") || null;
     const made = numberAndWord(cell(r, "yield")),
       madeMeasure = made && readMeasure(made.number, made.word);
@@ -231,15 +241,17 @@ export function extractRecipes(table: string[][]): {
     const { quantity, unit } = mixedRead?.unit ? mixedRead : readMeasure(parseNumberCell(rawQ), rawU);
     const waste = rawW ? parseNumberCell(rawW) : null;
     const problem =
-      !quantity || new D(quantity).isZero()
-        ? `quantité « ${rawQ || "vide"} » illisible`
-        : !rawU && !unit
-          ? "unité manquante"
-          : !unit
-            ? `unité « ${rawU} » inconnue (L, cl, ml, kg, g, pièce…)`
-            : rawW && (waste === null || Number(waste) >= 100)
-              ? `perte « ${rawW} » invalide`
-              : null;
+      mixed && !mixedRead?.unit && !rawU
+        ? `unité « ${mixed.word} » inconnue (L, cl, ml, kg, g, pièce…)`
+        : !quantity || new D(quantity).isZero()
+          ? `quantité « ${rawQ || "vide"} » illisible`
+          : !rawU && !unit
+            ? "unité manquante"
+            : !unit
+              ? `unité « ${rawU} » inconnue (L, cl, ml, kg, g, pièce…)`
+              : rawW && (waste === null || Number(waste) >= 100)
+                ? `perte « ${rawW} » invalide`
+                : null;
     cur.lines.push({
       row: i + 1,
       ingredient: ingredient.slice(0, 120),
@@ -250,6 +262,11 @@ export function extractRecipes(table: string[][]): {
     });
   }
   if (!recipes.length) throw new RecipeFileError("Aucune fiche trouvée sous l'en-tête.");
+  // Une colonne « Prix » qui change d'un ingrédient à l'autre est leur prix d'achat, pas celui de la carte (C03-300).
+  if (pricesDiffer && !/\b(vente|ttc|carte|public)\b/.test(normalizeLabel(table[headerLine]![map.price!] ?? ""))) {
+    for (const r of recipes) r.sellingPriceTtc = null;
+    delete map.price;
+  }
   // Rendement en ml : la base garde kg, g, L, cl ou pièce ; la fiche entière était refusée.
   for (const r of recipes)
     if (r.yieldUnit === "ml") {

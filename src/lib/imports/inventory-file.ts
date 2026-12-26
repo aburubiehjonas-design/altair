@@ -5,7 +5,15 @@
  * chaque ligne « libellé … quantité [unité] » est reconnue.
  */
 import { D } from "@/lib/finance";
-import { PriceListError, normalizeLabel, parsePriceCell, readTable, scientificCell } from "./price-list";
+import {
+  PriceListError,
+  fractionCell,
+  isTotalRow,
+  normalizeLabel,
+  parsePriceCell,
+  readTable,
+  scientificCell,
+} from "./price-list";
 
 export const MAX_INVENTORY_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_INVENTORY_ROWS = 3000;
@@ -30,14 +38,32 @@ export interface InventoryFile {
   columns: Record<"ref" | "name" | "quantity" | "unit" | "category" | "price", string | null>;
 }
 
+/** Colonnes telles que les logiciels et les tableurs les titrent : « Nom du produit », « Prix d'achat HT », « Réf. article » (C03-300). */
+const LINK = "(?:du|de|des|d|l|de l|la|le)";
+const GOODS = "(?:produit|article|ingredient|marchandise|denree)s?";
 const HEAD = {
-  ref: /^(ref|reference|code|code article|ean|gtin|code barre|code barres|sku)$/,
-  name: /^(designation|produit|article|libelle|nom|description|intitule|produits|articles)$/,
-  quantity: /^(quantite|qte|qty|quantite comptee|stock|stock reel|compte|comptage|quantite en stock|qte stock)$/,
-  unit: /^(unite|u|unites|unite de stock|um)$/,
-  category: /^(categorie|famille|rayon|type)$/,
-  price: /^(prix|prix ht|prix unitaire|prix unitaire ht|pu|pu ht|cout|cout unitaire)$/,
+  ref: new RegExp(
+    `^(ref|reference|code|ean|gtin|sku|gencod|code barres?|(ref|reference) fournisseur|code interne|(ref|reference|code)( ${LINK})? ${GOODS})$`,
+  ),
+  name: new RegExp(`^(${GOODS}|(designation|libelle|nom|description|intitule)( ${LINK})?( ${GOODS})?)$`),
+  unit: /^(u|um|u m|unites?( (de )?(stock|mesure|comptage|inventaire|gestion))?)$/,
+  category: new RegExp(`^(categorie|famille|rayon|type)s?( ${LINK})?( (${GOODS}|achats?))?$`),
+  price: /^(dernier )?(prix|pu|pa|p u|p a|cout)( unitaire| moyen| d achat| achat)*( ht| h t)?( unitaire)?$/,
 };
+
+const COUNTED = /\b(comptee?s?|comptage|reel(le)?s?|physiques?|inventaire|inventoriee?s?|finale?s?)\b/;
+const QUANTITY_WORDS =
+  /\b(quantites?|qtes?|qty|stocks?|comptee?s?|comptage|reel(le)?s?|physiques?|inventaire|inventoriee?s?|finale?s?|actuel(le)?s?|totale?s?|en|de|du|jour|kg|kilos?|g|grammes?|l|litres?|cl|pieces?|unites?)\b/g;
+/**
+ * Colonne de la quantité comptée. « Stock | Compté » : c'est « Compté » (C03-300) ; la première colonne, le stock théorique du
+ * logiciel, était prise pour le comptage. Un mot inconnu (« Stock mini », « Stock bar », « Qté par colis ») écarte la colonne.
+ */
+function quantityHeader(h: string): { score: number; unit: string | null } | null {
+  if (!/\b(quantites?|qtes?|qty|stocks?)\b/.test(h) && !/^(compte|comptage|inventaire)$/.test(h)) return null;
+  if (/^unites?\b/.test(h) || h.replace(QUANTITY_WORDS, "").trim()) return null;
+  const unit = /\b(kg|kilos?|g|grammes?|l|litres?|cl|pieces?)$/.exec(h)?.[1] ?? null;
+  return { score: COUNTED.test(h) ? 2 : 1, unit };
+}
 
 /** Nombre décimal d'une cellule (« 2,5 », « 1 250,00 », « 3 kg » → 3). null si illisible ou négatif. */
 export function parseQuantityCell(raw: string): string | null {
@@ -50,7 +76,7 @@ export function parseQuantityCell(raw: string): string | null {
   // « 2 x 6 » ou « 3 + 2 » : seul le premier nombre était compté. La personne corrige la cellule (C03-211).
   if (/^\s*[x×*+/-]\s*\d/i.test(raw.slice(m[0].length))) return null;
   if (/\d\s+\d/.test(m[1]!) && !/^\d{1,3}(\s\d{3})+([.,]\d+)?$/.test(m[1]!.trim())) return null; // deux nombres
-  let v = m[1]!.replace(/\s/g, "");
+  let v = m[1]!.replace(/[\s.,]+$/, "").replace(/\s/g, "");
   if (v.includes(",") && v.includes("."))
     v = v.lastIndexOf(",") > v.lastIndexOf(".") ? v.replace(/\./g, "").replace(",", ".") : v.replace(/,/g, "");
   else v = v.replace(",", ".");
@@ -67,7 +93,7 @@ function readQuantity(
   written: string,
   column: string | null,
 ): { raw: string; quantity: string | null; unit: string | null } {
-  const text = written.replace(/\([^()]*\)\s*$/, "").trim();
+  const text = fractionCell(written.replace(/\([^()]*\)\s*$/, "").trim());
   const m = QUANTITY_TEXT.exec(text);
   if (!m) return inCentilitres(written, parseQuantityCell(text), column);
   const rest = m[2]!;
@@ -93,12 +119,17 @@ function findHeader(table: string[][]) {
     const idx = {
       ref: col(HEAD.ref),
       name: col(HEAD.name),
-      quantity: col(HEAD.quantity),
+      quantity: null as number | null,
       unit: col(HEAD.unit),
       category: col(HEAD.category),
       price: col(HEAD.price),
     };
-    if (idx.quantity !== null && (idx.name !== null || idx.ref !== null)) return { line: i, idx, labels: table[i]! };
+    const read = cells.map(quantityHeader);
+    const best = Math.max(...read.map((q) => q?.score ?? 0));
+    if (best > 0) idx.quantity = read.findIndex((q) => q?.score === best);
+    const said = idx.quantity === null ? null : (read[idx.quantity]?.unit ?? null);
+    if (idx.quantity !== null && (idx.name !== null || idx.ref !== null))
+      return { line: i, idx, said, labels: table[i]! };
   }
   return null;
 }
@@ -119,7 +150,10 @@ export function extractInventoryRows(table: string[][]): InventoryFile {
       ref = cell(r, h.idx.ref),
       written = cell(r, h.idx.quantity) ?? "";
     if (!name && !ref && !written) continue;
-    const read = readQuantity(written, cell(r, h.idx.unit));
+    // « Total », et titres répétés en haut de chaque page imprimée : ce ne sont pas des produits (C03-300).
+    if (isTotalRow({ ref, name })) continue;
+    if (written && written === cell(h.labels, h.idx.quantity) && name === cell(h.labels, h.idx.name)) continue;
+    const read = readQuantity(written, cell(r, h.idx.unit) ?? h.said);
     rows.push({
       line: i + 1,
       ref,
@@ -165,12 +199,13 @@ export function extractFreeLines(text: string): InventoryFile {
     const l = raw.replace(/\s+/g, " ").trim();
     if (l.length > 300) return;
     const m = FREE_LINE.exec(l);
-    if (!m || /^(total|page|date|inventaire)\b/i.test(m[1]!)) return;
+    if (!m || /^(sous-?total|total|page|date|inventaire|t[eé]l|t[eé]l[eé]phone|siret|siren|fax|n° tva)\b/i.test(m[1]!))
+      return;
     const read = inCentilitres(m[2]!.trim(), parseQuantityCell(m[2]!), m[3] ?? null);
     rows.push({
       line: i + 1,
       ref: null,
-      name: m[1]!.replace(/[\s:;.-]+$/, ""),
+      name: m[1]!.replace(/[\s:;.-]+$/, "").replace(/\s[x×]$/i, ""),
       rawQuantity: read.raw,
       quantity: read.quantity,
       unit: read.unit,
