@@ -24,8 +24,11 @@ empreinte() {
 # écrits dans un dossier neuf (C13-191).
 if [ -e "$OUT" ] && [ -n "$(ls -A "$OUT")" ]; then echo "Le dossier $OUT n'est pas vide : en choisir un autre." >&2; exit 1; fi
 NOMS=$(tar -tf "$ARCHIVE")
+# Liste lue en entier avant le contrôle : avec « tar | grep -q », grep s'arrêtait au premier fichier suspect, tar échouait à son
+# tour et, sous pipefail, l'archive passait parfois ce contrôle.
+DETAIL=$(tar -tvf "$ARCHIVE")
 if grep -qvxE '(base\.dump|base\.sql\.gz|env|fichiers\.tar)(\.key)?\.enc|(base\.dump|base\.sql\.gz|env|fichiers\.tar)\.mac|SHA256SUMS|CREATED_AT' <<< "$NOMS" \
-  || [ -n "$(sort <<< "$NOMS" | uniq -d)" ] || tar -tvf "$ARCHIVE" | grep -qv '^-'; then
+  || [ -n "$(sort <<< "$NOMS" | uniq -d)" ] || grep -qv '^-' <<< "$DETAIL"; then
   echo "Archive refusée : elle contient autre chose que les fichiers d'une sauvegarde." >&2; exit 1
 fi
 mkdir -p "$OUT" && chmod 700 "$OUT"
