@@ -17,7 +17,7 @@ export const LIMITES: readonly {
     lien: { href: "/achats/commandes", label: "Ouvrir les commandes" },
   },
   {
-    mots: /(?<= |^)clients? (?:\w+ ){0,3}(?:reclame|demande|veut|voudrait|souhaite) (?:une |sa |la )(?:facture|note)(?= |$)|^(?:comment )?(?:faire (?:une )?facture (?:a |pour )(?:un |une |mon )?client|facturer (?:un |une |mon )?client)(?= |$)/,
+    mots: /(?<= |^)clients? (?:\w+ ){0,3}(?:reclame|demande|veut|voudrait|souhaite) (?:une |sa |la )(?:facture|note)(?= |$)|^(?:une )?facture pour (?:un |une |le |mon )client(?= |$)|^(?:comment )?(?:faire (?:une )?facture (?:a |pour )(?:un |une |mon )?client|facturer (?:un |une |mon )?client)(?= |$)/,
     titre: "Facture pour un client",
     texte:
       "La note ou la facture d'un repas se fait sur votre caisse, qui garde les données fiscales : ALTAIR ne la crée pas. Les factures à régler par vos clients sont dans la page Factures client, lue dans Pennylane.",

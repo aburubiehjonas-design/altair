@@ -856,6 +856,14 @@ const SUITES: readonly Suite[] = [
     apres: ["achats"],
     question: (a) => (/(?<= )chez /.test(a.question) ? a.question : `total des achats ${a.quand}`.trim()),
   },
+  // « Factures à payer », puis « et le total ? » (C19-277).
+  {
+    mots: seule(
+      "(?:(?:ca|cela) fait )?(?:le |un |au |en )?(?:montant )?totale?(?: de combien)?|(?:ca|cela) fait combien",
+    ),
+    apres: ["a_payer"],
+    question: pareil,
+  },
   // « Sorties d'argent ce mois-ci », puis « et qu'est-ce qui rentre ? », « il me restera combien ? ».
   {
     mots: seule("(?:la |quelle est la |c est quoi la )?plus (?:grosse|grande)(?: (?:sortie|depense))?"),

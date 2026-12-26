@@ -1363,7 +1363,7 @@ export const INTENTIONS: readonly Intention[] = [
       [15, "ventes? annulees?"],
       [
         15,
-        "(?:combien|nombre|total) (?:de |d )(?:(?:tickets?|additions?)(?! (?:moyen|resto|restaurants?|pour))|(?:articles?|produits?)(?: \\w+){0,2} vendu(?:e?s)?)|(?:combien |quelles? |mes |les |des )?(?:de |d )?(?:remises?|annulations?|ristournes?|gestes? commercia(?:l|ux))(?! (?:\\w+ ){0,3}(?:fournisseurs?|livraisons?|reservations?|metro))|tickets? annules?|combien d offerts",
+        "(?:combien|nombre|total) (?:de |d )(?:(?:tickets?|additions?)(?! (?:moyen|resto|restaurants?|pour))|(?:articles?|produits?)(?: \\w+){0,2} vendu(?:e?s)?)|(?:combien |quelles? |mes |les |des )?(?:de |d )?(?:remises?|annulations?|ristournes?|gestes? commercia(?:l|ux))(?! (?:\\w+ ){0,3}(?:fournisseurs?|livraisons?|reservations?|metro))|tickets? annules?|(?:combien|montant|total|valeur|cout) (?:d |des |de mes )?(?:repas |produits |plats )?offerts(?! par)",
       ],
     ],
     exemples: ["Combien de tickets hier ?"],
