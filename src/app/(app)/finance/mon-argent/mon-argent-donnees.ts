@@ -1,11 +1,18 @@
-import { salesArrivals } from "@/lib/services/finance/forecast";
+import { lateStartsNotice } from "@/lib/home/late-sales";
+import { salesArrivals, salesStarts } from "@/lib/services/finance/forecast";
 import { pennylaneAnswers } from "@/lib/services/finance/pennylane-commun";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { chargesWithoutSales, isProfitGranularity, allMissing } from "@/lib/finance";
 import { moneyLinks, myMoney, type MoneyLinks, type MyMoney } from "@/lib/services/team/my-money";
 import { todayParis } from "@/lib/web/scope";
-import { missingCosts, missingCostsText, purchasesGap } from "@/lib/finance/purchases-check";
+import {
+  missingCosts,
+  missingCostsText,
+  purchasesGap,
+  uncountedCosts,
+  uncountedCostsText,
+} from "@/lib/finance/purchases-check";
 import { loadScope } from "../../scope-data";
 import { one, flatColumn, afterTaxCard, briefOf } from "./mon-argent-commun";
 
@@ -55,8 +62,20 @@ export async function myMoneyPageData(
   const afterTax = cur && b ? afterTaxCard(cur, b.total.line, b.total.compare?.line ?? null) : null;
   // C19-237 : des coûts connus l'an dernier ne le sont pas encore : la hausse du bénéfice n'est pas une bonne nouvelle.
   const unknown = b ? missingCosts(b.total.line, b.total.compare?.line) : [];
-  const brief = cur ? briefOf(cur, y1, afterTax?.cur ?? null) : [];
+  // C19-295 : l'an dernier, les ventes n'ont commencé qu'en cours de période : pas de « +305 % ».
+  const started =
+    cur && y1 && !y1.withBooks
+      ? lateStartsNotice(
+          await salesStarts(s.ctx, scope.establishmentIds, y1.period),
+          new Map(scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name])),
+        )
+      : null;
+  const brief = cur ? briefOf(cur, started ? undefined : y1, afterTax?.cur ?? null) : [];
+  if (brief.length && started) brief.push(`En ${y1!.label}, ${started.charAt(0).toLowerCase()}${started.slice(1)}`);
   if (brief.length && unknown.length) brief.push(missingCostsText(unknown));
+  // C19-292 : un coût jamais noté, ni cette année ni la précédente, est dit aussi.
+  const uncounted = b ? uncountedCosts(b.total.line, b.total.compare?.line) : [];
+  if (brief.length && uncounted.length) brief.push(uncountedCostsText(uncounted));
   // C-02 (audit 21/12) : achats bien plus bas que d'habitude = factures sans doute pas encore arrivées.
   const amt = (y: typeof cur, k: string) => y?.cards.find((c) => c.key === k)?.amount.value ?? null;
   const gap =

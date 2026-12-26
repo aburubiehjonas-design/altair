@@ -7,7 +7,7 @@
 import { parAffichage } from "@/lib/cache/par-affichage";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { allFor } from "@/lib/db/concurrency";
-import { and, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, max, min, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -26,7 +26,14 @@ import {
   type SimulationLevers,
 } from "@/lib/finance";
 import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
-import { missingSales, salesHoles, type LateSales, type SalesHole } from "@/lib/home/late-sales";
+import {
+  lateStarts,
+  missingSales,
+  salesHoles,
+  type LateSales,
+  type SalesHole,
+  type SalesStart,
+} from "@/lib/home/late-sales";
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
@@ -175,6 +182,29 @@ export async function salesArrivals(
     late: missingSales(rows, establishmentIds, closed, noted),
     holes: salesHoles(rows, establishmentIds, closed, noted),
   };
+}
+
+/** Restaurants dont les ventes connues commencent au milieu d'une période de comparaison (C19-295). */
+export async function salesStarts(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  compared: Period | null | undefined,
+  dbx: DB = defaultDb,
+): Promise<SalesStart[]> {
+  if (!compared || !establishmentIds.length) return [];
+  // Une date de première vente : le droit « Ventes » suffit, comme pour les ventes elles-mêmes.
+  assertPermission(ctx, "sales.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const rows = await dbx
+    .select({ id: e.establishmentId, from: min(e.businessDate) })
+    .from(e)
+    .where(and(eq(e.organizationId, ctx.organizationId), inArray(e.establishmentId, establishmentIds)))
+    .groupBy(e.establishmentId);
+  return lateStarts(
+    rows.flatMap((r) => (r.from ? [{ id: r.id, from: r.from }] : [])),
+    compared,
+  );
 }
 
 /**

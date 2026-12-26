@@ -43,6 +43,7 @@ import {
 import {
   PAR_RAPPORT_A_L_AN,
   comparable,
+  comparaisonPartielle,
   manque,
   moisDe,
   nomMois,
@@ -672,7 +673,11 @@ export const resultat: Reponseur = async (d) => {
   const { r, avant, c, k } = await resultats(d, p);
   const connu = !absent(r.operatingResult) && !absent(r.revenueHt);
   const perte = connu && r.operatingResult.value!.startsWith("-");
-  const e = comparable(r, avant) ? evolution(r.operatingResult, avant.operatingResult, minuscule(c.avantDit)) : null;
+  const partielle = connu && !absent(avant.revenueHt) ? await comparaisonPartielle(d, c.avant, avant) : null;
+  const e =
+    comparable(r, avant) && !partielle
+      ? evolution(r.operatingResult, avant.operatingResult, minuscule(c.avantDit))
+      : null;
   // « Combien je gagne par client ? » : le même résultat, réparti sur les couverts servis.
   const servis = r.covers.value === null ? null : toDecimal(r.covers.value);
   const parCouvert =
@@ -717,6 +722,7 @@ export const resultat: Reponseur = async (d) => {
           ...(d.contre && !comparable(r, avant)
             ? [`Je ne compare pas à ${minuscule(d.contre.dit)} : des achats manquent, l'écart serait faux.`]
             : []),
+          ...(partielle ? [partielle] : []),
         ]
       : [],
     chiffres: connu ? [k("operatingResult"), k("revenueHt"), k("chargesHt", true)] : [],

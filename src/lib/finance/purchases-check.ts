@@ -46,6 +46,18 @@ export function missingCosts(cur: Couts, usual: Couts | null | undefined): strin
 export const missingCostsText = (posts: readonly string[]) =>
   `Pas encore de chiffre pour : ${posts.join(", ")}. Le bénéfice est donc trop beau.`;
 
+/**
+ * Coûts sans aucun chiffre, ni sur la période ni sur la comparaison (C19-292) : le bénéfice ne les a pas retirés. Avec les seules
+ * ventes connues, il valait tout le chiffre d'affaires sans que rien ne le dise. Vide sans vente.
+ */
+export function uncountedCosts(cur: Couts, usual: Couts | null | undefined): string[] {
+  if (cur.revenueHt.value === null) return [];
+  const dits = missingCosts(cur, usual);
+  return POSTES.filter(([k, nom]) => cur[k].value === null && !dits.includes(nom)).map(([, nom]) => nom);
+}
+export const uncountedCostsText = (posts: readonly string[]) =>
+  `Aucun chiffre pour : ${posts.join(", ")}. Le bénéfice ne les compte pas.`;
+
 /** Part de référence en dessous de laquelle on ne conclut rien (restaurant sans achats de marchandises). */
 const MIN_USUAL_PCT = new D(10);
 

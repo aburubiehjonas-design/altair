@@ -170,7 +170,7 @@ describe("export de Mon argent (C19-015)", () => {
     expect(buildMoneyExport(gap, opts)!.note).toMatch(
       /Achats sans doute incomplets : 1(,0)? % du CA, contre 30(,0)? % en 2025/,
     );
-    expect(buildMoneyExport(gap, { ...opts, withNote: true })!.rows.at(-1)![0]).toMatch(/Bénéfice trop haut/);
+    expect(buildMoneyExport(gap, { ...opts, withNote: true })!.rows.at(-2)![0]).toMatch(/Bénéfice trop haut/);
     expect(table.footer).toBe("Estimation ALTAIR du 23/12/2026");
     // C19-138 : ventes en retard, sauf chiffre d'affaires repris au comptable.
     const salesNote = "Ventes pas toutes reçues : test.";
