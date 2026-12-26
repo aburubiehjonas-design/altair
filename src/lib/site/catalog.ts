@@ -333,7 +333,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Inventaires",
-        text: "Comptage par zone et par famille, au téléphone ou sur tablette. La valeur du stock est calculée.",
+        text: "Comptage par zone et par famille, au téléphone ou sur tablette. Scannez le code-barres pour trouver un produit. À deux, chacun voit avancer le comptage de l'autre. La valeur du stock est calculée.",
       },
       {
         title: "Fiches techniques",
@@ -341,7 +341,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Allergènes de la carte",
-        text: "Les 14 allergènes de chaque plat, calculés depuis vos fiches. Le tableau s'imprime daté ou s'ouvre par QR code sur les tables.",
+        text: "Les 14 allergènes de chaque plat, calculés depuis vos fiches. Le tableau s'imprime daté. Une affichette avec son QR code se pose en salle : vos clients l'ouvrent sur leur téléphone.",
       },
       {
         title: "Mise en place",
