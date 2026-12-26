@@ -14,6 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { coversAllEstablishments, requireAllEstablishments } from "@/lib/services/core/scope";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
+import { dropPastMails, PAST_REASONS } from "@/lib/services/core/mail-perimes";
 import { dropRefusedAlerts, settleNightMails } from "@/lib/services/core/night-mails";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionCommuneTenue, connexionInchangee } from "@/lib/services/core/sync-journal";
@@ -709,6 +710,36 @@ async function dropRefusedCampaigns(organizationId: string, dbx: DB) {
 }
 
 /**
+ * Note qu'un e-mail est parti. La base peut refuser à cet instant (redémarrage, verrou) : l'erreur passait pour un refus de
+ * Gmail et le même e-mail repartait cinq minutes après (C16-185). Réessayé sur place, jamais traité comme un échec d'envoi.
+ */
+async function noteSent(
+  dbx: DB,
+  m: typeof schema.emailOutbox.$inferSelect,
+  scrub: { subject?: string; text?: string },
+) {
+  for (const wait of [200, 1000, 3000, 0]) {
+    try {
+      await dbx
+        .update(schema.emailOutbox)
+        .set({
+          status: "envoye",
+          sentAt: new Date(),
+          attempts: m.attempts + 1,
+          lastError: null,
+          nextAttemptAt: null,
+          ...scrub,
+        })
+        .where(eq(schema.emailOutbox.id, m.id));
+      return;
+    } catch (e) {
+      console.error("[mail] envoi non noté", e);
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+}
+
+/**
  * Envoie les e-mails en attente d'une organisation (5 essais au plus par e-mail, avec une attente croissante
  * entre deux essais : voir RETRY_DELAYS_MIN). Ne lève jamais d'erreur. Chaque e-mail est réservé avant l'envoi
  * (SELECT … FOR UPDATE SKIP LOCKED, puis prochain essai repoussé de CLAIM_MIN minutes) : deux passes simultanées ne l'envoient pas deux fois.
@@ -731,6 +762,7 @@ export async function deliverOutbox(
       return cfg?.appUrl ?? null;
     });
     await dropRefusedAlerts(organizationId, dbx, now);
+    await dropPastMails(organizationId, dbx, now);
     const c = await connection(organizationId, dbx);
     const own =
       c?.secretEnc && c.status === "connected"
@@ -900,18 +932,8 @@ export async function deliverOutbox(
                 ? { text: SCRUBBED_TEXT }
                 : { text: maskLinkKeys(m.text) };
         done.add(m.id);
-        await dbx
-          .update(schema.emailOutbox)
-          .set({
-            status: "envoye",
-            sentAt: new Date(),
-            attempts: m.attempts + 1,
-            lastError: null,
-            nextAttemptAt: null,
-            ...scrub,
-          })
-          .where(eq(schema.emailOutbox.id, m.id));
         sent++;
+        await noteSent(dbx, m, scrub);
       } catch (e) {
         done.add(m.id);
         if (isDailyQuota(e)) {
@@ -999,7 +1021,8 @@ export async function scrubExpiredLinks(dbx: DB = defaultDb, now = new Date()): 
     })
     .where(
       and(
-        inArray(o.kind, [...ALWAYS_SCRUBBED]),
+        // Les autres liens masqués vivent plus longtemps (C16-183) : dossier de contrôle, voir mail-perimes.ts ; carte de fidélité, toujours valable.
+        eq(o.kind, PLATFORM_RESET_KIND),
         eq(o.status, "en_attente"),
         lt(o.createdAt, new Date(now.getTime() - 2 * 3_600_000)),
       ),
@@ -1017,6 +1040,7 @@ export async function expireStaleMails(dbx: DB = defaultDb, now = new Date()): P
       status: "echec",
       nextAttemptAt: null,
       lastError: `${STALE_REASON} ${STALE_DAYS} jours : trop ancien pour être envoyé.`,
+      text: sql`case when ${inArray(o.kind, [...ALWAYS_SCRUBBED])} then ${SCRUBBED_TEXT} else ${o.text} end`,
     })
     .where(and(eq(o.status, "en_attente"), lte(o.createdAt, new Date(now.getTime() - STALE_DAYS * 86_400_000))))
     .returning({ id: o.id });
@@ -1128,6 +1152,11 @@ export async function retryFailedMails(
     return rows.map((r) => r.id);
   });
   const r = await deliverOutbox(ctx.organizationId, dbx, now);
+  // Sujet passé ou lien mort : le dire, au lieu d'annoncer un nouvel essai qui n'aura jamais lieu.
+  if (mailId) {
+    const [m] = await dbx.select({ status: o.status, why: o.lastError }).from(o).where(eq(o.id, mailId));
+    if (m?.status === "echec" && m.why && PAST_REASONS.includes(m.why)) throw new MailError(m.why);
+  }
   return { requeued: ids.length, ...r };
 }
 

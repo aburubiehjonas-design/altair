@@ -526,9 +526,12 @@
 - [x] Audit 360°, chantier 16, notifications, tour 64 (v0.2388) : accès arrêté, les envois automatiques attendent la reprise.
 - [x] Audit 360°, chantier 16, notifications, tour 65 (v0.2421) : accès arrêté, rappels de produits, préavis d'effacement, avis Google et Xiaohongshu attendent la reprise.
 - [x] Audit 360°, chantier 16, notifications, tour 66 (v0.2428) : accès arrêté, plus d'écart HACCP ouvert à la charge du restaurant, rappels et résumés gardés.
-- [ ] Audit 360°, chantier 16, notifications, tour 67 : accès arrêté, plus de publication automatique, rappels du jour repris dès la réouverture.
-- [ ] Audit 360°, chantier 16, notifications, tour 68 : second accident de la semaine, avis réécrit sur un sujet sensible, service redonné après un oubli de pointage.
-- [ ] Audit 360°, chantier 16, notifications, tour 69 : plus d'e-mail de facture ou de rapport la nuit, réglage des alertes de sécurité visible par tous ceux qui les reçoivent.
+- [x] Audit 360°, chantier 16, notifications, tour 67 (v0.2462) : accès arrêté, plus de publication automatique, rappels du jour repris dès la réouverture.
+- [x] Audit 360°, chantier 16, notifications, tour 68 (v0.2489) : second accident de la semaine, avis réécrit sur un sujet sensible, service redonné après un oubli de pointage.
+- [x] Audit 360°, chantier 16, notifications, tour 69 (v0.2490) : plus d'e-mail de facture ou de rapport la nuit, réglage des alertes de sécurité visible par tous ceux qui les reçoivent.
+- [ ] Audit 360°, chantier 16, notifications, tour 70 : plus d'e-mail retenu par une panne qui part après la date de son sujet (commande, réservation, code, alerte lue).
+- [ ] Audit 360°, chantier 16, notifications, tour 71 : plus d'e-mail avec un lien mort (signature, invitation), relances de signature en attente pendant un arrêt d'accès.
+- [ ] Audit 360°, chantier 16, notifications, tour 72 : dossier de contrôle et carte de fidélité envoyés après une panne au lieu d'être abandonnés, alerte si le contrôleur ne reçoit rien, plus de double envoi.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.

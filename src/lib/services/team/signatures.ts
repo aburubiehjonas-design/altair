@@ -20,6 +20,7 @@ import { fileSensitivity, managerCanReadFile, signatureFileCategory } from "@/li
 import { sealSignedPdf, sha256 } from "@/lib/documents/sign";
 import { DrawnSignatureError, parseDrawnSignature, pngIntact } from "@/lib/documents/drawn-signature";
 import {
+  CODE_MINUTES,
   signatureCodeMail,
   signatureDoneMail,
   signatureRefusedMail,
@@ -70,8 +71,7 @@ export const SIGNATURE_STATUS_LABEL: Record<string, string> = {
   annule: "Annulé",
 };
 export const LINK_DAYS = 14;
-const CODE_MINUTES = 15,
-  MAX_CODES = 5,
+const MAX_CODES = 5,
   MAX_ATTEMPTS = 5;
 
 type Row = typeof schema.signatureRequests.$inferSelect;
@@ -532,6 +532,8 @@ export async function runSignatureReminders(
         eq(sr.status, "en_attente"),
         lt(sr.remindersSent, REMINDER_AFTER_DAYS.length),
         gt(sr.expiresAt, new Date(now.getTime() + 86_400_000)),
+        // Accès arrêté : le lien déjà reçu serait remplacé par un e-mail qui ne part pas (C16-182).
+        organisationOuverte(sr.organizationId),
         eq(schema.organizations.isDemo, false),
       ),
     );
