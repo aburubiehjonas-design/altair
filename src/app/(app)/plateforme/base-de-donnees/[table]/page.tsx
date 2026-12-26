@@ -64,7 +64,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
       <div className="grid gap-6" data-db-table={t.name}>
         <Card>
           <CardTitle
-            hint={`${domainLabel(t.domain)} · ${t.indexes.length} index · ${t.checks.length} contrôles · ${pluriel(t.inLinks.length, "lien entrant")}`}
+            hint={`${domainLabel(t.domain)} · ${t.indexes.length} index · ${pluriel(t.checks.length, "contrôle")} · ${pluriel(t.inLinks.length, "lien entrant")}`}
             wrap
             action={
               t.tenant ? (
