@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { importSalesFile } from "@/lib/services/finance/sales";
@@ -70,6 +70,41 @@ describe("charges fixes du mois (v0.568)", () => {
     expect(d.manual.map((m) => m.label).sort()).toEqual(["Eau", "Loyer (bail)"]);
     expect(d.pennylaneConnected).toBe(false);
     expect(d.rows.find((r) => r.category === "insurance")!.amountHt).toBeNull();
+  });
+  it("une facture Pennylane d'un restaurant ne dit pas « remplacée » la saisie d'un autre (C12-144)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Deux SAS" });
+    const autre = (await createEstablishment(A.ctx, { companyId: co.id, name: "Fixes Lyon" })).id;
+    const saisie = await createExpense(A.ctx, {
+      establishmentId: autre,
+      dataStatus: "real_unvalidated",
+      recurrence: "monthly",
+      category: "rent",
+      label: "Loyer de Lyon",
+      periodStart: "2026-11-01",
+      amountHt: "1000",
+      vatRate: "0.20",
+    });
+    await db.insert(schema.pennylaneRecords).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: autre,
+      kind: "supplier_invoice",
+      externalId: "loyer-lyon",
+      thirdParty: "Bailleur fictif",
+      date: "2026-11-05",
+      amount: "1440",
+      raw: { currency_amount_before_tax: "1200.00", currency: "EUR" },
+      categories: [{ id: "c1", label: "Loyer", weight: "1", groupId: null }],
+    });
+    const d = await fixedChargesOfMonth(A.ctx, [est, autre], nov);
+    // Lyon : la facture remplace la saisie. Paris : la saisie compte toujours, en entier.
+    expect(d.replacedManualIds).toEqual([saisie.id]);
+    const rent = d.rows.find((r) => r.category === "rent")!;
+    expect(rent).toMatchObject({ amountHt: "4200.00", manual: true });
+    expect(rent.pennylane.map((x) => x.supplier)).toEqual(["Bailleur fictif"]);
+    const lyon = await fixedChargesOfMonth(A.ctx, [autre], nov);
+    expect(lyon.rows.find((r) => r.category === "rent")).toMatchObject({ amountHt: "1200.00", manual: false });
+    const paris = await fixedChargesOfMonth(A.ctx, [est], nov);
+    expect(paris.replacedManualIds).toEqual([]);
   });
   it("une autre organisation ne lit pas cet établissement", async () => {
     await expect(fixedChargesOfMonth(B.ctx, [est], nov)).rejects.toThrow();
