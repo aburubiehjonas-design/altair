@@ -1,3 +1,4 @@
+import { suiteIci } from "@/lib/web/suite-ici";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
@@ -37,7 +38,7 @@ export default async function PurchasesPage({
   const s = await requirePage("purchases.view");
   // Réservé à l'administration ALTAIR (v0.235) : les restaurants n'ont que la base du module Achats. Un restaurant arrivé ici
   // (icône Achats installée avant v0.297, ancien lien) est conduit à l'accueil du module au lieu de « Page introuvable ».
-  if (!isCentralPurchasing(s.user)) redirect("/achats/accueil");
+  if (!isCentralPurchasing(s.user)) redirect(await suiteIci("/achats/accueil"));
   await requireCentralPurchasingPage();
   const scope = await loadScope(s.ctx, await searchParams);
   const [summary, invoices] = await Promise.all([

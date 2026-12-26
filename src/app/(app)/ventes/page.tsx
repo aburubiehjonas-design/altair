@@ -1,3 +1,4 @@
+import { LienIci } from "@/components/ui/lien-ici";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -40,15 +41,15 @@ export default async function SalesPage({
         description="Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données fiscales. Caisse reliée : les ventes arrivent toutes seules ; sinon, importez un fichier."
         actions={
           <span className="flex flex-wrap gap-2">
-            <a href="/ventes/caisse" className={buttonClass("primary", "sm")}>
+            <LienIci href="/ventes/caisse" className={buttonClass("primary", "sm")}>
               Caisse Cashpad
-            </a>
-            <a href="/ventes/historique" className={buttonClass("secondary", "sm")}>
+            </LienIci>
+            <LienIci href="/ventes/historique" className={buttonClass("secondary", "sm")}>
               Historique mensuel
-            </a>
-            <a href="/ventes/analyse" className={buttonClass("secondary", "sm")}>
+            </LienIci>
+            <LienIci href="/ventes/analyse" className={buttonClass("secondary", "sm")}>
               Ventes détaillées
-            </a>
+            </LienIci>
             <a href="/ventes/tickets" className={buttonClass("secondary", "sm")}>
               Tickets
             </a>
