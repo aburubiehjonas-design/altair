@@ -1,7 +1,7 @@
 import { daysInPeriod, toDecimal, D, Money } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { lirePeriode, type PeriodeLue, JOURS_FR, rangJour, nomJour } from "@/lib/ialtair/periode";
-import { cesJoursLa, demandeJoursDeCouverts, joursHabituels } from "@/lib/ialtair/precision";
+import { cesJoursLa, demandeJoursDeCouverts, joursHabituels, semaineOuWeekEnd } from "@/lib/ialtair/precision";
 import { majuscule } from "@/lib/ialtair/texte";
 import { type Bloc, valeur, evolution, type Chiffre, minuscule } from "@/lib/ialtair/reponse";
 import {
@@ -13,7 +13,7 @@ import {
   periodeDe,
   references,
 } from "@/lib/services/steering/ialtair-commun";
-import { ventes } from "@/lib/services/steering/ialtair-ventes";
+import { semaineEtWeekEnd, ventes } from "@/lib/services/steering/ialtair-ventes";
 import { moisDe, nomMois, frDate, classement, parRestaurant } from "@/lib/services/steering/ialtair-finance-commun";
 
 /** « Mon panier moyen le week-end » : la moyenne des 8 dernières semaines sur ces jours, et non le dernier week-end seul. */
@@ -130,6 +130,8 @@ async function joursDeCouverts(d: Demande): Promise<Bloc | null> {
 export const couverts: Reponseur = async (d) => {
   const enCouverts = demandeJoursDeCouverts(d.texte) ? await joursDeCouverts(d) : null;
   if (enCouverts) return enCouverts;
+  const reste = semaineOuWeekEnd(d.texte);
+  if (reste !== null) return semaineEtWeekEnd(d, reste, "couverts");
   const habituels = joursHabituels(d.texte);
   if (habituels) return ticketHabituel(d, habituels);
   const p = periodeDe(d, "couverts");
