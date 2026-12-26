@@ -314,7 +314,7 @@ function Change({
   if (previous === undefined) return null;
   const tone = !change || change.isZero() ? "text-muted" : change.isPositive() ? "text-danger" : "text-success";
   const pctText = change
-    ? `${change.isPositive() && !change.isZero() ? "+" : ""}${change.toFixed(1).replace(".", ",")} %`
+    ? `${change.isPositive() && !change.isZero() ? "+" : ""}${change.toFixed(1).replace(".", ",").replace(/^-/, "−")} %`
     : null;
   if (compact)
     return (

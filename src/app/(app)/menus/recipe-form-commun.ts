@@ -49,7 +49,7 @@ export type RecipeInitial = {
 
 export const norm = (v: string) => typedNumber(v, "€%");
 export const isNum = (v: string) => /^\d+(\.\d+)?$/.test(norm(v));
-export const pct = (d: D) => `${d.toString().replace(".", ",")} %`;
+export const pct = (d: D) => `${d.toString().replace(".", ",").replace(/^-/, "−")} %`;
 let seq = 1;
 /** Une clé par ligne d'ingrédient, stable tant que la page est ouverte. */
 export const nouvelleCle = () => seq++;

@@ -138,7 +138,7 @@ export interface AdjustInput {
 const r2 = (x: D) => Money.of(x).round().toFixed();
 const pctText = (f: D) => {
   const p = f.minus(1).times(100).toDecimalPlaces(0, D.ROUND_HALF_UP);
-  return `${p.gte(0) ? "+" : ""}${p.toFixed(0)} %`;
+  return `${p.gte(0) ? "+" : "−"}${p.abs().toFixed(0)} %`;
 };
 
 export function adjustForecast(input: AdjustInput): AdjustedForecast {

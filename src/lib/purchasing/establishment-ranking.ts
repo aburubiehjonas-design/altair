@@ -160,7 +160,7 @@ export interface DigestInput {
 }
 
 const day = (iso: string) => iso.split("-").reverse().join("/");
-const pct = (s: string) => `${s.replace(".", ",")} %`;
+const pct = (s: string) => `${s.replace(".", ",").replace(/^-/, "−")} %`;
 /** Montant ou ratio d'une Figure pour l'e-mail ; absente : « Donnée manquante ». */
 export function figureText(f: Figure | null): string {
   if (!f || f.value === null) return "Donnée manquante";
@@ -176,7 +176,7 @@ export function weekChange(cur: Figure, prev: Figure): string {
     b = val(prev);
   if (a === null || b === null || b.isZero() || cur.formula !== prev.formula) return "";
   const c = a.minus(b).times(100).div(b.abs()).toDecimalPlaces(0, D.ROUND_HALF_UP);
-  return ` (${c.gt(0) ? "+" : ""}${c.toFixed(0)} % sur une semaine)`;
+  return ` (${c.gt(0) ? "+" : c.lt(0) ? "−" : ""}${c.abs().toFixed(0)} % sur une semaine)`;
 }
 
 /**

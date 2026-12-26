@@ -44,7 +44,7 @@ import { NutritionCard } from "./nutrition-card";
 
 export const metadata: Metadata = { title: "Fiche technique" };
 const day = (d: string) => d.split("-").reverse().join("/");
-const pct = (d: { toString(): string }) => `${d.toString().replace(".", ",")} %`;
+const pct = (d: { toString(): string }) => `${d.toString().replace(".", ",").replace(/^-/, "−")} %`;
 const unitLabel = (u: string, q: string) => (u === PORTION_UNIT ? (new D(q).gt(1) ? "portions" : "portion") : u);
 
 /** Premier mot utile d'un nom de produit (« Beurre doux 250g » → « beurre ») pour proposer des aliments Ciqual. */

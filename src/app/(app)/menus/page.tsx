@@ -19,7 +19,7 @@ import { RecipeSearch } from "./recipe-search";
 import { recipePhotos } from "@/lib/services/marketing/media";
 
 export const metadata: Metadata = { title: "Fiches techniques" };
-const pct = (d: { toString(): string }) => `${d.toString().replace(".", ",")} %`;
+const pct = (d: { toString(): string }) => `${d.toString().replace(".", ",").replace(/^-/, "−")} %`;
 const NONE = "sans";
 
 type Row = Awaited<ReturnType<typeof listRecipes>>[number];

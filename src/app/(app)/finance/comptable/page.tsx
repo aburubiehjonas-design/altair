@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { hasPermission } from "@/lib/auth/permissions";
 import { LoansCard } from "./loans";
 import { requirePage } from "@/lib/auth/session";
-import { Money, SIG_ROWS, formatEUR, yearLabel, type Figure, type Period, type Sig } from "@/lib/finance";
+import { Money, SIG_ROWS, amountChange, formatEUR, yearLabel, type Figure, type Period, type Sig } from "@/lib/finance";
 import { accountingView, type AccountingView } from "@/lib/services/finance/accounting-balance";
 import { Alert, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
@@ -53,14 +53,12 @@ const eur = (v: string | null) =>
   );
 function evo(cur: string, prev: string | undefined) {
   if (prev === undefined) return null;
-  const c = Money.of(cur),
-    p = Money.of(prev);
-  if (p.isZero()) return null;
-  const pct = c.sub(p).amount.div(p.amount.abs()).times(100).toDecimalPlaces(1);
+  const text = amountChange(cur, prev);
+  if (!text) return null;
+  const diff = Money.of(cur).sub(Money.of(prev));
   return (
-    <span className={`text-xs ${pct.isZero() ? "text-muted" : pct.isNegative() ? "text-danger" : "text-success"}`}>
-      {pct.isNegative() ? "" : "+"}
-      {pct.toFixed(1).replace(".", ",")} %
+    <span className={`text-xs ${diff.isZero() ? "text-muted" : diff.isNegative() ? "text-danger" : "text-success"}`}>
+      {text}
     </span>
   );
 }

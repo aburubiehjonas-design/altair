@@ -41,7 +41,7 @@ export function formatFigure(f: Figure): string {
     case "EUR_per_cover":
       return formatEUR(Money.of(f.value));
     case "percent":
-      return `${f.value.replace(".", ",")} %`;
+      return `${f.value.replace(".", ",").replace(/^-/, "−")} %`;
     case "count": {
       // Les décimales données sont gardées : une note « 3.0 » s'affiche « 3,0 », pas « 3 » (tour 5 Marketing).
       // Une quantité au millième (« 1008.000 », « 1.250 ») perd ses zéros inutiles : « 1 008,000 » se lisait comme un million.

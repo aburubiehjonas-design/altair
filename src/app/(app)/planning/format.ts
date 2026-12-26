@@ -6,7 +6,7 @@ import { sansAccent } from "@/lib/format/sans-accent";
 export const isDate = (v: unknown): v is string => typeof v === "string" && isCalendarDay(v);
 /** 07:00 → 7h00, comme sur un planning papier. */
 export const hm = (t: string) => `${Number(t.slice(0, 2))}h${t.slice(3, 5)}`;
-export const signed = (m: number) => `${m > 0 ? "+" : m < 0 ? "-" : ""}${fmtHours(Math.abs(m))}`;
+export const signed = (m: number) => `${m > 0 ? "+" : m < 0 ? "−" : ""}${fmtHours(Math.abs(m))}`;
 /** Écart pointé / prévu : « +03mn », « -1h14 ». */
 export const deltaLabel = (m: number) => {
   const a = Math.abs(m),

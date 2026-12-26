@@ -37,7 +37,7 @@ export async function previsionsPageData(
   const effectText = (f: string | null, n: number, min: string) =>
     f === null
       ? `pas encore mesurable (${pluriel(n, "exemple")}, ${min} minimum)`
-      : `${Number(f) >= 1 ? "+" : ""}${Math.round((Number(f) - 1) * 100)} % (sur ${pluriel(n, "jour")})`;
+      : `${Number(f) >= 1 ? "+" : "−"}${Math.abs(Math.round((Number(f) - 1) * 100))} % (sur ${pluriel(n, "jour")})`;
   let leverError: string | null = null;
   let prof;
   try {
