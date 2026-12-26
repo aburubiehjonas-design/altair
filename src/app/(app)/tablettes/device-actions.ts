@@ -46,7 +46,9 @@ function errorMessage(e: unknown, tag: string) {
 async function requireManager(mode: TabletMode) {
   const s = await requirePage(TABLET_MANAGE_PERMISSION[mode]);
   if (s.tablet)
-    throw new TabletError("Les tablettes et téléphones se gèrent depuis un compte, pas depuis un appareil relié par un code.");
+    throw new TabletError(
+      "Les tablettes et téléphones se gèrent depuis un compte, pas depuis un appareil relié par un code.",
+    );
   return s;
 }
 
