@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import {
   WEEKDAYS_SHORT,
   dayLabel,
+  openWeekLabel,
   euros,
   isoWeekday,
   minus,
@@ -137,7 +138,7 @@ export default async function SemainePage({
                       ? "Pas d'objectif"
                       : w.state === "finie" && w.done.pct
                         ? `${percent(w.done.pct)} de l'objectif`
-                        : `${w.state === "en_cours" ? "En cours, objectif" : "Objectif"} ${euros(w.goal)}`}
+                        : `${w.state === "en_cours" ? `${openWeekLabel(w.to, today)}, objectif` : "Objectif"} ${euros(w.goal)}`}
                   </span>
                 </li>
               ))}
