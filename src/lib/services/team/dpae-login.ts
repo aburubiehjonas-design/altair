@@ -26,6 +26,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { isValidSiret } from "@/lib/structure/identifiers";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 
 export const DPAE_PROVIDER = "urssaf_dpae";
@@ -43,6 +44,8 @@ export interface DpaeMandateView {
   serverTest: boolean;
   active: boolean;
   siret: string | null;
+  /** Le SIRET du restaurant n'est plus celui de l'autorisation : elle est à redonner (C07-111). */
+  outdated: boolean;
   nom: string | null;
   prenom: string | null;
   mode: DpaeMode;
@@ -96,7 +99,11 @@ const inputSchema = z.object({
   siret: z
     .string()
     .transform((s) => s.replace(/\s/g, ""))
-    .pipe(z.string().regex(/^\d{14}$/, "SIRET : 14 chiffres.")),
+    .pipe(z.string().regex(/^\d{14}$/, "SIRET : 14 chiffres."))
+    .refine(
+      (v) => isValidSiret(v),
+      "SIRET invalide : la clé de contrôle ne correspond pas (vérifiez une faute de frappe).",
+    ),
   nom: z.string().trim().min(1, "Nom de l'abonné urssaf.fr obligatoire.").max(80),
   prenom: z.string().trim().min(1, "Prénom de l'abonné urssaf.fr obligatoire.").max(80),
   password: z.string().max(200).optional(),
@@ -198,20 +205,29 @@ export async function getDpaeMandate(
   env: Record<string, string | undefined> = process.env,
 ): Promise<DpaeMandateView> {
   assertPermission(ctx, "team.manage");
-  await requireEstablishment(ctx, establishmentId, dbx);
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
   const m = mandateOf(await row(dbx, ctx.organizationId, establishmentId, DPAE_MANDATE_PROVIDER));
   const transport = dpaeTransportStatus(env);
+  const active = !!m.acceptedAt && !m.revokedAt;
   return {
     available: transport.mode === "api",
     serverTest: transport.mode !== "api" || transport.test,
-    active: !!m.acceptedAt && !m.revokedAt,
+    active,
     siret: m.siret ?? null,
+    outdated: active && mandatPerime(m.siret, est.siret),
     nom: m.nom ?? null,
     prenom: m.prenom ?? null,
     mode: m.mode === "reel" ? "reel" : "essai",
     acceptedAt: m.acceptedAt ? new Date(m.acceptedAt) : null,
   };
 }
+
+/** Phrase unique de l'envoi, de l'essai de connexion et de la page Réglages. */
+export const MANDAT_A_REDONNER =
+  "Le SIRET de l'établissement a changé depuis votre autorisation : autorisez à nouveau ALTAIR dans les mentions employeur.";
+/** L'autorisation donnée à ALTAIR vaut pour un SIRET précis : s'il a changé depuis, la société doit la redonner. */
+export const mandatPerime = (mandat: string | null | undefined, siret: string | null | undefined): boolean =>
+  !!mandat && mandat !== (siret ?? "").replace(/\s/g, "");
 
 const mandateSchema = z.object({
   nom: z
@@ -325,9 +341,10 @@ export async function testDpaeLink(
   fetchFn?: typeof fetch,
 ): Promise<{ via: DpaeVia }> {
   assertPermission(ctx, "team.manage");
-  await requireEstablishment(ctx, establishmentId, dbx);
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
   const { creds, source, transport } = await dpaeLinkFor(ctx.organizationId, establishmentId, dbx);
   if (!creds || !source) throw new DpaeLoginError(transport.reason);
+  if (mandatPerime(creds.declarant?.siret, est.siret)) throw new DpaeLoginError(MANDAT_A_REDONNER);
   let error: string | null = null;
   try {
     await authenticate(creds, fetchFn);
