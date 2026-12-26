@@ -5,7 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, addDays, formatEUR } from "@/lib/finance";
 import { GROUP_STATUS, listOrderGroups } from "@/lib/services/purchasing/order-groups";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import {

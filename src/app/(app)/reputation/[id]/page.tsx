@@ -1,3 +1,4 @@
+import { SensReponse } from "../sens-reponse";
 import { ReponseVue } from "../reponse-vue";
 import { versionTexte } from "@/lib/marketing/version-vue";
 import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
@@ -165,6 +166,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               <p dir="auto" className="whitespace-pre-line text-sm">
                 {r.replyText}
               </p>
+              <SensReponse text={r.replyText} />
               {pub?.status === "published" && pub.googleReplyState === "PENDING" && (
                 <p className="mt-2 text-xs text-muted">
                   Contrôle par Google en cours : elle peut mettre un moment à s&apos;afficher.
@@ -226,6 +228,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                       className="min-h-48 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
                     />
                   </ActionForm>
+                  <SensReponse text={pub.text} prepared />
                   <div className="flex flex-wrap gap-3">
                     {pub.status === "scheduled" && !leaving && (
                       <ActionForm
@@ -247,9 +250,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   </div>
                 </div>
               ) : (
-                <p dir="auto" className="whitespace-pre-line text-sm">
-                  {pub.text}
-                </p>
+                <>
+                  <p dir="auto" className="whitespace-pre-line text-sm">
+                    {pub.text}
+                  </p>
+                  <SensReponse text={pub.text} prepared />
+                </>
               )}
             </Card>
           )}
@@ -288,6 +294,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                       initial={r.replyText ?? g.draft}
                       forbiddenWords={g.forbiddenWords}
                     />
+                    {!r.replyText && <SensReponse text={g.draft} prepared />}
                     {r.replyText ? (
                       <p className="text-xs text-muted">
                         {online
@@ -338,6 +345,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     initial={r.replyText ?? g.draft}
                     forbiddenWords={g.forbiddenWords}
                   />
+                  {!r.replyText && <SensReponse text={g.draft} prepared />}
                   {r.source !== "google" && platformOf(r.source) && (
                     <a
                       href={platformOf(r.source)!.manageUrl}

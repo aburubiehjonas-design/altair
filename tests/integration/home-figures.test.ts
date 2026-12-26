@@ -7,7 +7,7 @@ import { createExpense } from "@/lib/services/finance/expenses";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import * as payablesService from "@/lib/services/finance/payables";
 import { calendarForecast, createForecastEvent, deleteForecastEvent } from "@/lib/services/finance/forecast-calendar";
 import { homeFigures } from "@/lib/services/steering/home-figures";

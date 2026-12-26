@@ -8,7 +8,9 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createUser } from "@/lib/services/core/auth";
-import { createReceptionControl, recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
+import { createReceptionControl } from "@/lib/services/haccp/haccp-livraisons";
+import { recordTemperatures } from "@/lib/services/haccp/haccp-temperatures";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import {
   closeForCancelledSourceTx,
   closeCorrectiveAction,

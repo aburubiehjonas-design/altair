@@ -11,7 +11,7 @@ import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { Money, D } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { teamMailConfig, mailLimitReached, enqueueMailId, mailQuotaLeft } from "@/lib/services/core/mail";
-import { orderMailboxes } from "@/lib/services/purchasing/purchases";
+import { orderMailboxes } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { type OrderPdfData, renderOrderPdf } from "@/lib/purchasing/order-pdf";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { OrderError } from "@/lib/services/purchasing/orders-commun";

@@ -1,4 +1,121 @@
 erDiagram
+  billing_accounts {
+    uuid organization_id PK
+    text offer
+    timestamptz free_until
+    timestamptz missing_since
+    text alert
+    jsonb reminders
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  billing_batches {
+    uuid id PK
+    text reference
+    date collect_on
+    integer count
+    bigint total_cents
+    timestamptz confirmed_at
+    timestamptz cancelled_at
+    uuid created_by
+    timestamptz created_at
+  }
+  billing_counters {
+    integer year PK
+    integer last
+  }
+  billing_invoices {
+    uuid id PK
+    uuid organization_id FK
+    uuid account_ref
+    uuid subscription_id
+    uuid mandate_id
+    text number
+    text kind
+    uuid cancels_id
+    text place
+    jsonb buyer
+    jsonb lines
+    date issued_on
+    date due_on
+    date period_start
+    date period_end
+    integer ht_cents
+    integer vat_cents
+    integer ttc_cents
+    text status
+    uuid batch_id FK
+    timestamptz blocks_from
+    text refusal
+    timestamptz declared_at
+    timestamptz paid_at
+    text paid_by
+    timestamptz mailed_at
+    bigint pennylane_id
+    text einvoice_status
+    timestamptz einvoice_sent_at
+    text einvoice_error
+    integer einvoice_attempts
+    timestamptz einvoice_next_at
+    timestamptz created_at
+  }
+  billing_mandates {
+    uuid id PK
+    uuid organization_id FK
+    uuid company_id
+    text rum
+    text debtor_name
+    text siren
+    text address
+    text postal_code
+    text city
+    text email
+    text iban_enc
+    text iban_last4
+    text creditor_id
+    timestamptz signed_at
+    text signer_name
+    uuid signer_user_id
+    text ip
+    text user_agent
+    text signed_text_enc
+    text signed_hash
+    integer refusals
+    timestamptz mailed_at
+    timestamptz ended_at
+    timestamptz created_at
+  }
+  billing_settings {
+    integer id PK
+    text creditor_id
+    text iban_enc
+    text iban_last4
+    text file_version
+    text pennylane_token_enc
+    timestamptz updated_at
+  }
+  billing_subscriptions {
+    uuid id PK
+    uuid organization_id FK
+    uuid company_id
+    uuid establishment_id
+    text place
+    integer price_cents
+    date starts_on
+    date engaged_until
+    date invoiced_until
+    date ends_on
+    timestamptz ended_at
+    timestamptz created_at
+  }
+  billing_trials {
+    text key_hash PK
+    uuid account_ref
+    timestamptz free_until
+    jsonb debts
+    timestamptz debt_at
+    timestamptz created_at
+  }
   change_marks {
     bigint id PK
     uuid organization_id
@@ -225,6 +342,7 @@ erDiagram
     timestamptz modules_chosen_at
     timestamptz closure_requested_at
     uuid closure_requested_by
+    timestamptz service_stopped_at
   }
   platform_costs {
     uuid id PK
@@ -257,6 +375,7 @@ erDiagram
     text vapid_private_enc
     jsonb promotion
   }
+  billing_batches ||--o{ billing_invoices : "batch_id"
   companies ||--o{ company_holdings : "child_company_id"
   companies ||--o{ company_holdings : "parent_company_id"
   companies ||--o{ establishments : "company_id"
@@ -276,6 +395,10 @@ erDiagram
   memberships ||--o{ membership_establishments : "membership_id"
   notifications ||--o{ notification_deliveries : "notification_id"
   notifications ||--o{ notification_deliveries : "organization_id, notification_id"
+  organizations ||--o{ billing_accounts : "organization_id"
+  organizations ||--o{ billing_invoices : "organization_id"
+  organizations ||--o{ billing_mandates : "organization_id"
+  organizations ||--o{ billing_subscriptions : "organization_id"
   organizations ||--o{ companies : "organization_id"
   organizations ||--o{ company_holdings : "organization_id"
   organizations ||--o{ dashboard_layouts : "organization_id"

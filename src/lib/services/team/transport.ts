@@ -18,7 +18,8 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentStaff } from "@/lib/services/team/employee-homes";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
-import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { sealFileData } from "@/lib/team/file-crypt";
 import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-space";
 import {

@@ -68,7 +68,7 @@ const RULE_ICON: Record<RetentionRuleKey, LucideIcon> = {
  * prochains effacements et les fiches gardées avec un motif. Lecture « Données personnelles : voir », garde « gérer ».
  */
 export default async function RetentionPage() {
-  const s = await requirePage("privacy.view");
+  const s = await requirePage("privacy.view", { arret: true });
   const o = await retentionOverview(s.ctx);
   const upcoming = Object.fromEntries(
     await Promise.all(

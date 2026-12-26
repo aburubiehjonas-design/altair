@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { inviteMember } from "@/lib/services/account/members";
 import { acceptInvite } from "@/lib/services/team/employee-space";
-import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
+import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";

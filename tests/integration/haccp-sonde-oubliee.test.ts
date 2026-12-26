@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
 import { createSensor, ingestSensorReading } from "@/lib/services/haccp/haccp-sensors";
 import { makeTenant, resetTestDatabase } from "./helpers";

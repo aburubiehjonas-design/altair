@@ -12,7 +12,7 @@ import { disconnectGoogleAccount, GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { renderPendingImages } from "@/lib/services/marketing/social-images";
 import { createEmployee, updateEmployee } from "@/lib/services/team/team";
-import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { saveStockSettings } from "@/lib/services/purchasing/stocks-niveaux";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";

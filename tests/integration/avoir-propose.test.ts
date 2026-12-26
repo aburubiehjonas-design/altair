@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { D } from "@/lib/finance";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";

@@ -3,7 +3,7 @@
  * service payant : un seul ton, poli et chaleureux, dans chaque langue. La réponse ne répète rien de précis : elle remercie,
  * s'excuse ou invite à revenir. `retour` : avis mitigé (3 ★).
  */
-import type { ReplyLanguage } from "./review-language";
+import { detectReviewLanguage, REPLY_LANGUAGES, type ReplyLanguage } from "./review-language";
 
 export type ForeignLanguage = Exclude<ReplyLanguage, "fr" | "en">;
 export type ReplyKind = "negatif" | "retour" | "inviter" | "remercier";
@@ -249,3 +249,34 @@ export const otherGrave = (text: string): boolean => {
     OTHER_GRAVE_LATIN.test(latin(low).replace(/ı/g, "i").replace(/ø/g, "o")) || OTHER_GRAVE.test(low.normalize("NFC"))
   );
 };
+
+/** Le sens de chaque réponse, en français : le restaurateur sait ce qui part en son nom, même en polonais ou en japonais. */
+const MEANING: Record<ReplyKind, string> = {
+  negatif:
+    "Merci d'avoir pris le temps de nous écrire. Nous sommes sincèrement désolés que votre visite n'ait pas été à la hauteur de vos attentes. Nous avons partagé vos remarques avec l'équipe. Si vous le souhaitez, contactez-nous directement pour en parler.",
+  retour:
+    "Merci d'avoir partagé votre expérience. Vos remarques nous aident à progresser. Si vous le souhaitez, dites-nous directement ce qui aurait rendu votre visite parfaite.",
+  inviter:
+    "Merci beaucoup pour votre avis et vos mots aimables pour toute l'équipe. Nous serons ravis de vous accueillir à nouveau : la prochaine fois, laissez-vous tenter par un autre plat de la carte.",
+  remercier:
+    "Merci beaucoup pour votre avis et vos mots aimables pour toute l'équipe. Nous serons ravis de vous accueillir à nouveau.",
+};
+const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/**
+ * Langue d'une réponse étrangère et son sens en français, ou null si elle est en français. `meaning` est null dès que le texte
+ * n'est plus exactement celui d'ALTAIR (réponse modifiée, ou écrite à la main) : jamais une traduction supposée.
+ */
+export function replyInFrench(text: string | null | undefined): { language: string; meaning: string | null } | null {
+  const lang = detectReviewLanguage(text);
+  if (!text || !lang || lang === "fr") return null;
+  const language = REPLY_LANGUAGES[lang];
+  if (!isForeign(lang)) return { language, meaning: null };
+  // Le nom du restaurant est au milieu du texte : les morceaux qui l'entourent doivent tous être là, et rien d'autre.
+  const body = flat(text.split(/\n\s*\n/)[1] ?? "");
+  const kind = (Object.keys(MEANING) as ReplyKind[]).find((k) => {
+    const [before, after] = FOREIGN[lang].bodies[k]("\u0000").split("\u0000").map(flat) as [string, string];
+    return body.startsWith(before) && body.endsWith(after) && body.length - before.length - after.length <= 120;
+  });
+  return { language, meaning: kind ? MEANING[kind] : null };
+}

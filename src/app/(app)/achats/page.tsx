@@ -7,7 +7,8 @@ import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listInvoices, purchasesSummary } from "@/lib/services/purchasing/purchases";
+import { listInvoices } from "@/lib/services/purchasing/purchases";
+import { purchasesSummary } from "@/lib/services/purchasing/purchases-analyse";
 import { EXPENSE_CATEGORIES, Money, formatEUR, type Figure } from "@/lib/finance";
 import {
   Alert,

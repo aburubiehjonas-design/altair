@@ -17,7 +17,8 @@ import {
   isTransferBlocker,
   previewEstablishmentDeletion,
 } from "@/lib/services/account/establishment-deletion";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { cancelTransfer, createTransfer } from "@/lib/services/purchasing/stock-transfers";
 import { makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";

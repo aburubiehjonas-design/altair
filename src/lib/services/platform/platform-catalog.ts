@@ -75,7 +75,7 @@ import {
   propagateSupplierUpdate,
 } from "@/lib/services/platform/catalogue-report";
 import { todayParis } from "@/lib/services/platform/platform-catalog-common";
-import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { repackTemplatesUnchecked } from "@/lib/services/purchasing/template-packs";
 import { itemHasHistory } from "@/lib/services/purchasing/price-import";
 import { resolveFamily } from "@/lib/purchasing/families";

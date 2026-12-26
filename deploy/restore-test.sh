@@ -14,7 +14,12 @@ TEST_DB=altair_restore_test
 psql_db() { $COMPOSE exec -T db sh -c "psql -v ON_ERROR_STOP=1 -q -U \"\$POSTGRES_USER\" -d $1"; }
 cleanup() { echo "DROP DATABASE IF EXISTS $TEST_DB;" | psql_db postgres >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-fail() { echo "$(date -u +%FT%TZ) ÉCHEC : $1" | tee -a backups/restore-test.log >&2; ping_hb /fail; exit 1; }
+# Relevé lu par Admin ALTAIR › Site › Santé du site (C14-156) : résultat de la nuit dans le volume des fichiers, jamais bloquant.
+releve() { # $1 nom, $2 ok (true|false), $3 suite du JSON
+  printf '{"ok":%s,"at":"%s"%s}' "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${3:-}" \
+    | timeout 30 docker compose -f docker-compose.prod.yml --env-file .env exec -T app sh -c "cat > /data/fichiers/$1.tmp && mv /data/fichiers/$1.tmp /data/fichiers/$1.json" >/dev/null 2>&1 || true
+}
+fail() { echo "$(date -u +%FT%TZ) ÉCHEC : $1" | tee -a backups/restore-test.log >&2; ping_hb /fail; releve etat-restauration false; exit 1; }
 
 # Dernière sauvegarde quotidienne, au format custom (.dump, depuis TEC-013) ou ancien format (.sql.gz).
 LATEST=$(ls -1t backups/altair-*-daily.dump backups/altair-*-daily.sql.gz 2>/dev/null | head -1 || true)
@@ -49,3 +54,4 @@ if [ "${HORS_BASE:-0}" -gt 0 ]; then
 fi
 echo "$(date -u +%FT%TZ) OK : $LATEST restaurée (organisations $ORGS, établissements $ESTS, comptes $USERS, migrations $MIGS, règles $POL)" | tee -a backups/restore-test.log
 ping_hb ""
+releve etat-restauration true

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { requirePage } from "@/lib/auth/session";
-import { listEquipment } from "@/lib/services/haccp/haccp";
+import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { ALERT_CHOICES, getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";

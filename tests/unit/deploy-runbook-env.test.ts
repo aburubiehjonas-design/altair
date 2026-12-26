@@ -1,4 +1,8 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { BACKUP_KEEP_DAYS } from "@/lib/privacy/retention";
 import { describe, expect, it } from "vitest";
 import { poolLimits } from "@/lib/db/pool";
 
@@ -18,6 +22,33 @@ describe("reprise après sinistre", () => {
   it("le script part sur le serveur et le RUNBOOK l'utilise", () => {
     expect(readFileSync(".github/workflows/ci.yml", "utf8")).toContain("deploy/restore.sh");
     expect(readFileSync("docs/exploitation/RUNBOOK.md", "utf8")).toContain("/opt/altair/restore.sh base.dump");
+  });
+  it("C12-133 : aucune sauvegarde ne dépasse la durée annoncée, photos de pointage comprises", () => {
+    const script = readFileSync("deploy/backup.sh", "utf8");
+    const dir = mkdtempSync(path.join(tmpdir(), "altair-sauvegardes-"));
+    mkdirSync(path.join(dir, "backups"));
+    const kinds = ["daily.dump", "manual.dump", "pre-deploy.dump", "daily.fichiers.tar", "manual.sql.gz"];
+    for (const age of [1, BACKUP_KEEP_DAYS])
+      for (const kind of kinds) {
+        const file = path.join(dir, "backups", `altair-j${age}-${kind}`);
+        writeFileSync(file, "x");
+        const at = new Date(Date.now() - age * 86_400_000);
+        utimesSync(file, at, at);
+      }
+    // Les lignes d'effacement du vrai script, jouées sur des fichiers fictifs.
+    const lines = script.split("\n").filter((l) => l.startsWith("find backups "));
+    expect(lines).toHaveLength(2);
+    execFileSync("bash", ["-euc", lines.join("\n")], { cwd: dir });
+    expect(readdirSync(path.join(dir, "backups")).sort()).toEqual(kinds.map((k) => `altair-j1-${k}`).sort());
+    // Copie hors serveur : effacée au passage de la nuit qui suit ses 14 jours.
+    const remote = Number(/--min-age (\d+)d/.exec(script)![1]);
+    expect(remote + 1).toBeLessThanOrEqual(BACKUP_KEEP_DAYS);
+  });
+  it("C12-133 : les pages légales disent ce que deviennent les sauvegardes, et la reprise rappelle les effacements", () => {
+    for (const page of ["confidentialite", "cgu", "sous-traitance"])
+      expect(readFileSync(`src/app/${page}/page.tsx`, "utf8"), page).toContain("{BACKUP_KEEP_DAYS}");
+    expect(restore).toContain("est revenu. Refaire ces effacements avant de rouvrir");
+    expect(readFileSync("docs/exploitation/RUNBOOK.md", "utf8")).toContain("**Effacements à refaire** (C12-133)");
   });
   it("la sauvegarde continue quand il n'y a aucune sauvegarde d'avant mise en ligne", () => {
     expect(readFileSync("deploy/backup.sh", "utf8")).toContain("pre-deploy.dump 2>/dev/null || true; }");

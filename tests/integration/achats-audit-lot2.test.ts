@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { assertDeliveryDate } from "@/lib/services/purchasing/orders-lecture";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";

@@ -118,4 +118,23 @@ describe("règles de la recherche d'aide", () => {
     expect(terms("marge")[0]).toBe("marge-brute");
     expect(terms("mercurial")[0]).toBe("mercuriale");
   });
+
+  it.each([
+    "j ai fermé la page sans sauver mon texte",
+    "j'ai changé d'écran avant d'enregistrer",
+    "tout ce que j'avais tapé est parti",
+    "mon formulaire s'est vidé d'un coup",
+    "j'ai oublié de sauvegarder ma fiche",
+  ])("« %s » : retrouver la saisie, en premier", (q) => {
+    expect(slugs(q)[0]).toBe("retrouver-un-texte-non-enregistre");
+  });
+
+  it.each([
+    ["ma livraison saisie sans réseau a disparu", "retrouver-une-saisie-sans-reseau"],
+    ["sauvegarder toutes mes données", "telecharger-ses-donnees"],
+    ["j'ai oublié d'enregistrer une livraison", "recevoir-une-livraison"],
+    ["la page est blanche", "comprendre-un-message-derreur"],
+  ])("« %s » garde son propre guide", (q, slug) => {
+    expect(slugs(q)[0]).toBe(slug);
+  });
 });

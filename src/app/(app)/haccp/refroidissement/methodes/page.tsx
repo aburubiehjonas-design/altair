@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { listCoolingMethods } from "@/lib/services/haccp/haccp-cooling";
-import { listEquipment } from "@/lib/services/haccp/haccp";
+import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { COOLING_METHODS, coolingMethodLabel, formatMinutes } from "@/lib/haccp/cooling";
 import { kgText, degText } from "@/lib/haccp/cooling-text";
 import { PhoneFold } from "@/components/ui/phone-fold";

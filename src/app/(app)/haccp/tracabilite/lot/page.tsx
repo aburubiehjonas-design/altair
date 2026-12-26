@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { importedMoment, importKindLabel, searchImportedLot } from "@/lib/services/haccp/haccp-import";
-import { decisionLabel } from "@/lib/services/haccp/haccp";
+import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
 import { closeReasonLabel } from "@/lib/services/haccp/stock-expiry";
 import { traceUsageLabel } from "@/lib/haccp/rules";
 import {

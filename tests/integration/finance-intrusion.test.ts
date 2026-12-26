@@ -39,7 +39,8 @@ import { deleteImportProfile } from "@/lib/services/finance/sales-import-profile
 import * as sales from "@/lib/services/finance/sales-settings";
 import { requestExport } from "@/lib/services/finance/accounting-ledger";
 import { saveFeeRule, setFeeRuleArchived } from "@/lib/services/purchasing/fee-rules";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { setPaymentNoticesEnabled, setSupplierPaymentNotice } from "@/lib/services/purchasing/supplier-payment-notices";
 import { createPayrollBonus, deletePayrollBonus } from "@/lib/services/team/payroll-bonuses";
 import { deletePayrollParameterVersion, savePayrollParameters } from "@/lib/services/team/payroll-cost";

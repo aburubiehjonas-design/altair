@@ -15,7 +15,7 @@ import { HACCP_GUIDES } from "./guides-haccp";
 import { RH_GUIDES } from "./guides-rh";
 import { GLOSSARY } from "./glossary";
 import { chosenFor, pageMatches } from "./page-guides";
-import { HURT_GUIDES, NO_RETURN, atHome, erasesAccount, someoneHurt } from "./search-rules";
+import { HURT_GUIDES, NO_RETURN, atHome, erasesAccount, lostText, someoneHurt } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
 
 export { GLOSSARY, SALARIE_GUIDES, pageMatches };
@@ -535,6 +535,7 @@ function byRules(asked: string, guides: readonly HelpGuide[]): HelpGuide[] | nul
   const hurt = someoneHurt(asked);
   if (hurt) return first(hurt === "petit" ? [...HURT_GUIDES].reverse() : HURT_GUIDES);
   if (erasesAccount(asked)) return first(["fermer-son-compte"]);
+  if (lostText(asked)) return first(["retrouver-un-texte-non-enregistre"]);
   return null;
 }
 

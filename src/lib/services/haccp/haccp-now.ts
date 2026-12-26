@@ -18,7 +18,8 @@ import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { writeAudit } from "@/lib/services/core/audit";
 import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
 import { countsAsRound } from "@/lib/db/reading-rounds";
-import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { eveningServiceOn } from "@/lib/services/haccp/evening-service";
 

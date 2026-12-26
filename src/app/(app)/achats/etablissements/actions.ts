@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { quietAction } from "@/lib/actions/quiet";
 import { requirePage } from "@/lib/auth/session";
-import { setPreference } from "@/lib/services/core/notification-center";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { DIGEST_CATEGORY } from "@/lib/services/account/establishment-comparison";
 import { asForm } from "@/lib/web/action-args";
 

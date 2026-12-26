@@ -13,6 +13,7 @@ import {
   countsAlreadyValidated,
   createInventory,
   deleteDraftInventory,
+  inventoryCounts,
   saveInventoryCounts,
   validateInventory,
 } from "@/lib/services/purchasing/stock";
@@ -23,7 +24,7 @@ import { RecipeCategoryError } from "@/lib/services/purchasing/recipe-categories
 import { fillProductZones } from "@/lib/services/purchasing/products";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { pluriel } from "@/lib/format/pluriel";
-import { asForm } from "@/lib/web/action-args";
+import { asForm, asText } from "@/lib/web/action-args";
 import { logged } from "@/lib/fallback";
 
 export type StockState = { status: "idle" | "success" | "error"; message: string | null };
@@ -104,6 +105,13 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
     revalidatePath("/stocks", "layout");
     return { status: "success", message: `Inventaire validé : ${pluriel(n, "article")}.` };
   }
+}
+
+/** Comptage à plusieurs : relu toutes les 20 secondes par l'écran ouvert. `null` : lecture impossible, on réessaiera. */
+export async function teamCountsAction(id: string): Promise<Awaited<ReturnType<typeof inventoryCounts>>> {
+  id = asText(id);
+  const s = await requirePage("stock.view");
+  return inventoryCounts(s.ctx, id).catch(logged("comptage partagé", null));
 }
 
 export async function deleteDraftAction(f: FormData): Promise<void> {

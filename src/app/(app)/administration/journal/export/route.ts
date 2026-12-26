@@ -6,7 +6,7 @@ import { requestIp } from "@/lib/web/request-ip";
 
 /** Export CSV du journal d'audit filtré (TRA-003). Inscrit au journal des fichiers générés (et à l'audit : « restreint ») avant remise. */
 export async function GET(req: Request) {
-  const s = await routeSession();
+  const s = await routeSession({ arret: true });
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   try {
     const f = parseAuditFilters(Object.fromEntries(new URL(req.url).searchParams));

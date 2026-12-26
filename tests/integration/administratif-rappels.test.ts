@@ -12,7 +12,7 @@ import {
   setDocumentDates,
 } from "@/lib/services/administratif/administratif-documents";
 import { readDeposit } from "@/lib/services/administratif/administratif-lecture";
-import { setPreference } from "@/lib/services/core/notification-center";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
 import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { renderPdf } from "@/lib/documents/pdf";
@@ -26,7 +26,8 @@ import { adminDossier, printableDossier } from "@/lib/services/administratif/adm
 import { controlByCode } from "@/lib/administratif/catalogue";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { createEmployee } from "@/lib/services/team/team";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { pdfText } from "@/lib/business-docs/date-detect";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { unzipSync, strFromU8 } from "fflate";

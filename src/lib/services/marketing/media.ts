@@ -106,8 +106,10 @@ export async function addMediaUnchecked(
       sha256,
       createdBy: ctx.userId,
     })
+    .onConflictDoNothing({ target: [M.organizationId, M.sha256] })
     .returning({ id: M.id });
-  return { id: r!.id, created: true };
+  // Même photo rangée à l'instant par un autre envoi (deux téléphones, nouvel essai pendant le premier) : on reprend la sienne.
+  return r ? { id: r.id, created: true } : addMediaUnchecked(tx, ctx, input);
 }
 
 /** Envoi direct dans la médiathèque. */

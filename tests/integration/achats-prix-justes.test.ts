@@ -4,7 +4,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createInvoice, createSupplier, getInvoice } from "@/lib/services/purchasing/purchases";
+import { createInvoice, getInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct, deleteProduct, getProduct } from "@/lib/services/purchasing/products";
 import { listOffers } from "@/lib/services/purchasing/supplier-offers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";

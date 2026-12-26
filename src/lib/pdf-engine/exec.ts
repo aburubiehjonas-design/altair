@@ -10,7 +10,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
-import { execFile, type ExecFileOptionsWithBufferEncoding, type ExecFileException } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -24,6 +24,7 @@ import {
   TOOL_MAX_CPU_SECONDS,
   TOOL_MAX_MEMORY_BYTES,
   TOOL_TIMEOUT_MS,
+  WORK_MAX_BYTES,
 } from "./limits";
 
 export type PdfErrorReason = "mot_de_passe" | "restriction" | "illisible";
@@ -80,6 +81,7 @@ export const reportStep = (step: string) => jobContext.getStore()?.onStep?.(step
 export const CANCELLED = "Traitement annulé.";
 export const tooLong = (minutes: number) =>
   `Traitement arrêté après ${minutes} minutes : divisez le document en plusieurs parties.`;
+const TOO_BIG = "Ce document déplie trop de données pour être traité en une fois : divisez-le en plusieurs parties.";
 /** Pourquoi le traitement s'arrête : « Annuler », ou sa durée maximale atteinte. */
 const stopReason = (signal: AbortSignal) =>
   signal.reason instanceof PdfEngineError ? signal.reason : new PdfEngineError(CANCELLED);
@@ -204,6 +206,33 @@ export interface RunResult {
   code: number;
 }
 
+/** Octets écrits dans un dossier de travail, sous-dossiers compris (LibreOffice en crée). */
+async function folderBytes(dir: string): Promise<number> {
+  let sum = 0;
+  for (const f of await readdir(dir, { withFileTypes: true, recursive: true }).catch(() => []))
+    if (f.isFile())
+      sum += await stat(join(f.parentPath, f.name)).then(
+        (s) => s.size,
+        () => 0,
+      );
+  return sum;
+}
+const DISK_CHECK_MS = 500;
+/** Appelle `full` dès que le dossier dépasse `most` octets ; rend de quoi arrêter la surveillance. */
+function watchDisk(dir: string, most: number, full: () => void): () => void {
+  let timer: NodeJS.Timeout | undefined;
+  let done = false;
+  const look = async () => {
+    if ((await folderBytes(dir)) > most) full();
+    else if (!done) timer = setTimeout(() => void look(), DISK_CHECK_MS);
+  };
+  timer = setTimeout(() => void look(), DISK_CHECK_MS);
+  return () => {
+    done = true;
+    clearTimeout(timer);
+  };
+}
+
 /**
  * Lance un moteur dans le dossier de travail `cwd`. Ne rejette jamais pour un code de sortie non nul : l'appelant juge
  * (qpdf rend 3 pour « réparé avec avertissements »). Rejette si le moteur est absent, dépasse ses limites ou est tué.
@@ -211,51 +240,41 @@ export interface RunResult {
 export function runEngine(
   engine: Engine,
   args: string[],
-  opts: { cwd: string; timeoutMs?: number; input?: Buffer; maxOutputBytes?: number },
+  opts: { cwd: string; timeoutMs?: number; input?: Buffer; maxOutputBytes?: number; maxDiskBytes?: number },
 ): Promise<RunResult> {
   const signal = jobContext.getStore()?.signal;
   if (signal?.aborted) return Promise.reject(stopReason(signal));
   const cmd = PRLIMIT ?? engine;
+  const room = opts.maxDiskBytes ?? WORK_MAX_BYTES;
   const finalArgs = PRLIMIT
-    ? [`--as=${TOOL_MAX_MEMORY_BYTES}`, `--cpu=${TOOL_MAX_CPU_SECONDS}`, `--nofile=256`, "--", engine, ...args]
+    ? [
+        `--as=${TOOL_MAX_MEMORY_BYTES}`,
+        `--cpu=${TOOL_MAX_CPU_SECONDS}`,
+        `--nofile=256`,
+        `--fsize=${room}`,
+        "--",
+        engine,
+        ...args,
+      ]
     : args;
-  // `detached` passe tel quel à spawn (absent du type d'execFile).
-  const options: ExecFileOptionsWithBufferEncoding & { detached: boolean } = {
-    cwd: opts.cwd,
-    // Groupe de processus à part : au délai dépassé, tout le groupe est tué (LibreOffice lance un second processus
-    // qui survivrait à l'arrêt du premier).
-    detached: true,
-    maxBuffer: opts.maxOutputBytes ?? 64 * 1024 * 1024,
-    encoding: "buffer",
-    killSignal: "SIGKILL",
-    env: {
-      PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
-      HOME: opts.cwd,
-      TMPDIR: opts.cwd,
-      LANG: "C.UTF-8",
-      OMP_THREAD_LIMIT: "1",
-      NODE_ENV: process.env.NODE_ENV,
-    },
-  };
+  const maxOutput = opts.maxOutputBytes ?? 64 * 1024 * 1024;
   return new Promise((resolve, reject) => {
-    const child = execFile(cmd, finalArgs, options, (err: ExecFileException | null, stdout: Buffer, stderr: Buffer) => {
-      const errText = Buffer.isBuffer(stderr) ? stderr.toString("utf8") : String(stderr ?? "");
-      if (err) {
-        if (signal?.aborted) return reject(stopReason(signal));
-        const e = err as NodeJS.ErrnoException & { killed?: boolean; code?: unknown; signal?: string | null };
-        if (e.code === "ENOENT")
-          return reject(new PdfEngineError(`${ENGINE_NAME[engine]} n'est pas installé sur ce serveur.`));
-        if (e.killed || e.signal)
-          return reject(
-            new PdfEngineError(
-              `${ENGINE_NAME[engine]} a dépassé ses limites (durée, mémoire ou processeur) : document trop lourd pour être traité en une fois.`,
-            ),
-          );
-        if (typeof e.code === "number") return resolve({ stdout: stdout as Buffer, stderr: errText, code: e.code });
-        return reject(new PdfEngineError(`${ENGINE_NAME[engine]} a échoué.`));
-      }
-      resolve({ stdout: stdout as Buffer, stderr: errText, code: 0 });
+    const child = spawn(cmd, finalArgs, {
+      cwd: opts.cwd,
+      // Groupe de processus à part : au délai dépassé, tout le groupe est tué (LibreOffice lance un second processus
+      // qui survivrait à l'arrêt du premier). `spawn` et non `execFile`, qui ignore cette option : sans groupe, ni le
+      // délai, ni « Annuler » n'arrêtaient l'outil (C13-162).
+      detached: true,
+      env: {
+        PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
+        HOME: opts.cwd,
+        TMPDIR: opts.cwd,
+        LANG: "C.UTF-8",
+        OMP_THREAD_LIMIT: "1",
+        NODE_ENV: process.env.NODE_ENV,
+      },
     });
+    let stopped: "disque" | "limites" | null = null;
     const killGroup = () => {
       try {
         if (child.pid) process.kill(-child.pid, "SIGKILL");
@@ -263,16 +282,57 @@ export function runEngine(
         /* groupe déjà terminé */
       }
     };
-    const timer = setTimeout(killGroup, opts.timeoutMs ?? TOOL_TIMEOUT_MS);
+    const stop = (why: "disque" | "limites") => {
+      stopped ??= why;
+      killGroup();
+    };
+    const timer = setTimeout(() => stop("limites"), opts.timeoutMs ?? TOOL_TIMEOUT_MS);
     signal?.addEventListener("abort", killGroup, { once: true });
-    child.on("exit", () => {
+    const unwatch = watchDisk(opts.cwd, room, () => stop("disque"));
+    const settle = () => {
       clearTimeout(timer);
       signal?.removeEventListener("abort", killGroup);
+      unwatch();
       // Un processus resté en arrière-plan dans le groupe (fils de LibreOffice) ne survit jamais au traitement.
       killGroup();
+    };
+    /** Tout ce que le programme écrit sur un canal, arrêté au-delà de `maxOutput`. */
+    const collect = (stream: NodeJS.ReadableStream) => {
+      const parts: Buffer[] = [];
+      let size = 0;
+      stream.on("data", (part: Buffer) => {
+        size += part.length;
+        if (size > maxOutput) stop("limites");
+        else parts.push(part);
+      });
+      return parts;
+    };
+    const [out, errors] = [collect(child.stdout), collect(child.stderr)];
+    child.on("exit", settle);
+    child.on("error", (e: NodeJS.ErrnoException) => {
+      settle();
+      reject(
+        new PdfEngineError(
+          e.code === "ENOENT"
+            ? `${ENGINE_NAME[engine]} n'est pas installé sur ce serveur.`
+            : `${ENGINE_NAME[engine]} a échoué.`,
+        ),
+      );
     });
-    if (opts.input) child.stdin?.end(opts.input);
-    else child.stdin?.end();
+    child.on("close", (code, killedBy) => {
+      if (signal?.aborted && (code !== 0 || killedBy)) return reject(stopReason(signal));
+      if (stopped === "disque") return reject(new PdfEngineError(TOO_BIG));
+      if (stopped || killedBy || code === null)
+        return reject(
+          new PdfEngineError(
+            `${ENGINE_NAME[engine]} a dépassé ses limites (durée, mémoire ou processeur) : document trop lourd pour être traité en une fois.`,
+          ),
+        );
+      resolve({ stdout: Buffer.concat(out), stderr: Buffer.concat(errors).toString("utf8"), code });
+    });
+    // Le programme peut finir sans lire toute son entrée.
+    child.stdin.on("error", () => {});
+    child.stdin.end(opts.input);
   });
 }
 

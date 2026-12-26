@@ -261,7 +261,7 @@ export function administratifEntries(maintenance = true): NavEntry[] {
 
 /** Droits qui ouvrent les entrées du menu Réglages (audit Réglages RG-09, lot 2). */
 /** `console` : compte ALTAIR du fondateur (sans restaurant) : ni Mes restaurants, ni Connexions, ni Modules (audit admin AA-10). */
-export type ReglagesAccess = { members: boolean; journal: boolean; console?: boolean };
+export type ReglagesAccess = { members: boolean; journal: boolean; console?: boolean; billing?: boolean };
 
 /**
  * Menu Réglages (audit Réglages RG-09, lot 2, 17/12/2026 ; v0.569) : Mon compte (et ses notifications), Mes restaurants,
@@ -274,6 +274,8 @@ export function reglagesEntries(a: ReglagesAccess): NavEntry[] {
     { href: "/profil", label: "Mon compte", icon: "UserRound", also: ["/notifications/preferences"] },
     ...(a.console ? [] : [{ href: "/administration", label: "Mes restaurants", icon: "Store", also: [] }]),
     ...(a.members ? [{ href: "/administration/membres", label: "Équipe et accès", icon: "Users", also: [] }] : []),
+    // Offre payante (21/12/2026) : seulement pour la direction d'un compte concerné.
+    ...(a.billing ? [{ href: "/administration/abonnement", label: "Abonnement", icon: "CreditCard", also: [] }] : []),
     // Connexions (18/12/2026) : Google, Facebook et Instagram se relient ici, et plus dans chaque module.
     ...(a.console
       ? []
