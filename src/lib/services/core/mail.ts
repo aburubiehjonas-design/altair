@@ -14,7 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { coversAllEstablishments, requireAllEstablishments } from "@/lib/services/core/scope";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
-import { settleNightMails } from "@/lib/services/core/night-mails";
+import { dropRefusedAlerts, settleNightMails } from "@/lib/services/core/night-mails";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionCommuneTenue, connexionInchangee } from "@/lib/services/core/sync-journal";
 import { dansLaDuree } from "@/lib/mail/duree-totale";
@@ -730,6 +730,7 @@ export async function deliverOutbox(
       const cfg = (await activeMailConfig(organizationId, dbx)) ?? (await platformMail())?.cfg;
       return cfg?.appUrl ?? null;
     });
+    await dropRefusedAlerts(organizationId, dbx, now);
     const c = await connection(organizationId, dbx);
     const own =
       c?.secretEnc && c.status === "connected"

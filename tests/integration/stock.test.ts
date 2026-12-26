@@ -9,6 +9,7 @@ import {
   createInventory,
   deleteDraftInventory,
   getInventory,
+  countOpenInventories,
   listInventories,
   listItems,
   saveInventoryCounts,
@@ -161,6 +162,20 @@ describe("Inventaires", () => {
     expect(bev.consumption.toFixed()).toBe("24.00");
     expect(c.total.consumption.toFixed()).toBe("71.00");
     await expect(consumptionBetween(A.ctx, second, first)).rejects.toThrow(/précéder/);
+  });
+
+  it("la liste donne le nombre de lignes et le chiffrage par groupe ; l'accueil Achats compte les inventaires ouverts (C10-067)", async () => {
+    const list = await listInventories(A.ctx, [est]);
+    const seen = list.map((r) => [r.inv.countDate, r.lines, r.liquide, r.solideAlimentaire, r.solideNonAlimentaire]);
+    expect(seen).toEqual([
+      ["2026-11-30", 2, "12.0000", "9.0000", null],
+      ["2026-11-02", 0, null, null, null],
+      ["2026-10-31", 2, "36.0000", "20.0000", null],
+    ]);
+    expect(await countOpenInventories(A.ctx, [est])).toBe(1);
+    expect(await countOpenInventories(A.ctx, [])).toBe(0);
+    expect(await countOpenInventories(B.ctx, [est])).toBe(0);
+    await expect(countOpenInventories({ ...A.ctx, role: "staff" }, [est])).rejects.toThrow(PermissionDeniedError);
   });
 
   it("isole les organisations, respecte les établissements et les permissions", async () => {

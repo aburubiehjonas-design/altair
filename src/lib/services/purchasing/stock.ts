@@ -7,7 +7,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { anyUuid } from "@/lib/db/uuid-list";
-import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -438,31 +438,60 @@ export async function listItems(ctx: AccessContext, dbx: DB = defaultDb, keep: r
 export async function listInventories(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.view");
   if (!establishmentIds.length) return [];
+  const I = schema.inventories,
+    L = schema.inventoryLines,
+    P = schema.purchaseItems;
+  const shown = and(eq(I.organizationId, ctx.organizationId), inArray(I.establishmentId, establishmentIds));
+  // Lignes de tous les inventaires lues une fois, groupées : avant, chaque inventaire les relisait quatre fois (C10-067).
+  const totals = dbx
+    .select({
+      inventoryId: L.inventoryId,
+      lines: sql<number>`count(*)::int`.as("lignes"),
+      // Chiffrage par groupe (v0.255) : liquide = boissons, solide alimentaire = denrées, le reste = non alimentaire.
+      liquide: sql<string | null>`(sum(${L.value}) filter (where ${P.category} = 'beverage'))::text`.as("liquide"),
+      solide: sql<string | null>`(sum(${L.value}) filter (where ${P.category} = 'food'))::text`.as("solide"),
+      autre: sql<string | null>`(sum(${L.value}) filter (where ${P.category} not in ('beverage', 'food')))::text`.as(
+        "autre",
+      ),
+    })
+    .from(L)
+    .innerJoin(I, eq(I.id, L.inventoryId))
+    .leftJoin(P, eq(P.id, L.itemId))
+    .where(shown)
+    .groupBy(L.inventoryId)
+    .as("chiffrage");
   return dbx
     .select({
-      inv: schema.inventories,
+      inv: I,
       establishmentName: schema.establishments.name,
-      lines: sql<number>`(select count(*)::int from inventory_lines l where l.inventory_id = ${schema.inventories.id})`,
-      // Chiffrage par groupe (v0.255) : liquide = boissons, solide alimentaire = denrées, le reste = non alimentaire.
-      liquide: sql<
-        string | null
-      >`(select sum(l.value)::text from inventory_lines l join purchase_items i on i.id = l.item_id where l.inventory_id = ${schema.inventories.id} and i.category = 'beverage')`,
-      solideAlimentaire: sql<
-        string | null
-      >`(select sum(l.value)::text from inventory_lines l join purchase_items i on i.id = l.item_id where l.inventory_id = ${schema.inventories.id} and i.category = 'food')`,
-      solideNonAlimentaire: sql<
-        string | null
-      >`(select sum(l.value)::text from inventory_lines l join purchase_items i on i.id = l.item_id where l.inventory_id = ${schema.inventories.id} and i.category not in ('beverage', 'food'))`,
+      lines: sql<number>`coalesce(${totals.lines}, 0)`,
+      liquide: totals.liquide,
+      solideAlimentaire: totals.solide,
+      solideNonAlimentaire: totals.autre,
     })
-    .from(schema.inventories)
-    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.inventories.establishmentId))
+    .from(I)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, I.establishmentId))
+    .leftJoin(totals, eq(totals.inventoryId, I.id))
+    .where(shown)
+    .orderBy(desc(I.countDate), desc(I.createdAt));
+}
+
+/** Nombre d'inventaires commencés et pas encore validés (accueil Achats) : un compte, sans relire leurs lignes. */
+export async function countOpenInventories(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  if (!establishmentIds.length) return 0;
+  const I = schema.inventories;
+  const [r] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(I)
     .where(
       and(
-        eq(schema.inventories.organizationId, ctx.organizationId),
-        inArray(schema.inventories.establishmentId, establishmentIds),
+        eq(I.organizationId, ctx.organizationId),
+        inArray(I.establishmentId, establishmentIds),
+        ne(I.status, "validated"),
       ),
-    )
-    .orderBy(desc(schema.inventories.countDate), desc(schema.inventories.createdAt));
+    );
+  return r!.n;
 }
 
 export async function createInventory(

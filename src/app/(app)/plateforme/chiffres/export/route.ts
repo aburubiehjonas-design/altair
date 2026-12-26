@@ -5,6 +5,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { dataRoom, dataRoomCsv } from "@/lib/services/platform/data-room";
+import { billingRevenue, revenueCsv } from "@/lib/services/billing/revenue";
 import { requestIp } from "@/lib/web/request-ip";
 
 /**
@@ -14,8 +15,8 @@ import { requestIp } from "@/lib/web/request-ip";
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s || !(await isPlatformAdmin(s.user.id))) return new Response("Page introuvable", { status: 404 });
-  const d = await dataRoom(s.user.id);
-  const body = dataRoomCsv(d);
+  const [d, revenue] = await Promise.all([dataRoom(s.user.id), billingRevenue(s.user.id)]);
+  const body = dataRoomCsv(d) + revenueCsv(revenue);
   const fileName = `altair-chiffres-cles-${todayParis(d.generatedAt)}.csv`;
   await withoutTenant(() =>
     writeAudit(db, {

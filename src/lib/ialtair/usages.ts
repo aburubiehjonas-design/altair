@@ -6,7 +6,8 @@ import { toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { MINIMUM_GARANTI } from "@/lib/team/meal-value";
 import type { Definition } from "./savoir";
-import { mots, type RegleDite } from "./urgences";
+import { PERSONNE_MANQUE } from "./constats";
+import { mots, type RegleDite } from "./regles-dites";
 
 /** La dernière valeur connue d'un repas : elle change avec le SMIC. */
 const REPAS = MINIMUM_GARANTI.at(-1)!;
@@ -43,6 +44,7 @@ const CONTROLE_HYGIENE: Definition = {
 };
 
 const USAGES: readonly RegleDite[] = [
+  PERSONNE_MANQUE,
   {
     si: [
       mots("perim\\w*|expir\\w*|dlc|dates? (?:limites?|courtes?)|a consommer"),
@@ -164,21 +166,6 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "C'est vous qui fixez les dates, en tenant compte de sa situation. Regardez qui est déjà absent et les réservations de ces jours, puis répondez vite et par écrit. Si vous refusez, proposez d'autres dates. Traitez tout le monde avec la même règle, par exemple une année sur deux pour Noël. La demande se valide dans les congés, et le planning suit.",
       page: { href: "/equipe/conges", label: "Voir les congés" },
-    },
-  },
-  {
-    si: [
-      mots("il y a|j ai vu|on a vu|j ai trouve|on a trouve|j ai|on a|vu"),
-      mots(
-        "(?:une?|des|deux|plusieurs) (?:petite?s? )?(?:souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|vers)",
-      ),
-    ],
-    sauf: mots("combien|contrat|passage|vendu\\w*|avis"),
-    dit: {
-      titre: "Un nuisible au restaurant",
-      texte:
-        "Jetez les aliments touchés ou ouverts à côté, et fermez les autres dans des boîtes. Nettoyez et désinfectez la zone, puis cherchez le passage : trou, tuyau, bas de porte. Appelez votre société de lutte contre les nuisibles aujourd'hui, et ne posez pas de poison près des aliments. Notez la date et ce que vous avez fait : un contrôleur peut le demander.",
-      page: { href: "/haccp", label: "Ouvrir HACCP" },
     },
   },
   {
@@ -677,10 +664,10 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon",
+        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz",
       ),
       mots(
-        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre)|tourne|moisie?s?|gonflee?s?|collante?s?|gluante?s?",
+        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisie?s?|gonflee?s?|collante?s?|gluante?s?",
       ),
     ],
     sauf: mots("combien|avis|ventes?|vendu\\w*|prix|marge"),
@@ -822,7 +809,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      /(?<= |^)(?:il )?(?:manque|manquait|manquent)(?: \d+(?:,\d+)? ?(?:€|euros?)?| de l argent)? (?:dans |en |a |sur )(?:la |ma )?caisse(?= |$)|(?<= |^)(?:trou|ecart|erreur) (?:de |dans la |en )caisse(?= .*(?:que faire|quoi|comment))|(?<= |^)(?:trop d argent|\d+(?:,\d+)? ?(?:€|euros?) (?:de|en) trop) (?:dans |en )(?:la |ma )?caisse(?= |$)/,
+      /(?<= |^)(?:il )?(?:manque|manquait|manquent)(?: \d+(?:,\d+)? ?(?:€|euros?)?| de l argent)? (?:dans |en |a |sur )(?:la |ma )?caisse(?= |$)|(?<= |^)(?:trou|ecart|erreur) (?:de |dans la |en )caisse(?= .*(?:que faire|quoi|comment))|(?<= |^)(?:trop d argent|\d+(?:,\d+)? ?(?:€|euros?) (?:de|en) trop) (?:dans |en )(?:la |ma )?caisse(?= |$)|(?<= |^)caisse (?:est |n est |ne |n )?(?:fausse|pas juste|pas bonne|tombe pas juste)(?= |$)/,
     ],
     dit: {
       titre: "La caisse ne tombe pas juste",
@@ -864,7 +851,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("terminal|tpe|lecteur de cartes?|machine a carte|appareil a carte|carte bancaire|cb"),
+      mots("terminal|tpe|lecteur de cartes?|machine a carte|appareil a carte|cartes? (?:bancaires?|bleues?)|cb"),
       mots("en panne|(?:marche|fonctionne|passe)(?:nt)? (?:plus|pas)|bloquee?|a lache|connecte plus"),
     ],
     sauf: mots("combien|hier|encaiss\\w*"),
@@ -929,7 +916,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("manqu\\w*|pas tout recu|(?:est|etait|encore|toujours) incomplete?s?"),
+      mots(
+        "manqu\\w*|pas tout recu|(?:moins|pas) (?:que |ce qui (?:etait|est) |autant que )?(?:prevue?s?|commandee?s?)|(?:est|etait|encore|toujours) incomplete?s?",
+      ),
       mots("livraisons?|livreu\\w*|livre|livree?s?"),
     ],
     sauf: mots("combien|quelles?|liste|livreurs?|retards?|ce mois|cette semaine"),
@@ -1257,7 +1246,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("annule\\w*|desiste\\w*|decommande\\w*|n est pas venue?"),
-      mots("clients?|clientes?|groupe"),
+      mots("clients?|clientes?|groupe|table \\d+"),
       mots("tables?|reservations?|groupe|\\d+ (?:personnes|couverts)"),
     ],
     sauf: mots("combien|qui|quels?|liste|taux|arrhes|acompte"),
@@ -1998,7 +1987,10 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("prelevements?|virements?|cheques?"), mots("refuse\\w*|rejet\\w*|impaye\\w*|sans provision|bloque\\w*")],
+    si: [
+      mots("prelevements?|virements?|cheques?|(?:ma|notre) carte(?: bancaire| bleue)?"),
+      mots("refuse\\w*|rejet\\w*|impaye\\w*|sans provision|bloque\\w*"),
+    ],
     sauf: mots("combien|quels?|liste|un client|du client|d un client"),
     dit: {
       titre: "Un paiement refusé par la banque",
@@ -2054,7 +2046,9 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("differences?|ecarts?|rapprocher|rapprochement|correspond\\w*|compare\\w*"),
+      mots(
+        "differences?|ecarts?|(?:pas|jamais) (?:pareil|les memes?|le meme|d accord|egales?)|rapprocher|rapprochement|correspond\\w*|compare\\w*",
+      ),
       mots("caisse|encaissements?|ventes"),
       mots("banque|bancaires?|releves?"),
     ],
@@ -2091,7 +2085,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("besoin(?: de| d| urgent)?|manque|trouver|emprunter|avoir"),
+      mots("besoin(?: de| d| urgent)?|il (?:me|nous) faut|manque|trouver|emprunter|avoir"),
       mots("\\d{3,6} ?(?:€|euros?)|argent|tresorerie|cash"),
       mots("vite|rapidement|urgence|urgent|tout de suite|emprunter|pret|avance"),
     ],
@@ -2262,6 +2256,33 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Rassis mais sain, il se cuisine : pain perdu, croûtons, chapelure, farce. Gardez-le au sec, avec la date, et servez-vous-en vite. Une seule trace de moisi : jetez tout le pain, pas seulement le morceau. Ne resservez jamais le pain revenu d'une table. Pour en avoir moins, notez ce qui reste chaque soir et baissez la commande.",
       page: { href: "/stocks/pertes", label: "Noter une perte" },
+    },
+  },
+  {
+    si: [
+      mots("frigos?|refrigerateurs?|chambres? froides?"),
+      mots("rang\\w*|mettre|mets|met|place\\w*|poser|pose"),
+      mots("en haut|en bas|haut|bas|etageres?|ou|comment|ranger|range"),
+    ],
+    sauf: mots("combien|temperature|hier|degres?|panne|neuf|nouveau|installer|acheter"),
+    dit: {
+      titre: "Ranger une chambre froide",
+      texte:
+        "En haut, ce qui est prêt à manger : plats cuits, desserts, charcuterie. Au milieu, les produits laitiers et les préparations. En bas, la viande et le poisson crus, pour que leur jus ne coule sur rien d'autre. Les légumes non lavés restent à part. Tout est couvert, daté, et rien n'est posé au sol. Laissez de la place pour que l'air circule. C'est un usage du métier : votre plan de maîtrise sanitaire passe avant.",
+    },
+  },
+  {
+    si: [
+      mots("chef|cuisinier\\w*|serveu\\w*|second|plongeu\\w*|barman|responsable|salariee?|employee?"),
+      mots("(?:part|est|sera|etre) (?:\\w+ )?(?:en )?(?:vacances|conges?|absente?|arret)"),
+      mots("comment|quoi|organis\\w*|remplac\\w*"),
+    ],
+    sauf: mots("combien|quand|qui|solde|payer|paye\\w*|droit|refuser"),
+    dit: {
+      titre: "Remplacer une personne absente",
+      texte:
+        "Regardez d'abord qui, dans l'équipe, sait tenir le poste et combien d'heures il lui reste. Ensuite, un extra ou un contrat court pour remplacer cette personne, avec une déclaration avant l'embauche. Faites écrire les fiches des plats, les commandes et les contacts avant le départ, et raccourcissez la carte si besoin. Demandez « Qui peut remplacer » avec le prénom et le jour, je cherche dans le planning. C'est un usage du métier.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
     },
   },
 ];

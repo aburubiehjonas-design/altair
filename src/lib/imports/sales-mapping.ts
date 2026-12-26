@@ -14,12 +14,14 @@ import { createHash } from "node:crypto";
 import { D, toDecimal } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance/money";
 import { addDays } from "@/lib/finance/recurrence";
+import { montantsDuFichier } from "@/lib/format/milliers";
 import { pluriel } from "@/lib/format/pluriel";
 import { SERVICE_DAY_CUTOFF_HOUR } from "@/lib/team/clock";
 import {
   HEADER_ALIASES,
   MAX_IMPORT_BYTES,
   MAX_IMPORT_ROWS,
+  montantsEcrits,
   normalizeHeader,
   parseFrenchDecimal,
   type ImportIssue,
@@ -314,6 +316,13 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
       m.columns[c as MappingTarget],
   );
   const lines = [outCols.join(";")];
+  const argent = (["montant_ttc", "montant_ht", "remise_ttc", "offert_ttc"] as const).filter((k) => m.columns[k]);
+  const montant = montantsDuFichier(
+    montantsEcrits(
+      parsed.data,
+      argent.map((k) => m.columns[k]!),
+    ),
+  );
   let afterMidnight = 0,
     noQuantity = 0;
   parsed.data.forEach((r, i) => {
@@ -337,8 +346,11 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
       if (m.amountMode === "unit_price") {
         const price = get("montant_ttc"),
           qty = get("quantite");
+        // Le total calculé s'écrit avec une virgule : les remises et les offerts perdent ici leurs milliers, avant de s'y mêler.
+        for (const k of argent)
+          if (k !== "montant_ht" && v[k]) v[k] = parseFrenchDecimal(montant(v[k])).replace(".", ",");
         if (price && qty) {
-          const total = Money.of(parseFrenchDecimal(price))
+          const total = Money.of(parseFrenchDecimal(montant(price)))
             .mul(toDecimal(parseFrenchDecimal(qty), "quantité"))
             .round();
           v.montant_ttc = total.toFixed().replace(".", ",");

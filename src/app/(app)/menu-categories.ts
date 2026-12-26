@@ -1,18 +1,27 @@
 import "server-only";
+import { headers } from "next/headers";
 import { hasPermission } from "@/lib/auth/permissions";
-import type { requirePage } from "@/lib/auth/session";
+import { currentBilling, type requirePage } from "@/lib/auth/session";
+import { logged } from "@/lib/fallback";
 import { MODULES, isModuleStarted } from "@/lib/modules/registry";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { categoriesFor, type NavCategory } from "@/lib/shell/categories";
 import { settingsFor, type SettingEntry } from "@/lib/shell/settings-index";
 import { navigationFor } from "@/lib/shell/navigation";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 
 /**
  * Catégories du menu d'un compte, calculées comme dans le layout (droits, packs, centrale d'achat, console ALTAIR) :
  * utilisées par la recherche et « Mes modules » (audit 100/100 C-12, C-13) pour ne jamais proposer une page refusée.
  */
-export function menuCategories(s: Awaited<ReturnType<typeof requirePage>>): NavCategory[] {
+export async function menuCategories(s: Awaited<ReturnType<typeof requirePage>>): Promise<NavCategory[]> {
+  // Abonnement ALTAIR : dans le menu d'un compte concerné, donc trouvable aussi. En panne, le reste du menu s'affiche.
+  // Jamais dans une application des stores (ni prix, ni achat).
+  const billing =
+    hasPermission(s.ctx, "structure.manage") &&
+    !storeAppFromUserAgent((await headers()).get("user-agent")) &&
+    !!(await currentBilling().catch(logged("recherche-abonnement", null)));
   const central = isCentralPurchasing(s.user);
   const nav = navigationFor(s.ctx, {
     hasEmployee: false,
@@ -37,6 +46,7 @@ export function menuCategories(s: Awaited<ReturnType<typeof requirePage>>): NavC
         members: hasPermission(s.ctx, "members.manage"),
         journal: hasPermission(s.ctx, "audit.view"),
         console: platformConsole,
+        billing,
       },
     },
   );

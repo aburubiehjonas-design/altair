@@ -84,9 +84,7 @@ export async function loadOrderView(
   }
   const boxes = orderMailboxes(supplier);
   const mail = boxes.length && o.number ? orderEmailText(data, s.org.name) : null;
-  const mailto = mail
-    ? `mailto:${boxes.join(",")}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`
-    : null;
+  const mailto = mail && { to: boxes, ...mail };
   // Ce que le fournisseur a vraiment reçu (AC-01, AC-02) : « À transmettre » tant qu'aucun e-mail n'est parti.
   const mailState = (await orderMailStates(s.ctx, [o])).get(id) ?? null;
   const toTransmit = status === "sent" && needsTransmission(mailState);

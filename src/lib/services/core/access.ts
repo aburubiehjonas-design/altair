@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull, sql, type Column, type SQL } from "drizzle-orm";
 import { withoutTenant } from "@/lib/db/tenant";
+import { anyUuid } from "@/lib/db/uuid-list";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { memberSubject, type AccessContext } from "@/lib/auth/permissions";
 
@@ -36,6 +37,42 @@ export async function loadAccessContext(
   }
   const subject = memberSubject(m);
   return { userId, organizationId, role: subject.role, permissions: subject.permissions, establishmentIds };
+}
+
+/**
+ * Mêmes contextes que `loadAccessContext` pour plusieurs comptes d'une seule organisation, en deux requêtes. Un compte
+ * qui n'est pas membre, ou une organisation suspendue, n'a pas d'entrée.
+ */
+export async function loadAccessContexts(
+  userIds: readonly string[],
+  organizationId: string,
+  dbx: DB = defaultDb,
+): Promise<Map<string, AccessContext>> {
+  const out = new Map<string, AccessContext>();
+  if (!userIds.length) return out;
+  const M = schema.memberships,
+    E = schema.membershipEstablishments;
+  const rows = await dbx
+    .select({ m: M })
+    .from(M)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, M.organizationId))
+    .where(
+      and(anyUuid(M.userId, userIds), eq(M.organizationId, organizationId), isNull(schema.organizations.suspendedAt)),
+    );
+  const limited = rows.filter((r) => !r.m.allEstablishments).map((r) => r.m.id);
+  const sites = new Map<string, string[]>(limited.map((id) => [id, []]));
+  if (limited.length)
+    for (const r of await dbx
+      .select({ membershipId: E.membershipId, id: E.establishmentId })
+      .from(E)
+      .where(anyUuid(E.membershipId, limited)))
+      sites.get(r.membershipId)!.push(r.id);
+  for (const { m } of rows) {
+    const { role, permissions } = memberSubject(m);
+    const establishmentIds = sites.get(m.id) ?? null;
+    out.set(m.userId, { userId: m.userId, organizationId, role, permissions, establishmentIds });
+  }
+  return out;
 }
 
 /**

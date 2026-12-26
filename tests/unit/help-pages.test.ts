@@ -9,6 +9,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session", () => ({
   requirePage: async () => state.session,
   currentSession: async () => state.session,
+  currentBilling: async () => null,
 }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": state.ua }) }));
 vi.mock("@/lib/services/account/members", async (o) => ({

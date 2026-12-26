@@ -55,7 +55,7 @@ import {
   type HrDocKind,
   type Person,
 } from "@/lib/team/documents";
-import { apeField, siretField } from "@/lib/structure/identifiers";
+import { apeField, siretField } from "@/lib/structure/identifiers-champs";
 import { departmentOf } from "@/lib/structure/company-facts";
 import { changerMentionsRestaurant, estChampRestaurant, mentionsRestaurant } from "@/lib/team/mentions-restaurant";
 import {

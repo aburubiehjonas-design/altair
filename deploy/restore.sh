@@ -3,7 +3,7 @@
 #   /opt/altair/restore.sh base.dump [fichiers.tar]
 # fichiers.tar : photos et signatures de pointage, présent seulement si elles étaient gardées hors de la base (C12-010).
 # Un simple pg_restore ne suffit PAS sur un serveur neuf : une sauvegarde ne contient pas les rôles PostgreSQL. Sans le rôle
-# altair_tenant, les 294 règles qui séparent les restaurants sont refusées une à une, la commande continue, et toutes les
+# altair_tenant, les règles qui séparent les restaurants sont refusées une à une, la commande continue, et toutes les
 # pages s'ouvrent vides. Ce script crée le rôle d'abord, s'arrête à la première erreur et contrôle le résultat.
 # Refuse une base qui contient déjà des restaurants : jamais de restauration par-dessus la production.
 set -euo pipefail

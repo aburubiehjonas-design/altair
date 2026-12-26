@@ -2,8 +2,9 @@
  * E-mails d'alerte gardés la nuit (tours 18 et 19 du chantier Notifications), réglés au matin juste avant l'envoi :
  * ceux dont la notification a été lue, réglée ou supprimée entre-temps ne partent plus, ni ceux d'une personne qui n'a plus
  * accès à la société, au restaurant ou au sujet ; au-delà de trois pour une même personne, un seul les résume.
+ * `dropRefusedAlerts` (C18-058) applique le même contrôle d'accès aux alertes de la journée, juste avant chaque envoi.
  */
-import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { linksToCompany } from "@/lib/notify/company-link";
 import { NIGHT_SUMMARY_OVER, nightMail, untilMorning } from "@/lib/notify/priority";
@@ -153,5 +154,56 @@ export async function settleNightMails(
         ),
       );
     }
+  });
+}
+
+/**
+ * Alerte par e-mail restée en file (rappels réunis, nouvel essai, boîte d'envoi coupée jusqu'à 7 jours) : elle ne part plus vers
+ * une personne qui a quitté la société ou perdu ce sujet ou ce restaurant (C18-058). Seule la sécurité du compte part toujours.
+ */
+export async function dropRefusedAlerts(organizationId: string, dbx: DB, now: Date): Promise<number> {
+  return dbx.transaction(async (tx) => {
+    const rows = await tx
+      .select({
+        d: { id: D.id, organizationId: D.organizationId, userId: D.userId, category: D.category, payload: D.payload },
+        mail: O.id,
+        member: sql<boolean>`exists (select 1 from memberships m join users u on u.id = m.user_id
+          where m.organization_id = ${D.organizationId} and m.user_id = ${D.userId} and u.disabled_at is null)`,
+      })
+      .from(D)
+      .innerJoin(O, eq(O.id, D.emailOutboxId))
+      .where(
+        and(
+          eq(O.organizationId, organizationId),
+          eq(O.status, "en_attente"),
+          or(isNull(O.nextAttemptAt), lte(O.nextAttemptAt, now)),
+          eq(D.channel, "email"),
+          isNotNull(D.userId),
+          ne(D.category, "securite"),
+        ),
+      )
+      .for("update", { of: O, skipLocked: true });
+    const permise = controleDesAlertes(tx as unknown as DB);
+    const kept = new Set<string>();
+    const refused: typeof rows = [];
+    for (const r of rows) {
+      if (r.member && (await permise(r.d))) kept.add(r.mail);
+      else refused.push(r);
+    }
+    // Un résumé porte plusieurs alertes : il part tant qu'une d'elles est encore permise.
+    const dead = refused.filter((r) => !kept.has(r.mail));
+    if (!dead.length) return 0;
+    await tx
+      .update(D)
+      .set({ status: "desactive", error: "Accès retiré avant l'envoi.", payload: null })
+      .where(
+        inArray(
+          D.id,
+          dead.map((r) => r.d.id),
+        ),
+      );
+    const mails = [...new Set(dead.map((r) => r.mail))];
+    await tx.delete(O).where(inArray(O.id, mails));
+    return mails.length;
   });
 }

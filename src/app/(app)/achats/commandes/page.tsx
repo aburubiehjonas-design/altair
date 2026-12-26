@@ -1,5 +1,4 @@
 import { RECENT_ORDERS, moreOrders, ordersShown } from "@/lib/purchasing/order-history";
-import { trouveMots } from "@/lib/format/sans-accent";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
@@ -67,12 +66,13 @@ export default async function OrdersPage({
   const scope = await loadScope(s.ctx, sp);
   const status = typeof sp.statut === "string" && TABS.some((t) => t.key === sp.statut) ? sp.statut : "";
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
-  const showAll = sp.tout === "1" || !!q;
+  const showAll = sp.tout === "1";
   const shown = ordersShown(sp.n);
   const [all, counts, templates, logos, photographed] = await Promise.all([
     listOrders(s.ctx, scope.establishmentIds, {
       status: status || undefined,
       byDate: true,
+      q,
       limit: showAll ? undefined : shown + 1,
     }),
     orderCounts(s.ctx, scope.establishmentIds),
@@ -87,11 +87,7 @@ export default async function OrdersPage({
     s.ctx,
     listed.map((r) => r.order),
   );
-  const orders = q
-    ? listed.filter((o) =>
-        trouveMots(`${o.supplierName} ${o.order.number ?? ""} ${o.order.deliveryNoteNumber ?? ""}`, q),
-      )
-    : listed;
+  const orders = listed;
   const canManage = hasPermission(s.ctx, "purchases.manage");
   const today = parisDay(new Date());
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
@@ -107,6 +103,7 @@ export default async function OrdersPage({
     const p = new URLSearchParams();
     if (k) p.set("statut", k);
     if (scope.selection !== "all") p.set("e", scope.selection);
+    if (q) p.set("q", q);
     return `/achats/commandes${p.size ? `?${p}` : ""}`;
   };
   const groups = new Map<string, typeof orders>();
@@ -155,7 +152,7 @@ export default async function OrdersPage({
       >
         {status && <input type="hidden" name="statut" value={status} />}
         {scope.establishments.length > 1 && (
-          <Select name="e" defaultValue={scope.selection} className="h-11 text-meta" aria-label="Établissement">
+          <Select name="e" defaultValue={scope.selection} className="h-11 text-meta sm:w-64" aria-label="Établissement">
             <option value="all">Tous les établissements</option>
             {scope.establishments.map((e) => (
               <option key={e.id} value={e.id}>
@@ -223,9 +220,13 @@ export default async function OrdersPage({
                       : st === "cancelled"
                         ? { kind: "cancelled" as const, text: "", late: false }
                         : {
-                            kind: "planned" as const,
-                            text: `${late ? "En retard, prévue le" : "Prévue le"} ${short(o.expectedDate)}`,
-                            late,
+                            // Un brouillon n'est pas attendu : sa date est un souhait, et une date passée est à changer (C03-257).
+                            kind: st === "draft" ? ("draft" as const) : ("planned" as const),
+                            text:
+                              st === "draft"
+                                ? `${o.expectedDate < today ? "Date passée :" : "Pour le"} ${short(o.expectedDate)}`
+                                : `${late ? "En retard, prévue le" : "Prévue le"} ${short(o.expectedDate)}`,
+                            late: st === "draft" ? o.expectedDate < today : late,
                           },
                   badge: {
                     tone: transmit
@@ -254,7 +255,9 @@ export default async function OrdersPage({
           {truncated && (
             <div className="space-y-2 text-center">
               <p className="text-meta text-muted">
-                {shown} commandes affichées sur {count[status]}
+                {q
+                  ? `Les ${shown} plus récentes qui correspondent`
+                  : `${shown} commandes affichées sur ${count[status]}`}
               </p>
               <Link
                 href={`${qs(status)}${qs(status).includes("?") ? "&" : "?"}n=${shown + RECENT_ORDERS}`}
@@ -262,7 +265,7 @@ export default async function OrdersPage({
                 className={buttonClass("secondary", "sm")}
                 data-orders-more
               >
-                {moreOrders(shown, count[status] ?? 0)}
+                {q ? "Voir les suivantes" : moreOrders(shown, count[status] ?? 0)}
               </Link>
             </div>
           )}
