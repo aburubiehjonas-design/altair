@@ -5,7 +5,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveSeoProfile } from "@/lib/services/marketing/seo";
 import { copyPresence, getPresence, runPresenceAlerts } from "@/lib/services/marketing/presence";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let one: string, two: string, other: string;
@@ -150,6 +150,9 @@ describe("Présence (v0.697)", () => {
       publicConfig: {},
     });
     const at = async (iso: string) => (await runPresenceAlerts(new Date(iso))).checked;
+    await accesArrete(A.ctx.organizationId, true);
+    expect(await at("2026-12-28T09:00:00Z")).toBe(0);
+    await accesArrete(A.ctx.organizationId, false);
     expect(await at("2026-12-28T09:00:00Z")).toBe(1);
     expect(await at("2026-12-28T09:15:00Z")).toBe(0);
     expect(await at("2026-12-28T17:00:00Z")).toBe(0);

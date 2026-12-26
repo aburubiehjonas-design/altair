@@ -358,8 +358,8 @@ async function prepareFor(st: Settings, now: Date, dbx: DB): Promise<{ created: 
       dbx,
       used,
     );
-    // Une photo n'est le sujet que si elle n'est pas parue depuis `repeatDays` jours ; sinon elle illustre un autre sujet.
-    const rested = !next.lastUse || addDaysIso(parisDay(new Date(next.lastUse)), st.repeatDays) <= day;
+    // Une photo n'est le sujet que si elle n'est pas parue, ni n'a été écartée, depuis `repeatDays` jours ; sinon elle illustre un autre sujet.
+    const rested = !next.lastTurn || addDaysIso(parisDay(new Date(next.lastTurn)), st.repeatDays) <= day;
     const closed = await closedDays(st.organizationId, st.establishmentId, day, day, dbx);
     if (st.srcPhotos && rested && !closed.length)
       facts.push({ source: "photo", key: `${next.id}:${day}`, title: photoSubject(next.title), mediaId: next.id });

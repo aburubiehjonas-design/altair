@@ -43,7 +43,7 @@ import { listCreditRequests, pendingTotal } from "@/lib/services/finance/credit-
 import { priceRises } from "@/lib/services/purchasing/price-rises";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { CHANNEL_CODES, resolveEnabled } from "@/lib/notify/catalog";
 
 /** Catégories d'achat comptées comme marchandises (ratio matière) : nourriture et boissons. */
@@ -563,7 +563,8 @@ export async function runWeeklyPurchasingDigest(
     .select({ id: schema.organizations.id, name: schema.organizations.name })
     .from(schema.organizations)
     .leftJoin(W, and(eq(W.organizationId, schema.organizations.id), eq(W.weekFrom, week.from)))
-    .where(and(eq(schema.organizations.isDemo, false), isNull(W.id)));
+    // Accès arrêté : la semaine n'est pas notée comme envoyée (C16-167).
+    .where(and(eq(schema.organizations.isDemo, false), organisationOuverte(schema.organizations.id), isNull(W.id)));
   let organizations = 0,
     recipients = 0;
   const suite = chacun("résumé achats du lundi");

@@ -6,7 +6,7 @@ import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
 import { setPreference } from "@/lib/services/core/notification-preferences";
 import { seal } from "@/lib/auth/secret-box";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 // Lundi 14/12/2026 9 h à Paris : semaine écoulée du 7 au 13.
@@ -56,6 +56,9 @@ afterAll(async () => {
 describe("Résumé HACCP du lundi (H-14)", () => {
   it("pas avant lundi 8 h, puis une seule fois, seulement aux organisations qui ont réglé l'HACCP", async () => {
     expect(await runWeeklyHaccpDigest(new Date("2026-12-14T06:00:00Z"))).toEqual({ organizations: 0, recipients: 0 });
+    await accesArrete(A.org.id, true);
+    expect(await runWeeklyHaccpDigest(NOW)).toEqual({ organizations: 0, recipients: 0 });
+    await accesArrete(A.org.id, false);
     expect(await runWeeklyHaccpDigest(NOW, "https://altair.example")).toEqual({ organizations: 1, recipients: 1 });
     expect(await runWeeklyHaccpDigest(new Date("2026-12-15T08:00:00Z"), "https://altair.example")).toEqual({
       organizations: 0,
