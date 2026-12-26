@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 
 /** Appli HACCP, tour 46 : en bas d'un tableau, « Confirmer l'annulation » était coupé par le tableau. */
 describe("annulation d'une ligne de registre", () => {
@@ -25,7 +26,7 @@ describe("annulation d'une ligne de registre", () => {
 
   it("la fiche tient dans l'écran : le bouton du bas ne défile pas (tour 47)", () => {
     for (const f of ["etiquettes/label-form.tsx", "thermometres/thermo-forms.tsx"]) {
-      const fiche = readFileSync(`src/app/(app)/haccp/${f}`, "utf8");
+      const fiche = lirePage(`src/app/(app)/haccp/${f}`);
       expect(fiche).toContain("max-h-[calc(100dvh-2.5rem)] flex-col");
       expect(fiche).toContain("min-h-0 flex-1 space-y-4 overflow-y-auto");
       expect(fiche).not.toMatch(/max-h-\[\d+vh\]/);

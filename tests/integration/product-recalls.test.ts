@@ -229,6 +229,91 @@ describe("veille RappelConso", () => {
     expect(found.map((x) => x.sourceId)).toEqual([51]);
     expect(found[0]!.action!.detail).toContain("lot L-70451 identique");
   });
+  it("C01-292 : rappel étendu à un autre lot, ou autre lot rappelé livré ensuite : un nouvel écart, une seule fois", async () => {
+    const site = (await createEstablishment(A.ctx, { companyId: coA, name: "Le Comptoir" })).id;
+    const recu = (lotNumber: string) =>
+      recordTrace(
+        A.ctx,
+        { establishmentId: site, productLabel: "Jambon fictif", brand: "Maison W", usage: "reception", lotNumber },
+        null,
+      );
+    const passe = async (id: number, version: number, lots: string) => {
+      await runRecallWatch(now, {
+        fetchImpl: fakeFetch([
+          record({
+            id,
+            numero_fiche: "2026-12-0292",
+            numero_version: version,
+            libelle: "Jambon fictif",
+            marque_produit: "Maison W",
+            identification_produits: ["3760008888888$" + lots + "$date limite de consommation$2026-12-20$"],
+          }),
+        ]),
+        force: true,
+      });
+      const { mine } = await recallOverview(A.ctx, site, { days: 365 });
+      return mine.filter((x) => x.sourceId >= 292).map((x) => x.action!);
+    };
+    await recu("J100");
+    await recu("J200");
+    const [first] = await passe(292, 1, "J100");
+    expect(first!.detail).toContain("lot J100 identique");
+    await closeCorrectiveAction(A.ctx, first!.id, "Lot J100 jeté");
+    expect(await passe(292, 1, "J100")).toHaveLength(1);
+    // Fiche étendue au lot J200, déjà en réserve avant la clôture.
+    const etendue = await passe(292, 2, "J100, J200");
+    expect(etendue.map((x) => !!x.closedAt)).toEqual([false, true]);
+    expect(etendue[0]!.detail).toMatch(/^Un autre lot est aussi rappelé : Jambon fictif, lot J200\./);
+    expect(await passe(292, 2, "J100, J200")).toHaveLength(2);
+    // Autre lot rappelé livré alors que l'écart est encore ouvert : signalé tout de suite.
+    expect(await passe(292, 3, "J100, J200, J300")).toHaveLength(2);
+    await recu("J300");
+    expect(await passe(292, 3, "J100, J200, J300")).toHaveLength(3);
+    expect(await passe(292, 3, "J100, J200, J300")).toHaveLength(3);
+    // Deux écarts ouverts pour ce rappel : une seule ligne au bandeau de l'accueil.
+    const bandeau = (await openRecallAlerts(A.ctx, site)).filter((x) => x.label === "Jambon fictif");
+    expect(bandeau).toHaveLength(1);
+    // Même fiche rendue sous un autre identifiant : rien de nouveau, pas de doublon.
+    expect(await passe(293, 4, "J100, J200, J300")).toHaveLength(3);
+  });
+  it("C01-292 : un rappel « à vérifier » devenu sûr rouvre un écart", async () => {
+    const site = (await createEstablishment(A.ctx, { companyId: coA, name: "La Table" })).id;
+    await recordTrace(
+      A.ctx,
+      {
+        establishmentId: site,
+        productLabel: "Rillettes fictives",
+        brand: "Maison V",
+        usage: "reception",
+        lotNumber: "R100",
+      },
+      null,
+    );
+    const passe = async (lots: string[]) => {
+      await runRecallWatch(now, {
+        fetchImpl: fakeFetch([
+          record({
+            id: 294,
+            numero_fiche: "2026-12-0294",
+            libelle: "Rillettes fictives",
+            marque_produit: "Maison V",
+            identification_produits: lots,
+          }),
+        ]),
+        force: true,
+      });
+      const { mine } = await recallOverview(A.ctx, site, { days: 365 });
+      return mine.filter((x) => x.sourceId >= 292).map((x) => x.action!);
+    };
+    const [first] = await passe([]);
+    expect(first!.title).toContain("(à vérifier)");
+    await closeCorrectiveAction(A.ctx, first!.id, "Pas le même produit");
+    expect(await passe([])).toHaveLength(1);
+    const apres = await passe(["3760007777777$R100$$"]);
+    expect(apres).toHaveLength(2);
+    expect(apres[0]!.title).toContain("(probablement concerné)");
+    expect(await passe(["3760007777777$R100$$"])).toHaveLength(2);
+  });
   it("note l'erreur sans rien casser quand la source est injoignable", async () => {
     const down = (async () => new Response("", { status: 503 })) as typeof fetch;
     const r = await runRecallWatch(now, { fetchImpl: down, force: true });

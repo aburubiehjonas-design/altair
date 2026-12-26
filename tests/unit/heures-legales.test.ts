@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { proposePlanning } from "@/lib/team/auto-planning";
 import { doneBounds, legalOvers, mergeBounds, workRegime, type DoneDay } from "@/lib/team/heures-legales";
+import { computeShiftCostStrip } from "@/lib/finance/shift-cost";
+import { weekDue } from "@/lib/services/team/planning-commun";
+import { dueWeeklyHours } from "@/lib/team/hr";
 import { computeRc } from "@/lib/team/leave";
 import { monthChecks } from "@/lib/team/month-close";
 import { addDays, checkEmployeeWeek, type PlannedShift } from "@/lib/team/planning";
@@ -59,6 +62,15 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
       workRegime({ kind: "cdi", timeMeasure: "jours" }),
       workRegime(null),
     ]).toEqual(["dirigeant", "jours", "heures"]);
+  });
+
+  it("le repos se vérifie aussi entre deux mois de paie, sans recompter la veille (C02-216)", () => {
+    const eve = done(addDays(MON, -1), "18:00", "01:00", 420);
+    const first = done(MON, "09:00", "15:00", 360);
+    expect(legalOvers("Salle", null, [first])).toEqual([]);
+    expect(legalOvers("Salle", null, [first], eve)).toEqual([{ kind: "repos", date: MON, minutes: 480, limit: 660 }]);
+    expect(legalOvers("Salle", null, [first], { ...eve, minutes: 0 })).toEqual([]);
+    expect(legalOvers("Salle", null, [], { ...eve, minutes: 900 })).toEqual([]);
   });
 
   it("nuit du changement d'heure, arrivée après minuit et départ inconnu", () => {
@@ -153,6 +165,42 @@ describe("dirigeant et forfait en jours", () => {
       }).acquiredMin;
     expect(rc("heures")).toBeGreaterThan(0);
     expect(rc("jours")).toBe(0);
+  });
+});
+
+describe("forfait en jours : ni heures dues, ni majorations (C02-214, C02-215)", () => {
+  const contract = { weeklyHours: "39.00", timeMeasure: "jours" };
+  it("aucune heure attendue dans la semaine", () => {
+    expect(dueWeeklyHours(contract)).toBeNull();
+    expect(dueWeeklyHours({ ...contract, timeMeasure: "heures" })).toBe("39.00");
+    const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(MON, i));
+    expect(weekDue(days, () => contract, [])).toBe("inconnu");
+    expect(weekDue(days, () => ({ weeklyHours: "39.00" }), [])).toBe(39 * 60);
+  });
+
+  it("bandeau du planning : 50 h au taux normal", () => {
+    const cost = (flatRate: boolean) =>
+      computeShiftCostStrip({
+        days: [0, 1, 2, 3, 4].map((i) => addDays(MON, i)),
+        establishmentId: "e1",
+        budgets: new Map(),
+        minProductivity: null,
+        maxCostPct: null,
+        maxWeekCost: null,
+        maxWeekMinutes: null,
+        shifts: [0, 1, 2, 3, 4].map((i) => ({
+          id: String(i),
+          employeeId: "e",
+          date: addDays(MON, i),
+          startTime: "10:00",
+          minutes: 600,
+        })),
+        employees: [{ id: "e", rate: "20", weeklyMinutes: 39 * 60, flatRate }],
+        versions: [{ establishmentId: "e1", effectiveFrom: "2026-01-01", employerChargePct: "0", sourceNote: null }],
+      }).week;
+    expect(cost(true)).toMatchObject({ plannedMinutes: 3000, extraMinutes: 0 });
+    expect(Number(cost(true).cost)).toBe(1000);
+    expect(Number(cost(false).cost)).toBeGreaterThan(1000);
   });
 });
 
