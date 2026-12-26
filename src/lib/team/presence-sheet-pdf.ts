@@ -176,8 +176,10 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
       x += c.w;
     }
   }
-  const rowH = 22,
-    headH = 16;
+  const headH = 16,
+    // Bloc « Signature du planning par le salarié », avec sa marge.
+    signH = 66;
+  let rowH = 22;
 
   let page!: PDFPage,
     y = 0,
@@ -206,9 +208,14 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     cols.forEach((c, i) => put(page, c.t, xs[i]! + 4, y - 11, { size: 7, font: bold, color: MUTED, width: c.w - 8 }));
     y -= headH;
   };
-  const ensure = (h: number, withHead: boolean) => {
+  /** `suite` : le salarié dont la feuille continue ; sans son nom, une page de suite signée ne prouverait rien. */
+  const ensure = (h: number, withHead: boolean, suite?: string) => {
     if (y - h < BOTTOM) {
       newPage();
+      if (suite) {
+        put(page, `${suite} (suite)`, M, y - 8, { size: 10, font: bold, width: W - 2 * M });
+        y -= 18;
+      }
       if (withHead) tableHead();
     }
   };
@@ -223,6 +230,10 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
   for (const [idx, r] of p.rows.entries()) {
     await souffler();
     if (idx > 0 && p.newPagePerEmployee) newPage();
+    const shown = r.days.filter((d) => d.proof !== "aucun");
+    // Une feuille par salarié : un mois de 31 jours tient avec sa signature sur la même page (elle partait seule sur la suivante).
+    const room = (H - M - 44 - 32 - headH - signH - BOTTOM) / Math.max(shown.length, 1);
+    rowH = p.newPagePerEmployee && room >= 18 ? Math.min(22, room) : 22;
     ensure(40 + headH + rowH * 2, false);
     put(page, r.employee.name, M, y - 12, { size: 11.5, font: bold });
     put(page, r.employee.team, M, y - 24, { size: 8, color: MUTED });
@@ -235,15 +246,14 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     );
     y -= 32;
     tableHead();
-    const shown = r.days.filter((d) => d.proof !== "aucun");
     if (!shown.length) {
       put(page, "Rien ce jour-là.", M + 4, y - 14, { size: 8, color: MUTED });
       y -= rowH;
     }
     for (const d of shown) {
-      ensure(rowH, true);
+      ensure(rowH, true, r.employee.name);
       page.drawLine({ start: { x: M, y: y - rowH }, end: { x: W - M, y: y - rowH }, thickness: 0.5, color: LINE });
-      const ty = y - 14;
+      const ty = y - rowH / 2 - 3;
       put(page, dayLabel(d.date), xs[0]! + 4, ty, { size: 8, font: bold, width: cols[0]!.w - 6 });
       const plan = d.planned.length
         ? d.planned.map((s) => `${s.start}-${s.end}`).join(" / ")
@@ -282,7 +292,7 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
       y -= rowH;
     }
     // Signature du planning par le salarié
-    ensure(66, false);
+    ensure(signH, false, r.employee.name);
     y -= 8;
     page.drawRectangle({ x: M, y: y - 52, width: W - 2 * M, height: 52, borderColor: LINE, borderWidth: 0.8 });
     put(page, "Signature du planning par le salarié", M + 8, y - 13, { size: 8, font: bold, color: MUTED });

@@ -13,7 +13,7 @@ import {
   ventesParServeur,
   simulationDemandee,
 } from "@/lib/ialtair/precision";
-import { gardeSonChiffre, gesteDemande, guidesPour } from "@/lib/ialtair/gestes";
+import { gardeSonChiffre, gesteDemande, guidesPour, noterUnePerte } from "@/lib/ialtair/gestes";
 import { embaucheDemandee } from "@/lib/ialtair/embauche";
 import { normaliser } from "@/lib/ialtair/texte";
 import { type Lien, type Reponse } from "@/lib/ialtair/reponse";
@@ -51,10 +51,15 @@ export function aidesPour(e: Echange): Aides {
   // Mots cherchés dans les documents : lus tels qu'ils sont écrits, sans correction d'orthographe.
   const ecrit = redite ?? (rel?.genre === "autre" ? rel.question : normaliser(site.texte || brut));
   const dansDocuments = documentDemande(ecrit) !== null;
-  const geste = l.ordre || (gardeSonChiffre(l.intentions) && !personnes?.cites.length) ? null : gesteDemande(ditBrut);
+  const perte = noterUnePerte(normaliser(brut));
+  const geste = perte
+    ? "comment"
+    : l.ordre || (gardeSonChiffre(l.intentions) && !personnes?.cites.length)
+      ? null
+      : gesteDemande(ditBrut);
   const guides = async () =>
     guidesPour(
-      site.texte || brut,
+      perte ? "declarer une perte" : site.texte || brut,
       (await vue.guides?.()) ?? [],
       (mot) => !!personnes?.cites.some((p) => normaliser(presence.nomDe(p)).split(" ").includes(normaliser(mot))),
     );
@@ -234,7 +239,7 @@ export async function refuserDonnee(e: Echange, c: Cloture): Promise<Reponse | n
       /^(?:et )?(?:(?:pour|de|d|celui|celle|le|salaire|combien|a) )*[a-z]+(?: [a-z]+)?$/.test(l.texte)) ||
     // « Que me coûte Yanis cette semaine » : un prénom de l'équipe, et non un fournisseur.
     (personnes?.cites.length === 1 &&
-      /^(?:combien|que) (?:(?:me |nous )?coute|(?:je |on |nous )(?:paie|paye|payons|verse)s?(?: a)?) (?!le |la |les |l )/.test(
+      /^(?:combien|que) (?:(?:me |nous )?coute|(?:je |on |nous )(?:paie|paye|payons|verse)s?(?: a)?|(?:j ai |on a |nous avons )(?:paye|verse)(?: a)?|(?:a |ont )coute) (?!le |la |les |l )/.test(
         l.texte,
       ))
   )

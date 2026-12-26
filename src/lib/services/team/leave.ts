@@ -305,6 +305,7 @@ export async function leaveCounters(
   const filter = input.filter ?? "en_cours";
   return rows
     .filter((r) => filter === "tous" || (filter === "en_cours" ? r.current : !r.current))
+    .map((r) => hideSick(ctx, r))
     .sort(
       (a, b) =>
         a.employee.establishment.localeCompare(b.employee.establishment) ||
@@ -313,11 +314,20 @@ export async function leaveCounters(
     );
 }
 
-/** Détail d'un salarié : périodes, mois crédités, CP posés, reprises, semaines créditées en repos. */
-/** Retour d'arrêt maladie : même règle que le motif d'absence (C13-010). */
-const hideSick = (ctx: AccessContext, row: LeaveRow): LeaveRow =>
-  seesAbsenceReason(ctx) ? row : { ...row, sickReturn: null };
+/**
+ * Retour d'arrêt maladie et jours réduits du mois : même règle que le motif d'absence (C13-010). Seul un arrêt réduit un
+ * jour en partie (0,20 par jour) : sans ce masque, « Absent » se lisait « malade » (C12-142).
+ */
+const hideSick = (ctx: AccessContext, row: LeaveRow): LeaveRow => {
+  if (seesAbsenceReason(ctx)) return row;
+  const periods = row.cp.periods.map((p) => ({
+    ...p,
+    months: p.months.map((m) => ({ ...m, eligibleDays: null, reducedDays: null })),
+  }));
+  return { ...row, sickReturn: null, cp: { ...row.cp, periods } };
+};
 
+/** Détail d'un salarié : périodes, mois crédités, CP posés, reprises, semaines créditées en repos. */
 export async function leaveDetail(
   ctx: AccessContext,
   employeeId: string,

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createReceptionAction } from "../actions";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { dlcExpired } from "@/lib/haccp/rules";
 import { avecDelai, sansCoupure } from "@/lib/web/coupure-reseau";
 import { haccpWait, useEnvoiGarde } from "../offline-sync";
 import { writeReceptionDraft, type ReceptionDraft } from "@/lib/haccp/reception-draft";
@@ -120,7 +121,13 @@ export function useReception({
   const hotFields = TEMP_FIELDS.filter((f) => goods.includes(f.code) && over(temps[f.code], f.max));
   const hotExtras = extras.filter((e) => over(e.t, maxOf(e.category)));
   const tooHot = hotFields.length > 0 || hotExtras.length > 0;
-  const nonConform = declared === false || tooHot;
+  // Correction : emballage, étiquette ou date limite notés à la livraison (C01-294).
+  const abime = extras.some(
+    (e) => !e.packagingOk || !e.labelOk || (!!e.dlc && !!initial?.jour && dlcExpired(e.dlc, initial.jour)),
+  );
+  // Réception d'une commande, contrôlée produit par produit : aucune catégorie à cocher après coup.
+  const sansCategorie = !!initial && !initial.goods.length;
+  const nonConform = declared === false || tooHot || abime;
   const tempFields = TEMP_FIELDS.filter((f) => goods.includes(f.code));
   const supplierLabel =
     supplier === "__nouveau"
@@ -154,7 +161,8 @@ export function useReception({
   const next = () => {
     if (!supplier || (supplier === "__nouveau" && newSupplier.trim().length < 2))
       return setStepError("Choisissez le fournisseur.");
-    if (!goods.length) return setStepError("Cochez au moins une catégorie : frais, surgelé, sec ou autres.");
+    if (!goods.length && !sansCategorie)
+      return setStepError("Cochez au moins une catégorie : frais, surgelé, sec ou autres.");
     if (declared === null) return setStepError("Indiquez l'état de la livraison : conforme ou non conforme.");
     if (declared === false && (!problem.trim() || !correctiveAction.trim() || !decision))
       return setStepError("Livraison non conforme : décrivez le problème, l'action corrective et la décision.");
@@ -225,6 +233,8 @@ export function useReception({
     maxOf,
     over,
     tooHot,
+    abime,
+    sansCategorie,
     tempFields,
     supplierLabel,
     autoProblem,

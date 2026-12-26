@@ -2,7 +2,7 @@
 import { and, between, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
-import { demandeNouveaux } from "@/lib/ialtair/precision";
+import { demandeNouveaux, estCePoste, posteNomme } from "@/lib/ialtair/precision";
 import { toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { normaliser } from "@/lib/ialtair/texte";
@@ -11,7 +11,7 @@ import { majuscule } from "@/lib/ialtair/texte";
 import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
-import { rhWatch } from "@/lib/services/team/rh-overview";
+import { absencesOfPeriod, rhWatch } from "@/lib/services/team/rh-overview";
 import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
 import { addDaysIso } from "@/lib/reports/period";
 import { END_REASONS } from "@/lib/services/team/team-contrats";
@@ -552,6 +552,70 @@ export async function echeancesRh(d: Demande): Promise<Bloc | null> {
   });
 }
 
+const LISTE = 8;
+/** « Lou, Alex et 3 autres ». */
+const enListe = (noms: string[]) =>
+  `${noms.slice(0, LISTE).join(", ")}${noms.length > LISTE ? ` et ${pluriel(noms.length - LISTE, "autre")}` : ""}`;
+
+/** « Qui a pris le plus de congés cette année ? », « qui n'a pas pris de vacances ? » : jours de congé payé déjà passés. */
+export async function congesPris(d: Demande): Promise<Bloc> {
+  const p = d.periode ?? lirePeriode("cette annee", d.today)!;
+  const base = { titre: "Congés payés pris", chiffres: [], liens: [lienSite(d, "/rh/conges", "Voir les congés")] };
+  if (!hasPermission(d.ctx, "team.sensitive"))
+    return blocChiffres("absences", d, p, {
+      ...base,
+      texte: "Votre compte ne voit pas le motif des absences : c'est une donnée personnelle.",
+      certitude: "absente",
+    });
+  const du = { from: p.entiere.from, to: p.entiere.to < d.today ? p.entiere.to : d.today };
+  const demies = new Map<string, number>();
+  for (const s of d.ids.slice(0, SITES_MAX))
+    for (const l of (await absencesOfPeriod(d.ctx, s, du)).lines)
+      demies.set(l.id, (demies.get(l.id) ?? 0) + (l.byKind.conge_paye ?? 0));
+  // « Quels serveurs n'ont pas pris de congés ? » : ce poste seulement.
+  const poste = posteNomme(d.texte);
+  const tous = (await fiches(d))
+    .filter((x) => !poste || estCePoste(poste, normaliser(x.contract?.position ?? "")))
+    .map((x) => ({ nom: nomDe(x.employee), n: toDecimal(demies.get(x.employee.id) ?? 0).div(2) }))
+    .sort((a, b) => b.n.comparedTo(a.n) || a.nom.localeCompare(b.nom, "fr"));
+  const jours = (x: (typeof tous)[number]) => `${nombreFr(x.n.toFixed())} j`;
+  const avec = tous.filter((x) => x.n.gt(0)),
+    sans = tous.filter((x) => x.n.isZero());
+  const aucun = /(?<= |^)(?:pas|jamais|personne|moins)(?= |$)/.test(d.texte);
+  return blocChiffres(
+    "absences",
+    d,
+    { ...p, period: du, enCours: false, parDefaut: false },
+    {
+      ...base,
+      texte: !tous.length
+        ? poste
+          ? `Personne n'a le poste « ${poste} » dans les contrats de l'équipe.`
+          : "Aucune fiche de salarié dans l'équipe."
+        : aucun
+          ? sans.length
+            ? `${pluriel(sans.length, "personne n'a", "personnes n'ont")} aucun congé payé noté sur cette période : ${enListe(sans.map((x) => x.nom))}.`
+            : `Tout le monde a pris des congés payés. Le moins : ${avec.at(-1)!.nom}, ${jours(avec.at(-1)!)}.`
+          : avec.length
+            ? `${/(?<= |^)(?:combien|nombre|total)(?= |$)/.test(d.texte) ? `En tout : ${nombreFr(avec.reduce((t, x) => t.plus(x.n), toDecimal("0")).toFixed())} j. ` : ""}Le plus : ${avec[0]!.nom}, ${jours(avec[0]!)} de congé payé.`
+            : "Aucun congé payé n'est noté sur cette période.",
+      certitude: tous.length ? "sure" : "absente",
+      sources: ["RH › absences"],
+      ...(avec.length
+        ? {
+            tableau: {
+              colonnes: ["Personne", "Congés payés pris"],
+              nombres: [1],
+              lignes: tous.slice(0, LIGNES).map((x) => [x.nom, jours(x)]),
+              ...(tous.length > LIGNES ? { reste: `${tous.length - LIGNES} autres personnes.` } : {}),
+            },
+          }
+        : {}),
+      aSavoir: ["Compté : les congés payés notés dans ALTAIR jusqu'à aujourd'hui, pour l'équipe actuelle."],
+    },
+  );
+}
+
 /** « Combien de jours de congés reste-t-il à Camille ? » */
 export const soldeConges: Reponseur = async (d) => {
   const tous = (await fiches(d)).map((x) => x.employee);
@@ -566,13 +630,21 @@ export const soldeConges: Reponseur = async (d) => {
     return r?.cp.eligible ? [{ e, cp: r.cp }] : [];
   });
   const un = lignes.length === 1 ? lignes[0]! : null;
+  // « Qui n'a pas encore posé de vacances ? » : les noms d'abord.
+  const sansPose = /(?<= |^)pas (?:encore )?pose(?= |$)/.test(d.texte)
+    ? lignes.filter((x) => toDecimal(x.cp.upcoming).isZero()).map((x) => nomDe(x.e))
+    : null;
   return blocChiffres("absences", d, null, {
     titre: "Congés payés restants",
     texte: un
       ? `${nomDe(un.e)} : ${nombreFr(un.cp.total)} jours ${un.cp.unit} restants${un.cp.upcoming === "0.00" ? "" : `, dont ${nombreFr(un.cp.upcoming)} déjà posés`}.`
-      : lignes.length
-        ? `Solde de ${pluriel(lignes.length, "personne")}.`
-        : "Aucun compteur de congés payés pour cette question.",
+      : lignes.length && sansPose
+        ? sansPose.length
+          ? `${pluriel(sansPose.length, "personne n'a", "personnes n'ont")} aucun congé payé posé à venir : ${enListe(sansPose)}.`
+          : "Tout le monde a des congés payés posés."
+        : lignes.length
+          ? `Solde de ${pluriel(lignes.length, "personne")}.`
+          : "Aucun compteur de congés payés pour cette question.",
     chiffres: [],
     certitude: lignes.length ? "sure" : "absente",
     sources: ["RH › compteurs de congés"],

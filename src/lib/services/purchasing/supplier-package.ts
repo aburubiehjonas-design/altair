@@ -194,7 +194,7 @@ export async function exportSupplierPackage(
       }
       return { family: f.family, position: f.position, icon: f.icon, image };
     });
-  const bytes = buildSupplierPackage(
+  const bytes = await buildSupplierPackage(
     {
       format: PACKAGE_FORMAT,
       version: PACKAGE_VERSION,
@@ -719,7 +719,7 @@ async function importMercuriale(
       out.offers++;
     } catch (e) {
       console.error("[import paquet fournisseurs] prix", o.itemKey, e);
-      refused.push(`prix de ${pkg.data.items.find((i) => i.key === o.itemKey)?.name ?? "?"}`);
+      refused.push(`prix ${deNom(pkg.data.items.find((i) => i.key === o.itemKey)?.name ?? "?")}`);
     }
   }
   out.skipped.push(...refused.slice(0, 20));

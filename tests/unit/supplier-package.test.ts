@@ -69,8 +69,10 @@ describe("Paquet « Mes fournisseurs ALTAIR »", () => {
     });
   });
 
-  it("aller-retour, et refus d'un zip sans données ALTAIR, modifié ou citant un prix orphelin", () => {
-    expect(readSupplierPackage(buildSupplierPackage(data(), new Map())).data.suppliers[0]!.name).toBe("Cave Exemple");
+  it("aller-retour, et refus d'un zip sans données ALTAIR, modifié ou citant un prix orphelin", async () => {
+    expect(readSupplierPackage(await buildSupplierPackage(data(), new Map())).data.suppliers[0]!.name).toBe(
+      "Cave Exemple",
+    );
     expect(() => readSupplierPackage(zipSync({ "autre.txt": strToU8("x") }))).toThrow(SupplierPackageError);
     expect(() => readSupplierPackage(zipSync({ [PACKAGE_JSON]: strToU8("{pas du json") }))).toThrow(/abîmé/);
     const bad = {

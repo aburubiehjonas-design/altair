@@ -65,8 +65,9 @@ export function lateMinutes(declaredAt: Date | string, receivedAt: Date | string
   return d > 0 ? Math.floor(d / 60_000) : 0;
 }
 
-const fmt = (d: Date | string) =>
-  new Date(d).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+// Format créé une seule fois : le recréer à chaque ligne arrêtait le serveur une seconde sur trois ans de relevés (C13-208).
+const SHORT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const fmt = (d: Date | string) => SHORT.format(new Date(d));
 const delay = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`);
 
 /** Mention « saisi en retard » (écran, PDF, CSV), ou null si l'écart est de 15 minutes au plus. */

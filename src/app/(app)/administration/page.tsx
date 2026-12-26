@@ -1,4 +1,4 @@
-import { deLieu } from "@/lib/format/lieu";
+import { deLieu, deNom } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import { pluriel } from "@/lib/format/pluriel";
 import Link from "next/link";
@@ -207,11 +207,11 @@ export default async function AdminPage({
               const pct = h.ownershipPct.replace(/\.?0+$/, "").replace(".", ",");
               return (
                 <div key={h.id} className="text-meta text-muted">
-                  détient <span className="num">{pct} %</span> de {name.get(h.childCompanyId)}
+                  détient <span className="num">{pct} %</span> {deNom(name.get(h.childCompanyId) ?? "—")}
                   {mayDeleteHolding && (
                     <DeleteHoldingButton
                       id={h.id}
-                      label={`${c.legalName} détient ${pct} % de ${name.get(h.childCompanyId) ?? "—"}`}
+                      label={`${c.legalName} détient ${pct} % ${deNom(name.get(h.childCompanyId) ?? "—")}`}
                     />
                   )}
                 </div>

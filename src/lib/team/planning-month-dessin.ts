@@ -1,5 +1,5 @@
 /** Dessin commun du planning du mois en PDF : page A4 paysage, couleurs, textes nettoyés et ajustés à leur colonne. */
-import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import { fitText, canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
@@ -40,12 +40,7 @@ export function wrap(text: string, font: PDFFont, size: number, width: number) {
   if (cur) out.push(cur);
   return out;
 }
-export function fit(text: string, font: PDFFont, size: number, width: number) {
-  if (textWidth(font, text, size) <= width) return text;
-  let t = text;
-  while (t.length > 1 && textWidth(font, `${t}...`, size) > width) t = t.slice(0, -1);
-  return `${t}...`;
-}
+export const fit = (text: string, font: PDFFont, size: number, width: number) => fitText(font, text, size, width);
 /** Document vide, polices et fonction d'écriture : tout ce dont une page du planning a besoin pour se dessiner. */
 export async function preparerDocument(p: MonthGridInput) {
   const doc = await PDFDocument.create();

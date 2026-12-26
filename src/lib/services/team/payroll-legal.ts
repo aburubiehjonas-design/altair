@@ -1,0 +1,151 @@
+/**
+ * Contrôle des durées maximales et des repos sur les heures faites, pour la préparation de paie (C02-210, C02-216 à C02-219).
+ * Lit ce que le mois ne contient pas : la veille du premier lundi, et les 11 semaines d'avant pour les seules personnes dont
+ * une semaine est assez longue pour compter dans la moyenne. L'appelant a vérifié les droits et choisi les restaurants.
+ */
+import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { groupBy } from "@/lib/cache/memo";
+import { allFor } from "@/lib/db/concurrency";
+import { schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { chooseDayMinutes, dayNightMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
+import {
+  averageOvers,
+  doneBounds,
+  legalOvers,
+  mayExceedAverage,
+  mergeBounds,
+  workRegime,
+  type DoneDay,
+  type LegalOver,
+} from "@/lib/team/heures-legales";
+import { isActiveOn } from "@/lib/team/hr";
+import { addDays, mondayOf } from "@/lib/team/planning";
+
+type SiteDay = { shifts: DayShift[]; events: DayClockEvent[] };
+type Contract = { kind: string; timeMeasure?: string | null; startDate: string; endDate: string | null };
+
+/** Journée faite dans un ou plusieurs restaurants : heures validées ou pointées seulement. */
+export function doneDay(date: string, contracts: readonly Contract[], sites: readonly SiteDay[]): DoneDay | null {
+  const parts = sites.flatMap((x) => {
+    const h = chooseDayMinutes(x.shifts, x.events, { plannedFallback: "any" });
+    return h.minutes > 0 && (h.method === "validated" || h.method === "clock")
+      ? [
+          {
+            minutes: h.minutes,
+            night: dayNightMinutes(x.shifts, x.events, h),
+            bounds: doneBounds(date, x.shifts, x.events, h.method),
+          },
+        ]
+      : [];
+  });
+  return parts.length
+    ? {
+        date,
+        minutes: parts.reduce((t, x) => t + x.minutes, 0),
+        nightMin: parts.reduce((t, x) => t + x.night, 0),
+        bounds: parts.every((x) => x.bounds) ? mergeBounds(parts.map((x) => x.bounds!)) : null,
+        regime: workRegime(contracts.filter((x) => isActiveOn(x, date)).at(-1)),
+      }
+    : null;
+}
+
+export interface LegalPerson {
+  id: string;
+  team: string;
+  birthDate: string | null;
+  contracts: readonly Contract[];
+  done: DoneDay[];
+  /** Durée du contrat (minutes) des semaines à temps partiel, par lundi. */
+  partTime: ReadonlyMap<string, number>;
+}
+
+/** Journées faites avant le mois : `[from, to]`, pour ces personnes, dans ces restaurants. */
+async function doneBefore(
+  organizationId: string,
+  sites: string[],
+  people: readonly LegalPerson[],
+  from: string,
+  to: string,
+  dbx: DB,
+): Promise<Map<string, DoneDay[]>> {
+  const S = schema.shifts,
+    C = schema.clockEvents;
+  const ids = people.map((p) => p.id);
+  if (!ids.length) return new Map();
+  const [shifts, events] = await allFor(dbx, [
+    () =>
+      dbx
+        .select()
+        .from(S)
+        .where(
+          and(
+            eq(S.organizationId, organizationId),
+            inArray(S.establishmentId, sites),
+            inArray(S.employeeId, ids),
+            expectedShift(),
+            gte(S.date, from),
+            lte(S.date, to),
+          ),
+        ),
+    () =>
+      dbx
+        .select()
+        .from(C)
+        .where(
+          and(
+            eq(C.organizationId, organizationId),
+            inArray(C.establishmentId, sites),
+            inArray(C.employeeId, ids),
+            gte(C.day, from),
+            lte(C.day, to),
+          ),
+        )
+        .orderBy(asc(C.at)),
+  ] as const);
+  const cell = (employee: string | null, day: string, site: string) => `${employee}|${day}|${site}`;
+  const shiftsBy = groupBy(shifts, (s) => cell(s.employeeId, s.date, s.establishmentId)),
+    eventsBy = groupBy(events, (e) => cell(e.employeeId, e.day, e.establishmentId));
+  const days = [...new Set([...shifts.map((s) => s.date), ...events.map((e) => e.day)])].sort();
+  return new Map(
+    people.map((p) => [
+      p.id,
+      days.flatMap((day) => {
+        const d = doneDay(
+          day,
+          p.contracts,
+          sites.map((x) => ({
+            shifts: shiftsBy.get(cell(p.id, day, x)) ?? [],
+            events: eventsBy.get(cell(p.id, day, x)) ?? [],
+          })),
+        );
+        return d ? [d] : [];
+      }),
+    ]),
+  );
+}
+
+/** Limites dépassées de chaque salarié ; `from` : premier lundi du mois de paie. */
+export async function payrollLegalOvers(
+  organizationId: string,
+  sites: string[],
+  from: string,
+  people: readonly LegalPerson[],
+  dbx: DB,
+): Promise<Map<string, LegalOver[]>> {
+  const working = people.filter((p) => p.done.length);
+  const eve = addDays(from, -1);
+  const eves = await doneBefore(organizationId, sites, working, eve, eve, dbx);
+  const long = working.filter((p) => mayExceedAverage(p.done));
+  const past = await doneBefore(organizationId, sites, long, addDays(from, -77), eve, dbx);
+  return new Map(
+    working.map((p) => {
+      const overs = legalOvers(p.team, p.birthDate, p.done, eves.get(p.id)?.[0] ?? null, p.partTime);
+      if (!past.has(p.id)) return [p.id, overs];
+      const weeks = new Map<string, number>();
+      for (const d of past.get(p.id)!)
+        if (d.regime === "heures") weeks.set(mondayOf(d.date), (weeks.get(mondayOf(d.date)) ?? 0) + d.minutes);
+      return [p.id, [...overs, ...averageOvers(p.birthDate, p.done, weeks)]];
+    }),
+  );
+}

@@ -53,8 +53,98 @@ const CONTROLE_HYGIENE: Definition = {
   page: { href: "/administratif/controles", label: "Préparer le contrôle" },
 };
 
+const ESPECES_COMPTEES = mots("combien|hier|mois|semaine|encaiss\\w*|recu\\w*|clients?");
+const ESPECES_AU_DESSUS: RegleDite["dit"] = {
+  titre: "Payer un fournisseur en espèces",
+  texte:
+    "Non : entre professionnels, la limite est de 1 000 € en espèces. Au-dessus, il faut un virement, une carte ou un chèque. L'amende va jusqu'à 5 % de la somme payée en espèces à tort, la moitié pour vous et l'autre pour le fournisseur.",
+  certitude: "sure",
+  source: {
+    label: "Service-Public, paiement en espèces",
+    url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F10999",
+  },
+};
+const ESPECES_FOURNISSEUR: RegleDite["dit"] = {
+  titre: "Payer un fournisseur en espèces",
+  texte:
+    "Oui, jusqu'à 1 000 € par paiement entre professionnels. Au-dessus, il faut un virement, une carte ou un chèque. L'amende va jusqu'à 5 % de la somme payée en espèces à tort, la moitié pour vous et l'autre pour le fournisseur. Demandez toujours une facture acquittée et notez la sortie dans votre caisse le jour même.",
+  certitude: "sure",
+  source: {
+    label: "Service-Public, paiement en espèces",
+    url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F10999",
+  },
+};
+const EMBAUCHER_UN_MINEUR: RegleDite["dit"] = {
+  titre: "Embaucher un mineur",
+  texte:
+    "À partir de 16 ans, oui, avec un contrat et des tâches sans danger : pas de trancheuse, pas d'alcool à servir, et des horaires limités le soir. À 14 et 15 ans, seulement pendant des vacances scolaires d'au moins 14 jours, pour un travail léger, avec l'accord de l'inspection du travail demandé avant, au plus 7 heures par jour et 35 heures par semaine, et la moitié des vacances en repos. Un apprentissage peut commencer à 15 ans si la classe de troisième est finie. Avant 14 ans, non. Source : ministère de la Justice.",
+  source: {
+    label: "Justice.fr, à partir de quel âge travailler",
+    url: "https://www.justice.fr/fiche/partir-age-on-travailler",
+  },
+  page: { href: "/equipe", label: "Ouvrir l'équipe" },
+};
+
 const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
+  // Tour 74.
+  {
+    si: [
+      mots("especes?|liquide|cash"),
+      mots(
+        "primeurs?|bouchere?s?|boulangere?s?|poissonniere?s?|fromagere?s?|cavistes?|grossistes?|maraichere?s?|brasseurs?",
+      ),
+      mots("payer|regler|paye|regle"),
+      /(?<= |^)(?!1000(?:[.,]0+)? ?(?:€|euros?))(?:[1-9]\d{3,}(?:[.,]\d+)? ?(?:€|euros?)|(?:plus de|au dessus de|depasse) (?:1000|mille))(?= |$)/,
+    ],
+    sauf: ESPECES_COMPTEES,
+    dit: ESPECES_AU_DESSUS,
+  },
+  {
+    si: [
+      mots("especes?|liquide|cash"),
+      mots(
+        "primeurs?|bouchere?s?|boulangere?s?|poissonniere?s?|fromagere?s?|cavistes?|grossistes?|maraichere?s?|brasseurs?",
+      ),
+      mots("payer|regler|paye|regle"),
+    ],
+    sauf: ESPECES_COMPTEES,
+    dit: ESPECES_FOURNISSEUR,
+  },
+  {
+    si: [
+      mots("apprentie?s?|apprentissage|alternante?s?|alternance"),
+      mots("coute\\w*|cout|combien|payer?|payee?|salaire|remuneration|prix|aides?|embaucher|recruter|prendre"),
+    ],
+    sauf: mots("cette|ce mois|dernier|hier|semaine|age|ans|heures?|conges?|absen\\w*|j ai|jours|repas|planning"),
+    dit: {
+      titre: "Embaucher un apprenti",
+      texte:
+        "Son salaire dépend de son âge et de l'année du contrat, en part du SMIC. La première année : 27 % à 16 et 17 ans (512,28 € brut par mois), 43 % de 18 à 20 ans (815,86 €), 53 % de 21 à 25 ans (1 005,60 €), 100 % à partir de 26 ans (1 897,35 €). La deuxième année : 39, 51, 61 et 100 %. La troisième : 55, 67, 78 et 100 %. Dès 21 ans, le salaire de la convention s'applique s'il est plus haut. À moins de 250 salariés, l'État aide la première année : jusqu'à 5 000 € pour un diplôme jusqu'au bac, 4 500 € pour un bac + 2 si le contrat commence avant le 1er janvier 2027, 6 000 € si l'apprenti est handicapé. Les cotisations s'ajoutent : demandez une simulation à votre comptable. Montants vérifiés en décembre 2026.",
+      certitude: "partielle",
+      source: {
+        label: "Service-Public, contrat d'apprentissage",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2918",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [mots("(?:quel |a partir de quel )?age"), mots("travailler|bosser|embaucher|minimum|minimal|legal|recruter")],
+    sauf: mots("retraite|alcool|apprentie?|apprentissage|combien|moyen"),
+    dit: EMBAUCHER_UN_MINEUR,
+  },
+  // Tour 73. « Puis-je payer 1 500 € en liquide à un fournisseur ? » : au-dessus de la limite, la réponse commence par « Non ».
+  {
+    si: [
+      mots("especes?|liquide|cash"),
+      mots("fournisseurs?|livreurs?|artisans?|factures?|prestataires?|achats?"),
+      mots("payer|regler|paye|regle|paiement|droit"),
+      /(?<= |^)(?!1000(?:[.,]0+)? ?(?:€|euros?))(?:[1-9]\d{3,}(?:[.,]\d+)? ?(?:€|euros?)|(?:plus de|au dessus de|depasse) (?:1000|mille))(?= |$)/,
+    ],
+    sauf: ESPECES_COMPTEES,
+    dit: ESPECES_AU_DESSUS,
+  },
   // Tour 72.
   {
     si: [
@@ -62,17 +152,8 @@ const USAGES: readonly RegleDite[] = [
       mots("fournisseurs?|livreurs?|artisans?|factures?|prestataires?|achats?"),
       mots("payer|regler|paye|regle|paiement|droit"),
     ],
-    sauf: mots("combien|hier|mois|semaine|encaiss\\w*|recu\\w*|clients?"),
-    dit: {
-      titre: "Payer un fournisseur en espèces",
-      texte:
-        "Oui, jusqu'à 1 000 € par paiement entre professionnels. Au-dessus, il faut un virement, une carte ou un chèque. L'amende va jusqu'à 5 % de la somme payée en espèces à tort, la moitié pour vous et l'autre pour le fournisseur. Demandez toujours une facture acquittée et notez la sortie dans votre caisse le jour même.",
-      certitude: "sure",
-      source: {
-        label: "Service-Public, paiement en espèces",
-        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F10999",
-      },
-    },
+    sauf: ESPECES_COMPTEES,
+    dit: ESPECES_FOURNISSEUR,
   },
   // Tour 70.
   {
@@ -954,16 +1035,7 @@ const USAGES: readonly RegleDite[] = [
       mots("mineure?s?|1[2-7] ans|moins de 18 ans|ados?|adolescente?s?|lyceene?s?|collegiene?s?"),
     ],
     sauf: mots("combien|apprentissage|alcool|soirs?|soiree|nuits?|tard|heures?|minuit|\\d+ ?h"),
-    dit: {
-      titre: "Embaucher un mineur",
-      texte:
-        "À partir de 16 ans, oui, avec un contrat et des tâches sans danger : pas de trancheuse, pas d'alcool à servir, et des horaires limités le soir. À 14 et 15 ans, seulement pendant des vacances scolaires d'au moins 14 jours, pour un travail léger, avec l'accord de l'inspection du travail demandé avant, au plus 7 heures par jour et 35 heures par semaine, et la moitié des vacances en repos. Un apprentissage peut commencer à 15 ans si la classe de troisième est finie. Avant 14 ans, non. Source : ministère de la Justice.",
-      source: {
-        label: "Justice.fr, à partir de quel âge travailler",
-        url: "https://www.justice.fr/fiche/partir-age-on-travailler",
-      },
-      page: { href: "/equipe", label: "Ouvrir l'équipe" },
-    },
+    dit: EMBAUCHER_UN_MINEUR,
   },
   {
     si: [

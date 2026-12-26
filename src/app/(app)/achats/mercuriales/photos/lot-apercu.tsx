@@ -1,5 +1,6 @@
 "use client";
 /** Photos par lot : aperçu de ce qui sera posé, image par image. */
+import { queNom } from "@/lib/format/lieu";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { Img } from "@/components/ui/img";
 import { ImagePlus } from "lucide-react";
@@ -130,7 +131,7 @@ function ProduitVise({ l, m }: { l: Lot; m: LotMatch }) {
       ) : m.status === "plusieurs" ? (
         <span className="text-xs text-muted">{m.candidates.join(" · ")}</span>
       ) : m.status === "doublon" ? (
-        <span className="text-xs text-muted">même nom ou même image que {shortName(m.itemName)}</span>
+        <span className="text-xs text-muted">même nom ou même image {queNom(shortName(m.itemName))}</span>
       ) : (
         <span className="text-xs text-muted">Donnée manquante : choisissez le produit avec « Changer »</span>
       )}

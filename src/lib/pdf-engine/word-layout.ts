@@ -197,7 +197,7 @@ const MOST_HOLES = 0.2;
 export function solidLine(image: Raster, scale: number, r: Rule): boolean {
   const y = Math.round(r.at * scale);
   const [x0, x1] = [Math.ceil(r.from * scale) + 1, Math.floor(r.to * scale) - 1];
-  if (y < 3 || y > image.height - 4 || x0 < 0 || x1 >= image.width || x1 - x0 < 6) return false;
+  if (y < 3 || y > image.height - 4 || x0 < 0 || x1 >= image.width || x1 < x0) return false;
   const at = (x: number, line: number) => image.data[(line * image.width + x) * image.per + (image.per === 3 ? 1 : 0)]!;
   let holes = 0;
   for (let x = x0; x <= x1; x++) {
@@ -209,9 +209,16 @@ export function solidLine(image: Raster, scale: number, r: Rule): boolean {
 
 /** Traits couchés d'une page large de `w` et haute de `h`, rendue SANS son texte : même courts, ce sont de vrais traits. */
 export function bareLines(image: Raster, w: number, h: number): Rule[] {
-  const lines = findRules(image, 5)
-    .across.map((r) => ({ at: r.at * h, from: r.from * w, to: r.to * w }))
-    .filter((r) => solidLine(image, image.width / w, r))
+  const { across, down } = findRules(image, 3);
+  // Page fabriquée, couverte de traits : aucun mot n'y est souligné.
+  if (across.length * down.length > MOST_PAIRS) return [];
+  const posts = down.map((r) => ({ at: r.at * w, from: r.from * h, to: r.to * h }));
+  // Le bord d'une case touche un trait debout : ce n'est pas un soulignement, même s'il a la largeur du titre (CA20-95).
+  const framed = (r: Rule) =>
+    posts.some((d) => d.at > r.from - 2 && d.at < r.to + 2 && r.at > d.from - 2 && r.at < d.to + 2);
+  const lines = across
+    .map((r) => ({ at: r.at * h, from: r.from * w, to: r.to * w }))
+    .filter((r) => solidLine(image, image.width / w, r) && !framed(r))
     .sort((a, b) => a.from - b.from);
   // Un navigateur coupe le soulignement autour des jambages (« prévenir ») : ses morceaux n'en font qu'un.
   const out: Rule[] = [];
@@ -221,6 +228,35 @@ export function bareLines(image: Raster, w: number, h: number): Rule[] {
     else out.push({ ...r });
   }
   return out;
+}
+
+/**
+ * Les lettres sont-elles encore là sur la page rendue sans son texte ? Sur un scan déjà lu ou un texte tracé en dessins, une
+ * barre de lettre passerait pour un trait : aucun mot n'y est souligné ni barré.
+ */
+export function lettersDrawn(image: Raster, w: number, words: PlacedWord[]): boolean {
+  const scale = image.width / w;
+  const step = Math.max(1, Math.ceil(words.length / 200));
+  let [seen, inked] = [0, 0];
+  for (let n = 0; n < words.length; n += step) {
+    const b = words[n]!;
+    const [x0, x1] = [Math.max(0, Math.ceil(b.x0 * scale)), Math.min(image.width - 1, Math.floor(b.x1 * scale))];
+    const [y0, y1] = [Math.max(0, Math.ceil(b.y0 * scale)), Math.min(image.height - 1, Math.floor(b.y1 * scale))];
+    let rows = 0;
+    for (let y = y0; y <= y1; y++) {
+      let [low, high] = [255, 0];
+      for (let x = x0; x <= x1; x++) {
+        const v = image.data[(y * image.width + x) * image.per + (image.per === 3 ? 1 : 0)]!;
+        if (v < low) low = v;
+        if (v > high) high = v;
+      }
+      if (high - low > 60) rows++;
+    }
+    seen++;
+    // Un trait tient sur deux ou trois lignes de points ; des lettres en occupent la moitié de leur hauteur.
+    if (rows > 3 && rows > 0.35 * (y1 - y0)) inked++;
+  }
+  return inked > 0.5 * seen;
 }
 
 /** Lignes tirées sous des mots (soulignés) ou à travers (barrés) : elles commencent et finissent avec eux. */

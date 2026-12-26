@@ -4,6 +4,7 @@
  * partaient deux fois (1,4 Mo). Le serveur envoie une lettre par case ; les 40 premiers plats sont dans la page, les autres
  * s'écrivent juste après l'ouverture (l'impression passe par un bouton : la matrice est alors complète).
  */
+import { aLieu } from "@/lib/format/lieu";
 import { ActionForm } from "@/components/ui/action-form";
 import { LazyDetails } from "@/components/ui/lazy-details";
 import { useStaged } from "@/components/ui/use-staged";
@@ -79,7 +80,7 @@ export function ServedDishes({
       className="mt-4 rounded-btn border border-border p-3"
       data-allergen-dishes
       summaryClassName="cursor-pointer text-sm font-semibold text-fg"
-      summary={`Plats servis à ${establishmentName} (${dishes.filter((d) => !d.hidden).length} sur ${dishes.length})`}
+      summary={`Plats servis ${aLieu(establishmentName)} (${dishes.filter((d) => !d.hidden).length} sur ${dishes.length})`}
     >
       {() => (
         <ActionForm

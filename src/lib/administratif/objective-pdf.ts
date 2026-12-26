@@ -42,6 +42,9 @@ import {
   type Insight,
 } from "./objectives";
 
+/** « 1 couvert », « 1 125 couverts ». */
+const couverts = (n: Parameters<typeof whole>[0]) => pluriel(whole(n), "couvert");
+
 const W = 960,
   H = 540,
   M = 42;
@@ -409,7 +412,7 @@ export function priorities(r: MonthReview, next: ObjectiveMonth): Insight[] {
           title: `Faire ${euros(next.goal.ttc)} en ${name}`,
           text:
             r.totals.sales === null || r.partial || r.nextGrowth === null
-              ? `${whole(next.goal.covers)} couverts sur le mois.`
+              ? `${couverts(next.goal.covers)} sur le mois.`
               : `${signedPercent(r.nextGrowth)} par rapport à ${monthName(r.month)}.`,
         }
       : {
@@ -721,7 +724,7 @@ export async function planPdf(
     title,
     big: g ? euros(g.ttc) : "À fixer",
     sub: g
-      ? `${euros(perDay)} par jour ouvert · ${coversDay === null ? "couverts : donnée manquante" : `${whole(coversDay)} couverts`} · couvert moyen ${g.average === null ? ": donnée manquante" : cents(g.average)}`
+      ? `${euros(perDay)} par jour ouvert · ${coversDay === null ? "couverts : donnée manquante" : `${couverts(coversDay)}`} · couvert moyen ${g.average === null ? ": donnée manquante" : cents(g.average)}`
       : "Tapez l'objectif du mois dans Administratif › Objectif.",
     last: team
       ? ""
@@ -737,7 +740,7 @@ export async function planPdf(
   [
     {
       kicker: "Plus de clients",
-      value: coversDay === null ? "Donnée manquante" : `${whole(coversDay)} couverts par jour`,
+      value: coversDay === null ? "Donnée manquante" : `${couverts(coversDay)} par jour`,
       sub: g?.covers ? `${whole(g.covers)} sur le mois` : "Aucun couvert connu dans les ventes importées",
       list: ["Carte bien visible dehors", "Accueil en 30 secondes", "Réservations confirmées la veille"],
     },
@@ -763,7 +766,7 @@ export async function planPdf(
   });
   if (g?.covers && g.average) {
     d.box(M, 426, W - 2 * M, 58, NAVY);
-    d.text(`${whole(g.covers)} couverts à ${cents(g.average)} : l'objectif est fait.`, M + 24, 462, {
+    d.text(`${couverts(g.covers)} à ${cents(g.average)} : l'objectif est fait.`, M + 24, 462, {
       size: 21,
       font: d.bold,
       color: WHITE,

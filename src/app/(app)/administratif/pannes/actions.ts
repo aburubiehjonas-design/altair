@@ -4,10 +4,17 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
-import { saveEquipment, setEquipmentArchived, type EquipmentInput } from "@/lib/services/haccp/haccp-materiel";
+import {
+  addStarterEquipment,
+  saveEquipment,
+  setEquipmentArchived,
+  type EquipmentInput,
+} from "@/lib/services/haccp/haccp-materiel";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
+import { COMMON_EQUIPMENT } from "@/lib/maintenance/starter";
 import type { FormState } from "@/components/ui/action-form";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 
@@ -38,6 +45,28 @@ export async function addEquipmentAction(_p: FormState, f: FormData): Promise<Fo
     }
     revalidatePath("/administratif", "layout");
     return { status: "success", message: "Équipement ajouté." };
+  });
+}
+
+/** Équipements courants cochés dans un restaurant neuf : tous ajoutés, ou aucun (C06-190). */
+export async function addCommonEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("haccp.manage");
+  const codes = f.getAll("common").map(String);
+  const picked = COMMON_EQUIPMENT.filter((c) => codes.includes(c.code));
+  if (!picked.length) return { status: "error", message: "Cochez au moins un équipement." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      await addStarterEquipment(
+        s.ctx,
+        str(f, "establishmentId"),
+        picked.map(({ code, name, location }) => ({ kind: code, name, location })),
+      );
+    } catch (e) {
+      return refus(e);
+    }
+    revalidatePath("/administratif", "layout");
+    return { status: "success", message: `${pluriel(picked.length, "équipement ajouté", "équipements ajoutés")}.` };
   });
 }
 

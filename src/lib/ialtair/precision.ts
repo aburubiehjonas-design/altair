@@ -48,7 +48,8 @@ const FAMILLE_CLASSEE = ici(
 );
 
 /** « La formule midi », « le plat du jour » : un produit de la carte, et non un service ou une date. */
-const NOM_DE_CARTE = /(?<= |^)((?:formules?|menus?) (?:du |de |le )?(?:midi|soir|jour|enfants?)|plats? du jour)(?= |$)/;
+const NOM_DE_CARTE =
+  /(?<= |^)((?:formules?|menus?) (?:du |de |le )?(?:midi|soir|jour|enfants?)|plats? du jour|(?:plat|assiette|suggestion) du (?:midi|soir|jour))(?= |$)/;
 const DEVANT_CARTE = new RegExp(`(?<= |^)combien ${DE} ${NOM} (?:et|ou) (?:${DE} )?$`);
 /** « vin », « cote de boeuf » : le produit ou la famille demandés, ou `null` si la question porte sur tout. */
 export function produitVendu(texte: string): string | null {
@@ -107,7 +108,11 @@ export function correspond(nom: string | null, demande: string): boolean {
 
 /** « hier soir », « le midi » : le service demandé. Les deux ensemble demandent une comparaison, pas un filtre. */
 export function serviceDemande(texte: string): "midi" | "soir" | null {
-  const sans = texte.replace(/(?<= |^)(?:formules?|menus?) (?:du |de |le )?(?:midi|soir)(?= |$)/g, "");
+  // « Formule midi », « plat du soir » : le nom d'un produit, et non le service.
+  const sans = texte.replace(
+    /(?<= |^)(?:(?:formules?|menus?) (?:du |de |le )?|(?:plat|assiette|suggestion) du )(?:midi|soir)(?= |$)/g,
+    "",
+  );
   const midi = ici("(?<!apres )midis?|dejeuners?").test(sans),
     soir = ici("soirs?|soirees?|diners?").test(sans);
   return midi === soir ? null : midi ? "midi" : "soir";
@@ -422,6 +427,36 @@ export function motifAbsence(texte: string): { dit: string; codes: readonly stri
 }
 /** « Quand changer l'huile de friteuse ? » : les contrôles d'huile. */
 export const demandeHuile = (texte: string): boolean => ici("huiles?|friteuses?").test(texte);
+/** « Qui a pris le plus de congés ? », « qui n'a pas pris de vacances ? » : les congés pris, et non le solde. */
+export const demandeCongesPris = (texte: string): boolean =>
+  // « Combien de congés pris cette année ? » : toute l'équipe, sans les jours de maladie.
+  /^(?:(?:combien|nombre) de (?:jours de )?|les |total des )?(?:conges?|cp|vacances) (?:payes? )?(?:deja )?pris(?: par (?:l equipe|tout le monde|chacun|personne|salarie))?(?: (?:cette|en|ce|le mois|l an|l annee|depuis|sur) .*)?$/.test(
+    texte,
+  ) ||
+  (/^(?:et )?(?:qui|lesquels|quels? (?:salaries?|employes?|serveurs?|cuisiniers?)|personne) /.test(texte) &&
+    /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:(?:pris|eu) le (?:plus|moins)|(?:pas|jamais) (?:encore )?(?:pris|eu)|a (?:deja )?pris)(?= |$)/.test(
+      texte,
+    ));
+/** « Les congés pris par le serveur », « combien de jours de maladie pour le chef de rang » : un poste, et non toute l'équipe. */
+const POSTE_NOMME =
+  /(?<= |^)(serveu(?:r|se)|chef de rang|chef de cuisine|sous chef|second|commis|cuisini(?:er|ere)|barman|barmaid|barista|plongeu(?:r|se)|manager|runner|apprentie?|patissi(?:er|ere)|pizzaiolo|chef)s?(?= |$)/;
+export const posteNomme = (texte: string): string | null =>
+  POSTE_NOMME.exec(texte.replace(/chefs de/g, "chef de"))?.[1] ?? null;
+/** Le poste écrit au contrat est-il celui de la question ? « cuisinier » compte aussi « Commis de cuisine ». */
+export function estCePoste(poste: string, contrat: string): boolean {
+  const debut = poste.startsWith("cuisini") ? "cuisin" : poste.replace(/(?:r|se|ere?|ier|iere)$/, "");
+  return contrat.split(" ").some((_, i, w) => w.slice(i).join(" ").startsWith(debut));
+}
+/** « Les congés pris par Alex », « combien de jours de maladie pour Alex » : un compte de jours déjà passés. */
+export const demandeJoursPris = (texte: string): boolean =>
+  /(?<= |^)(?:conges?|cp|vacances|absen\w*|malad\w*|arrets?|sans solde)(?= |$)/.test(texte) &&
+  !/(?<= |^)(?:reste|restent|restants?|soldes?|prochaine?s?|prevu\w*|a venir|pose\w*|prendra|prendre|demain)(?= |$)/.test(
+    texte,
+  ) &&
+  /(?<= |^)(?:pris|prise?s|eu|combien (?:de |d )(?:jours?|conges?|cp|vacances|absences?|fois)|nombre (?:de |d )(?:jours?|conges?|absences?))(?= |$)/.test(
+    texte,
+  );
 /** « Combien de jours de congés reste-t-il à Camille ? » : un solde, et non les absences posées. */
 export const demandeSoldeConges = (texte: string): boolean =>
   /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
@@ -570,6 +605,32 @@ export function prixDeVenteDemande(texte: string): string | null {
   // « Le plat du jour » est un nom de la carte, et non une date.
   const nomme = suite && /^plats? du (?:jour|midi|soir)(?= |$)/.exec(suite)?.[0];
   return nomme || (suite ? nomDeProduit(suite) : null);
+}
+const PRIX_MOYEN =
+  /(?<= |^)prix (?:de vente )?moyens?(?: de vente)?(?: (?:de |d |du |des |sur )(?:la |l |les |mes |ma |mon |nos |un |une )?(.+))?$/;
+const PAS_LA_VENTE =
+  /(?<= |^)(?:achats?|achete\w*|fournisseurs?|matieres?|revient|tickets?|couverts?|clients?|kilo|kg)(?= |$)/;
+/** Ce qui peut suivre une famille sans la préciser : une période, ou « chez moi ». */
+const SANS_PRECISER =
+  /^(?:chez (?:moi|nous)|a la carte|(?:de |sur )?(?:la |ma |notre )carte|(?:en|ce|cette|ces|hier|aujourd|avant hier|depuis|le|la|l|les|du (?:\d|mois)|d hier|de (?:la semaine|l annee|ce|cette|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))(?= |$).*)$/;
+/**
+ * « Quel est le prix moyen de mes plats ? » : la famille dont on veut le prix de vente moyen ; vide pour toute la carte.
+ * `produit` : un produit nommé (« du verre de vin »), dont le prix se lit seul (CA15-131).
+ */
+export function prixMoyenDemande(texte: string): { famille: string } | { produit: string } | null {
+  const m = PRIX_MOYEN.exec(texte);
+  if (!m || PAS_LA_VENTE.test(texte)) return null;
+  const quoi = m[1] ?? "";
+  if (!quoi || SANS_PRECISER.test(quoi)) return { famille: "" };
+  const f =
+    /^(plats?|entrees?|desserts?|boissons?|vins?|bieres?|cocktails?|cafes?|menus?|formules?|pizzas?|burgers?|cartes?|produits?|articles?)(?: (.+))?$/.exec(
+      quoi,
+    );
+  if (f && (!f[2] || SANS_PRECISER.test(f[2])))
+    return { famille: /^(?:carte|produit|article)/.test(f[1]!) ? "" : f[1]! };
+  // « Le plat du soir » est un nom de la carte, et non un moment.
+  const produit = /^plats? du (?:jour|midi|soir)(?= |$)/.exec(quoi)?.[0] ?? nomDeProduit(quoi);
+  return produit ? { produit } : null;
 }
 /** « Prix de revient du café » : ce que coûte le plat, lu dans sa fiche technique. */
 export function prixDeRevientDemande(texte: string): string | null {
