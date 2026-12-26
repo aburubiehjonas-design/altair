@@ -17,6 +17,8 @@ import { checklistSlot } from "@/lib/business-docs/checklist";
 import { postingByCode } from "@/lib/compliance/postings";
 import {
   documentVerdict,
+  notedSince,
+  withNoted,
   lastMonths,
   periodDays,
   teamVerdict,
@@ -161,6 +163,35 @@ describe("sécurité (audit 360°, chantier 06)", () => {
     expect(oldControls([old({ expiresOn: "2026-01-01" })], "e1", T)).toEqual([]);
     expect(oldControls([old(), old({ id: "2", issuedOn: "2026-11-02" })], "e1", T)).toEqual([]);
     expect(oldControls([doc({ checklistCode: "kbis", issuedOn: "2020-01-01" })], "e1", T)).toEqual([]);
+  });
+  it("contrôle noté au registre, rapport pas encore déposé : c'est dit, sans jamais devenir « Prêt » (C06-178)", () => {
+    const noted = new Map([["extincteurs", "2026-12-20"]]);
+    const verdict = (docs: AdminDoc[]) => withNoted(documentVerdict(ext, docs, T), docs, notedSince(ext, docs, noted));
+    expect(verdict([])).toMatchObject({
+      state: "manquant",
+      available: false,
+      detail: "Contrôle noté le 20/12/2026 au registre, rapport à déposer",
+    });
+    expect(verdict([old()])).toMatchObject({
+      state: "verifier",
+      detail: expect.stringMatching(
+        /plus d'un an\. Contrôle noté le 20\/12\/2026 au registre, nouveau rapport à déposer$/,
+      ),
+    });
+    // Rapport du contrôle déposé, ou plus récent : rien à ajouter. Rapport sans date : c'est sa date qui manque d'abord.
+    expect(verdict([old({ issuedOn: "2026-12-20" })]).state).toBe("pret");
+    expect(verdict([old({ issuedOn: null })]).undated).toBeTruthy();
+    // Commission passée d'après le registre : son avis est attendu, il n'est plus facultatif.
+    const avis = PIECES.find((p) => p.code === "avis")!;
+    expect(withNoted(documentVerdict(avis, [], T), [], "2026-12-20").state).toBe("manquant");
+    // Accueil et cloche : « à refaire » était faux, seul le nouveau rapport manque ; rien si le registre rappelle déjà.
+    expect(oldControls([old()], "e1", T, noted)).toEqual([
+      expect.objectContaining({
+        label: expect.stringMatching(/ : nouveau rapport à déposer$/),
+        detail: "contrôle noté le 20/12/2026 au registre",
+      }),
+    ]);
+    expect(oldControls([old()], "e1", T, noted, ["extincteurs"])).toEqual([]);
   });
   it("lecture d'un document : alarme et avis de la commission reconnus", () => {
     const guess = (t: string) => guessDocument(t, T).piece;
