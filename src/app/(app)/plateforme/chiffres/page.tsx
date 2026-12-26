@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
@@ -231,8 +232,11 @@ export default async function PlatformDataRoomPage() {
             </table>
           </div>
           <p className="mt-3 text-xs text-muted" data-chiffres-revenus>
-            Chiffre d&apos;affaires, MRR et ARR d&apos;ALTAIR : {MANQUANTE}. Aucun abonnement payant n&apos;est en
-            ligne.
+            Abonnements : total par mois et factures dans{" "}
+            <Link href="/plateforme/abonnements" className="text-accent hover:underline">
+              Abonnements
+            </Link>
+            .
           </p>
         </Card>
       </div>

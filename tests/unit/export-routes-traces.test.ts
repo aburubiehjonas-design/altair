@@ -14,11 +14,11 @@ vi.mock("@/lib/services/account/structure", () => ({
 vi.mock("@/lib/services/core/scope", () => ({
   resolveEstablishmentScope: async () => ["11111111-1111-4111-8111-111111111111"],
 }));
-vi.mock("@/lib/services/haccp/haccp", () => ({
-  listReadings: async () => [],
+vi.mock("@/lib/services/haccp/haccp-temperatures", () => ({ listReadings: async () => [] }));
+vi.mock("@/lib/services/haccp/haccp-livraisons", () => ({ decisionLabel: () => "" }));
+vi.mock("@/lib/services/haccp/haccp-livraisons-lecture", () => ({
   listReceptionControls: async () => [],
   getReceptionControl: async () => null,
-  decisionLabel: () => "",
 }));
 
 describe("exports tracés (TRA-005)", () => {

@@ -154,6 +154,28 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     pages: ["/haccp/nettoyage"],
   },
   {
+    slug: "annuler-un-releve-faux",
+    area: "haccp",
+    title: "Corriger une température mal notée",
+    steps: [
+      "Cherchez le relevé faux dans la liste, au bon jour.",
+      "Touchez « Annuler » à côté, puis écrivez le motif, par exemple une erreur de frappe.",
+      "Touchez « Confirmer l'annulation ».",
+      "Notez ensuite la bonne température dans les relevés du jour.",
+    ],
+    tip: "Un relevé ne s'efface jamais : le faux reste visible, marqué « Annulé », avec son motif. C'est ce qu'un contrôleur attend.",
+    href: "/haccp/temperatures",
+    open: "Historique des températures",
+    needs: ["haccp.view", "haccp.manage"],
+    words: [
+      "température fausse",
+      "trompé de température",
+      "annuler un relevé",
+      "corriger un relevé",
+      "erreur de température",
+    ],
+  },
+  {
     slug: "imprimer-une-etiquette-dlc",
     area: "haccp",
     title: "Imprimer une étiquette DLC",

@@ -447,9 +447,16 @@ export interface RcCounters {
 
 /** Heures hebdomadaires du contrat couvrant `day` (hors extra), en minutes. */
 const contractWeekMin = (contracts: readonly LeaveContract[], day: string) => {
-  const c = contracts.filter((x) => covers(x, day) && x.kind !== "extra").at(-1);
+  const c = contracts.findLast((x) => x.kind !== "extra" && covers(x, day));
   return c?.weeklyHours ? new D(c.weeklyHours).times(60).round().toNumber() : null;
 };
+
+/** Un contrat commence ou finit au milieu de cette semaine : les jours n'ont pas tous la même durée. */
+const contractChanges = (contracts: readonly LeaveContract[], monday: string, sunday: string) =>
+  contracts.some(
+    (c) =>
+      (c.startDate > monday && c.startDate <= sunday) || (!!c.endDate && c.endDate >= monday && c.endDate < sunday),
+  );
 
 /**
  * Minutes d'heures supplémentaires majorées converties en repos pour une semaine (36e-39e +10 %, 40e-43e +20 %, 44e+ +50 %).
@@ -468,6 +475,7 @@ export function overtimeRestMinutes(
   const ot10 = part(35 * 60, 39 * 60);
   const ot20 = part(39 * 60, 43 * 60);
   const ot50 = part(43 * 60, Number.MAX_SAFE_INTEGER);
+  if (ot10 + ot20 + ot50 === 0) return { overtimeMin: 0, creditMin: 0 };
   const credit = new D(ot10).times("1.1").plus(new D(ot20).times("1.2")).plus(new D(ot50).times("1.5"));
   return { overtimeMin: ot10 + ot20 + ot50, creditMin: credit.round().toNumber() };
 }
@@ -486,14 +494,18 @@ export function computeRc(input: {
   const weeks: RcWeekCredit[] = [];
   let acquired = 0;
   for (const w of input.weeks) {
-    if (addDays(w.monday, 6) >= input.today || !since(addDays(w.monday, 6))) continue;
+    const sunday = addDays(w.monday, 6);
+    if (sunday >= input.today || !since(sunday)) continue;
     // Seules les semaines couvertes par un contrat avec durée (pas un extra) créditent du repos.
+    // Jour par jour seulement si un contrat change dans la semaine : le Planning le faisait pour chaque semaine depuis
+    // l'embauche de chaque salarié (C10-061). Sinon la moyenne ne sert pas, `mixedWeekMinutes` rend null.
     const contractMin =
-      mixedWeekMinutes([0, 1, 2, 3, 4, 5, 6].map((i) => contractWeekMin(input.contracts, addDays(w.monday, i)))) ??
-      contractWeekMin(input.contracts, addDays(w.monday, 6)) ??
+      (contractChanges(input.contracts, w.monday, sunday)
+        ? mixedWeekMinutes([0, 1, 2, 3, 4, 5, 6].map((i) => contractWeekMin(input.contracts, addDays(w.monday, i))))
+        : null) ??
+      contractWeekMin(input.contracts, sunday) ??
       contractWeekMin(input.contracts, w.monday);
     if (contractMin === null) continue;
-    const sunday = addDays(w.monday, 6);
     const leaveMin = paidLeaveThresholdMinutes(
       contractMin,
       input.absences.filter((a) => a.kind === "conge_paye" && a.date >= w.monday && a.date <= sunday),

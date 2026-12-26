@@ -24,7 +24,7 @@ import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { cookies, headers } from "next/headers";
 import { MyHelpLink } from "@/components/help/my-help-link";
 import { storeAppFromUserAgent, storeAppsForAccess } from "@/lib/pwa/store-apps";
-import { myEmployee } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { accessAdmins } from "@/lib/services/account/members";
 import { AppNotIncluded } from "@/components/shell/app-not-included";
 import { logged } from "@/lib/fallback";
@@ -173,7 +173,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           {self && s && !s.assistance && <KeptPunches userId={s.user.id} orgId={ctx.organizationId} />}
           {storeApp && <StoreAppUpdate />}
           {storeApp && <PullToRefresh />}
-          {ctx && storeApp && <AppPushBridge />}
+          {ctx && s && storeApp && !s.assistance && <AppPushBridge />}
           {ctx && s && !storeApp && !s.assistance && <WebPushKeep userId={s.user.id} orgId={ctx.organizationId} />}
           <StoreAppFiles />
           {ownPassword ? (

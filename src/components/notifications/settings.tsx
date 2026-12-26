@@ -1,6 +1,8 @@
+import { ChevronDown } from "lucide-react";
+import { ponctuation } from "@/lib/format/ponctuation";
 import Link from "next/link";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { getPreferences } from "@/lib/services/core/notification-center";
+import { getPreferences } from "@/lib/services/core/notification-preferences";
 import { CHANNELS, TOPIC_GROUPS, topicShown } from "@/lib/notify/catalog";
 import { LEAVE_PREF, NIGHT_FROM, NIGHT_PREF, NIGHT_TO } from "@/lib/notify/priority";
 import { moduleVisible, type ModuleView } from "@/lib/modules/packs";
@@ -68,7 +70,7 @@ export async function NotificationSettings({
     >
       <div className="col-span-full @2xl:col-span-1">
         <p className="text-sm font-semibold text-fg">{c.label}</p>
-        <p className="mt-0.5 text-xs leading-snug text-muted">{c.description}</p>
+        <p className="mt-0.5 text-xs leading-snug text-muted">{ponctuation(c.description)}</p>
       </div>
       {c.channels
         .filter((ch) => ch.channel !== "sms" || p.sms.real)
@@ -260,9 +262,10 @@ export async function NotificationSettings({
                     <span className="block text-sm font-semibold text-fg">{g.label}</span>
                     <span className="mt-0.5 block text-xs text-muted">{summaryOf(g.topics)}</span>
                   </span>
-                  <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
-                    ▾
-                  </span>
+                  <ChevronDown
+                    aria-hidden
+                    className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+                  />
                 </summary>
                 <div>
                   <h2 className="bg-surface-2/60 px-4 py-2 text-xs font-semibold text-muted max-sm:hidden">

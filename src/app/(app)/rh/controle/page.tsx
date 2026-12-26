@@ -41,7 +41,8 @@ const DOT: Record<PieceStatus, string> = {
   reserve: "bg-stone",
   na: "bg-transparent border border-border",
 };
-const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const DT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const dt = (d: Date) => DT.format(d);
 
 /**
  * RH › Contrôle URSSAF (v0.394, lot RH D, demande de Jonas du 13/12/2026) : choisir l'organisme et la période, puis un bouton

@@ -110,6 +110,10 @@ export async function finishVideoUpload(ctx: AccessContext, id: string, dbx: DB 
   }
   const seconds = Math.round(info.seconds ?? 0);
   await dbx.transaction(async (tx) => {
+    // Fin d'envoi rappelée pendant la première (réponse lente, nouvel essai) : la vidéo est déjà prête, rien n'est refait.
+    const [held] = await tx.select({ status: V.status }).from(V).where(eq(V.id, v.id)).for("update");
+    if (held?.status === "pret") return;
+    if (held?.status !== "envoi") throw new VideoError("Vidéo effacée : envoyez-la de nouveau.");
     if (file !== whole) {
       await tx.delete(VP).where(eq(VP.videoId, v.id));
       for (let i = 0; i < v.parts; i++)

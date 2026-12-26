@@ -189,3 +189,54 @@ export function versionToday<V extends { startDate: string; endDate: string | nu
   const started = versions.filter((v) => v.startDate <= today);
   return started[started.length - 1] ?? versions[0]!;
 }
+
+/**
+ * Fin réelle d'une version de contrat (C02-189). Un avenant clôt la version précédente la veille de son effet : cette date
+ * n'est pas la fin du contrat, qui est celle de la dernière version. `next` = l'avenant qui prend la suite, s'il y en a un.
+ */
+export function endAfterAmendments<
+  C extends { id: string; amendsId: string | null; endDate: string | null; endReason: string | null },
+>(contracts: readonly C[], c: C): { endDate: string | null; endReason: string | null; next: C | null } {
+  const after = (v: C) => contracts.find((x) => x.amendsId === v.id) ?? null;
+  const next = after(c);
+  let last = c;
+  for (let i = 0, n = next; n && i < 100; i++, n = after(n)) last = n;
+  return { endDate: last.endDate, endReason: last.endReason, next };
+}
+
+/**
+ * Contrat entier derrière une version : début de la première version de même nature, fin de la dernière (C02-190). La durée
+ * d'un CDD et celle de l'essai se comptent depuis l'embauche, pas depuis le dernier avenant.
+ */
+export function wholeContract<
+  C extends {
+    id: string;
+    amendsId: string | null;
+    kind: string;
+    startDate: string;
+    endDate: string | null;
+    endReason: string | null;
+  },
+>(contracts: readonly C[], c: C): C {
+  let first = c;
+  for (let i = 0; i < 100; i++) {
+    const before = contracts.find((x) => x.id === first.amendsId);
+    if (!before || before.kind !== c.kind) break;
+    first = before;
+  }
+  const { next, ...end } = endAfterAmendments(contracts, c);
+  // Un avenant qui change la nature du contrat (CDD devenu CDI) termine bien la durée du CDD.
+  const same = !next || next.kind === c.kind;
+  return { ...c, startDate: first.startDate, ...(same ? end : {}) };
+}
+
+/** Contrat à montrer en tête de fiche : celui en cours, sinon le dernier, sinon le prochain, et le début de l'embauche. */
+export function contractToShow<C extends { id: string; startDate: string; endDate: string | null }>(
+  chains: { root: C; versions: C[] }[],
+  current: C | null,
+  today: string,
+): { version: C | null; since: string | null } {
+  const chain = current ? chains.find((ch) => ch.versions.some((v) => v.id === current.id)) : chainToday(chains, today);
+  const version = current ?? (chain ? versionToday(chain.versions, today) : null);
+  return { version, since: chain?.root.startDate ?? version?.startDate ?? null };
+}

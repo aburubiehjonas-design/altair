@@ -21,7 +21,7 @@ import { ordersToTransmit } from "@/lib/services/purchasing/order-mail";
 import { listInventories } from "@/lib/services/purchasing/stock";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { supplierReferenceCounts } from "@/lib/services/purchasing/supplier-directory";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { loadScope } from "../../scope-data";
 import { budgetBoard, pendingApprovals } from "@/lib/services/purchasing/purchase-budgets";
 import { budgetViews } from "@/components/purchasing/budget-views";

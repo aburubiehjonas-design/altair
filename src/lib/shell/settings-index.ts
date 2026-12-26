@@ -237,7 +237,7 @@ export const SETTINGS: readonly SettingEntry[] = [
   },
   {
     href: "/administration/fermer",
-    label: "Fermer mon compte",
+    label: "Fermer le compte",
     where: "Journal et données",
     words: ["fermer", "resilier", "supprimer mon compte", "quitter altair", "cloturer"],
     permissions: [],

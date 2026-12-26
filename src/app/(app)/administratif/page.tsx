@@ -107,14 +107,19 @@ export default async function AdministratifPage({
       big: register.count ? pluriel(register.count, "ligne") : "À commencer",
       badge: null,
     },
-    {
-      href: `/administratif/pannes${q}`,
-      icon: "Wrench",
-      title: "Pannes et entretien",
-      sub: "Signaler, suivre les devis, prévoir l'entretien",
-      big: issues.length ? pluriel(issues.length, "panne en cours", "pannes en cours") : "Aucune panne",
-      badge: null,
-    },
+    // Sans accès aux pannes, la tuile annonçait « Aucune panne » puis ouvrait « accès refusé » (C06-176).
+    ...(hasPermission(s.ctx, "maintenance.view")
+      ? [
+          {
+            href: `/administratif/pannes${q}`,
+            icon: "Wrench",
+            title: "Pannes et entretien",
+            sub: "Signaler, suivre les devis, prévoir l'entretien",
+            big: issues.length ? pluriel(issues.length, "panne en cours", "pannes en cours") : "Aucune panne",
+            badge: null,
+          },
+        ]
+      : []),
     {
       href: `/administratif/annuaire${q}`,
       icon: "BookUser",

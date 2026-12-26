@@ -33,6 +33,7 @@ import {
   type CalendarNote,
   type DayGoal,
   type DaySales,
+  shareOf,
 } from "@/lib/administratif/objectives";
 import { mondayOf } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -547,7 +548,7 @@ async function categories(ctx: AccessContext, est: Est, from: string, to: string
   return [
     ...sorted.slice(0, TOP_CATEGORIES),
     ...(others.length ? [{ label: "Autres", ttc: others.reduce((a, r) => a.plus(r.ttc), new D(0)) }] : []),
-  ].map((r) => ({ label: r.label, ttc: r.ttc.toFixed(2), share: r.ttc.div(sum).times(100).toFixed(1) }));
+  ].map((r) => ({ label: r.label, ttc: r.ttc.toFixed(2), share: shareOf(r.ttc.toFixed(2), sum.toFixed(2))! }));
 }
 
 /** Avis cinq étoiles, plannings signés et note moyenne du QCM du mois ; null : rien à compter ou droit manquant. */

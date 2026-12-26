@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COUNT_UNITS, canRelabelUnit, unitChangeWarning } from "@/lib/purchasing/count-units";
-import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 
 describe("unité de stock jamais figée (porteur 14/12/2026)", () => {
   it("BIB, caisse et pack sont des unités de stock et de comptage", () => {

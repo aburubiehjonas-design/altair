@@ -9,10 +9,11 @@ import { NotFoundError } from "@/lib/errors";
 import { safePagePath } from "@/lib/feedback/rules";
 import { frDate } from "@/lib/format/date-heure";
 import { peutDemander } from "@/lib/ialtair/droits";
-import { QUESTION_MAX, majuscule } from "@/lib/ialtair/texte";
+import { HONNETE, QUESTION_MAX, majuscule } from "@/lib/ialtair/texte";
 import { viewOf } from "@/lib/modules/packs";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { exemples, lireConversation, listerConversations } from "@/lib/services/steering/ialtair";
+import { exemples } from "@/lib/services/steering/ialtair-exemples";
+import { lireConversation, listerConversations } from "@/lib/services/steering/ialtair-conversations";
 import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
 import { Alert, buttonClass } from "@/components/ui/primitives";
@@ -23,8 +24,6 @@ import { ReponseVue } from "./reponse";
 import { Saisie } from "./saisie";
 
 export const metadata: Metadata = { title: "IA.LTAIR" };
-
-const HONNETE = "Réponses calculées par ALTAIR avec vos données, sans service d'intelligence artificielle.";
 
 /** IA.LTAIR, l'assistant de direction (v0.907) : une question, une réponse chiffrée avec ses sources, l'historique. */
 export default async function IaltairPage({
@@ -141,7 +140,7 @@ export default async function IaltairPage({
             ) : (
               <li key={m.id}>
                 {m.reponse ? (
-                  <ReponseVue r={m.reponse} appli={appli} />
+                  <ReponseVue r={m.reponse} pdf={`/ialtair/${ouverte.id}/pdf/${m.id}`} appli={appli} />
                 ) : (
                   <p className="text-sm text-muted">Cette ancienne réponse ne peut plus être affichée.</p>
                 )}

@@ -19,7 +19,12 @@ LABEL="${1:-manual}"
 env_get() { grep "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- || true; }
 HEARTBEAT=$(env_get BACKUP_HEARTBEAT_URL)
 ping_hb() { [[ "$HEARTBEAT" =~ ^https:// ]] && curl -fsS -m 10 --retry 3 -o /dev/null "$HEARTBEAT$1" || true; }
-fail() { echo "$1" >&2; [ "$LABEL" = daily ] && ping_hb /fail; exit 1; }
+# Relevé lu par Admin ALTAIR › Site › Santé du site (C14-156) : résultat de la nuit dans le volume des fichiers, jamais bloquant.
+releve() { # $1 nom, $2 ok (true|false), $3 suite du JSON
+  printf '{"ok":%s,"at":"%s"%s}' "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${3:-}" \
+    | timeout 30 docker compose -f docker-compose.prod.yml --env-file .env exec -T app sh -c "cat > /data/fichiers/$1.tmp && mv /data/fichiers/$1.tmp /data/fichiers/$1.json" >/dev/null 2>&1 || true
+}
+fail() { echo "$1" >&2; [ "$LABEL" = daily ] && { ping_hb /fail; releve etat-sauvegarde false; }; exit 1; }
 
 mkdir -p backups && chmod 700 backups
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
@@ -61,7 +66,9 @@ fi
 # s'arrêtait ici sans un mot, avant la copie hors serveur et le signal de vie (audit du 23/12/2026).
 { ls -1t backups/altair-*-pre-deploy.dump 2>/dev/null || true; } | tail -n +4 | xargs -r rm -f --
 find backups -name 'altair-*-daily.dump' -mtime +6 -delete
-find backups \( -name '*.sql.gz' -o -name '*.dump' \) -mtime +14 -delete
+# Les photos et signatures de pointage suivent la même durée : si elles reviennent dans la base, les 2 dernières copies ne
+# doivent pas rester pour toujours (C12-133). Durée annoncée dans la politique de confidentialité (BACKUP_KEEP_DAYS).
+find backups \( -name '*.sql.gz' -o -name '*.dump' -o -name '*.fichiers.tar' \) -mtime +14 -delete
 echo "Sauvegarde : $FILE"
 
 # ── Copie chiffrée hors serveur (seulement les sauvegardes quotidiennes et manuelles, pas celles d'avant déploiement) ──
@@ -106,5 +113,8 @@ if [ -n "$REMOTE_TYPE" ] && [ "$LABEL" != "pre-deploy" ]; then
   rm -f "backups/$ARCHIVE"
   echo "Copie chiffrée hors serveur : $BUCKET/$ARCHIVE"
 fi
-[ "$LABEL" = daily ] && ping_hb ""
+if [ "$LABEL" = daily ]; then
+  ping_hb ""
+  releve etat-sauvegarde true ",\"octets\":$(stat -c %s "$FILE"),\"distante\":$([ -n "$REMOTE_TYPE" ] && echo true || echo false)"
+fi
 exit 0

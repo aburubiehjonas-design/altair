@@ -18,7 +18,7 @@ import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { receptionControlUnchecked } from "@/lib/services/purchasing/orders-controle";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { orderInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { creditReceiptsUnchecked, pennylaneCreditCandidatesUnchecked } from "@/lib/services/finance/credit-receipts";

@@ -1,0 +1,104 @@
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { dayFr, parisDay } from "@/lib/billing/calendar";
+import { centsLabel } from "@/lib/billing/pricing";
+import { isPlatformAdmin } from "@/lib/services/platform/platform";
+import { unpaidView } from "@/lib/services/billing/billing-admin";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, CardTitle } from "@/components/ui/primitives";
+import { platformMetadata } from "../../metadata";
+import { markTransferAction, undoTransferAction } from "../actions";
+import { CreditDialog, smallButton } from "../parts";
+
+export const generateMetadata = platformMetadata("Administration ALTAIR · Impayés");
+export const dynamic = "force-dynamic";
+
+/** Admin ALTAIR › Abonnements › Impayés : virements attendus, et derniers virements enregistrés. */
+export default async function UnpaidPage() {
+  const s = await requirePage();
+  if (!(await isPlatformAdmin(s.user.id))) notFound();
+  const { owed, received } = await unpaidView(s.user.id);
+  const now = new Date();
+  return (
+    <div className="grid gap-6" data-impayes>
+      <Card>
+        <CardTitle hint="Cherchez la référence sur votre compte bancaire. L'accès du membre rouvre dès que vous enregistrez son virement.">
+          Virements attendus
+        </CardTitle>
+        {!owed.length ? (
+          <p className="text-sm text-muted">Aucune facture à régler. Tout est à jour.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {owed.map((i) => (
+              <li key={i.id} className="space-y-2 py-4 text-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="min-w-0 break-words font-semibold">
+                    {i.buyer.name} <span className="font-normal text-muted">· {i.place}</span>
+                  </span>
+                  <span className="num text-body font-semibold">{centsLabel(i.ttcCents)}</span>
+                </div>
+                <p className="text-meta text-muted">
+                  Référence{" "}
+                  <a href={`/plateforme/abonnements/document/facture/${i.id}`} className="underline">
+                    {i.number}
+                  </a>
+                  , du {dayFr(i.periodStart)} au {dayFr(i.periodEnd)}. Contact : {i.buyer.email}
+                  {i.refusal ? `. Refus : ${i.refusal}` : ""}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={i.blocksFrom && i.blocksFrom > now ? "warning" : "danger"}>
+                    {!i.organizationId
+                      ? "Ancien compte"
+                      : i.blocksFrom && i.blocksFrom > now
+                        ? `Accès ouvert jusqu'au ${dayFr(parisDay(new Date(i.blocksFrom.getTime() - 1)))}`
+                        : "Accès fermé"}
+                  </Badge>
+                  {i.declaredAt && <Badge tone="info">Virement annoncé le {dayFr(parisDay(i.declaredAt))}</Badge>}
+                </div>
+                <div className="flex flex-wrap items-start gap-2">
+                  <ActionForm
+                    action={markTransferAction}
+                    hidden={{ id: i.id }}
+                    submit="Virement reçu"
+                    quoi={i.number}
+                    pending="…"
+                    confirm={`Le virement de ${centsLabel(i.ttcCents)} est bien sur votre compte ?`}
+                    buttonClass={smallButton}
+                  />
+                  <CreditDialog id={i.id} number={i.number} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      {received.length > 0 && (
+        <Card data-virements>
+          <CardTitle>Derniers virements reçus</CardTitle>
+          <ul className="divide-y divide-border">
+            {received.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <span className="min-w-0 flex-1 basis-56">
+                  <span className="block break-words font-semibold">{i.buyer.name}</span>
+                  <span className="block text-meta text-muted">
+                    {i.number}, reçu le {dayFr(parisDay(i.paidAt!))}
+                  </span>
+                </span>
+                <span className="num font-semibold">{centsLabel(i.ttcCents)}</span>
+                <ActionForm
+                  action={undoTransferAction}
+                  hidden={{ id: i.id }}
+                  submit="C'était une erreur"
+                  quoi={i.number}
+                  pending="…"
+                  confirm="Remettre cette facture à régler ? L'accès du membre se referme si son mois a commencé."
+                  buttonClass={smallButton}
+                />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
+  );
+}

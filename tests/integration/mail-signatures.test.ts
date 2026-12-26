@@ -10,14 +10,10 @@ import { rectifyContract } from "@/lib/services/team/employee-file";
 import { createShift, setWeekPublished, updateShift } from "@/lib/services/team/planning";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { loadAccessContext } from "@/lib/services/core/access";
-import {
-  acceptInvite,
-  decideAbsenceRequest,
-  grantEmployeeAccess,
-  myFiles,
-  requestAbsence,
-  setEmployeeAccessParts,
-} from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { decideAbsenceRequest, requestAbsence } from "@/lib/services/team/employee-demandes";
+import { grantEmployeeAccess, setEmployeeAccessParts } from "@/lib/services/team/employee-acces";
+import { myFiles } from "@/lib/services/team/employee-fichiers";
 import {
   MailError,
   activeMailConfig,
@@ -349,7 +345,9 @@ describe("Signature électronique", () => {
 
   it("signe : PDF scellé avec certificat, rangé sur la fiche, envoyé aux deux parties", async () => {
     const code = await lastCode();
-    await signDocument({ token }, { code, typedName: "lea fictive", consent: true }, META);
+    expect(await signDocument({ token }, { code, typedName: "lea fictive", consent: true }, META)).toMatchObject({
+      emailed: true,
+    });
     const [row] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, reqId));
     expect(row!.status).toBe("signe");
     expect(row!.events.map((e) => e.event)).toEqual(

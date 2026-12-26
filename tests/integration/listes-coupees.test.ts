@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupees";
-import { readingsByEquipment } from "@/lib/services/haccp/haccp";
+import { readingsByEquipment } from "@/lib/services/haccp/haccp-temperatures";
 import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective";
 import { establishmentProducts } from "@/lib/services/haccp/product-recalls";
 import { listItemRefs, listTrackedItemNames } from "@/lib/services/purchasing/purchases-read";

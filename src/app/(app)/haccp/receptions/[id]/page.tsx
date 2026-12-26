@@ -6,7 +6,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { HaccpError, decisionLabel, getReceptionControl } from "@/lib/services/haccp/haccp";
+import { HaccpError } from "@/lib/haccp/errors";
+import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
+import { getReceptionControl } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { recalledLots } from "@/lib/services/haccp/haccp-alerts";
 import { formatTemperature, receptionCategoryLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -60,7 +62,7 @@ export default async function ReceptionPage({
         }
         actions={
           <>
-            <PrintButton />
+            <PrintButton pdf={`/haccp/receptions/${c.id}/pdf`} />
             <Link
               href="/haccp/receptions"
               className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"

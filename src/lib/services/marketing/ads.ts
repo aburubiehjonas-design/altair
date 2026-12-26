@@ -12,12 +12,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open, seal } from "@/lib/auth/secret-box";
-import {
-  dispatchNotification,
-  membersWith,
-  settleNotifications,
-  reachedSomeone,
-} from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { Money } from "@/lib/finance/money";
@@ -518,7 +514,7 @@ export async function adsOverview(
     google: {
       state: "non_relie" as const,
       reason:
-        "Google Ads n'est pas relié : l'API Google Ads demande au projet Google Cloud d'ALTAIR un niveau d'accès « Explorer » puis « Basic » (avec vérification de la marque). Rien n'est lu ni simulé.",
+        "ALTAIR ne lit pas encore Google Ads : Google doit d'abord donner son accord. Vos dépenses se voient dans votre compte Google Ads.",
       budget: budgetOf("google"),
     },
   };

@@ -8,20 +8,19 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { exportMyAccount } from "@/lib/services/account/my-account";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { runRetention } from "@/lib/services/compliance/retention";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { PAR_MINUTE } from "@/lib/services/steering/ialtair-base";
 import {
-  PAR_MINUTE,
   demander,
-  exemples,
   lireConversation,
   listerConversations,
-  repondre,
-  separerComparaison,
   supprimerConversation,
-  sujetPermis,
-  trouverSite,
-} from "@/lib/services/steering/ialtair";
+} from "@/lib/services/steering/ialtair-conversations";
+import { exemples, sujetPermis } from "@/lib/services/steering/ialtair-exemples";
+import { repondre } from "@/lib/services/steering/ialtair";
+import { separerComparaison, trouverSite } from "@/lib/services/steering/ialtair-sites";
 import { valeur, type Reponse } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";
 import { makeTenant, resetTestDatabase } from "./helpers";

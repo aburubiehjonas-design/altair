@@ -1,4 +1,5 @@
 import { eq, and, notInArray, inArray, sql, lte, or, isNull, gte } from "drizzle-orm";
+import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
@@ -383,6 +384,34 @@ export async function correctContract(
     });
 }
 
+type ContractRow = typeof schema.employeeContracts.$inferSelect;
+
+/**
+ * Fin rendue à la version précédente quand son avenant est supprimé (C02-199) : celle convenue avant lui. Un avenant qui
+ * prolongeait un CDD lui laissait sinon son propre terme. Un départ déjà saisi sur l'avenant reste vrai ; un autre contrat
+ * enregistré depuis n'est jamais recouvert.
+ */
+async function endGivenBack(
+  organizationId: string,
+  contracts: ContractRow[],
+  prev: ContractRow,
+  amendment: ContractRow,
+  dbx: DB,
+): Promise<{ endDate: string | null; endReason: string | null }> {
+  const kept = { endDate: amendment.endDate, endReason: amendment.endDate ? amendment.endReason : null };
+  if (kept.endReason) return kept;
+  const agreed = (await withAgreedEnds(organizationId, [prev, amendment], dbx))[0]!;
+  if (agreed.endReason === "avenant") return kept;
+  const covered = contracts.some(
+    (x) =>
+      x.id !== prev.id &&
+      x.id !== amendment.id &&
+      x.startDate > prev.startDate &&
+      x.startDate <= (agreed.endDate ?? "9999-12-31"),
+  );
+  return covered ? kept : { endDate: agreed.endDate, endReason: agreed.endReason };
+}
+
 /**
  * Supprime un contrat ou un avenant saisi par erreur : seulement la dernière version, jamais signée, sans DPAE enregistrée.
  * Un avenant supprimé rend à la version précédente sa date de fin d'origine.
@@ -407,15 +436,16 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
     throw new TeamError(
       "Une DPAE est enregistrée sur ce contrat : effacez-la d'abord (bloc DPAE), puis supprimez le contrat.",
     );
+  const prev = c.amendsId ? contracts.find((x) => x.id === c.amendsId) : undefined;
+  const back = prev ? await endGivenBack(ctx.organizationId, contracts, prev, c, dbx) : null;
   await assertEmployeePeriodOpen(
     dbx,
     ctx.organizationId,
     emp.id,
-    { from: c.startDate, to: c.endDate ?? "9999-12-31" },
+    { from: c.startDate, to: [c.endDate, back ? back.endDate : c.endDate].map((d) => d ?? "9999-12-31").sort()[1]! },
     [emp.establishmentId],
     (m) => new TeamError(m),
   );
-  const prev = c.amendsId ? contracts.find((x) => x.id === c.amendsId) : undefined;
   await dbx.transaction(async (tx) => {
     // Signé, déclaré ou suivi d'un avenant au même instant (C13-132) : revérifié contrat verrouillé, demandes en attente closes.
     await unSeulGeste(tx, `contrat:${c.employeeId}`);
@@ -428,7 +458,7 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
     if (prev)
       await tx
         .update(C)
-        .set({ endDate: c.endDate, endReason: c.endDate ? c.endReason : null, updatedAt: new Date() })
+        .set({ ...back!, updatedAt: new Date() })
         .where(eq(C.id, prev.id));
     await tx.delete(C).where(eq(C.id, c.id));
     await writeAudit(tx, {

@@ -2,12 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { D, addDays } from "@/lib/finance";
 import { parisDate } from "@/lib/team/clock";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder, receptionCountedOn } from "@/lib/services/purchasing/orders-reception";
 import { cancelLoss, recordLoss } from "@/lib/services/purchasing/stocks-pertes";
-import { countCovering } from "@/lib/services/purchasing/stocks-mouvements";
+import { countCovering, stockMovementsUnchecked } from "@/lib/services/purchasing/stocks-mouvements";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
@@ -105,6 +105,27 @@ describe("stock après une suite de mouvements", () => {
     await receive(J(-1), "2");
     await check(P, "13.25");
     await check(L, "0.5");
+  });
+
+  it("pertes additionnées par la base : motifs, bornes, annulées et dernier jour (C10-066)", async () => {
+    const perte = (lossDate: string, quantity: string, reason: "vol" | "casse" | "offert") =>
+      recordLoss(A.ctx, { establishmentId: L, itemId: absent, lossDate, quantity, unit: "kg", reason });
+    await perte(J(-20), "5", "offert"); // jour de départ, exclu des quantités
+    await perte(J(-19), "0.1", "casse");
+    await perte(J(-19), "0.2", "casse");
+    await perte(J(-18), "0.0004", "vol");
+    await cancelLoss(A.ctx, (await perte(J(-17), "9", "offert")).id, "erreur de saisie");
+    await perte(J(-12), "7", "offert"); // après la fin
+    const lu = (depuis: string | null, au: string) => stockMovementsUnchecked(A.ctx, L, depuis, au);
+    const m = await lu(J(-20), J(-15));
+    expect(m.lost.get(absent)!.toString()).toBe("0.3004");
+    expect([...m.lossReasons.get(absent)!].sort()).toEqual(["casse", "vol"]);
+    expect(m.last.get(absent)).toBe(J(-18));
+    expect((await lu(null, J(-20))).lost.get(absent)!.toString()).toBe("5");
+    // Aucune perte dans la période : rien de compté, mais le dernier mouvement est connu.
+    const vide = await lu(J(-18), J(-15));
+    expect(vide.lost.has(absent) || vide.lossReasons.has(absent)).toBe(false);
+    expect(vide.last.get(absent)).toBe(J(-18));
   });
 
   it("jour déjà compté : le stock ne bouge pas, et c'est dit", async () => {

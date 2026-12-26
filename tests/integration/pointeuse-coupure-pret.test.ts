@@ -3,10 +3,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { testPng } from "../fixtures/png";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
-import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { emargementDay, kioskBoard } from "@/lib/services/team/emargement";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { addManualEvent, cancelEvent } from "@/lib/services/team/clock-corrections";
@@ -26,7 +27,7 @@ let a1: string, a2: string, omar: string, zoe: string;
 let tablet: AccessContext;
 let n = 0;
 const DAY = "2026-12-01";
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+const PNG = testPng();
 const at = (hhmm: string, day = DAY) => new Date(`${day}T${hhmm}:00+01:00`);
 const contract = {
   kind: "cdi" as const,
@@ -142,6 +143,37 @@ describe("salarié prêté", () => {
     });
     const after = await kioskBoard(tablet, a2, at("07:00", "2026-12-02"));
     expect(after.cards.map((c) => c.employeeId)).not.toContain(omar);
+  });
+});
+
+describe("preuve abîmée (C12-134)", () => {
+  const coupee = PNG.slice(0, PNG.length - 20);
+  it("devant la borne : la signature ou la photo est redemandée, rien n'est enregistré", async () => {
+    await shift(a2, omar, "10:00", "15:00");
+    const ask = { establishmentId: a2, employeeId: omar, kind: "in" as const };
+    await expect(punch(tablet, ask, at("10:00"), undefined, null, { signature: coupee })).rejects.toThrow(
+      /Signature arrivée incomplète/,
+    );
+    const photo = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 1, 2, 3, 4, 5, 6, 7, 8]);
+    await expect(punch(tablet, ask, at("10:00"), undefined, photo, { signature: PNG })).rejects.toThrow(
+      /Photo arrivée incomplète/,
+    );
+    expect(await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.employeeId, omar))).toEqual([]);
+  });
+  it("après une coupure réseau : l'heure est gardée sans la signature, et le journal le dit", async () => {
+    await shift(a2, omar, "10:00", "15:00");
+    const ask = { establishmentId: a2, employeeId: omar, kind: "in" as const, at: at("10:00").toISOString() };
+    const r = await punchOffline(tablet, ask, at("10:30"), undefined, coupee);
+    const [event] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.employeeId, omar));
+    expect(event).toMatchObject({ id: r.id, at: at("10:00") });
+    expect(
+      await db.select().from(schema.clockEventSignatures).where(eq(schema.clockEventSignatures.eventId, r.id)),
+    ).toEqual([]);
+    const [line] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, r.id));
+    expect(line).toMatchObject({
+      action: "clock.punch_offline",
+      after: { signature: false, signatureAbimee: true },
+    });
   });
 });
 

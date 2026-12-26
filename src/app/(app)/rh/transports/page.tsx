@@ -33,8 +33,13 @@ const TONE: Record<string, "success" | "warning" | "danger" | "info" | "neutral"
 };
 const btn = "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold";
 
-function validity(r: BoardRow) {
-  const live = r.passes.filter((p) => p.review !== "refuse").at(-1);
+/** Titre montré pour le mois affiché : le dernier commencé, pas celui déjà déposé pour un mois suivant. */
+function passShown(r: BoardRow, month: string) {
+  const live = r.passes.filter((p) => p.review !== "refuse");
+  return live.filter((p) => p.coverStart.slice(0, 7) <= month).at(-1) ?? live.at(-1);
+}
+
+function validity(live: BoardRow["passes"][number] | undefined) {
   if (!live) return "—";
   return live.coverStart.slice(0, 7) === live.coverEnd.slice(0, 7)
     ? monthName(live.coverStart.slice(0, 7))
@@ -188,7 +193,7 @@ export default async function RhTransportsPage({
               </thead>
               <tbody>
                 {shown.map((r) => {
-                  const live = r.passes.filter((p) => p.review !== "refuse").at(-1);
+                  const live = passShown(r, month);
                   const st = TRANSPORT_STATUSES[r.status as TransportStatus];
                   return (
                     <tr key={r.employeeId} data-transport-row={r.name} data-status={r.status}>
@@ -200,15 +205,18 @@ export default async function RhTransportsPage({
                       </td>
                       <td data-vide={live ? undefined : ""}>{live?.label ?? "—"}</td>
                       <td className="whitespace-nowrap" data-vide={live ? undefined : ""}>
-                        {validity(r)}
+                        {validity(live)}
                       </td>
                       <td>
                         <Badge tone={TONE[st.tone] ?? "neutral"}>{st.label}</Badge>
-                        {r.issues.map((i) => (
-                          <span key={i} className="block text-xs text-muted">
-                            {i}
-                          </span>
-                        ))}
+                        {/* « Justificatif à vérifier » répéterait l'étiquette « À vérifier » juste au-dessus. */}
+                        {r.issues
+                          .filter((i) => i !== `Justificatif ${st.label.toLowerCase()}`)
+                          .map((i) => (
+                            <span key={i} className="block text-xs text-muted">
+                              {i}
+                            </span>
+                          ))}
                         {r.lastRequest && r.lastRequest.month === month && (
                           <span className="block text-xs text-muted">
                             {r.lastRequest.answer === "sans_abonnement"

@@ -5,7 +5,7 @@ vi.mock("node:dns/promises", async (original) => {
   const lookup = async () => [{ address: adresses.value, family: 4 }];
   return { ...(await original<typeof import("node:dns/promises")>()), lookup, default: { lookup } };
 });
-import { defaultFileFetcher } from "@/lib/services/finance/pennylane";
+import { defaultFileFetcher } from "@/lib/services/finance/pennylane-synchro";
 
 afterEach(() => {
   vi.unstubAllGlobals();

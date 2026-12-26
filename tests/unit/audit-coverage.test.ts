@@ -10,6 +10,13 @@ import { describe, expect, it } from "vitest";
 
 const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
+  "notification-center.ts":
+    "trace technique : notifications créées et classées par un service qui écrit déjà son geste au journal",
+  "notification-envois.ts":
+    "trace technique des envois : chaque essai et son résultat sont gardés avec la notification",
+  "accounts.ts":
+    "état d'accès recalculé après un geste déjà journalisé (facture, abonnement, restaurant), aucune action d'une personne",
+  "trials.ts": "empreinte anonyme de la période gratuite, sans personne ni valeur d'avant",
   "social-commun.ts": "aucune écriture en base : le seul « update » calcule l'empreinte d'une légende",
   "close-invites.ts":
     "annule les liens d'invitation dans la transaction d'un service qui écrit déjà le retrait d'accès ou le mot de passe fixé",
@@ -58,6 +65,7 @@ const EXEMPT: Record<string, string> = {
     "mesures techniques de la plateforme (contrôle de nuit, tailles des tables), comme les contrôles de chaîne",
   "google-review-cleanup.ts":
     "appelé seulement dans la transaction de google-account et google-business, qui journalisent le changement",
+  "pennylane-synchro.ts": "étapes internes de runPennylaneSync (pennylane), qui journalise chaque lecture",
   "pennylane-changes.ts":
     "garde seulement la date de dernière lecture du journal des changements Pennylane (curseur technique) ; la relecture passe par la synchronisation, tracée",
 };

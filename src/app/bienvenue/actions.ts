@@ -1,7 +1,8 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requestMeta, setSessionCookie } from "@/lib/auth/session";
-import { SpaceError, acceptInvite, inviteLinkStatus } from "@/lib/services/team/employee-space";
+import { SpaceError } from "@/lib/services/team/employee-commun";
+import { acceptInvite, inviteLinkStatus } from "@/lib/services/team/employee-invitations";
 import { asForm, asText } from "@/lib/web/action-args";
 
 export type WelcomeState = { error: string | null };

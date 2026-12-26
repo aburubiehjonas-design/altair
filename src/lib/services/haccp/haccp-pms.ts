@@ -31,7 +31,7 @@ import {
   PRODUCTION_FAMILIES,
   resolveFamilies,
 } from "@/lib/haccp/ccp";
-import { listEquipment } from "@/lib/services/haccp/haccp";
+import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-nettoyage-plan";
 import { listChecklistTemplates } from "@/lib/services/haccp/haccp-listes-controle";
 import { listCoolingMethods } from "@/lib/services/haccp/haccp-cooling";

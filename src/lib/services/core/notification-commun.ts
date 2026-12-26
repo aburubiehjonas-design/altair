@@ -1,0 +1,145 @@
+import { sql, and, eq, gte, inArray, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { type DB, schema } from "@/lib/db/pool";
+import { type Permission, hasPermission, memberSubject, canAccessEstablishment } from "@/lib/auth/permissions";
+import { ADDRESS_REFUSED } from "@/lib/mail/refus";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { type MailConfig } from "@/lib/services/core/mail";
+import { DomainError } from "@/lib/errors";
+
+export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+export const N = schema.notifications,
+  D = schema.notificationDeliveries,
+  P = schema.notificationPreferences,
+  T = schema.notificationTemplates,
+  S = schema.pushSubscriptions,
+  O = schema.organizations;
+
+export class NotificationError extends DomainError {}
+
+export interface NotificationInput {
+  /** Sujet du catalogue (planning, absences…) ou ancien `kind` (rangé dans son sujet). */
+  category: string;
+  /** Valeur de `notifications.kind` (par défaut : le sujet). */
+  kind?: string;
+  title: string;
+  body?: string | null;
+  href?: string | null;
+  /** Restaurant concerné, sinon lu dans le lien (« ?e= ») : nommé dans l'alerte quand la société en a plusieurs. */
+  establishmentId?: string | null;
+  /**
+   * Personne retenue au moment d'une saisie (qui a signalé la panne, qui a demandé le devis) : prévenue seulement si elle a
+   * encore accès à ce restaurant. Les listes de `membersWith` sont déjà triées.
+   */
+  stillAt?: string;
+  /** Contenu d'e-mail préparé par le module (sinon : modèle). Un modèle personnalisé par l'organisation l'emporte. */
+  /** false : l'e-mail de cette notification part déjà autrement (boîte de l'organisation, liste de destinataires). */
+  email?:
+    | ((p: { firstName: string; link: string | null; cfg: MailConfig }) => { subject: string; text: string })
+    | null
+    | false;
+  /** Modèle de SMS préparé par le module (variables {{…}} acceptées), sinon le modèle par défaut. Un modèle de l'organisation l'emporte. */
+  sms?: string | null;
+  /** Ne peut pas attendre la fin de la nuit (horaires changés pour aujourd'hui ou demain matin). */
+  nightOk?: boolean;
+  /** Compte modifié : l'e-mail part même si ce sujet est coupé, sinon il suffirait de le couper avant de changer le compte. */
+  emailToujours?: boolean;
+  /** L'action qui prévient a déjà écarté les doublons (alerte sanitaire) : un texte identique annonce un nouvel écart. */
+  sansDoublon?: boolean;
+  /** Parmi les destinataires, ceux qui la gardent dans la cloche seulement (en congé, un collègue présent est prévenu : `leavePlan`). */
+  bellOnly?: readonly string[];
+}
+export interface DispatchResult {
+  inApp: number;
+  email: number;
+  push: number;
+  sms: number;
+  /** Personnes qui ont déjà reçu la même il y a moins de dix minutes. */
+  repeated?: number;
+}
+/** Quelqu'un l'a reçue (ou l'avait déjà) : un rappel peut être noté comme fait. Faux si le sujet est coupé par tous. */
+export const reachedSomeone = (r: DispatchResult) => r.inApp + r.email + r.push + (r.repeated ?? 0) > 0;
+
+export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+export const maskPhone = (p: string) => `${p.slice(0, 3)} •• •• ${p.slice(-2)}`;
+export const appUrlFallback = () =>
+  process.env.APP_URL
+    ? process.env.APP_URL.replace(/\/$/, "")
+    : process.env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(process.env.ALTAIR_DOMAIN)
+      ? `https://${process.env.ALTAIR_DOMAIN}`
+      : null;
+
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Après un refus définitif, l'adresse est laissée tranquille ce temps-là, puis essayée de nouveau. */
+const REFUSED_REST_MS = 3 * 86_400_000;
+
+/**
+ * Personnes dont l'adresse vient d'être refusée pour de bon (C16-150) : leur écrire quand même à chaque alerte use la limite d'envoi
+ * et la réputation de la boîte, pour tous les autres. Une adresse corrigée, ou un e-mail passé depuis, rouvre l'envoi aussitôt.
+ */
+export async function refusedAddresses(
+  dbx: DB | Tx,
+  organizationId: string,
+  people: readonly { id: string; email: string }[],
+  now: Date,
+): Promise<Set<string>> {
+  const E = schema.emailOutbox;
+  const key = (email: string) => email.trim().toLowerCase();
+  const rows = await dbx
+    .selectDistinct({ to: sql<string>`lower(${E.toEmail})` })
+    .from(E)
+    .where(
+      and(
+        eq(E.organizationId, organizationId),
+        eq(E.status, "echec"),
+        eq(E.lastError, ADDRESS_REFUSED),
+        gte(E.createdAt, new Date(now.getTime() - REFUSED_REST_MS)),
+        inArray(
+          sql`lower(${E.toEmail})`,
+          people.map((p) => key(p.email)),
+        ),
+        sql`not exists (select 1 from ${E} later where later.organization_id = ${organizationId} and later.status = 'envoye'
+          and lower(later.to_email) = lower(${E.toEmail}) and later.created_at > ${E.createdAt})`,
+      ),
+    );
+  const to = new Set(rows.map((r) => r.to));
+  return new Set(people.filter((p) => to.has(key(p.email))).map((p) => p.id));
+}
+
+/** Membres actifs ayant un droit (et l'accès à l'établissement, s'il est donné) : destinataires d'une notification d'équipe. */
+export async function membersWith(
+  dbx: DB | Tx,
+  organizationId: string,
+  permission: Permission,
+  establishmentId?: string | null,
+  exceptUserId?: string | null,
+): Promise<string[]> {
+  const rows = await dbx
+    .select({
+      u: schema.memberships.userId,
+      role: schema.memberships.role,
+      permissionsAdded: schema.memberships.permissionsAdded,
+      permissionsRemoved: schema.memberships.permissionsRemoved,
+    })
+    .from(schema.memberships)
+    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+    .where(and(eq(schema.memberships.organizationId, organizationId), isNull(schema.users.disabledAt)));
+  const out: string[] = [];
+  for (const r of rows) {
+    if (r.u === exceptUserId || !hasPermission(memberSubject(r), permission)) continue;
+    if (establishmentId) {
+      const c = await loadAccessContext(r.u, organizationId, dbx as DB);
+      if (!c || !canAccessEstablishment(c, establishmentId)) continue;
+    }
+    out.push(r.u);
+  }
+  return out;
+}
+export const BAD_ADDRESS = "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).";
+export const validEmail = (email: string) => z.string().email().safeParse(email.trim()).success;
+
+/* ──────────────── Préférences (chaque personne pour elle-même) ──────────────── */
+
+/** Un appareil retiré est signalé deux semaines dans les réglages de la personne. */
+export const LOST_DEVICE_DAYS = 14;

@@ -4,6 +4,7 @@
  * correction) est borné, motivé et tracé ; la remise d'une récompense retire N visites du solde.
  * Rien n'est envoyé au client ; aucune valeur monétaire n'est attribuée aux récompenses.
  */
+import { anyUuid } from "@/lib/db/uuid-list";
 import { allFor } from "@/lib/db/concurrency";
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -254,7 +255,7 @@ export async function loyaltyOverview(ctx: AccessContext, establishmentId: strin
           vip: schema.customers.vip,
         })
         .from(schema.customers)
-        .where(and(eq(schema.customers.organizationId, ctx.organizationId), inArray(schema.customers.id, ids)))
+        .where(and(eq(schema.customers.organizationId, ctx.organizationId), anyUuid(schema.customers.id, ids)))
     : [];
   const members: LoyaltyMember[] = people
     .map((p) => {

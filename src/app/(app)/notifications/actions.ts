@@ -4,18 +4,17 @@ import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { readPushDeviceCookie, requirePage, setPushDeviceCookie, takePushBack } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { NotificationError } from "@/lib/services/core/notification-commun";
 import {
-  NotificationError,
   keepPushDevice,
   pushNeedsRenewal,
   removePushSubscription,
   replacePushSubscription,
   saveNativePushSubscription,
-  sendTestNotification,
-  setNotificationPhone,
-  setPreference,
-  pushKeys,
-} from "@/lib/services/core/notification-center";
+} from "@/lib/services/core/notification-appareils";
+import { sendTestNotification } from "@/lib/services/core/notification-essai";
+import { setNotificationPhone, setPreference } from "@/lib/services/core/notification-preferences";
+import { pushKeys } from "@/lib/services/core/notification-envois";
 import {
   FeedbackError,
   clearNotifications,

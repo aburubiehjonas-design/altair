@@ -5,7 +5,7 @@
  * retirés ; une seule fiche possible (deux fiches du même nom = rien n'est proposé) ; les préparations de base ne sont
  * jamais proposées (on ne vend pas une sauce seule). Moteur pur.
  */
-import { normalizeLabelKey } from "./sales-metrics";
+import { normalizeLabelKey } from "./sales-metrics-commun";
 
 /** Clé de comparaison : clé de libellé ALTAIR, ponctuation retirée (« Burger-maison. » = « burger maison »). */
 export const nameMatchKey = (s: string) =>

@@ -7,6 +7,7 @@
 .site { --st-max: 1240px; --st-ease: cubic-bezier(0.22, 1, 0.36, 1); --st-red: #de3a3a; --st-navy: #0c3974; --st-deep: #06142e; }
 .site h1, .site h2, .site h3 { font-family: var(--font-display); text-wrap: balance; }
 .site p { text-wrap: pretty; }
+.site p.text-balance { text-wrap: balance; }
 .st-wrap { max-width: var(--st-max); margin-inline: auto; padding-inline: 20px; }
 @media (min-width: 640px) { .st-wrap { padding-inline: 32px; } }
 
@@ -17,6 +18,8 @@
 /* Titres géants */
 /* v0.349 : bornée par la largeur ET la hauteur de l'écran (un PC en 1280 × 620 à 150 % voyait le titre occuper tout l'écran). */
 .st-display { font-weight: 800; letter-spacing: -0.045em; line-height: 0.98; font-size: clamp(2.3rem, min(6.2vw, 10.5vh), 5.25rem); }
+/* Tout en majuscules : les accents (SYSTÈME, ZÉRO) touchaient la ligne du dessus. */
+.st-display.uppercase { line-height: 1.12; }
 .st-h2 { font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; font-size: clamp(2rem, 5.2vw, 4rem); }
 .st-h3 { font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; font-size: clamp(1.35rem, 2.4vw, 1.9rem); }
 /* Très petits écrans (iPhone SE, téléphone pliant fermé) : un mot long comme « Refroidissement » se coupait en deux (tour 16). */

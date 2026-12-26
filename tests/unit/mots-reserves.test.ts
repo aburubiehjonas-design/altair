@@ -16,13 +16,16 @@ import { parseSalesCsv } from "@/lib/imports/sales-csv";
 import { parseChannel, parseSalesCsvV2 } from "@/lib/imports/sales-csv-v2";
 import { suggestMapping } from "@/lib/imports/sales-mapping";
 import { parseContractKind } from "@/lib/imports/setup-files";
-import { cleanOpenDocumentXml } from "@/lib/pdf-engine/external-links";
+import { cleanOpenDocumentXml as cleanOpenDocumentXmlSteps } from "@/lib/pdf-engine/external-links";
 import { productIllustration } from "@/lib/purchasing/product-images";
 import { guessRecipeCategoryKey } from "@/lib/recipes/categories";
 import { parseReviewsCsv } from "@/lib/reputation/rules";
 import { legalFormLabel } from "@/lib/structure/company-facts";
 import { staffByHour } from "@/lib/team/planning";
 import { isPosterFont } from "@/lib/typo/rules";
+import { dUneTraite } from "../aides/d-une-traite";
+
+const cleanOpenDocumentXml = (texte: string) => dUneTraite(cleanOpenDocumentXmlSteps(texte));
 
 const MOTS = ["constructor", "__proto__", "toString", "valueOf", "hasOwnProperty"];
 const TODAY = "2026-12-25";

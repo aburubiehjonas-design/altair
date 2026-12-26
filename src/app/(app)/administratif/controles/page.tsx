@@ -16,7 +16,8 @@ import { AdminShell, IconTile, ProgressBadge, ProgressBar, linkButton } from "..
 import { ActivityForm } from "./activity-form";
 
 export const metadata: Metadata = { title: "Administratif · Contrôles" };
-const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const DT = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+const dt = (d: Date) => DT.format(d);
 const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé" } as const;
 
 /** Administratif › Contrôles (v0.797) : un dossier par contrôle, selon l'activité du restaurant, et l'historique des accès. */

@@ -150,7 +150,9 @@ export default function AssistancePage() {
                 Salarié : ouvrez Mon compte, puis « Supprimer mon compte » tout en bas. Votre accès s&apos;arrête
                 aussitôt. Téléchargez d&apos;abord vos bulletins et vos contrats.
               </li>
-              <li>Propriétaire du restaurant : ouvrez Réglages › Journal et données › Fermer mon compte.</li>
+              <li>
+                Propriétaire du restaurant : ouvrez Réglages › Journal et données › Fermer le compte du restaurant.
+              </li>
               <li>Vous n&apos;arrivez plus à vous connecter : écrivez-nous.</li>
             </ul>
             <p>

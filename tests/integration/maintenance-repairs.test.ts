@@ -5,7 +5,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import {
   cancelIntervention,
   correctIssue,
@@ -19,20 +19,15 @@ import {
   saveEquipmentDetails,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
+import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
+import { attachInvoice, autoLinkInvoices, detachInvoice } from "@/lib/services/compliance/maintenance-factures";
 import {
-  addQuote,
-  attachInvoice,
-  autoLinkInvoices,
-  decideQuote,
-  detachInvoice,
   equipmentInvoices,
   issueRepairs,
-  maintenanceCostReport,
   pendingQuotes,
   readRepairFile,
-  releaseQuote,
-  withdrawQuote,
 } from "@/lib/services/compliance/maintenance-repairs";
+import { maintenanceCostReport } from "@/lib/services/compliance/maintenance-couts";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

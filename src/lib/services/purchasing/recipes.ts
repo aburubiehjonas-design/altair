@@ -2,6 +2,7 @@
  * ALTAIR Menus : fiches techniques, coût matière, versions, plan de production. Sorti de stock.ts (ARC-23, v0.621),
  * code inchangé. Chaque fonction : permission, filtrage organization_id, audit pour toute écriture.
  */
+import { anyUuid } from "@/lib/db/uuid-list";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { parAffichage } from "@/lib/cache/par-affichage";
 import { cache } from "react";
@@ -755,7 +756,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
         })
         .from(schema.purchaseItems)
         .where(
-          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
+          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), anyUuid(schema.purchaseItems.id, itemIds)),
         )
     : [];
   const itemsById = new Map(items.map((i) => [i.id, i]));
@@ -980,7 +981,7 @@ export async function soldMenuUnchecked(ctx: AccessContext, dbx: DB = defaultDb)
         })
         .from(schema.purchaseItems)
         .where(
-          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
+          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), anyUuid(schema.purchaseItems.id, itemIds)),
         )
     : [];
   const itemsById = new Map(items.map((i) => [i.id, i]));
@@ -1039,7 +1040,7 @@ export async function productionPlan(
         .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name })
         .from(schema.purchaseItems)
         .where(
-          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)),
+          and(eq(schema.purchaseItems.organizationId, ctx.organizationId), anyUuid(schema.purchaseItems.id, itemIds)),
         )
     : [];
   const sold = new Set(dishes.map((d) => d.id));

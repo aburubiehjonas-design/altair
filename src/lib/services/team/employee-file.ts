@@ -19,7 +19,8 @@ import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet"
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosition } from "@/lib/team/hr";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
-import { myEmployee, uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { signatureFileCategory } from "@/lib/services/team/signatures";
 import { cancelPendingSignatures, syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
 import { seesCivilStatus } from "@/lib/services/team/team-commun";

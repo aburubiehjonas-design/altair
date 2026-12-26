@@ -3,13 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deflateSync } from "node:zlib";
 import { PDFDocument } from "pdf-lib";
 import { sql } from "drizzle-orm";
-import { db, pool } from "@/lib/db/pool";
+import { db, pool, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { moveEmployee } from "@/lib/services/team/employee-move";
 import { punch } from "@/lib/services/team/clock";
-import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { sendForSignature, signMyPeriod, weekSignatures } from "@/lib/services/team/planning-signatures";
 import {
@@ -23,6 +24,7 @@ import {
 } from "@/lib/services/team/presence-sheet";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { testJpeg } from "../fixtures/png";
 
 /** Vraie image PNG 120 × 40 (trait noir), comme une signature tracée. */
 function png(): Buffer {
@@ -64,9 +66,7 @@ function png(): Buffer {
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }
-const JPEG = new Uint8Array([
-  0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9,
-]);
+const JPEG = testJpeg();
 const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+01:00`);
 const NOW = at("2026-11-20", "12:00");
 
@@ -193,6 +193,15 @@ describe("Feuille de présence", () => {
         punches: [{ id: "x", kind: "in", time: "10:00", source: "telephone", photo: false, signature: false }],
       }),
     ).toBe("pointe");
+    // C02-192 : arrivé après avoir été noté « pas venu ».
+    expect(
+      dayProof({
+        ...base,
+        noShow: true,
+        validated: true,
+        punches: [{ id: "x", kind: "in", time: "10:40", source: "borne", photo: true, signature: true }],
+      }),
+    ).toBe("a_trancher");
     expect(dayProof({ ...base, planned: 0, absences: ["maladie"] })).toBe("absence");
     // C02-116 : un repos ou un férié chômé n'est pas écrit « Absence » sur la feuille.
     expect(dayProof({ ...base, planned: 0, absences: ["repos_hebdo"] })).toBe("repos");
@@ -331,6 +340,8 @@ describe("Feuille de présence", () => {
     const lyon = (await createEstablishment(A.ctx, { companyId: here!.company_id, name: "Presence Lyon" })).id;
     const row = { id: bob, userId: null, establishmentId: est };
     await setAbsence(A.ctx, { employeeId: bob, date: "2026-11-18", kind: "conge_paye" });
+    const dossier = (id: string, dbx?: DB) => presenceMonths(A.ctx, id, ["2026-10", "2026-11"], NOW, dbx);
+    const avant = await Promise.all([dossier(est), dossier(lyon)]);
     await db.transaction(async (tx) => {
       await tx.execute(sql`UPDATE employees SET establishment_id = ${lyon} WHERE id = ${bob}`);
       await moveEmployee(tx, A.ctx, row, lyon, "2026-11-16");
@@ -342,6 +353,11 @@ describe("Feuille de présence", () => {
         .map((d) => d.date);
     expect(await days(est)).toEqual(["2026-11-04"]);
     expect(await days(lyon)).toEqual(["2026-11-18"]);
-    expect((await presenceMonths(A.ctx, lyon, ["2026-10", "2026-11"], NOW)).get(bob)).toHaveLength(1);
+    expect((await dossier(lyon)).get(bob)).toHaveLength(1);
+    // Le dossier gardé en mémoire avant la mutation est refait (C10-064), égal à un calcul neuf.
+    const apres = await Promise.all([dossier(est), dossier(lyon)]);
+    expect(apres).not.toEqual(avant);
+    const neuf = Object.create(db) as DB;
+    expect(apres).toEqual([await dossier(est, neuf), await dossier(lyon, neuf)]);
   });
 });

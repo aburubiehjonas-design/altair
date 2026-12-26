@@ -5,7 +5,8 @@ import { mySignatures } from "@/lib/services/team/signatures";
 import { myProfile } from "@/lib/services/team/employee-space";
 import { todayParis } from "@/lib/web/scope";
 import { requirePage } from "@/lib/auth/session";
-import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myEmployee, myFiles } from "@/lib/services/team/employee-space";
+import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myFiles } from "@/lib/services/team/employee-fichiers";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { emptyContractText } from "./contract-text";
 import { FoldedList } from "@/components/team/my-space/folded-list";
 import { ActionForm } from "@/components/ui/action-form";
@@ -142,7 +143,11 @@ export default async function MyDocuments() {
   const contracts = files.filter((f) => f.category === "contrat");
   // Audit RH du 21/12 (RH-07) : un contrat existe sur la fiche mais son document n'est pas encore déposé.
   const cur = profile?.current ?? null;
-  const contractEmpty = emptyContractText(cur ?? lastContract ?? null, todayParis());
+  const contractEmpty = emptyContractText(
+    cur ? { ...cur, endDate: profile?.currentEnd ?? null } : (lastContract ?? null),
+    todayParis(),
+    profile?.nextAmendment ?? null,
+  );
   const payslips = files.filter((f) => f.category === "bulletin");
   const others = files.filter((f) => f.category !== "contrat" && f.category !== "bulletin");
   return (

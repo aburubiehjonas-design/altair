@@ -13,7 +13,7 @@ import {
 } from "@/lib/services/platform/platform-catalog";
 import { formStamp, registerRestaurant } from "@/lib/services/account/signup";
 import { setModulePacks } from "@/lib/services/account/module-packs";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { applyPriceList } from "@/lib/services/purchasing/price-import";
 import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { receptionChoices } from "@/lib/services/haccp/haccp";
+import { receptionChoices } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { UNIDENTIFIED_TRACE_LABEL, tracePage } from "@/lib/services/haccp/haccp-trace";
 import { TRACE_USAGES, traceUsageLabel } from "@/lib/haccp/rules";
 import { ALLERGENS, allergenLabel } from "@/lib/recipes/allergens";

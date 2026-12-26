@@ -17,6 +17,9 @@ export type FormState = {
 };
 export const IDLE: FormState = { status: "idle", message: null };
 
+/** Réponse d'un formulaire qui n'est plus à l'écran : le même message, en bas. */
+const tell = (r: FormState) => showToast(r.message ?? "", r.status === "error" ? "erreur" : "ok");
+
 /** Formulaire branché sur une action serveur : message de retour accessible, bouton désactivé pendant l'envoi, remise à zéro après succès si demandé. */
 export function ActionForm({
   action,
@@ -51,14 +54,15 @@ export function ActionForm({
 }) {
   // Accusé de réception pas encore affiché : si le formulaire disparaît avec sa ligne (« Annuler » une demande), le message
   // partait avec lui et la personne ne savait pas si son geste avait compté.
+  // Un refus aussi (« déjà signé », « déjà retirée ») : la ligne périmée s'effaçait sans un mot.
   // La page peut se mettre à jour juste avant ou juste après la réponse : les deux ordres sont couverts.
-  const unseen = useRef<string | null>(null);
+  const unseen = useRef<FormState | null>(null);
   const gone = useRef(false);
   const [s, a, p] = useActionState(async (prev: FormState, f: FormData) => {
     const r = await sansCoupure(action, { uneFois })(prev, f);
-    const done = r?.status === "success" ? r.message : null;
-    if (done && gone.current) showToast(done);
-    else unseen.current = done;
+    const said = r?.message ? r : null;
+    if (said && gone.current) tell(said);
+    else unseen.current = said;
     return r;
   }, IDLE);
   const aSubmit = useKeptSubmit(s, a);
@@ -74,7 +78,7 @@ export function ActionForm({
     gone.current = false;
     return () => {
       gone.current = true;
-      if (unseen.current) showToast(unseen.current);
+      if (unseen.current) tell(unseen.current);
       unseen.current = null;
     };
   }, []);

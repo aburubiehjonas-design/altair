@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import {
   servicesToPlan,
   recordIntervention,
@@ -13,7 +13,8 @@ import {
   saveEquipmentDetails,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
-import { addQuote, attachInvoice, decideQuote } from "@/lib/services/compliance/maintenance-repairs";
+import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-devis";
+import { attachInvoice } from "@/lib/services/compliance/maintenance-factures";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { todayParis } from "@/lib/web/scope";

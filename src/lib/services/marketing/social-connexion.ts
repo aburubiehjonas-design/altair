@@ -1,3 +1,4 @@
+import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -179,7 +180,8 @@ export function readMetaFlow(raw: string | null | undefined): MetaFlow | null {
 }
 
 /** Enregistre une page choisie (jeton de page chiffré) : la connexion est « connectée » d'emblée, la page vient d'être lue chez Meta. */
-async function storeMetaPage(ctx: AccessContext, establishmentId: string, page: MetaPage, dbx: DB, now: Date) {
+const storeMetaPage = recommenceSiDoublon(storeMetaPageUneFois);
+async function storeMetaPageUneFois(ctx: AccessContext, establishmentId: string, page: MetaPage, dbx: DB, now: Date) {
   const publicConfig: MetaConfig = {
     pageId: page.id,
     pageName: page.name,
@@ -347,7 +349,8 @@ export async function chooseMetaPage(
 }
 
 /** Enregistre le jeton de page Meta (chiffré) et le vérifie aussitôt ; la connexion n'est « connectée » qu'après vérification. */
-export async function saveMetaConnection(
+export const saveMetaConnection = recommenceSiDoublon(saveMetaConnectionUneFois);
+async function saveMetaConnectionUneFois(
   ctx: AccessContext,
   establishmentId: string,
   rawToken: string,

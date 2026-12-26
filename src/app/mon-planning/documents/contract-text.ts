@@ -16,7 +16,12 @@ export function noCurrentContractText(c: Contract | null, today: string): string
  * « Mon contrat » sans document déposé : dit où en est le contrat de la fiche. Un contrat terminé (saison, extra, départ)
  * ou pas encore commencé s'affichait « Pas encore de contrat ».
  */
-export function emptyContractText(c: Contract | null, today: string): string {
+export function emptyContractText(
+  c: Contract | null,
+  today: string,
+  /** Avenant qui prend la suite : `c.endDate` est alors la fin réelle du contrat, pas la veille de l'avenant (C02-189). */
+  next: Contract | null = null,
+): string {
   if (!c) return "Pas encore de contrat : votre responsable l'ajoute sur votre fiche.";
   const name = nameOf(c);
   const missing = "Le document signé n'est pas encore déposé : votre responsable l'ajoute sur votre fiche.";
@@ -24,5 +29,8 @@ export function emptyContractText(c: Contract | null, today: string): string {
     return `${name} du ${fr(c.startDate)} au ${fr(c.endDate)}, terminé. Le document signé n'est pas déposé : demandez-le à votre responsable.`;
   if (c.startDate > today)
     return `${name} à partir du ${fr(c.startDate)}${c.endDate ? `, jusqu'au ${fr(c.endDate)}` : ""}. ${missing}`;
-  return `${name} depuis le ${fr(c.startDate)}${c.endDate ? `, jusqu'au ${fr(c.endDate)}` : ""}. ${missing}`;
+  const change = next
+    ? ` Un avenant prend effet le ${fr(next.startDate)}${nameOf(next) === name ? "" : ` : ${nameOf(next)}`}.`
+    : "";
+  return `${name} depuis le ${fr(c.startDate)}${c.endDate ? `, jusqu'au ${fr(c.endDate)}` : ""}.${change} ${missing}`;
 }

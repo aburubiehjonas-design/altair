@@ -16,7 +16,7 @@ import {
   type DeclaredCharge,
   type Payment,
 } from "@/lib/finance/subscriptions";
-import { normalizeLabelKey } from "@/lib/finance/sales-metrics";
+import { normalizeLabelKey } from "@/lib/finance/sales-metrics-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 /** Catégories de charges fixes qui ne sont pas des abonnements (C-07). */

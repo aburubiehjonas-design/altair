@@ -11,7 +11,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { openPennylaneToken } from "@/lib/pennylane/token";
 import { pennylaneList, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { connection } from "@/lib/services/finance/pennylane";
+import { connection } from "@/lib/services/finance/pennylane-commun";
 
 export interface PlCategory {
   id: string;

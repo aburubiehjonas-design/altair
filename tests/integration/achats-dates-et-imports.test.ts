@@ -9,7 +9,8 @@ import { applyInventoryImport } from "@/lib/services/purchasing/inventory-import
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { createProduct, setProductArchived } from "@/lib/services/purchasing/products";
-import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createInvoice } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createInventory, parisToday, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { importCatalogue } from "@/lib/services/purchasing/supplier-import";
 import { makeTenant, resetTestDatabase } from "./helpers";

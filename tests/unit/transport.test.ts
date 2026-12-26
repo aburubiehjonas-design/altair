@@ -120,7 +120,7 @@ describe("transport : montant du mois", () => {
     expect(duplicates(twice)).toEqual([{ passId: "a", duplicateId: "b", reason: "meme_periode" }]);
     expect(monthAmount(twice, "2026-12", 35 * H).employer.toFixed()).toBe("45.40");
   });
-  it("même fichier déposé deux fois : doublon", () => {
+  it("CA02-91 : même fichier pour deux mois séparés, chaque titre vérifié est payé et le fichier est signalé", () => {
     const a = { ...navigo, fileHash: "h1" },
       b = pass({
         id: "c",
@@ -130,7 +130,27 @@ describe("transport : montant du mois", () => {
         coverEnd: "2027-01-31",
         fileHash: "h1",
       });
-    expect(duplicates([a, b])[0]?.reason).toBe("meme_fichier");
+    expect(duplicates([a, b])[0]?.reason).toBe("fichier_reutilise");
+    expect(monthAmount([a, b], "2026-12", 35 * H).employer.toFixed()).toBe("45.40");
+    expect(monthAmount([a, b], "2027-01", 35 * H).employer.toFixed()).toBe("45.40");
+    expect(monthAmount([a, { ...b, review: "a_verifier" }], "2027-01", 35 * H).employer.isZero()).toBe(true);
+    const state = (month: string) => employeeMonthState({ passes: [a, b], month, today: "2026-12-26", active: true });
+    expect(state("2026-12").issues).toEqual(["Même fichier que le titre du 01/01/2027 : à contrôler"]);
+    expect(state("2027-01").issues).toEqual(["Même fichier que le titre du 01/12/2026 : à contrôler"]);
+    // L'échéance de décembre est celle de décembre.
+    expect(state("2026-12").coveredUntil).toBe("2026-12-31");
+    expect(state("2027-01").coveredUntil).toBe("2027-01-31");
+  });
+  it("même fichier déposé deux fois pour le même mois : payé une fois, signalé ce mois-là seulement", () => {
+    const twice = [
+      { ...navigo, fileHash: "h1" },
+      { ...navigo, id: "b", fileHash: "h1" },
+    ];
+    expect(duplicates(twice)[0]?.reason).toBe("meme_fichier");
+    expect(monthAmount(twice, "2026-12", 35 * H).employer.toFixed()).toBe("45.40");
+    const state = (month: string) => employeeMonthState({ passes: twice, month, today: "2027-01-05", active: true });
+    expect(state("2026-12").issues).toEqual(["Même justificatif déposé deux fois"]);
+    expect(state("2027-01").issues).toEqual(["Aucun justificatif pour janvier 2027"]);
   });
   it("C02-145 : la même semaine photographiée deux fois n'est payée qu'une fois", () => {
     const week = (id: string, coverStart: string, coverEnd: string, kind: TransportPass["kind"] = "navigo_semaine") =>

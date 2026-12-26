@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { orderControlBoard } from "@/lib/services/purchasing/order-control";
 import { invoiceBoard, invoiceTotals } from "@/lib/services/finance/invoice-board";
-import { syncInvoiceFiles } from "@/lib/services/finance/pennylane";
+import { syncInvoiceFiles } from "@/lib/services/finance/pennylane-synchro";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { eq } from "drizzle-orm";
 import { Client } from "pg";

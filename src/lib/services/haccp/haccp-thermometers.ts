@@ -33,12 +33,8 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { organisationOuverte } from "@/lib/services/core/access";
-import {
-  dispatchNotification,
-  membersWith,
-  settleNotifications,
-  unreadReminders,
-} from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);

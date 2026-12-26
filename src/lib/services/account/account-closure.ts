@@ -8,6 +8,7 @@
  * - Refusée pour la société de test interne (is_test) et pour un compte dont un administrateur ALTAIR est membre.
  * Chaque écriture : propriétaire vérifié (assertCanDeleteStructure), filtrage organization_id, audit.
  */
+import { assertNoSubscription } from "@/lib/services/billing/accounts";
 import { memeNom } from "@/lib/platform/texte";
 import { and, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -76,6 +77,7 @@ export async function requestAccountClosure(
     throw new AccountClosureError(
       "Un administrateur ALTAIR est membre de ce compte : retirez-le des accès (Réglages › Accès), puis demandez la fermeture.",
     );
+  await assertNoSubscription(dbx, org.id, (m) => new AccountClosureError(m), undefined, now);
   await assertRecentExport(org.id, dbx);
   await dbx.transaction(async (tx) => {
     const [done] = await tx
@@ -102,7 +104,7 @@ export async function requestAccountClosure(
     await noticeOwners(tx, org.id, {
       kind: "fermeture_demandee",
       title: `Fermeture du compte prévue le ${closureDay(now)}`,
-      body: `Toutes les données de « ${org.name} » seront effacées ce jour-là. Si ce n'est pas voulu, annulez dans Mon compte › Fermer mon compte et changez votre mot de passe.`,
+      body: `Toutes les données de « ${org.name} » seront effacées ce jour-là. Si ce n'est pas voulu, annulez dans Mon compte › Fermer le compte du restaurant et changez votre mot de passe.`,
       href: "/administration/fermer",
     });
   });
@@ -240,7 +242,7 @@ export async function remindAccountClosures(now = new Date(), dbx: DB = defaultD
           await noticeOwners(tx, org.id, {
             kind: "fermeture_rappel",
             title: `Votre compte sera effacé le ${closureDay(org.closureRequestedAt)}`,
-            body: `Dernière semaine pour « ${org.name} » : téléchargez une archive à jour, ou annulez la fermeture dans Mon compte › Fermer mon compte.`,
+            body: `Dernière semaine pour « ${org.name} » : téléchargez une archive à jour, ou annulez la fermeture dans Mon compte › Fermer le compte du restaurant.`,
             href: "/administration/fermer",
           });
           sent++;

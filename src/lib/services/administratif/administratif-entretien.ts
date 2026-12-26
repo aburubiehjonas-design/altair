@@ -11,12 +11,8 @@ import type { TodoTask } from "@/lib/home/todo";
 import { addDays } from "@/lib/team/planning";
 import { servicesToPlan } from "@/lib/services/compliance/maintenance";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import {
-  dispatchNotification,
-  membersWith,
-  settleNotifications,
-  unreadReminders,
-} from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { todayParis } from "@/lib/web/scope";
 
 const P = schema.maintenanceIssues,

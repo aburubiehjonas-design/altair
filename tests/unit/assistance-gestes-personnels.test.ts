@@ -1,19 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { savePushSubscription, saveNativePushSubscription } from "@/lib/services/core/notification-center";
+import { savePushSubscription, saveNativePushSubscription } from "@/lib/services/core/notification-appareils";
 import { signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
 import { punchPhone, punchPhoneOffline } from "@/lib/services/team/clock-telephone";
 import { punchQr } from "@/lib/services/team/clock-qr";
 import { saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
 import { refuseSignature, signDocument, signWithMySignature } from "@/lib/services/team/signatures";
-import {
-  cancelAbsenceRequest,
-  requestAbsence,
-  requestProfileCorrection,
-  updateMyContact,
-  uploadMyFile,
-  withdrawMyFile,
-} from "@/lib/services/team/employee-space";
+import { cancelAbsenceRequest, requestAbsence, requestProfileCorrection } from "@/lib/services/team/employee-demandes";
+import { updateMyContact } from "@/lib/services/team/employee-space";
+import { uploadMyFile, withdrawMyFile } from "@/lib/services/team/employee-fichiers";
 import { saveMyAvailability } from "@/lib/services/team/employee-file";
 import { cancelMyAdvance, requestAdvance } from "@/lib/services/team/payroll-deductions";
 import { declareNoPass, submitMyPass, withdrawMyPass } from "@/lib/services/team/transport";

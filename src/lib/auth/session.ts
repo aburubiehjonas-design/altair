@@ -16,6 +16,7 @@ import { getOrganization } from "@/lib/services/account/structure";
 import { hasPermission, mfaSetupRequired, type AccessContext, type Permission } from "./permissions";
 import { encryptionAvailable } from "./secret-box";
 import {
+  TABLET_HOME,
   TABLET_MODES,
   isTabletRoot,
   tabletOwnsPath,
@@ -31,6 +32,8 @@ import { SEARCH_HEADER, verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/compliance/sensitive-views";
 import { assistanceAdmin, type PlatformAccess } from "@/lib/services/platform/platform";
 import { markAssistanceRequest } from "@/lib/web/request-meta";
+import { accountBillingState } from "@/lib/services/billing/accounts";
+import { type BillingState } from "@/lib/billing/state";
 import { todayParis } from "@/lib/web/scope";
 import { VEILLE_COOKIE } from "@/lib/haccp/ecran-a-jour";
 import { REFUS_PRENOM, noteRefusal } from "@/lib/actions/refusal";
@@ -315,12 +318,21 @@ async function tabletAsSession() {
 }
 
 /**
+ * `arret` : page, action ou téléchargement qui reste ouvert quand l'accès du compte est arrêté (s'abonner, reprendre ses
+ * données, fermer son compte, son profil). Écrit à chaque endroit concerné, jamais déduit de l'adresse demandée : une
+ * action peut être envoyée à n'importe quelle adresse.
+ */
+type AccessOptions = { arret?: boolean };
+
+/**
  * Session pour les routes (téléchargements, exports, PDF) : comme currentSession, mais nulle tant qu'une double
  * authentification imposée n'est pas activée, comme pour les pages.
  */
-export async function routeSession() {
+export async function routeSession(opts?: AccessOptions) {
   const s = await currentSession();
   if (!s) return null;
+  // Accès arrêté : ni téléchargement ni export, sauf ceux qui rendent ses données au membre.
+  if (!opts?.arret && (await accessCut(s))) return null;
   if (
     s.ctx &&
     s.org &&
@@ -329,6 +341,31 @@ export async function routeSession() {
   )
     return null;
   return s;
+}
+
+/**
+ * Offre de ce compte (mémoïsée par requête) : période gratuite, abonnement, impayé ou accès arrêté ; null si non concerné.
+ */
+export const currentBilling = cache(async (): Promise<BillingState | null> => {
+  const s = await currentSession();
+  return s?.org ? accountBillingState(s.org) : null;
+});
+
+/** Période gratuite finie sans abonnement, ou impayé trop ancien. L'équipe ALTAIR en assistance garde l'accès pour aider. */
+export async function accessCut(s: { assistance: unknown; user: { platformAdmin: boolean } }): Promise<boolean> {
+  if (s.assistance || s.user.platformAdmin) return false;
+  return (await currentBilling())?.kind === "coupe";
+}
+
+/** Borne de pointage : arrêtée avec l'accès du compte, ou quand il n'a plus le module RH & Planning. */
+export async function tabletStopped(t: TabletSession): Promise<boolean> {
+  const org = await getOrganization(t.ctx);
+  if (!org) return true;
+  if ((await accountBillingState(org))?.kind === "coupe") return true;
+  return (
+    pathHidden(TABLET_HOME[t.device.mode], viewOf(org)) ||
+    (t.device.mode === "pointeuse" && pathHidden("/pointeuse", viewOf(org)))
+  );
 }
 
 /** Garde de page : connexion obligatoire, organisation active, permission éventuelle. */
@@ -358,7 +395,7 @@ export async function refusPrenom(permission: Permission): Promise<string | null
   return REFUS_PRENOM;
 }
 
-export async function requirePage(permission?: Permission, opts?: { horsLigne?: boolean }) {
+export async function requirePage(permission?: Permission, opts?: { horsLigne?: boolean } & AccessOptions) {
   const s = await currentSession();
   // Tablette appairée hors de ses pages : retour à son écran plutôt qu'à la connexion.
   if (!s) {
@@ -389,8 +426,18 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
       redirect(app?.code === "pointeuse" ? PHONE_PUNCH : (open ?? PLANNING_APP));
     }
   }
+  if (await accessCut(s)) {
+    // S'abonner ne se propose que sur le site, à la personne qui décide (jamais dans une application des stores).
+    const canSubscribe =
+      !s.tablet &&
+      hasPermission(s.ctx, "structure.manage") &&
+      !storeAppFromUserAgent((await headers()).get("user-agent"));
+    if (!canSubscribe) redirect("/acces-arrete");
+    if (!opts?.arret) redirect("/administration/abonnement");
+  }
   // Module masqué (pack non choisi, ou côté Finance et Pilotage coupé) : retour à l'accueil, jamais une page à moitié vide.
-  if (!s.tablet && pathHidden(await requestPath(), viewOf(s.org))) redirect("/?masque=1");
+  // Une tablette de ce module s'arrête aussi : elle affiche le message d'arrêt au lieu de l'accueil, qu'elle n'a pas.
+  if (pathHidden(await requestPath(), viewOf(s.org))) redirect(s.tablet ? "/acces-arrete" : "/?masque=1");
   // Sans clé de chiffrement, la double authentification ne peut pas s'activer : on n'enferme personne.
   if (mfaSetupRequired(s.org, s.ctx.role, s.user.mfaEnabled, s.user.platformAdmin) && encryptionAvailable()) {
     const path = await requestPath();

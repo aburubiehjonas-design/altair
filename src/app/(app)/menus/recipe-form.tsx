@@ -1001,7 +1001,11 @@ function UnitNote({
           <Button type="button" size="sm" variant="secondary" disabled={busy || !q.trim()} onClick={save}>
             {busy ? "Enregistrement…" : "Enregistrer sur le produit"}
           </Button>
-          {err && <span className="text-danger">{err}</span>}
+          {err && (
+            <span role="alert" className="text-danger">
+              {err}
+            </span>
+          )}
         </div>
       )}
     </div>

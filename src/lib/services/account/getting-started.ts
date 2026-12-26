@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { establishmentIdentityMissing } from "@/lib/structure/identifiers";
-import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane";
+import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
 import { parisDate } from "@/lib/team/clock";
 
 export type StartStep = {

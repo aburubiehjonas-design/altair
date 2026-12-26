@@ -1,7 +1,7 @@
 import { D } from "./decimal";
 import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
-import { normalizeLabelKey } from "./sales-metrics";
+import { normalizeLabelKey } from "./sales-metrics-commun";
 import { ticketKeyOf, type DetailLineInput } from "./sales-detail";
 
 /**

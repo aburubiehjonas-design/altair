@@ -11,6 +11,7 @@ import {
   recordDpae,
 } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
+import { generateHrDocument, updateEmployer } from "@/lib/services/team/hr-documents";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -159,6 +160,72 @@ describe("corriger la saisie d'un contrat (v0.289)", () => {
     await recordDpae(A.ctx, root!.id, { status: null });
     await deleteContract(A.ctx, root!.id, "saisi par erreur");
     expect(await contractsOf(emp)).toHaveLength(0);
+  });
+});
+
+describe("terme convenu d'un CDD et avenant (C02-198, C02-199)", () => {
+  const cdd = { ...base, kind: "cdd" as const, cddReason: "accroissement" };
+  const start = "2027-09-01";
+  let id: string, root: string;
+  beforeAll(async () => {
+    id = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        gender: "F",
+        firstName: "Nora",
+        birthName: "Fictive",
+        birthDate: "1994-05-02",
+        addressLine: "3 rue Fictive",
+        postalCode: "75011",
+        city: "Paris",
+        contract: { ...cdd, startDate: start, endDate: "2027-11-30" },
+      })
+    ).id;
+    root = (await contractsOf(id))[0]!.id;
+    await updateEmployer(A.ctx, est, {
+      representativeName: "Alex Exemple",
+      representativeTitle: "Président",
+      siret: "123 456 789 00007",
+      apeCode: "56.10A",
+      addressLine: "1 rue Exemple",
+      postalCode: "75011",
+      city: "Paris",
+      pensionFund: "Caisse fictive",
+    });
+  });
+  const text = async (kind: "contrat" | "avenant", contractId: string) => {
+    const { bytes } = await generateHrDocument(A.ctx, id, kind, contractId);
+    const { getDocumentProxy, extractText } = await import("unpdf");
+    return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
+  };
+
+  it("avenant d'horaires seul : ni le contrat relu ni l'avenant n'annoncent un autre terme", async () => {
+    const av = await addContract(A.ctx, id, {
+      ...cdd,
+      weeklyHours: "39",
+      startDate: "2027-10-01",
+      endDate: "2027-11-30",
+      amendsId: root,
+    });
+    expect((await contractsOf(id)).find((c) => c.id === root)!.endDate).toBe("2027-09-30");
+    const contrat = await text("contrat", root);
+    expect(contrat).toContain("prend fin le 30 novembre 2027");
+    expect(contrat).not.toContain("30 septembre 2027");
+    expect(await text("avenant", av.id)).not.toContain("Terme du contrat");
+    await deleteContract(A.ctx, av.id, "essai terminé");
+  });
+
+  it("avenant de prolongation supprimé : le CDD reprend son terme d'origine, pas celui de l'avenant", async () => {
+    const av = await addContract(A.ctx, id, {
+      ...cdd,
+      startDate: "2027-10-15",
+      endDate: "2028-01-31",
+      amendsId: root,
+    });
+    expect(await text("avenant", av.id)).toContain("Terme du contrat");
+    await deleteContract(A.ctx, av.id, "saisi par erreur");
+    expect((await contractsOf(id))[0]).toMatchObject({ id: root, endDate: "2027-11-30", endReason: null });
   });
 });
 

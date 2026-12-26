@@ -20,7 +20,7 @@ describe("le retour en arrière retrouve la page comme on l'a laissée", () => {
       "src/components/ui/phone-more.tsx",
       "src/app/(app)/achats/controle/order-cards.tsx",
       "src/app/(app)/administratif/annuaire/directory-list.tsx",
-      "src/app/(app)/achats/catalogue/shop.tsx",
+      "src/app/(app)/achats/catalogue/liste-produits.ts",
     ])
       expect(lit(f), f).toContain("useRetrouve");
     expect(lit("src/components/ui/use-staged.ts")).toContain("estUnRetour()");

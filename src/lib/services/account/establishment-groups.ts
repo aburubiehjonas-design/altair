@@ -24,7 +24,7 @@ import { groupAccessMail, memberInvitationMail } from "@/lib/mail/messages";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { hashToken, insertUser } from "@/lib/services/core/auth";
-import { INVITE_DAYS } from "@/lib/services/team/employee-space";
+import { INVITE_DAYS } from "@/lib/services/team/employee-commun";
 import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 

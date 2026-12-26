@@ -15,7 +15,7 @@ import {
   getEmployer,
 } from "@/lib/services/team/hr-documents";
 import { initialsOf } from "@/lib/documents/drawn-signature";
-import { FILE_CATEGORIES, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/team/employee-space";
+import { FILE_CATEGORIES, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/team/employee-fichiers";
 import {
   signableFor,
   SIGNATURE_STATUS_LABEL,

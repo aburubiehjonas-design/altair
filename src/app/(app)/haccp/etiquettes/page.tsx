@@ -1,10 +1,14 @@
 import { StagedRows } from "@/components/ui/staged-rows";
+import { badgeEtiquette } from "@/lib/haccp/etat-etiquette";
+import { expiredWatchStart } from "@/lib/services/haccp/haccp-opened";
 import { PRINT_MAX_LABELS } from "@/lib/haccp/print-link";
 import { HACCP_DAY_CUTOFF_HOUR, serviceDay } from "@/lib/haccp/service-time";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Settings2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
 import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -52,6 +56,7 @@ export default async function LabelsPage({
 }) {
   const sp = await searchParams;
   const s = await requirePage("haccp.view");
+  const dansAppli = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canRecord = hasPermission(s.ctx, "haccp.record"),
@@ -60,15 +65,16 @@ export default async function LabelsPage({
   const today = todayParis();
   // Après minuit : équipe et étiquettes du service encore en cours. Les dates imprimées restent celles du jour réel.
   const service = serviceDay(new Date());
-  const [rows, choices, preparers, daySettings, free] = est
+  const [rows, choices, preparers, daySettings, free, rappel] = est
     ? await Promise.all([
         listKitchenLabels(s.ctx, est.id, { search: q || null }),
         canRecord ? labelChoices(s.ctx) : null,
         canRecord ? labelPreparers(s.ctx, est.id, service) : [],
         getHaccpDaySettings(s.ctx, est.id),
         canRecord ? freePreparations(s.ctx, est.id) : [],
+        expiredWatchStart(s.ctx, est.id),
       ])
-    : [[], null, [], null, []];
+    : [[], null, [], null, [], today];
   // H-17 : plats témoins proposés seulement si l'établissement l'a choisi (traiteur, banquets) ; les anciens restent listés.
   const kinds = KITCHEN_LABEL_KINDS.filter((k) => k.code !== "temoin" || daySettings?.witnessSamples).map(
     (k) => k.code,
@@ -122,7 +128,11 @@ export default async function LabelsPage({
                 items={choices.items}
                 free={free}
                 canManage={canManage}
-                sansFiche={sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"))}
+                sansFiche={sansFicheTechnique(
+                  viewOf(s.org!),
+                  !s.tablet && hasPermission(s.ctx, "recipes.manage"),
+                  dansAppli,
+                )}
                 today={today}
                 preparers={preparers}
                 me={s.tablet ? null : s.user.displayName}
@@ -189,8 +199,7 @@ export default async function LabelsPage({
                   <StagedRows
                     first={20}
                     rows={shown.map((r) => {
-                      const expired =
-                        !r.cancelledAt && r.dlc < today && !(r.kind === "ouverture" && r.originalDateKind === "ddm");
+                      const depasse = badgeEtiquette(r, today, rappel);
                       return (
                         <li
                           key={r.id}
@@ -200,7 +209,7 @@ export default async function LabelsPage({
                             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-fg">
                               <span>{r.productLabel}</span>
                               <Badge>{kitchenLabelKindLabel(r.kind)}</Badge>
-                              {expired && <Badge tone="danger">DLC dépassée</Badge>}
+                              {depasse && <Badge tone={depasse.tone}>{depasse.t}</Badge>}
                             </p>
                             <p className="text-xs text-muted">
                               <span className="font-mono">{r.lotNumber}</span> ·{" "}

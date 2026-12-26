@@ -14,7 +14,7 @@ import {
 } from "@/lib/services/purchasing/order-templates";
 import { createProduct, setProductArchived, updateProduct } from "@/lib/services/purchasing/products";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
-import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
+import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° Achats, tour 6 : budget de la semaine et commandes récurrentes. Données fictives.

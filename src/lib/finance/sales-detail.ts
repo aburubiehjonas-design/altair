@@ -12,7 +12,7 @@ import {
   normalizeLabelKey,
   type SaleLineInput,
   type SalePaymentInput,
-} from "./sales-metrics";
+} from "./sales-metrics-commun";
 
 /**
  * Ventes détaillées (règles FIN-SALES-006 à 009, docs/regles/FINANCIAL_RULES.md §7 quater) : analyse par ticket, par produit, par

@@ -5,7 +5,7 @@
  */
 import { sansAccent } from "@/lib/format/sans-accent";
 import { euroCents } from "@/lib/format/nombre-saisi";
-import { normalizeLabelKey } from "@/lib/finance/sales-metrics";
+import { normalizeLabelKey } from "@/lib/finance/sales-metrics-commun";
 import { readTable } from "./price-list";
 import { valeurDe } from "@/lib/format/dictionnaire";
 

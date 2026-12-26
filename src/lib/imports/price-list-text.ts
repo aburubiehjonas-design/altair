@@ -9,6 +9,7 @@ import { D } from "@/lib/finance";
 import { parseProductLine, type TextNoteLine } from "@/lib/ocr/delivery-note-text";
 import { readFileUnit } from "@/lib/purchasing/file-unit";
 import { fileVat } from "@/lib/purchasing/import-vat";
+import { MEASURED, NAMED, writtenContent } from "@/lib/purchasing/written-content";
 import { MAX_PRICE_LIST_ROWS, PriceListError, normalizeLabel, type PriceList, type PriceListRow } from "./price-list";
 
 const PRICE = /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+,\d{2}|\d+[.,]\d{2})(?:\s?€)?(?![\w,.]?\d)(?!\s?%)/g;
@@ -63,32 +64,14 @@ const splitUnit = (name: string, unit: string | null): { name: string; unit: str
 
 /** « 12,50 €/kg », « 0,55 € HT / pièce » : l'unité écrite juste après le prix. */
 const PRICE_UNIT = /^\s{0,3}(?:€\s{0,3})?(?:HT\s{0,3})?(?:\/|par\s)\s{0,3}((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})/i;
-const MEASURE = "kgs?|gr?|litres?|l|cl|ml";
-/**
- * Contenance écrite avant le prix, collée ou non, multipliée ou non : « 250g », « 4 x 5 kg », « 24x33cl », « 75 cl x 6 ». Un
- * calibre (« 4/5 kg », « 200 g à 300 g ») n'en est pas une.
- */
-const CONTENT = new RegExp(
-  `(?<![\\w.,])(?<!\\d\\s?(?:${MEASURE})?\\s?[/àx×*–-]\\s?)(?:(\\d{1,4})\\s?[x×*]\\s?)?(\\d{1,5}(?:[.,]\\d{1,3})?)\\s?(${MEASURE})` +
-    `(?:\\s?[x×*]\\s?(\\d{1,4})(?![\\d.,])|(?![a-zà-ÿ\\d]|\\s?[/à–-]\\s?\\d))`,
+/** Contenants de plusieurs unités ou d'un poids : leur contenance dit le prix au kilo ou au litre. */
+const BOXES = /^(?:cartons?|crt|ct|colis|caisses?|cs|sacs?|seaux?|bidons?|packs?|lots?|f[uû]ts?|bib)$/i;
+
+/** Nombre écrit juste devant une unité (« 6 bouteilles »), précédé ou non de la borne basse d'un calibre. */
+const COUNTED = new RegExp(
+  `(?<![\\d.,])${NAMED}(\\d{1,6}(?:[.,]\\d{1,4})?\\s?(?:/|-|–|à)\\s?)?(\\d{1,6}(?:[.,]\\d{1,4})?)\\s?([a-zà-ÿ]{1,12})`,
   "gi",
 );
-const MEASURED = new RegExp(`^(?:${MEASURE})$`, "i");
-/** Contenance multipliée que `CONTENT` n'a pas su lire (« 2 x 24 x 33 cl »). */
-const NESTED = new RegExp(`\\d\\s?[x×*]\\s?\\d{1,5}(?:[.,]\\d{1,3})?\\s?(?:${MEASURE})(?![a-zà-ÿ])`, "i");
-
-/** Contenance de la ligne ; « colis » si plusieurs se contredisent ; null s'il n'y en a pas. */
-function writtenContent(head: string): string | null {
-  const found = [...head.matchAll(CONTENT)].map((m) => {
-    const times = m[1] ?? m[4];
-    return { times, text: `${times ? `${times} x ` : ""}${m[2]} ${m[3]}` };
-  });
-  // « Lait 1L 6x1L » : le colis entier.
-  const packs = found.some((f) => f.times) ? found.filter((f) => f.times) : found;
-  const texts = [...new Set(packs.map((f) => f.text.toLowerCase()))];
-  if (texts.length > 1 || (!texts.length && NESTED.test(head))) return "colis";
-  return packs[0]?.text ?? null;
-}
 
 /**
  * De quoi le prix est le prix (C19-234, C19-239) : l'unité écrite après lui, sinon la contenance de la ligne, nombre compris.
@@ -108,13 +91,15 @@ function pricedUnit(raw: string, pick: Found | undefined, p: TextNoteLine): stri
     const priced = pick && p.quantity && new D(pick.price).eq(p.quantity);
     return priced || /^(?:k|l)/i.test(p.unit) ? p.unit : null;
   }
-  if (!p.quantity || new D(p.quantity).lte(0) || new D(p.quantity).eq(1)) return p.unit;
-  const at = [
-    ...raw.matchAll(
-      /(?<![\d.,])(\d{1,6}(?:[.,]\d{1,4})?\s?(?:\/|-|–|à)\s?)?(\d{1,6}(?:[.,]\d{1,4})?)\s?([a-zà-ÿ]{1,12})/gi,
-    ),
-  ].find((m) => m[3] === p.unit && m.index !== pick?.index && new D(m[2]!.replace(",", ".")).eq(p.quantity!));
-  return at && !at[1] ? `${at[2]} ${p.unit}` : p.unit;
+  const at = p.quantity
+    ? [...raw.matchAll(COUNTED)].find(
+        (m) => m[3] === p.unit && m.index !== pick?.index && new D(m[2]!.replace(",", ".")).eq(p.quantity!),
+      )
+    : undefined;
+  if (at && !at[1] && new D(p.quantity!).gt(1)) return `${at[2]} ${p.unit}`;
+  // « Lait carton de 6 x 1L » : le carton et ce qu'il contient.
+  const inside = BOXES.test(p.unit) ? writtenContent(pick ? raw.slice(0, pick.index) : raw) : null;
+  return inside && inside !== "colis" ? `${p.unit} ${inside}` : p.unit;
 }
 
 type Found = { index: number; raw: string; price: string };
@@ -131,16 +116,25 @@ const usualCount = (counts: number[]): number => {
   return [...seen].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0;
 };
 
+/** Essais « quantité × prix = montant » au plus : une vraie mercuriale de 5 000 lignes en demande 100 000 environ. */
+const MAX_TRIES = 500_000;
+/** Texte lu au plus : trois pages de photo ou de PDF en portent moins de 100 000 signes. */
+const MAX_TEXT = 1_000_000;
+
 /**
  * Lignes de prix lues dans le texte d'une photo ou d'un PDF de mercuriale. `column` : colonne de prix à lire quand une
  * ligne en porte plusieurs (1 = la plus à gauche) ; par défaut la dernière. Une ligne qui n'a pas cette colonne est gardée
  * sans prix (« illisible » dans l'aperçu), jamais complétée par un autre prix de la ligne.
  */
 export function priceRowsFromText(text: string, column?: number): PriceList {
+  if (text.length > MAX_TEXT)
+    throw new PriceListError("Document trop long à lire : découpez-le en plusieurs fichiers.");
   const rows: PriceListRow[] = [];
   let count = 1;
+  // Commun au document : compté par ligne, quelques centaines de longues lignes de nombres figeaient le serveur (C13-169).
+  const left = { tries: MAX_TRIES };
   const lines = splitVat(text.split(/\r?\n/)).flatMap(({ raw, vat }, i) => {
-    const p = parseProductLine(raw);
+    const p = parseProductLine(raw, left);
     return p ? [{ raw, vat, line: i + 1, p, prices: readable(raw, PRICE) }] : [];
   });
   const usual = usualCount(lines.map((l) => l.prices.length));

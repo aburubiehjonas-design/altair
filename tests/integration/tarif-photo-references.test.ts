@@ -1,7 +1,7 @@
 /** Tarif photographié : une référence lue avec un O pour un 0 retrouve son produit, sans jamais prendre celui d'une autre ligne. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
-import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { previewPriceList } from "@/lib/services/purchasing/price-import";
 import { priceRowsFromText } from "@/lib/imports/price-list-text";

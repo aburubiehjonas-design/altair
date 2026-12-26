@@ -10,6 +10,7 @@
  */
 import { lirePreuve } from "@/lib/services/team/preuves-pointage";
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { groupBy } from "@/lib/cache/memo";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -42,11 +43,21 @@ export const isPresenceView = (v: unknown): v is PresenceView => v === "mois" ||
 /**
  * Preuve du jour : « emarge » (pointé avec photo et signature sur la borne), « pointe » (pointé, sans photo ni signature
  * gardée : téléphone, saisie du responsable, ou plus de 31 jours), « valide » (heures validées sans pointage),
- * « absent » (noté « pas venu »), « a_valider » (pointé hors ligne, le responsable n'a pas encore accepté), « manquant » (prévu, jour passé, aucun pointage), « a_venir » (prévu, pas encore passé),
+ * « absent » (noté « pas venu »), « a_trancher » (noté « pas venu » alors qu'une arrivée est pointée : 0 h en paie tant que le responsable n'a pas tranché, C02-152), « a_valider » (pointé hors ligne, le responsable n'a pas encore accepté), « manquant » (prévu, jour passé, aucun pointage), « a_venir » (prévu, pas encore passé),
  * « absence » (absence posée), « aucun » (rien ce jour-là).
  */
 export type PresenceProof =
-  "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "repos" | "aucun";
+  | "emarge"
+  | "pointe"
+  | "valide"
+  | "absent"
+  | "a_trancher"
+  | "a_valider"
+  | "manquant"
+  | "a_venir"
+  | "absence"
+  | "repos"
+  | "aucun";
 
 export interface PresencePunch {
   id: string;
@@ -139,6 +150,7 @@ export function dayProof(input: {
   today: string;
 }): PresenceProof {
   const arrival = input.punches.find((p) => p.kind === "in");
+  if (arrival && input.noShow && input.validated) return "a_trancher";
   if (arrival && arrival.photo && arrival.signature) return "emarge";
   if (input.punches.length) return "pointe";
   if (input.noShow) return "absent";
@@ -156,6 +168,7 @@ export const PROOF_LABELS: Record<PresenceProof, string> = {
   pointe: "Pointé",
   valide: "Heures validées sans pointage",
   absent: "Pas venu",
+  a_trancher: "Pointé, noté « pas venu »",
   a_valider: "Pointage à valider",
   manquant: "Prévu, aucun pointage",
   a_venir: "À venir",
@@ -319,15 +332,15 @@ export async function presenceSheet(
       const validated = sh.length > 0 && sh.every((s) => s.validatedAt);
       let workedMin: number | null = null,
         breakMin: number | null = null;
-      if (validated && worked.length) {
+      // Tout validé passe avant les pointages, « pas venu » compris : sinon la feuille comptait des heures que la paie met à 0.
+      if (validated) {
         // Même calcul que la paie (nuit du changement d'heure comprise).
         workedMin = worked.reduce((t, s) => t + (realWorkedMinutes(s) ?? 0), 0);
-        breakMin = worked.reduce((t, s) => t + (s.actualBreakMinutes ?? s.breakMinutes), 0);
+        if (worked.length) breakMin = worked.reduce((t, s) => t + (s.actualBreakMinutes ?? s.breakMinutes), 0);
       } else if (closed.length) {
         workedMin = closed.reduce((t, x) => t + (x.workedMinutes ?? 0), 0);
         breakMin = closed.reduce((t, x) => t + x.breakMinutes, 0);
-      } else if (validated) workedMin = 0;
-      else if (worked.some((s) => s.validatedAt)) {
+      } else if (worked.some((s) => s.validatedAt)) {
         // Coupure validée à moitié, sans pointage : les heures déjà validées comptent, comme pour la paie (C02-064).
         const done = worked.filter((s) => s.validatedAt);
         workedMin = done.reduce((t, s) => t + (realWorkedMinutes(s) ?? 0), 0);
@@ -392,10 +405,15 @@ export interface PresenceMonth {
   /** Des heures au planning ou une absence posée. */ planned: boolean;
 }
 
+type LignePresence = PresenceMonth & { id: string };
+/** Environ cinquante dossiers d'un an d'un restaurant de vingt personnes par processus. */
+const KEPT_MONTHS = new LectureGardee<LignePresence[]>((v) => v.length, 15_000);
+
 /**
  * Mêmes réponses que `presenceSheet` en vue mois (signature, jours manquants, mois prévu), sans construire les feuilles :
  * le dossier de contrôle les calculait mois par mois, avec chaque pointage, photo et signature, pour n'en garder que ces
- * trois valeurs (audit vitesse 360°, C10-019). `months` : mois qui se suivent, du plus ancien au plus récent.
+ * trois valeurs (audit vitesse 360°, C10-019). `months` : mois qui se suivent, du plus ancien au plus récent. Gardées tant
+ * qu'aucune table lue n'a changé : Administratif relisait un an de services et de pointages à chaque ouverture (C10-064).
  */
 export async function presenceMonths(
   ctx: AccessContext,
@@ -410,8 +428,46 @@ export async function presenceMonths(
   if (!months.length) return out;
   const start = presenceBounds("mois", `${months[0]!}-01`).start,
     end = presenceBounds("mois", `${months.at(-1)!}-01`).end;
-  const today = serviceDay(now);
+  const today = serviceDay(now),
+    org = ctx.organizationId;
+  const load = () => presenceMonthsUncached(ctx, establishmentId, months, { start, end, today }, dbx);
+  // Les semaines signées débordent du mois : semaines entières. Un salarié peut avoir travaillé ailleurs : toute l'organisation.
+  const jours = { from: mondayOf(start), to: addDays(mondayOf(end), 6) };
+  const rows =
+    dbx !== defaultDb
+      ? await load()
+      : await KEPT_MONTHS.lire(
+          `${org}|${establishmentId}|${months.join(",")}|${today}`,
+          () =>
+            empreinteDe(defaultDb, [
+              { suivie: "shifts", org, jours },
+              { suivie: "clock_events", org, jours },
+              { suivie: "planning_absences", org, jours },
+              ...[schema.planningSignatures, schema.employees, schema.employeeContracts].map((table) => ({
+                table,
+                where: eq(table.organizationId, org),
+              })),
+              // Les mutations sont lues dans le journal (`employeeTransfers`).
+              {
+                table: schema.auditLog,
+                where: and(eq(schema.auditLog.organizationId, org), eq(schema.auditLog.action, "employee.transfer")),
+              },
+            ]),
+          load,
+        );
+  for (const { id, ...m } of rows) out.set(id, [...(out.get(id) ?? []), m]);
+  return out;
+}
+
+async function presenceMonthsUncached(
+  ctx: AccessContext,
+  establishmentId: string,
+  months: readonly string[],
+  { start, end, today }: { start: string; end: string; today: string },
+  dbx: DB,
+): Promise<LignePresence[]> {
   const org = ctx.organizationId;
+  const out: LignePresence[] = [];
   const S = schema.shifts,
     CE = schema.clockEvents;
   const [shifts, punched, absences] = await Promise.all([
@@ -471,15 +527,13 @@ export async function presenceMonths(
       missing.set(id, (missing.get(id) ?? 0) + 1);
     }
     for (const id of ids)
-      out.set(id, [
-        ...(out.get(id) ?? []),
-        {
-          month,
-          signature: signatures.get(id)?.status ?? "aucun",
-          daysMissing: missing.get(id) ?? 0,
-          planned: planned.has(id),
-        },
-      ]);
+      out.push({
+        id,
+        month,
+        signature: signatures.get(id)?.status ?? "aucun",
+        daysMissing: missing.get(id) ?? 0,
+        planned: planned.has(id),
+      });
   }
   return out;
 }

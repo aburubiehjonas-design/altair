@@ -18,7 +18,7 @@ import { Alert, Badge, EmptyState, PageHeader, Select } from "@/components/ui/pr
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { NeverReadAlert } from "@/components/finance/never-read";
-import { neverReadInPennylane } from "@/lib/services/finance/pennylane";
+import { neverReadInPennylane } from "@/lib/services/finance/pennylane-commun";
 import { ConfirmForm } from "@/components/finance/confirm-form";
 import { markPaidAction, payDecisionAction } from "./actions";
 

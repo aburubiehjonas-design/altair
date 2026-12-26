@@ -5,9 +5,11 @@ import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { type ClockKind } from "@/lib/team/clock";
+import { pngIntact } from "@/lib/documents/drawn-signature";
+import { photoCoupee } from "@/lib/images/photo-coupee";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import {
   MAX_PUNCH_SIGNATURE,
   ClockError,
@@ -22,7 +24,17 @@ export function punchSignature(bytes: Uint8Array | null | undefined): { data: Bu
   if (!bytes || !bytes.length) return null;
   if (bytes.length > MAX_PUNCH_SIGNATURE) throw new ClockError("Signature trop lourde : 60 Ko au maximum.");
   if (sniffMime(bytes) !== "image/png") throw new ClockError("La signature doit être une image PNG.");
+  if (!pngIntact(bytes)) throw new ClockError("Signature arrivée incomplète : signez à nouveau.");
   return { data: Buffer.from(bytes), mime: "image/png" };
+}
+
+/**
+ * Pointage fait sans réseau : la personne est repartie, elle ne peut plus signer. Une signature abîmée ne fait donc pas perdre
+ * l'heure : le pointage est gardé sans elle, à valider par le responsable, et le journal le dit (C12-134).
+ */
+export function offlinePunchSignature(bytes: Uint8Array | null | undefined) {
+  const abimee = !!bytes?.length && sniffMime(bytes) === "image/png" && !pngIntact(bytes);
+  return { sign: abimee ? null : punchSignature(bytes), abimee };
 }
 
 /** Signature d'un pointage, pour le responsable (31 jours au plus). */
@@ -77,6 +89,7 @@ export function punchPhoto(bytes: Uint8Array | null | undefined): { data: Buffer
   const mime = sniffMime(bytes);
   if (mime !== "image/jpeg" && mime !== "image/webp")
     throw new ClockError("La photo doit être une image JPEG ou WebP.");
+  if (photoCoupee(bytes)) throw new ClockError("Photo arrivée incomplète : reprenez-la.");
   return { data: Buffer.from(bytes), mime };
 }
 

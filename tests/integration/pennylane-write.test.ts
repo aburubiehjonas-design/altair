@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { getPennylaneSettings, savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { getPennylaneSettings, savePennylaneToken } from "@/lib/services/finance/pennylane-connexion";
 import { disputeInPennylane, markPaidInPennylane, setEInvoiceStatus } from "@/lib/services/finance/pennylane-write";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";

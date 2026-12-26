@@ -315,10 +315,26 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     const text = SECURITY.find((s) => /sauvegard/i.test(s.title))!.text;
     expect(text).toContain("sept derniers jours");
   });
-  it("v0.689 : aucune promesse de gratuité ni aucun prix annoncé (demande du porteur du 20/12)", () => {
-    // Ni « gratuit », ni « jamais payant », ni « 0 € » : ALTAIR pourra un jour devenir payant ; rien n'est facturé pour autant.
+  it("page Tarifs : tous les modules du site sont dits compris, essai jamais annoncé en plus des 6 mois (tour 44)", () => {
+    const tarifs = readFileSync("src/components/site/pricing.tsx", "utf8");
+    expect(tarifs).toContain("MODULES.map((m) => m.name)");
+    expect(tarifs).not.toContain("modules/packs");
+    expect(readFileSync("src/app/inscription/page.tsx", "utf8")).not.toMatch(/Ensuite, \{TRIAL_MONTHS\}/);
+  });
+  it("questions sur le prix : durée de garde et mois dus, comme dans les conditions générales (tour 45)", () => {
+    const faq = readFileSync("src/lib/site/pricing-faq.ts", "utf8");
+    const cgu = readFileSync("src/app/cgu/page.tsx", "utf8")
+      .replace(/&apos;/g, "'")
+      .replace(/\s+/g, " ");
+    expect(faq).toContain("gardées au moins 90 jours");
+    expect(cgu).toContain("garde les données au moins 90 jours");
+    expect(faq).toContain("Les mois de l'engagement en cours restent dus");
+    expect(cgu).toContain("Les mois de l'engagement restent dus");
+  });
+  it("aucune promesse de gratuité permanente ; prix et offre tirés du module de tarifs (offre payante du 21/12)", () => {
+    // L'offre de lancement et l'essai sont gratuits pour une durée annoncée : jamais « à vie », « jamais payant » ni « 0 € ».
     const PROMISE =
-      /gratuit|jamais payant|payée? chaque mois|sans limite ni supplément|(?<!\d)(?<!\d )0(?:&nbsp;|\u00a0| )€|sans abonnement|sans rien payer|à vie\b/i;
+      /jamais payant|sans limite ni supplément|(?<!\d)(?<!\d )0(?:&nbsp;|\u00a0| )€|sans rien payer|rien à payer|à vie\b/i;
     const files = [
       ...SITE_FILES.filter((f) => /\.(tsx?|md)$/.test(f)),
       "src/app/llms.txt/route.ts",
@@ -349,9 +365,21 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     });
     expect(split).toEqual([]);
     const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
-    expect(cgu).toContain("aucune facturation");
-    expect(cgu).toMatch(/y compris pour les\s+comptes déjà ouverts/);
-    expect(cgu).toMatch(/exporter ses données et\s+fermer son compte/);
+    // Prix, durées et délais viennent du code qui les applique : le contrat ne peut pas dire autre chose.
+    for (const name of [
+      "monthQuote",
+      "COMMITMENT_MONTHS",
+      "LAUNCH_PLACES",
+      "TRIAL_MONTHS",
+      "GRACE_DAYS",
+      "NOTICE_DAYS",
+    ])
+      expect(cgu).toContain(name);
+    // Prix : jamais pendant un engagement, et annoncé avant la reprise.
+    expect(cgu).toMatch(/ne change pas un engagement en cours/);
+    expect(cgu).toMatch(/au moins 30 jours avant/);
+    // Un seul mot pour le restaurant inscrit : « membre » (décision du porteur du 21/12).
+    expect(cgu.slice(cgu.indexOf("export default"))).not.toMatch(/\b(le|du|au|par)\s+client\b/i);
   });
   it("SV-06 : la politique de confidentialité nomme les cartes de fidélité Wallet", () => {
     const privacy = readFileSync("src/app/confidentialite/page.tsx", "utf8");
@@ -372,6 +400,17 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
       }
       if (kind === "d") expect(existsSync(`public/site/${base}-og.jpg`), `${base}-og.jpg`).toBe(true);
       expect(shotSrcSet(`/site/${f}`)).toContain(`/site/${f} `);
+    }
+  });
+
+  it("une capture chargée au défilement prend sa largeur réelle, jamais une capture chargée tout de suite (tour 41)", async () => {
+    const { shotSizes } = await import("@/lib/site/shots");
+    expect(shotSizes("280px")).toBe("auto, 280px");
+    expect(shotSizes("280px", true)).toBe("280px");
+    for (const f of ["parts", "explorers"]) {
+      const code = readFileSync(`src/components/site/${f}.tsx`, "utf8");
+      const srcSets = code.match(/srcSet=\{shotSrcSet\(/g)?.length;
+      expect(code.match(/sizes=\{shotSizes\(/g)?.length, f).toBe(srcSets);
     }
   });
 
@@ -885,6 +924,13 @@ describe("inscription et mentions légales : l'étape suivante se voit", () => {
     const box = readFileSync("src/app/inscription/confirmer/confirm-box.tsx", "utf8");
     expect(box).toMatch(/href="\/inscription\/renvoyer" className=\{`\$\{buttonClass\(\)\}/);
     expect(box).toContain("<PasswordInput");
+  });
+  it("lien parti : une adresse mal tapée se corrige, saisie gardée sauf le mot de passe (tour 43)", () => {
+    const f = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    expect(f).toContain("Corriger mon adresse e-mail");
+    expect(f).toContain('!["password", "confirm"].includes(nom)');
+    for (const page of ["signup-form", "renvoyer/resend-form"])
+      expect(readFileSync(`src/app/inscription/${page}.tsx`, "utf8"), page).toContain("<AuthResult");
   });
   it("mentions légales : téléphone et e-mail se touchent, les montants ne se coupent pas", () => {
     const page = readFileSync("src/app/mentions-legales/page.tsx", "utf8");

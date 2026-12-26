@@ -27,7 +27,7 @@ describe("nom du restaurant après « de » (C04-136)", () => {
     expect(deLieu("Leon")).toBe("de Leon");
   });
   it("dans les réponses aux avis, avec ou sans modèle, et dans les légendes", () => {
-    const r = { rating: 5, author: null, text: null };
+    const r = { rating: 5, author: null, text: "Parfait" };
     expect(buildReplyDraft(r, opts).text).toContain("toute l'équipe du Soleil.");
     expect(buildReplyDraft(r, { ...opts, tone: "formel" }).text).toContain("l'équipe du Soleil.");
     const tpl = (template: string, establishment = "Le Soleil") =>

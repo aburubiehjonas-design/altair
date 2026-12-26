@@ -7,7 +7,7 @@ import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/component
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getOrderTemplate, templateItemOptions } from "@/lib/services/purchasing/order-templates";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { Alert, Card, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../../scope-data";
 import { ActionForm } from "@/components/ui/action-form";

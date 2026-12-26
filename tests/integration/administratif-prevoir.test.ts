@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp";
+import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp-materiel";
 import {
   getIssue,
   listIssues,
@@ -12,7 +12,8 @@ import {
   reportIssue,
   saveEquipmentDetails,
 } from "@/lib/services/compliance/maintenance";
-import { addQuote, pendingQuotes } from "@/lib/services/compliance/maintenance-repairs";
+import { addQuote } from "@/lib/services/compliance/maintenance-devis";
+import { pendingQuotes } from "@/lib/services/compliance/maintenance-repairs";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";

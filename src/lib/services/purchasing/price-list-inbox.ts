@@ -26,7 +26,7 @@ import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { platformInboxBox } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { applyPriceList, previewPriceList, type PreviewLine } from "@/lib/services/purchasing/price-import";
-import { extractPriceRows, readTable, type PriceListRow } from "@/lib/imports/price-list";
+import { readPriceFile, type PriceListRow } from "@/lib/imports/price-list";
 import { priceCount, priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
 import { ocrBest, type OcrMime } from "@/lib/ocr/tesseract";
 import { todayParis } from "@/lib/web/scope";
@@ -325,14 +325,8 @@ async function readPriceList(a: { fileName: string; mime: string; content: Uint8
     const text = await ocrBest(a.content, mime, priceCount, Infinity);
     return { rows: priceRowsFromText(text).rows, text };
   }
-  const table = readTable(a.fileName, a.content);
-  return {
-    rows: extractPriceRows(table).rows,
-    text: table
-      .slice(0, 40)
-      .map((r) => r.join(" "))
-      .join("\n"),
-  };
+  const file = readPriceFile(a.fileName, a.content);
+  return { rows: file.list().rows, text: file.text };
 }
 
 type OrgOutcome = {
@@ -516,8 +510,10 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
     if (!inboxes.length) return { accounts: 0 };
     const M = schema.priceListMails;
     const debut = performance.now();
-    const files = await readAttachments(msg.attachments);
+    const compte = await compterLecture(inboxes[0]!.id, msg, now, dbx);
+    const files = compte.trop ? { read: [], unread: null, late: null } : await readAttachments(msg.attachments);
     for (const i of inboxes) noterLecture(i.id, performance.now() - debut, now);
+    await compte.fini();
     const updated = new Set<string>();
     for (const inbox of inboxes) {
       const header = (att: InboxMessage["attachments"][number] | null, messageId: string) => ({
@@ -549,7 +545,10 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
       const id = storedId(msg.messageId);
       if (!files.read.length) {
         const att = files.late ?? files.unread;
-        if (files.late) await nonLue(att, id, { status: "illisible", error: TOO_LONG }, true);
+        if (compte.trop)
+          // Lecture jamais finie : la pièce n'est pas gardée, l'antivirus ne l'a peut-être pas vue.
+          await nonLue(null, id, { status: "illisible", fileName: headerText(compte.trop.fileName, 200) }, true);
+        else if (files.late) await nonLue(att, id, { status: "illisible", error: TOO_LONG }, true);
         else if (att) await nonLue(att, id, { status: "illisible" }, looksLikePriceList(att));
         else if (msg.tooHeavy)
           await nonLue(
@@ -632,6 +631,30 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
     }
     return { accounts: updated.size };
   });
+}
+
+/**
+ * Lecture comptée en base AVANT d'ouvrir les pièces (C13-172) : si le serveur s'arrête pendant la lecture, l'e-mail n'est pas
+ * relu sans fin et ne bloque pas les suivants. Après trois lectures jamais finies, `trop` : il est rangé « illisible » et les
+ * restaurants sont prévenus. La marque s'efface quand la lecture se termine.
+ */
+async function compterLecture(inboxId: string, msg: InboxMessage, now: Date, dbx: DB) {
+  const M = schema.priceListMails;
+  const att = priceListAttachments(msg.attachments).flat()[0];
+  if (!att) return { trop: null, fini: async () => {} };
+  const messageId = `${storedId(msg.messageId)}#lecture`;
+  const [marque] = await dbx
+    .insert(M)
+    .values({ inboxId, messageId, receivedAt: msg.date, status: "erreur", error: essai(1), createdAt: now })
+    .onConflictDoUpdate({
+      target: [M.inboxId, M.messageId],
+      set: { error: sql`'essai ' || (split_part(${M.error}, ' ', 2)::int + 1)` },
+    })
+    .returning({ id: M.id, error: M.error });
+  return {
+    trop: Number(marque!.error!.split(" ")[1]) > ESSAIS_MAX ? att : null,
+    fini: async () => void (await dbx.delete(M).where(eq(M.id, marque!.id))),
+  };
 }
 
 /** Marque d'un e-mail ou d'une pièce au-dessus de la limite de poids (colonne `error`, statut « illisible »). */

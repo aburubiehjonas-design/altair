@@ -39,7 +39,8 @@ import {
   type Reponseur,
 } from "@/lib/services/steering/ialtair-commun";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
-import { aPayer, objectif, tresorerie } from "@/lib/services/steering/ialtair-finance";
+import { aPayer, tresorerie } from "@/lib/services/steering/ialtair-tresorerie";
+import { objectif } from "@/lib/services/steering/ialtair-previsions";
 
 export interface DemandeVue extends Demande {
   view: ModuleView;
@@ -48,6 +49,45 @@ const ouvert = (d: DemandeVue, page: string, ...droits: Permission[]) =>
   droits.every((p) => hasPermission(d.ctx, p)) && !pathHidden(page, d.view);
 export const sujetOuvert = (d: DemandeVue, id: IntentionId) =>
   ouvert(d, INTENTION[id].page ?? "/", ...INTENTION[id].droits);
+
+/** « Développe le premier » : comment s'y prendre pour chaque sorte de piste ; la dernière ligne vaut pour toutes. */
+const ETAPES: readonly (readonly [RegExp, readonly string[]])[] = [
+  [
+    /nourriture/,
+    [
+      "Pesez les portions de vos cinq plats les plus vendus pendant une semaine.",
+      "Notez chaque perte le jour même : produit, quantité, raison.",
+      "Comparez le prix des dix produits les plus achetés chez deux fournisseurs.",
+      "Refaites le calcul dans un mois et gardez ce qui a marché.",
+    ],
+  ],
+  [
+    /heures|personnel/,
+    [
+      "Regardez les ventes par service et repérez les deux plus calmes.",
+      "Sur ces services, décalez une arrivée ou avancez un départ, dans le respect des contrats et des délais de prévenance.",
+      "Comparez les heures prévues et les heures faites chaque lundi.",
+      "Vérifiez que le service reste bon : attente, avis, fatigue de l'équipe.",
+    ],
+  ],
+  [
+    /couvert/,
+    [
+      "Choisissez un seul produit à proposer cette semaine : un café, un dessert ou une eau.",
+      "Donnez à l'équipe une phrase simple, dite à chaque table.",
+      "Mettez-le en avant sur la carte.",
+      "Comparez le ticket moyen avant et après, sur deux semaines.",
+    ],
+  ],
+  [
+    /./,
+    [
+      "Vérifiez le chiffre dans la page liée.",
+      "Essayez sur un seul produit pendant deux semaines.",
+      "Comparez les ventes et la marge avant et après, puis décidez.",
+    ],
+  ],
+];
 
 /** Un contrôle en panne n'empêche pas les autres : il est noté au journal et la réponse le dit. */
 async function essai<T>(nom: string, rates: string[], f: () => Promise<T[]>): Promise<T[]> {
@@ -410,6 +450,20 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
   ]);
   const xs = [...couts, ...prix, ...carte].sort((a, b) => RANG[a.ton] - RANG[b.ton] || impact(b).comparedTo(impact(a)));
   const ecarts = xs.filter((x) => x.ton === "attention").length;
+  // « Donne-moi trois conseils », puis « développe le premier » : la même piste, étape par étape.
+  const rang = /(?<= |^)piste numero (\d|derniere)(?= |$)/.exec(d.texte)?.[1];
+  const choisie = rang ? xs[rang === "derniere" ? Math.min(xs.length, 3) - 1 : Number(rang) - 1] : undefined;
+  if (choisie)
+    return blocChiffres("rentabilite", d, p, {
+      titre: choisie.titre,
+      texte: choisie.texte,
+      points: ETAPES.find(([re]) => re.test(choisie.titre))![1].map((x, i) => `${i + 1}. ${x}`),
+      chiffres: choisie.impact ? [{ figure: choisie.impact }] : [],
+      certitude: "partielle",
+      sources: ["Ventes, achats, fiches techniques et salaires enregistrés dans ALTAIR"],
+      aSavoir: ["Le montant est une estimation, sur la période affichée. Les étapes sont des usages du métier."],
+      liens: choisie.lien ? [choisie.lien] : [],
+    });
   return blocChiffres("rentabilite", d, p, {
     texte: xs.length
       ? `${pluriel(xs.length, "piste")}${ecarts ? `, dont ${pluriel(ecarts, "coût")} au-dessus du repère` : incomplets ? "" : ". Vos coûts connus sont dans les repères"}.`

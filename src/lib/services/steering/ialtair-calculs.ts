@@ -10,7 +10,7 @@ import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 import { profitability } from "@/lib/services/finance/forecast";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { countTicketsByAmount, salesGrouped } from "@/lib/services/finance/sales";
-import { purchasesSummary } from "@/lib/services/purchasing/purchases";
+import { purchasesSummary } from "@/lib/services/purchasing/purchases-analyse";
 import { normaliser } from "@/lib/ialtair/texte";
 import { unitesEnPlus } from "@/lib/services/steering/ialtair-produits";
 import {
@@ -29,7 +29,8 @@ import {
   periodeDe,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
-import { chargeDite, ventes } from "@/lib/services/steering/ialtair-finance";
+import { chargeDite } from "@/lib/services/steering/ialtair-postes";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import {
   achatsA,
   coutDuPlanning,

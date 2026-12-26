@@ -124,8 +124,9 @@ jobs:
 
   # ALTAÏR PDF (v0.664) : chaque outil testé sur les vrais moteurs (qpdf, Poppler, Ghostscript, Tesseract), corpus
   # synthétique (tests/pdf-engine/corpus.ts, aucun vrai document). Pas de base de données : tâche courte à part.
+  # En 2 morceaux parallèles (v0.3730) : la suite entière touchait la limite de 15 min sur une machine lente.
   moteur-pdf:
-    name: moteur PDF
+    name: moteur PDF (${{ matrix.part }}/2)
     needs: deja-teste
     if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
     runs-on: ubuntu-latest
@@ -133,6 +134,10 @@ jobs:
     # le runner Ubuntu porte d'autres versions (qpdf 12) que la production (Debian bookworm, qpdf 11).
     container: node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     env:
       ALTAIR_ENV: test
     steps:
@@ -145,7 +150,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:pdf
+      - run: pnpm test:pdf --shard=${{ matrix.part }}/2
 
   # Typage, règles de code, construction (cache Next.js) et dépendances de production sans faille connue.
   checks:

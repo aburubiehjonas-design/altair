@@ -33,6 +33,7 @@ const bounce = (o: { id?: string; action?: string; status?: string } = {}) =>
 const box = vi.hoisted(() => ({ search: [] as unknown[], read: [] as string[], source: "" }));
 vi.mock("imapflow", () => ({
   ImapFlow: class {
+    on = () => undefined;
     connect = async () => undefined;
     logout = async () => undefined;
     getMailboxLock = async (_: string, o: unknown) => {

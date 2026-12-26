@@ -23,7 +23,7 @@ const SANS_DROIT: Record<string, string> = {
   "audit-journal.ts#visibleEstablishments": "restaurants ouverts à la personne",
   "sensitive-views.ts#recordSensitiveView": "note une lecture, ne rend rien",
   "feedback.ts#readScreenshot": "l'auteur de la demande ou la direction (loadItem)",
-  "notification-center.ts#removePushSubscription": "les seuls appareils de la personne",
+  "notification-appareils.ts#removePushSubscription": "les seuls appareils de la personne",
   "scope.ts#coversAllEstablishments": "compare des périmètres, ne lit aucune donnée métier",
   "scope.ts#coversCompany": "compare des périmètres, ne lit aucune donnée métier",
   "price-import.ts#priceListThreshold": "seuil d'alerte des tarifs, page gardée",

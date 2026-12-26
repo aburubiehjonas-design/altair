@@ -22,11 +22,12 @@ import {
   type IssueStatus,
 } from "@/lib/ops/rules";
 import { toDecimal } from "@/lib/finance";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PREMISES, PREMISES_NAME } from "@/lib/maintenance/rules";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
-import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";

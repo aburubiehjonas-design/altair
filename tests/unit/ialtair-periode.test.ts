@@ -83,3 +83,14 @@ describe("période écrite dans une question", () => {
     expect(periodeTexte({ from: "2026-11-01", to: "2026-11-30" })).toBe("novembre 2026");
   });
 });
+
+describe("des dates écrites gagnent sur le nom de la saison (CA15-78)", () => {
+  it.each([
+    ["conges d ete on ferme du 1er au 21 aout", "2026-08-01", "2026-08-21"],
+    ["vacances d hiver du 3 au 9 fevrier", "2026-02-03", "2026-02-09"],
+    ["ca de l ete du 1er au 15 juillet", "2026-07-01", "2026-07-15"],
+    ["ca a la toussaint", "2026-11-01", "2026-11-01"],
+    ["ca de l armistice", "2026-11-11", "2026-11-11"],
+    ["ca de cet ete", "2026-06-21", "2026-09-21"],
+  ])("%s", (texte, from, to) => expect(lirePeriode(texte, "2026-12-24")!.entiere).toEqual({ from, to }));
+});

@@ -14,7 +14,9 @@ import {
 } from "@/lib/google/business";
 import { splitTranslation } from "@/lib/google/moderation";
 import { reviewFeel } from "@/lib/reputation/personal-touch";
-import { sensitiveTopics } from "@/lib/reputation/reply-safety";
+import { checkAutoReply, reviewLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
+import { isForeign } from "@/lib/reputation/replies-foreign";
+import { isOtherLanguage } from "@/lib/reputation/review-language";
 import { addDaysIso, frLongDay, isHHMM, parisInstant } from "@/lib/social/rules";
 
 export const SUMMARY_MAX = LOCAL_POST_SUMMARY_MAX;
@@ -541,7 +543,7 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
     }
     case "evenement":
       summary = end(
-        `🎉 ${cap(f.title)}${f.when ? ` : ${f.when}` : ""} chez ${where} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${variant(f.key, ["Réservez votre table dès maintenant, les places partent vite !", "Pensez à réserver votre table pour l'occasion !"])}`,
+        `🎉 ${cap(f.title)}${f.when ? ` : ${f.when}` : ""} chez ${where} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${variant(f.key, ["Réservez votre table dès maintenant !", "Pensez à réserver votre table pour l'occasion !"])}`,
       );
       rationale = "Nouvel événement créé dans ALTAIR.";
       break;
@@ -614,10 +616,19 @@ const tidy = (s: string) =>
 
 /**
  * Avis qu'on peut montrer dans une actualité publique : une bonne note ne suffit pas (« 5 ★, très bon mais une souris dans
- * la salle »). Écarté s'il contient un reproche ou un sujet grave, traduction de Google comprise.
+ * la salle »). Écarté s'il contient un reproche, un sujet grave ou un fait qu'une personne devrait lire, traduction de Google
+ * comprise ; écarté aussi s'il n'est ni en français ni en anglais : une citation en suédois ne dit rien aux clients d'ici.
  */
-export const isShowableReview = (r: { rating: number; text: string }) =>
-  !sensitiveTopics(r.text).length && !reviewFeel(splitTranslation(r.text).original, r.rating).regretted.length;
+export const isShowableReview = (r: { rating: number; text: string }) => {
+  const { original, translation } = splitTranslation(r.text);
+  const lang = reviewLanguage(original);
+  return (
+    !sensitiveTopics(r.text).length &&
+    !reviewFeel(original, r.rating).regretted.length &&
+    (lang === null ? !isOtherLanguage(original) : !isForeign(lang)) &&
+    !checkAutoReply({ rating: r.rating, text: original, translation }, "").hold.length
+  );
+};
 
 /** Extrait d'avis publiable : sans le nom de l'auteur, sans adresse e-mail ni téléphone, `max` caractères au plus. */
 export function anonymizeReviewExcerpt(text: string, author: string | null, max = 200): string {
@@ -724,7 +735,10 @@ function mothersDay(year: number): string {
   return last === addDaysIso(easterDay(year), 49) ? addDaysIso(last, 7) : last;
 }
 
-/** Moments annoncés pendant les jours qui précèdent (fenêtre en jours) ; le jour même compris. */
+/**
+ * Moments annoncés pendant les jours qui précèdent (fenêtre en jours) ; le jour même compris.
+ * Le texte part tout seul : il n'affirme jamais que le restaurant sert une galette, des crêpes ou du beaujolais (C21-147).
+ */
 export function seasonalMoments(day: string): SeasonalMoment[] {
   const y = Number(day.slice(0, 4));
   const fixed = (md: string, yy = y) => `${yy}-${md}`;
@@ -777,7 +791,7 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
         code: `fete-musique-${yy}`,
         label: "la fête de la musique",
         day: fixed("06-21", yy),
-        hint: "Une soirée festive en perspective.",
+        hint: "Une belle occasion de sortir dîner.",
         window: 7,
       },
       {
@@ -835,4 +849,17 @@ export function parseAiSuggestion(raw: unknown): { summary: string; rationale: s
   const rationale = typeof o.raison === "string" ? o.raison.trim().slice(0, 300) : "";
   if (summary.length < 10 || summary.length > SUMMARY_MAX) return null;
   return { summary, rationale: rationale || "Proposition de l'IA à partir des faits ci-dessus." };
+}
+
+/**
+ * Actualité annulée, expirée, retirée ou déjà parue reprise pour en écrire une nouvelle (appli MARKETING, tour 62) : une annulation
+ * faite par erreur obligeait à tout récrire. Les dates d'un événement ou d'une offre déjà finis sont à choisir de nouveau.
+ */
+export const REPRISES: readonly GooglePostStatus[] = ["annule", "retire", "publie", "expire"];
+export function contenuRepris<T extends { eventStartDate: string | null; eventEndDate: string | null }>(
+  p: T,
+  today: string,
+): T {
+  const end = p.eventEndDate ?? p.eventStartDate;
+  return end && end < today ? { ...p, eventStartDate: null, eventEndDate: null } : p;
 }

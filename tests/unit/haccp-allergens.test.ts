@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dishStatusFor, dishesToComplete, teamAnswer } from "@/lib/haccp/allergens";
-import { allergenDossierBlocks } from "@/lib/services/haccp/haccp-dossier";
+import { allergenDossierBlocks } from "@/lib/services/haccp/haccp-dossier-annexes";
 import type { MatrixDish } from "@/lib/services/haccp/allergen-matrix";
 
 const tarte: MatrixDish = {

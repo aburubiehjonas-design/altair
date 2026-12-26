@@ -19,7 +19,7 @@ import { runMaintenanceReminders } from "@/lib/services/administratif/administra
 import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { runRecallWatch } from "@/lib/services/haccp/product-recalls";
 import { recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { todayParis } from "@/lib/web/scope";

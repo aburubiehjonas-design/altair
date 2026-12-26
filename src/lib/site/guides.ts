@@ -44,7 +44,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       "Logiciel de restaurant tout-en-un : HACCP, planning, pointeuse, commandes, inventaires, fiches techniques et avis Google, sur ordinateur, tablette et téléphone.",
     eyebrow: "Logiciel de restaurant tout-en-un",
     h1: "Un logiciel de restaurant complet. Un seul système.",
-    lead: "ALTAIR réunit l'hygiène, l'équipe, les achats et la communication de votre restaurant dans un seul logiciel, sur ordinateur, tablette et téléphone. Sans engagement.",
+    lead: "ALTAIR réunit l'hygiène, l'équipe, les achats et la communication de votre restaurant dans un seul logiciel, sur ordinateur, tablette et téléphone. Essai gratuit.",
     sections: [
       {
         h2: "Pourquoi un logiciel de restaurant tout-en-un ?",

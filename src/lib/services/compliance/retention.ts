@@ -35,12 +35,14 @@ import {
 import { LINK_KEY_MASK, LINK_KEY_SQL } from "@/lib/mail/liens";
 import { STALE_DAYS } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { DomainError } from "@/lib/errors";
 import { ENVOI_GARDE_MS } from "@/lib/web/envoi-garde";
 import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { oublierDansConversations } from "@/lib/services/steering/ialtair-oubli";
+import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const DAY = 86_400_000;
@@ -438,6 +440,13 @@ export async function runRetention(
     ],
     // Réponses des envois de formulaire (15 minutes utiles) : elles peuvent citer un nom.
     ["envois de formulaire", false, sql`DELETE FROM envois_uniques WHERE created_at < ${avant(ENVOI_GARDE_MS)}`],
+    // Notes lues chez Google par un restaurant qui a déconnecté son compte avant la v0.4520 (C13-188).
+    [
+      "notes Google sans compte relié",
+      true,
+      sql`DELETE FROM review_platform_ratings r WHERE r.origin = 'google' AND NOT EXISTS (
+        SELECT 1 FROM integration_connections c WHERE c.organization_id = r.organization_id AND c.provider = ${GOOGLE_ACCOUNT_PROVIDER})`,
+    ],
     // Pièces jointes dont l'e-mail a été effacé (C12-019) : plus personne ne peut les ouvrir, mais elles portaient des noms.
     [
       "pièces jointes sans e-mail",

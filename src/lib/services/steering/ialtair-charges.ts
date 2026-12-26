@@ -1,0 +1,258 @@
+import { type Period, isFixedCategory, Money, VARIABLE_CATEGORIES, toDecimal, formatEUR } from "@/lib/finance";
+import { type PeriodeLue, lirePeriode, nbJours } from "@/lib/ialtair/periode";
+import { AU_MOIS, memeAuMois, AU_PRORATA } from "@/lib/ialtair/au-mois";
+import { normaliser } from "@/lib/ialtair/texte";
+import { evolution, minuscule, valeur } from "@/lib/ialtair/reponse";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import {
+  type Demande,
+  moisEntierDe,
+  type Reponseur,
+  absent,
+  achatsIncomplets,
+  TROP_BEAU,
+  pct1,
+  avecDates,
+  blocChiffres,
+  LIGNES_MAX,
+  lienPeriode,
+} from "@/lib/services/steering/ialtair-commun";
+import { resultats } from "@/lib/services/steering/ialtair-resultat";
+import { comparable, PAR_RAPPORT_A_L_AN, douteux, manque } from "@/lib/services/steering/ialtair-finance-commun";
+import { posteRetire, chargeDite } from "@/lib/services/steering/ialtair-postes";
+
+/** « Combien je paie de loyer ? » sans période : le dernier mois entier, et non un loyer coupé au jour d'hier (C19-182). */
+function moisDesCharges(d: Demande): PeriodeLue {
+  const p = moisEntierDe(d, "charges");
+  if (!p.parDefaut || !p.enCours || p.nature !== "mois" || !AU_MOIS.test(d.texte)) return p;
+  const entier = lirePeriode("le mois dernier", d.today);
+  return entier ? { ...entier, parDefaut: true } : p;
+}
+
+/**
+ * Charges fixes connues avant et absentes maintenant, établissement par établissement (C19-194) : une facture de loyer pas encore
+ * reçue pour un restaurant n'est pas un loyer qui baisse.
+ */
+async function pasEncoreRecues(d: Demande, p: Period, avant: Period) {
+  const parSite = await Promise.all(
+    d.sites.map(async (s) => {
+      const [m, a] = await Promise.all([p, avant].map((q) => getOperatingResult(d.ctx, [s.id], q)));
+      const la = new Set(m!.chargesByCategory.map((x) => x.category));
+      return a!.chargesByCategory
+        .filter(
+          (x) => isFixedCategory(x.category) && !la.has(x.category) && Money.of(x.amountHt).compare(Money.zero()) > 0,
+        )
+        .map((x) => ({ category: x.category, dit: d.sites.length > 1 ? `${x.label} (${s.name})` : x.label }));
+    }),
+  );
+  return parSite.flat();
+}
+const PAS_RECUES = (dits: readonly string[]) =>
+  `Pas encore ${dits.length > 1 ? "connues" : "connue"} sur cette période, alors ${dits.length > 1 ? "qu'elles l'étaient" : "qu'elle l'était"} avant : ${dits.join(", ")}. Le total est donc incomplet.`;
+
+export const charges: Reponseur = async (d) => {
+  const p = moisDesCharges(d);
+  const { r, avant, c, k } = await resultats(d, p);
+  // « Charges de novembre par rapport à octobre » : la comparaison demandée est dans la phrase principale.
+  // Une charge connue d'un seul côté fausserait l'écart ; la même absente des deux côtés, non.
+  const memes = r.missingCategories.join() === avant.missingCategories.join();
+  const ecart =
+    d.contre && memes && comparable(r, avant) ? evolution(r.chargesHt, avant.chargesHt, minuscule(c.avantDit)) : null;
+  const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
+  // « Mes charges fixes » : loyer, énergie, assurances… sans les achats ni les salaires, comme la page Charges fixes.
+  const fixes = /(?<= |^)(?:charges?|couts?|frais) fixes?(?= |$)/.test(d.texte);
+  // « Mes charges variables » (C19-160) : celles qui suivent les ventes, comme dans le seuil de rentabilité.
+  const variables = !fixes && /(?<= |^)(?:charges?|couts?|frais) variables?(?= |$)/.test(d.texte);
+  // « Mes charges hors salaires », « hors loyer » : la même liste, sans ce poste.
+  const retire = fixes || variables ? null : posteRetire(d.texte);
+  const rows = r.chargesByCategory
+    .filter((x) => !retire?.libelle.test(normaliser(x.label)))
+    .filter((x) => (fixes ? isFixedCategory(x.category) : !variables || VARIABLE_CATEGORIES.includes(x.category)))
+    .sort((a, b) => toDecimal(b.amountHt).comparedTo(toDecimal(a.amountHt)));
+  const total =
+    fixes || variables || retire
+      ? Money.sum(rows.map((x) => Money.of(x.amountHt)))
+      : r.chargesHt.value === null
+        ? null
+        : Money.of(r.chargesHt.value);
+  // « Mes charges fixes par jour » : réparties sur les jours du calendrier.
+  const fixesPar =
+    total && nbJours(p.period) > 1 && /(?<= |^)(?:par jour|chaque jour|journalieres?)(?= |$)/.test(d.texte)
+      ? `Environ ${formatEUR(total.div(nbJours(p.period)).round())} HT par jour, en comptant tous les jours du calendrier. `
+      : "";
+  // « Combien me coûte un couvert ? » : toutes les charges, ou le seul poste nommé, réparties sur les couverts servis.
+  const servis = r.covers.value === null ? null : toDecimal(r.covers.value);
+  const poste = /(?<= |^)(?:personnel|equipe|salaires?|masse salariale)(?= |$)/.test(d.texte)
+    ? { f: r.payrollChargesHt, dit: "de personnel" }
+    : /(?<= |^)(?:nourriture|marchandises?|matieres?|achats?|food cost)(?= |$)/.test(d.texte)
+      ? { f: r.costOfGoods, dit: "de marchandises, boissons comprises" }
+      : null;
+  const reparti = poste && !retire ? (absent(poste.f) ? null : Money.of(poste.f.value!)) : total;
+  const parCouvert =
+    reparti && servis?.gt(0) && /couverts?/.test(d.texte)
+      ? `${poste && poste.f === r.costOfGoods && achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Un couvert vous coûte environ ${formatEUR(reparti.div(servis).round())} HT${poste && !retire ? ` ${poste.dit}` : fixes ? " de charges fixes" : variables ? " de charges variables" : retire ? `, hors ${retire.dit}` : ", toutes charges comprises"}, pour ${valeur(r.covers)} couverts. `
+      : "";
+  // « Combien je paie de loyer ? » : cette charge-là d'abord, ou le dire si elle n'est pas connue.
+  const anDernier = !d.contre && PAR_RAPPORT_A_L_AN.test(d.texte);
+  const dite = retire ? null : chargeDite(d.texte);
+  const ligne = dite && rows.find((x) => dite[1].test(normaliser(x.label)));
+  const avantLigne = ligne && avantPar.get(ligne.category);
+  // « Mon loyer par jour » : ce poste réparti sur les jours du calendrier, avant son montant (C15-466).
+  const ligneParJour =
+    ligne && nbJours(p.period) > 1 && /(?<= |^)(?:par jour|chaque jour|journalieres?)(?= |$)/.test(d.texte)
+      ? `Environ ${formatEUR(Money.of(ligne.amountHt).div(nbJours(p.period)).round())} HT par jour, en comptant tous les jours du calendrier. `
+      : "";
+  const seule = !dite
+    ? ""
+    : ligne
+      ? `${ligneParJour}${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} ${d.contre ? `pour ${minuscule(c.avantDit)}` : anDernier ? "un an avant" : "la période d'avant"}` : ""}. `
+      : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
+  // « Mon loyer représente combien du CA » : la part, avec les ventes HT de la même période.
+  const ventesHt = ligne && r.revenueHt.value !== null ? Money.of(r.revenueHt.value) : null;
+  const part =
+    ventesHt &&
+    !ventesHt.isZero() &&
+    /(?<= |^)(?:represente\w*|part|pourcent\w*|poids|pese\w*|ca|trop|chere?|normale?|elevee?|correcte?|raisonnable)(?= |$)/.test(
+      d.texte,
+    )
+      ? `C'est ${pct1(Money.of(ligne!.amountHt).amount.div(ventesHt.amount).times(100))} du CA HT. `
+      : "";
+  // « Mon loyer est trop cher ? » : le repère du métier à côté de sa part. Les autres charges n'en ont pas de sourcé.
+  const repere =
+    part && dite![2] === "loyer"
+      ? ["Repère pour un loyer de restaurant : souvent entre 6 % et 10 % du CA HT (L'Hôtellerie Restauration)."]
+      : [];
+  // « Quelle charge a le plus augmenté ? » : l'écart en euros avec la période d'avant.
+  const hausse =
+    /(?<= |^)(?:plus (?:augmente|monte|grimpe)|(?:quelles? )?(?:charges?|depenses?|frais) (?:\w+ ){0,3}(?:augment|monte|grimpe|hausse|derape)\w*)(?= |$)/.test(
+      d.texte,
+    ) && !dite;
+  // « Quelle charge a baissé ? » : la même liste, dans l'autre sens.
+  const recul =
+    !dite && /(?<= |^)(?:charges?|depenses?|frais) (?:\w+ ){0,3}(?:baisse|diminue|recule)\w*(?= |$)/.test(d.texte);
+  const enMoins =
+    !!ligne &&
+    !!avantLigne &&
+    isFixedCategory(ligne.category) &&
+    Money.of(ligne.amountHt).compare(Money.of(avantLigne)) < 0;
+  const attendues =
+    hausse || recul || enMoins
+      ? (await pasEncoreRecues(d, p.period, c.avant)).filter((x) => !enMoins || x.category === ligne!.category)
+      : [];
+  const pasRecues = attendues.length ? [PAS_RECUES(attendues.map((x) => x.dit))] : [];
+  // Mois entamé : une charge au mois ne compte que pour les jours passés.
+  const coupe = p.enCours && p.nature === "mois";
+  const montees =
+    !hausse && !recul
+      ? []
+      : rows
+          .map((x) => ({ x, de: avantPar.get(x.category) }))
+          .filter((y): y is { x: (typeof rows)[number]; de: string } => !!y.de)
+          .map(({ x, de }) => ({
+            x,
+            de,
+            ecart: recul ? Money.of(de).sub(Money.of(x.amountHt)) : Money.of(x.amountHt).sub(Money.of(de)),
+          }))
+          .filter((y) => y.ecart.compare(Money.zero()) > 0)
+          .filter((y) => !recul || !attendues.some((m) => m.category === y.x.category))
+          .filter(
+            (y) =>
+              !coupe ||
+              !isFixedCategory(y.x.category) ||
+              !memeAuMois(Money.of(y.x.amountHt), p.period, Money.of(y.de), c.avant),
+          )
+          .sort((a, b) => b.ecart.compare(a.ecart));
+  // « Mes charges ont-elles augmenté ? » : l'évolution du total d'abord, sauf si des achats manquent d'un côté (C19-178).
+  const leTotal = (hausse || recul) && !fixes && !variables && !/(?<= |^)(?:quel(?:le)?s?|plus)(?= |$)/.test(d.texte);
+  const change =
+    leTotal && comparable(r, avant) && !attendues.length
+      ? evolution(r.chargesHt, avant.chargesHt, avecDates(minuscule(c.avantDit), c.avant))
+      : null;
+  const sens = !leTotal
+    ? ""
+    : change
+      ? `Charges : ${change}. `
+      : `Je ne peux pas dire si le total a bougé : ${comparable(r, avant) ? "des charges ne sont pas encore connues" : "des achats manquent"} sur une des deux périodes. `;
+  if ((hausse || recul) && rows.length)
+    return blocChiffres("charges", d, p, {
+      titre: recul ? "Charges qui baissent" : "Charges qui augmentent",
+      texte: montees.length
+        ? `${sens}${recul && douteux(r) ? `${TROP_BEAU} ` : ""}${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de ${recul ? "moins" : "plus"} ${anDernier ? "qu'un an avant" : "que la période d'avant"} (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
+        : `${sens}Aucune charge n'a ${recul ? "baissé" : "augmenté"} par rapport à ${anDernier ? "un an avant" : "la période d'avant"}.`,
+      chiffres: [],
+      sources: r.chargesHt.sources,
+      certitude: douteux(r) || attendues.length ? "partielle" : "sure",
+      ...(montees.length
+        ? {
+            tableau: {
+              colonnes: ["Charge", "Montant HT", "Avant", recul ? "En moins" : "En plus"],
+              nombres: [1, 2, 3],
+              lignes: montees
+                .slice(0, LIGNES_MAX)
+                .map((y) => [
+                  y.x.label,
+                  formatEUR(Money.of(y.x.amountHt)),
+                  formatEUR(Money.of(y.de)),
+                  formatEUR(y.ecart),
+                ]),
+            },
+          }
+        : {}),
+      aSavoir: [...pasRecues, ...manque(r)],
+      liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
+    });
+  return blocChiffres("charges", d, p, {
+    ...(retire
+      ? { titre: `Charges hors ${retire.dit}` }
+      : fixes
+        ? { titre: "Charges fixes" }
+        : variables
+          ? { titre: "Charges variables" }
+          : {}),
+    texte: rows.length
+      ? fixes || variables || retire
+        ? `${fixesPar}${parCouvert}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : variables ? "variables" : `hors ${retire!.dit}`}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+        : `${seule ? "" : fixesPar}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}.${ecart && !seule ? ` C'est ${ecart}.` : ""} La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+      : "Aucune charge n'est connue sur cette période.",
+    chiffres: rows.length && !fixes && !variables && !retire ? [k("chargesHt", true)] : [],
+    ...(fixes || variables || retire ? { sources: r.chargesHt.sources } : {}),
+    certitude: rows.length
+      ? (douteux(r) && !fixes) || (dite && !ligne) || attendues.length
+        ? "partielle"
+        : "sure"
+      : "absente",
+    ...(rows.length
+      ? {
+          tableau: {
+            colonnes: ["Charge", "Montant HT", "Part", "Avant"],
+            nombres: [1, 2, 3],
+            lignes: rows.slice(0, LIGNES_MAX).map((x) => {
+              const a = avantPar.get(x.category);
+              return [
+                x.label,
+                formatEUR(Money.of(x.amountHt)),
+                total && !total.isZero() ? pct1(Money.of(x.amountHt).amount.div(total.amount).times(100)) : "—",
+                a ? formatEUR(Money.of(a)) : "—",
+              ];
+            }),
+          },
+        }
+      : {}),
+    aSavoir: fixes
+      ? [...(coupe ? [AU_PRORATA] : []), "Les salaires et les achats ne sont pas comptés ici."]
+      : [
+          ...repere,
+          ...pasRecues,
+          ...(coupe && ligne && isFixedCategory(ligne.category) ? [AU_PRORATA] : []),
+          ...(variables
+            ? ["Marchandises, commissions de carte et de plateformes, redevances : les salaires n'y sont pas."]
+            : []),
+          ...manque(r),
+        ],
+    liens: [
+      fixes
+        ? lienPeriode(d, "/finance/charges-fixes", "Voir les charges fixes", p)
+        : lienPeriode(d, "/finance/charges", "Voir les charges", p),
+    ],
+  });
+};

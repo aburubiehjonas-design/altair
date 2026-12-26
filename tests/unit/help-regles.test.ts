@@ -97,4 +97,60 @@ describe("règles de la recherche d'aide", () => {
     expect(top("mon apprenti est mineur, il peut finir à quelle heure")).toContain("faire-le-planning");
     expect(top("j'ai quitté la page sans rien enregistrer")).toContain("retrouver-une-saisie-sans-reseau");
   });
+
+  it("tour 55 : un accident nommé mène à la déclaration, fermer le compte à la fermeture", () => {
+    for (const q of ["accident d'un employé", "mon plongeur a eu un accident", "un accident en salle"])
+      expect(slugs(q)[0], q).toBe(HURT_GUIDES[0]);
+    expect(slugs("voir le registre des accidents")[0]).toBe("imprimer-le-registre-des-accidents");
+    for (const q of ["fermer le compte du restaurant", "fermer le compte", "supprimer mon profil"])
+      expect(slugs(q)[0], q).toBe("fermer-son-compte");
+    expect(slugs("fermer le restaurant le lundi")[0]).toBe("indiquer-les-jours-fermes");
+    expect(slugs("télécharger mes données")[0]).toBe("telecharger-ses-donnees");
+  });
+
+  it("tour 55 : « En clair » n'explique un mot que s'il est écrit ou demandé", () => {
+    const terms = (q: string) => searchHelp(q, guides).terms.map((t) => t.slug);
+    for (const q of ["un salarié s'est brûlé", "le chèque du fournisseur est parti", "un robinet goutte"])
+      expect(terms(q), q).toEqual([]);
+    expect(terms("mon fournisseur a changé de rib")).toContain("iban");
+    expect(terms("que veut dire franco")[0]).toBe("franco");
+    expect(terms("je comprends pas le prime cost")[0]).toBe("prime-cost");
+    expect(terms("marge")[0]).toBe("marge-brute");
+    expect(terms("mercurial")[0]).toBe("mercuriale");
+  });
+
+  it.each([
+    "j ai fermé la page sans sauver mon texte",
+    "j'ai changé d'écran avant d'enregistrer",
+    "tout ce que j'avais tapé est parti",
+    "mon formulaire s'est vidé d'un coup",
+    "j'ai oublié de sauvegarder ma fiche",
+  ])("« %s » : retrouver la saisie, en premier", (q) => {
+    expect(slugs(q)[0]).toBe("retrouver-un-texte-non-enregistre");
+  });
+
+  it.each([
+    ["ma livraison saisie sans réseau a disparu", "retrouver-une-saisie-sans-reseau"],
+    ["sauvegarder toutes mes données", "telecharger-ses-donnees"],
+    ["j'ai oublié d'enregistrer une livraison", "recevoir-une-livraison"],
+    ["la page est blanche", "comprendre-un-message-derreur"],
+  ])("« %s » garde son propre guide", (q, slug) => {
+    expect(slugs(q)[0]).toBe(slug);
+  });
+
+  it.each([
+    ["prélèvement urssaf", "gerer-son-abonnement"],
+    ["le client veut payer par virement", "regler-une-facture-altair"],
+    ["la facture du poissonnier est à payer", "regler-une-facture-altair"],
+  ])("« %s » ne parle pas de l'abonnement à ALTAIR", (q, slug) => {
+    expect(slugs(q)[0]).not.toBe(slug);
+  });
+
+  it.each([
+    ["on m'a coupé l'accès au logiciel, je dois payer", "regler-une-facture-altair"],
+    ["je ne veux plus être abonné à altair", "gerer-son-abonnement"],
+    ["mes jours gratuits se terminent quand", "voir-le-prix-daltair"],
+  ])("« %s » : le bon guide de l'abonnement", (q, slug) => {
+    expect(slugs(q)[0]).toBe(slug);
+  });
 });

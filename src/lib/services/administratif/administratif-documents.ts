@@ -30,9 +30,10 @@ export interface DepositInput {
   title?: string | null;
   issuedOn?: string | null;
   expiresOn?: string | null;
-  /** « remplacer » : le fichier en cours est rangé dans les anciennes versions ; « ajouter » : côte à côte. */
-  mode?: "remplacer" | "ajouter" | null;
-  /** Document à remplacer quand la pièce en a plusieurs ; sans lui, le premier. */
+  /** « remplacer » : le fichier en cours est rangé dans les anciennes versions ; « ajouter » : côte à côte ;
+   * « suite » : celui de `replaceId` vaut encore, le nouveau prendra sa place à l'échéance. */
+  mode?: "remplacer" | "ajouter" | "suite" | null;
+  /** Document à remplacer, ou dont voici la suite, quand la pièce en a plusieurs ; sans lui, le premier. */
   replaceId?: string | null;
 }
 
@@ -166,6 +167,7 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
     }
     const mode = input.mode ?? (def.many ? "ajouter" : "remplacer");
     if (mode === "remplacer" && input.replaceId) current = input.replaceId;
+    if (mode === "suite") return follow(ctx, est.id, input.replaceId ?? "", def.slots, dates, file, tx);
     if (current && mode === "remplacer")
       return renew(ctx, est.id, current, (d) => def.slots.includes(baseCode(d.checklistCode) ?? ""), dates, file, tx);
     const code = free && (!current || mode === "ajouter") ? free : `${SERIES_PREFIX}${def.slots[0]!}`;
@@ -187,6 +189,44 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
   });
   await noteControl(ctx, est.id, checklistSlot(def.slots[0]!)?.category ?? "", dbx);
   return done;
+}
+
+/**
+ * Suite d'un papier encore valable, déposée en avance : elle reprend son nom et son prestataire et se range à côté. Les
+ * deux restent au dossier et le rappel de l'ancien s'arrête (`stillCurrent`) (C05-105).
+ */
+async function follow(
+  ctx: AccessContext,
+  establishmentId: string,
+  id: string,
+  slots: readonly string[],
+  dates: { issuedOn: string | null; expiresOn: string | null },
+  file: DocFile,
+  dbx: DB,
+) {
+  const old = await getDocument(ctx, id, todayParis(), dbx);
+  const base = baseCode(old.checklistCode);
+  if (old.establishmentId !== establishmentId || old.archivedAt || !base || !slots.includes(base))
+    throw new DocError("Ce document n'existe plus : rechargez la page.");
+  if (!old.expiresOn || !dates.expiresOn || dates.expiresOn <= old.expiresOn)
+    throw new DocError("L'échéance de la suite doit être après celle du document actuel.");
+  const added = await addDocumentDetailed(
+    ctx,
+    {
+      establishmentId,
+      category: old.category,
+      title: old.title,
+      party: old.party,
+      reference: old.reference,
+      reminderDays: old.reminderDays,
+      sensitivity: old.sensitivity as "normal",
+      checklistCode: `${SERIES_PREFIX}${base}`,
+      ...dates,
+    },
+    file,
+    dbx,
+  );
+  return { ...added, noticeEnded: false };
 }
 
 /** Corrige les dates d'un document déposé (sans toucher au fichier). */

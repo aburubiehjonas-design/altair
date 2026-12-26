@@ -29,12 +29,8 @@ import {
   type PackageSupplier,
   type SupplierPackage,
 } from "@/lib/purchasing/supplier-package";
-import {
-  PURCHASE_UNITS,
-  createSupplier,
-  setSupplierArchived,
-  supplierSchema,
-} from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
+import { createSupplier, setSupplierArchived, supplierSchema } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { LOGO_MAX_BYTES, sniffImage } from "@/lib/services/purchasing/supplier-directory";
 import { recordOfferPriceUnchecked } from "@/lib/services/purchasing/supplier-offers";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";

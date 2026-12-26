@@ -45,4 +45,7 @@ if [ -n "$FILES" ]; then
 elif [ "$HORS_BASE" -gt 0 ]; then
   echo "ATTENTION : $HORS_BASE photos ou signatures de pointage étaient hors de la base et fichiers.tar n'a pas été donné." >&2
 fi
+# Ce qui a été effacé après la sauvegarde revient avec elle : à refaire avant de rouvrir (C12-133, RUNBOOK « Reprise »).
+DERNIER=$(sql "SELECT coalesce(to_char(max(created_at) AT TIME ZONE 'Europe/Paris', 'DD/MM/YYYY HH24:MI'), 'inconnu') FROM audit_log")
+echo "ATTENTION : ce qui a été effacé après la dernière action de cette sauvegarde ($DERNIER, heure de Paris) est revenu. Refaire ces effacements avant de rouvrir." >&2
 echo "Base restaurée : $ORGS restaurants, $USERS comptes, $POLICIES règles de séparation. Lancer maintenant deploy.sh."

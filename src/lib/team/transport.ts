@@ -240,7 +240,7 @@ export function monthAmount(
   for (const p of valid) {
     const twin = kept.some((k) => {
       const d = duplicates([k, p])[0];
-      return d !== undefined && (d.reason === "meme_fichier" || (costs(k) && costs(p)));
+      return d !== undefined && d.reason !== "fichier_reutilise" && costs(k) && costs(p);
     });
     if (!twin) kept.push(p);
   }
@@ -289,13 +289,15 @@ const commonDays = (a: TransportPass, b: TransportPass) => {
 export interface PassIssue {
   passId: string;
   duplicateId: string;
-  reason: "meme_fichier" | "meme_periode";
+  /** « fichier_reutilise » : même fichier pour deux périodes séparées. À contrôler, mais ce sont deux titres (CA02-91). */
+  reason: "meme_fichier" | "meme_periode" | "fichier_reutilise";
 }
 
 /**
  * Titres en double : même fichier déposé deux fois, ou deux titres du même type qui couvrent une même période (un
  * Navigo mois de mars saisi deux fois, la même semaine photographiée deux fois : C02-145). Le plus récent est le doublon. Un Navigo et un abonnement de train, ou un Navigo
- * annuel et un Vélib', sont deux titres différents : chacun compte (C02-036).
+ * annuel et un Vélib', sont deux titres différents : chacun compte (C02-036). Le même fichier pour deux périodes séparées
+ * (l'attestation annuelle jointe à chaque mois) est signalé, mais chaque titre vérifié est payé (CA02-91).
  */
 export function duplicates(passes: readonly TransportPass[]): PassIssue[] {
   const live = passes.filter((p) => p.review !== "refuse");
@@ -306,7 +308,11 @@ export function duplicates(passes: readonly TransportPass[]): PassIssue[] {
         b = live[j]!;
       if (a.employeeId !== b.employeeId) continue;
       if (a.fileHash && a.fileHash === b.fileHash)
-        out.push({ passId: a.id, duplicateId: b.id, reason: "meme_fichier" });
+        out.push({
+          passId: a.id,
+          duplicateId: b.id,
+          reason: overlaps(a.coverStart, a.coverEnd, b.coverStart, b.coverEnd) ? "meme_fichier" : "fichier_reutilise",
+        });
       else if (
         passKindPeriod(a.kind) === passKindPeriod(b.kind) &&
         passFamily(a.kind) === passFamily(b.kind) &&
@@ -411,17 +417,21 @@ export function employeeMonthState(input: {
   const covering = live.filter((p) => monthTouched(p, month));
   const validCovering = covering.filter((p) => p.review === "valide");
   const pending = covering.filter((p) => p.review === "a_verifier");
-  const dup = duplicates(passes);
+  // Seulement les doublons qui touchent le mois affiché : celui de janvier n'a rien à dire sur décembre.
+  const here = new Set(covering.map((p) => p.id));
+  const dup = duplicates(passes).filter((d) => here.has(d.passId) || here.has(d.duplicateId));
   const issues: string[] = [];
-  if (dup.length)
-    issues.push(
-      dup.some((d) => d.reason === "meme_fichier")
-        ? "Même justificatif déposé deux fois"
-        : "Deux titres couvrent la même période",
-    );
+  if (dup.some((d) => d.reason === "meme_fichier")) issues.push("Même justificatif déposé deux fois");
+  else if (dup.some((d) => d.reason === "meme_periode")) issues.push("Deux titres couvrent la même période");
+  const reused = dup.find((d) => d.reason === "fichier_reutilise");
+  if (reused) {
+    const other = live.find((p) => p.id === (here.has(reused.duplicateId) ? reused.passId : reused.duplicateId))!;
+    issues.push(`Même fichier que le titre du ${fr(other.coverStart)} : à contrôler`);
+  }
+  // Un titre qui commence après le mois affiché ne donne pas son échéance à ce mois.
   const coveredUntil =
     live
-      .filter((p) => p.review === "valide")
+      .filter((p) => p.review === "valide" && p.coverStart <= last)
       .map((p) => p.coverEnd)
       .sort()
       .at(-1) ?? null;

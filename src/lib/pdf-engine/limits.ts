@@ -25,10 +25,15 @@ export const IMAGES_MAX_TOTAL_BYTES = 300 * 1024 * 1024;
 export const TOOL_TIMEOUT_MS = 5 * 60 * 1000;
 /** Mémoire virtuelle maximale d'un outil externe (3 Go). */
 export const TOOL_MAX_MEMORY_BYTES = 3 * 1024 * 1024 * 1024;
+/** Fichiers de travail d'un traitement, tous ensemble (4 Go) : la base de données partage le disque du serveur (C13-161). */
+export const WORK_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 /** Temps processeur maximal d'un outil externe (secondes). */
 export const TOOL_MAX_CPU_SECONDS = 300;
-/** Traitements en attente au plus par copie du serveur ; au-delà, refus « réessayez dans une minute ». */
+/** Traitements en attente au plus par file, pour une entreprise puis pour toutes ; au-delà, refus « réessayez dans une minute ». */
 export const MAX_WAITING_JOBS = 6;
+export const MAX_WAITING_ALL = 24;
+/** Durée maximale d'un traitement entier, en minutes, par file : au-delà, il priverait les autres entreprises (C13-160). */
+export const JOB_MAX_MINUTES = { lourd: 30, rapide: 10, court: 5 } as const;
 /** Durée de conservation des fichiers produits avant effacement automatique (le serveur ne garde rien au-delà). */
 export const RESULT_TTL_MS = 30 * 60 * 1000;
 /** Taille maximale d'une image traitée (côté, en pixels) : protège contre les images « bombes ». */

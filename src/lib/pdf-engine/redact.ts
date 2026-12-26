@@ -48,13 +48,14 @@ import {
   stripMetadata,
   uprightForOcr,
   withPdfLib,
+  type OcrWord,
   type Opts,
   type ToolRun,
 } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { evenLight, strokesOnly } from "./ocr-light";
 import { tiltOfImage, tiltedSize, untilt } from "./skew";
-import { unreadIn, whereOn } from "./ocr-unread";
+import { GUESSED, uncovered, unreadIn, unreadNote } from "./ocr-unread";
 import { variants } from "./ocr-variants";
 import { embedPixels, rasterRgba, renderPage } from "./page-raster";
 import { normalizedWords, plainXml } from "./parse";
@@ -453,8 +454,6 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
 const SURE = 80;
 /** Gris que l'œil ne distingue pas du noir, et que l'OCR ne sait plus lire : livré en noir pur. */
 const PITCH = 22;
-/** Confiance en dessous de laquelle un « mot » n'est qu'un gribouillis : l'endroit est tenu pour non lu. */
-const GUESSED = 60;
 /** Confiance en dessous de laquelle un mot à une lettre près est tenu pour le mot cherché, mal lu. */
 const MISREAD = 90;
 /** Autant de vrais mots lus avec certitude : l'image est à l'endroit, inutile de chercher son sens. */
@@ -483,14 +482,20 @@ async function readBoxes(
   const weak: Box[] = [];
   let sure = 0;
   const read = async (file: string, mode: "3" | "11", lang: string, back: (b: Box) => Box) => {
-    const { words } = await ocrImageFile(dir, file, lang, page, mode);
+    const { words, other } = await ocrImageFile(dir, file, lang, page, mode, false);
+    take(words, back, !other);
+    // Page déformée, lue deux fois : un mot vu par une seule des deux lectures est masqué aussi.
+    if (other) take(other, back, false);
+  };
+  /** `trusted` : ses mots sûrs dispensent de relire leur place. Jamais sur une page crue déformée, un mot penché y ressemble. */
+  const take = (words: OcrWord[], back: (b: Box) => Box, trusted: boolean) => {
     const place = ({ box }: (typeof words)[number]) =>
       back({ x0: box.x, y0: box.y, x1: box.x + box.w, y1: box.y + box.h });
     all.push(...words.filter((w) => w.conf >= GUESSED).map(place));
     weak.push(...words.filter((w) => w.conf < GUESSED && /\p{L}{3}/u.test(w.text)).map(place));
     for (const w of words) {
       if (w.conf < SURE || !/[\p{L}\d]{2}/u.test(w.text)) continue;
-      known.push(place(w));
+      if (trusted) known.push(place(w));
       if (/\p{L}{4}/u.test(w.text)) sure++;
     }
     for (const t of terms)
@@ -547,14 +552,6 @@ async function readBoxes(
   doubts?.alike.set(page, alike);
   await eraseImages(dir, basename(image, ".png"));
   return boxes;
-}
-
-/** Cadres dont le milieu n'est dans aucun de ceux qui sont lus ou déjà masqués. Règle pure. */
-export function uncovered(boxes: Box[], read: Box[]): Box[] {
-  return boxes.filter((b) => {
-    const [x, y] = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
-    return !read.some((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
-  });
 }
 
 /** Cadre lu dans l'image tournée de `turn` (sens horaire) → cadre dans la page affichée. Règle pure. */
@@ -728,18 +725,13 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
     stripMetadata(doc);
     scrubbed = scrubStrings(doc, terms);
   });
-  const unreadNote = unread.length
+  const skippedNote = unread.length
     ? `${pluriel(unread.length, "page avec image non lue", "pages avec image non lues")} (${OCR_MAX_PAGES_PER_JOB} au plus par document) : ${pageList(unread)}. Divisez le document pour les vérifier.`
     : null;
-  const blurred = [...doubts.dim].filter(([, l]) => l.length).sort((a, b) => a[0] - b[0]);
-  const blurredNote = blurred.length
-    ? `Écriture que la machine n'a pas su lire (floue ou manuscrite) : ${blurred
-        .slice(0, 8)
-        .map(([n, l]) => `page ${n} ${whereOn(l)}`)
-        .join(
-          ", ",
-        )}${blurred.length > 8 ? ` et ${pluriel(blurred.length - 8, "autre page", "autres pages")}` : ""}. Regardez si un mot à masquer s'y devine.`
-    : null;
+  const places = unreadNote(doubts.dim);
+  const blurredNote =
+    places &&
+    `Écriture que la machine n'a pas su lire (floue ou manuscrite) : ${places}. Regardez si un mot à masquer s'y devine.`;
   const named = (list: [string, Iterable<number>][]) =>
     `${list
       .slice(0, 8)
@@ -760,7 +752,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
       notes: [
         "Aucun de ces mots n'a été trouvé dans le document. Vérifiez l'orthographe et séparez les mots par un point-virgule ; sur un scan flou, un mot peut échapper à la lecture.",
         ...(lone ? [`Écrit autrement dans le document : ${lone}`] : []),
-        ...(unreadNote ? [unreadNote] : []),
+        ...(skippedNote ? [skippedNote] : []),
         ...(alikeNote ? [`À une lettre près, dans une image : ${alikeNote}`] : []),
         ...(blurredNote ? [blurredNote] : []),
       ],
@@ -779,7 +771,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
     status: leftover.length ? "echec" : toRead.length ? "attention" : "ok",
     detail: leftover.length
       ? `Encore présents : ${leftover.join(", ")}`
-      : (unreadNote ?? (masked ? pluriel(masked, "mot masqué", "mots masqués") : "Mentions cachées retirées")),
+      : (skippedNote ?? (masked ? pluriel(masked, "mot masqué", "mots masqués") : "Mentions cachées retirées")),
   });
   if (missed.length)
     res.checks.push({

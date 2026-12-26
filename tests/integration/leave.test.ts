@@ -9,10 +9,10 @@ import {
   decideAbsenceRequest,
   holidaysInRequest,
   listAbsenceRequests,
-  grantEmployeeAccess,
   requestAbsence,
-  acceptInvite,
-} from "@/lib/services/team/employee-space";
+} from "@/lib/services/team/employee-demandes";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import {
   addLeaveAdjustment,
   adoptPayslipBalance,

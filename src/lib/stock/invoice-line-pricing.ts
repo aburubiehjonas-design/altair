@@ -125,6 +125,10 @@ export const matchInvoiceLine = (
   links: ReadonlyMap<string, string | null>,
 ): LineMatch => invoiceLineMatcher(items, links)(line, supplier);
 
+/** Plus grandes valeurs que la base garde (19 chiffres) : une seule ligne au-delà arrêtait la mise à jour de tous les prix (C13-181). */
+const MAX_QUANTITY = new D("1e15");
+const MAX_PRICE = new D("1e13");
+
 export type LinePrice = { quantity: string; unitPriceHt: string } | { quantity: null; unitPriceHt: null; why: string };
 
 /** Quantité en unité de stock et prix HT par unité de stock (6 décimales), ou la raison de l'échec. */
@@ -138,14 +142,16 @@ export function priceInStockUnit(line: InvoiceLineIn, item: Pick<ItemForMatch, "
     if (pu === null || pu.lt(0)) return fail("quantité et prix illisibles");
     const one = toStock(item, new D(1), line.unit);
     if (!one.q || one.q.lte(0)) return fail(one.why ?? "unité non convertible");
-    return { quantity: one.q.toFixed(), unitPriceHt: pu.div(one.q).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed() };
+    const price = pu.div(one.q).toDecimalPlaces(6, D.ROUND_HALF_UP);
+    if (one.q.gte(MAX_QUANTITY) || price.gte(MAX_PRICE)) return fail("quantité ou prix hors limites");
+    return { quantity: one.q.toFixed(), unitPriceHt: price.toFixed() };
   }
   const s = toStock(item, q, line.unit);
   if (!s.q || s.q.lte(0)) return fail(s.why ?? "unité non convertible");
   const amount = total ?? (pu !== null ? pu.times(q) : null);
   if (amount === null || amount.lt(0)) return fail("montant illisible");
-  return {
-    quantity: s.q.toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed(),
-    unitPriceHt: amount.div(s.q).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed(),
-  };
+  const quantity = s.q.toDecimalPlaces(4, D.ROUND_HALF_UP),
+    price = amount.div(s.q).toDecimalPlaces(6, D.ROUND_HALF_UP);
+  if (quantity.gte(MAX_QUANTITY) || price.gte(MAX_PRICE)) return fail("quantité ou prix hors limites");
+  return { quantity: quantity.toFixed(), unitPriceHt: price.toFixed() };
 }

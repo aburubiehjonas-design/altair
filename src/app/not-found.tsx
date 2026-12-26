@@ -7,9 +7,11 @@ export const metadata: Metadata = { title: { absolute: "Page introuvable · ALTA
 export default function NotFound() {
   return (
     <main data-auth className="nf-main">
-      {/* Lien, pas d'import : Next ajoutait la feuille importée ici à chaque écran du site et de l'application. */}
-      {/* eslint-disable-next-line @next/next/no-css-tags -- React la place dans l'en-tête et attend qu'elle soit lue */}
-      <link rel="stylesheet" href="/brand/page-introuvable.css?v=1" precedence="default" />
+      {/* « @import » écrit dans la page : Next.js joint cette page à tous les écrans du site et de l'application, et une
+          feuille importée ou un lien y étaient téléchargés partout, en priorité haute, avant le reste. */}
+      <style href="page-introuvable" precedence="default">
+        {"@import url(/brand/page-introuvable.css?v=1);"}
+      </style>
       <div>
         <AltairMark className="nf-mark" />
         <h1 className="nf-title">Page introuvable</h1>

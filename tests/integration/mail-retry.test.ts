@@ -15,7 +15,7 @@ import {
   saveMailSettings,
   testMail,
 } from "@/lib/services/core/mail";
-import { nextMailRetryMs } from "@/lib/services/core/notification-center";
+import { nextMailRetryMs } from "@/lib/services/core/notification-envois";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { connectMailbox } from "@/lib/services/account/connect";
 import { makeTenant, resetTestDatabase } from "./helpers";

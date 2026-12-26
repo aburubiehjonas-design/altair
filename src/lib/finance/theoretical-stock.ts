@@ -2,7 +2,7 @@ import { D, toDecimal, type DecimalInput } from "./decimal";
 import { Money } from "./money";
 import type { Reliability } from "./data-status";
 import { MAX_RECIPE_DEPTH, PORTION_UNIT, grossQuantity, type GraphRecipe } from "./recipe-graph";
-import { coverageReliability, normalizeLabelKey } from "./sales-metrics";
+import { coverageReliability, normalizeLabelKey } from "./sales-metrics-commun";
 import { convertQuantity, convertToItemUnit, type ItemContent } from "./stock";
 
 /**

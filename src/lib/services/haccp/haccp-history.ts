@@ -15,14 +15,10 @@ import {
   productTempKindLabel,
   traceUsageLabel,
 } from "@/lib/haccp/rules";
-import {
-  decisionLabel,
-  listEquipment,
-  listReadings,
-  listReceptionControls,
-  readingCounts,
-  receptionLinesFor,
-} from "@/lib/services/haccp/haccp";
+import { decisionLabel } from "@/lib/services/haccp/haccp-livraisons";
+import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { listReadings, readingCounts } from "@/lib/services/haccp/haccp-temperatures";
+import { listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp-livraisons-lecture";
 import { pageDemandee } from "@/lib/format/pagination";
 import { trouve } from "@/lib/format/sans-accent";
 import { listImportedRecords } from "@/lib/services/haccp/haccp-import";

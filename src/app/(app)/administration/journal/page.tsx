@@ -72,7 +72,7 @@ export default async function AuditJournalPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("audit.view");
+  const s = await requirePage("audit.view", { arret: true });
   const sp = await searchParams;
   const { page, ...f } = parseAuditFilters(sp);
   const [res, opts, ests, night] = await Promise.all([
@@ -143,7 +143,7 @@ export default async function AuditJournalPage({
                   className="inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
                   data-close-account
                 >
-                  {s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}
+                  {s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer le compte du restaurant…"}
                 </Link>
               )}
             </div>

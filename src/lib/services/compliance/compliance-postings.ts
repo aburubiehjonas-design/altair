@@ -39,7 +39,7 @@ import { allergenLabel } from "@/lib/recipes/allergens";
 import { Money, formatEUR } from "@/lib/finance";
 import { soldMenuUnchecked } from "@/lib/services/purchasing/recipes";
 import { renderPosters, type PosterInput } from "@/lib/compliance/posting-pdf";
-import { myEmployee } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -289,8 +289,9 @@ export async function postingRecordId(
 }
 
 /**
- * Enregistre les champs et l'emplacement. Changer un texte retire la validation et la date de pose (à réimprimer) ;
- * noter seulement l'emplacement, ou enregistrer sans rien changer, les garde (C05-068).
+ * Enregistre les champs et l'emplacement. Changer un texte retire la validation ; l'affiche notée au mur garde sa date et
+ * l'empreinte de ce qui y est : elle passe « À réimprimer », comme pour un changement automatique (C05-102). Noter seulement
+ * l'emplacement, ou enregistrer sans rien changer, garde tout (C05-068).
  */
 export async function savePosting(
   ctx: AccessContext,
@@ -325,11 +326,21 @@ async function savePostingWith(
   const location = input.location?.trim() ? input.location.trim().slice(0, 200) : null;
   return dbx.transaction(async (tx) => {
     const [before] = await tx
-      .select({ values: P.values, location: P.location, installedOn: P.installedOn, validatedAt: P.validatedAt })
+      .select({
+        values: P.values,
+        location: P.location,
+        installedOn: P.installedOn,
+        postedDigest: P.postedDigest,
+        validatedAt: P.validatedAt,
+      })
       .from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId), eq(P.code, m.code)))
       .for("update");
     const sameText = !!before && m.fields.every((f) => (before.values[f.key]?.trim() ?? "") === (values[f.key] ?? ""));
+    // Une pose sans empreinte (ancienne) ne dit pas ce qui est au mur, et une affiche incomplète n'est plus comparable :
+    // la date est alors retirée.
+    const filled = !missingFields(m, merged(m, values, pre)).length;
+    const keepsPosting = sameText || (!!before?.postedDigest && filled);
     const set = {
       values,
       location,
@@ -337,8 +348,7 @@ async function savePostingWith(
       ...(sameText
         ? {}
         : {
-            installedOn: null,
-            postedDigest: null,
+            ...(keepsPosting ? {} : { installedOn: null, postedDigest: null }),
             validatedAt: null,
             validatedBy: null,
             validatedByName: null,
@@ -370,7 +380,7 @@ async function savePostingWith(
             validated: !!before.validatedAt,
           }
         : null,
-      after: { code: m.code, values, location, installedOn: sameText ? before.installedOn : null },
+      after: { code: m.code, values, location, installedOn: keepsPosting ? (before?.installedOn ?? null) : null },
     });
     return row.id;
   });
@@ -426,7 +436,7 @@ export async function fillPostingFields(
 
 /**
  * REG-008 (audit 13/12/2026) : « C'est au mur ». L'affiche papier reste obligatoire pour certaines mentions : on note la
- * date d'affichage des affiches prêtes (une ou toutes). Toute modification d'une affiche efface cette date (à réimprimer).
+ * date d'affichage des affiches prêtes (une ou toutes). Un texte modifié ensuite passe l'affiche « À réimprimer ».
  * « Toutes » : seulement celles qui ne sont pas déjà au mur (leur date reste la vraie, C05-069), sans celles que l'activité
  * écarte (`skip` : pas d'alcool, pas de caméras).
  */

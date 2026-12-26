@@ -8,33 +8,28 @@ import { createShift, setWeekPublished } from "@/lib/services/team/planning";
 import { updateEmployer, generateOwnDocument } from "@/lib/services/team/hr-documents";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { login } from "@/lib/services/core/auth";
+import { SpaceError, sniffMime } from "@/lib/services/team/employee-commun";
+import { acceptInvite, inviteInfo, inviteLinkStatus } from "@/lib/services/team/employee-invitations";
 import {
-  SpaceError,
-  acceptInvite,
   cancelAbsenceRequest,
   decideAbsenceRequest,
-  deleteEmployeeFile,
-  directory,
-  employeeAccess,
-  grantEmployeeAccess,
-  inviteInfo,
-  inviteLinkStatus,
   listAbsenceRequests,
   myAbsenceRequests,
-  myFiles,
-  myProfile,
   pendingRequestCount,
-  publishedWeek,
-  readEmployeeFile,
   requestAbsence,
-  revokeEmployeeAccess,
-  sniffMime,
   requestProfileCorrection,
-  updateMyContact,
+} from "@/lib/services/team/employee-demandes";
+import {
+  deleteEmployeeFile,
+  myFiles,
+  readEmployeeFile,
   uploadEmployeeFile,
   uploadEmployeeFileDetailed,
   listEmployeeFilesDetailed,
-} from "@/lib/services/team/employee-space";
+} from "@/lib/services/team/employee-fichiers";
+import { directory, publishedWeek } from "@/lib/services/team/employee-mon-planning";
+import { employeeAccess, grantEmployeeAccess, revokeEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { myProfile, updateMyContact } from "@/lib/services/team/employee-space";
 import { CONTACT_FIELDS, readShownContact, shownContact, type ContactValues } from "@/lib/team/contact-shown";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { inviteMember, removeMember } from "@/lib/services/account/members";
@@ -325,6 +320,35 @@ describe("Profil, fichiers, attestation", () => {
     expect(await requestProfileCorrection(B.ctx, { field: "nom" }).catch((e) => e)).toBeInstanceOf(Error);
   });
 
+  it("avenant à venir : le contrat du salarié n'affiche pas de fin (C02-189)", async () => {
+    const C = schema.employeeContracts;
+    const now = (await myProfile(cookCtx))!.current!;
+    await db.update(C).set({ endDate: "2099-01-31", endReason: "avenant" }).where(eq(C.id, now.id));
+    const { id: _id, ...fields } = now;
+    const [av] = await db
+      .insert(C)
+      .values({ ...fields, amendsId: now.id, startDate: "2099-02-01", endDate: null, endReason: null })
+      .returning();
+    const p = (await myProfile(cookCtx))!;
+    expect(p.current?.id).toBe(now.id);
+    expect(p.currentEnd).toBeNull();
+    expect(p.nextAmendment?.startDate).toBe("2099-02-01");
+    // Avenant pendant l'essai : la fin d'essai du contrat d'embauche reste affichée (C02-191).
+    await db.update(C).set({ trialEndDate: "2099-01-15", endDate: now.startDate }).where(eq(C.id, now.id));
+    await db
+      .update(C)
+      .set({ startDate: new Date().toISOString().slice(0, 10), trialEndDate: null })
+      .where(eq(C.id, av!.id));
+    const during = (await myProfile(cookCtx))!;
+    expect(during.current?.id).toBe(av!.id);
+    expect(during.trialEndDate).toBe("2099-01-15");
+    await db.delete(C).where(eq(C.id, av!.id));
+    await db
+      .update(C)
+      .set({ trialEndDate: now.trialEndDate, endDate: now.endDate, endReason: now.endReason })
+      .where(eq(C.id, now.id));
+  });
+
   it("coordonnées ouvertes sur deux écrans : seuls les champs changés sont enregistrés (appli Planning, tour 44)", async () => {
     const e = (await myProfile(cookCtx))!.employee;
     const seen = { ...e, phone: "06 00 00 00 00" };
@@ -607,7 +631,7 @@ describe("Retrait d'accès", () => {
 
 describe("compte Cuisine (HACCP seulement)", () => {
   it("accès limité à l'HACCP de son établissement, modifiable ensuite", async () => {
-    const { setEmployeeAccessKind } = await import("@/lib/services/team/employee-space");
+    const { setEmployeeAccessKind } = await import("@/lib/services/team/employee-acces");
     const chefDePartie = (
       await createEmployee(A.ctx, {
         establishmentId: est,

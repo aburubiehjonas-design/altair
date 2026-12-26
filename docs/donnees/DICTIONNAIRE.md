@@ -5,12 +5,12 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-323 tables, 4301 colonnes, 1446 clés étrangères, 1532 index, 592 contrôles, 170 déclencheurs.
+331 tables, 4403 colonnes, 1451 clés étrangères, 1553 index, 598 contrôles, 170 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 21 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 22 | [erd/structure.mmd](erd/structure.mmd) |
+| [Structure](#structure) | 30 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 60 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
@@ -554,6 +554,14 @@ Organisations, sociétés, établissements, membres, réglages.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
+| [billing_accounts](#t-billing_accounts) | Offre d'un compte : une ligne par organisation. | 8 | RLS par organisation |
+| [billing_batches](#t-billing_batches) | Fichier de prélèvements remis à la banque : son contenu ne change plus une fois créé. | 9 | commune |
+| [billing_counters](#t-billing_counters) | Dernier numéro de facture de chaque année : incrémenté dans la transaction de la facture, donc sans trou. | 2 | commune |
+| [billing_invoices](#t-billing_invoices) | Facture (ou avoir) émise par l'éditeur. | 33 | RLS par organisation |
+| [billing_mandates](#t-billing_mandates) | Mandat de prélèvement SEPA signé par une société, avec la preuve de la signature. | 24 | RLS par organisation |
+| [billing_settings](#t-billing_settings) | Réglages de l'éditeur (une seule ligne) : sans identifiant créancier ni IBAN, les abonnements restent fermés. | 7 | commune |
+| [billing_subscriptions](#t-billing_subscriptions) | Abonnement d'un établissement : engagement d'un an, repris pour un an à chaque date anniversaire. | 12 | RLS par organisation |
+| [billing_trials](#t-billing_trials) | Empreintes (HMAC) des entreprises qui ont eu une période gratuite : une seule par entreprise, et une dette suit l'entreprise sur un nouveau compte. | 6 | commune |
 | [change_marks](#t-change_marks) | Témoins de modification (audit vitesse 360°, chantier 10, tour 29) : une ligne par écriture dans une table suivie, posée par un déclencheur de la base dans la même transaction que l'écriture (`altair_mark_change`, mig… | 7 | RLS par organisation |
 | [client_measures](#t-client_measures) | Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). | 8 | commune |
 | [companies](#t-companies) | — | 11 | RLS par organisation |
@@ -572,10 +580,213 @@ Organisations, sociétés, établissements, membres, réglages.
 | [notification_preferences](#t-notification_preferences) | Préférences par personne, par sujet et par canal (seuls les choix différents du réglage par défaut sont utiles). | 6 | RLS par organisation |
 | [notification_templates](#t-notification_templates) | Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. | 7 | RLS par organisation |
 | [notifications](#t-notifications) | Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. | 9 | RLS par organisation |
-| [organizations](#t-organizations) | — | 18 | RLS par organisation |
+| [organizations](#t-organizations) | — | 19 | RLS par organisation |
 | [platform_costs](#t-platform_costs) | Coûts d'ALTAIR (serveur, domaine, applications, IA…), saisis par l'administrateur de la plateforme (audit 360°, C14-020). | 9 | commune |
 | [platform_incidents](#t-platform_incidents) | Incidents du site ALTAIR (audit 360°, C14-025) : relevés à chaque passe du planificateur, du premier contrôle en défaut au retour à la normale. | 8 | commune |
 | [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 8 | commune |
+
+<a id="t-billing_accounts"></a>
+
+### billing_accounts
+
+Offre d'un compte : une ligne par organisation.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `organization_id` | uuid | non |  |  |
+| `offer` | text | non |  |  |
+| `free_until` | timestamptz | non |  |  |
+| `missing_since` | timestamptz | oui |  |  |
+| `alert` | text | oui |  |  |
+| `reminders` | jsonb | non | `'{}'::jsonb` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
+
+Index : `billing_accounts_pkey` (clé primaire) `btree (organization_id)`.
+
+Contrôles : `billing_accounts_offer_ck` `CHECK ((offer = ANY (ARRAY['lancement'::text, 'essai'::text])))`.
+
+<a id="t-billing_batches"></a>
+
+### billing_batches
+
+Fichier de prélèvements remis à la banque : son contenu ne change plus une fois créé.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `reference` | text | non |  |  |
+| `collect_on` | date | non |  |  |
+| `count` | integer | non |  |  |
+| `total_cents` | bigint | non |  |  |
+| `confirmed_at` | timestamptz | oui |  |  |
+| `cancelled_at` | timestamptz | oui |  |  |
+| `created_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Index : `billing_batches_pkey` (clé primaire) `btree (id)` ; `billing_batches_reference_unique` (unique) `btree (reference)`.
+
+<a id="t-billing_counters"></a>
+
+### billing_counters
+
+Dernier numéro de facture de chaque année : incrémenté dans la transaction de la facture, donc sans trou.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `year` | integer | non |  |  |
+| `last` | integer | non |  |  |
+
+Index : `billing_counters_pkey` (clé primaire) `btree (year)`.
+
+<a id="t-billing_invoices"></a>
+
+### billing_invoices
+
+Facture (ou avoir) émise par l'éditeur.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | oui |  |  |
+| `account_ref` | uuid | non |  |  |
+| `subscription_id` | uuid | oui |  |  |
+| `mandate_id` | uuid | oui |  |  |
+| `number` | text | non |  |  |
+| `kind` | text | non | `'facture'::text` |  |
+| `cancels_id` | uuid | oui |  |  |
+| `place` | text | non |  |  |
+| `buyer` | jsonb | non |  |  |
+| `lines` | jsonb | non |  |  |
+| `issued_on` | date | non |  |  |
+| `due_on` | date | non |  |  |
+| `period_start` | date | non |  |  |
+| `period_end` | date | non |  |  |
+| `ht_cents` | integer | non |  |  |
+| `vat_cents` | integer | non |  |  |
+| `ttc_cents` | integer | non |  |  |
+| `status` | text | non |  |  |
+| `batch_id` | uuid | oui |  |  |
+| `blocks_from` | timestamptz | oui |  |  |
+| `refusal` | text | oui |  |  |
+| `declared_at` | timestamptz | oui |  |  |
+| `paid_at` | timestamptz | oui |  |  |
+| `paid_by` | text | oui |  |  |
+| `mailed_at` | timestamptz | oui |  |  |
+| `pennylane_id` | bigint | oui |  |  |
+| `einvoice_status` | text | oui |  |  |
+| `einvoice_sent_at` | timestamptz | oui |  |  |
+| `einvoice_error` | text | oui |  |  |
+| `einvoice_attempts` | integer | non | `0` |  |
+| `einvoice_next_at` | timestamptz | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `batch_id` → billing_batches(id), suppression refusée ; `organization_id` → organizations(id), suppression mise à vide.
+
+Index : `billing_invoices_account_idx` `btree (account_ref)` ; `billing_invoices_batch_idx` `btree (batch_id)` ; `billing_invoices_cancels_uq` (unique) `btree (cancels_id) WHERE (cancels_id IS NOT NULL)` ; `billing_invoices_number_unique` (unique) `btree (number)` ; `billing_invoices_org_idx` `btree (organization_id, issued_on)` ; `billing_invoices_period_uq` (unique) `btree (subscription_id, period_start) WHERE ((kind = 'facture'::text) AND (status <> 'annulee'::text))` ; `billing_invoices_pkey` (clé primaire) `btree (id)` ; `billing_invoices_status_idx` `btree (status)`.
+
+Contrôles : `billing_invoices_kind_ck` `CHECK ((kind = ANY (ARRAY['facture'::text, 'avoir'::text])))` ; `billing_invoices_status_ck` `CHECK ((status = ANY (ARRAY['a-prelever'::text, 'en-banque'::text, 'a-regler'::text, 'payee'::text, 'annulee'::text])))` ; `billing_invoices_total_ck` `CHECK (((ht_cents + vat_cents) = ttc_cents))`.
+
+<a id="t-billing_mandates"></a>
+
+### billing_mandates
+
+Mandat de prélèvement SEPA signé par une société, avec la preuve de la signature.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | oui |  |  |
+| `company_id` | uuid | non |  |  |
+| `rum` | text | non |  |  |
+| `debtor_name` | text | non |  |  |
+| `siren` | text | non |  |  |
+| `address` | text | non |  | personnel |
+| `postal_code` | text | non |  | personnel |
+| `city` | text | non |  | personnel |
+| `email` | text | non |  | personnel |
+| `iban_enc` | text | non |  | secret |
+| `iban_last4` | text | non |  |  |
+| `creditor_id` | text | non |  |  |
+| `signed_at` | timestamptz | non |  |  |
+| `signer_name` | text | non |  | personnel |
+| `signer_user_id` | uuid | oui |  |  |
+| `ip` | text | oui |  | personnel |
+| `user_agent` | text | oui |  | personnel |
+| `signed_text_enc` | text | non |  | secret |
+| `signed_hash` | text | non |  | secret |
+| `refusals` | integer | non | `0` |  |
+| `mailed_at` | timestamptz | oui |  |  |
+| `ended_at` | timestamptz | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression mise à vide.
+
+Index : `billing_mandates_active_uq` (unique) `btree (organization_id, company_id) WHERE (ended_at IS NULL)` ; `billing_mandates_org_idx` `btree (organization_id)` ; `billing_mandates_pkey` (clé primaire) `btree (id)` ; `billing_mandates_rum_unique` (unique) `btree (rum)`.
+
+<a id="t-billing_settings"></a>
+
+### billing_settings
+
+Réglages de l'éditeur (une seule ligne) : sans identifiant créancier ni IBAN, les abonnements restent fermés.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | integer | non | `1` |  |
+| `creditor_id` | text | non |  |  |
+| `iban_enc` | text | non |  | secret |
+| `iban_last4` | text | non |  |  |
+| `file_version` | text | non | `'08'::text` |  |
+| `pennylane_token_enc` | text | oui |  | secret |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Index : `billing_settings_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `billing_settings_single_ck` `CHECK ((id = 1))` ; `billing_settings_version_ck` `CHECK ((file_version = ANY (ARRAY['08'::text, '02'::text])))`.
+
+<a id="t-billing_subscriptions"></a>
+
+### billing_subscriptions
+
+Abonnement d'un établissement : engagement d'un an, repris pour un an à chaque date anniversaire.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `company_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `place` | text | non |  |  |
+| `price_cents` | integer | non |  |  |
+| `starts_on` | date | non |  |  |
+| `engaged_until` | date | non |  |  |
+| `invoiced_until` | date | oui |  |  |
+| `ends_on` | date | oui |  |  |
+| `ended_at` | timestamptz | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
+
+Index : `billing_subscriptions_live_uq` (unique) `btree (establishment_id) WHERE (ended_at IS NULL)` ; `billing_subscriptions_org_idx` `btree (organization_id)` ; `billing_subscriptions_pkey` (clé primaire) `btree (id)`.
+
+<a id="t-billing_trials"></a>
+
+### billing_trials
+
+Empreintes (HMAC) des entreprises qui ont eu une période gratuite : une seule par entreprise, et une dette suit l'entreprise sur un nouveau compte.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `key_hash` | text | non |  | secret |
+| `account_ref` | uuid | non |  |  |
+| `free_until` | timestamptz | non |  |  |
+| `debts` | jsonb | non | `'{}'::jsonb` |  |
+| `debt_at` | timestamptz | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Index : `billing_trials_pkey` (clé primaire) `btree (key_hash)`.
 
 <a id="t-change_marks"></a>
 
@@ -1026,6 +1237,7 @@ Rôle non décrit dans le schéma.
 | `modules_chosen_at` | timestamptz | oui | `now()` |  |
 | `closure_requested_at` | timestamptz | oui |  |  |
 | `closure_requested_by` | uuid | oui |  |  |
+| `service_stopped_at` | timestamptz | oui |  |  |
 
 Index : `organizations_pkey` (clé primaire) `btree (id)` ; `organizations_slug_unique` (unique) `btree (slug)`.
 

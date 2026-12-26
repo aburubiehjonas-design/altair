@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { cn } from "@/components/ui/cn";
 import { formatEUR, formatQuantity, formatUnitPrice, Money } from "@/lib/finance";
-import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
 import { offerPackSize, type offerComparison } from "@/lib/services/purchasing/supplier-offers";
 import { offerUnitPrice } from "@/lib/finance";
 import { archiveOfferAction, saveOfferAction, setOfferHiddenAction } from "../../../achats/actions";

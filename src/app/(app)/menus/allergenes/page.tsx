@@ -1,13 +1,15 @@
 import "./allergenes.css";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { Printer } from "lucide-react";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { allergenMatrix, getAllergenPage } from "@/lib/services/haccp/allergen-matrix";
 import { ALLERGENS } from "@/lib/recipes/allergens";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { CopyButton } from "@/components/ui/copy-button";
 import { PrintButton } from "@/components/ui/print-button";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -59,7 +61,7 @@ export default async function AllergenMatrixPage({
             {est && (
               <EstablishmentPicker action="/menus/allergenes" establishments={scope.establishments} selected={est.id} />
             )}
-            <PrintButton label="Imprimer la matrice" />
+            <PrintButton label="Imprimer la matrice" pdf={est && `/menus/allergenes/pdf?e=${est.id}`} />
           </div>
         }
       />
@@ -145,14 +147,25 @@ export default async function AllergenMatrixPage({
                 <a
                   href={url}
                   target="_blank"
+                  data-page-publique
                   rel="noopener noreferrer"
                   className="break-all font-medium text-accent hover:underline"
                 >
                   {url}
                 </a>
-                <p className="text-xs text-muted">
-                  Imprimez cette page ou faites une capture du QR pour le poser en salle.
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`/menus/allergenes/pdf?e=${est.id}&qr=1`}
+                    target="_blank"
+                    rel="noopener"
+                    className={buttonClass("secondary", "sm")}
+                    data-qr-poster
+                  >
+                    <Printer className="h-4 w-4" aria-hidden /> Affichette à imprimer
+                  </a>
+                  <CopyButton text={url} label="Copier l'adresse" />
+                </div>
+                <p className="text-xs text-muted">L&apos;affichette montre ce QR en grand, à poser en salle.</p>
               </div>
             </div>
           ) : (

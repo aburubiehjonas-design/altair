@@ -67,8 +67,13 @@ const NOMBRES: Record<string, number> = {
   sept: 7,
   huit: 8,
   dix: 10,
+  onze: 11,
   douze: 12,
+  treize: 13,
+  quatorze: 14,
   quinze: 15,
+  seize: 16,
+  vingt: 20,
   trente: 30,
 };
 const NB = `\\d{1,3}|${Object.keys(NOMBRES).join("|")}`;
@@ -76,6 +81,9 @@ const nombre = (s: string) => NOMBRES[s] ?? Number(s);
 
 const p2 = (n: number) => String(n).padStart(2, "0");
 const annee = (d: string) => Number(d.slice(0, 4));
+/** « Semaine 3 jours » : le nombre compte autre chose, ce n'est pas un numéro de semaine. */
+const COMPTE =
+  "(?:\\d|jours?|heures?|h|fois|couverts?|clients?|personnes?|salariee?s?|serveu\\w+|services?|%|€|euros?|kg|litres?|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)";
 /** Rang du jour dans la semaine : 0 = lundi. */
 export const rangJour = (d: string) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7;
 export const nomJour = (d: string) => JOURS[rangJour(d)]!;
@@ -152,9 +160,39 @@ export const completerDates = (texte: string): string =>
         (_, a: string, b: string, mois: string, an?: string) => `${a} ${mois}${an ?? ""} et le ${b} ${mois}${an ?? ""}`,
       );
 
+/** Des jours fériés et des fêtes que l'on nomme sans donner leur date. */
+const FETES: readonly (readonly [string, string])[] = [
+  ["toussaint", "1er novembre"],
+  ["assomption", "15 aout"],
+  ["armistice", "11 novembre"],
+  ["fete nationale", "14 juillet"],
+  ["fete du travail", "1er mai"],
+];
+const NOM_DE_FETE = new RegExp(
+  `(?<= |^)(?<!vacances (?:de |a )?(?:la )?)(?<!semaine (?:de |a )?(?:la |l )?)(?:la |l |le )?(${FETES.map(([nom]) => nom).join("|")})(?= |$)`,
+  "g",
+);
+const SAISON = "noel|toussaint|fevrier|hiver|paques|printemps|ete|automne";
+/** Des dates écrites, « du 1er au 21 août » : le nom de la saison ou des vacances à côté n'ajoute rien (CA15-78). */
+const PLAGE_ECRITE = new RegExp(
+  `(?<= |^)(?:1er|\\d{1,2})(?: (?:${M}))?(?: 20\\d\\d)? (?:au|et le|et|jusqu au)(?: (?:${J}))? (?:1er|\\d{1,2}) (?:${M})(?= |$)`,
+);
+const SAISON_DITE = new RegExp(
+  `(?<= |^)(?:(?:vacances|conges)(?: scolaires)?(?: (?:de |d |du |des )?(?:la |l )?(?:${SAISON}))|(?:(?:de |a |en |cet |cette |pendant )?(?:l |le |la )?)(?:hiver|printemps|ete|automne))(?= |$)`,
+  "g",
+);
+
 export function lirePeriode(texte: string, today: string, futur = false): PeriodeLue | null {
   if (AN_DERNIER.test(texte) && texte.search(JOUR_SANS_AN) >= 0 && !/(?<= |^)(?:que|qu|rapport|contre) /.test(texte))
     return lirePeriode(texte.replace(AN_DERNIER, "").replace(JOUR_SANS_AN, `$1 ${annee(today) - 1}`), today, futur);
+  if (PLAGE_ECRITE.test(texte) && texte.search(SAISON_DITE) >= 0)
+    return lirePeriode(texte.replace(SAISON_DITE, " ").replace(/ +/g, " ").trim(), today, futur);
+  if (texte.search(NOM_DE_FETE) >= 0)
+    return lirePeriode(
+      texte.replace(NOM_DE_FETE, (_, nom: string) => FETES.find(([n]) => n === nom)![1]),
+      today,
+      futur,
+    );
   // « De lundi 14 à vendredi 18 décembre » : le nom du jour n'ajoute rien à la date.
   const dates = texte.replace(new RegExp(`(?<= |^)(?:${J}) (?=(?:1er|\\d{1,2})(?: |$))`, "g"), "");
   // « Le plat du jour » est un produit, pas aujourd'hui.
@@ -436,6 +474,10 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   m = has(
     "semaines? (\\d{1,2})(?: (20\\d\\d))?(?: (?:a|au|et|jusqu a))?(?: la)?(?: semaine)? (\\d{1,2})(?: (?:de |en )?(20\\d\\d))?(?= $)",
   );
+  // « Entre les semaines 40 et 44 on a fait combien » : le numéro est lu au milieu de la phrase aussi.
+  m ??= has(
+    `semaines? (\\d{1,2})(?: (20\\d\\d))? (?:a|au|et|jusqu a)(?: la)?(?: semaine)? (\\d{1,2})(?: (?:de |en )?(20\\d\\d))?(?! ${COMPTE})`,
+  );
   if (m && [m[1], m[3]].every((n) => Number(n) >= 1 && Number(n) <= 53) && Number(m[1]) < Number(m[3])) {
     const du = (y: number, n: string) => addDaysIso(weekOf(`${y}-01-04`).from, (Number(n) - 1) * 7);
     const dite = m[4] ?? m[2];
@@ -445,13 +487,22 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     return plage(du(y, m[1]!), addDaysIso(du(y, m[3]!), 6));
   }
   // « La semaine 48 » : numéro de semaine du calendrier.
-  m = has("semaine (?:numero |no |n )?(\\d{1,2})(?: (?:de |en )?(20\\d\\d))?(?= $)");
+  // Écrite au milieu de la phrase aussi (« en semaine 47 on a fait combien ») ; « semaine 3 jours » compte des jours.
+  m =
+    has(
+      `(?<!(?:cette|une|par|chaque|\\d) )semaine (?:numero |no |n )?(\\d{1,2})(?: (?:de |en )?(20\\d\\d))?(?! ${COMPTE})`,
+    ) ?? has("semaine (?:numero |no |n )?(\\d{1,2})(?: (?:de |en )?(20\\d\\d))?(?= $)");
   if (m && Number(m[1]) >= 1 && Number(m[1]) <= 53) {
     const lundi = (y: number) => addDaysIso(weekOf(`${y}-01-04`).from, (Number(m![1]) - 1) * 7);
-    let y = m[2] ? Number(m[2]) : annee(today);
-    if (!m[2] && !futur && lundi(y) > today) y -= 1;
+    // « La semaine 50 de l'an dernier » : l'année est dite en mots, et non la dernière semaine 50 passée.
+    const enMots = has(
+      `semaine (?:numero |no |n )?${m[1]} (?:de |en )?(?:(?:l )?(?:an|annee) (dernier|derniere|passee?|precedente?|d avant)|(cette annee))`,
+    );
+    const dite = m[2] ? Number(m[2]) : enMots ? annee(today) - (enMots[1] ? 1 : 0) : null;
+    let y = dite ?? annee(today);
+    if (!dite && !futur && lundi(y) > today) y -= 1;
     // « Prévision semaine 2 » en décembre : celle de janvier prochain.
-    if (!m[2] && futur && addDaysIso(lundi(y), 6) < today) y += 1;
+    if (!dite && futur && addDaysIso(lundi(y), 6) < today) y += 1;
     return faire("semaine", weekOf(lundi(y)), `la semaine ${m[1]} de ${y}`);
   }
   // « Il y a un an jour pour jour » : cette date, un an plus tôt.

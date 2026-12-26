@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { getSession, login, logout } from "@/lib/services/core/auth";
-import { forgetNativeDevice } from "@/lib/services/core/notification-center";
+import { forgetNativeDevice } from "@/lib/services/core/notification-appareils";
 import { endAssistance } from "@/lib/services/platform/platform-admin";
 import { completeMfaLogin } from "@/lib/services/account/account";
 import { SUSPENDED_MESSAGE } from "@/lib/services/platform/platform";

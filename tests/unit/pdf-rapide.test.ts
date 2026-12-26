@@ -43,7 +43,7 @@ describe("PDF : polices déclarées une fois par page (C10-035)", () => {
       .trim()
       .split("\n")
       // Outils d'AltairPDF : ils retouchent le PDF d'une personne, quelques textes par page. Pennylane : pièce d'essai.
-      .filter((f) => !f.startsWith("src/lib/pdf-engine/") && !f.endsWith("/pennylane.ts"));
+      .filter((f) => !f.startsWith("src/lib/pdf-engine/") && !f.endsWith("/pennylane-synchro.ts"));
     expect(files.length).toBeGreaterThan(10);
     expect(files.filter((f) => !readFileSync(f, "utf8").includes("@/lib/documents/pdf-rapide"))).toEqual([]);
   });

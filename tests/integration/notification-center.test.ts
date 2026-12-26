@@ -2,29 +2,21 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, desc, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
-import { acceptInvite } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { inviteMember } from "@/lib/services/account/members";
+import { NotificationError, membersWith } from "@/lib/services/core/notification-commun";
+import { deliverPendingPush, pushKeys } from "@/lib/services/core/notification-envois";
 import {
-  NotificationError,
-  deliverPendingPush,
   forgetNativeDevice,
-  dispatchNotification,
-  getPreferences,
-  listDeliveries,
-  listTemplates,
-  pushKeys,
   removePushSubscription,
-  resetTemplate,
   saveNativePushSubscription,
   savePushSubscription,
-  saveTemplate,
-  sendTestNotification,
-  setNotificationPhone,
-  setPreference,
-  purgeOldDeliveries,
-  membersWith,
-} from "@/lib/services/core/notification-center";
+} from "@/lib/services/core/notification-appareils";
+import { dispatchNotification, listDeliveries, purgeOldDeliveries } from "@/lib/services/core/notification-center";
+import { getPreferences, setNotificationPhone, setPreference } from "@/lib/services/core/notification-preferences";
+import { listTemplates, resetTemplate, saveTemplate } from "@/lib/services/core/notification-modeles";
+import { sendTestNotification } from "@/lib/services/core/notification-essai";
 import { notify } from "@/lib/services/core/feedback";
 import { sentPushLog } from "@/lib/notify/push";
 import { sentNativeLog } from "@/lib/notify/native-push";

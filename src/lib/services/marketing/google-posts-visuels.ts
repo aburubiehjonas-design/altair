@@ -1,3 +1,4 @@
+import { anyUuid } from "@/lib/db/uuid-list";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { eq, and, inArray, isNotNull, sql, isNull, ne, or, asc, notInArray } from "drizzle-orm";
 import { type DB, schema, db as defaultDb } from "@/lib/db/pool";
@@ -121,7 +122,7 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
           and(
             eq(P.organizationId, ctx.organizationId),
             eq(P.establishmentId, establishmentId),
-            inArray(P.photoMediaId, ids),
+            anyUuid(P.photoMediaId, ids),
             notInArray(P.status, ["annule", "expire"]),
           ),
         )

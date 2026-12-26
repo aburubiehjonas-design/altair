@@ -11,13 +11,11 @@ import { sansFichiers } from "@/lib/db/sans-fichiers";
  * page des nuisibles relisait le plan et toutes les signatures. Une lecture qui a besoin du fichier est déclarée ici.
  */
 const AVEC_FICHIER: Record<string, string> = {
-  "compliance/privacy.ts planningSignatures": "export RGPD d'une personne, rare",
-  "compliance/privacy.ts employeeReviews": "export RGPD d'une personne, rare",
   "finance/business-docs.ts businessDocuments": "remplacement : l'ancien fichier devient une version",
   "finance/business-docs.ts businessDocumentVersions": "téléchargement",
   "haccp/haccp-archive.ts haccpEstablishmentArchives": "téléchargement",
   "haccp/haccp-archive.ts haccpImportBatches": "PDF importé recopié dans l'archive",
-  "haccp/haccp.ts receptionControlPhotos": "photo copiée sur le contrôle corrigé",
+  "haccp/haccp-livraisons.ts receptionControlPhotos": "photo copiée sur le contrôle corrigé",
   "haccp/pest-control.ts pestControlVisits": "signature comparée ou enregistrée",
   "marketing/google-posts-envoi.ts googlePosts": "envoi de l'image à Google",
   "marketing/group-bookings.ts groupBookings": "PDF relu pour compléter le groupe",
@@ -27,7 +25,7 @@ const AVEC_FICHIER: Record<string, string> = {
   "purchasing/supplier-package.ts purchaseFamilies": "export des images",
   "team/clock-preuves.ts clockEventSignatures": "la signature elle-même",
   "team/clock-preuves.ts clockEventPhotos": "la photo elle-même",
-  "team/employee-space.ts employeeFiles": "téléchargement",
+  "team/employee-fichiers.ts employeeFiles": "téléchargement",
   "team/payslip-batches.ts payslipBatches": "découpe du PDF",
   "team/signatures.ts signatureRequests": "document à signer",
   "team/team-development.ts employeeReviews": "fiche d'entretien, un geste",

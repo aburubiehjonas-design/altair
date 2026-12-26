@@ -16,24 +16,26 @@ const book = (sheet: string, names = "", state = "") =>
 const row = (n: number, extra = "") =>
   `<row r="${n}"${extra}>${["A", "B", "C"].map((c) => `<c r="${c}${n}"><f>X</f><v>${c}${n}</v></c>`).join("")}</row>`;
 const rows = `<sheetData>${row(1)}${row(2)}</sheetData>`;
-const left = (b: Uint8Array) =>
-  [...strFromU8(unzipSync(printedOnly(b)!.bytes)["xl/worksheets/s.xml"]!).matchAll(/<v>(\w+)</g)].map((m) => m[1]);
+const left = async (b: Uint8Array) =>
+  [...strFromU8(unzipSync((await printedOnly(b))!.bytes)["xl/worksheets/s.xml"]!).matchAll(/<v>(\w+)</g)].map(
+    (m) => m[1],
+  );
 
-it("tout s'imprime : rien à changer", () => {
-  expect(printedOnly(book(rows))).toBeNull();
-  expect(printedOnly(new Uint8Array([1, 2]))).toBeNull();
+it("tout s'imprime : rien à changer", async () => {
+  expect(await printedOnly(book(rows))).toBeNull();
+  expect(await printedOnly(new Uint8Array([1, 2]))).toBeNull();
 });
 
-it("ligne, colonne, feuille masquées et zone d'impression : retirées de la comparaison, formules figées", () => {
+it("ligne, colonne, feuille masquées et zone d'impression : retirées de la comparaison, formules figées", async () => {
   const hidden = book(`<sheetData>${row(1)}${row(2, ' hidden="1"')}</sheetData>`);
-  expect(left(hidden)).toEqual(["A1", "B1", "C1"]);
-  expect(strFromU8(unzipSync(printedOnly(hidden)!.bytes)["xl/worksheets/s.xml"]!)).not.toContain("<f>");
-  expect(left(book(`<cols><col min="2" max="3" hidden="true"/></cols>${rows}`))).toEqual(["A1", "A2"]);
+  expect(await left(hidden)).toEqual(["A1", "B1", "C1"]);
+  expect(strFromU8(unzipSync((await printedOnly(hidden))!.bytes)["xl/worksheets/s.xml"]!)).not.toContain("<f>");
+  expect(await left(book(`<cols><col min="2" max="3" hidden="true"/></cols>${rows}`))).toEqual(["A1", "A2"]);
   const area = (ref: string) =>
     `<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">${ref}</definedName></definedNames>`;
-  expect(left(book(rows, area("'L''été'!$B$1:$C$1")))).toEqual(["B1", "C1"]);
-  expect(left(book(rows, area("Prix!$A:$A,Prix!$C$2")))).toEqual(["A1", "A2", "C2"]);
-  const sheet = printedOnly(book(rows, "", ' state="hidden"'))!;
+  expect(await left(book(rows, area("'L''été'!$B$1:$C$1")))).toEqual(["B1", "C1"]);
+  expect(await left(book(rows, area("Prix!$A:$A,Prix!$C$2")))).toEqual(["A1", "A2", "C2"]);
+  const sheet = await printedOnly(book(rows, "", ' state="hidden"'));
   expect(sheet).toMatchObject({ sheets: ["L'été"], cells: false });
 });
 

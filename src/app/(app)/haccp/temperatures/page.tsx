@@ -1,11 +1,13 @@
 import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
+import { insecable } from "@/lib/format/espaces";
 import { lateEntryText } from "@/lib/haccp/offline-time";
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listEquipment, listReadings, readingCounts } from "@/lib/services/haccp/haccp";
+import { listEquipment } from "@/lib/services/haccp/haccp-materiel";
+import { listReadings, readingCounts } from "@/lib/services/haccp/haccp-temperatures";
 import { equipmentKindLabel, formatRange, formatTemperature } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
@@ -173,7 +175,9 @@ export default async function TemperaturesPage({
                         )}
                       </div>
                       {!r.conform && (
-                        <p className="mt-1 text-xs text-muted">Plage&nbsp;: {formatRange(r.tempMin, r.tempMax)}</p>
+                        <p className="mt-1 text-xs text-muted">
+                          Plage&nbsp;: {insecable(formatRange(r.tempMin, r.tempMax))}
+                        </p>
                       )}
                       {r.correctiveAction && (
                         <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.correctiveAction}</p>
@@ -233,7 +237,9 @@ export default async function TemperaturesPage({
                           >
                             {formatTemperature(r.temperature)}
                           </td>
-                          <td className="whitespace-nowrap text-xs text-muted">{formatRange(r.tempMin, r.tempMax)}</td>
+                          <td className="whitespace-nowrap text-xs text-muted">
+                            {insecable(formatRange(r.tempMin, r.tempMax))}
+                          </td>
                           <td>
                             {r.conform ? (
                               <Badge tone="success">Conforme</Badge>

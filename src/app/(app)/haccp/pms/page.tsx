@@ -1,3 +1,4 @@
+import { insecable } from "@/lib/format/espaces";
 import type { PermissionSubject } from "@/lib/auth/permissions";
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
@@ -39,6 +40,7 @@ function BlockView({ b, ctx }: { b: PmsBlock; ctx: PermissionSubject }) {
             <Link
               href={b.href}
               data-pms-fix
+              data-par-le-site
               className="mt-2 flex min-h-11 w-fit items-center rounded-xl border border-accent/40 bg-surface px-4 text-sm font-semibold text-accent touch-manipulation hover:border-accent"
             >
               {b.action}
@@ -64,6 +66,7 @@ function BlockView({ b, ctx }: { b: PmsBlock; ctx: PermissionSubject }) {
             <Link
               href={b.href}
               data-pms-fix
+              data-par-le-site
               className="inline-flex min-h-11 items-center rounded-xl border border-accent/40 bg-surface px-4 text-sm font-semibold text-accent touch-manipulation hover:border-accent"
             >
               {b.action}
@@ -88,7 +91,7 @@ function BlockView({ b, ctx }: { b: PmsBlock; ctx: PermissionSubject }) {
     case "table":
       return (
         <div className="overflow-x-auto">
-          <table className={tableClass} data-cartes>
+          <table className={tableClass} data-cartes={b.columns.length > 5 ? "tablette" : ""} data-serre>
             <thead>
               <tr>
                 {b.columns.map((c) => (
@@ -105,7 +108,7 @@ function BlockView({ b, ctx }: { b: PmsBlock; ctx: PermissionSubject }) {
                       data-label={j ? b.columns[j] : undefined}
                       className={c === "Donnée manquante" ? "text-danger" : undefined}
                     >
-                      {c}
+                      {insecable(c)}
                     </td>
                   ))}
                 </tr>
@@ -208,7 +211,8 @@ export default async function PmsPage({
                       key={i}
                       href={t.href}
                       title={t.text}
-                      className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3.5 text-sm font-medium text-accent shadow-xs hover:border-border-strong hover:bg-surface-2"
+                      data-par-le-site
+                      className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3.5 py-2 text-sm font-medium text-accent shadow-xs hover:border-border-strong hover:bg-surface-2"
                     >
                       {t.action}
                     </Link>

@@ -24,7 +24,7 @@ import {
   signDocument,
   SignatureError,
 } from "@/lib/services/team/signatures";
-import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-space";
+import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-fichiers";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { testPng, testPngDataUrl } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";

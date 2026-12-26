@@ -15,7 +15,7 @@ import {
 import { withSideRatios } from "@/lib/services/team/my-money";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { compareEstablishments } from "@/lib/services/account/establishment-comparison";
-import { seuil } from "@/lib/services/steering/ialtair-finance";
+import { seuil } from "@/lib/services/steering/ialtair-previsions";
 import { computedSituations } from "@/lib/services/steering/automation-triggers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";

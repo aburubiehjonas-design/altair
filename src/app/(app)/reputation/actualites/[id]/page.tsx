@@ -10,6 +10,7 @@ import { frLongDay } from "@/lib/social/rules";
 import {
   CTA_LABELS,
   EDITABLE,
+  REPRISES,
   TOPIC_LABELS,
   factLines,
   sourceLabel,
@@ -112,7 +113,8 @@ export default async function GooglePostPage({
               {(p.status === "brouillon" || p.status === "bloque") && p.source !== "manuel" && (
                 <ActionForm
                   action={regenerateGooglePostAction}
-                  hidden={{ id: p.id }}
+                  hidden={{ id: p.id, vue: versionActualite(p) }}
+                  confirm="Proposer un autre texte ? Celui qui est affiché sera remplacé, avec vos corrections."
                   submit="Régénérer le texte"
                   pending="Rédaction…"
                   buttonClass={small}
@@ -142,6 +144,15 @@ export default async function GooglePostPage({
                   className="space-y-0"
                 />
               )}
+              {REPRISES.includes(p.status as GooglePostStatus) && (
+                <Link
+                  href={`/reputation/actualites/nouvelle?e=${p.establishmentId}&depuis=${p.id}`}
+                  className={small}
+                  data-gpost-reprendre
+                >
+                  Reprendre ce texte
+                </Link>
+              )}
               {p.status === "publie" &&
                 p.googleName &&
                 (ready.ready ? (
@@ -163,7 +174,7 @@ export default async function GooglePostPage({
           ) : undefined
         }
       />
-      {sp.ok === "1" && (
+      {sp.ok === "1" && p.status === "planifie" && (
         <div className="mb-4">
           <Alert tone="success" title="Actualité enregistrée et planifiée." />
         </div>
@@ -188,7 +199,13 @@ export default async function GooglePostPage({
       {p.lastError && (
         <div className="mb-4">
           <Alert
-            tone={p.status === "planifie" || p.status === "brouillon" ? "warning" : "danger"}
+            tone={
+              p.status === "planifie" || p.status === "brouillon"
+                ? "warning"
+                : p.status === "annule" || p.status === "expire"
+                  ? "info"
+                  : "danger"
+            }
             title={p.lastError}
           />
         </div>

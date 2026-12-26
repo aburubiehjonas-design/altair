@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { LectureParPortee, TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldMarks } from "@/lib/cache/empreinte";
+import { dailySales } from "@/lib/services/finance/cash-position-ventes";
 import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
 import { listSalesTotals } from "@/lib/services/finance/sales";
@@ -21,6 +22,7 @@ import { deliveriesWithoutInvoiceUnchecked } from "@/lib/services/purchasing/uni
 import { getTicketMetrics, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
+import { presenceMonths } from "@/lib/services/team/presence-sheet";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -288,6 +290,86 @@ describe("compteurs d'une année (Fin de mois)", () => {
   });
 });
 
+describe("présences d'un an du dossier de contrôle (C10-064)", () => {
+  const MOIS = ["2026-07", "2026-08"];
+  const lire = (dbx?: DB) =>
+    presenceMonths(A.ctx, est, MOIS, new Date("2026-08-20T12:00:00Z"), dbx).then((m) =>
+      [...m].sort(([a], [b]) => a.localeCompare(b)),
+    );
+  const org = () => A.ctx.organizationId,
+    user = () => A.ctx.userId;
+
+  it("suit chaque table lue", async () => {
+    const signer = (debut: string, fin: string, periode: string) =>
+      sql`INSERT INTO planning_signatures (organization_id, establishment_id, employee_id, period, week_start, period_end, content_hash, signature_png)
+        VALUES (${org()}, ${est}, ${lea}, ${periode}, ${debut}, ${fin}, 'ancien', '\\x00'::bytea)`;
+    await suivre(
+      lire,
+      [
+        [
+          "services ajoutés, dont un le premier jour d'une semaine à cheval",
+          () => sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, created_by)
+            SELECT ${org()}, ${est}, ${lea}, 'Cuisine', d::date, '09:00', '15:00', ${user()}
+            FROM unnest(ARRAY['2026-07-01', '2026-07-02', '2026-08-03']) d`,
+        ],
+        [
+          "jour pointé",
+          () => sql`INSERT INTO clock_events (organization_id, establishment_id, employee_id, kind, at, day, source, created_by)
+            VALUES (${org()}, ${est}, ${lea}, 'in', '2026-07-02T07:00:00Z', '2026-07-02', 'manuel', ${user()})`,
+        ],
+        [
+          "pointage annulé",
+          () => sql`UPDATE clock_events SET status = 'annule', cancel_reason = 'Erreur' WHERE day = '2026-07-02'`,
+        ],
+        ["mois signé puis planning différent", () => signer("2026-07-01", "2026-07-31", "mois")],
+        ["signature retirée", () => sql`DELETE FROM planning_signatures WHERE employee_id = ${lea}`],
+        [
+          "congé posé",
+          () =>
+            sql`INSERT INTO planning_absences (organization_id, employee_id, date, kind, created_by) VALUES (${org()}, ${lea}, '2026-07-02', 'conge_paye', ${user()})`,
+        ],
+      ],
+      horsMemoire,
+    );
+    await run(sql`UPDATE employee_contracts SET end_date = '2026-07-31' WHERE employee_id = ${lea}`);
+    await suivre(
+      lire,
+      [["salarié parti", () => sql`UPDATE employees SET archived_at = now() WHERE id = ${lea}`]],
+      horsMemoire,
+    );
+    await suivre(
+      lire,
+      [
+        [
+          "départ repoussé",
+          () => sql`UPDATE employee_contracts SET end_date = '2026-08-31' WHERE employee_id = ${lea}`,
+        ],
+      ],
+      horsMemoire,
+    );
+  });
+
+  it("ne relit rien ensuite, et un nouveau jour compte tout de suite", async () => {
+    await lire();
+    expect(await lecturesDe("shifts", lire)).toBe(0);
+    expect(await lecturesDe("clock_events", lire)).toBe(0);
+    const le = (jour: string) => presenceMonths(A.ctx, est, MOIS, new Date(`${jour}T12:00:00Z`));
+    const manque = async (jour: string) => (await le(jour)).get(lea)!.find((m) => m.month === "2026-08")!.daysMissing;
+    expect(await manque("2026-08-03")).toBe(0);
+    expect(await manque("2026-08-04")).toBe(1);
+  });
+
+  it("le résultat rendu peut être modifié sans toucher à celui gardé", async () => {
+    const avant = JSON.stringify(await lire());
+    for (const [, mois] of await lire()) mois.pop();
+    expect(JSON.stringify(await lire())).toBe(avant);
+    await run(sql`UPDATE employees SET archived_at = NULL WHERE id = ${lea}`);
+    await run(sql`UPDATE employee_contracts SET end_date = NULL WHERE employee_id = ${lea}`);
+    await run(sql`DELETE FROM planning_absences WHERE employee_id = ${lea} AND date = '2026-07-02'`);
+    await run(sql`DELETE FROM shifts WHERE employee_id = ${lea} AND date BETWEEN '2026-07-01' AND '2026-08-31'`);
+  });
+});
+
 describe("heures gardées par salarié", () => {
   it("un départ fait relire ses services : fiche archivée, contrat terminé (C02-179)", async () => {
     const memoire = new LectureParPortee<number>(["shifts"], 10, true);
@@ -422,6 +504,7 @@ describe("ventes et derniers prix", () => {
       JSON.parse(
         JSON.stringify(await getTicketMetrics(A.ctx, [est], YEAR, dbx), (k, v) => (k === "computedAt" ? null : v)),
       ),
+      await dailySales(org(), est, YEAR.from, YEAR.to, dbx),
     ];
     await suivre(lire, [
       ["vente ajoutée", () => vente(est, "2026-04-01", 100)],
@@ -507,6 +590,44 @@ describe("ventes et derniers prix", () => {
     ]);
     expect(await lecturesDe("purchase_invoice_lines", lire)).toBe(0);
     expect(await lecturesDe("purchase_order_lines", lire)).toBe(0);
+  });
+});
+
+describe("empreintes demandées au même instant (C10-062)", () => {
+  const de = (org: string): Parameters<typeof empreinteDe>[1] => [{ suivie: "suppliers", org }];
+  const seule = (org: string, dbx: DB) => empreinteDe(dbx, de(org));
+
+  it("une seule requête, chacune reçoit la sienne", async () => {
+    const orgs = [A.ctx.organizationId, B.ctx.organizationId];
+    const attendu = [await horsMemoire((d) => seule(orgs[0]!, d)), await horsMemoire((d) => seule(orgs[1]!, d))];
+    let recu: string[] = [];
+    const n = await lecturesDe("change_marks", async () => {
+      recu = await Promise.all([...orgs, ...orgs].map((o) => empreinteDe(db, de(o))));
+    });
+    expect(n).toBe(1);
+    expect(recu).toEqual([...attendu, ...attendu]);
+  });
+
+  it("jamais deux organisations liées dans la même requête", async () => {
+    const [a, b] = [A.ctx.organizationId, B.ctx.organizationId];
+    const n = await lecturesDe("change_marks", async () => {
+      const [chezA, voisin, chezB] = await Promise.all([
+        withTenant(a, () => empreinteDe(db, de(a))),
+        // Lié à A, il demande B : l'isolation de la base ne lui montre rien.
+        withTenant(a, () => empreinteDe(db, de(b))),
+        withTenant(b, () => empreinteDe(db, de(b))),
+      ]);
+      expect(voisin).toBe("0:0");
+      expect([chezA, chezB]).toEqual([await horsMemoire((d) => seule(a, d)), await horsMemoire((d) => seule(b, d))]);
+    });
+    // Deux requêtes groupées, puis les deux de contrôle.
+    expect(n).toBe(4);
+  });
+
+  it("une requête refusée fait échouer ses demandes sans les laisser en attente, et la suivante repart", async () => {
+    const r = await Promise.allSettled([A.ctx.organizationId, "invalide"].map((o) => empreinteDe(db, de(o))));
+    expect(r.map((x) => x.status)).toEqual(["rejected", "rejected"]);
+    expect(await empreinteDe(db, de(A.ctx.organizationId))).toMatch(/^\d+:\d+$/);
   });
 });
 

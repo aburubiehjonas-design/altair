@@ -255,6 +255,17 @@ describe("QCM", () => {
     const r = (await quizResults(A.ctx, est, null, next)).result!;
     expect([r.averageBefore, r.series.length, r.rows[0]!.before]).toEqual([14, 2, 14]);
     expect((await quizResults(A.ctx, est, "2026-12-21", next)).result!.expected).toBe(1);
+    // Noa n'a pas travaillé depuis ce QCM : ni en faute, ni compté (C05-109).
+    const waits = async () => {
+      const x = (await quizResults(A.ctx, est, null, next)).result!;
+      return [x.expected, x.rows.map((row) => row.waiting)];
+    };
+    expect(await waits()).toEqual([1, [null, "repos"]]);
+    const R = schema.signatureRequests;
+    const noas = and(eq(R.kind, "note_qcm"), eq(R.employeeId, noa));
+    await db.update(R).set({ status: "en_attente", signedAt: null }).where(noas);
+    expect(await waits()).toEqual([1, [null, "note"]]);
+    await db.update(R).set({ status: "signe", signedAt: NOON }).where(noas);
   });
   it("sans pointeuse, le shift du planning publié fait foi", async () => {
     const at = new Date("2027-01-25T11:00:00Z");

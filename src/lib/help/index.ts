@@ -15,7 +15,7 @@ import { HACCP_GUIDES } from "./guides-haccp";
 import { RH_GUIDES } from "./guides-rh";
 import { GLOSSARY } from "./glossary";
 import { chosenFor, pageMatches } from "./page-guides";
-import { HURT_GUIDES, NO_RETURN, atHome, erasesAccount, someoneHurt } from "./search-rules";
+import { ALTAIR_BILLING, HURT_GUIDES, NO_RETURN, atHome, erasesAccount, lostText, someoneHurt } from "./search-rules";
 import type { GlossaryTerm, HelpGuide } from "./types";
 
 export { GLOSSARY, SALARIE_GUIDES, pageMatches };
@@ -424,8 +424,9 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     text: "Les entretiens annuels ne se font pas dans ALTAIR. Rangez le compte rendu dans les documents du salarié.",
   },
   {
-    words: ["prix d'altair", "coûte altair", "facture altair", "facture d'altair", "payer altair"],
-    text: "Pour toute question sur votre compte ALTAIR ou son prix, écrivez à l'équipe depuis la page « Écrire à ALTAIR ».",
+    words: ["prix d'altair", "coûte altair", "prix altair", "prix du logiciel"],
+    guide: "voir-le-prix-daltair",
+    text: "L'abonnement, la période gratuite et vos factures ALTAIR se voient sur le site, depuis un navigateur, dans Réglages › Abonnement. Seul le propriétaire du compte ouvre cette page. Une question ? Écrivez à l'équipe depuis la page « Écrire à ALTAIR ».",
   },
   {
     words: ["mode sombre", "mode nuit", "écran noir et blanc"],
@@ -535,8 +536,21 @@ function byRules(asked: string, guides: readonly HelpGuide[]): HelpGuide[] | nul
   const hurt = someoneHurt(asked);
   if (hurt) return first(hurt === "petit" ? [...HURT_GUIDES].reverse() : HURT_GUIDES);
   if (erasesAccount(asked)) return first(["fermer-son-compte"]);
+  if (lostText(asked)) return first(["retrouver-un-texte-non-enregistre"]);
   return null;
 }
+
+/** « C'est quoi l'EBE ? », « que veut dire franco » : la personne demande un sens. */
+const DEFINES =
+  / (?:c est quoi|c quoi|qu est ce|veut dire|veulent dire|signifi\w*|definition|expliqu\w*|comprend\w*|difference entre|sens de) /;
+/**
+ * Le mot est-il écrit dans la question ? Son nom, un sigle ou une expression, pas un mot de tous les jours : « le chèque du
+ * fournisseur est parti » expliquait les heures complémentaires, et une brûlure la masse salariale (CA17-01, tour 55).
+ */
+const names = (asked: string, t: GlossaryTerm): boolean =>
+  [...t.term.split(/[(),/:]| et | ou /), ...t.words.filter((w) => w.trim().includes(" ") || /^[A-Z]{2,}/.test(w))]
+    .map((w) => answerKey(w.trim()))
+    .some((w) => w.length > 1 && asked.includes(` ${w} `));
 
 /** Part des points du premier guide sous laquelle un autre n'est plus une réponse, seulement un voisin. */
 const SURE = 0.5;
@@ -624,6 +638,7 @@ export function searchHelp(
   };
   const terms = useful.length
     ? rank(GLOSSARY, (t) => indexed(t.term, t.words))
+        .filter((r) => names(asked, r.x) || (DEFINES.test(asked) ? r.share >= 0.5 : all.length < 3 && r.share >= 0.99))
         .slice(0, 4)
         .map((r) => r.x)
     : [];
@@ -733,8 +748,9 @@ export function searchTerms(raw: string): GlossaryTerm[] {
 }
 
 /** « Effacer définitivement » : tant que l'on ne dit pas quoi, un guide sans retour ne vient pas en premier. */
+const FIRST_ONLY_IF: Readonly<Record<string, RegExp | undefined>> = { ...NO_RETURN, ...ALTAIR_BILLING };
 function saferFirst(asked: string, found: readonly HelpGuide[]): readonly HelpGuide[] {
-  const vague = (g: HelpGuide) => !!NO_RETURN[g.slug] && !NO_RETURN[g.slug]!.test(asked);
+  const vague = (g: HelpGuide) => FIRST_ONLY_IF[g.slug]?.test(asked) === false;
   if (!found[0] || !vague(found[0])) return found;
   return [...found.filter((g) => !vague(g)), ...found.filter(vague)];
 }

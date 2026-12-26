@@ -1,3 +1,4 @@
+import { SensReponse } from "../sens-reponse";
 import { ReponseVue } from "../reponse-vue";
 import { versionTexte } from "@/lib/marketing/version-vue";
 import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
@@ -94,7 +95,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 </Badge>
               )}
               {g.assignee && (
-                <Badge tone="info">Transmis à {g.assignee.id === s.ctx.userId ? "vous" : g.assignee.name}</Badge>
+                <Badge tone={g.assignee.gone ? "warning" : "info"}>
+                  Transmis à {g.assignee.id === s.ctx.userId ? "vous" : g.assignee.name}
+                </Badge>
               )}
               <GoogleReplyBadge origin={r.replyOrigin} pub={pub} />
               {r.url && (
@@ -165,6 +168,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               <p dir="auto" className="whitespace-pre-line text-sm">
                 {r.replyText}
               </p>
+              <SensReponse text={r.replyText} />
               {pub?.status === "published" && pub.googleReplyState === "PENDING" && (
                 <p className="mt-2 text-xs text-muted">
                   Contrôle par Google en cours : elle peut mettre un moment à s&apos;afficher.
@@ -226,6 +230,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                       className="min-h-48 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
                     />
                   </ActionForm>
+                  <SensReponse text={pub.text} prepared />
                   <div className="flex flex-wrap gap-3">
                     {pub.status === "scheduled" && !leaving && (
                       <ActionForm
@@ -247,9 +252,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   </div>
                 </div>
               ) : (
-                <p dir="auto" className="whitespace-pre-line text-sm">
-                  {pub.text}
-                </p>
+                <>
+                  <p dir="auto" className="whitespace-pre-line text-sm">
+                    {pub.text}
+                  </p>
+                  <SensReponse text={pub.text} prepared />
+                </>
               )}
             </Card>
           )}
@@ -288,6 +296,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                       initial={r.replyText ?? g.draft}
                       forbiddenWords={g.forbiddenWords}
                     />
+                    {!r.replyText && <SensReponse text={g.draft} prepared />}
                     {r.replyText ? (
                       <p className="text-xs text-muted">
                         {online
@@ -338,6 +347,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     initial={r.replyText ?? g.draft}
                     forbiddenWords={g.forbiddenWords}
                   />
+                  {!r.replyText && <SensReponse text={g.draft} prepared />}
                   {r.source !== "google" && platformOf(r.source) && (
                     <a
                       href={platformOf(r.source)!.manageUrl}
@@ -369,6 +379,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               <CardTitle hint="Prise en charge interne : la personne choisie est prévenue dans ALTAIR.">
                 Responsable de l&apos;avis
               </CardTitle>
+              {g.assignee?.gone && (
+                <p className="mb-3 text-sm text-warning" data-assignee-gone>
+                  <span dir="auto">{g.assignee.name}</span> n&apos;a plus accès aux avis de ce restaurant : occupez-vous
+                  de cet avis ou transmettez-le à quelqu&apos;un d&apos;autre.
+                </p>
+              )}
               <div className="flex flex-wrap items-end gap-3">
                 {g.assignee?.id !== s.ctx.userId && (
                   <ActionForm
