@@ -37,7 +37,118 @@ const PAPIER =
 const PANNES = { href: "/administratif/pannes", label: "Signaler la panne" };
 const BANQUE = { href: "/banque", label: "Voir la banque" };
 
+const A_DECOUVERT: Definition = {
+  titre: "Le compte est à découvert",
+  texte:
+    "Fiez-vous à ce que montre votre banque aujourd'hui : mon dernier solde peut dater d'avant ; demandez « Combien ai-je en banque ? » pour le voir. Appelez votre conseiller tout de suite, demandez un découvert autorisé pour quelques semaines et ce qui va être rejeté. Classez les paiements des dix prochains jours : les salaires et l'URSSAF d'abord, puis le loyer, puis les fournisseurs. Demandez un délai avant chaque date, jamais après, et relancez ce qu'on vous doit. Si vous ne pouvez plus payer malgré tout, voyez vite votre expert-comptable ou le tribunal de commerce : la loi laisse 45 jours pour déclarer la cessation des paiements.",
+  page: BANQUE,
+  certitude: "partielle",
+};
+
+const ALLERGENE_SERVI: Definition = {
+  titre: "Un plat avec un allergène pour ce client",
+  texte:
+    "Ne le servez pas, ou reprenez l'assiette tout de suite. Enlever l'ingrédient à la main ne suffit pas : refaites le plat avec des ustensiles, une planche et une poêle propres, ou proposez autre chose. S'il en a déjà mangé, demandez-lui comment il se sent et restez près de lui : si son visage gonfle, s'il respire mal ou vomit, appelez le 15 ou le 112 et aidez-le à prendre son stylo d'adrénaline. Vérifiez ensuite la fiche du plat.",
+  page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+  certitude: "partielle",
+};
+
+const PRODUIT_FINI: Definition = {
+  titre: "Un produit est fini",
+  texte:
+    "Ce que vous voyez passe avant le stock noté, qui date d'avant. Si c'est un aliment, retirez les plats concernés de la carte et prévenez la salle. Appelez le fournisseur pour une livraison rapide, ou achetez un dépannage en gardant le ticket. Si vous mettez un autre produit à la place, vérifiez les allergènes. Corrigez ensuite le stock à zéro, pour que la prochaine commande soit juste.",
+  page: { href: "/stocks", label: "Corriger le stock" },
+  certitude: "partielle",
+};
+
 const CONSTATS: readonly RegleDite[] = [
+  // Ce que la personne annonce passe avant le solde, le planning ou le stock noté (CA15-96).
+  {
+    si: [mots("decouverts?"), mots("depass\\w*|atteint\\w*|refus\\w*|rejet\\w*|bloqu\\w*|supprim\\w*|coupe|retire")],
+    sauf: mots("si|eviter|prevision|prevu\\w*|mois dernier|pourquoi"),
+    dit: A_DECOUVERT,
+  },
+  {
+    si: [
+      new RegExp(
+        `(?<= |^)(?:deux|trois|quatre|cinq|plusieurs|[2-9]) (?:(?:serveu\\w+|cuisini\\w+|cuistots?|commis|plongeu\\w+|chefs?|barmans?|runners?|extras?|salariee?s?|employee?s?|personnes?) (?:\\w+ ){0,3})?(?:absente?s?|malades?|en arret|manquent|(?:ne )?(?:viennent|viendront) pas)(?= |$)`,
+      ),
+    ],
+    sauf: mots(
+      "clients?|clientes?|semaine|mois|hier|dernier|derniere|tables?|\\w+ jours?|souvent|apres (?:avoir )?mange",
+    ),
+    dit: {
+      titre: "Plusieurs personnes manquent",
+      texte:
+        "Appelez-les d'abord pour savoir qui vient et à quelle heure. Demandez-moi ensuite « Qui est disponible aujourd'hui ? », ou pour demain, et appelez un extra : il faut sa déclaration d'embauche avant qu'il commence. Si vous restez en manque, fermez une partie de la salle, réduisez la carte aux plats rapides et espacez les réservations. Notez chaque absence : le planning que je lis ne les connaît pas encore.",
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      new RegExp(
+        `^(?:il n y a |y a )?plus (?:du tout )?(?:de|d) (?:(?:${ALIMENT}|tomates?|oignons?|frites|pommes de terre|pain|baguettes?|citrons?|cafe|vin|biere)(?: (?:\\w+ ){0,2}(?:pour|ce|en)(?: \\w+){1,3})?|(?!(?:clients?|monde|personnes?|personnel|serveu\\w*|cuisini\\w*|tables?|places?|couverts|reservations?|ventes?|chiffre|ca|marge|temps|papier|gaz|eau|courant|electricite|tickets?|commandes?|livraisons?|heures?)(?= ))[a-z]{3,} pour (?:ce (?:soir|midi)|demain|le service|le (?:midi|soir)))$`,
+      ),
+    ],
+    dit: PRODUIT_FINI,
+  },
+  {
+    si: [mots("allergenes?"), mots("mauvais|trompe\\w*|erreur|parti|partie|servie?|envoyee?")],
+    sauf: mots("combien|cartes?|affich\\w*|fiches?|tableau|formation|ecrire|noter"),
+    dit: ALLERGENE_SERVI,
+  },
+  {
+    si: [
+      mots("livraisons?|livreurs?|camions?|fournisseurs?|commandes?"),
+      mots("(?:avec|a|eu|ont) (?:\\w+ ){0,2}(?:heures?|h|\\d+h|minutes?|min|jours?) de retard"),
+    ],
+    sauf: mots("clients?|uber|deliveroo|paiement|paye\\w*|facture|semaine derniere|mois"),
+    dit: {
+      titre: "Une livraison arrivée en retard",
+      texte:
+        "Si elle est là, mesurez d'abord le froid et le surgelé avant de signer : un long trajet a pu les réchauffer. Refusez ce qui est trop chaud, vérifiez les quantités, et écrivez l'heure d'arrivée et vos réserves sur le bon. Si elle n'est pas là, demandez une heure précise et retirez de la carte ce qui manque. Si le retard vous a fait perdre des ventes, réclamez un geste par écrit, avec l'heure prévue et l'heure réelle.",
+      page: { href: "/haccp/receptions", label: "Noter la réception" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("papier|rouleaux?|bobines?"),
+      mots("caisse|tickets?|imprimante|tpe|terminal"),
+      mots("plus (?:de|d)|finie?s?|vides?|manque|terminee?s?|bout"),
+    ],
+    sauf: mots("combien|prix|menu"),
+    dit: {
+      titre: "Plus de papier dans la caisse",
+      texte:
+        "Regardez dans la réserve et près du terminal de carte : certains rouleaux vont sur les deux appareils, si la largeur est la même. Sinon, achetez-en aujourd'hui dans une papeterie ou un grossiste, avec un ancien rouleau pour comparer. En attendant, continuez d'enregistrer chaque vente dans la caisse, et donnez une note écrite à la main dès 25 €, ou à tout client qui la demande. Gardez deux boîtes d'avance.",
+      page: { href: "/stocks", label: "Ouvrir le stock" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("etiquettes?"), mots("effacee?s?|illisibles?|dechiree?s?|arrachee?s?|decollee?s?|tombee?s?|mouillee?s?")],
+    sauf: mots(`imprimante|imprimer|prix|${ALIMENT}`),
+    dit: {
+      titre: "Une étiquette illisible",
+      texte:
+        "Ne devinez pas la date. Regardez l'emballage d'origine, le bon de livraison ou la photo de réception : si vous retrouvez le lot et la date limite, refaites l'étiquette tout de suite. Si personne ne sait quand le produit a été ouvert ou préparé, jetez-le, même s'il sent bon, et notez la perte. Pour la suite, écrivez au feutre qui résiste à l'eau et collez l'étiquette sur une boîte sèche.",
+      page: { href: "/haccp/etiquettes", label: "Faire une étiquette" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("bouchonnee?s?|gout de bouchon")],
+    sauf: mots("eviers?|siphons?|lavabo|toilettes|tuyaux?"),
+    dit: {
+      titre: "Un vin bouchonné",
+      texte:
+        "Reprenez la bouteille sans discuter et ouvrez-en une autre, dans un verre propre. Sentez-la à part : une odeur de carton mouillé ou de moisi confirme le défaut. Il ne rend pas malade, mais on ne le sert pas. Rebouchez la bouteille avec son bouchon et gardez-la : beaucoup de fournisseurs la remplacent ou font un avoir. Notez la perte.",
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+      certitude: "partielle",
+    },
+  },
   // La sécurité des personnes.
   {
     si: [
@@ -107,19 +218,13 @@ const CONSTATS: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "contient|contenait|contiennent|(?:y a|a|avait) (?:\\\\w+ )?(?:des|du|de la|de l) (?:\\\\w+ )?(?:dans|dedans)|mange|servi|avec des",
+        "contient|contenait|contiennent|(?:y a|a|avait) (?:\\w+ )?(?:des|du|de la|de l) (?:\\w+ )?(?:dans|dedans)|mange|servi|avec des",
       ),
       mots("allergi\\w*|intolerant\\w*"),
       mots("clients?|clientes?|table|enfant|convive|monsieur|dame|il|elle|personne"),
     ],
     sauf: mots("combien|liste|carte|afficher|obligatoire|\\w+ ecrite?s?"),
-    dit: {
-      titre: "Un plat avec un allergène pour ce client",
-      texte:
-        "Ne le servez pas, ou reprenez l'assiette tout de suite. Enlever l'ingrédient à la main ne suffit pas : refaites le plat avec des ustensiles, une planche et une poêle propres, ou proposez autre chose. S'il en a déjà mangé, demandez-lui comment il se sent et restez près de lui : si son visage gonfle, s'il respire mal ou vomit, appelez le 15 ou le 112 et aidez-le à prendre son stylo d'adrénaline. Vérifiez ensuite la fiche du plat.",
-      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
-      certitude: "partielle",
-    },
+    dit: ALLERGENE_SERVI,
   },
   {
     si: [
@@ -138,7 +243,7 @@ const CONSTATS: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("tombee?s?|renverse\\w*|coule|verse\\w*|mis|cassee?s?|brise\\w*|eclats?|morceaux?"),
+      mots("tombee?s?|renverse\\w*|coule|verse\\w*|mis|cassee?s?|brise\\w*|eclats?|morceaux?|du|trouve\\w*|bouts?"),
       mots(
         "verres?|vitres?|ampoules?|assiettes?|javel|produits? (?:vaisselle|d entretien|menagers?|chimiques?|nettoyants?)|desinfectant|degraissant|detergent|liquide vaisselle|vis|metal|plastique|agrafes?",
       ),
@@ -146,7 +251,7 @@ const CONSTATS: readonly RegleDite[] = [
         "(?:dans|sur) (?:le|la|les|l|un|une|mon|ma) (?:\\w+ )?(?:soupe|sauce|plat|bac|glacons?|glace|preparation|friteuse|marmite|casserole|salade|pate|farine|aliments?|nourriture|assiette|cuve|frigo|machine|plan de travail|dessert|viande|riz|bouillon|puree)",
       ),
     ],
-    sauf: mots("combien|facture"),
+    sauf: mots("combien|facture|mettre|mets|doser|faut|stocker|ranger"),
     dit: {
       titre: "Un corps étranger ou un produit dans la nourriture",
       texte:
@@ -258,7 +363,9 @@ const CONSTATS: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("huiles?|friture|bain de friture|friteuses?"),
+      mots(
+        "huiles?|friture|bain de friture|friteuses?|(?:le|la|mon|notre) (?:gras|graisse)(?= (?:de friture |de la friteuse )?(?:est|devient|fume|mousse))",
+      ),
       mots(
         "noire?s?|noirci\\w*|marrons?|brunie?s?|foncee?s?|troubles?|fume(?:nt)?|mousse(?:nt)?|pue(?:nt)?|est brulee|sent(?:ent)? (?:\\w+ )?(?:mauvais|fort|le brule|le poisson)|(?:mauvaise odeur|mauvais gout|gout de brule)|collante?s?|visqueuse|usee?s?|degueu\\w*",
       ),
@@ -312,16 +419,35 @@ const CONSTATS: readonly RegleDite[] = [
     },
   },
 
+  {
+    si: [
+      mots("thermometres?|sondes?"),
+      mots(
+        "cassee?s?|en panne|(?:marche|fonctionne|repond|s allume)(?:nt)? (?:pas|plus)|perdue?s?|hs|introuvable|faux|fausse|plus de piles?|dereglee?s?",
+      ),
+    ],
+    sauf: mots("combien|connect\\w*|relier"),
+    dit: {
+      titre: "Un thermomètre hors d'usage",
+      texte:
+        "Trouvez-en un autre aujourd'hui : sans mesure, vous ne savez pas si vos produits sont encore bons. Essayez d'abord une pile neuve. En attendant, gardez les portes des frigos fermées, regardez l'afficheur de chaque appareil et écrivez que la valeur vient de l'afficheur. Pour vérifier un thermomètre, plongez-le dans de l'eau pleine de glaçons : il doit montrer environ 0 °C. Gardez-en toujours un de secours. N'inscrivez jamais une température que vous n'avez pas lue.",
+      page: { href: "/haccp/temperatures", label: "Noter les températures" },
+      certitude: "partielle",
+    },
+  },
+
   // Les nuisibles et la propreté.
   {
     si: [
       mots(
         "souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|(?:des|de|les|petits) vers|mouches?|moucherons|moustiques|guepes|punaises|crottes|insectes?|nuisibles?|charancons?",
       ),
-      mots("il y a|y a|j ai|on a|vus?|trouve\\w*|partout|pleins?|envahi\\w*|dans|sur|sous|des|plein de"),
+      mots(
+        "passe|passee?s?|traverse|court|couru|il y a|y a|j ai|on a|vus?|trouve\\w*|partout|pleins?|envahi\\w*|dans|sur|sous|des|plein de",
+      ),
     ],
     sauf: mots(
-      "contrats?|passages?|prochain\\w*|prestataire|dernier|derniere|vendu\\w*|avis|agneau|assiette|dans (?:son|leur) plat|clients? (?:a|ont)|piqu\\w*|clavier|controle\\w*",
+      "contrats?|passages?|societe|technicien|prochain\\w*|prestataire|dernier|derniere|vendu\\w*|avis|agneau|assiette|dans (?:son|leur) plat|clients? (?:a|ont)|piqu\\w*|clavier|controle\\w*",
     ),
     dit: {
       titre: "Un nuisible au restaurant",
@@ -544,13 +670,7 @@ const CONSTATS: readonly RegleDite[] = [
     sauf: mots(
       "caisse|autorisation|eviter|prevision|prevu\\w*|frigo|temperature|clients? (?:a|est|n)|mois dernier|pourquoi|si",
     ),
-    dit: {
-      titre: "Le compte est à découvert",
-      texte:
-        "Fiez-vous à ce que montre votre banque aujourd'hui : mon dernier solde peut dater d'avant ; demandez « Combien ai-je en banque ? » pour le voir. Appelez votre conseiller tout de suite, demandez un découvert autorisé pour quelques semaines et ce qui va être rejeté. Classez les paiements des dix prochains jours : les salaires et l'URSSAF d'abord, puis le loyer, puis les fournisseurs. Demandez un délai avant chaque date, jamais après, et relancez ce qu'on vous doit. Si vous ne pouvez plus payer malgré tout, voyez vite votre expert-comptable ou le tribunal de commerce : la loi laisse 45 jours pour déclarer la cessation des paiements.",
-      page: BANQUE,
-      certitude: "partielle",
-    },
+    dit: A_DECOUVERT,
   },
   {
     si: [
@@ -663,13 +783,7 @@ const CONSTATS: readonly RegleDite[] = [
     sauf: mots(
       "vacances|travaux|fetes?|conges|equipe|salaries|soldes|clients?|heures|a la place|autre chose|je mets quoi|je propose quoi|substitu\\w*|que (?:le|la|l|les|hier|avant|d)|en rupture de contrat|j ai plus de .* que",
     ),
-    dit: {
-      titre: "Un produit est fini",
-      texte:
-        "Ce que vous voyez passe avant le stock noté, qui date d'avant. Si c'est un aliment, retirez les plats concernés de la carte et prévenez la salle. Appelez le fournisseur pour une livraison rapide, ou achetez un dépannage en gardant le ticket. Si vous mettez un autre produit à la place, vérifiez les allergènes. Corrigez ensuite le stock à zéro, pour que la prochaine commande soit juste.",
-      page: { href: "/stocks", label: "Corriger le stock" },
-      certitude: "partielle",
-    },
+    dit: PRODUIT_FINI,
   },
 ];
 
@@ -680,7 +794,7 @@ const CONSTATS: readonly RegleDite[] = [
 export const PERSONNE_MANQUE: RegleDite = {
   si: [
     new RegExp(
-      `^(?!est ce que )(?:(?:\\w+ ){1,3}que |(?:(?:et|mais|alors|bon|aujourd hui|ce matin|ce soir|ce midi|aide moi) )+)?(?:${PERSONNE}) (?:(?:n est|est|ne sera|n etait) (?:toujours |encore )?(?:pas|jamais) (?:venue?|la|arrivee?|present\\w*)|(?:ne |n )?(?:vient|viendra|repond) pas(?! souvent)|(?:est|sera|vient d etre|va etre) (?:tres |encore |toujours |vraiment )?(?:en retard|malade|absente?|en arret)|a pas pointe|ne s est pas presentee?|m a plantee?|nous a plantee?s?|(?:m |nous )?a pose un lapin)(?: (?:ce|cet|cette|aujourd|au|pour|je|on|que|quoi|comment|encore|a|et|donc).*)?$`,
+      `^(?!est ce que )(?:(?:\\w+ ){1,3}que |(?:(?:et|mais|alors|bon|aujourd hui|ce matin|ce soir|ce midi|aide moi) )+)?(?:${PERSONNE}) (?:(?:n est|est|ne sera|n etait) (?:toujours |encore )?(?:pas|jamais) (?:venue?|la|arrivee?|present\\w*)|(?:ne |n )?(?:vient|viendra|repond) pas(?! souvent)|(?:est|sera|vient d etre|va etre) (?:tres |encore |toujours |vraiment |tombee? )?(?:en retard|malade|absente?|en arret)|a pas pointe|ne s est pas presentee?|m a plantee?|nous a plantee?s?|(?:m |nous )?a pose un lapin)(?: (?:ce|cet|cette|aujourd|au|pour|je|on|que|quoi|comment|encore|a|et|donc).*)?$`,
     ),
   ],
   sauf: mots(

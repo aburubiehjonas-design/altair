@@ -87,6 +87,31 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:(?:fais|donne|prepare|sors)(?: moi)? )?(?:la |une |ma )?liste (?:de |des )courses(?: .*)?$/,
     "que faut il commander",
   ],
+  // « Qui a annulé samedi ? » : les réservations, et non la caisse.
+  [
+    /^(?:qui|quels clients|quelles tables) (?:a|ont) (?:annule|decommande)(?: (?:sa |leur |une )?(?:table|reservations?))?( .+)?$/,
+    (m) => `reservations annulees${m[1] ?? ""}`,
+  ],
+  // « Yanis a combien d'heures en trop ? »
+  [
+    /^(?:est ce que )?([a-z]{3,}) (?:a|a fait) (?:combien d |des )heures (?:en trop|en plus|sup)( .+)?$/,
+    (m) => `heures supplementaires de ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Combien de temps il me reste pour payer la TVA ? » : la date, et non la banque.
+  [
+    /^(?:combien de temps|combien de jours) (?:il )?(?:me |nous )?reste (?:t il )?(?:pour|avant de) (?:payer|declarer|regler) (?:la |l |les )?(tva|urssaf|impots?|cfe|salaires|paies?)$/,
+    (m) => `quand payer ${m[1] === "tva" || m[1] === "cfe" ? "la " : m[1] === "urssaf" ? "l " : "les "}${m[1]}`,
+  ],
+  // « Fais le point sur l'équipe » : les heures, et non tout le restaurant.
+  [
+    /^(?:fais|donne)(?: moi)? (?:le |un )(?:point|bilan|resume) (?:sur|de) (?:l |mon |notre )?equipe( .+)?$/,
+    (m) => `heures de l equipe${m[1] ?? " cette semaine"}`,
+  ],
+  // « Comment payer moins de charges ? » : les pistes tirées des vrais chiffres.
+  [
+    /^(?:comment|je veux|je voudrais|comment faire pour) (?:payer|avoir) moins de (?:charges|frais|depenses)$/,
+    "quelles charges puis je baisser",
+  ],
   // « L'eau a augmenté de combien ? » : la dépense, et non le prix d'une bouteille.
   [
     /^(?:l |le |la )?(eau) (?:a )?(?:augmente|monte|baisse|pris) (?:de )?combien( .+)?$/,

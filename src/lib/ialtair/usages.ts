@@ -27,6 +27,16 @@ const SANS_CHAUFFAGE = {
   page: { href: "/administratif/pannes", label: "Signaler la panne" },
 };
 
+const MALADE_EN_CUISINE: Definition = {
+  titre: "Un salarié malade en cuisine",
+  texte:
+    "Avec une diarrhée, une gastro, des vomissements ou une plaie infectée, il ne doit pas toucher aux aliments ni entrer en cuisine s'il y a un risque de les contaminer : c'est la règle d'hygiène européenne. Il doit vous le dire tout de suite. Pour un rhume ou une toux : masque, mains lavées souvent, et plutôt un poste loin des plats prêts à servir. En cas de doute, demandez un avis médical avant de le remettre en cuisine.",
+  source: {
+    label: "Règlement européen 852/2004, annexe II, chapitre VIII",
+    url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
+  },
+};
+
 const CHALEUR_EN_CUISINE = {
   titre: "Chaleur en cuisine",
   texte:
@@ -47,6 +57,106 @@ const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
   {
     si: [
+      mots("mineure?s?|1[2-7] ans|moins de 18 ans"),
+      mots(
+        "trancheuses?|hachoirs?|petrins?|cutters?|laminoirs?|batteurs?|robots?|coupe (?:legumes|jambon)|machines?(?! a cafe)",
+      ),
+    ],
+    sauf: mots("clients?|clientes?"),
+    dit: {
+      titre: "Un mineur et une machine dangereuse",
+      texte:
+        "Non, arrêtez-le tout de suite : avant 18 ans, pas de trancheuse, de hachoir ni de machine dont la partie qui coupe ou tourne reste accessible. La seule exception est un jeune d'au moins 15 ans en formation professionnelle, comme un apprenti ou un élève en CAP : vous devez d'abord envoyer une déclaration à l'inspection du travail, le former, avoir un avis médical, et le faire encadrer par une personne compétente. Un stage d'observation ne suffit jamais. Source : INRS.",
+      source: {
+        label: "INRS, jeunes travailleurs",
+        url: "https://www.inrs.fr/demarche/jeunes-travailleurs/reglementation.html",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [mots("(?:a|ai|avoir|attrape|attraper|ont|de|cas de) (?:\\w+ )?(?:la )?(?:gale|galle)")],
+    sauf: mots("galere|combien"),
+    dit: {
+      titre: "La gale dans l'équipe",
+      texte:
+        "La personne voit un médecin aujourd'hui et reste chez elle jusqu'à la date qu'il donne : le plus souvent 3 jours après le début du traitement. La gale passe par un contact long de peau à peau, parfois par le linge. Lavez à 60 °C ses vêtements de travail et les torchons partagés ; ce qui ne se lave pas reste 3 jours dans un sac fermé. Prévenez les collègues qui ont eu un contact proche, sans dire son nom, et le médecin du travail. Source : agence régionale de santé.",
+      source: {
+        label: "ARS Nouvelle-Aquitaine, la gale",
+        url: "https://www.nouvelle-aquitaine.ars.sante.fr/media/12137/download",
+      },
+      page: { href: "/equipe/conges", label: "Noter l'absence" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("cuisini\\w*|commis|chef|plongeu\\w*|serveu\\w*|salariee?s?|employee?s?|equipier|apprentie?|extra"),
+      mots("(?:a|ont) (?:\\w+ )?(?:la |une )?(?:gastro|diarrhee|plaie infectee)|(?:a|ont) vomi"),
+    ],
+    sauf: mots("combien|arret|paye\\w*|salaire|remplac\\w*|clients?|cliente"),
+    dit: MALADE_EN_CUISINE,
+  },
+  {
+    si: [
+      mots("ratio|pourcentage|part|moyenne|repere"),
+      mots("personnel|salaires?|masse salariale|equipe"),
+      mots("normale?|moyenne|metier|habituel\\w*|conseillee?|en restauration|dans la restauration"),
+    ],
+    sauf: mots("age|ages|anciennete|mon|ma|mes|notre|nos|hier|semaine|mois|annee|combien d heures"),
+    dit: {
+      titre: "La part habituelle des salaires",
+      texte: `Un repère courant du métier : ${BENCHMARKS.laborPct.toString()} % des ventes HT au plus, cotisations comprises. Avec les marchandises, visez ${BENCHMARKS.primePct.toString()} % au plus. Un restaurant gastronomique dépasse souvent, un service au comptoir reste en dessous. C'est un usage, pas une norme.`,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:perdu|perds|parti|partie|quitte|nous quitte)"),
+      mots(
+        "(?:gros|bon|grand|meilleur|fidele|important|vieux) clients?|clients? (?:regulier|fidele|important)|un habitue",
+      ),
+    ],
+    sauf: mots("combien|sans payer|quels?"),
+    dit: {
+      titre: "Un bon client perdu",
+      texte:
+        "Appelez-le vous-même, sans chercher à vous défendre : demandez ce qui n'allait pas et proposez un geste simple, comme une table offerte. Notez la raison : si deux clients disent la même chose, c'est cela qu'il faut corriger. S'il venait avec un groupe ou une entreprise, comptez ce qu'il pesait dans vos ventes et cherchez une ou deux entreprises voisines pour remplir les mêmes jours. C'est un usage du métier.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|quelqu un"),
+      mots("(?:demande|veut|voudrait|reclame) (?:\\w+ )?(?:la |une |notre |ma )recette(?: .+)?"),
+    ],
+    sauf: mots("combien|du jour|hier|semaine|mois"),
+    dit: {
+      titre: "Un client demande la recette",
+      texte:
+        "Rien ne vous oblige à la donner : vous pouvez dire gentiment que c'est le secret de la maison. En revanche, vous devez dire quels allergènes le plat contient. Beaucoup de restaurants donnent les ingrédients principaux, sans les quantités.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fournisseurs?|livreurs?|boucher|boulanger|poissonnier|primeur|grossiste|brasseur|caviste"),
+      mots(
+        "(?:livre|livrent|vient|repond|travaille|fournit)(?:nt)? (?:plus|pas)|(?:a |est )?(?:ferme|en faillite|en liquidation|en greve|en rupture)|arrete (?:de livrer|son activite)",
+      ),
+    ],
+    sauf: mots("combien|quels?|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|jours? feries?|paye\\w*"),
+    dit: {
+      titre: "Un fournisseur qui ne livre plus",
+      texte:
+        "Appelez-le pour savoir si c'est pour un jour ou pour de bon, et demandez une réponse écrite. Pour ce service, passez chez un grossiste ou un autre fournisseur, en gardant tickets et étiquettes. Demandez à deux concurrents un prix sur vos dix produits les plus achetés. Annulez les commandes en attente par écrit, et réclamez avoirs et acomptes avant de changer. Vérifiez les allergènes des produits de remplacement, puis modifiez vos fiches techniques.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots(
         "(?:nom|contact) (?:de |du |de la |de l |d )(?:mon |ma |notre |mes )?(?:comptable|expert comptable|plombier|electricien|frigoriste|chauffagiste|assureur|banquier|avocat|depanneur|proprietaire|syndic|serrurier|medecin du travail)",
       ),
@@ -63,7 +173,7 @@ const USAGES: readonly RegleDite[] = [
     // « Il me manque un serveur ce soir » : la personne le dit, je ne réponds pas que tout le monde est là.
     si: [
       mots(
-        "(?:me |nous )(?:manque|faudrait) (?:un |une |\\d+ |quelqu un|du monde|du personnel)?(?: ?(?:serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|barman|runner|extra|personnes?|bras))?",
+        "(?:me |nous )(?:manque|faudrait) (?:une? |\\d+ |deux |trois |quatre |plusieurs |quelqu un|du monde|du personnel)?(?: ?(?:serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|barman|runner|extra|personnes?|bras))?",
       ),
       mots(
         "quelqu un|du monde|du personnel|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|barman|runner|extra|personnes?|bras",
@@ -772,13 +882,13 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz",
+        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|pains?|baguettes?|brioches?|farine|fruits?|yaourts?|charcuterie|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz",
       ),
       mots(
         "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?",
       ),
     ],
-    sauf: mots("combien|avis|ventes?|vendu\\w*|prix|marge"),
+    sauf: mots("combien|gonfle pas|leve pas|pate a pain|avis|ventes?|vendu\\w*|prix|marge"),
     dit: {
       titre: "Un produit douteux",
       texte:
@@ -1168,7 +1278,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu|(?:sent|sentait|pue) (?:l |la |le )?(?:alcool|vin|biere)",
+        "ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu|boit|boivent|buvait|(?:sent|sentait|pue) (?:l |la |le )?(?:alcool|vin|biere)",
       ),
       mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|quelqu un"),
     ],
@@ -2228,15 +2338,7 @@ const USAGES: readonly RegleDite[] = [
       mots("travaill\\w*|bosser|venir|cuisin(?:e|er)|service|rester|travail"),
     ],
     sauf: mots("combien|arret|paye\\w*|salaire|remplac\\w*|clients?|cliente"),
-    dit: {
-      titre: "Un salarié malade en cuisine",
-      texte:
-        "Avec une diarrhée, une gastro, des vomissements ou une plaie infectée, il ne doit pas toucher aux aliments ni entrer en cuisine s'il y a un risque de les contaminer : c'est la règle d'hygiène européenne. Il doit vous le dire tout de suite. Pour un rhume ou une toux : masque, mains lavées souvent, et plutôt un poste loin des plats prêts à servir. En cas de doute, demandez un avis médical avant de le remettre en cuisine.",
-      source: {
-        label: "Règlement européen 852/2004, annexe II, chapitre VIII",
-        url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
-      },
-    },
+    dit: MALADE_EN_CUISINE,
   },
   {
     si: [
@@ -2354,11 +2456,8 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [
-      mots("pains?|baguettes?|brioches?|viennoiseries"),
-      mots("rassis|dur|secs?|d hier|de la veille|reste|restes|moisi\\w*"),
-    ],
-    sauf: mots("combien|commander|fournisseur|boulanger|stock"),
+    si: [mots("pains?|baguettes?|brioches?|viennoiseries"), mots("rassis|dur|secs?|d hier|de la veille|reste|restes")],
+    sauf: mots("combien|moisi\\w*|commander|fournisseur|boulanger|stock"),
     dit: {
       titre: "Du pain rassis",
       texte:
