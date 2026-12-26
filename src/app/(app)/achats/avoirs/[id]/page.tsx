@@ -1,4 +1,4 @@
-import { RestaurantFiche } from "@/components/ui/lien-ici";
+import { LienIci, RestaurantFiche } from "@/components/ui/lien-ici";
 import { MailLink } from "@/components/purchasing/mail-link";
 import { AskForm } from "@/components/ui/ask-form";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
@@ -87,9 +87,9 @@ export default async function CreditRequestPage({
               Document imprimable
             </Link>
             {mailto && open && <MailLink mail={mailto} label="E-mail au fournisseur" />}
-            <Link href="/achats/avoirs" className="text-sm text-muted hover:text-fg max-sm:hidden">
+            <LienIci href="/achats/avoirs" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Demandes d&apos;avoir
-            </Link>
+            </LienIci>
           </div>
         }
       />
@@ -284,9 +284,9 @@ export default async function CreditRequestPage({
                   Marchandise retirée du stock à la création ({data.removed.length} produit
                   {data.removed.length > 1 ? "s" : ""}), visible dans les{" "}
                   {central ? (
-                    <Link href="/stocks/pertes" className="text-accent hover:underline">
+                    <LienIci href="/stocks/pertes" className="text-accent hover:underline">
                       pertes
-                    </Link>
+                    </LienIci>
                   ) : (
                     "pertes"
                   )}{" "}

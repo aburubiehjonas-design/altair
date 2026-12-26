@@ -7,12 +7,14 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { openPdf } from "./open-pdf";
+import { parMorceaux } from "@/lib/files/par-morceaux";
 import { loadImageSafe } from "@/lib/images/safe-image";
-import { docx, type Repeated, type Section } from "./docx";
+import { longDocx, type Repeated, type Section } from "./docx";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { assertLang, eraseImages, ocrImageFile, pageForOcr, qpdfOk, type OcrWord } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { listImages, type PageImage } from "./page-objects";
+import { pageByPage } from "./page-by-page";
 import { rasterRgba, renderPage, renderPages, type Raster } from "./page-raster";
 import { centered, pageView } from "./geometry";
 import { tiltedSize } from "./skew";
@@ -235,6 +237,8 @@ async function takeDrawings(
     reportStep(`Recherche des tableaux et des dessins, page ${from} sur ${pages.length}`);
     const seen = await renderPages(dir, path, [[from, Math.min(pages.length, from + BATCH - 1)]], RULES_DPI);
     for (const [n, image] of seen) {
+      // Une page très remplie demande un vingtième de seconde : les autres personnes sont servies avant la suivante (C13-198).
+      await setImmediate();
       if (tooVast(image)) continue;
       vast--;
       const page = pages[n - 1]!;
@@ -342,7 +346,8 @@ export async function editableWord(
     ["-xml", "-i", "-stdout", "-q", "-fontfullname", "-zoom", String(ZOOM), p.viewPath],
     { cwd: dir, maxOutputBytes: 512 * 1024 * 1024 },
   );
-  const styles = parseStyles(html.stdout.toString("utf8"), ZOOM);
+  const fonts: Parameters<typeof parseStyles>[2] = new Map();
+  const styles = await pageByPage(html.stdout.toString("utf8"), (page) => parseStyles(page, ZOOM, fonts));
   const pages: WordPage[] = layout.map((l, i) => ({ ...l, zones: styles[i] ?? [], images: [] }));
   reportStep("Reprise des images");
   // Page tournée : Poppler donne la taille de la page droite, mais pose les mots dans la page affichée.
@@ -375,8 +380,13 @@ export async function editableWord(
     new Set(scans.words.keys()),
   );
 
-  for (const page of pages) if (!page.scan) page.blocks = gatherSigns(page.blocks);
-  const signed = signedNumbers(pages.flatMap((x) => x.blocks.flat(2)));
+  const signed: [string, string][] = [];
+  for (const page of pages) {
+    if (page.scan) continue;
+    page.blocks = gatherSigns(page.blocks);
+    signed.push(...signedNumbers(page.blocks.flat(2)));
+    await setImmediate();
+  }
   await markWords(dir, p.viewPath, pages, rules);
 
   const groups: { from: number; pages: WordPage[] }[] = [];
@@ -393,12 +403,12 @@ export async function editableWord(
     const sides = marginOf(g.pages);
     const { w, h } = g.pages[0]!;
     const rulesAt = (i: number) => rules.get(g.from + i);
-    const top = takeBand(g.pages, rulesAt, "top", g.from, pages.length);
-    const bottom = takeBand(g.pages, rulesAt, "bottom", g.from, pages.length);
+    const top = await parMorceaux(takeBand(g.pages, rulesAt, "top", g.from, pages.length));
+    const bottom = await parMorceaux(takeBand(g.pages, rulesAt, "bottom", g.from, pages.length));
     const margin = { ...marginOf(g.pages), left: sides.left, right: sides.right };
     const section: Section = { w, h, margin, pages: [] };
     const repeated = async (
-      band: ReturnType<typeof takeBand>,
+      band: typeof top,
       edge: (b: { y0: number; y1: number }) => number,
     ): Promise<Repeated | undefined> => {
       if (!band) return undefined;
@@ -423,6 +433,7 @@ export async function editableWord(
       reportStep(`Paragraphes et tableaux, page ${first} sur ${pages.length}`);
       const seen = await renderPages(dir, p.viewPath, [[first, first + part.length - 1]], RULES_DPI);
       for (const [i, page] of part.entries()) {
+        await setImmediate();
         const image = seen.get(first + i);
         const items = pageItems(page, rules.get(first + i), image && { image, scale: RULES_DPI / 72, paper }, margin);
         tables += items.filter((x) => x.kind === "table" && x.rows.length > 1).length;
@@ -439,7 +450,7 @@ export async function editableWord(
     sections.push(section);
   }
   const file = join(dir, "document.docx");
-  await writeFile(file, docx(sections, title, paper));
+  await writeFile(file, await longDocx(sections, title, paper));
   const images = pages.reduce((n, x) => n + x.images.length, 0) - drawings;
   return { file, tables, images, left, drawings, drawn, vast, scans: scans.words.size, read: read.join(" "), signed };
 }
