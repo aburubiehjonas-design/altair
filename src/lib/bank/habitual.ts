@@ -23,6 +23,8 @@ export interface HabitualFlow {
   amount: string;
   category: BankCategory;
   label: string;
+  /** Échéance déjà passée sans paiement lu, comptée dès aujourd'hui. */
+  late?: true;
 }
 
 /** Sorties prolongées. Impôts et TVA exclus (estimés à part) ; investissements exclus (ponctuels). */
@@ -182,9 +184,11 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
         }
         for (const o of open) {
           let date = dateIn(key, o.on, byMonth.get(m2)!.payments);
-          if (key <= current && date < today) date = today;
+          const late = key <= current && date < today;
+          if (late) date = today;
           if (date > end) continue;
-          out.push({ date, amount: o.due.round().negate().toFixed(), category, label: `${label} (habituel)` });
+          const amount = o.due.round().negate().toFixed();
+          out.push({ date, amount, category, label: `${label} (habituel)`, ...(late && { late }) });
         }
       }
       continue;
@@ -205,6 +209,7 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
         amount: ref.total.round().negate().toFixed(),
         category,
         label: `${label} (habituel, trimestriel)`,
+        ...(date < today && { late: true as const }),
       });
     }
   }
@@ -220,10 +225,23 @@ export interface PlannedOutflow {
   recurrence: string;
   endDate: string | null;
 }
+/** Un flux saisi à plus de ces jours de l'échéance habituelle est une autre sortie (13e mois le 20, salaire le 28). */
+const SAME_DUE_DAYS = 7;
+const euros = (m: Money) =>
+  `${m
+    .toFixed()
+    .replace(".", ",")
+    .replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f")}\u00a0€`;
+const listed = (dates: string[]) =>
+  [...new Set(dates)]
+    .sort()
+    .map((d) => d.split("-").reverse().join("/"))
+    .join(", ");
+
 /**
- * Flux prévus et sorties habituelles de la même catégorie (C19-249). Un flux qui revient remplace l'habitude à partir de
- * son premier mois. Un flux « une seule fois » ne la remplace que ce mois-là, et seulement s'il en a à peu près le montant :
- * une prime de 500 € rangée dans « Salaires » effaçait tous les salaires de la prévision.
+ * Flux prévus et sorties habituelles de la même catégorie (C19-249, C19-258). Un flux qui revient remplace l'habitude à
+ * partir de son premier mois. Un flux « une seule fois » ne la remplace que ce mois-là, s'il en a à peu près le montant ET
+ * la date. Une prime, ou un 13e mois à une autre date, s'ajoute. Dans le doute, l'écran dit ce qui a été compté.
  */
 export function plannedOver(plans: readonly PlannedOutflow[], today: string, end: string) {
   const live = plans.filter((p) => p.category && Money.of(p.amount).isNegative() && occurrences(p, today, end).length);
@@ -235,34 +253,83 @@ export function plannedOver(plans: readonly PlannedOutflow[], today: string, end
     if (!since.has(p.category!) || key < since.get(p.category!)!) since.set(p.category!, key);
   }
   const once = live.filter((p) => p.recurrence === "once");
+  const total = (xs: readonly { amount: string }[]) => Money.sum(xs.map((x) => Money.of(x.amount).negate()));
+  const notes: string[] = [];
+  /** Même échéance : date proche. Un loyer ou un emprunt n'a qu'une échéance, une sortie en retard n'a plus de date. */
+  const sameDue = (p: PlannedOutflow, f: HabitualFlow) =>
+    SINGLE.has(f.category) || f.late === true || Math.abs(days(p.startDate, f.date)) <= SAME_DUE_DAYS;
   return {
     /** Toutes les catégories saisies, même une seule fois. */
     categories: new Set(live.map((p) => p.category!)),
     /** Catégories déjà entièrement remplacées par un flux qui revient. */
     replaced: new Set([...since].filter(([c, key]) => key <= keyOf(c, today)).map(([c]) => c)),
+    /** À écrire à l'écran, après `keep` : ce qu'un flux saisi a remplacé, ou ce qui s'y ajoute alors que c'est douteux. */
+    notes,
     /** Sorties habituelles que les flux prévus ne contiennent pas déjà. */
     keep(flows: readonly HabitualFlow[]): HabitualFlow[] {
       const kept = new Set(flows.filter((f) => !(keyOf(f.category, f.date) >= (since.get(f.category) ?? "9999"))));
       const months = new Set(once.map((p) => `${p.category}|${keyOf(p.category!, p.startDate)}`));
       for (const month of months) {
         const same = [...kept].filter((f) => `${f.category}|${keyOf(f.category, f.date)}` === month);
+        if (!same.length) continue;
         const typed = once.filter((p) => `${p.category}|${keyOf(p.category!, p.startDate)}` === month);
-        const total = (xs: readonly { amount: string }[]) => Money.sum(xs.map((x) => Money.of(x.amount).negate()));
-        if (total(typed).compare(total(same).mul("0.8")) >= 0) {
-          same.forEach((f) => kept.delete(f));
-          continue;
-        }
+        const close = typed.filter((p) => same.some((f) => sameDue(p, f)));
+        let used: PlannedOutflow[] = [],
+          gone: HabitualFlow[] = [];
+        if (total(close).compare(total(same).mul("0.8")) >= 0) [used, gone] = [close, same];
         // Acompte et solde sont deux échéances : un flux du montant de l'une ne remplace que celle-là.
-        for (const p of typed) {
-          const v = Money.of(p.amount).negate();
-          const twin = same.find((f) => {
-            const due = Money.of(f.amount).negate();
-            return kept.has(f) && v.compare(due.mul("0.8")) >= 0 && v.compare(due.mul("1.2")) <= 0;
-          });
-          if (twin) kept.delete(twin);
-        }
+        else
+          for (const p of close) {
+            const v = Money.of(p.amount).negate();
+            const twin = same.find((f) => {
+              const due = Money.of(f.amount).negate();
+              const alike = v.compare(due.mul("0.8")) >= 0 && v.compare(due.mul("1.2")) <= 0;
+              return !gone.includes(f) && alike && sameDue(p, f);
+            });
+            if (twin) {
+              used = [...used, p];
+              gone = [...gone, twin];
+            }
+          }
+        gone.forEach((f) => kept.delete(f));
+        const name = bankCategoryLabel(same[0]!.category);
+        const say = (ps: PlannedOutflow[]) =>
+          `${name} : ${euros(total(ps))} saisis le ${listed(ps.map((p) => p.startDate))}`;
+        const usual = (fs: HabitualFlow[]) =>
+          `${euros(total(fs))} habituels ${fs.some((f) => f.late) ? "pas encore vus en banque" : `du ${listed(fs.map((f) => f.date))}`}`;
+        if (gone.length)
+          notes.push(
+            `${say(used)} remplacent les ${usual(gone)}. Si c'est un paiement en plus, saisissez aussi les ${euros(total(gone))}.`,
+          );
+        const added = typed.filter((p) => !used.includes(p));
+        const left = same.filter((f) => !gone.includes(f));
+        if (left.some((f) => total(added).compare(Money.of(f.amount).negate().mul("0.8")) >= 0))
+          notes.push(
+            `${say(added)} s'ajoutent aux ${usual(left)}. Si c'est le même paiement, saisissez-le à la date et au montant habituels.`,
+          );
       }
       return flows.filter((f) => kept.has(f));
+    },
+    /**
+     * Un flux qui revient, bien plus petit que l'habitude qu'il remplace, est dit (C19-259) : 200 € de prime par mois à la
+     * place de 3 000 € de salaires. `flows` : toutes les habitudes jusqu'à `until`, comparées sur trois mois entiers.
+     */
+    smaller(flows: readonly HabitualFlow[], until: string): string[] {
+      return [...since].flatMap(([category, start]) => {
+        const next = addMonths(keyOf(category, today), 1, 1);
+        const from = addDays(start > next ? start : next, shiftOf(category as BankCategory));
+        const to = addDays(addMonths(monthStart(from), 3, 1), shiftOf(category as BankCategory) - 1);
+        if (to > until) return [];
+        const usual = total(flows.filter((f) => f.category === category && f.date >= from && f.date <= to)).div(3);
+        const typed = live
+          .filter((p) => p.category === category && p.recurrence !== "once")
+          .flatMap((p) => occurrences(p, from, to).map(() => p));
+        const planned = total(typed).div(3);
+        if (planned.compare(usual.mul("0.8")) >= 0) return [];
+        return [
+          `${bankCategoryLabel(category)} : ${euros(planned.round())} par mois saisis dans Flux prévus remplacent ${euros(usual.round())} habituels. Si c'est un paiement en plus, saisissez aussi les paiements habituels.`,
+        ];
+      });
     },
   };
 }
