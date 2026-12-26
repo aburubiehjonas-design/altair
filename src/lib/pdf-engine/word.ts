@@ -7,6 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { openPdf } from "./open-pdf";
+import { parMorceaux } from "@/lib/files/par-morceaux";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { docx, type Repeated, type Section } from "./docx";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
@@ -387,12 +388,12 @@ export async function editableWord(
     const sides = marginOf(g.pages);
     const { w, h } = g.pages[0]!;
     const rulesAt = (i: number) => rules.get(g.from + i);
-    const top = takeBand(g.pages, rulesAt, "top", g.from, pages.length);
-    const bottom = takeBand(g.pages, rulesAt, "bottom", g.from, pages.length);
+    const top = await parMorceaux(takeBand(g.pages, rulesAt, "top", g.from, pages.length));
+    const bottom = await parMorceaux(takeBand(g.pages, rulesAt, "bottom", g.from, pages.length));
     const margin = { ...marginOf(g.pages), left: sides.left, right: sides.right };
     const section: Section = { w, h, margin, pages: [] };
     const repeated = async (
-      band: ReturnType<typeof takeBand>,
+      band: typeof top,
       edge: (b: { y0: number; y1: number }) => number,
     ): Promise<Repeated | undefined> => {
       if (!band) return undefined;

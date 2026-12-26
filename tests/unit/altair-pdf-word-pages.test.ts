@@ -1,3 +1,4 @@
+import { parMorceaux } from "@/lib/files/par-morceaux";
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { docx, PAGE_MARK, PAGES_MARK, type Item, type Para, type Table } from "@/lib/pdf-engine/docx";
@@ -25,43 +26,45 @@ const read = (p: WordPage) => p.blocks.map((b) => b.map((l) => l.map((w) => w.te
 const none = () => undefined;
 const body = (i: number) => line(`Texte propre à la page ${"abcdef"[i]} et rien d'autre`, 300 + i * 7);
 
+const band = (...args: Parameters<typeof takeBand>) => parMorceaux(takeBand(...args));
+
 describe("en-tête et pied communs", () => {
   const contract = (n: number, from = 1) =>
     Array.from({ length: n }, (_, i) =>
       page(line("Contrat de prestation", 30), body(i), line(`Page ${i + from} sur ${n}`, 770, 280)),
     );
-  it("quittent le texte, et le numéro devient un repère", () => {
+  it("quittent le texte, et le numéro devient un repère", async () => {
     const pages = contract(3);
-    const top = takeBand(pages, none, "top", 1, 3)!;
-    const bottom = takeBand(pages, none, "bottom", 1, 3)!;
+    const top = (await band(pages, none, "top", 1, 3))!;
+    const bottom = (await band(pages, none, "bottom", 1, 3))!;
     expect(read(top.page)).toEqual(["Contrat de prestation"]);
     expect(read(bottom.page)).toEqual([`Page ${PAGE_MARK} sur ${PAGES_MARK}`]);
     expect([top.cover, bottom.cover, bottom.shift]).toEqual([false, false, 0]);
     expect(pages.map((p) => read(p).length)).toEqual([1, 1, 1]);
   });
-  it("couverture sans en-tête : elle garde tout son texte", () => {
+  it("couverture sans en-tête : elle garde tout son texte", async () => {
     const pages = [page(line("Couverture", 30, 200), body(5)), ...contract(3)];
-    expect(takeBand(pages, none, "top", 1, 4)).toMatchObject({ cover: true, from: 1 });
-    expect(takeBand(pages, none, "bottom", 1, 4)).toMatchObject({ cover: true, shift: -1 });
+    expect(await band(pages, none, "top", 1, 4)).toMatchObject({ cover: true, from: 1 });
+    expect(await band(pages, none, "bottom", 1, 4)).toMatchObject({ cover: true, shift: -1 });
     expect(read(pages[0]!)).toHaveLength(2);
   });
-  it("un nombre qui change sans être un numéro de page reste dans sa page", () => {
+  it("un nombre qui change sans être un numéro de page reste dans sa page", async () => {
     const pages = ["412", "97"].map((n, i) => page(line(`Total reporté ${n}`, 30), body(i)));
-    expect(takeBand(pages, none, "top", 1, 2)).toBeNull();
+    expect(await band(pages, none, "top", 1, 2)).toBeNull();
     expect(read(pages[0]!)[0]).toBe("Total reporté 412");
   });
-  it("un même formulaire en deux exemplaires n'est pas un en-tête", () => {
+  it("un même formulaire en deux exemplaires n'est pas un en-tête", async () => {
     const form = () =>
       page(line("Relevé des températures", 30), line("Chambre froide", 150), line("Congélateur", 190), body(0));
-    expect(takeBand([form(), form()], none, "top", 1, 2)).toBeNull();
+    expect(await band([form(), form()], none, "top", 1, 2)).toBeNull();
   });
-  it("« Fiche 1 », « Fiche 2 » en gros est un titre, pas un numéro de page", () => {
+  it("« Fiche 1 », « Fiche 2 » en gros est un titre, pas un numéro de page", async () => {
     const pages = [1, 2, 3].map((n) =>
       page(line(`Fiche ${n}`, 30, 50, 18), body(n), line("suite du texte de la page", 500)),
     );
-    expect(takeBand(pages, none, "top", 1, 3)).toBeNull();
+    expect(await band(pages, none, "top", 1, 3)).toBeNull();
   });
-  it("les titres d'un tableau répétés en haut de page restent avec lui", () => {
+  it("les titres d'un tableau répétés en haut de page restent avec lui", async () => {
     const pages = [0, 1].map((i) => {
       const cells = [
         ["Produit", "Prix"],
@@ -70,7 +73,7 @@ describe("en-tête et pied communs", () => {
       ];
       return page(...cells.map((c, r) => [...line(c[0]!, 30 + r * 14), ...line(c[1]!, 30 + r * 14, 300)]));
     });
-    expect(takeBand(pages, none, "top", 1, 2)).toBeNull();
+    expect(await band(pages, none, "top", 1, 2)).toBeNull();
   });
 });
 
