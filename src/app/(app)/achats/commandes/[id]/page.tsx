@@ -1,10 +1,11 @@
+import { MailLink } from "@/components/purchasing/mail-link";
 import { todayParis } from "@/lib/web/scope";
 import { HolidayDelivery } from "../holiday-delivery";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
-import { Camera, FileImage, Mail } from "lucide-react";
+import { Camera, FileImage } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ORDER_STATUS_LABELS } from "@/lib/services/purchasing/orders-commun";
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
@@ -102,9 +103,7 @@ export default async function OrderPage({
               </a>
             )}
             {mailto && (status === "sent" || status === "confirmed") && (
-              <a href={mailto} className={buttonClass("secondary", "sm")}>
-                <Mail className="h-4 w-4" /> E-mail au fournisseur
-              </a>
+              <MailLink mail={mailto} label="E-mail au fournisseur" />
             )}
             {/* Téléphone : le fil d'Ariane fait déjà le retour (AC-15), un seul « ‹ Commandes ». */}
             <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg max-sm:hidden">
