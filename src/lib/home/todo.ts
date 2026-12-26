@@ -123,6 +123,10 @@ export interface DayMoment {
   order: readonly TodoModule[];
 }
 
+/** Phrase sous « À faire » : les urgences passent avant l'ordre du moment, la phrase le dit (C08-201). */
+export const momentText = (m: DayMoment, urgent: boolean): string =>
+  urgent ? `Urgences, puis ${m.label.replace(/^.* : | d'abord$/g, "")}` : m.label;
+
 const SERVICE_ORDER: readonly TodoModule[] = ["haccp", "rh", "achats", "administratif", "marketing", "finance"];
 const OFFICE_ORDER: readonly TodoModule[] = ["rh", "finance", "administratif", "achats", "haccp", "marketing"];
 
