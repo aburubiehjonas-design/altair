@@ -71,7 +71,7 @@ export async function acceptInvite(
   const [u] = await dbx.select(userColumns).from(schema.users).where(eq(schema.users.id, inv.userId));
   if (!u || u.disabledAt || u.lastLoginAt)
     throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
-  const adresse = validatePasswordPolicy(password, u.email);
+  const adresse = validatePasswordPolicy(password, u);
   if (adresse) throw new SpaceError(adresse);
   // Le compte a rejoint une autre organisation depuis l'invitation : ce lien ne peut plus fixer son mot de passe.
   if (await hasOwnMembershipOutside(dbx, u.id, inv.organizationId))

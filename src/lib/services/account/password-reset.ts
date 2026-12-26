@@ -393,7 +393,7 @@ export async function completePasswordReset(
 ) {
   const r = await loadReset(token, dbx);
   if (!r) throw new ResetError("Ce lien n'est plus valable. Refaites une demande de nouveau mot de passe.");
-  const policy = validatePasswordPolicy(password, r.user.email);
+  const policy = validatePasswordPolicy(password, r.user);
   if (policy) throw new ResetError(policy);
   // Même règle que Mon compte (C18-065) : après une alerte, reprendre le mot de passe volé ne protégerait de rien.
   // Compté avant la vérification : des envois simultanés ne servent pas à deviner le mot de passe en cours. Le lien reste bon.

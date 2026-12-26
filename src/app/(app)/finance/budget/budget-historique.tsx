@@ -91,7 +91,7 @@ export function BudgetHistoryCard({
               </span>
             )}
           </p>
-          {preview.basePartial && (
+          {preview.basePartial && !preview.baseSalesUntil && (
             <Alert tone="info" title="La base ne compte qu'une partie du mois.">
               ALTAIR prend les jours connus et les ramène à un mois entier. Vérifiez l&apos;objectif si ces jours ne
               ressemblent pas au reste du mois.
@@ -99,8 +99,14 @@ export function BudgetHistoryCard({
           )}
           {preview.baseSalesUntil && (
             <Alert tone="warning" title={`Dernière vente reçue le ${frDate(preview.baseSalesUntil)}.`}>
-              Il manque des ventes dans la base : l&apos;objectif calculé est trop bas. Importez-les avant
-              d&apos;enregistrer.
+              La base s&apos;arrête à ce jour, puis ALTAIR la ramène à un mois entier. Importez la suite pour un
+              objectif plus sûr.
+            </Alert>
+          )}
+          {preview.baseHoles && (
+            <Alert tone="warning" title="Il manque des ventes au milieu de la base.">
+              Aucune vente {preview.baseHoles} L&apos;objectif calculé est trop bas : importez ces ventes avant
+              d&apos;enregistrer. Restaurant fermé ces jours-là : rien ne manque.
             </Alert>
           )}
           {preview.basePurchasesGap && (

@@ -64,10 +64,14 @@ export async function saveSettingsAction(_p: FormState, f: FormData): Promise<Fo
           iban: text(f, "iban"),
           fileVersion: text(f, "fileVersion"),
           pennylaneToken: text(f, "pennylaneToken"),
+          removePennylane: text(f, "removePennylane") === "1",
         },
         a.meta,
       );
-      return r.opened ? "Enregistré : les abonnements sont ouverts." : "Réglages enregistrés.";
+      return [
+        r.opened ? "Enregistré : les abonnements sont ouverts." : "Réglages enregistrés.",
+        ...(r.pennylane ? [`Pennylane est relié à « ${r.pennylane} ».`] : []),
+      ].join(" ");
     },
     { code: true },
   );

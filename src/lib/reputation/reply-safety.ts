@@ -396,6 +396,8 @@ const ENGLISH_GRAVE =
 
 /** Suite (tour 45) : 18 avis graves sur 35, écrits pour l'essai, recevaient une réponse toute faite. */
 const ENGLISH_GRAVE_MORE = [
+  // Attouchements (CA21-10) : « bottom of the pizza » et « chicken breast » restent ordinaires.
+  /\b(?:squeez|pat|patt|pinch|slapp|strok|grabb|touch|rubb|feel|felt|grop)(?:ed|ing)? .{0,25}\b(?:bum|butt|buttocks|bottom|breasts?|boobs?|thighs?|ass|arse)\b|\bhands? (?:on|up|down) (?:my|her|his|our) .{0,20}\b(?:bum|butt|breasts?|chest|thighs?|legs?|knees?|skirt|bottom|ass|waist)\b/,
   // Santé, hygiène
   /\b(?:a ?& ?e|a and e|er visit|stomach (?:cramps?|pains?|aches?|bug)|cramps|nausea|unwell|rodents?|vermin|flies|maggot|dripp(?:ed|ing) (?:on|into|onto)|sneez(?:ed|ing)|cough(?:ed|ing) (?:on|over|into)|dirty (?:cloth|rag|hands|cutlery|glass(?:es)?|plates?)|same (?:cloth|rag)|smok(?:ed|ing) in the kitchen|barefoot|bare hands|reheated twice|bone stuck|stuck in (?:my|his|her) throat)\b/,
   // Personnes : gestes, intimité, menaces, mise à l'écart
