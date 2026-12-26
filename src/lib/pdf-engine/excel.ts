@@ -2,7 +2,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
-import { strFromU8 } from "fflate";
+import { compteur, parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
 import { pluriel } from "@/lib/format/pluriel";
 import { loadImageSafe } from "@/lib/images/safe-image";
@@ -35,19 +35,41 @@ const toCell = (text: string): BookCell | null => {
   return n ? { number: n.value, euros: n.euros } : { text };
 };
 
+/** Lignes d'une feuille en cases de classeur, par morceaux. */
+function* toCells(rows: string[][]): Morceaux<(BookCell | null)[][]> {
+  const tired = compteur();
+  const out: (BookCell | null)[][] = [];
+  for (const r of rows) {
+    out.push(r.map(toCell));
+    if (tired(40 * r.length)) yield;
+  }
+  return out;
+}
+
 /** Relit le classeur produit : chaque case attendue y est, avec sa valeur. Rend le nombre de cases manquantes. */
-export function missingCells(book: Uint8Array, sheets: (BookCell | null)[][][]): number {
+export const missingCells = (book: Uint8Array, sheets: (BookCell | null)[][][]) =>
+  parMorceaux(missingCellsParts(book, sheets));
+
+function* missingCellsParts(book: Uint8Array, sheets: (BookCell | null)[][][]): Morceaux<number> {
   const files = openZip(book);
+  const tired = compteur();
   let missing = 0;
-  sheets.forEach((rows, i) => {
-    const xml = strFromU8(files[`xl/worksheets/sheet${i + 1}.xml`] ?? new Uint8Array());
-    const found = [...xml.matchAll(/<(?:v|t)(?: [^>]*)?>([^<]*)<\/(?:v|t)>/g)].map((m) => m[1]!);
-    const want = rows.flat().filter((c): c is BookCell => !!c);
-    want.forEach((c, k) => {
-      const v = "text" in c ? null : "number" in c ? c.number : String(c.date);
-      if (found[k] === undefined || (v !== null && found[k] !== v)) missing++;
-    });
-  });
+  for (const [i, rows] of sheets.entries()) {
+    const xml = Buffer.from(files[`xl/worksheets/sheet${i + 1}.xml`] ?? []).toString("utf8");
+    // Une case après l'autre : les garder toutes en mémoire doublait le poids du classeur.
+    const next = /<(?:v|t)(?: [^>]*)?>([^<]*)<\/(?:v|t)>/g;
+    let ended = false;
+    for (const r of rows)
+      for (const c of r) {
+        if (!c) continue;
+        const found = ended ? undefined : next.exec(xml)?.[1];
+        if (found === undefined) ended = true;
+        const v = "text" in c ? null : "number" in c ? c.number : String(c.date);
+        if (found === undefined || (v !== null && found !== v)) missing++;
+        if (tired(found?.length ?? 0)) yield;
+      }
+    yield;
+  }
   return missing;
 }
 
@@ -121,12 +143,12 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   const sheets = whole
     ? [{ name: "Document", rows: whole.rows }]
     : grids.map((g, i) => ({ name: `Page ${i + 1}`, rows: g.grid }));
-  const cells = sheets.map((s) => ({ name: s.name, rows: s.rows.map((r) => r.map(toCell)) }));
-  const book = xlsxBook(cells);
-  await setImmediate();
+  const cells: { name: string; rows: (BookCell | null)[][] }[] = [];
+  for (const s of sheets) cells.push({ name: s.name, rows: await parMorceaux(toCells(s.rows)) });
+  const book = await xlsxBook(cells);
   const out = join(dir, "classeur.xlsx");
   await writeFile(out, book);
-  const lost = missingCells(
+  const lost = await missingCells(
     book,
     cells.map((c) => c.rows),
   );
