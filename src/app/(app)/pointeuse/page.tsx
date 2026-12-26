@@ -277,9 +277,9 @@ export default async function ClockDayPage({
                         </td>
                         <td className="whitespace-nowrap">
                           {r.worked !== null && r.sessions.length && r.planned ? (
-                            <span className={Math.abs(r.worked - r.planned) > 15 ? "font-medium text-warning" : ""}>
-                              {r.worked - r.planned >= 0 ? "+" : ""}
-                              {fmtMinutes(r.worked - r.planned)}
+                            <span className={Math.abs(r.worked - r.due) > 15 ? "font-medium text-warning" : ""}>
+                              {r.worked - r.due >= 0 ? "+" : ""}
+                              {fmtMinutes(r.worked - r.due)}
                             </span>
                           ) : (
                             "—"
@@ -336,9 +336,9 @@ export default async function ClockDayPage({
                           <p className="text-muted">Écart</p>
                           <p className="num">
                             {r.worked !== null && r.sessions.length && r.planned ? (
-                              <span className={Math.abs(r.worked - r.planned) > 15 ? "font-semibold text-warning" : ""}>
-                                {r.worked - r.planned >= 0 ? "+" : ""}
-                                {fmtMinutes(r.worked - r.planned)}
+                              <span className={Math.abs(r.worked - r.due) > 15 ? "font-semibold text-warning" : ""}>
+                                {r.worked - r.due >= 0 ? "+" : ""}
+                                {fmtMinutes(r.worked - r.due)}
                               </span>
                             ) : (
                               "—"
@@ -363,7 +363,7 @@ export default async function ClockDayPage({
                   Prévu: "L'horaire inscrit au planning.",
                   Pointé: "Le temps vraiment travaillé, d'après les pointages.",
                   Écart:
-                    "Le temps pointé moins le temps prévu. « + » : la personne a travaillé plus longtemps que prévu.",
+                    "Le temps pointé moins le temps prévu pour les services déjà commencés. « + » : la personne a travaillé plus longtemps que prévu.",
                 }}
               />
             </div>

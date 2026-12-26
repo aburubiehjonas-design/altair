@@ -131,6 +131,7 @@ export function PdfEditor({
   saveButton,
   checkFont,
   previewEdits,
+  onTyping,
 }: {
   pages: number;
   thumbs: string[];
@@ -148,8 +149,10 @@ export function PdfEditor({
   checkFont: (line: TextLine, text: string) => Promise<FontVerdict | string>;
   /** Page rendue par le serveur avec ses lignes corrigées : exactement ce qui sera enregistré. */
   previewEdits: (page: number, edits: Edit[]) => Promise<{ image: string } | { error: string }>;
+  /** Un texte est en cours de frappe, pas encore dans les ajouts. */
+  onTyping: (on: boolean) => void;
 }) {
-  const s = useEtatEditeur({ loadPage, history, previewEdits });
+  const s = useEtatEditeur({ loadPage, history, previewEdits, onTyping });
   const a = useGestesAjouts(s);
   const l = useGestesLignes(s, checkFont);
   const o = useGestesObjets(s, a, addImage);
@@ -166,7 +169,18 @@ export function PdfEditor({
         <div className="min-w-0 flex-1">
           {!r ? (
             <div className="grid h-96 place-items-center text-sm text-muted">
-              <LoaderCircle className="h-5 w-5 animate-spin" aria-label="Page en cours d'affichage" />
+              {s.unread ? (
+                <div className="space-y-3 p-4 text-center" role="alert">
+                  <p className="text-danger">
+                    Page {s.page} : {s.unread}
+                  </p>
+                  <Button type="button" variant="secondary" onClick={s.retryPage} data-pdf-retry>
+                    Réessayer
+                  </Button>
+                </div>
+              ) : (
+                <LoaderCircle className="h-5 w-5 animate-spin" aria-label="Page en cours d'affichage" />
+              )}
             </div>
           ) : (
             <PageEditee s={s} r={r} a={a} l={l} o={o} g={g} images={images} />
