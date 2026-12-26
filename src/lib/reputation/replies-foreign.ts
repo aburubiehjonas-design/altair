@@ -3,7 +3,7 @@
  * service payant : un seul ton, poli et chaleureux, dans chaque langue. La réponse ne répète rien de précis : elle remercie,
  * s'excuse ou invite à revenir. `retour` : avis mitigé (3 ★).
  */
-import { GRAVE_ABROAD } from "./grave-abroad";
+import { graveAbroad } from "./grave-abroad";
 import { detectReviewLanguage, REPLY_LANGUAGES, type ReplyLanguage } from "./review-language";
 
 export type ForeignLanguage = Exclude<ReplyLanguage, "fr" | "en">;
@@ -229,11 +229,7 @@ export function foreignGrave(text: string, rating: number, language: ReplyLangua
   const raw = low.normalize("NFC").replace(/[\u064B-\u0652]/g, "");
   const plain = latin(low);
   const read = rating > 3 ? plain.replace(ALLERGY, " ") : plain;
-  if (
-    rating <= 3 &&
-    language &&
-    GRAVE_ABROAD[language]?.test(OTHER_SCRIPT.has(language as ForeignLanguage) ? raw : plain)
-  )
+  if (language && graveAbroad(OTHER_SCRIPT.has(language as ForeignLanguage) ? raw : read, rating, language))
     return true;
   return (Object.keys(FOREIGN_GRAVE) as ForeignLanguage[]).some((l) =>
     FOREIGN_GRAVE[l].test(OTHER_SCRIPT.has(l) ? raw : read),
