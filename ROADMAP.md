@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.4340.0)** : gros PDF lus en entier, fichiers démesurés refusés tout de suite (audit 360°, chantier 13, tour 75).
+**26/12/2026 (v0.2352.0)** : gros PDF lus en entier, fichiers démesurés refusés tout de suite (audit 360°, chantier 13, tour 75).
 
 **26/12/2026 (v0.2347.0)** : fichiers Excel importés, un classeur trop chargé en textes ou en styles est refusé tout de suite (audit 360°, chantier 13, tour 74).
 
