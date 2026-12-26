@@ -1,3 +1,4 @@
+import { Ensuite } from "@/components/ui/ensuite";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
@@ -205,56 +206,58 @@ export default async function MenusPage({
             </div>
           }
         />
-        <Card>
-          {etat}
-          {search}
-          {strip}
-          {!recipes.length ? (
-            <EmptyState
-              title={archived ? "Aucune fiche archivée" : "Aucune fiche technique"}
-              action={
-                !archived && canManage ? (
-                  <Link href="/menus/nouvelle" className={buttonClass("secondary", "sm")}>
-                    Créer une fiche
-                  </Link>
-                ) : undefined
-              }
-            >
-              {!archived &&
-                "Composez un plat à partir de vos produits et de vos préparations de base : ALTAIR calcule son coût par portion, son coût nourriture, ses allergènes et un prix conseillé."}
-            </EmptyState>
-          ) : (
-            <div className="overflow-x-auto">
-              <RecipeTable groups={views}>
-                <thead>
-                  <tr>
-                    <th>Fiche</th>
-                    <th className="text-right">Coût / portion</th>
-                    <th className="text-right">Prix TTC</th>
-                    <th className="text-right">Coût nourriture</th>
-                    <th className="text-right">Coefficient</th>
-                    <th className="text-right">Marge HT / portion</th>
-                    <th>Allergènes</th>
-                  </tr>
-                </thead>
-              </RecipeTable>
-              <MotsDuTableau
-                mots={{
-                  "Coût / portion": "Le prix des ingrédients pour une assiette, hors taxes.",
-                  "Coût nourriture":
-                    "Sur 100 € vendus hors taxes, combien paient les ingrédients. Plus c'est bas, mieux c'est.",
-                  Coefficient: "Combien de fois le prix de vente hors taxes couvre le prix des ingrédients.",
-                  "Marge HT / portion":
-                    "Ce qu'il reste sur une assiette une fois les ingrédients payés, avant les salaires et les autres charges.",
-                }}
-              />
-              <p className="mt-3 text-xs text-muted">
-                Source : dernières factures d&apos;achat validées · statut : estimation de gestion · seuil d&apos;alerte
-                coût nourriture : {pct(FOOD_COST_ALERT_PCT)} du prix HT.
-              </p>
-            </div>
-          )}
-        </Card>
+        <Ensuite telephone>
+          <Card>
+            {etat}
+            {search}
+            {strip}
+            {!recipes.length ? (
+              <EmptyState
+                title={archived ? "Aucune fiche archivée" : "Aucune fiche technique"}
+                action={
+                  !archived && canManage ? (
+                    <Link href="/menus/nouvelle" className={buttonClass("secondary", "sm")}>
+                      Créer une fiche
+                    </Link>
+                  ) : undefined
+                }
+              >
+                {!archived &&
+                  "Composez un plat à partir de vos produits et de vos préparations de base : ALTAIR calcule son coût par portion, son coût nourriture, ses allergènes et un prix conseillé."}
+              </EmptyState>
+            ) : (
+              <div className="overflow-x-auto">
+                <RecipeTable groups={views}>
+                  <thead>
+                    <tr>
+                      <th>Fiche</th>
+                      <th className="text-right">Coût / portion</th>
+                      <th className="text-right">Prix TTC</th>
+                      <th className="text-right">Coût nourriture</th>
+                      <th className="text-right">Coefficient</th>
+                      <th className="text-right">Marge HT / portion</th>
+                      <th>Allergènes</th>
+                    </tr>
+                  </thead>
+                </RecipeTable>
+                <MotsDuTableau
+                  mots={{
+                    "Coût / portion": "Le prix des ingrédients pour une assiette, hors taxes.",
+                    "Coût nourriture":
+                      "Sur 100 € vendus hors taxes, combien paient les ingrédients. Plus c'est bas, mieux c'est.",
+                    Coefficient: "Combien de fois le prix de vente hors taxes couvre le prix des ingrédients.",
+                    "Marge HT / portion":
+                      "Ce qu'il reste sur une assiette une fois les ingrédients payés, avant les salaires et les autres charges.",
+                  }}
+                />
+                <p className="mt-3 text-xs text-muted">
+                  Source : dernières factures d&apos;achat validées · statut : estimation de gestion · seuil
+                  d&apos;alerte coût nourriture : {pct(FOOD_COST_ALERT_PCT)} du prix HT.
+                </p>
+              </div>
+            )}
+          </Card>
+        </Ensuite>
       </div>
       {/* Téléphone et tablette : cartes rangées par catégorie (après le tableau dans la page, pour que le texte visible sur ordinateur vienne en premier). */}
       <div className="lg:hidden" data-recipe-cards>
