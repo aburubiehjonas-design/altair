@@ -16,6 +16,9 @@ const O = schema.emailOutbox,
   N = schema.notifications,
   U = schema.users;
 
+/** Lue juste après son envoi à la file : l'e-mail est peut-être déjà en route, il suit son cours. */
+const SEEN_AFTER_MS = 10 * 60_000;
+
 export async function settleNightMails(
   organizationId: string,
   dbx: DB,
@@ -159,7 +162,7 @@ export async function settleNightMails(
 
 /**
  * Alerte par e-mail restée en file (rappels réunis, nouvel essai, boîte d'envoi coupée jusqu'à 7 jours) : elle ne part plus vers
- * une personne qui a quitté la société ou perdu ce sujet ou ce restaurant (C18-058). Seule la sécurité du compte part toujours.
+ * une personne qui a quitté la société ou perdu ce sujet ou ce restaurant (C18-058), ni quand elle l'a lue dans ALTAIR (C16-179). Seule la sécurité du compte part toujours.
  */
 export async function dropRefusedAlerts(organizationId: string, dbx: DB, now: Date): Promise<number> {
   return dbx.transaction(async (tx) => {
@@ -167,11 +170,14 @@ export async function dropRefusedAlerts(organizationId: string, dbx: DB, now: Da
       .select({
         d: { id: D.id, organizationId: D.organizationId, userId: D.userId, category: D.category, payload: D.payload },
         mail: O.id,
+        // Lue ou réglée dans ALTAIR pendant que la boîte était coupée. Un e-mail au contenu à lui (planning, rapport) part quand même.
+        seen: sql<boolean>`coalesce(${N.readAt} is not null and not coalesce((${D.payload} ->> 'own')::boolean, false) and ${O.createdAt} < ${new Date(now.getTime() - SEEN_AFTER_MS).toISOString()}::timestamptz, false)`,
         member: sql<boolean>`exists (select 1 from memberships m join users u on u.id = m.user_id
           where m.organization_id = ${D.organizationId} and m.user_id = ${D.userId} and u.disabled_at is null)`,
       })
       .from(D)
       .innerJoin(O, eq(O.id, D.emailOutboxId))
+      .leftJoin(N, eq(N.id, D.notificationId))
       .where(
         and(
           eq(O.organizationId, organizationId),
@@ -187,15 +193,22 @@ export async function dropRefusedAlerts(organizationId: string, dbx: DB, now: Da
     const kept = new Set<string>();
     const refused: typeof rows = [];
     for (const r of rows) {
-      if (r.member && (await permise(r.d))) kept.add(r.mail);
+      if (r.member && !r.seen && (await permise(r.d))) kept.add(r.mail);
       else refused.push(r);
     }
     // Un résumé porte plusieurs alertes : il part tant qu'une d'elles est encore permise.
     const dead = refused.filter((r) => !kept.has(r.mail));
     if (!dead.length) return 0;
+    const seen = dead.filter((r) => r.member && r.seen).map((r) => r.d.id);
     await tx
       .update(D)
-      .set({ status: "desactive", error: "Accès retiré avant l'envoi.", payload: null })
+      .set({
+        status: "desactive",
+        error: seen.length
+          ? sql`case when ${inArray(D.id, seen)} then 'Lue ou réglée avant l''envoi.' else 'Accès retiré avant l''envoi.' end`
+          : "Accès retiré avant l'envoi.",
+        payload: null,
+      })
       .where(
         inArray(
           D.id,
