@@ -26,6 +26,11 @@ describe("structure lue par un lecteur d'écran", () => {
     expect(where(/<(?:aside|form|section|nav|main|ul|li)\b(?:(?!=>)[^>])*role="dialog"/g)).toEqual([]);
   });
 
+  it("une zone qui défile dans un repli ouvert après coup se parcourt au clavier", () => {
+    const source = readFileSync("src/components/shell/scroll-regions.tsx", "utf8");
+    expect(source).toContain('document.addEventListener("toggle", onResize, true)');
+  });
+
   it("les couleurs d'absence restent lisibles (contraste d'au moins 4,5)", () => {
     const faibles = Object.entries(GRID_CODES).filter(([, { bg, fg }]) => {
       const [clair, fonce] = [luminance(bg), luminance(fg)].sort((a, b) => b - a);
