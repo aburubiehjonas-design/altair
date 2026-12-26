@@ -40,6 +40,7 @@ import {
 import { membersWithoutOffer, openOfferToMembers, runBilling } from "@/lib/services/billing/billing-run";
 import { issueDue } from "@/lib/services/billing/invoices";
 import { deleteClientNow } from "@/lib/services/platform/platform-admin";
+import { billingRevenue, revenueByMonth, revenueCsv } from "@/lib/services/billing/revenue";
 import { runEinvoices } from "@/lib/services/billing/einvoices";
 import { invoicePdf } from "@/lib/billing/documents";
 import { pdfOfInvoice } from "@/lib/services/billing/invoice-pdf";
@@ -756,6 +757,72 @@ describe("cas du fondateur", () => {
     await cancelInvoice(admin, kept!.id, meta, at("2027-04-20"));
     await runBilling(at("2027-04-20"));
     expect(await mails()).toEqual(expect.arrayContaining([expect.stringContaining("avoir")]));
+  });
+  it("revenus : payants et signés à part, essais, mois tirés des factures, même après la suppression du client", async () => {
+    const m = await member("Revenus", "2027-05-01", 2);
+    await sign(m, "2027-04-05");
+    await member("Essai en cours", "2027-08-01");
+    await member("Essai fini", "2027-04-01");
+    const free = await billingRevenue(admin, db, at("2027-04-05"));
+    // Deux restaurants : 15 % de remise, 211,65 € chacun.
+    expect(free).toMatchObject({
+      open: true,
+      paying: { places: 0, ht: 0 },
+      upcoming: { places: 2, ht: 42330 },
+      trials: { running: 1, subscribed: 1, ended: 1, rate: 50 },
+    });
+    await runBilling(at("2027-04-10"));
+    await collect(admin, "2027-04-12", "2027-04-19");
+    const may = await billingRevenue(admin, db, at("2027-05-03"));
+    expect(may.paying).toEqual({ places: 2, ht: 42330 });
+    expect(may.months.at(-2)).toEqual({
+      month: "2027-04",
+      billedHt: 42330,
+      receivedTtc: 50796,
+      places: 0,
+      joined: 0,
+      left: 0,
+    });
+    expect(may.months.at(-1)).toMatchObject({ month: "2027-05", billedHt: 0, places: 2, joined: 2, left: 0 });
+    expect(revenueCsv(may)).toContain("2027-04;423,30;507,96;0;0;0");
+    expect(revenueCsv(may)).toContain("Revenu annuel récurrent HT (€);5079,60");
+
+    await deleteClientNow(admin, { organizationId: m.org.id, confirmName: m.org.name }, meta);
+    const june = await billingRevenue(admin, db, at("2027-06-03"));
+    expect(june.paying.places).toBe(0);
+    expect(june.months.at(-3)!.receivedTtc).toBe(50796);
+    expect(june.months.at(-1)).toMatchObject({ month: "2027-06", places: 0, left: 2 });
+    await expect(billingRevenue(m.userId)).rejects.toThrow();
+  });
+  it("revenus : un avoir se retire du facturé, la facture annulée ne compte plus", () => {
+    const base = {
+      subscriptionId: "s",
+      issuedOn: "2027-04-10",
+      periodStart: "2027-05-01",
+      periodEnd: "2027-05-31",
+      htCents: 24900,
+      ttcCents: 29880,
+      paidAt: at("2027-04-20"),
+    };
+    const rows = revenueByMonth(
+      [
+        { ...base, kind: "facture", status: "annulee" },
+        {
+          ...base,
+          kind: "avoir",
+          status: "payee",
+          issuedOn: "2027-05-02",
+          htCents: -24900,
+          ttcCents: -29880,
+          paidAt: null,
+        },
+      ],
+      "2027-05-20",
+    );
+    expect(rows.slice(-2)).toEqual([
+      { month: "2027-04", billedHt: 24900, receivedTtc: 0, places: 0, joined: 0, left: 0 },
+      { month: "2027-05", billedHt: -24900, receivedTtc: 0, places: 0, joined: 0, left: 0 },
+    ]);
   });
   it("une anomalie à vérifier passe en tête de la liste des membres", async () => {
     await member("Aaa calme", "2027-05-01");
