@@ -18,7 +18,8 @@ import { renderPages, type Raster } from "./page-raster";
 import { unreadAfter, unreadCheck, type Box } from "./ocr-unread";
 import { RULES_DPI, pageRules, type Rules } from "./ruled";
 import { uprightText } from "./upright";
-import { pageGrid, readAmount, readPercent, type PlacedWord } from "./tables";
+import { oneSheet } from "./one-sheet";
+import { pageGrid, readAmount, readMeasure, readPercent, type PlacedWord } from "./tables";
 
 const toCell = (text: string): BookCell | null => {
   if (!text) return null;
@@ -26,6 +27,8 @@ const toCell = (text: string): BookCell | null => {
   if (date !== null) return { date };
   const percent = readPercent(text);
   if (percent) return percent;
+  const measure = readMeasure(text);
+  if (measure) return measure;
   const n = readAmount(isOddNegative(text) ? `-${text.replace(/[()\-−]/g, "").trim()}` : text);
   return n ? { number: n.value, euros: n.euros } : { text };
 };
@@ -107,10 +110,10 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   }
   reportStep("Écriture du classeur");
   if (!grids.some((g) => g.grid.length)) throw new PdfEngineError("Aucun texte lu dans ce document.");
-  const sheets =
-    o.feuilles === "une"
-      ? [{ name: "Document", rows: grids.flatMap((g, i) => (i && g.grid.length ? [[], ...g.grid] : g.grid)) }]
-      : grids.map((g, i) => ({ name: `Page ${i + 1}`, rows: g.grid }));
+  const whole = o.feuilles === "une" ? oneSheet(grids.map((g) => g.grid)) : null;
+  const sheets = whole
+    ? [{ name: "Document", rows: whole.rows }]
+    : grids.map((g, i) => ({ name: `Page ${i + 1}`, rows: g.grid }));
   const cells = sheets.map((s) => ({ name: s.name, rows: s.rows.map((r) => r.map(toCell)) }));
   const book = xlsxBook(cells);
   const out = join(dir, "classeur.xlsx");
@@ -121,7 +124,8 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   );
   const tables = grids.reduce((n, g) => n + g.tables, 0);
   const native = p.seenText.filter((_, i) => !scanned.includes(i + 1)).join("\n");
-  const written = sheets.flatMap((s) => s.rows.map((r) => r.join(" "))).join("\n");
+  // Texte lu page par page : ce qui se répète et n'est écrit qu'une fois n'est pas du texte perdu.
+  const written = grids.flatMap((g) => g.grid.map((r) => r.join(" "))).join("\n");
   const checks: QcCheck[] = [
     {
       label: "Classeur relu",
@@ -167,6 +171,11 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     ],
     notes: [
       "Les montants et les dates sont de vrais nombres et de vraies dates. Un numéro (téléphone, SIRET) ou une écriture ambiguë reste du texte.",
+      ...(whole?.dropped
+        ? [
+            `Un tableau de plusieurs pages se suit sans coupure : ${pluriel(whole.dropped, "ligne répétée", "lignes répétées")} d'une page à l'autre (en-tête, pied, titres de colonnes) n'${whole.dropped > 1 ? "ont été écrites" : "a été écrite"} qu'une fois.`,
+          ]
+        : []),
     ],
     engines: ["Poppler", ...(scanned.length ? ["Tesseract"] : [])],
   };

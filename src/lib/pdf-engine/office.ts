@@ -31,6 +31,7 @@ import { widenColumns } from "./column-widths";
 import { MAX_UNZIPPED, fitSheets } from "./sheet-fit";
 import { scansWithText } from "./scan-slides";
 import { uprightText } from "./upright";
+import { editableSlides } from "./slide-text";
 import { editableWord } from "./word";
 
 export type OfficeFamily = "texte" | "tableur" | "presentation";
@@ -655,6 +656,7 @@ export async function pdfVersOffice(
   }
   if (mode !== "modifiable") refuse();
   let file = "";
+  let slideTables = 0;
   let checks: QcCheck[] = [];
   // La durée de la mise en page croît comme le carré du nombre de pages : au-delà, le texte suivi, lui, reste rapide.
   const long = target === "docx" && p.info.pages > WORD_LAYOUT_MAX_PAGES;
@@ -707,7 +709,14 @@ export async function pdfVersOffice(
       out,
     );
     file = await onlyFile(out, target);
-    checks = await reread(dir, file, p.info.pages, sourceText, target, "cadres");
+    const better = target === "pptx" ? editableSlides(await readFile(file)) : null;
+    if (better) {
+      const path = join(dir, "paragraphes.pptx");
+      await writeFile(path, better.file);
+      checks = await reread(dir, path, p.info.pages, sourceText, target, "paragraphes");
+      if (!failed(checks)) [file, slideTables] = [path, better.tables];
+    }
+    if (!better || failed(checks)) checks = await reread(dir, file, p.info.pages, sourceText, target, "cadres");
   }
   let texte = false;
   if (target === "docx" && (mode === "texte" || long || failed(checks))) {
@@ -720,7 +729,7 @@ export async function pdfVersOffice(
     outputs: [{ name: `${stem(p.name)}.${target}`, path: file, mime: MIME[target], checks }],
     notes: [
       target === "pptx"
-        ? "Une diapositive par page, textes et formes modifiables."
+        ? `Une diapositive par page : ${slideTables ? `${pluriel(slideTables, "tableau", "tableaux")}, ` : ""}paragraphes et formes modifiables.`
         : texte
           ? `${long ? `Plus de ${WORD_LAYOUT_MAX_PAGES} pages : t` : "T"}exte modifiable en paragraphes suivis (gras et italique gardés). La mise en page exacte et les images ne sont pas reprises.${long ? " Pour les garder, divisez le document." : ""}`
           : "Texte modifiable, mise en page approchée : chaque bloc du PDF devient un cadre de texte. Les tableaux ne sont pas reconstruits.",
