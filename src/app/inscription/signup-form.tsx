@@ -261,8 +261,8 @@ export function SignupForm({ stamp }: { stamp: string }) {
           el.id === "contactEmail" && el.value === e.currentTarget.querySelector<HTMLInputElement>("#email")?.value;
         if (!copie) ouvrirAutour(el);
       }}
-      onInput={(e) => {
-        verifierConfirmation(e);
+      onInput={verifierConfirmation}
+      onChange={(e) => {
         if ((e.target as Element).id === champFautif) setCorrige(faute);
       }}
       className="space-y-8"
