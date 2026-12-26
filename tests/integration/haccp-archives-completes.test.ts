@@ -13,6 +13,7 @@ import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { archiveHaccpBeforePurge, haccpArchivePdf, listHaccpArchives } from "@/lib/services/haccp/haccp-archive";
 import { cancelHaccpImport, commitHaccpImport, listHaccpImports } from "@/lib/services/haccp/haccp-import";
 import { sealedHaccpDossier, verifySealedFile } from "@/lib/services/haccp/haccp-seal";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 const A2 = schema.haccpSealedArchives;
@@ -92,7 +93,7 @@ describe("archives HACCP d'un établissement supprimé", () => {
 
   it("C01-265 : le PDF scellé remis à un contrôleur reste vérifiable, et une retouche reste détectée", async () => {
     const id = await site("Salle fermée");
-    const day = new Date().toISOString().slice(0, 10);
+    const day = todayParis();
     const d = await sealedHaccpDossier(A.ctx, id, { from: day, to: day }, "http://localhost:3000");
     const before = await verifySealedFile(d.token, d.bytes);
     expect(before).toMatchObject({ matches: true, closed: false });
