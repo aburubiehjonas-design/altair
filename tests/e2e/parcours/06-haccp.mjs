@@ -158,7 +158,10 @@ export default async function parcours({ browser, step, shot, owner }) {
       await measure.locator('button[value="fin"]').click();
       await p.waitForURL(/fin=/);
       await p
-        .getByText(/Blanquette \(e2e\) : sous 10 °C en \d+ min \(à \d\d:\d\d\), fin à 8,0 °C\. Conforme\./)
+        // Trois mesures en quelques secondes : le registre le signale (C01-279).
+        .getByText(
+          /Blanquette \(e2e\) : sous 10 °C en \d+ min \(à \d\d:\d\d\), durée à vérifier, fin à 8,0 °C\. Conforme\./,
+        )
         .waitFor();
       await p.locator('[data-testid="cooling-register"]').getByText("Blanquette (e2e)").waitFor();
       scrollW = await p.evaluate(() => document.documentElement.scrollWidth);

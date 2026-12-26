@@ -1,9 +1,15 @@
 # Feuille de route
 
+**26/12/2026 (v0.2424.0)** : Mon compte, alertes en attente envoyées à la nouvelle adresse, copie de ses données complétée (audit 360°, chantier 18, tour 12).
 **26/12/2026 (v0.2397.0)** : compte ALTAIR effacé, son accès Google est aussi retiré chez Google (audit 360°, chantier 13, tour 82).
 **26/12/2026 (v0.2408.0)** : Achats, frais de livraison en clair et écrans plus courts (audit 360°, chantier 03, tour 42).
 
 **26/12/2026 (v0.2413.0)** : audit 360°, chantier 21 (Google), tour 44 : actualités Google mieux écrites (C21-152 à C21-154).
+**26/12/2026 (v0.2415)** : Marketing, tour 41 : une année de publications automatiques simulée, cinq défauts corrigés.
+
+**26/12/2026 (v0.2418.0)** : HACCP, audit 360°, tour 44 : textes à 12 px au moins à l'ordinateur, refroidissement saisi d'un coup signalé, registre plus court au téléphone (C01-278 à C01-280).
+**26/12/2026 (v0.2419.0)** : Aide, audit 360°, tour 60 : les 8 questions ratées du contre-audit corrigées, 3 guides de plus (plat témoin, congés restants, facture en double), guides remis à jour après les v0.2364 à v0.2394. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
+
 **26/12/2026 (v0.2371.0)** : HACCP, audit 360°, tour 43 : registres plus courts au téléphone, listes de contrôle alignées sur ordinateur (C01-276, C01-277).
 **26/12/2026 (v0.2372.0)** : Aide, audit 360°, tour 59 : 15 guides pour des gestes qui n'en avaient pas (mise en place, dates limites, prix et photo d'un plat, QR des allergènes, dépenses par fournisseur, qui travaille, données d'un salarié ou d'un client…), recherche corrigée. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 
@@ -102,6 +108,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
 
+- v0.2417.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 59. Du contrôle noté au dépôt de son rapport, en un geste (C06-180, C06-181).
 - v0.2380.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 58. Le registre, le dossier de contrôle et l'accueil disent la même chose (C06-178, C06-179).
 - v0.2274.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 57. Boutons et tuiles adaptés aux droits de chacun (C06-176, C06-177).
 - v0.2216.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 53. Le rappel d’accident s’ouvre au bon endroit (C06-169).

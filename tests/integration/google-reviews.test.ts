@@ -34,7 +34,7 @@ import { cancelScheduledReply, editScheduledReply, publishNow } from "@/lib/serv
 import { getAutopublish, saveAutopublish } from "@/lib/services/marketing/review-autopublish";
 import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
 import { scheduleAutoReplies } from "@/lib/services/marketing/avis-auto-programmation";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client.apps.googleusercontent.com";
 process.env.GOOGLE_OAUTH_CLIENT_SECRET = "test-client-secret";
@@ -907,6 +907,23 @@ describe("publication automatique", () => {
     const r = await runGoogleReviews(at("2026-12-11T09:30:00Z"), db, fake);
     expect(r).toMatchObject({ orgs: 1, published: 1 }); // l'organisation de démonstration connectée n'est jamais parcourue
     expect(await pubOf(a.reviewId)).toMatchObject({ status: "published" });
+  });
+
+  it("planificateur : accès arrêté, aucun avis lu ni réponse publiée ; un avis reçu entre-temps prévient à la réouverture (C16-165)", async () => {
+    calls.length = 0;
+    const quand = at("2026-12-11T10:30:00Z");
+    const a = gReview(LOC10, 1, at("2026-12-11T10:00:00Z"));
+    await accesArrete(A.ctx.organizationId, true);
+    expect(await runGoogleReviews(quand, db, fake)).toMatchObject({ orgs: 0, synced: 0, published: 0 });
+    expect(calls).toEqual([]);
+    await accesArrete(A.ctx.organizationId, false);
+    expect(await runGoogleReviews(quand, db, fake)).toMatchObject({ orgs: 1, added: 1 });
+    const [avis] = await db.select().from(schema.reviews).where(eq(schema.reviews.externalId, a.reviewId));
+    const cloche = await db
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.href, `/reputation/${avis!.id}`));
+    expect(cloche.length).toBeGreaterThan(0);
   });
 
   it("planificateur : la personne qui a connecté Google n'a plus accès à tous les établissements → synchronisation arrêtée, visible", async () => {

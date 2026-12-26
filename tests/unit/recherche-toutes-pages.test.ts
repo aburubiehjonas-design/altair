@@ -317,6 +317,7 @@ describe("une lettre fausse dans un titre de plusieurs mots (C08-180)", () => {
     ["dosier haccp", "/haccp/dossier"],
     ["fichetechnique", "/menus"],
     ["plandenettoyage", "/haccp/nettoyage"],
+    ["mon comte", "/profil"],
   ])("« %s » ouvre %s", (q, href) => {
     expect(searchPages(fullMenu, q, () => true)?.items.map((i) => i.href)[0]).toBe(href);
   });

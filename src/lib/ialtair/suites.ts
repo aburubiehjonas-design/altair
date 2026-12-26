@@ -88,6 +88,23 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
 };
 
 const SUITES: readonly Suite[] = [
+  // « Je peux fermer une semaine en janvier ? », puis « ça me coûterait combien ? » : la même fermeture (C15-523).
+  {
+    mots: seule(
+      "(?:ca |cela )(?:me |nous )?(?:coute|couterait|coutera|ferait perdre|fait perdre) combien|combien (?:ca |cela )?(?:me |nous )?(?:coute|couterait|coutera)|(?:je |on )?perd\\w* combien",
+    ),
+    apres: ["resultat"],
+    dite: /(?<= |^)ferme[rs]?(?= |$)/,
+    question: pareil,
+  },
+  // « Est-ce que je paye trop de salaires ? », puis « c'est quoi la moyenne ? » : le repère du métier, et non le ticket.
+  {
+    mots: seule(
+      "(?:c est quoi|quelle est|c est combien) (?:la |le )?(?:moyenne|repere|norme|normale?)(?: (?:du metier|en restauration|des autres))?",
+    ),
+    apres: ["personnel"],
+    question: () => "quelle part de salaires est normale en restauration",
+  },
   // « Je veux augmenter mes prix de 3 % », puis « ça rapporte combien par an ? » : la même simulation, et non le CA.
   {
     mots: seule(

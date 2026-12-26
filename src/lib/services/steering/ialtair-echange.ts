@@ -1,5 +1,6 @@
 /** Ce que se passent les étapes d'une réponse d'IA.LTAIR : la question lue, les réponses à rendre, la période et les sites. */
 
+import { normaliser } from "@/lib/ialtair/texte";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { lireQuestion, sansFautes, INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
 import { moisAClasser } from "@/lib/ialtair/precision";
@@ -71,6 +72,9 @@ export interface Cloture {
   propose: () => string[];
 }
 
+const PROBLEME_DE_FROID =
+  /(?<= |^)(?:frigos?|refrigerateurs?|congelateurs?|congelo|chambres? froides?|vitrines?)(?: \w+){0,2} (?:a|ont)(?: eu)? (?:un |des )(?:problemes?|soucis?)(?= |$)/;
+
 /** Prépare les façons de rendre une réponse à cette question. */
 export function cloturer(e: Echange): Cloture {
   const { ctx, vue, avant, posee, l } = e;
@@ -78,6 +82,17 @@ export function cloturer(e: Echange): Cloture {
   const sansReleveTrompeur = (blocs: Bloc[]): Bloc[] => {
     if (blocs.some((b) => b.sujet === "definition" || (b.sujet === "page" && b.certitude === "sure"))) return blocs;
     const decrit = appareilDecrit(posee, avant?.derniere) ?? appareilDecrit(sansFautes(posee), avant?.derniere);
+    // « Le frigo a eu un problème » : les relevés sont utiles, mais ils datent d'avant (CA15-89).
+    if (!decrit && PROBLEME_DE_FROID.test(normaliser(posee)))
+      return blocs.map((b) =>
+        b.sujet === "haccp"
+          ? {
+              ...b,
+              certitude: "partielle",
+              texte: `Mesurez d'abord la température maintenant : ces relevés sont d'avant. ${b.texte}`,
+            }
+          : b,
+      );
     // Sans défaut reconnu, seul un relevé de température est remplacé ; un autre sujet garde sa réponse.
     return decrit && (decrit.certitude !== "partielle" || blocs.some((b) => b.sujet === "haccp"))
       ? [blocDefinition(decrit, vue.view)]

@@ -8,7 +8,7 @@ import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { globalSearch, type SearchGroup } from "@/lib/services/core/search";
-import { searchSuggestion } from "@/lib/services/core/search-suggest";
+import { suggestionFor } from "@/lib/services/core/search-suggest";
 import { logged } from "@/lib/fallback";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
@@ -50,9 +50,13 @@ export async function quickSearchAction(raw: string): Promise<{
     isCentralPurchasing(s.user),
   );
   // Rien d'autre que des guides d'aide : le mot connu le plus proche, comme sur la page Recherche.
-  const suggestion =
-    incomplete || open.some((g) => g.key !== help?.key)
-      ? null
-      : await searchSuggestion(ctx, q, todayParis()).catch(logged("recherche-proposition", null));
+  const suggestion = incomplete
+    ? null
+    : await suggestionFor(
+        ctx,
+        q,
+        todayParis(),
+        open.filter((g) => g.key !== help?.key),
+      ).catch(logged("recherche-proposition", null));
   return { groups: open, incomplete, suggestion, answer: missingAnswer(q), ask: isQuestion(q) && peutDemander(ctx) };
 }

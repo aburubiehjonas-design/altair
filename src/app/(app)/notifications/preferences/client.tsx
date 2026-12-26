@@ -130,7 +130,8 @@ export function PushActivate({
         setMsg(
           estCoupureReseau(e)
             ? selonPanne(e, GESTE_COUPURE)
-            : `Activation impossible : ${(e as Error).message ?? "erreur inconnue"}.`,
+            : // Le navigateur donne sa raison en anglais (« Registration failed - push service error ») : la marche à suivre à la place.
+              "Ce navigateur n'a pas pu activer les notifications. Rechargez la page et réessayez, hors navigation privée.",
         );
       }
     });

@@ -33,7 +33,7 @@ import {
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { awaitedPhotoWarning, photosAwaited } from "@/lib/services/marketing/photo-prevue";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives. Aucune requête réseau : le module n'appelle jamais Xiaohongshu.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -262,6 +262,15 @@ describe("préparer, publier, suivre", () => {
     expect(await runXhsReminders(new Date("2026-12-25T17:30:00Z"))).toBe(1);
     expect(await runXhsReminders(new Date("2027-01-10T17:30:00Z"))).toBe(0);
   });
+  it("accès arrêté : la sonnerie attend la réouverture au lieu d'être perdue (C16-164)", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsPost(A.ctx, draft(), NOW);
+    const due = new Date("2026-12-22T17:30:00Z");
+    await accesArrete(A.ctx.organizationId, true);
+    expect(await runXhsReminders(due)).toBe(0);
+    await accesArrete(A.ctx.organizationId, false);
+    expect(await runXhsReminders(due)).toBe(1);
+  });
   it("programmée sur le site officiel : ALTAIR ne sonne plus pour publier", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
     const id = await saveXhsPost(A.ctx, draft(), NOW);
@@ -360,6 +369,27 @@ describe("préparation automatique", () => {
     } finally {
       await db.delete(schema.setMenus);
     }
+  });
+  it("photo d'un verre de vin jamais validée : les photos suivantes sont quand même préparées (C04-232)", async () => {
+    const M = schema.mediaAssets;
+    const wine = await photo(est, "Verre de Chablis"),
+      soup = await photo(est, "Soupe à l'oignon");
+    // Les plus récentes d'abord : le vin, puis la soupe.
+    for (const [id, h] of [[wine, 20_000] as const, [soup, 19_000] as const])
+      await db
+        .update(M)
+        .set({ createdAt: later(h) })
+        .where(eq(M.id, id));
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsSettings(A.ctx, est, { autoPhotos: true, autoReady: true }, NOW);
+    for (const day of [0, 7]) await prepareXhsPosts(later(day * 24));
+    const rows = await db.select().from(P).where(eq(P.establishmentId, est)).orderBy(P.scheduledAt);
+    expect(rows.map((r) => [r.mediaIds[0], r.status])).toMatchObject([
+      [wine, "annulee"],
+      [soup, "prete"],
+    ]);
+    await db.delete(P);
+    await db.delete(M).where(inArray(M.id, [wine, soup]));
   });
   it("grande photothèque (tour 36) : une photo ancienne se reprend d'Instagram, et reste proposée avec son plat", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });

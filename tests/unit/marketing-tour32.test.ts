@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ChoixRestaurant, PASTILLES_MAX } from "@/components/ui/choix-restaurant";
 import { groupBlocked } from "@/lib/services/marketing/google-posts-reglages";
+import { lirePage } from "../lire-page";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/referencement",
@@ -47,7 +48,7 @@ describe("actualités Google bloquées (C04-201)", () => {
 });
 
 it("texte agrandi au téléphone : rien ne s'écrit une lettre par ligne (C04-203)", () => {
-  const page = (f: string) => readFileSync(`src/app/(app)/${f}/page.tsx`, "utf8");
+  const page = (f: string) => lirePage(`src/app/(app)/${f}/page.tsx`);
   expect(page("xiaohongshu")).toMatch(/data-xhs-week[\s\S]*items-center text-nowrap/);
   expect(page("referencement")).toMatch(/<CircleAlert[^>]*>\s*<span className="min-w-0 flex-1">/);
   expect(page("marketing-aujourdhui/campagnes")).toMatch(/name="site"[\s\S]{0,120}<span className="min-w-0 flex-1">/);
