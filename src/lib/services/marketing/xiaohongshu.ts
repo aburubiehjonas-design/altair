@@ -12,6 +12,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { recommenceSiDoublon } from "@/lib/db/deux-personnes";
 import { DomainError } from "@/lib/errors";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { shownHours } from "@/lib/seo/consistency";
 import { googleListingWeek } from "@/lib/services/marketing/seo";
@@ -942,7 +943,8 @@ export async function readXhsPhoto(ctx: AccessContext, id: string, n: number, db
 /* ──────────────── Préparation automatique et rappels (planificateur) ──────────────── */
 
 const O = schema.organizations;
-const running = and(eq(O.isDemo, false), isNull(O.suspendedAt));
+/** Accès arrêté compris (C16-164) : une sonnerie sans destinataire serait notée comme faite. */
+const running = and(eq(O.isDemo, false), organisationOuverte(O.id));
 
 async function managers(organizationId: string, establishmentId: string, dbx: DB | Tx) {
   return (await membersWithAccess(dbx, organizationId, establishmentId))
