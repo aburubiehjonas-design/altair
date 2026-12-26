@@ -10,6 +10,7 @@
  */
 import { lirePreuve } from "@/lib/services/team/preuves-pointage";
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { groupBy } from "@/lib/cache/memo";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -392,10 +393,15 @@ export interface PresenceMonth {
   /** Des heures au planning ou une absence posée. */ planned: boolean;
 }
 
+type LignePresence = PresenceMonth & { id: string };
+/** Environ cinquante dossiers d'un an d'un restaurant de vingt personnes par processus. */
+const KEPT_MONTHS = new LectureGardee<LignePresence[]>((v) => v.length, 15_000);
+
 /**
  * Mêmes réponses que `presenceSheet` en vue mois (signature, jours manquants, mois prévu), sans construire les feuilles :
  * le dossier de contrôle les calculait mois par mois, avec chaque pointage, photo et signature, pour n'en garder que ces
- * trois valeurs (audit vitesse 360°, C10-019). `months` : mois qui se suivent, du plus ancien au plus récent.
+ * trois valeurs (audit vitesse 360°, C10-019). `months` : mois qui se suivent, du plus ancien au plus récent. Gardées tant
+ * qu'aucune table lue n'a changé : Administratif relisait un an de services et de pointages à chaque ouverture (C10-064).
  */
 export async function presenceMonths(
   ctx: AccessContext,
@@ -410,8 +416,46 @@ export async function presenceMonths(
   if (!months.length) return out;
   const start = presenceBounds("mois", `${months[0]!}-01`).start,
     end = presenceBounds("mois", `${months.at(-1)!}-01`).end;
-  const today = serviceDay(now);
+  const today = serviceDay(now),
+    org = ctx.organizationId;
+  const load = () => presenceMonthsUncached(ctx, establishmentId, months, { start, end, today }, dbx);
+  // Les semaines signées débordent du mois : semaines entières. Un salarié peut avoir travaillé ailleurs : toute l'organisation.
+  const jours = { from: mondayOf(start), to: addDays(mondayOf(end), 6) };
+  const rows =
+    dbx !== defaultDb
+      ? await load()
+      : await KEPT_MONTHS.lire(
+          `${org}|${establishmentId}|${months.join(",")}|${today}`,
+          () =>
+            empreinteDe(defaultDb, [
+              { suivie: "shifts", org, jours },
+              { suivie: "clock_events", org, jours },
+              { suivie: "planning_absences", org, jours },
+              ...[schema.planningSignatures, schema.employees, schema.employeeContracts].map((table) => ({
+                table,
+                where: eq(table.organizationId, org),
+              })),
+              // Les mutations sont lues dans le journal (`employeeTransfers`).
+              {
+                table: schema.auditLog,
+                where: and(eq(schema.auditLog.organizationId, org), eq(schema.auditLog.action, "employee.transfer")),
+              },
+            ]),
+          load,
+        );
+  for (const { id, ...m } of rows) out.set(id, [...(out.get(id) ?? []), m]);
+  return out;
+}
+
+async function presenceMonthsUncached(
+  ctx: AccessContext,
+  establishmentId: string,
+  months: readonly string[],
+  { start, end, today }: { start: string; end: string; today: string },
+  dbx: DB,
+): Promise<LignePresence[]> {
   const org = ctx.organizationId;
+  const out: LignePresence[] = [];
   const S = schema.shifts,
     CE = schema.clockEvents;
   const [shifts, punched, absences] = await Promise.all([
@@ -471,15 +515,13 @@ export async function presenceMonths(
       missing.set(id, (missing.get(id) ?? 0) + 1);
     }
     for (const id of ids)
-      out.set(id, [
-        ...(out.get(id) ?? []),
-        {
-          month,
-          signature: signatures.get(id)?.status ?? "aucun",
-          daysMissing: missing.get(id) ?? 0,
-          planned: planned.has(id),
-        },
-      ]);
+      out.push({
+        id,
+        month,
+        signature: signatures.get(id)?.status ?? "aucun",
+        daysMissing: missing.get(id) ?? 0,
+        planned: planned.has(id),
+      });
   }
   return out;
 }

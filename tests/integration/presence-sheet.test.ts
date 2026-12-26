@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deflateSync } from "node:zlib";
 import { PDFDocument } from "pdf-lib";
 import { sql } from "drizzle-orm";
-import { db, pool } from "@/lib/db/pool";
+import { db, pool, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
@@ -330,6 +330,8 @@ describe("Feuille de présence", () => {
     const lyon = (await createEstablishment(A.ctx, { companyId: here!.company_id, name: "Presence Lyon" })).id;
     const row = { id: bob, userId: null, establishmentId: est };
     await setAbsence(A.ctx, { employeeId: bob, date: "2026-11-18", kind: "conge_paye" });
+    const dossier = (id: string, dbx?: DB) => presenceMonths(A.ctx, id, ["2026-10", "2026-11"], NOW, dbx);
+    const avant = await Promise.all([dossier(est), dossier(lyon)]);
     await db.transaction(async (tx) => {
       await tx.execute(sql`UPDATE employees SET establishment_id = ${lyon} WHERE id = ${bob}`);
       await moveEmployee(tx, A.ctx, row, lyon, "2026-11-16");
@@ -341,6 +343,11 @@ describe("Feuille de présence", () => {
         .map((d) => d.date);
     expect(await days(est)).toEqual(["2026-11-04"]);
     expect(await days(lyon)).toEqual(["2026-11-18"]);
-    expect((await presenceMonths(A.ctx, lyon, ["2026-10", "2026-11"], NOW)).get(bob)).toHaveLength(1);
+    expect((await dossier(lyon)).get(bob)).toHaveLength(1);
+    // Le dossier gardé en mémoire avant la mutation est refait (C10-064), égal à un calcul neuf.
+    const apres = await Promise.all([dossier(est), dossier(lyon)]);
+    expect(apres).not.toEqual(avant);
+    const neuf = Object.create(db) as DB;
+    expect(apres).toEqual([await dossier(est, neuf), await dossier(lyon, neuf)]);
   });
 });
