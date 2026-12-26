@@ -106,7 +106,7 @@ export function SignerFlow({ id }: { id?: string }) {
       {dl && <input type="hidden" name="dl" value="1" />}
       <button
         type="submit"
-        className="inline-flex h-10 w-full items-center justify-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-btn border border-border px-4 py-1 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
       >
         {label}
       </button>
@@ -231,7 +231,7 @@ export function SignerFlow({ id }: { id?: string }) {
             {!showRefuse ? (
               <button
                 type="button"
-                className="text-xs text-muted underline hover:text-fg"
+                className="-my-2 inline-flex min-h-11 items-center text-sm text-muted underline hover:text-fg"
                 onClick={() => setShowRefuse(true)}
               >
                 Je ne souhaite pas signer

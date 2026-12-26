@@ -101,14 +101,16 @@ const PRIVATE_V4 = [
   /^169\.254\./,
   /^172\.(1[6-9]|2\d|3[01])\./,
   /^192\.168\./,
+  /^192\.0\.0\./,
+  /^198\.1[89]\./,
   /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
   /^22[4-9]\./,
   /^2[3-5]\d\./,
 ];
+/** Seule plage IPv6 d'Internet : 2000::/3, sans les adresses d'exemple ni celles qui enveloppent une IPv4 (6to4, Teredo). */
+const isPublicV6 = (a: string) => /^[23][0-9a-f]{3}:/i.test(a) && !/^(2002:|2001:(0{0,4}:|0?db8:))/i.test(a);
 const isPublicAddress = (a: string) =>
-  isIP(a) === 4
-    ? !PRIVATE_V4.some((r) => r.test(a))
-    : isIP(a) === 6 && !/^(::1?$|::$|f[cd]|fe[89ab]|::ffff:|64:ff9b:|2001:db8)/i.test(a);
+  isIP(a) === 4 ? !PRIVATE_V4.some((r) => r.test(a)) : isIP(a) === 6 && isPublicV6(a);
 
 /**
  * Adresses publiques de l'hôte, ou [] si l'une d'elles est interne (le serveur ne doit pas être utilisé pour joindre son propre

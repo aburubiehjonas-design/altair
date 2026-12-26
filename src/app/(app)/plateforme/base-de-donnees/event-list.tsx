@@ -1,6 +1,6 @@
 import { describeAction, entityLabel } from "@/lib/compliance/journal-labels";
 import { dateFr } from "../tabs";
-import { CHANNEL_SHORT } from "./format";
+import { CHANNEL_SHORT, shortId } from "./format";
 
 export type DbEvent = {
   id?: string;
@@ -52,7 +52,7 @@ export function DbEventList({ events }: { events: DbEvent[] }) {
                         <span className="font-normal text-muted">
                           {" "}
                           · {entityLabel(e.entityType)}
-                          {e.entityId ? ` ${e.entityId.slice(0, 8)}` : ""}
+                          {e.entityId ? ` ${shortId(e.entityId)}` : ""}
                         </span>
                       ) : null}
                     </p>

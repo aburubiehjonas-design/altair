@@ -74,7 +74,10 @@ export default async function ReplyRulesPage({
         title="Réponses aux avis"
         description="Une réponse par note. ALTAIR l'adapte à chaque avis (prénom, ce que le client a aimé ou regretté) et la publie sur Google 1 heure après l'arrivée de l'avis."
         actions={
-          <Link href={`/reputation?e=${est.id}`} className="text-sm text-accent underline">
+          <Link
+            href={`/reputation?e=${est.id}`}
+            className="inline-flex min-h-11 items-center text-sm text-accent underline"
+          >
             Voir les avis
           </Link>
         }

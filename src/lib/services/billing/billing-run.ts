@@ -4,7 +4,7 @@
  * plateforme, une seule fois chacun.
  */
 import { createHash } from "node:crypto";
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, notExists, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { open } from "@/lib/auth/secret-box";
@@ -452,6 +452,30 @@ async function purge(dbx: DB, now: Date) {
     .update(M)
     .set({ endedAt: now })
     .where(and(isNull(M.organizationId), isNull(M.endedAt)));
+  // Abonnement terminé et tout réglé : l'autorisation l'est aussi. Sans cette date, l'IBAN était gardé sans fin (C07-118).
+  await dbx
+    .update(M)
+    .set({ endedAt: now })
+    .where(
+      and(
+        isNotNull(M.organizationId),
+        isNull(M.endedAt),
+        notExists(
+          dbx
+            .select({ one: sql`1` })
+            .from(S)
+            .where(and(eq(S.organizationId, M.organizationId), eq(S.companyId, M.companyId), isNull(S.endedAt))),
+        ),
+        notExists(
+          dbx
+            .select({ one: sql`1` })
+            .from(I)
+            .where(
+              and(eq(I.organizationId, M.organizationId), inArray(I.status, ["a-prelever", "en-banque", "a-regler"])),
+            ),
+        ),
+      ),
+    );
   await dbx.delete(M).where(lt(M.endedAt, years(KEEP_MANDATE_YEARS)));
   await dbx
     .delete(I)

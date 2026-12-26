@@ -207,7 +207,7 @@ export function CategoriesEditor({
         {order.map((r, i) => (
           <li
             key={r.family}
-            className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface px-1 py-2 shadow-xs sm:p-3"
+            className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface py-2 shadow-xs sm:p-3"
             data-category={r.family}
           >
             <div className="flex w-full items-center justify-between">
@@ -271,7 +271,14 @@ export function CategoriesEditor({
                 {r.family} <span className="num text-xs font-normal text-muted">{r.count}</span>
               </p>
             )}
-            <div className="flex flex-wrap items-center justify-center">
+            {/* Au doigt un bouton fait 44 px : quatre ne tenaient pas, la corbeille passait seule dessous (C03-267). */}
+            <div
+              className={
+                r.custom
+                  ? "flex flex-wrap items-center justify-center"
+                  : "grid w-full grid-cols-4 items-center justify-items-center sm:flex sm:w-auto sm:justify-center [&_button]:min-w-0!"
+              }
+            >
               <button
                 type="button"
                 disabled={pending}

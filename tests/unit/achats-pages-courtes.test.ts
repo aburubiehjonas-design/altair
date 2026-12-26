@@ -36,7 +36,9 @@ describe("Achats au téléphone : pages plus courtes", () => {
   });
   it("fiche produit : formulaires repliés au téléphone, la fiche s'ouvre d'elle-même quand le prix manque (C03-226)", () => {
     const s = read("src/app/(app)/stocks/produits/[id]/page.tsx");
-    expect(s).toContain('label="Voir et modifier la fiche" open={!item.catalogPriceHt && !r?.price}');
+    expect(s).toContain('label="Voir et modifier la fiche"');
+    // Le prix manque, ou l'on vient cocher les allergènes depuis la matrice (C03-266).
+    expect(s).toContain('open={sp.allergenes === "1" || (!item.catalogPriceHt && !r?.price)}');
     expect(s).toContain('<PhoneFold label="Remplir la déclaration">');
   });
 });

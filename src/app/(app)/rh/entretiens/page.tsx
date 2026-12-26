@@ -2,6 +2,7 @@ import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { lireMessage } from "@/lib/web/message-signe";
 import { reviewBoard, reviewerCandidates } from "@/lib/services/team/team-development";
 import { REVIEW_RULES, frDate, reviewKindLabel } from "@/lib/team/development";
 import { todayParis } from "@/lib/web/scope";
@@ -14,7 +15,6 @@ import { cancelInterviewAction, planInterviewAction, startInterviewAction } from
 export const metadata: Metadata = { title: "RH · Entretiens" };
 
 const LEGAL = new Set(["professionnel", "etat_des_lieux"]);
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 /**
  * RH › Entretiens (v0.389) : entretiens de parcours professionnel, calculés seuls depuis la date d'embauche
@@ -45,7 +45,7 @@ export default async function RhInterviewsPage({
   const soon = rows
     .flatMap((r) => r.due)
     .filter((d) => !d.late && !d.planned && d.dueOn <= soonLimit.toISOString().slice(0, 10)).length;
-  const error = one(sp.erreur);
+  const error = lireMessage(s.user.id, sp.erreur);
   const small = buttonClass("secondary", "sm");
   const kpi = (value: number, label: string, key: string, tone = "") => (
     <div className="rounded-tile bg-surface-2/70 p-4" data-kpi={key}>
