@@ -6,7 +6,8 @@ import { resteIci } from "@/lib/web/establishment-choice";
 
 /** Adresse gardée sur le restaurant de la page ouverte (« ?e= »). */
 export function useResteIci() {
-  const e = useSearchParams().get("e");
+  // Hors de l'application (rendu d'un test, page sans routeur), Next.js rend null.
+  const e = useSearchParams()?.get("e") ?? null;
   return (href: string) => resteIci(href, e);
 }
 
