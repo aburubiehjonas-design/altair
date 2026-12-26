@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct, updateProduct } from "@/lib/services/purchasing/products";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
@@ -12,6 +12,7 @@ import {
   setAllergenPage,
   setAllergenPageDishes,
 } from "@/lib/services/haccp/allergen-matrix";
+import { readDossier } from "@/lib/services/haccp/haccp-dossier-lecture";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -245,6 +246,12 @@ describe("A-20 : plats de la page par établissement", () => {
     expect((await haccpAllergens(A.ctx, est2)).dishes).toHaveLength(all.length);
     expect((await haccpAllergens(A.ctx)).dishes).toHaveLength(all.length);
     await expect(haccpAllergens(B.ctx, est)).rejects.toThrow();
+    // C01-299 : le dossier de contrôle liste la carte de l'établissement, pas celle de toute la société.
+    const mois = { from: "2026-12-01", to: "2026-12-31" };
+    const dossier = async (e: string) =>
+      (await readDossier(A.ctx, e, mois, new Date("2026-12-14T15:00:00Z"), db, 1000)).allergens.dishes;
+    expect((await dossier(est)).map((d) => d.name)).toEqual(["Tarte salée"]);
+    expect(await dossier(est2)).toHaveLength(all.length);
     // Un plat déjà masqué et absent de l'écran reste masqué.
     await setAllergenPageDishes(A.ctx, est, [tarte.id], undefined, [tarte.id]);
     expect((await publicAllergenMenuCached(p!.token))?.dishes.map((d) => d.name)).toEqual(["Tarte salée"]);
