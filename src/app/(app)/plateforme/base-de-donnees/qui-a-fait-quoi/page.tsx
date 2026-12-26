@@ -7,6 +7,7 @@ import { Badge, Card, CardTitle, Input, Select, buttonClass } from "@/components
 import { DbEventList } from "../event-list";
 import { READ_ONLY_NOTE } from "../format";
 import { pageParam, param } from "@/lib/web/params";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
@@ -26,12 +27,14 @@ export default async function DatabaseActivityPage({
   const raw = await searchParams;
   const org = param(raw.org),
     q = param(raw.q).trim().slice(0, 60),
+    until = isCalendarDay(param(raw.jusquau)) ? param(raw.jusquau) : "",
     page = pageParam(raw.page, 200);
-  const d = await dbActivity(s.user.id, { org, q, limit: EVENTS_PER_PAGE, page });
+  const d = await dbActivity(s.user.id, { org, q, until, limit: EVENTS_PER_PAGE, page });
   const href = (n: number) => {
     const u = new URLSearchParams();
     if (org) u.set("org", org);
     if (q) u.set("q", q);
+    if (until) u.set("jusquau", until);
     if (n > 1) u.set("page", String(n));
     const str = u.toString();
     return `/plateforme/base-de-donnees/qui-a-fait-quoi${str ? `?${str}` : ""}`;
@@ -71,6 +74,10 @@ export default async function DatabaseActivityPage({
           <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 text-meta text-muted">
             Action ou type
             <Input name="q" defaultValue={q} placeholder="ex. salarié, connexion" className="w-52 max-w-full" />
+          </label>
+          <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 text-meta text-muted">
+            Jusqu&apos;au
+            <Input name="jusquau" type="date" defaultValue={until} className="w-40 max-w-full" />
           </label>
           <button className={buttonClass("secondary", "sm")} type="submit">
             Filtrer

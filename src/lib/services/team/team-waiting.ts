@@ -212,3 +212,20 @@ export async function transportToReview(
     )
     .groupBy(E.establishmentId);
 }
+
+/** PDF de bulletins déposés dont des pages restent à vérifier : rien n'est distribué tant que personne ne valide. */
+export async function payslipsToCheck(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  dbx: DB = defaultDb,
+): Promise<{ id: string; establishmentId: string; period: string }[]> {
+  assertPermission(ctx, "team.sensitive");
+  const ids = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!ids.length) return [];
+  const B = schema.payslipBatches;
+  return dbx
+    .select({ id: B.id, establishmentId: B.establishmentId, period: B.period })
+    .from(B)
+    .where(and(eq(B.organizationId, ctx.organizationId), inArray(B.establishmentId, ids), eq(B.status, "a_verifier")))
+    .orderBy(B.createdAt);
+}

@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -49,7 +50,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
       <RestaurantFiche id={r.establishmentId} />
       <PageHeader
         eyebrow={`Marketing · Google · ${g.establishmentName}`}
-        title={`Avis de ${r.author ?? "un client anonyme"}`}
+        title={`Avis ${deNom(r.author ?? "un client anonyme")}`}
         meta={`${sourceLabel(r.source)} · ${frDay(r.reviewedOn)}`}
       />
       <div className="grid gap-6 xl:grid-cols-[1fr_420px] xl:grid-rows-[auto_1fr]">

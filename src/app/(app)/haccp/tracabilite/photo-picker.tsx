@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useCallback, useRef, useState } from "react";
 import { addTracePhotosAction, removeTracePhotoAction } from "../actions";
@@ -227,7 +228,7 @@ export function TracePhotos({
                 <button
                   type="submit"
                   disabled={removing}
-                  aria-label={`Retirer la photo ${i + 1} de ${label}`}
+                  aria-label={`Retirer la photo ${i + 1} ${deNom(label)}`}
                   className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation disabled:opacity-50"
                 >
                   <span

@@ -190,7 +190,7 @@ export async function achatsA(d: Demande, c: De<"achats_a">): Promise<Bloc> {
   });
 }
 
-const DU_SERVICE = { midi: /midi|dejeuner/, soir: /soir|diner/ } as const;
+export const DU_SERVICE = { midi: /midi|dejeuner/, soir: /soir|diner/ } as const;
 interface Service {
   jour: string;
   ht: Money;
@@ -203,7 +203,7 @@ interface Service {
   sansCouverts: boolean;
 }
 /** Le service écrit sur la vente, sinon celui que son heure désigne d'après les horaires réglés. */
-function lecteurDeService(horaires: Awaited<ReturnType<typeof listServicePeriods>>) {
+export function lecteurDeService(horaires: Awaited<ReturnType<typeof listServicePeriods>>) {
   const parSite = new Map<string, { name: string; start: string; end: string }[]>();
   for (const h of horaires)
     parSite.set(h.establishmentId, [
@@ -215,7 +215,7 @@ function lecteurDeService(horaires: Awaited<ReturnType<typeof listServicePeriods
 }
 
 /** Chaque midi (ou soir) de la période, avec ce que la caisse ne permet pas de ranger. */
-async function lireServices(d: Demande, p: PeriodeLue, service: "midi" | "soir", rangs?: readonly number[]) {
+export async function lireServices(d: Demande, p: PeriodeLue, service: "midi" | "soir", rangs?: readonly number[]) {
   const [rows, horaires] = await Promise.all([
     salesByDayAndService(d.ctx, d.ids, p.period),
     listServicePeriods(d.ctx, d.ids),
@@ -250,8 +250,8 @@ async function lireServices(d: Demande, p: PeriodeLue, service: "midi" | "soir",
   }
   return [...jours.values()].sort((a, b) => a.jour.localeCompare(b.jour));
 }
-const SOURCE_VENTES = ["Ventes importées dans ALTAIR (la caisse reste la référence)"];
-const lienVentes = (d: Demande, p: PeriodeLue) => [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)];
+export const SOURCE_VENTES = ["Ventes importées dans ALTAIR (la caisse reste la référence)"];
+export const lienVentes = (d: Demande, p: PeriodeLue) => [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)];
 
 /** « Les samedis soirs au-dessus de 6 000 € » : chaque soir seul, et non sa journée. */
 export async function serviceA(d: Demande, c: De<"service_a">): Promise<Bloc> {

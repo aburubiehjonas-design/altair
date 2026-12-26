@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
@@ -125,7 +126,7 @@ export default async function ExpressCountPage({
                       autoComplete="off"
                       placeholder="—"
                       className="w-24 text-right"
-                      aria-label={`Quantité comptée de ${i.name} (${i.unit})`}
+                      aria-label={`Quantité comptée ${deNom(i.name)} (${i.unit})`}
                     />
                     <span className="min-w-10 text-xs text-muted">{i.unit}</span>
                   </span>

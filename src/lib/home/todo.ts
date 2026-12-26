@@ -12,6 +12,7 @@
 import { toDecimal } from "@/lib/finance";
 import type { WatchItem } from "@/lib/team/rh";
 import type { NowTask } from "@/lib/haccp/now";
+import { nombre } from "@/lib/format/nombre";
 import { STRENGTH_RANK, strengthOfTitle } from "@/lib/haccp/recalls";
 import { pluriel } from "@/lib/format/pluriel";
 import { trainingObligationMet, type PersonnelStatus } from "@/lib/haccp/personnel";
@@ -268,7 +269,7 @@ export function formatMinutes(m: number): string {
   return r ? `${h} h ${String(r).padStart(2, "0")}` : `${h} h`;
 }
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${nombre(n)} ${n > 1 ? many : one}`;
 
 /** Tâches montrées d'abord dans un niveau qui n'est pas urgent. */
 export const TASKS_FIRST = 5;

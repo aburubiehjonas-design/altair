@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -57,7 +58,7 @@ export default async function CoolingMethodsPage({
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <Card className="min-w-0 xl:self-start">
             <CardTitle hint={`${pluriel(methods.filter((m) => !m.method.archivedAt).length, "active")}`}>
-              Méthodes de {est.name}
+              Méthodes {deLieu(est.name)}
             </CardTitle>
             {!methods.length ? (
               <p className="text-sm text-muted">

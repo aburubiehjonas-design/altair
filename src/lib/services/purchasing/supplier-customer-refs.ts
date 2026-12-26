@@ -4,6 +4,7 @@
  * fiche du client, et depuis la v0.336 par le restaurant lui-même sur la fiche du fournisseur (« chaque établissement gère tout
  * depuis son compte ») ; le bon de commande n'imprime que celui de l'établissement qui commande, jamais celui d'un autre.
  */
+import { deLieu } from "@/lib/format/lieu";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -129,7 +130,7 @@ async function saveRefs(
       const other = seen.get(d);
       if (other)
         throw fail(
-          `Le numéro « ${ref} » chez ${supName.get(sup) ?? "ce fournisseur"} est déjà celui de ${estName.get(other)} : un numéro par établissement. Rien n'a été enregistré.`,
+          `Le numéro « ${ref} » chez ${supName.get(sup) ?? "ce fournisseur"} est déjà celui ${deLieu(estName.get(other) ?? "un autre restaurant")} : un numéro par établissement. Rien n'a été enregistré.`,
         );
       seen.set(d, est);
     }

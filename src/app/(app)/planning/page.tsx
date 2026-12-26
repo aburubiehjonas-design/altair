@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import "./grille.css";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -84,7 +85,7 @@ export default async function PlanningPage({
             ) : undefined
           }
         >
-          Le planning affiche les salariés de {est.name} sous contrat cette semaine.
+          Le planning affiche les salariés {deLieu(est.name)} sous contrat cette semaine.
         </EmptyState>
       ) : vue === "semaine" ? (
         <WeekTable v={v} />
@@ -143,7 +144,7 @@ async function MonthPage({
       />
       {!m.sections.length && (
         <EmptyState title="Personne à planifier">
-          Le planning affiche les salariés de {est.name} sous contrat ce mois-ci.
+          Le planning affiche les salariés {deLieu(est.name)} sous contrat ce mois-ci.
         </EmptyState>
       )}
       {v?.panel}

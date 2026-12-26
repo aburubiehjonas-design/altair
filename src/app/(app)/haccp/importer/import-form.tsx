@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -243,7 +244,7 @@ function FileSummary({
       {/* Le registre ne se choisit que s'il n'est pas reconnu, ou si un PDF gardé tel quel a besoin d'être classé. */}
       {(!p.kind || (p.mode === "document" && !p.duplicates) || item.kind !== "") && (
         <Select
-          aria-label={`Contenu de ${item.file.name}`}
+          aria-label={`Contenu ${deNom(item.file.name)}`}
           value={item.kind || (p.kind ?? "")}
           disabled={disabled}
           onChange={(e) => onKind(e.target.value)}

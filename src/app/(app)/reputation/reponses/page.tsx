@@ -15,13 +15,14 @@ import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/
 import { loadScope } from "@/app/(app)/scope-data";
 import { Stars } from "@/components/ui/stars";
 import { ChoixRestaurant } from "@/components/ui/choix-restaurant";
+import { premierDuMois } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Réponses aux avis" };
 const parisWhen = (d: Date) => {
   const f = (o: Intl.DateTimeFormatOptions, x: Date = d) =>
     new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", ...o }).format(x);
   const today = f({ dateStyle: "short" }) === f({ dateStyle: "short" }, new Date());
-  return `${today ? "aujourd'hui" : `le ${f({ day: "numeric", month: "long" })}`} vers ${f({ hour: "2-digit", minute: "2-digit" })}`;
+  return `${today ? "aujourd'hui" : `le ${premierDuMois(f({ day: "numeric", month: "long" }))}`} vers ${f({ hour: "2-digit", minute: "2-digit" })}`;
 };
 /** Ordre d'affichage : à réécrire (avec raison), à envoyer, en file. */
 const rank = (b: { stuck: string | null; pending: boolean; after: string | null }) =>

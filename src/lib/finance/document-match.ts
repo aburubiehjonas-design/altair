@@ -1,4 +1,5 @@
 import { horsAlphabetLatin } from "@/lib/format/sans-accent";
+import { memoize } from "@/lib/cache/memo";
 import { D } from "./decimal";
 import { Money } from "./money";
 import { contentFromName, convertQuantity, convertToItemUnit, isMeasureUnit, type ItemContent } from "./stock";
@@ -138,7 +139,13 @@ const STOP = new Set([
   "btl",
 ]);
 
-export function normalizeLabel(s: string): string {
+/**
+ * Libellé sans accent, ponctuation ni majuscule. Gardé en mémoire (texte court et immuable) : contrôler un mois de commandes relit
+ * des dizaines de fois les mêmes libellés de factures (C08-217).
+ */
+const foldedLabel = memoize(foldLabel, 20_000);
+export const normalizeLabel = (s: string): string => (s.length > 200 ? foldLabel(s) : foldedLabel(s));
+function foldLabel(s: string): string {
   return (
     s
       .replace(/œ/gi, "oe")
@@ -152,14 +159,15 @@ export function normalizeLabel(s: string): string {
       .trim()
   );
 }
-function tokens(s: string): Set<string> {
+/** Mots utiles d'un libellé ; l'ensemble est partagé, d'où `ReadonlySet`. */
+const tokens = memoize((s: string): ReadonlySet<string> => {
   return new Set(
     normalizeLabel(s)
       .split(" ")
       .filter((t) => (t.length > 1 || horsAlphabetLatin(t)) && !STOP.has(t) && !/^x?\d+$/.test(t))
       .map((t) => (t.length > 3 ? t.replace(/s$/, "") : t)),
   );
-}
+}, 20_000);
 
 /** Ressemblance de deux libellés entre 0 et 1 (identiques après normalisation = 1, sinon part de mots communs). */
 export function labelSimilarity(a: string, b: string): number {
@@ -531,17 +539,8 @@ function mergeSplitLines(scores: ReturnType<typeof expectedScorer>, doc: readonl
   return out;
 }
 
-/**
- * Rapproche les lignes du document des lignes attendues (meilleure ressemblance d'abord, une ligne au plus de chaque côté).
- * Renvoie les lignes attendues dans leur ordre, puis les lignes du document en plus.
- */
-export function matchDocument(
-  expected: readonly ExpectedLine[],
-  read: readonly DocumentLine[],
-  opts: MatchOptions = {},
-) {
-  // Produits et libellés connus préparés une fois : les relire à chaque ligne arrêtait le serveur (C13-099).
-  const scores = expectedScorer(expected);
+/** Qui va avec qui : lignes du document (réunies), ligne du document de chaque ligne attendue, lignes du document utilisées. */
+function pairLines(scores: ReturnType<typeof expectedScorer>, read: readonly DocumentLine[]) {
   const doc = mergeSplitLines(scores, read);
   const pairs: { i: number; j: number; s: number }[] = [];
   doc.forEach((d, j) => scores(d).forEach((s, i) => pairs.push({ i, j, s })));
@@ -553,6 +552,33 @@ export function matchDocument(
       ei.set(p.i, { j: p.j, s: p.s });
       used.add(p.j);
     }
+  return { doc, ei, used };
+}
+
+/**
+ * Combien de lignes un document partage avec la commande, et combien il en a d'autres, sans comparer les prix ni les quantités.
+ * Sert à choisir la facture d'une commande parmi toutes celles du fournisseur : la comparaison complète, plus lente, ne se fait
+ * que pour la facture retenue (C08-217).
+ */
+export function lineMatcher(expected: readonly ExpectedLine[]) {
+  const scores = expectedScorer(expected);
+  return (read: readonly DocumentLine[]): { matched: number; extra: number } => {
+    const { doc, used } = pairLines(scores, read);
+    return { matched: used.size, extra: doc.length - used.size };
+  };
+}
+
+/**
+ * Rapproche les lignes du document des lignes attendues (meilleure ressemblance d'abord, une ligne au plus de chaque côté).
+ * Renvoie les lignes attendues dans leur ordre, puis les lignes du document en plus.
+ */
+export function matchDocument(
+  expected: readonly ExpectedLine[],
+  read: readonly DocumentLine[],
+  opts: MatchOptions = {},
+) {
+  // Produits et libellés connus préparés une fois : les relire à chaque ligne arrêtait le serveur (C13-099).
+  const { doc, ei, used } = pairLines(expectedScorer(expected), read);
   const lines = expected.map((e, i) => {
     const m = ei.get(i);
     return compareLine(e, m ? doc[m.j]! : null, m?.s ?? 0, opts);

@@ -54,6 +54,7 @@ export default async function NewSheetPage({
   return (
     <AdminShell
       path="/administratif/postes"
+      detail
       title={pdf ? "Importer une fiche de poste" : "Écrire une fiche de poste"}
       description={
         copy

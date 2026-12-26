@@ -2,9 +2,11 @@
 import { describe, expect, it } from "vitest";
 import {
   clubGroupSchema,
+  changeText,
   computedTotal,
   coversByDay,
   diffGroups,
+  groupAlert,
   parseClubAmount,
   parseClubDate,
   parseClubService,
@@ -270,5 +272,59 @@ describe("lecture du compte du Club (faux serveur, réponses fictives)", () => {
     expect(clubPdfBytes(new TextEncoder().encode(`"${b64}"`))).toEqual(pdf);
     expect(clubPdfBytes(new TextEncoder().encode('{"message":"erreur"}'))).toBeNull();
     expect(clubPdfBytes(new Uint8Array())).toBeNull();
+  });
+});
+
+describe("C04-250 et C04-251 : mouvement annoncé à l'équipe, historique lisible", () => {
+  const plain = (s: string | undefined) => s?.replace(/\s/g, " ");
+  const g = clubGroupSchema.parse({ ...base, day: "2027-01-21", time: "19:30", pax: 46, freePax: 0 });
+  const ev = (
+    kind: "creation" | "modification" | "annulation" | "reprise",
+    group = g,
+    changes = diffGroups(base, base),
+  ) => ({
+    id: "id-1",
+    kind,
+    group,
+    changes,
+  });
+  it("une annulation dit le jour, les personnes et le planning", () => {
+    const a = groupAlert([ev("annulation")], "2026-12-26")!;
+    expect(plain(a.title)).toBe("Groupe annulé : jeu. 21 janv., 46 personnes");
+    expect(a.body).toBe("Agence Exemple · Groupe Alpha. Il n'est plus compté au planning.");
+    expect(a.groupId).toBe("id-1");
+  });
+  it("une modification dit l'ancien et le nouveau ; un prix seul ne dérange personne et n'est jamais cité", () => {
+    const moved = { ...g, day: "2027-01-22", pax: 40, totalTtc: "1530.00" };
+    const a = groupAlert([ev("modification", moved, diffGroups(g, moved))], "2026-12-26")!;
+    expect(plain(a.body)).toContain(
+      "Date : ven. 22 janv. 2027 au lieu de jeu. 21 janv. 2027 ; Personnes : 40 au lieu de 46.",
+    );
+    expect(a.body).not.toContain("530");
+    const price = { ...g, totalTtc: "1530.00" };
+    expect(groupAlert([ev("modification", price, diffGroups(g, price))], "2026-12-26")).toBeNull();
+  });
+  it("plusieurs groupes : une seule alerte ; groupe passé ou reçu déjà annulé : silence", () => {
+    const a = groupAlert(
+      [ev("creation"), ev("annulation"), ev("creation"), ev("reprise"), ev("creation")],
+      "2026-12-26",
+    )!;
+    expect(a.title).toBe("5 groupes du Club à regarder");
+    expect(plain(a.body)).toMatch(/^Nouveau : jeu. 21 janv., 46 personnes ; .* ; et 2 autres$/);
+    expect(a.groupId).toBeNull();
+    expect(groupAlert([ev("annulation")], "2027-01-22")).toBeNull();
+    expect(groupAlert([ev("creation", { ...g, state: "annulee" })], "2026-12-26")).toBeNull();
+  });
+  it("un groupe avancé à une date passée ou repoussé reste annoncé", () => {
+    const past = { ...g, day: "2026-12-20" };
+    expect(groupAlert([ev("modification", past, diffGroups(g, past))], "2026-12-26")).not.toBeNull();
+  });
+  it("historique : date, heure, montants et arrivées en français", () => {
+    expect(plain(changeText("totalTtc", "1428.00"))).toBe("1 428,00 €");
+    expect(plain(changeText("day", "2026-12-16"))).toBe("mer. 16 déc. 2026");
+    expect(changeText("time", "11:45")).toBe("11 h 45");
+    expect(changeText("arrivals", "24 pers. 11:45→13:15")).toBe("24 pers. 11 h 45 à 13 h 15");
+    expect(changeText("pax", null)).toBe("—");
+    expect(changeText("menu", "Tarte")).toBe("Tarte");
   });
 });

@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { useActionState, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from "lucide-react";
 import { Alert, Input, buttonClass } from "@/components/ui/primitives";
@@ -41,10 +42,10 @@ function Row({
         <form action={save} className="flex min-w-0 flex-1 max-sm:basis-full items-center gap-2">
           <input type="hidden" name="id" value={cat.id} />
           <input type="hidden" name="icon" value={icon} />
-          <IconPicker icons={icons} value={icon} onChange={setIcon} label={`Icône de ${cat.name}`} />
+          <IconPicker icons={icons} value={icon} onChange={setIcon} label={`Icône ${deNom(cat.name)}`} />
           <Input
             name="name"
-            aria-label={`Nom de ${cat.name}`}
+            aria-label={`Nom ${deNom(cat.name)}`}
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={40}

@@ -924,7 +924,7 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
           if (!stopped) return; // compte relié à nouveau entre-temps
           await notify(tx, c.organizationId, await connectManagers(tx, c.organizationId), {
             kind: "avis_alerte",
-            title: "Google : avis plus lus",
+            title: "Google : les avis ne sont plus lus",
             body: lastError,
             href: "/administration/connexions",
           });

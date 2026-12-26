@@ -6,8 +6,9 @@
  * lectures et libellés. Les tarifs du Club sont confidentiels : aucune donnée réelle n'est versionnée (tests = exemples).
  */
 import { z } from "zod";
-import { Money, toDecimal } from "@/lib/finance";
+import { Money, formatEUR, toDecimal } from "@/lib/finance";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const GROUP_SOURCE_LABEL = "Club des restaurants";
 
@@ -293,6 +294,103 @@ export function diffGroups(before: ClubGroup, after: ClubGroup): FieldChange[] {
     if (!same) out.push({ field: k, label, before: a, after: b });
   }
   return out;
+}
+
+/** Valeur de l'historique telle qu'on la lit : « 16 déc. 2026 », « 11 h 45 », « 1 428,00 € » (gardée en base au format brut). */
+export function changeText(field: string, value: string | null): string {
+  if (value === null) return "—";
+  if (field === "day" && isCalendarDay(value)) return dayLabel(value, true);
+  if (field === "time") return value.replace(":", " h ");
+  if (field === "arrivals") return value.replace(/→/g, " à ").replace(/(\d{2}):(\d{2})/g, "$1 h $2");
+  if (MONEY_FIELDS.includes(field) && /^\d+(\.\d+)?$/.test(value)) return formatEUR(Money.of(value));
+  return value;
+}
+
+const dayLabel = (iso: string, year = false) =>
+  new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(year ? { year: "numeric" } : {}),
+  }).format(new Date(`${iso}T12:00:00Z`));
+
+/** Un mouvement lu chez le Club, à annoncer à l'équipe. */
+export interface GroupEvent {
+  id: string;
+  kind: "creation" | "modification" | "annulation" | "reprise";
+  group: Pick<ClubGroup, "day" | "time" | "pax" | "childPax" | "agency" | "groupName" | "state">;
+  changes: readonly FieldChange[];
+}
+/** Ce qui change le travail de l'équipe ; un prix seul reste dans l'historique du groupe. */
+const TEAM_FIELDS: readonly string[] = [
+  "day",
+  "time",
+  "service",
+  "state",
+  "pax",
+  "childPax",
+  "menuTitle",
+  "menu",
+  "arrivals",
+  "info",
+];
+const EVENT_WORDS: Record<GroupEvent["kind"], [string, string]> = {
+  creation: ["Nouveau groupe", "Nouveau"],
+  modification: ["Groupe modifié", "Modifié"],
+  annulation: ["Groupe annulé", "Annulé"],
+  reprise: ["Groupe remis", "Remis"],
+};
+
+/**
+ * Alerte pour une lecture du Club (C04-250) : une seule, quel que soit le nombre de groupes. Un groupe passé, ou dont seul le
+ * prix change, ne dérange personne. null = rien à annoncer.
+ */
+export function groupAlert(
+  events: readonly GroupEvent[],
+  today: string,
+): { title: string; body: string; groupId: string | null } | null {
+  const list = events
+    .filter(
+      (e) =>
+        (e.group.day >= today || e.changes.some((c) => c.field === "day" && c.before !== null && c.before >= today)) &&
+        !(e.kind === "creation" && e.group.state === "annulee") &&
+        (e.kind !== "modification" || e.changes.some((c) => TEAM_FIELDS.includes(c.field))),
+    )
+    .sort((a, b) => a.group.day.localeCompare(b.group.day) || a.group.time.localeCompare(b.group.time));
+  if (!list.length) return null;
+  const people = (g: GroupEvent["group"]) => pluriel(g.pax + g.childPax, "personne");
+  const name = (g: GroupEvent["group"]) => [g.agency, g.groupName].filter(Boolean).join(" · ") || "Agence non précisée";
+  if (list.length > 1) {
+    const lines = list
+      .slice(0, 3)
+      .map((e) => `${EVENT_WORDS[e.kind][1]} : ${dayLabel(e.group.day)}, ${people(e.group)}`);
+    const more = list.length - lines.length;
+    return {
+      title: `${list.length} groupes du Club à regarder`,
+      body: [...lines, ...(more ? [`et ${pluriel(more, "autre")}`] : [])].join(" ; "),
+      groupId: null,
+    };
+  }
+  const e = list[0]!;
+  const what =
+    e.kind === "annulation"
+      ? "Il n'est plus compté au planning."
+      : e.kind === "modification"
+        ? `${e.changes
+            .filter((c) => TEAM_FIELDS.includes(c.field))
+            .map((c) =>
+              ["menu", "info", "menuTitle", "arrivals"].includes(c.field)
+                ? `${c.label} à relire`
+                : `${c.label} : ${changeText(c.field, c.after)} au lieu de ${changeText(c.field, c.before)}`,
+            )
+            .join(" ; ")}.`
+        : `À ${e.group.time.replace(":", " h ")}${e.group.state === "option" ? ", encore en option" : ""}.`;
+  return {
+    title: `${EVENT_WORDS[e.kind][0]} : ${dayLabel(e.group.day)}, ${people(e.group)}`,
+    body: `${name(e.group)}. ${what}`,
+    groupId: e.id,
+  };
 }
 
 /** Ce que la lecture change pour ALTAIR. */

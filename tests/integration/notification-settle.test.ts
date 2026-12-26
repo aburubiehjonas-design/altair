@@ -572,6 +572,92 @@ describe("alertes réglées", () => {
     expect(await unread()).toEqual(["à relire"]);
   });
 
+  it("Xiaohongshu : « prêtes » reste à lire tant qu'elle n'est pas publiée, « à valider » suit la validation (C04-254)", async () => {
+    const T = schema.xiaohongshuPosts;
+    const [x] = await db
+      .insert(T)
+      .values({
+        organizationId: org,
+        establishmentId: est,
+        kind: "plat",
+        source: "manuel",
+        status: "prete",
+        label: "Plat du jour",
+        title: "测试",
+        body: "测试",
+        mediaIds: ["00000000-0000-4000-8000-000000000001"],
+        scheduledAt: new Date(),
+      })
+      .returning({ id: T.id });
+    await put("xiaohongshu_a_valider", `/xiaohongshu?e=${est}`, "1 publication Xiaohongshu prête");
+    await put("xiaohongshu_a_valider", `/xiaohongshu?e=${est}`, "1 publication Xiaohongshu à valider");
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual(["1 publication Xiaohongshu prête"]);
+    await db.update(T).set({ status: "publiee" }).where(eq(T.id, x!.id));
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+  });
+
+  it("actualité Google et réponses automatiques : éteintes une fois corrigées, remises en marche ou reparties (C04-255)", async () => {
+    const P = schema.googlePosts,
+      S = schema.googlePostSettings,
+      A2 = schema.reviewAutopublish,
+      R = schema.reviewPublications,
+      old = new Date(Date.now() - 60_000);
+    const [p] = await db
+      .insert(P)
+      .values({
+        organizationId: org,
+        establishmentId: est,
+        source: "manuel",
+        generator: "humain",
+        summary: "Plat du jour",
+        publicToken: "jeton-actualite",
+        scheduledFor: new Date(),
+        status: "bloque",
+      })
+      .returning({ id: P.id });
+    const [v] = await db
+      .insert(schema.reviews)
+      .values({
+        organizationId: org,
+        establishmentId: est,
+        source: "google",
+        reviewedOn: day(0),
+        rating: 5,
+        fingerprint: "avis-attente",
+        createdBy: A.userId,
+      })
+      .returning({ id: schema.reviews.id });
+    await db.insert(S).values({ organizationId: org, establishmentId: est, enabled: true, updatedAt: old });
+    await db
+      .insert(A2)
+      .values({ organizationId: org, establishmentId: est, levels: {} as never, pausedReason: "Personne partie" });
+    await db.insert(R).values({
+      organizationId: org,
+      establishmentId: est,
+      reviewId: v!.id,
+      status: "failed",
+      rating: 5,
+      text: "Merci",
+      lastError: "Accès refusé",
+      nextAttemptAt: new Date(),
+    });
+    await put("avis_alerte", `/reputation/actualites/${p!.id}`, "actualité");
+    await put("avis_alerte", `/reputation/actualites/reglages?e=${est}`, "préparation");
+    await put("avis_alerte", `/reputation/reponses?e=${est}`, "pause");
+    await put("avis_alerte", `/reputation?e=${est}`, "Réponses aux avis en attente : accès refusé par Google");
+    await put("avis_alerte", `/reputation/reponses?e=${est2}`, "pause ailleurs");
+    await settleSolvedAlerts();
+    expect(await unread()).toHaveLength(4);
+    await db.update(P).set({ status: "planifie" });
+    await db.update(S).set({ updatedAt: new Date(Date.now() + 60_000) });
+    await db.update(A2).set({ pausedReason: null });
+    await db.update(R).set({ status: "published", nextAttemptAt: null, lastError: null });
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+  });
+
   it("publication non parue : éteinte une fois reprogrammée, celle d'une autre publication reste", async () => {
     const T = schema.socialPosts;
     const post = async (n: number) =>

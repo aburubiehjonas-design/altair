@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { MailLink } from "@/components/purchasing/mail-link";
 import type { Metadata } from "next";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
@@ -159,7 +160,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
         <div className="mb-4">
           <Alert
             tone="warning"
-            title={`Minimum de ${supplier.name} non atteint : ${francoAmount(d.franco.franco.unit, d.franco.franco.min)} pour l'ensemble des établissements, encore ${francoAmount(d.franco.franco.unit, d.franco.missing)}.`}
+            title={`Minimum ${deNom(supplier.name)} non atteint : ${francoAmount(d.franco.franco.unit, d.franco.franco.min)} pour l'ensemble des établissements, encore ${francoAmount(d.franco.franco.unit, d.franco.missing)}.`}
           />
         </div>
       )}

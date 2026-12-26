@@ -30,7 +30,7 @@ const pct = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replac
 const BASE_JOURS = 28;
 
 /** « Si je vends 20 couverts de plus par jour ? » : une multiplication sur les ventes connues, dite comme telle. */
-export async function simulation(d: Demande, s: Simulation): Promise<Bloc> {
+export async function simulation(d: Demande, s: Exclude<Simulation, { genre: "prix_plat" }>): Promise<Bloc> {
   const period = { from: addDaysIso(d.today, -BASE_JOURS), to: addDaysIso(d.today, -1) };
   const p: PeriodeLue = {
     nature: "plage",

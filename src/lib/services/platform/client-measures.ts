@@ -16,6 +16,8 @@ export const CLIENT_MEASURE_MAX_BATCH = 30;
 export const CLIENT_METRICS = ["LCP", "INP", "CLS", "FCP", "TTFB", "error"] as const;
 export type ClientMetric = (typeof CLIENT_METRICS)[number];
 
+const BASE_PAGES = new Set(["sources", "qui-a-fait-quoi", "cube", "sante"]);
+
 /** Chemin d'un écran sans identifiants : `/rh/salaries/3f2a…` → `/rh/salaries/:id`. Sans « ?… » ni « #… ». Sur une page publique,
  * ce qui désigne un restaurant ou un client est retiré : `/carte/AB12CD34EF` ouvre la carte de fidélité d'une personne (C14-137). */
 export function normalizeRoute(path: string): string {
@@ -27,6 +29,9 @@ export function normalizeRoute(path: string): string {
     if (s.length > 24 && /^[A-Za-z0-9_-]+$/.test(s)) return ":jeton";
     return s;
   });
+  // Une fiche de table par nom de table : 331 « écrans » différents, aucun assez mesuré (C14-192).
+  if (segs[1] === "plateforme" && segs[2] === "base-de-donnees" && segs[3] && !BASE_PAGES.has(segs[3]))
+    segs[3] = ":table";
   return (segs.join("/") || "/").slice(0, 200);
 }
 
@@ -178,6 +183,10 @@ export const GOOD_P75: Record<Exclude<ClientMetric, "error">, number> = {
 export const PEU_DE_MESURES = 10;
 export const verdict = (v: Pick<ClientMeasureRow, "metric" | "n" | "p75">): "neutral" | "success" | "warning" =>
   v.n < PEU_DE_MESURES ? "neutral" : v.p75 <= GOOD_P75[v.metric] ? "success" : "warning";
+
+/** Combien de fois le seuil « bon » : la pire mesure d'un écran, sans celles qui ont trop peu de visites (0 : rien à conclure). */
+export const slowness = (m: Partial<Record<string, ClientMeasureRow>>): number =>
+  Math.max(0, ...Object.values(m).map((v) => (v && v.n >= PEU_DE_MESURES ? v.p75 / GOOD_P75[v.metric] : 0)));
 
 /** Écran d'une ligne, masqué aussi à la lecture : les mesures reçues avant C14-137 gardaient le code (effacées à 30 jours). */
 const shownRoute = sql<string>`regexp_replace(client_measures.route, ${sql.raw(`'^/(${PREFIXES_A_JETON.join("|")})/[^/]+'`)}, '/\\1/:jeton')`;

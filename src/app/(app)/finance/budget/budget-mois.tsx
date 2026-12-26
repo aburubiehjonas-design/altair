@@ -2,7 +2,7 @@ import { pourquoiManque } from "@/lib/help/manques";
 import { lateSalesNotice } from "@/lib/home/late-sales";
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
-import { Money, formatEUR, allMissing } from "@/lib/finance";
+import { Money, formatEUR, nombreSigne, allMissing } from "@/lib/finance";
 import { Alert, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { StatusBadge, formatFigure } from "@/components/finance/figure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -131,7 +131,7 @@ export function BudgetVsActualCard({
                       {l.unit === "percent"
                         ? l.gapPts === null
                           ? "—"
-                          : `${l.gapPts.startsWith("-") ? "" : "+"}${l.gapPts.replace(".", ",")} pt`
+                          : `${nombreSigne(l.gapPts)} pt`
                         : l.attainment === null
                           ? "—"
                           : `${l.attainment.replace(".", ",")} % de l'objectif`}

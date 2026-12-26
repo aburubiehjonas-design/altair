@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { useActionState } from "react";
 import { OpenedSince } from "@/components/ui/opened-since";
 import {
@@ -205,7 +206,7 @@ export function DeleteEmployeeForm({ id, name }: { id: string; name: string }) {
       onSubmit={(e) =>
         confirmSubmit(
           e,
-          `Supprimer définitivement la fiche de ${name} ? Ses shifts et absences planifiés seront aussi supprimés.`,
+          `Supprimer définitivement la fiche ${deNom(name)} ? Ses shifts et absences planifiés seront aussi supprimés.`,
         )
       }
     >

@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState, useTransition } from "react";
 import { RotateCcw } from "lucide-react";
@@ -24,7 +25,7 @@ function Row({ f, icons }: { f: Fam; icons: readonly string[] }) {
       <IconPicker
         icons={icons}
         value={icon}
-        label={`Icône de ${f.family}`}
+        label={`Icône ${deNom(f.family)}`}
         disabled={pending}
         onChange={(i) => {
           setIcon(i);

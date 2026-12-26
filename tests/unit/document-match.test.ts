@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { compareLine, labelSimilarity, matchDocument, type ExpectedLine } from "@/lib/finance";
+import { compareLine, labelSimilarity, lineMatcher, matchDocument, type ExpectedLine } from "@/lib/finance";
 import { parseDeliveryNote } from "@/lib/ai/provider";
 import { embeddedLines, mapLines } from "@/lib/pennylane/client";
 
@@ -77,6 +78,54 @@ describe("Rapprochement document ↔ commande", () => {
     expect(
       matchDocument([e("Farine", "1", "1")], [{ label: "Farine", quantity: "1", unit: "kg", lineHt: "1" }]).status,
     ).toBe("ok");
+  });
+});
+
+describe("Choix de la facture d'une commande sans comparer chaque prix (C08-217)", () => {
+  const produit = (i: number, name: string, references: string[] = []): ExpectedLine => ({
+    lineId: `l${i}`,
+    itemId: `i${i}`,
+    name,
+    unit: "kg",
+    quantity: "2",
+    unitPriceHt: "5",
+    references,
+  });
+  const commande = [
+    produit(1, "Beurre doux"),
+    produit(2, "Filet de cabillaud"),
+    produit(3, "Crème liquide 35 %", ["REF-9"]),
+    produit(4, "Farine T55"),
+  ];
+  const ligne = (label: string, quantity: string | null = "2", reference: string | null = null) => ({
+    label,
+    quantity,
+    reference,
+    unit: "kg",
+    unitPriceHt: "5",
+    lineHt: "10",
+  });
+  const documents = {
+    vide: [],
+    identique: commande.map((e) => ligne(e.name)),
+    "une ligne en plus": [ligne("BEURRE DOUX AOP 82% 1KG"), ligne("Palette consignée")],
+    "même produit en deux lignes": [ligne("Beurre doux"), ligne("Beurre doux", "3")],
+    "deux lignes dont une illisible": [ligne("Beurre doux"), ligne("Beurre doux", null)],
+    "par référence": [ligne("Produit sans nom connu", "1", "ref 9")],
+    "rien en commun": [ligne("Savon noir"), ligne("Éponges")],
+  };
+  it.each(Object.entries(documents))("compte comme le rapprochement complet : %s", (_, lignes) => {
+    const complet = matchDocument(commande, lignes);
+    expect(lineMatcher(commande)(lignes)).toEqual({
+      matched: complet.lines.filter((l) => l.expected && l.doc).length,
+      extra: complet.lines.filter((l) => !l.expected).length,
+    });
+  });
+  it("ne compare aucun prix pour choisir : la comparaison complète ne sert qu'à la facture retenue", () => {
+    const source = readFileSync("src/lib/services/purchasing/supplier-control.ts", "utf8");
+    const choix = source.slice(source.indexOf("candidates.toSorted("), source.indexOf("if (!chosen) return"));
+    expect(choix).toContain("common(r.lines)");
+    expect(choix).not.toContain("matchDocument(");
   });
 });
 
