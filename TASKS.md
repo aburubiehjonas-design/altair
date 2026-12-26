@@ -9,7 +9,6 @@
 - [x] v0.2538.0 : audit 360°, chantier 03, tour 46 : contenu du colis lu dans le fichier (C03-276), export du stock (C03-277), fractions à l'import de recettes (C03-278).
 - [x] v0.2540.0 : Aide, tour 64 (chiffres expliqués, cinq guides, contre-audit).
 - [x] v0.2544.0 : audit 360°, chantier 13, tour 90 : longs PDF traités par morceaux dans tous les outils (C13-199 à C13-202).
-- [x] v0.2516.0 : audit 360°, chantier 11, tours 61 et 62 : avec plusieurs restaurants, les boutons des pages gardent le restaurant regardé (C11-102, CA11-10) ; huit pages disent quel restaurant elles montrent (C11-103).
 - [x] v0.2494.0 : audit 360°, chantier 11, tour 60 : avec plusieurs restaurants, le retour et les onglets d'une fiche restent sur son restaurant (C11-101).
 - [x] v0.2503.0 : audit 360°, chantier 03, tour 45 : mercuriale exportée puis réimportée au bon prix (C03-274), carton gardé (C03-275), fournisseurs d'un même groupe (C03-272, C03-273).
 - [x] Audit 360°, chantier 18, tour 14 (v0.2515.0) : e-mails de connexion effacés avec le compte (C18-067), mot de passe sans nom d'utilisateur ni nom (C18-068).
@@ -30,10 +29,7 @@
 - [x] Audit 360°, chantier 08, tour 57 (v0.2512.0) : plus de tâche à l'accueil pour un salarié parti ou un fournisseur archivé, document en cours avant ses anciennes versions (C08-196 à C08-198).
 - [x] Audit 360°, chantier 08, tour 56 (v0.2511.0) : la recherche montre d'abord ce qui est en cours (salariés présents, prochain groupe), un lot cherché dans un seul restaurant est signalé (C08-192 à C08-195).
 - [x] Audit 360°, chantier 08, tour 58 (v0.2517.0) : produit rappelé avant la mise en place, ordre annoncé juste, recherche d'un nom sans guide hors sujet, commandes annulées en dernier (C08-199 à C08-202).
-- [x] Audit 360°, chantier 08, tour 59 (v0.8200.0) : demandes d'avoir, transferts de stock, charges saisies, newsletters et publications trouvés par la recherche (C08-203 à C08-206).
-- [x] Audit 360°, chantier 08, tour 58 (v0.7850.0) : produit rappelé avant la mise en place, ordre annoncé juste, recherche d'un nom sans guide hors sujet, commandes annulées en dernier (C08-199 à C08-202).
-- [x] Audit 360°, chantier 08, tour 57 (v0.2512.0) : plus de tâche à l'accueil pour un salarié parti ou un fournisseur archivé, document en cours avant ses anciennes versions (C08-196 à C08-198).
-- [x] Audit 360°, chantier 08, tour 56 (v0.2511.0) : la recherche montre d'abord ce qui est en cours (salariés présents, prochain groupe), un lot cherché dans un seul restaurant est signalé (C08-192 à C08-195).
+- [x] Audit 360°, chantier 08, tour 59 (v0.2547.0) : demandes d'avoir, transferts de stock, charges saisies, newsletters et publications trouvés par la recherche (C08-203 à C08-206).
 - [x] Audit 360°, chantier 08, tour 55 (v0.2472.0) : restaurant nommé dans chaque résultat de recherche, lot cherché partout, lettres gardées à l'ouverture de Ctrl K (C08-189 à C08-191).
 - [x] v0.2431.0 : Aide, audit 360°, tour 61 : tous les guides rejoués au téléphone et à l'ordinateur, quatre corrigés, un guide de plus (borne de pointage), trois réponses franches. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2433.0 : audit 360°, chantier 11, tour 56 : écart de la Pointeuse juste entre midi et soir (C11-093), équipe du service de nuit visible sur l'accueil après minuit (C11-094).
