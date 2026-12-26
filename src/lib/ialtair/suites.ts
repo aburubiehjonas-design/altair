@@ -10,6 +10,8 @@ export type Avant = {
   sujets: readonly IntentionId[];
   /** La question d'avant, déjà normalisée. */
   question: string;
+  /** Cette question telle qu'elle a été écrite, même quand sa réponse n'en garde que le sujet. */
+  derniere?: string;
   /** Les mots de sa période : « novembre », « samedi prochain ». Vide si elle n'en avait pas. */
   quand: string;
   /** Le produit de la question d'avant, quand elle en nommait un. */
@@ -745,9 +747,13 @@ const SUITES: readonly Suite[] = [
     mots: seule(
       "(?:ca |cela |je )?(?:me |nous |m |en )?(?:ferait |fera |fait )?(?:perdre|perdrais|perds|coute|couterait|coutera) combien|combien (?:je |ca me |ca |j y )?(?:perds|perdrais|perd|coute|couterait)",
     ),
-    dite: /(?<= |^)(?:fermer|ferme|fermait|fermais) (?:le |les |ce )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?= |$)/,
-    question: (a) =>
-      `combien je perds si je ferme le ${/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.exec(a.question)![0]}`,
+    question: (a) => {
+      const jour =
+        /(?<= |^)(?:fermer|ferme|fermait|fermais) (?:le |les |ce )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?= |$)/.exec(
+          `${a.question} ${a.derniere ?? ""}`,
+        )?.[1];
+      return jour ? `combien je perds si je ferme le ${jour}` : null;
+    },
   },
   // « Quel jour je peux fermer ? », puis « ça me ferait perdre combien ? ».
   {

@@ -1,4 +1,4 @@
-/** IA.LTAIR : cuisson vue à l'œil, produits périmés, suites sur une charge ou une semaine (audit 360°, tour 52, C15-461 à 465, CA15-82). */
+/** IA.LTAIR : cuisson vue à l'œil, produits périmés, suites sur une charge ou une semaine (audit 360°, tour 52, C15-461 à 467, CA15-82). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
@@ -7,6 +7,7 @@ import type { Bloc, Contexte } from "@/lib/ialtair/reponse";
 import { relireSuite } from "@/lib/ialtair/suites";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createExpense } from "@/lib/services/finance/expenses";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -16,6 +17,7 @@ const vue: Vue = {
   isDemo: false,
   guides: async () => HELP_GUIDES,
 };
+let cafe: string;
 let A: Awaited<ReturnType<typeof makeTenant>>;
 /** Pose les questions l'une après l'autre dans la même conversation ; rend la dernière réponse. */
 const dire = async (...questions: string[]) => {
@@ -32,7 +34,7 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Tour52");
   const companyId = (await createCompany(A.ctx, { legalName: "Tour52 SAS" })).id;
-  await createEstablishment(A.ctx, { companyId, name: "Café Test" });
+  cafe = (await createEstablishment(A.ctx, { companyId, name: "Café Test" })).id;
 });
 afterAll(async () => {
   await pool.end();
@@ -130,5 +132,29 @@ describe("un appareil numéroté absent de la réponse est signalé (C15-465)", 
     };
     expect(motsOublies("le frigo 2 est ok", [b])).toContain("frigo 2");
     expect(motsOublies("le frigo est ok", [b])).toEqual([]);
+  });
+});
+
+describe("un jour de fermeture, puis son coût (C15-467)", () => {
+  it.each(["Ça me coûterait combien ?", "Je perds combien ?"])("%s", async (suite) => {
+    const b = await dire("Est-ce que je peux fermer le lundi ?", suite);
+    expect(b.sujet).toBe("ventes_detail");
+  });
+});
+
+describe("une charge seule, par jour (C15-466)", () => {
+  it("répartit le poste demandé sur les jours du mois", async () => {
+    await createExpense(A.ctx, {
+      establishmentId: cafe,
+      category: "rent",
+      label: "Charge fictive",
+      amountHt: "3000",
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-30",
+      vatRate: "0",
+      dataStatus: "real_unvalidated",
+    });
+    const texte = (await dire("Mon loyer par jour en novembre")).texte.replace(/[\u202f\u00a0]/g, " ");
+    expect(texte).toContain("100,00 € HT par jour");
   });
 });
