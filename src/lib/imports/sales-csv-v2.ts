@@ -20,6 +20,7 @@ import {
   HEADER_ALIASES,
   MAX_IMPORT_BYTES,
   MAX_IMPORT_ROWS,
+  montantsEcrits,
   normalizeHeader,
   parseCovers,
   parseDate,
@@ -29,6 +30,7 @@ import {
   type ImportIssue,
   type ParsedSaleRow,
 } from "./sales-csv";
+import { montantsDuFichier } from "@/lib/format/milliers";
 import { parisDate, parisHHMM } from "@/lib/team/clock";
 import { valeurDe } from "@/lib/format/dictionnaire";
 import { LIGNES_PAR_ETAPE, dUnTrait, type Etapes } from "./par-etapes";
@@ -442,6 +444,9 @@ export function* etapesSalesCsvV2(
   const drafts: Draft[] = [];
   /** Tickets dont une ligne est refusée : le contrôle des paiements y serait faux (ligne manquante), il est sauté. */
   const failedTickets = new Set<string>();
+  const montant = montantsDuFichier(
+    montantsEcrits(parsed.data, ["montant_ttc", "montant_ht", "remise_ttc", "offert_ttc"]),
+  );
   const lireLigne = (r: (typeof parsed.data)[number], idx: number) => {
     const line = idx + 2;
     const rowErrors: ImportIssue[] = [];
@@ -503,7 +508,7 @@ export function* etapesSalesCsvV2(
       else if (method.length > 40) err("mode_paiement", "mode de paiement trop long (40 caractères max.)");
       let amount: Money | null = null;
       try {
-        amount = Money.of(parseFrenchDecimal(get("montant_ttc"))).round();
+        amount = Money.of(parseFrenchDecimal(montant(get("montant_ttc")))).round();
       } catch (e) {
         err("montant_ttc", (e as Error).message);
       }
@@ -547,14 +552,14 @@ export function* etapesSalesCsvV2(
       err("taux_tva", (e as Error).message);
     }
     try {
-      amount = Money.of(parseFrenchDecimal(get("montant_ttc")));
+      amount = Money.of(parseFrenchDecimal(montant(get("montant_ttc"))));
     } catch (e) {
       err("montant_ttc", (e as Error).message);
     }
     if (rate && amount) breakdown = fromTTC(amount, rate);
     if (breakdown && get("montant_ht")) {
       try {
-        const declared = Money.of(parseFrenchDecimal(get("montant_ht"))).round();
+        const declared = Money.of(parseFrenchDecimal(montant(get("montant_ht")))).round();
         const diff = declared.sub(breakdown.ht).amount.abs();
         if (diff.greaterThan(new D("0.01"))) {
           err(
@@ -611,7 +616,7 @@ export function* etapesSalesCsvV2(
       if (!has(k)) return null; // colonne absente : non fourni
       if (!get(k)) return Money.zero(); // cellule vide : aucune remise / rien d'offert
       try {
-        const m = Money.of(parseFrenchDecimal(get(k))).round();
+        const m = Money.of(parseFrenchDecimal(montant(get(k)))).round();
         if (m.isNegative()) {
           err(k, `${label} négatif « ${get(k)} » (indiquez la valeur accordée, positive)`);
           return null;
