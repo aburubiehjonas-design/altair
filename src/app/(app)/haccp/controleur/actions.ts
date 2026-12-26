@@ -9,6 +9,7 @@ import { publicOrigin } from "@/lib/http/public-origin";
 import { todayParis } from "@/lib/web/scope";
 import { headers } from "next/headers";
 import { asForm } from "@/lib/web/action-args";
+import { str } from "@/app/(app)/haccp/champ";
 
 export type ShareFormState = {
   status: "idle" | "success" | "error";
@@ -17,7 +18,6 @@ export type ShareFormState = {
   qr?: string;
   until?: string;
 };
-const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): ShareFormState {
   if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[haccp contrôleur]", e);

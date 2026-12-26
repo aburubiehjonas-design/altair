@@ -12,7 +12,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { codeSerre } from "@/lib/search/numbers";
 import { chiffresTelephone, trouveMots } from "@/lib/format/sans-accent";
 import { pluriel } from "@/lib/format/pluriel";
-import type { SearchFamily, SearchGroup } from "@/lib/services/core/search";
+import type { FoundItem, SearchFamily } from "@/lib/services/core/search";
 
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 const parts = (...x: (string | null | undefined | false)[]) => x.filter(Boolean).join(" · ");
@@ -32,7 +32,7 @@ export interface MoreSearch {
 export interface MoreFamily {
   key: SearchFamily;
   label: string;
-  run: (max: number) => Promise<SearchGroup["items"]>;
+  run: (max: number) => Promise<FoundItem[]>;
 }
 
 export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFamily[] {
@@ -114,6 +114,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
                   : x.paid === "partial" && "payée en partie",
           ),
           href: `/finance/factures/${x.id}`,
+          est: x.est,
         })),
     });
   if (can("bank.view"))
@@ -139,6 +140,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
             title: x.label ?? x.party ?? "Opération",
             detail: parts(x.date && frDate(x.date), money(x.amount)),
             href: x.href,
+            est: x.est,
           }));
       },
     });
@@ -156,14 +158,12 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
             .select({
               id: C.id,
               est: C.establishmentId,
-              place: schema.establishments.name,
               name: C.name,
               trade: C.trade,
               contact: C.contactName,
               phone: C.phone,
             })
             .from(C)
-            .innerJoin(schema.establishments, eq(schema.establishments.id, C.establishmentId))
             .where(
               and(
                 eq(C.organizationId, org),
@@ -188,9 +188,9 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
         ).map((x) => ({
           id: x.id,
           title: x.name,
-          // Le même prestataire est souvent noté dans chaque restaurant.
-          detail: parts(tradeOf(x.trade).label, x.contact, formatPhone(x.phone), ids.length > 1 && x.place),
+          detail: parts(tradeOf(x.trade).label, x.contact, formatPhone(x.phone)),
           href: `/administratif/annuaire?${new URLSearchParams({ e: x.est, q: x.name })}#prestataires`,
+          est: x.est,
         })),
     });
 
@@ -201,7 +201,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
       run: async (max) =>
         (
           await dbx
-            .select({ id: J.id, title: J.title, team: J.team })
+            .select({ id: J.id, est: J.establishmentId, title: J.title, team: J.team })
             .from(J)
             .where(
               and(
@@ -213,7 +213,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
             )
             .orderBy(pertinence(J.title, q), asc(J.title), asc(J.id))
             .limit(max)
-        ).map((x) => ({ id: x.id, title: x.title, detail: x.team, href: `/administratif/postes/${x.id}` })),
+        ).map((x) => ({ id: x.id, title: x.title, detail: x.team, href: `/administratif/postes/${x.id}`, est: x.est })),
     });
   }
 
@@ -228,6 +228,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
           await dbx
             .select({
               id: I.id,
+              est: I.establishmentId,
               title: I.title,
               status: I.status,
               day: sql<string>`to_char(${I.reportedAt} at time zone 'Europe/Paris', 'DD/MM/YYYY')`,
@@ -251,6 +252,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
           detail: parts(x.equipment, ISSUE_STATE[x.status], `signalée le ${x.day}`),
           // Devis, réparation et facture sont sur la page de la panne, pas sur la fiche de l'équipement (C06-128).
           href: `/maintenance/pannes/${x.id}`,
+          est: x.est,
         })),
     });
   }
@@ -263,7 +265,14 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
       run: async (max) =>
         (
           await dbx
-            .select({ id: V.id, author: V.author, text: V.text, rating: V.rating, on: V.reviewedOn })
+            .select({
+              id: V.id,
+              est: V.establishmentId,
+              author: V.author,
+              text: V.text,
+              rating: V.rating,
+              on: V.reviewedOn,
+            })
             .from(V)
             .where(and(eq(V.organizationId, org), inArray(V.establishmentId, ids), contientMots([V.author, V.text], q)))
             .orderBy(desc(V.reviewedOn), asc(V.id))
@@ -273,6 +282,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
           title: `${x.author ?? "Avis anonyme"} · ${x.rating}/5`,
           detail: parts(frDate(x.on), extrait(x.text)),
           href: `/reputation/${x.id}`,
+          est: x.est,
         })),
     });
   }
@@ -289,6 +299,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
           await dbx
             .select({
               id: G.id,
+              est: G.establishmentId,
               name: G.groupName,
               agency: G.agency,
               ref: G.externalRef,
@@ -311,6 +322,7 @@ export function moreFamilies({ ctx, q, montant, ests, dbx }: MoreSearch): MoreFa
             x.state === "annulee" ? "annulé" : x.state === "option" && "en option",
           ),
           href: `/groupes/${x.id}`,
+          est: x.est,
         })),
     });
   }

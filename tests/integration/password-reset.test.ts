@@ -72,6 +72,8 @@ describe("mot de passe oublié", () => {
     expect(await inviteInfo(token)).toBeNull();
     await expect(acceptInvite(token, PW, META)).rejects.toThrow(/plus valable/);
     await expect(completePasswordReset(token, "court", META)).rejects.toThrow(/12 caractères/);
+    // C18-065 : l'ancien mot de passe n'est pas repris, et le lien sert encore.
+    await expect(completePasswordReset(token, PW, META)).rejects.toThrow(/déjà votre mot de passe actuel/);
     await completePasswordReset(token, "NouveauMotDePasse-2026", META);
     await expect(completePasswordReset(token, "NouveauMotDePasse-2026", META)).rejects.toThrow(/plus valable/);
     const u = (await db.select().from(schema.users).where(eq(schema.users.email, "oubli@test.local")))[0]!;
@@ -105,6 +107,31 @@ describe("mot de passe oublié", () => {
     const liens = await Promise.all([memberResetLink(A.ctx, m.id), memberResetLink(A.ctx, m.id)]);
     const valables = (await Promise.all(liens.map((l) => resetInfo(l.token)))).filter(Boolean);
     expect(valables).toHaveLength(1);
+  });
+
+  it("le lien ne sert pas à deviner le mot de passe en cours : cinq essais, puis il attend sans être perdu (C18-065)", async () => {
+    const m = (await listMembers(A.ctx)).find((x) => x.email === "rafale@test.local")!;
+    const { token } = await memberResetLink(A.ctx, m.id);
+    const essai = (mdp: string) =>
+      completePasswordReset(token, mdp, META).then(
+        () => "changé",
+        (e: Error) => e.message,
+      );
+    // Envois simultanés : la limite tient aussi.
+    const r = await Promise.all(Array.from({ length: 8 }, () => essai(PW)));
+    expect(r.filter((x) => /déjà votre mot de passe/.test(x)).length).toBeLessThanOrEqual(5);
+    expect(r.every((x) => /déjà votre mot de passe|Trop d'essais/.test(x))).toBe(true);
+    expect(await essai("MarmiteApresOrage-42")).toMatch(/Trop d'essais.*ce lien sert encore/);
+    expect((await login("rafale@test.local", PW, META)).ok).toBe(true);
+    expect(await resetInfo(token)).not.toBeNull();
+    const T = schema.authThrottle;
+    await db
+      .update(T)
+      .set({ createdAt: sql`now() - interval '16 minutes'` })
+      .where(eq(T.kind, "account_password"));
+    expect(await essai("MarmiteApresOrage-42")).toBe("changé");
+    // Le nouveau mot de passe remet le compteur à zéro.
+    expect(await db.select().from(T).where(eq(T.kind, "account_password"))).toEqual([]);
   });
 
   it("lien donné par l'administrateur pour un membre déjà connecté", async () => {

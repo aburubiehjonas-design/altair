@@ -14,7 +14,7 @@ import { type Contexte } from "@/lib/ialtair/reponse";
 import { type Avant, relireApresUneRegle, relireSuite } from "@/lib/ialtair/suites";
 import { addMonths } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";
-import { relireRaccourci } from "@/lib/ialtair/calculs";
+import { relireRaccourci } from "@/lib/ialtair/raccourcis";
 import * as presence from "@/lib/services/steering/ialtair-presence";
 import { MEME_QUESTION, SUR_UNE_PERSONNE, precise, CHEZ_UN_FOURNISSEUR } from "@/lib/services/steering/ialtair-sujets";
 import { motsDePeriode } from "@/lib/services/steering/ialtair-periodes";
@@ -118,9 +118,12 @@ export async function completerQuestion(
   // « Factures de Metro », puis « la plus grosse » ou « et celles en retard ? » : toujours les siennes.
   if (avant?.sujets[0] === "achats" && avant.question && /(?<= |^)factures?(?= |$)/.test(avant.question)) {
     const dit = normaliser(brut);
-    const tri = /^(?:et )?(?:(?:quelle est|c est quoi) )?la (plus (?:grosse|petite|recente)|derniere)$/.exec(dit)?.[1];
+    const tri =
+      /^(?:et )?(?:(?:quelle est|c est quoi) )?la (plus (?:grosse|petite|recente)|derniere)(?: facture)?$/.exec(
+        dit,
+      )?.[1];
     if (tri)
-      brut = `la ${tri} ${avant.question.replace(/(?<= |^)(?:la |ma )?(?:plus (?:grosse|petite|recente)|derniere) (?=facture)/, "").replace(/^(?:les|mes|la|ma|quelles? (?:sont|est)) /, "")}`;
+      brut = `la ${tri} ${avant.question.replace(/(?<= |^)(?:la |ma )?(?:plus (?:grosse|petite|recente)|derniere) (?=facture)/, "").replace(/^(?:montre[sz]? (?:moi )?|affiche[sz]? (?:moi )?|donne[sz]? (?:moi )?|voir )?(?:les |mes |la |ma |quelles? (?:sont|est) (?:les |mes )?)?/, "")}`;
     else if (
       /^(?:et )?(?:(?:celles?|les factures) )?(?:qui sont )?(?:en retard|a payer|impayees?|pas payees?)$/.test(dit)
     ) {

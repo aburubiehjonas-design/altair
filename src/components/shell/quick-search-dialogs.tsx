@@ -4,8 +4,10 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition } from "reac
 import { ArrowRight, Clock3, FileText, Keyboard, Search, X } from "lucide-react";
 import { quickSearchAction } from "@/app/(app)/recherche/actions";
 import { loginUrlFor } from "@/lib/auth/return-path";
+import { useLatest } from "@/lib/react/use-latest";
 import { latestOnly } from "@/lib/react/latest-only";
 import { parseStringList, useStored } from "@/lib/react/use-stored";
+import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 import type { NavCategory } from "@/lib/shell/categories";
 import { GO_KEYS, matchPages, recentPages, type QuickPage } from "@/lib/shell/quick";
 import type { SearchGroup } from "@/lib/services/core/search";
@@ -25,12 +27,15 @@ export type QuickAsk = { kind: "search" | "help"; n: number };
 /** Fenêtres de recherche et d'aide des raccourcis, chargées à part par `QuickSearch` (quick-search.tsx) à leur première ouverture. */
 export function QuickSearchDialogs({
   ask,
+  takeEarly,
   pages,
   storageKey,
   categories,
   ctrl,
 }: {
   ask: QuickAsk;
+  /** Rend les lettres tapées pendant l'ouverture ; `null` si la personne a fait Échap entre-temps. */
+  takeEarly: () => string | null;
   pages: QuickPage[];
   storageKey: string;
   categories: NavCategory[];
@@ -174,17 +179,23 @@ export function QuickSearchDialogs({
     if (q.length < 2) return;
     timer.current = setTimeout(() => startTransition(() => search(q)), 200);
   };
+  const early = useLatest({ takeEarly, onQuery });
   useEffect(() => {
     if (ask.kind === "help") {
-      if (!help.current?.open) help.current?.showModal();
+      ouvrirFenetre(help.current);
       return;
     }
     help.current?.close();
-    if (!dialog.current?.open) dialog.current?.showModal();
-    input.current?.select();
-  }, [ask]);
+    const typed = early.current.takeEarly();
+    if (typed === null) return;
+    // Écrit dans le champ avant de l'ouvrir : la lettre suivante s'ajoute, sans attendre le prochain affichage.
+    if (typed && input.current) input.current.value = typed;
+    ouvrirFenetre(dialog.current);
+    if (typed) early.current.onQuery(typed);
+    else input.current?.select();
+  }, [ask, early]);
   const go = (href: string) => {
-    dialog.current?.close();
+    fermerFenetre(dialog.current);
     router.push(href);
   };
 
@@ -221,9 +232,10 @@ export function QuickSearchDialogs({
         ref={dialog}
         aria-label="Rechercher"
         data-quick-search
+        onCancel={surAnnulation}
         className={`${box} mt-[12vh] w-[min(640px,calc(100vw-2rem))] [@media(max-height:500px)]:mt-2`}
         onClick={(e) => {
-          if (e.target === dialog.current) dialog.current?.close();
+          if (e.target === dialog.current) fermerFenetre(dialog.current);
         }}
       >
         <div className="flex items-center gap-2 border-b border-border px-4">
@@ -254,7 +266,7 @@ export function QuickSearchDialogs({
           )}
           <button
             type="button"
-            onClick={() => dialog.current?.close()}
+            onClick={() => fermerFenetre(dialog.current)}
             aria-label="Fermer"
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-surface-2"
           >
@@ -358,7 +370,7 @@ export function QuickSearchDialogs({
             className="ml-auto inline-flex min-h-6 items-center gap-1 font-medium hover:text-fg"
             onClick={() => {
               dialog.current?.close();
-              help.current?.showModal();
+              ouvrirFenetre(help.current);
             }}
           >
             <Keyboard className="h-3.5 w-3.5" aria-hidden />
@@ -371,16 +383,17 @@ export function QuickSearchDialogs({
         ref={help}
         aria-label="Raccourcis clavier"
         data-shortcuts-help
+        onCancel={surAnnulation}
         className={`${box} w-[min(460px,calc(100vw-2rem))]`}
         onClick={(e) => {
-          if (e.target === help.current) help.current?.close();
+          if (e.target === help.current) fermerFenetre(help.current);
         }}
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h2 className="text-lg font-bold">Raccourcis clavier</h2>
           <button
             type="button"
-            onClick={() => help.current?.close()}
+            onClick={() => fermerFenetre(help.current)}
             aria-label="Fermer"
             className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface-2"
           >

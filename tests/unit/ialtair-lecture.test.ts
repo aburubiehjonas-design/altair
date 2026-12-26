@@ -1,6 +1,7 @@
 /** IA.LTAIR : ce qui est lu, avant tout calcul. Phrases qui ont été mal lues au moins une fois. */
 import { describe, expect, it } from "vitest";
-import { calculDemande, relireRaccourci } from "@/lib/ialtair/calculs";
+import { calculDemande } from "@/lib/ialtair/calculs";
+import { relireRaccourci } from "@/lib/ialtair/raccourcis";
 import { lireQuestion } from "@/lib/ialtair/intentions";
 import { normaliser } from "@/lib/ialtair/texte";
 

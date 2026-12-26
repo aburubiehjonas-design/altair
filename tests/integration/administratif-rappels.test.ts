@@ -35,7 +35,7 @@ import { globalSearch } from "@/lib/services/core/search";
 import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { PACKS, viewOf } from "@/lib/modules/packs";
-import { abimer, makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, abimer, makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-12-23T10:00:00Z"),
   T = "2026-12-23";
@@ -73,6 +73,10 @@ describe("rappels d'échéance", () => {
   it("une fois par étape et par date, regroupés, jamais la nuit ni chez le voisin", async () => {
     const { id } = await deposit("bail", "bail", { expiresOn: "2027-01-10" });
     expect(await runDocumentReminders(NOW, { hour: 5 })).toEqual({ establishments: 0, reminders: 0 });
+    // Accès arrêté : rien n'est contrôlé, et le jour n'est pas compté comme déjà fait à la réouverture (C16-169).
+    await accesArrete(A.ctx.organizationId, true);
+    expect(await runDocumentReminders(NOW, { hour: 10 })).toEqual({ establishments: 0, reminders: 0 });
+    await accesArrete(A.ctx.organizationId, false);
     expect(await runDocumentReminders(NOW, { hour: 10 })).toEqual({ establishments: 1, reminders: 1 });
     expect(await runDocumentReminders(NOW, { hour: 11 })).toEqual({ establishments: 0, reminders: 0 });
     const [n] = await bell(A.ctx.organizationId);
