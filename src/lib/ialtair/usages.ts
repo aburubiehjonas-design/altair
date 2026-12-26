@@ -47,6 +47,114 @@ const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
   {
     si: [
+      mots(
+        "(?:nom|contact) (?:de |du |de la |de l |d )(?:mon |ma |notre |mes )?(?:comptable|expert comptable|plombier|electricien|frigoriste|chauffagiste|assureur|banquier|avocat|depanneur|proprietaire|syndic|serrurier|medecin du travail)",
+      ),
+    ],
+    sauf: mots("combien|urgences?"),
+    dit: {
+      titre: "Vos contacts utiles",
+      texte:
+        "Vos contacts notés sont dans l'annuaire : comptable, dépanneurs, assureur, propriétaire. S'il n'y est pas, regardez en haut d'une facture ou d'un contrat, puis ajoutez-le pour le retrouver la prochaine fois.",
+      page: { href: "/administratif/annuaire", label: "Ouvrir l'annuaire" },
+    },
+  },
+  {
+    // « Il me manque un serveur ce soir » : la personne le dit, je ne réponds pas que tout le monde est là.
+    si: [
+      mots(
+        "(?:me |nous )(?:manque|faudrait) (?:un |une |\\d+ |quelqu un|du monde|du personnel)?(?: ?(?:serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|barman|runner|extra|personnes?|bras))?",
+      ),
+      mots(
+        "quelqu un|du monde|du personnel|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|barman|runner|extra|personnes?|bras",
+      ),
+    ],
+    sauf: mots("combien|qui|heures?|salaire|euros?|semaine prochaine|mois"),
+    dit: PERSONNE_MANQUE.dit,
+  },
+  {
+    si: [
+      mots("j ai|on a|je viens d|on vient d"),
+      mots("(?:embauche|recrute|embaucher|recruter|pris) (?:quelqu un|un\\w* (?!client)\\w+|une personne)"),
+    ],
+    sauf: mots("combien|quand|comment recruter"),
+    dit: {
+      titre: "Une personne vient d'être embauchée",
+      texte:
+        "Avant sa première heure de travail : la déclaration d'embauche (DPAE), obligatoire même pour un seul soir. Vérifiez sa pièce d'identité, et l'autorisation de travail si elle n'est pas d'un pays de l'Union européenne. Faites signer le contrat, inscrivez-la à la mutuelle et au registre du personnel, et prévoyez la visite médicale. Créez ensuite sa fiche dans l'équipe, puis ajoutez-la au planning.",
+      page: { href: "/equipe", label: "Créer sa fiche" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:faire|demander|obtenir|avoir|recevoir|noter) (?:un |mon |l )avoirs?|avoir (?:du|au|chez le|d un) (?:fournisseur|client)",
+      ),
+    ],
+    sauf: mots("combien|quels?|liste|un avoir (?:recu|du mois)|note|avis"),
+    dit: {
+      titre: "Un avoir",
+      texte:
+        "Pour un fournisseur : écrivez ce qui manque ou est abîmé sur le bon de livraison, envoyez une photo le jour même, et demandez l'avoir avec le numéro de la facture. Ne payez pas la facture entière avant de l'avoir reçu, ou notez la somme à déduire. Pour un client : l'avoir se fait sur votre caisse ou votre logiciel de facturation, jamais en changeant une facture déjà envoyée.",
+      page: { href: "/achats/avoirs", label: "Voir les avoirs" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("controles?|inspection|inspecteurs?|ddpp"), mots("prepar\\w*|faire quoi|je montre quoi|quoi montrer")],
+    sauf: mots("combien|resultats?|note|caisse|fiscal|urssaf|travail|quels?|quand|alcootest"),
+    dit: CONTROLE_HYGIENE,
+  },
+  {
+    si: [
+      mots("terrasses?"),
+      mots("ouvrir|installer|mettre|creer|agrandir|sortir|faire"),
+      mots("peux|peut|puis|droit|autorisation|faut|comment|dois"),
+    ],
+    sauf: mots(
+      "combien|demain|ce soir|ce midi|aujourd|samedi|dimanche|chauff\\w*|fumer|bruit|heures?|meteo|temps|ventes?|musique|planning|reserv\\w*",
+    ),
+    dit: {
+      titre: "Installer une terrasse",
+      texte:
+        "Sur le trottoir ou une place, il faut une autorisation d'occupation du domaine public, demandée à la mairie, ou à la préfecture sur une grande route. Elle est personnelle, à durée limitée, et payante. Sur un terrain privé, demandez l'accord du propriétaire ou de la copropriété. Laissez le passage des piétons libre. Pour servir de l'alcool dehors, vérifiez que votre licence couvre la terrasse. Prévenez aussi votre assurance. Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, terrasse sur le domaine public",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F10003",
+      },
+      page: { href: "/administratif/documents", label: "Ranger l'autorisation" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("food cost|cout matiere|ratio matiere|cout des marchandises|cout des plats"),
+      mots("trop|baisser|reduire|diminuer|explose\\w*|ameliorer|eleve|haut"),
+      mots("quoi|comment|que faire|baisser|reduire|diminuer|aide"),
+    ],
+    sauf: mots("combien|semaine derniere|mois dernier"),
+    dit: {
+      titre: "Faire baisser le coût des marchandises",
+      texte:
+        "Prenez vos dix plats les plus vendus et refaites leur fiche technique avec les prix d'achat du jour : c'est là que se cache presque tout l'écart. Pesez les portions pendant un service. Comparez vos dix plus gros achats chez deux fournisseurs. Notez les pertes chaque soir pendant deux semaines. Ensuite seulement, montez le prix des plats qui se vendent bien et rapportent peu, ou retirez-les. Vérifiez aussi que toutes les factures du mois sont arrivées, sinon le chiffre est faux. C'est un usage du métier.",
+      page: { href: "/menus", label: "Ouvrir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("stocks?|inventaire"), mots("valait|valeur|vaut"), mots("dernier|derniere|avant|hier|passee?|\\d{4}")],
+    sauf: mots("dernier inventaire"),
+    dit: {
+      titre: "La valeur du stock avant",
+      texte:
+        "Je connais la valeur du stock d'aujourd'hui, pas celle d'une date passée. Pour l'avoir, gardez un inventaire à la fin de chaque mois : l'écart entre deux inventaires montre ce qui a été vraiment consommé.",
+      page: { href: "/stocks", label: "Voir le stock" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("perim\\w*|expir\\w*|dlc|dates? (?:limites?|courtes?)|a consommer"),
       mots("demain|bientot|dans|ce soir|aujourd hui|apres demain|courtes?"),
       mots(
@@ -667,7 +775,7 @@ const USAGES: readonly RegleDite[] = [
         "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz",
       ),
       mots(
-        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisie?s?|gonflee?s?|collante?s?|gluante?s?",
+        "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?",
       ),
     ],
     sauf: mots("combien|avis|ventes?|vendu\\w*|prix|marge"),
@@ -917,11 +1025,11 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "manqu\\w*|pas tout recu|(?:moins|pas) (?:que |ce qui (?:etait|est) |autant que )?(?:prevue?s?|commandee?s?)|(?:est|etait|encore|toujours) incomplete?s?",
+        "manqu\\w*|oublie|oublies|pas tout recu|(?:moins|pas) (?:que |ce qui (?:etait|est) |autant que )?(?:prevue?s?|commandee?s?)|(?:est|etait|encore|toujours) incomplete?s?",
       ),
       mots("livraisons?|livreu\\w*|livre|livree?s?"),
     ],
-    sauf: mots("combien|quelles?|liste|livreurs?|retards?|ce mois|cette semaine"),
+    sauf: mots("combien|quelles?|liste|manque (?:un|de|des|deux) livreurs?|retards?|ce mois|cette semaine"),
     dit: {
       titre: "Il manque des produits dans une livraison",
       texte:
