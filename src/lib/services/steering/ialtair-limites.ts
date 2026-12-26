@@ -64,7 +64,7 @@ export const LIMITES: readonly {
     lien: { href: "/equipe", label: "Voir l'équipe" },
   },
   {
-    mots: /(?<= |^)coute(?:nt)? (?:\w+ ){0,3}heures? d ouverture(?= |$)/,
+    mots: /(?<= |^)coute(?:nt)? (?:\w+ ){0,3}heures? (?:d ouverture|de fermeture)(?= |$)|(?<= |^)heures? (?:d ouverture|de fermeture) (?:\w+ ){0,5}cout(?:e|ent|erait)(?= |$)/,
     titre: "Coût d'une heure d'ouverture",
     texte:
       "Je ne calcule pas ce coût : il faudrait répartir toutes vos charges sur vos heures d'ouverture. Demandez « Quelles sont mes charges fixes par jour ? » pour vous en approcher.",
@@ -477,7 +477,7 @@ export const LIMITES: readonly {
       "Je ne sais pas quel membre de l'équipe a fait une remise, un offert ou une annulation. Cette information est dans votre caisse. Demandez « Combien de remises ce mois-ci ? » pour le montant.",
   },
   {
-    mots: /(?<= |^)(?:quand|quel jour|quels jours|combien d heures?|a quelle heure|mes heures) (?:\w+ ){0,3}(?:je|me|j) (?:travaille|bosse|commence|finis|termine|reste)(?= |$)(?! (?:a perte|plus|dans|de l|pour))|(?<= |^)combien de (?:jours|heures) (?:est ce que )?(?:j ai|je|ai je) (?:travaille|bosse|fait)(?= |$)|(?<= |^)mes (?:prochains? )?(?:shifts?|horaires?)(?= |$)(?! d ouverture)|(?<= |^)mon (?:conge|absence|arret) (?:\w+ ){0,3}(?:accepte\w*|valide\w*|refuse\w*)(?= |$)/,
+    mots: /(?<= |^)(?:quand|quel jour|quels jours|combien d heures?|a quelle heure|mes heures) (?:\w+ ){0,3}(?:je|me|j) (?:travaille|bosse|commence|finis|termine|reste)(?= |$)(?! (?:a perte|plus|dans|de l|pour))|(?<= |^)combien de (?:jours|heures) (?:est ce que )?(?:j ai|je|ai je) (?:travaille|bosse|fait)(?= |$)(?! a perte)|(?<= |^)mes (?:prochains? )?(?:shifts?|horaires?)(?= |$)(?! d ouverture)|(?<= |^)mon (?:conge|absence|arret) (?:\w+ ){0,3}(?:accepte\w*|valide\w*|refuse\w*)(?= |$)/,
     titre: "Mon planning",
     texte: "Vos propres horaires, vos heures et la réponse à vos demandes sont dans « Mon planning ».",
     lien: { href: "/mon-planning", label: "Ouvrir Mon planning" },

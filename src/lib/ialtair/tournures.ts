@@ -10,6 +10,11 @@ const POSTE = "(?:loyer|electricite|gaz|energie|eau|assurance|telephone|entretie
 const MOIS_DIT =
   "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Combien de kilos de frites on passe par semaine ? » : ce qui est vendu.
+  [
+    /^combien (?:de |d )(?:(?:kilos?|kg|litres?|portions?|assiettes?|parts?) (?:de |d ))?([a-z]{3,}(?: [a-z]{3,})?) (?:on |je |nous )(?:passe|passons|ecoule|debite|sort)(?: (?:par|chaque) (semaine|jour|mois))?$/,
+    (m) => `combien de ${m[1]} vendus${m[2] ? ` par ${m[2]}` : ""}`,
+  ],
   // « Combien d'avis cinq étoiles ? » : la note se lit en chiffre.
   [
     /^(?!(?:j ai|on a|nous avons) (?:recu|eu) )(.*(?<= |^))(une?|deux|trois|quatre|cinq) (etoiles?(?: .*)?)$/,
@@ -37,10 +42,27 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     ),
     (m) => `${/moins|pire/.test(m[1]!) ? "pire" : "meilleure"} journee ${/^c/.test(m[2]!) ? "" : "de "}${m[2]}`,
   ],
+  // « Quel est le jour où on a le plus vendu en novembre ? », « mon meilleur jour d'octobre » : une date aussi.
+  [
+    new RegExp(
+      `^(?:quel(?:le)? (?:est|etait|a ete) )?(?:le |la |mon |ma |notre )?(?:(?:jour|journee|date) ou (?:on a|j ai|nous avons|ca a) (?:le |la )?(plus|mieux|moins)(?: bien)? (?:vendu|encaisse|marche|travaille|fait de ventes|fait de ca)|(meilleure?|pire) (?:jour|journee)) (?:en |de |d )?(${MOIS_DIT}|cette annee|ce mois ci|ce mois)$`,
+    ),
+    (m) => `${/moins|pire/.test(m[1] ?? m[2]!) ? "pire" : "meilleure"} journee ${/^c/.test(m[3]!) ? "" : "de "}${m[3]}`,
+  ],
   // « On a fait mieux que l'an dernier à Noël ? » : la fête de cette année face à la même, un an plus tôt.
   [
     /^(?:est ce qu )?(?:on|j|nous) (?:a|ai|avons) (?:fait|vendu) (?:mieux|plus|moins|autant) (?:que|qu) l (?:an|annee) (?:derniere?|passee?) (?:a |au |pour |le jour de |la )?(noel|nouvel an|la saint valentin|saint valentin|fete des (?:meres|peres)|halloween|14 juillet|paques)$/,
     (m) => `ca de ${m[1]} par rapport a l an dernier`,
+  ],
+  // « Combien de jours à perte en novembre » : les jours où je perds, et non le résultat du mois.
+  [
+    /^combien de jours (?:(?:de |en |a )perte|(?:j |on )(?:ai|a) (?:perdu(?: de l argent)?|(?:travaille|tourne|bosse|ouvert) a perte))( .+)?$/,
+    (m) => `quels jours j ai perdu de l argent${m[1] ?? ""}`,
+  ],
+  // « Combien coûte un salarié ? » : la moyenne de l'équipe, et non un produit du catalogue.
+  [
+    /^combien (?:me |nous )?(?:coute|revient) (?:un |une )?(?:salariee?|employee?)(?: en moyenne)?$/,
+    "combien coute un commis",
   ],
   // « Quelle est ma meilleure heure ? »
   [
@@ -265,8 +287,19 @@ const UN_JOUR = /(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)
 /** « Octobre contre septembre » : deux périodes, et rien d'autre. Dans une conversation, le sujet reste celui d'avant. */
 export function deuxPeriodes(texte: string): boolean {
   const m = /^(.+?) (?:par rapport (?:a|au|aux)|compare (?:a|au|aux)|contre|face (?:a|au)|vs|versus) (.+)$/.exec(texte);
-  const seule = (x: string) => /^(?:le )?[tq][1-4](?: 20\d\d)?$/.test(x) || seulementPeriode(x);
-  if (m) return seule(m[1]!) && (seule(m[2]!) || PERIODE_VOISINE.test(m[2]!));
+  // « Le premier trimestre 2026 », « le second semestre ».
+  const RANGE =
+    /^(?:l[ea] )?(?:premiere?|1ere?|seconde?|deuxieme|2e|troisieme|3e|quatrieme|4e) (?:trimestre|semestre)(?: 20\d\d| de l annee derniere)?$/;
+  // « … contre le second » : même mot, même mois ou même année.
+  const RANG_NU = /^(?:l[ea] )?(?:premiere?|1ere?|seconde?|deuxieme|2e|troisieme|3e|quatrieme|4e|derniere?)$/;
+  const seule = (x: string) => RANGE.test(x) || /^(?:le )?[tq][1-4](?: 20\d\d)?$/.test(x) || seulementPeriode(x);
+  if (m)
+    return (
+      seule(m[1]!) &&
+      (seule(m[2]!) ||
+        PERIODE_VOISINE.test(m[2]!) ||
+        (RANG_NU.test(m[2]!) && / (?:trimestre|semestre|quinzaine|semaine)(?= |$)/.test(m[1]!)))
+    );
   // « Septembre et le mois d'avant », « octobre et le suivant ».
   const et = /^(.+?) et (.+)$/.exec(texte);
   return !!et && seule(et[1]!) && (PERIODE_VOISINE.test(et[2]!) || D_AVANT.test(et[2]!));
