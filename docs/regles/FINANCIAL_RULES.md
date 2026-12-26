@@ -190,7 +190,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 
 ## 15. Valorisation du stock et mercuriales (FIN-STOCK-003, `src/lib/finance/valuation.ts`, `src/lib/services/purchasing/price-import.ts`)
 - Méthode choisie par l'organisation (dernier prix par défaut). Stock de départ = dernier inventaire validé (quantité et coût unitaire figé) ; entrées = réceptions (prix livré) et factures hors commande datées après lui, jusqu'à la date ; les avoirs ne sont pas des entrées.
-- Dernier prix : quantité × dernier prix d'achat connu à la date.
+- Dernier prix : quantité × dernier prix d'achat connu à la date. Une ligne à 0 € (offerte, ou reçue sans prix connu) n'est pas un prix : le dernier prix payé reste (C03-285).
 - CUMP : coût = (Qd × Cd + Σ q × p) ÷ (Qd + Σ q) ; sans entrée valorisable, le dernier prix. Valeur = quantité × coût, arrondie au centime.
 - FIFO : la quantité restante est valorisée aux entrées les plus récentes, puis au stock de départ, puis au dernier prix pour le surplus. Entrée sans prix : dernier prix.
 - Prix inconnu : « Donnée manquante » (jamais 0). Stock nul ou négatif : valeur 0. Inventaire validé : coût unitaire = valeur ÷ quantité (6 décimales), figé ; changer de méthode ne le modifie pas.
@@ -365,7 +365,7 @@ Estimations de gestion : aucune de ces valeurs n'est un résultat comptable (Pen
 ### FIN-PURCH-010 — commandes du jour : qui commander et combien (v0.171)
 - Livraison obtenue par une commande passée le jour J avant l'heure limite : premier jour ≥ J + délai (1 jour si non renseigné) dont le jour de la semaine est un jour de livraison du fournisseur (tous les jours si aucun n'est coché).
 - **À commander aujourd'hui** si la livraison obtenue en commandant aujourd'hui est antérieure à celle obtenue en commandant demain. Heure limite passée : la livraison est manquée (« heure limite passée »), le prochain jour de commande est indiqué.
-- Jours couverts : d'aujourd'hui à la livraison suivante (exclue), 21 jours au plus.
+- Jours couverts : d'aujourd'hui à la livraison suivante (exclue), 90 jours au plus (délai de 60 jours accepté sur la fiche du fournisseur).
 - Consommation prévue d'un produit = consommation théorique des 28 derniers jours (FIN-STOCK-004) ÷ CA HT de la fenêtre × Σ CA attendu des jours couverts ; CA attendu d'un jour = moyenne des jours de même nom de la fenêtre ayant eu des ventes (0 si aucun) ; jour fermé (exception « fermé toute la journée ») = 0. Pas de CA dans la fenêtre : pas de prévision.
 - Quantité = consommation prévue + stock minimum − stock (K-118) − quantités des commandes envoyées ou confirmées ; sans prévision : stock cible − stock − en commande ; la plus grande des deux l'emporte ; arrondie au colis supérieur (`packsFor`). Stock inconnu : compté 0 et signalé « à vérifier ». ≤ 0 : rien à commander.
 - Montant estimé = colis × contenance × dernier prix connu (sinon prix catalogue) ; « Donnée manquante » si un prix manque ; alerte si sous le minimum de commande du fournisseur. Estimation de gestion : le bon préparé reste un brouillon à relire, jamais envoyé.

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.2630.0 : audit 360°, chantier 03, tour 48 : export de la mercuriale sur la fiche du fournisseur, prix à 0 € écartés, délais longs (C03-284 à C03-286).
 - [x] v0.2595.0 (audit 360°, chantier 11, tour 66) : contrats et courriers relus mot à mot (accords, « d' », « qu' », « au »), feuille de présence du mois sur une page avec sa signature.
 - [x] v0.2567.0 : audit 360°, chantier 11, tour 65 : noms accordés avec « de » dans les pages, contrats et e-mails (C11-106) ; écart nul sans signe (C11-107).
 - [x] v0.2592.0 : audit 360°, chantier 03, tour 47 : cinq pages Achats et Stocks plus lisibles au téléphone (C03-279 à C03-283).

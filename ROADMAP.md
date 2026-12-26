@@ -4,6 +4,7 @@
 **26/12/2026 (v0.9580.0)** : audit 360°, chantier 13, tour 93 : très gros restaurant ouvert page par page ; exports, comparaison, mercuriales et clôtures n'arrêtent plus le site.
 **26/12/2026 (v0.8790.0)** : AltairPDF, audit 360°, chantier 13, tour 92 : très gros classeurs Excel écrits et relus par morceaux.
 **26/12/2026 (v0.2624.0)** : Google, audit 360°, chantier 21, tours 51 et 52 : réservation, fiche et recherches plus justes. Reste : essais avec le vrai compte Google.
+**26/12/2026 (v0.2630.0)** : Achats, audit 360°, tour 48 : export de la mercuriale sur la fiche du fournisseur, ligne offerte à 0 € jamais prise comme prix, délais longs sans rupture (C03-284 à C03-286).
 **26/12/2026 (v0.2574)** : Marketing, tours 45 et 46 : alerte quand un groupe du Club arrive, change ou s'annule, historique lisible, « 1er janvier » dans les e-mails de réservation, alertes éteintes une fois réglées.
 **26/12/2026 (v0.2584.0)** : Google, audit 360°, chantier 21, tour 50 : mots-clés et carte d'avis plus justes. Reste : essais avec le vrai compte Google.
 **26/12/2026 (v0.2585.0)** : HACCP, audit 360°, tours 52 et 53 : correction d'une livraison sans perte, nouveau problème signalé, refroidissement hors délai annoncé dans la cloche (C01-293 à 296).
