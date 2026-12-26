@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 import { getSession, login, logout } from "@/lib/services/core/auth";
 import { forgetNativeDevice } from "@/lib/services/core/notification-appareils";
@@ -32,6 +33,7 @@ import { directReturn } from "@/lib/notify/company-link";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
 import { asForm } from "@/lib/web/action-args";
+import { withoutTenant } from "@/lib/db/tenant";
 
 /** Connexion réussie : appareil reconnu ou appris, alerte si l'appareil est nouveau (jamais bloquant pour la connexion). */
 async function checkDevice(userId: string, sessionToken: string) {
@@ -97,7 +99,9 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
     return { error: "Service d'authentification indisponible. Réessayez dans un instant.", email };
   }
   if (!result.ok) {
-    if (result.alert) await sendLoginAlerts(result.alert);
+    // Après la réponse, qui reste la même pour tous (C13-197).
+    const { alert } = result;
+    if (alert) after(() => withoutTenant(() => sendLoginAlerts(alert)));
     // Enlisement : la réponse arrive d'autant plus tard que les échecs récents sont nombreux (test d'intrusion 17/12).
     if (result.delayMs) await new Promise((r) => setTimeout(r, result.delayMs));
     // Même message pour un mauvais mot de passe, un compte verrouillé ou protégé et une connexion bloquée : un script ne
