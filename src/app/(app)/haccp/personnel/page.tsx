@@ -15,6 +15,7 @@ import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { AjouterPersonneForm, ProofForm, RetirerPersonneForm, RenewalForm, SignRulesForm } from "./forms";
 import { pluriel } from "@/lib/format/pluriel";
+import { lireMessage } from "@/lib/web/message-signe";
 
 export const metadata: Metadata = { title: "Personnel et hygiène" };
 
@@ -42,6 +43,7 @@ export default async function HaccpPersonnelPage({
   const q = est ? `?e=${est.id}` : "";
   const signerId = typeof sp.signer === "string" ? sp.signer : null;
   const signer = board?.rows.find((r) => r.employeeId === signerId) ?? null;
+  const merci = lireMessage(s.user.id, sp.signe);
   const st = board?.status;
   // HACCP-004 : une seule personne formée suffit par établissement ; on le dit clairement.
   const met = st ? trainingObligationMet(st) : false;
@@ -65,9 +67,7 @@ export default async function HaccpPersonnelPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="space-y-6">
-          {typeof sp.signe === "string" && !signer && (
-            <Alert tone="success" title={`Merci ${sp.signe.slice(0, 80)} : règles signées.`} />
-          )}
+          {merci && !signer && <Alert tone="success" title={merci} />}
           {signer && canRecord ? (
             <Card id="signer" className="mx-auto max-w-3xl">
               <CardTitle

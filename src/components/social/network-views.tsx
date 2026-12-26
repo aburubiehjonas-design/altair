@@ -87,6 +87,7 @@ import { MonthCalendar } from "@/components/social/month-calendar";
 import { monthGrid, monthName, monthOf, shiftMonth } from "@/lib/social/month";
 import { socialInsights } from "@/lib/services/marketing/social-insights";
 import { VideoUpload } from "@/components/social/video-upload";
+import { lireMessage } from "@/lib/web/message-signe";
 
 type SP = Record<string, string | string[] | undefined>;
 const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook: "Facebook" };
@@ -1145,7 +1146,7 @@ export async function NetworkConnection({
   );
   const connect = hasPermission(s.ctx, "connect.manage");
   const meta = await getMetaStatus(s.ctx, est.id);
-  const msg = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
+  const msg = (k: string) => lireMessage(s.user.id, sp[k]);
   const linkHref = `/connect/oauth/meta?etablissement=${est.id}&retour=${encodeURIComponent(path)}`;
   return (
     <>
