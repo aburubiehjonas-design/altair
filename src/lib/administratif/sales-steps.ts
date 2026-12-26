@@ -319,3 +319,7 @@ export const quizDayLabel = (day: string) =>
     day: "numeric",
     month: "long",
   });
+
+/** Case « note » d'un salarié sans réponse : le QCM ne s'ouvre qu'avec la note d'information signée, pendant le service. */
+export const noAnswerLabel = (waiting: "note" | "repos" | null): string =>
+  waiting === "note" ? "Information à signer" : waiting === "repos" ? "Pas venu travailler" : "Pas répondu";

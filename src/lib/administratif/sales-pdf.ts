@@ -5,7 +5,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { cleaner, wrap } from "@/lib/compliance/posting-pdf";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { pluriel } from "@/lib/format/pluriel";
-import { fmtMark, type SalesStep } from "./sales-steps";
+import { fmtMark, noAnswerLabel, type SalesStep } from "./sales-steps";
 
 const W = 595.28,
   H = 841.89,
@@ -117,7 +117,14 @@ export async function quizResultsPdf(o: {
   answers: number;
   expected: number;
   toReview: { step: string; people: number } | null;
-  rows: { name: string; position: string | null; mark: number | null; before: number | null; review: string[] }[];
+  rows: {
+    name: string;
+    position: string | null;
+    mark: number | null;
+    before: number | null;
+    waiting: "note" | "repos" | null;
+    review: string[];
+  }[];
 }): Promise<Uint8Array> {
   const mark = (m: number | null, none: string) => (m === null ? none : `${fmtMark(m)} / 20`);
   const blocks: Block[] = [
@@ -145,7 +152,7 @@ export async function quizResultsPdf(o: {
       ],
       rows: o.rows.map((r) => [
         r.position ? `${r.name}\n${r.position}` : r.name,
-        mark(r.mark, "Pas répondu"),
+        mark(r.mark, noAnswerLabel(r.waiting)),
         mark(r.before, "–"),
         r.review.join(", "),
       ]),
