@@ -156,6 +156,7 @@ export default async function PlatformCostsPage() {
                     title={l.endedOn ? `Fin de « ${l.label} »` : `Arrêter « ${l.label} »`}
                     triggerClass={`${iconButton} pointer-coarse:h-11`}
                     trigger={l.endedOn ? "Changer la fin" : "Arrêter"}
+                    triggerLabel={`${l.endedOn ? "Changer la fin" : "Arrêter"} : ${l.label}`}
                   >
                     <ActionForm
                       action={stopCostAction}
@@ -181,6 +182,7 @@ export default async function PlatformCostsPage() {
                     className="space-y-0"
                     hidden={{ id: l.id }}
                     submit="Supprimer"
+                    quoi={l.label}
                     pending="…"
                     buttonClass={`${iconButton} hover:border-danger hover:text-danger pointer-coarse:h-11`}
                     confirm={`Supprimer « ${l.label} » ? À utiliser pour une erreur de saisie : la ligne disparaît aussi des mois passés. Pour un abonnement terminé, choisissez « Arrêter ».`}

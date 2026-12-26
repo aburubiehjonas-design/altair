@@ -86,6 +86,7 @@ export function BillingCard({
               title={`Arrêter l'abonnement de ${s.place}`}
               triggerClass={button}
               trigger="Arrêter tout de suite"
+              triggerLabel={`Arrêter tout de suite : ${s.place}`}
             >
               <ActionForm action={stopNowAction} hidden={{ organizationId, id: s.id }} submit="Arrêter" pending="…">
                 <p className="text-meta text-muted">
