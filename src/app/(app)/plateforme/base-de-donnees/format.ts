@@ -60,4 +60,5 @@ export const typeFr = (type: string) => TYPES[type.replace(/\(.*\)$/, "")] ?? "C
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Un identifiant de 36 caractères n'apprend rien de plus que ses 8 premiers : la valeur entière reste au survol. */
+export const shortId = (v: string) => (UUID.test(v) ? v.slice(0, 8) : v);
 export const shortCell = (v: string) => (UUID.test(v) ? `${v.slice(0, 8)}…` : v);

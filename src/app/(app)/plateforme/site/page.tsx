@@ -142,7 +142,7 @@ export default async function PlatformSitePage({
                             {i.endedAt ? "Terminé" : `${CHECK_LABEL[i.status]}, en cours`}
                           </Badge>
                         </span>
-                        <span className="block break-words text-xs text-muted">{i.detail}</span>
+                        <span className="block break-words text-xs text-muted first-letter:uppercase">{i.detail}</span>
                         <span className="block text-xs text-muted">
                           Le {dateTime(i.startedAt)}, {i.endedAt ? "pendant" : "depuis"}{" "}
                           {incidentDuration(i.startedAt, i.endedAt ?? now)}

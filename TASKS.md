@@ -7,6 +7,7 @@
 - [x] v0.2433.0 : audit 360°, chantier 11, tour 56 : écart de la Pointeuse juste entre midi et soir (C11-093), équipe du service de nuit visible sur l'accueil après minuit (C11-094).
 - [x] Audit 360°, chantier 13, tour 83 (v0.2436.0) : les encadrés ne montrent que des réponses d'ALTAIR, pièces Pennylane lues sur le serveur contrôlé (C13-194, C13-195).
 - [x] Audit 360°, chantier 03, tour 43 (v0.2442.0) : demande d'avoir lisible sous l'ordinateur, produits aux allergènes non vérifiés ouverts d'un clic, catégories compactes (C03-265 à C03-268).
+- [x] v0.2444.0 (Administration ALTAIR, tour 55) : explications des cartes sur toute la largeur au téléphone, recherche des demandes, liens dans Impayés et Sécurité (C14-166 à C14-169).
 - [x] Audit 360°, chantier 13, tour 82 (v0.2397.0) : accès Google retiré à l'effacement d'un compte, message exact après avoir délié Facebook (C13-192, C13-193).
 - [x] v0.2401.0 : audit 360°, chantier 11, tour 54 : une page sans donnée ne dit plus « tout va bien » (borne, retards, transports, fin de mois, anciens avis, présence, avoirs, heures HACCP, proposition de planning) (C11-092).
 - [x] v0.2408.0 : Achats, tour 42 de l'audit 360° (C03-260 à C03-264).
