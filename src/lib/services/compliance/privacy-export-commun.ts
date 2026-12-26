@@ -1,4 +1,4 @@
-import { eq, and, asc } from "drizzle-orm";
+import { eq, and, asc, type SQL } from "drizzle-orm";
 import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
@@ -27,6 +27,13 @@ export const EMPLOYEE_EXPORT_TABLES: Record<
     file: "conges_reprises.csv (les compteurs eux-mêmes sont recalculés, jamais stockés)",
   },
   clock_events: { included: true, file: "pointages.csv" },
+  clock_event_photos: { included: true, file: "pointages/ et pointages_images.csv (photos gardées 31 jours au plus)" },
+  clock_event_signatures: {
+    included: true,
+    file: "pointages/ et pointages_images.csv (signatures gardées 31 jours au plus)",
+  },
+  user_photos: { included: true, file: "photo_de_profil (si la personne en a mis une)" },
+  tablet_devices: { included: false, reason: "salarié identifié sur une tablette HACCP, pour quelques minutes" },
   sales_server_links: {
     included: true,
     file: "noms_de_caisse.csv (associations choisies ; les associations automatiques ne sont pas stockées)",
@@ -98,6 +105,17 @@ export const CUSTOMER_EXPORT_TABLES: Record<
   reservations: { included: true, file: "reservations.csv" },
   quotes: { included: true, file: "devis.csv" },
   leads: { included: true, file: "demandes_commerciales.csv" },
+  lead_activities: { included: true, file: "demandes_suivi.csv (appels, notes et étapes de chaque demande)" },
+  reservation_waitlist: {
+    included: true,
+    file: "liste_attente.csv (retrouvée par la réservation, l'adresse ou le numéro ; vérifiez si une autre personne les partage)",
+  },
+  reservation_tables: { included: false, reason: "tables attribuées à la réservation, aucune donnée de la personne" },
+  loyalty_wallet_registrations: {
+    included: false,
+    reason:
+      "identifiant technique du téléphone, donné par Apple pour mettre la carte à jour ; la date est dans carte_fidelite.csv",
+  },
   campaign_recipients: { included: true, file: "campagnes.csv (sans les jetons de désabonnement)" },
   whatsapp_sends: { included: true, file: "whatsapp.csv (messages WhatsApp envoyés au client, v0.447)" },
   loyalty_events: { included: true, file: "fidelite.csv" },
@@ -107,6 +125,12 @@ export const CUSTOMER_EXPORT_TABLES: Record<
 
 /** entries : tableau (petits exports) ou flux lu fichier par fichier (fichiers et PDF du salarié, jamais tous en mémoire). */
 export type PersonalExport = { fileName: string; entries: ZipEntry[] | AsyncIterable<ZipEntry>; count: number };
+/** Le salarié dont l'archive se prépare. `mine` : ses lignes à lui, dans son organisation, pour toute table qui porte les deux. */
+export type SalarieExporte = {
+  dbx: DB;
+  org: string;
+  mine: (t: { organizationId: unknown; employeeId: unknown }) => SQL | undefined;
+};
 /** Actions du journal remises au plus ; au-delà, LISEZMOI.txt le dit (avant, la coupe était muette et gardait les plus anciennes). */
 export const JOURNAL_MAX = 10_000;
 const enc = new TextEncoder();
