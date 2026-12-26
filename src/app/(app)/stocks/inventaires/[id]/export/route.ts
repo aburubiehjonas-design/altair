@@ -42,7 +42,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const bytes =
     format === "pdf"
       ? await renderExportPdf(table)
-      : xlsxDoc("Inventaire", table.head, table.rows, { moneyColumns: table.money });
+      : await xlsxDoc("Inventaire", table.head, table.rows, { moneyColumns: table.money });
   const fileName = `altair-${table.fileBase}.${format}`;
   await logGeneratedDownload(s.ctx, {
     permission: "stock.view",
