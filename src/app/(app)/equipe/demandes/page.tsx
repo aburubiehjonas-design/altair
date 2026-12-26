@@ -7,6 +7,7 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { absenceLabel, postedAbsencesText } from "@/lib/team/planning";
 import { awayText, type AwayColleague } from "@/lib/team/absence-overlap";
 import { ActionForm } from "@/components/ui/action-form";
+import { StagedRows } from "@/components/ui/staged-rows";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { decideRequestAction } from "../space-actions";
 import { leaveBalancesFor, type LeaveRow } from "@/lib/services/team/leave";
@@ -57,74 +58,78 @@ export default async function AbsenceRequests() {
         </EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {pending.map(({ r, firstName, lastName, team, postalCode, kept, away }) => {
-            const unit = balances.get(r.employeeId)?.cp.unit ?? "ouvrables";
-            const holidays = holidaysInRequest(r, unit, postalCode);
-            return (
-              <Card key={r.id}>
-                <CardTitle hint={`${team} · demandé le ${DATE.format(r.createdAt)}`}>
-                  {firstName} {lastName}
-                </CardTitle>
-                <p className="text-sm">
-                  <strong>{absenceLabel(r.kind)}</strong> {period(r)}
-                </p>
-                {r.comment && <p className="mt-1 text-sm text-muted">« {r.comment} »</p>}
-                {r.kind === "conge_paye" && (
-                  <p className="mt-1 text-xs text-muted" data-request-days>
-                    Compte pour {fmtDays(cpDaysBetween(r, unit))} de congés payés
-                    {holidays.length > 0 &&
-                      `, dont ${holidays.map((h) => `${h.label} (${day(h.date).slice(0, 5)})`).join(", ")}`}
+          <StagedRows
+            first={8}
+            step={20}
+            rows={pending.map(({ r, firstName, lastName, team, postalCode, kept, away }) => {
+              const unit = balances.get(r.employeeId)?.cp.unit ?? "ouvrables";
+              const holidays = holidaysInRequest(r, unit, postalCode);
+              return (
+                <Card key={r.id}>
+                  <CardTitle hint={`${team} · demandé le ${DATE.format(r.createdAt)}`}>
+                    {firstName} {lastName}
+                  </CardTitle>
+                  <p className="text-sm">
+                    <strong>{absenceLabel(r.kind)}</strong> {period(r)}
                   </p>
-                )}
-                {kept.length > 0 && (
-                  <p className="mt-2 text-xs font-semibold text-danger" data-request-kept>
-                    Déjà posé sur ces jours : {postedAbsencesText(kept)}. Si vous acceptez, cette absence reste et la
-                    demande ne prend que les autres jours.
-                  </p>
-                )}
-                <AwayHint away={away} team={team} />
-                <LeaveHint b={balances.get(r.employeeId)} kind={r.kind} />
-                {canManage && (
-                  <div className="mt-3 flex flex-wrap items-start gap-2">
-                    <ActionForm
-                      action={decideRequestAction}
-                      hidden={{ id: r.id, decision: "accept" }}
-                      submit="Accepter"
-                      className="space-y-2"
-                    >
-                      {holidays.length > 0 && (
-                        <label className="flex max-w-sm items-start gap-2 text-sm">
-                          <input type="checkbox" name="holidaysOff" value="1" className="mt-0.5 size-5 shrink-0" />
-                          <span>
-                            Restaurant fermé {holidays.length > 1 ? "ces jours fériés" : "ce jour férié"} : ne pas
-                            {holidays.length > 1 ? " les" : " le"} compter en congés
-                          </span>
+                  {r.comment && <p className="mt-1 text-sm text-muted">« {r.comment} »</p>}
+                  {r.kind === "conge_paye" && (
+                    <p className="mt-1 text-xs text-muted" data-request-days>
+                      Compte pour {fmtDays(cpDaysBetween(r, unit))} de congés payés
+                      {holidays.length > 0 &&
+                        `, dont ${holidays.map((h) => `${h.label} (${day(h.date).slice(0, 5)})`).join(", ")}`}
+                    </p>
+                  )}
+                  {kept.length > 0 && (
+                    <p className="mt-2 text-xs font-semibold text-danger" data-request-kept>
+                      Déjà posé sur ces jours : {postedAbsencesText(kept)}. Si vous acceptez, cette absence reste et la
+                      demande ne prend que les autres jours.
+                    </p>
+                  )}
+                  <AwayHint away={away} team={team} />
+                  <LeaveHint b={balances.get(r.employeeId)} kind={r.kind} />
+                  {canManage && (
+                    <div className="mt-3 flex flex-wrap items-start gap-2">
+                      <ActionForm
+                        action={decideRequestAction}
+                        hidden={{ id: r.id, decision: "accept" }}
+                        submit="Accepter"
+                        className="space-y-2"
+                      >
+                        {holidays.length > 0 && (
+                          <label className="flex max-w-sm items-start gap-2 text-sm">
+                            <input type="checkbox" name="holidaysOff" value="1" className="mt-0.5 size-5 shrink-0" />
+                            <span>
+                              Restaurant fermé {holidays.length > 1 ? "ces jours fériés" : "ce jour férié"} : ne pas
+                              {holidays.length > 1 ? " les" : " le"} compter en congés
+                            </span>
+                          </label>
+                        )}
+                      </ActionForm>
+                      <ActionForm
+                        action={decideRequestAction}
+                        hidden={{ id: r.id, decision: "refuse" }}
+                        submit="Refuser"
+                        className="flex flex-wrap items-start gap-2 space-y-0"
+                        buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger"
+                      >
+                        <label htmlFor={`note-${r.id}`} className="sr-only">
+                          Motif du refus
                         </label>
-                      )}
-                    </ActionForm>
-                    <ActionForm
-                      action={decideRequestAction}
-                      hidden={{ id: r.id, decision: "refuse" }}
-                      submit="Refuser"
-                      className="flex flex-wrap items-start gap-2 space-y-0"
-                      buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger"
-                    >
-                      <label htmlFor={`note-${r.id}`} className="sr-only">
-                        Motif du refus
-                      </label>
-                      <Input
-                        id={`note-${r.id}`}
-                        name="note"
-                        maxLength={500}
-                        placeholder="Motif du refus (facultatif)"
-                        className="h-9 w-56"
-                      />
-                    </ActionForm>
-                  </div>
-                )}
-              </Card>
-            );
-          })}
+                        <Input
+                          id={`note-${r.id}`}
+                          name="note"
+                          maxLength={500}
+                          placeholder="Motif du refus (facultatif)"
+                          className="h-9 w-56"
+                        />
+                      </ActionForm>
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+          />
         </div>
       )}
       {decided.length > 0 && (

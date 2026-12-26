@@ -6,7 +6,7 @@
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS, PHONE_CARDS_LONGUES } from "@/components/ui/phone-cards";
 import { Badge, tableClass } from "@/components/ui/primitives";
 import { useStaged } from "@/components/ui/use-staged";
 
@@ -32,7 +32,9 @@ export interface CreditView {
 export function CreditTable({ rows, children }: { rows: readonly CreditView[]; children: ReactNode }) {
   const n = useStaged(rows.length, 30, 120);
   return (
-    <table className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
+    <table
+      className={`${tableClass} ${PHONE_CARDS} ${PHONE_CARDS_LONGUES} [--carte:10.25rem] md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}
+    >
       {children}
       <tbody>
         {(n < rows.length ? rows.slice(0, n) : rows).map((r) => (

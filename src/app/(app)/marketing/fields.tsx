@@ -148,8 +148,8 @@ export function CampaignFields({
           className={area}
         />
         <p className="mt-1 text-xs text-muted">
-          Écrivez {"{prénom}"} pour le prénom du client. Le nom du restaurant et un lien de désabonnement sont ajoutés
-          automatiquement en bas.
+          Écrivez {"{prénom}"} pour le prénom du client, {"{restaurant}"} pour celui du restaurant. Le nom du restaurant
+          et un lien de désabonnement sont ajoutés automatiquement en bas.
         </p>
       </div>
       <div>
@@ -159,13 +159,14 @@ export function CampaignFields({
           name="smsText"
           maxLength={MAX_SMS_LENGTH}
           defaultValue={c?.smsText ?? ""}
-          placeholder="Ex. {prénom}, soirée jazz jeudi 20 h : on vous garde une table ?"
+          placeholder="Ex. {prénom}, soirée jazz jeudi 20 h : on vous garde une table ? {restaurant}"
           className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm"
         />
         <p className="mt-1 text-xs text-muted">
           ALTAIR n&apos;envoie pas de SMS : vous exportez les numéros des clients d&apos;accord SMS avec le message
-          personnalisé, pour votre outil d&apos;envoi. 160 caractères = 1 SMS. Ajoutez la mention de désabonnement
-          fournie par votre prestataire.
+          personnalisé, pour votre outil d&apos;envoi. 160 caractères = 1 SMS (70 avec un emoji ou un accent comme ê).
+          Écrivez {"{restaurant}"} : le client doit savoir qui lui écrit. Ajoutez la mention de désabonnement fournie
+          par votre prestataire.
         </p>
       </div>
     </div>
