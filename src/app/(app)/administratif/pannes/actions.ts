@@ -77,7 +77,7 @@ export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormS
   try {
     const other = await changedByOther(
       s.ctx,
-      { entityType: "equipment", entityId: str(f, "id"), action: "equipment.details" },
+      { entityType: "equipment", entityId: str(f, "id"), action: ["equipment.details", "equipment.update"] },
       f,
     );
     if (other) return { status: "error", message: other };
