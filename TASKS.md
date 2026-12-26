@@ -7,6 +7,7 @@
 - [x] v0.2408.0 : Achats, tour 42 de l'audit 360° (C03-260 à C03-264).
 - [x] v0.2410.0 (Administration ALTAIR, tour 54) : journal des abonnements lisible, liste des membres avec recherche et filtres, factures du mois pour le comptable (C14-163 à C14-165).
 - [x] Audit 360°, chantier 04 Marketing, tour 41 (v0.2415) : une année de publications automatiques simulée, photos et avis (C04-232 à C04-236).
+- [x] v0.2419.0 : Aide, audit 360°, tour 60 : les 8 questions ratées du contre-audit corrigées, 3 guides de plus (plat témoin, congés restants, facture en double), guides remis à jour après les v0.2364 à v0.2394. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2372.0 : Aide, audit 360°, tour 59 : 15 guides pour des gestes qui n'en avaient pas (mise en place, dates limites, prix et photo d'un plat, QR des allergènes, dépenses par fournisseur, qui travaille, données d'un salarié ou d'un client…), recherche corrigée. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2382.0 (Administration ALTAIR, tour 53) : revenus d'ALTAIR dans les Chiffres clés et leur export (C14-021), tableaux entiers au téléphone (C14-162).
 - [x] Audit 360°, chantier 13, tour 80 (v0.2384.0) : exercice complet de sauvegarde et de reprise, scripts de sauvegarde et de mise en ligne renforcés (C13-190, C13-191).

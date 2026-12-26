@@ -36,7 +36,12 @@ const GERANT: Record<string, string[]> = {
     "la recette de la mousse au chocolat",
   ],
   "trouver-son-prix-de-vente": ["a combien je vends mon entrecote"],
-  "voir-qui-travaille": ["qui travaille dimanche", "qui est de service ce soir"],
+  "voir-qui-travaille": [
+    "qui travaille dimanche",
+    "qui est de service ce soir",
+    "qui est là ce soir",
+    "on est combien demain soir",
+  ],
   "changer-le-prix-dun-plat": ["changer le prix d'un plat"],
   "declarer-une-perte": [
     "jai jeté des tomates",

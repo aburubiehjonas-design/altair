@@ -145,3 +145,15 @@ export const lostText = (asked: string): boolean =>
 export const PLAIN_SUBJECT: Readonly<Record<string, RegExp>> = {
   "faire-le-planning": /^ (?:(?:le|mon|un|du|notre) )?planning(?: de)? $/,
 };
+
+/** « Qui est là ce soir ? », « on est combien demain ? » : rien que des petits mots, et pourtant la question est claire. */
+export const whoIsOn = (asked: string): boolean =>
+  / (?:qui (?:est|sera|etait|serait) (?:la|present|de service)|(?:on|nou) (?:est|sera|somme) combien|combien (?:on|nou) (?:est|sera|somme)) (?:(?:ce|le|a|au|en|pour|hier|demain|aujourd|hui|soir|midi|matin|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|salle|cuisine|service) )*$/.test(
+    asked,
+  );
+
+/** « Un client a glissé dans la salle » : ni un accident du travail, ni une intoxication. */
+export const customerHurt = (asked: string): boolean =>
+  / (?:un|une|le|la|mon|ma|notre) client\w* (?:\w+ ){0,3}(?:gliss\w*|tombe|chut\w*|bless\w*|brule|coupe|cogne) /.test(
+    asked,
+  ) && !/ (?:malade|note|avi|commande|contrat|salarie|serveur\w*|cuisinier\w*) /.test(asked);
