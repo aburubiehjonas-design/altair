@@ -23,6 +23,12 @@ const REACH = 9;
 /** Largeur où la page est étudiée. */
 const STUDY_WIDTH = 900;
 
+/**
+ * Décalages concordants à réunir pour croire à une page déformée. Une facture très abîmée en donne 36 ; un mot et un logo
+ * sur une feuille plate, 25 : ils la faisaient passer pour courbe, et lire deux fois pour rien.
+ */
+const ENOUGH = 30;
+
 /** Un trait d'écriture est plus fin que cela, en points de l'image réduite ; une ombre ou le bord de la feuille, non. */
 const STROKE = 7;
 
@@ -129,10 +135,12 @@ export function bendOf(gray: Uint8Array, w: number, h: number): Bend | null {
   const mid = STRIPS >> 1;
   const a = new Array<number>(STRIPS).fill(0);
   const b = new Array<number>(STRIPS).fill(1);
+  let proof = 0;
   const walk = (from: number, step: 1 | -1) => {
     const links: Link[] = [];
     for (let i = from; i + step >= 0 && i + step < STRIPS; i += step)
       links.push(between(profiles[i]!, profiles[i + step]!));
+    proof += links.reduce((s, l) => s + l.k, 0);
     for (const [n, { u, v }] of smooth(links).entries()) {
       const at = from + n * step;
       a[at + step] = a[at]! * (1 + v) + u;
@@ -141,6 +149,7 @@ export function bendOf(gray: Uint8Array, w: number, h: number): Bend | null {
   };
   walk(mid, 1);
   walk(mid, -1);
+  if (proof < ENOUGH) return null;
   const most = Math.max(...a.map((s, i) => Math.max(Math.abs(s), Math.abs(s + (b[i]! - 1) * h))));
   return most > 0.01 * h ? { w, h, a, b } : null;
 }

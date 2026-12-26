@@ -33,6 +33,13 @@ describe("page photographiée de côté ou gondolée", () => {
     expect(bendOf(new Uint8Array(W * H).fill(250), W, H)).toBeNull();
   });
 
+  it("ne juge pas la forme d'une page sur un seul mot", () => {
+    const gray = page(slope);
+    gray.fill(245, 140 * W);
+    for (let y = 0; y < H; y++) gray.fill(245, y * W + 300, (y + 1) * W);
+    expect(bendOf(gray, W, H)).toBeNull();
+  });
+
   it("mesure la montée des lignes, même au bord d'une table sombre", () => {
     const bend = bendOf(page(slope, 40), W, H)!;
     for (const x of [0.2, 0.5, 0.8])

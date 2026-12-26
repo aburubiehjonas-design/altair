@@ -482,7 +482,7 @@ async function readBoxes(
   const weak: Box[] = [];
   let sure = 0;
   const read = async (file: string, mode: "3" | "11", lang: string, back: (b: Box) => Box) => {
-    const { words, other } = await ocrImageFile(dir, file, lang, page, mode);
+    const { words, other } = await ocrImageFile(dir, file, lang, page, mode, false);
     take(words, back, !other);
     // Page déformée, lue deux fois : un mot vu par une seule des deux lectures est masqué aussi.
     if (other) take(other, back, false);

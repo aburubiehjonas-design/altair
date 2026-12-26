@@ -1,9 +1,8 @@
 /**
  * AltairPDF : briques communes aux outils (écriture, contrôle, images, lecture OCR). Serveur seulement.
  */
-import { randomBytes } from "node:crypto";
-import { randomUUID } from "node:crypto";
-import { readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFRef } from "pdf-lib";
 import { openPdf } from "./open-pdf";
@@ -284,17 +283,46 @@ export interface OcrRead {
   other?: OcrWord[];
 }
 
-/** Texte et mots d'une image. Une page déformée est lue aussi à plat, et la meilleure des deux lectures est rendue. */
+/**
+ * Texte et mots d'une image. Départager deux préparations d'une page oblige à les lire en entier : la lecture est gardée
+ * dans le dossier du travail (effacé avec lui), et la page retenue n'est pas lue une seconde fois.
+ * `complete` : ce que la lecture laisse de côté est relu mot à mot ; inutile à qui relit déjà toute la page ainsi.
+ */
 export async function ocrImageFile(
   dir: string,
   img: string,
   lang: string,
   page: number,
   mode: "3" | "11" = "3",
+  complete = true,
+): Promise<OcrRead> {
+  if (mode !== "3") return readImage(dir, img, lang, page, mode, false);
+  const { mtimeMs, size } = await stat(img);
+  const key = createHash("sha256").update(JSON.stringify([img, mtimeMs, size, lang, complete]));
+  const kept = join(dir, `lu-${key.digest("hex").slice(0, 32)}.json`);
+  const before = await readFile(kept, "utf8").catch(() => null);
+  if (!before) {
+    const read = await readImage(dir, img, lang, page, mode, complete);
+    await writeFile(kept, JSON.stringify(read));
+    return read;
+  }
+  const read = JSON.parse(before) as OcrRead;
+  for (const w of [...read.words, ...(read.level ?? []), ...(read.other ?? [])]) w.page = page;
+  return read;
+}
+
+/** Une page déformée est lue aussi à plat, et la meilleure des deux lectures est rendue. */
+async function readImage(
+  dir: string,
+  img: string,
+  lang: string,
+  page: number,
+  mode: "3" | "11",
+  complete: boolean,
 ): Promise<OcrRead> {
   const read = async (path: string) => {
     const seen = await readAsIs(dir, path, lang, page, mode);
-    return mode === "3"
+    return complete
       ? withMissed(seen, await missedIn(path, seen.words), () => readAsIs(dir, path, lang, page, "11"))
       : seen;
   };
