@@ -15,7 +15,14 @@ import { pluriel } from "@/lib/format/pluriel";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { strFromU8, strToU8 } from "fflate";
-import { compteur, type Morceaux, parMorceaux, remplacerParMorceaux, zipParMorceaux } from "@/lib/files/par-morceaux";
+import {
+  compteur,
+  parMorceaux,
+  remplacerMotif,
+  remplacerParMorceaux,
+  zipParMorceaux,
+  type Morceaux,
+} from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
 import { balisesSeules } from "@/lib/files/balises";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
@@ -589,8 +596,9 @@ async function reread(
     detail: `${pluriel(sourcePages, "page")} dans le PDF, ${pluriel(backPages, target === "pptx" ? "diapositive produite" : "page produite")}`,
   });
   const spaced = new Map(signed);
-  const apart = (text: string) => (spaced.size ? text.replace(/\S+/g, (t) => spaced.get(t) ?? t) : text);
-  checks.push(...contentChecks(apart(sourceText), apart(backText), 0.95));
+  const apart = async (text: string) =>
+    spaced.size ? parMorceaux(remplacerMotif(text, /\S+/g, compteur(), ([t]) => spaced.get(t) ?? t)) : text;
+  checks.push(...contentChecks(await apart(sourceText), await apart(backText), 0.95));
   return checks;
 }
 
