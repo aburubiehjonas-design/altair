@@ -7,6 +7,7 @@ import { extractText, getDocumentProxy } from "unpdf";
 import { describe, expect, it } from "vitest";
 import type { ZipEntry } from "@/lib/files/zip";
 import { pdfProblem, printCopy } from "@/lib/pdf-engine/print-copy";
+import { fileProblem } from "@/lib/services/administratif/administratif-lecture";
 import { printableDossier } from "@/lib/services/administratif/administratif-dossier";
 
 const bytes = (b64: string) => new Uint8Array(Buffer.from(b64, "base64"));
@@ -45,5 +46,10 @@ describe("dossier de contrôle imprimé : PDF protégés", () => {
     expect(await pdfProblem(whole)).toBeNull();
     // Envoi coupé au milieu : le fichier commence bien, mais personne ne peut l'ouvrir (C05-118).
     expect(await pdfProblem(whole.slice(0, Math.floor(whole.length / 3)))).toBe("illisible");
+    // Même réponse à l'enregistrement, quand la personne n'a pas attendu la lecture (C05-120).
+    expect(await fileProblem(whole)).toBeNull();
+    expect(await fileProblem(whole.slice(0, Math.floor(whole.length / 3)))).toBe("abime");
+    expect(await fileProblem(FERME)).toBe("mot_de_passe");
+    expect(await fileProblem(new Uint8Array(Buffer.from("Bonjour")))).toBe("format");
   });
 });

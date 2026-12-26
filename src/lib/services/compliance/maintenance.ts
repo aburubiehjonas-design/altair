@@ -157,6 +157,9 @@ export async function saveEquipmentDetails(
 ) {
   assertPermission(ctx, "maintenance.manage");
   const before = await loadEquipment(ctx, id, dbx);
+  // Retiré par un collègue pendant la saisie : la page cache alors ce formulaire, et le registre ne doit plus bouger (C05-119).
+  if (before.archivedAt)
+    throw new MaintenanceError("Cet équipement vient d'être retiré du suivi : remettez-le en place pour le modifier.");
   const d = detailsSchema.parse(input);
   if (d.installedOn && d.warrantyUntil && d.warrantyUntil < d.installedOn)
     throw new MaintenanceError("La garantie ne peut pas finir avant la mise en service.");
