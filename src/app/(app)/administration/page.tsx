@@ -1,3 +1,4 @@
+import { deLieu, deNom } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import { pluriel } from "@/lib/format/pluriel";
 import Link from "next/link";
@@ -142,7 +143,7 @@ export default async function AdminPage({
                 {/* Audit 360° C07-001 : chaque partie de la fiche à un toucher (avant : ouvrir la fiche, puis l'onglet). */}
                 {canTeam && (
                   <nav
-                    aria-label={`Fiche de ${e.name}`}
+                    aria-label={`Fiche ${deLieu(e.name)}`}
                     className="flex flex-wrap gap-x-4 pb-2 pl-14 pr-4"
                     data-fiche-links
                   >
@@ -206,11 +207,11 @@ export default async function AdminPage({
               const pct = h.ownershipPct.replace(/\.?0+$/, "").replace(".", ",");
               return (
                 <div key={h.id} className="text-meta text-muted">
-                  détient <span className="num">{pct} %</span> de {name.get(h.childCompanyId)}
+                  détient <span className="num">{pct} %</span> {deNom(name.get(h.childCompanyId) ?? "—")}
                   {mayDeleteHolding && (
                     <DeleteHoldingButton
                       id={h.id}
-                      label={`${c.legalName} détient ${pct} % de ${name.get(h.childCompanyId) ?? "—"}`}
+                      label={`${c.legalName} détient ${pct} % ${deNom(name.get(h.childCompanyId) ?? "—")}`}
                     />
                   )}
                 </div>

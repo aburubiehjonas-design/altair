@@ -5,7 +5,7 @@ import { db, schema } from "@/lib/db/pool";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { absencesDe } from "@/lib/services/steering/ialtair-presence";
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso, weekOf } from "@/lib/reports/period";
 import { lirePeriode, nbJours, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
@@ -355,12 +355,20 @@ export const prixProduit: Reponseur = async (d) => {
             : `${it.name} : aucun prix connu pour ce produit.`;
     // « Le prix du saumon a-t-il augmenté ? » : comparé au dernier achat différent chez le même fournisseur.
     if (it === items[0] && dernier && /(?<= |^)(?:augment|hausse|baiss|mont|evolu|chang)/.test(d.texte)) {
-      const avant = achetes.find((x) => x.supplier === dernier.supplier && x.date < dernier.date);
+      const siens = achetes.filter((x) => x.supplier === dernier.supplier && x.date < dernier.date);
+      // « Depuis septembre », « cette année » : le premier achat fait depuis cette date, et non l'avant-dernier.
+      const mois = /(?<= |^)en (\d{1,2}) mois(?= |$)/.exec(normaliser(d.ecrit))?.[1];
+      const debut = mois
+        ? addDaysIso(d.today, -Math.min(Number(mois), 24) * 30)
+        : d.periode && !passee && d.periode.entiere.from < d.today
+          ? d.periode.entiere.from
+          : null;
+      const avant = debut ? siens.findLast((x) => x.date >= debut) : siens[0];
       const a = avant && toDecimal(avant.unitPriceHt),
         b = toDecimal(dernier.unitPriceHt);
       constat =
         !a || a.isZero()
-          ? "Un seul achat connu chez ce fournisseur : je ne peux pas dire si le prix a changé."
+          ? `Un seul achat connu chez ce fournisseur${debut ? ` depuis le ${frDate(debut)}` : ""} : je ne peux pas dire si le prix a changé.`
           : a.equals(b)
             ? `Prix inchangé depuis l'achat du ${frDate(avant!.date)}.`
             : `${b.greaterThan(a) ? "En hausse" : "En baisse"} de ${nb(b.minus(a).abs().div(a).times(100))} % depuis l'achat du ${frDate(avant!.date)} (${prix(avant!.unitPriceHt)}).`;
@@ -597,7 +605,9 @@ export const stock: Reponseur = async (d) => {
               isDemo: d.isDemo,
               warnings:
                 valeurs.length < connus.length
-                  ? [`${pluriel(connus.length - valeurs.length, "produit")} sans prix, non comptés.`]
+                  ? [
+                      `${pluriel(connus.length - valeurs.length, "produit")} sans prix, non ${accord(connus.length - valeurs.length, "compté")}.`,
+                    ]
                   : [],
             }),
           },
@@ -633,12 +643,25 @@ export const stock: Reponseur = async (d) => {
   });
 };
 
+/** « Quel dessert mettre en avant ? » : la famille de la carte, au pluriel. */
+const familleDeCarte = (texte: string): string | null => {
+  const m = /(?<= |^)(entree|dessert|boisson|vin|cocktail|biere)s?(?= |$)/.exec(texte)?.[1];
+  return m ? `${m.replace("entree", "entrée").replace("biere", "bière")}s` : null;
+};
+
 export const plats: Reponseur = async (d) => {
-  const p = periodeDe(d, "plats");
+  // « Quel plat mettre en avant demain ? » : rien n'est encore vendu demain, donc les ventes récentes.
+  const aVenir = !!d.periode && d.periode.entiere.from >= d.today;
+  const p = aVenir ? lirePeriode("4 dernieres semaines", d.today)! : periodeDe(d, "plats");
   const m = await menuEngineering(d.ctx, d.ids, p.period);
   const nom = platDemande(d.texte);
+  const famille = nom ? null : familleDeCarte(d.texte);
   const items = m.groups
-    .flatMap((g) => g.items)
+    .flatMap((g) =>
+      famille && correspond(g.label, famille)
+        ? g.items
+        : g.items.filter((i) => !famille || correspond(i.label, famille)),
+    )
     .filter((i) => i.unitMargin && i.totalMargin && (!nom || correspond(i.label, nom)));
   const sansFiche = nom ? m.notAnalysed.filter((x) => correspond(x.label, nom)) : [];
   const pires = /moins|perd|retirer|supprimer|enlever/.test(d.texte);
@@ -648,7 +671,7 @@ export const plats: Reponseur = async (d) => {
   const tete = tries[0];
   const nomQ = (c: string | null) => MENU_QUADRANTS.find((q) => q.code === c)?.label ?? "—";
   return blocChiffres("plats", d, p, {
-    ...(nom ? { titre: `Marge : ${nom}` } : {}),
+    ...(nom ? { titre: `Marge : ${nom}` } : famille ? { titre: `Rentabilité des plats : ${famille}` } : {}),
     texte: nom
       ? tete
         ? `${tete.label} : ${formatEUR(tete.unitMargin!)} de marge par portion, ${formatEUR(tete.totalMargin!)} sur la période pour ${nb(tete.quantity)} vendus.`
@@ -657,11 +680,13 @@ export const plats: Reponseur = async (d) => {
           : `Aucun plat vendu sur cette période ne porte le nom « ${nom} ».`
       : tete
         ? pires
-          ? `Le plat qui laisse le moins de marge : ${tete.label}, ${formatEUR(tete.unitMargin!)} par portion.`
-          : `Le plat qui rapporte le plus : ${tete.label}, ${formatEUR(tete.totalMargin!)} de marge sur la période.`
-        : m.hasSales
-          ? "Aucun plat vendu n'est relié à une fiche technique avec un coût : je ne peux pas classer votre carte."
-          : "Aucune vente par plat sur cette période.",
+          ? `${famille ? "Celui" : "Le plat"} qui laisse le moins de marge : ${tete.label}, ${formatEUR(tete.unitMargin!)} par portion.`
+          : `${famille ? "Celui" : "Le plat"} qui rapporte le plus : ${tete.label}, ${formatEUR(tete.totalMargin!)} de marge sur la période.`
+        : m.hasSales && famille
+          ? `Je ne peux pas classer vos ${famille} : aucun produit vendu de cette famille n'est relié à une fiche technique avec un coût.`
+          : m.hasSales
+            ? "Aucun plat vendu n'est relié à une fiche technique avec un coût : je ne peux pas classer votre carte."
+            : "Aucune vente par plat sur cette période.",
     chiffres: [],
     certitude: tete ? ((nom ? sansFiche : m.notAnalysed).length ? "partielle" : "sure") : "absente",
     sources: m.coverage.sources,
@@ -684,6 +709,7 @@ export const plats: Reponseur = async (d) => {
         }
       : {}),
     aSavoir: [
+      ...(aVenir ? ["Ce jour n'est pas encore vendu : j'ai pris vos ventes des 4 dernières semaines."] : []),
       "Marge sur le coût matière seulement : le temps de préparation et les salaires ne sont pas comptés.",
       ...(!nom && m.notAnalysed.length
         ? [

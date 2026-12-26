@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import { uneLigne } from "@/lib/platform/texte";
 import { trouve } from "@/lib/format/sans-accent";
 import type { ReactNode } from "react";
@@ -348,7 +349,7 @@ export default async function PlatformPage({
                         <Link
                           href={`/plateforme/${o.id}`}
                           className={iconButton}
-                          aria-label={`Fiche de ${o.name}`}
+                          aria-label={`Fiche ${deLieu(o.name)}`}
                           title="Fiche"
                         >
                           <ChevronRight className="h-4 w-4" aria-hidden />

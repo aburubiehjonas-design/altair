@@ -1,4 +1,5 @@
 "use server";
+import { deNom } from "@/lib/format/lieu";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -13,6 +14,8 @@ import {
 } from "@/lib/services/compliance/maintenance";
 import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
 import { attachInvoice, detachInvoice } from "@/lib/services/compliance/maintenance-factures";
+import { db } from "@/lib/db/pool";
+import { visitMessage } from "@/lib/maintenance/visit";
 import { recordVisit } from "@/lib/services/compliance/maintenance-visite";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
@@ -140,12 +143,11 @@ export async function recordInterventionAction(_p: FormState, f: FormData): Prom
         registerTopic: str(f, "registerTopic"),
       },
       f.getAll("alsoEquipment").map(String),
+      new Date(),
+      db,
+      str(f, "everyMonths"),
     );
-    if (rows.length > 1) return `Passage noté pour ${rows.length} équipements.`;
-    const r = rows[0]!;
-    return r.nextDueOn
-      ? `Intervention enregistrée. Prochain entretien le ${r.nextDueOn.split("-").reverse().join("/")}.`
-      : "Intervention enregistrée.";
+    return visitMessage(rows);
   });
 }
 
@@ -182,7 +184,7 @@ export async function addQuoteAction(_p: FormState, f: FormData): Promise<FormSt
     const read = r.read
       ? ` Lu dans le PDF${r.read.method === "facturx" ? " (facture électronique)" : ""} : ${[r.read.totalHt && `${euros(r.read.totalHt)} HT`, r.read.totalTtc && `${euros(r.read.totalTtc)} TTC`].filter(Boolean).join(", ") || "aucun montant, ceux que vous avez saisis sont gardés"}.`
       : "";
-    return `Devis de ${r.repairer} ajouté : la direction est prévenue pour le valider.${read}`;
+    return `Devis ${deNom(r.repairer)} ajouté : la direction est prévenue pour le valider.${read}`;
   });
 }
 export async function decideQuoteAction(_p: FormState, f: FormData): Promise<FormState> {

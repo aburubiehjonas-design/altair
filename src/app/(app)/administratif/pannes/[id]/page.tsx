@@ -161,6 +161,7 @@ export default async function EquipmentPage({
       )}
       <AdminShell
         path="/administratif/pannes"
+        detail
         title={e.name}
         description={[e.location, e.brand, e.model].filter(Boolean).join(" · ") || "Fiche de l'équipement"}
         est={{ id: e.establishmentId }}
@@ -196,7 +197,7 @@ export default async function EquipmentPage({
           <div className="mb-4">
             <Alert
               tone="warning"
-              title={`Les frais des 12 derniers mois atteignent ${sheet.verdict.ratioPct} % du prix d'achat : pensez au remplacement.`}
+              title={`Les frais des 12 derniers mois atteignent ${sheet.verdict.ratioPct.toLocaleString("fr-FR")} % du prix d'achat : pensez au remplacement.`}
             />
           </div>
         )}
@@ -302,7 +303,7 @@ export default async function EquipmentPage({
                 <div className="mt-3">
                   <AddFold label="Noter un entretien ou une réparation" open={noting}>
                     <InterventionForm
-                      equipment={[{ id: e.id, name: e.name, kind: e.kind }]}
+                      equipment={[{ id: e.id, name: e.name, kind: e.kind, every: e.serviceEveryMonths }]}
                       others={others}
                       kinds={INTERVENTION_KINDS}
                       known={issues

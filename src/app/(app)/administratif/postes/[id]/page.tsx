@@ -82,6 +82,7 @@ export default async function SheetPage({
   return (
     <AdminShell
       path="/administratif/postes"
+      detail
       title={sheet.title}
       description={`${sheet.team} · version ${sheet.version}, modifiée le ${day(sheet.updatedAt)}.`}
       est={{ id: sheet.establishmentId }}

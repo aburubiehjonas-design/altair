@@ -30,6 +30,7 @@ import {
   demandeRepos,
   demandeEffectif,
   demandeReposDe,
+  demandeCongesPris,
   demandeSoldeConges,
   demandePointageDe,
   demandePointages,
@@ -168,6 +169,7 @@ export const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<
                       : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d)),
   absences: async (d) =>
     (demandeReposDe(d.texte) ? await personne.reposDe(d) : null) ??
+    (demandeCongesPris(d.texte) ? await rh.congesPris(d) : null) ??
     (demandeRepos(d.texte) ? presence.repos(d) : demandeSoldeConges(d.texte) ? rh.soldeConges(d) : terrain.absences(d)),
   retards: async (d) =>
     (demandePointageDe(d.texte) ? await personne.pointagesDe(d) : null) ??

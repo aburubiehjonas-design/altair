@@ -1,5 +1,14 @@
 import type { AccessContext } from "@/lib/auth/permissions";
-import { Money, evolutionText, formatEUR, profitDelta, type Figure, type MoneyCard, type Period } from "@/lib/finance";
+import {
+  Money,
+  evolutionText,
+  formatEUR,
+  formatEcart,
+  profitDelta,
+  type Figure,
+  type MoneyCard,
+  type Period,
+} from "@/lib/finance";
 import { establishmentsMoney } from "@/lib/services/team/my-money";
 import { purchasesGap } from "@/lib/finance/purchases-check";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
@@ -41,7 +50,7 @@ function Evolution({
     <span
       className={`block text-xs font-normal ${Money.of(d.amount).isZero() ? "text-muted" : down ? "text-danger" : incomplete ? "text-muted" : "text-success"}`}
     >
-      {usable ? evolutionText(d.pct!) : `${down ? "" : "+"}${formatEUR(Money.of(d.amount))}`} / {label}
+      {usable ? evolutionText(d.pct!) : formatEcart(Money.of(d.amount))} / {label}
     </span>
   );
 }

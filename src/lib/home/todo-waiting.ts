@@ -5,11 +5,12 @@
  */
 import { plural, tallyTitle, type TodoTask } from "@/lib/home/todo";
 import { addDays } from "@/lib/team/planning";
+import { leadHref } from "@/lib/commercial/rules";
 
-type Place = { id: string; name: string | null };
-type Words = { one: string; many: string; end: string };
+export type Place = { id: string; name: string | null };
+export type Words = { one: string; many: string; end: string };
 
-const line = (
+export const line = (
   key: string,
   n: number,
   words: Words,
@@ -28,7 +29,7 @@ const line = (
     ...(place.name ? { place: place.name } : {}),
   };
 };
-const names = (list: readonly string[]) => list.slice(0, 3).join(", ") + (list.length > 3 ? "…" : "");
+export const names = (list: readonly string[]) => list.slice(0, 3).join(", ") + (list.length > 3 ? "…" : "");
 
 /**
  * Thermomètres à vérifier (un mois passé, ou jamais) et thermomètres qui mesurent faux. Un thermomètre ajouté depuis moins
@@ -90,6 +91,8 @@ export function fromMarketingWaiting(
     broken: number;
     /** Actualités Google arrêtées : personne ne les relancera, et elles expirent. */
     stuckNews: readonly { id: string }[];
+    /** Clients sans réponse (C04-259) : réservations à confirmer, `href` au premier jour, et demandes de groupe jamais rappelées. */
+    waiting?: { bookings: number; href: string; requests: readonly { id: string }[] } | null;
     /** Publications Xiaohongshu préparées, dont l'heure n'est pas passée. */
     xhs: number;
   },
@@ -97,6 +100,41 @@ export function fromMarketingWaiting(
 ): TodoTask[] {
   const out: TodoTask[] = [];
   const own = { module: "marketing" as const };
+  const calls = w.waiting?.requests ?? [];
+  if (w.waiting?.bookings)
+    out.push(
+      line(
+        "marketing-reservations",
+        w.waiting.bookings,
+        { one: "Réservation", many: "Réservations", end: " à confirmer" },
+        place,
+        {
+          ...own,
+          level: "urgent",
+          minutes: 2 * w.waiting.bookings,
+          detail: w.waiting.bookings > 1 ? "les clients attendent votre réponse" : "le client attend votre réponse",
+          href: w.waiting.href,
+          action: "Répondre",
+        },
+      ),
+    );
+  if (calls.length)
+    out.push(
+      line(
+        "marketing-demandes",
+        calls.length,
+        { one: "Demande de groupe", many: "Demandes de groupe", end: " à rappeler" },
+        place,
+        {
+          ...own,
+          level: "urgent",
+          minutes: 5 * calls.length,
+          detail: calls.length > 1 ? "ces clients attendent votre appel" : "le client attend votre appel",
+          href: calls.length === 1 ? leadHref(place.id, calls[0]!.id) : `/groupes?e=${place.id}`,
+          action: "Voir",
+        },
+      ),
+    );
   if (w.groups)
     out.push(
       line("marketing-groupes", w.groups, { one: "Groupe", many: "Groupes", end: " à valider sous 48 h" }, place, {

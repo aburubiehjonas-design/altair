@@ -9,6 +9,7 @@
  * ajouté que si le fournisseur n'a pas déjà une offre active pour ce produit et cette référence ; une catégorie déjà réglée
  * garde son réglage. Chaque fonction : permission, filtrage organization_id, établissement vérifié, journal pour toute écriture.
  */
+import { deNom } from "@/lib/format/lieu";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -193,7 +194,7 @@ export async function exportSupplierPackage(
       }
       return { family: f.family, position: f.position, icon: f.icon, image };
     });
-  const bytes = buildSupplierPackage(
+  const bytes = await buildSupplierPackage(
     {
       format: PACKAGE_FORMAT,
       version: PACKAGE_VERSION,
@@ -557,7 +558,7 @@ export async function importSupplierPackage(
         out.customerRefs += r.changed;
       } catch (e) {
         const name = chosen.find((s) => s.key === k)?.name ?? "?";
-        out.skipped.push(`numéro client de ${name} (${raisonLisible(e, "refusé")})`);
+        out.skipped.push(`numéro client ${deNom(name)} (${raisonLisible(e, "refusé")})`);
       }
     }
   }
@@ -718,7 +719,7 @@ async function importMercuriale(
       out.offers++;
     } catch (e) {
       console.error("[import paquet fournisseurs] prix", o.itemKey, e);
-      refused.push(`prix de ${pkg.data.items.find((i) => i.key === o.itemKey)?.name ?? "?"}`);
+      refused.push(`prix ${deNom(pkg.data.items.find((i) => i.key === o.itemKey)?.name ?? "?")}`);
     }
   }
   out.skipped.push(...refused.slice(0, 20));

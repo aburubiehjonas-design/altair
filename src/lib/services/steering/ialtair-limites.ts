@@ -17,7 +17,7 @@ export const LIMITES: readonly {
     lien: { href: "/achats/commandes", label: "Ouvrir les commandes" },
   },
   {
-    mots: /(?<= |^)clients? (?:\w+ ){0,3}(?:reclame|demande|veut|voudrait|souhaite) (?:une |sa |la )(?:facture|note)(?= |$)|^(?:comment )?(?:faire (?:une )?facture (?:a |pour )(?:un |une |mon )?client|facturer (?:un |une |mon )?client)(?= |$)/,
+    mots: /(?<= |^)clients? (?:\w+ ){0,3}(?:reclame|demande|veut|voudrait|souhaite) (?:une |sa |la )(?:facture|note)(?= |$)|^(?:une )?facture pour (?:un |une |le |mon )client(?= |$)|^(?:comment )?(?:faire (?:une )?facture (?:a |pour )(?:un |une |mon )?client|facturer (?:un |une |mon )?client)(?= |$)/,
     titre: "Facture pour un client",
     texte:
       "La note ou la facture d'un repas se fait sur votre caisse, qui garde les données fiscales : ALTAIR ne la crée pas. Les factures à régler par vos clients sont dans la page Factures client, lue dans Pennylane.",
@@ -43,7 +43,7 @@ export const LIMITES: readonly {
     lien: { href: "/idees", label: "Écrire à l'équipe ALTAIR" },
   },
   {
-    mots: /(?<= |^)(?:quel age|date de naissance|ne en quelle annee|anniversaires? d)(?= |$)/,
+    mots: /(?<= |^)(?:quel age(?! (?:minimum|minimal|legal|faut|on peut|peut on|pour))|date de naissance|ne en quelle annee|anniversaires? d)(?= |$)/,
     titre: "Âge d'une personne",
     texte:
       "Je ne donne pas l'âge d'une personne : c'est une donnée personnelle. Sa date de naissance est dans sa fiche, ouverte aux comptes qui en ont le droit.",
@@ -570,7 +570,7 @@ export const LIMITES: readonly {
     lien: { href: "/finance/resultat", label: "Voir le résultat" },
   },
   {
-    mots: /^(?:et )?a (?:temps (?:partiel|plein)|mi temps)$|(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)(?!.* \d{3,5} ?(?:€|euros?))|^combien (?:de |d )(?:ca|chiffre|chiffre d affaires|ventes?) (?:il faut |faut il )?pour (?:embaucher|recruter)(?! .*\d)|(?<= |^)coute(?:rait|ra)? (?:un |une )\w+(?: \w+)? au smic(?= |$)|^combien (?:me |ca )?coute(?:rait)? (?:un |une )(?:apprenti\w*|alternante?|stagiaire)$|(?<= |^)coute(?:rait|ra)? (?:un |une )(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|salarie|employe|chef)(?: \w+)? (?:a |en )?(?:temps plein|plein temps|temps partiel|cdi|cdd|35 ?h\w*|39 ?h\w*)(?= |$)/,
+    mots: /^(?:et )?a (?:temps (?:partiel|plein)|mi temps)$|(?<= |^)si (?:\w+ ){0,2}(?:embauche\w*|recrute\w*)(?= |$)(?!.* \d{3,5} ?(?:€|euros?))|^combien (?:de |d )(?:ca|chiffre|chiffre d affaires|ventes?) (?:il faut |faut il )?pour (?:embaucher|recruter)(?! .*\d)|(?<= |^)coute(?:rait|ra)? (?:un |une )\w+(?: \w+)? au smic(?= |$)|^combien (?:me |ca )?coute(?:rait)? (?:un |une )(?:stagiaire)$|(?<= |^)coute(?:rait|ra)? (?:un |une )(?:serveu\w*|cuisinier\w*|commis|plongeur|barman|runner|manager|salarie|employe|chef)(?: \w+)? (?:a |en )?(?:temps plein|plein temps|temps partiel|cdi|cdd|35 ?h\w*|39 ?h\w*)(?= |$)/,
     titre: "Simuler une embauche",
     texte:
       "Il me faut le salaire. Demandez par exemple « Combien de ventes pour payer un salarié à 2 000 € ? ». La page Simulations fait le calcul complet, avec les heures.",
@@ -578,9 +578,9 @@ export const LIMITES: readonly {
   },
   {
     mots: /(?<= |^)si (?:\w+ ){0,2}(?:augmente|baisse|monte|diminue)\w* (?:\w+ ){1,5}(?:de )?\d+(?:,\d+)? ?(?:€|euros?|centimes?|cts?)(?= |$)(?<!moyen(?: \w+){0,4} \d+(?:,\d+)? ?(?:€|euros?))/,
-    titre: "Changer un seul prix",
+    titre: "Changer un prix",
     texte:
-      "Je sais simuler toute la carte, pas un seul plat : demandez par exemple « Si j'augmente mes prix de 5 % ? ». La marge de chaque plat est dans Fiches techniques.",
+      "Je sais simuler toute la carte en pourcentage, ou un seul produit en euros : demandez par exemple « Si j'augmente mes prix de 5 % ? » ou « Si je monte le café de 0,50 € ? ». La marge de chaque plat est dans Fiches techniques.",
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
@@ -650,7 +650,7 @@ export const LIMITES: readonly {
     lien: { href: "/rh", label: "Ouvrir RH" },
   },
   {
-    mots: /(?<= |^)(?<!combien de jours (?:\w+ ){0,3})(?:horaires? (?:d ouverture|de fermeture)|quelle heure (?:\w+ ){0,2}(?:ferme|ouvre)(?: t)? (?:on|nous|le restaurant|le resto)|quelle heure (?:on|nous) (?:ferme|ouvre|fermons|ouvrons)|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
+    mots: /(?<= |^)(?<!combien de jours (?:\w+ ){0,3})(?:horaires? (?:d ouverture|de fermeture)|quelle heure (?:\w+ ){0,2}(?:ferme|ouvre)(?: t)? (?:on|nous|le restaurant|le resto)|quelle heure (?:on|nous) (?:ferme|ouvre|fermons|ouvrons)|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?<!qui a )(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
     titre: "Ouvert ou fermé",
     texte: "Je ne lis pas vos jours et heures d'ouverture ici : je ne peux pas vous dire si vous êtes ouvert.",
   },
@@ -749,6 +749,20 @@ export const LIMITES: readonly {
     lien: { href: "/finance/comptable", label: "Ouvrir Chiffres du comptable" },
   },
   {
+    mots: /(?<= |^)interets? (?:\w+ ){0,3}(?:emprunts?|credits?|prets?|bancaires?|banque)(?= |$)(?!.*\d{3})|^combien (?:est ce que )?(?:je |on |nous )?(?:paie |paye |payons |verse )?(?:de |d )interets(?= |$)(?!.*\d{3})/,
+    titre: "Intérêts d'emprunt",
+    texte:
+      "Je n'ai pas vos intérêts d'emprunt. Quand Pennylane est relié, ils sont dans Chiffres du comptable, à côté du capital qu'il reste à rembourser.",
+    lien: { href: "/finance/comptable", label: "Ouvrir Chiffres du comptable" },
+  },
+  {
+    mots: /(?<= |^)(?:dotations? aux )?amortissements?(?= |$)|^(?:(?:quel est |c est quoi )?(?:le |mon )?(?:montant|total) (?:de |des )(?:mes |nos )?|combien (?:de |d )|quels sont (?:mes |nos )|(?:mes|nos) )(?:investissements?|immobilisations?)(?= |$)/,
+    titre: "Investissements et amortissements",
+    texte:
+      "Je ne calcule pas vos investissements ni leurs amortissements : votre comptable les enregistre, souvent en fin d'année. Quand Pennylane est relié, les écritures passées se lisent dans Écritures.",
+    lien: { href: "/finance/comptable/ecritures", label: "Ouvrir les écritures" },
+  },
+  {
     mots: /(?<= |^)(?:imprim\w* (?:\w+ ){0,3}etiquettes?|etiquettes? (?:\w+ ){0,3}imprim\w*)(?= |$)/,
     titre: "Étiquettes",
     texte: "Je n'imprime rien d'ici. Les étiquettes de vos préparations se créent et s'impriment dans HACCP.",
@@ -788,7 +802,7 @@ export const LIMITES: readonly {
       "ALTAIR ne connaît ni l'âge, ni le pays, ni le profil de vos clients : la caisse compte des couverts, pas des personnes. Je peux donner les couverts, le ticket moyen et les clients qui ont une fiche de réservation.",
   },
   {
-    mots: /(?<= |^)(?:combien|quelle quantite) (?:de |d )(?!tables?|places?|chaises?|couverts?|clients?|personnes?)[a-z]+ (?:\w+ ){0,3}par table(?= |$)|(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:tourne\w*|rotations?) (?:\w+ ){0,2}(?:tables?|salle)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)|(?<= |^)capacite (?:d accueil|de (?:ma |la |notre )?salle|du (?:restaurant|resto))(?= |$)/,
+    mots: /(?<= |^)(?:combien|quelle quantite) (?:de |d )(?!tables?|places?|chaises?|couverts?|clients?|personnes?)[a-z]+ (?:\w+ ){0,3}par table(?= |$)|(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:tourne\w*|rotations?) (?:\w+ ){0,2}(?:tables?|salle)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)|^combien j ai de (?:tables?|places?|chaises?)(?: .*)?$|(?<= |^)capacite (?:d accueil|de (?:ma |la |notre )?salle|du (?:restaurant|resto))(?= |$)/,
     titre: "Tables de la salle",
     texte:
       "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation ni ce que rapporte une table. Je sais donner les couverts et le ticket moyen.",
@@ -832,6 +846,12 @@ export const LIMITES: readonly {
     texte:
       "Je ne sors pas ici la liste des livraisons refusées ou non conformes. Le détail est sur chaque réception, avec ses photos.",
     lien: { href: "/achats/receptions", label: "Voir les réceptions" },
+  },
+  {
+    mots: /(?<= |^)(?:clients?|couverts?|gens|personnes?|monde) (?:\w+ ){0,4}(?:sans (?:reserver|reservations?|resa)|a l improviste|de passage)(?= |$)/,
+    titre: "Clients sans réservation",
+    texte:
+      "Je ne sais pas séparer les clients venus sans réserver : la caisse compte les couverts servis, sans dire s'ils avaient réservé. Demandez « Combien de couverts hier ? » et « Combien de réservations hier ? » pour comparer.",
   },
   {
     mots: /(?<= |^)formations?(?= |$)/,

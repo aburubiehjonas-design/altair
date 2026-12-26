@@ -3,7 +3,7 @@ import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
-import { HCR_POSITIONS, hcrPosition, HCR_POLES } from "@/lib/team/hr";
+import { contractKindLabel, HCR_POSITIONS, hcrPosition, HCR_POLES } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dpaeVue } from "@/lib/team/dpae";
@@ -650,11 +650,30 @@ export const END_REASONS = [
   { code: "demission", label: "Démission" },
   { code: "rupture_conventionnelle", label: "Rupture conventionnelle" },
   { code: "licenciement", label: "Licenciement" },
+  { code: "faute_grave", label: "Licenciement pour faute grave" },
+  // Seul motif qui retire le maintien de la mutuelle et de la prévoyance (L911-8 du Code de la sécurité sociale, C02-220).
+  { code: "faute_lourde", label: "Licenciement pour faute lourde" },
   { code: "fin_periode_essai", label: "Rupture de la période d'essai" },
   { code: "retraite", label: "Départ à la retraite" },
   { code: "mutation_groupe", label: "Mutation dans le groupe" },
+  { code: "rupture_anticipee", label: "Rupture anticipée d'un commun accord" },
   { code: "autre", label: "Autre" },
 ] as const;
+
+const CDD_KINDS: readonly string[] = ["cdd", "extra", "saisonnier"];
+/**
+ * Motifs possibles pour ce type de contrat (C02-222). Un CDD ne finit avant son terme que par un commun accord, une faute grave
+ * ou une embauche en CDI (L1243-1 et L1243-2) : ni licenciement simple, ni rupture conventionnelle. Un CDI n'a pas de terme.
+ */
+export function endReasonsFor(kind: string) {
+  const cdd = CDD_KINDS.includes(kind);
+  const faute = (label: string) => label.replace("Licenciement pour faute", "Rupture pour faute");
+  return END_REASONS.filter((r) =>
+    cdd
+      ? r.code !== "licenciement" && r.code !== "rupture_conventionnelle"
+      : (r.code !== "fin_cdd" && r.code !== "rupture_anticipee") || (kind !== "cdi" && kind !== "dirigeant"),
+  ).map((r) => ({ code: r.code, label: cdd ? faute(r.label) : r.label }));
+}
 
 /** Fin de contrat : fixe la date de fin et le motif. Le salarié sort des effectifs si plus aucun contrat ne court après cette date. */
 export async function endContract(
@@ -675,6 +694,10 @@ export async function endContract(
   if (!c || !emp) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
   const endDate = isoDate.parse(input.endDate);
   if (!END_REASONS.some((r) => r.code === input.endReason)) throw new TeamError("Motif de fin obligatoire.");
+  if (!endReasonsFor(c.kind).some((r) => r.code === input.endReason))
+    throw new TeamError(
+      `Le motif « ${END_REASONS.find((r) => r.code === input.endReason)!.label} » n'existe pas pour ce type de contrat (${contractKindLabel(c.kind)}). Choisissez-en un autre dans la liste.`,
+    );
   if (endDate < c.startDate) throw new TeamError("La fin précède le début du contrat.");
   // Un avenant à venir continuait seul après la fin de son contrat, ou se superposait à lui : salarié jamais sorti des
   // effectifs, ou deux contrats le même jour (C02-037).

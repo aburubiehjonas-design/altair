@@ -15,6 +15,7 @@ import {
   references,
   type Demande,
   pct1,
+  nombreFr,
 } from "@/lib/services/steering/ialtair-commun";
 import { CHANNEL_LABELS } from "@/lib/finance/sales-detail";
 import { salesSide } from "@/lib/finance/my-money";
@@ -256,6 +257,46 @@ export async function rythmeDeVente(d: Demande, mot: string, par: "semaine" | "m
 }
 
 /** Ventes d'un produit, d'une famille ou d'un endroit, nommés comme dans la caisse. */
+/** « Le prix moyen de mes plats » : le montant TTC vendu, divisé par le nombre vendu. */
+export async function prixMoyen(d: Demande, famille: string): Promise<Bloc> {
+  const p = periodeDe(d, "ca");
+  const tout = (await salesGrouped(d.ctx, d.ids, p.period, "article")).filter((x) => x.nom);
+  const lignes = famille ? tout.filter((x) => correspond(x.groupe, famille) || correspond(x.nom, famille)) : tout;
+  const comptees = lignes.filter(
+    (x) => x.quantity !== null && toDecimal(x.quantity).greaterThan(0) && toDecimal(x.amountTtc).greaterThan(0),
+  );
+  const n = comptees.reduce((s, x) => s.plus(toDecimal(x.quantity!)), toDecimal("0"));
+  const base = {
+    titre: `Prix de vente moyen : ${famille || "toute la carte"}`,
+    chiffres: [],
+    sources: SOURCES,
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  };
+  if (n.isZero())
+    return blocChiffres("ca", d, p, {
+      ...base,
+      texte: famille
+        ? `Je ne peux pas le calculer : aucune vente de la période n'est rangée dans « ${famille} » avec sa quantité.`
+        : "Je ne peux pas le calculer : les ventes de la période n'ont pas de quantité par produit.",
+      certitude: "absente",
+    });
+  const oubliees = lignes.length - comptees.length;
+  return blocChiffres("ca", d, p, {
+    ...base,
+    texte: `${formatEUR(somme(comptees, "amountTtc").div(n))} TTC par article vendu, en moyenne.`,
+    certitude: oubliees ? "partielle" : "sure",
+    aSavoir: [
+      "Calcul : ventes TTC divisées par le nombre d'articles vendus, remises comprises. Un produit qui se vend beaucoup pèse plus que les autres : ce n'est pas la moyenne des prix écrits sur la carte.",
+      ...(famille ? [] : ["Boissons et desserts compris."]),
+      ...(oubliees
+        ? [
+            `${pluriel(oubliees, "produit offert ou sans quantité n'est pas compté", "produits offerts ou sans quantité ne sont pas comptés")}.`,
+          ]
+        : []),
+    ],
+  });
+}
+
 export async function prixDeVente(d: Demande, mot: string): Promise<Bloc> {
   const p = periodeDe(d, "ca");
   const tout = await salesGrouped(d.ctx, d.ids, p.period, "article");
@@ -421,6 +462,124 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
       `Compté : les ventes dont le nom ou la famille contient « ${mot} » dans votre caisse.${complet ? "" : ` ${par === "article" ? "Un produit" : "Une table"} qui porte un autre nom n'y est pas.`}`,
     ],
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
+/** « Si je monte l'entrecôte de 2 € ? » : ce que cela aurait changé sur les quatre dernières semaines, à ventes égales. */
+export async function prixChange(
+  d: Demande,
+  s: { mode: "ecart" | "taux" | "prix"; nombre: string; sens: 1 | -1; plat: string },
+): Promise<Bloc> {
+  const period = { from: addDaysIso(d.today, -28), to: addDaysIso(d.today, -1) };
+  const p: PeriodeLue = {
+    nature: "plage",
+    period,
+    entiere: period,
+    enCours: false,
+    dit: "les 4 dernières semaines",
+    parDefaut: false,
+  };
+  const tout = await salesGrouped(d.ctx, d.ids, period, "article");
+  // « Le café » : ce produit, sans le café gourmand, quand la caisse a exactement ce nom.
+  const exact = tout.filter((x) => x.nom !== null && normaliser(x.nom) === s.plat);
+  const nommees = exact.length ? exact : tout.filter((x) => correspond(x.nom, s.plat));
+  const lignes = nommees.length ? nommees : tout.filter((x) => correspond(x.groupe, s.plat));
+  if (!lignes.length) {
+    const proche = avecNomsProches(
+      d,
+      s.plat,
+      tout.flatMap((x) => (x.nom ? [x.nom] : [])),
+    );
+    if (proche) return prixChange(proche, { ...s, plat: remplacer(s.plat, proche.lus!) });
+    // Aucun montant : celui de toute la carte serait pris pour celui de ce produit.
+    return blocChiffres("ca", d, p, {
+      titre: `Changer un prix : ${s.plat}`,
+      texte: tout.length
+        ? `Je ne trouve pas « ${s.plat} » dans vos ventes des 4 dernières semaines : je ne peux pas calculer l'effet de ce prix. Reprenez le nom écrit dans votre caisse.`
+        : "Aucune vente n'est importée sur les 4 dernières semaines : je ne peux rien calculer.",
+      chiffres: [],
+      certitude: "absente",
+      liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+    });
+  }
+  const noms = [...new Set(lignes.map((x) => x.nom ?? s.plat))];
+  const n = lignes.every((x) => x.quantity !== null)
+    ? lignes.reduce((t, x) => t.plus(toDecimal(x.quantity!)), toDecimal("0"))
+    : null;
+  const ttc = somme(lignes, "amountTtc"),
+    ht = somme(lignes, "amountHt");
+  const base = {
+    titre: `Changer un prix : ${noms.length === 1 ? noms[0]! : s.plat}`,
+    chiffres: [],
+    sources: SOURCES,
+    liens: [
+      lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p),
+      { href: "/menus", label: "Ouvrir les fiches techniques" },
+    ],
+  };
+  // « Les boissons de 10 % » : sans le nombre vendu, la part suffit.
+  if (s.mode === "taux" && ht.amount.greaterThan(0) && (!n?.greaterThan(0) || noms.length > 1)) {
+    const taux = toDecimal(s.nombre);
+    const recul = taux.div(s.sens > 0 ? taux.plus(100) : toDecimal("100").minus(taux).abs()).times(100);
+    const dit = `${taux.toString().replace(".", ",")} %`;
+    return blocChiffres("ca", d, p, {
+      ...base,
+      texte: `Avec ${dit} de ${s.sens > 0 ? "plus" : "moins"} et les mêmes ventes, « ${s.plat} » aurait fait ${formatEUR(ht.mul(taux).div(100).round())} HT de ${s.sens > 0 ? "plus" : "moins"} en 4 semaines, sur ${formatEUR(ht)} HT.`,
+      points:
+        s.sens > 0
+          ? [`Vous restez gagnant tant que vous n'en vendez pas ${pct1(recul)} de moins.`]
+          : taux.lessThan(100)
+            ? [`Pour rapporter autant qu'avant, il faudrait en vendre ${pct1(recul)} de plus.`]
+            : [],
+      certitude: "partielle",
+      aSavoir: ["C'est un calcul, pas une prévision : je ne sais pas comment vos clients réagiraient."],
+    });
+  }
+  if (!n?.greaterThan(0) || !ttc.amount.greaterThan(0))
+    return blocChiffres("ca", d, p, {
+      ...base,
+      texte: n?.greaterThan(0)
+        ? "Ce produit est à 0 € dans votre caisse, dans un menu ou offert : changer son prix ne se calcule pas."
+        : "Votre caisse ne donne pas le nombre vendu de ce produit : je ne peux pas calculer l'effet du prix.",
+      certitude: "absente",
+    });
+  const prix = ttc.div(n).round(),
+    voulu = Money.of(s.nombre);
+  const nouveau =
+    s.mode === "prix"
+      ? voulu
+      : s.mode === "taux"
+        ? prix.add(prix.mul(voulu.amount.times(s.sens)).div(100).round())
+        : s.sens > 0
+          ? prix.add(voulu)
+          : prix.sub(voulu);
+  const hausse = nouveau.compare(prix) >= 0;
+  const ecart = hausse ? nouveau.sub(prix) : prix.sub(nouveau);
+  const change = s.mode === "taux" ? `${voulu.amount.toString().replace(".", ",")} %` : formatEUR(ecart);
+  if (!nouveau.amount.greaterThan(0) || ecart.isZero())
+    return blocChiffres("ca", d, p, {
+      ...base,
+      texte: ecart.isZero()
+        ? `Ce produit se vend déjà ${formatEUR(prix)} TTC en moyenne : rien ne change.`
+        : `Ce produit se vend ${formatEUR(prix)} TTC en moyenne : je ne peux pas le baisser de ${change}.`,
+      certitude: ecart.isZero() ? "sure" : "absente",
+    });
+  const effet = ecart.mul(n);
+  const effetHt = effet.mul(ht.amount).div(ttc.amount).round();
+  // À x € de plus, les ventes du produit restent égales tant qu'il n'en part pas plus de x ÷ nouveau prix.
+  const seuil = ecart.amount.div(nouveau.amount).times(100);
+  const nb = nombreFr(n);
+  return blocChiffres("ca", d, p, {
+    ...base,
+    texte: `Avec ${change} de ${hausse ? "plus" : "moins"} (de ${formatEUR(prix)} à ${formatEUR(nouveau)} TTC), vous auriez fait ${formatEUR(effetHt)} HT de ${hausse ? "plus" : "moins"} en 4 semaines, avec les mêmes ventes (${nb} vendus).`,
+    points: [
+      hausse
+        ? `Ce produit rapporte autant qu'avant tant que vous n'en vendez pas ${pct1(seuil)} de moins.`
+        : `Pour rapporter autant qu'avant, il faudrait en vendre ${pct1(seuil)} de plus.`,
+      ...(noms.length > 1 ? [`Compté ensemble : ${noms.slice(0, 5).join(", ")}${noms.length > 5 ? "…" : ""}.`] : []),
+    ],
+    certitude: "partielle",
+    aSavoir: ["C'est un calcul, pas une prévision : je ne sais pas comment vos clients réagiraient."],
   });
 }
 

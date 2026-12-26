@@ -33,6 +33,7 @@ const NOT_URGENT = new Set([
   "formation_hygiene",
   "thermometre_a_verifier",
   "sonde_muette",
+  "suivi_a_terminer",
   "releve_saisi_en_retard",
   "ecart_ouvert",
   "ecart_a_valider",
@@ -85,6 +86,10 @@ export const NIGHT_OK = new Set([
   // Compte ou IBAN changé : au matin, il serait trop tard pour réagir.
   "compte_mot_de_passe",
   "compte_identifiant",
+  "compte_code_retire",
+  "compte_code_active",
+  "compte_codes_secours",
+  "compte_secours_utilise",
   "compte_email",
   "iban_modifie",
   // Décision grave sur tout le compte (C13-075, C13-076) : même raison.
@@ -135,6 +140,7 @@ const TEAM_KINDS = new Set([
   "document_refuse",
   "signature_non_remise",
   "planning_non_remis",
+  "planning_non_prevenu",
   "fiche_correction",
   "fiche_completee",
   "transport_depose",

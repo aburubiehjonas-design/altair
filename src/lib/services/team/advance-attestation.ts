@@ -2,6 +2,7 @@
  * Attestation de versement d'un acompte (v0.295, RH › Acomptes) : reçu PDF à remettre au salarié, avec la mention que
  * l'acompte sera déduit du salaire du mois concerné. Montants en chaîne décimale exacte (aucun flottant).
  */
+import { aLieu } from "@/lib/format/lieu";
 import { deMois } from "@/lib/home/dates";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { and, eq } from "drizzle-orm";
@@ -74,7 +75,7 @@ export async function advanceAttestationPdf(ctx: AccessContext, id: string, dbx:
         ]
       : []),
     { kind: "space", size: 18 },
-    { kind: "para", text: `Fait à ${employer.city ?? "…"}, le ${fr(r.d.paidOn)}.` },
+    { kind: "para", text: `Fait ${aLieu(employer.city ?? "…")}, le ${fr(r.d.paidOn)}.` },
     { kind: "space", size: 14 },
     {
       kind: "signatures",

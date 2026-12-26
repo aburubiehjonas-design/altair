@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { todayParis } from "@/lib/web/scope";
@@ -57,11 +58,11 @@ export default async function HaccpInspectorPage({
               className="mt-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs leading-relaxed text-muted"
               data-testid="haccp-share-scope"
             >
-              <strong className="text-fg">Ce que voit le contrôleur&nbsp;:</strong> uniquement le HACCP de {est.name},
-              en lecture seule&nbsp;: la synthèse de la période (relevés, écarts, actions correctives) et le dossier
-              HACCP scellé en PDF. <strong className="text-fg">Jamais&nbsp;:</strong> planning, salaires, fiches
-              salariés, photos ou signatures du personnel. Chaque consultation est enregistrée&nbsp;; vous pouvez couper
-              l&apos;accès à tout moment.
+              <strong className="text-fg">Ce que voit le contrôleur&nbsp;:</strong> uniquement le HACCP{" "}
+              {deLieu(est.name)}, en lecture seule&nbsp;: la synthèse de la période (relevés, écarts, actions
+              correctives) et le dossier HACCP scellé en PDF. <strong className="text-fg">Jamais&nbsp;:</strong>{" "}
+              planning, salaires, fiches salariés, photos ou signatures du personnel. Chaque consultation est
+              enregistrée&nbsp;; vous pouvez couper l&apos;accès à tout moment.
             </p>
           </Card>
           <Card className="xl:self-start">

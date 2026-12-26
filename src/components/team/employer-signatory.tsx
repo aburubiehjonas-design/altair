@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import Link from "next/link";
 import { ActionForm } from "@/components/ui/action-form";
 import { SignaturePad } from "@/components/ui/signature-pad";
@@ -83,7 +84,7 @@ export function EmployerSignatory({
           <SignaturePad
             key={info.dataUrl?.slice(-48) ?? "vide"}
             name="drawing"
-            label={`Signature de ${who ?? "votre représentant"}`}
+            label={`Signature ${deNom(who ?? "votre représentant")}`}
             initial={info.dataUrl}
           />
         </ActionForm>

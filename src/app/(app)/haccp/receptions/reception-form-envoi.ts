@@ -40,6 +40,10 @@ export function controlesDeDepart(initial: Depart): Extra[] {
     packagingOk: e.packagingOk,
     labelOk: e.labelOk,
     itemId: e.itemId,
+    quantity: e.quantity ?? null,
+    note: e.note ?? null,
+    avecDate: !!e.dlc,
+    avecEtat: !e.packagingOk || !e.labelOk,
   }));
 }
 
@@ -108,6 +112,8 @@ export function donneesReception(r: {
       packagingOk: e.packagingOk,
       labelOk: e.labelOk,
       itemId: e.itemId,
+      quantity: e.quantity ?? null,
+      note: e.note ?? null,
     })),
     replacesId: r.initial?.id ?? null,
     correctionReason: r.initial ? r.correctionReason : null,

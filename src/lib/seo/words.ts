@@ -65,3 +65,14 @@ export const THEMES = [
   "anniversaire",
   "match",
 ] as const;
+
+const THEME_RES = THEMES.map((t) => ({ t, re: new RegExp(` ${plainText(t).split(" ").join("s? ")}s? `, "g") }));
+/** « Pas de terrasse », « aucun plat vegan », « il manque une terrasse » : le thème est cité parce qu'il n'y est pas. */
+const ABSENT = / (?:pas|aucune?|sans|manquai?t?|manque|ni|dommage|jamais|absence)(?: \S+){0,3}$/;
+/** Thèmes cités en bien dans un texte : l'expression entière (« petit bistrot, déjeuner » n'est pas « petit déjeuner »). */
+export const themesCited = (text: string): (typeof THEMES)[number][] => {
+  const t = ` ${plainText(text)} `;
+  return THEME_RES.filter(({ re }) => [...t.matchAll(re)].some((m) => !ABSENT.test(t.slice(0, m.index)))).map(
+    (x) => x.t,
+  );
+};

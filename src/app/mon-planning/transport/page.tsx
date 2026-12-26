@@ -1,6 +1,7 @@
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee } from "@/lib/services/team/my-employee";
 import { myTransport } from "@/lib/services/team/transport";
+import { fmtAmount } from "@/lib/services/team/payroll-deductions";
 import { DEFAULT_PASS_KIND, PASS_KINDS, monthLast, monthName } from "@/lib/team/transport";
 import { todayParis } from "@/lib/web/scope";
 import { FoldedList } from "@/components/team/my-space/folded-list";
@@ -122,7 +123,8 @@ export default async function MyTransport() {
                 <span>
                   <b className="block">{p.label}</b>
                   <span className="text-xs text-muted">
-                    {fr(p.coverStart)} → {fr(p.coverEnd)}
+                    {fr(p.coverStart)} → {fr(p.coverEnd)} ·{" "}
+                    <span className="whitespace-nowrap">{fmtAmount(p.amount)}</span>
                   </span>
                   {p.refusalReason && <span className="block text-xs text-danger">Refusé : {p.refusalReason}</span>}
                 </span>

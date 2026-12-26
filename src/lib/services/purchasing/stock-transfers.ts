@@ -3,6 +3,7 @@
  * Mouvement figé : sortie de A, entrée dans B, même date, valorisé au coût de sortie de la méthode de l'organisation dans A.
  * Annulable avec un motif, jamais modifié. Le responsable doit avoir accès aux DEUX établissements pour créer ou annuler.
  */
+import { aLieu, deLieu } from "@/lib/format/lieu";
 import { unitCount } from "@/lib/format/quantite";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
@@ -61,7 +62,7 @@ async function assertAfterValidatedInventories(
     const last = await lastValidatedCountDate(ctx, est.id, dbx);
     if (last && transferDate <= last) {
       throw new StockTransferError(
-        `Un inventaire de ${est.name} a déjà été validé le ${frDate(last)} : un transfert ne peut pas être daté de ce jour ou d'avant (il modifierait la consommation et l'écart déjà calculés). Datez-le au plus tôt le ${frDate(addDays(last, 1))}.`,
+        `Un inventaire ${deLieu(est.name)} a déjà été validé le ${frDate(last)} : un transfert ne peut pas être daté de ce jour ou d'avant (il modifierait la consommation et l'écart déjà calculés). Datez-le au plus tôt le ${frDate(addDays(last, 1))}.`,
       );
     }
   }
@@ -162,19 +163,19 @@ async function createTransferLocked(ctx: AccessContext, input: TransferInput, db
     if (!data.allowBeyondStock && (known === null || known.lt(quantity))) {
       throw new StockTransferError(
         known === null
-          ? `« ${it.name} » : stock inconnu à ${from.name} (${row?.uncounted ? "non compté au dernier inventaire" : "aucun inventaire validé"}). Cochez « dépasser le stock connu » pour confirmer.`
-          : `« ${it.name} » : ${unitCount(quantity, it.unit)} demandés pour ${unitCount(known, it.unit)} en stock à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
+          ? `« ${it.name} » : stock inconnu ${aLieu(from.name)} (${row?.uncounted ? "non compté au dernier inventaire" : "aucun inventaire validé"}). Cochez « dépasser le stock connu » pour confirmer.`
+          : `« ${it.name} » : ${unitCount(quantity, it.unit)} demandés pour ${unitCount(known, it.unit)} en stock ${aLieu(from.name)}. Cochez « dépasser le stock connu » pour confirmer.`,
       );
     }
     const left = current?.get(it.id) ?? null;
     if (!data.allowBeyondStock && left !== null && left.lt(quantity))
       throw new StockTransferError(
-        `« ${it.name} » : ${unitCount(quantity, it.unit)} demandés le ${frDate(data.transferDate)}, mais il n'en reste que ${unitCount(left, it.unit)} aujourd'hui à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
+        `« ${it.name} » : ${unitCount(quantity, it.unit)} demandés le ${frDate(data.transferDate)}, mais il n'en reste que ${unitCount(left, it.unit)} aujourd'hui ${aLieu(from.name)}. Cochez « dépasser le stock connu » pour confirmer.`,
       );
     const cost = row ? exitUnitCost(method, known, quantity, row.valuationInput) : null;
     if (cost === null)
       throw new StockTransferError(
-        `« ${it.name} » : coût inconnu à ${from.name}. Saisissez un achat ou un prix catalogue avant de transférer.`,
+        `« ${it.name} » : coût inconnu ${aLieu(from.name)}. Saisissez un achat ou un prix catalogue avant de transférer.`,
       );
     const unitCost = cost.toDecimalPlaces(6, D.ROUND_HALF_UP);
     return { item: it, quantity, unitCost, value: Money.of(quantity.times(unitCost)).round() };

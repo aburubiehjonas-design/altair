@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { lirePage } from "../lire-page";
 
 /** Audit 360°, chantier 06, tour 55 : un rappel mène à un repère qui existe vraiment dans la page (C06-169 à C06-171). */
 const read = (f: string) => readFileSync(`src/${f}`, "utf8");
@@ -9,7 +10,7 @@ const PAGES = [
   "app/(app)/maintenance/pannes/[id]/page.tsx",
   "app/(app)/administratif/pannes/[id]/page.tsx",
   "app/(app)/administratif/documents/deposit-form.tsx",
-].map(read);
+].map((f) => lirePage(`src/${f}`));
 
 describe("repères des rappels de sécurité et d'entretien", () => {
   it("chaque repère cité par un rappel est posé dans une page", () => {

@@ -48,7 +48,8 @@ const FAMILLE_CLASSEE = ici(
 );
 
 /** « La formule midi », « le plat du jour » : un produit de la carte, et non un service ou une date. */
-const NOM_DE_CARTE = /(?<= |^)((?:formules?|menus?) (?:du |de |le )?(?:midi|soir|jour|enfants?)|plats? du jour)(?= |$)/;
+const NOM_DE_CARTE =
+  /(?<= |^)((?:formules?|menus?) (?:du |de |le )?(?:midi|soir|jour|enfants?)|plats? du jour|(?:plat|assiette|suggestion) du (?:midi|soir|jour))(?= |$)/;
 const DEVANT_CARTE = new RegExp(`(?<= |^)combien ${DE} ${NOM} (?:et|ou) (?:${DE} )?$`);
 /** « vin », « cote de boeuf » : le produit ou la famille demandés, ou `null` si la question porte sur tout. */
 export function produitVendu(texte: string): string | null {
@@ -107,7 +108,11 @@ export function correspond(nom: string | null, demande: string): boolean {
 
 /** « hier soir », « le midi » : le service demandé. Les deux ensemble demandent une comparaison, pas un filtre. */
 export function serviceDemande(texte: string): "midi" | "soir" | null {
-  const sans = texte.replace(/(?<= |^)(?:formules?|menus?) (?:du |de |le )?(?:midi|soir)(?= |$)/g, "");
+  // « Formule midi », « plat du soir » : le nom d'un produit, et non le service.
+  const sans = texte.replace(
+    /(?<= |^)(?:(?:formules?|menus?) (?:du |de |le )?|(?:plat|assiette|suggestion) du )(?:midi|soir)(?= |$)/g,
+    "",
+  );
   const midi = ici("(?<!apres )midis?|dejeuners?").test(sans),
     soir = ici("soirs?|soirees?|diners?").test(sans);
   return midi === soir ? null : midi ? "midi" : "soir";
@@ -283,7 +288,11 @@ const NOMMEE = [
 /** « Combien gagne mon serveur », « le salaire de Camille » : la rémunération d'une seule personne. */
 export function salaireDUnePersonne(texte: string): boolean {
   if (PERSONNE.some((re) => re.test(texte))) return true;
-  if (/(?<= |^)(?:loyers?|electricite|gaz|eau|energie|assurances?|impots?|tva|charges?)(?= |$)/.test(texte))
+  if (
+    /(?<= |^)(?:loyers?|electricite|gaz|eau|energie|assurances?|impots?|tva|charges?|interets?|redevances?|amortissements?|emprunts?|credits?)(?= |$)/.test(
+      texte,
+    )
+  )
     return false;
   return NOMMEE.some((re) => {
     const nom = re.exec(texte)?.[1];
@@ -418,6 +427,36 @@ export function motifAbsence(texte: string): { dit: string; codes: readonly stri
 }
 /** « Quand changer l'huile de friteuse ? » : les contrôles d'huile. */
 export const demandeHuile = (texte: string): boolean => ici("huiles?|friteuses?").test(texte);
+/** « Qui a pris le plus de congés ? », « qui n'a pas pris de vacances ? » : les congés pris, et non le solde. */
+export const demandeCongesPris = (texte: string): boolean =>
+  // « Combien de congés pris cette année ? » : toute l'équipe, sans les jours de maladie.
+  /^(?:(?:combien|nombre) de (?:jours de )?|les |total des )?(?:conges?|cp|vacances) (?:payes? )?(?:deja )?pris(?: par (?:l equipe|tout le monde|chacun|personne|salarie))?(?: (?:cette|en|ce|le mois|l an|l annee|depuis|sur) .*)?$/.test(
+    texte,
+  ) ||
+  (/^(?:et )?(?:qui|lesquels|quels? (?:salaries?|employes?|serveurs?|cuisiniers?)|personne) /.test(texte) &&
+    /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:(?:pris|eu) le (?:plus|moins)|(?:pas|jamais) (?:encore )?(?:pris|eu)|a (?:deja )?pris)(?= |$)/.test(
+      texte,
+    ));
+/** « Les congés pris par le serveur », « combien de jours de maladie pour le chef de rang » : un poste, et non toute l'équipe. */
+const POSTE_NOMME =
+  /(?<= |^)(serveu(?:r|se)|chef de rang|chef de cuisine|sous chef|second|commis|cuisini(?:er|ere)|barman|barmaid|barista|plongeu(?:r|se)|manager|runner|apprentie?|patissi(?:er|ere)|pizzaiolo|chef)s?(?= |$)/;
+export const posteNomme = (texte: string): string | null =>
+  POSTE_NOMME.exec(texte.replace(/chefs de/g, "chef de"))?.[1] ?? null;
+/** Le poste écrit au contrat est-il celui de la question ? « cuisinier » compte aussi « Commis de cuisine ». */
+export function estCePoste(poste: string, contrat: string): boolean {
+  const debut = poste.startsWith("cuisini") ? "cuisin" : poste.replace(/(?:r|se|ere?|ier|iere)$/, "");
+  return contrat.split(" ").some((_, i, w) => w.slice(i).join(" ").startsWith(debut));
+}
+/** « Les congés pris par Alex », « combien de jours de maladie pour Alex » : un compte de jours déjà passés. */
+export const demandeJoursPris = (texte: string): boolean =>
+  /(?<= |^)(?:conges?|cp|vacances|absen\w*|malad\w*|arrets?|sans solde)(?= |$)/.test(texte) &&
+  !/(?<= |^)(?:reste|restent|restants?|soldes?|prochaine?s?|prevu\w*|a venir|pose\w*|prendra|prendre|demain)(?= |$)/.test(
+    texte,
+  ) &&
+  /(?<= |^)(?:pris|prise?s|eu|combien (?:de |d )(?:jours?|conges?|cp|vacances|absences?|fois)|nombre (?:de |d )(?:jours?|conges?|absences?))(?= |$)/.test(
+    texte,
+  );
 /** « Combien de jours de congés reste-t-il à Camille ? » : un solde, et non les absences posées. */
 export const demandeSoldeConges = (texte: string): boolean =>
   /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
@@ -566,6 +605,32 @@ export function prixDeVenteDemande(texte: string): string | null {
   // « Le plat du jour » est un nom de la carte, et non une date.
   const nomme = suite && /^plats? du (?:jour|midi|soir)(?= |$)/.exec(suite)?.[0];
   return nomme || (suite ? nomDeProduit(suite) : null);
+}
+const PRIX_MOYEN =
+  /(?<= |^)prix (?:de vente )?moyens?(?: de vente)?(?: (?:de |d |du |des |sur )(?:la |l |les |mes |ma |mon |nos |un |une )?(.+))?$/;
+const PAS_LA_VENTE =
+  /(?<= |^)(?:achats?|achete\w*|fournisseurs?|matieres?|revient|tickets?|couverts?|clients?|kilo|kg)(?= |$)/;
+/** Ce qui peut suivre une famille sans la préciser : une période, ou « chez moi ». */
+const SANS_PRECISER =
+  /^(?:chez (?:moi|nous)|a la carte|(?:de |sur )?(?:la |ma |notre )carte|(?:en|ce|cette|ces|hier|aujourd|avant hier|depuis|le|la|l|les|du (?:\d|mois)|d hier|de (?:la semaine|l annee|ce|cette|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))(?= |$).*)$/;
+/**
+ * « Quel est le prix moyen de mes plats ? » : la famille dont on veut le prix de vente moyen ; vide pour toute la carte.
+ * `produit` : un produit nommé (« du verre de vin »), dont le prix se lit seul (CA15-131).
+ */
+export function prixMoyenDemande(texte: string): { famille: string } | { produit: string } | null {
+  const m = PRIX_MOYEN.exec(texte);
+  if (!m || PAS_LA_VENTE.test(texte)) return null;
+  const quoi = m[1] ?? "";
+  if (!quoi || SANS_PRECISER.test(quoi)) return { famille: "" };
+  const f =
+    /^(plats?|entrees?|desserts?|boissons?|vins?|bieres?|cocktails?|cafes?|menus?|formules?|pizzas?|burgers?|cartes?|produits?|articles?)(?: (.+))?$/.exec(
+      quoi,
+    );
+  if (f && (!f[2] || SANS_PRECISER.test(f[2])))
+    return { famille: /^(?:carte|produit|article)/.test(f[1]!) ? "" : f[1]! };
+  // « Le plat du soir » est un nom de la carte, et non un moment.
+  const produit = /^plats? du (?:jour|midi|soir)(?= |$)/.exec(quoi)?.[0] ?? nomDeProduit(quoi);
+  return produit ? { produit } : null;
 }
 /** « Prix de revient du café » : ce que coûte le plat, lu dans sa fiche technique. */
 export function prixDeRevientDemande(texte: string): string | null {
@@ -718,7 +783,15 @@ export type Simulation =
   | { genre: "couverts"; nombre: string; sens: 1 | -1; par: "jour" | "semaine" | "mois" }
   | { genre: "ticket"; nombre: string; sens: 1 | -1 }
   | { genre: "ventes"; nombre: string; sens: 1 | -1 }
-  | { genre: "atteindre"; nombre: string };
+  | { genre: "atteindre"; nombre: string }
+  | { genre: "prix_plat"; mode: "ecart" | "taux" | "prix"; nombre: string; sens: 1 | -1; plat: string };
+/** « Si je monte l'entrecôte de 2 euros », « de 10 % », « à 25 euros » : un seul produit de la carte. */
+const SI_UN_PRIX = ici(
+  "si (?:je |on |j |nous )(augmente|baisse|monte|diminue|passe|mets?|vends?)\\w* (?:(?:le |les )?(?:prix|tarifs?) )?(?:(?:de|du|des|d|la|le|les|l|mon|ma|mes) ){0,3}([a-z]{3,}(?: [a-z]{2,}){0,3}?) (de |d |a )(\\d{1,3}(?:,\\d{1,2})?) ?(€|euros?|centimes?|cts?|%|pour ?cent)",
+);
+const PAS_UN_PLAT = ici(
+  "prix|tarifs?|carte|menus|semaine|week|couverts?|clients?|personnes?|marges?|couts?|effectifs?|terrasse|volumes?|frequentation|production|portions?|quantites?|plus|moins|tva|salaires?|paies?|payes?|primes?|smic|heures?|loyers?|charges?|tickets?|paniers?|budgets?|achats?|stocks?|ca|chiffre|ventes?|factures?|assurances?|electricite|gaz|energie|serveurs?|serveuses?|cuisiniers?|commis|plongeurs?|chef|equipe|personnel|salaries?|tous|toutes|tout|toute",
+);
 const SI_PRIX = ici(
   "si (?:\\w+ ){0,3}(augmente|baisse|monte|diminue)\\w* (?:\\w+ ){0,3}(?:prix|tarifs|carte)(?: \\w+){0,3} (\\d{1,2}(?:,\\d+)?) ?(?:%|pour ?cent)",
 );
@@ -736,6 +809,23 @@ const POUR_FAIRE = ici(
   "combien (?:de |d )(?:couverts?|clients?|personnes?) (?:\\w+ ){0,3}pour (?:faire|atteindre|realiser|arriver a|avoir) (\\d{1,8}(?:,\\d{1,2})?)(?! (?:couverts?|clients?|personnes?|%))",
 );
 export function simulationDemandee(texte: string): Simulation | null {
+  const un = SI_UN_PRIX.exec(texte);
+  const mode = !un ? null : un[3] === "a " ? "prix" : /^(?:%|pour)/.test(un[5]!) ? "taux" : "ecart";
+  // « Si je vends 10 % de plus », « si je passe à 25 euros » : pas un prix de la carte ; « à 10 % » n'en est pas un non plus.
+  if (
+    un &&
+    mode &&
+    !PAS_UN_PLAT.test(un[2]!) &&
+    !/^(?:midi|soir|jour)s?$/.test(un[2]!) &&
+    /[1-9]/.test(un[4]!) &&
+    !(mode === "prix" && /^(?:%|pour)/.test(un[5]!)) &&
+    (mode === "prix" || !/^(?:passe|met|vend)/.test(un[1]!))
+  ) {
+    // « 50 centimes » : 0,50 €, en déplaçant la virgule et sans calcul.
+    const centimes = /^c/.test(un[5]!) && !un[4]!.includes(",");
+    const n = centimes ? un[4]!.padStart(3, "0").replace(/(\d\d)$/, ".$1") : un[4]!.replace(",", ".");
+    return { genre: "prix_plat", mode, nombre: n, sens: /baisse|diminue/.test(un[1]!) ? -1 : 1, plat: un[2]! };
+  }
   const prix = SI_PRIX.exec(texte);
   if (prix && Number.parseInt(prix[2]!, 10) + (prix[2]!.includes(",") ? 1 : 0) > 0)
     return { genre: "prix", nombre: prix[2]!.replace(",", "."), sens: /augmente|monte/.test(prix[1]!) ? 1 : -1 };

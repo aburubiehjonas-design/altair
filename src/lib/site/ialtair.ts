@@ -4,7 +4,7 @@ import { frDeep } from "./typo";
  * Page « IA.LTAIR » du site (v0.1105). Chaque question a été posée dans l'application sur les données de démonstration et
  * a reçu sa réponse ; un test vérifie qu'elle est toujours comprise.
  */
-export const IALTAIR_THEMES: { title: string; questions: string[] }[] = frDeep([
+export const IALTAIR_THEMES: { title: string; questions: string[]; note?: string }[] = frDeep([
   {
     title: "Vos ventes",
     questions: ["Combien ai-je vendu hier ?", "Combien de couverts pour faire 5 000 € ?", "Ma meilleure journée"],
@@ -68,6 +68,31 @@ export const IALTAIR_THEMES: { title: string; questions: string[] }[] = frDeep([
       "Un client ne paie pas l'addition",
       "Mon frigo est en panne, je fais quoi ?",
     ],
+  },
+  {
+    title: "Avant de décider",
+    questions: [
+      "Fermer une semaine en août me coûterait combien ?",
+      "Combien va me coûter un nouveau serveur à 35 heures ?",
+      "Je veux gagner 5 000 € par mois",
+    ],
+  },
+  {
+    title: "Un doute en cuisine",
+    questions: [
+      "Le poulet est rosé, je peux le servir ?",
+      "La chambre froide est montée à 12 cette nuit",
+      "Une cliente enceinte peut manger quoi ?",
+    ],
+  },
+  {
+    title: "Les urgences",
+    questions: [
+      "Ça sent le gaz, je fais quoi ?",
+      "Un client s'étouffe, je fais quoi ?",
+      "Un client fait une allergie, je fais quoi ?",
+    ],
+    note: "Quelqu'un est en danger ? Appelez d'abord le 15, le 18 ou le 112. IA.LTAIR rappelle ensuite les gestes et leur source.",
   },
 ]);
 

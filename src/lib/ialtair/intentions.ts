@@ -306,6 +306,14 @@ export const INTENTIONS: readonly Intention[] = [
         "(?:cette |la )semaine (?:\\w+ ){0,2}(?:meilleure|pire|plus (?:forte|faible)|mieux|moins bien|moins bonne) que|(?:mon |l |notre )(?:activite|affaire) (?:\\w+ ){0,2}(?:baisse|monte|augmente|progresse|diminue|recule|stagne)",
       ],
       [15, "^(?:les |mes )?ventes (?:de |d )(?:cafes?|vins?|bieres?|desserts?|plats?|pizzas?|burgers?)(?= |$)"],
+      [
+        15,
+        "prix (?:de vente )?moyens?(?: de vente)? (?:de |d |du |des )(?:la |l |les |mes |ma |nos |un |une )?(?:plats?|entrees?|desserts?|boissons?|vins?|bieres?|cocktails?|menus?|formules?|pizzas?|burgers?|cartes?)(?= |$)",
+      ],
+      [
+        15,
+        "^combien de (?:formules?|cafes?|thes?|vins?|bieres?|cocktails?|desserts?|entrees?|pizzas?|burgers?|salades?) vendue?s?(?= |$)",
+      ],
       [15, "(?:ca|chiffre) moyen (?:le|du|des|les) (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s?"],
       [15, "(?:ca|chiffre|ventes) (?:de |du |d |pour )?(?:la |a la )?fete des (?:meres?|peres?)"],
       [
@@ -1047,6 +1055,10 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [15, "coute(?:nt)? (?:\\w+ ){1,5}a (?:faire|produire|preparer)"],
       [15, "plats? (?:\\w+ ){0,3}(?:mettre|mets|met) en avant|quels? (?:plats? )?(?:mettre|pousser) en avant"],
+      [
+        15,
+        "(?:plats?|entrees?|desserts?|boissons?|vins?|cocktails?|bieres?|produits?) (?:\\w+ ){0,4}(?:mettre en avant|pousser|recommander|conseiller)",
+      ],
       [15, "(?:cout|prix de revient) (?:d |de )(?:une |la )?portions?"],
       [15, "(?:plats?|desserts?|entrees?) (?:\\w+ ){0,2}(?:plus|moins) chers?"],
       [
@@ -1359,7 +1371,7 @@ export const INTENTIONS: readonly Intention[] = [
       [15, "ventes? annulees?"],
       [
         15,
-        "(?:combien|nombre|total) (?:de |d )(?:(?:tickets?|additions?)(?! (?:moyen|resto|restaurants?|pour))|(?:articles?|produits?)(?: \\w+){0,2} vendu(?:e?s)?)|(?:combien |quelles? |mes |les |des )?(?:de |d )?(?:remises?|annulations?|ristournes?|gestes? commercia(?:l|ux))(?! (?:\\w+ ){0,3}(?:fournisseurs?|livraisons?|reservations?|metro))|tickets? annules?|combien d offerts",
+        "(?:combien|nombre|total) (?:de |d )(?:(?:tickets?|additions?)(?! (?:moyen|resto|restaurants?|pour))|(?:articles?|produits?)(?: \\w+){0,2} vendu(?:e?s)?)|(?:combien |quelles? |mes |les |des )?(?:de |d )?(?:remises?|annulations?|ristournes?|gestes? commercia(?:l|ux))(?! (?:\\w+ ){0,3}(?:fournisseurs?|livraisons?|reservations?|metro))|tickets? annules?|(?:combien|montant|total|valeur|cout) (?:d |des |de mes )?(?:repas |produits |plats )?offerts(?! par)",
       ],
     ],
     exemples: ["Combien de tickets hier ?"],

@@ -1,5 +1,6 @@
 import { inArray, sql, type SQL } from "drizzle-orm";
 import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
+import { META_PROVIDER } from "@/lib/services/marketing/social-commun";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import type { CorrectiveSource } from "@/lib/haccp/automation";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -103,6 +104,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         else x.expected_date <= (now() at time zone 'Europe/Paris')::date and ${sameScope(sql`x`)} end`,
   },
   {
+    // C01-296 : mesure de fin prise, ou suivi annulé.
+    kinds: ["refroidissement_hors_delai", "suivi_a_terminer"],
+    open: sql`select 1 from ${schema.productTemperatures} x where x.organization_id = ${N}.organization_id
+      and x.status = 'en_cours' and x.cancelled_at is null and ${HREF} like '%#suivi-' || x.id::text`,
+  },
+  {
     kinds: ["ecart_ouvert", "ecart_en_retard"],
     open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null and ${sameScope(sql`x`)}`,
   },
@@ -115,14 +122,21 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     open: sql`select 1 from ${schema.socialPosts} x where x.status = 'a_valider' and ${sameScope(sql`x`)}`,
   },
   {
+    // C04-254 : « publications prêtes » n'attend aucune validation ; elle partait « lue » avant d'avoir été vue.
     kinds: ["xiaohongshu_a_valider"],
-    open: sql`select 1 from ${schema.xiaohongshuPosts} x where x.status = 'a_valider' and ${sameScope(sql`x`)}`,
+    open: sql`select 1 from ${schema.xiaohongshuPosts} x where ${sameScope(sql`x`)}
+      and x.status = case when ${N}.title ~ 'Xiaohongshu prêtes?$' then 'prete' else 'a_valider' end`,
   },
   {
     // C16-109 : republiée, annulée ou supprimée depuis. Un lien vers la liste des échecs compte toutes les publications.
+    // Accès retiré par Facebook (tour 72) : réglé quand la page de ce restaurant est de nouveau reliée, ou déliée exprès.
     kinds: ["social_echec"],
-    open: sql`select 1 from ${schema.socialPosts} x where x.organization_id = ${N}.organization_id
-      and x.status in ('echec', 'partiel') and (${HREF} not like '/reseaux-sociaux/%' or ${HREF} like '/reseaux-sociaux/' || x.id::text || '%')`,
+    open: sql`select 1 where case
+      when ${HREF} like '/administration/connexions%' then exists (
+        select 1 from ${schema.integrationConnections} x where x.provider = ${META_PROVIDER} and x.status = 'error' and ${sameScope(sql`x`)})
+      else exists (
+        select 1 from ${schema.socialPosts} x where x.organization_id = ${N}.organization_id
+          and x.status in ('echec', 'partiel') and (${HREF} not like '/reseaux-sociaux/%' or ${HREF} like '/reseaux-sociaux/' || x.id::text || '%')) end`,
   },
   {
     // « C'est l'heure de publier » : fait, ou publication annulée.
@@ -149,6 +163,7 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   {
     // Compte Google à relier de nouveau : réglé quand plus aucune liaison Google n'est en erreur.
     // Un avis précis (C16-108) : réglé quand quelqu'un y a répondu depuis l'alerte, ou quand l'avis n'existe plus.
+    // C04-255 : actualité corrigée, publiée ou écartée ; réglages enregistrés de nouveau ; réponses en attente reparties.
     kinds: ["avis_alerte", "avis_transmis"],
     open: sql`select 1 where case
       when ${HREF} like '/administration/connexions%' then exists (
@@ -157,6 +172,16 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       when ${HREF} ~ '^/reputation/[0-9a-f-]{36}' then exists (
         select 1 from ${schema.reviews} x where x.organization_id = ${N}.organization_id
           and x.id::text = substring(${HREF} from 13 for 36) and (x.replied_at is null or x.replied_at < ${N}.created_at))
+      when ${HREF} ~ '^/reputation/actualites/[0-9a-f-]{36}' then exists (
+        select 1 from ${schema.googlePosts} x where x.organization_id = ${N}.organization_id
+          and x.id::text = substring(${HREF} from 24 for 36) and x.status in ('brouillon', 'bloque', 'echec'))
+      when ${HREF} like '/reputation/actualites/reglages%' then exists (
+        select 1 from ${schema.googlePostSettings} x where x.enabled and x.updated_at < ${N}.created_at and ${sameScope(sql`x`)})
+      when ${HREF} like '/reputation/reponses%' then exists (
+        select 1 from ${schema.reviewAutopublish} x where x.paused_reason is not null and ${sameScope(sql`x`)})
+      when ${N}.title like '%accès refusé par Google' then exists (
+        select 1 from ${schema.reviewPublications} x where x.status in ('scheduled', 'failed', 'publishing')
+          and x.next_attempt_at is not null and x.last_error is not null and ${sameScope(sql`x`)})
       else true end`,
   },
   {
@@ -185,6 +210,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     kinds: ["groupe_en_ligne"],
     open: sql`select 1 from ${schema.leads} x where x.organization_id = ${N}.organization_id and x.stage = 'nouveau'
       and ${HREF} like '%demande=' || x.id::text || '%'`,
+  },
+  {
+    // C04-250 : groupe du Club ouvert par un responsable, ou passé.
+    kinds: ["groupe_club"],
+    open: sql`select 1 from ${schema.groupBookings} x where x.unseen and x.day >= to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD')::date
+      and x.organization_id = ${N}.organization_id
+      and (${HREF} = '/groupes/' || x.id::text or ${HREF} = '/groupes?e=' || x.establishment_id::text)`,
   },
   {
     // C16-134 : jour de la réservation passé (sa date est dans le lien), ou plus aucune réservation à confirmer ce jour-là.
@@ -249,6 +281,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         and not exists (select 1 from ${schema.notifications} n2 where n2.organization_id = ${N}.organization_id
           and n2.user_id = ${N}.user_id and n2.kind = ${N}.kind and n2.href = ${N}.href
           and n2.created_at > ${N}.created_at)`,
+  },
+  {
+    // C16-195 : semaine terminée, ou nouvelle alerte pour la même semaine.
+    kinds: ["planning_non_prevenu"],
+    open: sql`select 1 where substring(${HREF} from 'semaine=([0-9-]{10})')::date + 7 > (now() at time zone 'Europe/Paris')::date
+        and not exists (select 1 from ${schema.notifications} n2 where n2.organization_id = ${N}.organization_id
+          and n2.user_id = ${N}.user_id and n2.kind = ${N}.kind and n2.href = ${N}.href and n2.created_at > ${N}.created_at)`,
   },
   {
     // C16-145 : demande soldée ou annulée, ou fournisseur relancé depuis.

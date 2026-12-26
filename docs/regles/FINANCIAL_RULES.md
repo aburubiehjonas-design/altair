@@ -603,6 +603,10 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Un bien sans pièce liée est amorti quand même (le registre fait foi) ; le résultat avertit que sa facture, si elle est aussi en charge, est comptée deux fois, et renvoie au lien dans le registre. Une charge saisie à la main se corrige dans Finance › Charges.
 - Non traité : valeur nette restante à la sortie (moins-value), amortissement dégressif, crédit-bail (loyers saisis comme charges).
 
+## FIN-CLIENTS-001 — Argent dû par les clients
+
+- Le reste à encaisser vient des factures client lues dans Pennylane : `toCollect` (`src/lib/pennylane/sale-state.ts`), le même sur la page Factures client et dans IA.LTAIR (C19-274). Un reste inconnu est compté à part, jamais 0 €.
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements autres que linéaires (FIN-008 : linéaire seulement ; valeur nette restante à la sortie d'un bien non comptée), provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), majorations, congés payés (10 %), primes et cotisations sur les repas valorisés depuis v0.187 (section 16), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).
 
@@ -612,3 +616,4 @@ Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALE
 - Débits et crédits de la période différents : la page le dit avec l'écart, les chiffres restent affichés.
 - Comparaisons : un an et deux ans avant ; des mois entiers face à des mois entiers, 29 février compris (C19-261).
 - Export FEC ou grand livre : du premier jour de l'exercice de la société (mois de clôture, décembre s'il est inconnu) à aujourd'hui, dates modifiables (C19-262).
+- IA.LTAIR répond avec la même balance pour l'EBE, les emprunts et les intérêts (C19-268, C19-269) : réponse « partielle », jamais définitive ; un seul capital restant dû inconnu rend le total manquant ; sans Pennylane ou sans le droit « accounting.view », aucun chiffre.

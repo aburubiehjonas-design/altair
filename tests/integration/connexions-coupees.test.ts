@@ -65,6 +65,20 @@ describe("connexions coupées", () => {
     expect(r[0]! + r[1]!).toBe(1);
   });
 
+  it("personne prévenu : la panne reste à dire (C16-192)", async () => {
+    const M = schema.memberships;
+    const role = (r: "owner" | "staff") => db.update(M).set({ role: r }).where(eq(M.organizationId, A.org.id));
+    await db.update(C).set({ status: "connected" }).where(mine("gmail"));
+    await signalerConnexionsCoupees();
+    await db.update(C).set({ status: "error" }).where(mine("gmail"));
+    await role("staff");
+    expect(await signalerConnexionsCoupees()).toBe(0);
+    await role("owner");
+    expect(await signalerConnexionsCoupees()).toBe(1);
+    const [c] = await db.select().from(C).where(mine("gmail"));
+    expect(c!.publicConfig).toMatchObject({ address: "resto@gmail.com" });
+  });
+
   it("reliée de nouveau : seule son alerte passe à « lue »", async () => {
     await db.update(C).set({ status: "connected" }).where(mine("gmail"));
     await settleSolvedAlerts();

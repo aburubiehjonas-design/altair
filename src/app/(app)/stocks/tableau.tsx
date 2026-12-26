@@ -188,7 +188,9 @@ function LigneDuStock({
             }
           >
             {formatUnitPrice(r.price.price)}
-            {r.price.source === "catalogue" && <span className="ml-1 text-xs text-muted">cat.</span>}
+            <span className="block whitespace-normal text-xs text-muted">
+              {`/ ${r.item.unit}${r.price.source === "catalogue" ? " · cat." : ""}`}
+            </span>
           </span>
         ) : (
           <span data-manque="Aucun prix d'achat connu pour ce produit." className="text-xs text-muted">

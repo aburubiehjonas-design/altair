@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -92,7 +93,12 @@ export default async function CoolingPage({
     });
     const last = curve[curve.length - 1]!;
     return (
-      <li key={p.id} className="rounded-xl border border-border bg-surface-2/60 p-4" data-cooling-running={p.id}>
+      <li
+        key={p.id}
+        id={`suivi-${p.id}`}
+        className="scroll-mt-20 rounded-xl border border-border bg-surface-2/60 p-4"
+        data-cooling-running={p.id}
+      >
         <div className="flex items-start justify-between gap-2">
           <p className="min-w-0 wrap-anywhere font-medium">
             {p.productLabel}
@@ -100,7 +106,7 @@ export default async function CoolingPage({
           </p>
           <Link
             href={`/haccp/refroidissement/${p.id}${q}`}
-            aria-label={`Détail de ${p.productLabel}`}
+            aria-label={`Détail ${deNom(p.productLabel)}`}
             className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs text-accent underline underline-offset-2"
           >
             Détail
@@ -117,7 +123,7 @@ export default async function CoolingPage({
             targetTemp={p.targetTemp ?? "10"}
             maxMinutes={p.maxMinutes ?? 120}
             nowMinutes={a.elapsedMinutes}
-            label={`Courbe de refroidissement de ${p.productLabel}`}
+            label={`Courbe de refroidissement ${deNom(p.productLabel)}`}
           />
         </div>
         {canRecord ? (

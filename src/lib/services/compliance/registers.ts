@@ -11,7 +11,7 @@
  * Jamais supprimé : une ligne erronée est annulée avec un motif (audit conservé).
  */
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lte, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -197,6 +197,37 @@ export async function addRegisterEntry(
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /**
+ * Plusieurs équipements remis le même jour à un salarié, comme à son arrivée : une ligne chacun, toutes ou aucune (C06-189).
+ * La taille, la quantité et la date de remplacement ne valent que pour le premier.
+ */
+export async function addHandover(
+  ctx: AccessContext,
+  input: Omit<RegisterEntryInput, "kind">,
+  also: readonly string[],
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  const others = [...new Set(also)].filter((t) => t && t !== input.topic);
+  if (others.includes("autre")) throw new RegisterError("Un autre équipement se note à part, avec son nom.");
+  return dbx.transaction(async (tx) => {
+    const t = tx as unknown as DB;
+    const rows = [await addRegisterEntry(ctx, { ...input, kind: "epi" }, today, t)];
+    const { establishmentId, employeeId, performedOn } = input;
+    for (const topic of others)
+      rows.push(
+        await addRegisterEntry(
+          ctx,
+          { establishmentId, employeeId, performedOn, kind: "epi", topic, quantity: 1 },
+          today,
+          t,
+        ),
+      );
+    return rows;
+  });
+}
+
+/**
  * Une visite qui couvre plusieurs contrôles : une ligne chacun, toutes ou aucune, au lieu de ressaisir la même date et le même
  * organisme (C06-185). Chaque ligne a sa propre échéance. Des réserves, une prochaine date ou une observation écrites dans le
  * formulaire ne concernent que le premier contrôle : elles ne sont jamais recopiées sur les autres.
@@ -232,6 +263,47 @@ export async function addControlVisit(
       );
     return rows;
   });
+}
+
+/**
+ * Contrôles ou exercices qui viennent d'être notés et qui étaient déjà au registre le même jour, souvent écrits par un collègue
+ * (C05-126). Deux passages le même jour restent possibles : rien n'est refusé, la personne est seulement prévenue.
+ */
+export async function alreadyThatDay(
+  ctx: AccessContext,
+  written: readonly {
+    id: string;
+    establishmentId: string;
+    kind: string;
+    topic: string;
+    title: string;
+    performedOn: string;
+  }[],
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "compliance.view");
+  const [first] = written;
+  if (!first) return [];
+  await requireEstablishment(ctx, first.establishmentId, dbx);
+  const r = schema.registerEntries;
+  const there = await dbx
+    .select({ topic: r.topic, title: r.title })
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        eq(r.establishmentId, first.establishmentId),
+        eq(r.kind, first.kind),
+        eq(r.performedOn, first.performedOn),
+        isNull(r.cancelledAt),
+        notInArray(
+          r.id,
+          written.map((x) => x.id),
+        ),
+      ),
+    );
+  const known = new Set(there.map(topicKey));
+  return written.filter((x) => known.has(topicKey(x))).map((x) => x.title);
 }
 
 /**

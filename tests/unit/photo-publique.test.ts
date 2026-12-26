@@ -86,6 +86,43 @@ describe("photo rendue publique (Google, Instagram, Facebook)", () => {
     expect((await publicPhoto(live, "image/jpeg", GOOGLE))!.data.includes("ftypmp42")).toBe(false);
   });
 
+  it("fil Instagram : 4:5 à 1,91:1, recadrée au centre ; dans les limites, rien n'est coupé (tour 73)", async () => {
+    // Bandes rouges en haut et en bas (ou sur les côtés) : la coupe doit être égale des deux côtés.
+    const bands = async (w: number, h: number, edge: number, tall: boolean) => {
+      const c = createCanvas(w, h);
+      const g = c.getContext("2d");
+      g.fillStyle = "#ff0000";
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = "#0000ff";
+      if (tall) g.fillRect(0, edge, w, h - 2 * edge);
+      else g.fillRect(edge, 0, w - 2 * edge, h);
+      return Buffer.from(await c.encode("jpeg", 95));
+    };
+    const blue = [0, 0, 254];
+    // iPhone tenu debout (3:4), puis capture d'écran (9:16) et panorama (3:1).
+    for (const [w, h, edge, tall] of [
+      [1200, 1600, 40, true],
+      [900, 1600, 220, true],
+      [2400, 800, 420, false],
+    ] as const) {
+      const out = (await toJpeg(await bands(w, h, edge, tall), "image/jpeg", true))!;
+      const { w: ow, h: oh, rgb } = await pixel(out, 2, 2);
+      expect(ow / oh).toBeGreaterThanOrEqual(0.8);
+      expect(ow / oh).toBeLessThanOrEqual(1.91);
+      expect(presDe(rgb, blue)).toBe(true);
+      expect(presDe((await pixel(out, ow - 3, oh - 3)).rgb, blue)).toBe(true);
+    }
+    const iphone = await photo("jpeg", 1200, 1600);
+    expect(await pixel((await toJpeg(iphone, "image/jpeg", true))!, 2, 2)).toMatchObject({ w: 1200, h: 1500 });
+    // Couchée par le téléphone : c'est la photo redressée qui compte.
+    const turned = (await toJpeg(withExif(await photo("jpeg", 1600, 1200), 6), "image/jpeg", true))!;
+    expect(await pixel(turned, 2, 2)).toMatchObject({ w: 1200, h: 1500 });
+    // Facebook et stories : entière. Carrée : jamais touchée.
+    expect(await pixel((await toJpeg(iphone, "image/jpeg"))!, 2, 2)).toMatchObject({ w: 1200, h: 1600 });
+    const square = await photo("jpeg", 1000, 1000);
+    expect(await pixel((await toJpeg(square, "image/jpeg", true))!, 2, 2)).toMatchObject({ w: 1000, h: 1000 });
+  });
+
   it("PNG transparent reconnu sans décoder", async () => {
     const png = await photo("png");
     expect(pngTransparent(png)).toBe(true); // type 6 : points transparents possibles

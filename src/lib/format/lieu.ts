@@ -19,8 +19,20 @@ export function deLieu(nom: string): string {
   const n = nom.trim();
   const m = /^(le|les)\s+(?=\S)/i.exec(n);
   if (m) return `${m[1]!.toLowerCase() === "le" ? "du" : "des"} ${n.slice(m[0].length)}`;
-  return /^[aeiouyàâäéèêëîïôöùûüœæ]/i.test(n) ? `d'${n}` : `de ${n}`;
+  return deNom(n);
 }
+
+/**
+ * « de » devant un nom de personne, de fournisseur, de produit ou de rubrique : « d'Alex », « d'Épicerie », « d'Yves », mais
+ * « de Yanis » (y devant une voyelle ne s'élide pas). Le nom n'est jamais modifié ; un h garde « de » (muet ou aspiré, on ne sait pas).
+ */
+export function deNom(nom: string): string {
+  const n = nom.trim();
+  return /^(?:[aeiouàâäéèêëîïôöùûüœæ]|y(?![aeiouéèêy]))/i.test(n) ? `d'${n}` : `de ${n}`;
+}
+
+/** « que » devant un nom : « ce qu'Alice accepte », « ce que Hugo accepte ». */
+export const queNom = (nom: string) => deNom(nom).replace(/^d/, "qu");
 
 /** « chez » devant le nom d'un restaurant : « chez Allard », « au Patio » (Le Patio), « chez Paul » (Chez Paul). */
 export function chezLieu(nom: string): string {

@@ -12,7 +12,7 @@ import {
 import { listCustomerInvoices } from "@/lib/services/finance/customer-invoices";
 import { clearPennylaneLists, pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
 import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";
-import { saleState } from "@/app/(app)/finance/factures/clients/state";
+import { saleState } from "@/lib/pennylane/sale-state";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Lot 4 « Pennylane dans ALTAIR » : ventes (factures client). Aucun réseau.

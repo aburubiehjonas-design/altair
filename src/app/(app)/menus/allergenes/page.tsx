@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import "./allergenes.css";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -151,7 +152,7 @@ export default async function AllergenMatrixPage({
         <Card className="mt-6 max-w-3xl print:hidden">
           <CardTitle>Page allergènes pour les clients</CardTitle>
           <p className="text-sm text-muted">
-            Une adresse publique, sans connexion, qui affiche la carte de {est.name} avec ses allergènes. Le client
+            Une adresse publique, sans connexion, qui affiche la carte {deLieu(est.name)} avec ses allergènes. Le client
             coche ce qu&apos;il ne mange pas et voit les plats qui lui conviennent. Les produits « à vérifier » n&apos;y
             sont jamais signalés : complétez-les d&apos;abord.
           </p>

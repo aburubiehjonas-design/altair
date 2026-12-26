@@ -8,7 +8,7 @@ export async function GET() {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "recipes.manage")) return new Response("Accès refusé", { status: 403 });
-  const body = xlsxDoc("Fiches techniques", RECIPE_TEMPLATE_HEAD, RECIPE_TEMPLATE_ROWS);
+  const body = await xlsxDoc("Fiches techniques", RECIPE_TEMPLATE_HEAD, RECIPE_TEMPLATE_ROWS);
   return new Response(body as BodyInit, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

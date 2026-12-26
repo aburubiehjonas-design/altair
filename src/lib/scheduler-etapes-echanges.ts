@@ -15,6 +15,7 @@ import { runPriceListInbox } from "@/lib/services/purchasing/price-list-inbox";
 import { todayParis } from "@/lib/web/scope";
 import { prepareXhsPosts } from "@/lib/services/marketing/xiaohongshu";
 import { generateAutoPosts } from "@/lib/services/marketing/social-auto";
+import { checkMetaAccess } from "@/lib/services/marketing/social-acces";
 import { refreshSocialStats, runSocialPublisher } from "@/lib/services/marketing/social-envoi";
 import { renderPendingImages } from "@/lib/services/marketing/social-images";
 import { info, parisHHMM, parisHour, publicAppUrl, type SchedulerStep } from "@/lib/scheduler-commun";
@@ -69,6 +70,16 @@ export const etapesEchanges = (now: Date): SchedulerStep[] => [
     run: async () => {
       const r = await syncAdSpend(todayParis(now), now);
       if (r.read || r.failed) info(`publicité : ${r.read} compte(s) relu(s), ${r.failed} en erreur`);
+    },
+  },
+  // Accès Meta relu une fois par jour et par page (tour 72) ; étape à part, son échec ne retient aucune publication.
+  {
+    name: "accès Meta",
+    module: "instagram",
+    run: async () => {
+      const r = await checkMetaAccess(now);
+      if (r.revoked || r.restored)
+        info(`accès Meta : retiré pour ${r.revoked} page(s), revenu pour ${r.restored} page(s)`);
     },
   },
   // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.

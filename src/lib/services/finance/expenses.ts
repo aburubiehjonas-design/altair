@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -635,8 +635,8 @@ export async function doubleCountWarning(
   const message =
     n > 0
       ? recurring
-        ? `Double comptage probable : ${pluriel(n, "facture")} d'achat « ${label} » existent déjà sur la durée de cette charge récurrente et sont comptées dans le résultat estimé. Chaque échéance dont la période contient une de ces factures sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
-        : `Double comptage probable : ${pluriel(n, "facture")} d'achat « ${label} » existent déjà sur cette période et sont comptées dans le résultat estimé. Cette charge sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
+        ? `Double comptage probable : ${pluriel(n, "facture")} d'achat « ${label} » ${accord(n, "existe", "existent")} déjà sur la durée de cette charge récurrente et ${accord(n, "est comptée", "sont comptées")} dans le résultat estimé. Chaque échéance dont la période contient ${accord(n, "cette facture", "une de ces factures")} sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
+        : `Double comptage probable : ${pluriel(n, "facture")} d'achat « ${label} » ${accord(n, "existe", "existent")} déjà sur cette période et ${accord(n, "est comptée", "sont comptées")} dans le résultat estimé. Cette charge sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
       : `« ${label} » : ces achats sont aussi comptés via le module Achats. Si une facture « ${label} » est saisie dans Achats sur la même période, cette charge sera signalée et exclue automatiquement du résultat estimé (double comptage), sans être supprimée.`;
   return { category: input.category as ExpenseCategory, purchaseInvoices: n, message };
 }

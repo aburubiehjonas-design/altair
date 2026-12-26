@@ -245,3 +245,22 @@ describe("FIN-PAYROLL-003 : catégories concernées", () => {
     ]);
   });
 });
+
+describe("beaucoup de charges et de factures (C13-208)", () => {
+  it("une charge ne relit que les factures de sa catégorie et de son restaurant", () => {
+    let reads = 0;
+    const counted = (over: Partial<CogsPurchaseInput>) => {
+      const row = invoice(over);
+      return Object.defineProperty(row, "date", { get: () => (reads++, "2026-11-10"), enumerable: true });
+    };
+    const purchases = Array.from({ length: 2_000 }, (_, i) =>
+      counted({ invoiceId: `F${i}`, establishmentId: `E${i % 200}` }),
+    );
+    const charges = Array.from({ length: 200 }, (_, i) => charge({ id: `C${i}`, establishmentId: `E${i}` }));
+    const r = detectDoubleCounting(charges, purchases, nov);
+    expect(r.flags).toHaveLength(200);
+    expect(r.flags.every((f) => f.invoiceIds.length === 10)).toBe(true);
+    // Deux lectures de date par facture au plus (début et fin de période), au lieu de 2 000 par charge.
+    expect(reads).toBeLessThanOrEqual(4_000);
+  });
+});

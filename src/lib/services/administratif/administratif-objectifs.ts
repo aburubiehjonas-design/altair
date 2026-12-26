@@ -17,6 +17,7 @@ import {
   amountInput,
   averageCover,
   coversFor,
+  datedNotes,
   daysBetween,
   growth,
   historyEnd,
@@ -237,15 +238,7 @@ const upTo = (days: readonly DayGoal[], through: string | null) =>
 function weekNotes(days: readonly DayGoal[], est: Est) {
   const zone = schoolZoneOf(est.postalCode);
   const school = new Set(days.flatMap((d) => (zone ? (schoolHolidayOn(d.date, zone) ?? []) : [])));
-  const seen = new Set<string>();
-  const dated = days.flatMap((d) =>
-    d.labels.flatMap((label) => {
-      if (seen.has(label)) return [];
-      seen.add(label);
-      return [{ date: d.date as string | null, label }];
-    }),
-  );
-  return [...dated, ...[...school].map((label) => ({ date: null, label }))];
+  return [...datedNotes(days), ...[...school].map((label) => ({ date: null, to: null, label }))];
 }
 
 /** Objectif du mois seul (accueil Administratif) : même calcul que `objectiveMonth`, sans heures ni masse salariale. */

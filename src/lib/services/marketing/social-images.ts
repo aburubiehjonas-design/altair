@@ -10,7 +10,7 @@ import {
   DEFAULT_BRAND_COLORS,
   isFont,
 } from "@/lib/studio/rules";
-import { EDITABLE_STATUSES, type SocialStatus, isRenderFormat, pngSize } from "@/lib/social/rules";
+import { EDITABLE_STATUSES, IG_FEED_RATIO, type SocialStatus, isRenderFormat, pngSize } from "@/lib/social/rules";
 import { photoSubject } from "@/lib/google-posts/rules";
 import { renderVisualPng } from "@/lib/social/render";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -68,18 +68,27 @@ export async function readPostImage(ctx: AccessContext, id: string, dbx: DB = de
   return { data: p.data, mime: p.mime };
 }
 
-/** Image en JPEG (Instagram n'accepte que le JPEG), réduite à 1 440 px de large au plus. null si illisible. */
-export async function toJpeg(data: Buffer, mime: string): Promise<Buffer | null> {
-  const p = await publicPhoto(data, mime, { maxBytes: MAX_POST_IMAGE_BYTES, maxWidth: 1440, quality: 90, png: false });
+/**
+ * Image en JPEG (Instagram n'accepte que le JPEG), réduite à 1 440 px de large au plus. null si illisible. `feed` : pour le
+ * fil Instagram, qui refuse tout ce qui sort de 4:5 à 1,91:1 (erreur 36003), donc une photo d'iPhone prise debout (3:4).
+ */
+export async function toJpeg(data: Buffer, mime: string, feed = false): Promise<Buffer | null> {
+  const p = await publicPhoto(data, mime, {
+    maxBytes: MAX_POST_IMAGE_BYTES,
+    maxWidth: 1440,
+    quality: 90,
+    png: false,
+    ...(feed ? { ratio: IG_FEED_RATIO } : {}),
+  });
   return p?.data ?? null;
 }
 
 /**
  * Image lue par Meta au moment de la publication (adresse publique non devinable), toujours en JPEG. Servie seulement pour
  * une publication planifiée ou publiée ; jamais pour un brouillon à valider ou une publication annulée. `n` : rang de la
- * photo (carrousel), à partir de 1.
+ * photo (carrousel), à partir de 1. `feed` : cadrage accepté par le fil Instagram.
  */
-export async function readPublicPostImage(token: string, n = 1, dbx: DB = defaultDb) {
+export async function readPublicPostImage(token: string, n = 1, dbx: DB = defaultDb, feed = false) {
   if (!/^[A-Za-z0-9_-]{32}$/.test(token) || !Number.isInteger(n) || n < 1 || n > 10) return null;
   const [p] = await dbx
     .select({ organizationId: P.organizationId, data: P.image, mime: P.imageMime, mediaIds: P.mediaIds })
@@ -97,7 +106,7 @@ export async function readPublicPostImage(token: string, n = 1, dbx: DB = defaul
     raw = m ?? null;
   } else if (n === 1 && p.data && p.mime) raw = { data: p.data, mime: p.mime };
   if (!raw) return null;
-  const jpeg = await toJpeg(raw.data, raw.mime);
+  const jpeg = await toJpeg(raw.data, raw.mime, feed);
   return jpeg ? { data: jpeg, mime: "image/jpeg" } : null;
 }
 

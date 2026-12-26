@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { unitCount } from "@/lib/format/quantite";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
@@ -149,7 +150,7 @@ export function ProductOffers({
                         hidden={{ id: o.id }}
                         buttonClass={`${link} text-danger`}
                         className="space-y-0"
-                        confirm={`Supprimer cette offre de ${r.offer.supplierName} ? Le produit ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
+                        confirm={`Supprimer cette offre ${deNom(r.offer.supplierName)} ? Le produit ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
                       />
                     )}
                   </div>

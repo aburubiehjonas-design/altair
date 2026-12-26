@@ -23,6 +23,7 @@ import {
   recoveredCredits,
 } from "@/lib/services/purchasing/order-control";
 import { pennylaneInvoiceControl, supplierGaps } from "@/lib/services/purchasing/supplier-control";
+import { homeTodo } from "@/lib/services/steering/home-todo";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addDays, Money } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -151,6 +152,18 @@ describe("Contrôle des commandes : commande, bon de livraison, facture Pennylan
     expect([t.toRecover.toFixed(), t.counts.ecart, t.counts.a_completer]).toEqual(["10.00", 1, 1]);
     // Isolation : un autre compte ne voit rien, même avec l'identifiant de l'établissement.
     expect((await orderControlBoard(B.ctx, [est], period)).rows).toEqual([]);
+    // L'argent payé en trop se réclame depuis l'accueil, avec le montant de cette page (C08-214).
+    const gaps = async (ctx: typeof A.ctx) =>
+      (await homeTodo(ctx, ["achats"])).tasks.filter((x) => x.key === "achats-ecarts");
+    expect((await gaps(A.ctx)).map((x) => [x.title, x.detail.replace(/\s/g, " "), x.href])).toEqual([
+      [
+        "Écart à réclamer : Marée Durand",
+        `10,00 € HT payés en trop · ${r1.orderNumber}`,
+        `/achats/controle?e=${est}&statut=ecart`,
+      ],
+    ]);
+    expect(await gaps(V.ctx)).toEqual([]);
+    expect(await gaps(B.ctx)).toEqual([]);
   });
 
   it("avoir demandé, en attente > 7 jours, relance en un clic, puis argent récupéré", async () => {
@@ -164,6 +177,8 @@ describe("Contrôle des commandes : commande, bon de livraison, facture Pennylan
       ],
     });
     expect((await orderControlBoard(A.ctx, [est], period)).rows.find((r) => r.orderId === po1)!.status).toBe("avoir");
+    // Avoir demandé : l'écart n'est plus à réclamer.
+    expect((await homeTodo(A.ctx, ["achats"])).tasks.map((x) => x.key)).not.toContain("achats-ecarts");
     await markCreditRequestSent(A.ctx, cr.id);
     expect(await pendingCredits(A.ctx, [est], TODAY)).toEqual([]);
     const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000);

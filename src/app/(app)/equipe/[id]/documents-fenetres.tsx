@@ -46,7 +46,7 @@ function modelesProposes({ e, docs, mail }: Pick<DonneesDocuments, "e" | "docs" 
     reason: d.blocked ?? (d.missing.length ? `À compléter : ${d.missing.join(" ; ")}` : null),
     fixes: d.blocked ? [] : d.missing.map((m) => ouCompleter(e, m, d.contractId)),
     needsInput: !!d.needsInput,
-    signable: !!mail && !!e.email && signableFor(d.kind, !!e.archivedAt),
+    signable: !!mail && mail !== "limite" && !!e.email && signableFor(d.kind, !!e.archivedAt),
     category: signatureFileCategory(d.kind),
     docx: !!d.docx,
   }));

@@ -1,6 +1,7 @@
 /** Les fenêtres de l'onglet « Contrats » : détail, nouveau, corriger, supprimer, terminer, mutuelle et transport. */
 
-import { END_REASONS } from "@/lib/services/team/team-contrats";
+import { deNom } from "@/lib/format/lieu";
+import { endReasonsFor } from "@/lib/services/team/team-contrats";
 import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel } from "@/lib/team/hr";
 import { DISPENSE_REASONS, TRANSPORT_KINDS } from "@/lib/services/team/employee-file";
 import { ActionForm } from "@/components/ui/action-form";
@@ -17,7 +18,7 @@ export function DetailContrat({ v }: { v: DonneesContrats }) {
   return (
     <>
       {detail && (
-        <Drawer title={`Contrat de ${e.firstName.toUpperCase()}`} closeHref={base}>
+        <Drawer title={`Contrat ${deNom(e.firstName.toUpperCase())}`} closeHref={base}>
           <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Contrat</p>
           <LockedField label="Type de contrat" value={contractKindLabel(detail.kind)} />
           <LockedField label="Mesure du temps de travail" value={measure(detail)} required />
@@ -150,7 +151,12 @@ export function FenetreFin({ v }: { v: DonneesContrats }) {
               />
             )}
           </div>
-          <EndContractForm contractId={current.id} reasons={END_REASONS} defaultDate={current.endDate ?? undefined} />
+          <EndContractForm
+            contractId={current.id}
+            reasons={endReasonsFor(current.kind)}
+            defaultDate={current.endDate ?? undefined}
+            defaultReason={current.endReason ?? undefined}
+          />
         </Modal>
       )}
     </>

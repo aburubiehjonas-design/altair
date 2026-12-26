@@ -51,6 +51,8 @@ const NO_PERMISSION: Record<string, string> = {
     "interne : suite d'un changement de colis, updateProduct et la base Achats ALTAIR ont déjà vérifié le droit",
   "recipe-doses.ts":
     "interne : suite d'un changement d'unité, updateProduct et convertItemToContentUnit ont déjà vérifié stock.manage",
+  "social-acces.ts":
+    "accès Meta relu par le planificateur ou pendant un envoi : seul l'état donné par Meta est noté, aucune action d'une personne",
   "notification-waiting.ts": "envois en attente arrêtés, appelée par le centre de notifications et le planificateur",
   "mail-retours.ts": "avis de non-remise de la boîte d'ALTAIR, lus par le planificateur sans utilisateur",
   "mail-perimes.ts": "e-mails en file dont le sujet est passé, appelée par deliverOutbox (mail.ts) sans utilisateur",
@@ -93,6 +95,8 @@ const NO_PERMISSION: Record<string, string> = {
   "stock-expiry-auto.ts": "tâche planifiée du serveur (dates limites), aucune personne derrière",
   "edit-conflict.ts":
     "lit seulement le nom et l'heure du dernier changement d'une fiche, appelé par des actions déjà gardées",
+  "haccp-suivis-retard.ts":
+    "planificateur : pose la marque d'une alerte de refroidissement en retard pour tous les restaurants, sans rien écrire au registre ; l'alerte se règle depuis les services de mesure, gardés",
   "sync-journal.ts": "journal technique des synchronisations, appelé par des services déjà gardés",
   "close-invites.ts":
     "annule les liens d'invitation d'un compte, appelé dans la transaction d'un retrait d'accès ou d'un mot de passe fixé (services gardés), ou du départ d'un salarié",

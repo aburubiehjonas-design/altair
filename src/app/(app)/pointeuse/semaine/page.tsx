@@ -69,7 +69,7 @@ export default async function ClockWeekPage({
       .filter((c) => !c.running && (c.day < today || (c.day === today && !!c.worked)))
       .reduce((t, c) => t + c.due, 0);
     if (!r.worked && !due) return "—";
-    return `${r.worked - due >= 0 ? "+" : ""}${fmtMinutes(r.worked - due)}`;
+    return `${r.worked - due > 0 ? "+" : ""}${fmtMinutes(r.worked - due)}`;
   };
   /** Une journée ; `short` : carte du téléphone, où sept jours tiennent sur une ligne. */
   const cellText = (c: Row["cells"][number], short = false) => {

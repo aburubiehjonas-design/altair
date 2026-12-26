@@ -1,8 +1,10 @@
-/** Accueil « À faire » : HACCP (écarts, thermomètres, formation hygiène, contrôles du jour). */
+/** Accueil « À faire » : HACCP (écarts, refroidissements, prestataires, thermomètres, formation hygiène, contrôles du jour). */
 import { fromHaccpNow, fromHygieneTraining, fromOpenGaps } from "@/lib/home/todo";
 import { fromThermometers } from "@/lib/home/todo-waiting";
+import { fromProviders, fromRunningProducts } from "@/lib/home/todo-suivi";
 import { controlsIn } from "@/lib/haccp/now";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
+import { providersToFollow, runningPastDue } from "@/lib/services/haccp/haccp-attente";
 import { openGaps } from "@/lib/services/haccp/haccp-corrective";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
@@ -19,6 +21,7 @@ export function hygiene({
   ids,
   multi,
   where,
+  whereId,
   can,
   jobs,
   safe,
@@ -36,6 +39,18 @@ export function hygiene({
           ),
         );
       }),
+    );
+
+  if (packs.includes("haccp") && can("haccp.view") && can("haccp.record"))
+    jobs.push(
+      safe("haccp", "refroidissements", async () => {
+        const rows = await runningPastDue(ctx, ids, now);
+        return allEsts.flatMap(({ e }) => fromRunningProducts(rows, { id: e.id, name: where(e.name) }));
+      }),
+    );
+  if (packs.includes("haccp") && can("haccp.view") && can("haccp.manage"))
+    jobs.push(
+      safe("haccp", "prestataires", async () => fromProviders(await providersToFollow(ctx, ids, now), today, whereId)),
     );
 
   if (packs.includes("haccp") && can("haccp.record"))

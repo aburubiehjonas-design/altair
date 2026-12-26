@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isSealedFile, openFileData } from "@/lib/team/file-crypt";
-import { asc, and, eq } from "drizzle-orm";
+import { asc, and, eq, sql } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { seal } from "@/lib/auth/secret-box";
 import { pool, db, schema } from "@/lib/db/pool";
@@ -534,6 +534,30 @@ describe("Signature électronique", () => {
       await accesArrete(A.org.id, false);
       await cancelSignature(A.ctx, id);
     }
+  });
+
+  it("relance refusée au dernier moment (C16-189) : le lien déjà reçu reste valable, rien n'est compté", async () => {
+    await deliverOutbox(A.org.id);
+    const SR = schema.signatureRequests;
+    const id = (await requestSignature(A.ctx, emp, "contrat", contractId)).id;
+    const link = tokenFrom((await outbox("signature_demande")).find((m) => m.signatureRequestId === id)!.text);
+    const late = new Date(Date.now() + 4 * 86_400_000);
+    // Limite de la boîte atteinte entre le contrôle et la mise en file : l'e-mail n'entre pas dans la file.
+    await db.execute(sql`CREATE FUNCTION refuse_relance() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN IF NEW.kind = 'signature_relance' THEN RETURN NULL; END IF; RETURN NEW; END $$`);
+    await db.execute(
+      sql`CREATE TRIGGER refuse_relance BEFORE INSERT ON email_outbox FOR EACH ROW EXECUTE FUNCTION refuse_relance()`,
+    );
+    try {
+      await expect(runSignatureReminders(late, 10)).rejects.toThrow(/en échec/);
+      expect(await signatureView({ token: link }, META)).toMatchObject({ status: "en_attente" });
+      expect((await db.select().from(SR).where(eq(SR.id, id)))[0]!.remindersSent).toBe(0);
+    } finally {
+      await db.execute(sql`DROP TRIGGER refuse_relance ON email_outbox`);
+      await db.execute(sql`DROP FUNCTION refuse_relance()`);
+    }
+    expect(await runSignatureReminders(late, 10)).toEqual({ sent: 1 });
+    await cancelSignature(A.ctx, id);
   });
 
   it("invitation (C16-181) : lien remplacé ou déjà utilisé, l'e-mail en file ne part pas", async () => {

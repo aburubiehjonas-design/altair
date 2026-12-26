@@ -9,7 +9,8 @@ import type { NavCategory } from "@/lib/shell/categories";
 import { setSharedPages } from "./recent-pages";
 import { earlyKey } from "@/lib/shell/early-keys";
 import { NEW_LABEL, flattenPages, goTarget, pageForPath, pushRecent } from "@/lib/shell/quick";
-import type { QuickAsk, QuickSearchDialogs } from "./quick-search-dialogs";
+import type { QuickSearchDialogs } from "./quick-search-dialogs";
+import type { QuickAsk } from "./quick-search-etat";
 
 /* ── Recherche Ctrl K (UX-05) et raccourcis clavier (UX-33) ────────────────────────────────────────────────── */
 

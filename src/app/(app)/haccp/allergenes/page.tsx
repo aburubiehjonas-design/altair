@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import { LienIci } from "@/components/ui/lien-ici";
 import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
@@ -116,7 +117,7 @@ export default async function HaccpAllergensPage({
             </details>
           )}
           <p className="text-xs text-muted">
-            {scope.establishments.length > 1 && est ? `Carte de ${est.name}. ` : ""}Depuis les fiches techniques
+            {scope.establishments.length > 1 && est ? `Carte ${deLieu(est.name)}. ` : ""}Depuis les fiches techniques
             {updatedAt ? `, mises à jour le ${fmt(updatedAt)}` : ""}. En cas de doute, ne rien garantir.
           </p>
         </div>

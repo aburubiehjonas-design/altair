@@ -136,6 +136,8 @@ export async function membersWith(
   }
   return out;
 }
+export const NO_BOX = "Aucune boîte d'envoi : reliez votre boîte Gmail (Réglages › Connexions).";
+export const MAIL_LIMIT = "Limite d'envoi de la boîte ALTAIR atteinte à ce moment-là.";
 export const BAD_ADDRESS = "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).";
 export const validEmail = (email: string) => z.string().email().safeParse(email.trim()).success;
 
