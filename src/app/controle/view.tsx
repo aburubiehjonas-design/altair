@@ -3,17 +3,20 @@ import { PublicLinkInvalid } from "@/components/brand/public-link";
 import { DownloadForm } from "@/components/ui/download-form";
 import { useEffect, useState } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
+import { premierDuMois } from "@/lib/format/premier-du-mois";
 import { shareInfoAction, type ShareInfo } from "./actions";
 
 const when = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "Europe/Paris",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
+  premierDuMois(
+    new Intl.DateTimeFormat("fr-FR", {
+      timeZone: "Europe/Paris",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(iso)),
+  );
 const day = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Dossier vu par le contrôleur : lecture seule, téléchargement du ZIP en POST (le jeton n'apparaît jamais dans une URL). */
