@@ -10,7 +10,14 @@ import { fileVatColumn } from "@/lib/purchasing/import-vat";
 import { cleNom } from "@/lib/format/sans-accent";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { D } from "@/lib/finance";
-import { PriceListError, normalizeLabel, parsePriceCell, readTable, readXlsxSheets } from "./price-list";
+import {
+  PriceListError,
+  normalizeLabel,
+  parsePriceCell,
+  readTable,
+  readXlsxSheets,
+  scientificCell,
+} from "./price-list";
 import { unitFromText } from "@/lib/purchasing/product-images";
 
 export type Sheet = { name: string; rows: string[][] };
@@ -204,56 +211,112 @@ export function suppliersFromWorkbook(sheets: Sheet[]): SupplierCandidate[] | nu
   return out;
 }
 
+/** Titres de colonnes tels que les restaurants les écrivent (C03-302) ; le premier de la liste présent dans le fichier est lu. */
+const SUPPLIER_COLUMNS = {
+  name: [
+    "Nom du fournisseur",
+    "Nom fournisseur",
+    "Fournisseur",
+    "Fournisseurs",
+    "Raison sociale",
+    "Nom de la société",
+  ].concat(["Nom société", "Société", "Entreprise", "Enseigne", "Nom"]),
+  mail: ["E-mail des commandes", "Email des commandes", "Mail des commandes", "Email commandes", "Mail commandes"]
+    .concat(["E-mail commande", "Email commande", "Mail commande", "Adresse e-mail", "Adresse email", "Adresse mail"])
+    .concat(["E-mail", "Email", "Mail", "Mails", "Emails", "E-mails", "Courriel"]),
+  phone: [
+    "Téléphone",
+    "Tel",
+    "Tél",
+    "Téléphones",
+    "Numéro de téléphone",
+    "N° de téléphone",
+    "N° téléphone",
+    "N° tel",
+  ].concat(["Téléphone fixe", "Tél fixe", "Mobile", "Portable", "Tél portable", "Téléphone portable"]),
+  contact: ["Contact", "Nom du contact", "Interlocuteur", "Commercial", "Nom du commercial"],
+  siret: ["SIRET", "N° SIRET", "Numéro SIRET"],
+  address: ["Adresse", "Adresse postale", "Adresse 1", "Rue"],
+  postal: ["Code postal", "CP", "C.P."],
+  city: ["Ville", "Commune"],
+  /** « 75011 Paris » dans une seule case. */
+  postalCity: ["Code postal et ville", "Code postal ville", "Code postal / Ville", "CP Ville", "CP et ville"],
+  minimum: ["Minimum de commande", "Minimum de commande HT", "Minimum commande", "Minimum", "Mini de commande"].concat([
+    "Franco",
+    "Franco HT",
+    "Franco de port",
+    "Franco de port HT",
+  ]),
+  fee: ["Frais de livraison", "Frais de livraison HT", "Frais de port", "Frais de port HT"],
+  customer: [
+    "Numéro client",
+    "Numéro de client",
+    "Référence client",
+    "N° client",
+    "N° de client",
+    "Code client",
+  ].concat(["N° compte client"]),
+  family: ["Catégorie", "Famille", "Type", "Activité"],
+};
+const SUPPLIER_NAMES = new Set(SUPPLIER_COLUMNS.name.map(normalizeLabel));
+
 /** Simple tableau : une ligne par fournisseur, colonnes reconnues par leur titre. */
 export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
-  const hi = table.findIndex((r) =>
-    r.some((c) => /^(nom|fournisseur|raison sociale|nom du fournisseur|societe)$/.test(normalizeLabel(c))),
-  );
+  const hi = table.findIndex((r) => r.some((c) => SUPPLIER_NAMES.has(normalizeLabel(c))));
   if (hi < 0)
     throw new PriceListError("Colonne « Nom » du fournisseur introuvable dans le fichier.", { code: "introuvable" });
   const h = headerIndex(table[hi]!);
-  const cName = h("Nom du fournisseur", "Fournisseur", "Raison sociale", "Société", "Nom");
-  const cMail = h(
-    "E-mail des commandes",
-    "Email commandes",
-    "E-mail commande",
-    "E-mail",
-    "Email",
-    "Mail",
-    "Adresse mail",
-    "Courriel",
-  );
-  const out: SupplierCandidate[] = [];
+  const at = Object.fromEntries(Object.entries(SUPPLIER_COLUMNS).map(([k, names]) => [k, h(...names)])) as Record<
+    keyof typeof SUPPLIER_COLUMNS,
+    number
+  >;
+  const byName = new Map<string, SupplierCandidate>();
   for (const r of table.slice(hi + 1)) {
-    const full = cell(r, cName);
-    if (!full) continue;
+    const full = cell(r, at.name);
+    // Titres répétés en haut de chaque page imprimée.
+    if (!full || full === cell(table[hi]!, at.name)) continue;
     const { family, name } = splitKnownFamily(full);
-    const mails = cell(r, cMail)
-      .split(/[\s,;]+/)
+    const mails = cell(r, at.mail)
+      .split(/[\s,;/<>]+/)
       .map((m) => m.toLowerCase())
       .filter((m) => estMail(m));
-    const siret = cell(r, h("SIRET")).replace(/\s/g, "");
-    const cat = cell(r, h("Catégorie", "Famille"));
-    out.push({
+    // Excel écrit un long numéro « 1.2345678901234E13 » : lu, sauf s'il est arrondi (« 1.23457E+13 »), donc faux.
+    const rawSiret = cell(r, at.siret);
+    const siret = ((/^\d\.\d{11,}E/i.test(rawSiret) && scientificCell(rawSiret)) || rawSiret).replace(/[\s.]/g, "");
+    const cat = cell(r, at.family);
+    const both = /^(\d{4,5})\s*[-,]?\s+(.+)$/.exec(cell(r, at.postalCity));
+    const read: SupplierCandidate = {
       key: full,
       name,
       family: family ?? (cat || null),
       defaultCategory: categoryOfFamily(family ?? cat),
-      orderEmails: mails.slice(0, 5),
+      orderEmails: [...new Set(mails)].slice(0, 5),
       email: mails[0] ?? null,
-      contactName: cell(r, h("Contact", "Interlocuteur")) || null,
-      phone: phoneOf(cell(r, h("Téléphone", "Tel", "Tél", "Mobile"))),
+      contactName: cell(r, at.contact) || null,
+      phone: phoneOf(cell(r, at.phone)),
       siret: /^\d{14}$/.test(siret) ? siret : null,
-      addressLine: cell(r, h("Adresse")) || null,
-      postalCode: postal(cell(r, h("Code postal", "CP"))),
-      city: cell(r, h("Ville")) || null,
-      minOrderHt: parseFranco(cell(r, h("Minimum de commande", "Minimum", "Franco"))).minOrderHt,
-      deliveryFeeHt: amount(cell(r, h("Frais de livraison", "Frais de port"))),
+      addressLine: cell(r, at.address) || null,
+      postalCode: postal(cell(r, at.postal) || (both?.[1] ?? "")),
+      city: cell(r, at.city) || both?.[2] || null,
+      minOrderHt: parseFranco(cell(r, at.minimum)).minOrderHt,
+      deliveryFeeHt: amount(cell(r, at.fee)),
       feeWaivedAtMinimum: false,
-      customerRef: cell(r, h("Numéro client", "Référence client", "N° client")) || null,
-    });
+      customerRef: cell(r, at.customer) || null,
+    };
+    // Un contact par ligne : le même fournisseur revient, il n'est créé qu'une fois et garde toutes ses adresses.
+    const same = byName.get(cleNom(full));
+    if (!same) {
+      byName.set(cleNom(full), read);
+      continue;
+    }
+    same.orderEmails = [...new Set([...same.orderEmails, ...read.orderEmails])].slice(0, 5);
+    const { key: _k, name: _n, defaultCategory: _c, orderEmails: _o, feeWaivedAtMinimum: _f, ...rest } = read;
+    for (const [k, v] of Object.entries(rest)) {
+      const f = k as keyof typeof rest;
+      if (same[f] === null && v !== null) Object.assign(same, { [f]: v });
+    }
   }
-  return out;
+  return [...byName.values()];
 }
 
 /** « Carton 2,5kg x 4 » se lit « Carton 4 x 2,5kg » : 10 kg, pas 4 pièces (C19-234). */

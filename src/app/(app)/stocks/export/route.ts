@@ -7,6 +7,7 @@ import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { stockCsv } from "@/lib/purchasing/stock-export";
+import { filterStock, isFiltered, stockFilter } from "@/lib/purchasing/stock-filter";
 import { todayParis } from "@/lib/web/scope";
 import { fileSlug } from "@/lib/web/csv";
 
@@ -15,7 +16,8 @@ export async function GET(req: Request) {
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "stock.view")) return new Response("Accès refusé", { status: 403 });
   const ests = await listEstablishments(s.ctx);
-  const wanted = new URL(req.url).searchParams.get("e");
+  const params = new URL(req.url).searchParams;
+  const wanted = params.get("e");
   // Restaurant demandé mais inaccessible : refusé, plutôt que le stock d'un autre restaurant sous le même bouton.
   const est = wanted ? ests.find((e) => e.e.id === wanted) : ests[0];
   if (!est) return new Response("Aucun établissement", { status: 404 });
@@ -30,8 +32,10 @@ export async function GET(req: Request) {
   const suppliers = hasPermission(s.ctx, "purchases.view")
     ? new Map((await listSuppliers(s.ctx, { includeArchived: true })).map((x) => [x.id, x.name]))
     : null;
-  const body = stockCsv(rows, suppliers);
-  const name = `altair-stock-${fileSlug(est.e.name)}-${todayParis()}.csv`;
+  const filter = stockFilter((k) => params.get(k));
+  const body = stockCsv(filterStock(rows, filter, todayParis()).rows, suppliers);
+  // Le nom dit qu'il manque des produits : un extrait gardé ne passe pas plus tard pour tout le stock.
+  const name = `altair-stock-${fileSlug(est.e.name)}-${isFiltered(filter) ? "extrait-" : ""}${todayParis()}.csv`;
   await logGeneratedDownload(s.ctx, {
     permission: "stock.view",
     source: "data_export",

@@ -1,7 +1,7 @@
 /** Page Stock : la recherche et les filtres. */
 import type { productVocabulary } from "@/lib/services/purchasing/products";
 import { Input, Select, buttonClass } from "@/components/ui/primitives";
-import { STALE_DAYS } from "./commun";
+import { STALE_DAYS } from "@/lib/purchasing/stock-filter";
 
 /** Filtres dans l'adresse de la page. */
 export function FiltresDuStock({

@@ -1,4 +1,4 @@
-import { searchRank } from "@/lib/purchasing/product-search";
+import { closeNames, closeNote, searchRank } from "@/lib/purchasing/product-search";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Plus, Upload } from "lucide-react";
@@ -54,7 +54,7 @@ export default async function SuppliersPage({
     canManage ? listSupplierFamilies(s.ctx) : Promise.resolve([] as string[]),
   ]);
   // Recherche par début de mot, comme Commander (« B » → noms avec un mot en B) ; ceux dont le nom commence par la saisie d'abord.
-  const searched = q
+  const exact = q
     ? all
         .map((x) => ({
           x,
@@ -64,6 +64,14 @@ export default async function SuppliersPage({
         .sort((a, b) => a.r! - b.r!)
         .map((v) => v.x)
     : all;
+  const close =
+    q && !exact.length
+      ? closeNames(
+          all.map((x) => x.name),
+          q,
+        )
+      : null;
+  const searched = close ? all.filter((x) => close.has(x.name)) : exact;
   // Familles (v0.362) : pastilles pour n'afficher qu'une famille, puis sections repliables.
   const byFamily = groupByFamily(searched);
   const famille = view === "panel" && sp.famille && byFamily.some((g) => g.family === sp.famille) ? sp.famille : null;
@@ -144,6 +152,11 @@ export default async function SuppliersPage({
       )}
       {view === "panel" && byFamily.length > 1 && (
         <Familles byFamily={byFamily} total={searched.length} famille={famille} famHref={famHref} />
+      )}
+      {close && suppliers.length > 0 && (
+        <p role="status" className="mb-3 text-sm text-warning" data-close-names>
+          {closeNote(q)}
+        </p>
       )}
       {!suppliers.length ? (
         <EmptyState
