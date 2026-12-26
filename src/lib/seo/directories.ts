@@ -99,7 +99,7 @@ export const DIRECTORY_CATALOG: readonly DirectoryDef[] = [
     fields: FULL,
     api: {
       kind: "reliee",
-      note: "API Google Business Profile reliée dans ALTAIR (avis, actualités) : la fiche est détectée automatiquement dès que le compte Google est relié. Accès API demandé à Google, pas encore accordé.",
+      note: "API Google Business Profile reliée dans ALTAIR (avis, actualités) : la fiche est détectée automatiquement dès que le compte Google est relié.",
     },
     source: "support.google.com/business/answer/2911778",
     checkedOn: D,

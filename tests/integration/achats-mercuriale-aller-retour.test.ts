@@ -1,0 +1,125 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pool } from "@/lib/db/pool";
+import { D } from "@/lib/finance";
+import { PriceListError, extractPriceRows, readTable } from "@/lib/imports/price-list";
+import { buildMercurialeExport, type ExportOfferRow } from "@/lib/purchasing/mercuriale-export";
+import { priceInItemUnit } from "@/lib/purchasing/file-unit";
+import { xlsxDoc } from "@/lib/reports/xlsx";
+import { applyPriceList, previewPriceList } from "@/lib/services/purchasing/price-import";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases-commun";
+import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { listAllOffers, saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { csvTable } from "@/lib/web/csv";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+type Tenant = Awaited<ReturnType<typeof makeTenant>>;
+let A: Tenant, B: Tenant, supA: string, supB: string;
+const today = "2026-12-20";
+const place = { today, establishment: "Exemple" };
+/** Fichier exporté puis relu, comme le ferait un restaurateur. */
+const reread = (offers: readonly ExportOfferRow[], format: "csv" | "xlsx", supplierId?: string) => {
+  const t = buildMercurialeExport(
+    offers,
+    { scope: supplierId ? "fournisseur" : "tout", supplierId, detail: "references" },
+    place,
+  )!;
+  if (format === "xlsx")
+    return extractPriceRows(readTable("m.xlsx", xlsxDoc("Mercuriale", t.head, t.rows, { moneyColumns: t.money }))).rows;
+  const csv = csvTable(t.head, t.rows);
+  return extractPriceRows(readTable("m.csv", typeof csv === "string" ? new TextEncoder().encode(csv) : csv)).rows;
+};
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Aller");
+  B = await makeTenant("Retour");
+  supA = (await createSupplier(A.ctx, { name: "Grossiste Exemple" })).id;
+  supB = (await createSupplier(B.ctx, { name: "Grossiste Exemple" })).id;
+  for (const [name, unit, vatRate, ref, priceHt, contentQuantity] of [
+    ["Beurre doux", "kg", "0.055", "B1", "8.50", "1"],
+    ["Crème liquide", "L", "0.055", "C6", "19.20", "6"],
+    ["Vin de table", "L", "0.2", "V5", "17.50", "5"],
+  ] as const) {
+    const p = await createProduct(A.ctx, { name, unit, category: "food", vatRate });
+    await saveOffer(A.ctx, {
+      itemId: p.id,
+      supplierId: supA,
+      supplierRef: ref,
+      priceHt,
+      contentQuantity,
+      contentUnit: unit,
+      priceDate: "2026-12-01",
+    });
+  }
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("Mercuriale exportée puis réimportée (C03-274, C03-275)", () => {
+  it.each(["csv", "xlsx"] as const)("garde le prix à l'unité et la TVA dans un autre compte (%s)", async (format) => {
+    const rows = reread(await listAllOffers(A.ctx), format, supA);
+    const seen = await previewPriceList(B.ctx, supB, rows, "unit");
+    expect(
+      seen.map((l) => [l.ref, l.proposal?.name, l.proposal?.unit, l.proposal?.priceHt, l.vat?.rate]).sort(),
+    ).toEqual([
+      ["B1", "Beurre doux", "kg", "8.5", "0.0550"],
+      ["C6", "Crème liquide", "L", "3.2", "0.0550"],
+      ["V5", "Vin de table", "L", "3.5", "0.2000"],
+    ]);
+  });
+
+  it("laisse le même compte inchangé, carton compris", async () => {
+    const before = await listAllOffers(A.ctx);
+    const seen = await previewPriceList(A.ctx, supA, reread(before, "csv", supA), "unit");
+    await applyPriceList(A.ctx, supA, {
+      fileName: "m.csv",
+      effectiveDate: today,
+      lines: seen.map((l) => ({ itemId: l.item!.id, priceHt: l.newPrice!, ref: l.ref })),
+    });
+    const flat = (l: typeof before) => l.map((r) => [r.itemName, r.offer.priceHt, r.offer.contentQuantity, r.vatRate]);
+    expect(flat(await listAllOffers(A.ctx))).toEqual(flat(before));
+  });
+
+  it("met à jour le prix du carton sans perdre son contenu", async () => {
+    const [, creme] = await listAllOffers(A.ctx);
+    await applyPriceList(A.ctx, supA, {
+      fileName: "hausse.csv",
+      effectiveDate: today,
+      lines: [{ itemId: creme!.offer.itemId, priceHt: "3.333333", ref: "C6" }],
+    });
+    const after = (await listAllOffers(A.ctx)).find((r) => r.offer.id === creme!.offer.id)!;
+    expect([after.offer.priceHt, after.offer.contentQuantity]).toEqual(["20.000000", "6.0000"]);
+  });
+
+  it("refuse un export de plusieurs fournisseurs au lieu de tout donner au même", async () => {
+    const [first] = await listAllOffers(A.ctx);
+    const other = { ...first!, supplierName: "Autre Exemple" };
+    expect(() => reread([first!, other], "csv")).toThrow(PriceListError);
+  });
+
+  it("relit chaque unité d'achat avec son contenu", async () => {
+    const [first] = await listAllOffers(A.ctx);
+    for (const unit of PURCHASE_UNITS) {
+      const row = {
+        ...first!,
+        itemName: "Article",
+        offer: {
+          ...first!.offer,
+          supplierId: supA,
+          label: null,
+          priceHt: "24.000000",
+          contentQuantity: "2.5000",
+          contentUnit: unit,
+        },
+        normalized: new D(1),
+      };
+      const [read] = reread([row], "xlsx", supA);
+      const got = priceInItemUnit(read!.price!, read!.unit, { name: "Article", unit }, null);
+      // « heure » et « forfait » ne sont pas des unités de tarif : le prix est à vérifier, jamais repris en silence.
+      if (["heure", "forfait"].includes(unit)) expect([unit, got.doubt]).toEqual([unit, true]);
+      else expect([unit, got.price]).toEqual([unit, "9.6"]);
+    }
+  });
+});
