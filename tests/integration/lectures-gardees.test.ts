@@ -22,6 +22,7 @@ import { deliveriesWithoutInvoiceUnchecked } from "@/lib/services/purchasing/uni
 import { getTicketMetrics, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
+import { presenceMonths } from "@/lib/services/team/presence-sheet";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -286,6 +287,86 @@ describe("compteurs d'une année (Fin de mois)", () => {
     const extra = [{ ...contrat()[0]!, kind: "extra" }];
     expect((await lire()).overtimeYear).toHaveLength(1);
     expect((await yearCounters(A.ctx, [lea], [], extra, "2026-06-30", db)).overtimeYear).toHaveLength(0);
+  });
+});
+
+describe("présences d'un an du dossier de contrôle (C10-064)", () => {
+  const MOIS = ["2026-07", "2026-08"];
+  const lire = (dbx?: DB) =>
+    presenceMonths(A.ctx, est, MOIS, new Date("2026-08-20T12:00:00Z"), dbx).then((m) =>
+      [...m].sort(([a], [b]) => a.localeCompare(b)),
+    );
+  const org = () => A.ctx.organizationId,
+    user = () => A.ctx.userId;
+
+  it("suit chaque table lue", async () => {
+    const signer = (debut: string, fin: string, periode: string) =>
+      sql`INSERT INTO planning_signatures (organization_id, establishment_id, employee_id, period, week_start, period_end, content_hash, signature_png)
+        VALUES (${org()}, ${est}, ${lea}, ${periode}, ${debut}, ${fin}, 'ancien', '\\x00'::bytea)`;
+    await suivre(
+      lire,
+      [
+        [
+          "services ajoutés, dont un le premier jour d'une semaine à cheval",
+          () => sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, created_by)
+            SELECT ${org()}, ${est}, ${lea}, 'Cuisine', d::date, '09:00', '15:00', ${user()}
+            FROM unnest(ARRAY['2026-07-01', '2026-07-02', '2026-08-03']) d`,
+        ],
+        [
+          "jour pointé",
+          () => sql`INSERT INTO clock_events (organization_id, establishment_id, employee_id, kind, at, day, source, created_by)
+            VALUES (${org()}, ${est}, ${lea}, 'in', '2026-07-02T07:00:00Z', '2026-07-02', 'manuel', ${user()})`,
+        ],
+        [
+          "pointage annulé",
+          () => sql`UPDATE clock_events SET status = 'annule', cancel_reason = 'Erreur' WHERE day = '2026-07-02'`,
+        ],
+        ["mois signé puis planning différent", () => signer("2026-07-01", "2026-07-31", "mois")],
+        ["signature retirée", () => sql`DELETE FROM planning_signatures WHERE employee_id = ${lea}`],
+        [
+          "congé posé",
+          () =>
+            sql`INSERT INTO planning_absences (organization_id, employee_id, date, kind, created_by) VALUES (${org()}, ${lea}, '2026-07-02', 'conge_paye', ${user()})`,
+        ],
+      ],
+      horsMemoire,
+    );
+    await run(sql`UPDATE employee_contracts SET end_date = '2026-07-31' WHERE employee_id = ${lea}`);
+    await suivre(
+      lire,
+      [["salarié parti", () => sql`UPDATE employees SET archived_at = now() WHERE id = ${lea}`]],
+      horsMemoire,
+    );
+    await suivre(
+      lire,
+      [
+        [
+          "départ repoussé",
+          () => sql`UPDATE employee_contracts SET end_date = '2026-08-31' WHERE employee_id = ${lea}`,
+        ],
+      ],
+      horsMemoire,
+    );
+  });
+
+  it("ne relit rien ensuite, et un nouveau jour compte tout de suite", async () => {
+    await lire();
+    expect(await lecturesDe("shifts", lire)).toBe(0);
+    expect(await lecturesDe("clock_events", lire)).toBe(0);
+    const le = (jour: string) => presenceMonths(A.ctx, est, MOIS, new Date(`${jour}T12:00:00Z`));
+    const manque = async (jour: string) => (await le(jour)).get(lea)!.find((m) => m.month === "2026-08")!.daysMissing;
+    expect(await manque("2026-08-03")).toBe(0);
+    expect(await manque("2026-08-04")).toBe(1);
+  });
+
+  it("le résultat rendu peut être modifié sans toucher à celui gardé", async () => {
+    const avant = JSON.stringify(await lire());
+    for (const [, mois] of await lire()) mois.pop();
+    expect(JSON.stringify(await lire())).toBe(avant);
+    await run(sql`UPDATE employees SET archived_at = NULL WHERE id = ${lea}`);
+    await run(sql`UPDATE employee_contracts SET end_date = NULL WHERE employee_id = ${lea}`);
+    await run(sql`DELETE FROM planning_absences WHERE employee_id = ${lea} AND date = '2026-07-02'`);
+    await run(sql`DELETE FROM shifts WHERE employee_id = ${lea} AND date BETWEEN '2026-07-01' AND '2026-08-31'`);
   });
 });
 
