@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { extractText } from "unpdf";
+import { planFrom } from "@/lib/recipes/last-plan";
 import { pool } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -10,7 +11,6 @@ import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs
 import {
   allergenMatrixPdf,
   allergenPosterPdf,
-  planFrom,
   productionPlanPdf,
   productionSheetPdf,
   recipePdf,

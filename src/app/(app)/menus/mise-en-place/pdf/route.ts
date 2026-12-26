@@ -1,4 +1,5 @@
-import { planFrom, productionPlanPdf } from "@/lib/services/purchasing/recipe-prints";
+import { planFrom } from "@/lib/recipes/last-plan";
+import { productionPlanPdf } from "@/lib/services/purchasing/recipe-prints";
 import { pdfResponse } from "@/lib/web/pdf-imprime";
 
 /** Mise en place en PDF (?q_<fiche>=<couverts>) : Content-Disposition posé par `pdfResponse`. */
