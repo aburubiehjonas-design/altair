@@ -454,7 +454,7 @@ export async function publishFacebook(
 
 /** Conteneur de reel à abandonner : le suivant en recrée un (C12-059), sinon la publication restait bloquée. */
 export const REEL_ILLISIBLE =
-  "Instagram n'a pas pu lire la vidéo (MP4 ou MOV en H.264 ou HEVC, son AAC, 3 s à 15 min) : exportez-la de nouveau.";
+  "Instagram n'a pas pu lire la vidéo (MP4 ou MOV en H.264 ou HEVC, son AAC, 3 s à 15 min) : exportez-la de nouveau en 1080p, 30 images par seconde.";
 export const REEL_EXPIRE = "Instagram n'a pas gardé la vidéo préparée : elle va être préparée de nouveau.";
 
 const reelStatus = async (c: MetaConnection, id: string, fetcher: MetaFetcher) =>

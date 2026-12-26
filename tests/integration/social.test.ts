@@ -1031,7 +1031,7 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     await putVideoPart(A.ctx, up.id, 1, file.subarray(VIDEO_PART_BYTES));
     await expect(finishVideoUpload(A.ctx, up.id)).rejects.toThrow(/incomplet/);
     await putVideoPart(A.ctx, up.id, 0, file.subarray(0, VIDEO_PART_BYTES));
-    expect(await finishVideoUpload(A.ctx, up.id)).toEqual({ id: up.id, seconds: 8 });
+    expect(await finishVideoUpload(A.ctx, up.id)).toEqual({ id: up.id, seconds: 8, advice: null });
     const at = local(new Date(NOW.getTime() + 3 * 3_600_000));
     await expect(
       schedulePhotoPost(

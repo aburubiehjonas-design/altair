@@ -4,7 +4,8 @@
  * - `fastStart` : met l'index « moov » devant les données (exigé par Instagram : « moov atom at the front of the file »),
  *   en décalant les positions des morceaux (stco / co64), comme l'outil qt-faststart.
  * Règles Instagram vérifiées le 19/12/2026 (référence IG User Media, reels) : MOV ou MP4, 3 s à 15 min, 300 Mo au plus,
- * H.264 ou HEVC, AAC ; le codec n'est pas contrôlé ici (Instagram refuse alors la vidéo et ALTAIR affiche son message).
+ * H.264 ou HEVC, AAC. Le 26/12/2026 (même page) : 1 920 pixels de large, 23 à 60 images par seconde, 25 Mbit/s au plus.
+ * Ces points ne bloquent pas l'envoi (Facebook accepte plus large) : `reelAdvice` prévient dès l'envoi de la vidéo.
  */
 
 export interface Box {
@@ -130,4 +131,85 @@ export function fastStart(b: Uint8Array): Uint8Array | null {
     p += x.size;
   }
   return out;
+}
+
+export const REEL_MAX_WIDTH = 1920;
+export const REEL_MIN_FPS = 23;
+export const REEL_MAX_FPS = 60;
+export const REEL_MAX_BITRATE = 25_000_000;
+const REEL_CODECS = new Set(["avc1", "avc3", "hvc1", "hev1", "dvh1", "dvhe"]);
+
+export interface VideoTrack {
+  /** Largeur affichée, une fois la rotation du téléphone appliquée. */
+  width: number;
+  codec: string;
+  fps: number | null;
+}
+
+/** Première piste vidéo : largeur affichée, codec et images par seconde. Null si l'index ne permet pas de la lire. */
+export function videoTrack(b: Uint8Array): VideoTrack | null {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const inside = (x: Box | undefined) => (x ? (readBoxes(b, x.start + x.header, x.start + x.size) ?? []) : []);
+  const pick = (list: Box[], type: string) => list.find((x) => x.type === type);
+  const text = (at: number) => String.fromCharCode(b[at]!, b[at + 1]!, b[at + 2]!, b[at + 3]!);
+  const holds = (x: Box | undefined, bytes: number): x is Box => !!x && x.size - x.header >= bytes;
+  const moov = pick(readBoxes(b, 0, b.byteLength) ?? [], "moov");
+  for (const trak of inside(moov).filter((x) => x.type === "trak")) {
+    const parts = inside(trak);
+    const mdia = inside(pick(parts, "mdia"));
+    const hdlr = pick(mdia, "hdlr");
+    if (!holds(hdlr, 12) || text(hdlr.start + hdlr.header + 8) !== "vide") continue;
+    const tkhd = pick(parts, "tkhd");
+    const stbl = inside(pick(inside(pick(mdia, "minf")), "stbl"));
+    const stsd = pick(stbl, "stsd");
+    if (!tkhd || !holds(stsd, 16)) return null;
+    // tkhd : matrice de 9 valeurs puis largeur et hauteur (16.16), après 40 octets (52 en version 1).
+    const matrix = tkhd.start + tkhd.header + (b[tkhd.start + tkhd.header] === 1 ? 52 : 40);
+    if (matrix + 44 > tkhd.start + tkhd.size) return null;
+    const quarterTurn = v.getInt32(matrix) === 0 && v.getInt32(matrix + 4) !== 0;
+    const width = v.getUint32(matrix + (quarterTurn ? 40 : 36)) / 65536;
+    return {
+      width,
+      codec: text(stsd.start + stsd.header + 12),
+      fps: trackFps(v, pick(mdia, "mdhd"), pick(stbl, "stts")),
+    };
+  }
+  return null;
+}
+
+/** Nombre d'images (stts) divisé par la durée de la piste (mdhd). */
+function trackFps(v: DataView, mdhd: Box | undefined, stts: Box | undefined): number | null {
+  if (!mdhd || !stts || stts.size - stts.header < 8) return null;
+  const m = mdhd.start + mdhd.header;
+  const long = v.getUint8(m) === 1;
+  if (mdhd.size - mdhd.header < (long ? 32 : 20)) return null;
+  const scale = v.getUint32(m + (long ? 20 : 12));
+  const length = long ? Number(v.getBigUint64(m + 24)) : v.getUint32(m + 16);
+  const s = stts.start + stts.header;
+  const entries = v.getUint32(s + 4);
+  if (!scale || !length || s + 8 + entries * 8 > stts.start + stts.size) return null;
+  let frames = 0;
+  for (let i = 0; i < entries; i++) frames += v.getUint32(s + 8 + i * 8);
+  return frames > 0 ? (frames * scale) / length : null;
+}
+
+/**
+ * Ce qu'Instagram risque de refuser dans une vidéo lisible, avec le réglage à changer sur le téléphone. Null : rien à
+ * signaler. Une image par seconde de marge : les téléphones filment à 59,94 ou à cadence variable.
+ */
+export function reelAdvice(b: Uint8Array): string | null {
+  const t = videoTrack(b);
+  if (!t) return null;
+  const { seconds } = inspectMp4(b);
+  if (!REEL_CODECS.has(t.codec))
+    return "Instagram peut refuser cette vidéo : elle n'est ni en H.264 ni en HEVC. Exportez-la en MP4 1080p.";
+  if (t.width > REEL_MAX_WIDTH)
+    return "Instagram peut refuser cette vidéo : elle est trop large (4K). Exportez-la ou filmez-la en 1080p.";
+  if (t.fps !== null && t.fps > REEL_MAX_FPS + 1)
+    return "Instagram peut refuser cette vidéo : plus de 60 images par seconde (ralenti). Exportez-la en 30 images par seconde.";
+  if (t.fps !== null && t.fps < REEL_MIN_FPS - 1)
+    return "Instagram peut refuser cette vidéo : moins de 23 images par seconde. Exportez-la en 30 images par seconde.";
+  if (seconds && (b.byteLength * 8) / seconds > REEL_MAX_BITRATE * 1.05)
+    return "Instagram peut refuser cette vidéo : elle est trop lourde pour sa durée. Exportez-la en 1080p, 30 images par seconde.";
+  return null;
 }
