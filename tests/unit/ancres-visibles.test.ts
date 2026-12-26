@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 
 /** Audit 360°, chantier 11, lot 18 : 45 liens « #… » suivis ; 8 arrivaient sous le bandeau ou hors de l'écran. */
 describe("un lien vers un endroit précis montre cet endroit", () => {
@@ -37,8 +38,8 @@ describe("un lien vers un endroit précis montre cet endroit", () => {
     ["src/app/(app)/haccp/nuisibles/page.tsx", 'href="#contrat"', 'id="contrat"'],
     ["src/app/(app)/haccp/laboratoire/page.tsx", 'href="#contrat"', 'id="contrat"'],
   ])("montre ce qui vient de s'ouvrir plus haut ou plus bas : %s", (f, lien, cible) => {
-    expect(lit(f)).toContain(lien);
-    expect(lit(f)).toContain(cible);
+    expect(lirePage(f)).toContain(lien);
+    expect(lirePage(f)).toContain(cible);
   });
 
   it("« Pour démarrer » mène au formulaire de l'attestation, pas en haut de la page (appli HACCP, tour 87)", () => {

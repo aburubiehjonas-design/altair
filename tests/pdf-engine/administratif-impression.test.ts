@@ -6,7 +6,7 @@ import { PDFDocument } from "pdf-lib";
 import { extractText, getDocumentProxy } from "unpdf";
 import { describe, expect, it } from "vitest";
 import type { ZipEntry } from "@/lib/files/zip";
-import { needsPassword, printCopy } from "@/lib/pdf-engine/print-copy";
+import { pdfProblem, printCopy } from "@/lib/pdf-engine/print-copy";
 import { printableDossier } from "@/lib/services/administratif/administratif-dossier";
 
 const bytes = (b64: string) => new Uint8Array(Buffer.from(b64, "base64"));
@@ -37,10 +37,13 @@ describe("dossier de contrôle imprimé : PDF protégés", () => {
   });
 
   it("au dépôt, seul le PDF qui ne s'ouvre pas est signalé", async () => {
-    expect(await needsPassword(FERME)).toBe(true);
-    expect(await needsPassword(PROTEGE)).toBe(false);
+    expect(await pdfProblem(FERME)).toBe("mot_de_passe");
+    expect(await pdfProblem(PROTEGE)).toBeNull();
     const plain = await PDFDocument.create();
     plain.addPage();
-    expect(await needsPassword(await plain.save())).toBe(false);
+    const whole = await plain.save();
+    expect(await pdfProblem(whole)).toBeNull();
+    // Envoi coupé au milieu : le fichier commence bien, mais personne ne peut l'ouvrir (C05-118).
+    expect(await pdfProblem(whole.slice(0, Math.floor(whole.length / 3)))).toBe("illisible");
   });
 });
