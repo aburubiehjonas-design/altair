@@ -257,7 +257,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
 export const MOTS_DE_PERIODE = new Set([
   ...MOIS,
   ...JOURS,
-  ..."pareille epoque stade et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel toussaint fete meres mere peres pere".split(
+  ..."sylvestre pareille epoque stade et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel toussaint fete meres mere peres pere".split(
     " ",
   ),
 ]);
