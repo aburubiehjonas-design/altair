@@ -4,7 +4,6 @@ import {
   averageOvers,
   doneBounds,
   legalOvers,
-  mayExceedAverage,
   mergeBounds,
   overText,
   shiftsWithoutBreak,
@@ -139,7 +138,6 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
     // Embauche récente : les semaines d'avant comptent zéro.
     expect(averageOvers(null, week(48 * h), new Map())).toEqual([]);
     expect(averageOvers("2009-06-01", week(48 * h), past(46 * h))).toEqual([]);
-    expect([mayExceedAverage(week(44 * h)), mayExceedAverage(week(44 * h + 5))]).toEqual([false, true]);
     expect(overText({ kind: "moyenne", date: MON, minutes: 2770, limit: 2760 })).toBe(
       "46h10 en moyenne sur 12 semaines jusqu'à celle du 02/11 (46h au plus)",
     );
