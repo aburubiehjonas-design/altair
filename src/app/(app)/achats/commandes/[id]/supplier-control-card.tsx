@@ -83,7 +83,7 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
               >
                 <div className="min-w-0 max-md:text-right">
                   {l.docUnitPrice === null ? (
-                    l.doc ? (
+                    l.doc && !l.docQuantity?.isZero() ? (
                       <span
                         data-manque="Le document du fournisseur ne donne pas ce prix."
                         className="text-xs text-muted"

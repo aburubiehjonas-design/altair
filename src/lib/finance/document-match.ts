@@ -93,6 +93,16 @@ export function unitPriceGap(price: D, expected: D, quantity: D | null, lineHt: 
   return cents.isZero() && small ? real.toDecimalPlaces(4, D.ROUND_HALF_UP) : cents;
 }
 
+/**
+ * Écart de prix à réclamer par unité. `gap` est l'écart au centime ; quand le prix convenu a plus de deux décimales (carton de
+ * 12 à 16,02 €), cet arrondi réclamait jusqu'à un centime de trop ou de moins par unité, soit 5 € sur 500 unités (C03-270).
+ * Dès que la différence dépasse un centime sur la ligne, l'écart réel est gardé, au dix-millième d'euro.
+ */
+export function claimablePriceGap(billed: D, agreed: D, gap: D, quantity: D): D {
+  const real = billed.minus(agreed);
+  return gap.minus(real).abs().times(quantity).gt("0.01") ? real.toDecimalPlaces(4, D.ROUND_HALF_UP) : gap;
+}
+
 const STOP = new Set([
   "de",
   "du",
@@ -464,14 +474,20 @@ export function compareLine(
   const tolerated =
     priceGap !== null && !priceGap.isZero() && priceGapWithinTolerance(priceGap, expP, opts.priceTolerancePct);
   if (priceGap !== null && !priceGap.isZero() && !tolerated) gaps.push("prix");
-  if (price === null && (lineHt !== null || unitPrice !== null)) notes.push("prix non comparable");
+  // Ligne écrite « 0 » sur le document (rupture) : le produit manque en entier, il n'y a pas de prix à comparer (C03-269).
+  const absent = docQ !== null && docQ.isZero();
+  if (price === null && !absent && (lineHt !== null || unitPrice !== null)) notes.push("prix non comparable");
   if (notes.length) gaps.push("a_verifier");
   const impactHt =
     docQ !== null && price !== null
       ? Money.of(docQ.times(price))
           .round()
           .sub(Money.of(expQ.times(expP)).round())
-      : null;
+      : absent
+        ? Money.of(lineHt ?? new D(0))
+            .round()
+            .sub(Money.of(expQ.times(expP)).round())
+        : null;
   return {
     ...base,
     docQuantity: docQ,

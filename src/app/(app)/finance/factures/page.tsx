@@ -3,6 +3,7 @@ import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { ownKey } from "@/lib/web/params";
 import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -411,9 +412,9 @@ export default async function InvoicesPage({
               title={rows.length ? "Aucune facture dans ce filtre" : "Aucune facture Pennylane sur la période"}
             >
               {rows.length || !hasPermission(s.ctx, "bank.view") ? null : (
-                <Link href="/banque/pennylane" className="font-medium text-accent hover:underline">
+                <LienIci href="/banque/pennylane" className="font-medium text-accent hover:underline">
                   Pennylane
-                </Link>
+                </LienIci>
               )}
             </EmptyState>
           )}

@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   equipmentRegister,
+  issuesTakenBy,
   listInterventions,
   listIssues,
   retiredEquipment,
@@ -34,7 +35,7 @@ export const metadata: Metadata = { title: "Administratif · Pannes et entretien
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 type Issue = Awaited<ReturnType<typeof listIssues>>[number];
-function IssueRow({ i }: { i: Issue }) {
+function IssueRow({ i, taken }: { i: Issue; taken?: string }) {
   return (
     <li data-issue={i.status}>
       <Link
@@ -46,8 +47,8 @@ function IssueRow({ i }: { i: Issue }) {
             {i.equipmentName} <span className="font-normal text-muted">· {i.title}</span>
           </span>
           <span className="block text-xs text-muted">
-            {i.retired && i.status !== "resolu" ? "Équipement retiré" : issueStatusLabel(i.status)} · le{" "}
-            {fmtDateTime(i.reportedAt)}
+            {i.retired && i.status !== "resolu" ? "Équipement retiré" : issueStatusLabel(i.status)}
+            {taken && ` par ${taken}`} · {taken && "signalée "}le {fmtDateTime(i.reportedAt)}
           </span>
         </span>
         {i.status !== "resolu" && !i.retired && (
@@ -87,6 +88,7 @@ export default async function IssuesPage({
     retiredEquipment(s.ctx, est.id),
   ]);
   const open = issues.filter((i) => i.status !== "resolu" && !i.retired);
+  const taken = await issuesTakenBy(s.ctx, open);
   // Un équipement retiré garde ses pannes dans l'historique : elles ne sont plus à suivre.
   const fixed = issues.filter((i) => i.status === "resolu" || i.retired);
   const planned = [...equipment].sort(
@@ -161,7 +163,7 @@ export default async function IssuesPage({
           {open.length ? (
             <LongList
               rows={open.map((i) => (
-                <IssueRow key={i.id} i={i} />
+                <IssueRow key={i.id} i={i} taken={taken.get(i.id)?.by} />
               ))}
             />
           ) : (

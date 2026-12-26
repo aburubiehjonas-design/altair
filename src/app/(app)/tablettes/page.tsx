@@ -1,3 +1,4 @@
+import { suiteIci } from "@/lib/web/suite-ici";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -8,8 +9,8 @@ import { hasPermission } from "@/lib/auth/permissions";
  */
 export default async function TabletsRedirect() {
   const s = await requirePage();
-  if (hasPermission(s.ctx, "haccp.manage")) redirect("/haccp/appareils");
-  if (hasPermission(s.ctx, "clock.manage")) redirect("/pointeuse/appareils");
-  if (hasPermission(s.ctx, "purchases.manage")) redirect("/achats/appareils");
+  if (hasPermission(s.ctx, "haccp.manage")) redirect(await suiteIci("/haccp/appareils"));
+  if (hasPermission(s.ctx, "clock.manage")) redirect(await suiteIci("/pointeuse/appareils"));
+  if (hasPermission(s.ctx, "purchases.manage")) redirect(await suiteIci("/achats/appareils"));
   redirect("/acces-refuse");
 }

@@ -11,6 +11,7 @@ import {
   recordIntervention,
   reportIssue,
   saveEquipmentDetails,
+  issuesTakenBy,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
 import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-devis";
@@ -94,6 +95,16 @@ describe("rappels de pannes et d'entretien", () => {
       ["Panne à prendre en charge : Hotte", "semaine"],
     ]);
     await setIssueStatus(chef, { id: small, status: "en_cours" });
+    // C06-182 : on sait qui s'en occupe ; une panne seulement signalée ne nomme personne.
+    const seen = await issuesTakenBy(chef, [
+      { id: small, status: "en_cours" },
+      { id: issue, status: "ouvert" },
+    ]);
+    const [me] = await db
+      .select({ name: schema.users.displayName })
+      .from(schema.users)
+      .where(eq(schema.users.id, chef.userId));
+    expect([...seen]).toEqual([[small, { by: me!.name, at: expect.any(Date) }]]);
     await setIssueStatus(chef, { id: issue, status: "en_cours" });
     // Prise en charge ou non, un équipement à l'arrêt reste en tête.
     expect((await maintenanceTodos(chef, est, o)).map((t) => t.title)).toEqual(["Panne bloquante : Four"]);

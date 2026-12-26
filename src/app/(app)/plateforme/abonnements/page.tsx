@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { dayFr, monthFr, parisDay } from "@/lib/billing/calendar";
-import { MEMBERS_PER_PAGE, memberFilters, membersShown, parseMemberFilter } from "@/lib/billing/member-list";
+import { memberFilters, membersShown, parseMemberFilter } from "@/lib/billing/member-list";
 import { centsLabel } from "@/lib/billing/pricing";
 import { pluriel } from "@/lib/format/pluriel";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
@@ -14,22 +14,12 @@ import { pageParam, param } from "@/lib/web/params";
 import { ActionForm } from "@/components/ui/action-form";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
-import {
-  Alert,
-  Badge,
-  Card,
-  CardTitle,
-  EmptyState,
-  Input,
-  Label,
-  Select,
-  buttonClass,
-} from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { openOfferAction } from "../actions";
 import { AdminCodeField } from "../admin-code-field";
 import { AdminDialog } from "../admin-dialog";
 import { platformMetadata } from "../metadata";
-import { STATE, Tiles, smallButton } from "./parts";
+import { ListSearch, STATE, Tiles, smallButton } from "./parts";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Abonnements");
 export const dynamic = "force-dynamic";
@@ -57,7 +47,7 @@ export default async function SubscriptionsPage({
     if (f !== "tous") u.set("filtre", f);
     if (page > 1) u.set("page", String(page));
     const str = u.toString();
-    return `/plateforme/abonnements${str ? `?${str}` : ""}`;
+    return `/plateforme/abonnements${str ? `?${str}` : ""}#membres`;
   };
   const names = without.map((m) => m.name).join(", ");
   return (
@@ -125,7 +115,7 @@ export default async function SubscriptionsPage({
           </AdminDialog>
         </Card>
       )}
-      <Card data-membres>
+      <Card data-membres id="membres" className="scroll-mt-24">
         <CardTitle>Membres</CardTitle>
         {!b.members.length ? (
           <EmptyState title="Aucun membre avec une offre pour le moment." />
@@ -133,24 +123,13 @@ export default async function SubscriptionsPage({
           <>
             {b.members.length > 1 && (
               <>
-                <form method="get" className="mb-4 flex gap-2" role="search">
-                  {filter !== "tous" && <input type="hidden" name="filtre" value={filter} />}
-                  <Input
-                    name="q"
-                    type="search"
-                    defaultValue={q}
-                    maxLength={100}
-                    aria-label="Rechercher un membre ou un restaurant abonné"
-                    placeholder="Membre ou restaurant"
-                    className="min-w-0 flex-1"
-                  />
-                  <button
-                    type="submit"
-                    className={`${buttonClass("secondary", "sm")} h-10 shrink-0 pointer-coarse:h-11`}
-                  >
-                    Rechercher
-                  </button>
-                </form>
+                <ListSearch
+                  q={q}
+                  label="Rechercher un membre ou un restaurant abonné"
+                  placeholder="Membre ou restaurant"
+                  anchor="membres"
+                  hidden={filter !== "tous" ? { filtre: filter } : {}}
+                />
                 <FilterChips
                   label="État de l'abonnement"
                   active={filter}
@@ -188,7 +167,7 @@ export default async function SubscriptionsPage({
                 </li>
               ))}
             </ul>
-            {list.total > MEMBERS_PER_PAGE && (
+            {list.pages > 1 && (
               <Pager
                 page={list.page}
                 pages={list.pages}

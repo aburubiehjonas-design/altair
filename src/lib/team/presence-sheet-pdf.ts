@@ -10,7 +10,7 @@ import { souffleur } from "@/lib/web/souffleur";
 import { pluriel } from "@/lib/format/pluriel";
 import { createHash } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
-import { cleaner, fit } from "./planning-month-pdf";
+import { cleaner, fit } from "./planning-month-dessin";
 import { absenceLabel, fmtHours } from "./planning";
 import { embedPngSafe } from "@/lib/images/safe-image";
 import { logged } from "@/lib/fallback";

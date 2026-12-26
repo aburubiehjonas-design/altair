@@ -20,6 +20,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import {
   KITCHEN_LABEL_KINDS,
   LABEL_FORMATS,
+  MAX_LABEL_DAYS,
   THAW_STORAGE,
   allergensToCheck,
   buildComposition,
@@ -284,7 +285,7 @@ export const printLabelSchema = z.object({
     .nullable()
     .transform((v) => v || null)
     .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année."),
-  days: optDays(90),
+  days: optDays(MAX_LABEL_DAYS),
   originalDlc: z
     .string()
     .optional()
@@ -432,7 +433,8 @@ export async function printKitchenLabel(
     data.days > 0;
   if (remember) assertPermission(ctx, "haccp.manage");
   // Au-delà, la base refusait et l'écran disait « Erreur technique » (C01-148).
-  const maxSaved = data.kind === "production" ? 90 : data.kind === "decongelation" ? THAWED_MAX_DAYS : OPENED_MAX_DAYS;
+  const maxSaved =
+    data.kind === "production" ? MAX_LABEL_DAYS : data.kind === "decongelation" ? THAWED_MAX_DAYS : OPENED_MAX_DAYS;
   if (remember && data.days! > maxSaved)
     throw new HaccpError(
       `Durée mémorisée : ${maxSaved} jours au plus. Décochez « Mémoriser » pour imprimer quand même cette étiquette.`,
@@ -754,7 +756,7 @@ const shelfLifeSchema = z.object({
   /** recipe : après fabrication ; item : après ouverture ; thaw : après mise en décongélation (v0.399). */
   target: z.enum(["recipe", "item", "thaw"]),
   id: z.string().uuid("Identifiant invalide"),
-  days: optDays(90),
+  days: optDays(MAX_LABEL_DAYS),
   storageNote: optText(120),
 });
 
