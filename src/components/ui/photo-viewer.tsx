@@ -2,6 +2,7 @@
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useRef, useState } from "react";
 import { Img } from "@/components/ui/img";
+import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 
 export interface ViewerDoc {
   src: string;
@@ -51,7 +52,7 @@ export function PhotoViewer({ docs, thumbClass }: { docs: ViewerDoc[]; thumbClas
   const show = (i: number) => {
     setAt(i);
     setZoom(false);
-    if (!ref.current?.open) ref.current?.showModal();
+    ouvrirFenetre(ref.current);
   };
   const doc = at === null ? undefined : docs[at];
   const tool =
@@ -82,6 +83,7 @@ export function PhotoViewer({ docs, thumbClass }: { docs: ViewerDoc[]; thumbClas
       ))}
       <dialog
         ref={ref}
+        onCancel={surAnnulation}
         aria-label={doc?.label ?? "Photo"}
         onClose={() => setAt(null)}
         data-photo-viewer
@@ -121,7 +123,7 @@ export function PhotoViewer({ docs, thumbClass }: { docs: ViewerDoc[]; thumbClas
               >
                 {zoom ? <ZoomOut className="h-5 w-5" aria-hidden /> : <ZoomIn className="h-5 w-5" aria-hidden />}
               </button>
-              <button type="button" aria-label="Fermer" onClick={() => ref.current?.close()} className={tool}>
+              <button type="button" aria-label="Fermer" onClick={() => fermerFenetre(ref.current)} className={tool}>
                 <X className="h-5 w-5" aria-hidden />
               </button>
             </div>

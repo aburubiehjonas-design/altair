@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { lirePage } from "../lire-page";
 import { ideaCaption, mentionsSubject } from "@/lib/social/insights";
 import { monthGrid, monthName, monthOf, shiftMonth } from "@/lib/social/month";
 import { MEMBERS_PER_PAGE, pickMembers } from "@/lib/loyalty/members";
@@ -135,7 +136,7 @@ describe("Scanner une carte", () => {
 describe("pages courtes au téléphone", () => {
   it("statistiques en cartes et fiche client repliée ; les allergies restent hors du bloc replié", () => {
     expect(readFileSync("src/components/social/network-views.tsx", "utf8")).toMatch(/md:hidden" data-stats-cards/);
-    const fiche = readFileSync("src/app/(app)/clients/[id]/page.tsx", "utf8");
+    const fiche = lirePage("src/app/(app)/clients/[id]/page.tsx");
     expect(fiche.indexOf("Allergies : {c.allergies}")).toBeGreaterThan(0);
     expect(fiche.indexOf("Allergies : {c.allergies}")).toBeLessThan(fiche.indexOf("<PhoneFold"));
   });

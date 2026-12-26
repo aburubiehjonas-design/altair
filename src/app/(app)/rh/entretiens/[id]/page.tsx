@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,6 +40,7 @@ export default async function InterviewSheetPage({
       : [];
   return (
     <>
+      <RestaurantFiche id={rv.employee.establishmentId} />
       <PageHeader
         eyebrow="RH · Entretiens"
         title={`${reviewKindLabel(rv.kind)} · ${name}`}

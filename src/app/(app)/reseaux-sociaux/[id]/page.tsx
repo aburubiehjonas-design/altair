@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { versionPublication } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
@@ -97,6 +98,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const targets = copyable ? await copyTargets(s.ctx, p.establishmentId) : [];
   return (
     <>
+      <RestaurantFiche id={p.establishmentId} />
       <PageHeader
         eyebrow={`Réseaux sociaux · ${sourceText(p.source)}`}
         title={p.visual?.title ?? "Publication"}
