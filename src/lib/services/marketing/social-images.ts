@@ -274,13 +274,16 @@ export async function loadBrand(organizationId: string, establishmentId: string,
 /**
  * Photos de la photothèque pour Instagram et Facebook (même base que Google, sans les photos de produits) : d'abord celles
  * jamais publiées sur les réseaux pour cet établissement, puis celles dont la dernière publication est la plus ancienne.
+ * Une photo proposée par ALTAIR puis écartée reprend son tour après les autres (`lastTurn`) : elle revenait au créneau
+ * suivant, et ainsi de suite (C04-233). `lastUse` ne compte que ce qui est paru ou prévu.
  */
 export async function socialPhotoQueue(organizationId: string, establishmentId: string, dbx: DB, limit: number) {
   // Dernière publication de chaque photo, calculée une fois pour toutes (et non photo par photo).
-  const uses = sql`(SELECT u.media_id, max(sp.scheduled_at) AS last_use FROM social_posts sp CROSS JOIN LATERAL unnest(sp.media_ids) AS u(media_id) WHERE sp.organization_id = ${organizationId} AND sp.establishment_id = ${establishmentId} AND sp.status <> 'annule' GROUP BY u.media_id) AS uses`;
-  const lastUse = sql<Date | null>`uses.last_use`;
+  const uses = sql`(SELECT u.media_id, max(sp.scheduled_at) FILTER (WHERE sp.status <> 'annule') AS last_use, max(sp.scheduled_at) AS last_turn FROM social_posts sp CROSS JOIN LATERAL unnest(sp.media_ids) AS u(media_id) WHERE sp.organization_id = ${organizationId} AND sp.establishment_id = ${establishmentId} AND (sp.status <> 'annule' OR (sp.source = 'photo' AND sp.source_key IS NOT NULL)) GROUP BY u.media_id) AS uses`;
+  const lastUse = sql<Date | null>`uses.last_use`,
+    lastTurn = sql<Date | null>`uses.last_turn`;
   return dbx
-    .select({ id: M.id, title: M.title, createdAt: M.createdAt, lastUse })
+    .select({ id: M.id, title: M.title, createdAt: M.createdAt, lastUse, lastTurn })
     .from(M)
     .leftJoin(uses, sql`uses.media_id = ${M.id}`)
     .where(
@@ -292,7 +295,7 @@ export async function socialPhotoQueue(organizationId: string, establishmentId: 
         or(isNull(M.establishmentId), eq(M.establishmentId, establishmentId)),
       ),
     )
-    .orderBy(sql`${lastUse} ASC NULLS FIRST`, asc(M.createdAt), asc(M.id))
+    .orderBy(sql`${lastTurn} ASC NULLS FIRST`, asc(M.createdAt), asc(M.id))
     .limit(limit);
 }
 

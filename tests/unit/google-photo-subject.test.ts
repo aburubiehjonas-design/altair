@@ -10,6 +10,28 @@ import {
   type PostFacts,
 } from "@/lib/google-posts/rules";
 
+describe("noms donnés par un téléphone ou une appli (C04-236)", () => {
+  it.each([
+    "WhatsApp Image 2026-09-01 at 12.00.01",
+    "WhatsApp Image 2026-09-01 at 12.00.01 (1).jpeg",
+    "Image WhatsApp 2026-09-01 à 12.00.01",
+    "Photo du 01-09-2026 à 12.00 #2",
+    "ChatGPT Image 1 sept. 2026, 12 00 00",
+    "signal-2026-09-01-12-00-01",
+    "Design sans titre",
+    "DJI 0042",
+    "Photo du 14 juillet",
+  ])("%s : aucun sujet", (t) => expect(photoSubject(t)).toBeNull());
+  it("la date à la fin d'un vrai nom est retirée, le nom reste", () => {
+    expect(photoSubject("plat du jour 12-10")).toBe("plat du jour");
+    expect(photoSubject("Tarte du 03/10/2026")).toBe("Tarte");
+    expect(photoSubject("Photo du brunch 2")).toBe("Photo du brunch 2");
+    expect(photoSubject("Menu 3 plats")).toBe("Menu 3 plats");
+    expect(photoSubject("Image du marché")).toBe("Image du marché");
+    expect(photoSubject("Thé")).toBe("Thé");
+  });
+});
+
 describe("titre de photo utilisable comme sujet (v0.280)", () => {
   it("vrai nom gardé, noms de fichiers d'appareil écartés", () => {
     expect(photoSubject("Burger maison")).toBe("Burger maison");

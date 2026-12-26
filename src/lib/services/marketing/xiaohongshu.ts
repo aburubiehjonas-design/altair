@@ -1180,7 +1180,24 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
     const day = [1, 2, 3, 4].map((i) => addDaysIso(today, i)).find((d) => f.autoWeekdays.includes(isoWeekday(d)));
     if (day && open(day) && !taken.has(day) && !known.has(`photo|${day}`)) {
       // Relu après les autres sources : une photo qu'elles viennent de prendre n'est plus « jamais utilisée ».
-      const photo = (await photoQueue(org, est, 1, dbx)).find((q) => !q.lastUse);
+      // Déjà proposée puis écartée, ou jamais validée : la suivante. Une photo de vin, qui attend toujours une personne,
+      // revenait à chaque créneau et plus aucune autre ne partait (C04-232).
+      const dropped = new Set(
+        (
+          await dbx
+            .select({ ids: P.mediaIds })
+            .from(P)
+            .where(
+              and(
+                eq(P.organizationId, org),
+                eq(P.establishmentId, est),
+                eq(P.source, "photo"),
+                eq(P.status, "annulee"),
+              ),
+            )
+        ).flatMap((x) => x.ids),
+      );
+      const photo = (await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx)).find((q) => !q.lastUse && !dropped.has(q.id));
       if (photo) await add("photo", day, subjectOf(photo), [photo.id], day, f.autoTime);
     }
   }
