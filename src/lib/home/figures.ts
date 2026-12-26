@@ -17,6 +17,7 @@ import {
   type Period,
 } from "@/lib/finance";
 import { notableDatesOn, publicHolidayOn } from "@/lib/forecast/calendar";
+import { pageAt } from "@/lib/home/briefing";
 import { deMois, frDate } from "@/lib/home/dates";
 import { addDaysIso } from "@/lib/reports/period";
 import { pluriel } from "@/lib/format/pluriel";
@@ -339,6 +340,9 @@ export interface BriefInput {
   openShifts: number;
   /** Personnes prévues aujourd'hui mais absentes. */
   away: number;
+  /** Restaurant à ouvrir pour chacun, quand la personne en a plusieurs. */
+  openAt?: string;
+  awayAt?: string;
   lateDeliveries: number;
   tiles: readonly HomeTile[];
   monthName: string;
@@ -407,14 +411,14 @@ export function homeBrief(i: BriefInput): BriefLine[] {
     out.push({
       key: "absents",
       tone: "warning",
-      href: "/planning",
+      href: pageAt("/planning", i.awayAt),
       text: `${pluriel(i.away, "personne")} au planning d'aujourd'hui ${i.away > 1 ? "sont absentes" : "est absente"}.`,
     });
   if (i.openShifts)
     out.push({
       key: "equipe",
       tone: "warning",
-      href: "/planning",
+      href: pageAt("/planning", i.openAt),
       text: `${pluriel(i.openShifts, "shift")} à pourvoir aujourd'hui.`,
     });
   if (i.lateDeliveries)

@@ -95,6 +95,8 @@ export interface PackRow {
   leftOn: string | null;
   /** Salarié parti dans un établissement que le lecteur ne gère pas : seuls les fichiers rangés jusqu'à ce jour. */
   filesUntil: string | null;
+  /** Fichiers vraiment rangés : une pièce en règle peut n'en avoir aucun (salarié non concerné, accusé à ranger). */
+  filed: readonly string[];
   pieces: PieceCheck[];
 }
 
@@ -255,6 +257,7 @@ export async function rhInspectionCheck(
       hiredOn: entry,
       leftOn: exit && exit <= pEnd ? exit : null,
       filesUntil: until,
+      filed: ["dpae", "contrat", "identite"].filter((cat) => has(e.id, cat)),
       pieces,
     };
   });

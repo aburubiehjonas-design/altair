@@ -31,6 +31,7 @@ import type { PassUpdates } from "@/lib/wallet/apple";
 import { updateObject } from "@/lib/wallet/google";
 import type { WalletCard } from "@/lib/wallet/card";
 import { siteUrl } from "@/lib/site/url";
+import { personalize } from "@/lib/marketing/rules";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 
 /** Pas deux tampons sur la même carte en moins de 2 heures (double scan). */
@@ -306,7 +307,7 @@ async function inscrire(
         to,
         subject,
         text: [
-          `Bonjour ${found.firstName ?? ""},`.replace(" ,", ","),
+          personalize("Bonjour {prénom},", found.firstName),
           "",
           `Voici le lien de votre carte de fidélité ${r.establishment} :`,
           cardUrl(card.code),

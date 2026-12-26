@@ -5,6 +5,7 @@ import { ChevronDown, ExternalLink, Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { FAMILIES, pieceByCode, progressOf } from "@/lib/administratif/catalogue";
+import { papersToDeposit } from "@/lib/services/administratif/administratif-ensemble";
 import { adminBoard, toHandle, type AdminDoc, type PieceView } from "@/lib/services/administratif/administratif-board";
 import { motsCherches } from "@/lib/format/sans-accent";
 import { wordsInDocuments } from "@/lib/services/administratif/administratif-contenu";
@@ -376,6 +377,8 @@ export default async function DocumentsPage({
   const all = [...b.pieces, ...b.others];
   const p = progressOf(b.pieces.map((x) => x.state));
   const todo = toHandle(all);
+  // Même liste que « Papiers à déposer » de l'accueil : le nombre annoncé est celui qui s'affiche ici.
+  const toDeposit = sees ? await papersToDeposit(s.ctx, all) : [];
   const families = [
     ...FAMILIES.map((f) => ({ ...f, rows: b.pieces.filter((x) => x.family === f.code) })),
     { code: "autres", label: "Autres documents", rows: b.others },
@@ -421,11 +424,20 @@ export default async function DocumentsPage({
   ];
   const view = String(sp.voir ?? "tout");
   const shown = families.filter((f) => view === "tout" || f.code === view);
-  const active = view === "traiter" || (sees && view === "archives") || shown.length ? view : "tout";
+  const active =
+    view === "traiter" || (sees && view === "deposer") || (sees && view === "archives") || shown.length ? view : "tout";
   const href = (v: string) => `/administratif/documents?e=${est.id}${v === "tout" ? "" : `&voir=${v}`}`;
   const common = { est: est.id, manage, open: false, extras, ouvrir: (h: string) => lienOuvrable(s.ctx, h) };
   // Une seule liste longue à l'écran à la fois : résultats, archives, à traiter ou une famille.
-  const long = q ? found : active === "archives" ? archives : active === "traiter" ? todo : (shown[0]?.rows ?? []);
+  const long = q
+    ? found
+    : active === "archives"
+      ? archives
+      : active === "traiter"
+        ? todo
+        : active === "deposer"
+          ? toDeposit
+          : (shown[0]?.rows ?? []);
   const { page, pages } = pageOf<unknown>(long, sp.page, PER_PAGE);
   const cut = <T,>(rows: readonly T[]) => pageOf(rows, sp.page, PER_PAGE).rows;
   const pager = (
@@ -524,6 +536,9 @@ export default async function DocumentsPage({
         items={[
           { key: "tout", label: "Tout", count: all.length, href: href("tout") },
           { key: "traiter", label: "À traiter", count: todo.length, href: href("traiter") },
+          ...(toDeposit.length || active === "deposer"
+            ? [{ key: "deposer", label: "À déposer", count: toDeposit.length, href: href("deposer") }]
+            : []),
           ...families.map((f) => ({ key: f.code, label: f.label, href: href(f.code) })),
           ...(sees ? [{ key: "archives", label: "Archives", href: href("archives") }] : []),
         ]}
@@ -587,9 +602,9 @@ export default async function DocumentsPage({
           <Archives rows={cut(archives)} count={archives.length} est={est.id} manage={manage} />
           {pager}
         </>
-      ) : active === "traiter" && !todo.length ? (
+      ) : (active === "traiter" && !todo.length) || (active === "deposer" && !toDeposit.length) ? (
         <Card>
-          <p className="text-sm text-muted">Tout est à jour.</p>
+          <p className="text-sm text-muted">{active === "deposer" ? "Aucun papier à déposer." : "Tout est à jour."}</p>
         </Card>
       ) : (
         <div className={active === "tout" ? "gap-4 lg:columns-2" : ""}>
@@ -603,7 +618,11 @@ export default async function DocumentsPage({
               {...common}
             />
           )}
+          {active === "deposer" && (
+            <Group title="À déposer" count={toDeposit.length} rows={cut(toDeposit)} amber {...common} />
+          )}
           {active !== "traiter" &&
+            active !== "deposer" &&
             (active === "tout" ? families : shown).map((f) => (
               <div key={f.code} className="mb-4 break-inside-avoid">
                 {active === "tout" ? (

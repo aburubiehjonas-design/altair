@@ -27,6 +27,8 @@ describe("newsletter (tour 22)", () => {
       (x) => x.email,
     );
     expect(m).toEqual({
+      upcoming: false,
+      solicited: [],
       email: "a@example.com",
       firstName: "Léa",
       vip: true,
