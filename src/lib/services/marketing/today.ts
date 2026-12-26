@@ -6,7 +6,7 @@
  * (« Donnée manquante » à l'écran), jamais 0 inventé.
  */
 import { adsOverview } from "@/lib/services/marketing/ads";
-import { and, desc, eq, gt, gte, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -20,6 +20,7 @@ import {
   locationOf,
   orgConnection,
 } from "@/lib/services/marketing/google-connection";
+import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
 import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
@@ -81,6 +82,50 @@ async function pausedAutomatics(ctx: AccessContext, establishmentId: string, dbx
         ? "Actualités Google : plus rien ne se prépare. Réglages à enregistrer de nouveau."
         : "Actualités Google automatiques en pause : à réactiver.",
       href: "/reputation/actualites/reglages",
+    });
+  return out;
+}
+
+/**
+ * Xiaohongshu (tour 69) : la personne publie elle-même. Un seul rappel partait à l'heure prévue ; manqué, la publication
+ * restait prête sans que rien ne le redise. Les propositions à valider suivent la condition de l'accueil (heure à venir).
+ */
+async function xhsWaiting(ctx: AccessContext, establishmentId: string, now: Date, dbx: DB): Promise<TodayAlert[]> {
+  const X = schema.xiaohongshuPosts,
+    F = schema.xiaohongshuProfiles;
+  const rows = await dbx
+    .select({ id: X.id, status: X.status, at: X.scheduledAt })
+    .from(X)
+    // Compte délié : rien à publier tant qu'il n'est pas relié de nouveau.
+    .innerJoin(
+      F,
+      and(eq(F.organizationId, X.organizationId), eq(F.establishmentId, X.establishmentId), isNotNull(F.accountKey)),
+    )
+    .where(
+      and(
+        eq(X.organizationId, ctx.organizationId),
+        eq(X.establishmentId, establishmentId),
+        inArray(X.status, ["prete", "a_valider"]),
+      ),
+    )
+    .orderBy(asc(X.scheduledAt));
+  const due = rows.filter((r) => r.status === "prete" && r.at <= now);
+  const toApprove = rows.filter((r) => r.status === "a_valider" && r.at >= now).length;
+  const out: TodayAlert[] = [];
+  if (due.length)
+    out.push({
+      tone: "warning",
+      text:
+        due.length === 1
+          ? "Xiaohongshu : une publication attend d'être publiée, son heure est passée."
+          : `Xiaohongshu : ${due.length} publications attendent d'être publiées, leur heure est passée.`,
+      href: due.length === 1 ? `/xiaohongshu/publier/${due[0]!.id}` : "/xiaohongshu",
+    });
+  if (toApprove)
+    out.push({
+      tone: "warning",
+      text: `Xiaohongshu : ${toApprove} publication${toApprove > 1 ? "s" : ""} à valider.`,
+      href: "/xiaohongshu",
     });
   return out;
 }
@@ -193,25 +238,36 @@ export async function marketingToday(
     : null;
 
   const alerts: TodayAlert[] = [];
+  // Relier un compte demande un droit à part : sans lui, l'alerte dit à qui s'adresser (tour 70).
+  const canConnect = hasPermission(ctx, "connect.manage");
+  const toConnect = (tone: TodayAlert["tone"], text: string, fix = ""): TodayAlert => ({
+    tone,
+    text: `${text}${canConnect ? fix : " Prévenez la direction."}`,
+    href: "/administration/connexions",
+  });
   if (groups?.toValidate)
     alerts.push({
       tone: "warning",
       text: `${groups.toValidate} groupe${groups.toValidate > 1 ? "s" : ""} à valider sous 48 h.`,
       href: `/groupes?e=${est.id}`,
     });
-  // Accès coupé par Google (ou retiré) : une panne à réparer, pas une fiche jamais reliée.
-  if (!googleOk && oc?.status === "error" && locationOf(ec))
-    alerts.push({
-      tone: "danger",
-      text: "Google : connexion coupée, avis et vues ne se mettent plus à jour. Reliez à nouveau le compte.",
-      href: "/administration/connexions",
-    });
-  else if (!googleOk)
-    alerts.push({
-      tone: "warning",
-      text: "Fiche Google non reliée : avis et vues ne se mettent pas à jour.",
-      href: "/administration/connexions",
-    });
+  // Avis et vues de la fiche : seulement pour qui a accès aux avis (tour 70).
+  if (reviewsOk) {
+    // Accès coupé par Google (ou retiré) : une panne à réparer, pas une fiche jamais reliée.
+    if (!googleOk && oc?.status === "error" && locationOf(ec))
+      alerts.push(
+        toConnect(
+          "danger",
+          "Google : connexion coupée, avis et vues ne se mettent plus à jour.",
+          " Reliez à nouveau le compte.",
+        ),
+      );
+    else if (!googleOk)
+      alerts.push(toConnect("warning", "Fiche Google non reliée : avis et vues ne se mettent pas à jour."));
+    // Compte relié, mais cette fiche n'est plus lue (droits retirés, échec depuis un jour) : même règle que la page Avis (tour 69).
+    else if ((await googleReadingProblems(ctx, [est.id], now, dbx)).length)
+      alerts.push(toConnect("danger", "Google : cette fiche n'est plus lue, avis et vues ne se mettent plus à jour."));
+  }
   if (rv?.broken.length)
     alerts.push({
       tone: "danger",
@@ -222,16 +278,12 @@ export async function marketingToday(
     });
   if (reviewsOk) alerts.push(...(await pausedAutomatics(ctx, est.id, dbx)));
   if (meta && meta.state === "error")
-    alerts.push({
-      tone: "danger",
-      text: "Instagram / Facebook : connexion en erreur, rien ne se publie.",
-      href: "/administration/connexions",
-    });
-  else if (meta && meta.state !== "connected")
-    alerts.push({ tone: "warning", text: "Instagram / Facebook non reliés.", href: "/administration/connexions" });
+    alerts.push(toConnect("danger", "Instagram / Facebook : connexion en erreur, rien ne se publie."));
+  else if (meta && meta.state !== "connected") alerts.push(toConnect("warning", "Instagram / Facebook non reliés."));
 
   const failedAlert = social ? failedPostsAlert(await failedPosts(ctx, est.id, now, dbx), est.id) : null;
   if (failedAlert) alerts.push(failedAlert);
+  if (hasPermission(ctx, "marketing.manage")) alerts.push(...(await xhsWaiting(ctx, est.id, now, dbx)));
 
   // Actualités Google arrêtées (tour 24) : elles expirent si personne ne les relance ou ne les corrige à temps. Un nouvel
   // essai déjà prévu n'est pas annoncé.
