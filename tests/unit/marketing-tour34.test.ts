@@ -12,7 +12,7 @@ describe("un texte collé n'est jamais coupé sans le dire (appli MARKETING, tou
     for (const [f, name] of [
       ["src/components/social/engagement-views.tsx", "message"],
       ["src/components/social/network-views.tsx", "about"],
-      [`${APP}/[id]/page.tsx`, "text"],
+      [`${APP}/[id]/reponse.tsx`, "text"],
       [`${APP}/actualites/post-fields.tsx`, "offerTerms"],
     ] as const) {
       expect(zone(f, name), `${f} ${name}`).toBeTruthy();
