@@ -21,7 +21,7 @@ import { salesSide } from "@/lib/finance/my-money";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 import { pluriel } from "@/lib/format/pluriel";
 import { canalDemande, correspond, demandeProduitParJour, serviceDemande } from "@/lib/ialtair/precision";
-import { lirePeriode, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { periodeTexte, lirePeriode, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { remplacer } from "@/lib/ialtair/noms";
 import { normaliser } from "@/lib/ialtair/texte";
@@ -425,6 +425,19 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
 
 const SERVICES = { midi: /midi|dejeuner/, soir: /soir|diner/ } as const;
 
+/** La part d'un service dans les ventes dont le service est connu ; `null` : la caisse ne le donne pas. */
+export async function partDuService(d: Demande, period: Period, service: keyof typeof SERVICES) {
+  const { byService } = await getSalesMetrics(d.ctx, d.ids, period);
+  const lues = byService.rows.flatMap((r) =>
+    r.ht.value === null || r.label === NOT_PROVIDED || r.label === UNCLASSIFIED
+      ? []
+      : [{ ht: Money.of(r.ht.value), dedans: SERVICES[service].test(normaliser(r.label)) }],
+  );
+  const connu = Money.sum(lues.map((r) => r.ht));
+  if (connu.isZero()) return null;
+  return Money.sum(lues.filter((r) => r.dedans).map((r) => r.ht)).amount.div(connu.amount);
+}
+
 /** Ventes d'un seul service, tel que la page Analyse le calcule (fichier de caisse, sinon heure de la vente). */
 export async function ventesDuService(d: Demande, service: keyof typeof SERVICES): Promise<Bloc> {
   const p = periodeDe(d, "ca");
@@ -456,9 +469,27 @@ export async function ventesDuService(d: Demande, service: keyof typeof SERVICES
   const part = su.isZero()
     ? ""
     : ` (${pct1(Money.of(ca.value!).amount.div(su.amount).times(100))}${complet ? "" : " des ventes dont le service est connu"})`;
+  // « Hier soir, c'était calme ? » : le même service, sur la période d'avant.
+  const ref = references(d, p);
+  const mAvant = (await getSalesMetrics(d.ctx, d.ids, ref.avant)).byService;
+  const avant = Money.sum(
+    mAvant.rows.flatMap((r) =>
+      r.ht.value !== null && SERVICES[service].test(normaliser(r.label)) ? [Money.of(r.ht.value)] : [],
+    ),
+  );
+  // Sans la même part de ventes rangées par service, l'écart viendrait de la caisse et non des clients.
+  const comparable =
+    couvre !== null &&
+    mAvant.coverage.value !== null &&
+    toDecimal(couvre).sub(toDecimal(mAvant.coverage.value)).abs().lessThan(5);
+  const ecart =
+    avant.isZero() || !comparable ? null : Money.of(ca.value!).sub(avant).amount.div(avant.amount).times(100);
+  const evolue = ecart
+    ? ` C'est ${pct1(ecart.abs())} de ${ecart.isNegative() ? "moins" : "plus"} que la période d'avant (${formatEUR(avant)}, ${periodeTexte(ref.avant)}).`
+    : "";
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${dit}`,
-    texte: `${valeur(ca)} HT ${dit}${part}, sur ${formatEUR(tout)} HT pour tous les services.`,
+    texte: `${valeur(ca)} HT ${dit}${part}, sur ${formatEUR(tout)} HT pour tous les services.${evolue}`,
     chiffres: [{ figure: ca }],
     certitude: couvre !== null && toDecimal(couvre).gte(90) ? "sure" : "partielle",
     aSavoir: m.byService.coverage.warnings.slice(0, 2),

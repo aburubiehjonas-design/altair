@@ -34,7 +34,7 @@ export default async function SignupPage() {
                   {LAUNCH_MONTHS} mois gratuits : {places} place{places > 1 ? "s" : ""} restante{places > 1 ? "s" : ""}{" "}
                   sur {LAUNCH_PLACES}.
                 </strong>{" "}
-                Ensuite, {TRIAL_MONTHS} mois d&apos;essai.
+                Quand elles seront prises, {TRIAL_MONTHS} mois d&apos;essai.
               </>
             ) : (
               <strong className="font-semibold">{TRIAL_MONTHS} mois d&apos;essai gratuit.</strong>

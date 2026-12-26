@@ -78,6 +78,8 @@ export default async function parcours({ browser, step, shot, owner, state }) {
         await p.getByRole("button", { name: /Créer mon compte/ }).click();
         await p.locator("[data-signup-done]").waitFor();
         assert.ok(await p.getByText(email).count(), "adresse rappelée");
+        // Tour 43 du site : l'adresse mal tapée se corrige sans tout retaper.
+        await p.getByRole("button", { name: "Corriger mon adresse e-mail" }).waitFor();
         await shot(p, "29e-inscription-verifiez-boite");
         const [pending] = (await sql.query("SELECT email_verification_pending FROM users WHERE email = $1", [email]))
           .rows;

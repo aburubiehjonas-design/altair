@@ -7,6 +7,7 @@
 .site { --st-max: 1240px; --st-ease: cubic-bezier(0.22, 1, 0.36, 1); --st-red: #de3a3a; --st-navy: #0c3974; --st-deep: #06142e; }
 .site h1, .site h2, .site h3 { font-family: var(--font-display); text-wrap: balance; }
 .site p { text-wrap: pretty; }
+.site p.text-balance { text-wrap: balance; }
 .st-wrap { max-width: var(--st-max); margin-inline: auto; padding-inline: 20px; }
 @media (min-width: 640px) { .st-wrap { padding-inline: 32px; } }
 

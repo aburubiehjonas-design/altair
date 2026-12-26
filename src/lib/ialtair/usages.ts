@@ -45,13 +45,15 @@ const CONTROLE_HYGIENE: Definition = {
 const USAGES: readonly RegleDite[] = [
   {
     si: [
-      mots("perim\\w*|dlc|dates? (?:limites?|courtes?)|a consommer"),
+      mots("perim\\w*|expir\\w*|dlc|dates? (?:limites?|courtes?)|a consommer"),
       mots("demain|bientot|dans|ce soir|aujourd hui|apres demain|courtes?"),
       mots(
-        "que faire|quoi faire|(?:je|on|en) fais quoi|(?:on|en) fait quoi|j en fais quoi|comment|utilis\\w*|ecouler|jette|jeter|congel\\w*|garder",
+        "que faire|quoi faire|(?:je|on|en) fais quoi|(?:on|en) fait quoi|j en fais quoi|poubelle|comment|utilis\\w*|ecouler|jette|jeter|congel\\w*|garder",
       ),
     ],
-    sauf: mots("combien|quels?|liste|documents?|contrats?|titres?"),
+    sauf: mots(
+      "combien|quels?|liste|documents?|contrats?|titres?|assurances?|licences?|permis|badges?|cartes?|mots? de passe",
+    ),
     dit: {
       titre: "Un produit bientôt périmé",
       texte:
@@ -491,7 +493,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [mots("tu|vous|te|es tu"), mots("tromper?|trompes?|trompez|erreurs?|fiable|confiance")],
-    sauf: mots("ca|chiffre|caisse|facture|stock|planning"),
+    sauf: mots("(?:le|du|mon|de) (?:ca|chiffre)|caisse|facture|stock|planning"),
     dit: {
       titre: "Fiabilité de mes réponses",
       texte:
@@ -780,7 +782,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("cles?|trousseau|badge"),
-      mots("perdu\\w*|egare\\w*|vole\\w*|disparu\\w*|retrouve (?:plus|pas)|oublie\\w*"),
+      mots("perdu\\w*|egare\\w*|vole\\w*|disparu\\w*|(?:re)?trouve (?:plus|pas)|(?:a|ont) pris|pique\\w*|oublie\\w*"),
       mots("restaurant|resto|clefs?|cles?|local|locaux|porte|reserve|bureau"),
     ],
     sauf: mots("clients?|clientes?|combien|bouteille|cle usb"),
@@ -788,6 +790,70 @@ const USAGES: readonly RegleDite[] = [
       titre: "Clés perdues ou volées",
       texte:
         "Notez qui avait les clés et depuis quand. Si on peut savoir à quelle porte elles servent, faites changer la serrure sans attendre, et le code de l'alarme aussi. En cas de vol, portez plainte et prévenez votre assurance. Prévenez aussi le bailleur si l'immeuble est partagé.",
+      certitude: "partielle",
+    },
+  },
+  // Tour 48.
+  {
+    si: [
+      mots(
+        "piercings?|bijoux?|bagues?|tatouages?|tatouee?s?|ongles?|vernis|barbes?|cheveux (?:longs?|laches?)|boucles? d oreilles?",
+      ),
+      mots(
+        "peut|peuvent|droit|interdi\\w*|autoris\\w*|oblig\\w*|exiger|refuser|demander|regles?|cuisine|salle|service",
+      ),
+    ],
+    sauf: mots("combien|perdu\\w*|trouvee?s?|oubliee?s?|vole\\w*"),
+    dit: {
+      titre: "Bijoux, piercings et apparence",
+      texte:
+        "En cuisine, vous pouvez demander de retirer ce qui risque de tomber dans un plat ou de s'accrocher à une machine, d'attacher les cheveux et de garder les ongles courts : c'est une question d'hygiène et de sécurité. En salle, une règle doit avoir une raison liée au poste et rester mesurée (Code du travail, L1121-1). Écrivez-la dans le règlement intérieur ou une note, la même pour tous. Un doute sur un cas précis se voit avec un conseil en droit du travail.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("mains?"), mots("lave\\w*|laver|lavage|savon|desinfect\\w*")],
+    sauf: mots("combien|javel|yeux|brul\\w*|coince\\w*|coup\\w*"),
+    dit: {
+      titre: "Le lavage des mains",
+      texte:
+        "ALTAIR ne peut pas vérifier que chacun se lave les mains. Les moments à ne pas manquer : à la prise de poste, après les toilettes, la viande ou le poisson crus, les œufs, les poubelles, un mouchoir, le téléphone ou l'argent, et avant de toucher un aliment prêt à servir. Il faut un lave-mains proche, de l'eau chaude, du savon et de quoi s'essuyer à usage unique. Affichez la consigne au-dessus du lave-mains.",
+      page: { href: "/haccp", label: "Ouvrir HACCP" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("oublie\\w*|pas (?:fait|pris|releve|note)|rate\\w*|saute\\w*"), mots("temperatures?|releves?|haccp")],
+    sauf: mots("quelles?|taches?|controles?|combien|quels?|qui|liste"),
+    dit: {
+      titre: "Un relevé oublié",
+      texte:
+        "Faites le relevé maintenant et notez-le à son heure réelle. N'inventez jamais une température passée : un trou expliqué vaut mieux qu'un faux relevé. Si l'appareil est hors limite, vérifiez les produits fragiles et jetez ceux dont vous n'êtes pas sûr. Demandez-moi « Quels contrôles HACCP restent à faire ? » pour voir les autres.",
+      page: { href: "/haccp", label: "Ouvrir HACCP" },
+    },
+  },
+  {
+    si: [mots("manqu\\w*|pas tout recu"), mots("livraisons?|livreu\\w*|livre|livree?s?")],
+    sauf: mots("combien|quelles?|liste|livreurs?|retards?|ce mois|cette semaine"),
+    dit: {
+      titre: "Il manque des produits dans une livraison",
+      texte:
+        "Écrivez ce qui manque sur le bon de livraison avant de le signer, et prenez-le en photo. À la réception dans ALTAIR, corrigez les quantités : l'écart est noté. Prévenez le fournisseur le jour même et demandez un avoir ou une nouvelle livraison. Quand la facture arrive, vérifiez que les produits manquants n'y sont pas.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+    },
+  },
+  {
+    si: [
+      mots("prets?|emprunt\\w*|credit(?: bancaire)?"),
+      mots("banque|euros?|€|\\d+|demander|obtenir|peux|faire|avoir"),
+    ],
+    sauf: mots(
+      "rembours\\w*|prets? a|combien (?:il |me )?reste|commandes?|plats?|cartes? de credit|credit d impot|equipe|controles?|suis pret",
+    ),
+    dit: {
+      titre: "Emprunter pour le restaurant",
+      texte:
+        "Je ne peux pas dire si une banque acceptera : elle regarde surtout vos derniers bilans, votre trésorerie et ce que vous avez déjà à rembourser. Avant le rendez-vous, préparez le montant, ce qu'il finance, ce qu'il doit rapporter, et la mensualité que votre résultat peut porter. Demandez-moi « Quel est mon résultat estimé ? » et « Combien ai-je en banque ? » pour les bases, et voyez le dossier avec votre expert-comptable.",
       certitude: "partielle",
     },
   },
@@ -1058,6 +1124,48 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    si: [mots("alcools?|vins?|bieres?|cocktails?|bouteilles? de vin"), mots("emporter|a emporter|livraison|livrer")],
+    sauf: mots("combien|ventes?|vendue?s?|chiffre|ca|part|fournisseurs?|attendue?s?"),
+    dit: {
+      titre: "Vendre de l'alcool à emporter",
+      texte:
+        "C'est encadré. La vente à emporter demande une licence à emporter, « petite » jusqu'à 18 degrés, « grande » pour les alcools forts, déclarée au moins 15 jours avant. Entre 22 h et 8 h, il faut en plus une formation et un permis spécial. Votre licence de restaurant peut déjà couvrir une partie : vérifiez auprès de la mairie, ou de la préfecture de police à Paris. Jamais de vente à un mineur. Source : Service-Public Entreprendre.",
+      certitude: "partielle",
+      source: {
+        label: "Service-Public Entreprendre, licences de débits de boissons",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F22379",
+      },
+    },
+  },
+  {
+    si: [
+      mots("ouvrir|ouvre|ouvert|rester ouverts?|servir"),
+      mots("jusqu a|jusqu|apres minuit|toute la nuit|tard|plus tard"),
+      mots("peux|peut|droit|autoris\\w*|max\\w*|legal\\w*|obligatoire|dois|doit"),
+    ],
+    sauf: mots("combien|rapporte\\w*|salariee?s?|apprentie?s?|mineure?s?|dlc|frigos?|commande|livraisons?"),
+    dit: {
+      titre: "Rester ouvert tard",
+      texte:
+        "L'heure limite est fixée par un arrêté du préfet, et parfois de la mairie : elle change d'un département à l'autre. Au-delà, il faut une autorisation d'ouverture de nuit ; à Paris, elle se demande à la préfecture de police. Demandez l'arrêté en vigueur avant de changer vos horaires. Pensez aussi au bruit, à la terrasse, qui ferme souvent plus tôt, et aux heures de nuit de l'équipe.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("annule\\w*|desiste\\w*|decommande\\w*|n est pas venue?"),
+      mots("clients?|clientes?|groupe"),
+      mots("tables?|reservations?|groupe|\\d+ (?:personnes|couverts)"),
+    ],
+    sauf: mots("combien|qui|quels?|liste|taux|arrhes|acompte"),
+    dit: {
+      titre: "Une grosse table annulée",
+      texte:
+        "Libérez la table dans Réservations, puis appelez les personnes sur liste d'attente. Revoyez la mise en place et les commandes du jour, et l'équipe prévue si le service devient trop calme. Un acompte versé se règle selon le devis signé. Pour la prochaine fois : confirmez les grandes tables la veille, et demandez un acompte écrit.",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+    },
+  },
+  {
     si: [
       mots("permis|licences?|autorisation"),
       mots("alcools?|vins?|bieres?|exploitation|boissons?"),
@@ -1103,7 +1211,9 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots("planning|horaires?"),
-      mots("a l avance|avant|delais?|prevenance|prevenir|combien de (?:temps|jours)"),
+      mots(
+        "a l avance|avant|delais?|prevenance|prevenir|la veille|du lendemain|au dernier moment|combien de (?:temps|jours)",
+      ),
       mots("affich\\w*|publi\\w*|donner|prevenir|prevenance|chang\\w*|modifi\\w*|communiquer|envoyer"),
     ],
     sauf: mots("comment|ou|hier|qui"),
@@ -1281,7 +1391,7 @@ const USAGES: readonly RegleDite[] = [
         "(?:je|on) (?:pars?|part|m absente|s absente|serai? absente?) .*|avant (?:de partir|mes vacances|mon depart)",
       ),
       mots("vacances|conges?|absente?|partir|depart|m absente"),
-      mots("prepar\\w*|penser|prevoir|verifier|faire|oublier"),
+      mots("prepar\\w*|penser|prevoir|verifier|faire|oublier|quoi avant|avant quoi|je fais quoi"),
     ],
     sauf: mots("combien|qui|quand|commander"),
     dit: {
@@ -1562,9 +1672,11 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("(?:trouve|cheveux?|insecte|verre|plastique|corps etranger|cafard|mouche)"),
       mots("clients?|clientes?"),
-      mots("plats?|assiettes?|salades?|soupe|repas|dessert"),
+      mots(
+        "plats?|assiettes?|salades?|soupe|repas|dessert|(?:trouve|un|des) (?:un |des )?(?:cheveux?|poils?|insecte|corps etranger)",
+      ),
     ],
-    sauf: mots("combien|quels?"),
+    sauf: mots("combien|quels?|attach\\w*|longs?"),
     dit: {
       titre: "Un client a trouvé quelque chose dans son plat",
       texte:
