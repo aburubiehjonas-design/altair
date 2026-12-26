@@ -5,14 +5,18 @@ import { redirect } from "next/navigation";
 import { currentSession, requestMeta } from "@/lib/auth/session";
 import { UNAVAILABLE_MESSAGE, formStamp, signupAvailability } from "@/lib/services/account/signup";
 import { LAUNCH_MONTHS, LAUNCH_PLACES, TRIAL_MONTHS } from "@/lib/billing/pricing";
+import { sitePageMeta } from "@/lib/site/social";
 import { siteLaunchPlaces } from "@/lib/site/launch";
 import { AuthShell } from "./shell";
 import { SignupForm } from "./signup-form";
 
-export const metadata: Metadata = {
+/** Le lien d'inscription se partage (WhatsApp, e-mail) : il a son aperçu, comme les pages du site (tour 47). */
+export const metadata: Metadata = sitePageMeta({
   title: "Créer un compte",
-  description: "Créez le compte ALTAIR de votre restaurant.",
-};
+  description:
+    "Créez le compte ALTAIR de votre restaurant : HACCP, planning, achats, marketing et finance. Essai gratuit, sans carte bancaire.",
+  path: "/inscription",
+});
 export const dynamic = "force-dynamic";
 
 export default async function SignupPage() {

@@ -36,7 +36,8 @@ const DAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 export const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 export const frDay = (iso: string) => `${DAYS[new Date(`${iso}T00:00:00Z`).getUTCDay()]} ${frDate(iso)}`;
 export const signed = (v: string) => `${v.startsWith("-") ? "" : "+"}${v.replace(/\.00$/, "").replace(".", ",")}`;
-export function HistRow({
+/** Une ligne du tableau. Une fonction, pas un composant : au téléphone, le tableau en cartes lit les vraies lignes. */
+export function histRow({
   k,
   label,
   base,
@@ -48,7 +49,7 @@ export function HistRow({
   target: string | null;
 }) {
   return (
-    <tr data-history-line={k}>
+    <tr key={k} data-history-line={k}>
       <td>{label}</td>
       <td className="num text-right text-muted">{base ?? "Donnée manquante"}</td>
       <td className="num text-right font-medium">{target ?? <span className="text-muted">Donnée manquante</span>}</td>

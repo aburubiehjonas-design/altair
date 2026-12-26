@@ -44,10 +44,10 @@ export function ProductPhoto({
     fd.set("photo", new File([blob], "produit.jpg", { type: blob.type || "image/jpeg" }));
     startTransition(() => action(fd));
   };
-  // Sur tablette, la photo et ses boutons côte à côte : la fiche arrive plus vite (C03-245).
+  // Photo et boutons côte à côte au téléphone et sur tablette : la fiche et les prix arrivent plus vite (C03-245, C03-262).
   return (
-    <div data-product-photo className="md:max-xl:flex md:max-xl:items-center md:max-xl:gap-5">
-      <div className="grid aspect-square w-full max-w-56 shrink-0 md:max-xl:max-w-36 place-items-center overflow-hidden rounded-2xl border border-border bg-surface-2/60">
+    <div data-product-photo className="max-xl:flex max-xl:items-center max-xl:gap-4">
+      <div className="grid aspect-square w-full max-w-56 shrink-0 max-xl:max-w-36 max-sm:max-w-28 place-items-center overflow-hidden rounded-2xl border border-border bg-surface-2/60">
         <ImgOr
           src={src}
           fallback={

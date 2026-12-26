@@ -8,13 +8,14 @@
  * - Refusée pour la société de test interne (is_test) et pour un compte dont un administrateur ALTAIR est membre.
  * Chaque écriture : propriétaire vérifié (assertCanDeleteStructure), filtrage organization_id, audit.
  */
-import { assertNoSubscription } from "@/lib/services/billing/accounts";
+import { assertNoSubscription, subscriptionBlock } from "@/lib/services/billing/accounts";
 import { memeNom } from "@/lib/platform/texte";
 import { and, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
+import { retirerAccesGoogle } from "@/lib/services/account/google-account";
 import { closeGoogleCards } from "@/lib/services/marketing/wallet-close";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
@@ -47,6 +48,12 @@ async function guard(ctx: AccessContext, dbx: DB) {
     .where(and(eq(schema.organizations.id, ctx.organizationId), isNull(schema.organizations.deletedAt)));
   if (!org) throw new AccountClosureError("Compte introuvable.", { code: "introuvable" });
   return org;
+}
+
+/** Abonnement en cours, dit avant de faire télécharger l'archive ; null : la fermeture est possible (C07-117). */
+export async function closureBlockedBy(ctx: AccessContext, dbx: DB = defaultDb): Promise<string | null> {
+  const org = await guard(ctx, dbx);
+  return subscriptionBlock(dbx, org.id);
 }
 
 /** Programme la fermeture dans 30 jours. Exige l'archive téléchargée (7 jours) et le nom du compte retapé. */
@@ -170,7 +177,7 @@ export async function runAccountClosures(
       failed = 0;
     for (const { id } of due) {
       try {
-        const googleCards = await dbx.transaction(async (tx) => {
+        const erased = await dbx.transaction(async (tx) => {
           const [org] = await tx
             .select()
             .from(schema.organizations)
@@ -184,16 +191,16 @@ export async function runAccountClosures(
             )
             .for("no key update");
           if (!org) return null;
-          const r = await eraseOrganization(tx, org, {
+          return eraseOrganization(tx, org, {
             userId: org.closureRequestedBy,
             action: "organization.closed",
             ip: null,
           });
-          return r.googleCards;
         });
-        if (!googleCards) continue;
+        if (!erased) continue;
         closed++;
-        await closeGoogleCards({ organizationId: id, userId: null }, googleCards, dbx);
+        await retirerAccesGoogle(erased.googleAccess, dbx);
+        await closeGoogleCards({ organizationId: id, userId: null }, erased.googleCards, dbx);
       } catch (e) {
         failed++;
         console.error("[fermeture de compte] échec", id, e);

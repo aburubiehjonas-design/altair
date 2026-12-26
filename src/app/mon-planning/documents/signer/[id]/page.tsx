@@ -7,6 +7,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { signWithMySignatureAction } from "../../../actions";
 import { logged } from "@/lib/fallback";
 import { BackLink } from "@/components/team/my-space/back-link";
+import { mySubmit } from "@/components/team/my-space/styles";
 
 export const metadata = { title: "Document à signer" };
 
@@ -42,7 +43,7 @@ export default async function SignInMySpace({ params }: { params: Promise<{ id: 
             submit="Je signe avec ma signature"
             pending="Signature…"
             confirm="Signer ce document avec votre signature enregistrée ?"
-            buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
+            buttonClass={mySubmit}
           />
         </section>
       )}
