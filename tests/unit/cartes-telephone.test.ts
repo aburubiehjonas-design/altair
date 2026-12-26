@@ -15,7 +15,7 @@ describe("Listes en cartes au téléphone (C03-163, C03-164)", () => {
   });
   it("la case du stock, qui porte « Donnée manquante », n'est jamais cachée", () => {
     for (const [file, label] of [
-      ["page.tsx", "En stock"],
+      ["tableau.tsx", "En stock"],
       ["rotation/page.tsx", "Stock"],
     ] as const)
       expect(page(file)).toMatch(new RegExp(`data-label="${label}" className="[^"]*"`));
