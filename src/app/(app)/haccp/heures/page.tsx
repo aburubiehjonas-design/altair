@@ -126,7 +126,9 @@ export default async function HaccpHoursPage({
                   <p className="mt-1 text-xs text-muted">
                     {auto.length
                       ? `${pluriel(auto.length - autoOther.length, "tâche")} à cette heure.`
-                      : "Toutes les tâches ont leur heure."}
+                      : plan.some((z) => z.tasks.length) || lists.length
+                        ? "Toutes les tâches ont leur heure."
+                        : "Aucune tâche de nettoyage ni liste pour l'instant."}
                     {autoOther.length > 0 && ` Ouverture avant 11 h, fermeture avant 23 h 30 (${autoOther.length}).`}
                   </p>
                 </div>

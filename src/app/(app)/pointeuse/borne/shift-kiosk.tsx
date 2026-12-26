@@ -7,7 +7,7 @@ import { useClientValue, useNowSecond } from "@/lib/react/use-client-value";
 import { Camera, Clock3, Coffee, Info, Maximize, RefreshCw, UtensilsCrossed, Wifi, WifiOff, X } from "lucide-react";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { CLOCK_KIND_LABEL, SERVICE_DAY_CUTOFF_HOUR, type ClockKind } from "@/lib/team/clock";
-import { KIOSK_STATUS_LABEL, kioskEveLabel, type KioskStatus } from "@/lib/team/emargement";
+import { KIOSK_STATUS_LABEL, kioskEveLabel, kioskNobodyMissing, type KioskStatus } from "@/lib/team/emargement";
 import type { KioskCard } from "@/lib/services/team/emargement";
 import { AppareilRetire, demanderBorne } from "./envoi";
 import type { KioskResult, OfflineResult } from "./requetes";
@@ -653,9 +653,7 @@ export function ShiftKiosk({
             </ul>
           ) : (
             // AP2-12 (v0.741) : sans aucun shift prévu aujourd'hui, « tout le monde est arrivé » laissait croire à un service.
-            <p className="p-2 text-sm text-muted">
-              {planned.length ? "Tout le monde attendu est arrivé." : "Personne n'est prévu aujourd'hui."}
-            </p>
+            <p className="p-2 text-sm text-muted">{kioskNobodyMissing(planned.map((c) => c.status))}</p>
           )}
         </section>
         <div className="flex items-center gap-2">
