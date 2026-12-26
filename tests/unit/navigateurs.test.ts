@@ -155,8 +155,14 @@ describe("mesures de vitesse", () => {
 
 describe("tablette en paysage (1024 px)", () => {
   it("les tableaux de saisie à colonnes fixes des avoirs n'apparaissent qu'à partir de 1280 px : le produit n'avait plus de place", () => {
-    const { code } = tsx.find(({ f }) => f.endsWith("achats/avoirs/credit-forms.tsx"))!;
-    expect(code).toContain('const GRID = "xl:grid-cols-[');
+    const morceaux = tsx.filter(({ f }) => /achats\/avoirs\/(?:credit-forms|avoir-\w+)\.tsx$/.test(f));
+    expect(morceaux.map(({ f }) => f.split("/").at(-1))).toEqual(
+      expect.arrayContaining(["avoir-ligne.tsx", "avoir-lignes.tsx", "credit-forms.tsx"]),
+    );
+    const code = morceaux.map((m) => m.code).join("\n");
+    expect(readFileSync(join(process.cwd(), "src/app/(app)/achats/avoirs/avoir-commun.ts"), "utf8")).toContain(
+      'const GRID = "xl:grid-cols-[',
+    );
     expect(code).not.toMatch(/lg:col-span|lg:hidden|lg:grid"/);
   });
 });

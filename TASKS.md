@@ -3,12 +3,14 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] v0.2545.0 : audit 360°, chantier 11, tour 63 : une période en perte se compare en euros, jamais en pourcentage (C11-104) ; même signe moins partout (C11-105).
+- [x] v0.2563.0 : audit 360°, chantier 18, tour 16 : appareil retenu dès l'invitation, ordinateur partagé, mot de passe oublié par identifiant (C18-073 à 075).
 - [x] v0.2516.0 : audit 360°, chantier 11, tours 61 et 62 : avec plusieurs restaurants, les boutons des pages gardent le restaurant regardé (C11-102, CA11-10) ; huit pages disent quel restaurant elles montrent (C11-103).
 - [x] Audit 360°, chantier 04 Marketing, tour 44 (v0.2534) : noms accordés dans les campagnes, SMS et réponses, horaires tirés des réservations (C04-247 à C04-249).
 - [x] Audit 360°, chantier 18, tour 15 (v0.2535.0) : copie des données (C18-069), appareils (C18-070), menu et notifications (C18-071, C18-072).
 - [x] v0.2538.0 : audit 360°, chantier 03, tour 46 : contenu du colis lu dans le fichier (C03-276), export du stock (C03-277), fractions à l'import de recettes (C03-278).
 - [x] v0.2540.0 : Aide, tour 64 (chiffres expliqués, cinq guides, contre-audit).
 - [x] v0.2544.0 : audit 360°, chantier 13, tour 90 : longs PDF traités par morceaux dans tous les outils (C13-199 à C13-202).
+- [x] v0.2565.0 : Aide, tour 65 (durées de travail, conversion et protection d'un PDF).
 - [x] v0.2494.0 : audit 360°, chantier 11, tour 60 : avec plusieurs restaurants, le retour et les onglets d'une fiche restent sur son restaurant (C11-101).
 - [x] v0.2503.0 : audit 360°, chantier 03, tour 45 : mercuriale exportée puis réimportée au bon prix (C03-274), carton gardé (C03-275), fournisseurs d'un même groupe (C03-272, C03-273).
 - [x] Audit 360°, chantier 18, tour 14 (v0.2515.0) : e-mails de connexion effacés avec le compte (C18-067), mot de passe sans nom d'utilisateur ni nom (C18-068).
@@ -59,6 +61,7 @@
 - [x] Audit 360°, chantier 13, tour 76 (v0.2356.0) : photo de profil et connexions faites ailleurs retirées des archives remises au responsable (C13-186, C13-187).
 - [x] Audit 360°, chantier 13, tour 77 (v0.2357.0) : promesses de confidentialité comparées au code, notes Google effacées avec le compte (C13-188, C13-189).
 - [x] Audit 360°, chantier 13, tour 74 (v0.2347.0) : textes, styles et liens d'un classeur comptés pendant la lecture (C13-176).
+- [x] Audit 360°, chantier 20, tour 45 (v0.2564.0) : 513 PDF publics passés dans AltairPDF : documents dits illisibles ouverts, « Compresser » sans refus dû aux polices, prix barrés et exposants gardés dans Word (CA20-86 à CA20-93). Reste : colonne écrite à côté du cadre d'un tableau, remise après lui dans Word.
 - [x] Audit 360°, chantier 20, tour 44 (v0.2523.0) : « PDF en PowerPoint » en paragraphes et vrais tableaux, mesures en nombres dans Excel, tableau de plusieurs pages d'un seul tenant (CA20-81 à CA20-83) ; très gros documents convertis sans ralentir le serveur (CA20-84, CA20-85).
 - [x] Audit 360°, chantier 20, tour 43 (v0.2474.0) : « PDF en Word » garde en-têtes, numéros de page, phrases et tableaux d'une page à l'autre, texte barré ou souligné, « m² » (CA20-77 à CA20-80). Reste : en-têtes différents sur pages paires et impaires.
 - [x] Audit 360°, chantier 20, tour 39 (v0.2335) : AltairPDF, quantité seule dans sa case relue à part (CA20-64).
@@ -228,6 +231,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 47 et 48 : autorisation de prélèvement close avec l'abonnement (C07-118), lien trop petit et titre manquant (C07-119).
 - [x] Audit 360°, chantier 07, Réglages, tour 49 : pages de suppression repliées (C07-120), raison du refus en premier au téléphone (C07-121), Journal en lignes de réglages (C07-122).
 - [x] Audit 360°, chantier 07, Réglages, tours 50 et 51 : accès d'un membre donné partout par erreur (C07-123), noms de restaurants et retour (C07-124, C07-125), choix et recherche d'un restaurant dans les réglages des modules (C07-126 à C07-128), saisie RH remise à zéro d'un restaurant à l'autre (C07-129).
+- [x] Audit 360°, chantier 07, Réglages, tour 52 : changer de restaurant en haut fait repartir chaque page de zéro (C07-130).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
@@ -553,6 +557,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 70 (v0.2507) : plus d'e-mail retenu par une panne qui part après la date de son sujet (commande, réservation, code, alerte lue).
 - [x] Audit 360°, chantier 16, notifications, tour 71 (v0.2521) : plus d'e-mail avec un lien mort (signature, invitation), relances de signature en attente pendant un arrêt d'accès.
 - [x] Audit 360°, chantier 16, notifications, tour 72 (v0.2536) : dossier de contrôle et carte de fidélité envoyés après une panne au lieu d'être abandonnés, alerte si le contrôleur ne reçoit rien, plus de double envoi.
+- [x] Audit 360°, chantier 16, notifications, tour 73 (v0.2566) : une longue panne de Gmail ne perd plus les e-mails, plus de notification qui sonne deux fois, rappel d'absence le lendemain.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
@@ -642,6 +647,7 @@
 - [x] Chantier appli Planning, tour 73 (v0.2485) : adresse inconnue de Mon espace avec le menu du salarié, fiche à compléter sur deux colonnes sur tablette.
 - [x] Chantier appli Planning, tour 75 (v0.2526) : après la fin du contrat, absence et acompte expliqués au lieu de formulaires sans issue ; passage de l'année simulé sans défaut.
 - [x] Chantier appli Planning, tour 74 (v0.2526) : absence demandée après la fin du contrat refusée avec la date, même règle que les shifts.
+- [x] Chantier appli Planning, tour 76 (v0.2562) : appli rejouée sur la v0.2505, titres de documents lisibles à 320 px.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
 - [x] Chantier appli Planning, tours 7 et 8 (v0.988) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées, retrait d'une demande confirmé.

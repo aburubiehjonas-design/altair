@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { type DB } from "@/lib/db/pool";
 import { contractWeek, paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
+import { dueWeeklyHours } from "@/lib/team/hr";
 import { TIME_RE, CONTRACT_EXEMPT_ABSENCE_KINDS } from "@/lib/team/planning";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
@@ -26,13 +27,14 @@ export const todayParis = () => jourParis();
  */
 export function weekDue(
   days: string[],
-  contractOn: (day: string) => { weeklyHours: string | null } | undefined,
+  contractOn: (day: string) => { weeklyHours: string | null; timeMeasure?: string | null } | undefined,
   absences: { date: string; kind: string; part: string }[],
 ): number | null | "inconnu" {
   const week = contractWeek(
     days.map((date) => {
-      const c = contractOn(date);
-      return { date, weeklyMinutes: c && (c.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null) };
+      const c = contractOn(date),
+        hours = dueWeeklyHours(c);
+      return { date, weeklyMinutes: c && (hours ? Math.round(Number(hours) * 60) : null) };
     }),
   );
   if (week.unknown.size) return "inconnu";

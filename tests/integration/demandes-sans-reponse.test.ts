@@ -81,6 +81,19 @@ describe("demandes sans réponse", () => {
     await db.delete(N).where(eq(N.organizationId, A.ctx.organizationId));
   });
 
+  it("absence proche demandée le matin : rappel le lendemain, pas le soir même (C16-188)", async () => {
+    const id = await ask(0, 1);
+    const at = (h: string) => new Date(`${today}T${h}:00Z`);
+    await db
+      .update(schema.absenceRequests)
+      .set({ createdAt: at("06:00") })
+      .where(eq(schema.absenceRequests.id, id));
+    expect(await runRequestReminders(at("18:30"), { hour: 20 })).toBe(0);
+    expect(await runRequestReminders(new Date(at("08:00").getTime() + 86_400_000), { hour: 9 })).toBe(1);
+    await decideAbsenceRequest(A.ctx, id, false);
+    await db.delete(N).where(eq(N.organizationId, A.ctx.organizationId));
+  });
+
   it("absence : un rappel après trois jours, une seule fois, réglé par la réponse", async () => {
     const id = await ask(73, 20);
     await ask(48, 40);
@@ -100,12 +113,16 @@ describe("demandes sans réponse", () => {
   });
 
   it("absence toute proche : dès le lendemain ; passée, trop ancienne ou déjà traitée : rien", async () => {
-    await ask(10, 1);
-    await ask(100, -5);
-    await ask(24 * 20, 30);
-    expect(await run()).toBe(0);
-    await ask(14, 2);
-    const both = await Promise.all([run(), run()]);
+    // À midi, quelle que soit l'heure de l'essai : « hier » se lit au calendrier.
+    const noon = new Date(`${today}T11:00:00Z`);
+    const before = (hours: number) => (now.getTime() - noon.getTime()) / 3_600_000 + hours;
+    const atNoon = () => runRequestReminders(noon);
+    await ask(before(4), 1);
+    await ask(before(100), -5);
+    await ask(before(24 * 20), 30);
+    expect(await atNoon()).toBe(0);
+    await ask(before(16), 2);
+    const both = await Promise.all([atNoon(), atNoon()]);
     expect(both[0] + both[1]).toBe(1);
     expect((await bell())[0]!.body).toMatch(/^Sans réponse depuis hier · /);
   });

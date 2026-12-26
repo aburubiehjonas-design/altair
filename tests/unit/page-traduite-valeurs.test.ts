@@ -1,5 +1,6 @@
 import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 
 /**
  * Appli HACCP, tour 51 : le navigateur peut traduire la page pour un salarié étranger. Une option de liste sans `value`
@@ -16,7 +17,7 @@ describe("page traduite par le navigateur", () => {
   });
 
   it("les prénoms à toucher ne sont jamais traduits", () => {
-    const prenoms = (fichier: string) => readFileSync(fichier, "utf8").split('translate="no"').length - 1;
+    const prenoms = (fichier: string) => lirePage(fichier).split('translate="no"').length - 1;
     expect(prenoms("src/app/tablette/haccp-who-bar.tsx")).toBe(2);
     expect(prenoms("src/app/(app)/haccp/etiquettes/label-form.tsx")).toBe(1);
     expect(prenoms("src/app/(app)/haccp/thermometres/thermo-forms.tsx")).toBe(1);

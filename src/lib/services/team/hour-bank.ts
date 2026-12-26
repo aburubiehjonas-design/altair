@@ -16,7 +16,7 @@ import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expecte
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
-import { isActiveOn } from "@/lib/team/hr";
+import { dueWeeklyHours, isActiveOn } from "@/lib/team/hr";
 import { visibleAbsenceKind } from "@/lib/team/absence-privacy";
 import { contractWeek, paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
 import { dayMinutesAcross } from "@/lib/team/day-hours";
@@ -350,7 +350,7 @@ async function computeHourBank(
     const current = own
       .filter((c) => isActiveOn(c, asOf) || c.startDate <= asOf)
       .sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
-    const contractMinutes = current?.weeklyHours ? Math.round(Number(current.weeklyHours) * 60) : null;
+    const contractMinutes = dueWeeklyHours(current) ? Math.round(Number(dueWeeklyHours(current)) * 60) : null;
     // Corrections et reports (v0.295) : le report de l'année précédente ouvre le compteur au 1er janvier.
     const adj = adjustmentsBy.get(e.id) ?? [];
     const opening = adj
@@ -373,8 +373,11 @@ async function computeHourBank(
       })),
     };
     const corrUpTo = (d: string) => corr.filter((a) => a.effectiveDate <= d).reduce((n, a) => n + a.minutes, 0);
+    const hasAdj = opening !== 0 || corr.length > 0 || !!report;
+    // Forfait en jours : pas de ligne vide à 0 h, sauf solde ancien à régler (C02-214).
+    const daysOnly = current?.timeMeasure === "jours" && !hasAdj;
     if (!dates.length) {
-      const hasAdj = opening !== 0 || corr.length > 0 || !!report;
+      if (daysOnly) continue;
       if (!e.archivedAt && ((current && (current.endDate === null || current.endDate >= yearStart)) || hasAdj)) {
         const bal = opening + corrUpTo(addDays(refMonday, 6));
         out.push({
@@ -402,8 +405,9 @@ async function computeHourBank(
       // Chaque jour suit le contrat en vigueur ce jour-là : un avenant peut commencer en milieu de semaine (C02-027).
       const week = contractWeek(
         days.map((date) => {
-          const c = own.find((x) => isActiveOn(x, date));
-          return { date, weeklyMinutes: c && (c.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null) };
+          const c = own.find((x) => isActiveOn(x, date)),
+            hours = dueWeeklyHours(c);
+          return { date, weeklyMinutes: c && (hours ? Math.round(Number(hours) * 60) : null) };
         }),
       );
       if (week.base === null) continue;
@@ -463,6 +467,7 @@ async function computeHourBank(
             !counted.has(mondayOf(a.effectiveDate)),
         )
         .reduce((n, a) => n + a.minutes, 0);
+    if (daysOnly && !weeks.length) continue;
     const daysToPost = refBalance > 0 ? Math.ceil((refBalance / HOUR_BANK_DAY_MINUTES) * 2) / 2 : 0;
     out.push({
       id: e.id,

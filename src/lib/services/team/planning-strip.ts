@@ -30,6 +30,7 @@ import {
 } from "@/lib/finance";
 import { weekdayOf } from "@/lib/finance/forecast";
 import { closedWeekdays } from "@/lib/home/figures";
+import { workRegime } from "@/lib/team/heures-legales";
 import { isActiveOn } from "@/lib/team/hr";
 import {
   addDays,
@@ -354,6 +355,7 @@ async function finish(
       rate: r ? r.rate.toFixed() : null,
       weeklyMinutes:
         k && k.kind !== "extra" && k.weeklyHours ? new D(k.weeklyHours).times(60).toDecimalPlaces(0).toNumber() : null,
+      flatRate: workRegime(k) !== "heures",
     };
   });
   const minProd = objectifEnVigueur(params, "minProductivityHt");

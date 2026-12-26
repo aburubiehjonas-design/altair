@@ -16,6 +16,7 @@ import {
   nightSummary,
 } from "@/lib/notify/priority";
 import { companyHref } from "@/lib/notify/notification-href";
+import { noteApresEnvoi } from "@/lib/notify/note-envoi";
 import { createFlusher } from "@/lib/notify/flusher";
 import { withoutTenant } from "@/lib/db/tenant";
 import { controleDesAlertes } from "@/lib/services/core/alerte-permise";
@@ -185,11 +186,18 @@ export async function deliverOnePush(
     : await sendPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, message, keys!, vapidSubject());
   const attempts = d.attempts + 1;
   if (out.ok) {
+    // Déjà sur le téléphone : si la base refuse l'écriture à cet instant, on réessaie d'écrire, jamais d'envoyer (C16-187).
+    await noteApresEnvoi("push", () =>
+      dbx
+        .update(D)
+        .set({ status: "envoye", attempts, sentAt: new Date(), payload: null, error: null, nextAttemptAt: null })
+        .where(eq(D.id, d.id)),
+    );
     await dbx
-      .update(D)
-      .set({ status: "envoye", attempts, sentAt: new Date(), payload: null, error: null, nextAttemptAt: null })
-      .where(eq(D.id, d.id));
-    await dbx.update(S).set({ lastSuccessAt: new Date() }).where(eq(S.id, s.id));
+      .update(S)
+      .set({ lastSuccessAt: new Date() })
+      .where(eq(S.id, s.id))
+      .catch((e) => console.error("[notifications push] dernier envoi", e));
     return "envoye";
   }
   if (out.gone || attempts >= PUSH_MAX_ATTEMPTS) {
@@ -344,7 +352,11 @@ export async function deliverPendingPush(
       const queue = [...rows];
       const worker = async () => {
         for (let x = queue.shift(); x; x = queue.shift()) {
-          const out = await deliverOnePush(dbx, x.d, x.s, x.readAt, keys, now);
+          // Une ligne en erreur n'arrête pas les suivantes : elle est reprise à la fin de sa réservation.
+          const out = await deliverOnePush(dbx, x.d, x.s, x.readAt, keys, now).catch((e) => {
+            console.error("[notifications push]", e);
+            return "plus_tard" as const;
+          });
           if (out === "envoye") sent++;
           else if (out === "echec") failed++;
         }
