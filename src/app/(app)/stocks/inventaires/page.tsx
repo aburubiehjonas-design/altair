@@ -17,6 +17,7 @@ import { loadScope } from "../../scope-data";
 import { NewInventoryForm, ValuationForm } from "../forms";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { raisonLisible } from "@/lib/errors";
+import { countedOnce, firstNames, inventoryPair } from "@/lib/purchasing/inventory-pair";
 
 export const metadata: Metadata = { title: "Inventaires" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -63,8 +64,13 @@ export default async function StocksPage({
   };
   const canSetMethod = hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
   const method = await getValuationMethod(s.ctx);
-  const a = typeof sp.debut === "string" ? sp.debut : validated[1]?.inv.id;
-  const b = typeof sp.fin === "string" ? sp.fin : validated[0]?.inv.id;
+  const { opening: a, closing: b } = inventoryPair(
+    validated.map((i) => i.inv),
+    {
+      opening: typeof sp.debut === "string" ? sp.debut : undefined,
+      closing: typeof sp.fin === "string" ? sp.fin : undefined,
+    },
+  );
   let calc: Awaited<ReturnType<typeof consumptionBetween>> | null = null;
   let calcError: string | null = null;
   if (a && b && a !== b) {
@@ -74,6 +80,7 @@ export default async function StocksPage({
       calcError = raisonLisible(e, "Calcul impossible pour le moment : rechargez la page.");
     }
   }
+  const once = calc && countedOnce(calc.opening.lines, calc.closing.lines);
   return (
     <>
       <ModuleHeader title="Inventaires">
@@ -225,8 +232,8 @@ export default async function StocksPage({
           >
             Consommation réelle
           </CardTitle>
-          {validated.length < 2 ? (
-            <EmptyState title="Deux inventaires validés sont nécessaires">
+          {validated.length < 2 || !a || !b ? (
+            <EmptyState title="Deux inventaires validés du même restaurant sont nécessaires">
               Comptez votre stock aujourd&apos;hui, puis à nouveau en fin de période : ALTAIR calcule ce que vous avez
               réellement consommé.
             </EmptyState>
@@ -313,6 +320,23 @@ export default async function StocksPage({
                     l&apos;inventaire initial et jusqu&apos;au final inclus · statut : estimation de gestion (non
                     validée par la comptabilité).
                   </p>
+                  {once && once.onlyOpening.length + once.onlyClosing.length > 0 && (
+                    <div className="mt-3" data-counted-once>
+                      <Alert tone="warning" title="Les deux inventaires n'ont pas compté les mêmes produits">
+                        {once.onlyOpening.length > 0 && (
+                          <p>
+                            Pas comptés à la fin, donc considérés comme tout consommés : {firstNames(once.onlyOpening)}.
+                          </p>
+                        )}
+                        {once.onlyClosing.length > 0 && (
+                          <p>
+                            Pas comptés au début, donc la consommation paraît plus basse, sauf s&apos;ils ont été
+                            achetés depuis : {firstNames(once.onlyClosing)}.
+                          </p>
+                        )}
+                      </Alert>
+                    </div>
+                  )}
                   {calc.total.consumption.isNegative() && (
                     <div className="mt-3">
                       <Alert tone="warning" title="Consommation négative">
