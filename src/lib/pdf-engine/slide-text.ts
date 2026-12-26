@@ -5,8 +5,9 @@
  * et une facture en comptait deux cents. Les lignes d'un même texte sont ici réunies en paragraphes, et les tableaux tracés
  * deviennent de vrais tableaux. Les formes, les fonds et les images ne changent pas de place.
  */
-import { strFromU8, strToU8, zipSync } from "fflate";
+import { strFromU8, strToU8 } from "fflate";
 import { balises } from "@/lib/files/balises";
+import { type Morceaux, parMorceaux, zipParMorceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
 import { plainXml } from "./parse";
 import type { GridCell, PlacedWord } from "./rows";
@@ -16,6 +17,13 @@ import { joinLines } from "./word-layout";
 const EMU = 12_700;
 /** Zones de texte d'une page au plus : au-delà, c'est un plan ou une carte, rendue telle quelle. */
 const MOST_BOXES = 4000;
+/** Traits par sens au plus, comme `pageRules` : au-delà, c'est une trame, pas un tableau. */
+const MOST_STROKES = 1500;
+/**
+ * Travail de relecture au plus pour toute la présentation. LibreOffice met un temps qui croît comme le carré des cases d'un
+ * tableau (mesuré : 100 cases 0,2 s, 400 cases 3 s, 900 cases 15 s) : ce total, somme des carrés, vaut une demi-minute.
+ */
+const MOST_WORK = 2_000_000;
 
 /** Puce ou numéro en tête d'une ligne : un nouveau paragraphe. */
 const startsList = (text: string) => /^([•◦▪●○■□–—*·‣➢✓-]|\(?(\d{1,2}|[a-zA-Z])[.)])(\s|$)/.test(text);
@@ -77,17 +85,19 @@ function strokeOf(xml: string, at0: number): Stroke | null {
 /** Morceaux d'une même ligne, coupés à un changement de police : « 25 m », « 2 », « par jour ». */
 function wholeLines(lines: Line[]): Line[] {
   const out: Line[] = [];
+  const endsWithSpace = (l: Line) => /\s/.test(l.runs.at(-1)!.text.slice(-1));
+  const startsWithSpace = (l: Line) => /\s/.test(l.runs[0]!.text.slice(0, 1));
   for (const l of lines) {
     const last = out.at(-1);
     const [small, big] = last && last.size < l.size ? [last, l] : [l, last];
     const gap = last ? l.x0 - last.x1 : Infinity;
     const level = last ? Math.min(last.y1, l.y1) - Math.max(last.y0, l.y0) : 0;
     if (!last || !big || Math.abs(gap) > 0.35 * big.size || level < 0.6 * (small.y1 - small.y0)) {
-      out.push({ ...l, runs: [...l.runs] });
+      out.push({ ...l, runs: [...l.runs], from: [...l.from] });
       continue;
     }
     const lifted = small.size < 0.8 * big.size && small.y1 < big.y1 - 0.2 * big.size;
-    const lift = (x: Line) =>
+    const lift = (x: Line): Run[] =>
       lifted && x === small && !x.runs.some((r) => r.props.includes("baseline="))
         ? x.runs.map((r) => ({
             ...r,
@@ -95,19 +105,18 @@ function wholeLines(lines: Line[]): Line[] {
             props: r.props.replace(/\bsz="\d+"/, `baseline="30000" sz="${Math.round(big.size * 100)}"`),
           }))
         : x.runs;
-    const runs = [...lift(last), ...lift(l)];
-    const spaced = gap > 0.15 * big.size && !/\s$/.test(textOf(last)) && !/^\s/.test(textOf(l));
-    if (spaced) {
-      const i = lift(last).length - 1;
-      runs[i] = { ...runs[i]!, text: `${runs[i]!.text} ` };
-    }
+    // Complétée sur place : recopier la ligne à chaque morceau prenait un temps fou sur des milliers de morceaux.
+    const spaced = gap > 0.15 * big.size && !endsWithSpace(last) && !startsWithSpace(l);
+    const runs = lift(last);
+    if (spaced) runs[runs.length - 1] = { ...runs.at(-1)!, text: `${runs.at(-1)!.text} ` };
+    runs.push(...lift(l));
+    last.from.push(...l.from);
     Object.assign(last, {
       runs,
       x1: Math.max(last.x1, l.x1),
       y0: big.y0,
       y1: big.y1,
       size: big.size,
-      from: [...last.from, ...l.from],
     });
   }
   return out;
@@ -215,10 +224,12 @@ type Grid = ReturnType<typeof ruledTables>[number];
 function tableXml(g: Grid, lines: Map<PlacedWord, Line>, strokes: Stroke[], id: number): string | null {
   const cols = g.xs.length - 1;
   const near = 2;
+  const known = { across: new Map<number, Stroke[]>(), down: new Map<number, Stroke[]>() };
   const border = (tag: string, across: boolean, at: number, middle: number) => {
-    const s = strokes.find(
-      (k) => k.across === across && Math.abs(k.at - at) <= near && k.from <= middle && k.to >= middle,
-    );
+    const seen = across ? known.across : known.down;
+    let close = seen.get(at);
+    if (!close) seen.set(at, (close = strokes.filter((k) => k.across === across && Math.abs(k.at - at) <= near)));
+    const s = close.find((k) => k.from <= middle && k.to >= middle);
     return s ? `<a:${tag} ${s.look}</a:${tag}>` : `<a:${tag} w="0"><a:noFill/></a:${tag}>`;
   };
   const rows: string[] = [];
@@ -268,9 +279,15 @@ function tableXml(g: Grid, lines: Map<PlacedWord, Line>, strokes: Stroke[], id: 
   return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Tableau ${id}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${emu(g.xs[0]!)}" y="${emu(g.y0)}"/><a:ext cx="${emu(g.xs.at(-1)! - g.xs[0]!)}" cy="${emu(g.y1 - g.y0)}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/><a:tblGrid>${grid}</a:tblGrid>${rows.join("")}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
 }
 
-/** Une diapositive : ses lignes réunies en paragraphes, ses tableaux tracés en vrais tableaux. */
-export function editableSlide(xml: string): { xml: string; tables: number; merged: number } {
-  const same = { xml, tables: 0, merged: 0 };
+/**
+ * Une diapositive : ses lignes réunies en paragraphes, ses tableaux tracés en vrais tableaux. `room` : travail de
+ * relecture encore permis ; une diapositive dont les tableaux en demandent davantage est rendue telle quelle.
+ */
+export function editableSlide(
+  xml: string,
+  room = MOST_WORK,
+): { xml: string; tables: number; merged: number; work: number; left?: boolean } {
+  const same = { xml, tables: 0, merged: 0, work: 0 };
   const shapes = [...balises(xml, "p:sp")];
   // Formes groupées ou tournées ensemble : leurs positions ne sont pas celles de la page.
   if (shapes.length > MOST_BOXES || xml.includes("<p:grpSp>")) return same;
@@ -291,8 +308,11 @@ export function editableSlide(xml: string): { xml: string; tables: number; merge
   );
   const rules = { across: strokes.filter((s) => s.across), down: strokes.filter((s) => !s.across) };
   const held = new Set<Line>();
-  let tables = 0;
-  for (const g of rules.down.length ? ruledTables([...words.keys()], rules) : []) {
+  let [tables, work] = [0, 0];
+  const ruled = rules.down.length > 0 && Math.max(rules.down.length, rules.across.length) <= MOST_STROKES;
+  for (const g of ruled ? ruledTables([...words.keys()], rules) : []) {
+    work += (g.rows.length * (g.xs.length - 1)) ** 2;
+    if (work > room) return { ...same, left: true };
     const inside = (s: Stroke) => {
       const [along, thick] = s.across
         ? [
@@ -328,19 +348,24 @@ export function editableSlide(xml: string): { xml: string; tables: number; merge
     out += xml.slice(at, s.debut) + (gone.has(i) ? "" : raw[i]!) + (added.get(i) ?? "");
     at = s.fin;
   });
-  return { xml: out + xml.slice(at), tables, merged: count };
+  return { xml: out + xml.slice(at), tables, merged: count, work };
 }
 
-/** Présentation entière. null si rien n'y était à réunir. */
-export function editableSlides(file: Uint8Array): { file: Uint8Array; tables: number } | null {
+/** Présentation entière, une diapositive à la fois. null si rien n'y était à réunir ; `left` : diapositives trop chargées. */
+export const editableSlides = (file: Uint8Array) => parMorceaux(everySlide(file));
+
+function* everySlide(file: Uint8Array): Morceaux<{ file: Uint8Array; tables: number; left: number } | null> {
   const files = openZip(file);
-  let [tables, merged] = [0, 0];
+  let [tables, merged, work, left] = [0, 0, 0, 0];
   for (const name of Object.keys(files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))) {
-    const slide = editableSlide(strFromU8(files[name]!));
+    yield;
+    const slide = editableSlide(strFromU8(files[name]!), MOST_WORK - work);
+    if (slide.left) left++;
     if (!slide.tables && !slide.merged) continue;
     tables += slide.tables;
     merged += slide.merged;
+    work += slide.work;
     files[name] = strToU8(slide.xml);
   }
-  return tables || merged ? { file: zipSync(files, { level: 6 }), tables } : null;
+  return tables || merged ? { file: yield* zipParMorceaux(files), tables, left } : null;
 }

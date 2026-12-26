@@ -105,6 +105,19 @@ describe("suite d'une page à l'autre", () => {
     const { pages } = flowPages([[para("Fin du lot.")], [para("Annexe")], [para("Suite")]], [500, 740, 100], 800);
     expect(pages.map(texts)).toEqual([["Fin du lot."], ["Annexe", "Suite"]]);
   });
+  it("mille pages d'une même phrase : rien n'est recopié, les pages d'origine restent intactes", () => {
+    const many = Array.from({ length: 1000 }, () => {
+      const p = para("mot ".repeat(15));
+      return [{ ...p, runs: Array.from({ length: 500 }, () => ({ ...p.runs[0]!, text: "mot " })) }];
+    });
+    const start = performance.now();
+    const { pages, joined } = flowPages(many, Array(1000).fill(740), 800);
+    expect(performance.now() - start).toBeLessThan(3000);
+    expect(joined).toBe(999);
+    expect(pages).toHaveLength(1);
+    expect((pages[0]![0] as { runs: unknown[] }).runs).toHaveLength(500_000);
+    expect(many[0]![0]!.runs).toHaveLength(500);
+  });
   it("document court : rien n'est réuni", () => {
     expect(flowPages([[para("Un.")], [para("Deux.")]], [300, 200], 800).pages).toHaveLength(2);
   });

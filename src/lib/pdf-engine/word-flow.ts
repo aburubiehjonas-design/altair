@@ -177,33 +177,55 @@ function bandOf(
 }
 
 const textOf = (p: Para) => p.runs.map((r) => r.text).join("");
+/** Début ou fin d'un paragraphe : assez pour juger s'il continue, sans relire tout ce qui est déjà réuni. */
+const SAMPLE = 80;
+function headOf(p: Para): string {
+  let text = "";
+  for (let i = 0; i < p.runs.length && text.length < SAMPLE; i++) text += p.runs[i]!.text.slice(0, SAMPLE);
+  return text;
+}
+function tailOf(p: Para): string {
+  let text = "";
+  for (let i = p.runs.length - 1; i >= 0 && text.length < SAMPLE; i--) text = p.runs[i]!.text.slice(-SAMPLE) + text;
+  return text;
+}
+/** Ajoute à la suite, sans recopier ce qui y est. */
+function append<T>(list: T[], more: T[], from = 0) {
+  for (let i = from; i < more.length; i++) list.push(more[i]!);
+}
 const middling = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
-/** La phrase commencée en bas de page se termine en haut de la suivante. */
-function joinedPara(a: Para, b: Para): Para | null {
-  const [before, after] = [textOf(a), textOf(b)];
+/** La phrase commencée en bas de page se termine en haut de la suivante. `a`, déjà réuni (`own`), est complété sur place. */
+function joinedPara(a: Para, b: Para, own: boolean): Para | null {
+  const [before, after] = [tailOf(a), headOf(b)];
   const [last, next] = [a.runs.at(-1), b.runs[0]];
   if (!last || !next || a.title || b.title || a.shade !== b.shade || Math.abs(last.size - next.size) > 0.6) return null;
   const free = [a.align, b.align].some((x) => x === "center" || x === "right");
   if (free || before.length < 40 || /[.!?:;…]["»”)]?$/.test(before)) return null;
   if (!/^[\p{Ll}(«]/u.test(after) || startsList(after)) return null;
   const j = joinLines(last.text, next.text);
-  const runs = [...a.runs.slice(0, -1), { ...last, text: j.before + j.glue }, ...b.runs];
-  return { ...a, runs, align: a.align === "both" || b.align === "both" ? "both" : a.align };
+  const one = own ? a : { ...a, runs: [...a.runs] };
+  one.runs[one.runs.length - 1] = { ...last, text: j.before + j.glue };
+  append(one.runs, b.runs);
+  if (b.align === "both") one.align = "both";
+  return one;
 }
 
 const rowText = (t: Table, r: number) =>
   t.rows[r]?.cells.map((c) => c.content.map((x) => (x.kind === "para" ? textOf(x) : "image")).join("\n")).join("\t");
 
 /** Le tableau continue : mêmes colonnes. Ses titres, répétés en haut de la page suivante, le sont ensuite par Word. */
-function joinedTable(a: Table, b: Table): Table | null {
+function joinedTable(a: Table, b: Table, own: boolean): Table | null {
   if (!a.borders || !b.borders || a.cols.length !== b.cols.length || Math.abs(a.left - b.left) > 2) return null;
   if (a.cols.some((w, i) => Math.abs(w - b.cols[i]!) > 2)) return null;
   let head = 0;
   while (head < 3 && head < b.rows.length - 1 && rowText(a, head)?.trim() && rowText(a, head) === rowText(b, head))
     head++;
   if (a.head !== undefined && head && head !== a.head) return null;
-  return { ...a, head: head || a.head, rows: [...a.rows, ...b.rows.slice(head)] };
+  const one = own ? a : { ...a, rows: [...a.rows] };
+  one.head = head || a.head;
+  append(one.rows, b.rows, head);
+  return one;
 }
 
 const heightOf = (it: Item) => (it.kind === "para" ? it.line : it.kind === "image" ? it.h : (it.rows[0]?.height ?? 0));
@@ -222,6 +244,8 @@ export function flowPages(pages: Item[][], ends: number[], h: number): { pages: 
     );
   const usual = { text: gaps(false), title: gaps(true) };
   const out: Item[][] = [[...pages[0]!]];
+  /** Paragraphes et tableaux déjà réunis : ils nous appartiennent, la suite s'y ajoute. */
+  const grown = new Set<Item>();
   let joined = 0;
   for (let i = 1; i < pages.length; i++) {
     const [here, next] = [out.at(-1)!, pages[i]!];
@@ -235,14 +259,18 @@ export function flowPages(pages: Item[][], ends: number[], h: number): { pages: 
       room > 60
         ? null
         : a.kind === "para" && b.kind === "para"
-          ? joinedPara(a, b)
+          ? joinedPara(a, b, grown.has(a))
           : a.kind === "table" && b.kind === "table"
-            ? joinedTable(a, b)
+            ? joinedTable(a, b, grown.has(a))
             : null;
-    if (one) here.splice(-1, 1, one, ...next.slice(1));
-    else if (room < heightOf(b) * (b.kind !== "para" ? 1 : b.title ? 2.5 : 2)) {
+    if (one) {
+      grown.add(one);
+      here[here.length - 1] = one;
+      append(here, next, 1);
+    } else if (room < heightOf(b) * (b.kind !== "para" ? 1 : b.title ? 2.5 : 2)) {
       const before = b.kind === "para" ? Math.max(b.before, b.title ? usual.title : usual.text) : b.before;
-      here.push({ ...b, before }, ...next.slice(1));
+      here.push({ ...b, before });
+      append(here, next, 1);
     } else {
       out.push([...next]);
       continue;

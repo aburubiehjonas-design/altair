@@ -12,6 +12,7 @@
  * Contrôle de chaque conversion : PDF valide, pages, mots et montants retrouvés par rapport au texte de la source.
  */
 import { pluriel } from "@/lib/format/pluriel";
+import { logged } from "@/lib/fallback";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { strFromU8, strToU8 } from "fflate";
@@ -222,6 +223,9 @@ async function soffice(dir: string, args: string[], outDir: string): Promise<voi
   // 137 et 152 : arrêté par la limite de mémoire ou de temps de calcul.
   if (r.code === 137 || r.code === 152)
     throw new PdfEngineError("Ce document est trop long ou trop lourd pour être converti en une fois : divisez-le.");
+  // 134 et 139 : arrêt brutal, le plus souvent faute de mémoire.
+  if (r.code === 134 || r.code === 139)
+    throw new PdfEngineError("Ce document est trop chargé, ou abîmé, pour être converti en une fois : divisez-le.");
   if (r.code !== 0) throw new PdfEngineError(`LibreOffice n'a pas pu convertir ce fichier (code ${r.code}).`);
 }
 
@@ -578,6 +582,9 @@ async function reread(
 ) {
   const back = join(dir, `relu-${tag}`);
   await soffice(dir, ["--convert-to", "pdf", file], back);
+  // Rien d'écrit, sans erreur : LibreOffice a manqué de mémoire sur un fichier qu'il venait pourtant de produire.
+  if (!(await readdir(back)).length)
+    throw new PdfEngineError("Ce document est trop chargé pour être vérifié en une fois : divisez-le.");
   const backPdf = await onlyFile(back, "pdf");
   const checks: QcCheck[] = [{ label: "Fichier relu", status: "ok", detail: "Ouvert à nouveau par LibreOffice" }];
   const backText = `${await pdfText(dir, backPdf)}\n${drawn}`;
@@ -656,7 +663,7 @@ export async function pdfVersOffice(
   }
   if (mode !== "modifiable") refuse();
   let file = "";
-  let slideTables = 0;
+  let [slideTables, slidesLeft] = [0, 0];
   let checks: QcCheck[] = [];
   // La durée de la mise en page croît comme le carré du nombre de pages : au-delà, le texte suivi, lui, reste rapide.
   const long = target === "docx" && p.info.pages > WORD_LAYOUT_MAX_PAGES;
@@ -709,14 +716,17 @@ export async function pdfVersOffice(
       out,
     );
     file = await onlyFile(out, target);
-    const better = target === "pptx" ? editableSlides(await readFile(file)) : null;
+    const better = target === "pptx" ? await editableSlides(await readFile(file)) : null;
     if (better) {
       const path = join(dir, "paragraphes.pptx");
       await writeFile(path, better.file);
-      checks = await reread(dir, path, p.info.pages, sourceText, target, "paragraphes");
-      if (!failed(checks)) [file, slideTables] = [path, better.tables];
+      // Relecture impossible : la version d'origine est livrée, la conversion n'échoue pas pour autant.
+      const read = await reread(dir, path, p.info.pages, sourceText, target, "paragraphes").catch(
+        logged("altair-pdf-diapositives", null),
+      );
+      if (read && !failed(read)) [file, slideTables, slidesLeft, checks] = [path, better.tables, better.left, read];
     }
-    if (!better || failed(checks)) checks = await reread(dir, file, p.info.pages, sourceText, target, "cadres");
+    if (!checks.length) checks = await reread(dir, file, p.info.pages, sourceText, target, "cadres");
   }
   let texte = false;
   if (target === "docx" && (mode === "texte" || long || failed(checks))) {
@@ -733,6 +743,11 @@ export async function pdfVersOffice(
         : texte
           ? `${long ? `Plus de ${WORD_LAYOUT_MAX_PAGES} pages : t` : "T"}exte modifiable en paragraphes suivis (gras et italique gardés). La mise en page exacte et les images ne sont pas reprises.${long ? " Pour les garder, divisez le document." : ""}`
           : "Texte modifiable, mise en page approchée : chaque bloc du PDF devient un cadre de texte. Les tableaux ne sont pas reconstruits.",
+      ...(slidesLeft
+        ? [
+            `Traits et textes laissés séparés, sans tableau modifiable, sur ${pluriel(slidesLeft, "page très chargée", "pages très chargées")}.`,
+          ]
+        : []),
       ...(target === "pptx" && !/[\p{L}\d]{2}/u.test(sourceText)
         ? [
             "Aucun texte n'a été trouvé : seuls les images et les dessins sont repris. Si c'est un scan, vérifiez qu'il est net.",

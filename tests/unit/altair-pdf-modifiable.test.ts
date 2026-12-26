@@ -1,7 +1,7 @@
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { oneSheet } from "@/lib/pdf-engine/one-sheet";
-import { editableSlide } from "@/lib/pdf-engine/slide-text";
+import { editableSlide, editableSlides } from "@/lib/pdf-engine/slide-text";
 import { readMeasure } from "@/lib/pdf-engine/tables";
 import { xlsxBook } from "@/lib/reports/xlsx";
 
@@ -144,5 +144,36 @@ describe("diapositives", () => {
     expect(editableSlide(wide)).toMatchObject({ tables: 0, xml: wide });
     const grouped = slide(`<p:grpSp>${text(50, 100, 200, "a b")}${text(50, 112, 200, "c d")}</p:grpSp>`);
     expect(editableSlide(grouped).xml).toBe(grouped);
+  });
+});
+
+describe("présentations très chargées", () => {
+  const E = 12_700;
+  const at = (x: number, y: number, w: number, h: number) =>
+    `<a:xfrm><a:off x="${Math.round(x * E)}" y="${Math.round(y * E)}"/><a:ext cx="${Math.round(w * E)}" cy="${Math.round(h * E)}"/></a:xfrm>`;
+  const stroke = (x: number, y: number, w: number, h: number) =>
+    `<p:sp><p:spPr>${at(x, y, w, h)}<a:prstGeom prst="line"/><a:ln w="6350"/></p:spPr></p:sp>`;
+  const words = (x: number, y: number, w: number, h: number, t: string) =>
+    `<p:sp><p:cNvSpPr txBox="1"/><p:spPr>${at(x, y, w, h)}</p:spPr><p:txBody><a:p><a:r><a:rPr sz="${h * 100}"/><a:t>${t}</a:t></a:r></a:p></p:txBody></p:sp>`;
+  const grid = (n: number) => {
+    const step = 1000 / n;
+    const lines = Array.from({ length: n + 1 }, (_, i) => stroke(i * step, 0, 0, 1000) + stroke(0, i * step, 1000, 0));
+    const texts = Array.from({ length: n }, (_, i) => words((i + 0.3) * step, (i + 0.3) * step, 0.4 * step, 6, "ab"));
+    return `<p:sld>${lines.join("")}${texts.join("")}</p:sld>`;
+  };
+  it("un tableau ordinaire se modifie, un papier quadrillé reste tel quel", () => {
+    expect(editableSlide(grid(10)).tables).toBe(1);
+    expect(editableSlide(grid(60))).toMatchObject({ xml: grid(60), tables: 0, left: true });
+  });
+  it("le travail est compté sur toute la présentation", async () => {
+    const slides = Array.from({ length: 20 }, (_, i) => [`ppt/slides/slide${i + 1}.xml`, strToU8(grid(20))]);
+    const done = await editableSlides(zipSync(Object.fromEntries(slides)));
+    expect(done).toMatchObject({ tables: 12, left: 8 });
+  });
+  it("des milliers de morceaux sur une ligne se lisent vite", () => {
+    const xml = `<p:sld>${Array.from({ length: 3900 }, (_, i) => words(i * 3, 10, 3, 10, "abcdefgh ".repeat(20))).join("")}</p:sld>`;
+    const start = performance.now();
+    expect(editableSlide(xml).merged).toBe(3900);
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 });
