@@ -264,3 +264,28 @@ describe("toutes les pages se trouvent par la recherche", () => {
     expect(hrefs("cais")).toEqual(expect.arrayContaining(hrefs("caisse").slice(0, 1)));
   });
 });
+
+describe("abonnement ALTAIR (C08-178)", () => {
+  it.each([
+    "abonnement",
+    "mon abonnement",
+    "facture altair",
+    "combien coûte altair",
+    "période gratuite",
+    "mandat sepa",
+    "IBAN",
+    "résilier",
+  ])("« %s » propose la page Abonnement", (q) => {
+    const found = searchPages(fullMenu, q, () => true, 6)?.items.map((i) => i.href) ?? [];
+    expect(found).toContain("/administration/abonnement");
+  });
+
+  it("la recherche calcule le menu Réglages avec les mêmes droits que la colonne du menu", () => {
+    const keys = (file: string) => {
+      const block = /reglages: \{([^}]*)\}/.exec(readFileSync(`${APP}/${file}`, "utf8"))![1]!;
+      return [...block.matchAll(/^\s*(\w+)[:,]/gm)].map((m) => m[1]).sort();
+    };
+    expect(keys("menu-categories.ts")).toEqual(keys("layout.tsx"));
+    expect(keys("layout.tsx")).toContain("billing");
+  });
+});

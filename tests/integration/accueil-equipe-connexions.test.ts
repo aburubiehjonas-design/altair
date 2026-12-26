@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { brokenConnections } from "@/lib/services/account/connect";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { homeTodo } from "@/lib/services/steering/home-todo";
+import { connectionHref, homeTodo } from "@/lib/services/steering/home-todo";
 import { clockToFix, transportToReview, weeksToPublish } from "@/lib/services/team/team-waiting";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -162,9 +162,9 @@ describe("comptes reliés en panne", () => {
       .where(eq(schema.integrationConnections.provider, "pennylane"));
     await connection("google_business", { status: "error", lastError: "Accès retiré" });
     const list = await brokenConnections(A.ctx, [est], ["finance", "marketing"]);
-    expect(list.map((c) => [c.key, c.places])).toEqual([
-      ["pennylane", ["Accueil Fictif"]],
-      ["google", []],
+    expect(list.map((c) => [c.key, c.places, c.establishmentId])).toEqual([
+      ["pennylane", ["Accueil Fictif"], est],
+      ["google", [], null],
     ]);
     // Accès refusé : ALTAIR ne réessaie pas seul, la première erreur suffit (C08-172).
     await connection("gmail", { status: "error" });
@@ -180,6 +180,20 @@ describe("comptes reliés en panne", () => {
       .where(inArray(schema.integrationConnections.provider, ["gmail", "meta_ads", "club_groupes"]));
     // Module non coché : le compte ne sert plus, on n'en parle pas.
     expect(await brokenConnections(A.ctx, [est], ["haccp"])).toEqual([]);
+  });
+});
+
+describe("lien d'un compte en panne (C08-177)", () => {
+  it("ouvre la page où il se relie, sur le restaurant touché", () => {
+    expect(connectionHref("cashpad", est)).toBe(`/ventes/caisse?e=${est}`);
+    expect(connectionHref("meta_ads", est)).toBe(`/marketing-aujourdhui/publicite?e=${est}`);
+    expect(connectionHref("gmail", null)).toBe("/equipe/emails");
+    expect(connectionHref("meta", est)).toBe(`/administration/connexions?e=${est}#cx-meta`);
+  });
+
+  it("ces lignes montrent tous les restaurants : ?e= ouvrirait en plus la ligne Facebook", () => {
+    expect(connectionHref("club", est)).toBe("/administration/connexions#cx-club");
+    expect(connectionHref("google", est)).toBe("/administration/connexions#cx-google");
   });
 });
 
@@ -215,7 +229,7 @@ describe("« À faire » de l'accueil", () => {
     });
     expect(by("administratif-connexion-pennylane")).toMatchObject({
       title: "Pennylane ne répond plus",
-      href: "/administration/connexions#cx-pennylane",
+      href: `/banque/pennylane?e=${est}`,
     });
     expect(by("administratif-connexion-google")).toBeDefined();
   });
