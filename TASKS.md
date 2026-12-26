@@ -7,6 +7,7 @@
 - [x] v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAIR (audit 360°, chantier 13, tour 69).
 - [x] v0.2328.0 : Aide, audit 360°, tour 58 : guides de l'abonnement, du remplaçant et du relevé faux, quatre remarques du contre-audit de la v0.2312.
 - [x] Audit 360°, chantier 13, tour 71 (v0.2330.0) : lecture des classeurs Excel bornée (C13-171).
+- [x] Audit 360°, chantier 13, tour 70 (v0.2331.0) : vérification d'une facture bornée pour tout le document (C13-170).
 - [x] v0.2306.0 (Administration ALTAIR, tour 51) : interrupteurs d'urgence oubliés signalés (C14-155), sauvegardes et test de restauration visibles (C14-156).
 - [x] Audit 360°, chantier 03, tours 39 et 40 (v0.2307) : mercuriales Excel lues en entier, produits courants reconnus, fiches fournisseur, prix et Stocks plus lisibles (C03-251 à C03-255).
 - [x] Audit 360°, chantier 13, tour 65 (v0.2309.0) : AltairPDF, un traitement annulé ou trop long s'arrête vraiment, espace disque plafonné (C13-161, C13-162).
