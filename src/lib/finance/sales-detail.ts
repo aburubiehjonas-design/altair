@@ -451,7 +451,10 @@ export interface SalesDetail {
   products: {
     rows: ProductRow[];
     coverage: Figure;
+    /** Les 20 plus gros ; `goneCount` les compte tous. */
     gone: { key: string; label: string; previousHt: Figure; previousQuantity: Figure }[];
+    goneCount: number;
+    previousCoverage: Figure | null;
   };
   heatmap: Heatmap;
   services: GroupBreakdown;
@@ -527,6 +530,9 @@ function aggregate(ls: readonly DetailLineInput[]) {
     refunds = 0,
     coverLines = 0,
     covers = 0;
+  /** Tickets avec au moins un couvert. */
+  const seated = new Set<string>();
+  const discFiles = new Set<string>();
   const tickets = new Set<string>(),
     days = new Set<string>();
   for (const x of ls) {
@@ -541,6 +547,7 @@ function aggregate(ls: readonly DetailLineInput[]) {
     }
     if (x.discountTtc !== null && x.discountTtc !== undefined) {
       disc.add(x.discountTtc);
+      discFiles.add(x.batchId);
       discLines++;
     }
     if (x.compTtc !== null && x.compTtc !== undefined) {
@@ -551,9 +558,21 @@ function aggregate(ls: readonly DetailLineInput[]) {
     if (x.covers !== null && x.covers !== undefined) {
       coverLines++;
       covers += x.covers;
+      if (x.covers > 0) seated.add(k.ticket);
     }
   }
+  // Une seconde lecture seulement si une partie des lignes n'entre pas dans le calcul.
+  const part = (keep: (x: DetailLineInput) => boolean) => {
+    const sum = new ExactSum();
+    for (const x of ls) if (keep(x)) sum.add(x.amountTtc);
+    return sum.toMoney();
+  };
   return {
+    /** TTC des seuls tickets qui portent des couverts, et nombre des autres (bar, vente à emporter, ancien fichier). */
+    seatedTtc: seated.size === tickets.size ? ttc.toMoney() : part((x) => seated.has(keysOf(x).ticket)),
+    unseated: tickets.size - seated.size,
+    /** TTC des fichiers qui donnent la remise : base du taux de remise. */
+    discTtc: discLines === ls.length ? ttc.toMoney() : part((x) => discFiles.has(x.batchId)),
     ht: ht.toMoney(),
     ttc: ttc.toMoney(),
     disc: disc.toMoney(),
@@ -581,7 +600,7 @@ function kpisOf(fig: Fig, ls: readonly DetailLineInput[]): SalesDetail["kpis"] {
   const none = ls.length === 0;
   const avgTicket = !none && a.tickets > 0 ? a.ttc.div(a.tickets).round().toFixed() : null;
   const coversKnown = a.coverLines > 0;
-  const avgCover = coversKnown && a.covers > 0 ? a.ttc.div(a.covers).round().toFixed() : null;
+  const avgCover = coversKnown && a.covers > 0 ? a.seatedTtc.div(a.covers).round().toFixed() : null;
   const allQty = a.qtyLines === a.lines && a.lines > 0;
   return {
     revenueHt: fig(
@@ -632,12 +651,12 @@ function kpisOf(fig: Fig, ls: readonly DetailLineInput[]): SalesDetail["kpis"] {
       "Dépense moyenne par couvert TTC",
       avgCover,
       "EUR",
-      coversKnown ? "medium" : "none",
-      "CA TTC des lignes retenues ÷ couverts, arrondi au centime",
+      coversKnown ? (a.unseated ? "medium" : ticketRel) : "none",
+      "CA TTC des tickets avec couverts ÷ couverts, arrondi au centime",
       coversKnown
-        ? [
-            "Les tickets sans couverts (bar, vente à emporter) entrent au numérateur : la dépense par couvert est majorée.",
-          ]
+        ? a.unseated
+          ? [`${pluriel(a.unseated, "ticket")} sans couverts (bar, vente à emporter) : hors de ce calcul.`]
+          : []
         : ["Couverts absents des ventes importées : Donnée manquante."],
     ),
     itemsPerTicket: fig(
@@ -738,7 +757,7 @@ function groupBy(
     const id = `${prefix}_${e.key}`;
     const days = opts.dayKey ? new Set(e.lines.map(opts.dayKey)).size : e.a.days;
     const allQty = e.a.qtyLines === e.a.lines;
-    const discBase = e.a.ttc.add(e.a.disc);
+    const discBase = e.a.discTtc.add(e.a.disc);
     return {
       key: e.key,
       label: e.label,
@@ -797,10 +816,10 @@ function groupBy(
       averageCoverTtc: fig(
         `${id}_avg_cover`,
         `Dépense par couvert TTC — ${e.label}`,
-        e.a.coverLines && e.a.covers > 0 ? e.a.ttc.div(e.a.covers).round().toFixed() : null,
+        e.a.coverLines && e.a.covers > 0 ? e.a.seatedTtc.div(e.a.covers).round().toFixed() : null,
         "EUR",
         "medium",
-        "CA TTC du groupe ÷ couverts du groupe, arrondi au centime",
+        "CA TTC des tickets avec couverts ÷ couverts du groupe, arrondi au centime",
         e.a.coverLines ? [] : ["Couverts absents : Donnée manquante."],
       ),
       items: fig(
@@ -847,7 +866,7 @@ function groupBy(
           : null,
         "percent",
         rel,
-        "Remises TTC ÷ (CA TTC + remises TTC) × 100, arrondi au centième",
+        "Remises TTC ÷ (CA TTC + remises TTC) × 100, sur les fichiers qui donnent la remise, arrondi au centième",
         e.a.discLines ? [] : [V2_MISSING("« remise_ttc »")],
       ),
       refundLines: fig(
@@ -984,9 +1003,12 @@ function productsOf(
         [V2_MISSING("« produit »")],
       ),
       gone: [],
+      goneCount: 0,
+      previousCoverage: null,
     };
   }
-  const allTickets = new Set(ls.map((x) => keysOf(x).ticket)).size;
+  // Un ticket sans aucun produit nommé (ancien fichier) ne dit pas s'il contenait celui-ci : hors du taux de présence.
+  const allTickets = new Set(ls.filter((x) => x.product?.trim()).map((x) => keysOf(x).ticket)).size;
   const cov = new D(withProduct).div(ls.length);
   const rel = coverageReliability(cov);
   const covWarn = cov.lt(1)
@@ -1089,7 +1111,7 @@ function productsOf(
           : null,
         "percent",
         rel,
-        "Tickets contenant le produit ÷ tickets de la période × 100",
+        "Tickets contenant le produit ÷ tickets dont les produits sont connus × 100",
       ),
       compTtc: fig(
         `${id}_comp`,
@@ -1129,9 +1151,27 @@ function productsOf(
       ),
     };
   });
+  const goneAll = before ? [...before.entries()].filter(([k]) => !cur.has(k)) : [];
+  // Période de comparaison en partie sans nom de produit : les évolutions partent d'un chiffre trop bas.
+  const prevNamed = prev ? prev.filter((x) => x.product?.trim()).length : 0;
+  const prevCov = prev && before ? new D(prevNamed).div(prev.length) : null;
+  const previousCoverage = prevCov
+    ? pf(
+        "products_previous_coverage",
+        "Couverture produits, période de comparaison",
+        pct2(prevCov),
+        "percent",
+        coverageReliability(prevCov),
+        "Lignes avec produit ÷ lignes × 100",
+        prevCov.lt(1)
+          ? [
+              `Période de comparaison : ${pluriel(prev!.length - prevNamed, "ligne")} sans produit. Les évolutions peuvent paraître trop fortes.`,
+            ]
+          : [],
+      )
+    : null;
   const gone = before
-    ? [...before.entries()]
-        .filter(([k]) => !cur.has(k))
+    ? goneAll
         .sort((a, b) => b[1].ht.compare(a[1].ht))
         .slice(0, 20)
         .map(([k, v]) => ({
@@ -1167,6 +1207,8 @@ function productsOf(
       covWarn,
     ),
     gone,
+    goneCount: goneAll.length,
+    previousCoverage,
   };
 }
 
@@ -1237,6 +1279,14 @@ function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
   const cov = new D(timed.length).div(ls.length);
   const rel = coverageReliability(cov);
   const warn = cov.lt(1) ? [`${pluriel(ls.length - timed.length, "ligne")} sans heure : hors grille.`] : [];
+  // Un jour importé sans aucune heure ne dit rien de ses créneaux : le compter tirait toutes les moyennes vers le bas.
+  const timedDays = new Map<number, Set<string>>();
+  for (const x of timed) {
+    const w = isoWeekday(x.businessDate);
+    const s = timedDays.get(w) ?? new Set<string>();
+    s.add(keysOf(x).day);
+    timedDays.set(w, s);
+  }
   const cells = new Map<string, DetailLineInput[]>();
   for (const x of timed) {
     const k = `${isoWeekday(x.businessDate)}|${Number(x.soldTime!.slice(0, 2))}`;
@@ -1254,7 +1304,7 @@ function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
   let max: Money | null = null;
   const out: HeatCell[] = [];
   for (let w = 1; w <= 7; w++) {
-    const days = daysByWeekday.get(w)?.size ?? 0;
+    const days = timedDays.get(w)?.size ?? 0;
     for (const h of span) {
       const ls2 = cells.get(`${w}|${h}`) ?? [];
       const a = aggregate(ls2);
@@ -1279,7 +1329,7 @@ function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
           avg ? avg.toFixed() : null,
           "EUR",
           rel,
-          "CA HT du créneau ÷ jours de vente de ce jour de semaine, arrondi au centime",
+          "CA HT du créneau ÷ jours de ce jour de semaine dont les heures sont connues, arrondi au centime",
           avg ? warn : ["Aucune vente dans ce créneau."],
         ),
         tickets: fig(
