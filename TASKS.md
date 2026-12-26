@@ -7,6 +7,7 @@
 - [x] Audit 360°, chantier 13, tour 80 (v0.2384.0) : exercice complet de sauvegarde et de reprise, scripts de sauvegarde et de mise en ligne renforcés (C13-190, C13-191).
 - [x] Audit 360°, chantier 18, tour 11 (v0.2386.0) : alertes en attente arrêtées après un départ (C18-058), e-mails d'alerte effacés avec le compte (C18-059), mots de passe faciles (CA18-05).
 - [x] Audit 360°, chantier 04 Marketing, tours 39 et 40 (v0.2387) : textes automatiques variés, photos du lieu et sans nom, fêtes et jours de repos (C04-226 à C04-231).
+- [x] v0.2391.0 : Achats, tour 41 de l'audit 360° (C03-256 à C03-259).
 - [x] Audit 360°, chantier 13, tour 75 (v0.2352.0) : gros PDF lus en entier, tableaux, contrats et factures démesurés plafonnés (C13-177 à C13-185).
 - [x] Audit 360°, chantier 08, tour 51 (v0.2389.0) : abonnement trouvé par la recherche, compte en panne ouvert sur le bon restaurant, état « En erreur » dans Connexions (C08-177 à C08-179).
 - [x] Audit 360°, chantier 13, tour 76 (v0.2356.0) : photo de profil et connexions faites ailleurs retirées des archives remises au responsable (C13-186, C13-187).

@@ -2,7 +2,6 @@ import { MailLink } from "@/components/purchasing/mail-link";
 import { todayParis } from "@/lib/web/scope";
 import { HolidayDelivery } from "../holiday-delivery";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { Camera, FileImage } from "lucide-react";
@@ -105,10 +104,6 @@ export default async function OrderPage({
             {mailto && (status === "sent" || status === "confirmed") && (
               <MailLink mail={mailto} label="E-mail au fournisseur" />
             )}
-            {/* Téléphone : le fil d'Ariane fait déjà le retour (AC-15), un seul « ‹ Commandes ». */}
-            <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg max-sm:hidden">
-              ← Commandes
-            </Link>
           </div>
         }
       />

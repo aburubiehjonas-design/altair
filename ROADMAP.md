@@ -7,6 +7,7 @@
 **26/12/2026 (v0.2384.0)** : sauvegardes, réglages secrets mieux protégés et archive abîmée toujours refusée (audit 360°, chantier 13, tour 80).
 **26/12/2026 (v0.2386.0)** : Mon compte, plus aucune alerte par e-mail après un départ (audit 360°, chantier 18, tour 11).
 **26/12/2026 (v0.2387)** : Marketing, tours 39 et 40 : textes des publications automatiques variés, fêtes et jours de repos respectés.
+**26/12/2026 (v0.2391.0)** : Achats, commandes plus claires et fiches fournisseur plus légères (audit 360°, chantier 03, tour 41).
 
 **26/12/2026 (v0.2352.0)** : gros PDF lus en entier, fichiers démesurés refusés tout de suite (audit 360°, chantier 13, tour 75).
 **26/12/2026 (v0.2356.0)** : archives de données, la photo de profil et les connexions faites ailleurs restent à la personne (audit 360°, chantier 13, tour 76).
