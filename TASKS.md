@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 20, tour 39 (v0.3960) : AltairPDF, quantité seule dans sa case relue à part (CA20-64).
+- [x] Audit 360°, chantier 20, tour 39 (v0.2335) : AltairPDF, quantité seule dans sa case relue à part (CA20-64).
 - [x] v0.2321.0 (Administration ALTAIR, tour 52) : premier contrôle des pages Abonnements : panne de facturation signalée (C14-157), client supprimé (C14-158), somme à recevoir et ordre de la liste (C14-159), verrou partagé avec les avis Google (C14-160), affichage (C14-161).
 - [x] v0.2322.0 : e-mails, un serveur trop lent ne bloque plus les envois (audit 360°, chantier 13, tour 68).
 - [x] v0.2306.0 (Administration ALTAIR, tour 51) : interrupteurs d'urgence oubliés signalés (C14-155), sauvegardes et test de restauration visibles (C14-156).
