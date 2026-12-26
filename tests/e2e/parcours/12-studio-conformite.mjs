@@ -254,6 +254,18 @@ export default async function parcours({ step, shot, loginAs }) {
     await risk.locator("select[name=probability]").selectOption("3");
     await risk.locator("button:has-text('Enregistrer')").click();
     await risk.getByText("Risque enregistré.").waitFor();
+    // Un par un : deux réponses, le risque suivant arrive tout seul (C06-184).
+    const guide = g.page.locator("[data-duerp-evaluate]");
+    await guide.getByRole("button", { name: "Évaluer un par un" }).click();
+    const first = guide.locator("[data-evaluate-risk]");
+    const situation = await first.getAttribute("data-evaluate-risk");
+    await first.locator("input[name=gravity]").first().check();
+    await first.locator("input[name=probability]").first().check();
+    await first.getByRole("button", { name: "Enregistrer et continuer" }).click();
+    await g.page.waitForFunction(
+      (s) => document.querySelector("[data-evaluate-risk]")?.getAttribute("data-evaluate-risk") !== s,
+      situation,
+    );
     await g.page.fill("#pub-note", "Création (e2e)");
     await g.page.click("button:has-text('Publier une nouvelle version')");
     await g.page.getByText("Version 1 publiée et figée.").waitFor();

@@ -30,6 +30,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { LongList } from "../../administratif/long-list";
+import { EvaluateCard } from "./evaluate-card";
 import { RiskAdd, RiskEdit } from "./risk-forms";
 import { opener, small } from "./styles";
 import { RhShell, pickEstablishment } from "../rh-shell";
@@ -91,6 +92,11 @@ function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
           {last && (
             <a href={`/rh/duerp/pdf?e=${d.establishment.id}&v=${last.versionNo}`} className={small}>
               Télécharger la version {last.versionNo}
+            </a>
+          )}
+          {manage && d.counts.toEvaluate > 0 && (
+            <a href="#evaluer" className={small}>
+              Évaluer les risques
             </a>
           )}
           {manage && d.state !== "a_jour" && d.counts.risks > 0 && (
@@ -252,6 +258,31 @@ export default async function DuerpPage({
             </Card>
           ))}
         </div>
+      )}
+
+      {manage && d.counts.toEvaluate > 0 && (
+        <EvaluateCard
+          key={d.establishment.id}
+          risks={d.units.flatMap((u) =>
+            u.risks
+              .filter((r) => r.priority === "a_evaluer")
+              .map((r) => ({
+                id: r.id,
+                unitId: u.id,
+                unit: u.name,
+                hazard: r.hazard,
+                hazardLabel: hazardLabel(r.hazard),
+                situation: r.situation,
+                existingMeasures: r.existingMeasures ?? "",
+                gravity: r.gravity,
+                probability: r.probability,
+                plannedAction: r.plannedAction ?? "",
+                actionOwner: r.actionOwner ?? "",
+                actionDue: r.actionDue ?? "",
+                actionStatus: r.actionStatus ?? "",
+              })),
+          )}
+        />
       )}
 
       <ActionsCard d={d} manage={manage} />
