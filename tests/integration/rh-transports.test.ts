@@ -23,7 +23,7 @@ import {
 import { closeMonth, monthCloseView } from "@/lib/services/finance/month-close";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. Le « PDF » est un en-tête minimal : seul le type de fichier compte ici.
 const pdf = (seed: string) => ({
@@ -195,6 +195,10 @@ describe("Navigo et transports", () => {
       sent: 0,
       establishments: 0,
     });
+    // Accès arrêté : la demande du mois n'est pas notée comme envoyée (C16-161).
+    await accesArrete(A.org.id, true);
+    expect((await runTransportReminders(new Date("2027-01-06T09:00:00Z"), 10, db, { force: true })).sent).toBe(0);
+    await accesArrete(A.org.id, false);
     const r = await runTransportReminders(new Date("2027-01-06T09:00:00Z"), 10, db, { force: true });
     expect(r.sent).toBe(2);
     const rows = await db

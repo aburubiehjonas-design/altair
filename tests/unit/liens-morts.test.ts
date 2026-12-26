@@ -32,6 +32,8 @@ function exists(path: string): boolean {
       if (/^\[\[?\.\.\./.test(r[i]!)) return r[i]!.startsWith("[[") || i < want.length;
       if (i >= want.length) return false;
       if (want[i] !== "*" && !/^\[/.test(r[i]!) && r[i] !== want[i]) return false;
+      // « /idees/gestion » n'est pas la fiche « gestion » : une page [id] attend un identifiant (C11-091).
+      if (want[i] !== "*" && /^\[(?:id|\w+Id)\]$/.test(r[i]!) && !/\d/.test(want[i]!)) return false;
     }
     return r.length === want.length;
   });

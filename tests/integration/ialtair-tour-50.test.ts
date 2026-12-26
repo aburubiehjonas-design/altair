@@ -8,7 +8,7 @@ import { demandeHeures, ventesParServeur } from "@/lib/ialtair/precision";
 import type { Bloc, Contexte } from "@/lib/ialtair/reponse";
 import { calculer } from "@/lib/ialtair/savoir";
 import { normaliser } from "@/lib/ialtair/texte";
-import { urgenceDemandee } from "@/lib/ialtair/urgences";
+import { dangerDit } from "@/lib/ialtair/urgences";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
@@ -200,7 +200,7 @@ describe("des signes sur la peau après un aliment (CA15-80)", () => {
     "la cliente a la peau qui gratte après la sauce soja",
     "un convive a des boutons qui sortent après le curry",
   ])("urgence : %s", (question) => {
-    expect(urgenceDemandee(normaliser(question))?.titre).toBe("Une réaction allergique");
+    expect(dangerDit(normaliser(question))?.titre).toBe("Une réaction allergique");
   });
   it.each([
     "combien de boutons de chemise",
@@ -231,7 +231,7 @@ describe("des signes sur la peau après un aliment (CA15-80)", () => {
     "le serveur a posé les plaques",
     "les plaques du cuisinier",
   ])("pas une urgence : %s", (question) => {
-    expect(urgenceDemandee(normaliser(question))).toBeNull();
+    expect(dangerDit(normaliser(question))).toBeNull();
   });
   it("répond par la consigne, jamais par un chiffre", async () => {
     const b = await dire("Le client de la 4 a plein de boutons après les crevettes");

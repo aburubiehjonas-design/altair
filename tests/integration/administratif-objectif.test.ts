@@ -1,6 +1,6 @@
 /** v0.805 : objectif et analyses (saisie, TVA, droits, planning, PDF, envois une seule fois par période). Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
@@ -24,6 +24,7 @@ import {
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { saveBudget } from "@/lib/services/finance/budget";
 import { createUser } from "@/lib/services/core/auth";
+import { loadAccessContext, loadAccessContexts } from "@/lib/services/core/access";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const TODAY = "2026-12-22";
@@ -239,6 +240,39 @@ describe("PDF et envois", () => {
       saveObjectiveSendings(as("viewer"), est, { ...on, recipients: [A.ctx.userId] }, TODAY),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(mailObjectivePdf(A.ctx, est, "semaine", "2026-12-14", TODAY)).rejects.toThrow("Activez d'abord");
+  });
+  it("les droits de plusieurs comptes lus ensemble sont ceux lus un par un (C10-069)", async () => {
+    const org = A.ctx.organizationId;
+    const ids = [A.ctx.userId!, B.ctx.userId!];
+    for (const [i, role, all] of [
+      [1, "manager", false],
+      [2, "viewer", true],
+      [3, "staff", false],
+    ] as const) {
+      const u = await createUser({
+        email: `droits${i}@exemple.test`,
+        displayName: `D${i}`,
+        password: "Fictif-Test-2026!",
+      });
+      const [m] = await db
+        .insert(schema.memberships)
+        .values({ organizationId: org, userId: u, role, allEstablishments: all })
+        .returning();
+      if (i === 1)
+        await db.insert(schema.membershipEstablishments).values({ membershipId: m!.id, establishmentId: empty });
+      ids.push(u);
+    }
+    const together = await loadAccessContexts(ids, org);
+    for (const id of ids) expect(together.get(id) ?? null).toEqual(await loadAccessContext(id, org));
+    expect(together.has(B.ctx.userId!)).toBe(false);
+    expect(together.get(ids[2]!)!.establishmentIds).toEqual([empty]);
+    expect(together.get(ids[4]!)!.establishmentIds).toEqual([]);
+    expect((await loadAccessContexts([], org)).size).toBe(0);
+    // Le responsable limité à un autre restaurant et le compte salarié ne sont pas proposés.
+    const names = (await objectiveSendingSettings(A.ctx, est)).people.map((p) => p.name);
+    expect(names).not.toContain("D1");
+    expect(names).not.toContain("D3");
+    await db.delete(schema.memberships).where(inArray(schema.memberships.userId, ids.slice(2)));
   });
   it("le lundi à 9 h, une seule fois, à la personne choisie ; rien en retard à l'activation", async () => {
     await saveMailSettings(

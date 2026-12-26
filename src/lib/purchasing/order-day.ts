@@ -33,6 +33,15 @@ export const isoWeekdayOf = (iso: string) => {
   return w === 0 ? 7 : w;
 };
 
+/** Prochain jour où une commande récurrente se prépare seule ; null si aucun jour n'est coché (C03-258). */
+export function nextPreparation(weekdays: readonly number[], lastPreparedOn: string | null, today: string) {
+  for (let i = lastPreparedOn && lastPreparedOn >= today ? 1 : 0; i <= 7; i++) {
+    const d = dayAdd(today, i);
+    if (weekdays.includes(isoWeekdayOf(d))) return d;
+  }
+  return null;
+}
+
 export interface SupplierRhythm {
   /** Jours de livraison ISO ; vide = livre tous les jours. */
   deliveryDays: readonly number[];

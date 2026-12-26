@@ -5,7 +5,8 @@
  * sur la machine, le rendu renvoie null et le navigateur reste le recours (K-208).
  */
 import { existsSync } from "node:fs";
-import { layoutVisual, parseContent, type Brand, type StudioFormat, type StudioTemplate } from "@/lib/studio/rules";
+import { layoutVisual, type Brand, type StudioFormat, type StudioTemplate } from "@/lib/studio/rules";
+import { parseContent } from "@/lib/studio/content-schema";
 import { canvasMeasure, paint, type StudioImages } from "@/lib/studio/paint";
 import { imageLooksWhole } from "@/lib/social/rules";
 import { loadImageSafe } from "@/lib/images/safe-image";
