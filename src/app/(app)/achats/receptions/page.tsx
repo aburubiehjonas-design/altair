@@ -37,8 +37,8 @@ export default async function ReceptionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("purchases.view");
-  // « Commander » lit aussi le stock : pas de bouton vers un refus (C08-081).
-  const canOrder = hasPermission(s.ctx, "stock.view");
+  // « Commander » lit aussi le stock : pas de bouton vers un refus (C08-081), ni pour un compte en lecture seule (tour 130).
+  const canOrder = hasPermission(s.ctx, "purchases.manage") && hasPermission(s.ctx, "stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const [{ today, days: allDays, stale }, logos] = await Promise.all([
