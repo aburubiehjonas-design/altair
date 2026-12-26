@@ -33,7 +33,7 @@ import {
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { awaitedPhotoWarning, photosAwaited } from "@/lib/services/marketing/photo-prevue";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives. Aucune requête réseau : le module n'appelle jamais Xiaohongshu.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -261,6 +261,15 @@ describe("préparer, publier, suivre", () => {
     expect(await runXhsReminders(new Date("2026-12-23T17:30:00Z"))).toBe(1);
     expect(await runXhsReminders(new Date("2026-12-25T17:30:00Z"))).toBe(1);
     expect(await runXhsReminders(new Date("2027-01-10T17:30:00Z"))).toBe(0);
+  });
+  it("accès arrêté : la sonnerie attend la réouverture au lieu d'être perdue (C16-164)", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsPost(A.ctx, draft(), NOW);
+    const due = new Date("2026-12-22T17:30:00Z");
+    await accesArrete(A.ctx.organizationId, true);
+    expect(await runXhsReminders(due)).toBe(0);
+    await accesArrete(A.ctx.organizationId, false);
+    expect(await runXhsReminders(due)).toBe(1);
   });
   it("programmée sur le site officiel : ALTAIR ne sonne plus pour publier", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
