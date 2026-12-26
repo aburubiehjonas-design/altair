@@ -806,14 +806,17 @@ export const equipeJour: Reponseur = async (d) => {
     entiere: { from: jour, to: jour },
     enCours: false,
   };
+  // « Qui travaille en janvier ? » : plus de deux semaines ne tiennent pas dans la réponse, elle le dit.
+  const unSeul = d.periode && n > 14 ? `Je montre un seul jour à la fois : voici le ${frDate(jour)}. ` : "";
+  const phrase = rows.length
+    ? `${extreme}${pluriel(personnes, "personne prévue", "personnes prévues")}${filtre ? ` (${filtre})` : ""}${vides ? ` et ${pluriel(vides, "poste sans personne", "postes sans personne")}` : ""}.`
+    : tous.length
+      ? `Aucun horaire prévu (${filtre}). Sur toute la journée : ${pluriel(tous.length, "horaire")}.`
+      : "Aucun horaire prévu ce jour-là dans le planning.";
   return blocChiffres("equipe_jour", d, lue, {
-    texte: rows.length
-      ? `${extreme}${pluriel(personnes, "personne prévue", "personnes prévues")}${filtre ? ` (${filtre})` : ""}${vides ? ` et ${pluriel(vides, "poste sans personne", "postes sans personne")}` : ""}.`
-      : tous.length
-        ? `Aucun horaire prévu (${filtre}). Sur toute la journée : ${pluriel(tous.length, "horaire")}.`
-        : "Aucun horaire prévu ce jour-là dans le planning.",
+    texte: `${unSeul}${phrase}`,
     chiffres: [],
-    certitude: lieu && !equipeConnue && tous.length ? "partielle" : "sure",
+    certitude: unSeul || (lieu && !equipeConnue && tous.length) ? "partielle" : "sure",
     sources: ["Planning"],
     ...(rows.length
       ? {
@@ -836,7 +839,7 @@ export const equipeJour: Reponseur = async (d) => {
       ...(lieu && !equipeConnue && tous.length
         ? [`Aucune équipe du planning ne s'appelle « ${lieu} » : je montre toutes les équipes.`]
         : []),
-      ...(p.entiere.from !== p.entiere.to
+      ...(p.entiere.from !== p.entiere.to && !unSeul
         ? [`Je montre une journée à la fois : ${nomJour(jour)} ${frDate(jour)}.`]
         : []),
     ],

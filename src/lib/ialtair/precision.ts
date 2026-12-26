@@ -491,7 +491,7 @@ export const demandeJoursDeCouverts = (texte: string): boolean =>
   !AUTRE_QUE_CLIENTS.test(texte) &&
   (demandeRecord(texte) ||
     ici(
-      "quels? jours?|(?:meilleure?|pire|plus (?:gros|grosse|fort|forte|calme|faible)|mauvaise?) (?:jour|journee)|jours? de (?:la )?semaine|(?:jour|journee) (?:ou|avec) .*(?:plus|moins)",
+      "quels? jours?|(?:meilleure?|pire|plus (?:gros|grosse|fort|forte|calme|faible)|mauvaise?) (?:jour|journee)|jours? de la semaine|(?<!les |des |en )jours? de semaine|(?:jour|journee) (?:ou|avec) .*(?:plus|moins)",
     ).test(texte));
 /** « Combien de couverts par jour » : une moyenne de couverts, sans les ventes de chaque jour de la semaine. */
 export const demandeCouvertsParJour = (texte: string): boolean =>
@@ -613,27 +613,11 @@ export function joursPresents(texte: string): { dit: string; rangs: readonly num
 const CES_JOURS =
   /(?<= |^)(?:(?:tous |toutes )?les |des |\w+ derniers )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s(?: (?:de |d |du |en |depuis |cette |ce )|$)/;
 const EN_SEMAINE = ici(
-  "(?:en|(?:les |des )?jours? de) semaine (?:(?:en|de|d|du|sur|pour|la|cette) )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\\d\\d|ce mois|cette annee|le mois dernier|l annee derniere|l an dernier|semaine(?: derniere| passee)?)",
+  "(?:en|(?:les |des )?jours? de) semaine (?:(?:en|de|d|du|sur|pour|la|cette) )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\\d\\d|ce mois|cette annee|le mois dernier|l annee derniere|l an dernier|semaine(?: derniere| passee)?|il y a \\w+ semaines?)",
 );
 /** Des jours nommés sur une période écrite : leur total compte autant que leur moyenne. */
 export const cesJoursLa = (texte: string): boolean => CES_JOURS.test(texte) || EN_SEMAINE.test(texte);
 
-const LA_SEMAINE =
-  "(?:en|la|pendant la|les jours de) semaine(?! (?:derniere|prochaine|passee|precedente|d avant|du|\\d))";
-const LE_WEEK_END = "week ends?(?! (?:dernier|prochain|passe|precedent|d avant|du|\\d|de (?:paques|pentecote|noel)))";
-const FACE_A = "(?:contre|ou|et|vs|versus|face|que|qu|par rapport|compare|comparee?s?)";
-const SEMAINE_ET_WEEK_END = ici(
-  `${LA_SEMAINE} (?:\\w+ ){0,3}${FACE_A} (?:\\w+ ){0,3}${LE_WEEK_END}|(?<!ce )${LE_WEEK_END} (?:\\w+ ){0,3}${FACE_A} (?:\\w+ ){0,3}${LA_SEMAINE}`,
-);
-/** « Couverts en semaine contre le week-end en novembre » : deux sortes de jours, et ce qui reste dit la période. */
-export const semaineOuWeekEnd = (texte: string): string | null =>
-  SEMAINE_ET_WEEK_END.test(texte)
-    ? texte
-        .replace(ici(LA_SEMAINE), " ")
-        .replace(ici(`(?:(?:le|les|du|des|au|aux|en) )?${LE_WEEK_END}`), " ")
-        .replace(/ +/g, " ")
-        .trim()
-    : null;
 const JOURS_NOMMES = "lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche";
 /**
  * « Le résultat du samedi en novembre » : le jour de la semaine que la réponse sur tout le mois ne sépare pas. Une date
@@ -664,6 +648,9 @@ export function joursHabituels(texte: string): { dit: string; rangs: readonly nu
     const i = "lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ").indexOf(cesJours[1]!);
     return { dit: `le ${cesJours[1]}`, rangs: [i] };
   }
+  // « Combien de couverts un vendredi ? » : un jour comme les autres, et non le dernier vendredi.
+  const unJour = new RegExp(`(?<= |^)(?<!pour )une? (${JOURS_NOMMES})$`).exec(texte);
+  if (unJour) return { dit: `le ${unJour[1]}`, rangs: [JOURS_NOMMES.split("|").indexOf(unJour[1]!)] };
   if (!m || !ici("moyen|moyenne|habitude|habituellement|en general|normal|normale|normalement|typique").test(texte))
     return null;
   // « En semaine » : du lundi au vendredi, et non la semaine en cours. « La semaine » seule reste une période.

@@ -1,5 +1,6 @@
 /** Ce sur quoi porte la réponse : les sujets, la période, la comparaison et les établissements. */
 
+import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
 import {
   type PeriodeLue,
@@ -17,7 +18,6 @@ import {
   canalDemande,
   serviceDemande,
   quantiteVendue,
-  semaineOuWeekEnd,
 } from "@/lib/ialtair/precision";
 import { MOIS, dernierJour } from "@/lib/ialtair/periode-commun";
 import { demandeUnCompte } from "@/lib/ialtair/gestes";
@@ -208,9 +208,11 @@ export function lirePortee(e: Echange, a: Aides): Portee {
     memeMoment ||
     (!!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0));
   if (!sujets.length && reprend) sujets = avant!.sujets;
+  // « Couverts du samedi contre le dimanche en novembre » : le détail des ventes répéterait la même comparaison.
+  if (sujets.length > 1 && deuxSortesDeJours(principal)) sujets = sujets.filter((x) => x !== "ventes_detail");
   // « Le CA de samedi et de dimanche » : une réponse pour chacune des deux périodes.
   const paire =
-    contre || relative || semaineOuWeekEnd(principal) !== null || /(?<= |^)entre(?= )/.test(principal)
+    contre || relative || deuxSortesDeJours(principal) || /(?<= |^)entre(?= )/.test(principal)
       ? null // « Novembre et le mois d'avant sur les salaires » : le sujet écrit à la fin ne cache pas la seconde période.
       : / et (.+)$/.exec(principal.replace(/(?<= et .+) (?:sur|pour) (?:les?|la|l|mes|ma|mon) [a-z ]+$/, ""));
   const premiere = paire && lirePeriode(principal.slice(0, paire.index), today);

@@ -1,3 +1,4 @@
+import { deuxSortesDeJours, type SortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import {
   type OperatingResult,
   type Figure,
@@ -153,6 +154,9 @@ export const personnel: Reponseur = async (d) => {
     const parJour = await personnelParJour(d);
     if (parJour) return parJour;
   }
+  const sortes = deuxSortesDeJours(d.texte);
+  const comparees = sortes && (await coutsCompares(d, sortes, "personnel"));
+  if (comparees) return comparees;
   const habituels = joursPresents(d.texte);
   const moyen = habituels && (await personnelHabituel(d, habituels));
   if (moyen) return moyen;
@@ -442,6 +446,65 @@ async function resultatHabituel(d: Demande, { dit, rangs }: { dit: string; rangs
   });
 }
 
+/** « Masse salariale en semaine contre le week-end », « bénéfice du samedi contre le dimanche » : la moyenne par jour des deux. */
+async function coutsCompares(
+  d: Demande,
+  { reste, sortes }: SortesDeJours,
+  sujet: "personnel" | "resultat",
+): Promise<Bloc | null> {
+  const dite = lirePeriode(reste, d.today);
+  const longue = dite && daysInPeriod(dite.period) >= 28 ? dite : null;
+  const p = longue ?? lirePeriode("8 dernieres semaines", d.today)!;
+  const lus = await joursTypes(d, p);
+  const cle = sujet === "personnel" ? "equipe" : "resultat";
+  const mesures = sortes.map((s) => {
+    const jours = (lus?.jours ?? []).filter((x) => s.rangs.includes(x.rang));
+    const n = jours.reduce((t, x) => t + x.n, 0);
+    const total = (c: "ca" | "equipe" | "resultat") => Money.sum(jours.map((x) => x[c].mul(x.n)));
+    const ca = total("ca");
+    return {
+      ...s,
+      n,
+      moyenne: n ? total(cle).div(n).round() : null,
+      part: ca.amount.gt(0) ? pct1(total(cle).amount.div(ca.amount).times(100)).replace(/^-/, "−") : "Donnée manquante",
+    };
+  });
+  if (!lus || mesures.some((x) => !x.moyenne)) return null;
+  const dire = (x: (typeof mesures)[number]) => `${formatEUR(x.moyenne!)} ${x.dit} (${x.part} du CA HT)`;
+  const noms = mesures
+    .map((x) => minuscule(x.nom))
+    .join(", ")
+    .replace(/, ([^,]+)$/, " et $1");
+  const beau = sujet === "resultat" && lus.incomplet;
+  return blocChiffres(sujet, d, p, {
+    titre: `${sujet === "personnel" ? "Coût du personnel" : "Résultat estimé"} : ${noms}`,
+    texte: `${beau ? `${TROP_BEAU} ` : ""}En moyenne par jour, environ ${mesures.map(dire).join(", contre ")}.`,
+    points: beau ? [ACHATS_INCOMPLETS] : [],
+    chiffres: [],
+    certitude: "partielle",
+    sources: lus.sources,
+    tableau: {
+      colonnes: [
+        "Jours",
+        sujet === "personnel" ? "Personnel moyen" : "Résultat moyen",
+        "Part du CA HT",
+        "Jours comptés",
+      ],
+      nombres: [1, 2, 3],
+      lignes: mesures.map((x) => [majuscule(x.dit), formatEUR(x.moyenne!), x.part, String(x.n)]),
+    },
+    aSavoir: [
+      ...(longue ? [] : ["Moyenne des huit dernières semaines."]),
+      "Seuls les jours avec des ventes comptent. Un salaire mensuel est réparti sur les jours du mois.",
+    ],
+    liens: [
+      sujet === "personnel"
+        ? lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p)
+        : lienPeriode(d, "/finance/benefice", "Bénéfice par jour", p),
+    ],
+  });
+}
+
 /** « Quel jour de la semaine je perds de l'argent ? » : le résultat estimé moyen de chaque jour, sur huit semaines. */
 async function resultatParJour(d: Demande): Promise<Bloc> {
   const p = lirePeriode("8 dernieres semaines", d.today)!;
@@ -485,6 +548,9 @@ export const resultat: Reponseur = async (d) => {
     return resultatParMois(d);
   if (/(?<= |^)(?:quels? jours?(?! du mois)|(?:meilleur|pire) jour|chaque jour de la semaine)(?= |$)/.test(d.texte))
     return resultatParJour(d);
+  const sortes = deuxSortesDeJours(d.texte);
+  const comparees = sortes && (await coutsCompares(d, sortes, "resultat"));
+  if (comparees) return comparees;
   const habituels = joursPresents(d.texte);
   if (habituels) return resultatHabituel(d, habituels);
   // « Combien je gagne en ce moment ? » : le mois, et non la journée qui commence.

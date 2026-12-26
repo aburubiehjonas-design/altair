@@ -174,12 +174,40 @@ const VOISINE_DE = new RegExp(
   `(?<= |^)(semaine|mois|annee|trimestre|jour) (d avant|avant|precedant|qui precede|d apres|apres|suivant|qui suit) (?:(?:celle|celui|la semaine|le mois|le trimestre|l annee|le jour) (?:du |de la |de l |de |d )?|(?=(?:${M})(?: |$)))(.+)$`,
 );
 
-export function lirePeriode(texte: string, today: string, futur = false): PeriodeLue | null {
-  // « Du premier trimestre au deuxième trimestre » : les six mois.
-  const de = /(?<= |^)(?:du|de) (\w+ (trimestre|semestre)(?: 20\d\d)?) (?:au|a) (\w+ \2(?: 20\d\d)?)(?= |$)/.exec(
-    texte,
+const EN_LETTRES =
+  "deux,trois,quatre,cinq,six,sept,huit,neuf,dix,onze,douze,treize,quatorze,quinze,seize,dix sept,dix huit,dix neuf,vingt,vingt et un,vingt deux,vingt trois,vingt quatre,vingt cinq,vingt six,vingt sept,vingt huit,vingt neuf,trente,trente et un".split(
+    ",",
   );
-  const [debut, fin] = de ? [lirePeriode(`le ${de[1]}`, today), lirePeriode(`le ${de[3]}`, today)] : [null, null];
+const LETTRES = [...EN_LETTRES].sort((a, b) => b.length - a.length).join("|");
+/** « Le quinze novembre », « du premier au quinze novembre » : les mêmes dates en chiffres. */
+function enChiffres(texte: string): string {
+  const n = (mot: string) => (mot === "premier" ? "1er" : String(EN_LETTRES.indexOf(mot) + 2));
+  return texte
+    .replace(
+      new RegExp(
+        `(?<=(?: |^)(?:du|entre le|entre) )(premier|${LETTRES})(?= (?:au|et le|et) (?:${LETTRES}|\\d{1,2}) (?:${M})(?: |$))`,
+      ),
+      n,
+    )
+    .replace(new RegExp(`(?<=(?: |^)(?:le|du|au|${J}) )(premier|${LETTRES})(?= (?:${M})(?: |$))`, "g"), n)
+    .replace(new RegExp(`(?<= \\d{1,2}(?:er)? et (?:le )?)(${LETTRES})(?= (?:${M})(?: |$))`), n);
+}
+
+export function lirePeriode(texte: string, today: string, futur = false): PeriodeLue | null {
+  // « Du premier au quinze novembre » : les nombres écrits en lettres.
+  const chiffres = enChiffres(texte);
+  if (chiffres !== texte) return lirePeriode(chiffres, today, futur);
+  // « Du premier trimestre au deuxième trimestre », « du premier au troisième trimestre » : toute la durée.
+  const de =
+    /(?<= |^)(?:du|de) (\w+)(?: (?:trimestre|semestre))?( 20\d\d)? (?:au|a) (\w+) (trimestre|semestre)( 20\d\d)?(?= |$)/.exec(
+      texte,
+    );
+  const [debut, fin] = de
+    ? [
+        lirePeriode(`le ${de[1]} ${de[4]}${de[2] ?? de[5] ?? ""}`, today),
+        lirePeriode(`le ${de[3]} ${de[4]}${de[5] ?? ""}`, today),
+      ]
+    : [null, null];
   if (debut && fin && debut.entiere.from < fin.entiere.from)
     return ouvrir(texte, today, futur).plage(debut.entiere.from, fin.entiere.to);
   // « La semaine avant le 7 décembre » : les sept jours d'avant, et non le 7 décembre.
