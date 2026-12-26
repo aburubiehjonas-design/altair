@@ -7,7 +7,8 @@ import { orderMailStates } from "@/lib/services/purchasing/order-mail";
 import { STALE_DAYS } from "@/lib/services/purchasing/order-catalog";
 import { needsTransmission } from "@/lib/purchasing/order-mail-state";
 import { parisHHMM, serviceDay } from "@/lib/team/clock";
-import { splitServices } from "@/lib/home/briefing";
+import { busiest, splitServices } from "@/lib/home/briefing";
+import { busiestPlace, type TilePlace } from "@/lib/home/lieu";
 import { todayParis } from "@/lib/web/scope";
 import { addDaysIso } from "@/lib/reports/period";
 
@@ -23,6 +24,10 @@ export type ServiceBriefing = {
     open: number;
     /** Prévus mais absents. */ away: number;
     /** Service d'hier encore en cours après minuit. */ eve?: true;
+    /** « En bref », plusieurs restaurants : celui qui a le plus de shifts à pourvoir, et celui qui a le plus d'absents (C11-096). */
+    openAt?: string;
+    awayAt?: string;
+    /** Restaurant que la tuile ouvre. */ at?: TilePlace;
   } | null;
   deliveries?: {
     today: string[];
@@ -30,7 +35,7 @@ export type ServiceBriefing = {
     /** Prévues aujourd'hui, mais jamais parties chez le fournisseur. */ unsent: number;
   } | null;
   /** Réservations du jour, seulement pour un restaurant qui en reçoit dans ALTAIR (au moins une sur 90 jours). */
-  bookings?: { count: number; covers: number } | null;
+  bookings?: { count: number; covers: number; at?: TilePlace } | null;
 };
 
 export async function serviceBriefing(
@@ -42,7 +47,10 @@ export async function serviceBriefing(
   only?: readonly string[],
 ): Promise<ServiceBriefing> {
   const today = todayParis(now);
-  const ids = (await listEstablishments(ctx, dbx)).map((r) => r.e.id).filter((id) => !only || only.includes(id));
+  const places = (await listEstablishments(ctx, dbx))
+    .map((r) => ({ id: r.e.id, name: r.e.name }))
+    .filter((e) => !only || only.includes(e.id));
+  const ids = places.map((e) => e.id);
   const out: ServiceBriefing = {};
   if (!ids.length) return out;
   const jobs: Promise<void>[] = [];
@@ -50,7 +58,13 @@ export async function serviceBriefing(
     const S = schema.shifts;
     const shiftsOf = (day: string) =>
       dbx
-        .select({ startTime: S.startTime, endTime: S.endTime, employeeId: S.employeeId, noShow: S.noShow })
+        .select({
+          establishmentId: S.establishmentId,
+          startTime: S.startTime,
+          endTime: S.endTime,
+          employeeId: S.employeeId,
+          noShow: S.noShow,
+        })
         .from(S)
         .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, ids), eq(S.date, day)));
     /** Après minuit, tant qu'un shift d'hier court encore, c'est lui qu'on montre : « Personne » était faux (C11-094). */
@@ -83,7 +97,21 @@ export async function serviceBriefing(
                   ),
                 )
             : [];
-          return { ...splitServices(rows, off), ...(eve ? { eve } : {}) };
+          const each = places.map((e) => {
+            const mine = rows.filter((r) => r.establishmentId === e.id);
+            const { open, away } = splitServices(mine, off);
+            return { ...e, open, away, problems: open + away, activity: mine.length };
+          });
+          const openAt = each.length > 1 ? busiest(each, (x) => x.open) : undefined,
+            awayAt = each.length > 1 ? busiest(each, (x) => x.away) : undefined,
+            at = busiestPlace(each);
+          return {
+            ...splitServices(rows, off),
+            ...(eve && { eve }),
+            ...(openAt && { openAt }),
+            ...(awayAt && { awayAt }),
+            ...(at && { at }),
+          };
         })
         .then(
           (team) => void (out.team = team),
@@ -140,7 +168,7 @@ export async function serviceBriefing(
     jobs.push(
       dbx
         .select({
-          any: sql<number>`count(*)::int`,
+          establishmentId: R.establishmentId,
           count: sql<number>`(count(*) filter (where ${live}))::int`,
           covers: sql<number>`coalesce(sum(${R.covers}) filter (where ${live}), 0)::int`,
         })
@@ -152,9 +180,22 @@ export async function serviceBriefing(
             gte(R.day, addDaysIso(today, -90)),
           ),
         )
+        .groupBy(R.establishmentId)
         .then(
-          ([r]) => {
-            if (r?.any) out.bookings = { count: r.count, covers: r.covers };
+          (rows) => {
+            if (!rows.length) return;
+            const at = busiestPlace(
+              places.map((e) => ({
+                ...e,
+                problems: 0,
+                activity: rows.find((r) => r.establishmentId === e.id)?.count ?? 0,
+              })),
+            );
+            out.bookings = {
+              count: rows.reduce((n, r) => n + r.count, 0),
+              covers: rows.reduce((n, r) => n + r.covers, 0),
+              ...(at && { at }),
+            };
           },
           () => void (out.bookings = null),
         ),

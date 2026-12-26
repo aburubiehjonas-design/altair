@@ -254,6 +254,21 @@ const RH_CODES: Record<string, readonly PieceCheck["code"][]> = {
   titres: ["titre"],
   med: ["visite"],
 };
+const FILED_AS: Record<string, string> = { dpae: "dpae", contrats: "contrat", titres: "identite" };
+/**
+ * Une pièce faite de fichiers n'est à donner que si au moins un est rangé : une DPAE « non concernée » ou déclarée dont
+ * l'accusé reste à ranger ouvrait « Aucun fichier disponible » (AD-03, C11-095). Un titre « à vérifier » ne part pas.
+ */
+export function hasCopy(rows: readonly Pick<PackRow, "filed" | "pieces">[], code: string): boolean {
+  const cat = FILED_AS[code];
+  return (
+    !cat ||
+    rows.some(
+      (r) =>
+        r.filed.includes(cat) && (code !== "titres" || r.pieces.some((p) => p.code === "titre" && p.status === "ok")),
+    )
+  );
+}
 /** Résumé d'une pièce sur l'équipe : « 8 salariés sur 9, 1 manquant ». Sans salarié : sans objet. */
 export function teamVerdict(rows: readonly PackRow[], codes: readonly PieceCheck["code"][]): Verdict {
   if (!rows.length) return v("na", "Aucun salarié sur la période");
@@ -469,11 +484,10 @@ export async function adminBoard(
         const x = teamVerdict(team.rows, RH_CODES[d.code]!);
         // Donner une pièce du personnel demande le droit de gérer l'équipe ; les fichiers, l'accès aux données sensibles.
         const sensitive = ["dpae", "contrats", "titres", "med"].includes(d.code);
-        // Audit du 23/12 (AD-03) : un titre « à vérifier » (nationalité, date) n'a pas encore de copie rangée ; seul
-        // un titre complet en a une, sinon « Voir » ouvrait « Aucun fichier disponible ».
-        const copy =
-          d.code !== "titres" || team.rows.some((r) => r.pieces.some((p) => p.code === "titre" && p.status === "ok"));
-        return { ...x, available: x.available && copy && can.give && (!sensitive || team.sensitive) };
+        return {
+          ...x,
+          available: x.available && hasCopy(team.rows, d.code) && can.give && (!sensitive || team.sensitive),
+        };
       }
     }
   };

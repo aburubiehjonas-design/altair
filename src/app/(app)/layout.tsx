@@ -1,6 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import { serviceDay } from "@/lib/haccp/service-time";
-import "../globals.css";
+import "../application.css";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
 import { FlaskConical, LifeBuoy, LogOut } from "lucide-react";

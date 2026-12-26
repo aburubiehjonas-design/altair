@@ -5,18 +5,30 @@ export const SEGMENTS = [
   { code: "accord", label: "Tous les clients d'accord", hint: "Toutes les fiches avec un accord e-mail." },
   { code: "vip", label: "Clients VIP", hint: "Fiches marquées VIP." },
   { code: "habitues", label: "Habitués", hint: "Venus 3 fois ou plus." },
-  { code: "inactifs", label: "Clients à faire revenir", hint: "Déjà venus, mais pas depuis plus de 90 jours." },
-  { code: "nouveaux", label: "Nouveaux clients", hint: "Première visite il y a moins de 60 jours." },
-  { code: "anniversaire", label: "Anniversaires à venir", hint: "Anniversaire dans les 30 prochains jours." },
+  {
+    code: "inactifs",
+    label: "Clients à faire revenir",
+    hint: "Pas venus depuis plus de 90 jours, sans réservation à venir ni relance depuis.",
+  },
+  {
+    code: "nouveaux",
+    label: "Nouveaux clients",
+    hint: "Première visite il y a moins de 60 jours, pas encore remerciés.",
+  },
+  {
+    code: "anniversaire",
+    label: "Anniversaires à venir",
+    hint: "Anniversaire dans les 30 prochains jours, pas encore invités.",
+  },
   {
     code: "recompense",
     label: "Récompense de fidélité à offrir",
-    hint: "Au moins une récompense disponible (programme de fidélité actif).",
+    hint: "Au moins une récompense disponible (programme de fidélité actif), pas prévenus depuis 30 jours.",
   },
   {
     code: "presque",
     label: "À une visite d'une récompense",
-    hint: "Plus qu'une visite avant la prochaine récompense (programme actif).",
+    hint: "Plus qu'une visite avant la prochaine récompense (programme actif), pas prévenus depuis 30 jours.",
   },
 ] as const;
 export const segmentLabel = (c: string) => {
@@ -35,6 +47,17 @@ export const MAX_MARKETING_PER_DAY = 450;
 export const INACTIVE_DAYS = 90;
 export const NEW_DAYS = 60;
 export const BIRTHDAY_DAYS = 30;
+/**
+ * Un même motif n'est pas écrit deux fois au même client : invité pour son anniversaire le 1er, il l'était de nouveau par la
+ * campagne du 20 (C04-238). Les segments sans motif (tous, VIP, habitués, étiquettes) ne sont pas limités.
+ */
+export const REPEAT_DAYS: Readonly<Record<string, number>> = {
+  inactifs: 90,
+  anniversaire: 60,
+  nouveaux: 90,
+  recompense: 30,
+  presque: 30,
+};
 /** Fenêtre d'observation des résultats après l'envoi. */
 export const RESULT_DAYS = 30;
 
@@ -62,11 +85,16 @@ export interface AudienceStats {
   lastVisit: string | null;
   /** Programme de fidélité actif de l'établissement : récompenses disponibles et visites manquantes (absent = pas de programme). */
   loyalty?: { available: number; toNext: number } | null;
+  /** Réservation à venir, ou confirmée il y a moins de 90 jours et jamais pointée « arrivée » : le client est sans doute venu. */
+  upcoming?: boolean;
+  /** Segments pour lesquels ce client a déjà reçu un e-mail dans la fenêtre de `REPEAT_DAYS`. */
+  solicited?: readonly string[];
 }
 
 export function inSegment(segment: string, c: AudienceStats, today: string): boolean {
   const tag = segmentTag(segment);
   if (tag !== null) return !!c.tags?.includes(tag);
+  if (c.solicited?.includes(segment)) return false;
   switch (segment) {
     case "accord":
       return true;
@@ -75,7 +103,8 @@ export function inSegment(segment: string, c: AudienceStats, today: string): boo
     case "habitues":
       return c.visits >= 3;
     case "inactifs":
-      return !!c.lastVisit && daysBetween(c.lastVisit, today) > INACTIVE_DAYS;
+      // Table déjà réservée : « vous nous manquez » tombait à côté (C04-237).
+      return !c.upcoming && !!c.lastVisit && daysBetween(c.lastVisit, today) > INACTIVE_DAYS;
     case "nouveaux":
       return !!c.firstVisit && daysBetween(c.firstVisit, today) < NEW_DAYS;
     case "anniversaire":
@@ -113,6 +142,8 @@ export function mergeContacts<T extends AudienceStats & { tags: readonly string[
       visits: a.visits + x.visits,
       firstVisit: pick(a.firstVisit, x.firstVisit, false),
       lastVisit: pick(a.lastVisit, x.lastVisit, true),
+      upcoming: !!a.upcoming || !!x.upcoming,
+      solicited: [...new Set([...(a.solicited ?? []), ...(x.solicited ?? [])])],
       // La mesure des ouvertures demande un accord : un refus sur une des fiches l'emporte.
       tracking: a.tracking && x.tracking,
       loyalty:
@@ -127,12 +158,40 @@ export function mergeContacts<T extends AudienceStats & { tags: readonly string[
   return [...out.values()];
 }
 
+const CIVILITY = /^(?:m|mr|mme|mlle|monsieur|madame|mademoiselle)(?:\.\s*|\s+|$)/i;
+const NOT_A_NAME = /^(?:client|cliente|clients|inconnu|inconnue|anonyme|test|x+|n\/?a|sans nom)$/i;
+const LINK_WORD = /^(?:et|ou|de|du|des|d|la|le)$/;
+
+/**
+ * Prénom à écrire dans un message, à partir de ce qui a été tapé au comptoir : « MARIE » et « marie » deviennent « Marie »,
+ * « Mme Claire » devient « Claire ». Une initiale, un numéro ou « Client » n'est pas un prénom : null (C04-239).
+ */
+export function greetingName(raw: string | null | undefined): string | null {
+  const name = (raw ?? "").trim().replace(/\s+/g, " ").replace(CIVILITY, "").trim();
+  if (!/\p{L}{2}|\p{Script=Han}/u.test(name) || /[\d@]/.test(name) || NOT_A_NAME.test(name)) return null;
+  const lower = name.toLocaleLowerCase("fr-FR"),
+    upper = name.toLocaleUpperCase("fr-FR");
+  // Déjà écrit avec soin (« Jean-Paul », « McKenzie ») ou initiales d'usage (« JB ») : gardé tel quel.
+  if ((name !== lower && name !== upper) || (name === upper && /^[^AEIOUYÀ-Ý]{2,3}$/.test(name))) return name;
+  let first = true;
+  return lower.replace(/\p{L}+/gu, (w) => {
+    const keep = !first && LINK_WORD.test(w);
+    first = false;
+    return keep ? w : w.charAt(0).toLocaleUpperCase("fr-FR") + w.slice(1);
+  });
+}
+
+/** Remplace {restaurant} par le nom de l'établissement : un SMS ne dit pas de lui-même qui écrit (C04-240). */
+const nameRestaurant = (text: string, establishment: string | null | undefined) =>
+  establishment ? text.replace(/\{restaurant\}/gi, () => establishment.trim()) : text;
+
 /**
  * Remplace {prénom} ; sans prénom connu, le mot disparaît proprement : « Bonjour {prénom}, » → « Bonjour, » et, en tête de
  * phrase, « {prénom}, vous nous manquez » → « Vous nous manquez » (l'objet commençait par une virgule, C04-124).
  */
-export function personalize(text: string, firstName: string | null): string {
-  const f = firstName?.trim();
+export function personalize(raw: string, firstName: string | null, establishment?: string | null): string {
+  const text = nameRestaurant(raw, establishment);
+  const f = greetingName(firstName);
   if (f) return text.replace(/\{pr[ée]nom\}/gi, () => f);
   return (
     text
@@ -143,6 +202,8 @@ export function personalize(text: string, firstName: string | null): string {
         /((?:^|[.!?…][ \t]+)[^\p{L}\p{N}{}\n]*)\{pr[ée]nom\}[ \t]*[,:!]*[ \t]*(\p{L}?)/gimu,
         (_m, before: string, next: string) => before + next.toLocaleUpperCase("fr-FR"),
       )
+      // « Soirée jazz : {prénom}, venez » : ni « : , venez », ni majuscule après les deux-points.
+      .replace(/([:;–—][ \t]+)\{pr[ée]nom\}[ \t]*[,:!]+[ \t]*/giu, "$1")
       .replace(/,[ \t]*\{pr[ée]nom\}(?=[ \t]*(?:[,.!?;:]|$))/gimu, "")
       .replace(/[ \t]?\{pr[ée]nom\}/gi, "")
   );
@@ -153,7 +214,7 @@ export function campaignText(
   firstName: string | null,
   footer: { establishment: string; unsubscribe: string; trackLink?: (index: number) => string },
 ): string {
-  const text = personalize(body, firstName).trim();
+  const text = personalize(body, firstName, footer.establishment).trim();
   const main = footer.trackLink ? trackLinks(text, footer.trackLink) : text;
   const measure = footer.trackLink
     ? `\nComme vous l'avez accepté, nous mesurons l'ouverture de cet e-mail et les clics sur ses liens. Pour arrêter cette mesure ou ne plus recevoir nos nouvelles : ${footer.unsubscribe}`
@@ -216,7 +277,7 @@ export const CAMPAIGN_TEMPLATES = [
     title: "Vous nous manquez",
     subject: "{prénom}, vous nous manquez",
     body: "Bonjour {prénom},\n\nCela fait un moment que nous n'avons pas eu le plaisir de vous recevoir.\n\nNous serions ravis de vous accueillir de nouveau et de vous faire découvrir nos plats du moment.\n\nRéservez en répondant à cet e-mail ou par téléphone.\n\nÀ très vite,\nL'équipe",
-    sms: "{prénom}, vous nous manquez ! On vous garde une table ? Réservez par téléphone.",
+    sms: "{prénom}, vous nous manquez ! On vous garde une table ? Réservez par téléphone. {restaurant}",
   },
   {
     code: "anniversaire",
@@ -224,7 +285,7 @@ export const CAMPAIGN_TEMPLATES = [
     title: "Joyeux anniversaire",
     subject: "{prénom}, votre anniversaire approche",
     body: "Bonjour {prénom},\n\nVotre anniversaire approche et nous serions heureux de le fêter avec vous.\n\nRéservez votre table : nous préparerons une attention pour l'occasion.\n\nÀ très bientôt,\nL'équipe",
-    sms: "{prénom}, votre anniversaire approche : fêtez-le chez nous, une attention vous attend. Réservez par téléphone.",
+    sms: "{prénom}, votre anniversaire approche : venez le célébrer, une attention vous attend. Réservez par téléphone. {restaurant}",
   },
   {
     code: "recompense",
@@ -232,7 +293,7 @@ export const CAMPAIGN_TEMPLATES = [
     title: "Votre récompense fidélité",
     subject: "{prénom}, votre récompense vous attend",
     body: "Bonjour {prénom},\n\nMerci pour votre fidélité : une récompense vous attend lors de votre prochaine visite.\n\nIl suffit de vous présenter à l'accueil.\n\nÀ très vite,\nL'équipe",
-    sms: "{prénom}, merci pour votre fidélité : une récompense vous attend à votre prochaine visite !",
+    sms: "{prénom}, merci pour votre fidélité : une récompense vous attend à votre prochaine visite ! {restaurant}",
   },
   {
     code: "presque",
@@ -240,7 +301,7 @@ export const CAMPAIGN_TEMPLATES = [
     title: "Plus qu'une visite",
     subject: "{prénom}, plus qu'une visite avant votre récompense",
     body: "Bonjour {prénom},\n\nPlus qu'une visite et vous profiterez de votre récompense fidélité.\n\nNous vous attendons : réservez en répondant à cet e-mail.\n\nÀ bientôt,\nL'équipe",
-    sms: "{prénom}, plus qu'une visite avant votre récompense fidélité ! On vous attend.",
+    sms: "{prénom}, plus qu'une visite avant votre récompense fidélité ! On vous attend. {restaurant}",
   },
   {
     code: "nouveaux",
@@ -248,7 +309,7 @@ export const CAMPAIGN_TEMPLATES = [
     title: "Merci de votre visite",
     subject: "{prénom}, merci de votre visite",
     body: "Bonjour {prénom},\n\nMerci de votre visite chez nous, nous espérons que vous avez passé un bon moment.\n\nVotre avis nous aide beaucoup, et nous serons ravis de vous accueillir à nouveau.\n\nÀ bientôt,\nL'équipe",
-    sms: "{prénom}, merci de votre visite ! Au plaisir de vous revoir très vite.",
+    sms: "{prénom}, merci de votre visite ! Au plaisir de vous revoir très vite. {restaurant}",
   },
 ] as const;
 export const findTemplate = (code: string | null | undefined) =>
