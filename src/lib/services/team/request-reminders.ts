@@ -9,6 +9,7 @@
 import { and, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { Permission } from "@/lib/auth/permissions";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { pluriel } from "@/lib/format/pluriel";
 import { chacun } from "@/lib/ops/chacun";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -60,7 +61,8 @@ export async function runRequestReminders(
   if (opts.hour !== undefined && (opts.hour < FROM_HOUR || opts.hour > TO_HOUR)) return 0;
   const today = todayParis(now);
   const ago = (ms: number) => new Date(now.getTime() - ms);
-  const open = and(isNull(E.archivedAt), eq(O.isDemo, false), isNull(O.suspendedAt), isNull(O.deletedAt));
+  // Accès arrêté ou société suspendue : personne ne serait prévenu, et ce serait pourtant noté comme fait (C16-161).
+  const open = and(isNull(E.archivedAt), eq(O.isDemo, false), organisationOuverte(E.organizationId));
   const notYet = (id: typeof R.id | typeof P.id, action: string) =>
     sql`not exists (select 1 from ${L} l where l.organization_id = ${E.organizationId} and l.entity_type = 'employee'
       and l.entity_id = ${E.id}::text and l.action = ${action} and l.after->>'id' = ${id}::text)`;

@@ -1,0 +1,544 @@
+/**
+ * Un problème annoncé par la personne (audit 360°, CA15-91) : « l'huile est noire », « mon compte est à découvert »,
+ * « il n'y a plus de farine ». Ce qu'elle voit maintenant passe avant un ancien enregistrement : la réponse est quoi faire,
+ * jamais le dernier relevé, qui la rassurerait à tort. Une demande de chiffre ou de liste ne passe pas ici.
+ */
+import { mots, type RegleDite } from "./regles-dites";
+import type { Definition } from "./savoir";
+
+/** La personne demande un chiffre, une liste ou une page : elle n'annonce rien. */
+const DEMANDE = mots(
+  "combien|quels?|quelles?|quand|listes?|montre\\w*|affiche\\w*|historique|registre|frequence|est ce que (?!je|on)|est ce que (?:je suis|on est)|suis je|(?:a|est|sont|ont|sera|va) t (?:on|il|elle|ils|elles)|est (?:il|elle)|sont (?:ils|elles)|c est quoi|depuis quand|taux|moyenne|exemple|si jamais",
+);
+/** « Qui… », « Où… » : une demande en tête de phrase, et non « quelqu'un qui… » ni « je jette ou je garde ». */
+const DEMANDE_EN_TETE = /^(?:et |mais |alors )?(?:avec |a |pour )?(?:qui|ou|d ou)(?= )/;
+/** « J'ai déjà changé l'huile noire » : c'est réglé. */
+const REGLE = mots(
+  "(?:j ai|on a|nous avons|il a|elle a|a ete|ont ete|est|sont) (?:deja |bien |enfin )?(?:regle|repare|change|remplace|resolu|jete|nettoye|lave|corrige)e?s?",
+);
+
+const ALIMENT =
+  "produits?|lots?|aliments?|viandes?|boeuf|veau|porc|agneau|poulets?|volailles?|canard|dinde|steaks?|saucisses?|charcuterie|jambon|poissons?|saumon|thon|cabillaud|crevettes?|moules|huitres?|coquillages|fromages?|lait|beurre|creme|oeufs?|yaourts?|legumes?|salades?|fruits?|farine|riz|pates|sauces?|glaces?|desserts?|conserves?|epices?|graines|chocolat|tahin|houmous";
+const PLAT =
+  "plats?|repas|riz|pates|sauces?|soupes?|bouillons?|gratins?|lasagnes|quiches?|puree|legumes?|viandes?|poulets?|poissons?|boeuf|porc|crevettes?|preparations?|garnitures?|farces?|desserts?|cremes?";
+const LIEU =
+  "hottes?|filtres?|cuisines?|toilettes|wc|sanitaires|sols?|carrelage|murs?|plafonds?|plans? de travail|planches?|frigos?|chambres? froides?|congelateurs?|congelo|vaisselle|verres?|couverts|assiettes?|salle|fours?|friteuses?|plaques?|piano|reserve|poubelles?|vestiaires?|plonge|eviers?|siphons?|machines? a cafe|tables?|terrasse|vitrines?|torchons?|ustensiles?";
+const SALE =
+  "sales?|crades?|degueu\\w*|degoutante?s?|gra(?:s|sse|sses)|pleine?s? de (?:graisse|gras|poussiere|moisi\\w*|miettes|taches)|encrassee?s?|cracra|immondes?|moisi\\w*|poussiereu\\w*|sent(?:ent)? (?:mauvais|tres mauvais)|pue(?:nt)?|colle(?:nt)?|(?:pas|jamais) (?:ete |encore ete )?(?:nettoye|lave|faite?|desinfecte|vide|degraisse|propre)e?s?|(?:pas|plus) propres?";
+const APPAREIL =
+  "fours?|plonge|lave (?:vaisselle|verres?|linge)|friteuses?|plaques?|piano|hottes?|extraction|grills?|salamandre|micro ondes?|machines? (?:a (?:cafe|glacons?|laver)|sous vide)|robots?|mixeurs?|batteurs?|bain marie|toaster|gaufrier|crepiere|planchas?|percolateur|tireuse|trancheuse|petrin|monte charge|monte plats?|cellule(?: de refroidissement)?";
+const EN_PANNE =
+  "en panne|(?:marche|chauffe|fonctionne|s allume|demarre|tourne|ferme|refroidit|vidange|evacue|aspire|repond)(?:nt)? (?:plus|pas|mal)|a(?: \\w+)? lache|hs|cassee?s?|est morte?|disjoncte\\w*|fait (?:tout )?sauter|fait des etincelles";
+const PERSONNE =
+  "(?:(?:le|la|mon|ma|un|une|notre) )?(?:serveu\\w+|cuisini\\w+|cuistot|commis|plongeu\\w+|chef|cheffe|second|barman|barmaid|pizzaiolo|patissi\\w+|runner|manager|apprentie?|stagiaire|extra|salariee?|employee?|equipiere?|collegue|responsable)|(?!(?:le|la|les|l|un|une|des|du|de|mon|ma|mes|ca|cela|tout|rien|on|ils?|elles?|je|et|personne|livraison|commande|marchandise|facture|loyer|client|cliente|groupe|depanneur|livreur|fournisseur|colis|bebe|chien)(?= ))[a-z]{3,}";
+const PAPIER =
+  "documents?(?: \\w+){0,3}|duerp|registre(?: \\w+){0,2}|assurances?(?: \\w+){0,2}|kbis|licences?(?: \\w+){0,2}|permis(?: \\w+){0,2}|bail|attestations?(?: \\w+){0,3}|certificats?(?: \\w+){0,3}|contrats? d\\w* (?:l )?(?:maintenance|entretien|location|assurance|gaz|electricite|nettoyage|telephone|energie|bail)|affichages?(?: \\w+){0,2}|controles? (?:technique|electrique|des extincteurs|gaz|de la hotte)|formation hygiene|titre de sejour";
+
+const PANNES = { href: "/administratif/pannes", label: "Signaler la panne" };
+const BANQUE = { href: "/banque", label: "Voir la banque" };
+
+const CONSTATS: readonly RegleDite[] = [
+  // La sécurité des personnes.
+  {
+    si: [
+      mots(
+        "alarmes?(?! (?:du |de la |d )?(?:frigo|congel|chambre|vol|intrusion|four|minuteur))|sirenes?|detecteurs? (?:de |d )?(?:fumees?|incendie|feu)",
+      ),
+      mots("sonne(?:nt)?|hurle(?:nt)?|declenche\\w*|retentit|en marche|bipe(?:nt)?"),
+    ],
+    sauf: mots(
+      "tests?|essais?|exercice|tous les|chaque semaine|pile|vol|intrusion|cambriol\\w*|frigos?|congel\\w*|chambre froide|voiture|nuit|bip",
+    ),
+    dit: {
+      titre: "L'alarme incendie sonne",
+      texte:
+        "Faites sortir tout le monde maintenant, clients et équipe, par les issues de secours, et réunissez-les dehors. Appelez le 18 ou le 112 dès qu'il y a de la fumée, une odeur de brûlé ou un doute. Coupez le gaz et l'électricité seulement si c'est sans danger. Personne ne rentre avant d'être sûr. Si c'est une fausse alerte, vérifiez toutes les pièces avant de rouvrir, cherchez la cause, et ne coupez jamais l'alarme pour finir le service.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+    },
+  },
+  {
+    si: [
+      mots("extincteurs?"),
+      mots(
+        "vides?|perimee?s?|percutee?s?|utilisee?s?|cassee?s?|disparu\\w*|manque\\w*|voles?|marche(?:nt)? (?:pas|plus)|en panne|(?:plus|pas) (?:d|de pression|a jour|valables?|controlee?s?)|depassee?s?",
+      ),
+    ],
+    dit: {
+      titre: "Un extincteur hors d'usage",
+      texte:
+        "Remplacez-le aujourd'hui : appelez la société qui l'entretient et demandez un extincteur de prêt en attendant. Un extincteur utilisé, même un peu, est à recharger. En attendant, montrez à l'équipe où sont les autres, et gardez une couverture anti-feu près de la friteuse. Notez la date et le remplacement dans le registre de sécurité.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:sorties?|issues?|portes?) (?:de|du) secours"),
+      mots(
+        "bloque\\w*|encombre\\w*|bouche\\w*|condamne\\w*|coince\\w*|verrouille\\w*|fermee?s?(?: a cle)?|(?:s )?ouvre(?:nt)? (?:pas|plus|mal)|cartons?|devant",
+      ),
+    ],
+    dit: {
+      titre: "Une sortie de secours bloquée",
+      texte:
+        "Dégagez-la maintenant, avant de recevoir ou de garder des clients. Elle doit s'ouvrir de l'intérieur sans clé pendant que des personnes sont là, et rien ne doit être posé devant, même pour quelques minutes. Si la porte ne s'ouvre plus, appelez un serrurier aujourd'hui et ne laissez pas entrer de clients tant que l'évacuation n'est pas sûre. Notez ce que vous avez fait dans le registre de sécurité.",
+      page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+      certitude: "partielle",
+    },
+  },
+
+  // Les aliments.
+  {
+    si: [
+      mots("conserves?|bocal|bocaux|boites?|sous vide|sachets?|poches?|barquettes?|opercules?|pots?"),
+      mots("gonfle\\w*|bombe\\w*|deforme\\w*|cabosse\\w*|rouille\\w*|fuit|fuient"),
+    ],
+    sauf: mots("livraison a domicile|poubelles?|aux lettres|vitesses|gaz"),
+    dit: {
+      titre: "Une conserve ou un emballage gonflé",
+      texte:
+        "Ne l'ouvrez pas, ne le goûtez pas et ne le servez pas : jetez-le. Un emballage gonflé peut contenir la bactérie du botulisme, qui ne se voit pas toujours et ne se sent pas forcément. Regardez les autres boîtes du même lot, mettez-les de côté et prévenez le fournisseur avec une photo et le numéro de lot. Si quelqu'un en a mangé et voit flou, parle ou avale mal, appelez le 15. Source : Anses.",
+      source: {
+        label: "Anses, le botulisme",
+        url: "https://www.anses.fr/fr/content/le-botulisme-comment-se-premunir",
+      },
+      page: { href: "/haccp/receptions", label: "Voir les réceptions" },
+    },
+  },
+  {
+    si: [
+      new RegExp(
+        `(?<= |^)(?:${ALIMENT})(?: \\w+){0,3} (?:est|sont|a ete|ont ete|vient d etre|viennent d etre) (?:\\w+ )?(?:rappelee?s?|vise\\w* par un rappel)(?= |$)|(?<= |^)(?:un|une|ce|cette|le|la|mon|ma|notre) (?:\\w+ ){0,2}(?:${ALIMENT}) (?:\\w+ ){0,3}rappelee?(?= |$)|(?<= |^)rappel (?:conso|(?:de|du|d un|d une|des|sur)(?: \\w+){0,2} (?:${ALIMENT})|(?:de|d) (?:${ALIMENT}))(?= |$)`,
+      ),
+    ],
+    sauf: mots("rappele\\w* (?:le|la|les|un|moi)|paiement|(?:pas|aucun) (?:de |un )?rappel|vaccin"),
+    dit: {
+      titre: "Un produit rappelé",
+      texte:
+        "Ne le servez plus, à partir de maintenant. Comparez la marque, le numéro de lot et la date avec l'avis de rappel, dans les frigos, la réserve et les plats déjà préparés. Mettez ce qui correspond à part, avec un mot « ne pas utiliser ». Appelez le fournisseur : il dit s'il reprend ou s'il faut détruire. Gardez l'avis, une photo du lot et la preuve de ce que vous en avez fait. Si vous en avez déjà servi, prévenez les clients que vous pouvez joindre et suivez la consigne de l'avis. L'avis officiel est sur RappelConso.",
+      source: { label: "RappelConso, le site officiel des rappels", url: "https://rappel.conso.gouv.fr" },
+      page: { href: "/haccp/rappels", label: "Noter le rappel" },
+    },
+  },
+  {
+    si: [
+      mots("(?:a|ai|ont|avons|avez) (?:\\w+ )?(?:servi|vendu|donne)|(?:a|ont) (?:\\w+ )?mange"),
+      new RegExp(
+        `(?<= |^)(?:(?:poulets?|volailles?|dinde|porc|saucisses?|steaks? haches?|viande hachee|burgers?|canard) (?:\\w+ ){0,2}(?:crue?s?|pas (?:assez |bien )?cuite?s?|mal cuite?s?|roses?)|(?:${ALIMENT}|plats?|\\w+) (?:\\w+ ){0,2}(?:perimee?s?|avariee?s?|pourrie?s?|moisie?s?|rappelee?s?|pas fraiche?s?|pas frais))(?= |$)`,
+      ),
+    ],
+    sauf: mots("tartare|carpaccio"),
+    dit: {
+      titre: "Un plat à risque a été servi",
+      texte:
+        "Retirez tout de suite ce qui reste du même plat et du même lot, et gardez-en un échantillon au froid, marqué « ne pas utiliser ». Retrouvez les tables servies et prévenez les clients que vous pouvez joindre : en cas de fièvre, de vomissements ou de diarrhée, ils appellent un médecin, et le 15 si c'est grave, surtout un enfant, une femme enceinte ou une personne âgée. Si deux personnes ou plus sont malades après le même repas, prévenez l'agence régionale de santé ou la direction départementale de la protection des populations (DDPP). Notez ce qui s'est passé et ce que vous changez.",
+      page: { href: "/haccp", label: "Ouvrir HACCP" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("moules|huitres?|palourdes|coques|coquillages|bulots|praires"),
+      mots("ouvertes?|ferme\\w*|mortes?|baill\\w*"),
+    ],
+    sauf: mots("restaurant|resto|cuisine ouverte|ouvrir"),
+    dit: {
+      titre: "Des coquillages ouverts",
+      texte:
+        "Avant la cuisson, tapez doucement la coquille : si elle ne se referme pas, le coquillage est mort, jetez-le. Jetez aussi les coquilles cassées ou qui sentent fort. Après la cuisson, c'est l'inverse : jetez celles qui sont restées fermées. S'il y en a beaucoup d'ouvertes dès le départ, ne servez pas le sac, gardez son étiquette et appelez le fournisseur. Source : Santé Canada.",
+      source: {
+        label: "Santé Canada, mollusques et crustacés",
+        url: "https://www.canada.ca/fr/sante-canada/services/salubrite-viandes-volailles-poissons-et-fruits-mer/salubrite-mollusques-et-crustaces.html",
+      },
+      page: { href: "/haccp/receptions", label: "Voir les réceptions" },
+    },
+  },
+  {
+    si: [
+      mots("mayonnaise|mayo|aioli|mousses? au chocolat|tiramisu|creme anglaise|oeufs? crus?|blancs? en neige"),
+      mots("hier|avant hier|veille|24 ?h(?:eures)?|(?:2|deux|3|trois|4|quatre) jours?"),
+    ],
+    sauf: mots("vendu\\w*|rapporte\\w*|ventes?|sans oeufs?|industriel\\w*|seau"),
+    dit: {
+      titre: "Une préparation aux œufs crus de la veille",
+      texte:
+        "Avec des œufs crus, elle se sert tout de suite, ou se garde au froid 24 heures au plus. Au-delà, ou si elle a passé un service hors du frigo, jetez-la, même si elle sent bon : le risque est la salmonelle. Faites-en de petites quantités, avec la date et l'heure sur la boîte. Avec des œufs pasteurisés, suivez la durée écrite sur l'emballage. Source : Anses.",
+      source: {
+        label: "Anses, la salmonellose",
+        url: "https://www.anses.fr/fr/content/quest-ce-que-la-salmonellose-et-comment-sen-premunir",
+      },
+      page: { href: "/haccp/etiquettes", label: "Faire une étiquette" },
+    },
+  },
+  {
+    // Entre le froid et 63 °C, pendant des heures. Un plat tenu à 63 °C ou plus, ou au froid, n'est pas concerné.
+    si: [
+      mots(PLAT),
+      mots("restee?s?|laissee?s?|oubliee?s?|traine\\w*|attendu\\w*|passee?s?"),
+      mots(
+        "(?:[2-9]|1\\d|deux|trois|quatre|cinq|six|plusieurs) ?h(?:eures?)?|toute la (?:nuit|journee|matinee|soiree)|tout (?:le service|l apres midi)",
+      ),
+    ],
+    sauf: mots(
+      "frigos?|congel\\w*|chambre froide|vitrine|au froid|au frais|mijote\\w*|au four|(?:6[3-9]|[7-9]\\d|1\\d\\d) ?(?:°c?|degres?)|a (?:moins \\d+|- ?\\d+|[0-4]) ?(?:°c?|degres?)",
+    ),
+    dit: {
+      titre: "Un plat resté trop longtemps tiède",
+      texte:
+        "Jetez-le. Entre 4 et 63 °C, les microbes se multiplient vite, et réchauffer ne suffit pas : certains laissent des toxines que la cuisson ne détruit pas. Un plat chaud attend à 63 °C ou plus ; sinon il se refroidit vite, de 63 à 10 °C en moins de deux heures, puis va au froid. Notez la perte et cherchez pourquoi le plat est resté là.",
+      page: { href: "/stocks/pertes", label: "Noter la perte" },
+    },
+  },
+  {
+    si: [
+      mots("huiles?|friture|bain de friture|friteuses?"),
+      mots(
+        "noire?s?|noirci\\w*|marrons?|brunie?s?|foncee?s?|troubles?|fume(?:nt)?|mousse(?:nt)?|pue(?:nt)?|est brulee|sent(?:ent)? (?:\\w+ )?(?:mauvais|fort|le brule|le poisson)|(?:mauvaise odeur|mauvais gout|gout de brule)|collante?s?|visqueuse|usee?s?|degueu\\w*",
+      ),
+    ],
+    sauf: mots(
+      "olives?|truffes?|chocolat|salariee?s?|(?:s|me|m) (?:est|suis)|mains?|jeter|recycl\\w*|collecte\\w*|poubelle|evier|bio|achete\\w*|prix",
+    ),
+    dit: {
+      titre: "Une huile de friture à changer",
+      texte:
+        "Changez-la maintenant, sans attendre le prochain contrôle : une huile foncée, qui fume, qui mousse ou qui sent mauvais ne s'utilise plus. Si elle fume, coupez d'abord la friteuse et ne jetez jamais d'eau dessus. Laissez refroidir, videz dans un bidon fermé pour la collecte, nettoyez la cuve, puis notez le changement. La limite légale est de 25 % de composés polaires, à vérifier avec un testeur. Source : service de l'État chargé de la consommation (Dreets).",
+      source: {
+        label: "Dreets Occitanie, les huiles de friture",
+        url: "https://occitanie.dreets.gouv.fr/sites/occitanie.dreets.gouv.fr/IMG/pdf/huilefriture.pdf",
+      },
+      page: { href: "/haccp/huiles", label: "Noter le changement d'huile" },
+    },
+  },
+  {
+    si: [
+      mots(ALIMENT),
+      mots(
+        "sans (?:etiquettes?|date|dlc|dluo|numero de lot|origine|tracabilite|bon de livraison)|(?:pas|plus) (?:d etiquettes?|de (?:date|dlc|numero de lot|tracabilite))|etiquettes? (?:illisibles?|arrachee?s?|effacee?s?|dechiree?s?|manquantes?)",
+      ),
+    ],
+    sauf: mots("imprimer|imprimante|creer|faire une etiquette"),
+    dit: {
+      titre: "Un produit sans étiquette",
+      texte:
+        "Ne le mettez pas en cuisine. Sans étiquette, vous ne connaissez ni le lot, ni la date limite, ni l'origine, et vous ne pourriez pas répondre à un rappel ou à un contrôle. À la livraison, refusez-le et écrivez la réserve sur le bon. S'il est déjà rentré, mettez-le à part au froid et demandez aujourd'hui l'étiquette ou la fiche au fournisseur, par écrit. Sans réponse, jetez-le ou rendez-le.",
+      page: { href: "/haccp/receptions", label: "Voir les réceptions" },
+      certitude: "partielle",
+    },
+  },
+
+  {
+    // La personne parle d'elle et de son assiette, et non de son congé.
+    si: [
+      mots("(?:je suis|ma femme est|ma compagne est) enceinte"),
+      mots("mang\\w*|boire|bois|gouter|plats?|aliments?"),
+    ],
+    sauf: mots("travaill\\w*|servir|conge\\w*|planning"),
+    dit: {
+      titre: "Que manger enceinte",
+      texte:
+        "À éviter : viande crue ou saignante, charcuterie, poisson cru, fumé ou mariné, coquillages crus, fromages au lait cru et à pâte molle, œufs crus ou peu cuits, crudités mal lavées, et tout alcool. Le saumon fumé en fait donc partie. Préférez des plats bien cuits et servis chauds. Un doute ou un aliment déjà mangé : demandez à votre médecin ou à votre sage-femme. Source : Santé.fr.",
+      source: {
+        label: "Santé.fr, aliments à éviter pendant la grossesse",
+        url: "https://www.sante.fr/quels-aliments-eviter-et-quelles-precautions-prendre-quand-est-enceinte",
+      },
+    },
+  },
+
+  // Les nuisibles et la propreté.
+  {
+    si: [
+      mots(
+        "souris|rats?|cafards?|blattes?|fourmis|mites?|asticots?|(?:des|de|les|petits) vers|mouches|moucherons|moustiques|guepes|punaises|crottes|insectes?|nuisibles?|charancons?",
+      ),
+      mots("il y a|y a|j ai|on a|vus?|trouve\\w*|partout|pleins?|envahi\\w*|dans|sur|sous|des|plein de"),
+    ],
+    sauf: mots(
+      "contrats?|passages?|prochain\\w*|prestataire|dernier|derniere|vendu\\w*|avis|agneau|assiette|dans (?:son|leur) plat|clients? (?:a|ont)|piqu\\w*|clavier|controle\\w*",
+    ),
+    dit: {
+      titre: "Un nuisible au restaurant",
+      texte:
+        "Jetez les aliments touchés ou ouverts à côté, et fermez les autres dans des boîtes. Nettoyez et désinfectez la zone, sortez les poubelles, puis cherchez le passage : trou, tuyau, bas de porte, fenêtre sans moustiquaire. Appelez votre société de lutte contre les nuisibles aujourd'hui, et ne posez ni poison ni bombe insecticide près des aliments. Notez la date et ce que vous avez fait : un contrôleur peut le demander.",
+      page: { href: "/haccp/nuisibles", label: "Noter les nuisibles" },
+    },
+  },
+  {
+    si: [
+      mots("congelateurs?|congelo|congel|frigos?|chambres? froides?|evaporateur"),
+      mots(
+        "(?:pleine?s? de|couverte?s? de|plein|que|beaucoup de|trop de) (?:glace|la glace)|(?:fait|prend) de la glace",
+      ),
+    ],
+    sauf: mots("vanille|chocolat|parfums?|boules?|glaces"),
+    dit: {
+      titre: "Un appareil froid plein de glace",
+      texte:
+        "La glace empêche le froid de passer : dégivrez-le vite. Mettez d'abord les produits dans un autre appareil froid, éteignez, laissez fondre sans gratter au couteau, nettoyez et séchez, puis attendez la bonne température avant de remettre les produits. Mesurez maintenant avec un thermomètre : au-dessus de -18 °C pour du surgelé ou de 4 °C pour du frais, suivez la consigne d'un appareil en panne. Si la glace revient, regardez le joint de la porte et appelez le dépanneur.",
+      page: { href: "/haccp/temperatures", label: "Noter la température" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      new RegExp(
+        `(?<= |^)(?:${LIEU})(?= )(?: \\w+){0,5} (?:${SALE})(?= |$)|(?<= |^)(?:personne|on|je|equipe|ils?) (?:n a|n ai|n ont|a pas|ai pas|n avons) (?:\\w+ ){0,3}(?:nettoye|lave|desinfecte|degraisse|vide|fait) (?:\\w+ ){0,2}(?:${LIEU})(?= |$)|(?<= |^)poubelles? (?:\\w+ )?(?:debord\\w*|pleines?)(?= |$)|(?<= |^)(?:de la |des |du )moisi(?:ssures?)?(?= )(?: \\w+){0,3} (?:mur|murs|plafond|reserve|joints?|frigo|chambre|cave|carrelage)(?= |$)`,
+      ),
+    ],
+    sauf: mots(
+      "clients?|avis|huile|friture|joue|joues|foie gras|note\\w*|tomb\\w*|(?:pas|plus) (?:vendu|reserve)e?s?|commande\\w*|panne|facture|prix|marche|chauffe|afficheur|poubelles? de table|(?:pas|jamais) faite? (?:de|le|la|les)",
+    ),
+    dit: {
+      titre: "Un endroit sale à nettoyer maintenant",
+      texte:
+        "Nettoyez-le avant de continuer à préparer ou à servir : enlevez les aliments autour, retirez le plus gros, lavez, rincez, désinfectez, laissez agir le temps écrit sur le produit, puis rincez et séchez. Si un aliment a touché la surface sale, jetez-le. Pour une hotte pleine de graisse, le risque est aussi le feu : lavez les filtres aujourd'hui et appelez une société pour le conduit. Notez ensuite le nettoyage, et regardez dans le plan de nettoyage qui devait le faire.",
+      page: { href: "/haccp/nettoyage", label: "Noter le nettoyage" },
+      certitude: "partielle",
+    },
+  },
+
+  // L'eau, le gaz, le courant, le matériel.
+  {
+    si: [
+      mots(
+        "(?:plus|pas) (?:d |de l )?eau chaude|eau (?:\\w+ ){0,2}(?:froide|tiede|(?:chauffe|marche) (?:pas|plus))|(?:chauffe eau|ballon d eau chaude|cumulus) (?:\\w+ ){0,3}(?:panne|(?:marche|chauffe) (?:pas|plus)|lache|casse|fuit)",
+      ),
+    ],
+    sauf: mots("servir|bouteilles?|carafes?|verres? d|lave vaisselle|bain|cuire"),
+    dit: {
+      titre: "Plus d'eau chaude",
+      texte:
+        "Le lavage des mains et de la vaisselle doit rester possible. Regardez si le lave-vaisselle chauffe son eau lui-même : si oui, passez tout dedans. Sinon, chauffez de l'eau en cuisine pour la plonge, rincez avec un produit désinfectant pour contact alimentaire, ou prenez de la vaisselle jetable. Réduisez la carte aux plats qui salissent peu. Si l'équipe ne peut plus se laver les mains au savon, arrêtez le service. Appelez le dépanneur et signalez la panne.",
+      page: PANNES,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "coupures? (?:d |de l )eau|(?:plus|pas) (?:d|de l) eau|eau (?:\\w+ ){0,2}(?:coupee|ne coule (?:plus|pas)|coule (?:plus|pas)|marron|sale|trouble|rouillee)|sans eau",
+      ),
+    ],
+    sauf: mots("minerales?|gazeuses?|petillantes?|plates?|bouteilles?|chaude|stocks?|servir"),
+    dit: {
+      titre: "Plus d'eau au restaurant",
+      texte:
+        "Sans eau potable, on ne peut plus se laver les mains, laver la vaisselle ni nettoyer : arrêtez de préparer et de servir tant qu'elle n'est pas revenue. Des bouteilles aident à finir les plats déjà lancés, pas à tenir un service. Fermez les toilettes aux clients, et prévenez ceux qui ont réservé. Demandez au service des eaux ou à la mairie la durée de la coupure, et au syndic ou au plombier si elle ne touche que vous. Au retour, laissez couler l'eau jusqu'à ce qu'elle soit claire. Source pour la règle : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, hygiène en restauration",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F32189",
+      },
+      page: PANNES,
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:plus|pas) (?:de|du) gaz|gaz (?:\\w+ ){0,2}(?:coupe|arrive (?:plus|pas))|coupures? de gaz|bouteille de gaz (?:\\w+ )?vide",
+      ),
+    ],
+    sauf: mots("odeur|sent|fuite|facture|contrat|eau"),
+    dit: {
+      titre: "Plus de gaz en cuisine",
+      texte:
+        "Fermez tous les robinets des appareils, pour que le gaz ne s'échappe pas à son retour. Regardez la vanne générale et le compteur, sans rien forcer. Demandez au voisin si c'est toute la rue, puis appelez le numéro écrit sur le compteur ou sur votre facture. En attendant, passez sur ce qui cuit à l'électricité et réduisez la carte. Jamais de réchaud de camping ni de barbecue à l'intérieur. Si vous sentez une odeur de gaz, sortez tout le monde et appelez le 18 ou le 112 de dehors.",
+      page: PANNES,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("internet|wi ?fi|reseau|box|fibre"),
+      mots(
+        "coupee?|(?:marche|fonctionne|passe|capte|repond) (?:plus|pas)|en panne|plus (?:d |de )?(?:internet|wi ?fi|reseau)|a lache|tombee?|hs",
+      ),
+    ],
+    sauf: mots("facture|abonnement|clients?|mot de passe|code"),
+    dit: {
+      titre: "Plus d'internet",
+      texte:
+        "Débranchez la box trente secondes, rebranchez-la et attendez cinq minutes. Sinon, partagez la connexion d'un téléphone avec la caisse et la tablette. Vérifiez que le terminal de carte passe en réseau mobile. Prenez les commandes sur papier et gardez-les, pour les saisir ensuite. Regardez si c'est une panne générale, puis appelez votre opérateur. Tant qu'il n'y a pas de réseau, je ne reçois ni les ventes ni les pointages.",
+      page: PANNES,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      new RegExp(
+        `(?<= |^)(?:clim|climatisation|plafond|evier|lavabo|robinet|toilettes|wc|canalisations?|siphon|tuyau|plonge|lave (?:vaisselle|verres?)|machine a (?:cafe|glacons?)|chaudiere|cave|cuisine|salle|reserve|toit|chasse d eau|egouts?)(?: \\w+){0,4} (?:fuit|fuient|coule|goutte|bouchee?s?|deborde\\w*|inondee?s?|refoule\\w*|perd de l eau)(?= |$)|(?<= |^)(?:fuite (?:d eau|au plafond|sous l evier|dans la (?:cuisine|salle|cave|reserve)|en (?:cuisine|salle))|inondation|degat des eaux)(?= |$)`,
+      ),
+    ],
+    sauf: mots("gaz|assurance|declarer|facture|prix"),
+    dit: {
+      titre: "Une fuite ou une évacuation bouchée",
+      texte:
+        "Coupez l'arrivée d'eau de l'appareil, ou l'arrivée générale si ça continue. Si l'eau touche une prise ou un appareil électrique, coupez le courant sans marcher dans l'eau. Éloignez les aliments, épongez et mettez un panneau : un sol mouillé fait tomber. Si des eaux usées sont remontées en cuisine, arrêtez de préparer, puis nettoyez et désinfectez tout avant de reprendre. Prenez des photos, appelez le dépanneur, et déclarez les dégâts à l'assurance dans les cinq jours ouvrés.",
+      page: PANNES,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      new RegExp(
+        `(?<= |^)(?:${APPAREIL})(?: \\w+){0,3} (?:${EN_PANNE})(?= |$)|(?<= |^)panne (?:de |du |de la |d )(?:${APPAREIL})(?= |$)`,
+      ),
+    ],
+    sauf: mots(
+      "appel\\w*|contact\\w*|numero|signaler|noter|declarer|erreur|code|gaz|cout\\w*|facture|frigos?|clients?|mois|annee|fuit|pannes|derniere?",
+    ),
+    dit: {
+      titre: "Un appareil de cuisine en panne",
+      texte:
+        "Coupez son alimentation, électricité ou gaz, et mettez un mot pour que personne ne le rallume. Regardez le plus simple : prise, disjoncteur, arrivée d'eau ou de gaz, porte bien fermée. S'il fait sauter le courant ou des étincelles, n'y touchez plus. Retirez de la carte les plats qui en ont besoin et prévenez la salle. Pour la plonge, lavez à la main avec de l'eau très chaude, rincez et désinfectez. Appelez le dépanneur : contrat d'entretien et garantie d'abord. Puis signalez la panne.",
+      page: PANNES,
+      certitude: "partielle",
+    },
+  },
+
+  {
+    si: [
+      mots("mauvais avis|avis (?:negatif|1 etoile|une etoile)"),
+      mots("reponds?|repondre|reponse|quoi|que faire|comment"),
+      mots("j ai|on a|nous avons|recu|laisse|mis|vient"),
+    ],
+    sauf: mots("guide|page"),
+    dit: {
+      titre: "Répondre à un mauvais avis",
+      texte:
+        "Répondez vite, au calme et en peu de lignes : remerciez, reprenez le problème précis, dites ce que vous avez changé, et proposez d'en parler par téléphone. Ne discutez pas les faits en public et ne donnez aucun détail privé sur le client. Si l'avis est faux ou insultant, signalez-le au site au lieu de répondre à chaud. C'est un usage du métier.",
+      page: { href: "/reputation", label: "Voir les avis" },
+    },
+  },
+
+  // L'argent.
+  {
+    si: [
+      mots(
+        "(?:suis|sommes|est|etes|passe|passee?s?|tombe|tombee?s?|encore|deja) (?:\\w+ )?(?:a |en |au )(?:decouvert|negatif)|(?:compte|banque|solde|tresorerie) (?:\\w+ ){0,3}(?:negatif|negative|vide|a sec|a zero|dans le rouge|bloquee?)|(?:est|suis|sommes|etes|passe|passes) (?:\\w+ )?(?:dans le rouge|a sec|fauchee?s?)|(?:n ai|n a|n avons|y a|j ai|on a|ai) (?:presque )?plus (?:un euro|un sou|d argent|de tresorerie|de tresor|de cash|de sous|rien (?:sur le compte|en banque|a la banque))",
+      ),
+    ],
+    sauf: mots(
+      "caisse|autorisation|eviter|prevision|prevu\\w*|frigo|temperature|clients? (?:a|est|n)|mois dernier|pourquoi|si",
+    ),
+    dit: {
+      titre: "Le compte est à découvert",
+      texte:
+        "Fiez-vous à ce que montre votre banque aujourd'hui : mon dernier solde peut dater d'avant ; demandez « Combien ai-je en banque ? » pour le voir. Appelez votre conseiller tout de suite, demandez un découvert autorisé pour quelques semaines et ce qui va être rejeté. Classez les paiements des dix prochains jours : les salaires et l'URSSAF d'abord, puis le loyer, puis les fournisseurs. Demandez un délai avant chaque date, jamais après, et relancez ce qu'on vous doit. Si vous ne pouvez plus payer malgré tout, voyez vite votre expert-comptable ou le tribunal de commerce : la loi laisse 45 jours pour déclarer la cessation des paiements.",
+      page: BANQUE,
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "fournisseurs?|livreurs?|boucher|boulanger|poissonnier|primeur|bailleur|proprietaire|huissier|commissaire de justice|recouvrement",
+      ),
+      mots("reclame\\w*|relance\\w*|menace\\w*|mise en demeure|impayee?s?|demande (?:de )?payer|bloque\\w*"),
+    ],
+    sauf: mots("je relance|relancer|avoirs?|commandes? minimum|remboursement|acompte|d avance"),
+    dit: {
+      titre: "Une facture impayée vous est réclamée",
+      texte:
+        "Vérifiez avant de payer. Demandez la copie de la facture et du bon de livraison, puis cherchez-la dans vos factures et dans la banque : elle est peut-être déjà payée, ou jamais arrivée jusqu'à moi. Si elle est juste, payez ou proposez par écrit une date ou deux versements. Si elle est fausse, dites pourquoi par écrit le jour même. Ne changez jamais de RIB sur un simple e-mail : rappelez le fournisseur à son numéro habituel. Une lettre d'huissier a une date limite, ne la laissez pas passer.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+      certitude: "partielle",
+    },
+  },
+
+  // L'équipe.
+  {
+    si: [
+      mots("virer|vire|renvoyer|licenci\\w*|mettre dehors"),
+      mots("(?:en |un |son |l )arret(?: maladie| de travail)?|malades?"),
+    ],
+    sauf: mots("periode d essai|cout\\w*|indemnite\\w*"),
+    dit: {
+      titre: "Licencier pendant un arrêt maladie",
+      texte:
+        "Jamais parce que la personne est malade : ce licenciement serait nul. Il reste possible pour une autre raison sérieuse, comme une faute, ou si des absences longues ou répétées désorganisent l'entreprise et obligent à remplacer la personne pour de bon, avec la procédure habituelle : convocation, entretien, lettre motivée. Après un accident du travail ou une maladie professionnelle, c'est presque toujours interdit : seulement une faute grave, ou l'impossibilité de garder le contrat pour une autre raison. Ne faites rien sans votre avocat ou votre cabinet de paie. Source : Service-Public.",
+      source: {
+        label: "Service-Public, licenciement pendant un arrêt maladie",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F36512",
+      },
+      page: { href: "/equipe/conges", label: "Voir les absences" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      new RegExp(
+        `(?<= |^)contrat (?:de |d |du |de la |a )(?!${"(?:l )?(?:maintenance|entretien|location|assurance|gaz|electricite|nettoyage|telephone|energie|bail|travail)"}(?= ))(?:\\w+ ){1,3}(?:est|a|s est|vient de|vient d etre) (?:\\w+ )?(?:finie?|finir|terminee?|termine|expiree?|expire|echu|fini depuis)(?= |$)|(?<= |^)cdd (?:\\w+ ){0,3}(?:est|a) (?:finie?|terminee?|expire)(?= |$)`,
+      ),
+    ],
+    sauf: mots("prochain\\w*|bientot"),
+    dit: {
+      titre: "Le contrat d'un salarié est fini",
+      texte:
+        "Si la personne continue à travailler après la date de fin sans nouveau contrat, elle passe en CDI. Décidez donc aujourd'hui : soit elle s'arrête, soit vous signez un renouvellement ou un CDI. Si elle part, remettez-lui sa dernière paie avec les congés non pris et la prime de fin de contrat quand elle est due, le certificat de travail, le reçu pour solde de tout compte et l'attestation pour France Travail. Retirez ses prochains services du planning et mettez sa fiche à jour.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+
+  // Les papiers.
+  {
+    si: [
+      new RegExp(
+        `(?<= |^)(?:${PAPIER}) (?:est|sont|a|ont|n est|ne sont|n a) (?:deja |tous |toutes |bien )?(?:perimee?s?|finie?s?|expiree?s?|terminee?s?|depassee?s?|echue?s?|(?:plus|pas) (?:valables?|valides?|a jour|bonnes?|renouvelee?s?|assuree?s?)|obsoletes?)(?= |$)|(?<= |^)(?:suis|sommes|est) plus assuree?s?(?= |$)`,
+      ),
+    ],
+    sauf: mots("comptab\\w*|prochain\\w*|bientot|en vol|salariee?s?"),
+    dit: {
+      titre: "Un document qui n'est plus valable",
+      texte:
+        "Renouvelez-le aujourd'hui. Pour une assurance, appelez l'assureur maintenant et demandez une attestation à jour : sans elle, un accident ou un incendie reste à votre charge. Pour le document unique des risques, refaites le tour des postes et datez la nouvelle version. Pour un contrôle obligatoire, prenez rendez-vous et gardez la confirmation. Rangez ensuite le nouveau document avec sa date de fin : la date que je connais vient de l'ancien.",
+      page: { href: "/administratif/documents", label: "Ouvrir les documents" },
+      certitude: "partielle",
+    },
+  },
+
+  // Le stock.
+  {
+    si: [
+      /(?<= |^)(?:(?:n ai|n a|n avons|y a|j ai|on a|reste|avons) (?:presque |deja )?plus (?:du tout )?(?:de|d|aucun|aucune) (?!(?:argent|tresorerie|sous|cash|clients?|monde|personnes?|personnel|temps|places?|tables?|couverts|reservations?|eau|gaz|electricite|courant|lumiere|internet|wifi|reseau|chauffage|clim|papier|batterie|cuisinier\w*|serveu\w*|chef|salarie\w*|staff|equipe|vingt|trente|quarante|cinquante|cent|mille|la|l|le|un|une|deux|trois|quatre|cinq|six|sept|huit|dix|\d+|nouvelles?|problemes?|force|motivation|envie|contrat|conges?|idees?|donnees?|chiffres?|heures?|jours?|marge|frigos?|froid)(?= |$))[a-z]{2,}|(?:en rupture|a court|tombe en panne) (?:de|d) [a-z]{2,}|(?:vendu|servi|utilise|pris|fini) (?:le |la |les |l |mon |ma |mes )?dernie?r?e?s? (?!mois|semaine|service|jour|jours|semaines|heures?|client)[a-z]{2,})(?= |$)|^(?:le|la|les|mes|nos) [a-z]{3,}(?: [a-z]+){0,2} (?:sont (?:tous |toutes )?(?:finie?s|terminee?s)|(?:est|sont) (?:tous |toutes )?epuisee?s?)$/,
+    ],
+    sauf: mots(
+      "vacances|travaux|fetes?|conges|equipe|salaries|soldes|clients?|heures|a la place|autre chose|je mets quoi|je propose quoi|substitu\\w*|que (?:le|la|l|les|hier|avant|d)|en rupture de contrat|j ai plus de .* que",
+    ),
+    dit: {
+      titre: "Un produit est fini",
+      texte:
+        "Ce que vous voyez passe avant le stock noté, qui date d'avant. Si c'est un aliment, retirez les plats concernés de la carte et prévenez la salle. Appelez le fournisseur pour une livraison rapide, ou achetez un dépannage en gardant le ticket. Si vous mettez un autre produit à la place, vérifiez les allergènes. Corrigez ensuite le stock à zéro, pour que la prochaine commande soit juste.",
+      page: { href: "/stocks", label: "Corriger le stock" },
+      certitude: "partielle",
+    },
+  },
+];
+
+/**
+ * « Yanis n'est pas venu. » Lue plus tard que les autres, avec les règles du métier : un prénom absent de l'équipe doit
+ * d'abord être dit (CA15-56).
+ */
+export const PERSONNE_MANQUE: RegleDite = {
+  si: [
+    new RegExp(
+      `^(?!est ce que )(?:(?:\\w+ ){1,3}que |(?:(?:et|mais|alors|bon|aujourd hui|ce matin|ce soir|ce midi|aide moi) )+)?(?:${PERSONNE}) (?:(?:n est|est|ne sera|n etait) (?:toujours |encore )?(?:pas|jamais) (?:venue?|la|arrivee?|present\\w*)|(?:ne |n )?(?:vient|viendra|repond) pas(?! souvent)|(?:est|sera|vient d etre|va etre) (?:tres |encore |toujours |vraiment )?(?:en retard|malade|absente?|en arret)|a pas pointe|ne s est pas presentee?|m a plantee?|nous a plantee?s?|(?:m |nous )?a pose un lapin)(?: (?:ce|cet|cette|aujourd|au|pour|je|on|que|quoi|comment|encore|a|et|donc).*)?$`,
+    ),
+  ],
+  sauf: mots(
+    "combien|qui|quels?|quelles?|quand|liste|t (?:il|elle)|clients?|clientes?|groupes?|livraisons?|livreurs?|commandes?|factures?|depanneurs?|peut|virer|licenci\\w*|travailler|peux|paye\\w*|payer|droit|hier|semaine|mois|souvent|toujours en retard|remplac\\w*|sans nouvelles|fournisseurs?|frigo|chambre|reservation|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi|demain",
+  ),
+  dit: {
+    titre: "Une personne manque aujourd'hui",
+    texte:
+      "Appelez-la d'abord, pour savoir si elle va bien et si elle arrive. Si elle ne vient pas, regardez qui peut la remplacer : demandez-moi « Qui est disponible aujourd'hui ? ». Sinon, réduisez la carte ou les tables. Notez l'absence ou le retard tout de suite, pour le planning et la paie. Pour ce qui est déjà noté, demandez « Qui est absent aujourd'hui ? » ou « Qui est en retard aujourd'hui ? ». Si elle est malade, elle doit vous envoyer son arrêt de travail dans les 48 heures.",
+    page: { href: "/equipe/conges", label: "Noter l'absence" },
+    certitude: "partielle",
+  },
+};
+
+/** La consigne pour le problème annoncé, ou rien. */
+export function constatDit(texte: string): Definition | null {
+  if (DEMANDE.test(texte) || DEMANDE_EN_TETE.test(texte) || REGLE.test(texte)) return null;
+  return CONSTATS.find((c) => c.si.every((re) => re.test(texte)) && !c.sauf?.test(texte))?.dit ?? null;
+}

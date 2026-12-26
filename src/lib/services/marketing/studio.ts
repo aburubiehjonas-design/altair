@@ -6,14 +6,8 @@
 import { and, desc, eq, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import {
-  isFormat,
-  isTemplate,
-  parseContent,
-  visualTitle,
-  type StudioFormat,
-  type StudioTemplate,
-} from "@/lib/studio/rules";
+import { isFormat, isTemplate, visualTitle, type StudioFormat, type StudioTemplate } from "@/lib/studio/rules";
+import { parseContent } from "@/lib/studio/content-schema";
 import { sourceLabel } from "@/lib/reputation/rules";
 import { Money } from "@/lib/finance/money";
 import { writeAudit } from "@/lib/services/core/audit";

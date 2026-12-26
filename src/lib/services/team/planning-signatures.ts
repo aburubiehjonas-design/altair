@@ -25,7 +25,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { DomainError } from "@/lib/errors";
 import { chacun } from "@/lib/ops/chacun";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -1077,7 +1077,14 @@ export async function runPlanningSignatureAuto(
     })
     .from(E)
     .innerJoin(schema.organizations, eq(schema.organizations.id, E.organizationId))
-    .where(and(eq(schema.organizations.isDemo, false), isNotNull(E.planningSignatureAuto)));
+    .where(
+      and(
+        eq(schema.organizations.isDemo, false),
+        // Accès arrêté ou société suspendue : personne ne serait prévenu, et ce serait pourtant noté comme fait (C16-161).
+        organisationOuverte(E.organizationId),
+        isNotNull(E.planningSignatureAuto),
+      ),
+    );
   let sent = 0,
     done = 0;
   const suite = chacun("plannings à signer");

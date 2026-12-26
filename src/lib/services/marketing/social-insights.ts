@@ -8,7 +8,7 @@ import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
-import { anonymizeReviewExcerpt, seasonalMoments } from "@/lib/google-posts/rules";
+import { anonymizeReviewExcerpt, isPeriod, momentOnRestDay, seasonalMoments } from "@/lib/google-posts/rules";
 import { addDaysIso, parisDay, parisInstant, parisTime } from "@/lib/social/rules";
 import {
   bestPostingTimes,
@@ -20,6 +20,7 @@ import {
   type PlannedPost,
 } from "@/lib/social/insights";
 import { recipePhotos } from "@/lib/services/marketing/media";
+import { closedDays, usualOpening } from "@/lib/services/marketing/post-facts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -61,11 +62,13 @@ export async function bestTimesUnchecked(
       return { weekday: weekdayOf(d), hour: Number(parisTime(p.publishedAt!).slice(0, 2)), reach, interactions };
     });
   const E = schema.salesEntries;
-  const rows = await dbx
-    .select({
-      dow: sql<number>`extract(dow from ${E.businessDate})::int`,
-      hour: sql<number>`extract(hour from ${E.soldTime})::int`,
-      tickets: sql<number>`count(distinct (${E.businessDate}::text || coalesce(${E.ticketRef}, ${E.id}::text)))::int`,
+  // Chaque ticket gardé une fois, puis compté par jour de semaine et par heure : « count(distinct …) » triait toutes les
+  // lignes de vente sous forme de texte (C10-068).
+  const tickets = dbx
+    .selectDistinct({
+      day: E.businessDate,
+      hour: sql<number>`extract(hour from ${E.soldTime})::int`.as("heure"),
+      ref: sql<string>`coalesce(${E.ticketRef}, ${E.id}::text)`.as("ticket"),
     })
     .from(E)
     .where(
@@ -77,6 +80,14 @@ export async function bestTimesUnchecked(
         lte(E.businessDate, today),
       ),
     )
+    .as("tickets");
+  const rows = await dbx
+    .select({
+      dow: sql<number>`extract(dow from ${tickets.day})::int`,
+      hour: tickets.hour,
+      tickets: sql<number>`count(*)::int`,
+    })
+    .from(tickets)
     .groupBy(sql`1`, sql`2`);
   return bestPostingTimes({
     posts: postStats,
@@ -215,14 +226,18 @@ export async function socialInsights(
   const program = (key?: string) =>
     `/instagram/programmer?${new URLSearchParams({ e: e.id, ...(key ? { idee: key } : {}) })}`;
 
-  // Moments de l'année à venir.
+  // Moments de l'année à venir. Fermé ce jour-là : l'idée reste (une ouverture spéciale se décide), mais elle le dit.
+  const [usual, shut] = await Promise.all([
+    usualOpening(ctx.organizationId, e.id, dbx),
+    closedDays(ctx.organizationId, e.id, today, addDaysIso(today, 60), dbx),
+  ]);
   for (const m of seasonalMoments(today)) {
     if (alreadyTold(m.label)) continue;
     ideas.push({
       key: `moment:${m.code}`,
       kind: "moment",
       title: `Annoncer ${m.label}`,
-      detail: `${m.hint}${m.day >= today ? ` Le ${m.day.split("-").reverse().join("/")}.` : ""}`,
+      detail: `${m.hint}${m.day >= today ? ` Le ${m.day.split("-").reverse().join("/")}.` : ""}${(shut.includes(m.day) && !isPeriod(m.code)) || momentOnRestDay(m, usual) ? " Vous êtes fermé ce jour-là d'après vos horaires." : ""}`,
       href: program(`moment:${m.code}`),
       caption: ideaCaption({ kind: "moment", hint: m.hint }, e.name),
       mediaId: null,
@@ -338,7 +353,8 @@ export async function socialInsights(
         sql`${M.source} <> 'produit'`,
         sql`${M.mime} IN ('image/jpeg', 'image/png', 'image/webp')`,
         sql`(${M.establishmentId} IS NULL OR ${M.establishmentId} = ${e.id})`,
-        sql`NOT EXISTS (SELECT 1 FROM social_posts sp WHERE ${M.id} = ANY(sp.media_ids) AND sp.establishment_id = ${e.id} AND sp.status NOT IN ('annule', 'echec'))`,
+        // Photos publiées dépliées une fois : avec « = ANY(…) », chaque photo relisait toutes les publications (C10-068).
+        sql`NOT EXISTS (SELECT 1 FROM social_posts sp CROSS JOIN LATERAL unnest(sp.media_ids) AS publiee(id) WHERE publiee.id = ${M.id} AND sp.establishment_id = ${e.id} AND sp.status NOT IN ('annule', 'echec'))`,
       ),
     );
   if (unused && unused.n > 0)

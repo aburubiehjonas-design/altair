@@ -64,7 +64,17 @@ PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
 PREVIOUS_TOOLS=$(grep '^ALTAIR_TOOLS_IMAGE=' .env | cut -d= -f2- || true)
 # Images de cette version exportées pour Docker Compose (indispensable au premier déploiement, quand .env ne les contient pas encore).
 export ALTAIR_IMAGE="$APP_IMAGE" ALTAIR_TOOLS_IMAGE="$TOOLS_IMAGE"
-set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
+# Écrit NOM=valeur dans .env, telle quelle et sans programme extérieur : une valeur ne passe jamais par une ligne de commande
+# (C13-190). Fichier remplacé d'un coup, mêmes droits.
+set_var() {
+  local ligne vu=0 neuf; neuf=$(mktemp .env.XXXXXX)
+  { while IFS= read -r ligne || [ -n "$ligne" ]; do
+      case "$ligne" in "$1="*) ligne="$1=$2"; vu=1 ;; esac
+      printf '%s\n' "$ligne"
+    done < .env
+    [ "$vu" = 1 ] || printf '%s=%s\n' "$1" "$2"
+  } > "$neuf" && chmod --reference=.env "$neuf" && mv -f "$neuf" .env || { rm -f "$neuf"; return 1; }
+}
 # 2 copies de l'application (test de charge 18 restaurants, 2026-12-13) : les anciennes valeurs d'installation (1 Go, 1 vCPU)
 # passent à 2 Go et 2 vCPU ; une valeur choisie à la main est gardée. Reste dans le plafond de 3 vCPU / 6 Go d'ALTAIR.
 grep -q '^ALTAIR_APP_MEM=1g$' .env && set_var ALTAIR_APP_MEM 2g && echo "Mémoire de l'application : 2 Go (2 copies)"

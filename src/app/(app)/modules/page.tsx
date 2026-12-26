@@ -88,7 +88,7 @@ export default async function ModulesPage() {
   // Audit 100/100 C-13 : « Mes modules » = les modules du menu (HACCP, RH & Planning, Achats…), pas les 40 sous-pages
   // du registre ; chaque module liste ses pages, toutes ouvrables par ce compte.
   if (!s0.user.platformAdmin) {
-    const mine = menuCategories(s0).filter((c) => c.code !== "reglages" && c.code !== "espace");
+    const mine = (await menuCategories(s0)).filter((c) => c.code !== "reglages" && c.code !== "espace");
     return (
       <>
         <PageHeader title="Mes modules" meta="Les modules affichés pour vous. Touchez un module pour l'ouvrir." />

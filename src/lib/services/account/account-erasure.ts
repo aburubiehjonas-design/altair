@@ -77,4 +77,9 @@ export async function anonymizeAccounts(
   await tx.delete(schema.aiConversations).where(inArray(schema.aiConversations.userId, userIds));
   await tx.delete(schema.dashboardLayouts).where(inArray(schema.dashboardLayouts.userId, userIds));
   await tx.delete(schema.pushSubscriptions).where(inArray(schema.pushSubscriptions.userId, userIds));
+  // Alertes envoyées à la personne : son adresse et leur texte restaient dans l'historique des e-mails (C18-059).
+  const D = schema.notificationDeliveries;
+  const sent = await tx.delete(D).where(inArray(D.userId, userIds)).returning({ mail: D.emailOutboxId });
+  const mails = [...new Set(sent.flatMap((d) => (d.mail ? [d.mail] : [])))];
+  if (mails.length) await tx.delete(schema.emailOutbox).where(inArray(schema.emailOutbox.id, mails));
 }

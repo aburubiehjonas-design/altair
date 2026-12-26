@@ -23,6 +23,6 @@
   "ignoreBinaries": ["soffice", 
     "qpdf",
     "pdftotext",
-    "pdftoppm", "tesseract"
+    "pdftoppm", "tesseract", "openssl"
   ]
 }

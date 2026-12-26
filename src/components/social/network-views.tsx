@@ -76,6 +76,7 @@ import { ImageRenderer } from "@/app/(app)/reseaux-sociaux/image-renderer";
 import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
 import { Pager } from "@/components/ui/pager";
 import { nombre } from "@/lib/format/nombre";
+import { photoSubject } from "@/lib/google-posts/rules";
 import { pluriel } from "@/lib/format/pluriel";
 import { newestUnusedFirst, nextThenNewest, photoPage } from "@/lib/social/photo-order";
 import { PhotoPicker } from "@/components/social/photo-picker";
@@ -617,6 +618,8 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
   const manage = hasPermission(s.ctx, "marketing.manage");
   const [lib, auto] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialAuto(s.ctx, est.id)]);
   const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
+  // « IMG_1234 » : la publication part avec un texte général, et un verre de vin n'est pas reconnu (C04-228).
+  const unnamed = lib.photos.filter((p) => !photoSubject(p.title)).length;
   return (
     <>
       <PageHeader
@@ -635,6 +638,15 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
             <GooglePhotoUpload establishmentId={est.id} />
           ) : (
             <p className="text-sm text-muted">Lecture seule.</p>
+          )}
+          {manage && unnamed > 0 && lienOuvrable(s.ctx, "/reputation/photos") && (
+            <p className="mt-3 text-xs text-muted" data-photos-unnamed>
+              {pluriel(unnamed, "photo")} sans vrai nom.{" "}
+              <Link href={`/reputation/photos?e=${est.id}`} className="text-accent underline underline-offset-2">
+                {unnamed > 1 ? "Donnez-leur" : "Donnez-lui"} un nom
+              </Link>{" "}
+              : ALTAIR écrit un texte plus juste.
+            </p>
           )}
         </Card>
         <Card data-photo-auto>

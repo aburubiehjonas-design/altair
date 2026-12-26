@@ -1,3 +1,4 @@
+import { todayParis } from "@/lib/web/scope";
 import { listDraftKey } from "@/lib/purchasing/form-drafts";
 import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import type { Metadata } from "next";
@@ -6,7 +7,7 @@ import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
-import { WEEKDAYS } from "@/lib/purchasing/order-day";
+import { WEEKDAYS, isoWeekdayOf, nextPreparation } from "@/lib/purchasing/order-day";
 import { listOrderTemplates, templateItemOptions } from "@/lib/services/purchasing/order-templates";
 import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { ActionForm } from "@/components/ui/action-form";
@@ -17,6 +18,15 @@ import { prepareTemplateAction, toggleTemplateAction } from "./actions";
 
 export const metadata: Metadata = { title: "Commandes récurrentes" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "jamais");
+
+function NextPreparation({ date }: { date: string | null }) {
+  if (!date) return null;
+  return (
+    <p className="mt-0.5 text-xs font-medium text-fg" data-template-next>
+      Prochaine préparation : {WEEKDAYS[isoWeekdayOf(date) - 1]!.label} {day(date)}
+    </p>
+  );
+}
 
 export default async function OrderTemplatesPage({
   searchParams,
@@ -30,6 +40,7 @@ export default async function OrderTemplatesPage({
   const suppliers = canManage
     ? (await listSuppliers(s.ctx)).filter((x) => !x.archivedAt).map((x) => ({ id: x.id, name: x.name }))
     : [];
+  const today = todayParis();
   const items = canManage ? await templateItemOptions(s.ctx) : [];
   return (
     <>
@@ -70,6 +81,9 @@ export default async function OrderTemplatesPage({
                       : "sur demande seulement"}{" "}
                     · dernière préparation : {day(t.lastPreparedOn)}
                   </p>
+                  {t.active && !t.supplierArchived && (
+                    <NextPreparation date={nextPreparation(t.weekdays, t.lastPreparedOn, today)} />
+                  )}
                 </div>
                 {canManage && !t.supplierArchived && (
                   <ActionForm
@@ -80,6 +94,15 @@ export default async function OrderTemplatesPage({
                     pending="Préparation…"
                     className="space-y-1"
                   />
+                )}
+                {canManage && (
+                  <Link
+                    href={`/achats/commandes/recurrentes/${t.id}`}
+                    className={buttonClass("secondary", "sm")}
+                    aria-label={`Modifier ${t.name}`}
+                  >
+                    Modifier
+                  </Link>
                 )}
                 {canManage && (
                   <ActionForm

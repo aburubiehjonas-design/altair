@@ -7,7 +7,7 @@
  */
 import { appelExterne } from "@/lib/http/appel-externe";
 import { gunzipSync } from "node:zlib";
-import { and, between, eq, inArray, sql } from "drizzle-orm";
+import { and, between, eq, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
@@ -182,27 +182,37 @@ export async function readContext(
   const valid = periods.filter((p) => p.from <= p.to);
   const weather: ContextView["weather"] = new Map();
   const hotels: ContextView["hotels"] = new Map();
-  for (const p of valid) {
-    const rows = await dbx
-      .select()
-      .from(t)
-      .where(and(eq(t.source, "meteo_france"), eq(t.series, "paris"), between(t.period, p.from, p.to)));
-    for (const r of rows)
+  if (valid.length) {
+    // Toutes les périodes en une lecture par source : la page Bénéfice en demande une par ligne du tableau (C10-070).
+    const [days, months] = await Promise.all([
+      dbx
+        .select({ period: t.period, extra: t.extra })
+        .from(t)
+        .where(
+          and(
+            eq(t.source, "meteo_france"),
+            eq(t.series, "paris"),
+            or(...valid.map((p) => between(t.period, p.from, p.to))),
+          ),
+        ),
+      // Les hôtels seulement : le SMIC et le minimum garanti, aussi publiés par l'INSEE, ne sont pas des taux d'occupation.
+      dbx
+        .select({ period: t.period, value: t.value })
+        .from(t)
+        .where(
+          and(
+            eq(t.source, "insee"),
+            eq(t.series, "paris_hotel_occupancy" satisfies keyof typeof INSEE_SERIES),
+            or(...valid.map((p) => between(t.period, `${p.from.slice(0, 7)}-01`, p.to))),
+          ),
+        ),
+    ]);
+    for (const r of days)
       weather.set(r.period, {
         tMin: r.extra?.tMin ?? null,
         tMax: r.extra?.tMax ?? null,
         rainMm: r.extra?.rainMm ?? null,
       });
-    const months = await dbx
-      .select()
-      .from(t)
-      .where(
-        and(
-          eq(t.source, "insee"),
-          inArray(t.series, Object.keys(INSEE_SERIES)),
-          between(t.period, `${p.from.slice(0, 7)}-01`, p.to),
-        ),
-      );
     for (const r of months) hotels.set(r.period.slice(0, 7), r.value);
   }
   const sources = (await dbx.select().from(schema.contextSources)).map((s) => ({

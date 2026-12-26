@@ -1,11 +1,9 @@
 /**
  * Identifiants d'un établissement : SIRET, code APE (NAF rév. 2, puis NAF 2025 : voir `naf.ts`) et convention collective (IDCC).
  * Contrôles de forme uniquement : ALTAIR ne consulte pas le répertoire Sirene (aucun appel externe).
+ * Sans bibliothèque de validation : lu aussi par des écrans. Les champs Zod sont dans `identifiers-champs.ts` (C03-259).
  * Un SIRET bien formé n'est donc pas la preuve que l'établissement existe ou est actif.
  */
-import { z } from "zod";
-import { apeExample } from "./naf";
-
 /** Retire espaces, points et tirets ; null si vide. */
 export const compactDigits = (v: string | null | undefined) => {
   const s = (v ?? "").replace(/[\s.\- ]/g, "");
@@ -110,30 +108,6 @@ export function parseIdccChoice(
   }
   return isValidIdcc(c) ? { idcc: c } : { error: "Convention collective inconnue." };
 }
-
-/** Champs Zod partagés (fiche établissement, mentions employeur). Vide = null. */
-export const siretField = z
-  .string()
-  .optional()
-  .nullable()
-  .transform((v) => compactDigits(v))
-  .superRefine((v, c) => {
-    const e = siretError(v);
-    if (e) c.addIssue({ code: "custom", message: e });
-  });
-export const apeField = z
-  .string()
-  .optional()
-  .nullable()
-  .transform((v, c) => {
-    if (!v || !v.trim()) return null;
-    const n = normalizeApe(v);
-    if (!n) {
-      c.addIssue({ code: "custom", message: `Code APE : format NN.NNL attendu (ex. ${apeExample()}).` });
-      return z.NEVER;
-    }
-    return n;
-  });
 
 /**
  * Ce qui manque à la fiche d'identité d'un établissement (liste vide = fiche complète). Règle unique de la liste
