@@ -31,7 +31,7 @@ const VUS = [
   "achats/page.tsx",
   "achats/receptions/reception-lists.tsx",
   "achats/tableau-de-bord/page.tsx",
-  "fournisseurs/page.tsx",
+  "fournisseurs/planning.tsx",
   "menus/[id]/nutrition-card.tsx",
   "menus/allergenes/page.tsx",
   "menus/importer/recipe-import.tsx",

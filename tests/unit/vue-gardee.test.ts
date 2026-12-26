@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { backWithView, switchBack } from "@/lib/web/switch-back";
 import { avecVue, vueGardee } from "@/lib/web/vue-gardee";
+import { lirePage } from "../lire-page";
 
 const ID = "1bdc9e2c-9a2a-405e-aa8a-10178280f295";
 const q = (s: string) => new URLSearchParams(s);
@@ -44,7 +45,7 @@ describe("changer de restaurant sans perdre ce qu'on regardait", () => {
       expect(readFileSync(`src/app/(app)/${f}/page.tsx`, "utf8")).toContain("<ChoixRestaurant");
   });
   it("chercher ou changer de période ne retire pas l'autre filtre", () => {
-    const lit = (f: string) => readFileSync(`src/app/(app)/${f}`, "utf8");
+    const lit = (f: string) => lirePage(`src/app/(app)/${f}`);
     expect(lit("fournisseurs/page.tsx")).toContain('name="archives" value="1"');
     expect(lit("stocks/pertes/page.tsx")).toContain("hidden={motif ? { motif }");
     expect(lit("achats/receptions/page.tsx")).toContain('name="etat" value={etat}');

@@ -141,6 +141,9 @@ self.addEventListener("message", (event) => {
 /** Wi-Fi affiché sans Internet : la demande reste en suspens. Passé ce délai, la copie gardée s'ouvre (2 s ensuite). */
 let slowUntil = 0;
 const patience = () => (Date.now() < slowUntil ? 2000 : 8000);
+// Écran sans copie (tour 94) : après un premier échec de 25 s, la page entière est redemandée. 10 s de plus suffisent avant
+// la page de secours ; avant, la personne attendait 50 s devant l'ancien écran.
+const patienceSansCopie = () => (Date.now() < slowUntil ? 10000 : 25000);
 async function fetchWithin(req, ms) {
   const stop = new AbortController();
   let late = false;
@@ -163,7 +166,7 @@ async function fetchWithin(req, ms) {
 async function haccpPage(event, url) {
   const copy = haccpKept(url.pathname) ? await haccpCopy(url) : null;
   try {
-    const res = await fetchWithin(event.request, copy ? patience() : 25000);
+    const res = await fetchWithin(event.request, copy ? patience() : patienceSansCopie());
     const landed = res.url ? new URL(res.url) : url;
     if (res.ok && !res.redirected && haccpKept(landed.pathname)) event.waitUntil(keepHaccp(landed, res.clone()).catch(() => {}));
     else if (landed.pathname === "/login") await caches.delete(MY_CACHE);
@@ -182,6 +185,7 @@ async function haccpFallback(url) {
   // Restaurant jamais ouvert sur cet appareil avec du réseau (tour 30) : sans ce retour, l'appli iPhone, qui n'a pas de bouton
   // « retour », restait bloquée ici jusqu'au réseau.
   const autre = !links.length && url.searchParams.get("e") && (await haccpCopy(new URL("/haccp", self.location.origin)));
+  // Wi-Fi resté « connecté » : aucun signal « online » n'arrive à son retour, la page demande donc au serveur toutes les 10 s.
   // Réponse 200 : l'appli Android remplacerait une réponse 503 par sa propre page « Pas de connexion », sans ces écrans.
   return new Response(
     `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pas de réseau</title><style>
@@ -190,7 +194,7 @@ main{max-width:560px;margin:0 auto;padding:max(32px,calc(env(safe-area-inset-top
 h1{font-size:24px;margin:0 0 8px}h2{font-size:16px;margin:28px 0 12px}p{margin:0 0 20px;color:#4b5468}
 a,button{box-sizing:border-box;display:flex;align-items:center;min-height:56px;width:100%;padding:0 18px;border-radius:14px;font:inherit;font-weight:600;text-decoration:none;color:#13213f;border:1px solid #cfd5df;background:#fff;margin:0 0 10px}
 button{justify-content:center;border-color:#2c6e2f;background:#2c6e2f;color:#fff}
-</style></head><body><main data-haccp-secours><h1>Pas de réseau</h1><p>Cette page a besoin d'Internet. Elle s'ouvrira dès le retour du réseau.</p><button type="button" onclick="location.reload()">Réessayer</button>${links.length ? `<h2>Ces écrans marchent sans réseau</h2>${links.join("")}<p>Vos saisies y sont gardées sur l'appareil et partent toutes seules au retour du réseau.</p>` : ""}${autre ? `<h2>Ce restaurant n'a pas encore été ouvert sur cet appareil</h2><a href="/haccp">Revenir au dernier restaurant ouvert</a>` : ""}</main><script>addEventListener("online",function(){location.reload()})</script></body></html>`,
+</style></head><body><main data-haccp-secours><h1>Pas de réseau</h1><p>Cette page a besoin d'Internet. Elle s'ouvrira dès le retour du réseau.</p><button type="button" onclick="location.reload()">Réessayer</button>${links.length ? `<h2>Ces écrans marchent sans réseau</h2>${links.join("")}<p>Vos saisies y sont gardées sur l'appareil et partent toutes seules au retour du réseau.</p>` : ""}${autre ? `<h2>Ce restaurant n'a pas encore été ouvert sur cet appareil</h2><a href="/haccp">Revenir au dernier restaurant ouvert</a>` : ""}</main><script>addEventListener("online",function(){location.reload()});setInterval(function(){if(!document.hidden)fetch("/api/health",{cache:"no-store"}).then(function(r){if(r.ok)location.reload()}).catch(function(){})},10000)</script></body></html>`,
     { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
   );
 }
@@ -358,7 +362,7 @@ self.addEventListener("fetch", (event) => {
     if (req.headers.get("RSC") === "1" && !req.headers.has("Next-Router-Prefetch")) {
       event.respondWith((async () => {
         const copy = haccpKept(url.pathname) && (await haccpCopy(url));
-        return fetchWithin(req, copy ? patience() : 25000).catch(() => Response.error());
+        return fetchWithin(req, copy ? patience() : patienceSansCopie()).catch(() => Response.error());
       })());
       return;
     }

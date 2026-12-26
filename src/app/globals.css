@@ -451,6 +451,9 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 @keyframes nav-progress { from { transform: scaleX(0); } to { transform: scaleX(0.85); } }
 .nav-progress { animation: fade-in 1ms linear 120ms backwards; }
 .nav-progress > div { transform: scaleX(0.6); }
+/* Onglet touché, page pas encore arrivée : il s'allume tout de suite, sans attendre le réseau (tour 93 des applis). */
+nav.fixed a[data-ouverture] { color: var(--accent); }
+nav.fixed a[data-ouverture] > :first-child { border-radius: 9999px; background: var(--accent-soft); }
 @media (prefers-reduced-motion: no-preference) {
   .nav-progress > div { animation: nav-progress 4s cubic-bezier(0.1, 0.7, 0.3, 1) 120ms both; }
 }
