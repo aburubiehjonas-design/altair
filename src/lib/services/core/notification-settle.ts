@@ -222,6 +222,16 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
           and o.kind = 'invitation' and o.status = 'echec' and lower(o.to_email) = lower(u.email))`,
   },
   {
+    // C16-184 : nouvel accès donné pour ce contrôle, ou accès coupé. Trois jours au plus : aucun accès ne dure davantage.
+    kinds: ["dossier_non_remis"],
+    open: sql`select 1 from ${schema.inspectionShares} x where x.organization_id = ${N}.organization_id
+      and x.scope = 'administratif' and x.revoked_at is null and x.created_at <= ${N}.created_at
+      and ${N}.created_at > now() - interval '3 days'
+      and ${HREF} = '/administratif/controles/' || x.inspector_code || '?e=' || x.establishment_id::text
+      and not exists (select 1 from ${schema.inspectionShares} y where y.establishment_id = x.establishment_id
+        and y.scope = x.scope and y.inspector_code = x.inspector_code and y.created_at > x.created_at)`,
+  },
+  {
     // C16-149 : adresse corrigée (elle ouvre le texte de l'alerte).
     kinds: ["adresse_refusee"],
     open: sql`select 1 from ${schema.users} x where x.id = ${N}.user_id and starts_with(${N}.body, lower(x.email) || ' : ')`,

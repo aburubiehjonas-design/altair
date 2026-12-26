@@ -72,6 +72,7 @@ export async function tellUndelivered(tx: Tx, mail: FailedMail, reason: string) 
   if (mail.kind === "planning") await tellPlanner(tx, mail, reason);
   if (mail.kind.startsWith("reservation_")) await tellHost(tx, mail, reason);
   if (mail.kind === "demande_avoir") await tellBuyer(tx, mail, reason);
+  if (mail.kind === "dossier_controle_lien") await tellSharer(tx, mail, reason);
   if (mail.kind === "abonnement") await tellBilling(tx, mail, reason);
   // Les relances repartent à la même adresse : une seule alerte par envoi du document.
   if (mail.kind === "signature_demande" && mail.request) await tellSender(tx, mail.org, mail.request, reason);
@@ -318,6 +319,39 @@ async function tellSender(tx: Tx, org: string, requestId: string, reason: string
     title: `Document à signer non remis à ${`${r.first} ${r.last}`.trim()}`,
     body: `${reason} Vérifiez l'e-mail sur sa fiche, puis renvoyez le document.`,
     href: `/equipe/${r.id}?onglet=documents`,
+    email: false,
+  });
+}
+
+/**
+ * Dossier de contrôle jamais reçu par le contrôleur (C16-184) : l'écran avait dit « Lien envoyé » et personne n'apprenait le
+ * refus, contrôleur en salle. Accès et e-mail naissent dans la même écriture : même heure. Rien si l'accès a été coupé.
+ */
+async function tellSharer(tx: Tx, mail: FailedMail, reason: string) {
+  const S = schema.inspectionShares,
+    O = schema.emailOutbox;
+  const [s] = await tx
+    .select({ by: S.createdBy, est: S.establishmentId, code: S.inspectorCode })
+    .from(S)
+    .innerJoin(O, and(eq(O.organizationId, S.organizationId), eq(O.createdAt, S.createdAt)))
+    .where(
+      and(
+        eq(O.id, mail.id),
+        eq(S.organizationId, mail.org),
+        eq(S.scope, "administratif"),
+        isNull(S.revokedAt),
+        sameAddress(S.label, mail.to),
+      ),
+    )
+    .limit(1);
+  if (!s?.by) return;
+  await dispatchNotification(tx, mail.org, [s.by], {
+    category: "systeme",
+    kind: "dossier_non_remis",
+    establishmentId: s.est,
+    title: "Dossier de contrôle non reçu par le contrôleur",
+    body: `${mail.to} : ${reason} Donnez-lui un nouvel accès, ou montrez-lui le QR code.`,
+    href: `/administratif/controles/${s.code}?e=${s.est}`,
     email: false,
   });
 }

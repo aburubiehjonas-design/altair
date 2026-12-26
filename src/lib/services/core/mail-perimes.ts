@@ -5,6 +5,7 @@
  * - réservation : le jour et l'heure du client sont passés ;
  * - document à signer : demande annulée, déjà signée ou refusée, expirée, ou lien remplacé par un plus récent ;
  * - invitation et nouveau mot de passe : lien déjà utilisé, remplacé ou expiré ;
+ * - dossier de contrôle : l'accès du contrôleur a été coupé ou a expiré ; celui qui l'a donné l'apprend (C16-183) ;
  * - code de signature : il n'est plus valable, et le salarié en a redemandé un.
  */
 import { and, eq, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
@@ -20,6 +21,9 @@ export const PAST_REASON = {
   code: "Code expiré avant l'envoi : la personne doit en redemander un.",
 } as const;
 export const PAST_REASONS: readonly string[] = Object.values(PAST_REASON);
+
+// Même empreinte que hashToken (auth.ts) : le lien lui-même n'est jamais gardé ailleurs que dans l'e-mail.
+const linkHash = sql`encode(sha256(convert_to(substring(${O.text} from '#jeton=([A-Za-z0-9_-]+)'), 'UTF8')), 'hex')`;
 
 /** Marque « en échec » les e-mails dont le sujet est passé. Rend leur nombre. */
 export async function dropPastMails(organizationId: string, dbx: DB, now: Date): Promise<number> {
@@ -41,12 +45,11 @@ export async function dropPastMails(organizationId: string, dbx: DB, now: Date):
         .returning({ id: O.id })
     ).length;
 
+  await dropDeadDossiers(organizationId, dbx, now);
   const order = sql`from ${schema.purchaseOrders} p where p.organization_id = ${O.organizationId} and ${O.id} = any(p.email_outbox_ids)`;
   // Sans date à venir, et avec au moins une date passée depuis l'écriture de l'e-mail : une réservation notée après l'heure
   // d'arrivée garde sa confirmation.
   const passed = (dates: SQL) => sql`(select max(d.t) <= ${at} and max(d.t) > ${O.createdAt} from (${dates}) d)`;
-  // Même empreinte que hashToken (auth.ts) : le lien lui-même n'est jamais gardé ailleurs que dans l'e-mail.
-  const linkHash = sql`encode(sha256(convert_to(substring(${O.text} from '#jeton=([A-Za-z0-9_-]+)'), 'UTF8')), 'hex')`;
   return (
     (await drop(
       and(
@@ -101,4 +104,30 @@ export async function dropPastMails(organizationId: string, dbx: DB, now: Date):
       { subject: "Votre code de signature", text: "(code expiré)" },
     ))
   );
+}
+
+/** Accès d'un contrôleur coupé ou expiré avant l'envoi : son lien ne s'ouvrirait plus. */
+async function dropDeadDossiers(organizationId: string, dbx: DB, now: Date) {
+  const S = schema.inspectionShares;
+  const dead = await dbx
+    .update(O)
+    .set({ status: "echec", nextAttemptAt: null, lastError: PAST_REASON.link, text: "(lien expiré)" })
+    .where(
+      and(
+        eq(O.organizationId, organizationId),
+        eq(O.status, "en_attente"),
+        eq(O.kind, "dossier_controle_lien"),
+        or(isNull(O.nextAttemptAt), lte(O.nextAttemptAt, now)),
+        sql`${linkHash} is not null and not exists (select 1 from ${S} s where s.token_hash = ${linkHash}
+          and s.revoked_at is null and s.expires_at > ${now.toISOString()}::timestamptz)`,
+      ),
+    )
+    .returning({ id: O.id, org: O.organizationId, kind: O.kind, to: O.toEmail, request: O.signatureRequestId });
+  if (!dead.length) return;
+  const { tellUndelivered } = await import("@/lib/services/core/mail-retours");
+  // Une alerte impossible à écrire ne bloque pas les autres e-mails de la file.
+  for (const mail of dead)
+    await dbx
+      .transaction((tx) => tellUndelivered(tx, mail, "Le lien a expiré avant l'envoi."))
+      .catch((e) => console.error("[mail] alerte", e));
 }
