@@ -10,7 +10,8 @@ import { RECEPTION_CATEGORIES, RECEPTION_GOODS, type ReceptionGoods } from "@/li
 import { Alert, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { ReceptionForm, type ReceptionInitial } from "../reception-form";
+import { ReceptionForm } from "../reception-form";
+import { type ReceptionInitial } from "../reception-form-commun";
 
 export const metadata: Metadata = { title: "Nouvelle réception" };
 
