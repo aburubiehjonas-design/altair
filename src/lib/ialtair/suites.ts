@@ -745,6 +745,43 @@ const SUITES: readonly Suite[] = [
         : null;
     },
   },
+  // « Le gaz a augmenté de combien ? », puis « sur un an ».
+  {
+    mots: seule(
+      "(?:sur|depuis|en) (?:un|1) an|(?:par rapport a |compare a )?l an(?:nee)? (?:dernier|derniere|passee?)",
+    ),
+    apres: ["charges"],
+    dite: /(?<= |^)(?:augment\w*|hausse|monte|baisse\w*|evolu\w*)(?= |$)/,
+    question: (a) => {
+      const poste =
+        /(?<= |^)(gaz|electricite|energie|eau|loyer|assurances?|telephone|entretien|frais bancaires)(?= |$)/.exec(
+          a.question,
+        )?.[1];
+      return poste
+        ? `${/gaz|electricite|eau/.test(poste) ? "energie" : poste} sur un an par rapport a l an dernier`
+        : null;
+    },
+  },
+  // « Le CA du trimestre », puis « hors taxe » : le même chiffre, qui donne déjà les deux.
+  {
+    mots: seule("(?:en |c est )?(?:hors taxes?|ht|ttc|toutes taxes(?: comprises)?)(?: ou (?:ttc|ht))?"),
+    apres: ["ca"],
+    question: pareil,
+  },
+  // « Mon chiffre du 14 juillet », puis « comparé à l'an dernier » : le même jour, et non toute l'année dernière.
+  {
+    mots: seule(
+      "(?:compare\\w*|par rapport|versus|contre)(?: a| au| avec)? (?:l an dernier|l annee derniere|l an passe|l annee d avant)",
+    ),
+    apres: ["ca", "couverts", "personnel", "resultat"],
+    question: (a) => (a.question ? `${a.question} par rapport a l an dernier` : null),
+  },
+  // « Combien de personnes ce soir ? », puis « qui sert ? »
+  {
+    mots: seule("qui (?:est ce qui )?(?:sert|est au service|assure|bosse|tourne)(?: alors)?"),
+    apres: ["reservations", "couverts", "prevision_ca"],
+    question: (a) => `qui travaille ${a.quand || "aujourd hui"}`,
+  },
   // « Donne-moi trois conseils », puis « développe le premier ».
   {
     mots: seule(
@@ -904,6 +941,33 @@ const CHIFFRE_SEUL =
   /^(?:(?:le |la |les |mon |ma |mes )?(?:ticket moyen|panier moyen|ca|chiffre d affaires|marge(?: brute)?|resultat|benefice|masse salariale|food cost|cout matiere|couverts|charges|achats))$/;
 
 /** La question complète, ou `null` si la suite se comprend déjà ou si rien ne la relie à la réponse d'avant. */
+/** Après une règle du métier, sans chiffre : seule la question écrite dit de quoi on parle. */
+const APRES_UNE_REGLE: readonly { mots: RegExp; dite: RegExp; question: string }[] = [
+  {
+    mots: seule(
+      "(?:ca fait |c est )?(?:depuis|pendant|il y a|environ|presque)(?: environ| presque)? (?:\\d{1,2}|une|deux|trois|quatre|cinq|six) ?(?:h|heures?|min|minutes?|jours?)",
+    ),
+    dite: /(?<= |^)(?:frigos?|froide?|congelateurs?)(?= ).*(?<= )(?:coupee?s?|panne|electricite|courant|eteinte?s?|arretee?s?)(?= |$)|(?<= |^)(?:coupure|panne|courant|electricite)(?= ).*(?<= )(?:frigos?|congelateurs?|froid)(?= |$)/,
+    question: "panne de courant les frigos sont coupes",
+  },
+  {
+    mots: seule(
+      "(?:est ce que )?(?:et )?(?:le mien|la mienne|le notre|moi|chez moi)(?: il| elle)?(?: est| c est)?(?: il| elle)?(?: bon| bonne| correct| correcte| normal| ok| combien| trop haut)?",
+    ),
+    dite: /(?<= |^)(?:ratio|cout|taux) (?:de |des )?(?:matiere|nourriture|marchandises?)|food cost/,
+    question: "mon cout matiere",
+  },
+  {
+    mots: seule(
+      "(?:est ce que )?(?:et )?(?:le mien|la mienne|le notre|moi|chez moi)(?: il| elle)?(?: est| c est)?(?: il| elle)?(?: bon| bonne| correct| correcte| normal| ok| combien| trop haut)?",
+    ),
+    dite: /(?<= |^)(?:ratio|cout|taux) (?:de |des |du )?(?:personnel|masse salariale|salaires?)|(?<= |^)masse salariale/,
+    question: "ma masse salariale",
+  },
+];
+export const relireApresUneRegle = (texte: string, derniere: string): string | null =>
+  APRES_UNE_REGLE.find((x) => x.mots.test(texte) && x.dite.test(derniere))?.question ?? null;
+
 export function relireSuite(texte: string, avant: Avant): string | null {
   if (!avant.sujets.length) return null;
   if (avant.quand && CHIFFRE_SEUL.test(texte)) return `et ${texte}`;

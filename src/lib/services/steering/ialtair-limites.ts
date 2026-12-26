@@ -478,7 +478,7 @@ export const LIMITES: readonly {
     lien: { href: "/achats/commandes", label: "Voir les commandes" },
   },
   {
-    mots: /^qui (?:a |ont )?(?:\w+ )?(?:offert|annule(?! (?:sa |leur |ma )?(?:reservations?|tables?))|rembourse|fait (?:une |des |la |les )?(?:remises?|annulations?))(?= |$)/,
+    mots: /^qui (?:a |ont )?(?:\w+ )?(?:offert|annule(?! (?:(?:sa |leur |ma )?(?:reservations?|tables?)|(?:pour )?(?:ce soir|ce midi|demain)))|rembourse|fait (?:une |des |la |les )?(?:remises?|annulations?))(?= |$)/,
     titre: "Qui a fait l'opération",
     texte:
       "Je ne sais pas quel membre de l'équipe a fait une remise, un offert ou une annulation. Cette information est dans votre caisse. Demandez « Combien de remises ce mois-ci ? » pour le montant.",

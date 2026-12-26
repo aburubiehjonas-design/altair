@@ -1744,7 +1744,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("dlc|dates? limites?(?: de consommation)?|perimee?s?"),
+      mots("dlc|dates?(?: limites?)?(?: de consommation)?|perimee?s?"),
       // « Qui périme demain » n'est pas dépassé : jeter serait une perte pour rien.
       mots("depassee?s?|passee?s?|perimee?s?"),
       mots("jett?e\\w*|gard\\w*|serv\\w+|utilis\\w*|cuisin\\w*|cui(?:re|s|t)|congel\\w*|que faire|je fais quoi"),
@@ -2182,6 +2182,86 @@ const USAGES: readonly RegleDite[] = [
       titre: "Un acompte demandé par un fournisseur",
       texte:
         "C'est courant pour un gros achat ou des travaux, pas pour une livraison de tous les jours. Ne payez qu'avec un devis signé qui dit le montant, la date de livraison et ce qui se passe en cas d'annulation. Demandez une facture d'acompte et payez par virement, après avoir vérifié le RIB par téléphone au numéro que vous connaissez déjà.",
+    },
+  },
+  {
+    si: [mots("duerp|document unique")],
+    sauf: mots("ou (?:est|trouver|se trouve)|imprim\\w*|telecharg\\w*"),
+    dit: {
+      titre: "Le document unique des risques (DUERP)",
+      texte:
+        "C'est la liste écrite des risques pour l'équipe, avec ce que vous faites pour les réduire. Il est obligatoire dès le premier salarié. À partir de 11 salariés, il se met à jour au moins une fois par an. Quel que soit l'effectif, il se met à jour aussi quand vous changez les conditions de travail ou découvrez un risque. Chaque version se garde 40 ans.",
+      page: { href: "/rh/duerp", label: "Voir le DUERP" },
+      source: {
+        label: "Entreprendre.Service-Public, DUERP",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F35360",
+      },
+    },
+  },
+  {
+    si: [
+      mots("livreur|livraison|camion|fournisseur"),
+      mots("en retard|pas (?:encore )?(?:arrivee?|la|passe|venu)|toujours pas|n arrive pas"),
+    ],
+    sauf: mots("quels?|quelles?|combien|qui|facture|souvent|est ce que|liste|commandes?"),
+    dit: {
+      titre: "Un livreur en retard",
+      texte:
+        "Appelez le fournisseur et demandez une heure précise. Pendant ce temps, regardez ce qui manque pour le service et retirez les plats concernés de la carte, ou achetez le minimum ailleurs. À l'arrivée, mesurez la température des produits frais : un camion en retard a pu chauffer. Notez l'heure et le problème sur le bon de livraison.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("plats?|assiettes?|soupe|viande|frites"),
+      mots("froide?s?|tiedes?"),
+      mots("clients?|cliente|table|dit|renvoie|renvoye|plaint"),
+    ],
+    sauf: mots("combien|degres?|°|chambre|buffet|livr\\w*|temperature"),
+    dit: {
+      titre: "Un plat servi froid",
+      texte:
+        "Excusez-vous et refaites l'assiette tout de suite, plutôt que de réchauffer celle qui a été touchée. Prévenez la cuisine et revenez voir la table. Si cela se répète, regardez le temps passé au passe, la chaleur des assiettes et le nombre de plats envoyés d'un coup. Un plat chaud se garde au-dessus de 63 °C jusqu'au service.",
+    },
+  },
+  {
+    si: [
+      mots("fideliser|garder|motiver|retenir|souder|remotiver"),
+      mots("equipe|salaries?|employes?|personnel|serveurs?|cuisiniers?|gars"),
+    ],
+    sauf: mots("combien|papiers?|documents?|bulletins?|clients?|contrats?"),
+    dit: {
+      titre: "Garder et motiver son équipe",
+      texte:
+        "Ce qui compte le plus au quotidien : un planning donné tôt et tenu, des heures toutes payées, deux jours de repos de suite quand c'est possible et un merci dit devant les autres. Voyez chacun seul à seul quelques minutes par mois. Confiez une vraie responsabilité à ceux qui veulent avancer. Regardez aussi les retards et les heures en trop : ils préviennent souvent d'un départ.",
+      page: { href: "/planning", label: "Voir le planning" },
+    },
+  },
+  {
+    si: [mots("enceintes?|grossesse")],
+    sauf: mots("salariee?s?|serveuse|employee?s?|cuisiniere|conge|planning|travail\\w*|contrat|licenci\\w*|equipe"),
+    dit: {
+      titre: "Une cliente enceinte à table",
+      texte:
+        "Proposez des plats bien cuits, servis chauds. À éviter : viande crue ou saignante, charcuterie, poisson cru, fumé ou mariné, coquillages crus, fromages au lait cru et à pâte molle, œufs crus ou peu cuits comme dans une mayonnaise, une mousse ou un tiramisu faits maison, crudités mal lavées, et tout alcool, même dans une sauce ou un dessert. Dites-lui ce que contient le plat ; c'est elle qui choisit, avec l'avis de son médecin.",
+      source: {
+        label: "Santé.fr, aliments à éviter pendant la grossesse",
+        url: "https://www.sante.fr/quels-aliments-eviter-et-quelles-precautions-prendre-quand-est-enceinte",
+      },
+    },
+  },
+  {
+    si: [
+      mots("pains?|baguettes?|brioches?|viennoiseries"),
+      mots("rassis|dur|secs?|d hier|de la veille|reste|restes|moisi\\w*"),
+    ],
+    sauf: mots("combien|commander|fournisseur|boulanger|stock"),
+    dit: {
+      titre: "Du pain rassis",
+      texte:
+        "Rassis mais sain, il se cuisine : pain perdu, croûtons, chapelure, farce. Gardez-le au sec, avec la date, et servez-vous-en vite. Une seule trace de moisi : jetez tout le pain, pas seulement le morceau. Ne resservez jamais le pain revenu d'une table. Pour en avoir moins, notez ce qui reste chaque soir et baissez la commande.",
+      page: { href: "/stocks/pertes", label: "Noter une perte" },
     },
   },
 ];

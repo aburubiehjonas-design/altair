@@ -22,7 +22,7 @@ const MESURE =
   /(?<= |^)(?:hier|aujourd|ce matin|ce midi|ce soir|demain|semaine|releve\w*|mesure\w*|dehors|meteo|il fait|fait il|fera|actuel\w*|maintenant|en ce moment)(?= |$)/;
 
 const EQUIPEMENTS: readonly [RegExp, string][] = [
-  [/(?<= |^)(?:congelateurs?|congelos?|armoires? negatives?)(?= |$)/, "congelateur"],
+  [/(?<= |^)(?:congelateurs?|congelos?|congels?|armoires? negatives?)(?= |$)/, "congelateur"],
   [
     /(?<= |^)chambres? (?:froides? )?negatives?(?= |$)|(?<= |^)chambres? froides? negatives?(?= |$)/,
     "chambre_negative",
@@ -148,13 +148,13 @@ function verdict(texte: string, degres: string): Definition | null {
 }
 
 const APPAREIL =
-  "(?:frigos?|frigidaires?|refrigerateurs?|congelateurs?|congelos?|chambres? (?:froides?|negatives?|positives?)|vitrines?|saladettes?|timbres?|armoires? (?:froides?|refrigerees?|negatives?|positives?))";
+  "(?:frigos?|frigidaires?|refrigerateurs?|congelateurs?|congelos?|congels?|chambres? (?:froides?|negatives?|positives?)|vitrines?|saladettes?|timbres?|armoires? (?:froides?|refrigerees?|negatives?|positives?))";
 const VALEUR = "(moins )?(\\d{1,2}(?:,\\d)?)";
 const ENVIRON =
-  "(?:(?:plus de|environ|presque|pres de|sous|en dessous de|au dessous de|au moins|au dessus de|autour de|quasiment|deja|encore|jusqu a|meme) )?";
+  "(?:(?:qu a|plus de|environ|presque|pres de|sous|en dessous de|au dessous de|au moins|au dessus de|autour de|quasiment|deja|encore|jusqu a|meme) )?";
 /** Ce qui peut suivre un degré donné sans son unité ; « 9 h », « 3 portes » ou « 14 euros » n'en sont pas. */
 const APRES_LE_DEGRE =
-  "(?= ?(?:°c?|degres?|c)(?= |$)|$| (?:hier|avant|apres|aujourd|ce|cette|cet|depuis|pendant|toute?|dans la (?:nuit|matinee|journee|soiree)|la (?:nuit|veille)|en (?:arrivant|ouvrant|rentrant|revenant|pleine|debut|fin|plein)|au (?:matin|reveil|lieu|debut|moment|retour|petit)|quand|et|puis|ou|mais|je|on|que|quoi|ca|il|elle|le (?:matin|soir|midi|week|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|du (?:matin|soir)|l apres midi|a (?:l|la|mon|notre|midi|minuit|\\d{1,2} h\\w*)|vers|alors|donc|est|maintenant|encore|toujours|normal|grave|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|meme|sans)(?= |$))";
+  "(?= ?(?:°c?|degres?|c)(?= |$)|$| (?:hier|avant|apres|aujourd|ce|cette|cet|depuis|pendant|toute?|dans la (?:nuit|matinee|journee|soiree)|la (?:nuit|veille)|en (?:arrivant|ouvrant|rentrant|revenant|pleine|debut|fin|plein)|au (?:matin|reveil|lieu|debut|moment|retour|petit)|quand|et|puis|ou|mais|je|on|que|quoi|ca|il|elle|le (?:matin|soir|midi|week|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|du (?:matin|soir)|l apres midi|a (?:l|la|mon|notre|midi|minuit|\\d{1,2} h\\w*)|vers|alors|donc|est|tous|toutes|les deux|maintenant|encore|toujours|normal|grave|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|meme|sans)(?= |$))";
 const ETAT =
   "(?:est|sont|soit|etait|etaient|ete|(?:re)?mont\\w*|grimp\\w*|pass\\w*|(?:re)?descend\\w*|(?:re)?tomb\\w*|affich\\w*|indiqu\\w*|marqu\\w*|attei\\w*|depass\\w*|(?:re)?trouv\\w*|reste\\w*|bloque\\w*|tourn\\w*|dit|disait|donne|montre|fait|faisait|releve\\w*|mesure\\w*|note\\w*)";
 const DEGRE_DIT = [
@@ -171,6 +171,7 @@ const NOMME = new RegExp(`(?<= |^)${APPAREIL}(?= |$)`);
 const SEULEMENT_UN_DEGRE = new RegExp(
   `^(?:a |de )?${VALEUR} ?(?:°c?|degres?)(?: (?:hier|ce|cette|la|dans|soir|matin|midi|nuit|journee))*$`,
 );
+const ARRIVE_A = /(?<= |^)(?:arrivee?s?|livree?s?|recue?s?) a (moins )?(1?\d(?:,\d)?)$/;
 /** Un petit numéro (« frigo 2 ») désigne l'appareil. */
 const NOMBRE_SEUL = new RegExp(
   `^(?:(?:le|la|mon|ma|notre|releve(?: du| de la)?) )?${APPAREIL} (moins )?([5-9]|[1-9]\\d|\\d{1,2},\\d)(?: (?:hier|ce|cette|soir|matin|midi|nuit))*$`,
@@ -228,6 +229,15 @@ export function degreAnnonce(ecrit: string, avant?: string | null): Definition |
       return `${moins ? "-" : ""}${valeur.replace(",", ".")}`;
     }),
   );
+  // « Le poisson est arrivé à 7 » : 7 degrés ou 7 heures, la réponse le dit.
+  const arrive = ARRIVE_A.exec(texte);
+  const recu = arrive && !NOMME.test(texte) && verdict(texte, `${arrive[1] ? "-" : ""}${arrive[2]!.replace(",", ".")}`);
+  if (recu) {
+    const degre = formatTemperature(`${arrive[1] ? "-" : ""}${arrive[2]!.replace(",", ".")}`);
+    // Un signe moins ne peut pas être une heure.
+    if (arrive[1]) return recu;
+    return { ...recu, texte: `Si vous parlez de ${degre} : ${recu.texte}`, certitude: "partielle" };
+  }
   const appareil = EQUIPEMENTS.find(([mots]) => mots.test(texte));
   const e = appareil && EQUIPMENT_KINDS.find((k) => k.code === appareil[1]);
   if (!e || !NOMME.test(texte)) {
