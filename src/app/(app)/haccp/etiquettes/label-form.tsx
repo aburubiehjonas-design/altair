@@ -13,6 +13,7 @@ import {
   SERVICES,
   THAW_STORAGE,
   labelDateTitle,
+  joursSaisis,
   labelDlc,
   MAX_LABEL_DAYS,
   labelStartTitle,
@@ -607,9 +608,11 @@ function CheckSheet({
             </p>
           ) : (
             <p className="mt-1 text-sm font-semibold text-warning" data-label-days-needed>
-              {tropLong
-                ? `${MAX_LABEL_DAYS} jours au plus : corrigez la durée ci-dessous.`
-                : "Indiquez la durée de conservation ci-dessous."}
+              {n !== null && !Number.isInteger(n)
+                ? "Nombre entier de jours, sans virgule : corrigez la durée ci-dessous."
+                : tropLong
+                  ? `${MAX_LABEL_DAYS} jours au plus : corrigez la durée ci-dessous.`
+                  : "Indiquez la durée de conservation ci-dessous."}
             </p>
           )}
           {kind !== "temoin" && (
@@ -627,7 +630,7 @@ function CheckSheet({
                 inputMode="numeric"
                 pattern="[0-9]*"
                 value={days}
-                onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                onChange={(e) => setDays(joursSaisis(e.target.value))}
                 placeholder="Ex. 3"
                 className="h-11 w-20 text-center text-base"
               />
@@ -929,9 +932,11 @@ function CheckSheet({
             : originPassed && dateKind === "dlc"
               ? "DLC passée"
               : !preview
-                ? tropLong
-                  ? `${MAX_LABEL_DAYS} jours au plus`
-                  : "Indiquez la durée"
+                ? n !== null && !Number.isInteger(n)
+                  ? "Jours sans virgule"
+                  : tropLong
+                    ? `${MAX_LABEL_DAYS} jours au plus`
+                    : "Indiquez la durée"
                 : needPreparer
                   ? "Touchez le préparateur"
                   : needAllergens

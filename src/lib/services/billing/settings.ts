@@ -3,6 +3,8 @@ import { eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
+import { parseMe, pennylaneGet, type Fetcher } from "@/lib/pennylane/client";
+import { EDITOR } from "@/lib/site/legal";
 import { checkIban, normalizeCreditorId } from "@/lib/billing/sepa";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
@@ -43,7 +45,38 @@ export async function settingsView(adminUserId: string, dbx: DB = defaultDb) {
   });
 }
 
-export type SettingsInput = { creditorId: string; iban: string; fileVersion: string; pennylaneToken: string };
+export type SettingsInput = {
+  creditorId: string;
+  iban: string;
+  fileVersion: string;
+  pennylaneToken: string;
+  /** Retire la clé enregistrée : les membres gardent leur facture PDF. */
+  removePennylane?: boolean;
+};
+
+/** Droits nécessaires pour déposer une facture électronique. */
+const RIGHTS = { customers: "clients", customer_invoices: "factures clients", file_attachments: "fichiers" };
+/**
+ * Clé essayée avant d'être gardée (C14-174) : une clé refusée, sans les droits d'écriture ou d'une autre société ne se
+ * voyait qu'aux premières factures, ou les rangeait dans la comptabilité d'un autre. GET /me relu le 26/12/2026
+ * (pennylane.readme.io/reference/getme) : `company.reg_no` et `scopes`.
+ */
+async function checkIssuerKey(token: string, fetcher?: Fetcher): Promise<string | null> {
+  const me = parseMe(await pennylaneGet(token, "/me", {}, fetcher));
+  const siren = EDITOR.vatNumber?.slice(-9);
+  if (siren && me.regNo && me.regNo.replace(/\D/g, "").slice(0, 9) !== siren)
+    throw new PlatformActionError(
+      `Cette clé est celle de « ${me.companyName ?? "une autre société"} » : il faut celle de ${EDITOR.name}, qui émet les factures. Rien n'a été changé.`,
+    );
+  const missing = Object.entries(RIGHTS)
+    .filter(([s]) => me.scopes.length && !me.scopes.some((x) => x === s || x === `${s}:all`))
+    .map(([, label]) => label);
+  if (missing.length)
+    throw new PlatformActionError(
+      `Il manque à cette clé un droit en écriture : ${missing.join(", ")}. Créez-en une nouvelle dans Pennylane. Rien n'a été changé.`,
+    );
+  return me.companyName;
+}
 
 /** Enregistre les réglages ; la première fois, les abonnements s'ouvrent. IBAN ou clé laissés vides : inchangés. */
 export async function saveSettings(
@@ -52,7 +85,8 @@ export async function saveSettings(
   meta: { ip: string | null },
   dbx: DB = defaultDb,
   now = new Date(),
-): Promise<{ opened: boolean }> {
+  io: { pennylane?: Fetcher } = {},
+): Promise<{ opened: boolean; pennylane: string | null }> {
   return withoutTenant(async () => {
     await assertPlatformAdmin(adminUserId, dbx);
     if (!encryptionAvailable()) throw new PlatformActionError("Le chiffrement du serveur n'est pas réglé.");
@@ -65,6 +99,8 @@ export async function saveSettings(
     const token = input.pennylaneToken.trim();
     if (token && !/^[\w.~+/=-]{20,2000}$/.test(token))
       throw new PlatformActionError("Cette clé Pennylane n'a pas la bonne forme : copiez-la en entier.");
+    // Hors de la transaction : une réponse lente de Pennylane ne bloque pas les réglages.
+    const company = token ? await checkIssuerKey(token, io.pennylane) : null;
     return dbx.transaction(async (tx) => {
       const [before] = await tx.select().from(R).where(eq(R.id, 1)).for("update");
       if (before && before.creditorId !== creditorId) {
@@ -88,7 +124,7 @@ export async function saveSettings(
         creditorId,
         ...account,
         fileVersion: fileVersion as "08" | "02",
-        pennylaneTokenEnc: token ? seal(token) : (before?.pennylaneTokenEnc ?? null),
+        pennylaneTokenEnc: token ? seal(token) : input.removePennylane ? null : (before?.pennylaneTokenEnc ?? null),
         updatedAt: now,
       };
       await tx
@@ -102,12 +138,17 @@ export async function saveSettings(
         entityType: "platform_settings",
         entityId: "1",
         before: before
-          ? { creditorId: before.creditorId, iban: before.ibanLast4, fileVersion: before.fileVersion }
+          ? {
+              creditorId: before.creditorId,
+              iban: before.ibanLast4,
+              fileVersion: before.fileVersion,
+              pennylane: !!before.pennylaneTokenEnc,
+            }
           : null,
         after: { creditorId, iban: account.ibanLast4, fileVersion, pennylane: !!row.pennylaneTokenEnc },
         ip: meta.ip,
       });
-      return { opened: !before };
+      return { opened: !before, pennylane: company };
     });
   });
 }

@@ -20,6 +20,7 @@ import {
 import { loadScope } from "../../../scope-data";
 import { fmtDateTime, fmtLabelTime } from "@/lib/format/date-heure";
 import { MapPin } from "lucide-react";
+import { LotPlace } from "@/components/haccp/lot-place";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -35,6 +36,10 @@ export default async function LotSearchPage({
   const sp = await searchParams;
   // Un rappel concerne tous les restaurants : celui retenu dans l'en-tête ne limite pas la recherche (C08-189).
   const scope = await loadScope(s.ctx, { ...sp, e: sp.e ?? "all" }, { allowAll: true });
+  const only =
+    scope.establishments.length > 1 && scope.selection !== "all"
+      ? scope.establishments.find((x) => x.id === scope.selection)
+      : undefined;
   const q = typeof sp.q === "string" ? sp.q : "";
   const [r, { rows: imported, incomplete }] = await Promise.all([
     searchLot(s.ctx, scope.establishmentIds, q),
@@ -57,7 +62,7 @@ export default async function LotSearchPage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Retrouver un lot"
-        description="Rappel produit ou contrôle : tapez un n° de lot ou un nom de produit. ALTAIR rassemble la livraison contrôlée, les étiquettes photographiées, les préparations faites avec le lot et le stock, de tous vos établissements accessibles."
+        description={`Rappel produit ou contrôle : tapez un n° de lot ou un nom de produit. ALTAIR rassemble la livraison contrôlée, les étiquettes photographiées, les préparations faites avec le lot et le stock, ${only ? `de ${only.name}` : "de tous vos établissements accessibles"}.`}
       />
       <form method="get" action="/haccp/tracabilite/lot" className="mb-6 flex flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1">
@@ -82,6 +87,7 @@ export default async function LotSearchPage({
           Rechercher
         </button>
       </form>
+      {only && r.query.length >= 2 && <LotPlace name={only.name} query={r.query} />}
       {r.query.length < 2 ? (
         <EmptyState title="Saisissez au moins 2 caractères">
           Tapez le début du numéro de lot écrit sur l&apos;étiquette, ou le nom du produit.

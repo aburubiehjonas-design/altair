@@ -94,7 +94,7 @@ export default async function NotorieteAdsPage() {
                       rel="noopener"
                       className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent hover:underline lg:min-h-0"
                     >
-                      Ouvrir
+                      Ouvrir <span className="sr-only">: {st.title}</span>
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                     </a>
                   )}
