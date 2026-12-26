@@ -16,6 +16,6 @@ describe("chercher au téléphone : les résultats se voient", () => {
     ]);
   });
   it("commande fournisseur : une phrase quand rien ne correspond", () => {
-    expect(lit("src/app/(app)/achats/commandes/order-forms.tsx")).toContain("Aucun produit ne correspond à");
+    expect(lit("src/app/(app)/achats/commandes/editeur-lignes.tsx")).toContain("Aucun produit ne correspond à");
   });
 });

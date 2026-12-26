@@ -60,7 +60,7 @@ export default async function RequestsPage({
           maxLength={100}
           aria-label="Rechercher une demande ou un restaurant"
           placeholder="Demande ou restaurant"
-          className="min-w-0 flex-1 basis-full sm:basis-auto"
+          className="min-w-0 flex-1 basis-full sm:basis-0"
         />
         <Select name="type" defaultValue={kind} aria-label="Type" className="w-auto flex-1 sm:flex-none">
           <option value="">Tous les types</option>

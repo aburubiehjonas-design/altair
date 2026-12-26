@@ -89,7 +89,9 @@ export default async function PeriodClosesPage({
             </p>
             <p className="mb-1 text-xs">
               Depuis le 26 décembre 2026, le coût des marchandises d&apos;un mois tient compte de tous ses inventaires,
-              même s&apos;il en manque un avant ou après : il peut différer du chiffre figé.
+              même s&apos;il en manque un avant ou après : il peut différer du chiffre figé. Les heures majorées
+              comptent aussi le jour où elles sont faites : une semaine à cheval sur deux mois est partagée entre les
+              deux.
             </p>
             <p className="text-xs">
               Des données ont aussi pu arriver après la clôture (Pennylane, caisse ou réglage modifié). Les chiffres

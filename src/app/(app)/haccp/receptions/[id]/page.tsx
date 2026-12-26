@@ -147,10 +147,10 @@ export default async function ReceptionPage({
                         {l.temperature ? formatTemperature(l.temperature) : "—"}
                         {l.tempMax && <p className="text-xs text-muted">max {formatTemperature(l.tempMax)}</p>}
                       </td>
-                      <td data-label="DLC" className="num">
+                      <td data-label="DLC" data-vide={l.dlc ? undefined : ""} className="num">
                         {l.dlc ? day(l.dlc) : "—"}
                       </td>
-                      <td data-label="Lot" className="text-xs">
+                      <td data-label="Lot" data-vide={l.lotNumber ? undefined : ""} className="text-xs">
                         {l.lotNumber ?? "—"}
                       </td>
                       <td data-label="Contrôle">

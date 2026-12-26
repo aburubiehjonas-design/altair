@@ -37,7 +37,7 @@ function GapTable({ lines }: { lines: ExpressCountLine[] }) {
         return (
           <li key={l.itemId} className="flex items-center justify-between gap-3 py-2 text-sm">
             <span className="min-w-0">
-              <span className="block truncate font-medium text-fg">{l.name}</span>
+              <span className="line-clamp-2 font-medium text-fg [overflow-wrap:anywhere]">{l.name}</span>
               <span className="block text-xs text-muted">
                 Compté {unitCount(new D(l.counted).toDecimalPlaces(2), l.unit)}
                 {l.expected !== null
@@ -106,7 +106,7 @@ export default async function ExpressCountPage({
               {sheet.items.map((i, n) => (
                 <li key={i.itemId} className="flex items-center justify-between gap-3 py-2.5">
                   <label htmlFor={`q-${i.itemId}`} className="min-w-0 flex-1 text-sm">
-                    <span className="block truncate font-medium text-fg">
+                    <span className="line-clamp-2 font-medium text-fg [overflow-wrap:anywhere]">
                       {n + 1}. {i.name}
                     </span>
                     <span className="block text-xs text-muted">

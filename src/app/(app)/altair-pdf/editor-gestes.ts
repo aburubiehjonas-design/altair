@@ -57,13 +57,14 @@ export function useGestesLignes(
   s: EtatEditeur,
   checkFont: (line: TextLine, text: string) => Promise<FontVerdict | string>,
 ) {
-  const { page, edits, setEdits, setFixing } = s;
+  const { page, edits, setEdits, setFixing, setRewriting } = s;
   const [verdicts, setVerdicts] = useState<Record<string, FontVerdict | string>>({});
   const [fills, setFills] = useState<Record<string, string>>({});
   const img = useRef<HTMLImageElement>(null);
   const fixStart = (l: TextLine) => {
     const k = lineKey(page, l);
     if (!fills[k] && img.current) setFills((c) => ({ ...c, [k]: sampleFill(img.current!, l) }));
+    setRewriting(false);
     setFixing(l);
   };
   /** Ligne corrigée : ajoutée, mise à jour, ou retirée si le texte redevient celui d'origine. */
@@ -191,6 +192,8 @@ export function useGestesPage(s: EtatEditeur, { add }: GestesAjouts, { fixStart 
     }
   };
   const down = (e: RPointerEvent) => {
+    // La paume ou un deuxième doigt tirait le trait vers lui.
+    if (!e.isPrimary) return;
     closing.current = typing !== null || fixing !== null;
     if (!r || !DRAWS.has(mode)) return;
     const p = at(e);
@@ -199,7 +202,7 @@ export function useGestesPage(s: EtatEditeur, { add }: GestesAjouts, { fixStart 
     if (mode === "dessin") setDraft({ t: "dessin", p: page, c: color, e: 1.5, pts: [[p]] });
   };
   const move = (e: RPointerEvent) => {
-    if (!start.current) return;
+    if (!start.current || !e.isPrimary) return;
     const p = at(e);
     if (mode === "dessin" && draft?.t === "dessin") {
       const last = draft.pts[0]!.at(-1)!;
@@ -215,7 +218,8 @@ export function useGestesPage(s: EtatEditeur, { add }: GestesAjouts, { fixStart 
           : { t: "surligner", p: page, c: color === "noir" ? "jaune" : color, ...b },
     );
   };
-  const up = () => {
+  const up = (e: RPointerEvent) => {
+    if (!e.isPrimary) return;
     start.current = null;
     if (draft) setEdits((cur) => [...cur, draft]);
     setDraft(null);

@@ -168,7 +168,7 @@ export default async function LossesPage({
               {shown.map(({ loss, name, unit, establishmentName }) => (
                 <tr
                   key={loss.id}
-                  className={`border-b border-border last:border-0 ${loss.cancelledAt ? "opacity-50" : ""}`}
+                  className={`border-b border-border last:border-0 ${loss.cancelledAt ? "text-muted [&_img]:opacity-50" : ""}`}
                 >
                   <td className="px-5 py-3">
                     <span className="flex items-center gap-3">

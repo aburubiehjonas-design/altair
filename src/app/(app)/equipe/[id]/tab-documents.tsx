@@ -18,7 +18,6 @@ export async function DocumentsTab(entree: EntreeDocuments) {
       {sp.signature === "envoyee" && (
         <Alert tone="success" title="Document envoyé pour signature : le salarié a reçu le lien par e-mail." />
       )}
-      {sp.erreur && <Alert tone="danger" title={sp.erreur.slice(0, 300)} />}
 
       <ListeDocuments v={v} />
       <SignaturesPlanning v={v} />
