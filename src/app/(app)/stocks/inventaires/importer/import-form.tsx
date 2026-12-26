@@ -280,7 +280,7 @@ function Preview({
                   <td className="num px-3 py-2 text-right">
                     {r.rawQuantity} {r.rawUnit ?? ""}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="col-span-full px-3 py-2">
                     <RowProduct row={r} choice={c} item={it ?? null} options={options} onChoose={(x) => set(i, x)} />
                     {r.matchedBy === "ressemblance" && c.itemId === r.itemId && (
                       <span className="block text-xs text-warning">Rapproché par ressemblance : vérifiez.</span>
@@ -301,7 +301,12 @@ function Preview({
                       </>
                     ) : (
                       <>
-                        <Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge>
+                        {/* Nom de rayon, produit non compté : rien n'est illisible (C03-300). */}
+                        {r.status === "quantite_illisible" && !r.rawQuantity ? (
+                          <Badge tone="neutral">Sans quantité</Badge>
+                        ) : (
+                          <Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge>
+                        )}
                         {r.note && <span className="block text-xs text-muted">{r.note}</span>}
                       </>
                     )}

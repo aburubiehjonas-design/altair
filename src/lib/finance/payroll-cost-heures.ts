@@ -197,7 +197,7 @@ export function ajouterMajorations(c: Contexte, e: Etablissement, h: Heures) {
       before += total.get(date)!;
     }
     for (const d of own) {
-      if (!inWindow(d.date) || replaced.has(d.date)) continue;
+      if (d.flatRate || !inWindow(d.date) || replaced.has(d.date)) continue;
       const from = start.get(d.date)!,
         all = total.get(d.date)!;
       const split = subSplits(splitWeek(from + all, d.contractWeeklyMinutes), splitWeek(from, d.contractWeeklyMinutes));

@@ -290,7 +290,7 @@ export default async function RecallsPage({
                 )}
                 <ul className="space-y-4">
                   {open.slice(todo.debut, todo.debut + MINE_PER_PAGE).map((r) => (
-                    <li key={r.id}>
+                    <li key={r.action?.id ?? r.id}>
                       <RecallCard r={r} canRecord={canRecord} canManage={canManage} />
                     </li>
                   ))}

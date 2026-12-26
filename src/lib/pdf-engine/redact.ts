@@ -31,6 +31,7 @@ import {
   type PDFObject,
   type PDFPage,
 } from "pdf-lib";
+import { parseQpdfJson } from "./qpdf-json";
 import { openPdf } from "./open-pdf";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
@@ -451,7 +452,7 @@ async function allStrings(dir: string, path: string): Promise<string> {
     } else if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === "object") Object.values(v).forEach(walk);
   };
-  walk(JSON.parse(j.stdout.toString("utf8")));
+  walk(await parseQpdfJson(j.stdout));
   return out.join("\n");
 }
 

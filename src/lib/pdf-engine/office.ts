@@ -16,7 +16,14 @@ import { logged } from "@/lib/fallback";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { strFromU8, strToU8 } from "fflate";
-import { compteur, type Morceaux, parMorceaux, remplacerParMorceaux, zipParMorceaux } from "@/lib/files/par-morceaux";
+import {
+  compteur,
+  parMorceaux,
+  remplacerMotif,
+  remplacerParMorceaux,
+  zipParMorceaux,
+  type Morceaux,
+} from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
 import { balisesSeules } from "@/lib/files/balises";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
@@ -287,7 +294,7 @@ export async function contentChecks(source: string, result: string, minRetention
     });
     return checks;
   }
-  const ret = await wordRetention(source, result);
+  const ret = await wordRetention(source, result, true);
   // Un mot par ligne : deux colonnes voisines (« 100 » et « 100,50 ») ne se lisent pas comme un seul montant.
   checks.push({
     label: "Texte conservé",
@@ -581,6 +588,8 @@ async function reread(
   tag: string,
   /** Texte repris dans une image : présent, mais invisible à la relecture. */
   drawn = "",
+  /** Nombres suivis d'un exposant : [collé, séparé], comparés séparés des deux côtés. */
+  signed: [string, string][] = [],
 ) {
   const back = join(dir, `relu-${tag}`);
   await soffice(dir, ["--convert-to", "pdf", file], back);
@@ -596,7 +605,10 @@ async function reread(
     status: target === "pptx" ? (backPages === sourcePages ? "ok" : "echec") : backPages ? "ok" : "echec",
     detail: `${pluriel(sourcePages, "page")} dans le PDF, ${pluriel(backPages, target === "pptx" ? "diapositive produite" : "page produite")}`,
   });
-  checks.push(...(await contentChecks(sourceText, backText, 0.95)));
+  const spaced = new Map(signed);
+  const apart = async (text: string) =>
+    spaced.size ? parMorceaux(remplacerMotif(text, /\S+/g, compteur(), ([t]) => spaced.get(t) ?? t)) : text;
+  checks.push(...(await contentChecks(await apart(sourceText), await apart(backText), 0.95)));
   return checks;
 }
 
@@ -680,6 +692,7 @@ export async function pdfVersOffice(
       "docx",
       "modifiable",
       word.drawn,
+      word.signed,
     );
     if (!failed(checks))
       return {

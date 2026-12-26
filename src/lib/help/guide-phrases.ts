@@ -251,6 +251,12 @@ const PHRASES: Record<string, string> = {
     "exporter la mercuriale d'un fournisseur | récupérer mes prix dans un fichier excel | imprimer la liste des prix | envoyer mes tarifs au chef | sortir tous mes prix d'achat | télécharger la liste des prix fournisseurs",
   "copier-ses-fournisseurs":
     "reprendre les fournisseurs de mon autre restaurant | j'ouvre un deuxième restaurant avec les mêmes fournisseurs | copier mes fournisseurs | transférer les fournisseurs vers un autre établissement | exporter la liste des fournisseurs | importer mes fournisseurs depuis un autre logiciel",
+  "convertir-un-pdf":
+    "transformer un pdf en powerpoint | passer un pdf en word | mettre un pdf dans excel | récupérer un tableau d'un pdf | changer un word en pdf | faire un pdf avec des photos | convertir un fichier | mettre mon menu word en pdf",
+  "mettre-un-mot-de-passe-sur-un-pdf":
+    "protéger un pdf avec un code | verrouiller un document pdf | que personne n'ouvre mon pdf | enlever le mot de passe d'un pdf",
+  "verifier-les-durees-de-travail":
+    "quelqu'un a fait plus de 48 heures cette semaine | le repos entre deux services est trop court | mon cuisinier a trop travaillé | qui a dépassé les heures autorisées | pas assez de repos entre deux journées | est-ce que je respecte le temps de travail | plus de onze heures dans la journée | il a fait trop d'heures | il finit à minuit et reprend à 8 h | combien d'heures maximum par semaine | fini tard et reprend tôt le lendemain",
   "importer-une-mercuriale":
     "les prix du saumon | charger la liste de prix du fournisseur | nouveau tarif en pdf | catalogue du grossiste | liste de prix du fournisseur | nouveaux tarifs | tarif en pdf | mettre à jour les prix du grossiste | catalogue fournisseur | fichier excel de prix | j'ai reçu les nouveaux tarifs | le fournisseur m'a donné sa grille de prix | prix du poisson chez mon fournisseur | prix du saumon au kilo | le tarif du poissonnier",
   "ajouter-un-fournisseur":
@@ -278,7 +284,7 @@ const PHRASES: Record<string, string> = {
   "fixer-un-budget-dachat":
     "ne pas dépenser trop en marchandises | limite d'achats du mois | ne pas dépenser trop chez les fournisseurs | limite d'achats par semaine | être prévenu si je commande trop | plafond de dépenses en marchandise | enveloppe pour les courses",
   "verifier-que-la-commande-est-partie":
-    "le fournisseur n'a rien reçu | ma commande est-elle bien envoyée | pas de réponse du fournisseur | le mail de commande n'est pas arrivé | le livreur dit qu'il n'a pas de commande | renvoyer la commande | les légumes arrivent toujours en retard | le livreur ne vient pas | ma commande n'est pas arrivée | toujours pas livré | le camion a deux heures de retard | mon fournisseur livre en retard",
+    "ma commande n'est pas partie par mail | l'e-mail de commande n'est pas parti | le fournisseur n'a rien reçu | ma commande est-elle bien envoyée | pas de réponse du fournisseur | le mail de commande n'est pas arrivé | le livreur dit qu'il n'a pas de commande | renvoyer la commande | les légumes arrivent toujours en retard | le livreur ne vient pas | ma commande n'est pas arrivée | toujours pas livré | le camion a deux heures de retard | mon fournisseur livre en retard",
   "annuler-une-commande":
     "je me suis trompé dans ma commande | commandé en double | trop commandé | stopper une commande envoyée | j'ai commandé trop | erreur dans ma commande | commande en double | changer la quantité après l'envoi | je ne veux plus de cette livraison | ajouter un produit à une commande déjà partie | j'ai commandé quarante au lieu de quatre | j'ai cliqué deux fois sur envoyer | je me suis trompé de fournisseur | trop de tomates commandées | commande partie deux fois",
   "commander-pour-plusieurs-restaurants":

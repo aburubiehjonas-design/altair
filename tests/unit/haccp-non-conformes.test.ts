@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 import { nonConformLink } from "@/lib/haccp/non-conform";
 
 const est = "e1";
@@ -31,7 +32,7 @@ describe("non-conformités des 7 derniers jours (C01-132)", () => {
 
 describe("écrans HACCP (tour 15)", () => {
   it("la date de l'étiquette est calculée sur le jour choisi, pas sur aujourd'hui (C01-137)", () => {
-    const src = page("etiquettes/label-form.tsx");
+    const src = lirePage("src/app/(app)/haccp/etiquettes/label-form.tsx");
     expect(src).toContain("day: day || today");
     expect(src).not.toMatch(/name="day"[^>]*defaultValue/);
   });
