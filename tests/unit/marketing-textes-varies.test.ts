@@ -17,7 +17,7 @@ describe("photo du lieu ou de l'équipe : rien à goûter (C04-226)", () => {
     for (const t of ["Terrasse 2", "Brigade au passe", "Salle un soir de jazz", "Notre équipe"])
       for (const k of ["a", "b", "c", "d", "e"]) {
         expect(photo(t, k), t).not.toMatch(/goûter|savourer|découvrir|tenter|😋/);
-        expect(photo(t, k), t).toMatch(/, chez Le Fictif/);
+        expect(photo(t, k), t).toMatch(/, au Fictif/);
       }
     for (const t of ["Burger en terrasse", "Blanquette de veau", "Tartare", "Baron d'agneau", "Tablette de chocolat"])
       expect(isPlacePhoto(t), t).toBe(false);

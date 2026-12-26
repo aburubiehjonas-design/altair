@@ -41,7 +41,7 @@ export default async function TransferPage({
           </Link>
         }
       />
-      {cree && (
+      {cree && !tr.cancelledAt && (
         <div className="mb-4">
           <Alert
             tone="success"

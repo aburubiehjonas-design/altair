@@ -14,7 +14,7 @@ export type DeleteCompanyState = { status: "idle" | "error"; message: string | n
 
 export async function deleteCompanyAction(_p: DeleteCompanyState, f: FormData): Promise<DeleteCompanyState> {
   f = asForm(f);
-  const s = await requirePage(); // droits vérifiés par le service (propriétaire, ou super-administrateur dans une organisation de test)
+  const s = await requirePage(undefined, { arret: true }); // droits vérifiés par le service (propriétaire, ou super-administrateur dans une organisation de test)
   try {
     await confirmOwnPassword(s.user.id, String(f.get("password") ?? "").slice(0, 256));
     await deleteCompany(s.ctx, {

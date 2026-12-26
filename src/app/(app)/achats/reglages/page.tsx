@@ -210,8 +210,17 @@ export default async function PurchaseSettingsPage({
         )}
         {perEst.map(({ e, c }) => (
           <Card key={e.id}>
-            <CardTitle hint="Réglages propres à cet établissement">{e.name}</CardTitle>
-            <Effective c={c.effective} testId={e.id} />
+            {/* Sans réglage propre, les cinq lignes du bloc commun se répétaient pour chaque restaurant (C03-261). */}
+            <CardTitle hint={hasOwn(c.own) ? "Réglages propres à cet établissement" : "Aucun réglage propre"}>
+              {e.name}
+            </CardTitle>
+            {org && !hasOwn(c.own) ? (
+              <p className="mb-2 text-sm" data-purchase-control-inherit={e.id}>
+                Suit les réglages de « Tous les établissements ».
+              </p>
+            ) : (
+              <Effective c={c.effective} testId={e.id} />
+            )}
             {canManage && (
               <Pli toujours={perEst.length > 1 && !hasOwn(c.own)}>
                 <ActionForm
