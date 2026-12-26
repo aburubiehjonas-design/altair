@@ -1,6 +1,7 @@
 import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { listTrackedItems } from "@/lib/services/purchasing/purchases-analyse";
@@ -47,20 +48,20 @@ export default async function PricesPage({
             Prix unitaires HT relevés sur les factures, réceptions et mercuriales. « Dernier achat » compare les deux
             derniers prix payés ; « Sur la fenêtre » compare au prix connu il y a {control.riseWindowDays} jours (seuil{" "}
             {fmtThreshold(threshold)} %,{" "}
-            <Link href="/achats/reglages" className="underline">
+            <LienIci href="/achats/reglages" className="underline">
               réglable
-            </Link>
+            </LienIci>
             ). L&apos;impact annuel est une estimation de gestion, pas un résultat comptable.
           </>
         }
         actions={
           <div className="flex items-center gap-3">
-            <Link
+            <LienIci
               href="/achats/prix/pennylane"
               className="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               Prix depuis Pennylane
-            </Link>
+            </LienIci>
             <Link
               href={isCentralPurchasing(s.user) ? "/achats" : "/achats/mercuriales"}
               className="text-sm text-muted hover:text-fg"

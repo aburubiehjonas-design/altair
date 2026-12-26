@@ -4,6 +4,7 @@
  * ouverture : avec 100 lignes, 30 accidents et 40 salariés, la page pesait 2,6 Mo de formulaires jamais ouverts (C06-114).
  */
 import { createContext, useContext, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { AddLabel, addBox, addSummary } from "@/components/ui/add-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { LazyDetails } from "@/components/ui/lazy-details";
@@ -13,6 +14,7 @@ import { TOPICS } from "@/lib/admin/registers";
 import {
   deviceLabel,
   DEVICE_KINDS,
+  REGISTER_CHOICES,
   RESULTS,
   SAFETY_TOPICS,
   SAFETY_TRAININGS,
@@ -64,6 +66,39 @@ function Field({
   );
 }
 
+/** Cases repliées : la même saisie vaut aussi pour d'autres contrôles ou d'autres salariés (C06-185, C06-186). */
+function AlsoFold({
+  name,
+  label,
+  hint,
+  choices,
+}: {
+  name: string;
+  label: string;
+  hint: string;
+  choices: readonly { id: string; name: string }[];
+}) {
+  return (
+    <details className="group sm:col-span-2" data-also={name}>
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-fg lg:min-h-8">
+        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+        {label}
+      </summary>
+      <fieldset className="mt-1 min-w-0">
+        <legend className="mb-1 text-xs text-muted">{hint}</legend>
+        <div className="grid gap-x-4 sm:grid-cols-2">
+          {choices.map((c) => (
+            <label key={c.id} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-8">
+              <input type="checkbox" name={name} value={c.id} className="h-5 w-5 shrink-0" />
+              <span className="min-w-0 break-words">{c.name}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </details>
+  );
+}
+
 /** « Annuler » une ligne, avec son motif. */
 /** `name` : la ligne visée, lue par un lecteur d'écran, sinon cent boutons « Annuler » se ressemblent (C06-172). */
 export function CancelRow({ id, of, name }: { id: string; of: "entry" | "accident"; name: string }) {
@@ -108,6 +143,8 @@ export function EntryFields({
   const drill = kind === "exercice_incendie";
   const k = e?.id ?? (drill ? "ex" : "co");
   const own = e?.topic === "autre" ? e.title : "";
+  // Ni sur une correction, ni sur un défaut réparé : ces gestes ne visent qu'un contrôle.
+  const visit = !drill && !e && !due;
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Field id={`${k}-topic`} label={drill ? "Exercice" : "Contrôle ou visite"} required>
@@ -200,6 +237,14 @@ export function EntryFields({
           className={area}
         />
       </Field>
+      {visit && (
+        <AlsoFold
+          name="also"
+          label="Cette visite couvrait aussi un autre contrôle"
+          hint="Même date, même organisme, et « Conforme » si vous l'avez choisi. Des réserves ou une observation restent sur le contrôle choisi plus haut."
+          choices={REGISTER_CHOICES.map((t) => ({ id: t.code, name: t.label }))}
+        />
+      )}
     </div>
   );
 }
@@ -543,6 +588,14 @@ function TrainingFields({ t, today }: { t?: SafetyTrainingRow; today: string }) 
       <Field id={`${k}-v`} label="À renouveler le (secouriste : deux ans si vide)">
         <Input id={`${k}-v`} name="validUntil" type="date" defaultValue={t?.validUntil ?? ""} />
       </Field>
+      {!t && employees.length > 1 && (
+        <AlsoFold
+          name="alsoEmployee"
+          label="D'autres salariés ont suivi cette formation"
+          hint="Une ligne est notée pour chacun, avec les mêmes dates."
+          choices={employees}
+        />
+      )}
     </div>
   );
 }

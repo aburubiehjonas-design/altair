@@ -532,6 +532,8 @@ export async function runSignatureReminders(
         eq(sr.status, "en_attente"),
         lt(sr.remindersSent, REMINDER_AFTER_DAYS.length),
         gt(sr.expiresAt, new Date(now.getTime() + 86_400_000)),
+        // Accès arrêté : le lien déjà reçu serait remplacé par un e-mail qui ne part pas (C16-182).
+        organisationOuverte(sr.organizationId),
         eq(schema.organizations.isDemo, false),
       ),
     );

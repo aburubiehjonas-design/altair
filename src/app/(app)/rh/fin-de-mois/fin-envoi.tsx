@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
 import { Card, Input } from "@/components/ui/primitives";
@@ -116,9 +116,9 @@ function Suivi({ m }: { m: FinDeMois }) {
               {x.mark}
             </span>
             {"href" in x && x.href ? (
-              <Link href={x.href} className="font-semibold text-fg hover:underline">
+              <LienIci href={x.href} className="font-semibold text-fg hover:underline">
                 {x.title}
-              </Link>
+              </LienIci>
             ) : (
               <b className="font-semibold text-fg">{x.title}</b>
             )}

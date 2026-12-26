@@ -25,15 +25,14 @@ const day = (d: Date) =>
 
 const panel = "rounded-[var(--radius-card)] border border-border bg-surface p-5";
 
-const Back = ({ href }: { href: string }) => (
-  <p className="mt-4 text-sm">
-    <Link
-      href={href}
-      className="inline-flex min-h-6 items-center gap-1 font-medium text-muted hover:text-fg pointer-coarse:min-h-11"
-    >
-      <ChevronLeft aria-hidden className="h-4 w-4" /> Retour
-    </Link>
-  </p>
+/** Même retour que sur les autres pages de réglages : au-dessus du titre, avec le nom de la page (C07-125). */
+const Back = ({ journal }: { journal: boolean }) => (
+  <Link
+    href={journal ? "/administration/journal" : "/"}
+    className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-fg"
+  >
+    <ChevronLeft aria-hidden className="h-4 w-4" /> {journal ? "Journal et données" : "Accueil"}
+  </Link>
 );
 
 /** Étape numérotée : cochée une fois faite, en gris tant que la précédente manque. */
@@ -74,9 +73,11 @@ function Step({
 export default async function CloseAccountPage() {
   const s = await requirePage(undefined, { arret: true });
   const owner = s.ctx.role === "owner" && s.ctx.establishmentIds === null;
+  const journal = hasPermission(s.ctx, "audit.view");
   if (!owner || s.org.isTest) {
     return (
       <>
+        <Back journal={journal} />
         <PageHeader eyebrow="Réglages" title="Fermer le compte du restaurant" />
         <Alert
           tone="warning"
@@ -86,13 +87,13 @@ export default async function CloseAccountPage() {
               : "Seul le propriétaire du compte peut le fermer."
           }
         />
-        <Back href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"} />
       </>
     );
   }
   if (s.org.closureRequestedAt) {
     return (
       <>
+        <Back journal={journal} />
         <PageHeader eyebrow="Réglages" title="Fermer le compte du restaurant" />
         <SettingsPage>
           <section className={panel} data-closure-pending>
@@ -108,7 +109,6 @@ export default async function CloseAccountPage() {
             <h2 className="mb-2 text-lead font-semibold text-fg">Votre archive</h2>
             <ArchiveStep archivedAt={fr(await recentExportAt(s.org.id))} />
           </section>
-          <Back href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"} />
         </SettingsPage>
       </>
     );
@@ -116,6 +116,7 @@ export default async function CloseAccountPage() {
   const [archivedAt, subscription] = await Promise.all([recentExportAt(s.org.id), closureBlockedBy(s.ctx)]);
   return (
     <>
+      <Back journal={journal} />
       <PageHeader
         eyebrow="Réglages"
         title="Fermer le compte du restaurant"
@@ -185,7 +186,6 @@ export default async function CloseAccountPage() {
             )}
           </Step>
         </ol>
-        <Back href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"} />
       </SettingsPage>
     </>
   );
