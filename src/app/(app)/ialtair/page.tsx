@@ -140,7 +140,7 @@ export default async function IaltairPage({
             ) : (
               <li key={m.id}>
                 {m.reponse ? (
-                  <ReponseVue r={m.reponse} pdf={`/ialtair/${ouverte.id}/pdf?r=${m.id}`} appli={appli} />
+                  <ReponseVue r={m.reponse} pdf={`/ialtair/${ouverte.id}/pdf/${m.id}`} appli={appli} />
                 ) : (
                   <p className="text-sm text-muted">Cette ancienne réponse ne peut plus être affichée.</p>
                 )}
