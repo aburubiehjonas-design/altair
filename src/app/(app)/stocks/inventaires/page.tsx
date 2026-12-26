@@ -1,3 +1,4 @@
+import { LienIci } from "@/components/ui/lien-ici";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -104,9 +105,9 @@ export default async function StocksPage({
             />
             <p className="mt-4 border-t border-border pt-4 text-sm">
               Vous avez déjà compté sur papier ou dans un tableur ?{" "}
-              <Link href="/stocks/inventaires/importer" className="font-medium text-accent hover:underline">
+              <LienIci href="/stocks/inventaires/importer" className="font-medium text-accent hover:underline">
                 Importer un inventaire (Excel, CSV, PDF)
-              </Link>
+              </LienIci>
             </p>
           </ModalButton>
         )}
