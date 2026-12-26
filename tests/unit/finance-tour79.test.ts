@@ -24,12 +24,35 @@ describe("C19-242 : « 1.250 » vaut mille deux cent cinquante euros quand le fi
     expect(lire(["0.500", "1.250"])).toEqual(["0.500", "1.250"]);
   });
 
-  it("un logiciel qui écrit toujours trois décimales est lu comme avant", () => {
-    expect(lire(["45.300", "12.000", "7.500"])).toEqual(["45.300", "12.000", "7.500"]);
+  it("C19-245 : un fichier entièrement écrit ainsi ne prouve rien, il est refusé et une ligne réécrite suffit", () => {
+    const jours = ["1.250", "2.340", "1.980", "3.105"];
+    const message = "(une seule ligne corrigée suffit pour tout le fichier)";
+    expect(() => lire(jours)).toThrow(`montant ambigu « 1.250 » : écrivez « 1250,00 » ou « 1.25 » ${message}`);
+    expect(() => lire(["3,105", "1,250", "2,340"])).toThrow("écrivez « 3105.00 » ou « 3,1050 »");
+    const v = ventes(jours);
+    expect(v.rows).toEqual([]);
+    expect(v.errors.map((e) => e.line)).toEqual([2, 3, 4, 5]);
+    expect(ventes(["1250,00", ...jours.slice(1)]).totals.ttc).toBe("8675.00");
+    // Un logiciel qui écrit vraiment trois décimales : la même ligne réécrite le dit.
+    expect(ventes(["1.25", ...jours.slice(1, 3)]).totals.ttc).toBe("5.57");
+    expect(ventes(["0.500", "1.250", "2.340"]).totals.ttc).toBe("4.09");
+  });
+
+  it("C19-245 : relevé bancaire sans aucun centime", () => {
+    const releve = (montants: string[]) =>
+      parseStatement("r.csv", "Date;Libellé;Montant\n" + montants.map((m) => `02/11/2026;VIR;${m}`).join("\n"));
+    const r = releve(["1.250", "2.340", "1.980", "-3.105"]);
+    expect(r.rows).toEqual([]);
+    expect(r.errors).toHaveLength(4);
+    expect(releve(["1250,00", "2.340", "-3.105"]).rows.map((x) => x.amount)).toEqual([
+      "1250.0000",
+      "2340.0000",
+      "-3105.0000",
+    ]);
   });
 
   it("sans indice, le montant est refusé avec la bonne écriture à donner", () => {
-    expect(() => lire(["1.250", "850"])).toThrow("montant ambigu « 1.250 » : écrivez « 1250 » ou « 1,25 »");
+    expect(() => lire(["1.250", "850"])).toThrow("montant ambigu « 1.250 » : écrivez « 1250,00 » ou « 1.25 »");
     expect(() => lire(["1.250", "45,30", "12.50"])).toThrow("ambigu");
   });
 
