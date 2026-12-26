@@ -136,6 +136,13 @@ export default async function CreditRequestPage({
           </Alert>
         </div>
       )}
+      {ok === "limite_envoi" && (
+        <div className="mb-4">
+          <Alert tone="danger" title="Limite d'envoi d'e-mails atteinte.">
+            Réessayez plus tard, ou utilisez l&apos;e-mail prérempli.
+          </Alert>
+        </div>
+      )}
       {(ok === "sans_adresse" || ok === "adresse_invalide") && (
         <div className="mb-4">
           <Alert tone="danger" title="Pas d'adresse e-mail valide sur la fiche du fournisseur.">

@@ -38,9 +38,10 @@ import {
   replaceWeekNotice,
   saveNotice,
   sendWeekNotice,
+  type NoticeMail,
 } from "@/lib/services/team/planning-notices";
 import { changedDays } from "@/lib/team/planning-notices";
-import { teamMailConfig } from "@/lib/services/core/mail";
+import { mailLimitReached, teamMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen, assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { seulementRefus } from "@/lib/errors";
@@ -944,7 +945,8 @@ export async function setWeekPublished(
     (!already.publishedTeams || (!!teamArg && already.publishedTeams.includes(teamArg)));
   if (!keepsPublished) await openPeriod(dbx, ctx, establishmentId, { from: monday, to: addDays(monday, 6) });
   const team = opts.team?.trim() || null;
-  let emailed = 0;
+  let emailed = 0,
+    missed: string[] = [];
   let nowPublished = false;
   await dbx.transaction(async (tx) => {
     // Deux appuis sur « Publier » : le second attend, puis ne trouve rien de nouveau à annoncer à l'équipe.
@@ -978,9 +980,17 @@ export async function setWeekPublished(
       .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set });
     const wasPublishedForTeam = !!prior?.publishedAt && (wasAll || (team ? wasTeams.includes(team) : true));
     if (published)
-      emailed = await notifyWeek(tx, ctx.organizationId, establishmentId, monday, wasPublishedForTeam, team, teams);
+      ({ emailed, missed } = await notifyWeek(
+        tx,
+        ctx.organizationId,
+        establishmentId,
+        monday,
+        wasPublishedForTeam,
+        team,
+        teams,
+      ));
     else if (wasPublishedForTeam) {
-      emailed = await notifyWithdrawn(tx, ctx.organizationId, establishmentId, monday, team);
+      ({ emailed, missed } = await notifyWithdrawn(tx, ctx.organizationId, establishmentId, monday, team));
       const week = team ? await loadWeek(tx, ctx.organizationId, establishmentId, monday) : null;
       const out = week
         ? [
@@ -997,7 +1007,7 @@ export async function setWeekPublished(
       action: published ? "planning.publish" : "planning.unpublish",
       entityType: "establishment",
       entityId: establishmentId,
-      after: { weekStart: monday, team, emailed },
+      after: { weekStart: monday, team, emailed, ...(missed.length ? { missed: missed.length } : {}) },
     });
   });
   // Archive : PDF de ce qui est publié (toutes équipes ou équipes publiées), régénéré à chaque publication.
@@ -1010,7 +1020,8 @@ export async function setWeekPublished(
         and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)),
       );
   }
-  return { emailed };
+  // Salariés sans accès à ALTAIR dont l'e-mail n'est pas parti (C16-195) : la publication le dit, avec la raison.
+  return { emailed, missed, limit: missed.length > 0 && (await mailLimitReached(ctx.organizationId, dbx)) };
 }
 
 /** Équipes présentes la semaine : salariés actifs et shifts posés. */
@@ -1093,6 +1104,21 @@ export async function saveDayNote(
   });
 }
 
+/** Prévient chaque salarié, l'un après l'autre : combien d'e-mails partis, et qui n'a pas pu en recevoir. */
+async function countMails<T extends { e: { firstName: string; lastName: string } }>(
+  people: readonly T[],
+  send: (p: T) => Promise<NoticeMail>,
+) {
+  let emailed = 0;
+  const missed: string[] = [];
+  for (const p of people) {
+    const r = await send(p);
+    if (r === "parti") emailed++;
+    if (r === "manque") missed.push(`${p.e.firstName} ${p.e.lastName}`.trim());
+  }
+  return { emailed, missed };
+}
+
 /** Planning dépublié : chaque salarié qui l'avait reçu est prévenu qu'il n'est plus valable (une nouvelle version suivra). */
 async function notifyWithdrawn(
   tx: Tx,
@@ -1110,11 +1136,9 @@ async function notifyWithdrawn(
     // Salariés prêtés : seulement ceux qui avaient un shift dans ce qui est retiré.
     ...guests.filter((e) => !guestWeek(monday, e, shifts, team ? [team] : null).empty).map((e) => ({ e, place })),
   ];
-  let n = 0;
-  for (const { e, place: at } of concerned) {
-    if (await sendWithdrawnNotice(tx, organizationId, e, { monday, cfg, place: at })) n++;
-  }
-  return n;
+  return countMails(concerned, ({ e, place: at }) =>
+    sendWithdrawnNotice(tx, organizationId, e, { monday, cfg, place: at }),
+  );
 }
 
 async function notifyWeek(
@@ -1130,7 +1154,6 @@ async function notifyWeek(
   const week = await loadWeek(tx, organizationId, establishmentId, monday);
   const { shifts, absences, notices } = week;
   const versionOf = (id: string) => notices.find((x) => x.employeeId === id);
-  let n = 0;
   const people = [
     ...week.emps
       .filter((e) => !e.archivedAt && (!team || e.team === team))
@@ -1143,12 +1166,12 @@ async function notifyWeek(
       cur: guestWeek(monday, e, shifts, publishedTeams),
     })),
   ];
-  for (const { e, place, changed, cur } of people) {
+  return countMails(people, async ({ e, place, changed, cur }) => {
     const prev = versionOf(e.id);
     // v0.395 : la version envoyée est gardée ; à une republication, seuls les salariés dont les horaires ont changé sont prévenus.
-    if (cur.empty && !prev?.lines.length) continue;
+    if (cur.empty && !prev?.lines.length) return null;
     const days = changed && prev ? changedDays(prev.lines, cur.lines) : [];
-    if (changed && prev && !days.length) continue;
+    if (changed && prev && !days.length) return null;
     const news = await replaceWeekNotice(tx, organizationId, e, { monday, place, days, before: prev?.changedDays });
     await saveNotice(tx, {
       organizationId,
@@ -1158,20 +1181,16 @@ async function notifyWeek(
       lines: cur.lines,
       changedDays: news,
     });
-    if (
-      await sendWeekNotice(tx, organizationId, e, {
-        monday,
-        lines: cur.lines,
-        minutes: cur.minutes,
-        changed,
-        changedDays: news,
-        cfg,
-        place,
-      })
-    )
-      n++;
-  }
-  return n;
+    return sendWeekNotice(tx, organizationId, e, {
+      monday,
+      lines: cur.lines,
+      minutes: cur.minutes,
+      changed,
+      changedDays: news,
+      cfg,
+      place,
+    });
+  });
 }
 
 /** Qui travaille un jour donné : shifts du jour triés par heure, tous établissements accessibles. */

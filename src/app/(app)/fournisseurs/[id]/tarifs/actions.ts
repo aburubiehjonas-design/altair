@@ -52,6 +52,8 @@ export type PreviewRow = {
   itemName: string | null;
   unit: string | null;
   packSize: string | null;
+  /** Contenu du colis retenu, s'il vient du fichier et non de la fiche. */
+  filePack: string | null;
   matchedBy: "ref" | "name" | null;
   newPrice: string | null;
   filePrice: string | null;
@@ -194,6 +196,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
         itemName: l.item?.name ?? null,
         unit: l.item?.unit ?? null,
         packSize: l.item?.packSize ?? null,
+        filePack: l.filePack ?? null,
         matchedBy: l.matchedBy,
         newPrice: l.newPrice,
         filePrice: l.filePrice,
@@ -223,6 +226,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
       unit?: string | null;
       packSize?: string | null;
       offerPriceHt?: string | null;
+      offerPackSize?: string | null;
       vatRate?: string | null;
     }[];
     const basis = f.get("basis") === "pack" ? "pack" : "unit";

@@ -8,11 +8,14 @@ import { useOuvreEnHaut } from "@/lib/web/ouvre-en-haut";
  * Remplace l'écran « Chargement… » (loading.tsx) : React garde un écran d'attente affiché au moins 300 ms, si bien
  * qu'une page prête en 30 ms s'ouvrait en 330 ms. Désormais l'ancienne page reste en place jusqu'à ce que la nouvelle
  * soit prête, et cette barre montre que le clic a été pris en compte (seulement si l'ouverture dépasse 120 ms).
- * Liens gérés par Next.js seulement (clic intercepté, `defaultPrevented`) ; un lien classique garde l'indicateur du navigateur.
+ * Liens gérés par Next.js (clic intercepté, `defaultPrevented`) et formulaires de recherche ; un lien classique garde
+ * l'indicateur du navigateur.
  * Tour 93 des applis : la barre bleu nuit passait sur le liseré bleu nuit du haut de page, donc on ne la voyait pas. Elle a
  * maintenant un fond clair qui le recouvre, sous l'heure de l'iPhone, et l'onglet touché s'allume aussitôt (`data-ouverture`).
  */
 const OUVERTURE = "data-ouverture";
+/** Formulaire qui rend un fichier : la page reste en place, la barre n'aurait pas de fin. */
+const FICHIER = /\/(?:pdf|export|fichier|csv)(?:\/|$)/;
 export function NavProgress() {
   useOuvreEnHaut();
   const path = usePathname();
@@ -35,8 +38,26 @@ export function NavProgress() {
       a.setAttribute(OUVERTURE, "");
       setFrom(`${window.location.pathname}?${window.location.search.replace(/^\?/, "")}`);
     };
+    // « Rechercher », « Filtrer », une période ou un restaurant choisi dans une liste : la page entière est redemandée. Une
+    // appli des stores n'a pas l'indicateur du navigateur, le toucher semblait sans effet (tour 95 des applis).
+    const onSubmit = (e: SubmitEvent) => {
+      const f = e.target;
+      if (e.defaultPrevented || !(f instanceof HTMLFormElement) || f.method !== "get") return;
+      if (f.target && f.target !== "_self") return;
+      const url = new URL(f.getAttribute("action") || window.location.href, window.location.href);
+      if (url.origin !== window.location.origin || FICHIER.test(url.pathname)) return;
+      setFrom(`${window.location.pathname}?${window.location.search.replace(/^\?/, "")}`);
+    };
+    // Page rendue telle quelle par le bouton retour : sans la barre de la recherche qui l'avait quittée.
+    const onShow = (e: PageTransitionEvent) => e.persisted && setFrom(null);
     document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    document.addEventListener("submit", onSubmit);
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("submit", onSubmit);
+      window.removeEventListener("pageshow", onShow);
+    };
   }, []);
   // Filet : un lien intercepté qui ne change finalement pas d'adresse ne laisse pas la barre affichée.
   useEffect(() => {

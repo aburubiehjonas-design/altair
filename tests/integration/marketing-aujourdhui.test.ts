@@ -313,4 +313,105 @@ describe("Marketing › Aujourd'hui", () => {
     expect(mail).not.toContain("non reliée");
     for (const { id } of rows) await db.delete(IC).where(eq(IC.id, id));
   });
+
+  it("fiche refusée par Google alors que le compte est relié : signalée tant qu'elle n'est pas relue (tour 69)", async () => {
+    const IC = schema.integrationConnections;
+    const org = { organizationId: A.ctx.organizationId };
+    const cfg = { locationName: "locations/1", rating: { average: 4.5, total: 10, at: NOW.toISOString() } };
+    const [account, listing] = await db
+      .insert(IC)
+      .values([
+        {
+          ...org,
+          provider: "google_account",
+          status: "connected",
+          secretEnc: "x",
+          publicConfig: { businessProfile: true },
+        },
+        { ...org, establishmentId: est, provider: "google_business", status: "connected", publicConfig: cfg },
+      ])
+      .returning({ id: IC.id });
+    const google = async () =>
+      (await marketingToday(A.ctx, est, TODAY, NOW)).alerts
+        .map((a) => a.text)
+        .filter((t) => /^(Google|Fiche Google)/.test(t));
+    expect(await google()).toEqual([]);
+    // Échec passager, dernière lecture récente : rien à dire.
+    await db.update(IC).set({ lastError: "Quota atteint." }).where(eq(IC.id, listing!.id));
+    expect(await google()).toEqual([]);
+    await db
+      .update(IC)
+      .set({ publicConfig: { ...cfg, accessAlertAt: NOW.toISOString() } })
+      .where(eq(IC.id, listing!.id));
+    expect(await google()).toEqual(["Google : cette fiche n'est plus lue, avis et vues ne se mettent plus à jour."]);
+    for (const { id } of [account!, listing!]) await db.delete(IC).where(eq(IC.id, id));
+  });
+
+  it("Xiaohongshu : heure passée ou à valider, rappelé à la personne qui publie (tour 69)", async () => {
+    const X = schema.xiaohongshuPosts,
+      F = schema.xiaohongshuProfiles;
+    const ids = { organizationId: A.ctx.organizationId, establishmentId: est };
+    const xhs = async (ctx = A.ctx) =>
+      (await marketingToday(ctx, est, TODAY, NOW)).alerts.filter((a) => a.text.startsWith("Xiaohongshu"));
+    const post = async (status: string, at: string) =>
+      (
+        await db
+          .insert(X)
+          .values({
+            ...ids,
+            kind: "plat",
+            label: "Plat",
+            title: "菜",
+            body: "菜",
+            mediaIds: [ids.establishmentId],
+            scheduledAt: new Date(at),
+            status,
+          })
+          .returning({ id: X.id })
+      )[0]!.id;
+    const late = await post("prete", "2026-12-18T10:00:00Z");
+    await post("prete", "2026-12-20T10:00:00Z");
+    // Compte pas relié : la publication ne peut pas partir, rien à rappeler.
+    expect(await xhs()).toEqual([]);
+    await db.insert(F).values({ ...ids, accountName: "Le Jour", accountKey: "lejour" });
+    expect(await xhs()).toMatchObject([
+      {
+        text: "Xiaohongshu : une publication attend d'être publiée, son heure est passée.",
+        href: `/xiaohongshu/publier/${late}`,
+      },
+    ]);
+    await post("prete", "2026-12-19T09:00:00Z");
+    await post("a_valider", "2026-12-21T10:00:00Z");
+    await post("a_valider", "2026-12-17T10:00:00Z");
+    expect(await xhs()).toMatchObject([
+      {
+        text: "Xiaohongshu : 2 publications attendent d'être publiées, leur heure est passée.",
+        href: "/xiaohongshu",
+      },
+      { text: "Xiaohongshu : 1 publication à valider.", href: "/xiaohongshu" },
+    ]);
+    const readOnly = {
+      ...A.ctx,
+      role: "viewer",
+      permissions: new Set(["marketing.view", "reviews.view"]),
+    } as typeof A.ctx;
+    expect(await xhs(readOnly)).toEqual([]);
+    await db.delete(X).where(eq(X.establishmentId, est));
+    await db.delete(F).where(eq(F.establishmentId, est));
+  });
+
+  it("comptes à relier : seulement ce que la personne voit, et à qui s'adresser sans le droit de relier (tour 70)", async () => {
+    const as = (...permissions: string[]) =>
+      ({ ...A.ctx, role: "viewer", permissions: new Set(permissions) }) as typeof A.ctx;
+    const texts = async (ctx: typeof A.ctx) =>
+      (await marketingToday(ctx, est, TODAY, NOW)).alerts
+        .filter((a) => a.href === "/administration/connexions")
+        .map((a) => a.text);
+    const google = "Fiche Google non reliée : avis et vues ne se mettent pas à jour.";
+    const meta = "Instagram / Facebook non reliés.";
+    expect(await texts(A.ctx)).toEqual([google, meta]);
+    expect(await texts(as("marketing.view"))).toEqual([`${meta} Prévenez la direction.`]);
+    expect(await texts(as("reviews.view"))).toEqual([`${google} Prévenez la direction.`]);
+    expect(await texts(as("reviews.view", "connect.manage"))).toEqual([google]);
+  });
 });

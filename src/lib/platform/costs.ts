@@ -62,3 +62,23 @@ export const costPerRestaurant = (total: Money | null, restaurants: number): Mon
 
 /** Coût réel mais inférieur au centime : « 0,00 € » laissait croire qu'un restaurant ne coûte rien. */
 export const underOneCent = (m: Money): boolean => !m.isNegative() && !m.isZero() && m.round().isZero();
+
+/**
+ * Restaurants abonnés qu'il faut pour payer les coûts d'un mois : coût TTC ÷ abonnement hors taxes, arrondi au-dessus. La TVA
+ * encaissée n'est pas un revenu ; celle des coûts n'est pas déduite, le chiffre est donc prudent. null sans coût connu.
+ */
+export function restaurantsToCover(cost: Money | null, monthlyHt: Money): number | null {
+  const price = monthlyHt.toMinor();
+  return cost && price > 0n ? Number((cost.toMinor() + price - 1n) / price) : null;
+}
+
+export type MonthBalance = { month: string; received: Money; cost: Money | null; left: Money | null };
+/** Argent reçu et dépensé, mois par mois, TTC. Coût inconnu : ce qui reste l'est aussi, jamais « tout est gagné ». */
+export const monthBalances = (
+  costs: readonly { month: string; total: Money | null }[],
+  received: readonly { month: string; receivedTtc: number }[],
+): MonthBalance[] =>
+  costs.map(({ month, total }) => {
+    const got = Money.fromMinor(received.find((r) => r.month === month)?.receivedTtc ?? 0);
+    return { month, received: got, cost: total, left: total && got.sub(total) };
+  });
