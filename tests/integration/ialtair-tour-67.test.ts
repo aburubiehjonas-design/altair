@@ -1,4 +1,4 @@
-/** IA.LTAIR : questions neuves du tour 67 (CA15-111, CA15-112, C15-629 à 660). */
+/** IA.LTAIR : questions neuves du tour 67 (CA15-111, CA15-112, C15-629 à 642). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
