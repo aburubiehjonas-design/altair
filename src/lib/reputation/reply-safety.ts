@@ -457,7 +457,9 @@ export function checkAutoReply(
   if (!topics.length && language !== "fr")
     if (
       ((language || other) && alarmingEmoji(written)) ||
-      (language === "en" ? englishGrave(norm(written), review.rating) : foreignGrave(written, review.rating)) ||
+      (language === "en"
+        ? englishGrave(norm(written), review.rating)
+        : foreignGrave(written, review.rating, language)) ||
       (other && (otherGrave(written) || englishGrave(norm(review.translation ?? ""), review.rating)))
     )
       topics.push("fait grave");

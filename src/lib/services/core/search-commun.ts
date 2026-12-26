@@ -3,10 +3,10 @@ import { eq, sql, type SQLWrapper } from "drizzle-orm";
 import { codeSerre, entrepriseCherchee, montantCherche } from "@/lib/search/numbers";
 import { chiffresTelephone } from "@/lib/format/sans-accent";
 import { type DB } from "@/lib/db/pool";
-import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { avecLieu } from "@/lib/home/lieu";
 import { logged } from "@/lib/fallback";
+import { avecLieu } from "@/lib/home/lieu";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 
 export const SEARCH_LIMIT = 6;
@@ -100,6 +100,7 @@ export async function preparerRecherche(
   const montant = montantCherche(q);
   const limit = family ? SEARCH_FAMILY_LIMIT : SEARCH_LIMIT;
   const tasks: Promise<SearchGroup | null>[] = [];
+  /** Un résultat de plus que ce qui est affiché : c'est ainsi qu'on sait qu'il y en a d'autres. */
   const names: Promise<ReadonlyMap<string, string>> =
     ests.length > 1
       ? listEstablishments(ctx, dbx).then(
@@ -107,7 +108,6 @@ export async function preparerRecherche(
           logged("recherche-restaurants", new Map<string, string>()),
         )
       : Promise.resolve(new Map());
-  /** Un résultat de plus que ce qui est affiché : c'est ainsi qu'on sait qu'il y en a d'autres. */
   const chercher = (
     key: SearchFamily,
     run: (max: number) => Promise<Omit<SearchGroup, "items"> & { items: FoundItem[] }>,

@@ -250,7 +250,7 @@ export const LIMITES: readonly {
       "Je ne choisis pas vos dates. Pour repérer une période calme, demandez-moi « Quel mois est le plus faible ? » ou « Quel jour est le plus calme ? ».",
   },
   {
-    mots: /(?<= |^)(?:cotisations? (?:sociales?|patronales?|salariales?)|charges? (?:sociales?|patronales?))(?= |$)/,
+    mots: /(?<= |^)(?:cotisations?(?: (?:sociales?|patronales?|salariales?))?|charges? (?:sociales?|patronales?))(?= |$)/,
     titre: "Cotisations sociales",
     texte:
       "Je compte les salaires et les cotisations ensemble : je ne donne pas les cotisations seules. La page Masse salariale montre le total, vos bulletins de paie le détail.",
