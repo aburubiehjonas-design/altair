@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 import { readFileSync } from "node:fs";
 import { MetaError, listComments, publishFacebook, type MetaFetcher } from "@/lib/social/meta";
 import { reportLines, type MonthlyReport } from "@/lib/marketing/monthly-report";
@@ -73,7 +74,7 @@ it("rapport du mois : un mois trop ancien n'est pas annoncé « pas encore relev
 
 it("téléphone : comptes comparés en cartes, fiche client repliée", () => {
   expect(readFileSync("src/components/social/engagement-views.tsx", "utf8")).toMatch(/sm:hidden" data-compare-cards/);
-  const page = readFileSync("src/app/(app)/clients/[id]/page.tsx", "utf8");
+  const page = lirePage("src/app/(app)/clients/[id]/page.tsx");
   expect(page).toMatch(/data-history-more/);
   expect(page.match(/<PhoneFold /g)).toHaveLength(3);
 });

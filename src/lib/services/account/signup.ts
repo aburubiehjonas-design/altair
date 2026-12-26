@@ -17,7 +17,7 @@
  *   reçoit seulement un avertissement), inscription fermable par la plateforme.
  * - Comptes jamais confirmés : supprimés avec leur organisation après 7 jours (planificateur).
  */
-import { ADRESSE_RESERVEE, estAdresseMail, estAdresseReservee } from "@/lib/format/adresse-mail";
+import { ADRESSE_RESERVEE, estAdresseReservee } from "@/lib/format/adresse-mail";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -28,7 +28,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { signupVerifyMail } from "@/lib/mail/messages";
 import { PACK_CODES } from "@/lib/modules/packs";
-import { isValidIdcc, vatError } from "@/lib/structure/identifiers";
+import { CONTROLES_INSCRIPTION } from "@/lib/structure/controles-inscription";
 import { apeField, siretField } from "@/lib/structure/identifiers-champs";
 import { lookupCompanyFacts, type CompanyFacts } from "@/lib/structure/company-facts";
 import { DirectoryError, type DirectoryFetcher } from "@/lib/structure/company-directory";
@@ -97,6 +97,17 @@ const text = (label: string, min: number, max: number) =>
     .trim()
     .min(min, `${label} obligatoire`)
     .max(max, `${label} : ${max} caractères au maximum`);
+/** Case facultative contrôlée par la même règle que l'écran (`controles-inscription.ts`). */
+const controle = (nom: keyof typeof CONTROLES_INSCRIPTION, ranger: (v: string) => string = (v) => v) =>
+  z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => ranger((v ?? "").trim()) || null)
+    .superRefine((v, c) => {
+      const message = CONTROLES_INSCRIPTION[nom](v);
+      if (message) c.addIssue({ code: "custom", message });
+    });
 export const signupSchema = z.object({
   companyName: text("Nom de la société", 2, 120),
   establishmentName: text("Nom du restaurant", 2, 120),
@@ -121,52 +132,17 @@ export const signupSchema = z.object({
    */
   siret: siretField,
   legalForm: opt(40),
-  vatNumber: z
-    .string()
-    .optional()
-    .nullable()
-    .transform((v) => (v ?? "").replace(/\s/g, "").toUpperCase() || null)
-    .refine(
-      (v) => v === null || /^[A-Z]{2}[0-9A-Z]{2,13}$/.test(v),
-      "Numéro de TVA intracommunautaire invalide (ex. FR12345678901)",
-    )
-    .refine((v) => !vatError(v), "Numéro de TVA invalide : vérifiez une faute de frappe, ou laissez vide."),
+  vatNumber: controle("vatNumber", (v) => v.replace(/\s/g, "").toUpperCase()),
   registeredAddress: opt(200),
   representativeName: opt(120),
   representativeTitle: opt(80),
   urssaf: opt(80),
   addressLine: opt(200),
-  postalCode: z
-    .string()
-    .optional()
-    .nullable()
-    .transform((v) => (v ?? "").replace(/\s/g, "") || null)
-    .refine((v) => v === null || /^\d{5}$/.test(v), "Code postal : 5 chiffres."),
+  postalCode: controle("postalCode", (v) => v.replace(/\s/g, "")),
   apeCode: apeField,
-  idcc: z
-    .string()
-    .optional()
-    .nullable()
-    .transform((v) => (v ?? "").trim() || null)
-    .refine(
-      (v) => v === null || isValidIdcc(v),
-      "Convention collective : le numéro IDCC compte 4 chiffres (ex. 1979).",
-    ),
-  contactEmail: z
-    .string()
-    .optional()
-    .nullable()
-    .transform((v) => (v ?? "").trim().toLowerCase() || null)
-    .refine(
-      (v) => v === null || estAdresseMail(v),
-      "E-mail de la société : vérifiez l'adresse, par exemple contact@monrestaurant.fr.",
-    ),
-  contactPhone: z
-    .string()
-    .optional()
-    .nullable()
-    .transform((v) => (v ?? "").trim() || null)
-    .refine((v) => v === null || /^\+?[\d\s.()-]{6,25}$/.test(v), "Téléphone de la société invalide."),
+  idcc: controle("idcc"),
+  contactEmail: controle("contactEmail", (v) => v.toLowerCase()),
+  contactPhone: controle("contactPhone"),
 });
 
 export type SignupAvailability = { open: true } | { open: false; reason: "closed" | "mail" | "config" };
@@ -284,7 +260,8 @@ export type SignupResult =
       /** Boîte de la plateforme qui envoie le lien : la page déclenche l'envoi juste après la réponse. */
       mailOrganizationId?: string;
     }
-  | { ok: false; error: string; outcome?: "existing" | "expired" };
+  /** `field` : la case fautive, montrée à l'écran. */
+  | { ok: false; error: string; field?: string; outcome?: "existing" | "expired" };
 
 async function userByEmail(dbx: DB | Tx, email: string) {
   const [u] = await dbx
@@ -515,10 +492,13 @@ export async function registerRestaurant(
         "Votre connexion a changé ou la page est ouverte depuis longtemps. Votre saisie est gardée : validez à nouveau.",
     };
   const parsed = signupSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
+  if (!parsed.success) {
+    const [faute] = parsed.error.issues;
+    return { ok: false, error: faute?.message ?? "Saisie invalide.", field: faute?.path[0]?.toString() };
+  }
   const v = parsed.data;
   const policy = validatePasswordPolicy(v.password, v.email);
-  if (policy) return { ok: false, error: policy };
+  if (policy) return { ok: false, error: policy, field: "password" };
   if (!(await reserverPlace(meta.ip, "signup", 60, SIGNUP_LIMITS.perIpHour, dbx)))
     return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };
   const mail = await platformMail(dbx);

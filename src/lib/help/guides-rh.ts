@@ -626,6 +626,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Indiquez la masse salariale maximum et, si vous voulez, le chiffre d'affaires visé.",
       "Touchez « Enregistrer les objectifs ».",
       "Le planning vous montre ensuite si la semaine dépasse.",
+      "Pour retirer un objectif, videz sa case et enregistrez : les semaines passées gardent le leur.",
     ],
     href: "/rh/objectifs",
     open: "Objectifs du planning",
@@ -670,7 +671,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     title: "Faire votre document unique (DUERP)",
     steps: [
       "Touchez « Charger le modèle restaurant » : les risques courants sont déjà écrits.",
-      "Pour chaque lieu de travail, gardez ce qui vous concerne et retirez le reste.",
+      "Touchez « Évaluer un par un » : répondez à deux questions pour chaque risque, ou retirez-le s'il n'existe pas chez vous.",
       "Écrivez pourquoi dans « Motif de cette version », puis touchez « Publier une nouvelle version » : elle est gardée avec sa date.",
       "Vous avez 11 salariés ou plus ? Envoyez-la à votre service de santé au travail, puis touchez « J'ai envoyé la version ».",
       "Une action de prévention est faite ? Touchez « Marquer terminée » dans « Actions à mener ».",
@@ -682,6 +683,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     words: [
       "ajouter une unité de travail",
       "action de prévention",
+      "évaluer un risque",
       "remettre un risque",
       "risque retiré par erreur",
       "DUERP",
@@ -1241,5 +1243,21 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     needs: ["clock.manage"],
     words: ["photo de la pointeuse", "photo au pointage", "pointage par QR", "réglages de la borne"],
     pages: ["/pointeuse/borne"],
+  },
+  {
+    slug: "voir-la-feuille-de-presence",
+    area: "rh",
+    title: "Voir qui était présent, et avec quelle preuve",
+    steps: [
+      "Choisissez « Mois », « Semaine » ou « Jour ».",
+      "Changez de période avec les flèches. « Aujourd'hui » vous ramène au jour même.",
+      "Comparez les heures réalisées, en gras, avec les heures prévues, en gris.",
+      "Pour un contrôle, touchez « PDF pour un contrôle ».",
+    ],
+    tip: "Une heure est fausse ? Elle se corrige dans la Pointeuse, page Émargement.",
+    href: "/rh/presence",
+    open: "Feuille de présence",
+    needs: ["team.view"],
+    words: ["feuille de présence", "qui était présent", "heures prévues et réalisées", "présence du mois"],
   },
 ];

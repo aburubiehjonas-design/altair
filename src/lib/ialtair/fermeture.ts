@@ -74,7 +74,9 @@ export function fermetureDemandee(dit: string): Fermeture | null {
     ici(
       "feries?|14 juillet|15 aout|8 mai|11 novembre|1er novembre|1er janvier|25 decembre|noel|toussaint|ascension",
     ).test(texte) &&
-    ici("(?:dois|doit|faut|obligee?|devoir) (?:de )?(?:les |quand meme )?(?:payer|paye)").test(texte)
+    ici(
+      "(?:dois|doit|faut|obligee?|devoir) (?:de )?(?:les |quand meme )?(?:payer|paye)|(?:je |on )(?:paie|paye) (?:quand meme )?(?:mes|les|mon|l|le) ?(?:serveu\\w+|salariee?s?|equipe|personnel|employee?s?|cuisini\\w+)",
+    ).test(texte)
   )
     return null;
   if (!FERME.test(texte) || AUTRE_OBJET.test(texte) || ici("heures?|\\d{1,2} ?h").test(texte)) return null;

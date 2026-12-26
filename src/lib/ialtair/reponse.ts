@@ -106,6 +106,7 @@ export const article = (dit: string) => {
     return `au ${d}`;
   if (/^mêmes /.test(d)) return `aux ${d}`;
   if (/^(?:semaine|même|période)/.test(d)) return `à la ${d}`;
+  if (/^du \d/.test(d)) return `à la période ${d}`;
   if (/^le /.test(d)) return `au ${d.slice(3)}`;
   return `à ${d}`;
 };

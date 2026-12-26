@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { MailLink } from "@/components/purchasing/mail-link";
 import { todayParis } from "@/lib/web/scope";
 import { HolidayDelivery } from "../holiday-delivery";
@@ -41,6 +42,7 @@ export default async function OrderPage({
   const { status, canManage, mailto, mailState, toTransmit, bl, notePages, pl, receiving, o, supplier } = v;
   return (
     <>
+      <RestaurantFiche id={v.o.establishmentId} />
       <PageHeader
         eyebrow="ALTAIR Achats"
         // Tour 11 (v0.846) : le numéro « BC-2026-0094 » se coupait au trait d'union sur iPad ; il reste sur une ligne.

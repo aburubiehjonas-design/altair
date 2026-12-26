@@ -306,6 +306,14 @@ export const ventesDetail: Reponseur = async (d) => {
   const [midi, soir] = ["midi", "soir"].map((n) => connues.find((r) => normaliser(r.label) === n));
   const deux =
     choix.nom === "service" && /midi/.test(d.texte) && /soir/.test(d.texte) && midi && soir ? { midi, soir } : null;
+  // « Le midi rapporte plus que le soir ? » : lequel, et de combien.
+  const plusDuMidi = deux ? Money.of(deux.midi.ht.value!).sub(Money.of(deux.soir.ht.value!)).round() : null;
+  const ecartDesDeux =
+    !plusDuMidi || plusDuMidi.isZero()
+      ? ""
+      : plusDuMidi.isNegative()
+        ? ` Le soir fait ${formatEUR(plusDuMidi.negate())} de plus.`
+        : ` Le midi fait ${formatEUR(plusDuMidi)} de plus.`;
   const couvre = choix.b.coverage.value === null ? new D(0) : toDecimal(choix.b.coverage.value);
   return blocChiffres("ventes_detail", d, p, {
     titre: `Ventes par ${choix.nom}`,
@@ -314,7 +322,7 @@ export const ventesDetail: Reponseur = async (d) => {
         ? `${duCanal.label} : ${valeur(duCanal.ht)} HT, soit ${valeur(duCanal.sharePct)} du CA.`
         : `Aucune vente « ${canal.dit} » n'est connue sur cette période.`
       : deux
-        ? `Midi : ${valeur(deux.midi.ht)} HT. Soir : ${valeur(deux.soir.ht)} HT.${couvre.gte(90) ? "" : " Une partie des ventes n'a pas cette information."}`
+        ? `Midi : ${valeur(deux.midi.ht)} HT. Soir : ${valeur(deux.soir.ht)} HT.${ecartDesDeux}${couvre.gte(90) ? "" : " Une partie des ventes n'a pas cette information."}`
         : tete
           ? couvre.gte(90)
             ? `Le plus ${rang} : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`

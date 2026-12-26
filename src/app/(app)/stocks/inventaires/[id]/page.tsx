@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { StagedRows } from "@/components/ui/staged-rows";
 import { AskForm } from "@/components/ui/ask-form";
 import { unitCount } from "@/lib/format/quantite";
@@ -89,6 +90,7 @@ export default async function InventoryPage({
   }
   return (
     <>
+      <RestaurantFiche id={inv.establishmentId} />
       <PageHeader
         eyebrow="Inventaire"
         title={`${data.establishmentName} · ${day(inv.countDate)}`}

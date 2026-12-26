@@ -7,7 +7,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import type { PeriodeLue } from "@/lib/ialtair/periode";
 import type { Simulation } from "@/lib/ialtair/precision";
-import { evolution, valeur, type Bloc } from "@/lib/ialtair/reponse";
+import { evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";
 import { lateSalesOn } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
@@ -191,8 +191,14 @@ export async function finDePeriode(d: Demande): Promise<Bloc | null> {
   // Un an avant à moitié vide ferait croire à une très bonne année.
   const comparable = !absent(avant.ca) && (!!d.contre || avant.jours * 10 >= fait.jours * 9);
   const e = comparable ? evolution(estime, avant.ca, d.contre?.dit ?? "un an avant") : null;
+  // « Décembre sera meilleur que novembre ? » : oui ou non d'abord, et de combien.
+  const plus = d.contre && e ? total.sub(Money.of(avant.ca.value!)).round() : null;
+  const enTete =
+    !plus || plus.isZero()
+      ? ""
+      : `${plus.isNegative() ? "Sans doute moins" : "Sans doute plus"} que ${minuscule(d.contre!.dit)} : ${formatEUR(plus.isNegative() ? plus.negate() : plus)} HT de ${plus.isNegative() ? "moins" : "plus"}. `;
   return blocChiffres("prevision_ca", d, entiere, {
-    texte: `Environ ${formatEUR(total)} HT à la fin de la période : ${formatEUR(realise)} déjà faits et ${formatEUR(prevu)} prévus d'ici au ${frDate(to)}.`,
+    texte: `${enTete}Environ ${formatEUR(total)} HT à la fin de la période : ${formatEUR(realise)} déjà faits et ${formatEUR(prevu)} prévus d'ici au ${frDate(to)}.`,
     points: [
       ...(retard
         ? [

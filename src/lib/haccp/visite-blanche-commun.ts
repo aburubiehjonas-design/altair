@@ -1,0 +1,134 @@
+/** Visite blanche HACCP : niveaux, domaines, types et petites règles (voir `visite-blanche.ts`). */
+
+export type VisiteLevel = "tres_satisfaisant" | "satisfaisant" | "a_ameliorer" | "a_corriger_urgence";
+export type GapSeverity = "urgent" | "majeur" | "mineur" | "conseil";
+export type VisiteDomain =
+  "froid" | "reception" | "nettoyage" | "tracabilite" | "cuisson" | "nuisibles" | "autocontroles";
+
+export const LEVELS: readonly { code: VisiteLevel; label: string; hint: string }[] = [
+  { code: "tres_satisfaisant", label: "Très satisfaisant", hint: "Rien à reprendre." },
+  { code: "satisfaisant", label: "Satisfaisant", hint: "Quelques détails." },
+  { code: "a_ameliorer", label: "À améliorer", hint: "Des points à corriger." },
+  { code: "a_corriger_urgence", label: "À corriger d'urgence", hint: "À traiter avant le prochain service." },
+];
+
+export const DOMAINS: Record<VisiteDomain, string> = {
+  froid: "Chaîne du froid",
+  reception: "Réception des marchandises",
+  nettoyage: "Nettoyage et désinfection",
+  tracabilite: "Traçabilité et dates limites",
+  cuisson: "Cuisson, refroidissement et huiles",
+  nuisibles: "Lutte contre les nuisibles",
+  autocontroles: "Autocontrôles et actions correctives",
+};
+
+/** Fait sur attendu, sur les jours ouverts de la période (aujourd'hui exclu : la journée n'est pas finie). */
+export type Completion = { done: number; expected: number; missedDays: number };
+
+export type VisiteInput = {
+  windowDays: number;
+  /** Équipements froids suivis (frigos, chambres froides, congélateurs). */
+  equipment: number;
+  temperatures: Completion;
+  /** null : aucune livraison attendue d'après les commandes, on juge alors sur le dernier contrôle. */
+  receptionsExpected: Completion | null;
+  receptionsTotal: number;
+  receptionLastDays: number | null;
+  cleaningTasks: number;
+  cleaning: Completion;
+  checklistTemplates: number;
+  checklists: Completion;
+  fryers: number;
+  /** Friteuse contrôlée depuis le plus longtemps ; null si une friteuse n'a jamais été contrôlée. */
+  oilLastDays: number | null;
+  /** Son nom, s'il y a plusieurs friteuses. */
+  oilFryer?: string | null;
+  traceLastDays: number | null;
+  /** Entamés ou préparations dont la DLC est dépassée et qui sont peut-être encore en cuisine. */
+  openedExpired: number;
+  coolingLate: number;
+  productTempsInProgress: number;
+  correctiveOpen: number;
+  correctiveOldestDays: number | null;
+  pest: {
+    contract: boolean;
+    contractExpired: boolean;
+    late: boolean;
+    /** Au moins un passage au registre (24 mois). */
+    visited: boolean;
+    /** Une date de prochain passage est connue (fréquence et départ renseignés). */
+    scheduled: boolean;
+    /** Activité au dernier passage ; null si personne ne l'a renseignée. */
+    lastActivity: string | null;
+  };
+  /** nonConform12m : analyses non conformes de l'année qu'aucune analyse conforme n'a suivies. */
+  lab: { contract: boolean; late: boolean; nonConform12m: number };
+};
+
+export type VisiteGap = {
+  id: string;
+  domain: VisiteDomain;
+  severity: GapSeverity;
+  /** Ce qui ne va pas, en une phrase simple. */
+  title: string;
+  /** Pourquoi l'inspecteur le relève. */
+  why: string;
+  /** Ce que l'équipe fait, concrètement. */
+  todo: string;
+  href: string;
+  cta: string;
+};
+export type VisiteOk = { id: string; domain: VisiteDomain; title: string };
+export type VisiteResult = { level: VisiteLevel; gaps: VisiteGap[]; ok: VisiteOk[]; checked: number };
+
+export const SEVERITY_ORDER: Record<GapSeverity, number> = { urgent: 0, majeur: 1, mineur: 2, conseil: 3 };
+export const severityLabel: Record<GapSeverity, string> = {
+  urgent: "Urgent",
+  majeur: "Important",
+  mineur: "À reprendre",
+  conseil: "Conseil",
+};
+
+export const pct = (c: Completion) =>
+  c.expected ? Math.floor((Math.min(c.done, c.expected) * 100) / c.expected) : 100;
+export const days = (n: number) => `${n} jour${n > 1 ? "s" : ""}`;
+
+/** Niveau d'après l'écart le plus grave (les conseils ne comptent pas). */
+export function levelOf(gaps: readonly Pick<VisiteGap, "severity">[]): VisiteLevel {
+  if (gaps.some((g) => g.severity === "urgent")) return "a_corriger_urgence";
+  if (gaps.some((g) => g.severity === "majeur")) return "a_ameliorer";
+  if (gaps.some((g) => g.severity === "mineur")) return "satisfaisant";
+  return "tres_satisfaisant";
+}
+
+/** Un registre régulier : moins de 80 % fait = majeur, moins de 95 % = mineur. */
+export function completionGap(
+  c: Completion,
+  base: Omit<VisiteGap, "severity" | "title"> & { what: string },
+  window: number,
+): VisiteGap | null {
+  if (!c.expected) return null;
+  const p = pct(c);
+  if (p >= 95) return null;
+  const { what, ...rest } = base;
+  return {
+    ...rest,
+    severity: p < 80 ? "majeur" : "mineur",
+    title: `${what} : ${p} % fait sur ${window} jours (${c.missedDays ? `${days(c.missedDays)} avec un oubli` : "quelques oublis"})`,
+  };
+}
+
+/** Prépare une visite : les points à corriger et ceux qui sont en règle, remplis domaine par domaine. */
+export function ouvrirVisite(i: VisiteInput, q: string) {
+  const gaps: VisiteGap[] = [];
+  const ok: VisiteOk[] = [];
+  const W = i.windowDays;
+  const equipments = `${i.equipment} équipement${i.equipment > 1 ? "s" : ""}`;
+  const fryer = i.oilFryer ? ` (${i.oilFryer})` : "";
+  const check = (gap: VisiteGap | null, good: VisiteOk | null) => {
+    if (gap) gaps.push(gap);
+    else if (good) ok.push(good);
+  };
+  return { i, q, gaps, ok, W, equipments, fryer, check };
+}
+export type Visite = ReturnType<typeof ouvrirVisite>;

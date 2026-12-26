@@ -199,6 +199,11 @@ export const MOTS_DE_PERIODE = new Set([
 export const seulementPeriode = (texte: string): boolean =>
   texte.split(" ").every((w) => MOTS_DE_PERIODE.has(w) || /^\d{1,4}$/.test(w));
 
+/** « Le mois d'après », « celui d'avant », « le lendemain » : des mots qui n'ont de sens qu'à côté d'une autre période. */
+export const PERIODE_VOISINE = new RegExp(
+  `^(?:(?:le|la|l|au|a|du|de) )*(?:(?:mois|semaine|trimestre|annee|an|${JOURS.join("|")}) (?:d apres|suivante?)|(?:celui|celle) (?:d avant|d apres|precedente?|suivante?)|lendemain|precedente?|suivante?)$`,
+);
+
 /**
  * « Et la semaine d'avant ? », « et l'an dernier ? » après une réponse : le décalage part de la période de cette réponse, pas
  * d'aujourd'hui. Rend une période écrite en toutes lettres, relisible plus tard ; `null` si la phrase n'est pas un décalage.
@@ -206,13 +211,21 @@ export const seulementPeriode = (texte: string): boolean =>
 export function periodeRelative(texte: string, base: PeriodeLue): string | null {
   // « Et le samedi d'avant ? » : le samedi juste avant (ou après) le jour de la réponse.
   // « Et la suivante ? » : celle qui suit, dans la même unité que la période d'avant.
-  texte = texte.replace(/^(?:et )?(?:pour )?l[ae] (suivante?|precedente?)$/, "celle $1");
+  texte = texte.replace(/^(?:et )?(?:pour )?(?:l[ae]|du|au) (suivante?|precedente?)$/, "celle $1");
   const nomme = new RegExp(`(?<= |^)(${JOURS.join("|")}) (d avant|precedent|d apres|suivant)(?= |$)`).exec(texte);
   if (nomme) {
     const jour = /apres|suivant/.test(nomme[2]!)
       ? prochainJour(nomme[1]!, base.entiere.to, true)
       : dernierJour(nomme[1]!, addDaysIso(base.entiere.from, -1));
     return `${Number(jour.slice(8))} ${MOIS[Number(jour.slice(5, 7)) - 1]} ${jour.slice(0, 4)}`;
+  }
+  if (/(?<= |^)trimestre (?:d apres|suivant)(?= |$)/.test(texte) && base.nature === "plage") {
+    const debut = addDaysIso(base.entiere.to, 1);
+    const fin = monthOf(addDaysIso(monthOf(addDaysIso(monthOf(debut).to, 1)).to, 1)).to;
+    const dite = (d: string) => `${Number(d.slice(8))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+    return base.entiere.from.slice(8) === "01" && nbJours(base.entiere) > 85 && nbJours(base.entiere) < 95
+      ? `du ${dite(debut)} au ${dite(fin)}`
+      : null;
   }
   const m =
     /(?<= |^)(?:(jour|semaine|mois|annee|an|celle|celui) (d avant|precedente?|d apres|suivante?)|(veille|lendemain)|(annee derniere|an dernier|annee passee|an passe))(?= |$)/.exec(
@@ -274,6 +287,16 @@ function unAnAvant(p: Period): Period {
 }
 
 /** Les deux périodes de comparaison d'une période : la précédente de même durée, et la même un an plus tôt. */
+const decaleMois = (premier: string, n: number): string => {
+  const rang = Number(premier.slice(0, 4)) * 12 + Number(premier.slice(5, 7)) - 1 + n;
+  return `${Math.floor(rang / 12)}-${String((rang % 12) + 1).padStart(2, "0")}-01`;
+};
+/** Nombre de mois civils d'une plage qui va du 1er d'un mois à la fin d'un autre ; 0 sinon. */
+function moisEntiers(p: Period): number {
+  if (!p.from.endsWith("-01") || monthOf(p.to).to !== p.to) return 0;
+  const rang = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+  return rang(p.to) - rang(p.from) + 1;
+}
 export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; an: Period; anDit: string } {
   const decale = (n: number): Period => ({ from: addDaysIso(p.period.from, n), to: addDaysIso(p.period.to, n) });
   if (p.nature === "jour")
@@ -311,6 +334,19 @@ export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; 
       an: decale(-364),
       anDit: "Mêmes jours, un an avant",
     };
+  // « Le troisième trimestre » : le deuxième, et non 92 jours comptés en arrière.
+  const mois = moisEntiers(p.entiere);
+  if (mois > 1) {
+    const from = decaleMois(p.entiere.from, -mois),
+      fin = addDaysIso(p.entiere.from, -1),
+      to = p.enCours || p.arret ? addDaysIso(from, nbJours(p.period) - 1) : fin;
+    return {
+      avant: { from, to: to < fin ? to : fin },
+      avantDit: mois === 3 ? "Trimestre d'avant" : "Période d'avant",
+      an: unAnAvant(p.period),
+      anDit: "Un an avant",
+    };
+  }
   return {
     avant: previousPeriod(p.period),
     avantDit: "Période d'avant",

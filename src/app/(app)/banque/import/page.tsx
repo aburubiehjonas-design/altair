@@ -38,7 +38,7 @@ export default async function ImportPage({
         actions={
           <EstablishmentPicker action="/banque/import" establishments={scope.establishments} selected={est.id} />
         }
-        description="Téléchargez le relevé depuis votre banque en ligne (format CSV/Excel ou OFX), puis déposez-le ici. Une opération déjà importée n'est jamais ajoutée deux fois."
+        description="Téléchargez le relevé depuis votre banque en ligne (format CSV ou OFX), puis déposez-le ici. Une opération déjà importée n'est jamais ajoutée deux fois."
       />
       {removed !== null && (
         <div className="mb-4" aria-live="polite">

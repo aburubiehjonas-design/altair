@@ -350,10 +350,19 @@ export async function updateShift(
           validatedBy: null,
         }
       : {};
+  // Donné à une autre personne, à un autre jour ou plus tard : l'oubli de pointage déjà signalé ne vaut plus pour lui (C16-172).
+  const newDuty =
+    data.employeeId !== before.employeeId || data.date !== before.date || data.startTime > before.startTime;
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.shifts)
-      .set({ ...data, ...actual, ...unvalidate, updatedAt: new Date() })
+      .set({
+        ...data,
+        ...actual,
+        ...unvalidate,
+        ...(newDuty ? { missedClockAlertAt: null } : {}),
+        updatedAt: new Date(),
+      })
       // Validé ou changé depuis la lecture : les heures réelles calculées plus haut ne seraient plus les bonnes.
       .where(and(eq(schema.shifts.id, id), sameVersion(before)))
       .returning();

@@ -4,12 +4,13 @@ import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { SITES_MAX, TROP_BEAU } from "@/lib/services/steering/ialtair-commun";
 import { DomainError } from "@/lib/errors";
 import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
-import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, type PeriodeLue } from "@/lib/ialtair/periode";
 import { demandeHeuresSup, demandeHeures, produitsVendus } from "@/lib/ialtair/precision";
 import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
 import { relire } from "@/lib/ialtair/relance";
 import { type Bloc } from "@/lib/ialtair/reponse";
 import { classerSites } from "@/lib/ialtair/classement-sites";
+import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso } from "@/lib/reports/period";
 import { lastSalesDays } from "@/lib/services/finance/sales";
 import { type DemandeVue } from "@/lib/services/steering/ialtair-synthese";
@@ -158,6 +159,16 @@ async function calculerSujet(
           TROP_BEAU,
         )
       : reponses.flat();
+  // Sept jours face à un mois entier : l'écart ne dit rien, et ne doit pas passer pour sûr.
+  if (face && lus[0]?.certitude === "sure") {
+    const [n, m] = [nbJours(demande.periode!.period), nbJours(face.period)];
+    if (Math.max(n, m) > Math.min(n, m) * 1.5)
+      lus[0] = {
+        ...lus[0],
+        texte: `${lus[0].texte} Attention : ${pluriel(n, "jour comparé", "jours comparés")} à ${pluriel(m, "jour", "jours")}, l'écart ne dit pas si c'est mieux.`,
+        certitude: "partielle",
+      };
+  }
   if (face && !separes && !lus.some((b) => COMPARE.test([b.texte, ...(b.points ?? [])].join(" ")))) {
     // Le sujet ne se compare pas de lui-même : la même réponse sur l'autre période, plutôt qu'un oubli en silence.
     if (SUR_DEUX_PERIODES.has(id) || (id === "ca" && lus[0]?.certitude !== "absente"))

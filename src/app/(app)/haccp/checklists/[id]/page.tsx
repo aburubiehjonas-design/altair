@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,6 +26,7 @@ export default async function FillChecklistPage({ params }: { params: Promise<{ 
   const faite = await checklistDoneToday(s.ctx, t.id);
   return (
     <div className="max-w-xl md:max-w-3xl">
+      <RestaurantFiche id={t.establishmentId} />
       <PageHeader
         eyebrow="ALTAIR HACCP · Liste de contrôle"
         title={t.name}

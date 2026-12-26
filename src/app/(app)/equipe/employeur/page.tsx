@@ -74,42 +74,46 @@ export default async function EmployerPage({
           </button>
         </form>
       )}
-      <Card className="max-w-3xl">
-        <p className="mb-4 text-sm text-muted">
-          Société : <span className="text-fg">{employer.companyName}</span>
-          {employer.siren ? ` · SIREN ${employer.siren}` : ""} · Établissement :{" "}
-          <span className="text-fg">{employer.establishmentName}</span>
-        </p>
-        <EmployerForm
-          key={est.id}
-          establishmentId={est.id}
-          locked={locked}
-          values={{
-            ...employer,
-            addressLine: establishment.addressLine,
-            postalCode: establishment.postalCode,
-            city: establishment.city,
-          }}
-        />
-      </Card>
-      <Card className="mt-6 max-w-3xl" id="signature">
-        <CardTitle hint="Aussi dans Réglages › Mes restaurants">Signataire, signature, paraphe et tampon</CardTitle>
-        <EmployerSignatory establishmentId={est.id} info={sig} locked={locked} />
-      </Card>
-      <Card className="mt-6 max-w-3xl" id="dpae-urssaf">
-        <CardTitle hint="Pour « Envoyer la DPAE » depuis la fiche d'un salarié">
-          Envoi des DPAE à l&apos;URSSAF
-        </CardTitle>
-        <DpaeLoginCard
-          establishmentId={est.id}
-          login={dpaeLogin}
-          mandate={dpaeMandate}
-          defaultSiret={establishment.siret}
-          defaultPrenom={prenom || null}
-          defaultNom={nom.join(" ") || null}
-        />
-      </Card>
-      <ContractTramesCard ctx={s.ctx} establishmentId={est.id} className="mt-6 max-w-3xl" />
+      <div className="grid items-start gap-6 max-xl:max-w-3xl xl:grid-cols-2">
+        <Card>
+          <p className="mb-4 text-sm text-muted">
+            Société : <span className="text-fg">{employer.companyName}</span>
+            {employer.siren ? ` · SIREN ${employer.siren}` : ""} · Établissement :{" "}
+            <span className="text-fg">{employer.establishmentName}</span>
+          </p>
+          <EmployerForm
+            key={est.id}
+            establishmentId={est.id}
+            locked={locked}
+            values={{
+              ...employer,
+              addressLine: establishment.addressLine,
+              postalCode: establishment.postalCode,
+              city: establishment.city,
+            }}
+          />
+        </Card>
+        <div className="space-y-6">
+          <Card id="signature">
+            <CardTitle hint="Aussi dans Réglages › Mes restaurants">Signataire, signature, paraphe et tampon</CardTitle>
+            <EmployerSignatory establishmentId={est.id} info={sig} locked={locked} />
+          </Card>
+          <Card id="dpae-urssaf">
+            <CardTitle hint="Pour « Envoyer la DPAE » depuis la fiche d'un salarié">
+              Envoi des DPAE à l&apos;URSSAF
+            </CardTitle>
+            <DpaeLoginCard
+              establishmentId={est.id}
+              login={dpaeLogin}
+              mandate={dpaeMandate}
+              defaultSiret={establishment.siret}
+              defaultPrenom={prenom || null}
+              defaultNom={nom.join(" ") || null}
+            />
+          </Card>
+        </div>
+      </div>
+      <ContractTramesCard ctx={s.ctx} establishmentId={est.id} className="mt-6 max-xl:max-w-3xl" wide />
     </>
   );
 }

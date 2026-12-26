@@ -155,6 +155,23 @@ export async function CashView({
               </Alert>
             </div>
           )}
+          {p.planNotes.length > 0 && (
+            <div className="mb-3" data-plan-notes>
+              <Alert tone="info" title="Flux prévus et sorties habituelles">
+                <ul className="space-y-1">
+                  {p.planNotes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+                <Link
+                  href={`/banque/previsions?e=${est.id}`}
+                  className="font-medium text-accent underline underline-offset-2"
+                >
+                  Voir les flux prévus
+                </Link>
+              </Alert>
+            </div>
+          )}
           <TreasuryChart series={p.series} threshold={p.threshold} />
         </Card>
       )}

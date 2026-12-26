@@ -751,6 +751,20 @@ export type PennylaneInvoiceState = "non_connecte" | "aucune_facture" | "lignes_
  * Facture fournisseur Pennylane de la commande : d'abord par numéro (facture ALTAIR liée à la commande), sinon même
  * fournisseur (nom ressemblant) et date proche de la livraison, en retenant celle dont les lignes collent le mieux.
  */
+/** Un nom de fournisseur et ses variantes où deux mots voisins sont collés : « Passion Froid » = « PASSIONFROID » (C03-273). */
+function nameSpellings(name: string): string[] {
+  const words = normalizeLabel(name).split(" ").slice(0, 8);
+  return [
+    name,
+    ...words.slice(1).map((w, i) => [...words.slice(0, i), `${words[i]}${w}`, ...words.slice(i + 2)].join(" ")),
+  ];
+}
+const supplierNameSimilarity = (a: string, b: string) =>
+  Math.max(
+    ...nameSpellings(a).map((x) => labelSimilarity(x, b)),
+    ...nameSpellings(b).map((x) => labelSimilarity(a, x)),
+  );
+
 /** Audit Finance F-22 (v0.460) : connexions, factures, numéros et fournisseurs lus en une fois pour tout un tableau de commandes. */
 export interface InvoicePrefetch {
   connected: Set<string>;
@@ -849,7 +863,7 @@ export async function prefetchPennylaneInvoices(
       .from(schema.suppliers)
       .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.archivedAt))),
   ]);
-  const closest = labelMatcher(book);
+  const closest = labelMatcher(book.flatMap((x) => nameSpellings(x.name).map((name) => ({ name }))));
   const seen = new Map<string, number>();
   const numbers = new Map<string, string[]>();
   for (const x of nums)
@@ -864,7 +878,7 @@ export async function prefetchPennylaneInvoices(
     numbers,
     suppliers: new Map(sups.map((x) => [x.id, x.name])),
     closestSupplier: (name) => {
-      if (!seen.has(name)) seen.set(name, closest(name)?.score ?? 0);
+      if (!seen.has(name)) seen.set(name, Math.max(0, ...nameSpellings(name).map((n) => closest(n)?.score ?? 0)));
       return seen.get(name)!;
     },
     expected,
@@ -893,13 +907,13 @@ async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB, 
   if (!chosen && sup) {
     const candidates = records.filter(
       (r) =>
-        (r.thirdParty && labelSimilarity(sup.name, r.thirdParty) >= 0.6) ||
+        (r.thirdParty && supplierNameSimilarity(sup.name, r.thirdParty) >= 0.6) ||
         (!r.thirdParty && r.label && normalizeLabel(r.label).includes(normalizeLabel(sup.name))),
     );
     // « Metro » et « Metro Boissons » se ressemblent : la facture qui porte mieux le nom d'un autre fournisseur du carnet n'est
     // retenue que si toutes ses lignes sont dans la commande (même fournisseur enregistré deux fois) (C03-271).
     const elsewhere = (r: Rec) =>
-      !!r.thirdParty && labelSimilarity(sup.name, r.thirdParty) < (pre.closestSupplier(r.thirdParty) ?? 0);
+      !!r.thirdParty && supplierNameSimilarity(sup.name, r.thirdParty) < (pre.closestSupplier(r.thirdParty) ?? 0);
     let best: { r: Rec; score: number; dist: number } | null = null;
     let own = 0;
     for (const r of candidates.toSorted((a, b) => Number(elsewhere(a)) - Number(elsewhere(b)))) {
@@ -949,7 +963,7 @@ export async function invoicesByOrderUnchecked(
 ): Promise<Map<string, PennylaneInvoiceMatch>> {
   const data = pre ?? (await prefetchPennylaneInvoices(ctx, orders, dbx));
   const out = new Map<string, PennylaneInvoiceMatch>();
-  const owner = new Map<string, { orderId: string; rank: number; dist: number }>();
+  const owner = new Map<string, { orderId: string; rank: number; common: number; dist: number }>();
   for (const o of orders) {
     const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx, data);
     out.set(o.id, pl);
@@ -957,10 +971,12 @@ export async function invoicesByOrderUnchecked(
     const cand = {
       orderId: o.id,
       rank: pl.how === "numéro de facture" ? 2 : o.status === "received" ? 1 : 0,
+      // Fournisseurs du même groupe : la facture va à la commande dont elle porte les produits (C03-272).
+      common: pl.match?.lines.some((l) => l.expected && l.doc) ? 1 : 0,
       dist: Math.abs(Date.parse(pl.invoice.date ?? o.expectedDate) - Date.parse(refDate(o))),
     };
     const cur = owner.get(pl.invoice.id);
-    if (!cur || cand.rank > cur.rank || (cand.rank === cur.rank && cand.dist < cur.dist))
+    if (!cur || (cand.rank - cur.rank || cand.common - cur.common || cur.dist - cand.dist) > 0)
       owner.set(pl.invoice.id, cand);
   }
   for (const [orderId, pl] of out)
@@ -1015,21 +1031,33 @@ export async function orderInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: D
   const O = schema.purchaseOrders;
   const span = INVOICE_WINDOW.before + INVOICE_WINDOW.after;
   const day = sql`coalesce(${O.receivedDate}, ${O.expectedDate})`;
-  const siblings = await dbx
-    .select()
-    .from(O)
-    .where(
-      and(
-        eq(O.organizationId, ctx.organizationId),
-        eq(O.establishmentId, o.establishmentId),
-        eq(O.supplierId, o.supplierId),
-        ne(O.id, o.id),
-        inArray(O.status, ["sent", "confirmed", "received"]),
-        sql`${day} >= ${addDays(refDate(o), -span)}`,
-        sql`${day} <= ${addDays(refDate(o), span)}`,
-      ),
-    );
-  return (await invoicesByOrderUnchecked(ctx, [o, ...siblings], dbx)).get(o.id)!;
+  const around = (supplierIds: string[]) =>
+    dbx
+      .select()
+      .from(O)
+      .where(
+        and(
+          eq(O.organizationId, ctx.organizationId),
+          eq(O.establishmentId, o.establishmentId),
+          inArray(O.supplierId, supplierIds),
+          ne(O.id, o.id),
+          inArray(O.status, ["sent", "confirmed", "received"]),
+          sql`${day} >= ${addDays(refDate(o), -span)}`,
+          sql`${day} <= ${addDays(refDate(o), span)}`,
+        ),
+      );
+  const pl = (await invoicesByOrderUnchecked(ctx, [o, ...(await around([o.supplierId]))], dbx)).get(o.id)!;
+  // Facture sans aucun produit de la commande : est-ce celle d'un autre fournisseur du même groupe (C03-272) ?
+  const name = pl.invoice?.thirdParty;
+  if (!name || pl.how === "numéro de facture" || pl.match?.lines.some((l) => l.expected && l.doc)) return pl;
+  const book = await dbx
+    .select({ id: schema.suppliers.id, name: schema.suppliers.name })
+    .from(schema.suppliers)
+    .where(eq(schema.suppliers.organizationId, ctx.organizationId));
+  const group = book.filter((x) => x.id !== o.supplierId && supplierNameSimilarity(x.name, name) >= 0.6);
+  if (!group.length) return pl;
+  const all = await around([o.supplierId, ...group.map((x) => x.id)]);
+  return (await invoicesByOrderUnchecked(ctx, [o, ...all], dbx)).get(o.id)!;
 }
 
 /** Facture Pennylane de la commande comparée aux prix commandés et aux quantités reçues. */

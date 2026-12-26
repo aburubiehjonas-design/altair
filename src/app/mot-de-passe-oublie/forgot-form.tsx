@@ -1,5 +1,5 @@
 "use client";
-import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
+import { estMessageCoupure, sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
 import { useActionState } from "react";
 import { forgotAction, type ForgotState } from "./actions";
@@ -43,11 +43,13 @@ export function ForgotForm() {
           autoComplete="username"
           enterKeyHint="send"
           required
+          aria-invalid={!!state.error && !estMessageCoupure(state.error)}
+          aria-describedby={state.error ? "email-erreur" : undefined}
           className="h-11"
         />
       </div>
       {state.error && (
-        <p role="alert" className="text-sm text-danger">
+        <p id="email-erreur" role="alert" className="text-sm text-danger">
           {state.error}
         </p>
       )}

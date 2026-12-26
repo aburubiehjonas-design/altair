@@ -152,6 +152,23 @@ export default async function StatementsPage({
             </Alert>
           </div>
         )}
+        {t.planNotes.length > 0 && (
+          <div className="mb-3" data-plan-notes>
+            <Alert tone="info" title="Flux prévus et sorties habituelles">
+              <ul className="space-y-1">
+                {t.planNotes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+              <Link
+                href={`/banque/previsions?e=${est.id}`}
+                className="font-medium text-accent underline underline-offset-2"
+              >
+                Voir les flux prévus
+              </Link>
+            </Alert>
+          </div>
+        )}
         <TreasuryChart series={t.series} threshold={t.threshold} />
       </Card>
 

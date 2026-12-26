@@ -229,7 +229,7 @@ describe("exactitude", () => {
 
   it("le soir par rapport au midi donne les deux montants", async () => {
     const b = (await poser("combien je fais le soir par rapport au midi en septembre")).blocs[0]!;
-    expect(plat(b.texte)).toBe("Midi : 40,00 € HT. Soir : 160,00 € HT.");
+    expect(plat(b.texte)).toBe("Midi : 40,00 € HT. Soir : 160,00 € HT. Le soir fait 120,00 € de plus.");
   });
 
   it("les ventes jour par jour, et le coût d'un couvert", async () => {
