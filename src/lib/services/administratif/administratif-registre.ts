@@ -381,6 +381,34 @@ export async function addSafetyDevice(ctx: AccessContext, input: z.input<typeof 
   });
 }
 
+/** Emplacements écrits un par ligne : les lignes vides et les doublons ne comptent pas. */
+export const deviceLocations = (text: string) => [
+  ...new Set(
+    text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean),
+  ),
+];
+
+/** Plusieurs moyens de secours du même type, un par emplacement : tous ajoutés, ou aucun (C06-191). */
+export async function addSafetyDevices(
+  ctx: AccessContext,
+  input: Omit<z.input<typeof deviceSchema>, "location">,
+  locations: readonly string[],
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  if (!locations.length) throw new SafetyError("Écrivez au moins un emplacement.");
+  if (locations.length > 50) throw new SafetyError("50 emplacements au plus en une fois.");
+  return dbx.transaction(async (tx) => {
+    const rows = [];
+    for (const location of locations)
+      rows.push(await addSafetyDevice(ctx, { ...input, location }, tx as unknown as DB));
+    return rows;
+  });
+}
+
 /** Corrige un moyen de secours (emplacement, précision, date) sans le retirer puis le ressaisir. */
 export async function updateSafetyDevice(
   ctx: AccessContext,
