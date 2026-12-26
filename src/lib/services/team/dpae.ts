@@ -39,6 +39,7 @@ import { recordDpae } from "@/lib/services/team/team-contrats";
 import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { wholeContract } from "@/lib/team/hr";
 import { DomainError } from "@/lib/errors";
 import { siLibre } from "@/lib/db/verrou";
 
@@ -64,7 +65,21 @@ async function loadContract(ctx: AccessContext, contractId: string, dbx: DB) {
   if (!e) throw new DpaeError("Contrat introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   if (c.amendsId) throw new DpaeError("La DPAE se rattache au contrat initial, pas à un avenant.");
-  return { c, e };
+  return { c: { ...c, endDate: await declaredEnd(c, dbx) }, e };
+}
+
+/**
+ * Terme à déclarer (C02-196) : un avenant clôt le contrat initial la veille de son effet. Une DPAE faite après lui annonçait
+ * un CDD de quelques semaines ; le terme est celui du contrat entier.
+ */
+async function declaredEnd(c: typeof schema.employeeContracts.$inferSelect, dbx: DB) {
+  if (c.endReason !== "avenant") return c.endDate;
+  const C = schema.employeeContracts;
+  const all = await dbx
+    .select()
+    .from(C)
+    .where(and(eq(C.organizationId, c.organizationId), eq(C.employeeId, c.employeeId)));
+  return wholeContract(all, c).endDate;
 }
 
 type Emp = typeof schema.employees.$inferSelect;
@@ -247,6 +262,7 @@ export async function declareDpae(
       });
       return rows;
     })) as [typeof c];
+    c = { ...c, endDate: loaded.c.endDate };
   }
   const { employer } = await loadEmployer(ctx, e.establishmentId, dbx);
   const person = personOf(e, "clair");
@@ -405,6 +421,7 @@ export async function sendDpae(
       });
       return rows;
     })) as [typeof c];
+    c = { ...c, endDate: loaded.c.endDate };
   }
   const { employer, establishment } = await loadEmployer(ctx, e.establishmentId, dbx);
   // L'autorisation donnée à ALTAIR vaut pour un SIRET précis : s'il a changé depuis, la société doit la redonner.
