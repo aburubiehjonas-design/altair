@@ -3,10 +3,10 @@
  * Les mois viennent des factures, gardées dix ans : un client supprimé depuis y reste compté. Suivi de gestion : la
  * comptabilité officielle reste Pennylane.
  */
-import { and, eq, gte, isNull } from "drizzle-orm";
+import { and, eq, gte, isNull, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
-import { monthEnd, monthStart, parisDay, parisMidnight } from "@/lib/billing/calendar";
+import { monthStart, parisDay, parisMidnight } from "@/lib/billing/calendar";
 import { groupEligible, monthQuote, quoteCents } from "@/lib/billing/pricing";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { billingOpen, liveOn } from "./accounts";
@@ -36,33 +36,32 @@ export type RevenueMonth = {
 
 /** Douze mois terminés par celui de `today`. */
 export function revenueByMonth(invoices: readonly InvoiceFacts[], today: string): RevenueMonth[] {
-  const covered = (from: string) =>
-    new Set(
-      invoices.flatMap((i) =>
-        i.kind === "facture" &&
-        i.status !== "annulee" &&
-        i.subscriptionId &&
-        i.periodStart <= monthEnd(from) &&
-        i.periodEnd >= from
-          ? [i.subscriptionId]
-          : [],
-      ),
-    );
-  let before = covered(monthStart(today, -MONTHS));
+  const first = monthStart(today, -MONTHS);
+  // Une seule lecture de chaque facture : les totaux et les restaurants se rangent par mois.
+  const billed = new Map<string, number>();
+  const received = new Map<string, number>();
+  const covered = new Map<string, Set<string>>();
+  const add = (to: Map<string, number>, month: string, cents: number) => to.set(month, (to.get(month) ?? 0) + cents);
+  for (const i of invoices) {
+    add(billed, i.issuedOn.slice(0, 7), i.htCents);
+    if (i.kind !== "facture") continue;
+    if (i.status === "payee" && i.paidAt) add(received, parisDay(i.paidAt).slice(0, 7), i.ttcCents);
+    if (i.status === "annulee" || !i.subscriptionId) continue;
+    for (let m = monthStart(i.periodStart); m <= i.periodEnd; m = monthStart(m, 1)) {
+      if (m < first) continue;
+      const key = m.slice(0, 7);
+      covered.set(key, (covered.get(key) ?? new Set()).add(i.subscriptionId));
+    }
+  }
+  const none: ReadonlySet<string> = new Set();
+  let before = covered.get(first.slice(0, 7)) ?? none;
   return Array.from({ length: MONTHS }, (_, k) => {
-    const from = monthStart(today, k + 1 - MONTHS);
-    const to = monthEnd(from);
-    const inMonth = (day: string) => day >= from && day <= to;
-    const now = covered(from);
+    const month = monthStart(today, k + 1 - MONTHS).slice(0, 7);
+    const now = covered.get(month) ?? none;
     const row: RevenueMonth = {
-      month: from.slice(0, 7),
-      billedHt: invoices.reduce((n, i) => n + (inMonth(i.issuedOn) ? i.htCents : 0), 0),
-      receivedTtc: invoices.reduce(
-        (n, i) =>
-          n +
-          (i.kind === "facture" && i.status === "payee" && i.paidAt && inMonth(parisDay(i.paidAt)) ? i.ttcCents : 0),
-        0,
-      ),
+      month,
+      billedHt: billed.get(month) ?? 0,
+      receivedTtc: received.get(month) ?? 0,
       places: now.size,
       joined: [...now].filter((id) => !before.has(id)).length,
       left: [...before].filter((id) => !now.has(id)).length,
@@ -90,7 +89,7 @@ export async function billingRevenue(adminUserId: string, dbx: DB = defaultDb, n
     const real = and(isNull(O.deletedAt), eq(O.isDemo, false), eq(O.isTest, false));
     // Un an et le mois d'avant, pour compter les arrivées du premier ; une facture ne couvre jamais plus de deux mois.
     const since = monthStart(today, -MONTHS - 2);
-    const [open, accounts, ever, live, issued, paid] = await Promise.all([
+    const [open, accounts, ever, live, invoices] = await Promise.all([
       billingOpen(dbx),
       dbx
         .select({ id: B.organizationId, freeUntil: B.freeUntil })
@@ -104,13 +103,22 @@ export async function billingRevenue(adminUserId: string, dbx: DB = defaultDb, n
         .innerJoin(O, eq(O.id, S.organizationId))
         // Un compte suspendu n'est pas facturé.
         .where(and(real, isNull(O.suspendedAt), liveOn(today))),
-      dbx.select().from(I).where(gte(I.issuedOn, since)),
+      // Seulement les colonnes utiles : une facture porte aussi ses lignes et l'adresse du client.
       dbx
-        .select()
+        .select({
+          subscriptionId: I.subscriptionId,
+          kind: I.kind,
+          status: I.status,
+          issuedOn: I.issuedOn,
+          periodStart: I.periodStart,
+          periodEnd: I.periodEnd,
+          htCents: I.htCents,
+          ttcCents: I.ttcCents,
+          paidAt: I.paidAt,
+        })
         .from(I)
-        .where(gte(I.paidAt, parisMidnight(monthStart(today, 1 - MONTHS)))),
+        .where(or(gte(I.issuedOn, since), gte(I.paidAt, parisMidnight(monthStart(today, 1 - MONTHS))))),
     ]);
-    const invoices = [...new Map([...issued, ...paid].map((i) => [i.id, i])).values()];
 
     const perOrg = new Map<string, number>();
     for (const s of live) perOrg.set(s.org, (perOrg.get(s.org) ?? 0) + 1);

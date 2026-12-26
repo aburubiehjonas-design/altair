@@ -3,24 +3,33 @@ import { notFound } from "next/navigation";
 import { Download } from "lucide-react";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { dayFr, parisDay } from "@/lib/billing/calendar";
+import { invoicesShown } from "@/lib/billing/invoice-list";
 import { centsLabel } from "@/lib/billing/pricing";
 import { pluriel } from "@/lib/format/pluriel";
 import { isPlatformAdmin, PlatformActionError } from "@/lib/services/platform/platform";
 import { batchLines } from "@/lib/services/billing/collections";
+import { uneLigne } from "@/lib/platform/texte";
+import { pageParam, param } from "@/lib/web/params";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, buttonClass } from "@/components/ui/primitives";
 import { CopyButton } from "@/components/ui/copy-button";
 import { AdminCodeField } from "../../../admin-code-field";
 import { AdminDialog } from "../../../admin-dialog";
 import { platformMetadata } from "../../../metadata";
 import { confirmBatchAction, dropBatchAction, markTransferAction } from "../../actions";
-import { RefusalDialog, smallButton } from "../../parts";
+import { INVOICES, InvoicePager, InvoiceSearch, RefusalDialog, smallButton } from "../../parts";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Fichier de prélèvements");
 export const dynamic = "force-dynamic";
 
 /** Un fichier de prélèvements : l'envoyer à la banque (ou taper chaque ligne), puis enregistrer sa réponse. */
-export default async function BatchPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BatchPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const { id } = await params;
@@ -29,6 +38,9 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
     throw e;
   });
   const { batch: b, lines } = r;
+  const sp = await searchParams;
+  const q = uneLigne(param(sp.q)).slice(0, 100);
+  const list = invoicesShown(lines, { q, page: pageParam(sp.page), client: (l) => l.debtor });
   const pending = lines.filter((l) => l.status === "en-banque");
   const due = parisDay(new Date()) >= b.collectOn;
   if (b.cancelledAt)
@@ -103,10 +115,12 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           </AdminDialog>
         </div>
       )}
-      <Card data-lignes>
+      <Card data-lignes id={INVOICES} className="scroll-mt-24">
         <CardTitle>Prélèvements</CardTitle>
+        <InvoiceSearch q={q} count={lines.length} />
+        {!list.rows.length && <EmptyState title="Aucune facture ne correspond" />}
         <ul className="divide-y divide-border">
-          {lines.map((l) => (
+          {list.rows.map((l) => (
             <li key={l.id} className="space-y-2 py-4 text-sm">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="min-w-0 break-words font-semibold">
@@ -176,6 +190,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
             </li>
           ))}
         </ul>
+        <InvoicePager path={`/plateforme/abonnements/prelevements/${b.id}`} q={q} page={list.page} pages={list.pages} />
       </Card>
     </div>
   );
