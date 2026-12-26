@@ -90,7 +90,8 @@ export const tva: Reponseur = async (d) => {
     demandeTvaDue(d.texte) && hasPermission(d.ctx, "bank.view") ? tvaDue(d, p) : null,
   ]);
   const taux = tauxDemande(d.texte);
-  const auTaux = taux === null || absent(m.vatCollected) ? null : m.vatByRate.find((r) => toDecimal(r.rate).times(100).eq(taux));
+  const auTaux =
+    taux === null || absent(m.vatCollected) ? null : m.vatByRate.find((r) => toDecimal(r.rate).times(100).eq(taux));
   if (taux !== null && !absent(m.vatCollected)) {
     const dit = `${taux.replace(".", ",")} %`;
     return blocChiffres("tva", d, p, {
