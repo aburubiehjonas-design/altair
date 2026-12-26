@@ -21,6 +21,7 @@ import {
 } from "@/lib/social/meta";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { markMetaRevoked } from "@/lib/services/marketing/social-acces";
 import { IC, META_PROVIDER, SocialError } from "@/lib/services/marketing/social-commun";
 
 /* ──────────────── Connexion Meta ──────────────── */
@@ -476,7 +477,11 @@ export async function activeConnection(
     let found: Awaited<ReturnType<typeof verifyPage>> | null = null;
     try {
       found = await verifyPage(conn.token, conn.pageId, fetcher);
-    } catch {
+    } catch (e) {
+      if (e instanceof MetaError && e.revoked) {
+        await markMetaRevoked(c, new Date(), dbx);
+        return null;
+      }
       found = null; // Meta indisponible : on réessaiera au prochain passage.
     }
     // Page changée ou retirée pendant la recherche (C12-053) : l'Instagram de l'ancienne page ne la remplace pas.

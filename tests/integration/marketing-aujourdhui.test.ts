@@ -383,12 +383,23 @@ describe("Marketing › Aujourd'hui", () => {
     await post("prete", "2026-12-19T09:00:00Z");
     await post("a_valider", "2026-12-21T10:00:00Z");
     await post("a_valider", "2026-12-17T10:00:00Z");
+    // Programmée sur le site officiel : à confirmer une fois l'heure passée, pas avant (tour 71).
+    const there = await post("programmee", "2026-12-18T11:00:00Z");
+    await post("programmee", "2026-12-22T11:00:00Z");
     expect(await xhs()).toMatchObject([
       {
         text: "Xiaohongshu : 2 publications attendent d'être publiées, leur heure est passée.",
         href: "/xiaohongshu",
       },
       { text: "Xiaohongshu : 1 publication à valider.", href: "/xiaohongshu" },
+      {
+        text: "Xiaohongshu : une publication non validée, son heure est passée. À modifier ou annuler.",
+        href: "/xiaohongshu",
+      },
+      {
+        text: "Xiaohongshu : une publication programmée a dû paraître, à confirmer.",
+        href: `/xiaohongshu/publier/${there}`,
+      },
     ]);
     const readOnly = {
       ...A.ctx,

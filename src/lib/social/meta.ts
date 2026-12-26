@@ -52,6 +52,8 @@ export class MetaError extends Error {
     readonly retryable = false,
     /** Publication ou commentaire qui n'existe plus chez Meta (code 100, sous-code 33). */
     readonly gone = false,
+    /** Accès retiré ou expiré (code 190) : plus rien ne passera tant que la page n'est pas reliée de nouveau. */
+    readonly revoked = false,
   ) {
     super(message);
   }
@@ -144,7 +146,12 @@ async function call(
   if (goesLive && err.code === 1) throw new MetaError(unsure);
   const msg = typeof err.message === "string" ? err.message.slice(0, 200) : `HTTP ${res.status}`;
   if (res.status === 401 || err.code === 190)
-    throw new MetaError(`Accès Meta refusé ou expiré : reliez de nouveau la page (${msg}).`);
+    throw new MetaError(
+      `Accès Meta refusé ou expiré : reliez de nouveau la page (${msg}).`,
+      false,
+      false,
+      err.code === 190,
+    );
   if (res.status === 403 || err.code === 10 || err.code === 200)
     throw new MetaError(`Permission Meta manquante (${msg}).`);
   // Panne chez Instagram pendant la mise en ligne : même doute que sans réponse.
