@@ -87,11 +87,11 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
             Aperçu (pour une cliente prénommée Camille)
           </h2>
           <p className="mb-3 font-medium" data-preview-subject>
-            {personalize(c.subject, "Camille")}
+            {personalize(c.subject, "Camille", c.establishment)}
           </p>
-          {personalize(c.subject, null) !== c.subject && (
+          {/\{pr[ée]nom\}/i.test(c.subject) && (
             <p className="-mt-2 mb-3 text-xs text-muted" data-preview-sans-prenom>
-              Objet reçu par un client sans prénom connu : « {personalize(c.subject, null)} »
+              Objet reçu par un client sans prénom connu : « {personalize(c.subject, null, c.establishment)} »
             </p>
           )}
           <p className="whitespace-pre-line text-sm" data-preview>
@@ -100,10 +100,11 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           {c.smsText && (
             <div className="mt-4 border-t border-border pt-3" data-sms>
               <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
-                Version SMS ({[...c.smsText].length} caractères, {smsParts(personalize(c.smsText, "Camille"))} SMS)
+                Version SMS ({[...personalize(c.smsText, "Camille", c.establishment)].length} caractères,{" "}
+                {smsParts(personalize(c.smsText, "Camille", c.establishment))} SMS)
               </h2>
               <p className="whitespace-pre-line text-sm" data-sms-preview>
-                {personalize(c.smsText, "Camille")}
+                {personalize(c.smsText, "Camille", c.establishment)}
               </p>
               {manage && (
                 <p className="mt-2 text-sm">

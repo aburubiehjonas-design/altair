@@ -6,6 +6,7 @@
 import { deMois } from "@/lib/home/dates";
 import { monthLabel } from "@/lib/reputation/trend";
 import { sourceLabel } from "@/lib/reservations/rules";
+import { nombre } from "@/lib/format/nombre";
 import { linkPlacementLabel } from "@/lib/reservations/channels";
 
 export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -77,11 +78,11 @@ export function attributionLines(b: NonNullable<MonthlyReport["bookings"]>): str
   const src = Object.entries(b.bySource)
     .filter(([, n]) => n > 0)
     .sort((x, y) => y[1] - x[1])
-    .map(([k, n]) => `${sourceLabel(k)} ${n}`);
+    .map(([k, n]) => `${sourceLabel(k)} ${nombre(n)}`);
   const clk = Object.entries(b.clicks)
     .filter(([, n]) => n > 0)
     .sort((x, y) => y[1] - x[1])
-    .map(([k, n]) => `${linkPlacementLabel(k)} ${n}`);
+    .map(([k, n]) => `${linkPlacementLabel(k)} ${nombre(n)}`);
   return [
     `${plural(b.total, "réservation", "réservations")}${src.length ? ` : ${src.join(" · ")}` : ""}`,
     clk.length
@@ -91,21 +92,38 @@ export function attributionLines(b: NonNullable<MonthlyReport["bookings"]>): str
   ];
 }
 
+/** En dessous, l'évolution d'un mois à l'autre s'écrit en nombre d'avis, pas en pour cent. */
+const MIN_FOR_PERCENT = 10;
 const MISSING = "Donnée manquante";
-const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+const plural = (n: number, one: string, many: string) => `${nombre(n)} ${n > 1 ? many : one}`;
 
 export function reportLines(r: MonthlyReport): { title: string; lines: string[] }[] {
   const out: { title: string; lines: string[] }[] = [];
   if (r.reviews) {
     const v = r.reviews;
-    const diff = v.previous && !r.ongoing ? Math.round(((v.count - v.previous) / v.previous) * 100) : null;
+    // Sur quelques avis, un pourcentage affole pour rien (1 avis puis 8 : « +700 % ») : le nombre du mois d'avant suffit.
+    const diff =
+      v.previous >= MIN_FOR_PERCENT && !r.ongoing ? Math.round(((v.count - v.previous) / v.previous) * 100) : null;
+    const before = r.ongoing
+      ? ` (mois d'avant, en entier : ${nombre(v.previous)})`
+      : diff === null
+        ? v.previous || v.count
+          ? ` (mois d'avant : ${nombre(v.previous)})`
+          : ""
+        : diff === 0
+          ? ` (comme le mois d'avant : ${nombre(v.previous)})`
+          : ` (${diff > 0 ? "+" : ""}${diff} % par rapport au mois d'avant, ${nombre(v.previous)})`;
     out.push({
       title: "Avis",
       lines: [
-        `${plural(v.count, "avis reçu", "avis reçus")}${diff !== null ? ` (${diff >= 0 ? "+" : ""}${diff} % par rapport au mois d'avant, ${v.previous})` : r.ongoing ? ` (mois d'avant, en entier : ${v.previous})` : ""}`,
-        `Note moyenne du mois : ${v.average ? v.average.replace(".", ",") + " / 5" : MISSING}`,
-        `Réponses : ${v.replied} sur ${v.count}`,
-        `Avis 1 ou 2 étoiles : ${v.low}`,
+        `${plural(v.count, "avis reçu", "avis reçus")}${before}`,
+        ...(v.count
+          ? [
+              `Note moyenne du mois : ${v.average ? v.average.replace(".", ",") + " / 5" : MISSING}`,
+              `Réponses : ${nombre(v.replied)} sur ${nombre(v.count)}`,
+              `Avis 1 ou 2 étoiles : ${nombre(v.low)}`,
+            ]
+          : []),
         ...(v.themes?.length
           ? [
               `Thèmes du mois : ${v.themes
@@ -133,8 +151,8 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
     title: "Fiche Google",
     lines: r.fiche
       ? [
-          `Vues de la fiche : ${r.fiche.views}`,
-          `Appels : ${r.fiche.calls} · Itinéraires : ${r.fiche.directions} · Clics vers le site : ${r.fiche.website} · Réservations : ${r.fiche.bookings}`,
+          `Vues de la fiche : ${nombre(r.fiche.views)}`,
+          `Appels : ${nombre(r.fiche.calls)} · Itinéraires : ${nombre(r.fiche.directions)} · Clics vers le site : ${nombre(r.fiche.website)} · Réservations : ${nombre(r.fiche.bookings)}`,
           ...(r.fiche.until
             ? [
                 `Chiffres comptés jusqu'au ${r.fiche.until.slice(8, 10)}/${r.fiche.until.slice(5, 7)} : Google publie les derniers jours avec 2 à 3 jours de retard.`,
@@ -162,7 +180,7 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
     out.push({
       title: "Clients",
       lines: [
-        `${plural(r.customers.created, "nouvelle fiche client", "nouvelles fiches clients")}, dont ${r.customers.emailConsent} d'accord pour les e-mails`,
+        `${plural(r.customers.created, "nouvelle fiche client", "nouvelles fiches clients")}, dont ${nombre(r.customers.emailConsent)} d'accord pour les e-mails`,
         ...((r.customers.restaurants ?? 1) > 1
           ? [`Fichier clients commun à vos ${r.customers.restaurants} restaurants : ce chiffre les compte tous.`]
           : []),
