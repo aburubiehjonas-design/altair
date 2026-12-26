@@ -22,6 +22,7 @@ import {
   withNoted,
   lastMonths,
   periodDays,
+  hasCopy,
   teamVerdict,
   type AdminDoc,
 } from "@/lib/services/administratif/administratif-board";
@@ -220,6 +221,21 @@ describe("état d'une pièce", () => {
   });
   it("équipe : sans salarié, sans objet", () => {
     expect(teamVerdict([], ["dpae"]).state).toBe("na");
+  });
+  it("équipe : « Voir » seulement s'il y a un fichier rangé (C11-095)", () => {
+    const row = (code: "dpae" | "titre" | "contrat", status: "ok" | "alerte", filed: string[]) => ({
+      filed,
+      pieces: [{ code, status, detail: "" }],
+    });
+    // Salarié déclaré non concerné, ou accusé à ranger : en règle ou à vérifier, mais rien à ouvrir.
+    expect(hasCopy([row("dpae", "ok", [])], "dpae")).toBe(false);
+    expect(hasCopy([row("dpae", "alerte", ["contrat"])], "dpae")).toBe(false);
+    expect(hasCopy([row("dpae", "ok", []), row("dpae", "ok", ["dpae"])], "dpae")).toBe(true);
+    expect(hasCopy([row("contrat", "alerte", [])], "contrats")).toBe(false);
+    expect(hasCopy([row("titre", "alerte", ["identite"])], "titres")).toBe(false);
+    expect(hasCopy([row("titre", "ok", ["identite"])], "titres")).toBe(true);
+    // Registre, heures et visites : ALTAIR fabrique le document.
+    expect(hasCopy([row("dpae", "ok", [])], "heures")).toBe(true);
   });
   it("période : mois entiers, sans dépasser aujourd'hui", () => {
     expect(lastMonths(3, T)).toEqual({ from: "2026-10", to: "2026-12" });

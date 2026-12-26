@@ -135,6 +135,11 @@ describe("annuaire", () => {
       visitsPerYear: 6,
       createdBy: A.ctx.userId,
     });
+    // La tuile Annuaire compte comme la page : prestataires saisis et dératisation, sans les fournisseurs (C11-097).
+    const page = await contactDirectory(A.ctx, est);
+    expect((await directorySummary(A.ctx, est)).contacts).toBe(
+      page.contacts.length + page.linked.filter((x) => x.source !== "Achats").length,
+    );
     const doc = (party: string, sensitivity = "normal", category = "assurance") => ({
       organizationId: org,
       establishmentId: est,

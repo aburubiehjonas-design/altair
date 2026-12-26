@@ -1,0 +1,161 @@
+import { runBounces } from "@/lib/services/core/mail-retours";
+import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
+import { runWeeklyPurchasingDigest } from "@/lib/services/account/establishment-comparison";
+import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
+import { runApeRefresh } from "@/lib/services/account/ape-refresh";
+import { runAutoSyncs } from "@/lib/services/account/connect";
+import { runSignatureReminders } from "@/lib/services/team/signatures";
+import { runTransportReminders } from "@/lib/services/team/transport";
+import { syncTeamsFromContracts } from "@/lib/services/team/team-contrats";
+import { syncAdSpend } from "@/lib/services/marketing/ads";
+import { runMonthlyMarketingReports } from "@/lib/services/marketing/monthly-report";
+import { runPresenceAlerts } from "@/lib/services/marketing/presence";
+import { purgeSocialVideos } from "@/lib/services/marketing/social-video";
+import { runPriceListInbox } from "@/lib/services/purchasing/price-list-inbox";
+import { todayParis } from "@/lib/web/scope";
+import { prepareXhsPosts } from "@/lib/services/marketing/xiaohongshu";
+import { generateAutoPosts } from "@/lib/services/marketing/social-auto";
+import { refreshSocialStats, runSocialPublisher } from "@/lib/services/marketing/social-envoi";
+import { renderPendingImages } from "@/lib/services/marketing/social-images";
+import { info, parisHHMM, parisHour, publicAppUrl, type SchedulerStep } from "@/lib/scheduler-commun";
+
+/** Échanges avec l'extérieur (boîte d'ALTAIR, connexions, réseaux) et résumés du lundi. */
+export const etapesEchanges = (now: Date): SchedulerStep[] => [
+  // Mercuriales reçues par e-mail (v0.694) : boîte d'ALTAIR lue toutes les 15 minutes, prix mis à jour.
+  {
+    name: "mercuriales par e-mail",
+    module: "achats",
+    run: async () => {
+      const pl = await runPriceListInbox(now);
+      if (pl.messages) info(`mercuriales par e-mail : ${pl.messages} reçue(s), ${pl.accounts} compte(s) mis à jour`);
+    },
+  },
+  // Adresse fausse ou boîte pleine : Gmail le dit après coup, par un avis dans la boîte d'ALTAIR (C16-142).
+  {
+    name: "e-mails non remis",
+    run: async () => {
+      const n = await runBounces(now);
+      if (n) info(`e-mails non remis : ${n}`);
+    },
+  },
+  {
+    name: "synchronisations automatiques",
+    run: async () => {
+      const sy = await runAutoSyncs(now);
+      if (sy.ok || sy.failed) info(`synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`);
+    },
+  },
+  // Avis de paiement (v0.492) : juste après la lecture de Pennylane, le fournisseur dont la facture vient d'être payée est prévenu une fois.
+  {
+    name: "avis de paiement fournisseurs",
+    run: async () => {
+      const pn = await runSupplierPaymentNotices(now);
+      if (pn.emails) info(`avis de paiement : ${pn.emails} e-mail(s) pour ${pn.invoices} facture(s)`);
+    },
+  },
+  // Rapport marketing du mois (v0.635, MKX-14) : le 1er à partir de 8 h, mois écoulé, seulement aux personnes qui l'ont demandé.
+  {
+    name: "rapport marketing du mois",
+    module: "marketing-aujourdhui",
+    run: async () => {
+      const r = await runMonthlyMarketingReports(todayParis(now), parisHHMM(now), publicAppUrl());
+      if (r.sent || r.skipped) info(`rapports marketing du mois : ${r.sent} envoyé(s), ${r.skipped} ignoré(s)`);
+    },
+  },
+  // Publicité en lecture (v0.639, audit Marketing lot 6) : dépenses Meta relues au plus toutes les 6 h ; aucune écriture chez Meta.
+  {
+    name: "publicité (lecture)",
+    module: "marketing-aujourdhui",
+    run: async () => {
+      const r = await syncAdSpend(todayParis(now), now);
+      if (r.read || r.failed) info(`publicité : ${r.read} compte(s) relu(s), ${r.failed} en erreur`);
+    },
+  },
+  // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.
+  {
+    name: "réseaux sociaux",
+    module: "instagram",
+    run: async () => {
+      const sg = await generateAutoPosts(now);
+      const si = await renderPendingImages();
+      if (si) info(`réseaux sociaux : ${si} image(s) dessinée(s)`);
+      const ss = await refreshSocialStats(now);
+      const sv = await purgeSocialVideos(now);
+      if (sv) info(`réseaux sociaux : ${sv} vidéo(s) effacée(s) après publication`);
+      // En dernier : son échec, signalé à la supervision, n'empêche pas ce qui précède.
+      const sp = await runSocialPublisher(now, publicAppUrl());
+      if (sg || sp.published || sp.failed || ss)
+        info(
+          `réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`,
+        );
+    },
+  },
+  // Xiaohongshu (v0.791) : publications préparées « à valider ». Aucun appel à Xiaohongshu ; les sonneries ont leur propre boucle.
+  {
+    name: "xiaohongshu",
+    module: "xiaohongshu",
+    run: async () => {
+      const n = await prepareXhsPosts(now);
+      if (n) info(`xiaohongshu : ${n} publication(s) préparée(s) à valider`);
+    },
+  },
+  // Documents RH pas encore signés : relance 3 puis 7 jours après l'envoi (9 h – 20 h).
+  // v0.291 : l'équipe suit le poste du contrat en cours (contrat ou avenant qui prend effet ce jour).
+  {
+    name: "équipe selon le contrat",
+    run: async () => {
+      const n = await syncTeamsFromContracts(todayParis(now), { daily: true });
+      if (n) info(`équipe mise à jour selon le contrat : ${n}`);
+    },
+  },
+  // Codes APE de la NAF 2025 (à partir du 1er janvier 2027) : relus dans l'annuaire public, une fois par jour.
+  {
+    name: "codes APE 2027",
+    run: async () => {
+      const a = await runApeRefresh(todayParis(now));
+      if (a.updated) info(`codes APE mis à jour : ${a.updated} sur ${a.checked}`);
+    },
+  },
+  // Navigo et transports (v0.656) : justificatif manquant ou abonnement qui finit, demandé seul une fois par mois.
+  {
+    name: "relances transport",
+    run: async () => {
+      const tr = await runTransportReminders(now, parisHour(now));
+      if (tr.sent) info(`demandes de justificatif de transport : ${tr.sent} (${tr.establishments} établissement(s))`);
+    },
+  },
+  {
+    name: "relances de signature",
+    run: async () => {
+      const sig = await runSignatureReminders(now, parisHour(now));
+      if (sig.sent) info(`relances de signature : ${sig.sent}`);
+    },
+  },
+  // Résumé Achats du lundi (lot 6) : à partir du lundi 8 h, une fois par organisation et par semaine, à ceux qui l'ont demandé.
+  {
+    name: "résumé achats du lundi",
+    run: async () => {
+      const wd = await runWeeklyPurchasingDigest(now, publicAppUrl());
+      if (wd.organizations)
+        info(`résumé achats du lundi : ${wd.recipients} destinataire(s), ${wd.organizations} organisation(s)`);
+    },
+  },
+  // Présence (v0.697) : le lundi à partir de 9 h, infos à corriger sur Google ou Facebook (une notification par établissement et par semaine).
+  {
+    name: "présence en ligne du lundi",
+    module: "marketing-aujourdhui",
+    run: async () => {
+      const r = await runPresenceAlerts(now);
+      if (r.checked) info(`présence en ligne : ${r.checked} établissement(s) relu(s), ${r.notified} alerte(s)`);
+    },
+  },
+  // Résumé HACCP du lundi (H-14) : à partir du lundi 8 h, une fois par organisation et par semaine, aux responsables HACCP.
+  {
+    name: "résumé haccp du lundi",
+    run: async () => {
+      const wh = await runWeeklyHaccpDigest(now, publicAppUrl());
+      if (wh.organizations)
+        info(`résumé haccp du lundi : ${wh.recipients} destinataire(s), ${wh.organizations} organisation(s)`);
+    },
+  },
+];

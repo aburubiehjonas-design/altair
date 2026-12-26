@@ -22,6 +22,7 @@ import { homeHidden } from "@/lib/services/steering/home-prefs";
 import { canSeeHomeFigures, homeFigures, type HomeFigures } from "@/lib/services/steering/home-figures";
 import { expectedBriefLines, homeBrief, type BriefInput } from "@/lib/home/figures";
 import { HOME_TILES, type HomeItemKey } from "@/lib/home/prefs";
+import { avecLieu } from "@/lib/home/lieu";
 import { frDate } from "@/lib/home/dates";
 import { todayParis } from "@/lib/web/scope";
 import { logged } from "@/lib/fallback";
@@ -61,6 +62,10 @@ export default async function Dashboard({
   const scope = await loadScope(s0.ctx, sp, { allowEmpty: true });
   const one = scope.selection === "all" ? null : scope.establishments.find((e) => e.id === scope.selection);
   const ids = scope.establishmentIds;
+  // Le restaurant affiché suit chaque lien ; « Tous » demandé dans l'adresse reste « Tous » sur les liens de l'accueil.
+  const several = scope.establishments.length > 1;
+  const place = several ? (one?.id ?? null) : null;
+  const lieu = several && sp.e ? scope.selection : place;
   const today = todayParis();
   // Lancé tout de suite, attendu un court instant : prêts, les chiffres partent avec la page ; trop longs, ils arrivent
   // ensuite à leur place sans retarder les tâches.
@@ -88,22 +93,27 @@ export default async function Dashboard({
     urgent: { count: urgent.length, first: urgent[0]?.title ?? null },
     openShifts: briefing.team?.open ?? 0,
     away: briefing.team?.away ?? 0,
+    openAt: briefing.team?.openAt ?? place ?? undefined,
+    awayAt: briefing.team?.awayAt ?? place ?? undefined,
     lateDeliveries: briefing.deliveries?.late ?? 0,
   };
   const bookingsHref =
     !pathHidden("/reservations-google", view) && hasPermission(s0.ctx, "marketing.view")
       ? "/reservations-google"
       : null;
-  const menuHref: Partial<Record<string, string>> = Object.fromEntries(menu.map((c) => [c.code, c.href]));
+  const menuHref: Partial<Record<string, string>> = Object.fromEntries(
+    menu.map((c) => [c.code, avecLieu(c.href, place)]),
+  );
   return (
     <PacksHome
       firstName={s0.user.displayName.split(" ")[0] ?? ""}
       packs={view.packs}
       hiddenNotice={sp.masque === "1"}
-      todo={todo}
+      todo={{ ...todo, tasks: todo.tasks.map((t) => ({ ...t, href: avecLieu(t.href, place) })) }}
+      lieu={lieu}
       time={parseTimeChoice(sp.temps)}
       longDay={frDate(today, "long")}
-      placeName={scope.establishments.length > 1 ? (one?.name ?? "Tous les restaurants") : null}
+      placeName={several ? (one?.name ?? "Tous les restaurants") : null}
       administratifHref={menuHref.administratif ?? null}
       menuHref={menuHref}
       canManage={canManageModules}
@@ -131,11 +141,16 @@ export default async function Dashboard({
         </Suspense>
       }
       briefing={
-        hidden.has("jour") ? null : <ServiceBriefingCard b={briefing} haccp={todo.haccp} bookingsHref={bookingsHref} />
+        hidden.has("jour") ? null : (
+          <ServiceBriefingCard b={briefing} haccp={todo.haccp} bookingsHref={bookingsHref} lieu={lieu} />
+        )
       }
       setup={
         showSetup ? (
-          <SetupCard steps={setup.steps} establishmentName={setup.multi ? setup.establishmentName : null} />
+          <SetupCard
+            steps={setup.steps.map((x) => ({ ...x, href: avecLieu(x.href, place) }))}
+            establishmentName={setup.multi ? setup.establishmentName : null}
+          />
         ) : null
       }
       setupFirst={!!progress && progress.done * 2 < progress.total && !hasNumbers}
@@ -155,7 +170,7 @@ async function FiguresBlock({
 }: {
   figures: Promise<HomeFigures | null | "error">;
   hidden: ReadonlySet<HomeItemKey>;
-  brief: Pick<BriefInput, "urgent" | "openShifts" | "away" | "lateDeliveries">;
+  brief: Pick<BriefInput, "urgent" | "openShifts" | "away" | "openAt" | "awayAt" | "lateDeliveries">;
   connectHref: string | null;
 }) {
   const f = await figures;

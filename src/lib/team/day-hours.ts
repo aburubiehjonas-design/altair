@@ -128,8 +128,8 @@ export function dayMinutesAcross(
 /**
  * Heures de nuit (audit RH du 21/12, RH-02) : période de nuit de la convention HCR, de 22 h à 7 h. Le fichier de la comptable
  * les donne pour les contreparties du travail de nuit (repos, majoration éventuelle) ; c'est le cabinet qui décide si le
- * salarié est « travailleur de nuit ». La place de la pause dans le service n'est pas connue : les minutes de nuit sont
- * plafonnées aux minutes travaillées du jour.
+ * salarié est « travailleur de nuit ». La pause pointée est retirée à son heure ; sans pointage, sa place n'est pas
+ * connue : les minutes de nuit sont plafonnées aux minutes travaillées du service.
  */
 export const NIGHT_FROM = 22 * 60;
 export const NIGHT_TO = 7 * 60;
@@ -170,18 +170,29 @@ function dayMinutesIn(
 ): number {
   if (!hours.method || hours.minutes <= 0) return 0;
   let total = 0;
+  // Plafond par service : la pause d'un service de nuit n'est pas compensée par les heures du midi (C02-205).
   const ofShift = (s: DayShift, real: boolean) =>
     s.noShow
       ? 0
-      : between(real ? (s.actualStart ?? s.startTime) : s.startTime, real ? (s.actualEnd ?? s.endTime) : s.endTime, {
-          nextDay: real && startsNextDay(s),
-        });
+      : Math.min(
+          (real ? realWorkedMinutes(s) : plannedMinutes(s)) ?? 0,
+          between(real ? (s.actualStart ?? s.startTime) : s.startTime, real ? (s.actualEnd ?? s.endTime) : s.endTime, {
+            nextDay: real && startsNextDay(s),
+          }),
+        );
   if (hours.method === "validated") total = shifts.reduce((t, s) => t + ofShift(s, true), 0);
   else if (hours.method === "clock") {
     const ok = events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
+    const span = (start: Date, end: Date) => {
+      const [a, b] = [parisHHMM(start), parisHHMM(end)];
+      return a === b ? 0 : between(a, b, { at: start });
+    };
     for (const x of buildSessions(ok).sessions)
-      if (x.end)
-        total += Math.min(x.workedMinutes ?? 0, between(parisHHMM(x.start), parisHHMM(x.end), { at: x.start }));
+      if (x.end) {
+        // La pause pointée est à sa vraie heure : retirée seulement de la plage où elle a été prise (C02-205).
+        const paused = x.breaks.reduce((t, p) => t + span(p.start, p.end), 0);
+        total += Math.min(x.workedMinutes ?? 0, Math.max(0, span(x.start, x.end) - paused));
+      }
   } else total = shifts.reduce((t, s) => t + ofShift(s, Boolean(s.validatedAt)), 0);
   return Math.min(total, hours.minutes);
 }
@@ -195,7 +206,7 @@ export const dayNightMinutes = (
 
 /**
  * Minutes d'une journée de service qui tombent le lendemain au calendrier (service qui passe minuit, veille ou soir d'un jour
- * férié). La place de la pause n'est pas connue : au plus les heures du jour.
+ * férié). Sans pointage, la place de la pause n'est pas connue : au plus les heures du service.
  */
 export const dayMinutesAfterMidnight = (
   day: string,

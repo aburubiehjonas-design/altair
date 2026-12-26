@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { siLibre } from "@/lib/db/verrou";
-import { runSchedulerSteps, type SchedulerStep } from "@/lib/scheduler";
+import { runSchedulerSteps } from "@/lib/scheduler";
+import type { SchedulerStep } from "@/lib/scheduler-commun";
 import { runPublicDataSync } from "@/lib/services/steering/public-data";
 import { runWeatherSync } from "@/lib/services/steering/weather";
 import { publicSourcesCheck } from "@/lib/services/platform/public-sources";
