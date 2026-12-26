@@ -7,22 +7,37 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { guessDocument, type DocumentGuess } from "@/lib/administratif/read-document";
 import { pdfText } from "@/lib/business-docs/date-detect";
 import { logged } from "@/lib/fallback";
+import { loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
 import { ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 import { fileSha256, findDuplicate, type DocFile, type DuplicateInfo } from "@/lib/services/finance/business-docs";
-import { needsPassword } from "@/lib/pdf-engine/print-copy";
+import { pdfProblem } from "@/lib/pdf-engine/print-copy";
 import { sniffMime } from "@/lib/services/team/employee-commun";
 
 export interface DepositReading extends DocumentGuess {
   duplicate: DuplicateInfo;
   /** Le PDF ne s'ouvre qu'avec un mot de passe : un contrôleur ne pourrait pas le lire. */
   locked: boolean;
+  /** Fichier abîmé (envoi coupé, photo incomplète) ou d'un format que personne n'ouvrirait ici (C05-118). */
+  unreadable: "abime" | "format" | null;
+}
+
+/** Photo sans taille lisible, ou que le décodeur refuse. Une photo très grande n'est pas décodée, on n'affirme rien. */
+async function brokenPhoto(bytes: Uint8Array): Promise<boolean> {
+  if (!readImageHeader(bytes)) return true;
+  if (!safeToDecode(bytes)) return false;
+  return loadImageSafe(bytes).then(
+    () => false,
+    () => true,
+  );
 }
 
 export async function readDeposit(ctx: AccessContext, file: DocFile, dbx: DB = defaultDb): Promise<DepositReading> {
   assertPermission(ctx, "documents.manage");
   const mime = sniffMime(file.bytes);
   const dup = await findDuplicate(ctx, fileSha256(file.bytes), null, dbx);
-  const locked = mime === "application/pdf" && (await needsPassword(file.bytes));
+  const problem = mime === "application/pdf" ? await pdfProblem(file.bytes) : null;
+  const locked = problem === "mot_de_passe";
+  const broken = problem === "illisible" || (!!mime?.startsWith("image/") && (await brokenPhoto(file.bytes)));
   let text = "";
   if (mime === "application/pdf") {
     try {
@@ -37,5 +52,5 @@ export async function readDeposit(ctx: AccessContext, file: DocFile, dbx: DB = d
     const read = await ocrDocument(file.bytes, mime as OcrMime).catch(logged("lecture-document", ""));
     if (read.trim()) guess = guessDocument(read, file.fileName);
   }
-  return { ...guess, duplicate: dup?.info ?? null, locked };
+  return { ...guess, duplicate: dup?.info ?? null, locked, unreadable: !mime ? "format" : broken ? "abime" : null };
 }

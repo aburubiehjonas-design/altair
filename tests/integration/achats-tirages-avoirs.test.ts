@@ -7,6 +7,7 @@ import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { creditLineAmount, suggestionsFromOrder } from "@/lib/services/finance/credit-requests";
 import { orderControlBoard } from "@/lib/services/purchasing/order-control";
+import { pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control";
 import { Money } from "@/lib/finance";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -179,5 +180,50 @@ describe("montant réclamé au fournisseur : tirages au hasard", () => {
     await createSupplier(A.ctx, { name: "Verger Dumas Rungis" });
     await invoice("VER-1", "VERGER DUMAS RUNGIS", ["Poire conférence"]);
     expect((await numbers()).get(twice)).toBe("VER-1");
+  });
+
+  it("fournisseurs du même groupe : une facture « POMONE » ne sert qu'à la commande dont elle porte les produits (C03-272, C03-273)", async () => {
+    const make = async (name: string, item: string) => {
+      const supplierId = (await createSupplier(A.ctx, { name })).id;
+      const itemId = (
+        await createProduct(A.ctx, { name: item, unit: "pièce", category: "food", defaultSupplierId: supplierId })
+      ).id;
+      const po = (await createOrder(A.ctx, { establishmentId: est, supplierId, expectedDate: TODAY })).id;
+      await saveOrderDraft(A.ctx, po, { expectedDate: TODAY, lines: [{ itemId, amount: "10", unitPriceHt: "2" }] });
+      await sendOrder(A.ctx, po);
+      return po;
+    };
+    const invoice = (externalId: string, thirdParty: string, label: string) =>
+      db.insert(schema.pennylaneRecords).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        kind: "supplier_invoice",
+        externalId,
+        number: externalId,
+        thirdParty,
+        date: TODAY,
+        amount: "20",
+        lines: [
+          { label, reference: null, quantity: "10", unit: "pièce", unitPriceHt: "2", lineHt: "20", vatRate: "5.5" },
+        ],
+      });
+    /** Numéro vu du tableau de contrôle, puis de la commande elle-même : la même règle partout. */
+    const seen = async (po: string) => [
+      (await orderControlBoard(A.ctx, [est], { from: TODAY, to: TODAY })).rows.find((r) => r.orderId === po)!.invoice
+        .number,
+      (await pennylaneInvoiceControl(A.ctx, po))!.invoice?.number ?? null,
+    ];
+    const cold = await make("Pomone Passion Froid", "Crevette rose");
+    const fresh = await make("Pomone Terre Azur", "Radis botte");
+    await invoice("POM-1", "POMONE", "Radis botte");
+    expect([await seen(cold), await seen(fresh)]).toEqual([
+      [null, null],
+      ["POM-1", "POM-1"],
+    ]);
+    await invoice("POM-2", "PASSIONFROID GROUPE POMONE", "Crevette rose");
+    expect([await seen(cold), await seen(fresh)]).toEqual([
+      ["POM-2", "POM-2"],
+      ["POM-1", "POM-1"],
+    ]);
   });
 });

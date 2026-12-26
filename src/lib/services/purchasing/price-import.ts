@@ -461,6 +461,17 @@ export async function applyPriceList(
       const before =
         mine.find((o) => (o.supplierRef ?? "").trim().toLowerCase() === (ref ?? "").toLowerCase()) ??
         (mine.length === 1 && !fileRefs.has((mine[0]!.supplierRef ?? "").trim().toLowerCase()) ? mine[0] : undefined);
+      // Prix à l'unité, offre au carton de 6 : le carton est gardé, à son nouveau prix (C03-275). Remplacé par « 1 unité », la
+      // commande suivante perdait le colis de ce fournisseur.
+      if (before && data.basis === "unit" && before.contentUnit === it.unit && !new D(before.contentQuantity).eq(1)) {
+        const content = new D(before.contentQuantity);
+        offer.priceHt = content
+          .times(l.priceHt)
+          .toDecimalPlaces(content.gt(1) ? 4 : 6, D.ROUND_HALF_UP)
+          .toFixed(6);
+        offer.contentQuantity = before.contentQuantity;
+        offer.packLabel = before.packLabel;
+      }
       if (before) {
         // Mercuriale plus ancienne que le prix de l'offre : notée dans son historique, elle ne le remplace pas (C03-025).
         const older = !!before.priceDate && before.priceDate > data.effectiveDate;

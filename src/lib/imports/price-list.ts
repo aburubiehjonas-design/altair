@@ -551,6 +551,19 @@ function sideBySide(cells: string[]): [number, number][] {
     : [[0, Number.MAX_SAFE_INTEGER]];
 }
 
+/**
+ * Mercuriale exportée par ALTAIR (C03-274) : son « Prix HT » est celui du conditionnement écrit dans « Contenu » et « Unité ».
+ * Relue comme un tarif ordinaire, 19,20 € les 6 L devenait 19,20 € le litre.
+ */
+function altairExport(cells: string[]) {
+  const labels = cells.map(normalizeLabel);
+  const at = (l: string) => labels.indexOf(l);
+  const [price, name, content, unit] = [at("prix ht"), at("produit"), at("contenu"), at("unite")];
+  if ([price, name, content, unit].includes(-1) || (at("prix compare ht") < 0 && at("meilleur prix ht") < 0))
+    return null;
+  return { price, name, content, unit, supplier: at("fournisseur") };
+}
+
 /** Lignes relues pour tout le fichier : chaque tableau posé côte à côte relit les siennes, sur chaque feuille (C13-171). */
 const MAX_ROW_READS = 200_000;
 const rowReads = () => ({ rows: MAX_ROW_READS });
@@ -570,6 +583,17 @@ function readPriceTable(table: string[][], left = rowReads()): PriceList | "sans
     parts.forEach(([from, to], part) => {
       const cells = header.slice(from, to);
       const found = findColumns(cells);
+      const ours = altairExport(cells);
+      if (ours) {
+        found.price = { idx: ours.price, score: 0 };
+        found.name = { idx: ours.name, score: 0 };
+        const suppliers = new Set(table.slice(i + 1).map((r) => normalizeLabel(r[from + ours.supplier] ?? "")));
+        suppliers.delete("");
+        if (ours.supplier >= 0 && suppliers.size > 1)
+          throw new PriceListError(
+            "Ce fichier réunit plusieurs fournisseurs. Sur la page Mercuriales, exportez un seul fournisseur, puis importez ce fichier sur sa fiche.",
+          );
+      }
       const at = (row: string[], k: Col) => (found[k] ? (row[from + found[k]!.idx] ?? "").trim() || null : null);
       const label = (k: Col) => (found[k] ? (cells[found[k]!.idx] ?? "").trim() : null);
       columns ??= { ref: label("ref"), name: label("name"), price: label("price")!, unit: label("unit") };
@@ -582,7 +606,10 @@ function readPriceTable(table: string[][], left = rowReads()): PriceList | "sans
         if (!ref && !name) continue;
         // Titres répétés en haut de chaque page imprimée.
         if (rawPrice && rawPrice === at(top, "price") && name === at(top, "name")) continue;
-        const read = priceWithUnit(rawPrice, at(row, "unit") ?? packContent(at(row, "pack")));
+        const unit = at(row, "unit") ?? packContent(at(row, "pack"));
+        const content = ours && unit ? (row[from + ours.content] ?? "").trim() : "";
+        // « 1 kg » s'écrit « kg » : l'aperçu montre l'unité seule.
+        const read = priceWithUnit(rawPrice, content && content !== "1" ? `${content} ${unit}` : unit);
         const place = parts.length > 1 ? { place: `tableau ${part + 1}, ligne ${j + 1}` } : {};
         const line = part * table.length + j + 1;
         mine.push({ line, ...place, ref, name, unit: read.unit, price: read.price, rawPrice, at: j });

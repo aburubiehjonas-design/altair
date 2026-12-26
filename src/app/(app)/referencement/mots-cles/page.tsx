@@ -1,6 +1,7 @@
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import { Fragment } from "react";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
@@ -113,7 +114,9 @@ export default async function MotsClesPage({
         <p className="mt-2 text-xs text-warning" data-caution={kw.caution}>
           {kw.caution === "nom"
             ? "Peut-être le nom d'un autre restaurant ou d'une rue. À ajouter seulement si ces mots parlent bien de vous : ALTAIR les reprendrait dans vos actualités Google."
-            : "Google comprend tout seul « près de moi » : inutile de l'écrire."}
+            : kw.caution === "cuisine"
+              ? "Ce n'est pas la cuisine de votre fiche. À ajouter seulement si vous la servez vraiment."
+              : "Google comprend tout seul « près de moi » : inutile de l'écrire."}
         </p>
       )}
       {kw.months.slice(-6).some((m) => searchesText(m)) && (
@@ -202,9 +205,9 @@ export default async function MotsClesPage({
           <Alert tone="info" title="Fiche Google pas encore reliée">
             Reliez votre fiche Google dans Réglages › Connexions : ALTAIR relèvera alors chaque mois les recherches qui
             montrent votre fiche. En attendant, le plan est tiré de vos autres données.{" "}
-            <Link href="/administration/connexions" className="text-accent underline">
+            <LienIci href="/administration/connexions" className="text-accent underline">
               Relier Google
-            </Link>
+            </LienIci>
           </Alert>
         </div>
       )}

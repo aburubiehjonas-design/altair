@@ -4,8 +4,10 @@
  * sans IA payante. Chaque tâche a un code stable pour la semaine : « Fait » la range jusqu'au lundi suivant.
  */
 import { DAYS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
+import { nombre } from "@/lib/format/nombre";
 import { normName } from "./consistency";
-import { textCovers } from "./words";
+import { claimsSupported, isPraise, otherCuisine, ownWords, searchCaution } from "./claims";
+import { THEMES, textCovers, tokens } from "./words";
 
 export interface WeeklyKeyword {
   keyword: string;
@@ -16,6 +18,8 @@ export interface WeeklyInput {
   name: string;
   city?: string | null;
   description: string | null;
+  /** Cuisines de la fiche, catégories Google et mots-clés choisis : ce que le restaurant dit de lui-même. */
+  own?: readonly string[];
   /** Recherches Google du dernier mois complet (vide = pas encore relevées). */
   keywords: readonly WeeklyKeyword[];
   hours: WeekHours | null;
@@ -81,24 +85,6 @@ const DAY_FR: Record<Day, string> = {
   SATURDAY: "samedi",
   SUNDAY: "dimanche",
 };
-/** Thèmes qu'un client cherche et qu'une actualité Google ou la description peuvent montrer. */
-export const THEMES = [
-  "brunch",
-  "terrasse",
-  "privatisation",
-  "groupe",
-  "vegan",
-  "végétarien",
-  "sans gluten",
-  "happy hour",
-  "petit déjeuner",
-  "à emporter",
-  "livraison",
-  "menu du jour",
-  "anniversaire",
-  "match",
-] as const;
-
 const THEME_RES = THEMES.map((t) => ({ t, re: new RegExp(` ${plain(t).split(" ").join("s? ")}s? `) }));
 /** Thème d'une recherche (accents, tirets et pluriels indifférents : « terrasses », « petit-déjeuner »). */
 export const themeOf = (keyword: string) => {
@@ -109,29 +95,53 @@ export const themeOf = (keyword: string) => {
 /** Tâches de la semaine, les plus utiles d'abord (7 au plus). */
 export function weeklyTasks(i: WeeklyInput): WeeklyTask[] {
   const out: WeeklyTask[] = [];
-  const generic = i.keywords.filter((k) => !isBranded(k.keyword, i.name, i.city));
+  const said = i.own ?? [];
+  const own = ownWords([...said, i.description]);
+  const ownTokens = new Set(said.flatMap(tokens));
+  // Le nom d'un autre restaurant, « près de moi », « pas cher » ou une cuisine qui n'est pas la sienne : jamais conseillés
+  // pour la description ni pour une actualité (C04-243).
+  const unwise = (keyword: string) => {
+    const caution = searchCaution(keyword, i.city ?? null, ownTokens);
+    // Ville inconnue : « lyon » ressemblerait au nom d'un autre restaurant.
+    return caution === "proche" || (caution === "nom" && !!i.city);
+  };
+  const generic = i.keywords.filter(
+    (k) =>
+      !isBranded(k.keyword, i.name, i.city) &&
+      !unwise(k.keyword) &&
+      !isPraise(k.keyword) &&
+      !(said.length > 0 && otherCuisine(k.keyword, own)),
+  );
+  const closedDay = (keyword: string): Day | null => {
+    const word = Object.keys(DAY_WORDS).find((w) => ` ${plain(keyword)} `.includes(` ${w} `));
+    const day = word ? DAY_WORDS[word]! : null;
+    return day && i.hours && DAYS.some((d) => i.hours![d].length) && i.hours[day].length === 0 ? day : null;
+  };
   // 1. Recherches fréquentes absentes de la description (2 au plus).
   for (const k of generic
     // Même règle que la page Mots-clés : « restaurant italien à Paris » cite déjà « restaurant italien paris ».
-    .filter((x) => !textCovers(i.description, x.keyword))
+    .filter((x) => !textCovers(i.description, x.keyword) && !closedDay(x.keyword))
     .slice(0, 2)) {
+    const searches =
+      k.count != null
+        ? `${nombre(k.count)} ${k.count > 1 ? "recherches" : "recherche"} en un mois`
+        : k.below != null
+          ? `moins de ${k.below} recherches`
+          : null;
     out.push({
       code: `desc:${plain(k.keyword)}`,
       label: `Ajouter « ${k.keyword} » à la description`,
       detail:
-        k.count != null
-          ? `${k.count} recherches en un mois`
-          : k.below != null
-            ? `moins de ${k.below} recherches`
-            : undefined,
+        [searches, claimsSupported(k.keyword, own) ? null : "seulement si vous le proposez"]
+          .filter(Boolean)
+          .join(", ") || undefined,
       href: "/referencement#fiche",
     });
   }
   // 2. Un jour cherché alors que la fiche dit « fermé ».
   for (const k of generic) {
-    const word = Object.keys(DAY_WORDS).find((w) => ` ${plain(k.keyword)} `.includes(` ${w} `));
-    const day = word ? DAY_WORDS[word]! : null;
-    if (day && i.hours && DAYS.some((d) => i.hours![d].length) && i.hours[day].length === 0) {
+    const day = closedDay(k.keyword);
+    if (day) {
       out.push({
         code: `jour:${day}`,
         label: `« ${k.keyword} » : fermé le ${DAY_FR[day]} sur votre fiche`,
@@ -144,10 +154,13 @@ export function weeklyTasks(i: WeeklyInput): WeeklyTask[] {
   // 3. Une actualité Google par semaine, sur le thème le plus cherché.
   if (i.googlePostsLast7Days === 0) {
     const theme = generic.map((k) => themeOf(k.keyword)).find(Boolean);
+    const offered = !theme || tokens(theme).every((w) => ownTokens.has(w)) || textCovers(i.description, theme);
     out.push({
       code: "post",
       label: theme ? `Publier une actualité Google « ${theme} »` : "Publier une actualité Google",
-      detail: "Une par semaine garde la fiche active.",
+      detail: offered
+        ? "Une par semaine garde la fiche active."
+        : "Si vous le proposez. Une par semaine garde la fiche active.",
       href: "/reputation/actualites",
     });
   }

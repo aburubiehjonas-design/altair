@@ -7,10 +7,11 @@
  * `searchkeywords/impressions/monthly`). Rien n'est une position dans Google : le suivi montre seulement combien de fois la
  * fiche est apparue sur chaque recherche, mois par mois, tel que Google l'annonce (valeur exacte, ou « moins de N »).
  */
-import { isGenericSearch, placeName } from "@/lib/google-posts/rules";
+import { placeName } from "@/lib/google-posts/rules";
+import { otherCuisine, ownWords, searchCaution } from "./claims";
 import { cuisineKeywords } from "./rules";
-import { THEMES, isBranded } from "./weekly";
-import { plainText, textCovers, tokens } from "./words";
+import { isBranded } from "./weekly";
+import { THEMES, plainText, textCovers, tokens } from "./words";
 
 export type KeywordSource = "quartier" | "cuisine" | "categorie" | "plat" | "avis" | "google";
 export const SOURCE_LABELS: Record<KeywordSource, string> = {
@@ -67,9 +68,10 @@ export interface PlannedKeyword {
   status: KeywordStatus;
   /**
    * Recherche relevée par Google à ne pas reprendre sans réfléchir : « nom » = contient un mot qui n'est ni courant ni à
-   * vous (nom d'un autre restaurant, d'une rue…) ; « proche » = « près de moi », que Google comprend tout seul.
+   * vous (nom d'un autre restaurant, d'une rue…) ; « proche » = « près de moi », que Google comprend tout seul ;
+   * « cuisine » = une cuisine qui n'est pas la vôtre (« restaurant japonais » pour un italien).
    */
-  caution: "nom" | "proche" | null;
+  caution: "nom" | "proche" | "cuisine" | null;
   /** Recherche Google exacte retenue pour le suivi (peut être plus longue que le mot-clé). */
   matchedSearch: string | null;
 }
@@ -96,29 +98,6 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim().toLocaleLowerCase("fr
 function categoryWord(c: string): string | null {
   const t = clean(c);
   return t.length >= 4 && t !== "restaurant" && t.length <= 40 ? t : null;
-}
-
-const NEARBY = /(^| )((pres|proche|autour) (de moi|d ici)|a proximite)( |$)/;
-/** Mots courants des recherches, en plus de ceux que les actualités Google savent déjà reconnaître. */
-const EVERYDAY = new Set(
-  tokens(
-    `${THEMES.join(" ")} menu carte formule buffet volonté plat jour nuit rapide ouvert ouverte aujourd'hui maintenant demain semaine prix
-     salle entreprise séminaire repas affaires noël réveillon nouvel an saint valentin terrasses calme moderne original avis adresse`,
-  ),
-);
-/** Une recherche faite de mots courants, de votre ville ou de vos propres mots (cuisine, plats, catégories) est sans risque. */
-function searchCaution(keyword: string, city: string | null, own: ReadonlySet<string>): PlannedKeyword["caution"] {
-  const text = plainText(keyword);
-  if (NEARBY.test(text)) return "proche";
-  const known = text.split(" ").every((w) => {
-    const t = tokens(w)[0];
-    return (
-      (t && (own.has(t) || EVERYDAY.has(t) || isGenericSearch(t, city))) ||
-      isGenericSearch(w, city) ||
-      /^\d{5}$/.test(w)
-    );
-  });
-  return known ? null : "nom";
 }
 
 /**
@@ -224,7 +203,10 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
   for (const m of history.slice(0, -1))
     for (const k of m.keywords) if (!isBranded(k.keyword, i.name, i.city)) add(k.keyword, "google");
 
-  const own = new Set([...i.cuisines, ...i.googleCategories, ...i.dishes, ...i.chosen, ...areas].flatMap(tokens));
+  const mine = [...i.cuisines, ...i.googleCategories, ...i.dishes, ...i.chosen];
+  const own = new Set([...mine, ...areas].flatMap(tokens));
+  // Sans cuisine ni catégorie renseignée, rien ne dit que « japonais » n'est pas la vôtre.
+  const cuisineWords = i.cuisines.length || i.googleCategories.length ? ownWords([...mine, i.description]) : null;
   const posts = i.recentPosts.join("\n");
   const keywords: PlannedKeyword[] = [...out.entries()].map(([key, v]) => {
     const months = history.map((m) => {
@@ -245,7 +227,10 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
       inPosts,
       status: found ? "trouve" : chosen || inDescription || inPosts ? "travaille" : "a_travailler",
       caution:
-        !chosen && v.sources.size === 1 && v.sources.has("google") ? searchCaution(v.keyword, i.city, own) : null,
+        !chosen && v.sources.size === 1 && v.sources.has("google")
+          ? (searchCaution(v.keyword, i.city, own) ??
+            (cuisineWords && otherCuisine(v.keyword, cuisineWords) ? "cuisine" : null))
+          : null,
       matchedSearch: [...months].reverse().find((m) => m.search)?.search ?? null,
     };
   });

@@ -240,6 +240,8 @@ export const ofMonth = (month: string) => {
 };
 const nth = (d: string) => (d.slice(8) === "01" ? "1er" : String(Number(d.slice(8))));
 export const dayLabel = (d: string) => `${WEEKDAYS[isoWeekday(d) - 1]!.toLowerCase()} ${nth(d)}`;
+/** Semaine sans toutes ses ventes : encore « en cours », ou finie avec des ventes pas encore reçues (C05-117). */
+export const openWeekLabel = (to: string, today: string) => (to >= today ? "En cours" : "Ventes à compléter");
 export const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 export const WEEKDAYS_SHORT = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 /** « 1er au 6 », « 30 ». */

@@ -136,7 +136,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Enregistrements inaltérables",
-        text: "Chaque saisie est horodatée, signée et ne peut plus être modifiée : une correction s'ajoute, elle n'efface rien.",
+        text: "Chaque saisie garde son heure et sa signature, et ne peut plus être modifiée : une correction s'ajoute, elle n'efface rien.",
       },
     ],
     useCases: [
@@ -396,7 +396,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
     // Audit du site vitrine SV-05 (v0.585) : aligné sur le pack Marketing (src/lib/modules/packs.ts), newsletter v0.570 et
     // cartes de fidélité v0.571 comprises. Ma carte, Affichage et le Calendrier ne reviennent pas (décision du 16/12/2026).
     intro:
-      "Vos avis Google se suivent et se répondent au même endroit, votre fiche et vos actualités Google se gèrent depuis ALTAIR, vos clients reçoivent votre newsletter et leur carte de fidélité, et vos menus et affiches finis restent rangés.",
+      "Vous répondez à vos avis Google et gérez votre fiche et vos actualités depuis ALTAIR. Vos clients reçoivent votre newsletter et leur carte de fidélité. Vos menus et affiches finis restent rangés.",
     shots: {
       desktop: shot("reputation", "d", "Avis : note moyenne, avis à traiter et répartition"),
       tablet: shot("reputation", "t", "Avis clients dans ALTAIR sur tablette"),
@@ -767,7 +767,7 @@ export { ROLES } from "./roles";
 export const FAQ: { q: string; a: string }[] = frDeep([
   {
     q: "Pourquoi ALTAIR ?",
-    a: "ALTAIR a été imaginé par un restaurateur pour que chaque établissement, même le plus petit, ait au même endroit les outils qui sont d'habitude éparpillés entre plusieurs logiciels : hygiène, équipe, achats, communication et chiffres.",
+    a: "ALTAIR a été imaginé par un restaurateur. Chaque établissement, même le plus petit, a au même endroit des outils d'habitude éparpillés entre plusieurs logiciels : hygiène, équipe, achats, communication et chiffres.",
   },
   {
     q: "Que dois-je prévoir de mon côté ?",
@@ -812,7 +812,7 @@ export const FAQ: { q: string; a: string }[] = frDeep([
   },
   {
     q: "Mes données sont-elles protégées ?",
-    a: "Les données de chaque organisation sont isolées des autres, les mots de passe sont hachés, les accès sont réglés par rôle et par établissement et chaque modification est consignée dans un journal. Le détail figure sur la page Sécurité. ALTAIR ne revendique aucune certification qu'il n'a pas.",
+    a: "Oui. Aucun autre client ne peut lire vos données, personne ne peut lire votre mot de passe, et chaque changement reste écrit dans un journal. Vous choisissez qui voit quoi, par module et par établissement. Le détail figure sur la page Sécurité. ALTAIR ne revendique aucune certification qu'il n'a pas.",
   },
   {
     q: "Puis-je gérer plusieurs restaurants ?",
@@ -870,7 +870,10 @@ export const IALTAIR = frDeep({
 /** Mécanismes réellement en place (SECURITY.md, ADR-180, deploy/backup.sh). Aucune certification revendiquée. */
 export const SECURITY: {
   title: string;
+  /** Pour tout le monde : aucun terme technique (un test l'impose). */
   text: string;
+  /** Pour qui veut le terme exact : page Sécurité seulement. */
+  detail?: string;
   icon:
     | "Lock"
     | "KeyRound"
@@ -886,32 +889,38 @@ export const SECURITY: {
   {
     icon: "Database",
     title: "Des données cloisonnées",
-    text: "Chaque organisation est isolée des autres jusque dans la base de données : une règle appliquée par la base elle-même refuse toute lecture en dehors de votre organisation.",
+    text: "Aucun autre client ne peut lire vos données : elles sont séparées de toutes les autres.",
+    detail: "La base de données refuse elle-même toute lecture en dehors de votre organisation.",
   },
   {
     icon: "KeyRound",
-    title: "Des mots de passe jamais stockés en clair",
-    text: "Les mots de passe sont hachés avec argon2id. Les essais répétés sont ralentis puis bloqués, et le titulaire du compte est prévenu.",
+    title: "Des mots de passe illisibles",
+    text: "Personne ne peut lire votre mot de passe, pas même l'équipe ALTAIR. Les essais répétés sont ralentis puis bloqués, et le titulaire du compte est prévenu.",
+    detail: "Les mots de passe sont hachés avec argon2id.",
   },
   {
     icon: "Users",
     title: "Des accès réglés par rôle",
-    text: "Chaque membre reçoit un rôle, module par module, en lecture ou en modification, et peut être limité à certains établissements. L'autorisation est vérifiée côté serveur à chaque page et à chaque action.",
+    text: "Module par module, vous choisissez qui consulte, qui modifie et qui n'a pas accès. Un membre peut être limité à certains établissements.",
+    detail: "L'autorisation est vérifiée par le serveur à chaque page et à chaque action.",
   },
   {
     icon: "ScrollText",
-    title: "Un journal d'audit",
-    text: "Chaque écriture est consignée : qui, quoi, quand. Le journal fonctionne en ajout seul, il ne se modifie pas et ne s'efface pas.",
+    title: "Un journal de chaque changement",
+    text: "Vous retrouvez qui a changé quoi, et quand. Une ligne du journal ne se modifie pas et ne s'efface pas.",
+    detail: "Le journal d'audit fonctionne en ajout seul.",
   },
   {
     icon: "History",
     title: "Un historique qui ne se réécrit pas",
-    text: "Les enregistrements d'hygiène sont horodatés et signés. Une correction s'ajoute à l'historique, elle ne remplace rien.",
+    text: "Chaque relevé d'hygiène garde son heure et sa signature. Une correction s'ajoute à l'historique, elle ne remplace rien.",
   },
   {
     icon: "Lock",
     title: "Des échanges chiffrés",
-    text: "Le site est servi en HTTPS uniquement. Les sessions utilisent des témoins inaccessibles aux scripts, et les secrets de connexion à des services tiers sont chiffrés en AES-256. Seuls les scripts d'ALTAIR s'exécutent dans vos pages, qui ne peuvent pas être affichées dans un autre site.",
+    text: "Ce qui circule entre votre appareil et ALTAIR est illisible pour qui l'intercepterait. Les accès à vos autres logiciels sont gardés chiffrés.",
+    detail:
+      "HTTPS uniquement, secrets chiffrés en AES-256, témoins de session inaccessibles aux scripts. Seuls les scripts d'ALTAIR s'exécutent dans vos pages, qui ne peuvent pas être affichées dans un autre site.",
   },
   {
     icon: "ShieldCheck",

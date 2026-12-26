@@ -47,3 +47,21 @@ export function textCovers(text: string | null | undefined, keyword: string): bo
   const need = tokens(keyword);
   return need.length > 0 && need.every((w) => have.has(w));
 }
+
+/** Thèmes qu'un client cherche et qu'une actualité Google ou la description peuvent montrer. */
+export const THEMES = [
+  "brunch",
+  "terrasse",
+  "privatisation",
+  "groupe",
+  "vegan",
+  "végétarien",
+  "sans gluten",
+  "happy hour",
+  "petit déjeuner",
+  "à emporter",
+  "livraison",
+  "menu du jour",
+  "anniversaire",
+  "match",
+] as const;

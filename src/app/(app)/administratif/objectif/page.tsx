@@ -15,6 +15,7 @@ import {
   euros,
   isoWeekday,
   monthName,
+  openWeekLabel,
   monthTitle,
   ofMonth,
   percent,
@@ -375,7 +376,7 @@ export default async function ObjectifPage({
                         {euros(w.done.sales)}
                         <span className="block text-sm">
                           {w.state === "en_cours" ? (
-                            <span className="text-muted">en cours</span>
+                            <span className="text-muted">{openWeekLabel(w.to, today).toLowerCase()}</span>
                           ) : (
                             w.done.gap !== null && <Gap value={w.done.gap} />
                           )}

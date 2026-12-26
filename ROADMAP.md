@@ -1,6 +1,13 @@
 # Feuille de route
 
 **26/12/2026 (v0.2496.0)** : Aide, audit 360°, tour 63 : aide relue sur les 429 pages, six guides pour les pages qui n'en avaient pas, 37 questions neuves dont 29 dictées ou avec des fautes. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
+**26/12/2026 (v0.2498)** : Marketing, tour 43 : publications et conseils de référencement qui ne promettent rien de faux.
+
+**26/12/2026 (v0.2503.0)** : une mercuriale exportée puis réimportée garde ses prix, sa TVA et ses cartons ; factures des fournisseurs d'un même groupe (audit 360°, chantier 03, tour 45).
+**26/12/2026 (v0.2504.0)** : HACCP, audit 360°, tour 47 : « 3,5 » jours refusé au lieu d'être lu 35 sur une étiquette, refus en français pour les sondes (C01-287, C01-288).
+**26/12/2026 (v0.2513.0)** : audit 360°, chantier 21 (Google), tours 47 et 48 : les avis étrangers graves attendent une personne (C21-158, C21-159, CA21-10).
+**26/12/2026 (v0.2515.0)** : mots de passe sans nom ni identifiant, e-mails de connexion effacés avec le compte (audit 360°, chantier 18, tour 14).
+**26/12/2026 (v0.2520.0)** : AltairPDF, un très long PDF converti en Word ou en Excel ne ralentit plus les autres personnes (audit 360°, chantier 13, tour 88).
 
 **26/12/2026 (v0.2456.0)** : le contrôle automatique refuse un filtre de lecture comparé à lui-même (audit 360°, chantier 13, tour 84).
 **26/12/2026 (v0.2457)** : Marketing, tour 42 : une année de campagnes clients simulée, cinq défauts corrigés.
@@ -126,6 +133,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
 
+- v0.2518.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 62. Une visite de plusieurs contrôles ou une formation de groupe se note en une fois (C06-185, C06-186).
 - v0.2463.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 60. Le nom de la personne qui s'occupe de chaque panne (C06-182, C06-183).
 - v0.2493.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 61. Risques du document unique évalués un par un (C06-184).
 - v0.2417.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 59. Du contrôle noté au dépôt de son rapport, en un geste (C06-180, C06-181).
@@ -595,6 +603,8 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 **26/12/2026 (v0.2438)** : site public (audit 360°, chantier 09, tour 48) : la démonstration mène à la création du compte.
 
 **26/12/2026 (v0.2488)** : site public (audit 360°, chantier 09, tour 49) : à l'inscription, une faute de frappe est dite sur sa case, avant l'envoi.
+
+**26/12/2026 (v0.2527)** : site public (audit 360°, chantier 09, tour 50) : la sécurité expliquée simplement, fin d'inscription plus claire.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

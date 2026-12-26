@@ -17,6 +17,8 @@ export type PrintCopy = { pages: Uint8Array[] } | { refus: "mot_de_passe" | "imp
 
 async function look(dir: string, file: string): Promise<{ pages: number } | Extract<PrintCopy, { refus: string }>> {
   const r = await runEngine("pdfinfo", [file], { cwd: dir });
+  // 1 = le fichier ne s'ouvre pas ; un autre code (programme absent) ne dit rien du fichier.
+  if (r.code > 1) throw new Error(`pdfinfo : code ${r.code}`);
   if (r.code !== 0) return { refus: /incorrect password/i.test(r.stderr) ? "mot_de_passe" : "illisible" };
   const out = r.stdout.toString("utf8");
   if (/^Encrypted:.*print:no/m.test(out)) return { refus: "impression_interdite" };
@@ -49,14 +51,16 @@ export function printCopy(bytes: Uint8Array): Promise<PrintCopy> {
   );
 }
 
-/** Le PDF demande-t-il un mot de passe pour s'ouvrir ? Poppler absent ou fichier abîmé : on ne l'affirme pas. */
-export async function needsPassword(bytes: Uint8Array): Promise<boolean> {
-  // Aucun chiffrement annoncé : rien à vérifier.
-  if (!Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).includes("/Encrypt")) return false;
+/**
+ * Ce qui empêche quelqu'un d'ouvrir ce PDF : un mot de passe, ou un fichier abîmé (envoi coupé). Poppler absent ou arrêté
+ * par ses limites : on n'affirme rien.
+ */
+export async function pdfProblem(bytes: Uint8Array): Promise<"mot_de_passe" | "illisible" | null> {
   return withWorkDir(async (dir) => {
     const file = join(dir, "document.pdf");
     await writeFile(file, bytes, { mode: 0o600 });
     const seen = await look(dir, file);
-    return "refus" in seen && seen.refus === "mot_de_passe";
-  }).catch(logged("pdf-mot-de-passe", false));
+    if ("pages" in seen) return seen.pages ? null : "illisible";
+    return seen.refus === "impression_interdite" ? null : seen.refus;
+  }).catch(logged("pdf-ouverture", null));
 }

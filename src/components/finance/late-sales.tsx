@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { Alert } from "@/components/ui/primitives";
 import { lateSalesNotice, salesHolesNotice, type LateSales, type SalesHole } from "@/lib/home/late-sales";
 
@@ -26,9 +26,9 @@ export function LateSalesAlert({
   const holesText = fromBooks ? null : salesHolesNotice(holes, names);
   if (!lateText && !holesText) return null;
   const link = (
-    <Link href="/ventes" className="font-semibold text-accent hover:underline">
+    <LienIci href="/ventes" className="font-semibold text-accent hover:underline">
       Importer les ventes
-    </Link>
+    </LienIci>
   );
   return (
     <>

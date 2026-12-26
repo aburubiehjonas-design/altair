@@ -11,6 +11,7 @@
  *   consommable) et ne plafonne plus la date imprimée.
  * - N° de lot interne : L-AAMMJJ-NN, séquence par établissement et par jour.
  */
+import { chiffresLatins } from "@/lib/format/nombre-saisi";
 import { D } from "@/lib/finance";
 import { allergenLabel, normalizeAllergens } from "@/lib/recipes/allergens";
 import type { KitchenLabelIngredient } from "@/lib/db/schema";
@@ -118,6 +119,12 @@ export function addDaysIso(day: string, n: number): string {
 
 /** Durée de conservation la plus longue d'une étiquette. */
 export const MAX_LABEL_DAYS = 90;
+
+/** Frappe du champ « jours » : la virgule reste visible et se fait refuser. Retirée, « 3,5 » devenait 35 jours (C01-287). */
+export const joursSaisis = (brut: string) =>
+  chiffresLatins(brut)
+    .replace(/[^\d.,]/g, "")
+    .slice(0, 4);
 
 /**
  * DLC imprimée. Entame : jamais au-delà de la DLC d'origine (`capped` = la DLC d'origine l'emporte).

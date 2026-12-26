@@ -82,7 +82,7 @@ export default async function NotorieteReseauxPage() {
                       rel="noopener"
                       className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent hover:underline lg:min-h-0"
                     >
-                      {linked ? "Ouvrir le profil" : "Créer le compte"}
+                      {linked ? "Ouvrir le profil" : "Créer le compte"} <span className="sr-only">: {n.label}</span>
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                     </a>
                   </div>

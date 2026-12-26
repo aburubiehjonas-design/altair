@@ -177,6 +177,18 @@ const MASCULINE: Record<string, string> = {
   traditionnelle: "traditionnel",
   bretonne: "breton",
   bourguignonne: "bourguignon",
+  allemande: "allemand",
+  normande: "normand",
+  flamande: "flamand",
+  savoyarde: "savoyard",
+  auvergnate: "auvergnat",
+  catalane: "catalan",
+  persane: "persan",
+  afghane: "afghan",
+  toscane: "toscan",
+  végétale: "végétal",
+  méridionale: "méridional",
+  locale: "local",
 };
 /** « italienne » (la cuisine) → « italien » (le restaurant) : les cuisines se saisissent presque toujours au féminin. */
 export const restaurantWord = (cuisine: string) =>
@@ -214,6 +226,9 @@ export function suggestKeywords(city: string | null, cuisines: readonly string[]
   return [...out].slice(0, 15);
 }
 
+const STYLE_END =
+  /(?:ique|aire|erne|fusion|corse|basque|russe|belge|suisse|créole|arabe|tex-mex|thaï|vegan|halal|casher|bio|du monde|de saison|du marché)$/;
+
 /**
  * Description proposée à partir des seules données de la fiche (à relire et personnaliser) : jamais « fait maison »,
  * « produits frais », téléphone ou privatisation si la fiche ne le dit pas.
@@ -221,10 +236,18 @@ export function suggestKeywords(city: string | null, cuisines: readonly string[]
 export function draftDescription(
   i: Pick<SeoInput, "name" | "city" | "cuisines" | "priceRange" | "bookingUrl">,
 ): string {
-  const cuisine = i.cuisines.length ? `cuisine ${i.cuisines.slice(0, 3).join(", ")}` : null;
-  const where = i.city ? ` à ${i.city}` : "";
+  // « Italienne » se dit d'une cuisine, « Pizza » se sert : « une cuisine Italienne, Pizza » ne se dit pas (C04-244).
+  const said = i.cuisines.slice(0, 3).map((c) => c.trim().toLocaleLowerCase("fr-FR"));
+  const named = said.find((c) => c.startsWith("restaurant "));
+  const kinds = said.filter((c) => c !== named && !c.startsWith("restaurant ")).map((c) => c.replace(/^cuisine /, ""));
+  const isStyle = (c: string) => restaurantWord(c) !== c || STYLE_END.test(c);
+  const styles = kinds.filter(isStyle),
+    served = kinds.filter((c) => !isStyle(c));
+  const and = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} et ${a[a.length - 1]}` : a.join(""));
+  const where = i.city ? ` ${aLieu(i.city)}` : "";
   return (
-    `${i.name} est un restaurant${where}${cuisine ? ` qui propose une ${cuisine}` : ""}. ` +
+    `${i.name} est un ${named ?? "restaurant"}${where}${styles.length ? ` qui propose une cuisine ${and(styles)}` : ""}. ` +
+    (served.length ? `À la carte : ${and(served)}. ` : "") +
     "Une adresse pour déjeuner ou dîner, entre amis, en famille ou entre collègues. " +
     (i.bookingUrl ? "Réservez votre table en ligne en quelques secondes. " : "") +
     "Toute l'équipe sera ravie de vous accueillir."
@@ -346,7 +369,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       ok: a.recentReviews > 0,
       weight: 2,
       advice:
-        "Demandez un avis à vos clients satisfaits (QR code sur l'addition), jamais d'avis achetés ni rédigés par vous.",
+        "Demandez un avis à tous vos clients (QR code sur l'addition), sans trier les contents, jamais d'avis achetés ni rédigés par vous.",
     },
     {
       code: "replies",

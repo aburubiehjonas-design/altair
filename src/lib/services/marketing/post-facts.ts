@@ -21,6 +21,7 @@ import {
   type PostFacts,
 } from "@/lib/google-posts/rules";
 import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
+import { claimsSupported, ownWords } from "@/lib/seo/claims";
 import { shownHours } from "@/lib/seo/consistency";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
 import { openingHours } from "@/lib/seo/rules";
@@ -59,17 +60,41 @@ export async function estInfo(
     .where(and(eq(E.id, establishmentId), eq(E.organizationId, organizationId)));
   // Recherches Google qui ont fait apparaître la fiche (relevées par la synchronisation des avis) : mots-clés locaux réels, jamais inventés.
   const ec = await establishmentConnection(organizationId, establishmentId, dbx).catch(logged("google-posts", null));
-  const kws = ((ec?.publicConfig ?? {}) as GoogleEstConfig).insights?.keywords ?? [];
+  const insights = ((ec?.publicConfig ?? {}) as GoogleEstConfig).insights;
+  const kws = insights?.keywords ?? [];
   const found = [...kws].sort((a, b) => (b.count ?? b.below ?? 0) - (a.count ?? a.below ?? 0)).map((k) => k.keyword);
   // Mot-clé choisi par le restaurant (v0.677, page Mots-clés) : un par actualité, à tour de rôle, avant les recherches réelles.
   const SP = schema.seoProfiles;
   const [prof] = await dbx
-    .select({ keywords: SP.keywords })
+    .select({ keywords: SP.keywords, cuisines: SP.cuisines, description: SP.description })
     .from(SP)
     .where(and(eq(SP.organizationId, organizationId), eq(SP.establishmentId, establishmentId)));
   const focus = focusKeyword(prof?.keywords ?? [], found, Math.floor(now.getTime() / 86_400_000));
-  // Le mot-clé choisi par le restaurant passe toujours ; une recherche relevée, seulement sans nom propre.
-  const shown = found.filter((k) => k !== focus && isGenericSearch(k, e?.city));
+  // Le mot-clé choisi par le restaurant passe toujours ; une recherche relevée, seulement sans nom propre et sans promesse
+  // que le restaurant n'a pas faite lui-même : « #RestaurantHalal » sous l'actualité d'une brasserie (C04-242).
+  const RC = schema.recipes;
+  const dishes = found.length
+    ? await dbx
+        .select({ name: RC.name })
+        .from(RC)
+        .where(
+          and(
+            eq(RC.organizationId, organizationId),
+            isNull(RC.archivedAt),
+            inArray(RC.course, ["entree", "plat", "dessert"]),
+          ),
+        )
+        .limit(300)
+    : [];
+  const own = ownWords([
+    prof?.description,
+    insights?.info?.description,
+    ...(prof?.cuisines ?? []),
+    ...(prof?.keywords ?? []),
+    ...(insights?.info?.categories ?? []),
+    ...dishes.map((d) => d.name),
+  ]);
+  const shown = found.filter((k) => k !== focus && isGenericSearch(k, e?.city) && claimsSupported(k, own));
   const keywords = focus ? [focus, ...shown] : shown;
   return {
     name: e?.name ?? "notre établissement",

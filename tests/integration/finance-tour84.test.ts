@@ -83,7 +83,11 @@ describe("objectifs calculés depuis un mois pas terminé (C19-256)", () => {
     expect(p.basePeriod).toEqual({ from: "2026-10-16", to: "2026-10-31" });
     expect(p.targets.revenueHt).toBe("31000.00");
     const late = await budgetFromHistory(A.ctx, e, "2027-11", "last_year", "0", TODAY);
-    expect(late).toMatchObject({ basePartial: false, baseSalesUntil: "2026-11-20" });
+    expect(late).toMatchObject({
+      basePeriod: { from: "2026-11-01", to: "2026-11-20" },
+      baseSalesUntil: "2026-11-20",
+      targets: { revenueHt: "30000.00" },
+    });
   });
 
   it("factures d'achat manquantes dans la base : ni charges ni coût nourriture absurdes (C19-257)", async () => {

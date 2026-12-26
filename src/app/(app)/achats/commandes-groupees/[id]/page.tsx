@@ -1,6 +1,7 @@
 import { MailLink } from "@/components/purchasing/mail-link";
 import type { Metadata } from "next";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
@@ -87,9 +88,9 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
               {GROUP_STATUS[status]}
             </Badge>
             {mailto && <MailLink mail={mailto} label="E-mail au fournisseur" />}
-            <Link href="/achats/commandes-groupees" className="text-sm text-muted hover:text-fg">
+            <LienIci href="/achats/commandes-groupees" className="text-sm text-muted hover:text-fg">
               ← Commandes groupées
-            </Link>
+            </LienIci>
           </div>
         }
       />
