@@ -60,9 +60,11 @@ export type Saisie = {
   debut?: Record<string, string>;
   /** Première ouverture du formulaire (`<OpenedSince />`). */
   ouverteLe?: number;
+  /** Titre de la fenêtre qui contenait le formulaire : après la reconnexion, elle est fermée et son contenu pas encore là. */
+  fenetre?: string;
 };
 
-type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe">;
+type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis" | "debut" | "ouverteLe" | "fenetre">;
 type Element = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
 const SECRET = 'input[type="password"], input[autocomplete="one-time-code"], [data-secret]';
@@ -152,7 +154,9 @@ function ouverture(form: HTMLFormElement): { ouverteLe?: number } {
 
 export function lireFormulaire(form: HTMLFormElement): Formulaire {
   const debut = debutDe(form);
+  const fenetre = form.closest?.("dialog")?.getAttribute("aria-label");
   return {
+    ...(fenetre ? { fenetre } : {}),
     ...(Object.keys(debut).length ? { debut } : {}),
     ...ouverture(form),
     ids: idsDe(form),
@@ -272,6 +276,15 @@ const jourParis = (ms: number) => new Date(ms).toLocaleDateString("fr-CA", { tim
 export function sansDatesDeLaVeille(s: Saisie, now: number): Saisie {
   if (jourParis(s.tapeLe ?? s.at) === jourParis(now)) return s;
   return { ...s, champs: s.champs.map((c) => (/^date/.test(c.type) ? { ...c, perime: true } : c)) };
+}
+
+/** Rouvre la fenêtre de la saisie par son bouton, seulement s'il n'y en a qu'un à l'écran pour ce titre (C14-195). */
+export function rouvrirFenetre(titre: string, doc: Pick<Document, "querySelectorAll">): boolean {
+  const boutons = Array.from(doc.querySelectorAll<HTMLElement>('button[aria-haspopup="dialog"]')).filter(
+    (b) => b.nextElementSibling?.getAttribute("aria-label") === titre && b.getClientRects().length > 0,
+  );
+  if (boutons.length === 1) boutons[0]!.click();
+  return boutons.length === 1;
 }
 
 /** Saisie encore valable ? (forme lisible, moins de 30 minutes) */

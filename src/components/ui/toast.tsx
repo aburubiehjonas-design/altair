@@ -1,14 +1,16 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { CircleCheck, TriangleAlert, X } from "lucide-react";
 
 /**
  * Accusé de réception unique (UX-22, lot 3 UX) : après une action, le message s'affiche à côté du bouton ; s'il est hors
  * de l'écran (formulaire en bas de page, fenêtre fermée), le même message apparaît aussi en bas de l'écran, au-dessus de
- * la barre du téléphone, 5 secondes. `ToastHost` est posé une fois dans la mise en page racine.
+ * la barre du téléphone, 5 secondes. Un refus pendant qu'une fenêtre est ouverte s'affiche dans cette fenêtre : derrière,
+ * il était grisé, caché par une fenêtre haute, impossible à fermer et muet pour un lecteur d'écran (C14-193). `ToastHost` est posé une fois dans la mise en page racine.
  */
 type Ton = "ok" | "erreur";
-type Toast = { id: number; text: string; ton: Ton; ms: number };
+type Toast = { id: number; text: string; ton: Ton; ms: number; dans: Element | null };
 let current: Toast | null = null;
 let seq = 0;
 const listeners = new Set<() => void>();
@@ -24,7 +26,8 @@ const subscribe = (l: () => void) => {
 
 /** Rend le numéro du message, pour le retirer avant la fin (`hideToast`). */
 export function showToast(text: string, ton: Ton = "ok", ms = ton === "erreur" ? 12_000 : 5000): number {
-  current = { id: ++seq, text, ton, ms };
+  const dans = ton === "erreur" ? ([...document.querySelectorAll("dialog[open]")].at(-1) ?? null) : null;
+  current = { id: ++seq, text, ton, ms, dans };
   emit();
   return seq;
 }
@@ -59,14 +62,27 @@ export function ToastHost() {
   useEffect(() => {
     if (!t) return;
     const timer = setTimeout(() => hideToast(t.id), t.ms);
-    return () => clearTimeout(timer);
+    // Fenêtre fermée avant la fin : le message reste, sur la page.
+    const sortir = () => {
+      current = { ...t, dans: null };
+      emit();
+    };
+    t.dans?.addEventListener("close", sortir);
+    return () => {
+      clearTimeout(timer);
+      t.dans?.removeEventListener("close", sortir);
+    };
   }, [t]);
-  return (
+  const host = (
     <div
       role="status"
       aria-live="polite"
       data-toast-host
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h,0px)+1rem)] z-[60] flex justify-center px-4 lg:bottom-[calc(var(--tabbar-h,0px)+1.5rem)] print:hidden"
+      popover={t?.dans ? "manual" : undefined}
+      ref={(el) => {
+        if (t?.dans && el?.showPopover && !el.matches(":popover-open")) el.showPopover();
+      }}
+      className="pointer-events-none fixed inset-x-0 top-auto m-0 w-full max-w-none border-0 bg-transparent bottom-[calc(var(--tabbar-h,0px)+1rem)] z-[60] flex justify-center px-4 lg:bottom-[calc(var(--tabbar-h,0px)+1.5rem)] print:hidden"
     >
       {t && (
         <div
@@ -95,4 +111,5 @@ export function ToastHost() {
       )}
     </div>
   );
+  return t?.dans ? createPortal(host, t.dans) : host;
 }

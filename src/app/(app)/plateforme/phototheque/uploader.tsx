@@ -13,6 +13,7 @@ import {
   photoBatches,
 } from "@/lib/services/purchasing/product-photo-lot-rules";
 import { nomDansZip } from "@/lib/files/nom-zip";
+import { estCoupureReseau } from "@/lib/web/coupure-reseau";
 import { addLibraryPhotosAction } from "./actions";
 
 const MIME: Record<string, string> = { webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg" };
@@ -71,16 +72,20 @@ export function LibraryUploader() {
     imgs.sort((a, b) => a.path.localeCompare(b.path, "fr"));
     const batches = photoBatches(imgs);
     let added = 0;
+    let coupure = false;
     const duplicates: { file: string; reason: string }[] = [];
     for (const [n, batch] of batches.entries()) {
       setBusy(`Ajout à la photothèque… envoi ${n + 1} sur ${batches.length} (${imgs.length} images)`);
       const fd = new FormData();
       for (const i of batch)
         fd.append(`img:${i.path}`, new File([i.bytes as BlobPart], i.path.split("/").pop()!, { type: mimeOf(i.path) }));
-      const r = await addLibraryPhotosAction(fd).catch(() => ({
-        ok: false as const,
-        message: "Serveur injoignable : relancez, les photos déjà ajoutées sont gardées.",
-      }));
+      const r = await addLibraryPhotosAction(fd).catch((err: unknown) => {
+        coupure = estCoupureReseau(err);
+        return {
+          ok: false as const,
+          message: "Serveur injoignable : relancez, les photos déjà ajoutées sont gardées.",
+        };
+      });
       if (!r.ok) {
         setError(r.message);
         break;
@@ -91,7 +96,8 @@ export function LibraryUploader() {
     }
     setBusy(null);
     setDone({ added, duplicates, failed });
-    router.refresh();
+    // Sans réseau, actualiser remplaçait la page et ce résultat par l'écran d'erreur du navigateur (C14-194).
+    if (!coupure) router.refresh();
   };
   return (
     <div className="space-y-3" data-library-uploader>
