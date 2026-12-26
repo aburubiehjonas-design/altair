@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { bendOf, bent, flattened } from "@/lib/pdf-engine/flatten";
-import { merit, unbend, type OcrWord } from "@/lib/pdf-engine/helpers";
+import { merit, unbend, withMissed, type OcrWord } from "@/lib/pdf-engine/helpers";
 import { settleWords } from "@/lib/pdf-engine/ocr-layer";
-import { unreadCheck, unreadLines, unreadNote } from "@/lib/pdf-engine/ocr-unread";
+import { bareWords, unreadCheck, unreadLines, unreadNote } from "@/lib/pdf-engine/ocr-unread";
 
 const [W, H] = [900, 1200];
 
@@ -33,6 +33,13 @@ describe("page photographiée de côté ou gondolée", () => {
     expect(bendOf(new Uint8Array(W * H).fill(250), W, H)).toBeNull();
   });
 
+  it("ne juge pas la forme d'une page sur un seul mot", () => {
+    const gray = page(slope);
+    gray.fill(245, 140 * W);
+    for (let y = 0; y < H; y++) gray.fill(245, y * W + 300, (y + 1) * W);
+    expect(bendOf(gray, W, H)).toBeNull();
+  });
+
   it("mesure la montée des lignes, même au bord d'une table sombre", () => {
     const bend = bendOf(page(slope, 40), W, H)!;
     for (const x of [0.2, 0.5, 0.8])
@@ -44,6 +51,13 @@ describe("page photographiée de côté ou gondolée", () => {
     const bend = bendOf(page(curve), W, H)!;
     const again = bendOf(flattened(page(curve), W, H, bend), W, H);
     expect(again).toBeNull();
+  });
+
+  it("suit la page par-dessus le blanc entre deux colonnes", () => {
+    const gray = page(slope);
+    for (let y = 0; y < H; y++) gray.fill(245, y * W + 480, y * W + 640);
+    const bend = bendOf(gray, W, H)!;
+    expect(Math.abs((bent(bend, 0.8, 0.5) - bent(bend, 0.4, 0.5)) * H - 0.4 * W * 0.08)).toBeLessThan(6);
   });
 
   it("repose un mot lu à plat sur sa place dans la photo", () => {
@@ -98,5 +112,49 @@ describe("passages non lus", () => {
     const gray = new Uint8Array(w * h).fill(240);
     for (let y = 560; y < 570; y++) gray.fill(90, y * w + 20, y * w + 400);
     expect(unreadLines(gray, w, h, [])).toEqual([]);
+  });
+
+  it("voit un montant oublié dans sa case, malgré l'ombre et les filets", () => {
+    const [w, h] = [420, 600];
+    // Papier de plus en plus sombre vers la droite, tableau à filets gris.
+    const gray = Uint8Array.from({ length: w * h }, (_, i) => 240 - Math.round(((i % w) / w) * 110));
+    const dim = (x0: number, y0: number, x1: number, y1: number, k: number) => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) gray[y * w + x] = Math.round(gray[y * w + x]! * k);
+    };
+    for (let y = 200; y <= 320; y += 20) dim(40, y, 380, y + 1, 0.7);
+    for (const x of [40, 200, 300, 380]) dim(x, 200, x + 1, 320, 0.7);
+    dim(306, 246, 332, 253, 0.4);
+    const seen = unreadLines(bareWords(gray, w, h), w, h, [], 1.6);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.x0 * w).toBeCloseTo(306, -1);
+    expect(unreadLines(bareWords(new Uint8Array(w * h).fill(20), w, h), w, h, [], 1.6)).toEqual([]);
+  });
+});
+
+describe("mots oubliés par la première lecture", () => {
+  const word = (text: string, x: number, y: number, line: number, conf = 95): OcrWord => ({
+    text,
+    conf,
+    page: 1,
+    line,
+    box: { x, y, w: 60, h: 20 },
+  });
+  const seen = { text: "Tomates\nHuile", words: [word("Tomates", 10, 100, 1), word("Huile", 10, 200, 2)] };
+
+  it("un montant retrouvé rejoint sa ligne, une ligne entière se range à sa hauteur", async () => {
+    const missed = [word("", 300, 100, 0).box, word("", 10, 150, 0).box];
+    const again = async () => ({
+      words: [word("23,50", 300, 101, 1), word("Citrons", 10, 150, 2), word("Huile", 10, 200, 3)],
+    });
+    const { text, words } = await withMissed(seen, missed, again);
+    expect(text).toBe("Tomates 23,50\nCitrons\nHuile");
+    expect(words.map((w) => w.line)).toEqual([1, 1, 2, 3]);
+  });
+
+  it("ne relit rien quand rien ne manque, et ignore un mot douteux", async () => {
+    const never = () => Promise.reject(new Error("relecture inutile"));
+    expect(await withMissed(seen, [], never)).toBe(seen);
+    const vague = async () => ({ words: [word("2S,S0", 300, 100, 1, 30)] });
+    expect(await withMissed(seen, [word("", 300, 100, 0).box], vague)).toBe(seen);
   });
 });

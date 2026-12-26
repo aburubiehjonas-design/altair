@@ -56,3 +56,23 @@ describe.each(["de-cote.png", "gondolee.png"])("Page déformée : %s", (name) =>
     for (const [x0, y0, x1, y1] of words) expect(black.gray((x0! + x1!) / 2, (y0! + y1!) / 2)).toBeLessThan(20);
   }, 120_000);
 });
+
+/** Facture fictive aux filets gris, prise très de côté : Tesseract seul y oublie un tiers des montants. */
+describe("Facture photographiée de côté", () => {
+  it("« Lire le texte » rend chaque ligne avec ses montants", async () => {
+    const { data } = await run("ocr-texte", photo("facture-de-cote.png"));
+    const lines = Buffer.from(data).toString("utf8").replace(/[ |]/g, "").split("\n");
+    for (const [item, total] of [
+      ["Tomates", "97,56"],
+      ["Citrons", "291,08"],
+      ["TotalTTC", "3306,21"],
+    ])
+      expect(
+        lines.find((l) => l.includes(item!)),
+        item,
+      ).toContain(total);
+    const text = lines.join(" ");
+    const amounts = ["428,70", "722,64", "944,20", "491,82", "135,87", "21,98", "3133,85", "172,36"];
+    expect(amounts.filter((a) => !text.includes(a)).length).toBeLessThanOrEqual(1);
+  }, 120_000);
+});
