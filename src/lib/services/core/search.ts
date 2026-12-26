@@ -87,7 +87,7 @@ async function searchOnce(
   chercherPieces(r);
   chercherHaccp(r);
 
-  for (const f of moreFamilies({ ctx, q, montant, ests, dbx }))
+  for (const f of moreFamilies({ ctx, q, montant, ests, today, dbx }))
     chercher(f.key, async (max) => ({ key: f.key, label: f.label, items: await f.run(max) }));
 
   // Une famille en panne ne cache plus les autres : la page dit que la liste est incomplète.

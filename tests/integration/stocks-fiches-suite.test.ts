@@ -226,6 +226,19 @@ describe("Fiches techniques versionnées (K-115)", () => {
   });
 });
 
+describe("Seuil refusé (appli Commande, tour 127)", () => {
+  it("nomme le produit : seules les lignes changées sont envoyées, « Ligne 1 » ne désignait pas la première", async () => {
+    const seuil = (r: { minStock?: string; targetStock?: string; overstockDays?: string }) =>
+      saveStockSettings(A.ctx, est, [{ itemId: farine, ...r }]);
+    await expect(seuil({ minStock: "abc" })).rejects.toThrow(/^« .+ » : stock minimum invalide/);
+    await expect(seuil({ minStock: "5", targetStock: "2" })).rejects.toThrow(/^« .+ » : le stock cible doit être/);
+    await expect(seuil({ overstockDays: "0" })).rejects.toThrow(/^« .+ » : seuil de surstock invalide/);
+    await expect(saveStockSettings(A.ctx, est, [{ itemId: crypto.randomUUID(), minStock: "abc" }])).rejects.toThrow(
+      "Produit inconnu.",
+    );
+  });
+});
+
 describe("Base du stock : compté ou théorique (K-118)", () => {
   it("par défaut compté ; basculé sur le théorique, état et quantité à commander suivent le théorique, valeur au compté", async () => {
     await saveStockSettings(A.ctx, est, [{ itemId: farine, minStock: "18", targetStock: "25" }]);

@@ -3,6 +3,8 @@
  * aucune IA, et une question ne peut pas contredire la consigne affichée. La bonne réponse est toujours en position 0 côté serveur ;
  * l'ordre montré au salarié est mélangé par `shownOrder`, et la bonne réponse n'est envoyée qu'après coup.
  */
+import { premierDuMois } from "@/lib/format/premier-du-mois";
+
 export interface SalesStep {
   id: string;
   title: string;
@@ -313,12 +315,14 @@ export function quizDaysLabel(days: readonly number[]): string {
 }
 /** « lundi 21 décembre » */
 export const quizDayLabel = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString("fr-FR", {
-    timeZone: "UTC",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  premierDuMois(
+    new Date(`${day}T00:00:00Z`).toLocaleDateString("fr-FR", {
+      timeZone: "UTC",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    }),
+  );
 
 /** Case « note » d'un salarié sans réponse : le QCM ne s'ouvre qu'avec la note d'information signée, pendant le service. */
 export const noAnswerLabel = (waiting: "note" | "repos" | null): string =>
