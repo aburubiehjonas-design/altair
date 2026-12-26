@@ -43,7 +43,19 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "résilier",
     "arrêter altair",
   ],
-  "/planning": ["horaires", "shift", "emploi du temps", "jours fériés", "météo", "repos", "pause"],
+  "/planning": [
+    "horaires",
+    "shift",
+    "emploi du temps",
+    "jours fériés",
+    "météo",
+    "repos",
+    "pause",
+    "remplacer quelqu'un",
+    "remplaçant",
+    "copier la semaine",
+    "dupliquer la semaine",
+  ],
   "/equipe": [
     "salarié",
     "employé",
@@ -68,6 +80,8 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "période d'essai",
     "certificat de travail",
     "avertissement",
+    "attestation employeur",
+    "attestation de travail",
     "smic",
   ],
   "/equipe/nouveau": [
@@ -104,6 +118,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "banque",
     "tva",
     "solde",
+    "découvert",
     "compte bancaire",
     "virement",
     "échéancier",
@@ -172,7 +187,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/rh/bulletins": ["bulletin", "fiche de paie", "paie", "salaire"],
   "/rh/acomptes": ["acompte", "avance", "avance sur salaire"],
   "/rh/conges": ["congés payés", "vacances"],
-  "/rh/absences": ["absence", "maladie", "arrêt"],
+  "/rh/absences": ["absence", "maladie", "arrêt", "malade", "salarié malade", "salarié absent"],
   "/rh/presence": ["présence", "émargement", "signature"],
   "/rh/controle": ["urssaf", "inspection du travail"],
   "/administratif": ["administratif"],
@@ -380,6 +395,8 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
   const starts = (text: string) => words.every((w) => begins(text, w));
   if (title === q) return -1;
   if (starts(title)) return 0;
+  // Le mot courant entier avant celui qui le contient : « malade » est une absence, avant « clients malades » (C08-225).
+  if (others.includes(q)) return 0.9;
   if (others.some((w) => ` ${w} `.includes(` ${q} `))) return 1;
   if (others.some(starts)) return 2;
   // Mots collés, pluriels compris : « plandenettoyage », « fichetechnique ».

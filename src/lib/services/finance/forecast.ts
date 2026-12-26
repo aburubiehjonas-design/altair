@@ -7,7 +7,7 @@
 import { parAffichage } from "@/lib/cache/par-affichage";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { allFor } from "@/lib/db/concurrency";
-import { and, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, max, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -148,6 +148,45 @@ export async function lateSalesSeen(
   if (!missingSales(rows, establishmentIds, closed, []).length) return [];
   const noted = await enteredClosuresUnchecked(ctx, establishmentIds, closed, defaultDb);
   return missingSales(rows, establishmentIds, closed, noted);
+}
+
+/** Sans vente depuis plus longtemps, le restaurant n'envoie plus ses ventes à ALTAIR : l'accueil n'insiste pas. */
+const SALES_STOPPED_DAYS = 31;
+
+/**
+ * Restaurants à qui il manque des ventes, pour « À faire » (C08-224) : au moins deux jours d'ouverture sans rien, comme
+ * l'alerte des pages Finance. Une caisse reliée en panne a déjà sa propre ligne et n'est pas répétée ici.
+ */
+export async function salesToImport(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  today: string,
+): Promise<(LateSales & { linked: boolean })[]> {
+  assertPermission(ctx, "sales.import");
+  const since = addDays(today, -SALES_STOPPED_DAYS);
+  const late = (await lateSalesSeen(ctx, establishmentIds, { from: since, to: today }, today)).filter(
+    (l) => l.missing >= 2 && l.until >= since,
+  );
+  if (!late.length) return [];
+  const C = schema.integrationConnections;
+  const tills = await defaultDb
+    .select({ e: C.establishmentId, status: C.status })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        eq(C.provider, "cashpad"),
+        isNotNull(C.secretEnc),
+        inArray(
+          C.establishmentId,
+          late.map((l) => l.id),
+        ),
+      ),
+    );
+  return late.flatMap((l) => {
+    const till = tills.find((t) => t.e === l.id && t.status !== "disabled");
+    return till?.status === "error" ? [] : [{ ...l, linked: !!till }];
+  });
 }
 
 /** Ventes en retard et trous au milieu des ventes (C19-128), lus ensemble. */
