@@ -313,6 +313,16 @@ describe("lecture d'un document déposé", () => {
     // Un bulletin cite souvent le contrat : il reste un bulletin.
     expect(piece("Bulletin de paie. Contrat de travail : CDI")).toBe("paie");
   });
+  it("« Date : … » en tête d'une facture ou d'un contrat est proposée (C05-110)", () => {
+    const on = (t: string) => guessDocument(t, "scan.pdf").issuedOn;
+    for (const t of ["Date : 24/12/2026", "Date de facture 24/12/2026", "Date de la facture : 24 décembre 2026"])
+      expect(on(`Facture N° F-2026-12\n${t}\nTotal TTC 300,00 EUR`), t).toBe("2026-12-24");
+    expect(on("Contrat de location de linge\nDate du contrat : 02/01/2026")).toBe("2026-01-02");
+    // Champ vide, naissance ou échéance : jamais prises pour la date du document.
+    expect(on("Contrat de travail\nDate :\nNé le 12/03/1980")).toBeNull();
+    expect(on("Contrat de travail\nDate de naissance : 12/03/1980")).toBeNull();
+    expect(on("Facture\nDate d'échéance : 31/01/2027")).toBeNull();
+  });
   it("passage nuisibles, enlèvement d'huiles ou de biodéchets : la date est celle du passage (C05-078)", () => {
     const issued = (t: string) => guessDocument(t, "scan.pdf").issuedOn;
     expect(issued("Bon d'intervention dératisation. Passage du 03/03/2026. Prochain passage : 03/06/2026")).toBe(
