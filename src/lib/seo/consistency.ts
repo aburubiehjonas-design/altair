@@ -146,10 +146,7 @@ const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.sl
  * Jours où la fiche Google contredit les services de réservation : fermé d'un côté et ouvert de l'autre, ou une arrivée
  * possible en dehors des heures d'ouverture. Une fin de service estimée différente n'est pas une erreur.
  */
-export function bookingConflicts(
-  services: readonly { weekdays: readonly number[]; firstTime: string; lastTime: string }[],
-  google: WeekHours,
-): Day[] {
+export function bookingConflicts(services: readonly BookingService[], google: WeekHours): Day[] {
   return DAYS.filter((d, i) => {
     const day = services.filter((s) => s.weekdays.includes(i + 1));
     if (!day.length || !google[d].length) return day.length > 0 !== google[d].length > 0;
@@ -185,7 +182,11 @@ export interface FieldCompare {
   reference: string | null;
   site: string | null;
   days?: Day[];
+  /** Horaires comparés aux services de réservation, faute de vrais horaires d'ouverture connus (ou contredits par eux). */
+  booking?: boolean;
 }
+
+export type BookingService = { weekdays: readonly number[]; firstTime: string; lastTime: string };
 
 const FMT_DAY: Record<Day, string> = {
   MONDAY: "lun.",

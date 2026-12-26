@@ -29,7 +29,7 @@ describe("avis par mois (MKX-16)", () => {
   it("lecture incomplète : la comparaison n'est pas fiable", () => {
     const t = explainReviewTrend("2026-12-19", ROWS, { googleTotal: 1200, inAltair: 1000, backfillDone: false });
     expect(t.complete).toBe(false);
-    expect(t.message).toContain("1000 avis sur 1200");
+    expect(t.message.replace(/\s/g, " ")).toContain("1 000 avis sur 1 200");
     expect(t.message).toContain("lecture des avis anciens en cours");
   });
   it("lecture complète et baisse : réelle, sans cause inventée", () => {
