@@ -5,6 +5,7 @@
 
 **26/12/2026 (v0.2467.0)** : HACCP, audit 360°, tour 46 : durées de conservation trop longues signalées, longs textes gardés entiers, anciennes corrections couvertes par un test (C01-284 à C01-286).
 **26/12/2026 (v0.2469.0)** : Achats, avoirs au montant exact et factures comparées à la bonne commande (audit 360°, chantier 03, tour 44).
+**26/12/2026 (v0.2476.0)** : audit 360°, chantier 21 (Google), tour 46 : réponses plus sûres aux avis en cinq langues (C21-157).
 **26/12/2026 (v0.2424.0)** : Mon compte, alertes en attente envoyées à la nouvelle adresse, copie de ses données complétée (audit 360°, chantier 18, tour 12).
 **26/12/2026 (v0.2431.0)** : Aide, audit 360°, tour 61 : tous les guides rejoués au téléphone et à l'ordinateur, quatre corrigés, un guide de plus (borne de pointage), trois réponses franches. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 
