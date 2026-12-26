@@ -88,6 +88,19 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
 };
 
 const SUITES: readonly Suite[] = [
+  // « Et l'an dernier ? », puis « c'est mieux ? » : les deux périodes comparées, et non le chiffre du mois.
+  {
+    mots: seule(
+      "(?:est ce que )?(?:c est|c etait|on est|je suis) (?:beaucoup |bien )?(?:mieux|meilleur|moins bien|pire|moins bon)(?: qu avant| maintenant)?",
+    ),
+    apres: ["ca", "resultat"],
+    question: (a) => {
+      const quoi = a.sujets[0] === "ca" ? "ca" : "resultat";
+      return /an dernier|annee derniere|annee 20\d\d/.test(a.quand)
+        ? `${quoi} de cette annee par rapport a l an dernier`
+        : `${quoi} ${a.quand} par rapport a la periode d avant`;
+    },
+  },
   // « J'ai trop de factures à payer », puis « je paie laquelle en premier ? » : ces factures, et non les salaires.
   {
     mots: seule(
@@ -1046,6 +1059,8 @@ const CHIFFRE_SEUL =
 /** La question complète, ou `null` si la suite se comprend déjà ou si rien ne la relie à la réponse d'avant. */
 /** Après une règle du métier, sans chiffre : seule la question écrite dit de quoi on parle. */
 const ALLERGIQUE = /(?<= )allergiques? (?:a la |a l |au |aux |a )([a-z]{3,}(?: a coques?)?)/;
+const JOUR_DIT =
+  /(?<= )(demain(?: soir| midi)?|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?(?: soir| midi)?)(?= |$)/;
 const SALAIRE_DE =
   /(?<= |^)(?:salaire|remuneration|paie|fiche de paie) (?:de |d )(?!la |le |les |l |mon |ma |mes )([a-z]{3,})$/;
 const VENTES_DE =
@@ -1093,6 +1108,57 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)ouvrir (?:le |les |un )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|midi|soir|jour)/,
     question: "combien coute une journee d ouverture",
+  },
+  // « J'ai commandé trop de poisson », puis « j'en fais quoi ? » ; « le four ne chauffe plus », puis « qui appeler ? ».
+  {
+    mots: seule("(?:j |on )en (?:fais|fait) quoi|(?:que|quoi) (?:en )?faire|je fais quoi|(?:et )?maintenant"),
+    dite: /(?<= )trop (?:de |d )[a-z]{3,}/,
+    question: (_, derniere) => derniere,
+  },
+  {
+    mots: seule(
+      "qui (?:est ce que )?(?:je |on )?(?:(?:peux|peut|dois|doit) )?(?:je )?appeler?|j appelle qui|on appelle qui|qui appeler",
+    ),
+    dite: /(?<= )(?:ne )?(?:\w+ )?(?:plus|panne|casse\w*|fuit|fuite|marche pas|bouchee?s?)(?= |$)/,
+    question: "qui appeler pour une panne",
+  },
+  // « Qui a demandé des congés ? », puis « je dois accepter ? ».
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on )?(?:dois|peux|suis oblige d|doit) ?(?:l |les |la |le )?(?:accepter|refuser|dire (?:oui|non))",
+    ),
+    dite: /(?<= |^)(?:conges?|vacances|repos|absences?)(?= |$)/,
+    question: "un salarie demande un conge",
+  },
+  // « Un client est ivre », puis « je peux refuser de le servir ? ».
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on )?(?:peux|peut|dois|doit|ai le droit de|a le droit de)(?: je| on)? (?:refuser (?:de (?:le |la |les |lui )?servir)?|arreter de (?:le |la |lui )servir|le mettre dehors|la mettre dehors)",
+    ),
+    dite: /(?<= |^)(?:ivres?|bourree?s?|saoule?s?|soule?s?|alcoolisee?s?)(?= |$)/,
+    question: "un client est ivre",
+  },
+  // « La chambre froide affiche 9 degrés », puis « depuis ce matin ».
+  {
+    mots: seule(
+      "(?:ca fait |c est )?depuis (?:ce matin|hier(?: soir)?|cette nuit|midi|la nuit|quelques heures|longtemps)",
+    ),
+    dite: /(?<= |^)(?:chambres? froides?|frigos?|congelateurs?|vitrines?|refrigerateurs?)(?= ).*(?<= )(?:affiche|est a|monte\w*|\d+ (?:degres?|°))/,
+    question: (m, derniere) => `${derniere} ${m[0]}`,
+  },
+  // « J'ai un groupe de 30 demain », puis « j'ai assez de monde ? » : ce jour-là, et non aujourd'hui.
+  {
+    mots: seule(
+      "(?:est ce que )?(?:j ai |on a |nous avons |il y a )?assez de (?:monde|personnel|serveurs?|gens|bras)(?: prevus?)?",
+    ),
+    dite: JOUR_DIT,
+    question: (_, derniere) => `j ai assez de monde ${JOUR_DIT.exec(derniere)![1]}`,
+  },
+  // « Qui était là samedi soir ? », puis « et dimanche ? » : le dimanche passé.
+  {
+    mots: seule("(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)( midi| soir)?"),
+    dite: /^qui (?:etait|etaient|a travaille|travaillait|a bosse)(?= |$)/,
+    question: (m) => `qui a travaille ${m[1]} dernier${m[2] ?? ""}`,
   },
   // « Je veux embaucher un cuisinier », puis « c'est possible avec mes chiffres ? » : la simulation.
   {

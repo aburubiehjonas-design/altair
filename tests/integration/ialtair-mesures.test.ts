@@ -623,7 +623,7 @@ describe("questions de gérant (C15-240 à C15-247)", () => {
     ["combien de nouveaux salariés cette année", "equipe_jour", "Embauches"],
     ["combien on fait par serveur", "incompris", "Ventes par serveur"],
     ["si j'ouvre une heure de plus", "incompris", "Changer vos horaires"],
-    ["quand dois-je faire l'inventaire", "incompris", "Quand faire l'inventaire"],
+    ["quand dois-je faire l'inventaire", "definition", "Quand faire l'inventaire"],
     ["combien de temps pour amortir un four à 8000 euros", "seuil", "Ventes pour financer 8 000,00 €"],
     ["combien de temps pour rembourser un prêt de 50000 euros", "incompris", "Emprunts"],
     ["que se passe-t-il si je perds 15 % de clients", "ca", "Simulation"],

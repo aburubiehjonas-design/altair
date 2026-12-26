@@ -132,7 +132,7 @@ export function lecture6(texte: string): string | null {
     /(?<= |^)(?:(?:est|sont|etait|etaient) (?:perimee?s?|depassee?s?)|perimee?s? (?:depuis|d hier|de \d+)|(?:date|dlc) (?:\w+ ){0,4}(?:depassee?s?|passee?s?))(?= |$)/.test(
       texte,
     ) &&
-    !/(?<= |^)(?:combien|quels?|quelles?|qui|liste|ddm|preference|documents?|contrats?|titres?|cartes?|permis|passeport|assurances?|extincteurs?|visites?|attestations?|certificats?|factures?|licences?|sejour|paiement|delais?|budget|objectifs?|temperatures?|seuils?|heures?|horaires?|demain|bientot|quand|j ai|a t on|y a t il)(?= |$)/.test(
+    !/(?<= |^)(?:combien|quels?|quelles?|qui|liste|ddm|preference|documents?|contrats?|titres?|cartes?|recepisses?|permis|passeport|assurances?|extincteurs?|visites?|attestations?|certificats?|factures?|licences?|sejour|paiement|delais?|budget|objectifs?|temperatures?|seuils?|heures?|horaires?|demain|bientot|quand|j ai|a t on|y a t il)(?= |$)/.test(
       texte,
     )
   )
