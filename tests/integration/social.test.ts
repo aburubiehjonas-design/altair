@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveVisual } from "@/lib/services/marketing/studio";
+import { marketingToday } from "@/lib/services/marketing/today";
 import { addReview } from "@/lib/services/marketing/reputation";
 import { AWAITING_ACCESS, refreshSocialStats, runSocialPublisher } from "@/lib/services/marketing/social-envoi";
 import { SocialError } from "@/lib/services/marketing/social-commun";
@@ -771,6 +772,47 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       undefined,
       NOW,
     );
+  });
+
+  it("case décochée dans la fenêtre Facebook : dite aussitôt, redemandée, puis oubliée une fois accordée", async () => {
+    const granting =
+      (status: string): MetaFetcher =>
+      async (url) => {
+        const u = new URL(url);
+        const body = u.pathname.endsWith("/oauth/access_token")
+          ? { access_token: "EAAuser" }
+          : u.pathname.endsWith("/me/permissions")
+            ? {
+                data: [
+                  { permission: "pages_manage_posts", status: "granted" },
+                  { permission: "instagram_content_publish", status },
+                  { permission: "business_management", status },
+                ],
+              }
+            : { data: [{ id: "100200300", name: "Page de test", access_token: `EAAPage${"y".repeat(40)}` }] };
+        return new Response(JSON.stringify(body), { status: 200 });
+      };
+    const link = async (fetcher?: MetaFetcher) => {
+      const { url, cookie } = await beginMetaConnect(A.ctx, est, null, undefined, NOW);
+      expect(new URL(url).searchParams.get("auth_type")).toBe("rerequest");
+      const state = new URL(url).searchParams.get("state")!;
+      await finishMetaConnect(A.ctx, { code: "c", state }, cookie, undefined, NOW, fetcher);
+    };
+    await link(granting("declined"));
+    expect(await getMetaStatus(A.ctx, est, undefined, NOW)).toMatchObject({
+      state: "connected",
+      refused: "publier sur Instagram",
+    });
+    const alerts = (await marketingToday(A.ctx, est, parisDay(NOW), NOW)).alerts;
+    expect(alerts.find((a) => a.text.includes("publier sur Instagram"))?.href).toBe("/administration/connexions");
+    await link(granting("granted"));
+    expect((await getMetaStatus(A.ctx, est, undefined, NOW)).refused).toBeNull();
+    // Lecture des autorisations impossible : la page est reliée quand même, sans fausse alerte.
+    await link(async (url, init) =>
+      url.includes("/me/permissions") ? new Response("{}", { status: 500 }) : granting("granted")(url, init),
+    );
+    expect(await getMetaStatus(A.ctx, est, undefined, NOW)).toMatchObject({ state: "connected", refused: null });
+    await link();
   });
 
   it("Instagram rattaché à la page après la liaison : retrouvé seul", async () => {

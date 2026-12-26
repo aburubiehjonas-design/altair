@@ -202,14 +202,14 @@ export function reelAdvice(b: Uint8Array): string | null {
   if (!t) return null;
   const { seconds } = inspectMp4(b);
   if (!REEL_CODECS.has(t.codec))
-    return "Instagram peut refuser cette vidéo : elle n'est ni en H.264 ni en HEVC. Exportez-la en MP4 1080p.";
+    return "Instagram peut refuser cette vidéo\u00a0: elle n'est ni en H.264 ni en HEVC. Exportez-la en MP4 1080p.";
   if (t.width > REEL_MAX_WIDTH)
-    return "Instagram peut refuser cette vidéo : elle est trop large (4K). Exportez-la ou filmez-la en 1080p.";
+    return "Instagram peut refuser cette vidéo\u00a0: elle est trop large (4K). Exportez-la ou filmez-la en 1080p.";
   if (t.fps !== null && t.fps > REEL_MAX_FPS + 1)
-    return "Instagram peut refuser cette vidéo : plus de 60 images par seconde (ralenti). Exportez-la en 30 images par seconde.";
+    return "Instagram peut refuser cette vidéo\u00a0: plus de 60 images par seconde (ralenti). Exportez-la en 30 images par seconde.";
   if (t.fps !== null && t.fps < REEL_MIN_FPS - 1)
-    return "Instagram peut refuser cette vidéo : moins de 23 images par seconde. Exportez-la en 30 images par seconde.";
+    return "Instagram peut refuser cette vidéo\u00a0: moins de 23 images par seconde. Exportez-la en 30 images par seconde.";
   if (seconds && (b.byteLength * 8) / seconds > REEL_MAX_BITRATE * 1.05)
-    return "Instagram peut refuser cette vidéo : elle est trop lourde pour sa durée. Exportez-la en 1080p, 30 images par seconde.";
+    return "Instagram peut refuser cette vidéo\u00a0: elle est trop lourde pour sa durée. Exportez-la en 1080p, 30 images par seconde.";
   return null;
 }
