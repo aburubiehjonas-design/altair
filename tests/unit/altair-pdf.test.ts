@@ -145,11 +145,11 @@ describe("contrôle qualité", () => {
     expect(inkRatio(pgm(10, 10, (i) => (i < 10 ? 0 : 255)))).toBeCloseTo(0.1);
     expect(inkRatio(new Uint8Array([1, 2, 3]))).toBeNull();
   });
-  it("mots et montants conservés", () => {
-    expect(wordRetention("Tomates grappe 28,20", "Tomates grappe 28,20")).toBe(1);
-    expect(wordRetention("Tomates grappe 28,20", "Tomates")).toBeLessThan(0.98);
+  it("mots et montants conservés", async () => {
+    expect(await wordRetention("Tomates grappe 28,20", "Tomates grappe 28,20")).toBe(1);
+    expect(await wordRetention("Tomates grappe 28,20", "Tomates")).toBeLessThan(0.98);
     expect(amountsIn("Total 169,12 € et 8,82")).toEqual(expect.arrayContaining(["169,12", "8,82"]));
-    expect(missingAmounts("Total 169,12", "Total 169,21")).toEqual(["169,12"]);
+    expect(await missingAmounts("Total 169,12", "Total 169,21")).toEqual(["169,12"]);
   });
   it("verdict : un échec l'emporte, puis une attention", () => {
     expect(qcVerdict([{ label: "a", status: "ok", detail: "" }])).toBe("ok");
@@ -203,8 +203,8 @@ describe("vérification des montants d'une facture lue", () => {
 });
 
 describe("comparaison", () => {
-  it("lignes ajoutées et retirées, avec la page", () => {
-    const d = lineDiff(["Tomates 2,35\nBeurre 10,50"], ["Tomates 2,55\nBeurre 10,50"]);
+  it("lignes ajoutées et retirées, avec la page", async () => {
+    const d = await lineDiff(["Tomates 2,35\nBeurre 10,50"], ["Tomates 2,55\nBeurre 10,50"]);
     expect(d.filter((x) => x.op === "del").map((x) => x.text)).toEqual(["Tomates 2,35"]);
     expect(d.filter((x) => x.op === "add").map((x) => x.text)).toEqual(["Tomates 2,55"]);
     expect(d.find((x) => x.op === "same")?.text).toBe("Beurre 10,50");
@@ -308,11 +308,11 @@ describe("bureautique : format réel et contrôle (v0.665)", () => {
     expect(csvSeparator("Produit,Prix,TVA\n")).toBe(",");
     expect(csvSeparator("Produit\tPrix\n")).toBe("\t");
   });
-  it("contrôle d'une conversion : mots et montants retrouvés, montant perdu = échec", () => {
-    expect(contentChecks("Tomates 28,20", "Tomates 28,20", 0.98).map((c) => c.status)).toEqual(["ok", "ok"]);
-    const lost = contentChecks("Tomates 28,20 Beurre 31,50", "Tomates 28,20 Beurre", 0.98);
+  it("contrôle d'une conversion : mots et montants retrouvés, montant perdu = échec", async () => {
+    expect((await contentChecks("Tomates 28,20", "Tomates 28,20", 0.98)).map((c) => c.status)).toEqual(["ok", "ok"]);
+    const lost = await contentChecks("Tomates 28,20 Beurre 31,50", "Tomates 28,20 Beurre", 0.98);
     expect(lost.find((c) => c.label === "Montants conservés")?.status).toBe("echec");
-    expect(contentChecks("", "x", 0.98)[0]!.status).toBe("attention");
+    expect((await contentChecks("", "x", 0.98))[0]!.status).toBe("attention");
   });
 });
 

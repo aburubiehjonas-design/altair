@@ -85,7 +85,7 @@ const READERS: Record<string, (text: string) => unknown> = {
   "dates d'un registre": (t) => datesInText(t, "2026-12-25"),
   "calculs d'une facture": checkFinancialText,
   "deux PDF comparés": (t) => lineDiff([t], [`${t} b`]),
-  "texte conservé": (t) => [wordRetention(t, t), missingAmounts(t, t)],
+  "texte conservé": async (t) => [await wordRetention(t, t), await missingAmounts(t, t)],
 };
 
 /** Fichiers à balises ou à colonnes : relevés, exports, accusés de réception, factures électroniques, documents Office. */
@@ -127,14 +127,14 @@ const FILE_READERS: Record<string, (text: string) => unknown> = {
 };
 
 /** Débuts et motifs trop lents pour ce lecteur. Un refus avec un message (« Trop de lignes ») est une bonne réponse. */
-function slowTexts(read: (text: string) => unknown, starts: string[], patterns: string[]) {
+async function slowTexts(read: (text: string) => unknown, starts: string[], patterns: string[]) {
   const slow: string[] = [];
   for (const start of starts)
     for (const pattern of patterns) {
       const text = start + pattern.repeat(Math.ceil(LENGTH / pattern.length));
       const at = performance.now();
       try {
-        read(text);
+        await read(text);
       } catch {
         // Refusé : rien d'autre à vérifier ici.
       }
@@ -146,7 +146,7 @@ function slowTexts(read: (text: string) => unknown, starts: string[], patterns: 
 
 describe("textes démesurés", () => {
   for (const [name, read] of Object.entries(READERS))
-    it(name, { timeout: 120_000 }, () => expect(slowTexts(read, STARTS, PATTERNS)).toEqual([]));
+    it(name, { timeout: 120_000 }, async () => expect(await slowTexts(read, STARTS, PATTERNS)).toEqual([]));
   for (const [name, read] of Object.entries(FILE_READERS))
-    it(name, { timeout: 120_000 }, () => expect(slowTexts(read, [""], FILE_PATTERNS)).toEqual([]));
+    it(name, { timeout: 120_000 }, async () => expect(await slowTexts(read, [""], FILE_PATTERNS)).toEqual([]));
 });

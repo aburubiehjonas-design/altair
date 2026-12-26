@@ -56,10 +56,10 @@ describe("refus expliqués", () => {
 });
 
 describe("contrôle du résultat", () => {
-  it("deux colonnes voisines ne se lisent pas comme un seul montant", () => {
-    const checks = contentChecks("Produit 100 100 100,50", "Produit 100\n100\n100,50", 0.98);
+  it("deux colonnes voisines ne se lisent pas comme un seul montant", async () => {
+    const checks = await contentChecks("Produit 100 100 100,50", "Produit 100\n100\n100,50", 0.98);
     expect(checks.every((c) => c.status === "ok")).toBe(true);
-    expect(contentChecks("Total 100,50", "Total 100,05", 0.98).at(-1)?.status).toBe("echec");
+    expect((await contentChecks("Total 100,50", "Total 100,05", 0.98)).at(-1)?.status).toBe("echec");
   });
   it("un défaut de structure est dit en français, sans chemin du serveur", () => {
     const seen = structureDetail("avertissements", ["WARNING: /tmp/x/images.pdf: invalid jpeg data reading"]);

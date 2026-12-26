@@ -219,11 +219,11 @@ describe("PDF en Excel : traits de la page", () => {
 });
 
 describe("PDF en Excel : contrôle des montants", () => {
-  it("une quantité et un prix voisins ne se lisent pas comme un seul montant", () => {
+  it("une quantité et un prix voisins ne se lisent pas comme un seul montant", async () => {
     const row = "Boeuf 3 150,00 450,00";
-    expect(missingAmounts("150,00\n450,00", row)).toEqual(["150,00"]);
-    expect(missingAmounts("150,00\n450,00", oneWordPerLine(row))).toEqual([]);
-    expect(missingAmounts(oneWordPerLine("150,00 450,00"), oneWordPerLine("3 450,00"))).toEqual(["150,00"]);
+    expect(await missingAmounts("150,00\n450,00", row)).toEqual(["150,00"]);
+    expect(await missingAmounts("150,00\n450,00", oneWordPerLine(row))).toEqual([]);
+    expect(await missingAmounts(oneWordPerLine("150,00 450,00"), oneWordPerLine("3 450,00"))).toEqual(["150,00"]);
   });
   it("montants négatifs à la comptable repérés, le reste non", () => {
     expect(["(20,00)", "5,00-", "(1 234,50 €)"].every(isOddNegative)).toBe(true);

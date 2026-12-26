@@ -238,14 +238,14 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
         maxOutputBytes: 128 * 1024 * 1024,
       });
       const after = splitPages(t.stdout.toString("utf8"), pages).join("\n");
-      const ret = wordRetention(before, after);
+      const ret = await wordRetention(before, after);
       const min = expect.minRetention ?? 0.98;
       checks.push({
         label: "Texte conservé",
         status: ret >= min ? "ok" : ret >= min - 0.1 ? "attention" : "echec",
         detail: `${(Math.floor(ret * 1000) / 10).toString().replace(".", ",")} % des mots retrouvés`,
       });
-      const lost = missingAmounts(before, after);
+      const lost = await missingAmounts(before, after);
       checks.push({
         label: "Montants conservés",
         status: lost.length ? "echec" : "ok",
