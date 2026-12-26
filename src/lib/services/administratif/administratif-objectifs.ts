@@ -4,11 +4,12 @@
  * Droits : « sales.view ». Masse salariale en % : « finance.view » en plus ; montants de salaires : « team.sensitive » en plus.
  */
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, eq, gte, inArray, isNull, lt, lte, max, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, addDays, comparisonPeriod, weakestStatus, type DataStatus } from "@/lib/finance";
+import { objectifEnVigueur } from "@/lib/finance/planning-objectives";
 import { departmentOf, notableDatesOn, publicHolidayOn, schoolHolidayOn, schoolZoneOf } from "@/lib/forecast/calendar";
 import {
   HISTORY_DAYS,
@@ -191,10 +192,14 @@ async function loadMonths(ctx: AccessContext, est: Est, months: string[], today:
         ),
     () =>
       dbx
-        .select({ from: P.effectiveFrom, ht: P.targetMonthlySalesHt })
+        .select({
+          from: P.effectiveFrom,
+          targetMonthlySalesHt: P.targetMonthlySalesHt,
+          clearedObjectives: P.clearedObjectives,
+        })
         .from(P)
         .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id)))
-        .orderBy(asc(P.effectiveFrom)),
+        .orderBy(desc(P.effectiveFrom)),
   ]);
   const byDay = new Map(sales.map((s) => [s.date, s]));
   const data = months.map((month): MonthData => {
@@ -211,7 +216,10 @@ async function loadMonths(ctx: AccessContext, est: Est, months: string[], today:
         ? total(measured, "ht").div(total(measured, "ttc"))
         : null;
     // Sans objectif saisi pour ce mois, le CA visé dans RH › Objectifs du planning sert (la version en vigueur à la fin du mois).
-    const target = targets.filter((x) => x.from <= p.to && x.ht !== null).at(-1)?.ht ?? null;
+    const target = objectifEnVigueur(
+      targets.filter((x) => x.from <= p.to),
+      "targetMonthlySalesHt",
+    );
     const ht = b?.revenueHt && new D(b.revenueHt).gt(0) ? b.revenueHt : target;
     const recentAverage = averageOf(history);
     let goal: Goal | null = null;
