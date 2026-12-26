@@ -10,6 +10,7 @@
 **26/12/2026 (v0.2544.0)** : AltairPDF, audit 360°, chantier 13, tour 90 : longs PDF comparés, caviardés et contrôlés par morceaux ; limite claire pour Word et Excel. Reste : écrire le très gros classeur Excel par morceaux.
 **26/12/2026 (v0.2551.0)** : Google, audit 360°, chantier 21, tour 49 : phrases courantes des avis français reconnues, avis étrangers graves mieux retenus. Reste : essais avec le vrai compte Google.
 **26/12/2026 (v0.2557.0)** : HACCP, audit 360°, tour 50 : rappel de produit étendu à un autre lot signalé de nouveau (C01-292).
+**26/12/2026 (v0.2563.0)** : alerte de nouvel appareil dès l'invitation, ordinateur partagé reconnu, mot de passe oublié par identifiant (audit 360°, chantier 18, tour 16).
 **26/12/2026 (v0.2496.0)** : Aide, audit 360°, tour 63 : aide relue sur les 429 pages, six guides pour les pages qui n'en avaient pas, 37 questions neuves dont 29 dictées ou avec des fautes. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 **26/12/2026 (v0.2498)** : Marketing, tour 43 : publications et conseils de référencement qui ne promettent rien de faux.
 
