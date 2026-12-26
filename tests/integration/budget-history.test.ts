@@ -40,6 +40,8 @@ beforeAll(async () => {
       "date;reference;categorie;montant_ttc;taux_tva;couverts",
       "2025-12-03;T1;Cuisine;1100,00;10;20",
       "2025-12-10;T2;Cuisine;1100,00;10;20",
+      // Le mois est reçu jusqu'au bout.
+      "2025-12-31;Z;Cuisine;0,00;10;0",
     ].join("\n"),
     today: "2026-11-29",
   });

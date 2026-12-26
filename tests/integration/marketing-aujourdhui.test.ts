@@ -257,11 +257,20 @@ describe("Marketing › Aujourd'hui", () => {
     });
     const ids = { organizationId: A.ctx.organizationId, establishmentId: est };
     await db.insert(R).values({ ...ids, levels: levels(true) });
-    await db.insert(S).values({ ...ids, enabled: true, autopublish: true, confirmation: "oui" });
+    await db.insert(S).values({ ...ids, enabled: true, autopublish: true, confirmation: "oui", updatedBy: A.userId });
     expect(await paused()).toEqual([]);
     await db.update(R).set({ pausedReason: "Droits retirés." }).where(eq(R.establishmentId, est));
     await db.update(S).set({ pausedReason: "Droits retirés." }).where(eq(S.establishmentId, est));
     expect(await paused()).toEqual(["/reputation/reponses", "/reputation/actualites/reglages"]);
+    // Compte de la personne qui avait tout réglé supprimé : plus rien ne se prépare, et aucune notification ne le disait (tour 68).
+    await db.update(S).set({ pausedReason: null, updatedBy: null }).where(eq(S.establishmentId, est));
+    const texts = async () => (await marketingToday(A.ctx, est, TODAY, NOW)).alerts.map((a) => a.text);
+    expect((await texts()).filter((t) => t.startsWith("Actualités Google"))).toEqual([
+      "Actualités Google : plus rien ne se prépare. Réglages à enregistrer de nouveau.",
+    ]);
+    await db.update(S).set({ enabled: false }).where(eq(S.establishmentId, est));
+    expect((await texts()).some((t) => t.startsWith("Actualités Google"))).toBe(false);
+    await db.update(S).set({ enabled: true, updatedBy: A.userId }).where(eq(S.establishmentId, est));
     // Automatique éteint depuis par une personne : plus rien à reprendre.
     await db
       .update(R)
