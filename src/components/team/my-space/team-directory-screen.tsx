@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { directory } from "@/lib/services/team/employee-mon-planning";
-import { Card, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
+import { Card, EmptyState, Input, PageHeader, SEARCH_INPUT } from "@/components/ui/primitives";
 
 /** Annuaire des collègues de l'espace salarié (Mon espace › L'équipe, RHP-07 v0.598 ; /moi/equipe pour les stores). */
 export async function TeamDirectoryScreen({ q = "", base }: { q?: string; base: string }) {
@@ -23,7 +23,15 @@ export async function TeamDirectoryScreen({ q = "", base }: { q?: string; base: 
         <label htmlFor="q" className="sr-only">
           Rechercher
         </label>
-        <Input id="q" name="q" defaultValue={q} placeholder="Rechercher un nom, une équipe, un poste" />
+        <Input
+          id="q"
+          name="q"
+          type="search"
+          enterKeyHint="search"
+          {...SEARCH_INPUT}
+          defaultValue={q}
+          placeholder="Rechercher un nom, une équipe, un poste"
+        />
       </form>
       {q && (
         <Link href={base} className="-mt-2 mb-2 inline-flex min-h-11 items-center text-sm font-medium text-accent">

@@ -658,7 +658,7 @@ export function parseLever(key: keyof SimulationLevers, raw: string | null | und
   if (s === "") return null;
   const [min, max, label] = LEVER_BOUNDS[key];
   if (!/^-?\d{1,9}(\.\d{1,2})?$/.test(s))
-    throw new FinancialInputError(`${label} : nombre invalide « ${raw} » (ex. 5 ou -10,5).`);
+    throw new FinancialInputError(`${label} : nombre invalide « ${String(raw).slice(0, 20)} » (ex. 5 ou -10,5).`);
   const v = toDecimal(s, label);
   if (v.lt(min) || v.gt(max)) throw new FinancialInputError(`${label} : entre ${min} et ${max}.`);
   return v;

@@ -8,7 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { platformMetadata } from "../../metadata";
 import { markTransferAction, undoTransferAction } from "../actions";
-import { CreditDialog, smallButton } from "../parts";
+import { CreditDialog, MemberName, smallButton } from "../parts";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Impayés");
 export const dynamic = "force-dynamic";
@@ -22,7 +22,16 @@ export default async function UnpaidPage() {
   return (
     <div className="grid gap-6" data-impayes>
       <Card>
-        <CardTitle hint="Cherchez la référence sur votre compte bancaire. L'accès du membre rouvre dès que vous enregistrez son virement.">
+        <CardTitle
+          action={
+            owed.length > 0 && (
+              <span className="num shrink-0 text-body font-semibold">
+                {centsLabel(owed.reduce((n, i) => n + i.ttcCents, 0))}
+              </span>
+            )
+          }
+          hint="Cherchez la référence sur votre compte bancaire. L'accès du membre rouvre dès que vous enregistrez son virement. Les virements annoncés sont en tête."
+        >
           Virements attendus
         </CardTitle>
         {!owed.length ? (
@@ -33,7 +42,8 @@ export default async function UnpaidPage() {
               <li key={i.id} className="space-y-2 py-4 text-sm">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="min-w-0 break-words font-semibold">
-                    {i.buyer.name} <span className="font-normal text-muted">· {i.place}</span>
+                    <MemberName name={i.buyer.name} id={i.organizationId} />{" "}
+                    <span className="font-normal text-muted">· {i.place}</span>
                   </span>
                   <span className="num text-body font-semibold">{centsLabel(i.ttcCents)}</span>
                 </div>
@@ -79,7 +89,9 @@ export default async function UnpaidPage() {
             {received.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                 <span className="min-w-0 flex-1 basis-56">
-                  <span className="block break-words font-semibold">{i.buyer.name}</span>
+                  <span className="block break-words font-semibold">
+                    <MemberName name={i.buyer.name} id={i.organizationId} />
+                  </span>
                   <span className="block text-meta text-muted">
                     {i.number}, reçu le {dayFr(parisDay(i.paidAt!))}
                   </span>

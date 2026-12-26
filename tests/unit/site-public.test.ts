@@ -339,6 +339,14 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
   it("inscription et assistance : le lien partagé a son aperçu (tour 47)", () => {
     for (const f of ["src/app/inscription/page.tsx", "src/app/assistance/page.tsx"])
       expect(readFileSync(f, "utf8")).toContain("= sitePageMeta({");
+    // Posée une fois pour tout le site : images de partage et adresses canoniques complètes, aussi hors de /decouvrir (tour 48).
+    expect(readFileSync("src/app/layout.tsx", "utf8")).toContain("metadataBase: new URL(siteUrl())");
+  });
+  it("démonstration : elle finit par la création du compte, et aucun bouton ne ramène à la même page (tour 48)", () => {
+    expect(readFileSync("src/app/decouvrir/demonstration/page.tsx", "utf8")).toMatch(/<FinalCta[^>]*second=/);
+    const demo = readFileSync("src/components/site/demo.tsx", "utf8");
+    expect(demo).toContain('href="/inscription"');
+    expect(demo).toContain("aria-label={`Ajouter : ${p.name}`}");
   });
   it("aucune promesse de gratuité permanente ; prix et offre tirés du module de tarifs (offre payante du 21/12)", () => {
     // L'offre de lancement et l'essai sont gratuits pour une durée annoncée : jamais « à vie », « jamais payant » ni « 0 € ».
@@ -485,7 +493,7 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
     // Le module Finance montre déjà le bénéfice du groupe : il n'est plus « à venir ».
     expect(SITE_TEXT).not.toContain("La vue financière du groupe arrive");
     expect(SITE_TEXT).not.toContain("Chiffre d'affaires consolidé");
-    expect(FAQ.find((f) => f.q.startsWith("Quels modules"))!.a).toContain("fiches techniques), Marketing");
+    expect(FAQ.find((f) => f.q.startsWith("Quels modules"))!.a).toContain("Achats, Marketing");
   });
 
   it("site 100/100 (tour 3) : les onglets de modules de l'accueil restent tous visibles sur tablette", () => {

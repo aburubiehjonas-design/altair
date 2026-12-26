@@ -394,6 +394,22 @@ const gravesInPraise = (text: string) =>
 const ENGLISH_GRAVE =
   /\b(?:glass|metal|plastic|staples?|screws?|nails?|needle|blood|maggots?|worms?|feces|urine) (?:was |were )?(?:in|on|inside) (?:the|my|our|his|her|a)\b|\b(?:followed|filmed|recorded|photographed|spied on|spying on|watched|stalked|hit on|threatened|beat|kicked|attacked|spat at) (?:me|us|my|our|her|him)\b|\b(?:beaten|collapsed|passed out|unconscious|seizure|bleeding|choked|electrocuted|electric shock|gas leak|smell of gas|caught fire|underage|minors?|drugged|spiked|illegal|undeclared|fraud\w*|cloned|skimmed|disappeared|went missing|missing (?:wallet|bag|phone|purse)|robbed|theft|thief|thieves|police|racial slur|slurs?|because (?:we|i) (?:are|were|am|was) (?:black|asian|arab|muslim|jewish|gay|indian|chinese|african|foreign\w*)|(?:food|was|were|got|felt|feeling|terribly|violently) (?:ill|nauseous)|diarrh\w*|bed ?bugs?|expired|out of date|dead (?:fly|bug|insect|mouse|rat))\b|\b(?:ignored|forgot|dismissed|despite|nobody|no one|didn'?t|did not|warned|laughed)\b[^.!?]{0,40}\b(?:allerg\w*|celiac|coeliac)\b|\b(?:allerg\w*|celiac|coeliac)\b[^.!?]{0,40}\b(?:ignored|forgot\w*|dismissed|nobody|no one|didn'?t|did not|not warned|reaction|laughed|refused)\b/;
 
+/** Suite (tour 45) : 18 avis graves sur 35, écrits pour l'essai, recevaient une réponse toute faite. */
+const ENGLISH_GRAVE_MORE = [
+  // Santé, hygiène
+  /\b(?:a ?& ?e|a and e|er visit|stomach (?:cramps?|pains?|aches?|bug)|cramps|nausea|unwell|rodents?|vermin|flies|maggot|dripp(?:ed|ing) (?:on|into|onto)|sneez(?:ed|ing)|cough(?:ed|ing) (?:on|over|into)|dirty (?:cloth|rag|hands|cutlery|glass(?:es)?|plates?)|same (?:cloth|rag)|smok(?:ed|ing) in the kitchen|barefoot|bare hands|reheated twice|bone stuck|stuck in (?:my|his|her) throat)\b/,
+  // Personnes : gestes, intimité, menaces, mise à l'écart
+  /\b(?:touch(?:ed|ing)|grabb(?:ed|ing)|grop(?:ed|ing)|strok(?:ed|ing)|push(?:ed|ing)|shov(?:ed|ing)|slapp(?:ed|ing)|hit(?:ting)?) (?:me|us|her|him|my (?:shoulders?|arms?|legs?|backs?|hair|waist|thighs?|hands?|bags?|wife|husband|daughter|son|friend|bottom|butt|face))\b/,
+  /\b(?:uncomfortable (?:with|around|by)|made (?:me|us|her|my \w+) (?:feel )?(?:very |so |really )?(?:uncomfortable|unsafe)|unsafe|walked in on|no lock|locked in|locked us|threw (?:the|a|my|our|it|them)\b.{0,20}\b(?:at|in) (?:me|us|my|our)|(?:photo|picture|video)s? of (?:me|us|my|our|her|him)\b.{0,30}\b(?:without|asking|permission|consent)|mock(?:ed|ing) (?:my|our|me|us|her|his)|made fun of|laughed at (?:me|us|my|our)|(?:my|our) (?:accent|skin|race|religion|nationality|hijab|headscarf|turban|disability)|no (?:blacks?|arabs?|jews?|muslims?|foreigners?|asians?|gays?|dogs? and)|foreigners? (?:pay|get|are)|because (?:we|i) (?:don't|do not|didn't|did not|couldn't|could not) speak|cried|crying|in tears)\b/,
+  // Argent
+  /\b(?:kiss(?:ed|ing)? (?:me|us|her|him|my)|spat|spit(?:ting)?|pick(?:ed|ing) (?:his|her|their) nose|not (?:be )?(?:welcome|allowed)|go back to (?:your|our|my|his|her)|(?:called|calling) (?:me|us|my \w+|her|him) (?:an? )?(?!back\b|over\b|to\b|for\b|a taxi|a cab)\w+|(?:gay|lesbian|muslim|jewish|arab|black|disabled|pregnant|autistic) (?:couples?|people|man|woman|friends?|wife|husband|son|daughter|person|customers?)|(?:guide|service|assistance) dog|wheelchair|years? old\b.{0,30}\b(?:alcohol|beer|wine|vodka)|(?:alcohol|beer|wine|vodka)\b.{0,30}\byears? old)\b/,
+  // Hygiène vue de ses yeux, affaires abîmées, tromperie
+  /\b(?:slugs?|snail in|crawl(?:ed|ing)|bugs?|insects?|someone else'?s|poo|pee|vomit\w*|sewer|(?:on|off) the floor and|dropped .{0,25}\bon the (?:floor|ground)|(?:fish|meat|chicken|seafood|milk|cream|oysters?|prawns?|shrimps?) (?:was|were|is|smelled|tasted) (?:clearly |definitely |totally )?(?:off|bad|sour|spoiled|raw)|(?:night|day|hours) (?:in|on) the (?:bathroom|toilet)|(?:burn(?:ed|t)|ruined|stained|damaged|tore|broke) (?:my|our|his|her)|fake|watered down|counterfeit|free \w+ for (?:5|five) stars?|keep (?:my|our) (?:passport|card|phone|id)|kept (?:my|our) (?:passport|card|phone|id|change|money))\b/,
+  /\b(?:charged (?:\w+ )?(?:again|twice|double)|(?:refus\w+|without|never|no) (?:\w+ ){0,3}receipt|deposit|cover (?:fee|charge)|hidden (?:fee|charge)s?|not (?:shown|listed|written|mentioned) on the menu|never ordered|did(?:n't| not) order|(?:euros?|pounds?|dollars?) too much|too much on (?:the|our|my) (?:bill|card)|wrong (?:amount|change)|short ?changed|(?:added|extra) (?:a )?(?:tip|charge)s?|(?:tip|card|paid|pay|billed) (?:\w+ ){0,2}twice|forced (?:me|us) to (?:tip|pay|buy))\b/,
+  // Locaux
+  /\b(?:ceiling|roof|shel(?:f|ves)|tile|lamp|glass(?:es)?|tray|chair) (?:\w+ ){0,2}(?:leak(?:ed|ing)|fell|collapsed|broke|shattered)\b|\b(?:fire (?:exit|alarm|hazard)|flood(?:ed|ing)|sewage|smoke filled)\b/,
+];
+
 export interface AutoReplyCheck {
   /** Raisons de ne pas publier sans relecture (vide : publiable). */
   hold: string[];
@@ -401,6 +417,18 @@ export interface AutoReplyCheck {
   wrongRatings: number[];
   topics: string[];
   language: ReplyLanguage | null;
+}
+
+/** « No extra charge », « they never pushed us » : à 4 ou 5 ★, la négation annule le reproche d'argent ou de geste. */
+const DENIED =
+  /\b(?:no|never|without|not|zero|didn't|wasn't|weren't|isn't) (?:\w+ ){0,2}(?:hidden|extra|cover|deposits?|push\w*|touch\w*|unsafe|uncomfortable|flies|cry\w*|rodents?|fake|bugs?|insects?|lock(?:ed)? in)\b/g;
+function englishGrave(t: string, rating: number): boolean {
+  if (ENGLISH_GRAVE.test(t)) return true;
+  const said =
+    rating >= 4
+      ? t.replace(DENIED, " ").replace(/\b(?:cried|crying|in tears) (?:with|of) (?:joy|laughter|happiness)\b/g, " ")
+      : t;
+  return ENGLISH_GRAVE_MORE.some((re) => re.test(said));
 }
 
 /** Contrôles d'une réponse avant publication sans relecture. */
@@ -415,17 +443,22 @@ export function checkAutoReply(
   const own = (review.text ?? "").replace(/\brất(?=\s)/giu, " ");
   const whole = `${own}\n${review.translation ?? ""}`;
   const low = review.rating <= 3;
-  // CA21-06 : « Super cuisine, mais le serveur a fait une remarque raciste » (4 ★) ne reçoit pas un remerciement tout prêt.
-  const topics = (low ? sensitiveTopics(whole) : gravesInPraise(whole)).map((t) => t.label);
   const language = reviewLanguage(review.text);
+  // CA21-06 : « Super cuisine, mais le serveur a fait une remarque raciste » (4 ★) ne reçoit pas un remerciement tout prêt.
+  const topics = (
+    low
+      ? // « Rude waiter » est un reproche ordinaire : en anglais, il part sans relecture comme les autres.
+        sensitiveTopics(language === "en" ? whole.replace(/\brude(?:ly|ness)?\b/gi, " ") : whole)
+      : gravesInPraise(whole)
+  ).map((t) => t.label);
   const written = originalOf(own);
   // Suédois, grec, turc… : la réponse part en anglais ; les faits graves sont lus dans le texte et dans sa traduction.
   const other = isOtherLanguage(written);
   if (!topics.length && language !== "fr")
     if (
       ((language || other) && alarmingEmoji(written)) ||
-      (language === "en" ? ENGLISH_GRAVE.test(norm(written)) : foreignGrave(written, review.rating)) ||
-      (other && (otherGrave(written) || ENGLISH_GRAVE.test(norm(review.translation ?? ""))))
+      (language === "en" ? englishGrave(norm(written), review.rating) : foreignGrave(written, review.rating)) ||
+      (other && (otherGrave(written) || englishGrave(norm(review.translation ?? ""), review.rating)))
     )
       topics.push("fait grave");
   // Une liste de sujets graves est toujours incomplète : un seul mot inhabituel dans un reproche demande une relecture.

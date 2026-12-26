@@ -1,0 +1,100 @@
+"use client";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { EmargementRow } from "@/lib/services/team/emargement";
+import { estMessageCoupure, gesteSansCoupure } from "@/lib/web/coupure-reseau";
+import { validateEmargementAction } from "../actions";
+import { draftMinutes, initialDraft, type Draft } from "./emargement-commun";
+
+/** Lignes cochées, heures réelles en cours de saisie et validation en lot. */
+export function useEmargement(rows: EmargementRow[], canValidate: boolean) {
+  const router = useRouter();
+  // Seules les lignes touchées sont gardées : les autres suivent les pointages qui arrivent pendant que la page est ouverte.
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+
+  const selectable = useMemo(
+    () => rows.filter((r) => canValidate && r.shiftId && r.status === "a_traiter"),
+    [rows, canValidate],
+  );
+  const draftOf = (r: EmargementRow) => drafts[r.key] ?? initialDraft(r);
+  const ready = (r: EmargementRow) => {
+    const d = draftOf(r);
+    return d.mode === "noshow" || draftMinutes(d) !== null;
+  };
+  const set = (key: string, patch: Partial<Draft>) =>
+    setDrafts((all) => {
+      const r = rows.find((x) => x.key === key)!;
+      return { ...all, [key]: { ...(all[key] ?? initialDraft(r)), ...patch } };
+    });
+  const toggle = (key: string, on: boolean) =>
+    setChecked((s) => {
+      const n = new Set(s);
+      if (on) n.add(key);
+      else n.delete(key);
+      return n;
+    });
+  const allOn = selectable.length > 0 && selectable.every((r) => checked.has(r.key));
+  // Une ligne validée entre-temps par quelqu'un d'autre n'a plus de case : elle ne compte plus dans la sélection.
+  const chosen = selectable.filter((r) => checked.has(r.key));
+  const blocked = chosen.filter((r) => !ready(r));
+
+  const validate = () => {
+    const items = chosen.filter(ready).map((r) => {
+      const d = draftOf(r);
+      return {
+        shiftId: r.shiftId!,
+        noShow: d.mode === "noshow",
+        actualStart: d.mode === "hours" ? d.start : null,
+        actualEnd: d.mode === "hours" ? d.end : null,
+        actualBreakMinutes: d.mode === "hours" ? Number(d.pause) || 0 : null,
+        // Deux repas prévus restent deux : la case dit seulement s'il y en a (AP-105).
+        meals: d.mode === "hours" && d.meal ? Math.max(1, r.meals) : 0,
+        ...(d.vu && { vu: d.vu }),
+      };
+    });
+    if (!items.length) return;
+    start(async () => {
+      const r = await gesteSansCoupure(validateEmargementAction(items));
+      setMsg({ ok: r.ok, text: r.message });
+      // Coupure de réseau : les lignes restent cochées pour recommencer.
+      if (estMessageCoupure(r.message)) return;
+      // Les lignes refusées restent cochées avec leurs heures : il n'y a plus qu'à corriger et valider.
+      const failed = new Set(("failed" in r && r.failed) || (r.ok ? [] : items.map((i) => i.shiftId)));
+      setChecked(failed);
+      // Le refus a donné les nouveaux horaires : la validation suivante passe en connaissance de cause.
+      setDrafts((all) =>
+        Object.fromEntries(
+          Object.entries(all)
+            .filter(([k]) => failed.has(k) || !checked.has(k))
+            .map(([k, d]) => [k, failed.has(k) ? { ...d, vu: undefined } : d]),
+        ),
+      );
+      router.refresh();
+    });
+  };
+
+  const editable = (r: EmargementRow) => canValidate && !!r.shiftId && r.status === "a_traiter";
+  const minutesOf = (r: EmargementRow) => (r.status === "valide" ? r.duration : draftMinutes(draftOf(r)));
+  const toggleAll = (on: boolean) => setChecked(on ? new Set(selectable.map((r) => r.key)) : new Set());
+
+  return {
+    msg,
+    pending,
+    checked,
+    selectable,
+    allOn,
+    chosen,
+    blocked,
+    draftOf,
+    set,
+    toggle,
+    toggleAll,
+    validate,
+    editable,
+    minutesOf,
+  };
+}
+export type Emargement = ReturnType<typeof useEmargement>;

@@ -9,7 +9,7 @@
 import { allFor } from "@/lib/db/concurrency";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -34,8 +34,48 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
+/** Prêté par un autre restaurant : au planning ici aujourd'hui, ou hier (service fini après minuit). */
+const enRenfortIci = (ctx: AccessContext, establishmentId: string, today: string) =>
+  sql`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.organization_id = ${ctx.organizationId} AND s.establishment_id = ${establishmentId} AND s.date BETWEEN ${today}::date - 1 AND ${today}::date)`;
+
+/**
+ * C01-281 : salariés prêtés, au planning ici, qui n'ont pas signé la version actuelle des règles. Leur signature vaut dans tous
+ * les restaurants de la société. Liste à part : ils ne comptent pas dans l'effectif ni la formation de cet établissement.
+ */
+export async function renfortsASigner(
+  ctx: AccessContext,
+  establishmentId: string,
+  today = todayParis(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.record");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const E = schema.employees;
+  const rows = await dbx
+    .select({ id: E.id, firstName: E.firstName, lastName: E.lastName })
+    .from(E)
+    .where(
+      and(
+        eq(E.organizationId, ctx.organizationId),
+        ne(E.establishmentId, establishmentId),
+        isNull(E.archivedAt),
+        enRenfortIci(ctx, establishmentId, today),
+        sql`NOT EXISTS (SELECT 1 FROM hygiene_rule_signatures h WHERE h.employee_id = "employees"."id" AND h.organization_id = ${ctx.organizationId} AND h.rules_version = ${HYGIENE_RULES_VERSION})`,
+      ),
+    )
+    .orderBy(asc(E.lastName), asc(E.firstName));
+  return rows.map((r) => ({ employeeId: r.id, name: `${r.firstName} ${r.lastName}`.trim() }));
+}
+
 /** Salarié actif de l'établissement, sinon refus (un autre établissement ou une autre organisation ne passent pas). */
-async function staffMember(ctx: AccessContext, establishmentId: string, employeeId: string, dbx: DB) {
+async function staffMember(
+  ctx: AccessContext,
+  establishmentId: string,
+  employeeId: string,
+  dbx: DB,
+  /** Jour donné : un salarié prêté, au planning ici, est accepté aussi. */
+  renfortLe?: string,
+) {
   if (!isUuid(employeeId)) throw new HaccpError("Choisissez le salarié.");
   const E = schema.employees;
   const [e] = await dbx
@@ -45,7 +85,9 @@ async function staffMember(ctx: AccessContext, establishmentId: string, employee
       and(
         eq(E.id, employeeId),
         eq(E.organizationId, ctx.organizationId),
-        eq(E.establishmentId, establishmentId),
+        renfortLe
+          ? or(eq(E.establishmentId, establishmentId), enRenfortIci(ctx, establishmentId, renfortLe))
+          : eq(E.establishmentId, establishmentId),
         isNull(E.archivedAt),
       ),
     );
@@ -298,7 +340,7 @@ export async function signHygieneRules(
   assertNotAssistance((m) => new HaccpError(m));
   assertPermission(ctx, "haccp.record");
   await requireEstablishment(ctx, input.establishmentId, dbx);
-  const e = await staffMember(ctx, input.establishmentId, input.employeeId, dbx);
+  const e = await staffMember(ctx, input.establishmentId, input.employeeId, dbx, todayParis());
   if (!input.agreed) throw new HaccpError("Cochez « J'ai lu et je m'engage à respecter ces règles ».");
   let png: Uint8Array | null;
   try {

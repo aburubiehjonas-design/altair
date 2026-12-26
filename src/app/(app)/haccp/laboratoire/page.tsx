@@ -1,3 +1,4 @@
+import { PhoneMore } from "@/components/ui/phone-more";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { cn } from "@/components/ui/cn";
 import type { Metadata } from "next";
@@ -140,97 +141,108 @@ export default async function LabPage({
                 Notez le prochain passage du laboratoire avec le formulaire.
               </EmptyState>
             ) : (
-              o.visits.map((v) => (
-                <Card key={v.id} className={v.cancelledAt ? "ligne-annulee" : ""}>
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-fg">
-                        {fr(v.visitOn)}
-                        {v.technicianName ? ` · ${v.technicianName}` : ""}
-                      </p>
-                      <p className="text-xs text-muted">noté par {v.recordedByName}</p>
-                    </div>
-                    {v.cancelledAt ? (
-                      <Badge>Annulé</Badge>
-                    ) : (
-                      <Badge tone={tone(v.result)}>{labResultLabel(v.result)}</Badge>
-                    )}
-                  </div>
-                  {v.samples && (
-                    <p className="mt-2 text-sm text-fg">
-                      <span className="font-medium">Prélèvements&nbsp;:</span> {v.samples}
-                    </p>
-                  )}
-                  {v.resultNote && (
-                    <p className="mt-1 text-sm text-muted">
-                      <span className="font-medium text-fg">Résultat&nbsp;:</span> {v.resultNote}
-                    </p>
-                  )}
-                  {(v.documents.length > 0 || (canRecord && !v.cancelledAt)) && (
-                    <div className="mt-3">
-                      <p className="text-meta font-medium text-fg">Rapport du passage</p>
-                      <LabDocs
-                        kind="rapport"
-                        targetId={v.id}
-                        docs={v.documents}
-                        canEdit={canRecord && !v.cancelledAt}
-                        addLabel={v.documents.length ? "Ajouter" : "Joindre le rapport"}
-                      />
-                    </div>
-                  )}
-                  {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé&nbsp;: {v.cancelReason}</p>}
-                  {!v.cancelledAt && (canRecord || canManage) && (
-                    <div className="mt-3 flex flex-wrap items-start gap-3">
-                      {(v.result === "en_attente" ? canRecord : canManage) && (
-                        <details>
-                          <summary className="cursor-pointer text-meta font-medium text-accent">
-                            {v.result === "en_attente" ? "Noter le résultat" : "Corriger le résultat"}
-                          </summary>
-                          <ActionForm
-                            action={setLabResultAction}
-                            hidden={{ id: v.id }}
-                            submit="Enregistrer le résultat"
-                            className="mt-2 space-y-2"
-                          >
-                            <Select name="result" defaultValue={v.result} aria-label="Résultat">
-                              {LAB_RESULTS.map((r) => (
-                                <option key={r.code} value={r.code}>
-                                  {r.label}
-                                </option>
-                              ))}
-                            </Select>
-                            <textarea
-                              name="resultNote"
-                              maxLength={2000}
-                              rows={2}
-                              className={area}
-                              defaultValue={v.resultNote ?? ""}
-                              aria-label="Commentaire du résultat"
-                              placeholder="Ex. listeria absente, flore totale conforme"
-                            />
-                            {v.result !== "en_attente" && (
-                              <input
-                                name="correctionReason"
-                                required
-                                minLength={10}
-                                maxLength={500}
-                                className={area}
-                                aria-label="Motif de la correction"
-                                placeholder="Motif de la correction (obligatoire)"
-                              />
-                            )}
-                          </ActionForm>
-                        </details>
-                      )}
-                      {canManage && (
-                        <div className="ml-auto">
-                          <CancelForm id={v.id} action={cancelLabVisitAction} quoi={`passage du ${fr(v.visitOn)}`} />
+              // C01-282 : trois ans de passages faisaient plus de 13 000 px ; dix, puis un bouton. Tout sort à l'impression.
+              <PhoneMore count={o.visits.length} step={10} partout>
+                <ul className="space-y-4">
+                  {o.visits.map((v) => (
+                    <li key={v.id}>
+                      <Card className={v.cancelledAt ? "ligne-annulee" : ""}>
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-fg">
+                              {fr(v.visitOn)}
+                              {v.technicianName ? ` · ${v.technicianName}` : ""}
+                            </p>
+                            <p className="text-xs text-muted">noté par {v.recordedByName}</p>
+                          </div>
+                          {v.cancelledAt ? (
+                            <Badge>Annulé</Badge>
+                          ) : (
+                            <Badge tone={tone(v.result)}>{labResultLabel(v.result)}</Badge>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  )}
-                </Card>
-              ))
+                        {v.samples && (
+                          <p className="mt-2 text-sm text-fg">
+                            <span className="font-medium">Prélèvements&nbsp;:</span> {v.samples}
+                          </p>
+                        )}
+                        {v.resultNote && (
+                          <p className="mt-1 text-sm text-muted">
+                            <span className="font-medium text-fg">Résultat&nbsp;:</span> {v.resultNote}
+                          </p>
+                        )}
+                        {(v.documents.length > 0 || (canRecord && !v.cancelledAt)) && (
+                          <div className="mt-3">
+                            <p className="text-meta font-medium text-fg">Rapport du passage</p>
+                            <LabDocs
+                              kind="rapport"
+                              targetId={v.id}
+                              docs={v.documents}
+                              canEdit={canRecord && !v.cancelledAt}
+                              addLabel={v.documents.length ? "Ajouter" : "Joindre le rapport"}
+                            />
+                          </div>
+                        )}
+                        {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé&nbsp;: {v.cancelReason}</p>}
+                        {!v.cancelledAt && (canRecord || canManage) && (
+                          <div className="mt-3 flex flex-wrap items-start gap-3">
+                            {(v.result === "en_attente" ? canRecord : canManage) && (
+                              <details>
+                                <summary className="cursor-pointer text-meta font-medium text-accent">
+                                  {v.result === "en_attente" ? "Noter le résultat" : "Corriger le résultat"}
+                                </summary>
+                                <ActionForm
+                                  action={setLabResultAction}
+                                  hidden={{ id: v.id }}
+                                  submit="Enregistrer le résultat"
+                                  className="mt-2 space-y-2"
+                                >
+                                  <Select name="result" defaultValue={v.result} aria-label="Résultat">
+                                    {LAB_RESULTS.map((r) => (
+                                      <option key={r.code} value={r.code}>
+                                        {r.label}
+                                      </option>
+                                    ))}
+                                  </Select>
+                                  <textarea
+                                    name="resultNote"
+                                    maxLength={2000}
+                                    rows={2}
+                                    className={area}
+                                    defaultValue={v.resultNote ?? ""}
+                                    aria-label="Commentaire du résultat"
+                                    placeholder="Ex. listeria absente, flore totale conforme"
+                                  />
+                                  {v.result !== "en_attente" && (
+                                    <input
+                                      name="correctionReason"
+                                      required
+                                      minLength={10}
+                                      maxLength={500}
+                                      className={area}
+                                      aria-label="Motif de la correction"
+                                      placeholder="Motif de la correction (obligatoire)"
+                                    />
+                                  )}
+                                </ActionForm>
+                              </details>
+                            )}
+                            {canManage && (
+                              <div className="ml-auto">
+                                <CancelForm
+                                  id={v.id}
+                                  action={cancelLabVisitAction}
+                                  quoi={`passage du ${fr(v.visitOn)}`}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </Card>
+                    </li>
+                  ))}
+                </ul>
+              </PhoneMore>
             )}
           </div>
           <div id="noter" className="scroll-mt-20 space-y-4 xl:self-start">

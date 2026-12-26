@@ -273,7 +273,7 @@ export default async function SuppliersPage({
                     >
                       <SupplierAvatar id={x.id} name={x.name} logo={logos.get(x.id) ?? null} size="md" />
                       <div className="min-w-0 flex-1 space-y-1">
-                        <p className="truncate pr-6 text-sm font-semibold leading-snug">
+                        <p className="line-clamp-2 pr-6 text-sm font-semibold leading-snug [overflow-wrap:anywhere]">
                           {x.name}
                           {x.archivedAt && <Badge className="ml-2">Archivé</Badge>}
                         </p>
@@ -287,7 +287,7 @@ export default async function SuppliersPage({
                         <p className="num text-xs text-muted" data-supplier-terms>
                           {rhythm(x.leadTimeDays, x.orderCutoff)} · {franco}
                         </p>
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                           <span
                             className="flex gap-0.5"
                             aria-label={`Livre : ${
