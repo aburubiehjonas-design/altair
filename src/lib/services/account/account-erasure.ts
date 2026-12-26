@@ -5,11 +5,20 @@
  * La ligne `users` est gardée : le journal « qui a fait quoi » pointe dessus.
  */
 import { randomBytes } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { schema, type DB } from "@/lib/db/pool";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** E-mails qui ne servent qu'à ouvrir ou retrouver le compte (`kind` de email_outbox). */
+const MAILS_DE_COMPTE = [
+  "invitation",
+  "app_install",
+  "inscription",
+  "inscription_existant",
+  "mot_de_passe_plateforme",
+] as const;
 
 /** Adresse d'un compte effacé : plus personne ne s'y connecte, la fiche salarié peut recevoir un nouveau compte. */
 export const isErasedEmail = (email: string) => /^supprime-[0-9a-f-]{36}@altair\.invalid$/.test(email);
@@ -53,6 +62,22 @@ export async function anonymizeAccounts(
   opts: { keepName?: boolean } = {},
 ): Promise<void> {
   if (!userIds.length) return;
+  // Liens de connexion envoyés à la personne (invitation, mot de passe oublié…) : son adresse et son nom y restaient (C18-067).
+  // Les documents de travail reçus par e-mail (contrat, fiche de paie) suivent la fiche salarié, pas le compte.
+  const adresses = await tx
+    .select({ email: sql<string>`lower(${schema.users.email})` })
+    .from(schema.users)
+    .where(inArray(schema.users.id, userIds));
+  const O = schema.emailOutbox;
+  await tx.delete(O).where(
+    and(
+      inArray(O.kind, [...MAILS_DE_COMPTE]),
+      inArray(
+        sql`lower(${O.toEmail})`,
+        adresses.map((a) => a.email),
+      ),
+    ),
+  );
   for (const id of userIds)
     await tx
       .update(schema.users)
