@@ -141,7 +141,7 @@ export default async function OrdersPage({
             key: "recurrentes",
             label: "Récurrentes",
             count: templates.filter((t) => t.active).length,
-            href: "/achats/commandes/recurrentes",
+            href: `/achats/commandes/recurrentes${scope.selection === "all" ? "" : `?e=${scope.selection}`}`,
           },
         ]}
       />

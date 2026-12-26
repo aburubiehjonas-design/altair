@@ -1,5 +1,4 @@
 import { LienIci } from "@/components/ui/lien-ici";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft, Plus, Search } from "lucide-react";
 
@@ -40,23 +39,23 @@ export function ModuleHeader({
       </h1>
       {children && <div className="order-last flex max-w-full items-center gap-2 sm:order-none">{children}</div>}
       {searchHref && (
-        <Link
+        <LienIci
           href={searchHref}
           aria-label="Rechercher"
           className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border bg-surface shadow-xs touch-manipulation"
         >
           <Search className="h-5 w-5" aria-hidden />
-        </Link>
+        </LienIci>
       )}
       {addHref && (
-        <Link
+        <LienIci
           href={addHref}
           // Audit design D-22 (v0.754) : le bouton dit ce qu'il fait (« + Nouvelle fiche ») au lieu d'un « + » seul.
           className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-float touch-manipulation"
         >
           <Plus className="h-5 w-5" aria-hidden />
           {addLabel}
-        </Link>
+        </LienIci>
       )}
     </header>
   );
