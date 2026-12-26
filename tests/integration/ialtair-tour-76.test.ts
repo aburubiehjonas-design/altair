@@ -180,7 +180,7 @@ afterAll(async () => {
 
 describe("deux produits, lequel (CA15-133)", () => {
   it.each([
-    ["entre le café et le plat du soir lequel rapporte le plus", "Ventes : cafe"],
+    ["entre le café et le plat du soir lequel rapporte le plus", "Ventes : café"],
     ["la formule midi ou le café, qu'est-ce qui se vend le plus ?", "Ventes : formule midi"],
     ["lequel marche le mieux, la formule midi ou le café ?", "Ventes : formule midi"],
   ])("%s", async (q, titre) => {

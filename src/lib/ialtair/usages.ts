@@ -169,6 +169,48 @@ const USAGES: readonly RegleDite[] = [
       },
     },
   },
+  // Tour 77.
+  {
+    si: [
+      mots("factures?|notes?"),
+      mots(
+        "a (?:un |une |mes |chaque |tous les |l )?(?:clients?|cliente|particuliers?|table)|clients? (?:me |nous )?(?:demande|veut|reclame|exige)\\w*",
+      ),
+      mots("dois|doit|doivent|faut|oblige\\w*|obligatoire|demande|veut|reclame|exige"),
+    ],
+    sauf: mots(
+      "combien|google|avis|etoiles?|payer|payee?s?|impayee?s?|montant|total|en retard|comment|ou|partage\\w*|separee?s?",
+    ),
+    dit: {
+      titre: "Donner une note ou une facture",
+      texte:
+        "La note est obligatoire à partir de 25 € TTC, et à tout prix si le client la demande. Une entreprise, ou un client qui mange pour son travail, reçoit une facture s'il la demande : notez alors son nom, son adresse et la TVA par taux. Elle se fait sur votre caisse, qui garde les données fiscales : ALTAIR ne la crée pas.",
+      source: {
+        label: "Service-Public, tout savoir sur la facturation",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F23208",
+      },
+    },
+  },
+  {
+    si: [
+      mots("cartes?(?: bancaires?| bleues?)?|cb|sans contact"),
+      mots(
+        "refuse\\w*|minimum|minimal|obligee?s?|accepter|sous (?:les )?\\d+|moins de \\d+|a partir de \\d+|en dessous de \\d+",
+      ),
+    ],
+    sauf: mots(
+      "combien|encaiss\\w*|part|titres?|restaurant|encaissements?|refusee?s?|menus?|plats?|carte des vins|qui|panne|terminal|tpe",
+    ),
+    dit: {
+      titre: "Un minimum pour payer par carte",
+      texte:
+        "Oui, vous pouvez fixer un montant minimum pour la carte, ou ne pas la prendre du tout, à une condition : le client doit le savoir avant de commander, par un affichage bien visible, à l'entrée ou à la caisse. Sans affichage, vous ne pouvez pas lui refuser sa carte.",
+      source: {
+        label: "Institut national de la consommation, payer avec sa carte bancaire",
+        url: "https://www.inc-conso.fr/content/comment-payer-avec-sa-carte-bancaire-0",
+      },
+    },
+  },
   // Tour 75.
   {
     si: [

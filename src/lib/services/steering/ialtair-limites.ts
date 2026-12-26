@@ -857,7 +857,7 @@ export const LIMITES: readonly {
     lien: { href: "/reseaux-sociaux", label: "Voir le calendrier" },
   },
   {
-    mots: /(?<= |^)(?:clients?|gens|tables?) (?:\w+ ){0,2}(?:restent|reste|restees?|tourne\w*)(?= |$)|(?<= |^)combien de temps (?:\w+ ){0,3}(?:reste\w*|passe\w*|dure\w*) (?:\w+ ){0,3}(?:clients?|gens|tables?|repas)(?= |$)|(?<= |^)rotations? (?:des |de |par )?(?:tables?|salle)(?= |$)/,
+    mots: /(?<!factures? (?:\w+ ){0,2})(?<= |^)(?:clients?|gens|tables?) (?:\w+ ){0,2}(?:restent|reste|restees?|tourne\w*)(?= |$)|(?<= |^)combien de temps (?:\w+ ){0,3}(?:reste\w*|passe\w*|dure\w*) (?:\w+ ){0,3}(?:clients?|gens|tables?|repas)(?= |$)|(?<= |^)rotations? (?:des |de |par )?(?:tables?|salle)(?= |$)/,
     titre: "Rotation des tables",
     texte:
       "Je ne connais pas l'heure d'arrivée et de départ des tables : je ne peux pas dire combien de temps les clients restent, ni combien de fois une table a tourné. Je sais donner les couverts par service.",

@@ -755,11 +755,13 @@ const CONSTATS: readonly RegleDite[] = [
 
   {
     si: [
-      mots("mauvais avis|avis (?:negatif|1 etoile|une etoile)"),
+      mots(
+        "(?:mauvais|faux) (?:avis|commentaire)|(?:avis|commentaire) (?:negatif|(?:a |d |avec )?(?:1|une) (?:seule )?etoile)|(?:laisse|mis|met) (?:1|une) (?:seule )?etoile",
+      ),
       mots("reponds?|repondre|reponse|quoi|que faire|comment"),
-      mots("j ai|on a|nous avons|recu|laisse|mis|vient"),
+      mots("j ai|on a|nous avons|recu|laisse|mis|vient|que repondre|quoi repondre|je reponds?|on repond"),
     ],
-    sauf: mots("guide|page"),
+    sauf: mots("guide|page|que repondre a un avis negatif"),
     dit: {
       titre: "Répondre à un mauvais avis",
       texte:

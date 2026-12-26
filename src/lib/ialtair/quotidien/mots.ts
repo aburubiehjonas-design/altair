@@ -3,7 +3,7 @@
 export const mot = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
 export const PRODUIT =
-  "(?:cafes?|(?:verres? de )?vins?|bieres?|cocktails?|desserts?|entrees?|formules?(?: midi| soir)?|menus?|boissons?|pizzas?|burgers?|plats?(?: du (?:jour|soir|midi))?|tiramisus?|softs?|glaces?|salades?|entrecotes?)";
+  "(?:cafes?|thes?|sodas?|quiches?|sandwichs?|risottos?|(?:verres? de )?vins?|bieres?|cocktails?|desserts?|entrees?|formules?(?: midi| soir)?|menus?|boissons?|pizzas?|burgers?|plats?(?: du (?:jour|soir|midi))?|tiramisus?|softs?|glaces?|salades?|entrecotes?)";
 
 export const MOIS = "janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre";
 
