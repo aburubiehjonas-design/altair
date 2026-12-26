@@ -29,6 +29,8 @@ import { assignReviewAction, deleteReviewAction, noteAction, replyAction } from 
 import { ReplyBox } from "../reply-box";
 import { GoogleReplyBadge, frDay } from "../ui";
 import { Stars } from "@/components/ui/stars";
+import { cancelledReplyText } from "@/lib/reputation/reponse-annulee";
+import { requestNow } from "@/lib/request-now";
 import { platformOf } from "@/lib/reputation/platforms";
 
 export const metadata: Metadata = { title: "Avis client" };
@@ -72,6 +74,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const editable = !!pub && ["scheduled", "blocked", "failed"].includes(pub.status) && (!r.replyText || !!pub.replaces);
   /** Réponse déjà prête à publier : une seule carte pour la relire, pas un deuxième formulaire. */
   const ready = canPublish && editable;
+  const cancelled = manage ? cancelledReplyText(pub, r.replyText, requestNow()) : null;
   return (
     <>
       <PageHeader
@@ -291,12 +294,19 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     buttonClass={primary}
                   >
                     <ReplyBox
-                      key={r.replyText ?? ""}
+                      key={cancelled ?? r.replyText ?? ""}
                       name="reply"
-                      initial={r.replyText ?? g.draft}
+                      initial={cancelled ?? r.replyText ?? g.draft}
                       forbiddenWords={g.forbiddenWords}
                     />
-                    {!r.replyText && <SensReponse text={g.draft} prepared />}
+                    {(cancelled || !r.replyText) && <SensReponse text={cancelled ?? g.draft} prepared />}
+                    {cancelled && (
+                      <p className="text-xs font-medium" data-reponse-annulee>
+                        {r.replyText
+                          ? "C'est le texte de la modification annulée. Rien n'a changé sur Google."
+                          : "C'est le texte de la réponse annulée. Rien n'est parti sur Google."}
+                      </p>
+                    )}
                     {r.replyText ? (
                       <p className="text-xs text-muted">
                         {online
@@ -305,6 +315,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                             ? "Votre réponse n'est plus sur Google. Publiée de nouveau, elle part dans la minute, entre 8 h et 22 h."
                             : "Réponse gardée dans ALTAIR seulement. Publiée, elle part dans la minute, entre 8 h et 22 h."}
                       </p>
+                    ) : cancelled ? (
+                      <p className="text-xs text-muted">Relisez-le : il part dans la minute, entre 8 h et 22 h.</p>
                     ) : (
                       <p className="text-xs text-muted" data-draft-method={g.draftMethod}>
                         Brouillon préparé selon vos{" "}
@@ -342,12 +354,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 >
                   <ReponseVue vue={versionTexte(r.replyText)} texte={r.replyText ?? ""} />
                   <ReplyBox
-                    key={r.replyText ?? ""}
+                    key={cancelled ?? r.replyText ?? ""}
                     name="reply"
-                    initial={r.replyText ?? g.draft}
+                    initial={cancelled ?? r.replyText ?? g.draft}
                     forbiddenWords={g.forbiddenWords}
                   />
-                  {!r.replyText && <SensReponse text={g.draft} prepared />}
+                  {(cancelled || !r.replyText) && <SensReponse text={cancelled ?? g.draft} prepared />}
                   {r.source !== "google" && platformOf(r.source) && (
                     <a
                       href={platformOf(r.source)!.manageUrl}
@@ -360,9 +372,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     </a>
                   )}
                   <p className="text-xs text-muted" data-draft-method={g.draftMethod}>
-                    Brouillon préparé selon vos règles de réponses ({r.rating} ★), sans IA. Relisez, copiez sur{" "}
-                    {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici n&apos;est pas publiée par
-                    ALTAIR (elle annule une publication automatique prévue).{" "}
+                    {cancelled
+                      ? "Texte de la réponse annulée."
+                      : `Brouillon préparé selon vos règles de réponses (${r.rating} ★), sans IA.`}{" "}
+                    Relisez, copiez sur {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici
+                    n&apos;est pas publiée par ALTAIR (elle annule une publication automatique prévue).{" "}
                     <Link href={`/reputation/reponses?e=${r.establishmentId}`} className="text-accent underline">
                       Réponses aux avis
                     </Link>

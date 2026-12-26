@@ -1,4 +1,4 @@
-/** Trésorerie : transactions des 90 derniers jours, classées et rapprochées des factures et des ventes. */
+/** Trésorerie : transactions lues, classées et rapprochées des factures et des ventes ; les 90 derniers jours sont affichés. */
 
 import { and, asc, eq, gte, isNull, sql } from "drizzle-orm";
 import { schema } from "@/lib/db/pool";
@@ -108,8 +108,10 @@ export function classifiedTransactions(
   const invoices = indexInvoices(invoiceCandidates(suppliers, customers, altairUnpaid, synced));
   const used = new Set<string>();
   const displayFrom = addDays(today, -90);
-  const txs: CashTx[] = plTx
-    .filter((r) => r.date && r.amount && r.date >= displayFrom)
+  // Rapprochées sur tout l'historique lu : un loyer trimestriel payé sur facture il y a plus de 90 jours passait pour une
+  // habitude à prévoir, en plus de sa prochaine facture (C19-251).
+  const history: CashTx[] = plTx
+    .filter((r) => r.date && r.amount)
     .sort((a, b) => a.date!.localeCompare(b.date!))
     .map((r) => {
       let { category, source } = classifyTransaction(
@@ -148,10 +150,11 @@ export function classifiedTransactions(
       };
     })
     .reverse();
+  const txs = history.filter((t) => t.date >= displayFrom);
   const txStats = {
     total: txs.length,
     classified: txs.filter((t) => t.category).length,
     matched: txs.filter((t) => t.match).length,
   };
-  return { txs, txStats };
+  return { txs, history, txStats };
 }

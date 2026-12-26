@@ -185,7 +185,7 @@ export async function cashPosition(
   const sales = await salesDays(ctx, establishmentId, addDays(today, -100), today, dbx);
   const altairOpen = await altairOpenInvoices(scope, synced);
   const altairUnpaid = altairOpen.filter((a) => a.kind !== "credit_note");
-  const { txs, txStats } = classifiedTransactions(
+  const { txs, history, txStats } = classifiedTransactions(
     today,
     { banks, plTx, suppliers, customers },
     altairUnpaid,
@@ -201,11 +201,11 @@ export async function cashPosition(
     altairOpen,
     altairUnpaid,
   );
-  const vat = await estimatedVat(scope, settings, { suppliers, customers }, synced, duplicated, due);
+  const vat = await estimatedVat(scope, settings, { suppliers, customers, plTx }, synced, duplicated, due);
   const { salesFlows, salesNote, basis } = estimatedSales(today, horizon, sales, txs);
   // Ajoutées seulement avec les encaissements estimés, pour ne pas compter un côté sans l'autre (C19-001).
   const { habitualWarnings, missingOutflows } = basis
-    ? await addHabitualOutflows(scope, { txs, plTx, rules }, planItems, due)
+    ? await addHabitualOutflows(scope, history, planItems, due)
     : { habitualWarnings: [], missingOutflows: [] };
   due.sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
 

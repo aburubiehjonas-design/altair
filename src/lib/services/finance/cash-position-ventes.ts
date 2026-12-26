@@ -140,10 +140,17 @@ export function estimatedSales(today: string, horizon: number, sales: SalesDay[]
     }
   }
   if (basis) {
+    // Encaissements du jour déjà lus : ils sont dans le solde, seul le reste de la journée est estimé (C19-253).
+    const received = Money.sum(
+      txs
+        .filter((t) => t.date === today && t.category?.startsWith("ventes") && t.match?.kind !== "invoice")
+        .map((t) => Money.of(t.amount)),
+    );
     for (let k = 0; k < horizon; k++) {
       const d = addDays(today, k);
-      const avg = (byWd.get(wd(d)) ?? Money.zero()).div(weeks).round();
-      if (!avg.isZero())
+      const mean = (byWd.get(wd(d)) ?? Money.zero()).div(weeks).round();
+      const avg = k === 0 ? mean.sub(received) : mean;
+      if (!avg.isZero() && !avg.isNegative())
         salesFlows.push({ date: d, amount: avg.toFixed(), label: "Encaissements de ventes estimés", kind: "ventes" });
     }
     salesNote =
