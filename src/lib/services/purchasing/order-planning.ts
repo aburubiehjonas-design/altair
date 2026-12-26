@@ -12,6 +12,7 @@ import {
   dayAdd,
   forecastConsumption,
   itemNeed,
+  MAX_COVERAGE_DAYS,
   normalizeDays,
   orderDayPlan,
   stillComingFrom,
@@ -124,7 +125,7 @@ export async function orderPlan(
       )
       .groupBy(S.businessDate),
     // C19-134 : un congé noté dans HACCP ferme aussi ces jours, sinon on commandait pour un restaurant fermé.
-    enteredClosuresUnchecked(ctx, [establishmentId], { from: today, to: dayAdd(today, 28) }, dbx),
+    enteredClosuresUnchecked(ctx, [establishmentId], { from: today, to: dayAdd(today, MAX_COVERAGE_DAYS) }, dbx),
     dbx
       .select({ itemId: L.itemId, quantity: L.quantity, expectedDate: O.expectedDate })
       .from(L)

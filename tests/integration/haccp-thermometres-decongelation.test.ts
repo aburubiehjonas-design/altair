@@ -178,6 +178,25 @@ describe("vérification mensuelle des thermomètres", () => {
   });
 
   it("rappel aux responsables, au plus une fois par semaine", async () => {
+    // C16-201 : sujet coupé par tous, rien n'est noté ; il part dès qu'il est rallumé, sans attendre une semaine.
+    const P = schema.notificationPreferences;
+    const people = await db
+      .select({ id: schema.memberships.userId })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.organizationId, A.ctx.organizationId));
+    await db.insert(P).values(
+      people.flatMap((p) =>
+        (["in_app", "email", "push"] as const).map((channel) => ({
+          organizationId: A.ctx.organizationId,
+          userId: p.id,
+          category: "hygiene",
+          channel,
+          enabled: false,
+        })),
+      ),
+    );
+    expect(await runThermometerReminders(NOW)).toBe(0);
+    await db.delete(P).where(eq(P.organizationId, A.ctx.organizationId));
     expect(await runThermometerReminders(NOW)).toBe(1);
     expect(await runThermometerReminders(new Date(NOW.getTime() + 3 * 86_400_000))).toBe(0);
     const n = await db

@@ -20,10 +20,11 @@ import { NewInventoryForm, ValuationForm } from "../forms";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { raisonLisible } from "@/lib/errors";
 import { countedOnce, firstNames, inventoryPair } from "@/lib/purchasing/inventory-pair";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Inventaires" };
 const day = (d: string) => d.split("-").reverse().join("/");
-const LONG_DAY = new Intl.DateTimeFormat("fr-FR", {
+const LONG_DAY = dateFr({
   day: "numeric",
   month: "long",
   year: "numeric",

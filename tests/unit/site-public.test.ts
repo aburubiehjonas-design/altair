@@ -2,6 +2,7 @@ import { SHIFTS, STAFF, WEEK } from "@/lib/site/demo-semaine";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 import {
   APPS,
   COMING_SOON,
@@ -309,7 +310,7 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
       ).toContain(p.label);
     expect(SITE_TEXT).not.toMatch(/en attendant le module Finance|arrivent avec le module Finance/);
     // Refonte du 20/12/2026 : la phrase qui listait les modules sous le bouton d'inscription est retirée (choix à la première connexion).
-    expect(readFileSync("src/app/inscription/signup-form.tsx", "utf8")).not.toMatch(/Finance arrive|bientôt/);
+    expect(lirePage("src/app/inscription/signup-form.tsx")).not.toMatch(/Finance arrive|bientôt/);
   });
   it("SV-02 : la durée de conservation des sauvegardes annoncée est celle du script du serveur", () => {
     const backup = readFileSync("deploy/backup.sh", "utf8");
@@ -322,7 +323,7 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     expect(readFileSync("src/app/inscription/page.tsx", "utf8")).toMatch(
       /<SignupForm[\s\S]*offre=\{[\s\S]*data-signup-offer/,
     );
-    const form = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    const form = lirePage("src/app/inscription/signup-form.tsx");
     expect(form.indexOf("{offre}")).toBeGreaterThan(form.indexOf("data-signup-form"));
   });
   it("sécurité : le texte se lit sans connaître l'informatique, le terme exact reste à côté (tour 50)", () => {
@@ -365,6 +366,20 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     const demo = readFileSync("src/components/site/demo.tsx", "utf8");
     expect(demo).toContain('href="/inscription"');
     expect(demo).toContain("aria-label={`Ajouter : ${p.name}`}");
+  });
+  it("au téléphone, aucune capture d'ordinateur illisible : chacune a sa version téléphone (tour 54)", () => {
+    const seules = readdirSync("public/site")
+      .filter((f) => f.endsWith("-d.webp"))
+      .map((f) => f.replace("-d.webp", ""))
+      .filter((n) => !(PHONE_TWINS as readonly string[]).includes(n));
+    expect(seules).toEqual([]);
+  });
+  it("« essai gratuit » est toujours suivi du prix, et rien ne dit qu'ALTAIR est sans frais (tour 52)", () => {
+    const fin = readFileSync("src/components/site/parts.tsx", "utf8");
+    expect(fin).toContain("data-prix-final");
+    expect(fin).toContain("priceLabel(monthQuote().ht)");
+    // La page logiciel de restaurant disait encore « Les seuls frais possibles sont ceux de tiers ».
+    expect(SITE_TEXT).not.toMatch(/seuls frais/);
   });
   it("aucune promesse de gratuité permanente ; prix et offre tirés du module de tarifs (offre payante du 21/12)", () => {
     // L'offre de lancement et l'essai sont gratuits pour une durée annoncée : jamais « à vie », « jamais payant » ni « 0 € ».
@@ -573,7 +588,7 @@ describe("site public : captures lisibles sur téléphone", () => {
       expect(existsSync(join("public/site", `${n}-d.webp`)), n).toBe(true);
     }
     expect(phoneVariant("/site/haccp_releves-d.webp")).toBe("/site/haccp_releves-m.webp");
-    expect(phoneVariant("/site/finance_benefice-d.webp")).toBeUndefined();
+    expect(phoneVariant("/site/inconnue-d.webp")).toBeUndefined();
     expect(phoneVariant("/site/haccp-m.webp")).toBeUndefined();
   });
 });
@@ -798,7 +813,7 @@ describe("site public : audit 360° (chantier 09)", () => {
   });
 
   it("création de compte : deux cases par ligne au téléphone, aide du mot de passe à part, retour au site", () => {
-    const f = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    const f = lirePage("src/app/inscription/signup-form.tsx");
     // La règle du mot de passe dans l'intitulé passait à la ligne et décalait les deux cases (tour 5 du chantier 09).
     expect(f).not.toContain("Mot de passe (12");
     expect(f).toContain('aria-describedby="password-aide"');
@@ -953,7 +968,7 @@ describe("site : questions fréquentes par thème", () => {
   });
   it("le choix des modules est annoncé au bon moment, comme sur l'inscription", () => {
     expect(FAQ.find((f) => f.q.startsWith("Dois-je utiliser"))!.a).toContain("À votre première connexion");
-    expect(readFileSync("src/app/inscription/signup-form.tsx", "utf8")).toContain("à la première connexion");
+    expect(lirePage("src/app/inscription/signup-form.tsx")).toContain("à la première connexion");
   });
 });
 
@@ -961,15 +976,19 @@ describe("site : questions fréquentes par thème", () => {
 describe("inscription et mentions légales : l'étape suivante se voit", () => {
   it("lien périmé : « Recevoir un nouveau lien » est le bouton principal, le mot de passe peut être relu", () => {
     const box = readFileSync("src/app/inscription/confirmer/confirm-box.tsx", "utf8");
-    expect(box).toMatch(/href="\/inscription\/renvoyer" className=\{`\$\{buttonClass\(\)\}/);
+    expect(box).toMatch(/href="\/inscription\/renvoyer" className=\{buttonClass\("primary"\)\}/);
     expect(box).toContain("<PasswordInput");
   });
   it("lien parti : une adresse mal tapée se corrige, saisie gardée sauf le mot de passe (tour 43)", () => {
-    const f = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    const f = lirePage("src/app/inscription/signup-form.tsx");
     expect(f).toContain("Corriger mon adresse e-mail");
     expect(f).toContain('!["password", "confirm"].includes(nom)');
-    for (const page of ["signup-form", "renvoyer/resend-form"])
-      expect(readFileSync(`src/app/inscription/${page}.tsx`, "utf8"), page).toContain("<AuthResult");
+    // La saisie se remet par identifiant : sans lui, les conditions acceptées étaient à recocher (C12-153).
+    expect(f).toMatch(/type="checkbox"\s+id="acceptTerms"\s+name="acceptTerms"/);
+    for (const page of ["signup-form", "renvoyer/resend-form", "confirmer/confirm-box"])
+      expect(lirePage(`src/app/inscription/${page}.tsx`), page).toContain("<AuthResult");
+    // « Si un compte existe… » ne dit pas que l'adresse est fausse : la faute de frappe se voit avant l'envoi (tour 53).
+    expect(readFileSync("src/app/mot-de-passe-oublie/forgot-form.tsx", "utf8")).toContain("<EmailInput");
   });
   it("mentions légales : téléphone et e-mail se touchent, les montants ne se coupent pas", () => {
     const page = readFileSync("src/app/mentions-legales/page.tsx", "utf8");

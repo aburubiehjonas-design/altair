@@ -1,11 +1,9 @@
 "use client";
-import { useActionState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { FormState } from "@/components/ui/action-form";
 import { LazyDetails } from "@/components/ui/lazy-details";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
-
-const idle: FormState = { status: "idle", message: null };
+import { useActionGardee } from "@/components/ui/action-gardee";
 
 /** À l'ouverture, le formulaire entier vient à l'écran : en bas de page, « Confirmer » restait sous le bord. */
 const montrer = (form: HTMLFormElement | null) => form?.scrollIntoView({ block: "nearest" });
@@ -23,7 +21,8 @@ export function CancelForm({
   /** Ce qui est annulé, lu par le lecteur d'écran : une liste contient autant de « Annuler » que de lignes. */
   quoi?: string;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(action), idle);
+  // La ligne annulée est redessinée aussitôt : sans cela, « Relevé annulé » partait avec le formulaire (tour 102).
+  const [s, a, p] = useActionGardee(action);
   const aSubmit = useKeptSubmit(s, a);
   if (s.status === "success")
     return (

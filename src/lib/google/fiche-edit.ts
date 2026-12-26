@@ -16,6 +16,8 @@
  * (accounts.locations, locations.patch, locations.getAttributes/updateAttributes, attributes.list, categories.list).
  * Google peut garder une modification « en attente » de son contrôle avant de l'afficher.
  */
+import { isPhoneComplete } from "@/lib/contact";
+import { contientUnLien } from "@/lib/format/saisie-publique";
 import { GBP_INFO, GoogleError, call, defaultFetcher, isLocationName, type GoogleFetcher } from "./business";
 
 export const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] as const;
@@ -351,6 +353,9 @@ export function buildFichePatch(
   if (description !== undefined && description !== current.description) {
     if (description.length > GOOGLE_DESCRIPTION_MAX)
       throw new GoogleError(`Description Google : ${GOOGLE_DESCRIPTION_MAX} caractères au plus.`);
+    // Règle de Google (support.google.com/business/answer/3038177, relue le 26/12/2026) : aucun lien dans la description.
+    if (contientUnLien(description))
+      throw new GoogleError("Google n'accepte aucun lien dans la description : retirez l'adresse de site.");
     body.profile = { description };
     updateMask.push("profile.description");
   }
@@ -368,6 +373,13 @@ export function buildFichePatch(
     if (extra.length > MAX_ADDITIONAL_PHONES)
       throw new GoogleError(`Téléphones secondaires : ${MAX_ADDITIONAL_PHONES} au plus.`);
     if (!phone && extra.length) throw new GoogleError("Indiquez d'abord le téléphone principal.");
+    // Seulement les numéros changés : Google garde parfois un numéro court qu'il a accepté lui-même.
+    const known = [current.phone, ...current.additionalPhones];
+    const wrong = [phone, ...extra].find((p) => p && !known.includes(p) && !isPhoneComplete(p));
+    if (wrong)
+      throw new GoogleError(
+        `Téléphone incomplet : « ${wrong} ». Écrivez 10 chiffres, ou le numéro étranger avec son indicatif (ex. +32…).`,
+      );
     body.phoneNumbers = { primaryPhone: phone, ...(extra.length ? { additionalPhones: extra } : {}) };
     updateMask.push("phoneNumbers");
   }

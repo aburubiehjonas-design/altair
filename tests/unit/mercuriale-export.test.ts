@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { D } from "@/lib/finance";
 import {
@@ -149,5 +150,15 @@ describe("export des mercuriales", () => {
     const t = buildMercurialeExport(rows, { scope: "tout", detail: "references" }, ctx)!;
     const pdf = await renderExportPdf(t);
     expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe("%PDF-");
+  });
+  it("fiche fournisseur : sa mercuriale s'exporte en Excel, CSV et PDF (demande de Jonas, 26/12/2026)", () => {
+    const page = readFileSync("src/app/(app)/fournisseurs/[id]/page.tsx", "utf8");
+    const lien = /href=\{`\/achats\/mercuriales\/export(\?[^`]*)`\}/.exec(page)![1]!;
+    for (const format of ["xlsx", "csv", "pdf"]) {
+      expect(page).toContain(`${format}: "`);
+      const r = parseExportRequest(new URLSearchParams(lien.replace("${sup.id}", S1).replace("${f}", format)));
+      expect(r).toMatchObject({ scope: "fournisseur", supplierId: S1, detail: "references", format });
+      expect(buildMercurialeExport(rows, r!, ctx)!.title).toBe("Mercuriale Fournisseur Un");
+    }
   });
 });

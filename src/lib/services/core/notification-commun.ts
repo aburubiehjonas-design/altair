@@ -60,6 +60,21 @@ export interface DispatchResult {
 /** Quelqu'un l'a reçue (ou l'avait déjà) : un rappel peut être noté comme fait. Faux si le sujet est coupé par tous. */
 export const reachedSomeone = (r: DispatchResult) => r.inApp + r.email + r.push + (r.repeated ?? 0) > 0;
 
+const NOBODY = new Error("Personne n'a reçu ce rappel.");
+/** Dans `ifSomeoneTold` : arrête et annule tout si le rappel n'a atteint personne. */
+export function mustReach(r: DispatchResult) {
+  if (!reachedSomeone(r)) throw NOBODY;
+}
+/**
+ * Rappel et sa marque « déjà rappelé » d'un seul tenant : quand personne ne le reçoit (sujet coupé par tous, aucun responsable),
+ * rien n'est écrit, ni marque ni ligne d'historique à chaque passe, et l'alerte précédente reste non lue. Rend false dans ce cas.
+ */
+export const ifSomeoneTold = (dbx: DB, send: (tx: Tx) => Promise<boolean>): Promise<boolean> =>
+  dbx.transaction(send).catch((e: unknown) => {
+    if (e === NOBODY) return false;
+    throw e;
+  });
+
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 export const maskPhone = (p: string) => `${p.slice(0, 3)} •• •• ${p.slice(-2)}`;
 export const appUrlFallback = () =>

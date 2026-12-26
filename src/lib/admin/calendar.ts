@@ -59,7 +59,8 @@ const MONTHS = [
   "décembre",
 ];
 const monthName = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
-const frDay = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+const frDay = (iso: string) =>
+  `${iso.slice(8, 10) === "01" ? "1er" : Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 
 /** Effectif à partir duquel la DSN est due le 5 (au lieu du 15) du mois suivant. */
 export const DSN_EARLY_HEADCOUNT = 50;

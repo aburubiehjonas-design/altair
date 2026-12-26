@@ -1,5 +1,5 @@
 import { StagedRows } from "@/components/ui/staged-rows";
-import { FormPending } from "@/components/ui/form-pending";
+import { ActionForm } from "@/components/ui/action-form";
 import type { Metadata } from "next";
 import { heure } from "@/lib/haccp/now";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
@@ -128,12 +128,15 @@ export default async function ChecklistsPage({
                       </Link>
                     )}
                     {canManage && (
-                      <form action={archiveChecklistTemplateAction} className="flex">
-                        <FormPending />
-                        <input type="hidden" name="id" value={t.id} />
-                        <input type="hidden" name="archived" value="1" />
-                        <button className={buttonClass("ghost", "sm")}>Archiver</button>
-                      </form>
+                      <ActionForm
+                        action={archiveChecklistTemplateAction}
+                        hidden={{ id: t.id, archived: "1" }}
+                        className="space-y-0"
+                        submit="Archiver"
+                        quoi={t.name}
+                        pending="…"
+                        buttonClass={buttonClass("ghost", "sm")}
+                      />
                     )}
                   </div>
                 </div>
@@ -141,17 +144,23 @@ export default async function ChecklistsPage({
             </div>
           )}
           {canManage && templates.some((t) => t.template.archivedAt) && (
-            <div className="text-xs text-muted">
-              Archivées&nbsp;:{" "}
+            <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted">
+              Archivées&nbsp;:
               {templates
                 .filter((t) => t.template.archivedAt)
                 .map((t) => (
-                  <form key={t.template.id} action={archiveChecklistTemplateAction} className="mr-3 inline">
-                    <FormPending />
-                    <input type="hidden" name="id" value={t.template.id} />
-                    <input type="hidden" name="archived" value="0" />
-                    {t.template.name} <button className="text-accent underline underline-offset-2">réactiver</button>
-                  </form>
+                  <ActionForm
+                    key={t.template.id}
+                    action={archiveChecklistTemplateAction}
+                    hidden={{ id: t.template.id, archived: "0" }}
+                    className="space-y-0"
+                    submit="Réactiver"
+                    quoi={t.template.name}
+                    pending="…"
+                    buttonClass="inline-flex items-center text-accent underline underline-offset-2 pointer-coarse:h-11"
+                  >
+                    {t.template.name}{" "}
+                  </ActionForm>
                 ))}
             </div>
           )}

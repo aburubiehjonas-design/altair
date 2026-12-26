@@ -52,7 +52,7 @@ export async function noticeOwners(
     // Sinon il suffirait de couper le sujet avant d'agir (C13-075).
     emailToujours: true,
     email: ({ firstName, link, cfg }) => ({
-      subject: `${n.title} (ALTAIR)`,
+      subject: /ALTAIR/.test(n.title) ? n.title : `${n.title} (ALTAIR)`,
       text: [`Bonjour ${firstName},`, "", n.body, "", ...(link ? [link, ""] : []), cfg.senderName].join("\n"),
     }),
   });

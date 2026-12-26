@@ -8,6 +8,7 @@ import { Card, CardTitle } from "@/components/ui/primitives";
 import { dateTimeFr, iconButton } from "../tabs";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Chiffres clés");
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 const nf = new Intl.NumberFormat("fr-FR");
 const MANQUANTE = "Donnée manquante";
 const semaineFr = (d: string) =>
-  new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+  dateFr({ day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 
 /**
  * Admin ALTAIR › Clients › Chiffres clés (lot A « rachat », v0.661) : ce qu'un acquéreur ou un investisseur demande en

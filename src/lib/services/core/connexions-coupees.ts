@@ -24,22 +24,22 @@ const TEXTE: Record<string, { title: string; body: string; href: string }> = {
     href: "/equipe/emails",
   },
   [CASHPAD_PROVIDER]: {
-    title: "Caisse Cashpad : ventes plus lues",
+    title: "Caisse Cashpad : les ventes ne sont plus lues",
     body: "Six essais de suite ont échoué. ALTAIR réessaie une fois par jour : vérifiez l'accès ou relancez la lecture.",
     href: "/ventes/caisse",
   },
   [PENNYLANE_PROVIDER]: {
-    title: "Pennylane : données plus lues",
+    title: "Pennylane : les données ne sont plus lues",
     body: "Six essais de suite ont échoué. ALTAIR réessaie une fois par jour : vérifiez l'accès ou relancez la lecture.",
     href: "/banque/pennylane",
   },
   [CLUB_PROVIDER]: {
-    title: "Club des restaurants : groupes plus lus",
+    title: "Club des restaurants : les groupes ne sont plus lus",
     body: "Les nouvelles demandes de groupes n'arrivent plus dans ALTAIR. Vérifiez l'accès au Club, ou reliez-le à nouveau.",
     href: "/groupes",
   },
   [META_ADS_PROVIDER]: {
-    title: "Publicité Meta : dépenses plus lues",
+    title: "Publicité Meta : les dépenses ne sont plus lues",
     body: "Meta refuse l'accès : ALTAIR ne peut plus surveiller votre budget. Reliez la publicité à nouveau.",
     href: ADS_BACK,
   },

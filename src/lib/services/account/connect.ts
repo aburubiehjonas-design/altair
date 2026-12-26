@@ -27,7 +27,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
 import { disconnectPennylane } from "@/lib/services/finance/pennylane-connexion";
 import { runPennylaneSync, syncPennylane } from "@/lib/services/finance/pennylane";
-import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
+import { GOOGLE_LISTING_PROVIDER, READ_AT_GOOGLE } from "@/lib/services/marketing/google-review-cleanup";
 import { MAIL_PROVIDER, disconnectMail, saveMailSettings } from "@/lib/services/core/mail";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { AI_PROVIDER, removeAiKey } from "@/lib/services/steering/ai-budget";
@@ -395,20 +395,53 @@ export async function connectorDetail(
     missing: await missingData(def, connections, dbx, ctx),
     mapping: MAPPINGS[provider] ?? [],
     syncable: isSyncable(provider),
+    /** Déconnecter retire aussi les données lues. Pas pour Cashpad : ce sont les ventes du restaurant (C12-146). */
+    erasesData: provider === PENNYLANE_PROVIDER,
     actionable: (DISCONNECTABLE_PROVIDERS as readonly string[]).includes(provider),
     setupHref: SETUP_HREF[provider] ?? null,
     perEstablishment: isPerEstablishment(provider),
   };
 }
 
-/** Données issues du service actuellement conservées dans ALTAIR (effacées à la déconnexion). */
+/** Données issues du service actuellement conservées dans ALTAIR (une ligne par restaurant et par sorte). */
 async function dataHeld(
   ctx: AccessContext,
   provider: string,
   estIds: string[],
   dbx: DB,
 ): Promise<{ label: string; count: number; establishmentName: string | null }[]> {
-  if (provider !== PENNYLANE_PROVIDER || !estIds.length) return [];
+  if (!estIds.length) return [];
+  const est = schema.establishments.name;
+  if (provider === CASHPAD_PROVIDER) {
+    const B = schema.salesImportBatches;
+    const rows = await dbx
+      .select({ establishmentName: est, count: sql<number>`count(*)::int` })
+      .from(B)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, B.establishmentId))
+      .where(
+        and(
+          eq(B.organizationId, ctx.organizationId),
+          inArray(B.establishmentId, estIds),
+          eq(B.source, CASHPAD_PROVIDER),
+          isNull(B.revertedAt),
+        ),
+      )
+      .groupBy(est)
+      .orderBy(asc(est));
+    return rows.map((r) => ({ ...r, label: "Clôtures importées dans les ventes" }));
+  }
+  if (provider === GOOGLE_ACCOUNT_PROVIDER) {
+    const V = schema.reviews;
+    const rows = await dbx
+      .select({ establishmentName: est, count: sql<number>`count(*)::int` })
+      .from(V)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, V.establishmentId))
+      .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, estIds), READ_AT_GOOGLE))
+      .groupBy(est)
+      .orderBy(asc(est));
+    return rows.map((r) => ({ ...r, label: "Avis Google" }));
+  }
+  if (provider !== PENNYLANE_PROVIDER) return [];
   const P = schema.pennylaneRecords;
   const rows = await dbx
     .select({ kind: P.kind, est: schema.establishments.name, n: sql<number>`count(*)::int` })

@@ -57,7 +57,7 @@ export function CreditTable({ rows, children }: { rows: readonly CreditView[]; c
             <td className="case-large" title={r.supplier} data-label="Fournisseur">
               <span className="line-clamp-2 min-w-32 break-words">{r.supplier}</span>
             </td>
-            <td className="whitespace-nowrap text-muted md:empty:before:content-['—']" data-label="Commande">
+            <td className="case-large whitespace-nowrap text-muted md:empty:before:content-['—']" data-label="Commande">
               {r.order}
             </td>
             <td className="num text-right" data-label="Demandé HT">

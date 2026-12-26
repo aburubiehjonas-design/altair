@@ -41,6 +41,9 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/haccp/checklists/modeles", "Nouvelle liste de contrôle", "haccp.manage"),
     page("/haccp/refroidissement/methodes", "Méthodes et volumes de refroidissement", "haccp.manage"),
     page("/haccp/heures", "Heures et rappels HACCP", "haccp.manage", [
+      "ouvert dimanche",
+      "ouvert lundi",
+      "ouvert un jour férié",
       "jour de fermeture",
       "fermeture exceptionnelle",
       "heure du relevé",
@@ -67,7 +70,11 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/pointeuse/reglages", "Réglages de la borne de pointage", "clock.manage", ["réglages pointeuse"]),
   ],
   achats: [
-    page("/achats/avoirs", "Demandes d'avoir", "purchases.view", ["remboursement fournisseur", "produit manquant"]),
+    page("/achats/avoirs", "Demandes d'avoir", "purchases.view", [
+      "remboursement fournisseur",
+      "avoir fournisseur",
+      "produit manquant",
+    ]),
     page("/achats/avoirs/nouvelle", "Nouvelle demande d'avoir", "purchases.manage"),
     page("/achats/budgets", "Budgets d'achats", "purchases.view"),
     page("/achats/commandes", "Commandes fournisseurs", "purchases.view", ["bon de commande"]),
@@ -213,7 +220,13 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/notifications", "Notifications", "dashboard.view", ["alertes"]),
     page("/modules", "État des modules", "dashboard.view", ["mes modules"]),
     page("/ialtair", "IA.LTAIR", "dashboard.view", ["assistant", "poser une question"]),
-    page("/aide", "Aide", "dashboard.view", ["mode d'emploi", "assistance", "support"]),
+    page("/aide", "Aide", "dashboard.view", [
+      "mode d'emploi",
+      "assistance",
+      "support",
+      "contacter",
+      "contacter altair",
+    ]),
     page("/aide/lexique", "Les mots expliqués", "dashboard.view", ["lexique", "définition"]),
     page("/aide/applications", "Les applications ALTAIR", "dashboard.view", ["app store", "installer l'application"]),
   ],

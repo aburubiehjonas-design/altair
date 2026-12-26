@@ -1,4 +1,5 @@
 /** Réponses d'IA.LTAIR tirées des registres d'hygiène : dernier nettoyage d'un poste, températures relevées. */
+import { nombre } from "@/lib/format/nombre";
 import { todayParis } from "@/lib/web/scope";
 import { toDecimal } from "@/lib/finance";
 import { frDate, fmtTime } from "@/lib/format/date-heure";
@@ -263,7 +264,7 @@ export async function temperatures(d0: Demande): Promise<Bloc> {
       ...base,
       texte:
         total && seuil
-          ? `${au ? pluriel(au, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${total}.${au ? ` Le plus haut : ${degres(plusHaut!.max)}, ${le(new Date(plusHaut!.maxAt))}.` : ""}`
+          ? `${au ? pluriel(au, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${nombre(total)}.${au ? ` Le plus haut : ${degres(plusHaut!.max)}, ${le(new Date(plusHaut!.maxAt))}.` : ""}`
           : total === 1
             ? `${avecSite(d, par.find((x) => x.n)!.establishmentName, par.find((x) => x.n)!.equipmentName)} : ${degres(par.find((x) => x.n)!.max)}, un seul relevé sur cette période. C'est ${hors ? "hors des limites" : "dans les limites"}.`
             : total

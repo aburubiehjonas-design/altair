@@ -277,7 +277,8 @@ export async function pennylanePriceReview(ctx: AccessContext, establishmentId: 
     .from(P)
     .innerJoin(I, eq(I.id, P.itemId))
     .where(mine)
-    .orderBy(P.itemId, desc(P.invoiceDate), desc(P.lineIndex), desc(P.recordId));
+    // Une ligne offerte (0 €) n'est montrée que si le produit n'a aucun prix payé (C03-287).
+    .orderBy(P.itemId, desc(sql`${P.unitPriceHt} > 0`), desc(P.invoiceDate), desc(P.lineIndex), desc(P.recordId));
   return {
     invoices: invoices.length,
     linkedLines: counts.reduce((t, c) => t + c.n, 0),

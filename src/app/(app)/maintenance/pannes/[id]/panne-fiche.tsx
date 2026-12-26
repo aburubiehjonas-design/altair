@@ -3,12 +3,16 @@ import Link from "next/link";
 import { AddFold } from "@/components/ui/add-fold";
 import { Img } from "@/components/ui/img";
 import { equipmentForCorrection, listInterventions } from "@/lib/services/compliance/maintenance";
+import { issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { INTERVENTION_KINDS, ISSUE_SEVERITIES, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, CardTitle } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { CorrectIssueForm, InterventionForm, IssueStatusForm } from "../../forms";
+import { addIssueNoteAction } from "../../actions";
+import { LongList } from "../../../administratif/long-list";
 import { InterventionList } from "../../intervention-list";
 
 import { Phone } from "lucide-react";
@@ -19,12 +23,14 @@ import { fr, type Panne } from "./panne-commun";
 export function SignalementPanne({
   issue,
   taken,
+  notes,
   canManage,
   canCorrect,
   others,
 }: {
   issue: Panne["issue"];
   taken: { by: string; at: Date } | undefined;
+  notes: NonNullable<ReturnType<Awaited<ReturnType<typeof issueNotes>>["get"]>>;
   canManage: boolean;
   canCorrect: boolean;
   others: Awaited<ReturnType<typeof equipmentForCorrection>>;
@@ -42,6 +48,18 @@ export function SignalementPanne({
         <p className="mb-3 text-sm" data-taken-by>
           Prise en charge par {taken.by} le {fmtDateTime(taken.at)}
         </p>
+      )}
+      {notes.length > 0 && (
+        <ul className="mb-3 space-y-1.5" data-issue-notes>
+          {notes.map((n) => (
+            <li key={n.id} className="break-words text-sm">
+              <span className="font-medium">{n.text}</span>{" "}
+              <span className="text-xs text-muted">
+                {n.by}, le {fmtDateTime(n.at)}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
       {issue.description && <p className="mb-3 whitespace-pre-line text-sm">{issue.description}</p>}
       {issue.hasPhoto && (
@@ -61,6 +79,25 @@ export function SignalementPanne({
       {canManage && (
         <div className="mt-4">
           <IssueStatusForm id={issue.id} status={issue.status} />
+        </div>
+      )}
+      {canManage && issue.status !== "resolu" && (
+        <div className="mt-3">
+          <AddFold label="Donner une nouvelle à l'équipe">
+            <ActionForm action={addIssueNoteAction} hidden={{ id: issue.id }} submit="Noter" reset>
+              <Label htmlFor="iss-n" required>
+                Nouvelle
+              </Label>
+              <Input
+                id="iss-n"
+                name="note"
+                required
+                minLength={3}
+                maxLength={300}
+                placeholder="Réparateur attendu jeudi à 14 h"
+              />
+            </ActionForm>
+          </AddFold>
         </div>
       )}
       {canCorrect && (
@@ -124,6 +161,28 @@ export function QuiAppeler({
           {canManage && !issue.servicePartner ? "Noter le dépanneur" : "Fiche de l'équipement"}
         </Link>
       </div>
+    </Card>
+  );
+}
+
+/** Les pannes déjà réparées du même équipement, et comment. */
+export function DejaRepare({ issue, past }: { issue: Panne["issue"]; past: Awaited<ReturnType<typeof pastRepairs>> }) {
+  return (
+    <Card className="min-w-0" data-past-repairs>
+      <CardTitle hint={issue.equipmentName}>Déjà réparé ({past.length})</CardTitle>
+      <LongList
+        first={3}
+        rows={past.map((x) => (
+          <li key={x.id}>
+            <Link href={`/maintenance/pannes/${x.id}`} className="block py-2.5 text-sm hover:text-accent">
+              <span className="block break-words font-medium">{x.title}</span>
+              <span className="block break-words text-xs text-muted">
+                {fr(x.resolvedAt && todayParis(x.resolvedAt))} : {x.resolution ?? "Donnée manquante"}
+              </span>
+            </Link>
+          </li>
+        ))}
+      />
     </Card>
   );
 }

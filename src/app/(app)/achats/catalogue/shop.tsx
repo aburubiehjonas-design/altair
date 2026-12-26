@@ -11,6 +11,7 @@ import { parseStringList, useStored, writeStored } from "@/lib/react/use-stored"
 import { ArrowLeft } from "lucide-react";
 
 import { isDeliverable } from "@/lib/purchasing/order-day";
+import { closeNote } from "@/lib/purchasing/product-search";
 
 import { D, Money, formatEUR } from "@/lib/finance";
 
@@ -146,7 +147,7 @@ export function CatalogShop({
   );
 
   const liste = useListeProduits({ items, families, familyImages, favs });
-  const { favOnly, onlySup, setOnlySup, favSet, shown, sections, showAll, pages, current, top } = liste;
+  const { closeTo, favOnly, onlySup, setOnlySup, favSet, shown, sections, showAll, pages, current, top } = liste;
 
   const groups = useGroupes(cart, byId, sup);
   // Frais de livraison compris, comme sur les bons et dans le budget : sans eux, un panier annoncé sous le budget partait
@@ -397,6 +398,11 @@ export function CatalogShop({
             {shown.length} produit{shown.length > 1 ? "s" : ""}
             {pages > 1 && !showAll ? ` · page ${current} sur ${pages}` : ""}
           </p>
+          {closeTo && (
+            <p role="status" className="mb-3 text-sm text-warning" data-close-names>
+              {closeNote(closeTo)}
+            </p>
+          )}
           {!shown.length && (
             <p className="py-10 text-center text-sm text-muted">
               {favOnly

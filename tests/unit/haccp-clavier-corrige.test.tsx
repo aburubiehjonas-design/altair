@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Input } from "@/components/ui/primitives";
+import { lirePage } from "../lire-page";
 
-const lire = (f: string) => readFileSync(`src/app/(app)/haccp/${f}`, "utf8");
+const lire = (f: string) => lirePage(`src/app/(app)/haccp/${f}`);
 
 /** Tour 68 : l'iPhone remplaçait un n° de lot ou un nom par un mot du dictionnaire, sans rien demander. */
 describe("appli HACCP : le clavier ne corrige ni les lots, ni les noms, ni les recherches", () => {

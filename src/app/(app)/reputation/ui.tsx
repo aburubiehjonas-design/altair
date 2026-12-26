@@ -1,8 +1,7 @@
 import { Badge } from "@/components/ui/primitives";
+import { dateFr } from "@/lib/format/premier-du-mois";
 export const frDay = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
+  dateFr({ timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
 
 const at = (d: Date | null) =>
   d

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { suggestedDocTitle, contractWarnings, type CheckedContract } from "@/lib/team/contract-checks";
+import {
+  cddSequenceWarnings,
+  suggestedDocTitle,
+  contractWarnings,
+  type CheckedContract,
+} from "@/lib/team/contract-checks";
 import { wholeContract } from "@/lib/team/hr";
 
 /** Audit RH RHP-08 (v0.597) : alertes de contrat non bloquantes. */
@@ -81,5 +86,73 @@ describe("contrôles de contrat (RHP-08)", () => {
     expect(contractWarnings({ ...base, weeklyHours: "20" })[0]).toMatch(/24 h/);
     expect(contractWarnings({ ...base, weeklyHours: "24" })).toEqual([]);
     expect(contractWarnings({ ...base, kind: "extra", endDate: "2026-01-05", weeklyHours: "10" })).toEqual([]);
+  });
+});
+
+describe("CDD qui se suivent et contrat saisonnier (C02-223)", () => {
+  const TODAY = "2026-10-01";
+  const v = (id: string, startDate: string, endDate: string, over: object = {}) => ({
+    id,
+    amendsId: null as string | null,
+    kind: "cdd",
+    cddReason: "accroissement" as string | null,
+    position: "Serveur",
+    startDate,
+    endDate: endDate as string | null,
+    endReason: "fin_cdd" as string | null,
+    ...over,
+  });
+
+  it("délai avant un nouveau CDD : le tiers dès 14 jours, la moitié en dessous", () => {
+    // Du 1er juillet au 28 septembre : 90 jours, donc 30 jours d'attente.
+    const long = v("a", "2026-07-01", "2026-09-28");
+    expect(cddSequenceWarnings([long, v("b", "2026-10-28", "2026-12-31")], TODAY)[0]).toMatch(
+      /29 jours entre les deux, il en faut au moins 30/,
+    );
+    expect(cddSequenceWarnings([long, v("b", "2026-10-29", "2026-12-31")], TODAY)).toEqual([]);
+    expect(cddSequenceWarnings([long, v("b", "2026-09-29", "2026-12-31")], TODAY)[0]).toMatch(/aucun jour entre/);
+    // 13 jours : la moitié, 7 jours ; 14 jours : le tiers, 5 jours.
+    const next = v("b", "2026-10-06", "2026-12-31");
+    expect(cddSequenceWarnings([v("a", "2026-09-17", "2026-09-29"), next], TODAY)).toHaveLength(1);
+    expect(cddSequenceWarnings([v("a", "2026-09-16", "2026-09-29"), next], TODAY)).toEqual([]);
+  });
+
+  it("exceptions : autre motif, autre poste, démission, CDI, contrat déjà fini", () => {
+    const a = v("a", "2026-07-01", "2026-09-28");
+    const b = v("b", "2026-09-29", "2026-12-31");
+    const none = (x: object, y: object, today = TODAY) =>
+      expect(
+        cddSequenceWarnings(
+          [
+            { ...a, ...x },
+            { ...b, ...y },
+          ],
+          today,
+        ),
+      ).toEqual([]);
+    for (const cddReason of ["remplacement", "saisonnier", "usage"]) none({}, { cddReason });
+    none({ cddReason: "remplacement" }, {});
+    none({}, { position: "Barman" });
+    none({ endReason: "demission" }, {});
+    none({}, { kind: "cdi", endDate: null });
+    none({}, {}, "2027-01-01");
+  });
+
+  it("deux renouvellements au plus ; un avenant sans nouvelle date n'en est pas un", () => {
+    const chain = [
+      v("a", "2026-01-05", "2026-03-31"),
+      v("b", "2026-04-01", "2026-06-30", { amendsId: "a" }),
+      v("c", "2026-07-01", "2026-09-30", { amendsId: "b" }),
+    ];
+    const more = (endDate: string) => [...chain, v("d", "2026-08-01", endDate, { amendsId: "c" })];
+    expect(cddSequenceWarnings(chain, "2026-09-01")).toEqual([]);
+    expect(cddSequenceWarnings(more("2026-09-30"), "2026-09-01")).toEqual([]);
+    expect(cddSequenceWarnings(more("2026-10-31"), "2026-09-01")[0]).toMatch(/renouvelé 3 fois/);
+  });
+
+  it("saisonnier : 9 mois au plus", () => {
+    const season = { ...base, kind: "saisonnier", startDate: "2026-03-01" };
+    expect(contractWarnings({ ...season, endDate: "2026-11-30" })).toEqual([]);
+    expect(contractWarnings({ ...season, endDate: "2026-12-01" })[0]).toMatch(/plus de 9 mois/);
   });
 });

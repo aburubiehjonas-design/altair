@@ -48,7 +48,7 @@ export default async function PricingPage() {
           </div>
         </div>
       </section>
-      <FinalCta signupOpen={signupOpen} />
+      <FinalCta signupOpen={signupOpen} prix={false} />
     </>
   );
 }

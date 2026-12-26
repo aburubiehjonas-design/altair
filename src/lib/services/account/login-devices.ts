@@ -20,6 +20,7 @@ import { cookieAppareil, hashToken, jetonsAppareil } from "@/lib/services/core/a
 import { societeDuCompte } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 type Meta = { ip: string | null; userAgent: string | null };
 const K = schema.knownDevices;
@@ -27,6 +28,13 @@ const K = schema.knownDevices;
 export const MAX_DEVICES_PER_USER = 30;
 
 /** « Chrome sur Windows », « ALTAIR - HACCP sur iPhone »… à partir de l'en-tête User-Agent (lecture approximative, jamais bloquante). */
+/** « depuis Safari sur iPhone », « depuis un iPhone », « depuis un appareil inconnu » : jamais « depuis Appareil inconnu ». */
+export function depuisAppareil(ua: string | null | undefined): string {
+  const label = deviceLabel(ua);
+  if (label === "Appareil inconnu") return "depuis un appareil inconnu";
+  return /^(?:iPhone|iPad|Mac|Chromebook)$/.test(label) ? `depuis un ${label}` : `depuis ${label}`;
+}
+
 export function deviceLabel(ua: string | null | undefined): string {
   const s = ua ?? "";
   const app = storeAppFromUserAgent(s);
@@ -65,7 +73,7 @@ export function deviceLabel(ua: string | null | undefined): string {
 }
 
 const parisDateTime = (d: Date) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full", timeStyle: "short" }).format(d);
+  dateFr({ timeZone: "Europe/Paris", dateStyle: "full", timeStyle: "short" }).format(d);
 
 export interface DeviceCheck {
   /** Contenu à (re)poser dans le cookie « appareil » : le jeton de cette personne, puis ceux des autres. */
@@ -165,7 +173,7 @@ export async function noteLoginDevice(
         text: [
           `Bonjour ${firstName},`,
           "",
-          `Votre compte ALTAIR vient d'être ouvert depuis un appareil jamais utilisé : ${label}, le ${when}${where}.`,
+          `Votre compte ALTAIR vient d'être ouvert depuis un appareil jamais utilisé${label === "Appareil inconnu" ? "" : ` : ${label}`}, le ${when}${where}.`,
           "",
           "Si c'était vous, il n'y a rien à faire.",
           "Si ce n'était pas vous : changez tout de suite votre mot de passe dans Mon compte, les autres connexions se ferment aussitôt :",

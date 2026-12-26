@@ -159,12 +159,15 @@ describe("nuisibles", () => {
     const CA = schema.haccpCorrectiveActions,
       N = schema.notifications;
     const forEst = () => db.select().from(N).where(eq(N.kind, "nuisibles_activite"));
+    const known = (await forEst()).length;
     const { visit, token } = await recordVisit(
       A.ctx,
       { establishmentId: est, visitOn: "2026-11-29", kind: "curatif", activity: "faible", pests: ["rongeurs"] },
       { withSignLink: true, now },
     );
     const before = (await forEst()).length;
+    // C16-202 : la personne qui note le passage n'est pas prévenue de ce qu'elle vient d'écrire.
+    expect(before).toBe(known);
     await signVisit(
       token!,
       { technicianName: "Paul Tech", activity: "forte", pests: ["rongeurs"], signature: pngDataUrl() },

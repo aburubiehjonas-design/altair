@@ -430,6 +430,7 @@ describe("préparation de la paie : changements en cours de mois", () => {
     const of = (id: string) => rows.find((r) => r.employee.id === id)!;
     expect(of(heures).split.ot50).toBeGreaterThan(0);
     expect(of(heures).legalOvers).toEqual([{ kind: "semaine", date: "2026-09-07", minutes: 55 * 60, limit: 48 * 60 }]);
+    expect([of(heures).contract?.inDays, of(jours).contract?.inDays]).toEqual([false, true]);
     expect(of(jours)).toMatchObject({ workedMin: 55 * 60, legalOvers: [], split: { ot10: 0, ot20: 0, ot50: 0 } });
     const view = await monthCloseView(A.ctx, est, "2026-09");
     expect(view.checks.find((c) => c.key === "durees-legales")?.detail).toContain(
@@ -471,7 +472,8 @@ describe("préparation de la paie : changements en cours de mois", () => {
         })
       ).id;
     const partiel = await add("Partiel", "24"),
-      long = await add("Long", "39");
+      long = await add("Long", "39"),
+      back = await add("Retour", "39");
     const day = (employeeId: string, date: string, endTime: string) => ({
       organizationId: A.ctx.organizationId,
       establishmentId: est,
@@ -486,12 +488,14 @@ describe("préparation de la paie : changements en cours de mois", () => {
     });
     // 47 h par semaine pendant 12 semaines (jamais 48 h), la dernière commence le lundi 7 septembre.
     const weeks = Array.from({ length: 12 }, (_, i) => addDays("2026-09-07", -7 * i));
-    await db
-      .insert(schema.shifts)
-      .values([
-        ...weeks.flatMap((m) => [0, 1, 2, 3, 4].map((i) => day(long, addDays(m, i), i === 4 ? "17:00" : "20:00"))),
-        ...[0, 1, 2, 3].map((i) => day(partiel, addDays("2026-09-07", i), "18:30")),
-      ]);
+    await db.insert(schema.shifts).values([
+      ...weeks.flatMap((m) => [0, 1, 2, 3, 4].map((i) => day(long, addDays(m, i), i === 4 ? "17:00" : "20:00"))),
+      // Congé, puis 11 semaines de 48 h, puis 43 h : la semaine courte fait sortir le congé de la moyenne (CA02-93).
+      ...weeks.flatMap((m, w) =>
+        [0, 1, 2, 3, 4].map((i) => day(back, addDays(m, i), i < 4 ? "20:00" : w === 0 ? "13:00" : "18:00")),
+      ),
+      ...[0, 1, 2, 3].map((i) => day(partiel, addDays("2026-09-07", i), "18:30")),
+    ]);
     const { rows } = await payrollMonth(A.ctx, est, "2026-09");
     const of = (id: string) => rows.find((r) => r.employee.id === id)!.legalOvers;
     // Services de 8 h 30 et de 10 h sans pause notée : un rappel, sans changer les heures (C02-221).
@@ -500,6 +504,7 @@ describe("préparation de la paie : changements en cours de mois", () => {
     expect(pauses).toMatchObject({ severity: "bleu" });
     expect(pauses?.detail).toContain("Partiel Moyenne (4 jours)");
     expect(of(partiel)).toEqual([{ kind: "partiel", date: "2026-09-07", minutes: 34 * 60, limit: 32 * 60 }]);
+    expect(of(back)).toEqual([{ kind: "moyenne", date: "2026-09-07", minutes: 47 * 60 + 35, limit: 46 * 60 }]);
     expect(of(long)).toEqual([{ kind: "moyenne", date: "2026-09-07", minutes: 47 * 60, limit: 46 * 60 }]);
   });
 });

@@ -4,7 +4,6 @@ import {
   averageOvers,
   doneBounds,
   legalOvers,
-  mayExceedAverage,
   mergeBounds,
   overText,
   shiftsWithoutBreak,
@@ -139,7 +138,6 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
     // Embauche récente : les semaines d'avant comptent zéro.
     expect(averageOvers(null, week(48 * h), new Map())).toEqual([]);
     expect(averageOvers("2009-06-01", week(48 * h), past(46 * h))).toEqual([]);
-    expect([mayExceedAverage(week(44 * h)), mayExceedAverage(week(44 * h + 5))]).toEqual([false, true]);
     expect(overText({ kind: "moyenne", date: MON, minutes: 2770, limit: 2760 })).toBe(
       "46h10 en moyenne sur 12 semaines jusqu'à celle du 02/11 (46h au plus)",
     );
@@ -295,7 +293,7 @@ describe("forfait en jours : ni heures dues, ni majorations (C02-214, C02-215)",
 });
 
 describe("planning proposé : 35 h de repos d'affilée (C02-212)", () => {
-  it("deux repos séparés entre fermeture tardive et ouverture : le service reste à pourvoir", () => {
+  it("deux repos séparés entre fermeture tardive et ouverture : le service reste à pourvoir", async () => {
     // Fermetures le lundi et le jeudi, ouvertures le mercredi et le samedi : mardi et vendredi libres, mais jamais 35 h.
     const forms: [number, string, string][] = [
       [0, "18:00", "02:00"],
@@ -315,7 +313,7 @@ describe("planning proposé : 35 h de repos d'affilée (C02-212)", () => {
         tag: null,
       })),
     );
-    const r = proposePlanning({
+    const r = await proposePlanning({
       monday: MON,
       days: [0, 1, 2, 3, 4, 5, 6].map((i) => ({ date: addDays(MON, i), forecastHt: null, closed: false, labels: [] })),
       targetProductivityHt: null,

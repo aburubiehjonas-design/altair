@@ -29,7 +29,12 @@ import {
   type Period,
 } from "@/lib/finance";
 import { addDaysIso, monthOf, sameYearsBack } from "@/lib/reports/period";
-import { getOperatingResult, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
+import {
+  getOperatingResult,
+  loadOperatingInputs,
+  operatingResultFromInputs,
+  readyInputs,
+} from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
 import { historyTotalsFor } from "@/lib/services/finance/sales-history";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -177,17 +182,21 @@ export async function budgetYearGoal(
     };
   const period = { from, to: yesterday < end ? yesterday : end };
   const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
+  await readyInputs(inputs, establishmentIds);
   const actual = operatingResultFromInputs(inputs, period, establishmentIds, false).revenueHt;
   // C19-095 : un mois écoulé avec un objectif mais sans ventes connues (caisse branchée depuis) fausserait le pourcentage.
-  const unknownMonths = [
+  const souffle = souffleur();
+  const unknownMonths: string[] = [];
+  const planned = [
     ...new Set(rows.filter((r) => toDecimal(r.revenueHt ?? "0", "Objectif").gt(0)).map((r) => r.month.slice(0, 7))),
   ]
     .filter((m) => m < period.to.slice(0, 7))
-    .sort()
-    .filter((m) => {
-      const v = operatingResultFromInputs(inputs, monthOf(first(m)), establishmentIds, false).revenueHt.value;
-      return v === null || toDecimal(v, "CA").isZero();
-    });
+    .sort();
+  for (const m of planned) {
+    await souffle();
+    const v = operatingResultFromInputs(inputs, monthOf(first(m)), establishmentIds, false).revenueHt.value;
+    if (v === null || toDecimal(v, "CA").isZero()) unknownMonths.push(m);
+  }
   return {
     year,
     ...goal,
@@ -647,6 +656,7 @@ async function resultsFor(ctx: AccessContext, establishmentId: string, periods: 
     .sort()
     .pop()!;
   const inputs = await loadOperatingInputs(ctx, [establishmentId], { from, to }, dbx);
+  await readyInputs(inputs, [establishmentId]);
   const souffle = souffleur();
   const out: ReturnType<typeof operatingResultFromInputs>[] = [];
   for (const p of periods) {

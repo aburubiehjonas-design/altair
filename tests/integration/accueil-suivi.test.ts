@@ -8,7 +8,11 @@ import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { labOverview } from "@/lib/services/haccp/lab-sampling";
 import { runningPastDue } from "@/lib/services/haccp/haccp-attente";
-import { payslipsToCheck } from "@/lib/services/team/team-waiting";
+import { exitPapers, payslipsToCheck } from "@/lib/services/team/team-waiting";
+import { createEmployee } from "@/lib/services/team/team";
+import { addDays } from "@/lib/team/planning";
+import { salesToImport } from "@/lib/services/finance/forecast";
+import { monthsToSend } from "@/lib/services/finance/month-close";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -177,5 +181,148 @@ describe("« À faire » : commencé ou attendu", () => {
     ]);
     expect(await seen({ ...A.ctx, role: "chef" }, ["rh"], ["rh-bulletins"])).toEqual([]);
     expect(await payslipsToCheck(A.ctx, [estB])).toEqual([]);
+  });
+
+  it("C08-222 : mois à envoyer à la comptable, rappelé après le 10 à qui envoie ses mois par ALTAIR", async () => {
+    const at = async (day: string) => (await monthsToSend(A.ctx, [est], day)).map((m) => [m.month, m.late]);
+    expect(await at("2026-12-10")).toEqual([["2026-11", false]]);
+    expect(await at("2026-12-11")).toEqual([]);
+    const sent = (month: string) =>
+      db.insert(schema.payrollMonthClosings).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        month,
+        version: 1,
+        snapshot: [],
+        sentBy: A.ctx.userId,
+      });
+    await sent("2026-10");
+    expect(await at("2026-12-11")).toEqual([["2026-11", true]]);
+    const [t] = await seen(A.ctx, ["rh"], ["rh-mois"]);
+    expect([t!.title, t!.detail]).toEqual(["Envoyer novembre 2026 à la comptable : en retard", "attendu avant le 10"]);
+    await sent("2026-11");
+    expect(await at("2026-12-11")).toEqual([]);
+    await expect(monthsToSend({ ...A.ctx, role: "chef" }, [est], "2026-12-11")).rejects.toThrow();
+  });
+
+  it("C08-223 : papiers de sortie d'un salarié parti, jusqu'à leur dépôt ou leur envoi", async () => {
+    const leaver = async (firstName: string, kind: "saisonnier" | "stage" | "extra", endDate: string) => {
+      const { id } = await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Fictif",
+        contract: {
+          kind,
+          startDate: "2026-10-01",
+          endDate,
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      });
+      await db.update(schema.employees).set({ archivedAt: now }).where(eq(schema.employees.id, id));
+      return id;
+    };
+    const noa = await leaver("Noa", "saisonnier", "2026-12-20");
+    await leaver("Ada", "stage", "2026-12-20");
+    await leaver("Max", "extra", "2026-12-20");
+    await leaver("Zoé", "saisonnier", "2026-11-30");
+    const tasks = async () => (await seen(A.ctx, ["rh"], ["rh-sortie"])).map((t) => [t.title, t.detail, t.href]);
+    expect(await tasks()).toEqual([
+      [
+        "Départ : papiers de sortie à remettre",
+        "Noa Fictif, contrat terminé le 20/12/2026",
+        `/equipe/${noa}?onglet=documents&fenetre=generer`,
+      ],
+    ]);
+    // Fiche archivée des semaines avant la fin prévue du contrat : pas de rappel après coup.
+    const early = await leaver("Tom", "saisonnier", "2026-12-21");
+    await db
+      .update(schema.employees)
+      .set({ archivedAt: new Date("2026-11-20T10:00:00Z") })
+      .where(eq(schema.employees.id, early));
+    expect(await tasks()).toHaveLength(1);
+    // Le dernier jour travaillé n'est pas encore un départ ; un autre compte ne voit rien.
+    expect(await exitPapers(A.ctx, [est], "2026-12-20")).toEqual([]);
+    expect(await exitPapers(B.ctx, [est], "2026-12-23")).toEqual([]);
+    const [file] = await db
+      .insert(schema.employeeFiles)
+      .values({
+        organizationId: A.ctx.organizationId,
+        employeeId: noa,
+        category: "fin_contrat",
+        title: "Certificat fictif",
+        fileName: "certificat.pdf",
+        mime: "application/pdf",
+        size: 10,
+        sha256: "1".repeat(64),
+        data: Buffer.from("fictif"),
+        uploadedBy: A.ctx.userId,
+      })
+      .returning({ id: schema.employeeFiles.id });
+    expect(file).toBeTruthy();
+    expect(await tasks()).toEqual([]);
+  });
+
+  it("C08-224 : ventes qui n'arrivent plus, à importer ou à vérifier dans la caisse reliée", async () => {
+    const [batch] = await db
+      .insert(schema.salesImportBatches)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        source: "csv",
+        fileName: "caisse.csv",
+        fileSha256: "ventes",
+        rowCount: 1,
+        totalHt: "0",
+        totalTtc: "0",
+        periodFrom: "2026-11-01",
+        periodTo: "2026-12-19",
+        status: "completed",
+        importedBy: A.ctx.userId,
+      })
+      .returning({ id: schema.salesImportBatches.id });
+    // Tous les jours, sauf le lundi, jusqu'au samedi 19 : il manque le dimanche 20 et le mardi 22, pas le lundi 21.
+    const days = Array.from({ length: 49 }, (_, i) => addDays("2026-11-01", i)).filter(
+      (d) => new Date(`${d}T12:00:00Z`).getUTCDay() !== 1,
+    );
+    await db.insert(schema.salesEntries).values(
+      days.map((d) => ({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        batchId: batch!.id,
+        businessDate: d,
+        ticketRef: `R${d}`,
+        formatVersion: 2,
+        soldTime: "12:30:00",
+        product: "Plat du jour",
+        category: "Cuisine",
+        quantity: "1",
+        amountHt: "100.00",
+        vatRate: "0.1000",
+        vatAmount: "10.00",
+        amountTtc: "110.00",
+        covers: 5,
+        rowHash: d,
+      })),
+    );
+    const tasks = async () =>
+      (await seen(A.ctx, ["finance"], ["finance-ventes"])).map((t) => [t.title, t.detail, t.href, t.action]);
+    const detail = "dernière vente reçue le 19/12/2026 · 2 jours d'ouverture sans vente";
+    expect(await tasks()).toEqual([["Ventes à importer", detail, `/ventes?e=${est}`, "Importer"]]);
+    // Un seul jour manquant : l'import de la veille arrive souvent le matin. Plus d'un mois sans rien : on n'insiste pas.
+    expect(await salesToImport(A.ctx, [est], "2026-12-22")).toEqual([]);
+    expect(await salesToImport(A.ctx, [est], "2027-01-25")).toEqual([]);
+    const own = { organizationId: A.ctx.organizationId, establishmentId: est };
+    const C = schema.integrationConnections;
+    await db.insert(C).values({ ...own, provider: "cashpad", secretEnc: "fictif", status: "connected" });
+    expect(await tasks()).toEqual([
+      ["La caisse n'envoie plus de ventes", detail, `/ventes/caisse?e=${est}`, "Vérifier"],
+    ]);
+    // Caisse en panne : l'accueil a déjà la ligne « Cashpad ne répond plus ».
+    await db.update(C).set({ status: "error" }).where(eq(C.establishmentId, est));
+    expect(await tasks()).toEqual([]);
+    await expect(salesToImport({ ...A.ctx, role: "chef" }, [est], "2026-12-23")).rejects.toThrow();
   });
 });
