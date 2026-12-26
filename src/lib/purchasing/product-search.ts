@@ -25,10 +25,10 @@ export function searchRank(name: string, extra: string | null | undefined, query
   return sansAccent(name).trimStart().startsWith(sansAccent(query).trim()) ? 0 : 1;
 }
 
-/** Fautes entre un mot tapé et le début d'un mot du nom ; null au-delà d'une faute (deux dès sept lettres). */
+/** Fautes entre un mot tapé et le début d'un mot du nom ; null au-delà d'une faute (deux dès sept lettres), et sous cinq lettres : trop court. */
 function typos(term: string, word: string): number | null {
   if (begins(word, term)) return 0;
-  if (term.length < 4 || !/^[a-z]+$/.test(term)) return null;
+  if (term.length < 5 || !/^[a-z]+$/.test(term)) return null;
   if (word.includes(term)) return 0; // « aricot » dans « haricot »
   // Première lettre fausse : seulement dans un mot long (« aricot » pour « haricot »), sinon « lait » ramènerait « raie ».
   if (term.length < 6 && word[0] !== term[0]) return null;
@@ -45,7 +45,7 @@ function typos(term: string, word: string): number | null {
  */
 export function closeNames(names: readonly string[], query: string): Set<string> | null {
   const typed = terms(query);
-  if (!typed.length || !typed.some((t) => /^[a-z]{4,}$/.test(t))) return null;
+  if (!typed.length || !typed.some((t) => /^[a-z]{5,}$/.test(t))) return null;
   let best = Infinity;
   let close = new Set<string>();
   for (const name of new Set(names)) {

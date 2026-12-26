@@ -38,8 +38,7 @@ describe("noms les plus proches quand rien n'est trouvé (C03-301)", () => {
     expect(close("Mozarela rapée")).toEqual(["Mozzarella râpée"]);
   });
   it("ne propose rien pour un mot court, un numéro, un mot inconnu ou rien", () => {
-    for (const q of ["vim", "12345", "chocolat", "", "  "]) expect(close(q)).toEqual([]);
-    expect(close("laie")).toEqual(["Lait entier"]); // « Raie » n'a pas la même première lettre
+    for (const q of ["vim", "laie", "cavx", "12345", "chocolat", "", "  "]) expect(close(q)).toEqual([]);
   });
   it("cherche aussi en chinois, sans tout laisser à l'écran", () => {
     expect(searchRank("Tomate", null, "豆腐")).toBeNull();
