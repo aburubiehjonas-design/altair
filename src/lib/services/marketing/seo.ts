@@ -308,6 +308,9 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     links: profile?.links ?? {},
     keywords: profile?.keywords ?? [],
     hours: shownHours(googleWeek, openingHours(services)),
+    // Fermeture et jours particuliers de la fiche Google : le balisage et le texte à copier les disent aussi.
+    specialDays: upcomingSpecialDays(insights?.info?.specialDays, todayParis()),
+    closed: closedStatus(insights?.info?.openStatus),
     bookingUrl: bookingToken && origin ? `${origin}/reserver/${bookingToken}` : null,
   };
   const hash = napHash(input);

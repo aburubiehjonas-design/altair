@@ -7,6 +7,7 @@
 import { appelExterne } from "@/lib/http/appel-externe";
 import { createSign } from "node:crypto";
 import type { GoogleWalletConfig } from "./config";
+import { cutText } from "@/lib/format/couper";
 import { stampsLabel, type WalletCard } from "./card";
 
 const b64url = (v: string | Buffer) => Buffer.from(v).toString("base64url");
@@ -24,11 +25,12 @@ export const classId = (cfg: Pick<GoogleWalletConfig, "issuerId">, establishment
 export const objectId = (cfg: Pick<GoogleWalletConfig, "issuerId">, cardId: string) =>
   `${cfg.issuerId}.carte_${cardId.replace(/-/g, "")}`;
 
+/** Longueurs conseillées par Google : le nom est coupé entre deux mots (« Restaurant Le Soleil … »), jamais au milieu. */
 export function loyaltyClass(card: WalletCard, cfg: Pick<GoogleWalletConfig, "issuerId">, logoUrl: string) {
   return {
     id: classId(cfg, card.establishmentId),
-    issuerName: card.establishment.slice(0, 20),
-    programName: `Fidélité ${card.establishment}`.slice(0, 40),
+    issuerName: cutText(card.establishment, 20),
+    programName: cutText(`Fidélité ${card.establishment}`, 40),
     programLogo: { sourceUri: { uri: logoUrl } },
     hexBackgroundColor: "#0c3974",
     reviewStatus: "UNDER_REVIEW",

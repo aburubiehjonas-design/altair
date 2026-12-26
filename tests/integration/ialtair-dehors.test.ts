@@ -503,7 +503,7 @@ describe("questions du quotidien, 24/12/2026", () => {
       ["combien coûte un extra", "Coût d'un extra"],
       ["quel fournisseur est le plus cher", "Comparer les fournisseurs"],
       ["quand envoyer les heures au comptable", "Heures pour le comptable"],
-      ["quel serveur a fait le plus d'heures", "Heures de travail"],
+      ["quel serveur a fait le plus d'heures", "Heures de travail : équipe salle"],
       ["quel est mon plat le plus cher", "Prix de la carte"],
       ["quelle est la meilleure heure pour fermer", "Ventes par heure"],
     ] as const)

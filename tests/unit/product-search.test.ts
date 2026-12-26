@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchRank } from "@/lib/purchasing/product-search";
+import { closeNames, searchRank } from "@/lib/purchasing/product-search";
 
 describe("recherche de produits au fil de la frappe (v0.420)", () => {
   it("garde seulement les mots qui commencent par la saisie", () => {
@@ -16,5 +16,39 @@ describe("recherche de produits au fil de la frappe (v0.420)", () => {
   });
   it("saisie vide : tout reste", () => {
     expect(searchRank("Tomate", null, "  ")).toBe(0);
+  });
+});
+
+describe("noms les plus proches quand rien n'est trouvé (C03-301)", () => {
+  const names = [
+    "Mozzarella râpée",
+    "Parmesan 24 mois",
+    "Haricots verts",
+    "Lait entier",
+    "Raie",
+    "Vin blanc",
+    "豆腐 Tofu",
+  ];
+  const close = (q: string) => [...(closeNames(names, q) ?? [])];
+  it("retrouve un nom tapé avec une faute, même en cours de frappe", () => {
+    expect(close("mozarella")).toEqual(["Mozzarella râpée"]);
+    expect(close("mozare")).toEqual(["Mozzarella râpée"]);
+    expect(close("parmezan")).toEqual(["Parmesan 24 mois"]);
+    expect(close("aricot vert")).toEqual(["Haricots verts"]);
+    expect(close("Mozarela rapée")).toEqual(["Mozzarella râpée"]);
+  });
+  it("ne propose rien pour un mot court, un numéro, un mot inconnu ou rien", () => {
+    for (const q of ["vim", "laie", "cavx", "12345", "chocolat", "", "  "]) expect(close(q)).toEqual([]);
+  });
+  it("cherche aussi en chinois, sans tout laisser à l'écran", () => {
+    expect(searchRank("Tomate", null, "豆腐")).toBeNull();
+    expect(searchRank("麻婆豆腐", null, "豆腐")).toBe(1);
+    expect(searchRank("豆腐 Tofu", null, "豆腐")).toBe(0);
+  });
+  it("reste rapide sur 2 000 produits", () => {
+    const many = Array.from({ length: 2000 }, (_, i) => `Produit numero ${i} de la carte du restaurant`);
+    const t = performance.now();
+    closeNames(many, "mozarella rapee");
+    expect(performance.now() - t).toBeLessThan(500);
   });
 });

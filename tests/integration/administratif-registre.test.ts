@@ -1,4 +1,5 @@
 /** Audit 360°, chantier 06 : registre de sécurité, moyens de secours, accidents bénins. Données fictives. */
+import { safetyPoints } from "@/lib/services/administratif/administratif-securite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -383,6 +384,9 @@ describe("accident et document unique", () => {
     // Le même jour, mais noté après la publication : à relire (C06-150).
     const after = await addAccident(A.ctx, { ...accident, establishmentId: e, circumstances: "Le soir (fictif)" }, T);
     expect(await before()).toBe(T);
+    // « version du 25, avant l'accident » du 25 ne se comprenait pas (C06-194).
+    const relire = (await safetyPoints(A.ctx, e, { rh: true, today: T })).find((r) => r.key === "duerp-accident");
+    expect(relire?.detail).toMatch(/^accident noté le .*, après la version publiée le même jour$/);
     await cancelAccident(A.ctx, after.id, "Essai");
     expect(await before()).toBeNull();
     const piece = async () => (await adminBoard(A.ctx, e, { only: ["duerp"] })).pieces[0]!;

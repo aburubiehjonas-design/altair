@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Mail, Network, Phone, X } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, Select } from "@/components/ui/primitives";
+import { LongList } from "@/components/ui/long-list";
 import { formatPhone } from "@/lib/contact";
 import { RESTAURANT_STYLES } from "@/lib/etablissement/style";
 import { pluriel } from "@/lib/format/pluriel";
@@ -124,7 +125,7 @@ function TypeDeRestaurant({ e }: { e: Etablissement }) {
 function Restaurant({ e, company, allGroups }: { e: Etablissement; company: string | undefined; allGroups: Groupes }) {
   const free = allGroups.filter((g) => !e.groups.some((x) => x.id === g.id));
   return (
-    <li className="py-3 first:pt-0 last:pb-0">
+    <>
       <p className="font-medium">{e.name}</p>
       <p className="text-xs text-muted">
         {[e.city, company, e.siret ? `SIRET ${formatSiret(e.siret)}` : null].filter(Boolean).join(" · ")}
@@ -155,7 +156,7 @@ function Restaurant({ e, company, allGroups }: { e: Etablissement; company: stri
         <GroupesDuRestaurant e={e} free={free} />
         <TypeDeRestaurant e={e} />
       </div>
-    </li>
+    </>
   );
 }
 
@@ -168,11 +169,19 @@ export function Etablissements({ c, allGroups }: Pick<FicheClient, "c" | "allGro
       {c.establishments.length === 0 ? (
         <p className="text-sm text-muted">Aucun établissement.</p>
       ) : (
-        <ul className="divide-y divide-border text-sm" data-etablissements>
-          {c.establishments.map((e) => (
-            <Restaurant key={e.id} e={e} company={companyName.get(e.companyId)} allGroups={allGroups} />
-          ))}
-        </ul>
+        <div className="text-sm" data-etablissements>
+          <LongList
+            placeholder="Chercher un établissement"
+            empty="Aucun établissement ne correspond."
+            filterClassName="mb-3"
+            itemClassName="py-3 first:pt-0"
+            rows={c.establishments.map((e) => ({
+              id: e.id,
+              search: [e.name, e.city, companyName.get(e.companyId), e.siret].filter(Boolean).join(" "),
+              node: <Restaurant e={e} company={companyName.get(e.companyId)} allGroups={allGroups} />,
+            }))}
+          />
+        </div>
       )}
     </Card>
   );

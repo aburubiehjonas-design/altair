@@ -705,6 +705,54 @@ const PHRASES: Record<string, string> = {
     "scinder un pdf en deux | mon pdf est trop long je veux le couper | garder quelques pages d'un pdf",
   "retirer-une-photo-de-google":
     "supprimer une photo sur ma fiche google | enlever une photo de google | une vieille photo est encore sur google | photo moche sur google",
+  "quitter-la-borne-de-pointage":
+    "quitter le mode borne de la tablette | je suis coincé dans la borne | comment sortir de l'écran de pointage | revenir au menu depuis la pointeuse | l'écran de la borne est bloqué | fermer la pointeuse",
+  "retirer-un-contact-de-lannuaire":
+    "retirer un contact de l'annuaire | le plombier a changé de numéro | changer le numéro d'un dépanneur | on ne travaille plus avec cet électricien | corriger un numéro de téléphone dans l'annuaire",
+  "supprimer-un-compte-bancaire":
+    "supprimer un compte bancaire et ses opérations | j'ai changé de banque | on est passé d'une banque à une autre | je suis passé à la bnp | je suis passé du crédit agricole à une autre banque | j'ai fermé mon compte en banque | enlever un compte bancaire | mauvais compte bancaire ajouté",
+  "classer-la-banque-toute-seule":
+    "ajouter une règle automatique pour l'urssaf en banque | retirer une règle automatique de banque | ranger les lignes de la banque toutes seules | classer automatiquement les opérations | les prélèvements ne sont pas dans la bonne catégorie | catégoriser le relevé",
+  "ajouter-une-societe":
+    "créer une nouvelle société dans mon compte | j'ai ouvert une deuxième société | j'ai créé une deuxième boîte | monter une autre boîte | ajouter une autre entreprise | mon nouveau restaurant est dans une autre société | créer une sarl dans altair",
+  "noter-qui-detient-une-societe":
+    "enregistrer une participation dans une autre société | ma holding possède mon restaurant | déclarer une holding | noter une filiale | ma société détient des parts d'une autre",
+  "supprimer-une-societe":
+    "supprimer une société | effacer une société créée par erreur | la société n'existe plus | j'ai vendu ma société | une boîte qui n'existe plus dans altair",
+  "refuser-un-devis-de-reparation":
+    "refuser un devis de réparation | le devis du réparateur est trop cher | je refuse de payer ce prix pour réparer | dire non au réparateur | valider le devis du frigoriste | donner mon accord pour une réparation | devis à valider",
+  "annuler-une-intervention":
+    "annuler une intervention de maintenance | intervention saisie par erreur | je me suis trompé dans le montant de la réparation | supprimer une réparation notée",
+  "corriger-une-livraison-controlee":
+    "corriger un contrôle de réception déjà enregistré | je me suis trompé de température à la livraison | j'ai tapé une mauvaise température à la réception | mauvais degré noté à la livraison | j'ai mal noté la température d'une livraison | changer une réception enregistrée | erreur dans le contrôle de livraison | modifier une réception",
+  "retirer-une-contestation":
+    "retirer la contestation d'une facture | contester une facture fournisseur | la facture ne correspond pas à la livraison | je ne suis plus en désaccord avec la facture | annuler un litige",
+  "prevoir-un-evenement":
+    "ajouter un événement dans les prévisions | il y a un match la semaine prochaine | il y a un marathon dimanche | course à pied devant le restaurant | manifestation dans la rue | il y aura des travaux devant le restaurant | un concert à côté du restaurant | un salon va amener du monde | la rue sera fermée",
+  "retirer-une-charge":
+    "supprimer une charge saisie par erreur | j'ai mis deux fois le loyer | l'électricité est comptée en double ce mois ci | enlever une charge en double | charge en trop",
+  "supprimer-un-comptage-en-cours":
+    "supprimer un inventaire en brouillon | j'ai commencé un inventaire par erreur | recommencer l'inventaire à zéro | effacer un comptage | deux inventaires ouverts",
+  "annuler-un-transfert":
+    "annuler un transfert de stock entre restaurants | je me suis trompé de quantité dans le transfert | transfert fait par erreur",
+  "retirer-une-actualite-de-google":
+    "retirer une actualité de google | enlever une offre de ma fiche google | supprimer un post google | l'offre est finie mais encore sur google | une ancienne annonce est toujours affichée",
+  "arreter-une-reponse-a-un-avis":
+    "annuler la publication d'une réponse à un avis | empêcher une réponse de partir | la réponse automatique ne me plaît pas | arrêter une réponse prévue",
+  "annuler-un-versement-dacompte":
+    "annuler le versement d'un acompte | j'ai marqué un acompte versé par erreur | acompte noté payé mais pas payé",
+  "annuler-un-depot-de-bulletins":
+    "annuler le dépôt d'un bulletin de paie | j'ai envoyé le mauvais pdf de paie | j'ai déposé les bulletins du mauvais mois | bulletins déposés deux fois",
+  "supprimer-un-produit-des-prix":
+    "supprimer un produit de la mercuriale | supprimer une offre fournisseur sur un produit | le fournisseur ne vend plus ce produit | ce grossiste n'a plus cet article | enlever une ligne de prix | un produit est en double chez mon fournisseur",
+  "noter-le-resultat-du-laboratoire":
+    "enregistrer un résultat d'analyse de laboratoire | le labo a envoyé ses résultats | les analyses sont revenues | les analyses sont arrivées | résultats du labo reçus | le rapport d'analyse est arrivé",
+  "regler-les-methodes-de-refroidissement":
+    "ajouter une méthode de refroidissement | j'ai acheté une cellule de refroidissement | on refroidit dans un bain glacé",
+  "arreter-les-envois-depuis-votre-boite":
+    "délier la boite mail qui envoie | envoyer un e-mail de test | ne plus utiliser mon gmail pour envoyer | vérifier que mes mails partent bien",
+  "verifier-le-journal":
+    "vérifier que le journal n'a pas été modifié | quelqu'un a pu effacer des traces | prouver que rien n'a été trafiqué | contrôler le journal",
 };
 
 /** Phrases d'un guide. */

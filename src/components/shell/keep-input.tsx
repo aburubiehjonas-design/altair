@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
-import { joindreToast, showToast } from "@/components/ui/toast";
+import { hideToast, joindreToast, showToast } from "@/components/ui/toast";
 import { CLE_SAISIE, oublierSaisie } from "@/lib/web/cle-saisie";
 import { META_COMPTE } from "@/lib/web/meta-compte";
 import { ENVOI_COUPURE, ENVOI_MUET, MESSAGE_COUPURE, MESSAGE_MUET } from "@/lib/web/coupure-reseau";
@@ -19,7 +19,9 @@ import {
   rechercheUtile,
   remettreSaisie,
   remplir,
+  rouvrirFenetre,
   saisieEnAttente,
+  suitLeRestaurant,
   sansDatesDeLaVeille,
   trouverFormulaire,
   type Saisie,
@@ -89,7 +91,7 @@ export function KeepInput({
     const tape = (e: Event) => {
       const form = (e.target as HTMLInputElement | null)?.form;
       // Autre restaurant choisi en pleine rédaction : le texte attend le retour, toujours lié au premier.
-      if (form?.matches(CHOIX_RESTAURANT) && gardeSiQuittee(location.pathname)) {
+      if (form?.matches(CHOIX_RESTAURANT) && suitLeRestaurant(location.pathname)) {
         if (!touche.current) return;
         garder();
         quitte.current = touche.current.form;
@@ -153,16 +155,17 @@ export function KeepInput({
       touche.current = null;
       if (c.form.matches("[data-brouillon]")) return;
       if (!lu.champs.some((x) => x.value.trim())) return;
+      const fichier = [...c.form.querySelectorAll<HTMLInputElement>('input[type="file"]')].some((i) => i.files?.length);
       try {
         sessionStorage.setItem(
           CLE_SAISIE,
-          JSON.stringify({ ...lu, path, owner, at: Date.now(), tapeLe: c.at } satisfies Saisie),
+          JSON.stringify({ ...lu, path, owner, at: Date.now(), tapeLe: c.at, prenom, fichier } satisfies Saisie),
         );
       } catch {
         // stockage plein ou refusé : comme avant, la saisie est perdue
       }
     },
-    [path, owner],
+    [path, owner, prenom],
   );
 
   useEffect(() => {
@@ -305,10 +308,16 @@ export function KeepInput({
     if (!s) return;
     if (s.owner !== owner) return oublierSaisie();
     if (s.path !== path) return;
+    if (s.prenom !== undefined && s.prenom !== prenom) {
+      // Tablette : « Qui êtes-vous ? » d'abord ; un collègue ne reçoit pas le texte d'un autre.
+      if (prenom) oublierSaisie();
+      return;
+    }
     // Revenu de la connexion sur la page nue : d'abord le bon format (carrousel, vidéo), puis la saisie.
     const voulue = s.recherche && !location.search ? s.recherche : null;
     if (voulue) router.replace(`${path}${voulue}`, { scroll: false });
     // Le formulaire peut arriver après la page, ou s'ouvrir dans une fenêtre.
+    let avis = 0;
     const essayer = () => {
       if (voulue && location.search !== voulue) return false;
       const form = trouverFormulaire(s, document);
@@ -323,22 +332,35 @@ export function KeepInput({
       if (fenetre && !fenetre.open) fenetre.showModal();
       for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
       remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
-      joindreToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
+      hideToast(avis);
+      const fichier = s.fichier ? " Un fichier joint est à choisir de nouveau." : "";
+      joindreToast(`Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.${fichier}`);
       return true;
     };
     let obs: MutationObserver | null = null;
+    let relance: ReturnType<typeof setTimeout>;
     const t = setTimeout(() => {
       if (essayer()) return;
       obs = new MutationObserver(() => {
-        if (essayer()) obs?.disconnect();
+        if (!essayer()) return;
+        obs?.disconnect();
+        clearTimeout(relance);
       });
       obs.observe(document.body, { childList: true, subtree: true });
+      // Formulaire d'une fenêtre fermée : rien ne disait que la saisie attendait (C14-195).
+      const { fenetre } = s;
+      if (fenetre)
+        relance = setTimeout(() => {
+          if (!rouvrirFenetre(fenetre, document))
+            avis = showToast(`Votre saisie est gardée. Rouvrez « ${fenetre} » pour la retrouver.`, "ok", 12_000);
+        }, 900);
     }, 300);
     return () => {
       clearTimeout(t);
+      clearTimeout(relance);
       obs?.disconnect();
     };
-  }, [owner, path, router, changements]);
+  }, [owner, path, router, changements, prenom]);
   // Lu par les saisies gardées sans réseau : chacune part au nom de la personne qui l'a faite.
   return <meta name={META_COMPTE} content={owner} />;
 }

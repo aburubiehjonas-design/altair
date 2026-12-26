@@ -11,6 +11,8 @@ export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export const GOOGLE_LISTING_PROVIDER = "google_business";
 const V = schema.reviews,
   P = schema.reviewPublications;
+/** Avis créés par la lecture de Google (empreinte `google:<id>`), et non saisis ou importés à la main. */
+export const READ_AT_GOOGLE = like(V.fingerprint, "google:%");
 export const OPEN_PUBLICATION = ["scheduled", "failed", "blocked", "publishing"];
 
 export interface GoogleReviewRelease {
@@ -92,10 +94,7 @@ export async function forgetSyncedReviews(tx: Tx, organizationId: string, establ
   const where = establishmentId ? eq(V.establishmentId, establishmentId) : undefined;
   await forgetGoogleRatings(tx, organizationId, establishmentId ?? undefined);
   const base = and(eq(V.organizationId, organizationId), eq(V.source, "google"), isNotNull(V.externalId), where);
-  const deleted = await tx
-    .delete(V)
-    .where(and(base, like(V.fingerprint, "google:%")))
-    .returning({ id: V.id });
+  const deleted = await tx.delete(V).where(and(base, READ_AT_GOOGLE)).returning({ id: V.id });
   const linked = await tx.select({ id: V.id }).from(V).where(base);
   if (linked.length) {
     await tx

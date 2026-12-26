@@ -432,7 +432,9 @@ const CONSTATS: readonly RegleDite[] = [
         `(?<= |^)(?:${ALIMENT})(?: \\w+){0,3} (?:est|sont|a ete|ont ete|vient d etre|viennent d etre) (?:\\w+ )?(?:rappelee?s?|vise\\w* par un rappel)(?= |$)|(?<= |^)(?:un|une|ce|cette|le|la|mon|ma|notre) (?:\\w+ ){0,2}(?:${ALIMENT}) (?:\\w+ ){0,3}rappelee?(?= |$)|(?<= |^)rappel (?:conso|(?:de|du|d un|d une|des|sur)(?: \\w+){0,2} (?:${ALIMENT})|(?:de|d) (?:${ALIMENT}))(?= |$)`,
       ),
     ],
-    sauf: mots("rappele\\w* (?:le|la|les|un|moi)|paiement|(?:pas|aucun) (?:de |un )?rappel|vaccin"),
+    sauf: mots(
+      "rappele\\w* (?:le|la|les|un|moi)|paiement|(?:pas|aucun) (?:de |un )?rappel|vaccin|(?:me|nous) concernent?|concernee?",
+    ),
     dit: {
       titre: "Un produit rappelé",
       texte:

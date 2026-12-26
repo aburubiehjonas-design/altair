@@ -16,6 +16,8 @@
  * Rien n'est écrit ici : la proposition est relue puis ajoutée en brouillon (jamais publiée sans une personne).
  * Calcul des heures en décimal (aucun flottant sur des montants).
  */
+import { groupBy } from "@/lib/cache/memo";
+import { souffleur } from "@/lib/web/souffleur";
 import { D, toDecimal } from "@/lib/finance/decimal";
 import {
   HCR_DAILY_REST_MIN,
@@ -119,7 +121,8 @@ const dayIndex = (monday: string, date: string) =>
 /** Arrondi au quart d'heure le plus proche. */
 const roundQuarter = (minutes: D) => Number(minutes.div(15).toDecimalPlaces(0, D.ROUND_HALF_UP).times(15).toFixed(0));
 
-export function proposePlanning(input: AutoPlanningInput): AutoPlanningResult {
+export async function proposePlanning(input: AutoPlanningInput): Promise<AutoPlanningResult> {
+  const souffler = souffleur();
   const warnings: string[] = [];
   const days = weekDates(input.monday);
   const weeks = Math.max(1, input.historyWeeks);
@@ -176,21 +179,33 @@ export function proposePlanning(input: AutoPlanningInput): AutoPlanningResult {
     ...(input.elsewhere ?? []),
     ...(input.nextDay ?? []),
   ];
+  // Services rangés par personne : tout relire pour chaque essai arrêtait le site une demi-seconde à 120 salariés (C13-209).
+  const byPerson = groupBy(plan, (s) => s.employeeId ?? "");
+  const planOf = (empId: string) => byPerson.get(empId) ?? [];
+  const addToPlan = (s: PlannedShift) => {
+    const own = byPerson.get(s.employeeId ?? "");
+    if (own) own.push(s);
+    else byPerson.set(s.employeeId ?? "", [s]);
+  };
   const proposals: ProposedShift[] = [];
   const outDays: AutoPlanningDay[] = [];
   const employees = input.employees;
 
   const minutesOf = (empId: string, date?: string) =>
-    plan
-      .filter((s) => s.employeeId === empId && days.includes(s.date) && (!date || s.date === date))
+    planOf(empId)
+      .filter((s) => days.includes(s.date) && (!date || s.date === date))
       .reduce((n, s) => n + workedMinutes(s), 0);
   const daysWorked = (empId: string) =>
-    new Set(plan.filter((s) => s.employeeId === empId && days.includes(s.date)).map((s) => s.date)).size;
+    new Set(
+      planOf(empId)
+        .filter((s) => days.includes(s.date))
+        .map((s) => s.date),
+    ).size;
   const absMin = (iso: string) => (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${input.monday}T00:00:00Z`)) / 60_000;
   /** Vrai si ce shift ferait naître une alerte propre à la personne, absente chez un adulte à temps plein disponible. */
   const breaksOwnRules = (e: AutoEmployee, date: string, p: Pattern): boolean => {
     if (!e.checks) return false;
-    const before = plan.filter((s) => s.employeeId === e.id);
+    const before = planOf(e.id);
     const after = [...before, { ...p, id: "essai", employeeId: e.id, date }];
     const check = (shifts: PlannedShift[], opts: WeekCheckOptions) =>
       checkEmployeeWeek(e.id, e.team, input.monday, shifts, [], opts);
@@ -214,12 +229,10 @@ export function proposePlanning(input: AutoPlanningInput): AutoPlanningResult {
     const sp = span(p);
     const start = absMin(date) + sp.start,
       end = absMin(date) + sp.end;
-    const own = plan
-      .filter((s) => s.employeeId === e.id)
-      .map((s) => {
-        const x = span(s);
-        return { date: s.date, start: absMin(s.date) + x.start, end: absMin(s.date) + x.end };
-      });
+    const own = planOf(e.id).map((s) => {
+      const x = span(s);
+      return { date: s.date, start: absMin(s.date) + x.start, end: absMin(s.date) + x.end };
+    });
     if (own.some((o) => start < o.end && o.start < end)) return false;
     // Repos de 11 h entre deux journées différentes.
     if (
@@ -337,18 +350,20 @@ export function proposePlanning(input: AutoPlanningInput): AutoPlanningResult {
       .sort((a, b) => a.p.startTime.localeCompare(b.p.startTime));
     let i = 0;
     for (const x of wanted) {
+      await souffler();
       const candidates = employees.filter((e) => e.team === x.p.team && canTake(e, d.date, x.p));
       const score = (e: AutoEmployee) => {
         const same = x.employees.get(e.id) ?? 0;
         const any = habit.get(`${e.id}|${pKey(x.p)}`) ?? 0;
         const remaining = e.contractMinutes === null ? 0 : e.contractMinutes - minutesOf(e.id);
         const fits = e.contractMinutes !== null && remaining >= workedMinutes(x.p) ? 1 : 0;
-        const otherServiceToday = plan.some((s) => s.employeeId === e.id && s.date === d.date) ? 1 : 0;
+        const otherServiceToday = planOf(e.id).some((s) => s.date === d.date) ? 1 : 0;
         return [fits, same, any, otherServiceToday, remaining];
       };
+      const scores = new Map(candidates.map((e) => [e, score(e)]));
       candidates.sort((a, b) => {
-        const sa = score(a),
-          sb = score(b);
+        const sa = scores.get(a)!,
+          sb = scores.get(b)!;
         for (let k = 0; k < sa.length; k++) if (sa[k] !== sb[k]) return sb[k]! - sa[k]!;
         return a.name.localeCompare(b.name);
       });
@@ -363,7 +378,7 @@ export function proposePlanning(input: AutoPlanningInput): AutoPlanningResult {
         endTime: x.p.endTime,
         breakMinutes: x.p.breakMinutes,
       };
-      plan.push(s);
+      addToPlan(s);
       const reason = chosen
         ? x.employees.get(chosen.id)
           ? "fait d'habitude ce shift ce jour-là"

@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRouter } from "next/navigation";
 import { cleNom } from "@/lib/format/sans-accent";
-import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
+import { estMessageCoupure, gesteSansCoupure } from "@/lib/web/coupure-reseau";
 import { FAMILY_IMAGE_SIZE, NO_FAMILY, moveFamily } from "@/lib/purchasing/family-settings";
 import { decodePhoto } from "@/lib/web/shrink-photo";
 import {
@@ -61,7 +61,8 @@ export function useCategories(rows: Row[], canDelete: boolean) {
     setMsg(r.ok ? (r.message ? { tone: "success", text: r.message } : null) : { tone: "danger", text: r.message });
     // Coupure ou refus : l'ordre affiché redevient celui qui est enregistré.
     if (!r.ok) setOrder(rows);
-    router.refresh();
+    // Sans réseau, actualiser remplaçait la page par l'écran d'erreur du navigateur, travail en cours perdu (C14-194).
+    if (!estMessageCoupure(r.message)) router.refresh();
   };
   const move = (i: number, d: -1 | 1) => {
     const next = moveFamily(order, i, d);

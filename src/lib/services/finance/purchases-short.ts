@@ -2,6 +2,7 @@
  * Factures d'achat sans doute pas encore arrivées (C19-233) : même repère partout (`purchasesGap`, C-02), pour les pages qui
  * montrent un résultat et pour la clôture d'un mois, après laquelle une facture en retard est refusée.
  */
+import { souffleur } from "@/lib/web/souffleur";
 import type { DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { addDays, addMonthsClamped, type Period } from "@/lib/finance";
@@ -11,6 +12,7 @@ import {
   goodsAndRevenue,
   inputsForGoods,
   operatingResultFromInputs,
+  readyInputs,
   type OperatingInputs,
 } from "@/lib/services/steering/reporting";
 import { yearCompareMode } from "@/lib/services/team/my-money";
@@ -63,11 +65,11 @@ export async function basePurchasesGap(
 }
 
 /** Mois où la part des achats tombe sous la moitié de celle de tous les mois donnés réunis ; aucun achat compte pour 0. */
-export function monthsShortOfPurchases(
+export async function monthsShortOfPurchases(
   inputs: OperatingInputs,
   establishmentIds: string[],
   months: Period[],
-): string[] {
+): Promise<string[]> {
   const from = months.map((m) => m.from).sort()[0],
     to = months
       .map((m) => m.to)
@@ -77,11 +79,14 @@ export function monthsShortOfPurchases(
   // Achats et ventes seulement : salaires, commissions et livraisons sans facture n'y entrent pas, et leur calcul prenait
   // plus de la moitié du temps, treize fois de suite (audit 360°, chantier 10, tour 46).
   const utiles = inputsForGoods(inputs);
+  await readyInputs(utiles, establishmentIds);
   const total = goodsOf(operatingResultFromInputs(utiles, { from, to }, establishmentIds, false));
-  return months
-    .filter((m) => {
-      const v = goodsOf(operatingResultFromInputs(utiles, m, establishmentIds, false));
-      return purchasesGap({ ...v, purchasesHt: v.purchasesHt ?? "0" }, total) !== null;
-    })
-    .map((m) => m.from.slice(0, 7));
+  const short: string[] = [];
+  const souffler = souffleur();
+  for (const m of months) {
+    await souffler();
+    const v = goodsOf(operatingResultFromInputs(utiles, m, establishmentIds, false));
+    if (purchasesGap({ ...v, purchasesHt: v.purchasesHt ?? "0" }, total) !== null) short.push(m.from.slice(0, 7));
+  }
+  return short;
 }

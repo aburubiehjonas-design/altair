@@ -1,5 +1,5 @@
 "use client";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { sansCoupure, estMessageCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -57,6 +57,7 @@ export function DocStrip({
     setError(null);
     const envoyer = sansCoupure(addAction);
     const illisibles: string[] = [];
+    let coupure = false;
     for (const [i, f] of list.entries()) {
       const pret = await prepare(f);
       // Une photo illisible n'empêche plus l'envoi des autres fichiers.
@@ -72,6 +73,7 @@ export function DocStrip({
       fd.append("doc", blob, name);
       const res = await envoyer(idle, fd);
       if (res.status === "error") {
+        coupure = estMessageCoupure(res.message);
         const reste = list.length - i - 1;
         setError(
           [
@@ -87,7 +89,8 @@ export function DocStrip({
     }
     if (input.current) input.current.value = "";
     setBusy(false);
-    router.refresh();
+    // Sans réseau, actualiser remplaçait la page par l'écran d'erreur du navigateur, travail en cours perdu (C14-194).
+    if (!coupure) router.refresh();
   };
   return (
     <div className="mt-2" data-docs={kind}>

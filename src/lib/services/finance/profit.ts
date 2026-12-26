@@ -48,6 +48,7 @@ import {
   booksSales,
   operatingResultFromInputs,
   operatingResultKept,
+  readyInputs,
   type OperatingInputs,
 } from "@/lib/services/steering/reporting";
 import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
@@ -409,6 +410,7 @@ export async function getProfitBreakdown(
     }
     const covered: Period = { from, to };
     await auTourSuivant();
+    await readyInputs(w.inputs!, g.establishmentIds);
     const r = operatingResultFromInputs(w.inputs!, covered, g.establishmentIds, withDetail, { amountOnly: true });
     if (r.operatingResult.value === null) return missingTaxRate(g.settings, p);
     return effectiveTaxRate(Money.of(r.operatingResult.value), daysInPeriod(covered), g.settings, p, covered);

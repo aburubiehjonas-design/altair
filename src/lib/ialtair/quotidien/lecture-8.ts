@@ -26,10 +26,13 @@ export function lecture8(texte: string): string | null {
   if (cote) return `combien j ai gagne${cote[1]}`;
   // « Quel serveur fait le plus d'heures ? » : des heures par personne, le nom d'abord.
   const heures =
-    /^quel(?:le)? (?:serveu\w*|cuisini\w*|salariee?|employee?|personne|commis) (?:fait|a fait|travaille|a travaille|bosse) le (plus|moins)(?: d heures?)?(.*)$/.exec(
+    /^(?:quel(?:le)? (serveu\w*|cuisini\w*|salariee?|employee?|personne|commis)|qui (en cuisine|en salle|au bar)) (?:fait|a fait|travaille|a travaille|bosse) le (plus|moins)(?: d heures?)?(?! (?:de |d )[a-z])(.*)$/.exec(
       texte,
     );
-  if (heures) return `qui a fait le ${heures[1]} d heures${heures[2]}`;
+  if (heures) {
+    const groupe = heures[2] ?? (/^(?:serveu|cuisini|commis)/.test(heures[1]!) ? `parmi les ${heures[1]}` : "");
+    return `qui a fait le ${heures[3]} d heures ${groupe}${heures[4]}`.trim();
+  }
   // « Combien je paye mes salariés en moyenne ? » : pas un produit du catalogue.
   if (
     /^combien (?:je |on |nous )?(?:paye?s?|payons|donne|gagnent?|coutent?|touchent?) (?:a )?(?:mes |les |nos |un )?(?:salariee?s?|employee?s?|serveurs?|cuisiniers?|equipe) en moyenne$|^(?:quel est (?:le |mon )?)?salaire moyen(?= |$)/.test(

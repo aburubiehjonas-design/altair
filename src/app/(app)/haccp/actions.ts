@@ -267,7 +267,7 @@ export async function cancelReadingAction(_p: FormState, f: FormData): Promise<F
     return toError(e);
   }
   revalidatePath("/haccp", "layout");
-  return { status: "success", message: "Relevé annulé (il reste visible, barré, avec le motif)." };
+  return { status: "success", message: "Relevé annulé (il reste visible avec le motif)." };
 }
 
 export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -637,12 +637,14 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
   revalidatePath("/haccp", "layout");
   redirect(`/haccp/checklists?e=${est}`, RedirectType.replace);
 }
-export async function archiveChecklistTemplateAction(f: FormData): Promise<void> {
+export async function archiveChecklistTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return quietAction("archiveChecklistTemplateAction", async () => {
-    const s = await requirePage("haccp.manage");
-    await archiveChecklistTemplate(s.ctx, str(f, "id"), f.get("archived") === "1");
-    revalidatePath("/haccp", "layout");
+  const archived = f.get("archived") === "1";
+  return run("haccp.manage", async (ctx) => {
+    await archiveChecklistTemplate(ctx, str(f, "id"), archived);
+    return archived
+      ? "Liste archivée : elle n'est plus demandée. « Réactiver » la remet en service."
+      : "Liste réactivée : elle est de nouveau demandée.";
   });
 }
 
@@ -821,7 +823,7 @@ export async function startProductTempAction(_p: FormState, f: FormData): Promis
       comment: str(f, "comment"),
     });
     if (r.status === "en_cours")
-      return `${productTempKindLabel(r.kind)} démarré : prenez la température de fin dans « En cours ».`;
+      return `${productTempKindLabel(r.kind)} : c'est parti, prenez la température de fin dans « En cours ».`;
     return r.conform ? "Enregistré : conforme." : "Enregistré : non conforme, avec l'action corrective.";
   });
 }

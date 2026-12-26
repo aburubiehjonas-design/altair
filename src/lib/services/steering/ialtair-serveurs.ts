@@ -110,6 +110,8 @@ export async function ventesDesServeurs(
     dite.push(`Je ne trouve pas « ${inconnu} » dans l'équipe.`);
   const unSeul = !personnes.length && new Set(tous.map(nom)).size === 1;
   const produit = /(?<= )(?:plus|moins|assez) (?:de |d )(?!tout|monde|clients?|couverts?)[a-z]{3,}/.test(texte);
+  // « Quel serveur a fait le plus de couverts ? » : la caisse ne les range par personne nulle part.
+  const couverts = /(?<= |^)(?:couverts?|clients?)(?= |$)/.test(texte);
   const parJour =
     /(?<= |^)(?:par jour|(?:quel|quels|meilleur|pire) jours?|jour (?:ou|par jour)|jours? de la semaine)(?= |$)/.test(
       texte,
@@ -121,7 +123,7 @@ export async function ventesDesServeurs(
     certitude: "partielle",
     texte: `${produit ? "Je n'ai pas le détail d'un produit par serveur : voici toutes leurs ventes. " : ""}${
       parJour ? "Je n'ai pas le détail jour par jour pour une personne : voici le total de la période. " : ""
-    }${
+    }${couverts ? "Je n'ai pas les couverts de chaque serveur : voici leurs ventes. " : ""}${
       unSeul
         ? `Un seul nom de serveur est dans vos ventes : ${nom(tete)}, ${formatEUR(valeur(tete))}${mesure.fin}.`
         : personnes.length && rangs.length === 1

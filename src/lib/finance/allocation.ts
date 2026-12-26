@@ -18,6 +18,8 @@ export function allocate(total: Money, weights: readonly DecimalInput[]): Money[
   if (sumW.isZero()) throw new FinancialInputError("Somme des poids nulle");
 
   const totalMinor = total.round().toMinor();
+  // Une seule clé (presque toutes les factures) : le montant arrondi, sans calcul.
+  if (w.length === 1) return [Money.fromMinor(totalMinor, total.currency)];
   const negative = totalMinor < 0n;
   const absMinor = new D((negative ? -totalMinor : totalMinor).toString());
 

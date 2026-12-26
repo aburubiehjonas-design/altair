@@ -34,6 +34,7 @@ import {
   getOperatingResult,
   loadOperatingInputs,
   operatingResultFromInputs,
+  readyInputs,
   revenueReader,
 } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -185,15 +186,18 @@ export async function budgetYearGoal(
   const revenueOf = await revenueReader(ctx, establishmentIds, period, dbx);
   const actual = revenueOf(period);
   // C19-095 : un mois écoulé avec un objectif mais sans ventes connues (caisse branchée depuis) fausserait le pourcentage.
-  const unknownMonths = [
+  const souffle = souffleur();
+  const unknownMonths: string[] = [];
+  const planned = [
     ...new Set(rows.filter((r) => toDecimal(r.revenueHt ?? "0", "Objectif").gt(0)).map((r) => r.month.slice(0, 7))),
   ]
     .filter((m) => m < period.to.slice(0, 7))
-    .sort()
-    .filter((m) => {
-      const v = revenueOf(monthOf(first(m))).value;
-      return v === null || toDecimal(v, "CA").isZero();
-    });
+    .sort();
+  for (const m of planned) {
+    await souffle();
+    const v = revenueOf(monthOf(first(m))).value;
+    if (v === null || toDecimal(v, "CA").isZero()) unknownMonths.push(m);
+  }
   return {
     year,
     ...goal,
@@ -653,6 +657,7 @@ async function resultsFor(ctx: AccessContext, establishmentId: string, periods: 
     .sort()
     .pop()!;
   const inputs = await loadOperatingInputs(ctx, [establishmentId], { from, to }, dbx);
+  await readyInputs(inputs, [establishmentId]);
   const souffle = souffleur();
   const out: ReturnType<typeof operatingResultFromInputs>[] = [];
   for (const p of periods) {
