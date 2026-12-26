@@ -11,6 +11,7 @@ import { countRealAccounts, grantOffer } from "@/lib/services/billing/offer";
 import { saveSettings, settingsView } from "@/lib/services/billing/settings";
 import {
   changeIban,
+  changeInvoiceContact,
   declareTransfer,
   MAX_SIGNATURES_A_DAY,
   memberBilling,
@@ -43,7 +44,9 @@ import { deleteClientNow } from "@/lib/services/platform/platform-admin";
 import { runEinvoices } from "@/lib/services/billing/einvoices";
 import { invoicePdf } from "@/lib/billing/documents";
 import { pdfOfInvoice } from "@/lib/services/billing/invoice-pdf";
-import { requestAccountClosure } from "@/lib/services/account/account-closure";
+import { closureBlockedBy, requestAccountClosure } from "@/lib/services/account/account-closure";
+import { deleteCompany, previewCompanyDeletion } from "@/lib/services/account/company-deletion";
+import { deleteEstablishment, previewEstablishmentDeletion } from "@/lib/services/account/establishment-deletion";
 import { droitsDesRestaurants } from "../../scripts/db-roles";
 import { deliverOutbox } from "@/lib/services/core/mail";
 import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
@@ -335,6 +338,77 @@ describe("signer", () => {
       at("2027-04-07"),
     );
   });
+  it("adresse et e-mail des factures : changés sans signer, pour les prochaines factures seulement (C07-113)", async () => {
+    const m = await member("Déménagement", "2027-05-01");
+    await sign(m, "2027-03-05");
+    await runBilling(at("2027-04-10"));
+    const signed = (await db.select().from(schema.billingMandates))[0]!;
+    const move = (over: object = {}, ctx = m.ctx) =>
+      withTenant(m.org.id, () =>
+        changeInvoiceContact(
+          ctx,
+          {
+            companyId: m.companyId,
+            address: " 8  rue Neuve ",
+            postalCode: "69002",
+            city: "Lyon",
+            email: "Compta@Exemple.fr",
+            ...over,
+          },
+          meta,
+        ),
+      );
+    await expect(move({ email: "compta" })).rejects.toThrow("adresse e-mail");
+    await expect(move({ postalCode: "97400" })).rejects.toThrow("outre-mer");
+    await expect(move({}, { ...m.ctx, role: "admin" })).rejects.toThrow(PermissionDeniedError);
+    const other = await member("Voisin", "2027-05-01");
+    await expect(move({}, other.ctx)).rejects.toThrow("pas encore d'abonnement");
+
+    await move();
+    const now = (await db.select().from(schema.billingMandates))[0]!;
+    expect(now).toMatchObject({
+      address: "8 rue Neuve",
+      postalCode: "69002",
+      city: "Lyon",
+      email: "compta@exemple.fr",
+    });
+    // Même mandat, même document signé, même compte : rien d'autre ne bouge.
+    expect({ ...now, address: "", postalCode: "", city: "", email: "" }).toEqual({
+      ...signed,
+      address: "",
+      postalCode: "",
+      city: "",
+      email: "",
+    });
+    const N = schema.notifications;
+    const notices = () =>
+      db
+        .select()
+        .from(N)
+        .where(and(eq(N.organizationId, m.org.id), like(N.title, "Les factures ALTAIR%")));
+    const count = (await notices()).length;
+    expect(count).toBeGreaterThan(0);
+    await move();
+    expect(await notices()).toHaveLength(count);
+
+    // Société renommée, même SIREN (C07-114).
+    await db.update(schema.companies).set({ legalName: "SAS Nouveau nom" }).where(eq(schema.companies.id, m.companyId));
+    await collect(admin, "2027-04-12", "2027-04-19");
+    await runBilling(at("2027-05-10"));
+    const [first, second] = await invoices(m);
+    expect(first!.buyer).toMatchObject({
+      name: "SAS Déménagement",
+      address: "1 rue du Test",
+      email: "patron@exemple.fr",
+    });
+    expect(second!.buyer).toMatchObject({
+      name: "SAS Nouveau nom",
+      address: "8 rue Neuve",
+      city: "Lyon",
+      email: "compta@exemple.fr",
+    });
+  });
+
   it("seul le propriétaire signe ; un compte ne voit ni ne télécharge rien d'un autre", async () => {
     const [a, b] = [await member("IsoA", "2027-02-01"), await member("IsoB", "2027-02-01")];
     for (const role of ["manager", "director"] as const)
@@ -677,7 +751,7 @@ describe("engagement d'un an", () => {
     const m = await member("Fuite", "2027-05-01");
     await sign(m, "2027-04-05");
     await markArchivesTaken();
-    await expect(assertNoSubscription(db, m.org.id, (x) => new Error(x), m.id, at("2027-04-06"))).rejects.toThrow(
+    await expect(assertNoSubscription(db, m.org.id, (x) => new Error(x), [m.id], at("2027-04-06"))).rejects.toThrow(
       /court jusqu'au/,
     );
     await expect(
@@ -690,12 +764,48 @@ describe("engagement d'un an", () => {
     const [s] = await db.select().from(schema.billingSubscriptions);
     await stopNow(admin, m.org.id, s!.id, meta, db, at("2027-04-06"));
     await expect(
-      assertNoSubscription(db, m.org.id, (x) => new Error(x), m.id, at("2027-04-06")),
+      assertNoSubscription(db, m.org.id, (x) => new Error(x), [m.id], at("2027-04-06")),
     ).resolves.toBeUndefined();
   });
 });
 
 describe("cas du fondateur", () => {
+  it("restaurant créé par erreur : l'accès fermé, le supprimer suffit à rouvrir ; un restaurant abonné reste, sa société aussi", async () => {
+    // La suppression lit l'heure du serveur : tout part d'aujourd'hui.
+    const today = parisDay(new Date());
+    const now = new Date();
+    const m = await member("Erreur", "2026-01-01");
+    const { toTransfer } = await sign(m, today);
+    await markTransfer(admin, toTransfer[0]!.id, meta, now);
+    const [first] = await db.select().from(schema.companies).where(eq(schema.companies.id, m.companyId));
+    const extra = await place(m, "Doublon");
+    await db
+      .update(schema.billingAccounts)
+      .set({ missingSince: new Date(now.getTime() - 20 * 86_400_000) })
+      .where(eq(schema.billingAccounts.organizationId, m.org.id));
+    await db.update(schema.organizations).set({ serviceStoppedAt: now }).where(eq(schema.organizations.id, m.org.id));
+    expect(await accountBillingState(m.org, now)).toEqual({ kind: "coupe", reason: "etablissement" });
+    await markArchivesTaken();
+
+    // L'engagement tient, par le restaurant comme par sa société (C07-116), et la page le dit avant l'archive (C07-117).
+    const as = <T>(fn: () => Promise<T>) => withTenant(m.org.id, fn);
+    await expect(
+      as(() => deleteEstablishment(m.ctx, { establishmentId: m.id, confirmName: "Erreur" })),
+    ).rejects.toThrow(/court jusqu'au/);
+    await expect(
+      as(() => deleteCompany(m.ctx, { companyId: m.companyId, confirmName: first!.legalName })),
+    ).rejects.toThrow(/court jusqu'au/);
+    expect((await as(() => previewCompanyDeletion(m.ctx, m.companyId))).subscription).toMatch(/court jusqu'au/);
+    expect((await as(() => previewEstablishmentDeletion(m.ctx, m.id))).subscription).toMatch(/court jusqu'au/);
+    expect(await as(() => closureBlockedBy(m.ctx))).toMatch(/court jusqu'au/);
+
+    // C07-115 : le doublon part, l'accès rouvre dans la foulée.
+    expect((await as(() => previewEstablishmentDeletion(m.ctx, extra.id))).subscription).toBeNull();
+    await as(() => deleteEstablishment(m.ctx, { establishmentId: extra.id, confirmName: "Doublon" }));
+    expect(await accountBillingState(m.org, now)).toEqual({ kind: "abonne" });
+    const [o] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, m.org.id));
+    expect(o!.serviceStoppedAt).toBeNull();
+  });
   it("ancienne dette : la même société ne se réabonne pas ailleurs, sauf facture réglée ou accord", async () => {
     const a = await member("Dette", "2027-05-01");
     const { toTransfer } = await sign(a, "2027-05-02");
