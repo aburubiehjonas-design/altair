@@ -1,6 +1,7 @@
 # Test de charge LOCAL (jamais en production)
 Restaurants fictifs (`is_demo = true`), 20 salariés chacun, un compte par rôle (directeur, chef de cuisine, responsable de salle, salariés « Mon espace »).
 1. `pnpm prep` puis `loadtest/fresh-db.sh` (base locale neuve, mot de passe lu dans `.env.local`) puis `N=20 C=5 ALTAIR_PENNYLANE_TRANSPORT=mock npx tsx loadtest/seed-20.ts` (~7 min)
+   Réglages de PostgreSQL : ceux de `deploy/docker-compose.prod.yml` (`jit=off` surtout). `fresh-db.sh` coupe `jit` sur `altair_dev` ; à refaire sur toute copie.
 2. `pnpm build`, copier `.next/static` et `public` dans `.next/standalone`, `scripts/cluster-server.cjs` en `.next/standalone/cluster.cjs`,
    puis `CPU=0,1 ENTRY=cluster.cjs ALTAIR_APP_WORKERS=2 ALTAIR_APP_WORKER_HEAP_MB=512 loadtest/start-app.sh` (comme le serveur)
 3. Identifiants des actions : `.next/server/server-reference-manifest.json` → `loadtest/actions.json` (kioskPunchAction, submitRoundAction, saveSharedCartAction, submitCartAction, quickSaveShift, requestMyAbsenceAction)

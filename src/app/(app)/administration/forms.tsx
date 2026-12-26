@@ -308,7 +308,8 @@ export function EstablishmentForm({
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       {billed && (
         <p className="text-meta text-muted" data-etablissement-facture>
-          Ce restaurant aura besoin de son propre abonnement : vous aurez 14 jours pour le signer dans Abonnement.
+          Ce restaurant aura besoin de son propre abonnement : vous aurez au moins 14 jours pour le signer dans
+          Abonnement.
         </p>
       )}
       <div>

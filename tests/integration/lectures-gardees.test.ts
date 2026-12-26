@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { LectureParPortee, TABLES_SUIVIES, empreinteDe, empreintesPar, purgeOldMarks } from "@/lib/cache/empreinte";
+import { dailySales } from "@/lib/services/finance/cash-position";
 import { withTenant } from "@/lib/db/tenant";
 import { dailyActuals } from "@/lib/services/finance/forecast";
 import { listSalesTotals } from "@/lib/services/finance/sales";
@@ -422,6 +423,7 @@ describe("ventes et derniers prix", () => {
       JSON.parse(
         JSON.stringify(await getTicketMetrics(A.ctx, [est], YEAR, dbx), (k, v) => (k === "computedAt" ? null : v)),
       ),
+      await dailySales(org(), est, YEAR.from, YEAR.to, dbx),
     ];
     await suivre(lire, [
       ["vente ajoutée", () => vente(est, "2026-04-01", 100)],
@@ -507,6 +509,44 @@ describe("ventes et derniers prix", () => {
     ]);
     expect(await lecturesDe("purchase_invoice_lines", lire)).toBe(0);
     expect(await lecturesDe("purchase_order_lines", lire)).toBe(0);
+  });
+});
+
+describe("empreintes demandées au même instant (C10-062)", () => {
+  const de = (org: string): Parameters<typeof empreinteDe>[1] => [{ suivie: "suppliers", org }];
+  const seule = (org: string, dbx: DB) => empreinteDe(dbx, de(org));
+
+  it("une seule requête, chacune reçoit la sienne", async () => {
+    const orgs = [A.ctx.organizationId, B.ctx.organizationId];
+    const attendu = [await horsMemoire((d) => seule(orgs[0]!, d)), await horsMemoire((d) => seule(orgs[1]!, d))];
+    let recu: string[] = [];
+    const n = await lecturesDe("change_marks", async () => {
+      recu = await Promise.all([...orgs, ...orgs].map((o) => empreinteDe(db, de(o))));
+    });
+    expect(n).toBe(1);
+    expect(recu).toEqual([...attendu, ...attendu]);
+  });
+
+  it("jamais deux organisations liées dans la même requête", async () => {
+    const [a, b] = [A.ctx.organizationId, B.ctx.organizationId];
+    const n = await lecturesDe("change_marks", async () => {
+      const [chezA, voisin, chezB] = await Promise.all([
+        withTenant(a, () => empreinteDe(db, de(a))),
+        // Lié à A, il demande B : l'isolation de la base ne lui montre rien.
+        withTenant(a, () => empreinteDe(db, de(b))),
+        withTenant(b, () => empreinteDe(db, de(b))),
+      ]);
+      expect(voisin).toBe("0:0");
+      expect([chezA, chezB]).toEqual([await horsMemoire((d) => seule(a, d)), await horsMemoire((d) => seule(b, d))]);
+    });
+    // Deux requêtes groupées, puis les deux de contrôle.
+    expect(n).toBe(4);
+  });
+
+  it("une requête refusée fait échouer ses demandes sans les laisser en attente, et la suivante repart", async () => {
+    const r = await Promise.allSettled([A.ctx.organizationId, "invalide"].map((o) => empreinteDe(db, de(o))));
+    expect(r.map((x) => x.status)).toEqual(["rejected", "rejected"]);
+    expect(await empreinteDe(db, de(A.ctx.organizationId))).toMatch(/^\d+:\d+$/);
   });
 });
 

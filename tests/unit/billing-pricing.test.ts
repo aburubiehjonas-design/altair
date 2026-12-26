@@ -166,6 +166,10 @@ describe("abonnement : accès", () => {
     const x = f({ live: 1, missingSince: d("2027-03-01") });
     expect(billingState(x, d("2027-03-14"), true)).toMatchObject({ kind: "impaye", why: "etablissement" });
     expect(billingState(x, d("2027-03-15"), true)).toEqual({ kind: "coupe", reason: "etablissement" });
+    // Abonné en avance pour un seul restaurant : la période gratuite promise au compte n'est jamais raccourcie.
+    const early = f({ live: 1, missingSince: d("2026-12-26") });
+    expect(billingState(early, d("2027-01-31"), true)).toMatchObject({ kind: "impaye", until: d("2027-02-01") });
+    expect(billingState(early, d("2027-02-01"), true)).toEqual({ kind: "coupe", reason: "etablissement" });
     const again = missingStart({ [MARK.missing]: d("2027-03-01").toISOString() }, d("2027-03-20"));
     expect(again).toEqual({ since: d("2027-03-09"), first: false });
     expect(missingStart({}, d("2027-03-20")).first).toBe(true);
