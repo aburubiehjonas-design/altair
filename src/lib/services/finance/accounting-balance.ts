@@ -13,7 +13,8 @@ import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";
 import { readTrialBalance } from "@/lib/pennylane/trial-balance";
 import {
   Money,
-  addMonthsClamped,
+  balanceGap,
+  comparisonPeriod,
   computeSig,
   fiscalYearToDate,
   loansFromBalance,
@@ -40,6 +41,8 @@ export interface AccountingCompany {
   establishments: number;
   error: string | null;
   accounts: number;
+  /** Écart entre débits et crédits de la balance de la période ; null si elle tombe juste (C19-260). */
+  gap: string | null;
 }
 export interface AccountingCompare {
   key: string;
@@ -198,8 +201,9 @@ export async function accountingView(
 ): Promise<AccountingView> {
   assertPermission(ctx, "accounting.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const previousPeriod: Period = { from: addMonthsClamped(period.from, -12), to: addMonthsClamped(period.to, -12) };
-  const previousPeriod2: Period = { from: addMonthsClamped(period.from, -24), to: addMonthsClamped(period.to, -24) };
+  // Mois entiers face à des mois entiers, 29 février compris (C19-261), comme Bénéfice et Pré-bilan.
+  const previousPeriod = comparisonPeriod(period, "same_date")!;
+  const previousPeriod2 = comparisonPeriod(previousPeriod, "same_date")!;
   const now = opts.now ?? Date.now();
 
   const groups = await pennylaneCompanies(ctx, establishmentIds, dbx);
@@ -234,10 +238,17 @@ export async function accountingView(
       prev.push(...b);
       prev2.push(...c);
       compared.push(...g.ids);
-      companies.push({ name: g.name, establishments: g.ids.length, error: null, accounts: a.length });
+      const gap = balanceGap(a);
+      companies.push({
+        name: g.name,
+        establishments: g.ids.length,
+        error: null,
+        accounts: a.length,
+        gap: gap === "0.00" ? null : gap,
+      });
     } catch (e) {
       if (!(e instanceof PennylaneError)) throw e;
-      companies.push({ name: g.name, establishments: g.ids.length, error: e.message, accounts: 0 });
+      companies.push({ name: g.name, establishments: g.ids.length, error: e.message, accounts: 0, gap: null });
     }
   }
   const okCount = companies.filter((c) => !c.error).length;

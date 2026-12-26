@@ -21,7 +21,7 @@ const HACCP_KIND_WORDS: readonly (readonly [string, string])[] = [
 ];
 /** Équipements HACCP, et recherche de lot quand la saisie contient un chiffre. */
 export function chercherHaccp(r: Recherche) {
-  const { today, dbx, family, q, can, org, estIn, tasks, chercher } = r;
+  const { today, dbx, family, q, can, org, ests, estIn, tasks, chercher } = r;
   if (can("haccp.view")) {
     // Audit 100/100 C-12 : équipements HACCP (frigo, congélateur…) par nom, type ou emplacement ; un numéro (avec un
     // chiffre) propose aussi la recherche de lot de la traçabilité.
@@ -31,14 +31,12 @@ export function chercherHaccp(r: Recherche) {
       dbx
         .select({
           id: E.id,
-          estId: E.establishmentId,
+          est: E.establishmentId,
           name: E.name,
           kind: E.kind,
           location: E.location,
-          est: schema.establishments.name,
         })
         .from(E)
-        .innerJoin(schema.establishments, eq(schema.establishments.id, E.establishmentId))
         .where(
           and(
             eq(E.organizationId, org),
@@ -58,8 +56,9 @@ export function chercherHaccp(r: Recherche) {
           items: rows.map((x) => ({
             id: x.id,
             title: x.name,
-            detail: [equipmentKindLabel(x.kind), x.location, x.est].filter(Boolean).join(" · "),
-            href: `/haccp/equipements?e=${x.estId}#equipement-${x.id}`,
+            detail: [equipmentKindLabel(x.kind), x.location].filter(Boolean).join(" · "),
+            href: `/haccp/equipements?e=${x.est}#equipement-${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -74,7 +73,8 @@ export function chercherHaccp(r: Recherche) {
               id: `lot:${q}`,
               title: `Chercher le lot « ${q} »`,
               detail: "Réceptions, étiquettes et préparations qui portent ce numéro ou ce produit",
-              href: `/haccp/tracabilite/lot?${new URLSearchParams({ q })}`,
+              // Un rappel concerne tous les restaurants, même quand un seul est choisi dans l'en-tête (C08-189).
+              href: `/haccp/tracabilite/lot?${new URLSearchParams({ ...(ests.length > 1 && { e: "all" }), q })}`,
             },
           ],
         }),

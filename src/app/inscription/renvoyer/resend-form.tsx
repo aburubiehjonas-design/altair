@@ -1,5 +1,5 @@
 "use client";
-import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
+import { estMessageCoupure, sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
 import { useActionState } from "react";
 import { MailCheck } from "lucide-react";
@@ -42,7 +42,14 @@ export function ResendForm() {
         <Label htmlFor="email" required>
           Adresse e-mail
         </Label>
-        <EmailInput id="email" name="email" autoComplete="email" required maxLength={200} />
+        <EmailInput
+          id="email"
+          name="email"
+          autoComplete="email"
+          required
+          maxLength={200}
+          aria-invalid={!!state.error && !estMessageCoupure(state.error)}
+        />
       </div>
       {state.error && (
         <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">

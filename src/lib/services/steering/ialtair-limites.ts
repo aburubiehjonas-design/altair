@@ -231,13 +231,6 @@ export const LIMITES: readonly {
       "Je ne peux pas le vérifier : votre comptabilité officielle est dans Pennylane. Je peux dire si des achats manquent sans doute dans mes calculs : demandez « Y a-t-il des anomalies ? ».",
   },
   {
-    mots: /^(?:quand|a quel moment)(?: est ce que| est ce qu)? (?:.* )?(?:faire|compter|refaire) (?:l |mon |un |le )?(?:inventaire|stock)$/,
-    titre: "Quand faire l'inventaire",
-    texte:
-      "Le plus simple est le dernier soir du mois, après le service : le coût matière du mois est alors juste. Je ne tiens pas de calendrier d'inventaire.",
-    lien: { href: "/stocks", label: "Voir le stock" },
-  },
-  {
     mots: /(?<= |^)si (?:j |je |on |nous )?(?:ouvre|ouvrais|ouvrait|ouvrons|ferme|fermais|reste ouvert)(?: \w+){0,2} (?:une|deux|1|2) heures? (?:de plus|plus (?:tot|tard)|en plus)(?= |$)/,
     titre: "Changer vos horaires",
     texte:
@@ -250,7 +243,7 @@ export const LIMITES: readonly {
       "Je ne choisis pas vos dates. Pour repérer une période calme, demandez-moi « Quel mois est le plus faible ? » ou « Quel jour est le plus calme ? ».",
   },
   {
-    mots: /(?<= |^)(?:cotisations? (?:sociales?|patronales?|salariales?)|charges? (?:sociales?|patronales?))(?= |$)/,
+    mots: /(?<= |^)(?:cotisations?(?: (?:sociales?|patronales?|salariales?))?|charges? (?:sociales?|patronales?))(?= |$)/,
     titre: "Cotisations sociales",
     texte:
       "Je compte les salaires et les cotisations ensemble : je ne donne pas les cotisations seules. La page Masse salariale montre le total, vos bulletins de paie le détail.",
@@ -503,7 +496,7 @@ export const LIMITES: readonly {
     lien: { href: "/ventes/caisse", label: "Voir les clôtures" },
   },
   {
-    mots: /(?<= |^)factures? (?:\w+ ){0,3}(?:pas (?:encore )?|non |a )(?:valide\w*|valider|verifie\w*|verifier)(?= |$)/,
+    mots: /(?<= |^)factures? (?:\w+ ){0,3}(?:pas (?:encore )?|non |a )(?:valide\w*|valider|verifie\w*|verifier)(?= |$)|(?<= |^)factures? (?:\w+ ){0,3}(?:en )?attente (?:de |d )(?:validation|verification)(?= |$)/,
     titre: "Factures à valider",
     texte:
       "Une facture d'achat enregistrée compte tout de suite dans vos chiffres : je ne sais pas lesquelles vous avez relues.",

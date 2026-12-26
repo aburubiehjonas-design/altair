@@ -102,7 +102,7 @@ export default async function HourBankPage({
         <div className="space-y-4">
           <form
             action={toggleHourBankAction}
-            className="flex items-center gap-3 rounded-tile border border-border bg-surface p-3 shadow-xs"
+            className="flex items-start gap-3 rounded-tile border border-border bg-surface p-3 shadow-xs"
             data-hour-bank-toggle
           >
             <FormPending />

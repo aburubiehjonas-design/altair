@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { Archive, ChevronDown, Clock, DoorClosed } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ActionForm } from "@/components/ui/action-form";
 import { verifyAuditChainAction } from "../member-actions";
@@ -21,6 +21,7 @@ import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } f
 import { pluriel } from "@/lib/format/pluriel";
 import { TechDetail } from "./tech-detail";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
+import { SettingsGroup, SettingsLink } from "@/components/ui/settings-list";
 import { PhoneMore } from "@/components/ui/phone-more";
 
 export const metadata: Metadata = { title: "Journal et données" };
@@ -112,68 +113,63 @@ export default async function AuditJournalPage({
         title="Journal et données"
         description="Qui a fait quoi, quand et pourquoi. Aucune ligne ne peut être modifiée ni supprimée."
       />
-      <div className={`mb-4 grid gap-4 ${mayDelete ? "xl:grid-cols-2" : ""}`}>
+      <div className={`mb-6 grid gap-6 ${mayDelete ? "xl:grid-cols-2" : ""}`}>
         {mayDelete && (
-          <Card data-my-data>
-            <p className="mb-3 text-body font-semibold text-fg">
-              Mes données{" "}
-              <span className="text-meta font-normal text-muted">
-                · toutes vos données, photos et documents compris
-              </span>
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <a
-                href="/administration/donnees/export"
-                download
-                className={buttonClass("secondary", "sm")}
-                data-export-all
-              >
-                Tout télécharger (ZIP)
-              </a>
-              <Link
-                href="/administration/donnees/conservation"
-                className={buttonClass("secondary", "sm")}
-                data-retention-link
-              >
-                Durées de conservation
-              </Link>
-              {s.ctx.role === "owner" && !s.org.isTest && (
-                <Link
-                  href="/administration/fermer"
-                  className="inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
-                  data-close-account
-                >
-                  {s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer le compte du restaurant…"}
-                </Link>
-              )}
-            </div>
-          </Card>
-        )}
-        <Card data-audit-integrity>
-          <p className="text-body font-semibold text-fg">Contrôle du journal</p>
-          <p className="mb-3 text-meta text-muted" data-audit-night={night ? (night.ok ? "ok" : "ko") : "none"}>
-            {!night ? (
-              "Contrôle automatique chaque nuit : pas encore fait."
-            ) : night.ok ? (
-              <>
-                Contrôle de la nuit du {SHORT.format(night.checkedAt)} : chaîne intacte,{" "}
-                {pluriel(night.lines.toLocaleString("fr-FR"), "ligne")}.
-              </>
-            ) : (
-              <span className="font-semibold text-danger">
-                Contrôle de la nuit du {SHORT.format(night.checkedAt)} : {night.reason}
-                {night.brokenSeq !== null ? ` (ligne n° ${night.brokenSeq})` : ""}. Prévenez l&apos;exploitant.
-              </span>
+          <SettingsGroup title="Mes données" data-my-data>
+            <SettingsLink
+              href="/administration/donnees/export"
+              download
+              icon={Archive}
+              label="Tout télécharger (ZIP)"
+              hint="Toutes vos données, photos et documents compris"
+              data-export-all
+            />
+            <SettingsLink
+              href="/administration/donnees/conservation"
+              icon={Clock}
+              label="Durées de conservation"
+              data-retention-link
+            />
+            {s.ctx.role === "owner" && !s.org.isTest && (
+              <SettingsLink
+                href="/administration/fermer"
+                icon={DoorClosed}
+                label={
+                  <span className="text-danger">
+                    {s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer le compte du restaurant…"}
+                  </span>
+                }
+                data-close-account
+              />
             )}
-          </p>
-          <ActionForm
-            action={verifyAuditChainAction}
-            submit="Vérifier l'intégrité du journal"
-            pending="Vérification…"
-            className="space-y-3"
-            buttonClass={buttonClass("secondary", "sm")}
-          />
-        </Card>
+          </SettingsGroup>
+        )}
+        <SettingsGroup title="Contrôle du journal" data-audit-integrity>
+          <div className="px-4 py-4">
+            <p className="mb-3 text-meta text-muted" data-audit-night={night ? (night.ok ? "ok" : "ko") : "none"}>
+              {!night ? (
+                "Contrôle automatique chaque nuit : pas encore fait."
+              ) : night.ok ? (
+                <>
+                  Contrôle de la nuit du {SHORT.format(night.checkedAt)} : chaîne intacte,{" "}
+                  {pluriel(night.lines.toLocaleString("fr-FR"), "ligne")}.
+                </>
+              ) : (
+                <span className="font-semibold text-danger">
+                  Contrôle de la nuit du {SHORT.format(night.checkedAt)} : {night.reason}
+                  {night.brokenSeq !== null ? ` (ligne n° ${night.brokenSeq})` : ""}. Prévenez l&apos;exploitant.
+                </span>
+              )}
+            </p>
+            <ActionForm
+              action={verifyAuditChainAction}
+              submit="Vérifier l'intégrité du journal"
+              pending="Vérification…"
+              className="space-y-3"
+              buttonClass={buttonClass("secondary", "sm")}
+            />
+          </div>
+        </SettingsGroup>
       </div>
       {restricted && (
         <div className="mb-4">

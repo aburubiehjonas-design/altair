@@ -73,3 +73,38 @@ it("400 journées pointées tirées au hasard : mêmes minutes qu'un comptage mi
     ]);
   }
 });
+
+it("nuits de changement d'heure : la durée réelle, pas l'heure affichée (C02-209)", () => {
+  const count = (day: string, marks: [string, string][]) => {
+    const e = marks.map(([kind, iso]) => ({ kind, at: new Date(iso), status: "ok" }));
+    const h = chooseDayMinutes([], e, { plannedFallback: "any" });
+    return [h.minutes, dayNightMinutes([], e, h), dayMinutesAfterMidnight(day, [], e, h)];
+  };
+  // Heure d'hiver : 18 h à 4 h font 11 heures, dont 7 de nuit, moins la pause de 1 h à 1 h 30.
+  expect(
+    count("2026-10-24", [
+      ["in", "2026-10-24T18:00:00+02:00"],
+      ["break_start", "2026-10-25T01:00:00+02:00"],
+      ["break_end", "2026-10-25T01:30:00+02:00"],
+      ["out", "2026-10-25T04:00:00+01:00"],
+    ]),
+  ).toEqual([630, 390, 270]);
+  // Pause commencée à 2 h 30 et finie à 2 h 10, dans l'heure doublée : 40 minutes.
+  expect(
+    count("2026-10-24", [
+      ["in", "2026-10-24T20:00:00+02:00"],
+      ["break_start", "2026-10-25T02:30:00+02:00"],
+      ["break_end", "2026-10-25T02:10:00+01:00"],
+      ["out", "2026-10-25T04:00:00+01:00"],
+    ]),
+  ).toEqual([500, 380, 260]);
+  // Heure d'été : 20 h à 5 h font 8 heures.
+  expect(
+    count("2027-03-27", [
+      ["in", "2027-03-27T20:00:00+01:00"],
+      ["break_start", "2027-03-27T23:00:00+01:00"],
+      ["break_end", "2027-03-27T23:20:00+01:00"],
+      ["out", "2027-03-28T05:00:00+02:00"],
+    ]),
+  ).toEqual([460, 340, 240]);
+});
