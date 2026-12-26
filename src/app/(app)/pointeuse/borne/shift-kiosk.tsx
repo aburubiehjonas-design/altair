@@ -753,7 +753,7 @@ export function ShiftKiosk({
             </>
           )}
         </div>
-        {/* Seulement les initiales présentes : les 26 lettres à 44 px dépassaient l'écran d'une tablette. */}
+        {/* Seulement les initiales présentes, à 44 px ; grande équipe : elles se resserrent (24 px au moins) pour rester toutes visibles. */}
         <nav
           aria-label="Index alphabétique"
           className="absolute inset-y-4 right-0 hidden flex-col items-center overflow-y-auto sm:flex"
@@ -763,7 +763,7 @@ export function ShiftKiosk({
               key={l}
               type="button"
               onClick={() => jump(l)}
-              className="flex min-h-11 w-9 shrink-0 items-center justify-center text-sm font-semibold leading-none text-fg touch-manipulation"
+              className="flex h-11 min-h-6 w-9 items-center justify-center text-sm font-semibold leading-none text-fg touch-manipulation"
             >
               {l}
             </button>
