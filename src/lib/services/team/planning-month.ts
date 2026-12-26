@@ -6,7 +6,7 @@ import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { addDays, fmtHours, mondayOf } from "@/lib/team/planning";
-import type { MonthGridCell } from "@/lib/team/planning-month-pdf";
+import type { MonthGridCell } from "@/lib/team/planning-month-grille";
 import { monthPlanningData } from "./planning-export-mois";
 
 export interface MonthViewCell extends MonthGridCell {

@@ -18,7 +18,7 @@ import {
 } from "@/lib/services/team/planning-signatures";
 import { parisDate } from "@/lib/team/clock";
 import { addDays, mondayOf } from "@/lib/team/planning";
-import { ALWAYS_COUNTED, gridSummary, gridStyle } from "@/lib/team/planning-month-pdf";
+import { ALWAYS_COUNTED, gridSummary, gridStyle } from "@/lib/team/planning-month-grille";
 import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

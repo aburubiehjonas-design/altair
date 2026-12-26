@@ -11,7 +11,7 @@ import {
 } from "@/lib/services/team/presence-sheet";
 import { CLOCK_KIND_LABEL } from "@/lib/team/clock";
 import { absenceLabel, fmtHours } from "@/lib/team/planning";
-import { gridStyle } from "@/lib/team/planning-month-pdf";
+import { gridStyle } from "@/lib/team/planning-month-grille";
 import type { MonthCellData } from "./month-rows";
 
 export const WD = ["D", "L", "M", "M", "J", "V", "S"];
