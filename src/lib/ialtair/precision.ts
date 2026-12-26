@@ -612,8 +612,28 @@ export function joursPresents(texte: string): { dit: string; rangs: readonly num
 /** « Mon panier moyen le week-end » : tous les week-ends récents, et non le dernier seulement. Rang des jours, lundi = 0. */
 const CES_JOURS =
   /(?<= |^)(?:(?:tous |toutes )?les |des |\w+ derniers )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s(?: (?:de |d |du |en |depuis |cette |ce )|$)/;
+const EN_SEMAINE = ici(
+  "(?:en|(?:les |des )?jours? de) semaine (?:(?:en|de|d|du|sur|pour|la|cette) )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\\d\\d|ce mois|cette annee|le mois dernier|l annee derniere|l an dernier|semaine(?: derniere| passee)?)",
+);
 /** Des jours nommés sur une période écrite : leur total compte autant que leur moyenne. */
-export const cesJoursLa = (texte: string): boolean => CES_JOURS.test(texte);
+export const cesJoursLa = (texte: string): boolean => CES_JOURS.test(texte) || EN_SEMAINE.test(texte);
+
+const LA_SEMAINE =
+  "(?:en|la|pendant la|les jours de) semaine(?! (?:derniere|prochaine|passee|precedente|d avant|du|\\d))";
+const LE_WEEK_END = "week ends?(?! (?:dernier|prochain|passe|precedent|d avant|du|\\d|de (?:paques|pentecote|noel)))";
+const FACE_A = "(?:contre|ou|et|vs|versus|face|que|qu|par rapport|compare|comparee?s?)";
+const SEMAINE_ET_WEEK_END = ici(
+  `${LA_SEMAINE} (?:\\w+ ){0,3}${FACE_A} (?:\\w+ ){0,3}${LE_WEEK_END}|(?<!ce )${LE_WEEK_END} (?:\\w+ ){0,3}${FACE_A} (?:\\w+ ){0,3}${LA_SEMAINE}`,
+);
+/** « Couverts en semaine contre le week-end en novembre » : deux sortes de jours, et ce qui reste dit la période. */
+export const semaineOuWeekEnd = (texte: string): string | null =>
+  SEMAINE_ET_WEEK_END.test(texte)
+    ? texte
+        .replace(ici(LA_SEMAINE), " ")
+        .replace(ici(`(?:(?:le|les|du|des|au|aux|en) )?${LE_WEEK_END}`), " ")
+        .replace(/ +/g, " ")
+        .trim()
+    : null;
 const JOURS_NOMMES = "lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche";
 /**
  * « Le résultat du samedi en novembre » : le jour de la semaine que la réponse sur tout le mois ne sépare pas. Une date
@@ -637,10 +657,7 @@ export function joursHabituels(texte: string): { dit: string; rangs: readonly nu
       return { dit: `du ${deA[1]} au ${deA[2]}`, rangs: [0, 1, 2, 3, 4, 5, 6].filter((i) => i >= a && i <= b) };
   }
   // « CA en semaine en novembre » : du lundi au vendredi de ce mois, et non tout le mois.
-  const enSemaine = ici(
-    "en semaine (?:(?:en|de|d|du|sur|pour) )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\\d\\d|ce mois|cette annee|le mois dernier|l annee derniere|l an dernier)",
-  );
-  if (enSemaine.test(texte)) return { dit: "en semaine (du lundi au vendredi)", rangs: [0, 1, 2, 3, 4] };
+  if (EN_SEMAINE.test(texte)) return { dit: "en semaine (du lundi au vendredi)", rangs: [0, 1, 2, 3, 4] };
   // « Les samedis de novembre », « les trois derniers samedis » : ces jours-là, et non toute la période.
   const cesJours = CES_JOURS.exec(texte);
   if (cesJours) {

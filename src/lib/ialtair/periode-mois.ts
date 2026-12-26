@@ -218,7 +218,7 @@ export function saison({ texte, today, futur, has, plage }: Lecture): PeriodeLue
   const m =
     seule ??
     has(
-      "(?:l |cet |cette |au |le |ce |en |d |de |du |ca |ventes |couverts )(ete|hiver|printemps|automne)(?: (20\\d\\d))?(?! (?:prochain|meteo))",
+      "(?:l |cet |cette |au |le |ce |en |d |de |du |ca |ventes |couverts |clients |moyens? |charges |achats |salaires |salariale |marge |resultat |benefice )(ete|hiver|printemps|automne)(?: (20\\d\\d))?(?! (?:prochain|meteo))",
     );
   if (m && !has("(?:a|ont|avait|avoir|aurait) ete")) {
     const [de, a] = {
@@ -236,7 +236,14 @@ export function saison({ texte, today, futur, has, plage }: Lecture): PeriodeLue
       // « L'été dernier » en juillet, « l'hiver dernier » en décembre : celui d'avant, pas celui qui commence.
       if (!futur && has("(?:ete|hiver|printemps|automne) (?:dernier|passe|precedent)") && de1(y).to >= today) y -= 1;
     }
-    return plage(de1(y).from, de1(y).to);
+    const { from, to } = de1(y);
+    // « Début de l'été », « fin de l'hiver » : le premier ou le dernier mois, et non toute la saison.
+    const bout = has("(debut|fin) (?:de |d )?(?:l |cet |du )?(?:ete|hiver|printemps|automne)")?.[1];
+    return bout === "debut"
+      ? plage(from, addDaysIso(from, 29))
+      : bout
+        ? plage(addDaysIso(to, -29), to)
+        : plage(from, to);
   }
   return null;
 }
