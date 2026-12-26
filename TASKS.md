@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.5830.0 (Administration ALTAIR, tour 55) : explications des cartes sur toute la largeur au téléphone, recherche des demandes, liens dans Impayés et Sécurité (C14-166 à C14-169).
 - [x] Audit 360°, chantier 13, tour 82 (v0.2397.0) : accès Google retiré à l'effacement d'un compte, message exact après avoir délié Facebook (C13-192, C13-193).
 - [x] v0.2401.0 : audit 360°, chantier 11, tour 54 : une page sans donnée ne dit plus « tout va bien » (borne, retards, transports, fin de mois, anciens avis, présence, avoirs, heures HACCP, proposition de planning) (C11-092).
 - [x] v0.2408.0 : Achats, tour 42 de l'audit 360° (C03-260 à C03-264).
