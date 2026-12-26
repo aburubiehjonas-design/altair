@@ -2136,6 +2136,54 @@ const USAGES: readonly RegleDite[] = [
       },
     },
   },
+  {
+    si: [
+      mots("(?:lave (?:vaisselle|verres?)|plonge|machine a laver la vaisselle)"),
+      mots("temperatures?|degres?|°|chauffe|\\d{2}|chaud|tiede|froide?"),
+    ],
+    sauf: mots(
+      "combien (?:coute|d heures)|(?:ne |n )?(?:chauffe|marche|fonctionne) (?:plus|pas)|prix|panne|loyer|achete\\w*",
+    ),
+    dit: {
+      titre: "La température du lave-vaisselle",
+      texte:
+        "Repère du métier : 65 °C au lavage et 80 °C au rinçage. En dessous, les microbes ne sont pas bien détruits et la vaisselle sèche mal. Attendez la fin de la chauffe, videz et nettoyez la cuve et les filtres, puis regardez de nouveau. Si cela ne remonte pas, relavez à la main à l'eau très chaude et appelez le dépanneur. La notice de votre machine passe avant ces chiffres.",
+      page: { href: "/administratif/pannes", label: "Signaler une panne" },
+      source: {
+        label: "L'Hôtellerie Restauration, température du lave-vaisselle",
+        url: "https://www.lhotellerie-restauration.fr/sos-experts/question-reponse/lave-vaisselle-a-quelle-temperature-doit-il-monter-pour-detruire-les-germes-42265",
+      },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("heures passees par tache")],
+    dit: {
+      titre: "Les heures par tâche",
+      texte:
+        "ALTAIR connaît les heures de chaque personne, pas ce qu'elle fait pendant ces heures : je ne peux pas compter le ménage, la plonge ou la mise en place à part. Pour le suivre, créez un poste à ce nom dans le planning.",
+      page: { href: "/planning", label: "Voir le planning" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("reserve sur le bon de livraison que faire")],
+    dit: {
+      titre: "Le bon de livraison",
+      texte:
+        "Écrivez dessus ce qui ne va pas avant de signer : le produit, la quantité, la température ou l'état. Faites signer le livreur et gardez une photo. Ne signez jamais « sous réserve » sans détail : cela ne prouve rien. Notez ensuite la réception dans ALTAIR et demandez l'avoir au fournisseur.",
+      page: { href: "/achats/avoirs", label: "Demander un avoir" },
+    },
+  },
+  {
+    si: [mots("fournisseurs?|artisan|prestataire|livreur|installateur"), mots("acomptes?|avance|arrhes")],
+    sauf: mots("combien|salariee?s?"),
+    dit: {
+      titre: "Un acompte demandé par un fournisseur",
+      texte:
+        "C'est courant pour un gros achat ou des travaux, pas pour une livraison de tous les jours. Ne payez qu'avec un devis signé qui dit le montant, la date de livraison et ce qui se passe en cas d'annulation. Demandez une facture d'acompte et payez par virement, après avoir vérifié le RIB par téléphone au numéro que vous connaissez déjà.",
+    },
+  },
 ];
 
 /** La règle demandée, ou rien : la question porte alors sur les données du restaurant. */

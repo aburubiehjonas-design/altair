@@ -745,6 +745,23 @@ const SUITES: readonly Suite[] = [
         : null;
     },
   },
+  // « Donne-moi trois conseils », puis « développe le premier ».
+  {
+    mots: seule(
+      "(?:(?:tu peux )?(?:developpe\\w*|explique\\w*|detaille\\w*|precise\\w*|parle moi du|dis m en plus sur)(?: moi)? )?(?:le |la )?(premiere?|deuxieme|second|seconde|troisieme|dernier)(?: (?:conseil|idee|piste))?",
+    ),
+    apres: ["rentabilite"],
+    question: (a, m) =>
+      `pistes de rentabilite piste numero ${/^premi/.test(m[1]!) ? 1 : /^(?:deux|second)/.test(m[1]!) ? 2 : /^trois/.test(m[1]!) ? 3 : "derniere"} ${a.quand}`.trim(),
+  },
+  // « Combien d'avis négatifs ? », puis « répondu à tous ? »
+  {
+    mots: seule(
+      "(?:j ai |on a |ai je |a t on )?(?:bien )?repondu (?:a )?(?:tous|toutes|tout le monde)|(?:ils|elles) ont (?:tous |toutes )?(?:eu )?(?:une )?reponses?",
+    ),
+    apres: ["avis"],
+    question: () => "combien d avis sans reponse",
+  },
   // « Combien de jours ouverts en novembre ? », puis « et en octobre ? » : le même compte, sur l'autre mois.
   {
     mots: seule("(?:en |pour )?(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)"),

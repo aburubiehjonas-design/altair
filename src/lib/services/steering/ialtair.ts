@@ -15,7 +15,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { publicHolidays } from "@/lib/forecast/calendar";
 import { SITES_MAX, TROP_BEAU } from "@/lib/services/steering/ialtair-commun";
 import { DomainError } from "@/lib/errors";
-import { lireQuestion, INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
+import { lireQuestion, sansFautes, INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
 import { controlesDemandes } from "@/lib/ialtair/controles";
 import {
   lirePeriode,
@@ -70,7 +70,7 @@ import {
   regleDuTravail,
 } from "@/lib/ialtair/savoir";
 import { DEJA_FAIT } from "@/lib/ialtair/deja-fait";
-import { temperatureConseillee } from "@/lib/ialtair/froid";
+import { degreAnnonce, temperatureConseillee } from "@/lib/ialtair/froid";
 import { deuxProduits } from "@/lib/ialtair/familles";
 import { toDecimal } from "@/lib/finance";
 import { gardeSonChiffre, gesteDemande, guidesPour, demandeUnCompte } from "@/lib/ialtair/gestes";
@@ -557,6 +557,9 @@ export async function repondre(
   // Une urgence passe avant tout, même quand la phrase nomme une personne ; lue aussi sans correction d'orthographe.
   const urgence = urgenceDemandee(ditBrut) ?? urgenceDemandee(l.texte);
   if (urgence) return fin([blocDefinition(urgence, vue.view)], []);
+  // « La chambre froide est montée à 12 » : le degré dit passe avant le dernier relevé, qui rassurerait à tort (C15-468).
+  const degre = degreAnnonce(posee, avant?.derniere) ?? degreAnnonce(sansFautes(posee), avant?.derniere);
+  if (degre) return fin([blocDefinition(degre, vue.view)], []);
   const calendrier = calendrierDemande(ditBrut, today);
   if (calendrier) return fin([blocDefinition(calendrier, vue.view)], []);
   const repete = avant?.refus ? relance(ditBrut, ["ca"]) : null;
@@ -1262,6 +1265,14 @@ export async function repondre(
     motsEcrits,
     direTendance(motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite))),
   );
+  const lueIci = gardes[0] ? lire(textePeriode, gardes[0]) : null;
+  const inegales = !!contre && !!lueIci && lueIci.nature !== "jour" && lirePeriode(contre, today)?.nature === "jour";
+  if (inegales && lus[0])
+    lus[0] = {
+      ...lus[0],
+      texte: `Je ne compare pas toute une période à une seule journée. ${lus[0].texte}`,
+      certitude: lus[0].certitude === "sure" ? "partielle" : lus[0].certitude,
+    };
   return fin(signalerOublis(motsEcrits, lus, noms), suites, {
     sujets: gardes,
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,

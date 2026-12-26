@@ -22,13 +22,16 @@ const MESURE =
   /(?<= |^)(?:hier|aujourd|ce matin|ce midi|ce soir|demain|semaine|releve\w*|mesure\w*|dehors|meteo|il fait|fait il|fera|actuel\w*|maintenant|en ce moment)(?= |$)/;
 
 const EQUIPEMENTS: readonly [RegExp, string][] = [
-  [/(?<= |^)(?:congelateurs?|congelo)(?= |$)/, "congelateur"],
+  [/(?<= |^)(?:congelateurs?|congelos?|armoires? negatives?)(?= |$)/, "congelateur"],
   [
     /(?<= |^)chambres? (?:froides? )?negatives?(?= |$)|(?<= |^)chambres? froides? negatives?(?= |$)/,
     "chambre_negative",
   ],
   [/(?<= |^)chambres? froides?(?= |$)/, "chambre_positive"],
-  [/(?<= |^)(?:frigos?|refrigerateurs?|timbres?)(?= |$)/, "refrigerateur"],
+  [
+    /(?<= |^)(?:frigos?|frigidaires?|refrigerateurs?|timbres?|armoires? (?:froides?|refrigerees?|positives?))(?= |$)/,
+    "refrigerateur",
+  ],
   [/(?<= |^)vitrines?(?= |$)/, "vitrine"],
   [/(?<= |^)saladettes?(?= |$)/, "saladette"],
   [/(?<= |^)(?:bains? maries?|etuves?|maintien (?:au )?chaud|plats? chauds?)(?= |$)/, "maintien_chaud"],
@@ -81,10 +84,14 @@ const APPAREIL_A =
 const PLACE =
   /(?<= |^)(frigos?|refrigerateurs?|congelateurs?|chambres? froides?|vitrines?) (?:du|de la|de l|des|au|a cote du) bar(?= |$)/g;
 
+/** « Il fait 30 degrés et le frigo est en panne » : la chaleur du jour, et non celle de l'appareil. */
+const CHALEUR = /(?<= |^)il (?:fait|faisait|a fait) (?:moins )?\d{1,2}(?:,\d)? ?(?:°c?|degres?|c)(?= |$)(?! dans)/g;
+
 function horsLimite(ecrit: string): Definition | null {
   // « Depuis ce matin » dit la durée, pas un relevé à lire.
   const texte = ecrit
     .replace(PLACE, "$1")
+    .replace(CHALEUR, "")
     .replace(/ (?:depuis|des) (?:hier|ce matin|ce midi)(?: (?:soir|matin|midi))?(?= |$)/, "")
     // « Il était à 9 hier soir » : le degré est donné, le moment ne demande pas le relevé.
     .replace(
@@ -93,7 +100,11 @@ function horsLimite(ecrit: string): Definition | null {
     );
   const lu = DEGRES.exec(texte) ?? APPAREIL_A.exec(texte);
   if (!lu || !(QUE_FAIRE.test(texte) || CONSTAT.test(texte)) || MESURE.test(texte)) return null;
-  const degres = `${(lu[1] ?? lu[3]) ? "-" : ""}${(lu[2] ?? lu[4]!).replace(",", ".")}`;
+  return verdict(texte, `${(lu[1] ?? lu[3]) ? "-" : ""}${(lu[2] ?? lu[4]!).replace(",", ".")}`);
+}
+
+/** Le degré dit dans la question, face à la limite du produit ou de l'appareil nommé. */
+function verdict(texte: string, degres: string): Definition | null {
   const recu = /(?<= |^)(?:livraisons?|livree?s?|arrivee?s?|recue?s?|reception|fournisseur)(?= |$)/.test(texte);
   const produit = PRODUITS.find(([mots]) => mots.test(texte));
   const p = produit && RECEPTION_CATEGORIES.find((c) => c.code === produit[1]);
@@ -118,6 +129,13 @@ function horsLimite(ecrit: string): Definition | null {
   const e = equipement && EQUIPMENT_KINDS.find((k) => k.code === equipement[1]);
   if (!e) return null;
   const bon = isConform(degres, e.min, e.max);
+  // « Le congélateur est à 18 » : le signe moins est souvent oublié, les deux cas sont dits.
+  if (!bon && !degres.startsWith("-") && e.min === null && e.max !== null && isConform(`-${degres}`, null, e.max))
+    return {
+      titre: "Température d'un appareil",
+      texte: `${e.label} : ${plage(null, e.max)}. Si l'écran montre ${formatTemperature(`-${degres}`)}, c'est dans la limite. S'il montre vraiment ${formatTemperature(degres)}, sans le signe moins, c'est hors limite : déplacez les produits dans un autre appareil, jetez ce qui a décongelé et signalez la panne.`,
+      page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+    };
   return {
     titre: "Température d'un appareil",
     texte: `${e.label} : ${plage(e.min, e.max)}. ${
@@ -127,6 +145,116 @@ function horsLimite(ecrit: string): Definition | null {
     }`,
     page: { href: "/haccp/temperatures", label: "Noter un relevé" },
   };
+}
+
+const APPAREIL =
+  "(?:frigos?|frigidaires?|refrigerateurs?|congelateurs?|congelos?|chambres? (?:froides?|negatives?|positives?)|vitrines?|saladettes?|timbres?|armoires? (?:froides?|refrigerees?|negatives?|positives?))";
+const VALEUR = "(moins )?(\\d{1,2}(?:,\\d)?)";
+const ENVIRON =
+  "(?:(?:plus de|environ|presque|pres de|sous|en dessous de|au dessous de|au moins|au dessus de|autour de|quasiment|deja|encore|jusqu a|meme) )?";
+/** Ce qui peut suivre un degré donné sans son unité ; « 9 h », « 3 portes » ou « 14 euros » n'en sont pas. */
+const APRES_LE_DEGRE =
+  "(?= ?(?:°c?|degres?|c)(?= |$)|$| (?:hier|avant|apres|aujourd|ce|cette|cet|depuis|pendant|toute?|dans la (?:nuit|matinee|journee|soiree)|la (?:nuit|veille)|en (?:arrivant|ouvrant|rentrant|revenant|pleine|debut|fin|plein)|au (?:matin|reveil|lieu|debut|moment|retour|petit)|quand|et|puis|ou|mais|je|on|que|quoi|ca|il|elle|le (?:matin|soir|midi|week|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|du (?:matin|soir)|l apres midi|a (?:l|la|mon|notre|midi|minuit|\\d{1,2} h\\w*)|vers|alors|donc|est|maintenant|encore|toujours|normal|grave|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|meme|sans)(?= |$))";
+const ETAT =
+  "(?:est|sont|soit|etait|etaient|ete|(?:re)?mont\\w*|grimp\\w*|pass\\w*|(?:re)?descend\\w*|(?:re)?tomb\\w*|affich\\w*|indiqu\\w*|marqu\\w*|attei\\w*|depass\\w*|(?:re)?trouv\\w*|reste\\w*|bloque\\w*|tourn\\w*|dit|disait|donne|montre|fait|faisait|releve\\w*|mesure\\w*|note\\w*)";
+const DEGRE_DIT = [
+  // « La chambre froide est montée à 12 cette nuit ».
+  `${ETAT} (?:(?:bien|vite|soudain\\w*|brusquement|maintenant|d un coup) )?${ENVIRON}(?:a |de )?${ENVIRON}${VALEUR}${APRES_LE_DEGRE}`,
+  // « On a trouvé le frigo à 14 en arrivant ».
+  `${APPAREIL}(?: [a-z]+){0,3}?(?: \\d)? a ${ENVIRON}${VALEUR}${APRES_LE_DEGRE}`,
+  // « 12 degrés dans la chambre froide », « il faisait 12 dans le frigo ».
+  `(?:(?:fait|faisait) ${VALEUR}|${VALEUR} ?(?:°c?|degres?|c)) (?:\\w+ ){0,3}?(?:dans|pour|sur|au) (?:\\w+ )?${APPAREIL}(?= |$)`,
+  // « Chambre froide 12 degrés ».
+  `${APPAREIL}(?: [a-z]+){0,4}? ${VALEUR} ?(?:°c?|degres?|c)(?= |$)`,
+].map((motif) => new RegExp(`(?<= |^)${motif}`, "g"));
+const NOMME = new RegExp(`(?<= |^)${APPAREIL}(?= |$)`);
+const SEULEMENT_UN_DEGRE = new RegExp(
+  `^(?:a |de )?${VALEUR} ?(?:°c?|degres?)(?: (?:hier|ce|cette|la|dans|soir|matin|midi|nuit|journee))*$`,
+);
+/** Un petit numéro (« frigo 2 ») désigne l'appareil. */
+const NOMBRE_SEUL = new RegExp(
+  `^(?:(?:le|la|mon|ma|notre|releve(?: du| de la)?) )?${APPAREIL} (moins )?([5-9]|[1-9]\\d|\\d{1,2},\\d)(?: (?:hier|ce|cette|soir|matin|midi|nuit))*$`,
+);
+/** Une vraie question, une alerte à régler ou un ordre : le degré n'y est pas un fait. */
+const PAS_UN_FAIT =
+  /^(?:est ce qu(?:e|il|elle)? (?!c est|ca |je |on )|quels? |quelles? |a quelle |qui |ou |note |notes |noter |ajoute\w* |enregistre\w* |saisi\w* )|(?<= |^)(?:combien|quelle temperature|previen\w*|preven\w*|alert\w*|notifi\w*|nettoy\w*|repar\w*|degivr\w*|euros?|prix)(?= |$)|€/;
+/** « Il ne descend pas en dessous de 7 », « n'arrive plus à descendre à 4 » : trop chaud, quel que soit le degré visé. */
+const NE_DESCEND_PLUS =
+  /(?<= |^)(?:(?:re)?descend\w* (?:pas|plus|jamais)|arrive (?:pas|plus) a (?:re)?descendre|refroidi\w* (?:pas|plus|mal))(?= |$)/;
+/** « La chambre froide a pris 12 degrés » : une hausse, et non la température atteinte. */
+const HAUSSE = new RegExp(
+  `(?<= |^)(?:pris|gagne|augmente de|(?:re)?montee?s? de|grimpe de) ${VALEUR}${APRES_LE_DEGRE}`,
+);
+
+const SANS_APPAREIL: Definition = {
+  titre: "De quel appareil parlez-vous ?",
+  texte: `Dites-moi l'appareil ou le produit, par exemple « le frigo était à 9 degrés hier soir ». Les repères : ${[
+    "refrigerateur",
+    "chambre_positive",
+    "congelateur",
+  ]
+    .map((code) => EQUIPMENT_KINDS.find((k) => k.code === code)!)
+    .map((k) => `${k.label.toLowerCase()}, ${plage(k.min, k.max)}`)
+    .join(" ; ")}.`,
+  page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+  certitude: "partielle",
+};
+
+/**
+ * « Le frigo était à 9 hier soir », « la chambre froide est montée à 12 » : un degré annoncé pour un appareil froid. Se lit sur les mots
+ * de la personne, avant toute récriture : une fois le degré perdu, le dernier relevé noté rassurait à tort (C15-468).
+ */
+export function degreAnnonce(ecrit: string, avant?: string | null): Definition | null {
+  const dit = ecrit
+    .replace(PLACE, "$1")
+    .replace(CHALEUR, "")
+    // « De 3 à 12 », « entre 5 et 9 » : c'est la plus haute qui compte.
+    .replace(
+      / (?:de (?:moins )?\d{1,2}(?:,\d)?(?: ?(?:°c?|degres?|c))? a|entre (?:moins )?\d{1,2}(?:,\d)? et) (?=(?:moins )?\d{1,2}(?:,\d)?(?! ?h))/g,
+      " a ",
+    );
+  if (PAS_UN_FAIT.test(dit)) return null;
+  // « Il était à 9 hier soir », « 9 degrés » : l'appareil de la question d'avant.
+  const deja = NOMME.test(dit)
+    ? null
+    : /^(?:(?:et |oui |non )?(?:il|elle|ils|elles|ca|c)|(?:a |de )?(?:moins )?\d)(?= |\d|$|,)/.test(dit) &&
+      NOMME.exec(avant ?? "")?.[0];
+  const texte = deja ? `${deja} ${dit}` : dit;
+  // « 9 degrés hier soir », sans rien avant : l'appareil manque, et ce ne sont pas les ventes du soir.
+  if (SEULEMENT_UN_DEGRE.test(texte)) return SANS_APPAREIL;
+  const dits = DEGRE_DIT.flatMap((motif) =>
+    [...texte.matchAll(motif)].map((m) => {
+      const [moins, valeur] = m[2] ? [m[1], m[2]] : [m[3], m[4]!];
+      return `${moins ? "-" : ""}${valeur.replace(",", ".")}`;
+    }),
+  );
+  const appareil = EQUIPEMENTS.find(([mots]) => mots.test(texte));
+  const e = appareil && EQUIPMENT_KINDS.find((k) => k.code === appareil[1]);
+  if (!e || !NOMME.test(texte)) {
+    // « La viande est montée à 12 degrés cette nuit » : au-delà de 20 °C, on parle d'une cuisson ou d'un plat chaud.
+    const froid = dits.length && toDecimal(dits[0]!).lt(20) && !CUISSON.test(texte) && !PLAT_CHAUD.test(texte);
+    return froid && /(?<= |^)(?:degres?|nuit|soir|matin|veille)(?= |$)/.test(texte) ? verdict(texte, dits[0]!) : null;
+  }
+  if (HAUSSE.test(texte) || NE_DESCEND_PLUS.test(texte))
+    return {
+      titre: "Température d'un appareil",
+      texte: `Mesurez la température maintenant. ${e.label} : ${plage(e.min, e.max)}. Au-dessus, vérifiez la porte et le réglage, déplacez les produits dans un autre appareil et signalez la panne. Jetez les produits fragiles si vous ne savez pas depuis combien de temps ils ont réchauffé.`,
+      page: { href: "/haccp/temperatures", label: "Noter un relevé" },
+    };
+  // « Monté à 9 puis redescendu à 3 » : un seul degré hors limite suffit à le dire.
+  if (dits.length) return verdict(texte, dits.find((d) => !isConform(d, e.min, e.max)) ?? dits[0]!);
+  // « Frigo : 9 » : un nombre seul près de l'appareil. Sans certitude, mais jamais le dernier relevé à la place.
+  const seul = NOMBRE_SEUL.exec(texte);
+  if (!seul) return null;
+  const lu = `${seul[1] ? "-" : ""}${seul[2]!.replace(",", ".")}`;
+  const suite = verdict(texte, lu);
+  return (
+    suite && {
+      ...suite,
+      texte: `Si vous parlez de ${formatTemperature(lu)} : ${suite.texte} Pour le relevé d'un appareil qui porte ce numéro, demandez « température du ${NOMME.exec(texte)![0]} ${seul[2]} ».`,
+      certitude: "partielle",
+    }
+  );
 }
 
 /** « Que faire si la livraison arrive chaude ? » : la règle à l'arrivée, sans degré donné dans la question. */

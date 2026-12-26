@@ -77,7 +77,7 @@ const NOTIONS: readonly Notion[] = [
   { mots: mot("marges?"), repris: /marge|cout|resultat/ },
   { mots: mot("retards?"), repris: /retard|echu|heure|livraison|avance|par rapport/ },
   { mots: mot("pannes?"), repris: /panne|maintenance|reparation/ },
-  { mots: mot("avis|etoiles?"), repris: /avis|etoile/ },
+  { mots: mot("(?<!a ton |a votre )avis|etoiles?"), repris: /avis|etoile/ },
   { mots: mot("inventaires?"), repris: /inventaire/ },
   { mots: mot("reservations?"), repris: /reserv/ },
   { mots: mot("allergenes?|gluten"), repris: /allergene|gluten/ },
@@ -165,6 +165,20 @@ export function motsOublies(question: string, blocs: readonly Bloc[], noms: read
   const vend =
     /(?<= |^)fournisseurs? (?:de |d |du |des )(?!(?:la|l|ce|cette|mon|ma|mes)(?= |$))([a-z]{4,})(?= |$)/.exec(voulu);
   if (vend && !tout.includes(vend[1]!.replace(/s$/, ""))) notions.push(vend[1]!);
+  // « Combien je dépense en emballages ? » : toutes les charges ne répondent pas.
+  const poste =
+    /(?<= |^)(?:(?:depens\w*|pay\w*|achet\w*) (?:en|pour|comme)|cou(?:te|tent)) (?:la |le |les |l |mes |mon |ma |nos |notre )?([a-z]{4,})(?= |$)/.exec(
+      voulu,
+    )?.[1];
+  if (
+    poste &&
+    blocs[0]!.sujet === "charges" &&
+    // Seul le total de toutes les charges est donné : aucune charge reconnue.
+    /^[\d\s\u202f\u00a0,.]+€ de charges/.test(blocs[0]!.texte) &&
+    !MESURES.test(poste) &&
+    !tout.includes(poste.replace(/(?:s|x)$/, "").slice(0, 7))
+  )
+    notions.push(poste);
   // « Combien de poubelles on sort ? » : ce que la personne compte doit être dans la réponse, ou dit absent.
   const compte = /(?<= |^)combien (?:de |d )([a-z]{4,})(?= |$)/.exec(voulu)?.[1];
   const total = blocs[0]!.sujet === "ca" && /^(?:chiffre d affaires|ventes par )/.test(normaliser(blocs[0]!.titre));
