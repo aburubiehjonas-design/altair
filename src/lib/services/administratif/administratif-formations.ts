@@ -4,7 +4,8 @@
  * (v0.747). Ce sont les formations du salarié (employee_trainings), comme celle à l'hygiène tenue dans HACCP. Les noms sont
  * réservés à la gestion de la conformité ; les rappels et le registre en PDF ne donnent que des nombres.
  */
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { schema, db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -199,6 +200,39 @@ export async function addSafetyTraining(
     });
     return row!;
   });
+}
+
+/** Salariés dont la même formation, à la même date, était déjà notée (C05-125) : prévenir, sans rien refuser. */
+export async function alreadyTrained(
+  ctx: AccessContext,
+  establishmentId: string,
+  written: readonly { id: string }[],
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "compliance.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!written.length) return [];
+  const twin = alias(T, "twin");
+  const ids = written.map((x) => x.id);
+  const rows = await dbx
+    .selectDistinct({ id: E.id, first: E.firstName, last: E.lastName })
+    .from(T)
+    .innerJoin(E, eq(E.id, T.employeeId))
+    .innerJoin(
+      twin,
+      and(
+        eq(twin.organizationId, T.organizationId),
+        eq(twin.employeeId, T.employeeId),
+        eq(twin.category, T.category),
+        eq(twin.title, T.title),
+        eq(twin.doneOn, T.doneOn),
+        eq(twin.status, "realisee"),
+        notInArray(twin.id, ids),
+      ),
+    )
+    .where(and(eq(T.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), inArray(T.id, ids)))
+    .orderBy(asc(E.firstName), asc(E.lastName));
+  return rows.map((x) => `${x.first} ${x.last}`);
 }
 
 /** Une session suivie par plusieurs salariés : une ligne chacun, toutes ou aucune (C06-186). */
