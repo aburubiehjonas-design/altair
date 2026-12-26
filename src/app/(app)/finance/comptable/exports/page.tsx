@@ -6,6 +6,8 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { hasPermission } from "@/lib/auth/permissions";
 import { EXPORT_PERMISSION, exportStatus, type ExportKind } from "@/lib/services/finance/accounting-ledger";
+import { fiscalYearToDate } from "@/lib/finance";
+import { fiscalYearEnd } from "@/lib/services/finance/pre-bilan";
 import { loadScope } from "../../../scope-data";
 import { exportAction } from "./actions";
 import { logged } from "@/lib/fallback";
@@ -42,7 +44,10 @@ export default async function ExportsPage({
       </>
     );
   const today = todayParis();
-  const from = ISO.test(one(sp.du)) ? one(sp.du) : `${today.slice(0, 4)}-01-01`;
+  // Un FEC couvre un exercice : la date de début suit le mois de clôture de la société (C19-262).
+  const from = ISO.test(one(sp.du))
+    ? one(sp.du)
+    : fiscalYearToDate(today, (await fiscalYearEnd(s.ctx, [est])).month).from;
   const to = ISO.test(one(sp.au)) ? one(sp.au) : today;
   const kind: ExportKind = one(sp.k) === "gl" ? "gl" : "fec";
   const id = /^\d+$/.test(one(sp.id)) ? one(sp.id) : "";

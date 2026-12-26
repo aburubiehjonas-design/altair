@@ -880,7 +880,7 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
         debits: "0.00",
         credits: "13100.00",
       },
-      { number: "512000", formatted_number: "512000", label: "Banque", debits: "61200.00", credits: "48700.00" },
+      { number: "512000", formatted_number: "512000", label: "Banque", debits: "61200.00", credits: "48780.00" },
     ];
     return {
       status: 200,

@@ -602,3 +602,10 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements autres que linéaires (FIN-008 : linéaire seulement ; valeur nette restante à la sortie d'un bien non comptée), provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), majorations, congés payés (10 %), primes et cotisations sur les repas valorisés depuis v0.187 (section 16), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).
+
+## FIN-BOOKS-001 — Balance du comptable lue dans Pennylane
+
+- Un montant illisible arrête la lecture de la société, avec le numéro du compte : aucun solde n'est calculé (C19-260). Une balance trop longue aussi.
+- Débits et crédits de la période différents : la page le dit avec l'écart, les chiffres restent affichés.
+- Comparaisons : un an et deux ans avant ; des mois entiers face à des mois entiers, 29 février compris (C19-261).
+- Export FEC ou grand livre : du premier jour de l'exercice de la société (mois de clôture, décembre s'il est inconnu) à aujourd'hui, dates modifiables (C19-262).
