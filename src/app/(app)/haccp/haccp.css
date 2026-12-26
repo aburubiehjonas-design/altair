@@ -85,6 +85,36 @@
     line-height: 1.25rem;
     color: var(--color-muted);
   }
+  /* C01-276 : registre lu à la suite, comme l'historique des températures. « Bac », « Type », « T° », « Polaires » prenaient
+     quatre lignes à chaque contrôle ; `data-suite` porte le mot qui précède la valeur quand elle ne se comprend pas seule. */
+  table[data-cartes] tbody > tr > td[data-suite] {
+    display: inline;
+    padding: 0;
+    font-size: 0.875rem;
+  }
+  table[data-cartes] tbody > tr > td[data-suite]::before {
+    content: " · " attr(data-suite);
+    float: none;
+    margin: 0;
+    font-size: inherit;
+  }
+  table[data-cartes] tbody > tr > td:first-child + td[data-suite]::before {
+    content: none;
+  }
+  table[data-cartes] td[data-suite] > :is(a, p) {
+    display: inline;
+    font-size: inherit;
+  }
+  table[data-cartes] td[data-suite] > p::before {
+    content: " · ";
+  }
+  /* La pastille dit elle-même « Conforme » ou « Livraison refusée » : pas de libellé devant. */
+  table[data-cartes] tbody > tr > td[data-etat] {
+    padding: 0.25rem 0 0;
+  }
+  table[data-cartes] tbody > tr > td[data-etat]::before {
+    content: none;
+  }
   /* Case sans objet (attestation d'une personne pas encore formée) : le tiret ne prend pas une ligne de la fiche. */
   table[data-cartes] tbody > tr > td[data-vide],
   table[data-cartes] tbody > tr > td:empty {
