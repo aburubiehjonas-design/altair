@@ -188,6 +188,37 @@ describe("recherche : fiches ajoutées", () => {
     expect(g).toMatchObject({ detail: "Agence Fictive · 10/01/2027 à 12:30 · 42 personnes · en option · Le Phare" });
   });
 
+  it("groupes : le prochain d'abord, puis les passés, les annulés en dernier (C08-194)", async () => {
+    const G = schema.groupBookings;
+    const row = (groupName: string, day: string, state = "confirmee") => ({
+      organizationId: A.org.id,
+      establishmentId: est,
+      externalRef: `REF-${groupName}`,
+      day,
+      time: "12:30",
+      service: "dejeuner",
+      state,
+      pax: 20,
+      agency: "Agence Lilas",
+      groupName,
+      origin: "compte",
+    });
+    await db
+      .insert(G)
+      .values([
+        row("Loin", "2027-09-01"),
+        row("Annulé", "2026-12-20", "annulee"),
+        row("Passé", "2026-03-01"),
+        row("Prochain", "2026-12-24"),
+      ]);
+    expect((await find(A.ctx, "lilas", "groupes")).map((x) => x.title)).toEqual([
+      "Prochain",
+      "Loin",
+      "Passé",
+      "Annulé",
+    ]);
+  });
+
   it("rien d'un autre compte ni d'un restaurant hors de l'accès", async () => {
     for (const q of ["secret", "marée secret", "FA-7781"]) {
       const text = JSON.stringify((await globalSearch(A.ctx, q, TODAY)).groups);

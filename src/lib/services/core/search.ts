@@ -94,6 +94,8 @@ const ORDER_STATE: Record<string, string> = {
   received: "reçue",
   cancelled: "annulée",
 };
+const CLOSED_LEAD: Record<string, string> = { gagne: "gagnée", perdu: "perdue" };
+
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 /** Motif ILIKE sûr : %, _ et \ sont échappés. */
 export const likePattern = (term: string) => `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
@@ -225,15 +227,18 @@ async function searchOnce(
       listEmployees(ctx, ests, { status: "tous", q }, dbx).then((r) => ({
         key: "equipe",
         label: "Équipe",
-        items: r.slice(0, max).map((x) => ({
-          id: x.employee.id,
-          title: `${x.employee.firstName} ${x.employee.lastName || x.employee.birthName}`.trim(),
-          detail: [x.contract?.position, x.employee.team, x.employee.archivedAt ? "sorti(e) des effectifs" : ""]
-            .filter(Boolean)
-            .join(" · "),
-          href: `/equipe/${x.employee.id}`,
-          est: x.employee.establishmentId,
-        })),
+        // Les personnes présentes d'abord : cinq anciens « Martin » cachaient celui qui travaille ici (C08-193).
+        items: [...r.filter((x) => !x.employee.archivedAt), ...r.filter((x) => x.employee.archivedAt)]
+          .slice(0, max)
+          .map((x) => ({
+            id: x.employee.id,
+            title: `${x.employee.firstName} ${x.employee.lastName || x.employee.birthName}`.trim(),
+            detail: [x.contract?.position, x.employee.team, x.employee.archivedAt ? "sorti(e) des effectifs" : ""]
+              .filter(Boolean)
+              .join(" · "),
+            href: `/equipe/${x.employee.id}`,
+            est: x.employee.establishmentId,
+          })),
       })),
     );
 
@@ -429,7 +434,14 @@ async function searchOnce(
     const l = schema.leads;
     chercher("commercial", (max) =>
       dbx
-        .select({ id: l.id, est: l.establishmentId, title: l.title, contact: l.contactName, company: l.company })
+        .select({
+          id: l.id,
+          est: l.establishmentId,
+          title: l.title,
+          contact: l.contactName,
+          company: l.company,
+          stage: l.stage,
+        })
         .from(l)
         .where(
           and(
@@ -438,7 +450,8 @@ async function searchOnce(
             contientMots([l.title, l.contactName, l.company], q),
           ),
         )
-        .orderBy(desc(l.createdAt))
+        // Demandes à traiter d'abord ; une demande gagnée ou perdue le dit (C08-195).
+        .orderBy(sql`${l.stage} in ('gagne', 'perdu')`, desc(l.createdAt))
         .limit(max)
         .then((rows) => ({
           key: "commercial",
@@ -446,7 +459,7 @@ async function searchOnce(
           items: rows.map((x) => ({
             id: x.id,
             title: x.title,
-            detail: [x.contact, x.company].filter(Boolean).join(" · "),
+            detail: [x.contact, x.company, CLOSED_LEAD[x.stage]].filter(Boolean).join(" · "),
             href: leadHref(x.est, x.id),
             est: x.est,
           })),
@@ -496,7 +509,9 @@ async function searchOnce(
             title: x.title,
             detail: [
               x.party,
-              x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : "",
+              x.expiresOn
+                ? `${x.expiresOn < today ? "échéance dépassée depuis le" : "échéance"} ${frDate(x.expiresOn)}`
+                : "",
               x.parFiche ? "" : "trouvé dans le texte du document",
             ]
               .filter(Boolean)
@@ -697,7 +712,7 @@ async function searchOnce(
       );
   }
 
-  for (const f of moreFamilies({ ctx, q, montant, ests, dbx }))
+  for (const f of moreFamilies({ ctx, q, montant, ests, today, dbx }))
     chercher(f.key, async (max) => ({ key: f.key, label: f.label, items: await f.run(max) }));
 
   // Une famille en panne ne cache plus les autres : la page dit que la liste est incomplète.

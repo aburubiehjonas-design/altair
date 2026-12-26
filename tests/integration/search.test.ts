@@ -328,6 +328,60 @@ describe("recherche globale", () => {
     ]);
   });
 
+  it("les anciens salariés ne cachent pas la personne présente ; ils passent après et le disent (C08-193)", async () => {
+    const add = (firstName: string) =>
+      createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Tamaris",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-05",
+          position: "Runner",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      });
+    const E = schema.employees;
+    for (const n of ["Abel", "Basile", "Côme", "Denis", "Élie", "Fabien"]) await add(n);
+    await db.update(E).set({ archivedAt: new Date() }).where(eq(E.birthName, "Tamaris"));
+    await add("Zacharie");
+    const team = (await globalSearch(A.ctx, "tamaris", TODAY)).groups.find((g) => g.key === "equipe")!;
+    expect(team.more).toBe(true);
+    expect(team.items[0]).toMatchObject({ title: "Zacharie Tamaris", detail: "Runner · Salle · Le Phare" });
+    expect(team.items[1]!.detail).toContain("sorti(e) des effectifs");
+    await db.update(E).set({ archivedAt: new Date() }).where(eq(E.birthName, "Tamaris"));
+  });
+
+  it("une demande close passe après et le dit ; une échéance dépassée aussi (C08-195)", async () => {
+    const lead = {
+      organizationId: A.org.id,
+      establishmentId: est,
+      contactName: "Agence Fictive",
+      createdBy: A.ctx.userId,
+    };
+    await db.insert(schema.leads).values([
+      { ...lead, title: "Banquet ouvert", createdAt: new Date("2026-01-01T10:00:00Z") },
+      { ...lead, title: "Banquet perdu", stage: "perdu", lostReason: "Trop cher" },
+    ]);
+    const items = async (q: string, key: string) =>
+      (await globalSearch(A.ctx, q, TODAY)).groups.find((g) => g.key === key)!.items.map((x) => [x.title, x.detail]);
+    expect(await items("banquet", "commercial")).toEqual([
+      ["Banquet ouvert", "Agence Fictive · Le Phare"],
+      ["Banquet perdu", "Agence Fictive · perdue · Le Phare"],
+    ]);
+    const doc = { organizationId: A.org.id, establishmentId: est, category: "autre", createdBy: A.ctx.userId };
+    await db.insert(schema.businessDocuments).values([
+      { ...doc, title: "Bail Verveine A", expiresOn: "2026-01-31" },
+      { ...doc, title: "Bail Verveine B", expiresOn: "2030-01-31" },
+    ]);
+    expect(await items("verveine", "documents")).toEqual([
+      ["Bail Verveine A", "échéance dépassée depuis le 31/01/2026 · Le Phare"],
+      ["Bail Verveine B", "échéance 31/01/2030 · Le Phare"],
+    ]);
+  });
+
   it("une phrase : la fiche citée, sa famille d'abord ; la date d'une phrase ouvre la journée", async () => {
     const all = await keys(A.ctx, "congelateur");
     expect(all).toContain("haccp");
