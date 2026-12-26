@@ -237,7 +237,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await p.locator('[data-cart-day][aria-pressed="true"]').first().waitFor();
       const overflow3 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow3 <= 1, `panier : pas de défilement horizontal (${overflow3} px)`);
-      await p.locator("[data-cart] button[aria-label^='Retirer un']").first().click();
+      await p.locator("[data-cart] button[aria-label^='Un de moins']").first().click();
     }
     await ctx.close();
   });
