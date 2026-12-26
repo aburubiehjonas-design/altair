@@ -24,6 +24,7 @@ import {
 } from "@/lib/services/marketing/social-connexion";
 import { pageHoursFrom, saveFacebookPage } from "@/lib/services/marketing/social-page";
 import { rememberSocialChoices } from "@/lib/services/marketing/social-reglages";
+import { restorePost } from "@/lib/services/marketing/social-remettre";
 import { saveSocialAuto } from "@/lib/services/marketing/social-auto";
 import type { FormState } from "@/components/ui/action-form";
 import { VideoError, finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";
@@ -285,6 +286,17 @@ export async function cancelPostAction(_p: FormState, f: FormData): Promise<Form
     return fail(e);
   }
   return done("Publication annulée.");
+}
+
+export async function restorePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  try {
+    await restorePost(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
+  return done("Publication remise : validez-la pour qu'elle parte.");
 }
 
 export async function retryPostAction(_p: FormState, f: FormData): Promise<FormState> {

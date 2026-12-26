@@ -50,6 +50,13 @@ export type CoolingAnalysis = {
 
 const minutesBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / 60_000);
 
+/**
+ * C01-279 : parti chaud (63 °C ou plus) et sous la cible en moins de 2 minutes, aucun produit ne le fait, même blanchi puis
+ * plongé dans la glace. Les deux mesures ont été saisies ensemble : la conformité calculée ne change pas, la durée est signalée.
+ */
+export const tropRapide = (startTemp: string | null | undefined, dangerMinutes: number | null) =>
+  !!startTemp && dangerMinutes !== null && dangerMinutes < 2 && !new D(startTemp).lt(COOLING_LIMIT.startTemp);
+
 /** Trie les points par heure (le départ reste premier, la fin dernière). */
 export function sortCurve(points: CurvePoint[]): CurvePoint[] {
   const rank = { debut: 0, point: 1, fin: 2 } as const;
@@ -93,6 +100,8 @@ export function analyseCooling(
 
   if (new D(start.temp).lt(COOLING_LIMIT.startTemp))
     remarks.push(`départ mesuré à ${start.temp.replace(".", ",")} °C, sous 63 °C : le chrono part de cette mesure`);
+  if (tropRapide(start.temp, dangerMinutes))
+    remarks.push("deux mesures saisies presque en même temps : durée à vérifier");
   if (opts.finished) {
     const end = pts.find((p) => p.kind === "fin") ?? last;
     if (!new D(end.temp).lt(target)) problems.push(`pas descendu sous ${t} °C`);

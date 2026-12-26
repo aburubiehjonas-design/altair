@@ -44,6 +44,17 @@ export function champsInchanges(f: FormData): ReadonlySet<string> {
   return new Set(Object.entries(lus).flatMap(([k, v]) => (typeof v === "string" && net(v) === envoye(k) ? [k] : [])));
 }
 
+/** Champs remplis à l'ouverture et vidés par la personne : elle veut les retirer. Page ouverte avant ce champ : aucun. */
+export function champsVides(f: FormData): ReadonlySet<string> {
+  const lus = lireLus(f) ?? {};
+  return new Set(
+    Object.entries(lus).flatMap(([k, v]) => {
+      const envoye = f.get(k);
+      return typeof v === "string" && net(v) && typeof envoye === "string" && !net(envoye) ? [k] : [];
+    }),
+  );
+}
+
 /** Même règle sur des valeurs déjà contrôlées (nombres, oui ou non) : la valeur enregistrée est reprise telle quelle. */
 export function garder<T extends object>(
   saisie: T,

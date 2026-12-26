@@ -15,7 +15,7 @@ import { insertUser } from "@/lib/services/core/auth";
 import { tabletPersonEmail } from "@/lib/services/account/tablet-people";
 import { maskLinkKeys } from "@/lib/mail/liens";
 import { RETENTION_RULES } from "@/lib/privacy/retention";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 /** Lot 3 Base de données (v0.489, ADR-302) : durées de conservation, préavis de 30 jours, fiches gardées. Données fictives. */
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -472,5 +472,47 @@ describe("durées de conservation", () => {
       { org: B.ctx.organizationId, origin: "google" },
       { org: A.ctx.organizationId, origin: "saisie" },
     ]);
+  });
+  it("préavis : accès arrêté ou personne de prévenu, rien n'est effacé ; à la reprise les 30 jours repartent (C16-163)", async () => {
+    const C = await makeTenant("Epsilon");
+    const org = C.ctx.organizationId;
+    const nom = async () =>
+      (await q<{ last_name: string }>(`SELECT last_name FROM customers WHERE organization_id = $1`, [org]))[0]!
+        .last_name;
+    const premier = async () =>
+      (
+        await q<{ d: Date | null }>(
+          `SELECT first_notice_at d FROM retention_states WHERE organization_id = $1 AND rule_key = 'clients'`,
+          [org],
+        )
+      )[0]?.d ?? null;
+    const jour = (n: number) => new Date(NOW.getTime() + n * 86_400_000);
+    const nuit = (n: number) => runRetention(jour(n), { hour: 3 });
+    const suspendre = (oui: boolean) =>
+      q(`UPDATE organizations SET suspended_at = $2 WHERE id = $1`, [org, oui ? NOW : null]);
+    await q(
+      `INSERT INTO customers (organization_id, first_name, last_name, created_at, updated_at) VALUES ($1, 'Léa', 'Fictive', $2, $2)`,
+      [org, ago(4 * 365)],
+    );
+    // Suspendue : aucun préavis ne compte, même par la règle seule.
+    await suspendre(true);
+    await runRetentionRule(org, "clients", jour(0));
+    expect(await premier()).toBeNull();
+    await suspendre(false);
+    await nuit(1);
+    expect(await premier()).toEqual(jour(1));
+    // Accès arrêté le lendemain, pendant deux mois : rien n'est effacé.
+    await accesArrete(org, true);
+    await nuit(32);
+    expect(await nom()).toBe("Fictive");
+    await accesArrete(org, false);
+    // Réouverture : un nouveau préavis, puis 30 jours.
+    await nuit(60);
+    expect(await nom()).toBe("Fictive");
+    expect(await premier()).toEqual(jour(60));
+    await nuit(80);
+    expect(await nom()).toBe("Fictive");
+    await nuit(91);
+    expect(await nom()).toBe("Client anonymisé");
   });
 });

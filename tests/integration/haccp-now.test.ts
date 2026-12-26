@@ -18,7 +18,7 @@ import {
   saveWitnessSamples,
 } from "@/lib/services/haccp/haccp-now";
 import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, estB: string, frigo: string, hotte: string;
@@ -154,6 +154,9 @@ describe("À faire maintenant (v0.383)", () => {
 
   it("rappelle une seule fois au responsable une tâche en retard", async () => {
     // 11:50 : liste « Ouverture » (11:30) en retard de 20 min ≥ 15 min.
+    await accesArrete(A.ctx.organizationId, true);
+    expect((await runHaccpLateAlerts(at("11:50"))).sent).toBe(0);
+    await accesArrete(A.ctx.organizationId, false);
     const r1 = await runHaccpLateAlerts(at("11:50"));
     expect(r1.sent).toBe(1);
     const again = await runHaccpLateAlerts(at("12:05"));

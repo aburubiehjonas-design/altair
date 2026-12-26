@@ -376,6 +376,9 @@ describe("dossier et accès du contrôleur", () => {
     // Statuts manquants : jamais annoncés. Bulletins : écartés sans accord.
     expect(v.pieces.map((p) => p.code)).toEqual(["kbis", "bail"]);
     expect(JSON.stringify(v)).not.toMatch(/manquant|statuts/i);
+    // La consigne interne (« moins de 3 mois ») n'est pas affirmée au contrôleur (C05-112).
+    expect(JSON.stringify(v)).not.toMatch(/moins de 3 mois|bail signé et avenants/);
+    for (const x of v.pieces) expect(x.hint).toMatch(/^(document (du \d{2}\/\d{2}\/\d{4}|joint)|\d+ documents)/);
     const all = await publicAdminShareDossier(r.token, null, null);
     expect(all.files.some((f) => /Bail/.test(f))).toBe(true);
     expect(all.files.some((f) => /paie/i.test(f))).toBe(false);
