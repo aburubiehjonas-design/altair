@@ -14,7 +14,7 @@ import {
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
 import { INTERVENTION_KINDS, ISSUE_SEVERITIES, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
-import { INVOICE_SOURCES, ISSUE_STAGES, quoteStatusLabel, skippedStages } from "@/lib/maintenance/rules";
+import { INVOICE_SOURCES, ISSUE_STAGES, pdfAmounts, quoteStatusLabel, skippedStages } from "@/lib/maintenance/rules";
 import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
@@ -41,6 +41,17 @@ const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "
 const amounts = (ht: string | null, ttc: string | null) =>
   [ht && `${formatEUR(Money.of(ht))} HT`, ttc && `${formatEUR(Money.of(ttc))} TTC`].filter(Boolean).join(" · ") ||
   "Donnée manquante";
+
+/** Le montant saisi n'est pas celui du PDF joint : dit avant de valider un devis ou de payer. */
+function PdfGap({ kept, read }: { kept: Parameters<typeof pdfAmounts>[0]; read: unknown }) {
+  const gap = pdfAmounts(kept, read);
+  if (!gap || gap === "lus") return null;
+  return (
+    <p className="text-xs text-warning" data-pdf-gap>
+      Montant saisi différent du PDF, qui indique {amounts(gap.ht, gap.ttc)}. Vérifiez-le.
+    </p>
+  );
+}
 
 /** Avancement de la panne : une seule barre au téléphone avec l'étape en toutes lettres, chaque étape nommée au-delà. */
 function Stages({ stage, closed, skipped }: { stage: string; closed: boolean; skipped: ReadonlySet<string> }) {
@@ -323,8 +334,9 @@ export default async function IssuePage({
                             </a>
                           </>
                         )}
-                        {q.extracted ? " · montants lus dans le PDF" : ""}
+                        {pdfAmounts(q, q.extracted) === "lus" && " · montants lus dans le PDF"}
                       </p>
+                      <PdfGap kept={q} read={q.extracted} />
                       {q.status !== "a_valider" && q.decidedAt && (
                         <p className="text-xs text-muted">
                           {quoteStatusLabel(q.status)} le {fmtDateTime(q.decidedAt)}
@@ -386,6 +398,7 @@ export default async function IssuePage({
                       </>
                     )}
                   </p>
+                  <PdfGap kept={active} read={active.extracted} />
                   {active.matchReason && (
                     <p className="text-xs text-muted">
                       {active.auto ? "Rattachée automatiquement : " : ""}

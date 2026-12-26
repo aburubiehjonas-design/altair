@@ -143,7 +143,7 @@ export default async function PlanningProposalPage({
           role="region"
           aria-label="Planning proposé (défilement horizontal)"
         >
-          <table className={cn(tableClass, PHONE_CARDS_TROIS)}>
+          <table className={cn(tableClass, PHONE_CARDS_TROIS, "md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5")}>
             <thead>
               <tr>
                 <th>Jour</th>

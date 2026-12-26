@@ -143,8 +143,15 @@ describe("export du mois", () => {
     expect(row?.values.acompte).toBe("40,00 €");
   });
 
-  it("un salarié prêté n'a son transport que dans son restaurant (C02-055)", async () => {
+  it("un salarié prêté n'a son transport et sa mutuelle que dans son restaurant (C02-055, C02-193)", async () => {
     await addTransport(A.ctx, lea, { kind: "transports_publics", monthlyAmount: "43,15", startDate: "2026-01-01" });
+    await addCoverage(A.ctx, lea, {
+      kind: "adhesion",
+      insurer: "Mutuelle fictive",
+      employerShare: "25,50",
+      employeeShare: "18,20",
+      startDate: "2026-01-05",
+    });
     const s = await createShift(A.ctx, {
       establishmentId: autre,
       employeeId: lea,
@@ -154,9 +161,11 @@ describe("export du mois", () => {
     });
     await validateShift(A.ctx, s.id, {});
     const at = async (e: string) =>
-      (await monthCloseView(A.ctx, e, "2026-10")).rows.find((r) => r.employeeId === lea)?.values.transport;
-    expect(await at(est)).toContain("43,15");
-    expect(await at(autre)).toBe("");
+      (await monthCloseView(A.ctx, e, "2026-10")).rows.find((r) => r.employeeId === lea)!.values;
+    expect((await at(est)).transport).toContain("43,15");
+    expect((await at(est)).mutuelle).toContain("18,20");
+    expect((await at(autre)).transport).toBe("");
+    expect((await at(autre)).mutuelle).toBe("");
   });
 });
 

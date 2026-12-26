@@ -42,6 +42,17 @@ export function openReworks<T extends { topic: string; title?: string; result: s
   for (const e of entries) if (e.result && !seen.has(topicKey(e))) seen.set(topicKey(e), e);
   return new Map([...seen].flatMap(([k, e]) => (toRework(e.result) ? [[k, { ...e, result: e.result }] as const] : [])));
 }
+/**
+ * Défaut réparé : le contrôle périodique n'est pas refait, sa prochaine date ne bouge pas. Proposée à la saisie, sinon ALTAIR
+ * repartait pour un an depuis la réparation et la visite annuelle passait sans rappel (C05-106).
+ */
+export const dueAfterRepair = (
+  line: { topic: string; rework: string | null; last: { nextDueOn: string | null } | null } | undefined,
+  today: string,
+): string =>
+  line?.rework && line.topic !== "autre" && line.last?.nextDueOn && line.last.nextDueOn > today
+    ? line.last.nextDueOn
+    : "";
 /** Contrôles attendus parce qu'un moyen de secours les demande (éclairage de sécurité, alarme, extincteurs, trousse, défibrillateur). */
 export const topicsOfDevices = (kinds: readonly string[]) => [
   ...new Set(DEVICE_KINDS.flatMap((k) => (k.topic && kinds.includes(k.code) ? [k.topic as string] : []))),
