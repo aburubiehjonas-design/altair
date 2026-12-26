@@ -92,6 +92,16 @@ export default async function parcours({ step, shot, loginAs }) {
       .waitFor();
     await g.ctx.close();
   });
+  await step("contrôle : tout décocher le dit, le dossier entier ne revient pas (C05-111)", async () => {
+    const g = await loginAs("demo.direction@altair.local");
+    await g.page.waitForURL(BASE + "/");
+    await g.page.goto(BASE + "/administratif/controles/hygiene?choisir=1", { waitUntil: "networkidle" });
+    await g.page.locator("[data-choose] input[name=pieces]").evaluateAll((l) => l.forEach((x) => (x.checked = false)));
+    await g.page.getByRole("button", { name: "Préparer ce dossier" }).click();
+    await g.page.locator("[data-no-piece]").waitFor();
+    assert.equal(await g.page.locator("[data-give]").count(), 0);
+    await g.ctx.close();
+  });
   await step("registre de sécurité : une liste modifiée garde son nouveau choix après l'enregistrement", async () => {
     const g = await loginAs("demo.direction@altair.local");
     await g.page.waitForURL(BASE + "/");

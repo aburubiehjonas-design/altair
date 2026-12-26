@@ -73,7 +73,8 @@ export function Delta({ cur, prev, incomplete }: { cur: Figure; prev: Figure | u
   );
 }
 
-export function Row({
+/** Les cases d'une ligne. Une fonction, pas un composant : PhoneTable lit les vraies cases. */
+export function moneyCells({
   label,
   line,
   prev,
