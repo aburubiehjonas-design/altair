@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, PenLine, Pin, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee } from "@/lib/services/team/my-employee";
-import { myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
+import { myNightShiftOver, myPlanningWeek } from "@/lib/services/team/employee-mon-planning";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
 import { parisHHMM } from "@/lib/team/clock";
 import { runningNightShift } from "@/lib/team/night-shift";
@@ -50,7 +50,7 @@ export default async function MyPlanningApp({
   ]);
   // Après minuit, le service d'hier soir encore en cours. Dans la nuit de dimanche à lundi, il est dans l'autre semaine.
   const hhmm = parisHHMM(new Date());
-  const night =
+  const lateShift =
     sp.date || hhmm >= "12:00"
       ? null
       : runningNightShift(
@@ -60,6 +60,8 @@ export default async function MyPlanningApp({
           today,
           hhmm,
         );
+  const night =
+    lateShift && !(await myNightShiftOver(s.ctx, lateShift).catch(logged("mon-planning", false))) ? lateShift : null;
   const changed = new Set(w.myChange?.days ?? []);
   const atParis = (d: Date) =>
     d

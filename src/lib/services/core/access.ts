@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql, type Column, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNull, sql, type Column, type SQL } from "drizzle-orm";
 import { withoutTenant } from "@/lib/db/tenant";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { memberSubject, type AccessContext } from "@/lib/auth/permissions";
@@ -46,6 +46,32 @@ export async function loadAccessContext(
 export function organisationOuverte(organizationId: Column): SQL {
   const O = schema.organizations;
   return sql`EXISTS (SELECT 1 FROM ${O} WHERE ${O.id} = ${organizationId} AND ${O.suspendedAt} IS NULL AND ${O.serviceStoppedAt} IS NULL AND ${O.deletedAt} IS NULL)`;
+}
+
+/**
+ * Comme `organisationOuverte`, mais une société dont l'accès est arrêté faute d'abonnement compte encore : ses membres s'y
+ * connectent pour s'abonner, reprendre leurs données ou changer de mot de passe. À réserver à la sécurité du compte (C16-158).
+ */
+export function comptesActifs(organizationId: Column): SQL {
+  const O = schema.organizations;
+  return sql`EXISTS (SELECT 1 FROM ${O} WHERE ${O.id} = ${organizationId} AND ${O.suspendedAt} IS NULL AND ${O.deletedAt} IS NULL)`;
+}
+
+/**
+ * Société par laquelle prévenir une personne de ce qui touche son propre compte : la plus ancienne où le service tourne,
+ * sinon une société à l'accès arrêté. Null : plus aucune.
+ */
+export async function societeDuCompte(userId: string, dbx: Pick<DB, "select">): Promise<string | null> {
+  const O = schema.organizations,
+    M = schema.memberships;
+  const [m] = await dbx
+    .select({ org: M.organizationId })
+    .from(M)
+    .innerJoin(O, eq(O.id, M.organizationId))
+    .where(and(eq(M.userId, userId), isNull(O.suspendedAt), isNull(O.deletedAt)))
+    .orderBy(sql`${O.serviceStoppedAt} is not null`, asc(M.createdAt))
+    .limit(1);
+  return m?.org ?? null;
 }
 
 /** Organisations accessibles au compte (les organisations suspendues n'y figurent pas). */

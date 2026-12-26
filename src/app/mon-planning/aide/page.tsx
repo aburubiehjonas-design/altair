@@ -104,6 +104,7 @@ export default async function MyHelpPage({
           <h2 id="aide-peut-etre" className="mb-2 text-body font-bold text-fg">
             Rien de sûr. Peut-être l&apos;un de ces guides ?
           </h2>
+          {hits && <UnknownWords words={hits.unknown} />}
           <div className={box}>{list(maybe)}</div>
         </section>
       )}

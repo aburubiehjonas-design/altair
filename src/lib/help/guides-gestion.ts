@@ -2780,4 +2780,20 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "remettre ma page en ligne",
     ],
   },
+  {
+    slug: "remettre-ses-donnees-a-un-client",
+    area: "marketing",
+    title: "Donner à un client toutes ses données",
+    steps: [
+      "Cherchez le client et ouvrez sa fiche.",
+      "Touchez « Export RGPD (ZIP) », puis « Télécharger l'export ».",
+      "Vérifiez que c'est bien lui qui demande, puis envoyez-lui le fichier.",
+    ],
+    tip: "La loi laisse un mois pour répondre. Il veut tout effacer ? Il y a un autre guide pour cela.",
+    href: "/clients",
+    open: "Fiches clients",
+    needs: ["customers.view", "customers.manage", "privacy.manage"],
+    words: ["données d'un client", "client veut ses données", "droit d'accès"],
+    pages: ["/clients/[id]"],
+  },
 ];

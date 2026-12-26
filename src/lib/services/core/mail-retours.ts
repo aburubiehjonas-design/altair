@@ -12,7 +12,7 @@ import { ADDRESS_REFUSED } from "@/lib/mail/refus";
 import { readBounce } from "@/lib/mail/retours";
 import { platformInboxBox } from "@/lib/services/core/mail";
 import { reservationNoticeHref } from "@/lib/reservations/links";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -72,8 +72,55 @@ export async function tellUndelivered(tx: Tx, mail: FailedMail, reason: string) 
   if (mail.kind === "planning") await tellPlanner(tx, mail, reason);
   if (mail.kind.startsWith("reservation_")) await tellHost(tx, mail, reason);
   if (mail.kind === "demande_avoir") await tellBuyer(tx, mail, reason);
+  if (mail.kind === "abonnement") await tellBilling(tx, mail, reason);
   // Les relances repartent à la même adresse : une seule alerte par envoi du document.
   if (mail.kind === "signature_demande" && mail.request) await tellSender(tx, mail.org, mail.request, reason);
+}
+
+/**
+ * E-mail de l'abonnement (facture, refus de la banque, fin de la période gratuite) jamais reçu par le membre (C16-159) : la
+ * facture passait pour annoncée et partait au prélèvement. Le fondateur le voit sur la fiche du client et par e-mail ; les
+ * propriétaires l'apprennent dans la cloche. L'e-mail part de la boîte d'ALTAIR : le client se retrouve par son adresse.
+ */
+async function tellBilling(tx: Tx, mail: FailedMail, reason: string) {
+  const B = schema.billingAccounts,
+    I = schema.billingInvoices,
+    X = schema.billingMandates,
+    M = schema.memberships,
+    U = schema.users,
+    O = schema.emailOutbox;
+  const to = mail.to.trim().toLowerCase();
+  const [sent] = await tx.select({ subject: O.subject }).from(O).where(eq(O.id, mail.id));
+  const accounts = await tx
+    .select({ org: B.organizationId })
+    .from(B)
+    .where(
+      sql`exists (select 1 from ${I} where ${I.organizationId} = ${B.organizationId} and lower(${I.buyer} ->> 'email') = ${to}
+          and position(${I.number} in ${sent?.subject ?? ""}) > 0)
+        or (not exists (select 1 from ${I} where position(${I.number} in ${sent?.subject ?? ""}) > 0) and (
+          exists (select 1 from ${X} where ${X.organizationId} = ${B.organizationId} and lower(${X.email}) = ${to})
+          or exists (select 1 from ${M} join ${U} on ${U.id} = ${M.userId} where ${M.organizationId} = ${B.organizationId}
+            and ${M.role} = 'owner' and lower(${U.email}) = ${to})))`,
+    );
+  const { raiseAlert } = await import("@/lib/services/billing/accounts");
+  const { ownersOf } = await import("@/lib/services/account/owner-notices");
+  for (const { org } of accounts) {
+    await raiseAlert(
+      tx,
+      org,
+      `E-mail non reçu par ce membre : « ${sent?.subject ?? "abonnement"} ». ${reason} Prévenez-le autrement avant tout prélèvement.`,
+    );
+    // Une seule alerte non lue : la dernière.
+    await settleNotifications(tx, org, { kinds: ["abonnement_non_remis"] });
+    await dispatchNotification(tx, org, await ownersOf(tx, org), {
+      category: "systeme",
+      kind: "abonnement_non_remis",
+      title: "Un e-mail de votre abonnement n'est pas arrivé",
+      body: `« ${sent?.subject ?? "Abonnement"} » : ${reason} Tout est dans Réglages › Abonnement. Pour corriger l'adresse, écrivez à l'assistance.`,
+      href: "/administration/abonnement",
+      email: false,
+    });
+  }
 }
 
 const OWN_ADDRESS_TITLE = "Vos e-mails d'ALTAIR n'arrivent pas";

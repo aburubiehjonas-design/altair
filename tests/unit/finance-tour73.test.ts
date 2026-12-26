@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { missingCosts, missingCostsText } from "@/lib/finance/purchases-check";
 import { periodChips } from "@/lib/format/periode";
 import { parseScope } from "@/lib/web/scope";
+import { lirePage } from "../lire-page";
 
 /** Audit 360°, Finance, tour 73 : les pages ouvertes au 1er et au 4 janvier 2027 (C19-236, C19-237). */
 const chips = (today: string, closed = true) =>
@@ -39,7 +40,7 @@ describe("pastilles des écrans qui comparent des périodes", () => {
   });
   it("même réglage pour la période d'ouverture et les pastilles", () => {
     for (const p of ["mon-argent", "benefice", "resultat", "comptable"]) {
-      const s = readFileSync(`src/app/(app)/finance/${p}/page.tsx`, "utf8");
+      const s = lirePage(`src/app/(app)/finance/${p}/page.tsx`);
       expect(s, p).toContain("{ closedDays: true }");
       expect(s, p).toMatch(/<ScopeFilter\s+closedDays/);
     }

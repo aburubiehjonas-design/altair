@@ -115,6 +115,8 @@ describe("aide : contenu exact", () => {
     const split = (file: string) => {
       const raw = withoutComments(readFileSync(file, "utf8"));
       const { imports } = load(file);
+      // Page rangée en morceaux : ce qui se lit dans un autre morceau de la même page se voit sans ouvrir le bloc.
+      const voisins = imports.filter((f) => dirname(f) === dirname(file)).map((f) => load(f).text);
       const inside: { name: string; text: string }[] = [];
       const outside = raw.replace(/<PhoneFold[^>]*?label="([^"]+)"[\s\S]*?<\/PhoneFold>/g, (block, name: string) => {
         const parts = [...block.matchAll(/<([A-Z]\w+)/g)].map((m) => m[1]!).filter((c) => c !== "PhoneFold");
@@ -125,7 +127,7 @@ describe("aide : contenu exact", () => {
         inside.push({ name, text: plain(block) + used.map((f) => load(f).text).join(" ") });
         return "";
       });
-      return { inside, outside: plain(outside) };
+      return { inside, outside: plain(outside) + voisins.join(" ") };
     };
     // Le bouton « Noter un passage » de l'en-tête ouvre lui-même le bloc ; l'accueil regroupe tous les modules ;
     // « Créer le fournisseur » se touche sur la page de création, sans bloc.
@@ -518,7 +520,7 @@ describe("aide : recherche comme on parle", () => {
     ["budget nourriture semaine", "fixer-un-budget-dachat"],
     // Tour 3 : questions neuves et CA17-04.
     ["mon cuisinier s'est coupé", "declarer-un-accident-du-travail"],
-    ["qui travaille demain", "demander-un-chiffre"],
+    ["qui travaille demain", "voir-qui-travaille"],
     ["un client a eu une intoxication", "declarer-une-intoxication"],
     ["fermeture annuelle", "indiquer-les-jours-fermes"],
     ["fermer le restaurant pendant les vacances", "indiquer-les-jours-fermes"],
