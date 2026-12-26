@@ -1,3 +1,4 @@
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -58,7 +59,19 @@ export default async function ExportsPage({
   const self = `/finance/comptable/exports?${new URLSearchParams({ e: est, du: from, au: to, k: kind, id })}`;
   return (
     <>
-      <PageHeader eyebrow="Finance" title="Exports" description="Préparés par Pennylane." />
+      <PageHeader
+        eyebrow="Finance"
+        title="Exports"
+        description="Préparés par Pennylane."
+        actions={
+          <EstablishmentPicker
+            action="/finance/comptable/exports"
+            establishments={scope.establishments}
+            selected={est}
+            keep={{ du: from, au: to, k: kind }}
+          />
+        }
+      />
       {pl && (
         <div className="mb-4">
           <Alert tone="warning" title={pl} />

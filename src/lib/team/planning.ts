@@ -338,6 +338,10 @@ export function checkEmployeeWeek(
     return age !== null && age < 18 ? (age < 16 ? MINOR_UNDER_16 : MINOR_16_17) : null;
   };
   const days = weekDates(monday);
+  // Un dirigeant non salarié n'a ni durée maximale ni repos imposés ; un cadre au forfait en jours garde ses repos, sans
+  // limite d'heures (L3121-62). Ils recevaient les alertes d'un salarié aux heures (C02-211).
+  const hourLimits = (opts.regime ?? "heures") === "heures",
+    employed = opts.regime !== "dirigeant";
   /** Durée et repos de la semaine entière : l'âge du lundi, le plus protecteur. */
   const minor = minorOn(monday);
   const nextMonday = addDays(monday, 7);
@@ -352,7 +356,7 @@ export function checkEmployeeWeek(
     .sort((a, b) => a.start - b.start);
   const inWeek = own.filter((x) => days.includes(x.s.date));
   const total = inWeek.reduce((n, x) => n + workedMinutes(x.s), 0);
-  if (total > HCR_WEEKLY_MAX_MIN)
+  if (hourLimits && total > HCR_WEEKLY_MAX_MIN)
     out.push({
       employeeId,
       date: null,
@@ -364,7 +368,7 @@ export function checkEmployeeWeek(
     const young = minorOn(d);
     const max = young ? young.dailyMax : dailyMaxMinutes(team);
     const m = inWeek.filter((x) => x.s.date === d).reduce((n, x) => n + workedMinutes(x.s), 0);
-    if (m > max)
+    if (hourLimits && m > max)
       out.push({
         employeeId,
         date: d,
@@ -391,7 +395,7 @@ export function checkEmployeeWeek(
     // Repos quotidien : entre deux journées de travail (pas entre les deux services d'une coupure).
     const young = minorOn(cur.s.date);
     const rest = young ? young.dailyRest : HCR_DAILY_REST_MIN;
-    if (cur.s.date !== prev.s.date && cur.start - prev.end < rest)
+    if (employed && cur.s.date !== prev.s.date && cur.start - prev.end < rest)
       out.push({
         employeeId,
         date: cur.s.date,
@@ -403,7 +407,7 @@ export function checkEmployeeWeek(
   // Audit ChatGPT JUR-04 (v0.565) : repos hebdomadaire CONTINU de 35 h (24 h + 11 h de repos quotidien, C. trav.
   // L3132-2), mesuré sur les horaires et pas seulement en jours sans shift. La semaine est supposée se répéter (l'écart
   // entre le dernier shift et le premier de la semaine suivante est pris sur cette semaine), pour ne rien inventer.
-  if (inWeek.length && !minor) {
+  if (inWeek.length && !minor && employed) {
     const iv = inWeek.map((x) => [x.start, x.end] as const);
     const gaps = iv.slice(1).map(([a], i) => a - iv[i]![1]);
     gaps.push(iv[0]![0] + 7 * 1440 - Math.max(...iv.map(([, b]) => b)));
@@ -417,7 +421,7 @@ export function checkEmployeeWeek(
         rule: "repos_hebdo",
       });
   }
-  if (inWeek.length) {
+  if (inWeek.length && employed) {
     const worked = new Set(inWeek.map((x) => x.s.date));
     if (7 - worked.size < 2)
       out.push({
@@ -429,7 +433,7 @@ export function checkEmployeeWeek(
       });
   }
   // Audit 60 métiers A-13 (v0.554) : temps partiel sans accord, au plus une coupure par jour et de 2 h au plus (L3123-30).
-  if (opts.partTime)
+  if (opts.partTime && hourLimits)
     for (const d of days) {
       const day = inWeek.filter((x) => x.s.date === d);
       const gaps = day.slice(1).map((x, i) => x.start - day[i]!.end);
@@ -472,7 +476,7 @@ export function checkEmployeeWeek(
   // Audit RH v0.631 (P1-1) : temps partiel, heures complémentaires au-delà du dixième (un tiers avec accord, L3123-20
   // et L3123-28), et jamais jusqu'à la durée légale (L3123-9). Alerte seulement : le porteur planifie librement.
   const cm = opts.contractMinutes ?? null;
-  if (cm !== null && cm > 0 && cm < 35 * 60 && total > cm) {
+  if (hourLimits && cm !== null && cm > 0 && cm < 35 * 60 && total > cm) {
     const extra = total - cm;
     if (total >= 35 * 60)
       out.push({
@@ -518,7 +522,7 @@ export function checkEmployeeWeek(
   // Audit RH v0.631 : amplitude (début du premier service → fin du dernier) au-delà de 13 h dans la journée.
   for (const d of days) {
     const day = inWeek.filter((x) => x.s.date === d);
-    if (day.length < 2) continue;
+    if (day.length < 2 || !employed) continue;
     const amp = Math.max(...day.map((x) => x.end)) - Math.min(...day.map((x) => x.start));
     if (amp > 13 * 60)
       out.push({
@@ -549,17 +553,18 @@ export function checkEmployeeWeek(
         message: `Shift planifié le ${shortDate(a.date)} malgré : ${absenceLabel(a.kind)}`,
       });
   }
-  out.push(
-    ...legalChecks(
-      employeeId,
-      inWeek.map((x) => x.s),
-      total,
-      days,
-      minor,
-      minorOn,
-      opts.previousWeeksMinutes ?? null,
-    ),
-  );
+  if (employed)
+    out.push(
+      ...legalChecks(
+        employeeId,
+        inWeek.map((x) => x.s),
+        total,
+        days,
+        minor,
+        minorOn,
+        hourLimits ? (opts.previousWeeksMinutes ?? null) : null,
+      ),
+    );
   return out;
 }
 
@@ -575,6 +580,8 @@ export interface WeekCheckOptions {
    * heures de travail. Ils n'entrent ni dans les durées maximales, ni dans les repos.
    */
   idle?: ReadonlySet<string>;
+  /** Dirigeant non salarié ou forfait en jours : pas les mêmes limites (C02-211) ; absent = salarié aux heures. */
+  regime?: "heures" | "jours" | "dirigeant";
   /** Date de naissance du salarié (fiche) : contrôles des moins de 18 ans. */
   birthDate?: string | null;
   /** Minutes planifiées des 11 semaines précédentes (moyenne sur 12 semaines) ; null = non chargé. */
@@ -641,6 +648,19 @@ export function ageOn(birthDate: string, iso: string): number {
   const [by, bm, bd] = birthDate.slice(0, 10).split("-").map(Number) as [number, number, number];
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number) as [number, number, number];
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+}
+
+/** Durées maximales et repos quotidien d'une personne à une date (minutes), moins de 18 ans compris. */
+export function legalLimits(
+  team: string,
+  birthDate: string | null,
+  day: string,
+): { day: number; week: number; rest: number } {
+  const age = birthDate ? ageOn(birthDate, day) : null;
+  const young = age !== null && age < 18 ? (age < 16 ? MINOR_UNDER_16 : MINOR_16_17) : null;
+  return young
+    ? { day: young.dailyMax, week: young.weeklyMax, rest: young.dailyRest }
+    : { day: dailyMaxMinutes(team), week: HCR_WEEKLY_MAX_MIN, rest: HCR_DAILY_REST_MIN };
 }
 
 /** Minutes d'un shift tombant dans une plage horaire de nuit (début ≥ fin = plage sur deux jours). */

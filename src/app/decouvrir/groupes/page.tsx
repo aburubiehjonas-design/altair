@@ -22,7 +22,7 @@ export const metadata: Metadata = sitePageMeta({
 
 const TODAY: [string, string][] = [
   [
-    "Supervision centralisée",
+    "Tous vos sites au même endroit",
     "Un compte, un sélecteur d'établissement sur chaque écran : vous passez d'un site à l'autre sans vous reconnecter.",
   ],
   [
@@ -39,7 +39,7 @@ const TODAY: [string, string][] = [
   ],
   [
     "Traçabilité et journal d'audit",
-    "Les relevés d'hygiène sont horodatés, signés et ne se réécrivent pas ; chaque modification est consignée : qui, quoi, quand.",
+    "Chaque relevé d'hygiène garde son heure et sa signature, et ne se réécrit pas. Pour chaque changement, vous retrouvez qui, quoi et quand.",
   ],
   [
     "Gestion des permissions",

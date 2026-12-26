@@ -1,5 +1,6 @@
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
+import { LongList } from "@/components/ui/long-list";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
@@ -239,112 +240,123 @@ export default async function SalesSettingsPage({
         <CardTitle hint="Quand le fichier ne dit pas si c'était le midi ou le soir, ALTAIR le trouve avec l'heure de la vente. Un service peut finir après minuit (22:00 → 02:00) ; deux services ne se chevauchent pas.">
           Horaires de service
         </CardTitle>
-        {scope.establishments
-          .filter((e) => scope.establishmentIds.includes(e.id))
-          .map((e) => {
-            const mine = periods.filter((p) => p.establishmentId === e.id);
-            return (
-              <div key={e.id} className="mt-4" data-service-establishment={e.id}>
-                <h3 className="text-body font-semibold text-fg">{e.name}</h3>
-                {mine.length === 0 ? (
-                  <p className="text-xs text-muted">
-                    Aucun horaire : le service n&apos;est pas déduit de l&apos;heure.
-                  </p>
-                ) : (
-                  <ul className="mt-1 divide-y divide-border">
-                    {mine.map((p) => (
-                      <li key={p.id} className="flex flex-wrap items-end gap-2 py-2">
-                        {canEdit ? (
-                          <>
-                            <ActionForm
-                              action={saveServiceAction}
-                              hidden={{ id: p.id, establishmentId: e.id }}
-                              submit="Modifier"
-                              className="flex flex-1 flex-wrap items-end gap-2 space-y-0"
-                              buttonClass={small}
-                            >
-                              <input
-                                aria-label="Nom"
-                                name="name"
-                                defaultValue={p.name}
-                                maxLength={40}
-                                required
-                                className={`${input} w-32`}
-                              />
-                              <input
-                                aria-label="Début"
-                                name="start"
-                                type="time"
-                                defaultValue={p.startTime}
-                                required
-                                className={`${input} w-28`}
-                              />
-                              <input
-                                aria-label="Fin"
-                                name="end"
-                                type="time"
-                                defaultValue={p.endTime}
-                                required
-                                className={`${input} w-28`}
-                              />
-                            </ActionForm>
-                            <ActionForm
-                              action={deleteServiceAction}
-                              hidden={{ id: p.id, establishmentId: e.id }}
-                              submit="Supprimer"
-                              confirm={`Supprimer « ${p.name} » ? Les ventes, passées comprises, ne seront plus rangées dans ce service d'après leur heure.`}
-                              className="space-y-0"
-                              buttonClass={small}
-                            />
-                          </>
-                        ) : (
-                          <span className="text-sm">
-                            {p.name} : {p.startTime} → {p.endTime}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {canEdit && (
-                  <ActionForm
-                    action={saveServiceAction}
-                    hidden={{ establishmentId: e.id }}
-                    submit="Ajouter le service"
-                    reset
-                    className="mt-3 flex flex-wrap items-end gap-2 space-y-0 [&>button]:h-10 max-sm:[&>div]:flex-1"
-                    buttonClass={small}
-                  >
-                    <div>
-                      <label htmlFor={`sv-n-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg">
-                        Service
-                      </label>
-                      <input
-                        id={`sv-n-${e.id}`}
-                        name="name"
-                        maxLength={40}
-                        required
-                        placeholder="Midi"
-                        className={`${input} w-32`}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor={`sv-s-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg">
-                        Début
-                      </label>
-                      <input id={`sv-s-${e.id}`} name="start" type="time" required className={`${input} w-28`} />
-                    </div>
-                    <div>
-                      <label htmlFor={`sv-e-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg">
-                        Fin
-                      </label>
-                      <input id={`sv-e-${e.id}`} name="end" type="time" required className={`${input} w-28`} />
-                    </div>
-                  </ActionForm>
-                )}
-              </div>
-            );
-          })}
+        {/* Grand groupe : un formulaire par restaurant, 63 à la suite. Recherche et 20 lignes d'abord (C07-128). */}
+        <LongList
+          placeholder="Chercher un restaurant"
+          empty="Aucun restaurant ne correspond."
+          filterClassName="mb-1"
+          itemClassName="py-4"
+          rows={scope.establishments
+            .filter((e) => scope.establishmentIds.includes(e.id))
+            .map((e) => {
+              const mine = periods.filter((p) => p.establishmentId === e.id);
+              return {
+                id: e.id,
+                search: e.name,
+                node: (
+                  <div data-service-establishment={e.id}>
+                    <h3 className="text-body font-semibold text-fg">{e.name}</h3>
+                    {mine.length === 0 ? (
+                      <p className="text-xs text-muted">
+                        Aucun horaire : le service n&apos;est pas déduit de l&apos;heure.
+                      </p>
+                    ) : (
+                      <ul className="mt-1 divide-y divide-border">
+                        {mine.map((p) => (
+                          <li key={p.id} className="flex flex-wrap items-end gap-2 py-2">
+                            {canEdit ? (
+                              <>
+                                <ActionForm
+                                  action={saveServiceAction}
+                                  hidden={{ id: p.id, establishmentId: e.id }}
+                                  submit="Modifier"
+                                  className="flex flex-1 flex-wrap items-end gap-2 space-y-0"
+                                  buttonClass={small}
+                                >
+                                  <input
+                                    aria-label="Nom"
+                                    name="name"
+                                    defaultValue={p.name}
+                                    maxLength={40}
+                                    required
+                                    className={`${input} w-32`}
+                                  />
+                                  <input
+                                    aria-label="Début"
+                                    name="start"
+                                    type="time"
+                                    defaultValue={p.startTime}
+                                    required
+                                    className={`${input} w-28`}
+                                  />
+                                  <input
+                                    aria-label="Fin"
+                                    name="end"
+                                    type="time"
+                                    defaultValue={p.endTime}
+                                    required
+                                    className={`${input} w-28`}
+                                  />
+                                </ActionForm>
+                                <ActionForm
+                                  action={deleteServiceAction}
+                                  hidden={{ id: p.id, establishmentId: e.id }}
+                                  submit="Supprimer"
+                                  confirm={`Supprimer « ${p.name} » ? Les ventes, passées comprises, ne seront plus rangées dans ce service d'après leur heure.`}
+                                  className="space-y-0"
+                                  buttonClass={small}
+                                />
+                              </>
+                            ) : (
+                              <span className="text-sm">
+                                {p.name} : {p.startTime} → {p.endTime}
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {canEdit && (
+                      <ActionForm
+                        action={saveServiceAction}
+                        hidden={{ establishmentId: e.id }}
+                        submit="Ajouter le service"
+                        reset
+                        className="mt-3 flex flex-wrap items-end gap-2 space-y-0 [&>button]:h-10 max-sm:[&>div]:flex-1"
+                        buttonClass={small}
+                      >
+                        <div>
+                          <label htmlFor={`sv-n-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg">
+                            Service
+                          </label>
+                          <input
+                            id={`sv-n-${e.id}`}
+                            name="name"
+                            maxLength={40}
+                            required
+                            placeholder="Midi"
+                            className={`${input} w-32`}
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={`sv-s-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg">
+                            Début
+                          </label>
+                          <input id={`sv-s-${e.id}`} name="start" type="time" required className={`${input} w-28`} />
+                        </div>
+                        <div>
+                          <label htmlFor={`sv-e-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg">
+                            Fin
+                          </label>
+                          <input id={`sv-e-${e.id}`} name="end" type="time" required className={`${input} w-28`} />
+                        </div>
+                      </ActionForm>
+                    )}
+                  </div>
+                ),
+              };
+            })}
+        />
       </Card>
     </>
   );
