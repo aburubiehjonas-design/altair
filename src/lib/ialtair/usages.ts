@@ -2117,6 +2117,25 @@ const USAGES: readonly RegleDite[] = [
       page: { href: "/ventes", label: "Voir les ventes" },
     },
   },
+  // « Le cuisinier tousse, il peut travailler ? »
+  {
+    si: [
+      mots("cuisini\\w*|commis|chef|plongeu\\w*|serveu\\w*|salariee?s?|employee?s?|quelqu un|personnel|equipier"),
+      mots("touss\\w*|enrhumee?|rhume|grippe|gastro|diarrhee|vomi\\w*|fievre|malade|angine|plaie infectee"),
+      mots("peut|peux|doit|droit|laisser|venir"),
+      mots("travaill\\w*|bosser|venir|cuisin(?:e|er)|service|rester|travail"),
+    ],
+    sauf: mots("combien|arret|paye\\w*|salaire|remplac\\w*|clients?|cliente"),
+    dit: {
+      titre: "Un salarié malade en cuisine",
+      texte:
+        "Avec une diarrhée, une gastro, des vomissements ou une plaie infectée, il ne doit pas toucher aux aliments ni entrer en cuisine s'il y a un risque de les contaminer : c'est la règle d'hygiène européenne. Il doit vous le dire tout de suite. Pour un rhume ou une toux : masque, mains lavées souvent, et plutôt un poste loin des plats prêts à servir. En cas de doute, demandez un avis médical avant de le remettre en cuisine.",
+      source: {
+        label: "Règlement européen 852/2004, annexe II, chapitre VIII",
+        url: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852",
+      },
+    },
+  },
 ];
 
 /** La règle demandée, ou rien : la question porte alors sur les données du restaurant. */

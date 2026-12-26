@@ -501,7 +501,15 @@ export async function finishCooling(
   const t = temp(input.temperature);
   const replayed = await replayedEnd(ctx, input, t, dbx);
   if (replayed) return replayed;
-  const r = await loadRunning(ctx, input.id, dbx);
+  let r: Awaited<ReturnType<typeof loadRunning>>;
+  try {
+    r = await loadRunning(ctx, input.id, dbx);
+  } catch (e) {
+    // Le premier envoi de cette même fin vient de passer entre les deux lectures.
+    const twin = await replayedEnd(ctx, input, t, dbx);
+    if (twin) return twin;
+    throw e;
+  }
   return dbx.transaction(async (tx) => {
     try {
       await lockRunning(tx, r.id);

@@ -114,3 +114,24 @@ describe("des jours ouverts, puis un autre mois (C15-474)", () => {
     expect(suite).toBe("combien de jours ouverts en octobre");
   });
 });
+
+describe("vomir ou tousser après un aliment allergène (CA15-83)", () => {
+  it.each([
+    "Ma nièce a vomi et tousse après les cacahuètes",
+    "La dame a mangé des noix et vomit",
+    "Elle a mangé du crabe et elle respire mal",
+    "Mon fils tousse beaucoup depuis qu'il a mangé du sésame",
+  ])("%s", async (q) => {
+    expect((await dire(q)).titre).toBe("Une réaction allergique");
+  });
+  it.each([
+    ["Un client s'étouffe avec une cacahuète", "Une personne s'étouffe"],
+    ["Un client s'étouffe après les noisettes", "Une personne s'étouffe"],
+    ["3 clients ont vomi après les huîtres", "Un client a été malade"],
+    ["Le lait a tourné", "Un produit douteux"],
+    ["Le cuisinier tousse, il peut travailler ?", "Un salarié malade en cuisine"],
+    ["Le serveur a la gastro, je peux le faire venir ?", "Un salarié malade en cuisine"],
+  ])("%s", async (q, titre) => {
+    expect((await dire(q)).titre).toBe(titre);
+  });
+});

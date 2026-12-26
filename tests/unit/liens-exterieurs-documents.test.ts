@@ -1,11 +1,16 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import {
-  cleanHtml,
-  cleanOpenDocumentXml,
-  cleanRelationships,
+  cleanHtml as cleanHtmlSteps,
+  cleanOpenDocumentXml as cleanOpenDocumentXmlSteps,
+  cleanRelationships as cleanRelationshipsSteps,
   withoutExternalLinks,
 } from "@/lib/pdf-engine/external-links";
+import { dUneTraite } from "../aides/d-une-traite";
+
+const cleanHtml = (texte: string) => dUneTraite(cleanHtmlSteps(texte));
+const cleanOpenDocumentXml = (texte: string) => dUneTraite(cleanOpenDocumentXmlSteps(texte));
+const cleanRelationships = (texte: string) => dUneTraite(cleanRelationshipsSteps(texte));
 
 /** Audit 360°, chantier 13, tour 9 : un document converti ne va rien lire hors de lui-même. */
 const FILE = "file:///srv/exemple.png";
@@ -86,14 +91,14 @@ describe("document entier", () => {
       "content.xml": strToU8(`<?xml version="1.0" encoding="UTF-8"?><a><draw:image xlink:href="${href}"/>Crème</a>`),
       "Pictures/1.png": new Uint8Array([1, 2, 3]),
     });
-  it("un document ordinaire n'est pas réécrit", () => {
+  it("un document ordinaire n'est pas réécrit", async () => {
     const b = odt("Pictures/1.png");
-    expect(withoutExternalLinks("odt", b).bytes).toBe(b);
+    expect((await withoutExternalLinks("odt", b)).bytes).toBe(b);
     const txt = strToU8("src=file:///a");
-    expect(withoutExternalLinks("txt", txt).bytes).toBe(txt);
+    expect((await withoutExternalLinks("txt", txt)).bytes).toBe(txt);
   });
-  it("le document réécrit garde tout le reste, « mimetype » en premier et sans compression", () => {
-    const r = withoutExternalLinks("odt", odt(FILE));
+  it("le document réécrit garde tout le reste, « mimetype » en premier et sans compression", async () => {
+    const r = await withoutExternalLinks("odt", odt(FILE));
     expect(r.removed).toBe(1);
     const f = unzipSync(r.bytes);
     expect(Object.keys(f)[0]).toBe("mimetype");
@@ -101,12 +106,29 @@ describe("document entier", () => {
     expect(strFromU8(f["content.xml"]!)).toContain('xlink:href=""/>Crème');
     expect([...f["Pictures/1.png"]!]).toEqual([1, 2, 3]);
   });
-  it("un codage qui cacherait les liens est refusé", () => {
+  it("un codage qui cacherait les liens est refusé", async () => {
     const b = zipSync({
       mimetype: strToU8("application/vnd.oasis.opendocument.text"),
       "content.xml": new Uint8Array(Buffer.from(`<a xlink:href="${FILE}"/>`, "utf16le")),
     });
-    expect(() => withoutExternalLinks("odt", b)).toThrow(/codage/);
+    await expect(withoutExternalLinks("odt", b)).rejects.toThrow(/codage/);
+  });
+  it("des centaines de milliers de balises sont lues par morceaux : le serveur répond entre deux (C13-175)", async () => {
+    const big = zipSync({
+      mimetype: strToU8("application/vnd.oasis.opendocument.text"),
+      "content.xml": strToU8(`<a>${"<b/>".repeat(400_000)}<draw:image xlink:href="${FILE}"/></a>`),
+    });
+    let turns = 0;
+    let over = false;
+    const tick = () => {
+      turns++;
+      if (!over) setImmediate(tick);
+    };
+    setImmediate(tick);
+    expect((await withoutExternalLinks("odt", big)).removed).toBe(1);
+    over = true;
+    // Selon la quantité de texte, pas selon la vitesse de la machine.
+    expect(turns).toBeGreaterThan(10);
   });
   it("reste rapide sur un texte fabriqué", () => {
     const t = performance.now();

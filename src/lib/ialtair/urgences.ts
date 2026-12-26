@@ -24,6 +24,11 @@ const ALLERGIE: Definition = {
 
 const PERSONNES =
   "clients?|clientes?|enfants?|bebe|fils|fille|garcon|dame|monsieur|femme|homme|mari|personne|quelqu un|il|elle|ils|elles|serveu\\w*|cuisini\\w*|commis|plongeu\\w*|salariee?s?|collegue|convive";
+/** Une allergie grave se voit aussi au ventre et au souffle, sans rien sur la peau (CA15-83). */
+const SIGNES =
+  "vomi\\w*|touss\\w*|suffoqu\\w*|siffle\\w*|(?:respir\\w*|souffle) (?:tres |bien |plus )?(?:mal|plus|fort|vite|difficilement|bizarrement|court)|mal a respirer|(?:tourne|tombe|est tombee?) (?:de l oeil|dans les pommes)|malaise|evanoui\\w*|(?:voix|gorge) (?:\\w+ ){0,2}?(?:change\\w*|enrouee?|rauque|serree?|nouee?)";
+const ALLERGENES =
+  "cacahuetes?|cacahouetes?|arachides?|noix|noisettes?|amandes?|pistaches?|cajou|pecan|macadamia|pralin\\w*|sesame|tahini|houmous|crevettes?|crustaces?|crabe|homard|langoustines?|moules|huitres?|poissons?|saumon|thon|oeufs?|lait|fromage|soja|moutarde|celeri|lupin|gluten|kiwi|satay|sate|nutella|frangipane";
 /** Boutons, plaques, démangeaisons, rougeurs : les signes d'une allergie que l'on voit sur la peau. */
 const PEAU = mots(
   "boutons|plaques|urticaire|demang\\w*|(?:se |s est |me )(?:gratt\\w*|mis\\w* a (?:se )?gratter)|(?:gratte|pique|picote|brule) (?:partout|de partout)|rougeurs?|eruptions?|(?:toute? |tres |devenue? |devient |vire (?:au )?)rouges?|rouges? (?:partout|de partout|au visage|comme une? \\w+|ecarlate|vif)|(?:visage|peau|cou|joues?|bras|figure|levres?|corps|yeux) (?:\\w+ ){0,2}?(?:rouges?|qui (?:gratte\\w*|pique\\w*|brule\\w*))",
@@ -186,6 +191,18 @@ const URGENCES: readonly RegleDite[] = [
     ),
     dit: ALLERGIE,
   },
+  // Vomir, tousser ou mal respirer juste après un aliment allergène (CA15-83). Plusieurs malades : l'intoxication, plus bas.
+  {
+    si: [
+      mots(
+        `(?:${SIGNES})(?= ).*(?<= )(?:apres|depuis|en mangeant|a mange|a cause|suite)(?= ).*(?<= )(?:${ALLERGENES})|(?:${ALLERGENES})(?= ).*(?<= )(?:${SIGNES})`,
+      ),
+    ],
+    sauf: mots(
+      "combien|(?:deux|trois|quatre|cinq|plusieurs|des|les|\\d+) (?:clients?|clientes?|enfants?|personnes|salaries|convives)|tout le monde|equipe|intoxication|sauce|pate|cuisson|fournisseur|hier|semaine|avec une?|avale de travers|coincee?",
+    ),
+    dit: ALLERGIE,
+  },
   // Des signes sur la peau (CA15-80) : chez une personne, ou après un aliment, quel que soit le mot employé.
   {
     si: [PEAU, mots(`${PERSONNES}|(?:table|la|le) \\d+|(?:apres|depuis|en mangeant|a cause) .*`)],
@@ -222,7 +239,7 @@ const URGENCES: readonly RegleDite[] = [
     dit: {
       titre: "Une personne s'étouffe",
       texte:
-        "Faites appeler le 15 ou le 112 tout de suite. Si elle ne peut plus parler, respirer ni tousser : penchez-la en avant et donnez jusqu'à 5 claques dans le dos, entre les omoplates. Si cela ne suffit pas, placez-vous derrière elle, le poing entre le nombril et le bas du sternum, et tirez vers vous et vers le haut, jusqu'à 5 fois. Alternez. Si elle perd connaissance, allongez-la et commencez le massage cardiaque, guidé par les secours. Pour un bébé de moins d'un an, ces gestes changent : suivez le 15. Source : hopital.fr.",
+        "Faites appeler le 15 ou le 112 tout de suite. Si elle ne peut plus parler, respirer ni tousser : penchez-la en avant et donnez jusqu'à 5 claques dans le dos, entre les omoplates. Si cela ne suffit pas, placez-vous derrière elle, le poing entre le nombril et le bas du sternum, et tirez vers vous et vers le haut, jusqu'à 5 fois. Alternez. Si elle perd connaissance, allongez-la et commencez le massage cardiaque, guidé par les secours. Si son visage gonfle ou si elle a des plaques, c'est peut-être une allergie : dites-le au 15. Pour un bébé de moins d'un an, ces gestes changent : suivez le 15. Source : hopital.fr.",
       source: {
         label: "hopital.fr, que faire si une personne s'étouffe",
         url: "https://hopital.fr/Vos-dossiers-sante/Prevention-et-sante-publique/Gestes-de-premier-secours/Etouffement-que-faire-si-une-personne-s-etouffe",

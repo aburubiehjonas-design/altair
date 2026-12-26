@@ -45,6 +45,11 @@ const vite = (f: () => unknown) => {
   }
   expect(performance.now() - t).toBeLessThan(SEUIL_MS);
 };
+const viteAttendu = async (f: () => Promise<unknown>) => {
+  const t = performance.now();
+  await f();
+  expect(performance.now() - t).toBeLessThan(SEUIL_MS);
+};
 const classeur = (feuille: string, partages = "") =>
   zipSync({ "xl/worksheets/sheet1.xml": strToU8(feuille), "xl/sharedStrings.xml": strToU8(partages) });
 
@@ -165,7 +170,7 @@ describe("tour 15 (C13-056, C13-057)", () => {
       "mille feuilles qui sont la même",
       fiches(900, `${debut}${'<row r="1"><c r="A1"><v>1</v></c></row>'.repeat(M)}</worksheet>`),
     ],
-  ])("classeur à mettre en page : %s", (_nom, livre) => vite(() => fitSheets(livre)));
+  ])("classeur à mettre en page : %s", (_nom, livre) => viteAttendu(() => fitSheets(livre)));
 });
 
 describe("tour 15 (C13-061) : textes et contenus lus dans un fichier", () => {
@@ -254,22 +259,22 @@ describe("classeur à imprimer (C13-077)", () => {
       "xl/worksheets/sheet1.xml": strToU8(`<worksheet><sheetData><row r="1">${cellules}</row></sheetData></worksheet>`),
     });
   const zone = (i: number) => `<definedName name="_xlnm.Print_Area" localSheetId="${i}">S!$ZZ$1</definedName>`;
-  it("des feuilles qui désignent la même partie ne la font relire qu'une fois", () => {
+  it("des feuilles qui désignent la même partie ne la font relire qu'une fois", async () => {
     const n = 200;
     const livre = classeur(
       '<sheet name="S" sheetId="1" r:id="r1"/>'.repeat(n),
       Array.from({ length: n }, (_, i) => zone(i)).join(""),
       '<c r="ZZ1"><v>1</v></c>'.repeat(100_000),
     );
-    vite(() => printedOnly(livre));
+    await viteAttendu(() => printedOnly(livre));
   });
-  it("une cellule hors de la zone d'impression reste retirée", () => {
+  it("une cellule hors de la zone d'impression reste retirée", async () => {
     const livre = classeur(
       '<sheet name="S" sheetId="1" r:id="r1"/>',
       zone(0),
       '<c r="A1"><v>1</v></c><c r="ZZ1"><v>2</v></c>',
     );
-    expect(printedOnly(livre)).toMatchObject({ sheets: [], cells: true });
+    expect(await printedOnly(livre)).toMatchObject({ sheets: [], cells: true });
   });
 });
 
