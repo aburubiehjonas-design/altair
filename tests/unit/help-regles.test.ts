@@ -137,4 +137,20 @@ describe("règles de la recherche d'aide", () => {
   ])("« %s » garde son propre guide", (q, slug) => {
     expect(slugs(q)[0]).toBe(slug);
   });
+
+  it.each([
+    ["prélèvement urssaf", "gerer-son-abonnement"],
+    ["le client veut payer par virement", "regler-une-facture-altair"],
+    ["la facture du poissonnier est à payer", "regler-une-facture-altair"],
+  ])("« %s » ne parle pas de l'abonnement à ALTAIR", (q, slug) => {
+    expect(slugs(q)[0]).not.toBe(slug);
+  });
+
+  it.each([
+    ["on m'a coupé l'accès au logiciel, je dois payer", "regler-une-facture-altair"],
+    ["je ne veux plus être abonné à altair", "gerer-son-abonnement"],
+    ["mes jours gratuits se terminent quand", "voir-le-prix-daltair"],
+  ])("« %s » : le bon guide de l'abonnement", (q, slug) => {
+    expect(slugs(q)[0]).toBe(slug);
+  });
 });
