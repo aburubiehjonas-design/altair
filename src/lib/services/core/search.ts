@@ -1,7 +1,8 @@
 /**
  * Recherche globale : un seul champ pour retrouver un client, un salarié, un fournisseur, un produit, une fiche technique,
  * une réservation, un devis, une demande commerciale, un document, un ticket de caisse, une facture ou une opération Pennylane,
- * un prestataire, une panne, une fiche de poste, un avis ou un groupe. Chaque famille n'est cherchée que si le rôle peut la
+ * un prestataire, une panne, une fiche de poste, un avis, un groupe, une demande d'avoir, un transfert, une charge ou une
+ * publication. Chaque famille n'est cherchée que si le rôle peut la
  * consulter ; tout est filtré par organisation et par établissements accessibles. Lecture seule, 6 résultats par famille ;
  * une famille demandée seule (« Voir tous ») en montre jusqu'à 100, avec les mêmes droits et les mêmes règles.
  */
@@ -10,6 +11,7 @@ import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dayGroup, periodGroup } from "@/lib/search/days";
 import { namedPart } from "@/lib/search/phrase";
+import { gestionFamilies } from "@/lib/services/core/search-gestion";
 import { moreFamilies } from "@/lib/services/core/search-more";
 import { logged } from "@/lib/fallback";
 import { type SearchFamily, type SearchGroup, preparerRecherche } from "@/lib/services/core/search-commun";
@@ -87,7 +89,8 @@ async function searchOnce(
   chercherPieces(r);
   chercherHaccp(r);
 
-  for (const f of moreFamilies({ ctx, q, montant, ests, today, dbx }))
+  const more = { ctx, q, montant, ests, today, dbx };
+  for (const f of [...moreFamilies(more), ...gestionFamilies(more)])
     chercher(f.key, async (max) => ({ key: f.key, label: f.label, items: await f.run(max) }));
 
   // Une famille en panne ne cache plus les autres : la page dit que la liste est incomplète.

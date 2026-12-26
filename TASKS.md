@@ -15,7 +15,10 @@
 - [x] v0.2486.0 : Aide, audit 360°, tour 62 : trois guides de plus (factures ALTAIR, publication annulée, consommation entre deux inventaires), trois réponses pour les imprévus du service, 101 questions neuves. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2487.0 : audit 360°, chantier 13, tour 87 : mot de passe oublié et connexion, même réponse pour toutes les adresses (C13-197).
 - [x] v0.2496.0 : Aide, audit 360°, tour 63 : aide relue sur les 429 pages, six guides pour les pages qui n'en avaient pas, 37 questions neuves dont 29 dictées ou avec des fautes. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
+- [x] Audit 360°, chantier 08, tour 60 (v0.8400.0) : recherche par ingrédient, référence fournisseur, bon de livraison et poste (C08-207 à C08-210).
 - [x] Audit 360°, chantier 18, tour 12 (v0.2424.0) : alertes vers la nouvelle adresse (C18-060), copie des données (C18-061), pages du compte (C18-062 à C18-064).
+- [x] Audit 360°, chantier 08, tour 59 (v0.8200.0) : demandes d'avoir, transferts de stock, charges saisies, newsletters et publications trouvés par la recherche (C08-203 à C08-206).
+- [x] Audit 360°, chantier 08, tour 58 (v0.7850.0) : produit rappelé avant la mise en place, ordre annoncé juste, recherche d'un nom sans guide hors sujet, commandes annulées en dernier (C08-199 à C08-202).
 - [x] Audit 360°, chantier 08, tour 57 (v0.2512.0) : plus de tâche à l'accueil pour un salarié parti ou un fournisseur archivé, document en cours avant ses anciennes versions (C08-196 à C08-198).
 - [x] Audit 360°, chantier 08, tour 56 (v0.2511.0) : la recherche montre d'abord ce qui est en cours (salariés présents, prochain groupe), un lot cherché dans un seul restaurant est signalé (C08-192 à C08-195).
 - [x] Audit 360°, chantier 08, tour 55 (v0.2472.0) : restaurant nommé dans chaque résultat de recherche, lot cherché partout, lettres gardées à l'ouverture de Ctrl K (C08-189 à C08-191).

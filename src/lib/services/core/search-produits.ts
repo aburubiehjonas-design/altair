@@ -1,5 +1,6 @@
 /** Recherche générale : fournisseurs, produits et fiches techniques. */
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { contientMots, pertinence } from "@/lib/db/contient";
 import { schema } from "@/lib/db/pool";
 import { normalizeBarcode } from "@/lib/stock/barcode";
@@ -43,7 +44,8 @@ export function chercherProduits(r: Recherche) {
   }
 
   if (can("stock.view")) {
-    const p = schema.purchaseItems;
+    const p = schema.purchaseItems,
+      o = schema.supplierOffers;
     let code: string | null = null;
     try {
       code = normalizeBarcode(q);
@@ -58,7 +60,21 @@ export function chercherProduits(r: Recherche) {
           and(
             eq(p.organizationId, org),
             isNull(p.archivedAt),
-            code ? or(contientMots([p.name], q), eq(p.barcode, code)) : contientMots([p.name], q),
+            or(
+              contientMots([p.name], q),
+              code ? eq(p.barcode, code) : undefined,
+              // Référence du bon de livraison, ou nom du produit chez le fournisseur (C08-208).
+              contientMots([p.supplierRef], q),
+              inArray(
+                p.id,
+                dbx
+                  .select({ id: o.itemId })
+                  .from(o)
+                  .where(
+                    and(eq(o.organizationId, org), isNull(o.archivedAt), contientMots([o.supplierRef, o.label], q)),
+                  ),
+              ),
+            ),
           ),
         )
         .orderBy(pertinence(p.name, q), asc(p.name))
@@ -77,18 +93,39 @@ export function chercherProduits(r: Recherche) {
   }
 
   if (can("recipes.view")) {
-    const r = schema.recipes;
+    const r = schema.recipes,
+      l = schema.recipeLines,
+      i = schema.purchaseItems,
+      base = alias(schema.recipes, "preparation");
+    // « Saumon » : aussi les plats qui en contiennent, sous un autre nom (C08-209).
+    const using = dbx
+      .select({ id: l.recipeId })
+      .from(l)
+      .leftJoin(i, eq(i.id, l.itemId))
+      .leftJoin(base, eq(base.id, l.subRecipeId))
+      .where(and(eq(l.organizationId, org), or(contientMots([i.name], q), contientMots([base.name], q))));
+    const found = sql`(select min(coalesce(${i.name}, ${base.name})) from ${l}
+      left join ${i} on ${eq(i.id, l.itemId)} left join ${schema.recipes} as preparation on ${eq(base.id, l.subRecipeId)}
+      where ${and(eq(l.recipeId, r.id), eq(l.organizationId, org), or(contientMots([i.name], q), contientMots([base.name], q)))})`;
+    // Enveloppée : Drizzle retire le nom des tables des colonnes posées directement dans un champ lu.
+    const ingredient = sql<string | null>`${found}`;
+    const named = sql`coalesce(${contientMots([r.name], q)}, false)`;
     chercher("fiches", (max) =>
       dbx
-        .select({ id: r.id, name: r.name, course: r.course })
+        .select({ id: r.id, name: r.name, course: r.course, named: sql<boolean>`${named}`, ingredient })
         .from(r)
-        .where(and(eq(r.organizationId, org), isNull(r.archivedAt), contientMots([r.name], q)))
-        .orderBy(pertinence(r.name, q), asc(r.name))
+        .where(and(eq(r.organizationId, org), isNull(r.archivedAt), or(named, inArray(r.id, using))))
+        .orderBy(sql`not ${named}`, pertinence(r.name, q), asc(r.name))
         .limit(max)
         .then((rows) => ({
           key: "fiches",
           label: "Fiches techniques",
-          items: rows.map((x) => ({ id: x.id, title: x.name, detail: x.course, href: `/menus/${x.id}` })),
+          items: rows.map((x) => ({
+            id: x.id,
+            title: x.name,
+            detail: [x.course, !x.named && x.ingredient && `avec ${x.ingredient}`].filter(Boolean).join(" · "),
+            href: `/menus/${x.id}`,
+          })),
         })),
     );
   }

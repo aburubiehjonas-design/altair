@@ -1,5 +1,6 @@
 /** Recherche générale : clients et salariés. */
 import { pluriel } from "@/lib/format/pluriel";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { listCustomers } from "@/lib/services/reservations/customers";
 import { listEmployees } from "@/lib/services/team/team-lecture";
 import { type Recherche } from "@/lib/services/core/search-commun";
@@ -23,13 +24,21 @@ export function chercherPersonnes(r: Recherche) {
       })),
     );
 
+  const named = ({ employee: e }: { employee: { firstName: string; lastName: string; birthName: string } }) =>
+    trouveMots(`${e.firstName} ${e.lastName} ${e.birthName}`, q);
   if (can("team.view"))
     chercher("equipe", (max) =>
       listEmployees(ctx, ests, { status: "tous", q }, dbx).then((r) => ({
         key: "equipe",
         label: "Équipe",
         // Les personnes présentes d'abord : des anciens du même nom cachaient celle qui travaille ici (C08-193).
-        items: [...r.filter((x) => !x.employee.archivedAt), ...r.filter((x) => x.employee.archivedAt)]
+        // « Serveur » tapé pour Léa Serveur : son nom passe avant les personnes dont c'est le poste.
+        items: [...r]
+          .sort(
+            (a, b) =>
+              Number(!!a.employee.archivedAt) - Number(!!b.employee.archivedAt) ||
+              Number(!named(a)) - Number(!named(b)),
+          )
           .slice(0, max)
           .map((x) => ({
             id: x.employee.id,
