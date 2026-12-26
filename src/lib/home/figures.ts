@@ -20,7 +20,7 @@ import { notableDatesOn, publicHolidayOn } from "@/lib/forecast/calendar";
 import { pageAt } from "@/lib/home/briefing";
 import { deMois, frDate } from "@/lib/home/dates";
 import { addDaysIso } from "@/lib/reports/period";
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import type { HomeTileKey } from "@/lib/home/prefs";
 
 export type Tone = "good" | "bad" | "neutral";
@@ -302,7 +302,9 @@ export function monthLanding(input: {
         : [
             `${pluriel(missing, "jour")} sans prévision possible : il faut les ventes de l'an dernier à la même période.`,
           ]),
-      ...(closedDays ? [`${pluriel(closedDays, "jour")} de fermeture habituelle comptés à zéro.`] : []),
+      ...(closedDays
+        ? [`${pluriel(closedDays, "jour")} de fermeture habituelle ${accord(closedDays, "compté")} à zéro.`]
+        : []),
       "Prévision : ce n'est pas un chiffre constaté.",
     ],
     isDemo,

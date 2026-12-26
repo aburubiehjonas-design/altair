@@ -93,7 +93,12 @@ export default async function CoolingPage({
     });
     const last = curve[curve.length - 1]!;
     return (
-      <li key={p.id} className="rounded-xl border border-border bg-surface-2/60 p-4" data-cooling-running={p.id}>
+      <li
+        key={p.id}
+        id={`suivi-${p.id}`}
+        className="scroll-mt-20 rounded-xl border border-border bg-surface-2/60 p-4"
+        data-cooling-running={p.id}
+      >
         <div className="flex items-start justify-between gap-2">
           <p className="min-w-0 wrap-anywhere font-medium">
             {p.productLabel}

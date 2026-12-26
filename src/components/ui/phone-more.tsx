@@ -13,6 +13,7 @@ export function PhoneMore({
   step = PHONE_MORE_STEP,
   tablet = false,
   partout = false,
+  ouvert = false,
   children,
 }: {
   count: number;
@@ -22,9 +23,12 @@ export function PhoneMore({
   tablet?: boolean;
   /** Replie la liste sur tous les écrans (audit 360° C01-052 : 12 800 px de haut à l'ordinateur). À l'impression, tout sort. */
   partout?: boolean;
+  /** Dépliée d'office : un lien vise une ligne plus bas que les premières. */
+  ouvert?: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useRetrouve(`plus-${step}-${count}`, false);
+  const [touche, setOpen] = useRetrouve(`plus-${step}-${count}`, false);
+  const open = touche || ouvert;
   const rest = count - step;
   return (
     <div
