@@ -37,6 +37,7 @@ export function Bandeaux({
           </span>
           <AssistanceTimeLeft expiresAt={s.assistance.expiresAt.toISOString()} />
           <form action={logoutAction}>
+            <FormPending />
             <InstalledAppField />
             <button
               type="submit"
