@@ -366,6 +366,13 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     expect(demo).toContain('href="/inscription"');
     expect(demo).toContain("aria-label={`Ajouter : ${p.name}`}");
   });
+  it("« essai gratuit » est toujours suivi du prix, et rien ne dit qu'ALTAIR est sans frais (tour 52)", () => {
+    const fin = readFileSync("src/components/site/parts.tsx", "utf8");
+    expect(fin).toContain("data-prix-final");
+    expect(fin).toContain("priceLabel(monthQuote().ht)");
+    // La page logiciel de restaurant disait encore « Les seuls frais possibles sont ceux de tiers ».
+    expect(SITE_TEXT).not.toMatch(/seuls frais/);
+  });
   it("aucune promesse de gratuité permanente ; prix et offre tirés du module de tarifs (offre payante du 21/12)", () => {
     // L'offre de lancement et l'essai sont gratuits pour une durée annoncée : jamais « à vie », « jamais payant » ni « 0 € ».
     const PROMISE =

@@ -72,7 +72,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
       {
         h2: "Ce qu'ALTAIR ne remplace pas",
         paragraphs: [
-          "Votre caisse reste votre caisse officielle et votre comptabilité reste dans Pennylane, chez votre expert-comptable. ALTAIR ne fait pas la paie : il prépare un export clair des heures et des absences que vous transmettez à votre comptable. Les seuls frais possibles sont ceux de tiers : votre matériel (tablette, imprimante) et les logiciels que vous choisissez de garder.",
+          "Votre caisse reste votre caisse officielle et votre comptabilité reste dans Pennylane, chez votre expert-comptable. ALTAIR ne fait pas la paie : il prépare un export clair des heures et des absences que vous transmettez à votre comptable. En plus de l'abonnement ALTAIR, prévoyez votre matériel (tablette, imprimante) et les logiciels que vous choisissez de garder.",
         ],
       },
       {
