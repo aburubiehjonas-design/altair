@@ -120,7 +120,16 @@ export async function withPdfLib(
   if (tooManyAnnots(doc))
     throw new PdfEngineError("Ce PDF contient trop de liens et de notes : découpez-le, puis traitez chaque partie.");
   doc.getPages().forEach(ensureSize);
-  await edit(doc);
+  try {
+    await edit(doc);
+  } catch (e) {
+    if (e instanceof PdfEngineError) throw e;
+    // pdf-lib se perd dans un arbre de pages tordu : son message, en anglais, n'aide personne.
+    logged("altair-pdf-editeur", null)(e);
+    throw new PdfEngineError(
+      "Ce PDF est abîmé ou écrit de façon inhabituelle : passez-le d'abord dans « Réparer », puis recommencez.",
+    );
+  }
   const out = join(dir, `edit-${randomBytes(6).toString("hex")}.pdf`);
   await writeFile(out, await doc.save({ useObjectStreams: true }));
   return out;

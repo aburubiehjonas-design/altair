@@ -16,7 +16,7 @@ import { toRows } from "./rows";
 import { shrinkImages } from "./shrink-images";
 import { carryGuide, emptyGuide, guideOf, tagLayers, type Guide, type Part } from "./bookmarks";
 import { pluriel } from "@/lib/format/pluriel";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { open, readFile, writeFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
@@ -32,6 +32,7 @@ import {
   pushGraphicsState,
   rectangle,
   setCharacterSpacing,
+  setCharacterSqueeze,
   setFillingRgbColor,
   setFontAndSize,
   setTextMatrix,
@@ -113,7 +114,7 @@ import {
   frBytes,
 } from "./limits";
 import { changedShare, hasInk, isBlankScan, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
-import { hasActiveContent, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
+import { hasActiveContent, normalizedWords, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
 import {
   isOwnerPassword,
   passwordRoles,
@@ -828,7 +829,8 @@ export async function applyEdits(
         const shown = shownSize(box, rot);
         const span = docFont ? docFont.ascent + docFont.descent : 0;
         const size = lineSize(e.h * shown.h, span, e.s);
-        const same = verdict.mode === "meme" && docFont ? encodeWith(docFont.codes, e.v).hex : null;
+        const coded = verdict.mode === "meme" && docFont ? encodeWith(docFont.codes, e.v) : null;
+        const same = coded?.hex ?? null;
         let ff: Awaited<ReturnType<typeof doc.embedFont>> | null = null;
         if (same === null) {
           ff = fallbacks.get(fallback!.file) ?? null;
@@ -847,17 +849,20 @@ export async function applyEdits(
         }
         // Largeur exacte de la nouvelle ligne (chasses de la police) : une ligne centrée ou à droite garde son axe.
         const oldW = e.w * shown.w;
-        const em = same !== null ? textWidth(docFont!, same) : null;
+        const em = coded ? textWidth(docFont!, coded.hex, coded.blanks) : null;
         const oldHex = same !== null ? encodeWith(docFont!.codes, e.o) : null;
-        const oldEm = oldHex && !oldHex.missing.length ? textWidth(docFont!, oldHex.hex) : null;
+        const oldEm = oldHex && !oldHex.missing.length ? textWidth(docFont!, oldHex.hex, oldHex.blanks) : null;
         // Ligne justifiée ou titre espacé : la nouvelle ligne garde cet espacement.
         const kept =
           em !== null && oldEm !== null
             ? keptSpacing({ text: e.o, width: oldW, natural: oldEm * size }, { text: e.v, natural: em * size }, size)
             : { word: 0, letter: 0 };
         const spaced = kept.word * (e.v.split(" ").length - 1) + kept.letter * (e.v.length - 1);
+        // Police voisine plus large que celle du PDF : resserrée comme l'était l'ancienne ligne, sinon elle déborderait.
+        const wide = ff && canWrite(ff, e.o) ? ff.widthOfTextAtSize(e.o, size) : 0;
+        const squeeze = wide > 0 ? Math.min(1, Math.max(0.7, oldW / wide)) : 1;
         const newW = ff
-          ? ff.widthOfTextAtSize(e.v, size)
+          ? ff.widthOfTextAtSize(e.v, size) * squeeze
           : em !== null
             ? em * size + spaced
             : (oldW * e.v.length) / Math.max(1, e.o.length);
@@ -887,7 +892,9 @@ export async function applyEdits(
             popGraphicsState(),
           );
         } else {
+          page.pushOperators(pushGraphicsState(), setCharacterSqueeze(squeeze * 100));
           page.drawText(e.v, { x: base.x, y: base.y, size, font: ff!, color: rgb(cr, cg, cb), rotate: degrees(rot) });
+          page.pushOperators(popGraphicsState());
           fontNotes.push(fontNote(e.v, verdict));
         }
       } else if (e.t === "texte") {
@@ -926,7 +933,33 @@ export async function applyEdits(
     }
   });
   // Réécriture : l'ancien contenu des pages, remplacé, ne reste pas dans le fichier.
-  return { out: removed.size ? await rewriteClean(dir, out) : out, fontNotes, removed: [...removed], tight, kept };
+  const done = removed.size ? await rewriteClean(dir, out) : out;
+  await textIsThere(dir, done, edits);
+  return { out: done, fontNotes, removed: [...removed], tight, kept };
+}
+
+/**
+ * Chaque texte ajouté ou réécrit se relit bien dans le résultat. Sur une page dont l'écriture est abîmée, ce qui vient après
+ * l'endroit abîmé ne s'affiche pas : l'ancien texte partait sans que le nouveau apparaisse.
+ */
+async function textIsThere(dir: string, out: string, edits: Edit[]) {
+  const written = edits.flatMap((e) => ((e.t === "remplacer" || e.t === "texte") && e.v ? [{ p: e.p, v: e.v }] : []));
+  for (const n of new Set(written.map((e) => e.p))) {
+    const pg = ["-f", String(n), "-l", String(n)];
+    const r = await runEngine("pdftotext", ["-q", ...pg, "-enc", "UTF-8", out, "-"], { cwd: dir });
+    if (r.code !== 0) continue;
+    const there = r.stdout.toString("utf8");
+    const words = new Set(normalizedWords(there));
+    const tight = there.replace(/\s/g, "");
+    const lost = written.some(({ p, v }) => {
+      const own = p === n ? normalizedWords(v).filter((w) => /[a-z0-9]{2}/.test(w)) : [];
+      return own.length > 0 && !own.some((w) => words.has(w)) && !tight.includes(v.replace(/\s/g, ""));
+    });
+    if (lost)
+      throw new PdfEngineError(
+        `La page ${n} est écrite de façon abîmée : le texte modifié ne s'y afficherait pas. Passez le document dans « Réparer », puis recommencez.`,
+      );
+  }
 }
 
 /**
@@ -2219,10 +2252,21 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const tooMany = count > OCR_MAX_PAGES_PER_JOB;
   if (count && !tooMany) await assertLang(dir, "fra+eng");
   const texts = [a.seenText, b.seenText].map((t) => [...t]);
+  // Page restée la même d'une version à l'autre : lue une seule fois, et jamais de deux façons.
+  const known = new Map<string, string>();
   for (const [i, p] of [a, b].entries())
     for (const n of tooMany ? [] : bare[i]!) {
       reportStep(`Lecture de la page scannée ${n} de ${p.name}`);
-      texts[i]![n - 1] = (await ocrImageFile(dir, (await pageForOcr(dir, p, n)).path, "fra+eng", n)).text;
+      const image = await pageImage(dir, p, n);
+      const same = createHash("sha256")
+        .update(await readFile(image))
+        .digest("hex");
+      let text = known.get(same);
+      if (text === undefined) {
+        text = (await ocrImageFile(dir, (await uprightForOcr(dir, image)).path, "fra+eng", n)).text;
+        known.set(same, text);
+      }
+      texts[i]![n - 1] = text;
       await eraseImages(dir, `ocr-${n}`);
     }
   const [ta, tb] = [texts[0]!, texts[1]!];
