@@ -13,6 +13,6 @@ describe("un toucher se voit même quand le réseau est lent (applis, tour 93)",
   it("l'onglet touché s'allume aussitôt et s'éteint à l'arrivée de la page", () => {
     expect(barre).toContain('a.setAttribute(OUVERTURE, "")');
     expect(barre.match(/removeAttribute\(OUVERTURE\)/g)).toHaveLength(2);
-    expect(css).toContain("nav.fixed.bottom-0 a[data-ouverture]:not([aria-current])");
+    expect(css).toContain("nav.fixed a[data-ouverture]");
   });
 });
