@@ -42,7 +42,15 @@ export function chercherClientele(r: Recherche) {
     // Réservations à venir d'abord, puis les plus récentes.
     chercher("reservations", (max) =>
       dbx
-        .select({ id: r.id, name: r.name, day: r.day, time: r.time, covers: r.covers, status: r.status })
+        .select({
+          id: r.id,
+          est: r.establishmentId,
+          name: r.name,
+          day: r.day,
+          time: r.time,
+          covers: r.covers,
+          status: r.status,
+        })
         .from(r)
         .where(
           and(
@@ -67,6 +75,7 @@ export function chercherClientele(r: Recherche) {
             title: x.name,
             detail: `${frDate(x.day)} à ${x.time} · ${pluriel(x.covers, "couvert")}`,
             href: `/reservations/${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -76,7 +85,14 @@ export function chercherClientele(r: Recherche) {
     const d = schema.quotes;
     chercher("devis", (max) =>
       dbx
-        .select({ id: d.id, number: d.number, title: d.title, client: d.clientName, company: d.clientCompany })
+        .select({
+          id: d.id,
+          est: d.establishmentId,
+          number: d.number,
+          title: d.title,
+          client: d.clientName,
+          company: d.clientCompany,
+        })
         .from(d)
         .where(
           and(
@@ -95,6 +111,7 @@ export function chercherClientele(r: Recherche) {
             title: `${x.number} · ${x.title}`,
             detail: [x.client, x.company].filter(Boolean).join(" · "),
             href: `/devis/${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -120,6 +137,7 @@ export function chercherClientele(r: Recherche) {
             title: x.title,
             detail: [x.contact, x.company].filter(Boolean).join(" · "),
             href: leadHref(x.est, x.id),
+            est: x.est,
           })),
         })),
     );

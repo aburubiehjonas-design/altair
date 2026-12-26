@@ -989,6 +989,21 @@ export async function setMemberPermissions(
       before: { added: before.m.permissionsAdded, removed: before.m.permissionsRemoved },
       after: profile ? { ...custom, profile } : custom,
     });
+    // Des pages apparaissaient ou disparaissaient de son menu sans un mot (C18-066).
+    const same = (x: readonly string[], y: readonly string[]) => [...x].sort().join() === [...y].sort().join();
+    if (!same(custom.added, before.m.permissionsAdded) || !same(custom.removed, before.m.permissionsRemoved)) {
+      const E = schema.membershipEstablishments;
+      const ests = await tx.select({ id: E.establishmentId }).from(E).where(eq(E.membershipId, membershipId));
+      await noticeAccess(
+        tx,
+        ctx,
+        before.m.userId,
+        "Vos accès ont changé",
+        role,
+        ests.map((x) => x.id),
+        " Le propriétaire a réglé vos droits page par page : vos accès sont dans Mon compte.",
+      );
+    }
     if (
       opensAccess(role, custom.added, custom.removed) &&
       !opensAccess(role, before.m.permissionsAdded, before.m.permissionsRemoved)

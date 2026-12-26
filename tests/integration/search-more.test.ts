@@ -90,8 +90,8 @@ afterAll(async () => {
 describe("recherche : fiches ajoutées", () => {
   it("facture et opération Pennylane, par nom, numéro ou montant exact", async () => {
     const [f] = await find(A.ctx, "marée zinnia", "pennylane");
-    expect(f).toMatchObject({ title: "Marée Zinnia · n° FA-7781", href: `/finance/factures/${f!.id}` });
-    expect(f!.detail).toMatch(/^02\/12\/2026 · 185,26\s€ TTC · à payer$/);
+    expect(f).toMatchObject({ title: "Marée Zinnia · n° FA-7781", href: `/finance/factures/${f!.id}?e=${est}` });
+    expect(f!.detail).toMatch(/^02\/12\/2026 · 185,26\s€ TTC · à payer · Le Phare$/);
     expect(await find(A.ctx, "FA-7781", "pennylane")).toHaveLength(2);
     // C19-201 : retirée de Pennylane, elle reste trouvable, en dernier, sans « à payer ».
     const other = (await find(A.ctx, "FA-7781", "pennylane"))[0]!;
@@ -102,7 +102,7 @@ describe("recherche : fiches ajoutées", () => {
       .where(eq(R.id, other.id));
     const last = (await find(A.ctx, "FA-7781", "pennylane"))[1]!;
     expect(last.id).toBe(other.id);
-    expect(last.detail).toMatch(/ · retirée de Pennylane$/);
+    expect(last.detail).toMatch(/ · retirée de Pennylane · /);
     await db.update(R).set({ raw: {} }).where(eq(R.id, other.id));
     // Un débit est négatif en base : le montant du relevé suffit.
     expect((await find(A.ctx, "185,26", "operations")).map((x) => x.title).sort()).toEqual([
@@ -147,7 +147,7 @@ describe("recherche : fiches ajoutées", () => {
         list.map((x) => x.title),
         q,
       ).toEqual(["REMISE CARTE FICTIVE"]);
-      expect(list[0]!.href).toBe(`/banque/operations/${list[0]!.id}`);
+      expect(list[0]!.href).toBe(`/banque/operations/${list[0]!.id}?e=${est}`);
     }
     const keys = (await globalSearch(A.ctx, "4883,39", TODAY)).groups.map((g) => g.key);
     expect(keys.at(-1)).toBe("lots");
@@ -178,14 +178,14 @@ describe("recherche : fiches ajoutées", () => {
     const issues = await find(A.ctx, "four zinnia", "pannes");
     // Le lien ouvre la page de la panne : devis, réparation et facture y sont (C06-128).
     expect(issues[0]!.href).toMatch(/^\/maintenance\/pannes\//);
-    const page = await issueRepairs(A.ctx, issues[0]!.href.split("/").at(-1)!);
+    const page = await issueRepairs(A.ctx, issues[0]!.id);
     expect(page.issue.title).toBe("Porte du four Zinnia");
     expect(issues.map((x) => x.title)).toEqual(["Porte du four Zinnia", "Four Zinnia"]);
     expect((await find(A.ctx, "plongeur", "postes")).map((x) => x.title)).toContain("Commis Zinnia");
     const [v] = await find(A.ctx, "tartare camille zinnia", "avis");
     expect(v).toMatchObject({ title: "Camille Zinnia · 2/5" });
     const [g] = await find(A.ctx, "chorale zinnia", "groupes");
-    expect(g).toMatchObject({ detail: "Agence Fictive · 10/01/2027 à 12:30 · 42 personnes · en option" });
+    expect(g).toMatchObject({ detail: "Agence Fictive · 10/01/2027 à 12:30 · 42 personnes · en option · Le Phare" });
   });
 
   it("rien d'un autre compte ni d'un restaurant hors de l'accès", async () => {

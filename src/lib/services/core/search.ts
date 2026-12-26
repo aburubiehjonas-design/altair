@@ -23,6 +23,7 @@ export {
   SEARCH_LIMIT,
   likePattern,
   searchFamily,
+  type FoundItem,
   type SearchFamily,
   type SearchGroup,
 } from "@/lib/services/core/search-commun";

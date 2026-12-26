@@ -14,7 +14,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Mon loyer augmente de 5 %, ça change quoi ? » : une simulation, et non le loyer d'hier.
   [
     new RegExp(
-      `^(?:et si )?(?:mon |ma |le |la |l )?(${POSTE}) (?:augmente|monte|va augmenter|prend|plus) (?:de )?(\\d{1,2}(?:,\\d)?) ?(?:%|pour ?cents?)(?: .*)?$`,
+      `^(?:et si )?(?:mon |ma |le |la |l )?(${POSTE}) (?:augmente|a augmente|monte|va augmenter|prend|a pris|plus) (?:de )?(\\d{1,2}(?:,\\d)?) ?(?:%|pour ?cents?)(?: .*)?$`,
     ),
     (m) => `si mon ${m[1]} augmente de ${m[2]} %`,
   ],
@@ -158,6 +158,26 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Planning S52 », « qui travaillait samedi ? » : le planning écrit, et non une proposition ni les ventes.
   [/^(?:le |mon )?planning (?:de la |du )?semaine (\d{1,2})$/, (m) => `qui travaille semaine ${m[1]}`],
   [/^qui travaillait(?= |$)(.*)$/, (m) => `qui a travaille${m[1]}`],
+  // « Combien coûte le menu enfant ? », « prix de la formule midi » : son prix de vente lu dans les ventes.
+  [
+    /^(?:combien (?:coute|vaut|est)|(?:c est |quel est )?(?:le )?prix (?:du|de la|des|de)|a combien est) (?:le |la |mon |ma )?((?:menus?|formules?|plat du (?:jour|midi|soir))(?: (?!moyen|de vente|cout)[a-z]+){0,2})$/,
+    (m) => `prix de vente ${m[1]!.startsWith("formule") ? "de la" : "du"} ${m[1]}`,
+  ],
+  // « J'ai deux extras samedi, je les déclare quand ? » : la déclaration d'embauche, et non le planning.
+  [
+    /^(?=.*(?<= )extras?(?= |$)).*(?<= )(?:je |on |faut |doit |dois )(?:(?:les? |l |la )?(?:declare|declarer)) (?:les? |l )?(?:quand|avant quand|a quel moment)$/,
+    () => "quand declarer un extra",
+  ],
+  // « Combien j'ai mis de côté pour la TVA ? » : la TVA à payer, que la banque ne met pas à part.
+  [
+    /^(?:combien|quelle somme) (?:d argent )?(?:(?:j |je |on |nous )?(?:ai|a|dois|doit|faut|avons) |il faut )?(?:que je )?(?:mis|mettre|mets|garder|garde) de cote pour la tva(?= |$)(.*)$/,
+    (m) => `combien de tva je dois payer${m[1]}`,
+  ],
+  // « Mon beurre a pris 20 % en un mois » : le prix de ce produit.
+  [
+    /^(?:mon |ma |mes |le |la |les |l )(?!(?:loyer|ca|chiffre|salaires?|electricite|gaz|eau|energie|ventes?|banque|tva|smic|equipe|resultat|marge|ticket)(?= ))([a-z]{3,}) (?:a|ont) (?:pris|grimpe(?: de)?|bondi(?: de)?) \d+(?:,\d+)? ?%(?= |$).*$/,
+    (m) => `prix ${m[1]}`,
+  ],
   // « Quel serveur fait le plus de chiffre ? » : ses ventes, et non ses heures.
   [
     /^(?:c est )?quel(?:le)? (?:serveu(?:r|se)|vendeu(?:r|se)) (?:qui )?(?:a )?(?:fait|encaisse|rapporte|vend|vendu) (?:le |la )?(plus|moins|mieux)(?: (?:de |d )(?:chiffres?(?: d affaires?)?|ca|ventes?|argent))?(?= |$)(?! (?:de|d) )(.*)$/,
