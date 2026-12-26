@@ -36,7 +36,7 @@ import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { EnvoiEnAttente } from "@/components/haccp/envoi-en-attente";
 import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import {
   BackCloses,
   FocusOnScreen,
@@ -558,7 +558,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
             <NavCategoriesProvider value={categories}>
               <Breadcrumbs />
-              {children}
+              {/* Autre restaurant (ou société) choisi en haut : la page repart de zéro. Un texte commencé pour le premier restait
+                  à l'écran du second et s'y enregistrait (audit 360°, C07-130). */}
+              <Fragment key={`${s.org.id}:${chosenRestaurant}`}>{children}</Fragment>
             </NavCategoriesProvider>
             {/* Audit 360° (chantier 17) : au téléphone, l'en-tête est plein ; l'aide de la page est au bout de la page. */}
             {!planningOnly && (
