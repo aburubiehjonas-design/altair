@@ -4,7 +4,7 @@ import { FinalCta, PageHero } from "@/components/site/parts";
 import { FaqList } from "@/components/site/scenes";
 import { LaunchPlaces, PriceCards } from "@/components/site/pricing";
 import { JsonLd } from "@/components/site/json-ld";
-import { faqPage } from "@/lib/site/schema";
+import { breadcrumb, faqPage } from "@/lib/site/schema";
 import { PRICING_FAQ } from "@/lib/site/pricing-faq";
 import { siteLaunchPlaces } from "@/lib/site/launch";
 import { siteSignupOpen } from "@/lib/site/signup";
@@ -22,12 +22,14 @@ export default async function PricingPage() {
   const [signupOpen, places] = await Promise.all([siteSignupOpen(), siteLaunchPlaces()]);
   return (
     <>
-      <JsonLd data={faqPage(PRICING_FAQ)} />
+      <JsonLd data={[breadcrumb([{ name: "Tarifs", path: "/decouvrir/tarifs" }]), faqPage(PRICING_FAQ)]} />
       <PageHero
         eyebrow="Tarifs"
         title={
           <>
-            Un seul prix. <span className="st-grad">Tous les modules.</span>
+            Un seul prix.
+            <br />
+            <span className="st-grad">Tous les modules.</span>
           </>
         }
         lead="Le même prix pour tous les restaurants, quel que soit le nombre de salariés. Vous essayez d'abord, gratuitement."
@@ -36,7 +38,7 @@ export default async function PricingPage() {
         <LaunchPlaces places={places} />
       </section>
       <section className="st-wrap py-16 sm:py-20">
-        <PriceCards signupOpen={signupOpen} />
+        <PriceCards signupOpen={signupOpen} steps />
       </section>
       <section className="border-t border-border bg-bg py-16 sm:py-20">
         <div className="st-wrap">
