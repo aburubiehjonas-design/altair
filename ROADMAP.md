@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.4280.0)** : fichiers Excel importés, un classeur trop chargé en textes ou en styles est refusé tout de suite (audit 360°, chantier 13, tour 74).
+**26/12/2026 (v0.2347.0)** : fichiers Excel importés, un classeur trop chargé en textes ou en styles est refusé tout de suite (audit 360°, chantier 13, tour 74).
 
 **26/12/2026 (v0.2328.0)** : Aide, audit 360°, tour 58 : guides de l'abonnement, du remplaçant et du relevé faux, quatre remarques du contre-audit de la v0.2312.
 **26/12/2026 (v0.2330.0)** : fichiers Excel, un classeur beaucoup trop grand est refusé tout de suite (audit 360°, chantier 13, tour 71).
