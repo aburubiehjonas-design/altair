@@ -48,6 +48,8 @@ export interface LeaveContract {
   startDate: string;
   endDate: string | null;
   weeklyHours: string | null;
+  /** « jours » : forfait, sans heures supplémentaires (C02-213). */
+  timeMeasure?: string | null;
 }
 export interface LeaveAbsence {
   date: string;
@@ -508,6 +510,7 @@ export function computeRc(input: {
       contractWeekMin(input.contracts, sunday) ??
       contractWeekMin(input.contracts, w.monday);
     if (contractMin === null) continue;
+    if (input.contracts.findLast((x) => covers(x, sunday) || covers(x, w.monday))?.timeMeasure === "jours") continue;
     const leaveMin = paidLeaveThresholdMinutes(
       contractMin,
       input.absences.filter((a) => a.kind === "conge_paye" && a.date >= w.monday && a.date <= sunday),
