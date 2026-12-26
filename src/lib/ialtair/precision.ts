@@ -157,6 +157,11 @@ function choisi(choix: Choix, texte: string) {
   const xs = Object.entries(choix).filter(([, [demande]]) => ici(demande.source).test(texte));
   return xs.length === 1 ? { dit: xs[0]![0], libelle: xs[0]![1][1] } : null;
 }
+/** « Combien de CB et combien d'espèces ? » : les moyens nommés quand il y en a au moins deux. */
+export const paiementsDemandes = (texte: string) => {
+  const xs = Object.entries(PAIEMENTS).filter(([, [demande]]) => ici(demande.source).test(texte));
+  return xs.length > 1 ? xs.map(([dit, [, libelle]]) => ({ dit, libelle })) : [];
+};
 export const paiementDemande = (texte: string) => choisi(PAIEMENTS, texte);
 export const canalDemande = (texte: string) => choisi(CANAUX, texte);
 

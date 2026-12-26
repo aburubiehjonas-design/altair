@@ -102,6 +102,20 @@ const SUITES: readonly Suite[] = [
         : `${quoi} ${a.quand} par rapport a la periode d avant`;
     },
   },
+  // « On est en avance sur l'objectif ? », puis « il faut faire combien par jour ? ».
+  {
+    mots: seule(
+      "(?:il |on |je )?(?:me |nous )?(?:faut|dois|doit|reste) (?:encore )?(?:faire |vendre )?(?:encore )?combien par jour|combien (?:il )?(?:faut |reste )(?:faire |vendre )?par jour",
+    ),
+    apres: ["objectif"],
+    question: () => "objectif du mois",
+  },
+  // « Il me reste combien de champagne ? », puis « ça suffit pour le réveillon ? » : le même stock.
+  {
+    mots: seule("(?:est ce que )?(?:ca|c est) (?:va |sera |est )?(?:suffi\\w*|assez)(?: pour .+)?"),
+    apres: ["stock"],
+    question: pareil,
+  },
   // « Mes ventes augmentent ? », puis « depuis quand ? » : les mois l'un après l'autre.
   {
     mots: seule("depuis (?:quand|combien de temps)"),
@@ -1141,6 +1155,51 @@ const APRES_UNE_REGLE: readonly {
     ),
     dite: /(?<= |^)(?:conges?|vacances)(?= |$)/,
     question: "combien de temps avant je dois prevenir pour des conges",
+  },
+  // « Un extra ce soir, quels papiers ? », puis « et si c'est un ami qui aide ? ».
+  {
+    mots: seule(
+      "(?:et )?si (?:c est |ce sont )?(?:un |une |mon |ma |mes |des )(?:amie?s?|copains?|copines?|cousine?|freres?|soeurs?|femme|mari|parents?)(?: qui .+| .*aide\\w*)?",
+    ),
+    dite: /(?<= |^)extras?(?= |$)/,
+    question: "un ami vient aider sans contrat",
+  },
+  // « Mon apprenti a 17 ans, il peut finir à minuit ? », puis « et la veille de Noël ? » : la même règle.
+  {
+    mots: seule(
+      "(?:pour |a |au )?(?:la veille de |le jour de |le soir de )?(?:noel|nouvel an|reveillon|jour de l an|vendredi|samedi|week end)|(?:le )?(?:vendredi|samedi|dimanche|week end)|pendant les vacances",
+    ),
+    dite: /^(?=.*(?<= |^)(?:apprentie?|mineure?|1[4-7] ans)(?= |$)).*(?<= )(?:finir|travailler|minuit|soir|nuit|\d{1,2} ?h|heures?)(?= |$)/,
+    question: (_, derniere) => derniere,
+  },
+  // « J'ai reçu deux fois la même facture », puis « comment je le signale ? ».
+  {
+    mots: seule(
+      "(?:comment |ou )(?:je |on )?(?:le |la |l )?(?:signale|signaler|corrige|corriger|regle|regler|traite|traiter|fais|faire)(?: ca)?|je (?:fais|dois faire) quoi",
+    ),
+    dite: /(?<= |^)(?:deux fois|en double|doublon)(?= |$)/,
+    question: (_, derniere) => derniere,
+  },
+  // « Un client veut réserver pour 40 personnes », puis « je lui demande un acompte ? », « de combien ? ».
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on |il faut )?(?:lui |leur )?(?:dois |doit |peux |faut )?(?:lui |leur )?(?:demande|demander|prendre|prends) (?:un acompte|des arrhes)",
+    ),
+    dite: /(?<= |^)(?:groupe|\d{2,3} (?:personnes|couverts)|mariage|banquet|privatis\w*|grande table)(?= |$)/,
+    question: "demander un acompte a un groupe",
+  },
+  {
+    mots: seule("(?:de )?combien(?: je (?:lui |leur )?demande)?|quel montant"),
+    dite: /(?<= |^)(?:demande\w*|prends|prendre) (?:un acompte|des arrhes)(?= |$)/,
+    question: "demander un acompte a un groupe",
+  },
+  // « La caisse ne correspond pas au tiroir », puis « il manque 35 euros ».
+  {
+    mots: seule(
+      "(?:il )?(?:me |nous )?(?:manque|manquait) \\d+(?:,\\d+)? ?(?:€|euros?)?|(?:il y a |j ai )?\\d+(?:,\\d+)? ?(?:€|euros?) (?:de|en) (?:trop|moins)",
+    ),
+    dite: /(?<= |^)(?:caisse|tiroir)(?= |$)/,
+    question: (m) => `${m[0].replace(/^et /, "")} dans la caisse`,
   },
   // « Une salariée revient de congé maternité », puis « elle a droit à quoi ? ».
   {

@@ -55,6 +55,107 @@ const CONTROLE_HYGIENE: Definition = {
 
 const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
+  // Tour 67.
+  {
+    si: [
+      mots("extras?"),
+      mots(
+        "papiers?|documents?|contrats?|formalites?|demarches?|obligatoires?|en regle|il (?:me )?faut quoi|que faut il|declarer",
+      ),
+    ],
+    sauf: mots("combien|liste|signe\\w*|manqu\\w*|coute\\w*"),
+    dit: {
+      titre: "Les papiers d'un extra",
+      texte:
+        "Avant sa première heure, faites la déclaration d'embauche (DPAE) avec son nom, sa date et son lieu de naissance et son numéro de sécurité sociale. Vérifiez sa pièce d'identité et, s'il n'est pas européen, son autorisation de travail. Faites un contrat écrit pour chaque mission, avec son motif précis, puis un bulletin de paie. Notez ses heures. Au-delà de 60 jours dans un trimestre au même endroit, le contrat peut être requalifié en CDI. Source : Service-Public Entreprendre.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      source: {
+        label: "Service-Public Entreprendre, contrat d'extra",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F33693",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "amie?s?|copains?|copines?|famille|cousine?s?|freres?|soeurs?|femme|mari|conjointe?|parents?|benevoles?|quelqu un",
+      ),
+      mots(
+        "(?:vien\\w* |peut |peuvent |veut )?(?:m |nous )?(?:aider?|aident)|coup de main|benevole\\w*|sans (?:le |la |les )?(?:contrat|declarer|etre declaree?)|depanner?",
+      ),
+    ],
+    sauf: mots("combien|cuisine de|allerg\\w*|clients?|reservation|table"),
+    dit: {
+      titre: "Un proche qui vient aider au restaurant",
+      texte:
+        "Un ami qui fait le service doit être déclaré comme un salarié : une société commerciale ne peut pas avoir de bénévoles. L'aide de la famille très proche n'est admise que si elle est rare, courte, libre et sans ordre reçu, et si elle ne remplace pas un poste. Sinon, c'est un risque de travail dissimulé, et un accident ne serait pas couvert comme il faut. Le plus sûr : un contrat d'extra et la déclaration avant la première heure. Source : inspection du travail (DREETS).",
+      certitude: "partielle",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      source: {
+        label: "DREETS, bénévolat et entraide",
+        url: "https://bourgogne-franche-comte.dreets.gouv.fr/sites/bourgogne-franche-comte.dreets.gouv.fr/IMG/pdf/fiche_benevolat_prestation_de_services_entraide_interim.pdf",
+      },
+    },
+  },
+  {
+    si: [mots("bieres?|tireuse|tireur|pression|futs?"), mots("mousse\\w*|plate|chaude|coule (?:pas|plus)|gout")],
+    sauf: mots("combien|au chocolat|carte|prix"),
+    dit: {
+      titre: "La bière à la pression se tire mal",
+      texte:
+        "Trop de mousse vient le plus souvent d'un fût trop chaud ou qui vient d'être bougé, d'une pression mal réglée, d'une ligne sale ou d'un verre gras ou sec. Laissez le fût au froid, rincez le verre à l'eau froide, penchez-le et ouvrez le robinet en grand. Plate, la bière manque de gaz : regardez la bouteille de CO2. Un goût bizarre demande un nettoyage de la ligne. Si cela continue, appelez votre brasseur : la tireuse lui appartient souvent.",
+      certitude: "partielle",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
+  {
+    si: [
+      mots("prix|tarifs?|coute\\w*"),
+      mots(
+        "explose\\w*|flambe\\w*|double|trop augmente|beaucoup augmente|a (?:enormement|fortement) augmente|s envole\\w*",
+      ),
+      mots("que faire|quoi faire|(?:je |on )?(?:fais|fait) quoi|comment (?:faire|reagir)"),
+    ],
+    sauf: mots("loyer|electricite|gaz|energie|salaires?|combien"),
+    dit: {
+      titre: "Un produit devient trop cher",
+      texte:
+        "Demandez d'abord au fournisseur si la hausse va durer, puis un prix à un ou deux autres. En attendant, changez la garniture ou la portion, remplacez le produit par un autre de saison, ou sortez le plat de la carte quelques semaines. Si la hausse dure, augmentez le prix du plat : ALTAIR recalcule son coût depuis la fiche technique. Pensez à changer la carte et les allergènes si l'ingrédient change.",
+      certitude: "partielle",
+      page: { href: "/achats/factures", label: "Voir les factures d'achat" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:zero|0|aucune|pas de|peu de|pas beaucoup de) (?:reservations?|resas?|clients?|monde)|salle (?:est )?vide|personne en salle",
+      ),
+      mots("que faire|quoi faire|(?:je |on )?(?:fais|fait) quoi|comment (?:faire|reagir|remplir)"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un service qui s'annonce vide",
+      texte:
+        "Appelez d'abord vos habitués ou la liste d'attente des jours pleins. Publiez une photo du plat du jour sur votre fiche Google et vos réseaux, avec l'heure et le téléphone. Réduisez la mise en place des produits fragiles. Si l'équipe est trop nombreuse, proposez à quelqu'un de partir plus tôt : il faut son accord, et ses heures prévues restent en principe dues. Beaucoup de clients viennent sans réserver, donc ne fermez pas trop vite.",
+      certitude: "partielle",
+      page: { href: "/reservations-google", label: "Voir les réservations" },
+    },
+  },
+  {
+    si: [
+      mots("acomptes?|arrhes"),
+      mots("groupes?|mariage|banquet|privatisation|grande table|reservations?|\\d+ (?:personnes|couverts)"),
+      mots("demander?|combien|faut il|dois|prendre|fixer|quel montant"),
+    ],
+    sauf: mots("salarie\\w*|salaire|paie|recue?s?|versee?s?|en attente|verse|rembourser|garder|annul\\w*"),
+    dit: {
+      titre: "Demander un acompte à un groupe",
+      texte:
+        "Oui, c'est votre choix, et c'est utile à partir d'une grande table. Aucun montant n'est imposé : beaucoup de restaurants demandent autour de 30 % du menu. Écrivez-le sur le devis signé avec la date limite pour annuler et ce que vous gardez. Écrivez « acompte » ou « arrhes » : les deux mots n'engagent pas pareil. Demandez-le assez tôt pour pouvoir reprendre la table.",
+      certitude: "partielle",
+      page: { href: "/reservations-google", label: "Ouvrir les réservations" },
+    },
+  },
   // Tour 66.
   {
     si: [
@@ -1918,7 +2019,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      /(?<= |^)(?:il )?(?:manque|manquait|manquent)(?: \d+(?:,\d+)? ?(?:€|euros?)?| de l argent)? (?:dans |en |a |sur )(?:la |ma )?caisse(?= |$)|(?<= |^)(?:trou|ecart|erreur) (?:de |dans la |en )caisse(?= .*(?:que faire|quoi|comment))|(?<= |^)(?:trop d argent|\d+(?:,\d+)? ?(?:€|euros?) (?:de|en) trop) (?:dans |en )(?:la |ma )?caisse(?= |$)|(?<= |^)caisse (?:est |n est |ne |n )?(?:fausse|pas juste|pas bonne|tombe pas juste)(?= |$)/,
+      /(?<= |^)(?:il )?(?:manque|manquait|manquent)(?: \d+(?:,\d+)? ?(?:€|euros?)?| de l argent)? (?:dans |en |a |sur )(?:la |ma )?caisse(?= |$)|(?<= |^)(?:trou|ecart|erreur) (?:de |dans la |en )caisse(?= .*(?:que faire|quoi|comment))|(?<= |^)(?:trop d argent|\d+(?:,\d+)? ?(?:€|euros?) (?:de|en) trop) (?:dans |en )(?:la |ma )?caisse(?= |$)|(?<= |^)(?:caisse|tiroir) (?:ne |n )?(?:correspond\w*|colle|coincide) (?:pas )?(?:au|avec|a) (?:le |la |ma )?(?:tiroir|caisse|ticket|z)(?= |$)|(?<= |^)caisse (?:est |n est |ne |n )?(?:fausse|pas juste|pas bonne|tombe pas juste)(?= |$)/,
     ],
     dit: {
       titre: "La caisse ne tombe pas juste",

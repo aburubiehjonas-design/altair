@@ -8,6 +8,11 @@ const POSTE = "(?:loyer|electricite|gaz|energie|eau|assurance|telephone|entretie
 const MOIS_DIT =
   "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Combien de kilos de frites on passe par semaine ? » : ce qui est vendu.
+  [
+    /^combien (?:de |d )(?:(?:kilos?|kg|litres?|portions?|assiettes?|parts?) (?:de |d ))?([a-z]{3,}(?: [a-z]{3,})?) (?:on |je |nous )(?:passe|passons|ecoule|debite|sort)(?: (?:par|chaque) (semaine|jour|mois))?$/,
+    (m) => `combien de ${m[1]} vendus${m[2] ? ` par ${m[2]}` : ""}`,
+  ],
   // « Combien d'avis cinq étoiles ? » : la note se lit en chiffre.
   [
     /^(?!(?:j ai|on a|nous avons) (?:recu|eu) )(.*(?<= |^))(une?|deux|trois|quatre|cinq) (etoiles?(?: .*)?)$/,
