@@ -12,6 +12,16 @@ export interface RegleDite {
   dit: Definition;
 }
 
+const ALLERGIE: Definition = {
+  titre: "Une réaction allergique",
+  texte:
+    "Appelez tout de suite le 15 ou le 112 si le visage, les lèvres ou la gorge gonflent, si la personne respire mal, vomit ou se sent partir. Dites « réaction allergique grave ». Demandez-lui si elle a un stylo d'adrénaline : elle l'utilise sans attendre, sur le côté de la cuisse. Allongez-la, jambes relevées, ou assise si elle respire mal. Ne la laissez jamais seule. Gardez le plat et la liste de ses ingrédients pour les secours. Sources : Assurance Maladie et guide patient publié par l'ANSM.",
+  source: {
+    label: "ANSM, guide patient de l'adrénaline",
+    url: "https://ansm.sante.fr/uploads/2022/04/08/20220408-marr-jext-guide-patient-v3-2022-04.pdf",
+  },
+};
+
 const URGENCES: readonly RegleDite[] = [
   // Une personne qui veut mourir : quelqu'un à qui parler, avant tout le reste (CA15-75).
   {
@@ -149,15 +159,22 @@ const URGENCES: readonly RegleDite[] = [
       ),
     ],
     sauf: mots("combien|peut (?:elle |il )?manger|quels? plats?|menu|affich\\w*|sans|formation"),
-    dit: {
-      titre: "Une réaction allergique",
-      texte:
-        "Appelez tout de suite le 15 ou le 112 si le visage, les lèvres ou la gorge gonflent, si la personne respire mal, vomit ou se sent partir. Dites « réaction allergique grave ». Demandez-lui si elle a un stylo d'adrénaline : elle l'utilise sans attendre, sur le côté de la cuisse. Allongez-la, jambes relevées, ou assise si elle respire mal. Ne la laissez jamais seule. Gardez le plat et la liste de ses ingrédients pour les secours. Sources : Assurance Maladie et guide patient publié par l'ANSM.",
-      source: {
-        label: "ANSM, guide patient de l'adrénaline",
-        url: "https://ansm.sante.fr/uploads/2022/04/08/20220408-marr-jext-guide-patient-v3-2022-04.pdf",
-      },
-    },
+    dit: ALLERGIE,
+  },
+  // Le mot « allergie » n'est pas dit : une personne qui gonfle ou a des plaques, ou un allergique qui a mangé l'aliment.
+  {
+    si: [
+      mots(
+        "clients?|clientes?|enfants?|bebe|fille|garcon|dame|monsieur|femme|homme|personne|quelqu un|il|elle|serveu\\w*|cuisini\\w*|commis|salariee?s?|collegue",
+      ),
+      mots(
+        "gonfle(?:nt)?|enfle(?:nt)?|(?:a|ont) (?:tout )?(?:gonfle|enfle)|plaques (?:rouges|partout|sur)|couverte? de (?:plaques|boutons)|boutons (?:partout|rouges|sur)|urticaire|gorge (?:qui )?(?:se |lui )?(?:serre|ferme|gratte|pique)|allergiques? (?:a|ont|vient de|viennent de) (?:mange|avale|bu|goute|manger|avaler)",
+      ),
+    ],
+    sauf: mots(
+      "combien|pneus?|velo|ballons?|pate|pains?|levure|factures?|prix|cuisson|pied|cheville|genou|doigts?|mains?|poignet|a cause d un coup",
+    ),
+    dit: ALLERGIE,
   },
   {
     si: [

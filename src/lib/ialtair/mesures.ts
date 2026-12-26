@@ -146,6 +146,12 @@ export function mesureDemande(texte: string): Mesure | null {
   if (PRODUITS_ACHETES.test(texte)) return { genre: "produits_achetes" };
   const baisse = baisseDemandee(texte);
   if (baisse) return baisse;
+  // « Si je ferme les jours fériés, je perds combien ? » : ce que chacun de ces jours a rapporté.
+  if (
+    /(?<= |^)(?:si|fermer) .*(?<= )(?:les |tous les )jours? feries?(?= |$)/.test(texte) &&
+    ici("ferm\\w*").test(texte)
+  )
+    return { genre: "feries" };
   const fermer = fermetureDemandee(texte);
   if (fermer) return fermer;
   if (feriesDemandes(texte)) return { genre: "feries" };
