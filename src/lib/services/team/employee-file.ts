@@ -7,13 +7,15 @@ import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { changedAvailability, type AvailabilityValue } from "@/lib/team/availability";
+import { availabilityChanges, changedAvailability, type AvailabilityValue } from "@/lib/team/availability";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { membersWith } from "@/lib/services/core/notification-commun";
 import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
@@ -350,7 +352,18 @@ export async function saveMyAvailability(
   assertPermission(ctx, "self.view");
   const me = await myEmployee(ctx, dbx);
   if (!me || me.archivedAt) throw new EmployeeFileError("Votre compte n'est relié à aucune fiche salarié.");
-  await writeAvailability(ctx, me, days, "employee.availability_self", dbx, shown);
+  await writeAvailability(ctx, me, days, "employee.availability_self", dbx, shown, async (tx, what) => {
+    // Un planning déjà fait ne se relit pas tout seul : le responsable apprend le jour qui change.
+    const managers = await membersWith(tx, ctx.organizationId, "team.manage", me.establishmentId, ctx.userId);
+    await dispatchNotification(tx, ctx.organizationId, managers, {
+      category: "absences",
+      kind: "fiche_completee",
+      title: `${me.firstName} ${(me.lastName || me.birthName).toUpperCase()} a changé ses disponibilités`,
+      body: `Chaque semaine, ${what}.`,
+      href: `/equipe/${me.id}`,
+      email: false,
+    });
+  });
 }
 
 async function writeAvailability(
@@ -360,6 +373,8 @@ async function writeAvailability(
   action: string,
   dbx: DB,
   shown: AvailabilityValue[] | null,
+  /** Prévenir, dans la même transaction, quand un jour a vraiment changé. */
+  tell?: (tx: Parameters<Parameters<DB["transaction"]>[0]>[0], what: string) => Promise<void>,
 ) {
   const parsed = z.array(dayInput).max(7).safeParse(days);
   if (!parsed.success) throw new EmployeeFileError(parsed.error.issues[0]?.message ?? "Disponibilités invalides.");
@@ -397,6 +412,8 @@ async function writeAvailability(
       before: before.map((b) => ({ weekday: b.weekday, status: b.status, fromTime: b.fromTime, toTime: b.toTime })),
       after: rows.map((r) => ({ weekday: r.weekday, status: r.status, fromTime: r.fromTime, toTime: r.toTime })),
     });
+    const what = availabilityChanges(before, rows, WEEKDAY_LABELS);
+    if (what) await tell?.(tx, what);
   });
 }
 

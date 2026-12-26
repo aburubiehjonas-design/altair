@@ -107,6 +107,10 @@ describe("pointage depuis le téléphone", () => {
       next: ["break_start", "out"],
       since: "09:58",
     });
+    // Page restée ouverte pendant un pointage à la borne (tour 81) : le dernier pointage est nommé, sans parler de borne.
+    await expect(
+      punchPhone(evaCtx, { establishmentId: est, kind: "in", position: null }, at(5), db, SIG),
+    ).rejects.toThrow(/Rien n'est enregistré : votre dernier pointage est « Arrivée » à 09 h 58\. .*bouton ci-dessous/);
   });
 
   it("avec zone : hors zone ou sans position refusé (tracé, sans la position), sur place accepté avec la distance", async () => {

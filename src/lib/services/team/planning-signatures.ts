@@ -453,9 +453,22 @@ export async function signMyPeriod(
     throw new PlanningSignatureError(
       "Vos horaires viennent d'être modifiés : rien n'est signé. Relisez-les ci-dessus, puis signez.",
     );
+  const T = schema.planningSignatures;
+  const [already] = await dbx
+    .select({ hash: T.contentHash })
+    .from(T)
+    .where(
+      and(
+        eq(T.organizationId, ctx.organizationId),
+        eq(T.employeeId, e.id),
+        eq(T.period, period),
+        eq(T.weekStart, b.start),
+      ),
+    );
+  // Mêmes horaires déjà signés (deuxième appui, page restée ouverte ailleurs) : la date de la vraie signature est gardée.
+  if (already?.hash === hash) return;
   const ip = meta.ip?.slice(0, 64) ?? null,
     userAgent = meta.userAgent?.slice(0, 300) ?? null;
-  const T = schema.planningSignatures;
   await dbx.transaction(async (tx) => {
     if (!onFile) {
       await tx
