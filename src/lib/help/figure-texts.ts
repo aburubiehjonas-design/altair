@@ -290,8 +290,11 @@ const TEXTS: readonly [RegExp, string][] = [
     /^écarts? (de stock )?inexpliqué/i,
     "Ce qui est sorti du stock sans vente ni perte notée : portions trop grandes, oubli, casse, vol ou erreur de comptage.",
   ],
-  [/^écarts de livraison à réclamer/i, "La valeur des produits manquants ou abîmés que vous pouvez réclamer."],
-  [/^avoirs en attente/i, "L'argent que vos fournisseurs doivent encore vous rendre."],
+  [
+    /^écarts de livraison à réclamer/i,
+    "Ce que vos fournisseurs vous ont facturé en trop et que vous pouvez encore leur réclamer.",
+  ],
+  [/^avoirs en attente/i, "L'argent à récupérer chez vos fournisseurs : ils n'ont pas encore répondu à vos demandes."],
   [/^consommation réelle valorisée/i, "Le prix de ce qui est vraiment sorti du stock entre les deux inventaires."],
   [
     /^consommation théorique valorisée/i,

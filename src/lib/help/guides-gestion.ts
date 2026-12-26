@@ -2956,7 +2956,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Dans « Organiser », touchez « Diviser », puis choisissez le fichier.",
       "Toujours le même nombre de pages ? Gardez « Toutes les N pages » et indiquez « Pages par fichier ».",
       "Sinon, choisissez « En morceaux choisis » et tapez les pages : 1-3 ; 4-8 ; 9-fin.",
-      "Lancez, puis téléchargez les fichiers.",
+      "Touchez « Diviser » en bas, puis téléchargez les fichiers.",
     ],
     tip: "Vous voulez garder seulement quelques pages ? Utilisez « Extraire des pages ». Votre fichier de départ ne change pas.",
     href: "/altair-pdf",

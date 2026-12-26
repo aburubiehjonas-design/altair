@@ -10,7 +10,8 @@ const QUESTIONS: Record<string, string[]> = {
   ],
   "remettre-une-publication-annulee": ["j'ai annulé une publication instagram par erreur"],
   // Tour 64 : questions du contre-audit sur la v0.2435.
-  "suivre-les-visites-medicales": ["retour de congé maternité", "un salarié revient de congé maternité"],
+  "exporter-les-prix": ["exporter la mercuriale d'un fournisseur", "récupérer mes prix dans un fichier excel"],
+  "copier-ses-fournisseurs": ["copier mes fournisseurs", "reprendre les fournisseurs de mon autre restaurant"],
   "noter-une-reservation-par-telephone": ["prendre une réservation par téléphone", "un client appelle pour réserver"],
   "couper-un-pdf-en-plusieurs": ["scinder un pdf en deux", "couper un pdf en plusieurs"],
   "retirer-une-photo-de-google": ["supprimer une photo sur ma fiche google"],
@@ -177,7 +178,7 @@ const QUESTIONS: Record<string, string[]> = {
   "relier-une-tablette": ["la tablette est déconnectée"],
   "comparer-les-salaires-aux-ventes": ["salaires sur ventes"],
   "preparer-son-bilan": ["bilan de l'année"],
-  "telecharger-le-fec": ["FEC", "grand livre"],
+  "telecharger-le-fec": ["FEC", "grand livre", "exporter le fec pour mon exercice"],
   "corriger-le-classement-des-factures": ["facture mal rangée"],
   "prevenir-un-fournisseur-paye": ["prevenir un fournisseur qu'il est payé"],
   "surveiller-son-budget-publicite": ["budget pub"],
@@ -482,7 +483,11 @@ const QUESTIONS: Record<string, string[]> = {
   "traiter-un-acompte": ["un salarié veut une avance"],
   "faire-un-avenant": ["augmenter un salarié", "passer quelqu'un a 39h"],
   "suivre-un-titre-de-sejour": ["carte de sejour expirée"],
-  "suivre-les-visites-medicales": ["medecine du travail"],
+  "suivre-les-visites-medicales": [
+    "medecine du travail",
+    "retour de congé maternité",
+    "un salarié revient de congé maternité",
+  ],
   "preparer-un-controle-urssaf": [
     "l'inspection du travail est là",
     "l'inspecteur du travail arrive",
