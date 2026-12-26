@@ -12,7 +12,7 @@
  * Déconnexion : publications de réponses en attente annulées, réglages de publication automatique supprimés et avis lus chez
  * Google retirés, dans la même transaction que l'effacement de l'accès (google-review-cleanup).
  * Remplacement par un autre compte Google sans déconnexion : même règle d'accès (tous les établissements) et mêmes effacements (ADR-143).
- * Retrait chez Google (déconnexion ou remplacement) : seulement si aucune autre organisation n'utilise ce compte, car Google retire
+ * Retrait chez Google (déconnexion, remplacement ou société effacée) : seulement si aucune autre organisation n'utilise ce compte, car Google retire
  * alors l'accès partout où le compte est relié à ALTAIR (guide « web-server », section Revoking a token, relu le 24/12/2026).
  */
 import { appelExterne } from "@/lib/http/appel-externe";
@@ -319,6 +319,29 @@ async function revokeUnused(account: string | null, secretEnc: string | null, db
   }
 }
 
+/** Accès Google d'une société sur le point d'être effacée : lus avant, retirés chez Google une fois l'effacement validé. */
+export type AccesGoogle = { account: string | null; secretEnc: string | null };
+export async function accesGoogleDe(tx: Pick<DB, "select">, organizationId: string): Promise<AccesGoogle[]> {
+  const rows = await tx
+    .select({ publicConfig: IC.publicConfig, secretEnc: IC.secretEnc })
+    .from(IC)
+    .where(and(eq(IC.organizationId, organizationId), eq(IC.provider, GOOGLE_ACCOUNT_PROVIDER)));
+  return rows.map(accesDe);
+}
+const accesDe = (r: { publicConfig: unknown; secretEnc: string | null }): AccesGoogle => ({
+  account: (r.publicConfig as { account?: string } | null)?.account ?? null,
+  secretEnc: r.secretEnc,
+});
+
+/** Société effacée (C13-192) : son accès est retiré chez Google comme avec « Déconnecter Google ». N'échoue jamais. */
+export async function retirerAccesGoogle(
+  acces: readonly AccesGoogle[],
+  dbx: DB = defaultDb,
+  fetcher: HttpFetcher = defaultFetcher,
+) {
+  for (const a of acces) await revokeUnused(a.account, a.secretEnc, dbx, fetcher);
+}
+
 /* ───────── Jetons de la connexion (lecture des avis, publication des réponses) ───────── */
 
 export interface GoogleTokens {
@@ -437,10 +460,7 @@ export async function disconnectGoogleAccount(
       .where(and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, GOOGLE_ACCOUNT_PROVIDER)))
       .returning();
     if (!gone.length) return null; // déjà déconnecté par quelqu'un d'autre
-    const acces = gone.map((g) => ({
-      account: (g.publicConfig as { account?: string } | null)?.account ?? null,
-      secretEnc: g.secretEnc,
-    }));
+    const acces = gone.map(accesDe);
     // Réputation : publications en attente annulées, publication automatique effacée, avis lus chez Google retirés (même transaction).
     const released = await releaseGoogleReviewData(tx, ctx.organizationId, new Date());
     await writeAudit(tx, {
@@ -455,6 +475,6 @@ export async function disconnectGoogleAccount(
     return { released, acces };
   });
   if (!done) return null;
-  for (const a of done.acces) await revokeUnused(a.account, a.secretEnc, dbx, fetcher);
+  await retirerAccesGoogle(done.acces, dbx, fetcher);
   return done.released;
 }

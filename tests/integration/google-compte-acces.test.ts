@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import {
@@ -13,6 +13,8 @@ import {
 } from "@/lib/services/account/google-account";
 import { call, type GoogleFetcher } from "@/lib/google/business";
 import { readFiche } from "@/lib/google/fiche-edit";
+import { runAccountClosures } from "@/lib/services/account/account-closure";
+import { deleteClientNow } from "@/lib/services/platform/platform-admin";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Accès au compte Google (tour 12) : retrait, remplacement, renouvellement. Google est toujours simulé. */
@@ -108,6 +110,54 @@ describe("retrait de l'accès chez Google", () => {
     };
     await disconnectGoogleAccount(A.ctx, db, fetcher);
     expect((await row(A))!.publicConfig).toMatchObject({ account: "autre@exemple.fr" });
+  });
+});
+
+describe("société effacée : son accès est retiré chez Google (C13-192)", () => {
+  const appels = () =>
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (!String(url).includes("/revoke")) throw new Error(`Appel inattendu : ${String(url)}`);
+      revoked.push(new URLSearchParams(String(init?.body)).get("token")!);
+      return new Response("{}");
+    });
+  const fermer = (t: T) =>
+    db
+      .update(schema.organizations)
+      .set({ closureRequestedAt: new Date("2026-11-01T00:00:00Z") })
+      .where(eq(schema.organizations.id, t.org.id));
+
+  it("fermeture au 31e jour : retiré, sauf si un autre restaurant utilise ce compte", async () => {
+    const spy = appels();
+    try {
+      await link(A);
+      await link(B, { refresh: "rt-2" });
+      await fermer(A);
+      expect(await runAccountClosures(now)).toEqual({ closed: 1, failed: 0 });
+      expect(await row(A)).toBeUndefined();
+      expect(revoked).toEqual([]);
+      await fermer(B);
+      expect(await runAccountClosures(now)).toEqual({ closed: 1, failed: 0 });
+      expect(revoked).toEqual(["rt-2"]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("effacement immédiat par l'administration : retiré ; Google en panne n'empêche rien", async () => {
+    const spy = appels();
+    try {
+      await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, B.userId));
+      await link(A);
+      await deleteClientNow(B.userId, { organizationId: A.org.id, confirmName: "Premier" });
+      expect(revoked).toEqual(["rt-1"]);
+      const C = await makeTenant("Troisième");
+      await link(C, { email: "trois@exemple.fr", refresh: "rt-3" });
+      spy.mockRejectedValue(new Error("réseau"));
+      await deleteClientNow(B.userId, { organizationId: C.org.id, confirmName: "Troisième" });
+      expect(await row(C)).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
