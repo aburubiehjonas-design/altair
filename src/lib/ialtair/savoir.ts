@@ -8,7 +8,7 @@ import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { SCHOOL_CALENDAR_CHECKED_ON, SCHOOL_HOLIDAYS } from "@/lib/forecast/calendar";
 import { RULE_HELP } from "@/lib/help/rules";
-import { SMIC_HISTORY, SMIC_REFERENCE } from "@/lib/team/minimum-wage";
+import { SMIC_ANNOUNCED, SMIC_HISTORY, SMIC_REFERENCE } from "@/lib/team/minimum-wage";
 
 export interface Definition {
   titre: string;
@@ -263,6 +263,40 @@ export function smicDuJour(today: string, heures: number | null = null): Definit
   return {
     titre: "SMIC",
     texte: `${mensuel}${smic.hourlyGross.replace(".", ",")} € brut par heure depuis le ${fr(smic.from)}, pour un salarié majeur en métropole. Montant vérifié le ${fr(SMIC_REFERENCE.verifiedOn)}. Votre convention HCR peut prévoir plus selon le niveau du poste.`,
+  };
+}
+/** « Le SMIC en 2027 », « le SMIC va augmenter en janvier ? », « le SMIC en 2025 » : une autre date que celle d'aujourd'hui (CA15-134). */
+export function smicAutreDate(texte: string, today: string): Definition | null {
+  if (!/^(?!.*(?<= |^)(?:combien de|salariee?s?|qui|si)(?= |$)).*(?<= |^)smic(?= |$)/.test(texte)) return null;
+  const fr = (d: string) => d.split("-").reverse().join("/");
+  const euros = (x: string) => `${x.replace(".", ",")} €`;
+  const annonce = Number(SMIC_ANNOUNCED.on.slice(0, 4));
+  const ecrite = Number(/(?<= |^)(20\d\d)(?= |$)/.exec(texte)?.[1] ?? 0);
+  const bientot = /(?<= )(?:va|vas|janvier|l an prochain|l annee prochaine|prochaine?)(?= |$)/.test(texte);
+  if (!ecrite && !bientot) return null;
+  const annee = ecrite || annonce;
+  if (annee === annonce)
+    return {
+      titre: `Le SMIC au ${fr(SMIC_ANNOUNCED.on)}`,
+      texte: `Pas de hausse au ${fr(SMIC_ANNOUNCED.on)} : il reste à ${euros(SMIC_ANNOUNCED.hourlyGross)} brut par heure. La hausse du 01/12/2026 comptait déjà pour janvier. Seul Mayotte change, avec 10,03 €. Une autre hausse reste possible plus tard dans l'année.`,
+      source: {
+        label: `Conseil des ministres du ${fr(SMIC_ANNOUNCED.announcedOn)}, vie-publique.fr`,
+        url: SMIC_ANNOUNCED.url,
+      },
+    };
+  const connus = SMIC_HISTORY.filter(
+    (s, i) => s.from <= `${annee}-12-31` && (SMIC_HISTORY[i + 1]?.from ?? "9999") > `${annee}-01-01`,
+  );
+  // Le premier montant connu commence en cours d'année : le début de cette année manque.
+  if (annee > Number(today.slice(0, 4)) || !connus.length || SMIC_HISTORY[0]!.from > `${annee}-01-01`)
+    return {
+      titre: `Le SMIC en ${annee}`,
+      texte: `Je ne connais pas le montant de ${annee}. Je connais ceux depuis le ${fr(SMIC_HISTORY[0]!.from)}. Demandez « SMIC » pour celui d'aujourd'hui.`,
+      certitude: "partielle",
+    };
+  return {
+    titre: `Le SMIC en ${annee}`,
+    texte: `Brut par heure, en métropole : ${connus.map((s) => `${euros(s.hourlyGross)} depuis le ${fr(s.from)}`).join(", puis ")}.`,
   };
 }
 const MINEURS: Definition = {

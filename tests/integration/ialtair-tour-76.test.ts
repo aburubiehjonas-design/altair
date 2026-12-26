@@ -219,6 +219,21 @@ describe("les jours travaillés d'une personne", () => {
     expect((await dire("Lou a fait combien de samedis en novembre ?")).certitude).toBe("absente"));
 });
 
+describe("le SMIC à une autre date (CA15-134)", () => {
+  it.each(["Le SMIC en 2027", "Le smic au 1er janvier", "Le smic va augmenter en janvier ?", "Le SMIC l'an prochain"])(
+    "%s : pas de hausse, avec la source",
+    async (q) => {
+      const b = await dire(q);
+      expect(plat(b.texte)).toMatch(/^Pas de hausse au 01\/01\/2027 : il reste à 12,51 € brut/);
+      expect((b.sources ?? []).join(" ")).toContain("Conseil des ministres du 17/12/2026");
+    },
+  );
+  it("une année connue donne ses montants, une année lointaine n'invente rien", async () => {
+    expect(plat((await dire("Le SMIC en 2025")).texte)).toContain("11,88 € depuis le 01/11/2024");
+    expect((await dire("Le SMIC en 2029")).certitude).toBe("partielle");
+  });
+});
+
 describe("un prix de vente à partir d'un coût", () => {
   it.each([
     ["Quel prix pour un plat qui coûte 4,50 ?", "15,00 € HT, soit 16,50 € TTC"],
@@ -246,7 +261,8 @@ describe("chaque question reçoit sa réponse, sa règle ou sa limite", () => {
     ["Combien j'ai économisé sur mes achats ?", "Économies sur les achats"],
     ["Mes salariés mangent gratuitement ?", "Les repas de l'équipe"],
     ["Le taux horaire minimum", "SMIC"],
-    ["Le SMIC en 2027", "Le SMIC d'une autre année"],
+    ["Le SMIC a augmenté ?", "SMIC"],
+    ["Le SMIC en 2024", "Le SMIC en 2024"],
     ["Je veux virer quelqu'un", "Fin de contrat"],
     ["Je peux refuser un client ?", "Refuser un client"],
     ["Un inspecteur peut fermer mon restaurant ?", "Après un contrôle d'hygiène"],

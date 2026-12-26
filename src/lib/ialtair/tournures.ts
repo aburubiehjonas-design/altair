@@ -329,10 +329,17 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:est ce que )?(?:le mois de )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:est|c est)(?: il)? (?:un (?:bon |mauvais )?mois )?(?:plutot |tres )?(?:calme|creux|faible|fort|bon|mauvais|charge)?(?: (?:d habitude|en general|normalement|chaque annee))$/,
     "quel mois a ete le plus calme",
   ],
-  // « Le SMIC augmente en janvier ? » : son montant et sa date.
+  // « Le SMIC augmente en janvier ? » : ce qui est annoncé ; « le SMIC a augmenté ? » : son montant et sa date.
   [
-    /^(?:est ce que )?(?:le )?(?:nouveau )?smic (?:a |va |il )*(?:augmente|augmenter|change|changer|monte|monter|bouge|bouger|passe)(?: .*)?$/,
-    "smic",
+    /^(?:est ce que |quand (?:est ce que )?|de combien )?(?:le )?(?:nouveau )?smic (?:a |va |il |t il )*(?:augmente|augmenter|change|changer|monte|monter|bouge|bouger|passe)( .*)?$/,
+    (m) =>
+      / va | (?:janvier|prochaine?|20\d\d)(?= |$)/.test(m[0])
+        ? `le smic va augmenter${/ 20\d\d/.exec(m[0])?.[0] ?? ""}`
+        : "smic",
+  ],
+  [
+    /^(?:quel (?:est|sera) |combien (?:est|sera) )?(?:le )?(?:montant du )?smic (?:au|a partir du|en) (?:1er |premier )?janvier(?: prochain)?$/,
+    "le smic va augmenter",
   ],
   // « Qui offre le plus de cafés ? » : les offerts par personne.
   [/^qui (?:offre|a offert|fait offrir) (?:le plus|trop)(?: .+)?$/, "qui fait le plus d offerts"],

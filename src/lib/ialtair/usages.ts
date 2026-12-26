@@ -169,16 +169,6 @@ const USAGES: readonly RegleDite[] = [
       },
     },
   },
-  {
-    si: [mots("smic"), mots("(?:en |de |pour |au 1er janvier )20\\d\\d|l an prochain|l annee prochaine")],
-    sauf: mots("combien de salariee?s?|qui"),
-    dit: {
-      titre: "Le SMIC d'une autre année",
-      texte:
-        "Je ne connais que le montant en vigueur aujourd'hui : demandez « SMIC ». D'habitude, il est relevé le 1er janvier. Le nouveau montant est publié en décembre.",
-      certitude: "partielle",
-    },
-  },
   // Tour 75.
   {
     si: [
