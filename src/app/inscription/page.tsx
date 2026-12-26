@@ -27,29 +27,31 @@ export default async function SignupPage() {
   return (
     <AuthShell title="Créer un compte" subtitle="Pour votre restaurant." wide>
       {avail.open ? (
-        <>
-          <p
-            className="mb-6 rounded-tile border border-success/25 bg-success/8 px-4 py-3 text-center text-sm"
-            data-signup-offer
-          >
-            {places !== null && places > 0 ? (
-              <>
-                <strong className="font-semibold">
-                  {LAUNCH_MONTHS} mois gratuits : {places} place{places > 1 ? "s" : ""} restante{places > 1 ? "s" : ""}{" "}
-                  sur {LAUNCH_PLACES}.
-                </strong>{" "}
-                Quand elles seront prises, {TRIAL_MONTHS} mois d&apos;essai.
-              </>
-            ) : (
-              <strong className="font-semibold">{TRIAL_MONTHS} mois d&apos;essai gratuit.</strong>
-            )}{" "}
-            Sans carte bancaire.{" "}
-            <Link href="/decouvrir/tarifs" className="text-accent hover:underline">
-              Voir les tarifs
-            </Link>
-          </p>
-          <SignupForm stamp={formStamp(requestNow().getTime(), ip)} />
-        </>
+        <SignupForm
+          stamp={formStamp(requestNow().getTime(), ip)}
+          offre={
+            <p
+              className="rounded-tile border border-success/25 bg-success/8 px-4 py-3 text-center text-sm"
+              data-signup-offer
+            >
+              {places !== null && places > 0 ? (
+                <>
+                  <strong className="font-semibold">
+                    {LAUNCH_MONTHS} mois gratuits : {places} place{places > 1 ? "s" : ""} restante
+                    {places > 1 ? "s" : ""} sur {LAUNCH_PLACES}.
+                  </strong>{" "}
+                  Quand elles seront prises, {TRIAL_MONTHS} mois d&apos;essai.
+                </>
+              ) : (
+                <strong className="font-semibold">{TRIAL_MONTHS} mois d&apos;essai gratuit.</strong>
+              )}{" "}
+              Sans carte bancaire.{" "}
+              <Link href="/decouvrir/tarifs" className="text-accent hover:underline">
+                Voir les tarifs
+              </Link>
+            </p>
+          }
+        />
       ) : (
         <div role="status" className="space-y-3 text-sm" data-signup-unavailable>
           <p>{UNAVAILABLE_MESSAGE[avail.reason]}</p>

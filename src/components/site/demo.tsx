@@ -269,7 +269,7 @@ function HaccpDemo() {
                       className="inline-flex items-center gap-1 text-xs font-semibold text-success"
                     >
                       <Check className="h-3.5 w-3.5" aria-hidden />
-                      Enregistré, horodaté
+                      Enregistré avec l'heure
                     </span>
                   ) : !ok && asked[e.id] ? null : (
                     <button
