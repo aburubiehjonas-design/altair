@@ -13,7 +13,7 @@ export type DeleteState = { status: "idle" | "error"; message: string | null };
 
 export async function deleteEstablishmentAction(_p: DeleteState, f: FormData): Promise<DeleteState> {
   f = asForm(f);
-  const s = await requirePage(); // droits vérifiés par le service (propriétaire, ou super-administrateur dans une organisation de test)
+  const s = await requirePage(undefined, { arret: true }); // droits vérifiés par le service (propriétaire, ou super-administrateur dans une organisation de test)
   try {
     await confirmOwnPassword(s.user.id, String(f.get("password") ?? "").slice(0, 256));
     await deleteEstablishment(s.ctx, {

@@ -5,8 +5,9 @@ import type { ExpenseCategory, ExpenseInput } from "./operating-result";
 
 /**
  * Coût des marchandises (règle FIN-RESULT-001, docs/regles/FINANCIAL_RULES.md §7 bis).
- * Quand des inventaires validés encadrent la période, la consommation (stock initial + achats nets − stock final)
- * remplace les achats datés du jour de la facture. Sinon, repli sur les achats (FIN-PURCH-001), avec le motif.
+ * Entre deux inventaires validés, la consommation (stock initial + achats nets − stock final) remplace les achats datés du
+ * jour de la facture. Les jours sans inventaire de part et d'autre restent aux achats (FIN-PURCH-001), avec le motif : chaque
+ * jour a la même méthode quelle que soit la période affichée, donc les mois s'additionnent au total de l'année (C19-244).
  * Aucun flottant : montants en chaînes décimales et `Money`.
  */
 export const COGS_CATEGORIES: readonly ExpenseCategory[] = ["food", "beverage"];
@@ -81,29 +82,39 @@ export interface CogsByEstablishment {
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 /**
- * Chaîne d'inventaires validés d'un établissement couvrant la fenêtre : I0 (dernier compté au plus tard la veille du début),
- * les inventaires intermédiaires, puis In (premier compté le dernier jour ou après). Un comptage vaut fin de journée.
+ * Chaîne d'inventaires validés d'un établissement pour la fenêtre : I0 (dernier compté au plus tard la veille du début),
+ * les inventaires intermédiaires, puis In (premier compté le dernier jour ou après). Un comptage vaut fin de journée. I0 ou In
+ * peut manquer : `uncovered` nomme les jours de la fenêtre laissés aux achats. Moins de deux inventaires : pas de chaîne.
  */
 export function inventoryChain(
   inventories: readonly InventorySnapshot[],
   period: Period,
-): { chain: InventorySnapshot[]; reason: string } | { chain: null; reason: string } {
+): { chain: InventorySnapshot[]; reason: string; uncovered: Period[] } | { chain: null; reason: string } {
   const sorted = [...inventories].sort((a, b) => (a.countDate < b.countDate ? -1 : a.countDate > b.countDate ? 1 : 0));
   const eve = addDays(period.from, -1);
   const before = sorted.filter((i) => i.countDate <= eve);
   const after = sorted.filter((i) => i.countDate >= period.to);
   const first = before[before.length - 1];
   const last = after[0];
-  if (!first && !last)
-    return {
-      chain: null,
-      reason: `aucun inventaire validé avant le ${fr(period.from)}, ni à partir du ${fr(period.to)}`,
-    };
-  if (!first) return { chain: null, reason: `aucun inventaire validé avant le ${fr(period.from)}` };
-  if (!last) return { chain: null, reason: `aucun inventaire validé le ${fr(period.to)} ou après` };
-  const inside = sorted.filter((i) => i.countDate > first.countDate && i.countDate < last.countDate);
-  const chain = [first, ...inside, last];
-  return { chain, reason: `inventaires ${chain.map((i) => `du ${fr(i.countDate)}`).join(", ")}` };
+  const inside = sorted.filter((i) => i.countDate > eve && i.countDate < period.to);
+  const chain = [...(first ? [first] : []), ...inside, ...(last ? [last] : [])];
+  if (chain.length < 2) {
+    if (!first && !last)
+      return {
+        chain: null,
+        reason: `aucun inventaire validé avant le ${fr(period.from)}, ni à partir du ${fr(period.to)}`,
+      };
+    if (!first) return { chain: null, reason: `aucun inventaire validé avant le ${fr(period.from)}` };
+    return { chain: null, reason: `aucun inventaire validé le ${fr(period.to)} ou après` };
+  }
+  return {
+    chain,
+    reason: `inventaires ${chain.map((i) => `du ${fr(i.countDate)}`).join(", ")}`,
+    uncovered: [
+      ...(first ? [] : [{ from: period.from, to: chain[0]!.countDate }]),
+      ...(last ? [] : [{ from: addDays(chain[chain.length - 1]!.countDate, 1), to: period.to }]),
+    ],
+  };
 }
 
 const purchaseExpense = (p: CogsPurchaseInput): ExpenseInput => ({
@@ -131,7 +142,7 @@ function entryDates(purchases: readonly CogsPurchaseInput[], inventories: readon
 const isTransfer = (p: CogsPurchaseInput) => p.source === "transfer";
 
 /**
- * FIN-RESULT-001 : pour chaque (établissement, catégorie du coût des marchandises) encadrée par des inventaires validés,
+ * FIN-RESULT-001 : entre deux inventaires validés voisins, pour chaque (établissement, catégorie du coût des marchandises),
  * remplace les achats par des charges synthétiques de consommation couvrant [Ik + 1 ; Ik+1], que le moteur proratise
  * ensuite sur la fenêtre (FIN-ALLOC-001). Les autres achats restent datés du jour de la facture. Les transferts entre
  * établissements d'un segment restent datés du jour du transfert (charge « stock_transfer »), hors part proratisée :
@@ -177,10 +188,12 @@ export function costOfGoodsInputs(input: {
     const segments: CogsSegment[] = [];
     const fallbackCategories: { category: ExpenseCategory; reason: string }[] = [];
     const warnings: string[] = [];
+    const notes: string[] = [];
     for (const category of COGS_CATEGORIES) {
       const missingIn = chain.filter((i) => i.byCategory[category] === undefined);
-      if (missingIn.length) {
-        const label = COGS_CATEGORY_LABEL[category] ?? category;
+      const label = COGS_CATEGORY_LABEL[category] ?? category;
+      const counts = (i: InventorySnapshot) => i.byCategory[category] !== undefined;
+      if (!chain.some((i, k) => k > 0 && counts(i) && counts(chain[k - 1]!))) {
         fallbackCategories.push({
           category,
           reason:
@@ -190,9 +203,14 @@ export function costOfGoodsInputs(input: {
         });
         continue;
       }
+      if (missingIn.length)
+        notes.push(
+          `${label} : achats à la date de facture autour de l'inventaire ${missingIn.map((i) => `du ${fr(i.countDate)}`).join(", ")} (catégorie absente).`,
+        );
       for (let k = 0; k + 1 < chain.length; k++) {
         const a = chain[k]!,
           b = chain[k + 1]!;
+        if (!counts(a) || !counts(b)) continue;
         const inSeg = purchases.filter((p) => p.category === category && p.date > a.countDate && p.date <= b.countDate);
         const bought = Money.sum(inSeg.map((p) => Money.of(p.amountHt)));
         const moved = Money.sum(inSeg.filter(isTransfer).map((p) => Money.of(p.amountHt)));
@@ -235,20 +253,31 @@ export function costOfGoodsInputs(input: {
         for (const p of inSeg) if (isTransfer(p) && inWindow(p.date)) expenses.push(purchaseExpense(p));
       }
     }
-    // Achats hors coût des marchandises, et catégories non inventoriées : date de facture.
-    const covered = new Set(segments.map((s) => s.category));
+    // Achats hors coût des marchandises, catégories non inventoriées et jours sans inventaire de part et d'autre : date de facture.
+    const covered = (p: CogsPurchaseInput) =>
+      segments.some((s) => s.category === p.category && p.date >= s.from && p.date <= s.to);
     for (const p of purchases) {
-      if (covered.has(p.category) || !inWindow(p.date)) continue;
+      if (!inWindow(p.date) || covered(p)) continue;
       expenses.push(purchaseExpense(p));
       if (isTransfer(p)) transferIds.add(p.invoiceId);
     }
 
-    const exact = chain[0]!.countDate === addDays(period.from, -1) && chain[chain.length - 1]!.countDate === period.to;
+    const exact =
+      !notes.length &&
+      chain[0]!.countDate === addDays(period.from, -1) &&
+      chain[chain.length - 1]!.countDate === period.to;
+    const dated = found.uncovered.map((u) =>
+      u.from === u.to ? `le ${fr(u.from)}` : `du ${fr(u.from)} au ${fr(u.to)}`,
+    );
+    if (segments.length && dated.length)
+      notes.unshift(
+        `Marchandises comptées à la date de facture ${dated.join(" et ")} : pas d'inventaire validé ${found.uncovered.length > 1 ? "de part et d'autre" : found.uncovered[0]!.from === period.from ? "avant" : "après"}.`,
+      );
     const method: CogsMethod = !segments.length ? "purchases" : exact ? "stock_variation" : "stock_variation_prorata";
     const reliability: Reliability = !segments.length ? "medium" : warnings.length ? "low" : exact ? "high" : "medium";
     const reason = !segments.length
       ? "Achats à la date de facture : ni les achats alimentaires ni les boissons ne figurent dans les inventaires."
-      : `Variation de stock (stock initial + achats − stock final), ${found.reason}${exact ? "" : ", proratisée aux jours de la période"}.`;
+      : `Variation de stock (stock initial + achats − stock final), ${found.reason}${exact ? "" : dated.length ? ", et achats à la date de facture pour les autres jours" : ", proratisée aux jours de la période"}.`;
     detail.push({
       establishmentId: est,
       method,
@@ -257,7 +286,7 @@ export function costOfGoodsInputs(input: {
       segments,
       fallbackCategories,
       reliability,
-      warnings,
+      warnings: [...notes, ...warnings],
       transferIds: [...transferIds],
     });
   }

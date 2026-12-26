@@ -40,7 +40,7 @@ describe("titre de photo utilisable comme sujet (v0.280)", () => {
   it("brouillon par modèle et rotation", () => {
     const f: PostFacts = { source: "photo", key: "m1", title: "burger maison", mediaId: "m1" };
     expect(templateDraft(f, { name: "Le Patio", city: "Paris", today: "2026-12-01" }).summary).toMatch(
-      /^🍔 Burger maison(?: : à découvrir dès maintenant|, à savourer|, à partager ou à garder pour vous,) chez Le Patio, votre restaurant à Paris !/,
+      /^🍔 Burger maison(?: : à découvrir dès maintenant|, à savourer|, à partager ou à garder pour vous,) au Patio, votre restaurant à Paris !/,
     );
     const avis: PostFacts = { source: "avis", key: "r", rating: 5, excerpt: "Excellent repas, merci !" };
     expect(pickSource([avis, f], [])?.source).toBe("photo");
@@ -86,7 +86,7 @@ describe("texte des actualités Google (v0.374) : jamais de nom de fichier, nom 
     const s = templateDraft(f, e).summary;
     expect(s).not.toMatch(/unnamed|\(1\)/i);
     expect(s).not.toMatch(/SOLEIL D'OR/);
-    expect(s).toMatch(/Le Soleil d'Or, votre brasserie à Paris 11e/);
+    expect(s).toMatch(/au Soleil d'Or, votre brasserie à Paris 11e/);
     expect(s).toMatch(/#BrasserieParis11e/);
     expect(s).toMatch(/#PâtesFraîchesParis/);
     expect(s).toMatch(/📸/);
@@ -117,7 +117,7 @@ describe("texte des actualités Google (v0.374) : jamais de nom de fichier, nom 
     ];
     const out = facts.map((f) => templateDraft(f, e).summary);
     expect(out[0]).toMatch(
-      /^🍝 Spaghetti à la tomate(?: : à découvrir dès maintenant|, à savourer|, à partager ou à garder pour vous,) chez Le Soleil d'Or/,
+      /^🍝 Spaghetti à la tomate(?: : à découvrir dès maintenant|, à savourer|, à partager ou à garder pour vous,) au Soleil d'Or/,
     );
     expect(out[1]).toMatch(/🍲 Velouté de potimarron\n🥩 Bavette frites/);
     expect(out[2]).toMatch(/^🎄 Les fêtes de fin d'année approchent !/);

@@ -16,7 +16,7 @@
  *   sinon la suppression est refusée (rien n'est effacé).
  * - Les comptes utilisateurs restent ; seuls leurs accès à cet établissement disparaissent.
  */
-import { assertNoSubscription } from "@/lib/services/billing/accounts";
+import { assertNoSubscription, refreshAfterDeletion, subscriptionBlock } from "@/lib/services/billing/accounts";
 import { memeNom } from "@/lib/platform/texte";
 import { and, eq, inArray, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -457,6 +457,8 @@ export interface DeletionPreview {
   total: number;
   accessesRemoved: number;
   blockers: string[];
+  /** Abonnement en cours : dit avant l'archive et le mot de passe, pas après (C07-117). */
+  subscription: string | null;
 }
 
 interface Fk {
@@ -744,6 +746,7 @@ export async function previewEstablishmentDeletion(
     groups: p.groups,
     total: p.total,
     accessesRemoved: p.accessesRemoved,
+    subscription: await subscriptionBlock(dbx, ctx.organizationId, [e.id]),
   };
 }
 
@@ -753,13 +756,13 @@ export async function deleteEstablishment(
   input: { establishmentId: string; confirmName: string },
   dbx: DB = defaultDb,
 ) {
-  return dbx.transaction(async (tx) => {
+  const done = await dbx.transaction(async (tx) => {
     const { e } = await guard(ctx, input.establishmentId, tx);
     if (!memeNom(input.confirmName, e.name))
       throw new EstablishmentDeletionError(
         `Pour confirmer, retapez exactement le nom de l'établissement : « ${e.name} ».`,
       );
-    await assertNoSubscription(tx, ctx.organizationId, (m) => new EstablishmentDeletionError(m), e.id);
+    await assertNoSubscription(tx, ctx.organizationId, (m) => new EstablishmentDeletionError(m), [e.id]);
     await assertRecentExport(ctx.organizationId, tx); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR NO KEY UPDATE`);
@@ -803,4 +806,6 @@ export async function deleteEstablishment(
     });
     return { name: e.name, haccpArchives, ...s };
   });
+  await refreshAfterDeletion(ctx.organizationId, undefined, dbx);
+  return done;
 }

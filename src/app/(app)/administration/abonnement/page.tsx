@@ -48,7 +48,7 @@ const CUT: Record<Extract<BillingState, { kind: "coupe" }>["reason"], { title: s
   },
   etablissement: {
     title: "Accès fermé : un restaurant n'a pas d'abonnement.",
-    how: "Abonnez-le ci-dessous pour rouvrir l'accès",
+    how: "Abonnez-le ci-dessous, ou supprimez-le s'il ne sert pas, pour rouvrir l'accès",
   },
 };
 
@@ -112,6 +112,7 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
           tone="warning"
           title={state.why === "facture" ? "Une facture est à régler." : "Un restaurant n'a pas encore d'abonnement."}
         >
+          {state.why === "etablissement" && "Abonnez-le, ou supprimez-le s'il ne sert pas. "}
           Sans cela, l&apos;accès de votre équipe se ferme le {day(state.until)}.
         </Alert>
       )}
