@@ -1,6 +1,7 @@
 /** AltairPDF, « PDF en Excel » : les tableaux d'un PDF, ou d'un scan, dans un classeur (chantier 20). Serveur seulement. */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { strFromU8 } from "fflate";
 import { openZip } from "@/lib/files/unzip";
 import { pluriel } from "@/lib/format/pluriel";
@@ -11,6 +12,7 @@ import { readablePlaces } from "./right-to-left";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { assertLang, eraseImages, ocrImageFile, pageForOcr, stem, type Opts, type ToolRun } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
+import { pageByPage } from "./page-by-page";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import type { QcCheck } from "./qc";
 import { parseBbox } from "./redact";
@@ -71,7 +73,9 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     cwd: dir,
     maxOutputBytes: 256 * 1024 * 1024,
   });
-  const pages: PlacedWord[][] = parseBbox(bbox.stdout.toString("utf8")).map((x) => readablePlaces(x.words));
+  const pages: PlacedWord[][] = await pageByPage(bbox.stdout.toString("utf8"), (page) =>
+    parseBbox(page).map((x) => readablePlaces(x.words)),
+  );
   const scanned = pages.flatMap((w, i) => (w.length ? [] : [i + 1]));
   if (scanned.length > OCR_MAX_PAGES_PER_JOB)
     throw new PdfEngineError(
@@ -102,8 +106,11 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     reportStep(`Recherche des tableaux, page ${from} sur ${pages.length}`);
     const part = pages.slice(from - 1, from + 19);
     const seen = await renderPages(dir, p.viewPath, [[from, from + part.length - 1]], RULES_DPI, true);
-    for (const [i, words] of part.entries())
+    for (const [i, words] of part.entries()) {
+      // Les autres personnes sont servies entre deux pages (C13-198).
+      await setImmediate();
       grids.push(pageGrid(words, rulesFor(words, seen.get(from + i), scale.get(from + i), scanned.includes(from + i))));
+    }
   }
   reportStep("Écriture du classeur");
   if (!grids.some((g) => g.grid.length)) throw new PdfEngineError("Aucun texte lu dans ce document.");
@@ -113,12 +120,14 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
       : grids.map((g, i) => ({ name: `Page ${i + 1}`, rows: g.grid }));
   const cells = sheets.map((s) => ({ name: s.name, rows: s.rows.map((r) => r.map(toCell)) }));
   const book = xlsxBook(cells);
+  await setImmediate();
   const out = join(dir, "classeur.xlsx");
   await writeFile(out, book);
   const lost = missingCells(
     book,
     cells.map((c) => c.rows),
   );
+  await setImmediate();
   const tables = grids.reduce((n, g) => n + g.tables, 0);
   const native = p.seenText.filter((_, i) => !scanned.includes(i + 1)).join("\n");
   const written = sheets.flatMap((s) => s.rows.map((r) => r.join(" "))).join("\n");

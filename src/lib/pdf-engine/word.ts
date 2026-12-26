@@ -8,11 +8,12 @@ import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { openPdf } from "./open-pdf";
 import { loadImageSafe } from "@/lib/images/safe-image";
-import { docx, type Repeated, type Section } from "./docx";
+import { longDocx, type Repeated, type Section } from "./docx";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { assertLang, eraseImages, ocrImageFile, pageForOcr, qpdfOk, type OcrWord } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { listImages, type PageImage } from "./page-objects";
+import { pageByPage } from "./page-by-page";
 import { rasterRgba, renderPage, renderPages, type Raster } from "./page-raster";
 import { centered, pageView } from "./geometry";
 import { tiltedSize } from "./skew";
@@ -233,6 +234,8 @@ async function takeDrawings(
     reportStep(`Recherche des tableaux et des dessins, page ${from} sur ${pages.length}`);
     const seen = await renderPages(dir, path, [[from, Math.min(pages.length, from + BATCH - 1)]], RULES_DPI);
     for (const [n, image] of seen) {
+      // Une page très remplie demande un vingtième de seconde : les autres personnes sont servies avant la suivante (C13-198).
+      await setImmediate();
       if (tooVast(image)) continue;
       vast--;
       const page = pages[n - 1]!;
@@ -275,9 +278,11 @@ async function takeDrawings(
 
 /** Mots soulignés et barrés, confirmés sur la page rendue sans son texte. */
 async function markWords(dir: string, path: string, pages: WordPage[], rules: Map<number, Rules>) {
-  const maybe = pages.flatMap((page, i) =>
-    !page.scan && markedWords(page.blocks.flat(2), rules.get(i + 1), () => true).size ? [i + 1] : [],
-  );
+  const maybe: number[] = [];
+  for (const [i, page] of pages.entries()) {
+    await setImmediate();
+    if (!page.scan && markedWords(page.blocks.flat(2), rules.get(i + 1), () => true).size) maybe.push(i + 1);
+  }
   if (!maybe.length) return;
   reportStep("Recherche des mots soulignés et barrés");
   const bare = join(dir, "word-traits.pdf");
@@ -338,7 +343,8 @@ export async function editableWord(
     ["-xml", "-i", "-stdout", "-q", "-fontfullname", "-zoom", String(ZOOM), p.viewPath],
     { cwd: dir, maxOutputBytes: 512 * 1024 * 1024 },
   );
-  const styles = parseStyles(html.stdout.toString("utf8"), ZOOM);
+  const fonts: Parameters<typeof parseStyles>[2] = new Map();
+  const styles = await pageByPage(html.stdout.toString("utf8"), (page) => parseStyles(page, ZOOM, fonts));
   const pages: WordPage[] = layout.map((l, i) => ({ ...l, zones: styles[i] ?? [], images: [] }));
   reportStep("Reprise des images");
   // Page tournée : Poppler donne la taille de la page droite, mais pose les mots dans la page affichée.
@@ -417,6 +423,7 @@ export async function editableWord(
       reportStep(`Paragraphes et tableaux, page ${first} sur ${pages.length}`);
       const seen = await renderPages(dir, p.viewPath, [[first, first + part.length - 1]], RULES_DPI);
       for (const [i, page] of part.entries()) {
+        await setImmediate();
         const image = seen.get(first + i);
         const items = pageItems(page, rules.get(first + i), image && { image, scale: RULES_DPI / 72, paper }, margin);
         tables += items.filter((x) => x.kind === "table" && x.rows.length > 1).length;
@@ -433,7 +440,7 @@ export async function editableWord(
     sections.push(section);
   }
   const file = join(dir, "document.docx");
-  await writeFile(file, docx(sections, title, paper));
+  await writeFile(file, await longDocx(sections, title, paper));
   const images = pages.reduce((n, x) => n + x.images.length, 0) - drawings;
   return { file, tables, images, left, drawings, drawn, vast, scans: scans.words.size, read: read.join(" ") };
 }

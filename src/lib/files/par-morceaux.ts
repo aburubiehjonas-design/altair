@@ -93,6 +93,7 @@ const JOUR = 0x21;
 export function* zipParMorceaux(
   files: Record<string, Uint8Array>,
   bruts: readonly string[] = [],
+  niveau = 1,
 ): Morceaux<Uint8Array> {
   const debut: Uint8Array[] = [];
   const table: Uint8Array[] = [];
@@ -101,7 +102,7 @@ export function* zipParMorceaux(
   for (const [chemin, data] of Object.entries(files)) {
     const brut = bruts.includes(chemin);
     let contenu = data;
-    if (!brut) yield compresser(data, { level: 1 }).then((c) => void (contenu = c));
+    if (!brut) yield compresser(data, { level: niveau }).then((c) => void (contenu = c));
     const nom = Buffer.from(chemin, "utf8");
     // Partie commune aux deux en-têtes : version, noms en UTF-8, méthode, date, contrôle, tailles, longueur du nom.
     const commun = Buffer.alloc(26);
