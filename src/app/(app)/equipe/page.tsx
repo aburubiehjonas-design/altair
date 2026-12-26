@@ -297,7 +297,10 @@ export default async function TeamPage({
                       </td>
                       <td className="px-3 py-3.5">
                         {r ? (
-                          <Badge tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"} className="text-xs font-medium">
+                          <Badge
+                            tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"}
+                            className="rounded-2xl text-xs font-medium max-xl:whitespace-normal"
+                          >
                             {ROLE_LABEL[r]}
                           </Badge>
                         ) : (
