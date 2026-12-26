@@ -53,7 +53,9 @@ export interface UnsortedInvoice {
 
 export interface CategoriesOverview {
   rows: CategoryRow[];
+  /** Les plus récentes d'abord, 200 au plus ; `unsortedCount` et `unsortedHt` comptent toutes les factures. */
   unsorted: UnsortedInvoice[];
+  unsortedCount: number;
   unsortedHt: string;
   notRead: number;
   invoicesRead: number;
@@ -75,7 +77,16 @@ export async function pennylaneCategoriesOverview(
     C = schema.integrationConnections,
     S = schema.pennylaneCategorySpreads;
   if (!establishmentIds.length)
-    return { rows: [], unsorted: [], unsortedHt: "0.00", notRead: 0, invoicesRead: 0, connected: false, since };
+    return {
+      rows: [],
+      unsorted: [],
+      unsortedCount: 0,
+      unsortedHt: "0.00",
+      notRead: 0,
+      invoicesRead: 0,
+      connected: false,
+      since,
+    };
   const [records, maps, conns, spreadRows] = await Promise.all([
     dbx
       .select({
@@ -225,6 +236,7 @@ export async function pennylaneCategoriesOverview(
   return {
     rows: out,
     unsorted: unsorted.slice(0, 200),
+    unsortedCount: unsorted.length,
     unsortedHt: unsortedHt.toFixed(),
     notRead,
     invoicesRead,
