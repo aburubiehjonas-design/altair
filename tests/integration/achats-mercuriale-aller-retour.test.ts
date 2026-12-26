@@ -18,14 +18,15 @@ let A: Tenant, B: Tenant, supA: string, supB: string;
 const today = "2026-12-20";
 const place = { today, establishment: "Exemple" };
 /** Fichier exporté puis relu, comme le ferait un restaurateur. */
-const reread = (offers: readonly ExportOfferRow[], format: "csv" | "xlsx", supplierId?: string) => {
+const reread = async (offers: readonly ExportOfferRow[], format: "csv" | "xlsx", supplierId?: string) => {
   const t = buildMercurialeExport(
     offers,
     { scope: supplierId ? "fournisseur" : "tout", supplierId, detail: "references" },
     place,
   )!;
   if (format === "xlsx")
-    return extractPriceRows(readTable("m.xlsx", xlsxDoc("Mercuriale", t.head, t.rows, { moneyColumns: t.money }))).rows;
+    return extractPriceRows(readTable("m.xlsx", await xlsxDoc("Mercuriale", t.head, t.rows, { moneyColumns: t.money })))
+      .rows;
   const csv = csvTable(t.head, t.rows);
   return extractPriceRows(readTable("m.csv", typeof csv === "string" ? new TextEncoder().encode(csv) : csv)).rows;
 };
@@ -59,7 +60,7 @@ afterAll(async () => {
 
 describe("Mercuriale exportée puis réimportée (C03-274, C03-275)", () => {
   it.each(["csv", "xlsx"] as const)("garde le prix à l'unité et la TVA dans un autre compte (%s)", async (format) => {
-    const rows = reread(await listAllOffers(A.ctx), format, supA);
+    const rows = await reread(await listAllOffers(A.ctx), format, supA);
     const seen = await previewPriceList(B.ctx, supB, rows, "unit");
     expect(
       seen.map((l) => [l.ref, l.proposal?.name, l.proposal?.unit, l.proposal?.priceHt, l.vat?.rate]).sort(),
@@ -72,7 +73,7 @@ describe("Mercuriale exportée puis réimportée (C03-274, C03-275)", () => {
 
   it("laisse le même compte inchangé, carton compris", async () => {
     const before = await listAllOffers(A.ctx);
-    const seen = await previewPriceList(A.ctx, supA, reread(before, "csv", supA), "unit");
+    const seen = await previewPriceList(A.ctx, supA, await reread(before, "csv", supA), "unit");
     await applyPriceList(A.ctx, supA, {
       fileName: "m.csv",
       effectiveDate: today,
@@ -96,7 +97,7 @@ describe("Mercuriale exportée puis réimportée (C03-274, C03-275)", () => {
   it("refuse un export de plusieurs fournisseurs au lieu de tout donner au même", async () => {
     const [first] = await listAllOffers(A.ctx);
     const other = { ...first!, supplierName: "Autre Exemple" };
-    expect(() => reread([first!, other], "csv")).toThrow(PriceListError);
+    await expect(reread([first!, other], "csv")).rejects.toThrow(PriceListError);
   });
 
   it("relit chaque unité d'achat avec son contenu", async () => {
@@ -115,7 +116,7 @@ describe("Mercuriale exportée puis réimportée (C03-274, C03-275)", () => {
         },
         normalized: new D(1),
       };
-      const [read] = reread([row], "xlsx", supA);
+      const [read] = await reread([row], "xlsx", supA);
       const got = priceInItemUnit(read!.price!, read!.unit, { name: "Article", unit }, null);
       // « heure » et « forfait » ne sont pas des unités de tarif : le prix est à vérifier, jamais repris en silence.
       if (["heure", "forfait"].includes(unit)) expect([unit, got.doubt]).toEqual([unit, true]);

@@ -15,6 +15,8 @@ import { MercurialeFiltersForm } from "./filters-form";
 import { MercurialeExport } from "@/components/purchasing/mercuriale-export";
 import { familyOf } from "@/lib/purchasing/mercuriale-export";
 import { FillVat } from "./fill-vat";
+import { nombre } from "@/lib/format/nombre";
+import { ALL_MAX } from "@/lib/purchasing/mercuriale-pages";
 import { mercurialesData } from "./mercuriales-donnees";
 import { MercurialesTable } from "./mercuriales-tableau";
 
@@ -27,6 +29,7 @@ export default async function MercurialesPage({
 }) {
   const s = await requirePage("purchases.view");
   const {
+    beyond,
     blankOnly,
     bulk,
     bulkFamilies,
@@ -278,6 +281,12 @@ export default async function MercurialesPage({
           rows={rows}
           view={view}
         />
+      )}
+      {beyond > 0 && (
+        <p className="pt-6 text-center text-sm text-muted" data-mercuriale-beyond>
+          Les {nombre(ALL_MAX)} premières lignes sont affichées, il en reste {nombre(beyond)}. Choisissez une catégorie
+          ou un fournisseur, revenez aux pages, ou exportez toute la mercuriale.
+        </p>
       )}
       {pages > 1 && showAll && (
         <nav aria-label="Pages" className="flex justify-center py-6" data-mercuriale-pages>

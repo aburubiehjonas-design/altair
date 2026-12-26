@@ -592,3 +592,14 @@ export function overchargedHt(m: DocumentMatch): Money {
     ),
   );
 }
+
+/** Compare chaque paire de noms une seule fois : un tableau rapproche mille commandes de mille factures (C13-206). */
+export function oncePerPair(compare: (a: string, b: string) => number): (a: string, b: string) => number {
+  const seen = new Map<string, number>();
+  return (a, b) => {
+    const pair = JSON.stringify([a, b]);
+    let score = seen.get(pair);
+    if (score === undefined) seen.set(pair, (score = compare(a, b)));
+    return score;
+  };
+}

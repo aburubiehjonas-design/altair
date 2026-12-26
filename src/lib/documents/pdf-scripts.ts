@@ -94,6 +94,24 @@ const penOf = (font: PDFFont) => pens.get(font) ?? PLAIN;
 export const textWidth = (font: PDFFont, text: string, size: number) => penOf(font).width(text, font, size);
 export const drawText = (page: PDFPage, text: string, o: Parameters<PdfPen["draw"]>[2]) =>
   penOf(o.font).draw(page, text, o);
+/**
+ * Le texte s'il tient dans la largeur, sinon son plus long début suivi de « ... ». Cherché par moitiés : ôter une lettre à
+ * la fois et tout remesurer prenait dix secondes sur une mercuriale aux noms longs (C13-205).
+ */
+export function fitText(font: PDFFont, text: string, size: number, width: number): string {
+  if (textWidth(font, text, size) <= width) return text;
+  const fits = (n: number) => textWidth(font, `${text.slice(0, n)}...`, size) <= width;
+  let kept = 1,
+    over = text.length + 1;
+  while (over - kept > 1) {
+    const middle = (kept + over) >> 1;
+    if (fits(middle)) kept = middle;
+    else over = middle;
+  }
+  // Deux lettres qui se rapprochent (« AV ») : une de plus peut tenir là où la précédente dépassait.
+  for (const n of [kept + 2, kept + 1]) if (n <= text.length && fits(n)) return `${text.slice(0, n)}...`;
+  return `${text.slice(0, kept)}...`;
+}
 /** Cette lettre, absente de la police, sera-t-elle écrite quand même ? Sinon `pdfFallback`. */
 export const canDraw = (font: PDFFont, c: string) => penOf(font).knows(c);
 

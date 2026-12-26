@@ -75,6 +75,14 @@ export function detectDoubleCounting(
     const { supplier: _s, decision: _d, label: _l, ...rest } = e;
     return rest;
   };
+  // Factures rangées par restaurant et catégorie : tout relire pour chaque charge arrêtait le serveur (C13-208).
+  const shelf = (x: { establishmentId: string; category: string }) => `${x.establishmentId}|${x.category}`;
+  const byShelf = new Map<string, CogsPurchaseInput[]>();
+  for (const p of expenses.some(isDedupCandidate) ? purchases : []) {
+    const row = byShelf.get(shelf(p));
+    if (row) row.push(p);
+    else byShelf.set(shelf(p), [p]);
+  }
   for (const e of expenses) {
     if (!isDedupCandidate(e)) {
       kept.push(strip(e));
@@ -82,13 +90,8 @@ export function detectDoubleCounting(
     }
     // Recherche sur toute la période de la charge (ou de l'échéance), indépendamment de la fenêtre affichée :
     // la décision d'exclure ne dépend pas du filtre de dates (les moitiés d'un mois s'additionnent au mois).
-    const matches = purchases.filter(
-      (p) =>
-        p.establishmentId === e.establishmentId &&
-        p.category === e.category &&
-        p.date >= e.periodStart &&
-        p.date <= e.periodEnd &&
-        isPositive(p.amountHt),
+    const matches = (byShelf.get(shelf(e)) ?? []).filter(
+      (p) => p.date >= e.periodStart && p.date <= e.periodEnd && isPositive(p.amountHt),
     );
     if (!matches.length) {
       kept.push(strip(e));

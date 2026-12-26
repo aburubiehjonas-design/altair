@@ -6,7 +6,7 @@
  * commentaire et pied « numéro · établi via ALTAIR » + « page x / y ».
  * Montants : chaînes décimales déjà calculées par le service (aucun flottant).
  */
-import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import { fitText, canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { wrap } from "@/lib/compliance/posting-pdf";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
@@ -112,12 +112,7 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
     drawText(page, clean(t), { x, y: yy, size, font, color });
   const right = (t: string, xr: number, yy: number, size: number, font: PDFFont = reg, color = INK) =>
     text(t, xr - textWidth(font, clean(t), size), yy, size, font, color);
-  const fit = (t: string, font: PDFFont, size: number, w: number) => {
-    let s = clean(t);
-    if (textWidth(font, s, size) <= w) return s;
-    while (s.length > 1 && textWidth(font, `${s}...`, size) > w) s = s.slice(0, -1);
-    return `${s}...`;
-  };
+  const fit = (t: string, font: PDFFont, size: number, w: number) => fitText(font, clean(t), size, w);
   const W = A4.w - 2 * M.x;
 
   // Bandeau marine : logo, titre, numéro ; filet rouge du logo dessous.

@@ -7,7 +7,8 @@
  * `buildMercurialeExport`. Montants : chaînes décimales venues de la base, jamais de flottant ; prix comparé absent →
  * « Donnée manquante » (jamais 0).
  */
-import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import { fitText, canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import { souffleur } from "@/lib/web/souffleur";
 import { searchRank } from "@/lib/purchasing/product-search";
 import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
@@ -287,12 +288,9 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
     [...pdfCompose(s).replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-").replace(/[«»]/g, '"')]
       .map((c) => (charset.has(c.codePointAt(0)!) || canDraw(reg, c) ? c : pdfFallback(c, charset)))
       .join("");
-  const fit = (s: string, font: PDFFont, size: number, w: number) => {
-    let x = clean(s);
-    if (textWidth(font, x, size) <= w) return x;
-    while (x.length > 1 && textWidth(font, `${x}...`, size) > w) x = x.slice(0, -1);
-    return `${x}...`;
-  };
+  const fit = (s: string, font: PDFFont, size: number, w: number) => fitText(font, clean(s), size, w);
+  // Des milliers de lignes : la fabrication rend la main, les autres personnes sont servies pendant ce temps (C13-205).
+  const souffler = souffleur();
   const W = A4L.w - 2 * MX;
   const sum = t.widths.reduce((a, b) => a + b, 0);
   const cols = t.widths.map((w) => (w / sum) * W);
@@ -337,7 +335,8 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
   newPage(true);
   if (!t.rows.length)
     drawText(page, clean("Aucune ligne ne correspond à ce choix."), { x: MX + 4, y, size: 9, font: reg, color: MUTED });
-  t.rows.forEach((r, n) => {
+  for (const [n, r] of t.rows.entries()) {
+    await souffler();
     if (y < 48) newPage(false);
     if (n % 2 === 1) page.drawRectangle({ x: MX, y: y - 5, width: W, height: 15, color: SOFT });
     r.forEach((v, i) =>
@@ -351,7 +350,7 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
       ),
     );
     y -= 15;
-  });
+  }
   if (t.note) {
     const lines: string[] = [];
     for (const word of clean(t.note).split(" ")) {
@@ -366,7 +365,8 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
       y -= 13;
     }
   }
-  pages.forEach((p, i) => {
+  for (const [i, p] of pages.entries()) {
+    await souffler();
     p.drawLine({ start: { x: MX, y: 30 }, end: { x: A4L.w - MX, y: 30 }, thickness: 0.5, color: RULE });
     const n = `${i + 1} / ${pages.length}`;
     drawText(p, n, { x: A4L.w - MX - textWidth(reg, n, 8), y: 18, size: 8, font: reg, color: INK });
@@ -381,6 +381,6 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
         color: MUTED,
       },
     );
-  });
-  return doc.save();
+  }
+  return doc.save({ objectsPerTick: 20 });
 }

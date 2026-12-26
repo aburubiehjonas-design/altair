@@ -10,8 +10,8 @@ import {
 import { xlsxDoc } from "@/lib/reports/xlsx";
 
 describe("Import de fiches techniques : lecture du fichier (v0.325)", () => {
-  it("relit le modèle Excel téléchargé : deux fiches, lignes regroupées", () => {
-    const f = readRecipeFile("modele.xlsx", xlsxDoc("Fiches", RECIPE_TEMPLATE_HEAD, RECIPE_TEMPLATE_ROWS));
+  it("relit le modèle Excel téléchargé : deux fiches, lignes regroupées", async () => {
+    const f = readRecipeFile("modele.xlsx", await xlsxDoc("Fiches", RECIPE_TEMPLATE_HEAD, RECIPE_TEMPLATE_ROWS));
     expect(f.recipes.map((r) => [r.name, r.portions, r.sellingPriceTtc, r.lines.length])).toEqual([
       ["Ti-punch (exemple)", "1", "8.50", 3],
       ["Purée maison (exemple)", "10", null, 3],

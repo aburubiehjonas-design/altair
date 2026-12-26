@@ -193,7 +193,7 @@ export async function exportSupplierPackage(
       }
       return { family: f.family, position: f.position, icon: f.icon, image };
     });
-  const bytes = buildSupplierPackage(
+  const bytes = await buildSupplierPackage(
     {
       format: PACKAGE_FORMAT,
       version: PACKAGE_VERSION,
