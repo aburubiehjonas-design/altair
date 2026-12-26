@@ -234,7 +234,10 @@ export function normaliser(v: string): string {
       .replace(/(?<=[\d€] ?)[×*](?= ?\d)/g, " fois ")
       .replace(/(?<=[\d€] ?)÷(?= ?\d)|(?<=[\d€] )\/(?= \d)/g, " divise par ")
       // « Le congélateur est à -20 degrés », « arrivés à -10 » : le signe disparaissait, et 20 °C se lisait hors limite.
-      .replace(/(?<=\b(?:a|de|est) )[-−–](?=\d{1,2}(?:[.,]\d)? ?(?:°|deg|c\b|[?!. ]*$))/g, "moins ")
+      .replace(
+        /(?<=\b(?:a|de|est|et|affiche|affichait|indique|indiquait) )[-−–](?=\d{1,2}(?:[.,]\d)?(?![\d.,/-]\d| ?[%€\d]| euros?))/g,
+        "moins ",
+      )
       .replace(/(\d)([.,/])(?=\d)/g, (_m, a: string, sep: string) => `${a}${sep === "/" ? "/" : ","}`)
       .replace(/[^a-z0-9/,%€]+/g, " ")
       .replace(/,(?!\d)/g, " ")
