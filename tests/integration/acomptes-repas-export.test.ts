@@ -294,6 +294,14 @@ describe("signature du planning par semaine ou par mois (v0.272)", () => {
     });
     expect((await S.weekSignatures(A.ctx, est, monday)).get(lina)!.status).toBe("a_resigner");
     await S.sendForSignature(A.ctx, est, "semaine", monday, [lina]);
+    // C16-204 : la relance remplace la demande encore non lue.
+    await S.sendForSignature(A.ctx, est, "semaine", monday, [lina]);
+    const N = schema.notifications;
+    const toSign = await db
+      .select({ href: N.href })
+      .from(N)
+      .where(and(eq(N.userId, linaCtx.userId), eq(N.kind, "planning"), isNull(N.readAt)));
+    expect(toSign.filter((n) => n.href?.startsWith("/mon-planning/signer?periode=semaine"))).toHaveLength(1);
     await S.signMyPeriod(linaCtx, "semaine", monday, null, meta);
     expect((await S.weekSignatures(A.ctx, est, monday)).get(lina)!.status).toBe("signe");
 

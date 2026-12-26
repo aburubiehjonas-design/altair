@@ -567,6 +567,11 @@ describe("audit 360°, chantier 06, tour 3", () => {
     // Le devis refusé pour son prix reste refusé.
     expect(await status()).toEqual({ [one]: "refuse", [two]: "a_valider", [three]: "refuse" });
     expect((await bell(chef.userId, "devis_decide")).some((n) => n.title === "Devis abandonné : Hotte")).toBe(true);
+    // C16-205 : l'auteur du devis écarté apprend qu'il compte de nouveau.
+    expect((await bell(gerant.userId, "devis_decide")).map((n) => [n.title, n.body])).toContainEqual([
+      "Devis de nouveau à l'étude : Hotte",
+      "Vent Sud · Le devis retenu est abandonné",
+    ]);
     await decideQuote(A.ctx, { id: two, decision: "valide" }, now);
     expect((await issueRepairs(A.ctx, issue)).validated!.repairer).toBe("Vent Sud");
 
