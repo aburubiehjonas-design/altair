@@ -23,7 +23,7 @@ import { JOB_PROFILES, profilePermissions } from "@/lib/auth/job-profiles";
 function pagePermission(href: string): Permission | null | undefined {
   const file = path.join("src/app/(app)", href === "/" ? "" : href, "page.tsx");
   if (!existsSync(file)) return undefined;
-  const m = readFileSync(file, "utf8").match(/requirePage\(\s*(?:"([^"]+)")?\s*\)/g);
+  const m = readFileSync(file, "utf8").match(/requirePage\(\s*(?:"([^"]+)"|undefined)?\s*(?:,[^)]*)?\)/g);
   if (!m) return undefined;
   // Accueil : plusieurs appels, le dernier porte le droit du tableau de bord.
   const last = m[m.length - 1]!.match(/"([^"]+)"/);

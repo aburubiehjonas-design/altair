@@ -23,7 +23,7 @@ const fail = (e: unknown): FormState => {
 
 export async function requestClosureAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  const s = await requirePage();
+  const s = await requirePage(undefined, { arret: true });
   try {
     // Tout est effacé à la fin du délai : même garde que pour un seul établissement (C18-048).
     await confirmOwnPassword(s.user.id, String(f.get("password") ?? "").slice(0, 256));
@@ -39,7 +39,7 @@ export async function requestClosureAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function cancelClosureAction(_p: FormState, _f: FormData): Promise<FormState> {
-  const s = await requirePage();
+  const s = await requirePage(undefined, { arret: true });
   try {
     await cancelAccountClosure(s.ctx);
     revalidatePath("/", "layout");

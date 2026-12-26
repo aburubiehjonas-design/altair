@@ -117,5 +117,5 @@
       "summary": "Commandes fournisseurs, réceptions, inventaires et fiches techniques."
     }
   ],
-  "common": ["/login", "/assistance", "/hors-application", "/sur-ordinateur", "/profil", "/notifications", "/idees", "/mot-de-passe-oublie", "/reinitialiser", "/acces-refuse", "/sans-organisation", "/confidentialite", "/cgu", "/mentions-legales", "/sous-traitance", "/tablette", "/signer", "/aide", "/bienvenue", "/verifier", "/fichiers", "/media", "/produits/photo", "/produits/phototheque", "/produits/credits"]
+  "common": ["/login", "/assistance", "/hors-application", "/sur-ordinateur", "/profil", "/notifications", "/idees", "/mot-de-passe-oublie", "/reinitialiser", "/acces-refuse", "/sans-organisation", "/confidentialite", "/cgu", "/mentions-legales", "/sous-traitance", "/tablette", "/signer", "/aide", "/bienvenue", "/verifier", "/fichiers", "/media", "/produits/photo", "/produits/phototheque", "/produits/credits", "/acces-arrete"]
 }

@@ -16,6 +16,7 @@
  *   sinon la suppression est refusée (rien n'est effacé).
  * - Les comptes utilisateurs restent ; seuls leurs accès à cet établissement disparaissent.
  */
+import { assertNoSubscription } from "@/lib/services/billing/accounts";
 import { memeNom } from "@/lib/platform/texte";
 import { and, eq, inArray, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -422,6 +423,10 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       feedback_testers: "testeurs",
       envois_uniques: "formulaires déjà envoyés",
       change_marks: "témoins de modification",
+      billing_accounts: "offre et période gratuite ALTAIR",
+      billing_subscriptions: "abonnements à ALTAIR",
+      billing_mandates: "mandats de prélèvement ALTAIR",
+      billing_invoices: "factures ALTAIR",
     },
   },
 ];
@@ -750,6 +755,7 @@ export async function deleteEstablishment(
       throw new EstablishmentDeletionError(
         `Pour confirmer, retapez exactement le nom de l'établissement : « ${e.name} ».`,
       );
+    await assertNoSubscription(tx, ctx.organizationId, (m) => new EstablishmentDeletionError(m), e.id);
     await assertRecentExport(ctx.organizationId, tx); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR NO KEY UPDATE`);
