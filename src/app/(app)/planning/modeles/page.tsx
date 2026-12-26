@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { UtensilsCrossed } from "lucide-react";
@@ -45,7 +46,7 @@ export default async function ShiftTemplatesPage({
   const c = { establishmentId: est.id, vue: "semaine" };
   const editId = typeof sp.modifier === "string" ? sp.modifier : null;
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow="RH & Planning"
         title="Horaires types"
@@ -182,6 +183,6 @@ export default async function ShiftTemplatesPage({
           </Card>
         )}
       </div>
-    </>
+    </Fragment>
   );
 }

@@ -212,7 +212,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 45 et 46 : adresse et e-mail des factures ALTAIR (C07-113), société renommée (C07-114), restaurant en trop supprimable quand l'accès est fermé (C07-115), société abonnée protégée (C07-116), refus annoncé dès l'ouverture (C07-117).
 - [x] Audit 360°, chantier 07, Réglages, tours 47 et 48 : autorisation de prélèvement close avec l'abonnement (C07-118), lien trop petit et titre manquant (C07-119).
 - [x] Audit 360°, chantier 07, Réglages, tour 49 : pages de suppression repliées (C07-120), raison du refus en premier au téléphone (C07-121), Journal en lignes de réglages (C07-122).
-- [x] Audit 360°, chantier 07, Réglages, tours 50 et 51 : accès d'un membre donné partout par erreur (C07-123), noms de restaurants et retour (C07-124, C07-125), choix et recherche d'un restaurant dans les réglages des modules (C07-126 à C07-128).
+- [x] Audit 360°, chantier 07, Réglages, tours 50 et 51 : accès d'un membre donné partout par erreur (C07-123), noms de restaurants et retour (C07-124, C07-125), choix et recherche d'un restaurant dans les réglages des modules (C07-126 à C07-128), saisie RH remise à zéro d'un restaurant à l'autre (C07-129).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

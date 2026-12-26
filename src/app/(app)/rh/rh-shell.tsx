@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { pendingAdvanceCount } from "@/lib/services/team/payroll-deductions";
 import { PageHeader } from "@/components/ui/primitives";
@@ -238,7 +238,8 @@ export async function RhShell({
           <div className="mb-4" />
         )}
       </div>
-      {children}
+      {/* Un texte commencé pour un restaurant ne doit pas rester à l'écran d'un autre, ni y être enregistré (C07-129). */}
+      <Fragment key={est.id}>{children}</Fragment>
     </>
   );
 }
