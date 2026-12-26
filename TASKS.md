@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.9760.0 : audit 360°, chantier 13, tours 94 et 95 : gros calculs de Finance et de planning par morceaux (C13-209, C13-210, C13-212).
+- [x] v0.9830.0 : audit 360°, chantier 13, tours 94 et 95 : gros calculs de Finance et de planning par morceaux (C13-209, C13-210, C13-212).
 - [x] v0.9580.0 : audit 360°, chantier 13, tour 93 : gros exports et grands tableaux par morceaux (C13-204 à C13-208).
 - [x] v0.8790.0 : audit 360°, chantier 13, tour 92 : gros classeurs Excel écrits par morceaux (C13-203).
 - [x] v0.2567.0 : audit 360°, chantier 11, tour 65 : noms accordés avec « de » dans les pages, contrats et e-mails (C11-106) ; écart nul sans signe (C11-107).
