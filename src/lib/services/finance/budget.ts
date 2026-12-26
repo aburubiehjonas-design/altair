@@ -6,7 +6,7 @@
  */
 import { souffleur } from "@/lib/web/souffleur";
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, min, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -36,7 +36,8 @@ import { revenueSplit } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { yearCompareMode } from "@/lib/services/team/my-money";
-import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
+import { goodsHt, purchasesGap, type PurchasesGap } from "@/lib/finance/purchases-check";
+import { basePurchasesGap } from "@/lib/services/finance/purchases-short";
 
 export class BudgetError extends DomainError {}
 
@@ -545,6 +546,30 @@ export function basisPeriod(month: string, basis: BudgetBasis): Period {
   return basis === "last_year" ? sameYearsBack(p, 1) : monthOf(addDaysIso(p.from, -1));
 }
 
+/** Jours de base au-dessous desquels un mois commencé (ou un restaurant qui ouvre) ne dit rien du mois entier. */
+const MIN_BASE_DAYS = 7;
+
+/**
+ * Jours connus de la base (C19-256) : un mois en cours s'arrête à hier, un premier mois d'ouverture commence à la première
+ * vente. Comptés comme des mois entiers, 25 jours de décembre donnaient un objectif de janvier 20 % trop bas. null : pas
+ * encore 7 jours connus.
+ */
+export function knownBase(p: Period, today: string, firstSale: string | null): Period | null {
+  const yesterday = addDaysIso(today, -1);
+  const opened = firstSale !== null && firstSale > addDaysIso(p.from, MIN_BASE_DAYS - 1) && firstSale <= p.to;
+  const known = { from: opened ? firstSale : p.from, to: p.to < yesterday ? p.to : yesterday };
+  return known.from <= known.to && (known.to === p.to || daysOf(known) >= MIN_BASE_DAYS) ? known : null;
+}
+
+async function firstSaleOf(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<string | null> {
+  const e = schema.salesEntries;
+  const [r] = await dbx
+    .select({ day: min(e.businessDate) })
+    .from(e)
+    .where(and(eq(e.organizationId, ctx.organizationId), eq(e.establishmentId, establishmentId)));
+  return r?.day ?? null;
+}
+
 type HistoryTotal = { revenueHt: string | null; covers: number | null } | undefined;
 
 /**
@@ -569,6 +594,10 @@ function baseFrom(r: OperatingResult, p: Period, hist?: HistoryTotal, split: Rev
     days: daysOf(p),
   };
 }
+
+/** Factures d'achat manquantes : ces lignes n'ont pas de base fiable, la valeur déjà saisie reste en place (C19-257). */
+const withoutShortPurchases = (base: ReturnType<typeof baseFrom>, gap: PurchasesGap | null) =>
+  gap ? { ...base, chargesHt: null, food: null, beverage: null } : base;
 
 /** Lit une seule fois l'enveloppe des périodes demandées, puis calcule chacune sans relire la base. */
 async function resultsFor(ctx: AccessContext, establishmentId: string, periods: Period[], dbx: DB) {
@@ -598,6 +627,12 @@ export type HistoryPreview = {
   basis: BudgetBasis;
   growthPct: string;
   basePeriod: Period;
+  /** Vrai quand la base ne compte qu'une partie du mois (mois en cours, ouverture en cours de mois). */
+  basePartial: boolean;
+  /** Dernière vente reçue quand il en manque avant la fin de la base : les objectifs calculés sont trop bas. */
+  baseSalesUntil: string | null;
+  /** Factures d'achat sans doute manquantes dans la base : ni charges ni coût nourriture ou boissons calculés. */
+  basePurchasesGap: PurchasesGap | null;
   base: ReturnType<typeof baseFrom>;
   targets: BudgetTargets;
   /** Objectif de chaque jour du mois : CA du même jour de la semaine 364 jours plus tôt × (1 + g). */
@@ -613,6 +648,7 @@ export async function budgetFromHistory(
   month: string,
   basis: BudgetBasis,
   growthRaw: string,
+  today: string,
   dbx: DB = defaultDb,
 ): Promise<HistoryPreview> {
   assertPermission(ctx, "finance.view");
@@ -620,12 +656,19 @@ export async function budgetFromHistory(
   if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new BudgetError("Mois invalide.");
   const growthPct = checkGrowth(growthRaw);
   const target = monthOf(first(month));
-  const bp = basisPeriod(month, basis);
+  const whole = basisPeriod(month, basis);
+  const bp = knownBase(whole, today, await firstSaleOf(ctx, establishmentId, dbx));
+  if (!bp)
+    throw new BudgetError(
+      `Le mois de base n'a pas encore ${MIN_BASE_DAYS} jours terminés : choisissez l'autre comparaison, ou revenez plus tard.`,
+    );
   const dayWindow: Period = { from: addDaysIso(target.from, -364), to: addDaysIso(target.to, -364) };
   const [r, rd] = await resultsFor(ctx, establishmentId, [bp, dayWindow], dbx);
-  const hist = await historyTotalsFor(ctx, establishmentId, [bp.from], dbx);
+  const hist = await historyTotalsFor(ctx, establishmentId, [whole.from], dbx);
+  const { late } = await salesArrivals(ctx, [establishmentId], bp, today, dbx);
   const split = await revenueSplit(ctx, [establishmentId], bp, dbx);
-  const base = baseFrom(r!, bp, hist.get(bp.from), split);
+  const gap = await basePurchasesGap(ctx, establishmentId, bp, r!, dbx);
+  const base = withoutShortPurchases(baseFrom(r!, bp, hist.get(whole.from), split), gap);
   // Un jour sans vente enregistrée (fermeture ou import manquant) n'a pas de base : jamais un objectif à 0.
   const byDay = new Map(
     rd!.dailyRevenueHt.filter((x) => !toDecimal(x.amountHt, "CA du jour").isZero()).map((x) => [x.date, x.amountHt]),
@@ -642,6 +685,9 @@ export async function budgetFromHistory(
     basis,
     growthPct,
     basePeriod: bp,
+    basePartial: bp.from !== whole.from || bp.to !== whole.to,
+    baseSalesUntil: base.revenueFrom === "ventes" ? (late.find((l) => l.missing >= 2)?.until ?? null) : null,
+    basePurchasesGap: gap,
     base,
     targets: targetsFromBase(base, daysOf(target), growthPct),
     days,
@@ -658,7 +704,14 @@ export async function budgetFromHistory(
  */
 export async function applyBudgetFromHistory(
   ctx: AccessContext,
-  input: { establishmentId: string; month: string; basis: BudgetBasis; growthPct: string; untilDecember?: boolean },
+  input: {
+    establishmentId: string;
+    month: string;
+    basis: BudgetBasis;
+    growthPct: string;
+    today: string;
+    untilDecember?: boolean;
+  },
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "budget.manage");
@@ -671,22 +724,32 @@ export async function applyBudgetFromHistory(
   const months = input.untilDecember
     ? Array.from({ length: 13 - m }, (_, i) => `${y}-${String(m + i).padStart(2, "0")}`)
     : [input.month];
-  const bases = months.map((mo) => basisPeriod(mo, input.basis));
+  const wholes = months.map((mo) => basisPeriod(mo, input.basis));
+  const firstSale = await firstSaleOf(ctx, input.establishmentId, dbx);
+  const known = wholes.map((w) => knownBase(w, input.today, firstSale));
+  const bases = known.map((k, i) => k ?? wholes[i]!);
   const results = await resultsFor(ctx, input.establishmentId, bases, dbx);
   const hist = await historyTotalsFor(
     ctx,
     input.establishmentId,
-    bases.map((b) => b.from),
+    wholes.map((b) => b.from),
     dbx,
   );
   const splits = await Promise.all(bases.map((b) => revenueSplit(ctx, [input.establishmentId], b, dbx)));
+  const gaps: (PurchasesGap | null)[] = [];
+  for (const [i, b] of bases.entries())
+    gaps.push(known[i] ? await basePurchasesGap(ctx, input.establishmentId, b, results[i]!, dbx) : null);
   const t = schema.monthlyBudgets;
   const written: { month: string; values: Record<string, string | number> }[] = [];
   let skipped = 0;
   await dbx.transaction(async (tx) => {
     for (const [i, month] of months.entries()) {
+      if (!known[i]) {
+        skipped++;
+        continue;
+      }
       const tg = targetsFromBase(
-        baseFrom(results[i]!, bases[i]!, hist.get(bases[i]!.from), splits[i]),
+        withoutShortPurchases(baseFrom(results[i]!, bases[i]!, hist.get(wholes[i]!.from), splits[i]), gaps[i]!),
         daysOf(monthOf(first(month))),
         growthPct,
       );
