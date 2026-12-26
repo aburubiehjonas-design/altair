@@ -2530,7 +2530,7 @@ export async function repondre(
     return fin(
       [bloc({ sujet: "calcul", titre: calcul.titre, texte: calcul.texte, points: calcul.detail, certitude: "sure" })],
       [],
-      /^(?:Prix de vente|Marge d'un plat|Du (?:HT|TTC))/.test(calcul.titre)
+      /^(?:Prix de vente|Marge d'un plat|Du (?:HT|TTC)|Nombre de portions)/.test(calcul.titre)
         ? {
             sujets: avant?.sujets ?? [],
             periode: avant?.periode ?? null,

@@ -73,6 +73,35 @@ describe("la marge d'un produit au prix et au coût écrits (C15-448)", () => {
   });
 });
 
+/** 3 € TTC font 2,73 € HT ; moins 0,35 €, il reste 2,38 €. */
+describe("« et à X » après une marge change le prix, sauf si le coût est nommé (C15-454)", () => {
+  const texte = async (...q: string[]) => (await dire(...q)).texte.replace(/[\u202f\u00a0]/g, " ");
+  it.each([
+    ["Combien je gagne sur un café à 2,50 qui coûte 0,35 ?", "Et à 3 euros ?", "2,38 €"],
+    ["Combien je gagne sur un café à 2,50 qui coûte 0,35 ?", "et à trois euros", "2,38 €"],
+    ["Combien je gagne sur un café à 2,50 qui coûte 0,35 ?", "et à 3", "2,38 €"],
+    ["Combien je gagne sur un café à 2,50 qui me revient à 0,35 ?", "et si je le vends 3 euros", "2,38 €"],
+    ["Mon café à 2,50 me coûte 0,35", "et pour 3 euros", "2,38 €"],
+    ["Coût 0,35 vendu 2,50, quelle marge", "et à 3 euros", "2,38 €"],
+    ["Un produit acheté 0,35 revendu 2,50, quelle marge ?", "et à 3 euros", "2,38 €"],
+    // 2,50 € TTC font 2,27 € HT ; moins 0,50 €, il reste 1,77 €.
+    ["Combien je gagne sur un café à 2,50 qui coûte 0,35 ?", "et s'il coûte 0,50", "1,77 €"],
+    ["Combien je gagne sur un café à 2,50 qui coûte 0,35 ?", "et s'il me revient à 0,50", "1,77 €"],
+    ["Un produit acheté 0,35 revendu 2,50, quelle marge ?", "et si je l'achète 0,50", "1,77 €"],
+    // Un vin garde sa TVA à 20 % : 36 € TTC font 30 € HT ; moins 8 €, il reste 22 €.
+    ["Un vin acheté 8 euros vendu 32, quelle marge ?", "et à 36 euros", "22,00 €"],
+    ["Un vin acheté 8 euros vendu 32 euros HT, quelle marge ?", "et à 36", "28,00 €"],
+  ])("%s puis %s", async (q, suite, attendu) => expect(await texte(q, suite)).toContain(`Marge : ${attendu}`));
+  it("deux changements à la suite se gardent", async () =>
+    expect(
+      await texte("Combien je gagne sur un café à 2,50 qui coûte 0,35 ?", "et à 3 euros", "et s'il coûte 0,50"),
+    ).toContain("Marge : 2,23 €"));
+  it("les portions se refont avec un autre poids", async () => {
+    expect(await texte("Combien de portions de 180 g dans cinq kilos ?", "et avec 200 g ?")).toContain("25");
+    expect(await texte("Combien de portions de 200 g dans 5 kilos ?", "et dans 8 kilos ?")).toContain("40");
+  });
+});
+
 describe("la suite d'une réponse sans chiffre (C15-449)", () => {
   it.each([
     [["Le four ne chauffe plus", "Qui j'appelle ?"], "Qui appeler pour une panne"],
