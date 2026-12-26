@@ -514,6 +514,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 51 (v0.2571) : questions d'urgence et de décision à IA.LTAIR, images de l'application à jour.
 - [x] Audit 360°, chantier 09, site vitrine, tours 52 à 54 (v0.2627) : le prix écrit à côté de l'essai gratuit sur toutes les pages, une phrase fausse sur les frais corrigée, mot de passe oublié plus sûr.
 - [x] Audit 360°, chantier 09, site vitrine, tour 55 (v0.9880) : sept images de l'application refaites
+- [x] Audit 360°, chantier 09, site vitrine, tours 55 et 56 (v0.9880) : bouton d'inscription toujours visible au téléphone, sept images de l'application refaites
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
