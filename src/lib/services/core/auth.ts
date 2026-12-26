@@ -115,6 +115,8 @@ export function globalAccountKey(userId: string | null, normalizedLogin: string)
 
 /** Clé des essais du mot de passe actuel dans Mon compte (audit 360° C18-002). */
 export const passwordCheckKey = (userId: string) => `acct-pw:user:${userId}`;
+/** Essais par le lien « mot de passe oublié » : à part, car Mon compte y renvoie la personne qui a épuisé les siens (C18-065). */
+export const resetCheckKey = (userId: string) => `reset-pw:user:${userId}`;
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -149,6 +151,7 @@ export async function clearAccountFailures(
     or(
       and(eq(t.ip, globalAccountKey(userId, "")), eq(t.kind, "login_global")),
       and(eq(t.ip, passwordCheckKey(userId)), eq(t.kind, "account_password")),
+      and(eq(t.ip, resetCheckKey(userId)), eq(t.kind, "account_password")),
       // Verrous par couple (identifiant, IP) de cet e-mail ou nom d'utilisateur : le titulaire qui vient de prouver qu'il
       // reçoit ses e-mails peut se reconnecter tout de suite.
       ...logins
