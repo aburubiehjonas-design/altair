@@ -6,7 +6,14 @@ import { db, schema } from "@/lib/db/pool";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { TOPICS } from "@/lib/admin/registers";
-import { ACCIDENT_NOTE, deviceLabel, isSafetyTopic, resultLabel, safetyTrainingLabel } from "@/lib/admin/safety";
+import {
+  ACCIDENT_NOTE,
+  deviceLabel,
+  dueAfterRepair,
+  isSafetyTopic,
+  resultLabel,
+  safetyTrainingLabel,
+} from "@/lib/admin/safety";
 import {
   retiredSafetyDevices,
   safetyRegister,
@@ -99,11 +106,13 @@ function EntryForm({
   est,
   today,
   topic,
+  due,
 }: {
   kind: "controle" | "exercice_incendie";
   est: string;
   today: string;
   topic: string;
+  due?: string;
 }) {
   return (
     <ActionForm
@@ -114,7 +123,7 @@ function EntryForm({
       reset
       uneFois
     >
-      <EntryFields kind={kind} today={today} topic={topic} />
+      <EntryFields kind={kind} today={today} topic={topic} due={due} />
     </ActionForm>
   );
 }
@@ -689,7 +698,16 @@ export default async function SafetyPage({
             {manage && (
               <div id="noter" className="mt-3 scroll-mt-24 space-y-2" data-safety-add>
                 <AddFold label="Noter un contrôle ou une visite" open={isSafetyTopic(noter)}>
-                  <EntryForm kind="controle" est={est.id} today={today} topic={isSafetyTopic(noter) ? noter : ""} />
+                  <EntryForm
+                    kind="controle"
+                    est={est.id}
+                    today={today}
+                    topic={isSafetyTopic(noter) ? noter : ""}
+                    due={dueAfterRepair(
+                      r.due.find((l) => l.kind === "controle" && l.topic === noter),
+                      today,
+                    )}
+                  />
                 </AddFold>
                 <AddFold label="Noter un exercice d'évacuation" open={isDrill}>
                   <EntryForm kind="exercice_incendie" est={est.id} today={today} topic={isDrill ? noter : ""} />
