@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { UninvoicedAlert } from "@/components/finance/uninvoiced-alert";
 import { computeOperatingResult } from "@/lib/finance/operating-result";
 import { findUninvoicedWarning, uninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
+import { lirePage } from "../lire-page";
 
 const d = (supplier: string, date: string, amountHt = "10.00", establishmentId = "e1") => ({
   orderId: `${supplier}-${date}`,
@@ -76,7 +76,7 @@ describe("Avertissement montré en clair (C19-218)", () => {
     expect(renderToStaticMarkup(createElement(UninvoicedAlert, { warnings: ["Autre."] }))).toBe("");
   });
   it.each(["resultat", "mon-argent", "benefice"])("la page %s l'affiche hors du détail replié", (page) => {
-    expect(readFileSync(`src/app/(app)/finance/${page}/page.tsx`, "utf8")).toContain("<UninvoicedAlert warnings=");
+    expect(lirePage(`src/app/(app)/finance/${page}/page.tsx`)).toContain("<UninvoicedAlert warnings=");
   });
   it("les postes sans charge sont nommés en français, jamais par leur code", () => {
     const r = computeOperatingResult({
