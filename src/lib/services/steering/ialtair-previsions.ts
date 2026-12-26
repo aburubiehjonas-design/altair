@@ -47,6 +47,7 @@ export const objectif: Reponseur = async (d) => {
     actualToDate: l.actual.value,
     elapsed: b.elapsed,
     daysInMonth: b.daysInMonth,
+    openDaysLeft: b.openDaysLeft,
   });
   const cible = Money.of(l.target);
   const jusquA = b.current && b.elapsed ? " jusqu'à hier" : "";
@@ -54,7 +55,7 @@ export const objectif: Reponseur = async (d) => {
     texte: absent(l.actual)
       ? `Objectif : ${formatEUR(cible)} HT. Aucune vente n'est encore importée ce mois-ci.`
       : rythme
-        ? `${valeur(l.actual)} HT réalisés sur ${formatEUR(cible)}${jusquA}. Il reste ${formatEUR(rythme.remaining)}, soit ${formatEUR(rythme.perDay)} par jour pendant ${pluriel(rythme.daysLeft, "jour")}.`
+        ? `${valeur(l.actual)} HT réalisés sur ${formatEUR(cible)}${jusquA}. Il reste ${formatEUR(rythme.remaining)}, soit ${formatEUR(rythme.perDay)} par jour pendant ${pluriel(rythme.daysLeft, "jour")} d'ouverture.`
         : `${valeur(l.actual)} HT réalisés pour un objectif de ${formatEUR(cible)}${jusquA}.`,
     points: l.attainment
       ? [

@@ -149,7 +149,7 @@ function RecallCard({ r, canRecord, canManage }: { r: RecallRow; canRecord: bool
                 {canManage && (
                   <ActionForm
                     action={decideCorrectiveActionAction}
-                    hidden={{ id: r.action.id, decision: "valider" }}
+                    hidden={{ id: r.action.id, decision: "valider", lue: new Date(r.action.proposedAt!).toISOString() }}
                     submit="Valider cette réponse"
                     className="mt-2"
                   />
@@ -290,7 +290,7 @@ export default async function RecallsPage({
                 )}
                 <ul className="space-y-4">
                   {open.slice(todo.debut, todo.debut + MINE_PER_PAGE).map((r) => (
-                    <li key={r.id}>
+                    <li key={r.action?.id ?? r.id}>
                       <RecallCard r={r} canRecord={canRecord} canManage={canManage} />
                     </li>
                   ))}

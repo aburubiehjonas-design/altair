@@ -27,6 +27,7 @@ import {
   type Period,
 } from "@/lib/finance";
 import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
+import { workRegime } from "@/lib/team/heures-legales";
 import { isActiveOn } from "@/lib/team/hr";
 import { mixedWeekMinutes } from "@/lib/team/hour-bank-absences";
 import { addDays, hourlyRateWithMethod, mondayOf, weekDates } from "@/lib/team/planning";
@@ -178,24 +179,26 @@ async function clockEventsByDay(
   }));
 }
 
+/** Rien à valoriser : aucun établissement, ou un calcul qui ne regarde pas les salaires. */
+export const AUCUN_SALAIRE: PayrollCostInputs = {
+  days: [],
+  versions: [],
+  notes: [],
+  employeeNames: {},
+  bonuses: [],
+  contextDays: [],
+  leaveDays: [],
+  siblingDays: [],
+  companyOf: {},
+};
+
 async function payrollCostInputsUncached(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
 ): Promise<PayrollCostInputs> {
-  if (!establishmentIds.length)
-    return {
-      days: [],
-      versions: [],
-      notes: [],
-      employeeNames: {},
-      bonuses: [],
-      contextDays: [],
-      leaveDays: [],
-      siblingDays: [],
-      companyOf: {},
-    };
+  if (!establishmentIds.length) return AUCUN_SALAIRE;
   const inPeriod = (d: string) => d >= period.from && d <= period.to;
   // Semaines entières (lundi → dimanche) qui touchent la période : une semaine coupée par la fin du mois garde ses heures
   // supplémentaires (FIN-011) ; les jours hors période ne sont jamais chiffrés.
@@ -375,7 +378,7 @@ async function payrollCostInputsUncached(
     (contractsByEmp.get(emp) ?? []).filter((x) => isActiveOn(x, day)).at(-1) ?? null;
   // PERF (audit vitesse 23/12/2026) : taux et durée ne dépendent que du contrat ; calculés une fois par contrat, pas par jour.
   type Contract = (typeof contracts)[number];
-  type Pay = Pick<PayrollDayInput, "rate" | "rateMethod" | "contractWeeklyMinutes">;
+  type Pay = Pick<PayrollDayInput, "rate" | "rateMethod" | "contractWeeklyMinutes" | "flatRate">;
   const pays = new Map<Contract | null, Pay>();
   const payOf = (k: Contract | null): Pay => {
     const hit = pays.get(k);
@@ -388,6 +391,7 @@ async function payrollCostInputsUncached(
         k && k.kind !== "extra" && k.weeklyHours
           ? new D(k.weeklyHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber()
           : null,
+      flatRate: workRegime(k) !== "heures",
     };
     pays.set(k, pay);
     return pay;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { wordRetention } from "@/lib/pdf-engine/parse";
 import { parseQpdfJson } from "@/lib/pdf-engine/qpdf-json";
+import { wordRetention } from "@/lib/pdf-engine/retention";
 import { wholeWords, type PlacedWord } from "@/lib/pdf-engine/rows";
 import { ruledTables } from "@/lib/pdf-engine/ruled";
 import { bareLines, gatherSigns, signedNumbers } from "@/lib/pdf-engine/word-layout";
@@ -39,15 +39,15 @@ describe("description de qpdf", () => {
 });
 
 describe("mots coupés", () => {
-  it("« cli- mate » rendu en deux morceaux compte comme gardé, seulement si on le demande", () => {
-    expect(wordRetention("driving climate change", "driving cli- mate change", true)).toBe(1);
-    expect(wordRetention("driving climate change", "driving cli- mate change")).toBeLessThan(1);
+  it("« cli- mate » rendu en deux morceaux compte comme gardé, seulement si on le demande", async () => {
+    expect(await wordRetention("driving climate change", "driving cli- mate change", true)).toBe(1);
+    expect(await wordRetention("driving climate change", "driving cli- mate change")).toBeLessThan(1);
   });
-  it("un nombre coupé, lui, est perdu", () => {
-    expect(wordRetention("total 1234", "total 12 34", true)).toBe(0.5);
+  it("un nombre coupé, lui, est perdu", async () => {
+    expect(await wordRetention("total 1234", "total 12 34", true)).toBe(0.5);
   });
-  it("un morceau ne sert qu'une fois", () => {
-    expect(wordRetention("climate climate", "cli mate", true)).toBe(0.5);
+  it("un morceau ne sert qu'une fois", async () => {
+    expect(await wordRetention("climate climate", "cli mate", true)).toBe(0.5);
   });
 });
 

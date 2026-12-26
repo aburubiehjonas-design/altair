@@ -281,6 +281,30 @@ export function priceInItemUnit(price: string, rawUnit: string | null, item: Ite
   return { ...converted, doubt: gap(asIs).lt(gap(exact)) };
 }
 
+/**
+ * Prix au colis : contenu à retenir, en unités de la fiche (C03-276). Le colis écrit dans le fichier (« Carton 6x1L ») passe
+ * avant celui de la fiche ; quand ils diffèrent, le dernier prix connu départage, sinon la ligne est à vérifier. Null : aucun
+ * contenu connu.
+ */
+export function packInItemUnit(
+  price: string,
+  rawUnit: string | null,
+  item: Item & { packSize: string | null },
+  oldPrice: string | null,
+): { size: string; doubt: boolean } | null {
+  const sheet = item.packSize && new D(item.packSize).gt(0) ? new D(item.packSize) : null;
+  const file = readFileUnit(rawUnit);
+  const read = file && unitsInside(file, item)?.toDecimalPlaces(4, D.ROUND_HALF_UP);
+  // « kg », « Colis » : pas de contenance écrite.
+  const written = read?.gt(0) && !read.eq(1) ? read : null;
+  if (!written) return sheet && { size: sheet.toFixed(), doubt: false };
+  const fits = (size: D) => close(new D(price).div(size), oldPrice);
+  if (sheet?.eq(written)) return { size: sheet.toFixed(), doubt: false };
+  if (!sheet) return { size: written.toFixed(), doubt: oldPrice !== null && !fits(written) };
+  if (fits(written) !== fits(sheet)) return { size: (fits(written) ? written : sheet).toFixed(), doubt: false };
+  return { size: written.toFixed(), doubt: true };
+}
+
 /** Unités qu'une fiche peut porter telles quelles ; un autre contenant se compte à la pièce, un lot au colis. */
 const SHEET_UNITS = new Set([
   "kg",

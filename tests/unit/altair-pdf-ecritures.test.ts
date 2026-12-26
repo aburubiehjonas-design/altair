@@ -32,14 +32,14 @@ describe("« Caviarder » : le même mot écrit autrement", () => {
     const words = "Tél +33 6 12 34 56 78 bureau".split(" ").map((text) => ({ text }));
     expect(redactionHits(words, ["0612345678"])).toEqual([1, 2, 3, 4, 5, 6]);
   });
-  it("un nom resté seul est signalé avec sa page, sans être masqué", () => {
+  it("un nom resté seul est signalé avec sa page, sans être masqué", async () => {
     const pages = ["Jean Dupont, gérant", "M. Dupont est venu. Dupont Jean", "Rien"];
-    expect(loneParts(pages, ["Jean Dupont"])).toEqual([
+    expect(await loneParts(pages, ["Jean Dupont"])).toEqual([
       { word: "Jean", pages: [2] },
       { word: "Dupont", pages: [2] },
     ]);
-    expect(loneParts(pages, ["Jean Dupont", "Dupont", "Jean"])).toEqual([]);
-    expect(loneParts(pages, ["Dupont"])).toEqual([]);
+    expect(await loneParts(pages, ["Jean Dupont", "Dupont", "Jean"])).toEqual([]);
+    expect(await loneParts(pages, ["Dupont"])).toEqual([]);
   });
 });
 

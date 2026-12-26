@@ -28,8 +28,10 @@ import { openZip } from "@/lib/files/unzip";
 import { balisesSeules } from "@/lib/files/balises";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { withoutExternalLinks } from "./external-links";
+import { refuseTooManyWords } from "./helpers";
 import { putInput } from "./inspect";
-import { missingAmounts, normalizedWords, oneWordPerLine, wordRetention } from "./parse";
+import { oneWordPerLine } from "./parse";
+import { hasWords, missingAmounts, wordRetention } from "./retention";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import { checkPdf, type QcCheck } from "./qc";
 import { isImageFormat, sniffFormat } from "./sniff";
@@ -284,9 +286,9 @@ const MIME = {
 };
 
 /** Mots et montants de la source retrouvés dans le résultat : contrôle partagé par les conversions. Règle pure. */
-export function contentChecks(source: string, result: string, minRetention: number): QcCheck[] {
+export async function contentChecks(source: string, result: string, minRetention: number): Promise<QcCheck[]> {
   const checks: QcCheck[] = [];
-  if (!normalizedWords(source).length) {
+  if (!hasWords(source)) {
     checks.push({
       label: "Texte conservé",
       status: "attention",
@@ -294,14 +296,14 @@ export function contentChecks(source: string, result: string, minRetention: numb
     });
     return checks;
   }
-  const ret = wordRetention(source, result, true);
+  const ret = await wordRetention(source, result, true);
   // Un mot par ligne : deux colonnes voisines (« 100 » et « 100,50 ») ne se lisent pas comme un seul montant.
   checks.push({
     label: "Texte conservé",
     status: ret >= minRetention ? "ok" : ret >= minRetention - 0.1 ? "attention" : "echec",
     detail: `${Math.floor(ret * 1000) / 10} % des mots retrouvés`.replace(".", ","),
   });
-  const lost = missingAmounts(oneWordPerLine(source), oneWordPerLine(result));
+  const lost = await missingAmounts(oneWordPerLine(source), oneWordPerLine(result));
   checks.push(
     lost.length
       ? { label: "Montants conservés", status: "echec", detail: `Absents du résultat : ${lost.slice(0, 5).join(", ")}` }
@@ -348,10 +350,10 @@ const hasHashes = (text: string) => /#{3,}/.test(text);
  * Un tableau n'est pas refusé parce que ses colonnes sont trop étroites : il sort comme à l'impression dans Excel, et la
  * personne sait quoi élargir. En dessous de la moitié du texte, c'est la conversion qui a échoué. Règle pure.
  */
-export function sheetChecks(source: string, result: string): QcCheck[] {
-  const checks = contentChecks(source, result, 0.98);
-  const kept = !normalizedWords(source).length || wordRetention(source, result) >= 0.5;
-  const poor = checks.some((c) => c.status !== "ok") && normalizedWords(source).length > 0;
+export async function sheetChecks(source: string, result: string): Promise<QcCheck[]> {
+  const checks = await contentChecks(source, result, 0.98);
+  const kept = !hasWords(source) || (await wordRetention(source, result)) >= 0.5;
+  const poor = checks.some((c) => c.status !== "ok") && hasWords(source);
   if (!kept || !(poor || hasHashes(result))) return checks;
   return [
     ...checks.map((c) => (c.status === "echec" ? { ...c, status: "attention" as const } : c)),
@@ -532,7 +534,7 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
       let widened = false;
       for (const chars of [14, 26]) {
         const cut = hasHashes(resultText) && !hasHashes(sourceText);
-        if (!cut && (widened || wordRetention(sourceText, resultText) >= 0.98)) break;
+        if (!cut && (widened || (await wordRetention(sourceText, resultText)) >= 0.98)) break;
         const wider = await fittedBook(dir, `${i}-${chars}`, src, label, fmt, infilter, chars);
         if (!wider) break;
         const to = join(dir, `pdf-${i}-${chars}`);
@@ -567,8 +569,8 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
     } else
       checks.push(
         ...(fmt.family === "tableur"
-          ? sheetChecks(sourceText, resultText)
-          : contentChecks(sourceText, resultText, 0.98)),
+          ? await sheetChecks(sourceText, resultText)
+          : await contentChecks(sourceText, resultText, 0.98)),
       );
     outputs.push({ name: `${stem(f.name)}.pdf`, path: pdf, mime: MIME.pdf, checks });
   }
@@ -609,11 +611,11 @@ async function reread(
   const apart = async (text: string) =>
     spaced.size ? parMorceaux(remplacerMotif(text, /\S+/g, compteur(), ([t]) => spaced.get(t) ?? t)) : text;
   const source = await apart(sourceText);
-  const seen = contentChecks(source, await apart(backText), 0.95);
+  const seen = await contentChecks(source, await apart(backText), 0.95);
   // Diapositives : ce qui paraît perdu une fois mis en page est cherché dans le fichier lui-même avant de le refuser.
   const written =
     target === "pptx" && seen.some((c) => c.status !== "ok")
-      ? contentChecks(source, await slidesText(await readFile(file)), 0.95)
+      ? await contentChecks(source, await slidesText(await readFile(file)), 0.95)
       : null;
   checks.push(...(written && written.every((c) => c.status === "ok") ? written : seen));
   return checks;
@@ -689,6 +691,7 @@ export async function pdfVersOffice(
   // La durée de la mise en page croît comme le carré du nombre de pages : au-delà, le texte suivi, lui, reste rapide.
   const long = target === "docx" && p.info.pages > WORD_LAYOUT_MAX_PAGES;
   if (mode === "modifiable") {
+    refuseTooManyWords(p.seenText, "word");
     const word = await editableWord(dir, p, stem(p.name));
     checks = await reread(
       dir,

@@ -141,8 +141,8 @@ describe("campagnes de groupe", () => {
     expect(r.notes.join("\n")).toMatch(/Le Comptoir : Google : Ville inconnue/);
     const gp = await db.select().from(schema.googlePosts).where(eq(schema.googlePosts.source, "campagne"));
     expect(gp.map((p) => p.summary).sort()).toEqual([
+      "Menu en amoureux au Bistrot à Lyon.",
       "Menu en amoureux chez La Brasserie à Paris.",
-      "Menu en amoureux chez Le Bistrot à Lyon.",
     ]);
     expect(gp.every((p) => p.status === "brouillon" && p.approvedBy === null && p.sourceKey === id)).toBe(true);
     const sp = await db.select().from(schema.socialPosts).where(eq(schema.socialPosts.source, "campagne"));
@@ -150,7 +150,7 @@ describe("campagnes de groupe", () => {
     expect(sp[0]).toMatchObject({
       establishmentId: lyon,
       status: "a_valider",
-      caption: "Saint-Valentin chez Le Bistrot ❤️",
+      caption: "Saint-Valentin au Bistrot ❤️",
       mediaIds: [photo],
     });
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "group_campaign.create"));

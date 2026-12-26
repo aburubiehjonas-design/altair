@@ -3,7 +3,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { CheckCircle2, Download, FileSpreadsheet, Upload } from "lucide-react";
+import { CheckCircle2, ChevronDown, Download, FileSpreadsheet, Upload } from "lucide-react";
 import { importRecipesAction, previewRecipeImportAction, type RecipeImportState } from "./actions";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -189,7 +189,7 @@ export function RecipeImport() {
           <ul className="divide-y divide-border rounded-xl border border-border">
             {recipes.map((r) => (
               <li key={r.name} className="p-3">
-                <details>
+                <details className="group">
                   <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2">
                     {r.status === "ready" && (
                       <input
@@ -218,14 +218,21 @@ export function RecipeImport() {
                     <Badge tone={r.status === "ready" ? "success" : r.status === "exists" ? "neutral" : "warning"}>
                       {r.status === "ready" ? "Prête" : r.status === "exists" ? "Existe déjà" : "À corriger"}
                     </Badge>
+                    <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-muted group-open:rotate-180" aria-hidden />
+                    {r.portionsAssumed && r.status !== "exists" && (
+                      <span className="w-full text-xs text-warning">
+                        Portions absentes du fichier : comptée pour 1. À corriger sur la fiche si elle en donne plus.
+                      </span>
+                    )}
+                    {/* Ce qui bloque se lit sans ouvrir la fiche : rien ne disait qu'elle s'ouvrait (C03-300). */}
+                    {r.problems.length > 0 && (
+                      <ul className="w-full space-y-0.5 text-xs text-warning">
+                        {r.problems.map((p) => (
+                          <li key={p}>{p}</li>
+                        ))}
+                      </ul>
+                    )}
                   </summary>
-                  {r.problems.length > 0 && (
-                    <ul className="mt-2 space-y-0.5 text-xs text-warning">
-                      {r.problems.map((p) => (
-                        <li key={p}>{p}</li>
-                      ))}
-                    </ul>
-                  )}
                   <table className="mt-2 w-full text-xs">
                     <thead className="text-left text-muted">
                       <tr>

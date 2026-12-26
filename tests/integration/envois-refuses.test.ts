@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { and, desc, eq } from "drizzle-orm";
+import { createHash, randomBytes } from "node:crypto";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { inviteMember } from "@/lib/services/account/members";
-import { deliverOutbox, enqueueMail, saveMailSettings } from "@/lib/services/core/mail";
+import { deliverAllPending, deliverOutbox, enqueueMail, saveMailSettings } from "@/lib/services/core/mail";
 import { tellUndelivered } from "@/lib/services/core/mail-retours";
 import { createCreditRequest } from "@/lib/services/finance/credit-requests";
 import { emailCreditRequest, remindCreditRequest } from "@/lib/services/finance/credit-auto";
@@ -320,4 +321,127 @@ it("adresse de son propre compte refusée : dit une fois dans la cloche, réglé
   expect((await say("planning", "Planning publié : essai 5")).email).toBe(1);
   await settleSolvedAlerts();
   expect(await unread("adresse_refusee")).toBe(0);
+});
+
+/** Accès d'un contrôleur et son e-mail, écrits ensemble comme par createAdminShare. */
+async function giveDossier(to: string, o: { ageH?: number; hours?: number } = {}) {
+  const token = randomBytes(32).toString("base64url");
+  const createdAt = new Date(Date.now() - (o.ageH ?? 0) * 3_600_000);
+  const [share] = await db
+    .insert(schema.inspectionShares)
+    .values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      inspectorCode: "urssaf",
+      tokenHash: createHash("sha256").update(token).digest("hex"),
+      label: to,
+      createdBy: A.userId,
+      createdByName: "Alex",
+      expiresAt: new Date(createdAt.getTime() + (o.hours ?? 24) * 3_600_000),
+      scope: "administratif",
+      periodFrom: "2026-01-01",
+      periodTo: "2026-01-31",
+      createdAt,
+    })
+    .returning();
+  const [mail] = await db
+    .insert(schema.emailOutbox)
+    .values({
+      organizationId: A.org.id,
+      kind: "dossier_controle_lien",
+      toEmail: to,
+      subject: "Votre dossier de contrôle",
+      text: `Bonjour\nhttps://altair.test/controle#jeton=${token}\n`,
+      createdAt,
+    })
+    .returning();
+  return { share: share!.id, mail: mail!.id };
+}
+const mailRow = async (id: string) =>
+  (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, id)))[0]!;
+
+it("dossier de contrôle resté trois heures en file : il part tant que son lien est valable (C16-183)", async () => {
+  const live = await giveDossier("controle1@test.local", { ageH: 3 });
+  const [card] = await db
+    .insert(schema.emailOutbox)
+    .values({
+      organizationId: A.org.id,
+      kind: "carte_fidelite_lien",
+      toEmail: "client@test.local",
+      subject: "Votre carte",
+      text: "https://altair.test/carte/secret",
+      createdAt: new Date(Date.now() - 3 * 3_600_000),
+    })
+    .returning();
+  await deliverAllPending();
+  for (const id of [live.mail, card!.id])
+    expect(await mailRow(id)).toMatchObject({ status: "envoye", text: "(lien masqué après envoi)" });
+
+  // Accès coupé : rien ne part, et celui qui l'a coupé n'a rien à apprendre. Accès expiré : il est prévenu.
+  const cut = await giveDossier("controle2@test.local");
+  await db
+    .update(schema.inspectionShares)
+    .set({ revokedAt: new Date() })
+    .where(eq(schema.inspectionShares.id, cut.share));
+  await deliverOutbox(A.org.id);
+  expect(await mailRow(cut.mail)).toMatchObject({ status: "echec", text: "(lien expiré)" });
+  expect(await bell("dossier_non_remis")).toHaveLength(0);
+  const late = await giveDossier("controle3@test.local", { ageH: 2, hours: 1 });
+  await deliverOutbox(A.org.id);
+  expect(await mailRow(late.mail)).toMatchObject({ status: "echec", text: "(lien expiré)" });
+  expect(await bell("dossier_non_remis")).toHaveLength(1);
+});
+
+it("carte de fidélité restée plus de 7 jours en file : son lien n'est pas gardé", async () => {
+  const [old] = await db
+    .insert(schema.emailOutbox)
+    .values({
+      organizationId: A.org.id,
+      kind: "carte_fidelite_lien",
+      toEmail: "client@test.local",
+      subject: "Votre carte",
+      text: "https://altair.test/carte/secret",
+      createdAt: new Date(Date.now() - 8 * 86_400_000),
+    })
+    .returning();
+  await deliverAllPending();
+  expect(await mailRow(old!.id)).toMatchObject({ status: "echec", text: "(lien masqué après envoi)" });
+});
+
+it("dossier de contrôle refusé : celui qui l'a donné est prévenu, jusqu'à un nouvel accès (C16-184)", async () => {
+  await db.delete(N).where(eq(N.kind, "dossier_non_remis"));
+  await giveDossier("controleur@refus-definitif.invalid");
+  await deliverOutbox(A.org.id);
+  expect(await bell("dossier_non_remis")).toMatchObject([
+    {
+      userId: A.userId,
+      title: "Dossier de contrôle non reçu par le contrôleur",
+      href: `/administratif/controles/urssaf?e=${est}`,
+      readAt: null,
+    },
+  ]);
+  await settleSolvedAlerts();
+  expect(await unread("dossier_non_remis")).toBe(1);
+  await giveDossier("controleur@test.local");
+  await settleSolvedAlerts();
+  expect(await unread("dossier_non_remis")).toBe(0);
+});
+
+it("base indisponible juste après l'envoi : l'e-mail est noté parti et ne repart pas (C16-185)", async () => {
+  await deliverOutbox(A.org.id); // reste des essais précédents
+  await enqueueMail(db, A.org.id, { kind: "test", to: "une-fois@test.local", subject: "Une fois", text: "Bonjour" });
+  await db.execute(sql`create sequence essai_envoi_note`);
+  await db.execute(sql`create function essai_envoi_note() returns trigger language plpgsql as $$
+    begin if nextval('essai_envoi_note') = 1 then raise exception 'base indisponible'; end if; return new; end $$`);
+  await db.execute(sql`create trigger essai_envoi_note before update on email_outbox for each row
+    when (new.status = 'envoye' and new.to_email = 'une-fois@test.local') execute function essai_envoi_note()`);
+  try {
+    expect(await deliverOutbox(A.org.id)).toEqual({ sent: 1, failed: 0 });
+  } finally {
+    await db.execute(sql`drop trigger essai_envoi_note on email_outbox`);
+    await db.execute(sql`drop function essai_envoi_note()`);
+    await db.execute(sql`drop sequence essai_envoi_note`);
+  }
+  const [m] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.toEmail, "une-fois@test.local"));
+  expect(m).toMatchObject({ status: "envoye", attempts: 1, lastError: null });
 });

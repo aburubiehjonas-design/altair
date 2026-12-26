@@ -14,8 +14,10 @@
  * même si elle a aussi du texte ; (7) annotations cachées, calques éteints et contenus hors cadre sont lus et retirés ;
  * (8) une page qui n'a pas pu être lue est annoncée, et le contrôle ne se dit plus « introuvable dans tout le fichier ».
  */
+import { compteur, parMorceaux, type Morceaux } from "@/lib/files/par-morceaux";
 import { pluriel } from "@/lib/format/pluriel";
 import { readFile, writeFile } from "node:fs/promises";
+import { setImmediate } from "node:timers/promises";
 import { basename, join } from "node:path";
 import {
   PDFArray,
@@ -59,6 +61,7 @@ import { tiltOfImage, tiltedSize, untilt } from "./skew";
 import { GUESSED, uncovered, unreadIn, unreadNote } from "./ocr-unread";
 import { variants } from "./ocr-variants";
 import { embedPixels, rasterRgba, renderPage } from "./page-raster";
+import { pageByPage } from "./page-by-page";
 import { normalizedWords, plainXml } from "./parse";
 import { preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
 
@@ -157,36 +160,78 @@ export function spellings(term: string): { text: string; inside: boolean }[] {
   return kind === "montant" && /^\d+$/.test(own) && !date ? [...all, { text: `${own},00`, inside: false }] : all;
 }
 
+/** Un mot cherché, avec ses écritures préparées une seule fois. */
+interface Searched {
+  term: string;
+  forms: { text: string; inside: boolean; kind: Kind }[];
+}
+const searchFor = (terms: string[], ocr = false): Searched[] =>
+  terms.map((term) => ({
+    term,
+    forms: spellings(term).map(({ text, inside }) => ({
+      text: ocr ? ocrForm(text) : text,
+      inside,
+      // Une date se cherche chiffres collés, comme un nom ; un montant garde sa virgule.
+      kind: kindOf(term) === "montant" && !/^\d{6,}$|\p{L}/u.test(text) ? "montant" : "mots",
+    })),
+  }));
+
+/** Les mots d'un texte, ramenés une seule fois à leur forme comparable. */
+interface Readable {
+  words: { text: string }[];
+  ocr: boolean;
+  read: Partial<Record<Kind, string[]>>;
+}
+const readable = (words: { text: string }[], ocr = false): Readable => ({ words, ocr, read: {} });
+const wordsOf = (text: string) => readable(text.split(/\s+/).map((w) => ({ text: w })));
+
+function* hitsOf(at: Readable, { forms }: Searched, tired: (signs: number) => boolean): Morceaux<Set<number>> {
+  const hits = new Set<number>();
+  for (const { text: t, inside, kind } of forms) {
+    let parts = at.read[kind];
+    if (!parts) {
+      parts = [];
+      for (const w of at.words) {
+        parts.push(at.ocr ? ocrForm(squash(w.text, kind)) : squash(w.text, kind));
+        if (tired(w.text.length)) yield;
+      }
+      at.read[kind] = parts;
+    }
+    for (let i = 0; i < parts.length; i++) {
+      if (tired(0)) yield;
+      if (inside && parts[i]!.includes(t)) hits.add(i);
+      if (!parts[i]) continue;
+      let acc = "";
+      for (let k = i; k < parts.length && acc.length < t.length; k++) {
+        acc += parts[k];
+        if (acc === t || (inside && acc.length > t.length && acc.startsWith(t) && k > i)) {
+          for (let j = i; j <= k; j++) if (parts[j]) hits.add(j);
+          break;
+        }
+        if (!t.startsWith(acc)) break;
+      }
+    }
+  }
+  return hits;
+}
+
+/** Pour un texte court : tout d'une traite. */
+const atOnce = <T>(work: Morceaux<T>): T => {
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+};
+
 /**
  * Mots à masquer d'une page. Un terme de 4 lettres ou plus est aussi reconnu à l'intérieur d'un mot ; un terme écrit en
  * plusieurs morceaux dans le document (« FR76 1234 5678 », « 06 12 34 56 78 ») est reconnu quel que soit l'espacement.
  * `ocr` : les confusions courantes de lecture (l et 1, O et 0) ne font pas échapper un mot. Règle pure.
  */
 export function redactionHits(words: { text: string }[], terms: string[], ocr = false): number[] {
-  const hits = new Set<number>();
-  const read = (kind: Kind) => words.map((w) => (ocr ? ocrForm(squash(w.text, kind)) : squash(w.text, kind)));
-  const cache: Partial<Record<Kind, string[]>> = {};
-  for (const term of terms)
-    for (const { text, inside } of spellings(term)) {
-      const t = ocr ? ocrForm(text) : text;
-      // Une date se cherche chiffres collés, comme un nom ; un montant garde sa virgule.
-      const kind: Kind = kindOf(term) === "montant" && !/^\d{6,}$|\p{L}/u.test(text) ? "montant" : "mots";
-      const parts = (cache[kind] ??= read(kind));
-      for (let i = 0; i < parts.length; i++) {
-        if (inside && parts[i]!.includes(t)) hits.add(i);
-        if (!parts[i]) continue;
-        let acc = "";
-        for (let k = i; k < parts.length && acc.length < t.length; k++) {
-          acc += parts[k];
-          if (acc === t || (inside && acc.length > t.length && acc.startsWith(t) && k > i)) {
-            for (let j = i; j <= k; j++) if (parts[j]) hits.add(j);
-            break;
-          }
-          if (!t.startsWith(acc)) break;
-        }
-      }
-    }
-  return [...hits].sort((a, b) => a - b);
+  const at = readable(words, ocr);
+  const hits = searchFor(terms, ocr).flatMap((s) => [...atOnce(hitsOf(at, s, () => false))]);
+  return [...new Set(hits)].sort((a, b) => a - b);
 }
 
 /**
@@ -218,7 +263,7 @@ export function nearHits(words: { text: string }[], terms: string[]): { term: st
  * Morceaux d'un nom laissés lisibles ailleurs : « Jean Dupont » masqué, mais « M. Dupont » ou « Dupont Jean » non. Rien n'est
  * masqué de plus (« Jean » peut être quelqu'un d'autre) : la personne est prévenue, avec les pages. Règle pure.
  */
-export function loneParts(pages: string[], terms: string[]): { word: string; pages: number[] }[] {
+export async function loneParts(pages: string[], terms: string[]): Promise<{ word: string; pages: number[] }[]> {
   const parts = new Map<string, { word: string; pages: number[] }>();
   for (const term of terms) {
     const words = term.split(/[\s-]+/).filter((w) => /^\p{L}{4,}$/u.test(w));
@@ -231,17 +276,29 @@ export function loneParts(pages: string[], terms: string[]): { word: string; pag
     const masked = new Set(redactionHits(words, terms));
     for (const [k, w] of words.entries()) {
       const part = masked.has(k) ? undefined : parts.get(squash(w.text, "mots"));
-      if (part && !part.pages.includes(i + 1)) part.pages.push(i + 1);
+      if (part && part.pages.at(-1) !== i + 1) part.pages.push(i + 1);
     }
+    await setImmediate();
   }
   return [...parts.values()].filter((p) => p.pages.length);
 }
 
 /** Le texte contient-il encore l'un des termes ? Même règle que le masquage. Règle pure. */
-export const leftoverTerms = (text: string, terms: string[]): string[] => {
-  const words = text.split(/\s+/).map((w) => ({ text: w }));
-  return terms.filter((t) => redactionHits(words, [t]).length > 0);
-};
+export const leftoverTerms = (text: string, terms: string[]): string[] =>
+  atOnce(leftIn(text, searchFor(terms), () => false));
+
+function* leftIn(text: string, searched: Searched[], tired: (signs: number) => boolean): Morceaux<string[]> {
+  const words = wordsOf(text);
+  const left: string[] = [];
+  for (const s of searched) if ((yield* hitsOf(words, s, tired)).size) left.push(s.term);
+  return left;
+}
+
+/**
+ * `leftoverTerms` pour un document entier, par morceaux : les autres personnes sont servies pendant la recherche (C13-201).
+ */
+export const leftoverInAll = (text: string, terms: string[]): Promise<string[]> =>
+  parMorceaux(leftIn(text, searchFor(terms), compteur()));
 
 /** Cadres à noircir d'une page, en fractions de la page affichée. */
 type Box = { x0: number; y0: number; x1: number; y1: number };
@@ -267,12 +324,17 @@ const decodeStr = (o: PDFString | PDFHexString) => {
 };
 
 /** Vide toute chaîne du document (signets, notes, champs, noms) qui contient un terme. Rend le nombre de chaînes vidées. */
-export function scrubStrings(doc: PDFDocument, terms: string[]): number {
+export async function scrubStrings(doc: PDFDocument, terms: string[]): Promise<number> {
   let n = 0;
+  const searched = searchFor(terms);
+  const tired = compteur();
+  let pause = false;
   const walk = (o: PDFObject, depth: number): PDFObject | null => {
     if (depth > 40) return null;
     if (o instanceof PDFString || o instanceof PDFHexString) {
-      if (!leftoverTerms(decodeStr(o), terms).length) return null;
+      const text = decodeStr(o);
+      if (tired((text.length + 40) * terms.length)) pause = true;
+      if (!atOnce(leftIn(text, searched, () => false)).length) return null;
       n++;
       return PDFString.of("");
     }
@@ -292,6 +354,9 @@ export function scrubStrings(doc: PDFDocument, terms: string[]): number {
   for (const [ref, o] of doc.context.enumerateIndirectObjects()) {
     const r = walk(o, 0);
     if (r) doc.context.assign(ref, r);
+    if (!pause) continue;
+    pause = false;
+    await setImmediate();
   }
   return n;
 }
@@ -400,9 +465,10 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
   const view = await openPdf(await readFile(p.viewPath), { updateMetadata: false }).catch(() => null);
   // Mot lu dans la page mais dont la place n'a pas été trouvée : il pourrait rester visible.
   const unplaced = new Map<string, number[]>();
-  for (const [i, pg] of parseBbox(bb.stdout.toString("utf8")).entries()) {
+  for (const [i, pg] of (await pageByPage(bb.stdout.toString("utf8"), parseBbox)).entries()) {
     const words = readingOrder(pg.words);
-    for (const t of leftoverTerms(p.textPages[i] ?? "", terms))
+    await setImmediate();
+    for (const t of await leftoverInAll(p.textPages[i] ?? "", terms))
       if (!redactionHits(words, [t]).length) unplaced.set(t, [...(unplaced.get(t) ?? []), i + 1]);
     const hits = redactionHits(words, terms);
     if (!hits.length) continue;
@@ -432,8 +498,9 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
   const all = await exposeText(dir, p.path);
   const flattened: number[] = [];
   for (const [i, text] of all.pages.entries()) {
+    await setImmediate();
     const at = all.looks[i]!;
-    if (!(at.hiddenLayer && at.toRead) && !leftoverTerms(text, terms).length) continue;
+    if (!(at.hiddenLayer && at.toRead) && !(await leftoverInAll(text, terms)).length) continue;
     if (targets.some((t) => t.page === i + 1)) continue;
     targets.push({ page: i + 1, boxes: [] });
     flattened.push(i + 1);
@@ -448,7 +515,14 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
   const toRead = Array.from({ length: p.info.pages }, (_, i) => i + 1)
     .filter((n) => noText(n) || all.looks[n - 1]?.toRead || garbled(n - 1))
     .sort((a, b) => Number(noText(b)) - Number(noText(a)) || a - b);
-  return { targets, toRead, flattened, unplaced, all, hiddenNote: leftoverTerms(all.hiddenAnnots, terms).length > 0 };
+  return {
+    targets,
+    toRead,
+    flattened,
+    unplaced,
+    all,
+    hiddenNote: (await leftoverInAll(all.hiddenAnnots, terms)).length > 0,
+  };
 }
 
 /** Confiance (sur 100) à partir de laquelle un mot lu par l'OCR n'est pas relu autrement. */
@@ -724,7 +798,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
     attached = dropHidden(doc);
     dropHiddenAppearances(doc);
     stripMetadata(doc);
-    scrubbed = scrubStrings(doc, terms);
+    scrubbed = await scrubStrings(doc, terms);
   });
   const skippedNote = unread.length
     ? `${pluriel(unread.length, "page avec image non lue", "pages avec image non lues")} (${OCR_MAX_PAGES_PER_JOB} au plus par document) : ${pageList(unread)}. Divisez le document pour les vérifier.`
@@ -743,7 +817,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
   const alikeNote = alikeAt.size
     ? `${named([...alikeAt])}. Si c'est le mot à masquer, ajoutez cette écriture à la liste.`
     : null;
-  const parts = loneParts(found.all.pages, terms).slice(0, 5);
+  const parts = (await loneParts(found.all.pages, terms)).slice(0, 5);
   const lone = parts.length
     ? `${parts.map((l) => `« ${l.word} » (${pageList(l.pages)})`).join(", ")}. Pour le masquer aussi, ajoutez-le seul à la liste.`
     : null;
@@ -761,12 +835,16 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
     };
   // Un terme mal écrit ne doit pas passer pour masqué parce qu'un autre l'a été.
   const texts = [...found.all.pages, found.all.hiddenAnnots, await allStrings(dir, p.path)].join("\n\n");
-  const missed = terms.filter((t) => !seen.has(t) && !doubts.guessed.has(t) && !leftoverTerms(texts, [t]).length);
+  const written = new Set(await leftoverInAll(texts, terms));
+  const missed = terms.filter((t) => !seen.has(t) && !doubts.guessed.has(t) && !written.has(t));
   const out = await rewriteClean(dir, edited);
   const res = await pdfOut(dir, out, `${stem(p.name)}-caviarde.pdf`, p, { pages: p.info.pages, textMayChange: true });
   // Relecture du fichier produit, tout ce qui pourrait être caché étant rallumé, et de toutes ses chaînes.
   const after = await exposeText(dir, out);
-  const leftover = leftoverTerms([...after.pages, after.hiddenAnnots, await allStrings(dir, out)].join("\n\n"), terms);
+  const leftover = await leftoverInAll(
+    [...after.pages, after.hiddenAnnots, await allStrings(dir, out)].join("\n\n"),
+    terms,
+  );
   res.checks.push({
     label: toRead.length ? "Mots introuvables dans ce qui a pu être lu" : "Mots introuvables dans le fichier produit",
     status: leftover.length ? "echec" : toRead.length ? "attention" : "ok",

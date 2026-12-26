@@ -63,6 +63,10 @@ async function duMois(d: Demande, { poste }: MoisClasses, m: { from: string; to:
   };
 }
 
+/** « Et le pire ? De combien ? » : l'écart entre les deux mois, en couverts ou en euros. */
+const ecart = (n: D, couverts: boolean) =>
+  ` Écart : ${couverts ? `${n.toNumber().toLocaleString("fr-FR")} couverts` : formatEUR(Money.of(n.toFixed(2)))}.`;
+
 export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
   const longue = d.periode && moisDe(d.periode.period).length > 1 ? d.periode : null;
   const p = longue ?? lirePeriode("12 derniers mois", d.today)!;
@@ -90,7 +94,7 @@ export async function moisClasses(d: Demande, c: MoisClasses): Promise<Bloc> {
       un && dernier && un !== dernier
         ? un.n.equals(dernier.n)
           ? `Le même montant chaque mois : ${un.dit}${unite}.`
-          : `Le mois le plus ${haut ? "haut" : "bas"} : ${un.nom}, ${un.dit}${unite}. Le plus ${haut ? "bas" : "haut"} : ${dernier.nom}, ${dernier.dit}${unite}.`
+          : `Le mois le plus ${haut ? "haut" : "bas"} : ${un.nom}, ${un.dit}${unite}. Le plus ${haut ? "bas" : "haut"} : ${dernier.nom}, ${dernier.dit}${unite}.${ecart(un.n.minus(dernier.n).abs(), c.poste === "couverts")}`
         : "Il faut au moins deux mois complets et connus : je ne peux pas les classer.",
     chiffres: [],
     certitude: classes.length < 2 ? "absente" : classes.length < xs.length ? "partielle" : "sure",

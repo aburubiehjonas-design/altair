@@ -137,10 +137,10 @@ export default async function DatabaseHealthPage() {
                 <tbody>
                   {guard.top.map((t) => (
                     <tr key={t.table}>
-                      <td className="font-mono text-xs">{t.table}</td>
-                      <td className="text-right tabular-nums">{bytes(t.bytes)}</td>
-                      <td className="text-right tabular-nums">{delta(t.week)}</td>
-                      <td className="text-right tabular-nums">{delta(t.month)}</td>
+                      <td className="break-all font-mono text-xs">{t.table}</td>
+                      <td className="whitespace-nowrap text-right tabular-nums">{bytes(t.bytes)}</td>
+                      <td className="whitespace-nowrap text-right tabular-nums">{delta(t.week)}</td>
+                      <td className="whitespace-nowrap text-right tabular-nums">{delta(t.month)}</td>
                     </tr>
                   ))}
                 </tbody>

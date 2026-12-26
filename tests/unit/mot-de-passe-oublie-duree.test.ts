@@ -48,7 +48,15 @@ it("une panne reste dans le journal, sans rien changer à la réponse", async ()
   journal.mockRestore();
 });
 
-it("adresse mal écrite : refusée tout de suite, rien n'est lancé", async () => {
-  expect((await envoyer("nom@")).error).toBeTruthy();
+it("nom d'utilisateur : accepté comme à la connexion, même réponse (C18-075)", async () => {
+  demande.mockResolvedValue({ ok: true, sent: false });
+  expect(await envoyer(" paul.durand ")).toEqual({ done: true, error: null });
+  await apres[0]!();
+  expect(demande).toHaveBeenCalledWith("paul.durand", { ip: "10.0.0.1", userAgent: null });
+});
+
+it("saisie mal écrite : refusée tout de suite, rien n'est lancé", async () => {
+  for (const v of ["nom@", "", "ab", "paul durand", "a".repeat(31)])
+    expect((await envoyer(v)).error, v).toContain("nom d'utilisateur");
   expect(apres).toHaveLength(0);
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byNaturalName, equipmentChoices } from "@/lib/maintenance/choice";
+import { byNaturalName, equipmentChoices, matchesWords } from "@/lib/maintenance/choice";
 
 const list = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -27,5 +27,13 @@ describe("choix de l'équipement en panne (C06-155)", () => {
     expect(cut).toBe(false);
     expect(shown.map((e) => e.id)).toEqual(["e40"]);
     expect(equipmentChoices(list(40), { ...none, query: "four" }).shown).toEqual([]);
+  });
+});
+
+describe("recherche dans les cases à cocher (C06-187)", () => {
+  it("chaque mot compte, sans accent ni majuscule ; rien d'écrit montre tout", () => {
+    expect(matchesWords("Vitrine réfrigérée 2", "REFRIG 2")).toBe(true);
+    expect(matchesWords("Vitrine réfrigérée 2", "vitrine 3")).toBe(false);
+    expect(matchesWords("Four", "  ")).toBe(true);
   });
 });

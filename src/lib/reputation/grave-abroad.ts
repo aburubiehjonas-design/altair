@@ -25,6 +25,29 @@ const GRAVE_ABROAD: Partial<Record<ReplyLanguage, RegExp>> = {
   ar: /مؤخرة|يده على|صدر (?:أختي|زوجتي|ابنتي|صديقتي)|يهين|يحدق|حدق في|تحديق|مرتين|لمس|تحسس|قبّ?لني|دفعني|دفع(?:نا|ها) |بصق|تبع|لاحق|صوّ?ر(?:ني|نا|ها| زوجتي| ابنتي)|حبس|أغلقوا علينا|بدون قفل|صرخ|يصرخ|شتم|سب(?:ني|نا)|في وجه|غير مرتاح|سخر|يسخر|استهز|لهجت|بدون (?:إذن|استئذان)|أجانب|أجنبي|لأننا|لأنني|عرب(?:ا|اً)? ل|مسلم|حجاب|كرسي متحرك|معاق|رفضوا|طرد|قاصر|خمر.{0,20}(?:طفل|ابن)|ذباب|يدخن|تدخين|سيجارة|عطس|سعل|لم يغسل|لا يغسل|على الأرض|ألم في|آلام|بطن|معدة|غثيان|كريهة|نتنة|رائحة (?:غاز|بول|مجاري)|غير طازج|غير مطبوخ|ني[ءئ]|(?:^|\s)(?:ال|و)?(?:دم|بول|براز|عظم|نمل|سلك|حجر|سود|حمى)(?=\s|$)|مسمار|برغي|بلاستيك|سن(?:ي|ه|ها)(?:\s|$)|اختنق|انزلق|سقط|انكسر|مكسور|كسر|انسكب|سكب|حريق|دخان|تسرب|سقف|مخرج الطوارئ|حامل|مكسرات|اختف|فقدت|(?:^|\s)ضاع|لم نطلب|لم أطلب|لم يصل|الباقي ناقص|زيادة في (?:الحساب|الفاتورة)|أجبر|إجبار|بقشيش|عربون|بدون (?:فاتورة|إيصال)|مزيف|مجمد|جواز|البلدية|شكوى|محكمة|إذلال|أذل|جنسي|سكران|سكين|شجار/,
 };
 
+/**
+ * Autres tournures des mêmes faits (tour 49, signalées par une relecture indépendante) : verre dans le plat, vomissements,
+ * carte débitée deux fois, couleur de peau, gestes déplacés. Lues comme la liste ci-dessus.
+ */
+const GRAVE_ABROAD_MORE: Partial<Record<ReplyLanguage, RegExp>> = {
+  es: /\b(?:(?:trozo|pedazo|esquirla|astilla)s? de (?:cristal|vidrio|plastico|metal|madera)|devolv(?:io|imos|iendo) toda la noche|(?:cobr|carg)\w+ (?:\w+ ){0,3}(?:dos|2) veces|color de (?:la |mi |nuestra )?piel|(?:la|una|sus?) manos? (?:en|por|sobre) (?:el|la|las|los|mi|su) (?:culo|trasero|pierna|muslo|cintura|espalda|rodilla)s?|sobo|sobar|se propaso)/,
+  pt: /\b(?:(?:pedaco|caco|estilhaco|bocado)s? de (?:vidro|plastico|metal|madeira)|(?:cobr|debit|descont)\w+ (?:\w+ ){0,3}(?:duas|2) vezes|cor da (?:minha |nossa )?pele|(?:pass|met|po)\w* (?:\w+ )?maos? (?:n[oa]s?|em|pel[oa]s?) (?!massa)|a mao n[oa] (?:minha|meu|sua|perna|coxa|cintura|joelho)|assediou|abus(?:ou|ador))/,
+  it: /\b(?:(?:pezz|schegg|framment)\w+ di (?:vetro|plastica|metallo|legno)|(?:addebit|pagat|prelev|fatt)\w* (?:\w+ ){0,3}(?:due|2) volte|colore della (?:mia |nostra )?pelle|(?:una|la|le|sua|sue) man[oi] (?:sul|sulla|sulle|sui|addosso) ?(?:mi[ao] |su[ao] )?(?:sedere|coscia|cosce|gamb[ae]|fianc\w+|ginocchio|schiena|addosso)?|allungat\w+ le mani|sedere\b(?=.{0,10}$)|rimess\w+ tutta la notte|rimettere tutta)/,
+  de: /(?:(?:stuck|splitter|scherbe)\w* (?:aus )?(?:glas|plastik|metall|holz)|(?:zweimal|doppelt|2 mal|zwei mal) (?:\w+ ){0,2}(?:abgebucht|belastet|berechnet|abgezogen|kassiert)|hautfarbe|die ganze nacht (?:gekotzt|gebrochen)|gekotzt|hand (?:auf|an) (?:mein|ihr|den|die)\w* (?:\w+ )?(?:oberschenkel|bein|knie|taille|rucken|gesass)|gesass\b)/,
+  nl: /(?:(?:stuk|stukje|scherf|splinter)s? (?:van )?(?:glas|metaal|hout)|glasscher|(?:twee keer|tweemaal|2 keer|2x) (?:\w+ ){0,4}(?:afgeschreven|gerekend|betaald|afgerekend)|huidskleur|gekotst|overgeven|hand op (?:mijn|haar|de) (?:\w+ )?(?:been|dij|knie|heup|rug|bil))/,
+  pl: /(?:szkla\b|szklem\b|odlam\w* (?:szkl|plast|metal)|wymiotowa|rzyga|dwukrotnie .{0,25}(?:kart|pobra|obciaz|zaplac)|(?:obciaz|pobra|sciagn)\w* .{0,30}(?:dwa razy|dwukrotnie|podwojnie)|kolor\w* skory|(?:reke|rece|dlon) na (?:moj|jej|pup|tyl|posl|tali|plec)|wstrzas)/,
+  ru: /(?:рвало|вырвало|(?:^|[^\p{L}])рвет|рвёт|(?:списали|сняли|списал|сняла|снял|взяли).{0,30}(?:два раза|дважды|2 раза)|цвет\p{L}* (?:\p{L}+ )?кожи|кусо\p{L}+ (?:стекл|пластик|металл)|осколо?к|стекл[оа](?:\s|$|[.,!])|рук[уи] (?:мне |ей )?на (?:поп|ног|тали|зад|ягод)|(?:не посадили|не обслужили) из-за)/u,
+  zh: /玻璃渣|碎玻璃|吐了一|上吐下泻|刷了(?:两|2)|扣了(?:两|2)|肤色|皮肤颜色|手放在(?:我|她)|揩油|咸猪手/,
+  "zh-Hant": /玻璃渣|碎玻璃|吐了一|上吐下瀉|刷了(?:兩|2)|扣了(?:兩|2)|膚色|皮膚顏色|手放在(?:我|她)|揩油|鹹豬手/,
+  ja: /ガラスの破片|破片|吐き続け|戻してしま|(?:2|２|二)度(?:引き落|請求|決済)|肌の色|(?:腰|太もも|足|膝|肩)に手|痴漢/,
+  ko: /유리 ?조각|밤새 토|토하|(?:2|두) ?번 (?:결제|청구|빠져)|피부색|(?:허리|허벅지|다리|무릎)에 손/,
+  ar: /قطعة زجاج|تقيأ|استفرغ|لون (?:بشر|جلد)|خصم(?:وا)? .{0,25}مرتين|يده على (?:ظهر|فخذ|خصر|ساق)|تطاول/,
+};
+
+/** Malaise vital : il attend une personne à n'importe quelle note, même au milieu d'un compliment et sans « mais ». */
+const VITAL =
+  /anafila|anaphyla|anafyla|анафила|过敏性休克|過敏性休克|アナフィラ|아나필락|صدمة تحسسية|الحساسية المفرطة|\bepi ?pen\b|эпипен/;
+
 /** Mot qui annonce une réserve (« mais », « dommage que ») dans chaque langue : ce qui suit n'est plus un compliment. */
 const RESERVE_ABROAD: Partial<Record<ReplyLanguage, RegExp>> = {
   es: /\b(?:pero|aunque|sin embargo|lastima|por desgracia|desgraciadamente|lamentablemente|salvo|excepto|eso si)\b/,
@@ -41,11 +64,12 @@ const RESERVE_ABROAD: Partial<Record<ReplyLanguage, RegExp>> = {
   ar: /لكن|إلا أن|للأسف|مع الأسف|رغم/,
 };
 
+export const vitalAbroad = (text: string): boolean => VITAL.test(text);
+
 /** Fait grave dans la langue reconnue. `text` est déjà en minuscules (et sans accents pour l'alphabet latin). */
 export function graveAbroad(text: string, rating: number, language: ReplyLanguage): boolean {
-  const grave = GRAVE_ABROAD[language];
-  if (!grave) return false;
-  if (rating <= 3) return grave.test(text);
+  const told = (s: string) => !!GRAVE_ABROAD[language]?.test(s) || !!GRAVE_ABROAD_MORE[language]?.test(s);
+  if (rating <= 3) return told(text);
   const at = RESERVE_ABROAD[language]?.exec(text);
-  return !!at && grave.test(text.slice(at.index + at[0].length));
+  return !!at && told(text.slice(at.index + at[0].length));
 }

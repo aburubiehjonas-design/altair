@@ -19,6 +19,7 @@ import { dropRefusedAlerts, settleNightMails } from "@/lib/services/core/night-m
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionCommuneTenue, connexionInchangee } from "@/lib/services/core/sync-journal";
 import { dansLaDuree } from "@/lib/mail/duree-totale";
+import { noteApresEnvoi } from "@/lib/notify/note-envoi";
 import { categoryOf } from "@/lib/notify/catalog";
 import { maskLinkKeys } from "@/lib/mail/liens";
 import { ADDRESS_REFUSED } from "@/lib/mail/refus";
@@ -666,7 +667,23 @@ const isPassing = (e: unknown) =>
   ["ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS"].includes((e as SmtpError).code ?? "") ||
   [421, 454].includes((e as SmtpError).responseCode ?? 0);
 
-type SmtpError = { code?: string; responseCode?: number; message?: string };
+type SmtpError = { code?: string; command?: string; responseCode?: number; message?: string };
+
+/**
+ * Le serveur d'envoi ne répond pas du tout (panne de Gmail ou du réseau), et non pour ce seul e-mail : la connexion est refaite
+ * à vide pour le savoir. L'essai n'est alors pas compté : une panne de plus de cinq heures perdait tous les e-mails (C16-186).
+ */
+async function boxUnreachable(t: Transporter, e: unknown, to: string): Promise<boolean> {
+  const err = e as SmtpError;
+  if (err.command !== "CONN" || !["ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS"].includes(err.code ?? "")) return false;
+  if (logTransport()) return to.endsWith("@boite-injoignable.invalid");
+  try {
+    await dansLaDuree(SEND_MS, () => t.verify());
+    return false;
+  } catch (again) {
+    return isPassing(again);
+  }
+}
 
 /** Limite d'envoi du jour de la boîte Gmail atteinte : code 550 lui aussi, mais « 5.4.5 », et l'e-mail peut repartir plus tard. */
 export const isDailyQuota = (e: unknown) =>
@@ -832,10 +849,13 @@ export async function deliverOutbox(
             ),
           )
       : [];
-    const quotaReached = new Set<boolean>();
+    const boxClosed = new Set<boolean>();
+    const stopAt = Date.now() + (CLAIM_MIN / 2) * 60_000;
     for (const m of pending) {
-      // Limite du jour atteinte sur cette boîte : les suivants seraient refusés aussi, ils restent en file.
-      if (quotaReached.has(m.via === "plateforme")) continue;
+      // Limite du jour atteinte ou serveur injoignable : les suivants seraient refusés aussi, ils restent en file.
+      if (boxClosed.has(m.via === "plateforme")) continue;
+      // Serveur très lent : la suite attend la passe suivante, sinon la réservation expirerait et l'e-mail partirait deux fois.
+      if (Date.now() > stopAt) break;
       const doc = docs.find((d) => d.id === m.signatureRequestId);
       const att = m.attachmentId ? atts.find((a) => a.id === m.attachmentId) : undefined;
       // Pièce jointe purgée (envoi très tardif ou renvoi) : l'e-mail part sans elle et le dit.
@@ -849,6 +869,8 @@ export async function deliverOutbox(
           ? (tPlat ??= transporter(plat!.cfg.address, open(plat!.secretEnc)))
           : (tOwn ??= transporter(own!.cfg.address, open(own!.secretEnc)));
         // Mode « log » (tests, e2e) : une adresse en « @refus-temporaire.invalid » simule un refus temporaire de Gmail.
+        if (logTransport() && m.toEmail.endsWith("@boite-injoignable.invalid"))
+          throw Object.assign(new Error("simulé"), { code: "ETIMEDOUT", command: "CONN" });
         if (logTransport() && m.toEmail.endsWith("@refus-temporaire.invalid"))
           throw Object.assign(new Error("simulé"), { responseCode: 421 });
         // « @refus-definitif.invalid » et « @limite-du-jour.invalid » simulent les deux refus 550 de Gmail.
@@ -902,26 +924,39 @@ export async function deliverOutbox(
                 ? { text: SCRUBBED_TEXT }
                 : { text: maskLinkKeys(m.text) };
         done.add(m.id);
-        await dbx
-          .update(schema.emailOutbox)
-          .set({
-            status: "envoye",
-            sentAt: new Date(),
-            attempts: m.attempts + 1,
-            lastError: null,
-            nextAttemptAt: null,
-            ...scrub,
-          })
-          .where(eq(schema.emailOutbox.id, m.id));
         sent++;
+        // La base peut refuser à cet instant (redémarrage, verrou) : l'erreur passait pour un refus de Gmail et l'e-mail repartait (C16-185).
+        await noteApresEnvoi("mail", () =>
+          dbx
+            .update(schema.emailOutbox)
+            .set({
+              status: "envoye",
+              sentAt: new Date(),
+              attempts: m.attempts + 1,
+              lastError: null,
+              nextAttemptAt: null,
+              ...scrub,
+            })
+            .where(eq(schema.emailOutbox.id, m.id)),
+        );
       } catch (e) {
         done.add(m.id);
         if (isDailyQuota(e)) {
           // Pas un échec de l'e-mail : l'essai n'est pas compté, il repart quand Gmail rouvre les envois.
-          quotaReached.add(viaPlat);
+          boxClosed.add(viaPlat);
           await dbx
             .update(schema.emailOutbox)
             .set({ lastError: explain(e), nextAttemptAt: nextAttempt(RETRY_DELAYS_MIN.length, now) })
+            .where(eq(schema.emailOutbox.id, m.id));
+          failed++;
+          continue;
+        }
+        const used = viaPlat ? tPlat : tOwn;
+        if (used && (await boxUnreachable(used, e, m.toEmail))) {
+          boxClosed.add(viaPlat);
+          await dbx
+            .update(schema.emailOutbox)
+            .set({ lastError: explain(e), nextAttemptAt: nextAttempt(1, now) })
             .where(eq(schema.emailOutbox.id, m.id));
           failed++;
           continue;
@@ -1001,7 +1036,8 @@ export async function scrubExpiredLinks(dbx: DB = defaultDb, now = new Date()): 
     })
     .where(
       and(
-        inArray(o.kind, [...ALWAYS_SCRUBBED]),
+        // Les autres liens masqués vivent plus longtemps (C16-183) : dossier de contrôle, voir mail-perimes.ts ; carte de fidélité, toujours valable.
+        eq(o.kind, PLATFORM_RESET_KIND),
         eq(o.status, "en_attente"),
         lt(o.createdAt, new Date(now.getTime() - 2 * 3_600_000)),
       ),
@@ -1019,6 +1055,7 @@ export async function expireStaleMails(dbx: DB = defaultDb, now = new Date()): P
       status: "echec",
       nextAttemptAt: null,
       lastError: `${STALE_REASON} ${STALE_DAYS} jours : trop ancien pour être envoyé.`,
+      text: sql`case when ${inArray(o.kind, [...ALWAYS_SCRUBBED])} then ${SCRUBBED_TEXT} else ${o.text} end`,
     })
     .where(and(eq(o.status, "en_attente"), lte(o.createdAt, new Date(now.getTime() - STALE_DAYS * 86_400_000))))
     .returning({ id: o.id });

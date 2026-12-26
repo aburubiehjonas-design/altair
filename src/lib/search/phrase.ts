@@ -44,8 +44,14 @@ const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
   ["devis", ["devis"]],
   ["document documents papier papiers attestation", ["documents"]],
   ["ticket tickets addition", ["tickets"]],
-  ["facture factures avoir", ["factures", "pennylane"]],
-  ["commande commandes commander livraison livraisons reception receptions", ["commandes", "fournisseurs"]],
+  ["facture factures", ["factures", "pennylane"]],
+  ["avoir avoirs", ["avoirs", "factures", "pennylane"]],
+  ["transfert transferts", ["transferts"]],
+  ["newsletter newsletters campagne publication publications post posts", ["communications"]],
+  [
+    "commande commandes commander livraison livraisons reception receptions",
+    ["commandes", "receptions", "fournisseurs"],
+  ],
   ["temperature temperatures releve releves", ["haccp"]],
   [
     "virement virements paiement paiements paye prelevement prelevements remise cheque cheques",

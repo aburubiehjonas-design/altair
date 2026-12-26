@@ -29,7 +29,7 @@ export function BudgetVsActualCard({
         hint={
           b.current
             ? b.elapsed
-              ? `Mois en cours : ${pluriel(b.elapsed, "jour terminé", "jours terminés")} sur ${b.daysInMonth}. Réalisé et objectif à date s'arrêtent à hier.`
+              ? `Mois en cours : ${pluriel(b.elapsed, "jour terminé", "jours terminés")} sur ${b.daysInMonth}. Réalisé et objectif à date s'arrêtent à hier. L'objectif de ventes suit vos jours forts et vos fermetures.`
               : "Le mois commence aujourd'hui : la comparaison démarre demain, avec une première journée terminée."
             : "Mois complet."
         }

@@ -10,7 +10,16 @@ import { dateSerial, xlsxBook, type BookCell } from "@/lib/reports/xlsx";
 import { contentChecks } from "./office";
 import { readablePlaces } from "./right-to-left";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
-import { assertLang, eraseImages, ocrImageFile, pageForOcr, stem, type Opts, type ToolRun } from "./helpers";
+import {
+  assertLang,
+  eraseImages,
+  ocrImageFile,
+  pageForOcr,
+  refuseTooManyWords,
+  stem,
+  type Opts,
+  type ToolRun,
+} from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { pageByPage } from "./page-by-page";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
@@ -71,6 +80,7 @@ function rulesFor(
 export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const source = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(source, "copy");
+  refuseTooManyWords(source.seenText, "excel");
   const upright = await uprightText(dir, source.viewPath);
   const p = { ...source, viewPath: upright.path };
   const bbox = await runEngine("pdftotext", ["-q", "-bbox", "-enc", "UTF-8", p.viewPath, "-"], {
@@ -144,7 +154,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
       detail: lost ? `${pluriel(lost, "case")} mal écrite` : pluriel(cells.length, "feuille"),
     },
     // Un document entièrement scanné n'a pas de texte à comparer : la lecture OCR est alors signalée à relire.
-    ...(native.trim() ? contentChecks(native, written, 0.98) : []),
+    ...(native.trim() ? await contentChecks(native, written, 0.98) : []),
     tables
       ? {
           label: "Tableaux",

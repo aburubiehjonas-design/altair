@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { Money, explainProfit, formatEUR, allMissing } from "@/lib/finance";
+import { Money, amountChange, explainProfit, formatEUR, allMissing } from "@/lib/finance";
 import {
   PreBilanError,
   currentFiscalYear,
@@ -33,11 +33,7 @@ const amount = (v: string | null, opts: { minus?: boolean } = {}) => {
 };
 const variation = (cur: string | null, prev: string | null) => {
   if (cur === null || prev === null) return "—";
-  const c = Money.of(cur),
-    p = Money.of(prev);
-  if (p.isZero()) return "—";
-  const pct = c.sub(p).amount.div(p.amount.abs()).times(100).toDecimalPlaces(1);
-  return `${pct.isNegative() ? "" : "+"}${pct.toFixed(1).replace(".", ",")} %`;
+  return amountChange(cur, prev) ?? "—";
 };
 const CLOSING = [
   "janvier",
