@@ -578,9 +578,9 @@ export const LIMITES: readonly {
   },
   {
     mots: /(?<= |^)si (?:\w+ ){0,2}(?:augmente|baisse|monte|diminue)\w* (?:\w+ ){1,5}(?:de )?\d+(?:,\d+)? ?(?:€|euros?|centimes?|cts?)(?= |$)(?<!moyen(?: \w+){0,4} \d+(?:,\d+)? ?(?:€|euros?))/,
-    titre: "Changer un seul prix",
+    titre: "Changer un prix",
     texte:
-      "Je sais simuler toute la carte, pas un seul plat : demandez par exemple « Si j'augmente mes prix de 5 % ? ». La marge de chaque plat est dans Fiches techniques.",
+      "Je sais simuler toute la carte en pourcentage, ou un seul produit en euros : demandez par exemple « Si j'augmente mes prix de 5 % ? » ou « Si je monte le café de 0,50 € ? ». La marge de chaque plat est dans Fiches techniques.",
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
