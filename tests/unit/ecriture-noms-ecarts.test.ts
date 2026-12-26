@@ -30,9 +30,9 @@ describe("« de » devant un nom", () => {
       "de Yuzu",
     ]);
   });
-  it("aucune page ni aucun document n'écrit « de » suivi directement d'un nom variable", () => {
+  it("aucune page ni aucun document n'écrit « de » ou « que » suivi directement d'un nom variable", () => {
     const NOM =
-      /(?<![\w'’])de (?:\$\{|\{)[^{}`]*(?:\.(?:name|firstName|displayName|supplierName|employeeName|providerName|productLabel|position|organization|establishmentName|family)|\bsupplierName|\bposition)\}/;
+      /(?<![\w'’])(?:de|que) (?:\$\{|\{)[^{}`]*(?:\.(?:name|firstName|displayName|supplierName|employeeName|providerName|productLabel|position|organization|establishmentName|family)|\bsupplierName|\bposition)\}/;
     const fautes = ["src/app", "src/components", "src/lib"]
       .flatMap((d) => readdirSync(d, { recursive: true, encoding: "utf8" }).map((p) => join(d, p)))
       // IA.LTAIR a ses propres tournures ; les textes juridiques d'ALTAIR nomment une société fixe (EDITOR).

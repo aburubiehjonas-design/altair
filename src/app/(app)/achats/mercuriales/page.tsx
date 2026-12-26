@@ -194,7 +194,7 @@ export default async function MercurialesPage({
           data-mercuriale-delete
         >
           <span>
-            Mercuriale de <strong>{chosen.name}</strong> : {chosenCount} ligne{chosenCount > 1 ? "s" : ""}.
+            Mercuriale <strong>{deNom(chosen.name)}</strong> : {chosenCount} ligne{chosenCount > 1 ? "s" : ""}.
           </span>
           <ActionForm
             action={archiveSupplierOffersAction}

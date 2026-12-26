@@ -31,6 +31,9 @@ export function deNom(nom: string): string {
   return /^(?:[aeiouàâäéèêëîïôöùûüœæ]|y(?![aeiouéèêy]))/i.test(n) ? `d'${n}` : `de ${n}`;
 }
 
+/** « que » devant un nom : « ce qu'Alice accepte », « ce que Hugo accepte ». */
+export const queNom = (nom: string) => deNom(nom).replace(/^d/, "qu");
+
 /** « chez » devant le nom d'un restaurant : « chez Allard », « au Patio » (Le Patio), « chez Paul » (Chez Paul). */
 export function chezLieu(nom: string): string {
   const n = nom.trim();
