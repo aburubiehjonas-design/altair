@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+import { lirePage } from "../lire-page";
 import { MethodForm, type MethodRow } from "@/app/(app)/haccp/refroidissement/method-forms";
 
 const method: MethodRow = {
@@ -31,7 +31,8 @@ describe("aucune valeur choisie à la place de l'équipe", () => {
     expect(every()).toContain('value="30"');
   });
   it("C01-192 : la réception n'envoie jamais « acceptée avec réserves » sans que la décision soit touchée", () => {
-    const src = readFileSync("src/app/(app)/haccp/receptions/reception-form.tsx", "utf8");
+    const src = lirePage("src/app/(app)/haccp/receptions/reception-form.tsx");
+    expect(src).toContain('r.decision || "accepte"');
     expect(src).not.toMatch(/decision \|\| "accepte_reserve"/);
   });
 });
