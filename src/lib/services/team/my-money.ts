@@ -38,6 +38,8 @@ export interface MoneyYear {
   marketingHt: string | null;
   /** Tout le CA vient du comptable (mois entiers) : aucune vente de caisse n'est attendue. */
   revenueFromBooks: boolean;
+  /** Une partie du CA au moins vient du comptable : les mois sans vente de caisse peuvent être couverts. */
+  withBooks: boolean;
 }
 export interface MyMoney {
   period: Period;
@@ -356,6 +358,7 @@ export async function myMoney(
       cards: canSeeLosses ? cards : cards.filter((c) => c.key !== "losses"),
       marketingHt: mk ? Money.of(mk.amountHt).round().toFixed() : null,
       revenueFromBooks: r.revenueFromBooks === "all",
+      withBooks: r.revenueFromBooks !== null,
     };
   };
   // Audit Finance F-23 : les deux années passées ne bougent presque plus ; gardées 10 minutes (clé : organisation,

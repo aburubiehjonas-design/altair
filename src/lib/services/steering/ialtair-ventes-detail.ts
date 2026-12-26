@@ -275,6 +275,7 @@ export const ventesDetail: Reponseur = async (d) => {
       ...(ouvrir
         ? {
             aSavoir: [
+              ...(jour ? types!.ecartes : []),
               jour
                 ? "Un salarié payé au mois reste payé si vous fermez : son coût ne disparaît que si ses heures sont déplacées."
                 : "Ce sont les ventes, pas le bénéfice. Fermer un jour enlève ses achats et ses heures, mais pas le loyer ni les charges fixes.",

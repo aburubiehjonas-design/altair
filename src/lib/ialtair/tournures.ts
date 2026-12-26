@@ -512,7 +512,7 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
   // « Combien de jours à perte en novembre » : les jours où je perds, et non le résultat du mois.
   [
     /^combien de jours (?:(?:de |en |a )perte|(?:j |on )(?:ai|a) (?:perdu(?: de l argent)?|(?:travaille|tourne|bosse|ouvert) a perte))( .+)?$/,
-    (m) => `quels jours j ai perdu de l argent${m[1] ?? ""}`,
+    (m) => `combien de jours j ai perdu de l argent${m[1] ?? ""}`,
   ],
   // « Combien coûte un salarié ? » : la moyenne de l'équipe, et non un produit du catalogue.
   [
@@ -630,6 +630,11 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^combien (?:est ce qu )?(?:j ai|on a|on|nous avons|t on) (?:fait|sorti|servi|envoye|passe) (?:de |d )(?!(?:plus|moins|mieux|mal|bien|couverts?|clients?|chiffres?|ca|ventes?|benefices?|marge|heures?|reservations?|argent|tickets?|tables?|jours?|pertes?|repas|services?|livraisons?|euros?|personnes?|commandes?|factures?|avis|controles?|releves?|achats?|offerts?|remises?|resultat|profit|gens|monde|nettoyages?|conges?|absences?|embauches?|contrats?|plannings?|plats?|produits?|temps|fois|tva|especes|cheques?|carte|cb|depenses?|charges?|marchandises?|entrees|sorties)(?= |$))([a-z]{3,}(?: (?:de |d |du |au |a la |a l )?(?!(?:hier|avant|ce|cette|en|le|la|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|semaine|mois|aujourd|depuis|du|au|dans|pour|sur|par|entre)(?= |$))[a-z]{3,})?)( .+)?$/,
     (m) => `combien de ${m[1]} vendus${m[2] ?? ""}`,
   ],
+  // « Combien il me manque pour atteindre le seuil ? » : le seuil de rentabilité, et non l'objectif du mois (C19-290).
+  [
+    /^(?:combien )?(?:est ce qu )?(?:il )?(?:me |nous )?(?:manque|reste)(?: t il)?(?: combien)?(?: a (?:faire|vendre))? pour (?:atteindre|arriver a|passer|depasser|etre a) (?:le |mon |notre )?(?:seuil(?: de rentabilite)?|point mort)(?= |$)(.*)$/,
+    (m) => `seuil de rentabilite${m[1]}`,
+  ],
   // « Kevin est arrivé à 9 » : son pointage, et non une livraison.
   [
     /^(?!(?:livraison|livreur|commande|client|facteur|depanneur|plombier|fournisseur|groupe|poisson|viande|pain|camion|colis|marchandise)(?= ))([a-z]{3,}) est arrivee? a \d{1,2}(?: ?h(?:eures?)?(?: ?\d{2})?)?$/,
@@ -739,6 +744,18 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^combien (?:me |nous )?(?:coute(?:nt)?|prend|prennent) (?:la |les |mes )?(?:livraisons?|plateformes?)( .+)?$/,
     (m) => `commissions des plateformes${m[1] ?? ""}`,
   ],
+  // « Mon ratio masse salariale plus matière » : les deux réunis, et non le personnel seul (C19-283).
+  [
+    /^(?:(?:mon |le |quel est (?:mon |le ))?(?:ratio |total |cout )?(?:de (?:la |ma )?)?)(?:(?:masse salariale|personnel|salaires?) (?:plus|et|\+) (?:matieres?(?: premieres?)?|marchandises?)|matieres?(?: premieres?)? (?:plus|et|\+) masse salariale)( .+)?$/,
+    (m) => `prime cost${m[1] ?? ""}`,
+  ],
+  // « Quel est mon plus gros client débiteur ? » : les factures à encaisser, et non les clients fidèles.
+  [
+    /^(?:(?:quel est |quels sont |qui est )?(?:mon |mes |le |les )?(?:plus gros )?clients? (?:debiteurs?|mauvais payeurs?)|(?:mes |les )?creances(?: clients?)?)$/,
+    "factures de mes clients",
+  ],
+  // « Mon prix de revient par couvert » : le coût d'un couvert, et non le prix d'un produit.
+  [/^(?:quel est )?(?:mon |le )?prix de revient (?:par|d un) couvert( .+)?$/, (m) => `cout par couvert${m[1] ?? ""}`],
 ];
 
 const D_AVANT = /^(?:(?:le|la|l|du|de) )*(?:(?:mois|semaine|trimestre|annee|jour) (?:d avant|precedente?)|veille)$/;

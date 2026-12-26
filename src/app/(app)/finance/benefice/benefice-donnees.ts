@@ -12,7 +12,7 @@ import {
 } from "@/lib/finance";
 import { readContext } from "@/lib/services/steering/context-data";
 import { ProfitError, getDishProfits, getProfitBreakdown, type ProfitBreakdown } from "@/lib/services/finance/profit";
-import { salesArrivals } from "@/lib/services/finance/forecast";
+import { salesArrivals, salesStarts } from "@/lib/services/finance/forecast";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { one } from "./benefice-commun";
@@ -64,7 +64,7 @@ export async function profitPageData(
     .filter((e) => scope.establishmentIds.includes(e.id))
     .every((e) => !e.postalCode || IDF.includes(e.postalCode.trim().slice(0, 2)));
   // Audit vitesse 360° (lot 6) : les plats et le contexte (météo, hôtels) sont lus en même temps que ces deux années.
-  const [y1, y2, dishes, context, arrivals] = await Promise.all([
+  const [y1, y2, dishes, context, arrivals, starts] = await Promise.all([
     data ? (compare === yearMode ? data : sideCall(data.period)) : null,
     p1 ? sideCall(p1) : null,
     data ? getDishProfits(s.ctx, scope.establishmentIds, data.period, data.total.line) : null,
@@ -76,7 +76,10 @@ export async function profitPageData(
         ])
       : null,
     data ? salesArrivals(s.ctx, scope.establishmentIds, data.period, todayParis()) : { late: [], holes: [] },
+    salesStarts(s.ctx, scope.establishmentIds, p1),
   ]);
+  // Des mois repris au comptable couvrent peut-être le début de la période : rien à signaler (C19-295).
+  const fromBooks = y1?.total.compare?.line.revenueHt.sources.some((x) => x.includes("comptes 70"));
   const yearOf = (p: { from: string; to: string } | null | undefined) =>
     !p
       ? undefined
@@ -114,6 +117,7 @@ export async function profitPageData(
   const incomplete = !!gap || (!!t && missingCosts(t.line, t.compare?.line).length > 0);
   return {
     arrivals,
+    starts: fromBooks ? [] : starts,
     cmpLabel,
     compare,
     context,

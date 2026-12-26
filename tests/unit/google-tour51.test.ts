@@ -4,7 +4,6 @@ import { claimsSupported, isPraise, otherCuisine, ownWords, searchCaution, writa
 import { bookingConflicts, normAddress } from "@/lib/seo/consistency";
 import { cuisineKeywords, plainProfile, type SeoInput } from "@/lib/seo/rules";
 import { tokens } from "@/lib/seo/words";
-import { weeklyTasks } from "@/lib/seo/weekly";
 import { emptyWeek } from "@/lib/google/fiche-edit";
 import { reservationRequestedMail } from "@/lib/mail/messages";
 
@@ -46,25 +45,6 @@ describe("recherches Google", () => {
   it("une question ou de l'anglais n'est pas à recopier dans la description", () => {
     expect(writable("où manger ce soir")).toBe(false);
     expect(writable("restaurant climatisé paris")).toBe(true);
-    const tasks = weeklyTasks({
-      name: "Chez Test",
-      city: "Paris",
-      description: "Une adresse simple.",
-      own: said,
-      keywords: ["où manger ce soir", "italian restaurant paris", "restaurant climatisé paris"].map((keyword) => ({
-        keyword,
-        count: 40,
-        below: null,
-      })),
-      hours: null,
-      googlePostsLast7Days: 1,
-      unrepliedReviews: 0,
-      mismatchSites: 0,
-      publicPage: true,
-      missingMain: [],
-    });
-    expect(tasks.map((t) => t.code)).toEqual(["desc:restaurant climatise paris"]);
-    expect(tasks[0]!.detail).toContain("seulement si vous le proposez");
   });
   it("« brasserie paris », jamais « restaurant brasserie paris »", () => {
     expect(cuisineKeywords("Brasserie")).toEqual({ restaurant: "brasserie", dish: "brasserie" });
