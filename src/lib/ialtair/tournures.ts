@@ -66,6 +66,28 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     ),
     (m) => `si ${m[1]} ${m[2]} passe a ${m[3]} euros`,
   ],
+  // « Quelles grosses dépenses arrivent ? » : les sorties d'argent prévues.
+  [
+    /^(?:quelles?|quels?|est ce que j ai (?:de |des )?|j ai (?:de |des )?|y a t il (?:de |des )?)(?: sont)?(?: (?:les|mes|nos))? ?(?:grosses?|gros|grandes?)? ?(?:depenses?|paiements?|frais|sorties?)(?: d argent)? (?:(?:qui )?(?:arrivent|arrive|vont arriver|tombent|a venir)|m attendent|bientot)(?: bientot| ce mois ci| prochainement)?$/,
+    "quelles sont mes prochaines depenses",
+  ],
+  // « Combien coûte l'équipe de demain ? » : le personnel de ce jour, et non un produit acheté.
+  [
+    /^combien (?:me |nous |ca |va |vont )*(?:coute|coutent|couter|coutera) (?:l |mon |ma |notre |le )?(?:equipe|personnel|planning) (?:de |d |du |prevue? )?((?:demain|aujourd hui|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: (?:prochain|dernier))?)$/,
+    (m) => `masse salariale ${m[1]}`,
+  ],
+  // « Le SMIC augmente en janvier ? » : son montant et sa date.
+  [
+    /^(?:est ce que )?(?:le )?(?:nouveau )?smic (?:a |va |il )*(?:augmente|augmenter|change|changer|monte|monter|bouge|bouger|passe)(?: .*)?$/,
+    "smic",
+  ],
+  // « Qui offre le plus de cafés ? » : les offerts par personne.
+  [/^qui (?:offre|a offert|fait offrir) (?:le plus|trop)(?: .+)?$/, "qui fait le plus d offerts"],
+  // « Je dois changer quoi dans mon planning ? » : ses alertes.
+  [
+    /^(?:qu est ce que )?(?:je |on )(?:dois|doit|devrais|peux|peut) (?:changer|corriger|modifier|revoir)(?: quoi)? (?:dans |sur |au )?(?:mon |le |notre )?planning$/,
+    "alertes du planning cette semaine",
+  ],
   // « Quels produits arrivent à péremption ? » : les dates limites du stock.
   [
     /^(?:quels? |quelles? |des |les )?(?:produits?|aliments?|denrees?|articles?) (?:qui )?(?:\w+ ){0,3}(?:peremption|date limite|dates? courtes?)$/,

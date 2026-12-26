@@ -190,7 +190,7 @@ export async function achatsA(d: Demande, c: De<"achats_a">): Promise<Bloc> {
   });
 }
 
-const DU_SERVICE = { midi: /midi|dejeuner/, soir: /soir|diner/ } as const;
+export const DU_SERVICE = { midi: /midi|dejeuner/, soir: /soir|diner/ } as const;
 interface Service {
   jour: string;
   ht: Money;
@@ -203,7 +203,7 @@ interface Service {
   sansCouverts: boolean;
 }
 /** Le service écrit sur la vente, sinon celui que son heure désigne d'après les horaires réglés. */
-function lecteurDeService(horaires: Awaited<ReturnType<typeof listServicePeriods>>) {
+export function lecteurDeService(horaires: Awaited<ReturnType<typeof listServicePeriods>>) {
   const parSite = new Map<string, { name: string; start: string; end: string }[]>();
   for (const h of horaires)
     parSite.set(h.establishmentId, [

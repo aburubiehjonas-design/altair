@@ -55,6 +55,25 @@ const CONTROLE_HYGIENE: Definition = {
 
 const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
+  // Tour 72.
+  {
+    si: [
+      mots("especes?|liquide|cash"),
+      mots("fournisseurs?|livreurs?|artisans?|factures?|prestataires?|achats?"),
+      mots("payer|regler|paye|regle|paiement|droit"),
+    ],
+    sauf: mots("combien|hier|mois|semaine|encaiss\\w*|recu\\w*|clients?"),
+    dit: {
+      titre: "Payer un fournisseur en espèces",
+      texte:
+        "Oui, jusqu'à 1 000 € par paiement entre professionnels. Au-dessus, il faut un virement, une carte ou un chèque. L'amende va jusqu'à 5 % de la somme payée en espèces à tort, la moitié pour vous et l'autre pour le fournisseur. Demandez toujours une facture acquittée et notez la sortie dans votre caisse le jour même.",
+      certitude: "sure",
+      source: {
+        label: "Service-Public, paiement en espèces",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F10999",
+      },
+    },
+  },
   // Tour 70.
   {
     si: [
