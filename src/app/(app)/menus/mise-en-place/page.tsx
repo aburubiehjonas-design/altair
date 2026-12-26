@@ -3,6 +3,7 @@ import { requirePage } from "@/lib/auth/session";
 import { D } from "@/lib/finance";
 import { kitchenQty } from "@/lib/recipes/kitchen-quantity";
 import { productionPlan } from "@/lib/services/purchasing/recipes";
+import { planFrom } from "@/lib/services/purchasing/recipe-prints";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
 
@@ -21,10 +22,7 @@ export default async function ProductionPage({
 }) {
   const s = await requirePage("recipes.view");
   const sp = await searchParams;
-  const plan = Object.entries(sp)
-    .filter(([k]) => k.startsWith("q_"))
-    .map(([k, v]) => ({ recipeId: k.slice(2), servings: Number(Array.isArray(v) ? v[0] : v) }))
-    .filter((p) => Number.isInteger(p.servings) && p.servings > 0 && p.servings <= 5000);
+  const plan = planFrom(Object.entries(sp));
   const { dishes, result } = await productionPlan(s.ctx, plan);
   const planned = new Map(plan.map((p) => [p.recipeId, p.servings]));
   const asked = plan.length > 0;
@@ -34,7 +32,14 @@ export default async function ProductionPage({
         eyebrow="Fiches techniques"
         title="Mise en place"
         description="Saisissez les couverts prévus par plat : ALTAIR calcule les préparations à faire et les produits à sortir, depuis vos fiches techniques. Imprimez la liste et cochez au fur et à mesure."
-        actions={asked ? <PrintButton label="Imprimer la liste" /> : undefined}
+        actions={
+          asked ? (
+            <PrintButton
+              label="Imprimer la liste"
+              pdf={`/menus/mise-en-place/pdf?${new URLSearchParams(plan.map((p) => [`q_${p.recipeId}`, String(p.servings)]))}`}
+            />
+          ) : undefined
+        }
       />
       {!dishes.length ? (
         <EmptyState title="Aucun plat vendu">
