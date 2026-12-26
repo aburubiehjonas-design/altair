@@ -9,7 +9,7 @@ import { euroCents } from "@/lib/format/nombre-saisi";
 import { MEASURE_UNITS } from "@/lib/finance/stock";
 import { D } from "@/lib/finance";
 import { cleNom } from "@/lib/format/sans-accent";
-import { PriceListError, normalizeLabel, readTable, scientificCell, fractionCell } from "./price-list";
+import { PriceListError, normalizeLabel, readTable, scientificCell } from "./price-list";
 import { valeurDe } from "@/lib/format/dictionnaire";
 
 export const MAX_RECIPE_FILE_ROWS = 5000;
@@ -84,7 +84,7 @@ function classify(header: string): RecipeColumn | null {
 
 /** Nombre décimal français ou anglais (« 0,25 », « 1 500 », « 12.5 ») ; null si illisible. */
 export function parseNumberCell(raw: string): string | null {
-  let v = euroCents(scientificCell(raw) ?? fractionCell(raw)).replace(/[\s  €%]/g, "");
+  let v = euroCents(scientificCell(raw) ?? withFraction(raw)).replace(/[\s  €%]/g, "");
   // « 1.500,5 » : le dernier des deux signes est la virgule, comme dans une mercuriale (C03-300).
   if (v.includes(",") && v.includes("."))
     v = v.lastIndexOf(",") > v.lastIndexOf(".") ? v.replace(/\./g, "") : v.replace(/,/g, "");
@@ -154,7 +154,7 @@ export function normalizeUnit(raw: string): string | null {
 
 /** Nombre et mot de la même cellule : « 150 g », « 10 personnes ». */
 function numberAndWord(raw: string): { number: string; word: string } | null {
-  const m = /^\s*(\d[\d\s.,]*?)\s*([a-zà-ÿ]+)\.?\s*$/i.exec(fractionCell(raw));
+  const m = /^\s*(\d[\d\s.,]*?)\s*([a-zà-ÿ]+)\.?\s*$/i.exec(raw);
   const number = m && parseNumberCell(m[1]!);
   return number ? { number, word: m[2]! } : null;
 }
