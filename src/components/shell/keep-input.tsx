@@ -11,6 +11,7 @@ import {
   DUREE_SAISIE_MS,
   SAISIE_A_GARDER,
   SAISIE_A_REMETTRE,
+  gardeReglage,
   gardeSiCachee,
   gardeSiQuittee,
   lireFormulaire,
@@ -146,10 +147,11 @@ export function KeepInput({
   useEffect(
     () => () => {
       const c = touche.current;
-      if (!c || c.path !== path || location.pathname === path || !gardeSiQuittee(path)) return;
+      if (!c || c.path !== path || location.pathname === path) return;
+      const lu = lireFormulaire(c.form); // sorti de l'écran, il garde ce qui était tapé
+      if (!gardeSiQuittee(path) && !gardeReglage(path, lu.ids)) return;
       touche.current = null;
       if (c.form.matches("[data-brouillon]")) return;
-      const lu = lireFormulaire(c.form); // sorti de l'écran, il garde ce qui était tapé
       if (!lu.champs.some((x) => x.value.trim())) return;
       try {
         sessionStorage.setItem(

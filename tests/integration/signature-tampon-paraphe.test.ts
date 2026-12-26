@@ -109,7 +109,7 @@ describe("Signataire de l'établissement (v0.286)", () => {
     await expect(saveEmployerInitials(A.ctx, est, "J.D.<script>")).rejects.toThrow(HrDocumentError);
     await saveEmployerInitials(A.ctx, est, "JD");
     info = await employerSignatureInfo(A.ctx, est);
-    expect(info).toMatchObject({ initials: "JD", initialsCustom: true, dataUrl: null });
+    expect(info).toMatchObject({ initials: "JD", initialsCustom: true, autoInitials: "J.D.", dataUrl: null });
     await saveEmployerInitials(A.ctx, est, "");
     expect((await employerSignatureInfo(A.ctx, est)).initials).toBe("J.D.");
 

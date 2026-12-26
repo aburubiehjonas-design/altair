@@ -295,6 +295,8 @@ export async function employerSignatureInfo(ctx: AccessContext, establishmentId:
     representativeTitle: employer.representativeTitle ?? null,
     initials: (current ? r?.initials : null) ?? initialsOf(signerName),
     initialsCustom: current && !!r?.initials,
+    /** Paraphe repris si la case est vidée (C07-134) : jamais le paraphe choisi. */
+    autoInitials: initialsOf(signerName),
     stampDataUrl:
       r?.stamp && r.stampMime ? `data:${r.stampMime};base64,${Buffer.from(r.stamp).toString("base64")}` : null,
     updatedAt: r?.updatedAt ?? null,
