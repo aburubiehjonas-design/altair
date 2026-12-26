@@ -3,6 +3,7 @@ import { parseCsvStatement } from "@/lib/bank/statement";
 import { sheetLines, parseClubSheet } from "@/lib/groups/club-pdf";
 import { tableFromPdfItems } from "@/lib/imports/haccp-history";
 import { MAX_CSV_ROWS, readTable } from "@/lib/imports/price-list";
+import { priceRowsFromText } from "@/lib/imports/price-list-text";
 import { readCatalogueFiles } from "@/lib/imports/supplier-file";
 import { parseDeliveryNoteText, parseProductLine } from "@/lib/ocr/delivery-note-text";
 import { linesFromText } from "@/lib/pennylane/invoice-file";
@@ -42,6 +43,29 @@ describe("facture ou bon de livraison (C13-088)", () => {
     },
     HEAVY,
   );
+});
+
+describe("mercuriale en photo ou en PDF (C13-169)", () => {
+  const good = "Tomate grappe   5 kg   3,20   16,00";
+  it.each(["1 ", "1/2 ", "sac 5 kg ", "1,00 1 5% 7 "])(
+    "des lignes pleines de « %s » : les essais sont comptés pour tout le document",
+    (piece) => {
+      const line = `Farine ${piece.repeat(Math.ceil(900 / piece.length))} 12,50`;
+      const { rows } = quick(() => priceRowsFromText(`${good}\n${`${line}\n`.repeat(1000)}`));
+      expect(rows[0]).toMatchObject({ name: "Tomate grappe", price: "16.00" });
+    },
+    HEAVY,
+  );
+
+  it("une vraie mercuriale de 5 000 lignes est lue jusqu'au bout", () => {
+    const { rows } = quick(() => priceRowsFromText(`${good}\n`.repeat(5000)));
+    expect(rows).toHaveLength(5000);
+    expect(rows.at(-1)).toEqual({ ...rows[0], line: 5000 });
+  });
+
+  it("un texte sans fin est refusé avec une phrase claire", () => {
+    expect(() => quick(() => priceRowsFromText(`${good}\n`.repeat(40_000)))).toThrow(/trop long/);
+  });
 });
 
 describe("relevé bancaire et catalogue fournisseur (C13-089)", () => {

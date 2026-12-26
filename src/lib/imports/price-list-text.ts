@@ -116,16 +116,25 @@ const usualCount = (counts: number[]): number => {
   return [...seen].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0;
 };
 
+/** Essais « quantité × prix = montant » au plus : une vraie mercuriale de 5 000 lignes en demande 100 000 environ. */
+const MAX_TRIES = 500_000;
+/** Texte lu au plus : trois pages de photo ou de PDF en portent moins de 100 000 signes. */
+const MAX_TEXT = 1_000_000;
+
 /**
  * Lignes de prix lues dans le texte d'une photo ou d'un PDF de mercuriale. `column` : colonne de prix à lire quand une
  * ligne en porte plusieurs (1 = la plus à gauche) ; par défaut la dernière. Une ligne qui n'a pas cette colonne est gardée
  * sans prix (« illisible » dans l'aperçu), jamais complétée par un autre prix de la ligne.
  */
 export function priceRowsFromText(text: string, column?: number): PriceList {
+  if (text.length > MAX_TEXT)
+    throw new PriceListError("Document trop long à lire : découpez-le en plusieurs fichiers.");
   const rows: PriceListRow[] = [];
   let count = 1;
+  // Commun au document : compté par ligne, quelques centaines de longues lignes de nombres figeaient le serveur (C13-169).
+  const left = { tries: MAX_TRIES };
   const lines = splitVat(text.split(/\r?\n/)).flatMap(({ raw, vat }, i) => {
-    const p = parseProductLine(raw);
+    const p = parseProductLine(raw, left);
     return p ? [{ raw, vat, line: i + 1, p, prices: readable(raw, PRICE) }] : [];
   });
   const usual = usualCount(lines.map((l) => l.prices.length));
