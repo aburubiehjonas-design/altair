@@ -5,6 +5,7 @@ import { startTransition, useActionState, useEffect, useState, type FormEvent } 
 import { useUrlToken } from "@/lib/react/use-url-token";
 import { Alert } from "@/components/ui/primitives";
 import { answerAction, priceRequestInfoAction, type AnswerState } from "./actions";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 type Info = NonNullable<Awaited<ReturnType<typeof priceRequestInfoAction>>>;
 const IDLE: AnswerState = { status: "idle", message: null };
@@ -14,9 +15,7 @@ const fr = (v: string) =>
     .replace(/\.$/, "")
     .replace(".", ",");
 const day = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
+  dateFr({ timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${iso}T12:00:00Z`));
 const field = "h-10 w-full rounded-btn border border-border px-3 text-sm text-fg";
 
 /** Demande de prix vue par le fournisseur : liste, quantités, et réponse ligne par ligne (prix HT par unité). */

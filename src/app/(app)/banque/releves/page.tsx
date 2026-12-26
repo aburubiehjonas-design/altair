@@ -17,12 +17,11 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { paidAction } from "../actions";
 import { TreasuryChart } from "../chart";
 import { pluriel } from "@/lib/format/pluriel";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Relevés importés" };
 const day = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
+  dateFr({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${iso}T12:00:00Z`));
 const eur = (v: string) => formatEUR(Money.of(v));
 
 export default async function StatementsPage({

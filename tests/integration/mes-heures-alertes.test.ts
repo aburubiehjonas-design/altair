@@ -135,7 +135,7 @@ describe("Alerte « mes horaires ont changé » (v0.395)", () => {
     expect(await runPlanningNotices(later(11))).toMatchObject({ notified: 1 });
     const evaN = await planningNotifs(ids.eva!);
     expect(evaN).toHaveLength(2);
-    expect(evaN.some((n) => n.title.startsWith("Planning modifié") && /Jours changés/.test(n.body ?? ""))).toBe(true);
+    expect(evaN.some((n) => n.title.startsWith("Planning modifié") && /Jours? changés?/.test(n.body ?? ""))).toBe(true);
     expect(await planningNotifs(ids.leo!)).toHaveLength(1);
     // Deuxième passe : rien de nouveau.
     expect(await runPlanningNotices(later(30))).toMatchObject({ notified: 0 });
@@ -352,7 +352,7 @@ describe("Alertes de planning qui se remplacent (audit 360°, chantier 16)", () 
     await db.update(schema.notifications).set({ readAt: new Date() }).where(eq(schema.notifications.id, one!.id));
     await mk(4);
     await runPlanningNotices(later(11));
-    expect((await unread()).map((n) => n.body)).toEqual([expect.stringMatching(/^Jours changés : ven\. [\d/]+\. /)]);
+    expect((await unread()).map((n) => n.body)).toEqual([expect.stringMatching(/^Jour changé : ven\. [\d/]+\. /)]);
     await db.update(schema.employees).set({ email: null }).where(eq(schema.employees.id, ids.eva!));
     await setWeekPublished(A.ctx, est, mon, false);
     expect((await unread()).map((n) => n.title)).toEqual([expect.stringMatching(/^Planning retiré : semaine du /)]);

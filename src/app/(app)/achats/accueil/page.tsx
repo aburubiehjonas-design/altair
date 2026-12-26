@@ -13,11 +13,12 @@ import { budgetBoard, pendingApprovals } from "@/lib/services/purchasing/purchas
 import { catalogPricedCount } from "@/lib/services/steering/home-setup";
 import { AFaireMaintenant, AutresPages, AValider, Budgets, Demarrer, Tuiles } from "./accueil-blocs";
 import { MAX_BUDGETS, autresPages, etapesDeDepart, gestesDuMoment, tuilesDuJour } from "./accueil-gestes";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Achats et stocks" };
 const today = () =>
-  new Date()
-    .toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" })
+  dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" })
+    .format(new Date())
     .replace(/^./, (c) => c.toUpperCase());
 
 /**

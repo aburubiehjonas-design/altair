@@ -145,7 +145,7 @@ export function scoreCandidates(t: MatchTarget, candidates: readonly MatchCandid
     if (nameScore < NAME_MIN_SIMILARITY) continue;
     const gap = amountGap(t, c);
     const amountOk = gap !== null && gap <= AMOUNT_TOLERANCE_PCT;
-    const reason = `Réparateur « ${c.thirdParty ?? c.label ?? "?"} », facture du ${fmt(c.date)}${gap === null ? ", montant non comparable" : amountOk ? (gap === 0 ? ", même montant que le devis" : `, montant à ${gap.toFixed(1).replace(".", ",")} % du devis`) : `, montant éloigné du devis (${gap.toFixed(0)} %)`}`;
+    const reason = `Réparateur « ${c.thirdParty ?? c.label ?? "?"} », facture du ${fmt(c.date)}${gap === null ? ", montant non comparable" : amountOk ? (gap === 0 ? ", même montant que le devis" : `, montant à ${gap.toFixed(1).replace(".", ",")} % près du devis`) : `, montant éloigné du devis (${gap.toFixed(0)} %)`}`;
     out.push({ candidate: c, nameScore, amountOk, amountGapPct: gap, reason });
   }
   const dist = (c: MatchCandidate) =>

@@ -178,7 +178,7 @@ const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "aoû
 const WEEKDAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 const dayLabel = (d: string) =>
-  `${WEEKDAYS[weekday(d)]} ${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
+  `${WEEKDAYS[weekday(d)]} ${d.slice(8, 10) === "01" ? "1er" : Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
 export const mondayOfDate = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
 
 /** Numéro de semaine ISO 8601. */

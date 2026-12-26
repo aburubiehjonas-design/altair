@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ARCHIVED_RELEASES } from "./archive";
 import type { ReleaseNote } from "./types";
 import { compareVersionsDesc, parseVersionFile, SEMVER } from "./version-file";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 /**
  * Notes de version (page « Nouveautés »), la plus récente en premier.
@@ -54,7 +55,7 @@ export const RELEASES: readonly ReleaseNote[] = loadReleases();
 
 export const CURRENT_RELEASE: ReleaseNote = RELEASES[0]!;
 export function formatReleaseDate(iso: string) {
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+  return dateFr({ dateStyle: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 }
 
 /** Un palier regroupe les versions d'une même dizaine (ex. 0.240 à 0.249). */

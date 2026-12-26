@@ -55,13 +55,13 @@ export function appInstallMail(o: {
   const list = o.apps.map((a) => `• ${a.name} : ${a.link}`).join("\n");
   const login =
     o.password === "invitation"
-      ? "Choisissez d'abord votre mot de passe avec le lien de l'e-mail « votre accès à l'espace salarié », puis connectez-vous dans l'application avec votre adresse e-mail."
+      ? "Choisissez d'abord votre mot de passe avec le lien de l'e-mail « votre accès à l'espace salarié », puis connectez-vous avec votre adresse e-mail."
       : o.password === "fixed"
         ? "Connectez-vous avec votre adresse e-mail et le mot de passe que votre responsable vous a donné."
         : "Connectez-vous avec votre adresse e-mail et votre mot de passe habituel.";
   return {
-    subject: `${o.organization} : installez l'application ${o.apps.map((a) => a.name).join(" et ")}`,
-    text: `Bonjour ${o.firstName},\n\nVotre responsable vous a ouvert l'accès « ${o.access} » dans ALTAIR (${o.organization}). Installez l'application sur votre téléphone :\n\n${list}\n\nSur iPhone : ouvrez le lien dans Safari, touchez le bouton Partager (carré avec une flèche), puis « Sur l'écran d'accueil ».\nSur Android : ouvrez le lien dans Chrome, touchez le menu ⋮, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».\n\n${login}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
+    subject: `${o.organization} : installez ${o.apps.length > 1 ? "les applications" : "l'application"} ${o.apps.map((a) => a.name).join(" et ")}`,
+    text: `Bonjour ${o.firstName},\n\nVotre responsable vous a ouvert l'accès « ${o.access} » dans ALTAIR (${o.organization}). Installez ${o.apps.length > 1 ? "les applications" : "l'application"} sur votre téléphone :\n\n${list}\n\nSur iPhone : ouvrez le lien dans Safari, touchez le bouton Partager (carré avec une flèche), puis « Sur l'écran d'accueil ».\nSur Android : ouvrez le lien dans Chrome, touchez le menu ⋮, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».\n\n${login}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
   };
 }
 
@@ -178,7 +178,7 @@ export function planningWithdrawnMail(o: {
 export function ibanChangeMail(o: { firstName: string; what: string; sender: string }) {
   return {
     subject: `${o.what} (ALTAIR)`,
-    text: `Bonjour ${o.firstName},\n\n${o.what}. C'est sur ce compte que votre salaire est versé.\n\nSi vous l'avez demandé, il n'y a rien à faire. Sinon, prévenez tout de suite le responsable de votre restaurant, de vive voix ou par téléphone.\n\nALTAIR ne vous demandera jamais votre IBAN par e-mail.${sign(o.sender)}`,
+    text: `Bonjour ${o.firstName},\n\n${o.what}. ${/retiré$/.test(o.what) ? "Votre salaire n'a plus de compte où être versé." : "C'est sur ce compte que votre salaire est versé."}\n\nSi vous l'avez demandé, il n'y a rien à faire. Sinon, prévenez tout de suite le responsable de votre restaurant, de vive voix ou par téléphone.\n\nALTAIR ne vous demandera jamais votre IBAN par e-mail.${sign(o.sender)}`,
   };
 }
 

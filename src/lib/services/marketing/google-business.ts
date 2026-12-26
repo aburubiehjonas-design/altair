@@ -914,7 +914,7 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
       if (!ctx || !hasPermission(ctx, "reviews.manage") || ctx.establishmentIds !== null) {
         const lastError = by
           ? "La personne qui a relié le compte Google n'a plus les droits nécessaires (avis et accès à tous les établissements) : une personne qui les a doit relier à nouveau le compte Google."
-          : "Personne connue pour le compte Google relié : une personne ayant les droits sur les avis et l'accès à tous les établissements doit relier à nouveau le compte Google pour lire les avis.";
+          : "ALTAIR ne sait plus qui a relié le compte Google. Une personne qui a les droits sur les avis et l'accès à tous les établissements doit le relier à nouveau pour lire les avis.";
         await dbx.transaction(async (tx) => {
           const [stopped] = await tx
             .update(C)

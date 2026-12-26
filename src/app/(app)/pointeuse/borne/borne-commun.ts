@@ -3,6 +3,7 @@ import { sansAccent } from "@/lib/format/sans-accent";
 import { type ClockKind } from "@/lib/team/clock";
 import { type KioskStatus } from "@/lib/team/emargement";
 import type { KioskCard } from "@/lib/services/team/emargement";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export type PhotoMode = "jamais" | "hasard" | "toujours";
 export type Board = { cards: KioskCard[]; day: string; syncedAt: string; photoMode: PhotoMode };
@@ -32,7 +33,7 @@ export const fmtTime = (d: Date) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(d);
 export const fmtDayTime = (iso: string) => {
   const d = new Date(iso);
-  const day = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" }).format(d);
+  const day = dateFr({ timeZone: "Europe/Paris", day: "numeric", month: "long" }).format(d);
   return `${day} à ${fmtTime(d).replace(":", " h ")}`;
 };
 export const plannedText = (c: KioskCard) =>

@@ -19,12 +19,12 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, FinancialInputError, comparisonBase, normalizeStockPrice } from "@/lib/finance";
 import { dayAdd, deliveryFor, earliestDelivery, isDeliverable, normalizeDays } from "@/lib/purchasing/order-day";
 const frDay = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
+  dateFr({
     weekday: "long",
     day: "numeric",
     month: "long",
     timeZone: "UTC",
-  });
+  }).format(new Date(`${iso}T12:00:00Z`));
 import { rankOffers } from "@/lib/purchasing/best-supplier";
 import { productImage } from "@/lib/purchasing/product-images";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -49,6 +49,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
 import { needsTransmission } from "@/lib/purchasing/order-mail-state";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export type CatalogPriceSource = "mercuriale" | "dernier_prix" | "catalogue";
 export interface CatalogOffer {

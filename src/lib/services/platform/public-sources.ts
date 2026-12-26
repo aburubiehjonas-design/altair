@@ -6,6 +6,7 @@
 import { gt, isNotNull, max, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { Check } from "@/lib/services/platform/supervision";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 const HOUR = 3600_000,
   DAY = 24 * HOUR;
@@ -56,8 +57,7 @@ export function sourcesEnPanne(states: readonly SourceState[], now: Date) {
   return out.sort((a, b) => a.label.localeCompare(b.label, "fr"));
 }
 
-const jour = (d: Date) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" }).format(d);
+const jour = (d: Date) => dateFr({ timeZone: "Europe/Paris", day: "numeric", month: "long" }).format(d);
 
 /** Ligne « Sources publiques » de la santé du site, relevée comme incident quand elle est en alerte. */
 export async function publicSourcesCheck(dbx: DB = defaultDb, now: Date = new Date()): Promise<Check> {
