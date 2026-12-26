@@ -519,7 +519,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Les échanges entre collègues ne se font pas dans ALTAIR. Demandez à votre responsable, qui peut changer le planning.",
   },
   {
-    words: ["démissionner", "démission", "quitter le restaurant", "partir du restaurant"],
+    words: ["démissionner", "démission", "quitter le restaurant", "partir du restaurant", "quitter mon travail"],
     text: "Une démission ne se fait pas dans ALTAIR. Parlez-en à votre responsable, puis donnez-lui une lettre.",
   },
   {

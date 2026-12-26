@@ -76,6 +76,9 @@ const NEXT_PAGE: Record<string, string> = {
   "tamponner-une-carte-de-fidelite": "/carte/[code]",
   "faire-un-dossier-pour-la-banque": "/administratif/controles/[code]",
   "suivre-une-panne": "/maintenance/pannes/[id]",
+  "relier-une-tablette": "/login",
+  "relier-une-tablette-de-commande": "/login",
+  "installer-la-pointeuse": "/login",
   "signer-un-document": "/mon-planning/documents/signer/[id]",
 };
 
