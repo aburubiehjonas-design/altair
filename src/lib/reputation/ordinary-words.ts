@@ -99,6 +99,8 @@ const LISTS = [
    fait reflet refletent justif* explicable comparaison compar* similaire identique voisin voisine alentour alentours ailleurs autres plein centre passant passants clientele locaux
    cinema theatre spectacle concert match television ecran tele radio volume son sono fort forte bebe poussette chaise haute menus enfance grands parents cousin soeur frere mamie papi
    romantique mariage bapteme noel nouvel reveillon valentin fetes ferie feries brunch gouter snack happy hours`,
+  // Tour 43 : mots de tous les jours qui retenaient des avis sans rien de grave
+  `ont maintenant cependant toutefois ligne reproche redire revoir saluer salue jeune jeunes originaux charme largement deplorable ame mangeur mangeurs repart* perfectible desirer reprocher`,
   // Anglais
   `a about above after again ago all almost already also although always am an and another any anyone anything are aren around as ask asked asking at away awful back bad bar be because been
    beer before behind being best better between big bill bit bland boring both bread breakfast bring brought but by came can cannot can't cheap cheese chicken chips cocktail coffee cold come coming
@@ -138,7 +140,7 @@ export const alarmingEmoji = (text: string) => (text.match(ALARMING) ?? []).leng
 
 /** Mots qui ne sont ordinaires que dans ces tournures : « un verre de vin », « une crème brûlée », « pas mal ». */
 const HARMLESS =
-  /(?<!\p{L})(?:verres? d(?=e\s|['’])|glass(?:es)? of|cr[eè]mes? br[uû]l[eé]es?|pas (?:si |trop )?mal(?! (?:au|aux|à|a) )|belles? (?=vue|salle|terrasse|adresse|carte|assiette|d[eé]co|pr[eé]sentation|ambiance|d[eé]couverte|surprise))/giu;
+  /(?<!\p{L})(?:verres? d(?=e\s|['’])|glass(?:es)? of|cr[eè]mes? br[uû]l[eé]es?|pas (?:si |trop )?mal(?! (?:au|aux|à|a) )|pas besoin|courants? d['’]air|belles? (?=vue|salle|terrasse|adresse|carte|assiette|d[eé]co|pr[eé]sentation|ambiance|d[eé]couverte|surprise))/giu;
 
 /** Mots (ou emojis) d'un avis qui ne sont pas des reproches ordinaires, tels qu'ils sont écrits. Vide : rien d'inhabituel. */
 export function unusualWords(text: string | null | undefined): string[] {

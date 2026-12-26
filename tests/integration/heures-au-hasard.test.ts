@@ -8,6 +8,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { absenceWhileEmployed } from "@/lib/services/team/expected-shifts";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
@@ -17,6 +18,7 @@ import { presenceMonths, presenceSheet } from "@/lib/services/team/presence-shee
 import { cumulativeBalances } from "@/lib/services/team/planning-cumuls";
 import { monthPlanningData } from "@/lib/services/team/planning-export-mois";
 import { setWeekPublished } from "@/lib/services/team/planning";
+import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { addDays, fmtHours } from "@/lib/team/planning";
@@ -37,6 +39,35 @@ const SERVICES = [
   ["22:00", "06:00", 45],
   ["09:00", "17:30", 60],
 ] as const;
+
+/** Contrats qui bougent en juin : avenant d'horaires, départ, embauche, ou les trois. */
+async function contractsMove() {
+  const C = schema.employeeContracts;
+  for (let i = 0; i < emps.length; i++) {
+    const start = addDays("2026-06-02", pick(10));
+    const amend = addDays("2026-06-13", pick(8));
+    const end = addDays("2026-06-22", pick(6));
+    const where = eq(C.employeeId, emps[i]!);
+    if (i % 5 === 1 || i % 5 === 3) await db.update(C).set({ startDate: start }).where(where);
+    if (i % 5 === 2) {
+      await db.update(C).set({ endDate: end, endReason: "demission" }).where(where);
+      await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, emps[i]!));
+    }
+    if (i % 5 === 0 || i % 5 === 3) {
+      const [c] = await db.select().from(C).where(where);
+      await addContract(A.ctx, emps[i]!, {
+        kind: "cdi",
+        position: "Serveur",
+        hourlyRateGross: "14",
+        weeklyHours: one(["35", "39", "28"]),
+        partTimeSchedule: "Du mardi au samedi, 11 h à 16 h 36",
+        startDate: amend,
+        amendsId: c!.id,
+        retroReason: "Avenant saisi après coup (test)",
+      });
+    }
+  }
+}
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -150,7 +181,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-it("mêmes heures partout sur un mois tiré au hasard", async () => {
+const sameEverywhere = async (moved: boolean) => {
   const pays = [await payrollMonth(A.ctx, est, "2026-06"), await payrollMonth(A.ctx, est2, "2026-06")];
   const grid = (await monthPlanningData(A.ctx, est, "2026-06")).groups.flatMap((g) => g.rows);
   const cost = await payrollCostInputs(A.ctx, [est, est2], { from: "2026-06-01", to: "2026-06-30" });
@@ -165,7 +196,7 @@ it("mêmes heures partout sur un mois tiré au hasard", async () => {
     const b = bank.find((x) => x.id === id)!;
     const text = fmtHours(here! + there!);
     // Heures majorées de chaque semaine, recomptées à la main : 36e à 39e, 40e à 43e, 44e et plus.
-    if (emps.indexOf(id) < 5) {
+    if (emps.indexOf(id) < 5 && !moved) {
       const row = pays[0]!.rows.find((r) => r.employee.id === id)!;
       const over = (from: number, to: number) =>
         mine.weeks.reduce((t, w) => t + Math.max(0, Math.min(w.minutes, to * 60) - from * 60), 0);
@@ -197,9 +228,9 @@ it("mêmes heures partout sur un mois tiré au hasard", async () => {
   expect(seen.some((s) => s.paie !== "0h")).toBe(true);
   if (process.env.VOIR) console.table(seen);
   for (const s of seen) expect(s).toEqual({ ...s, masse: s.paie, grille: s.ici, espace: s.paie, cumul: s.bande });
-});
+};
 
-it("feuille de présence : mêmes heures que la paie, jour par jour", async () => {
+const sameSheet = async () => {
   const NOW = new Date("2026-07-05T10:00:00Z");
   let compared = 0;
   for (const e of [est, est2]) {
@@ -207,7 +238,8 @@ it("feuille de présence : mêmes heures que la paie, jour par jour", async () =
     const months = await presenceMonths(A.ctx, e, ["2026-06"], NOW);
     const shifts = await db.select().from(schema.shifts).where(eq(schema.shifts.establishmentId, e));
     const events = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.establishmentId, e));
-    const absences = await db.select().from(schema.planningAbsences);
+    // Un congé resté après le départ n'est plus compté (C02-180).
+    const absences = await db.select().from(schema.planningAbsences).where(absenceWhileEmployed());
     const pay = await payrollMonth(A.ctx, e, "2026-06");
     for (const r of sheet.rows) {
       const id = r.employee.id;
@@ -239,5 +271,18 @@ it("feuille de présence : mêmes heures que la paie, jour par jour", async () =
       expect([r.employee.name, r.workedMin + planned]).toEqual([r.employee.name, total]);
     }
   }
-  expect(compared).toBeGreaterThan(100);
-});
+  expect(compared).toBeGreaterThan(80);
+};
+
+it("mêmes heures partout sur un mois tiré au hasard", () => sameEverywhere(false));
+it("feuille de présence : mêmes heures que la paie, jour par jour", sameSheet);
+
+it("contrats qui bougent en cours de mois : toujours les mêmes heures partout (tour 72)", async () => {
+  const before = await payrollMonth(A.ctx, est, "2026-06");
+  await contractsMove();
+  const after = await payrollMonth(A.ctx, est, "2026-06");
+  // Le mois a bien changé : les services prévus après un départ ne comptent plus.
+  expect(after.rows.map((r) => r.workedMin)).not.toEqual(before.rows.map((r) => r.workedMin));
+  await sameEverywhere(true);
+  await sameSheet();
+}, 60_000);

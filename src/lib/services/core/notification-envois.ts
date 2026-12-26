@@ -19,7 +19,7 @@ import { companyHref } from "@/lib/notify/notification-href";
 import { createFlusher } from "@/lib/notify/flusher";
 import { withoutTenant } from "@/lib/db/tenant";
 import { controleDesAlertes } from "@/lib/services/core/alerte-permise";
-import { organisationOuverte } from "@/lib/services/core/access";
+import { comptesActifs, organisationOuverte } from "@/lib/services/core/access";
 import { deliverOutbox } from "@/lib/services/core/mail";
 import { type Tx, appUrlFallback, D, S, O, N } from "@/lib/services/core/notification-commun";
 
@@ -65,7 +65,7 @@ const PUSH_PARALLEL = 10;
 const PUSH_ROUNDS = 40;
 
 /** Membre actif de la société, ou tablette encore reliée (elle n'a pas d'accès de membre). */
-async function stillReachable(dbx: DB, organizationId: string, userId: string): Promise<boolean> {
+async function stillReachable(dbx: DB, organizationId: string, userId: string, category: string): Promise<boolean> {
   const M = schema.memberships,
     U = schema.users,
     T = schema.tabletDevices;
@@ -78,7 +78,7 @@ async function stillReachable(dbx: DB, organizationId: string, userId: string): 
         eq(M.organizationId, organizationId),
         eq(M.userId, userId),
         isNull(U.disabledAt),
-        organisationOuverte(M.organizationId),
+        (category === "securite" ? comptesActifs : organisationOuverte)(M.organizationId),
       ),
     )
     .limit(1);
@@ -141,7 +141,7 @@ export async function deliverOnePush(
     return "plus_tard";
   }
   // Accès retiré ou réduit, ou compte fermé entre-temps (alerte de nuit gardée jusqu'à 8 h) : plus rien de la société n'arrive.
-  if (!(await stillReachable(dbx, d.organizationId, s.userId)) || !(await controleDesAlertes(dbx)(d))) {
+  if (!(await stillReachable(dbx, d.organizationId, s.userId, d.category)) || !(await controleDesAlertes(dbx)(d))) {
     await dbx
       .update(D)
       .set({ status: "echec", error: "Accès retiré avant l'envoi.", payload: null, nextAttemptAt: null })

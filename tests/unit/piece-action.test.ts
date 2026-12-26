@@ -22,6 +22,10 @@ describe("bouton d'une pièce de contrôle", () => {
     expect(pieceAction({ ...doc, href: "/administratif/securite?e=1" }, none)).toBe("Ouvrir");
   });
 
+  it("registre de sécurité jamais commencé : on ouvre le registre, aucun PDF n'est demandé (C06-179)", () => {
+    expect(pieceAction({ ...doc, href: "/administratif/securite?e=1#noter" }, all)).toBe("Ouvrir");
+  });
+
   it("la tuile « Pannes et entretien » demande l'accès aux pannes", () => {
     const page = readFileSync("src/app/(app)/administratif/page.tsx", "utf8");
     expect(page).toMatch(

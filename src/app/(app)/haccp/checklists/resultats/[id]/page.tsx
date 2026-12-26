@@ -36,7 +36,7 @@ export default async function ChecklistResultPage({
   const r = row.run;
   const photos = r.photoCount > 0 ? await checklistRunPhotoIndexes(s.ctx, r.id) : [];
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="max-w-2xl">
       <PageHeader
         eyebrow="ALTAIR HACCP · Liste de contrôle"
         title={r.templateName}

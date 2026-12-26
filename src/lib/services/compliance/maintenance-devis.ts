@@ -224,6 +224,7 @@ export async function decideQuote(
             .map((o) => o.repairer)
             .join(", ")} · ${OTHER_CHOSEN}`,
           establishmentId: q.establishmentId,
+          stillAt: q.establishmentId,
           href: `/maintenance/pannes/${issue.id}`,
         });
       }
@@ -306,6 +307,7 @@ export async function releaseQuote(
         title: `Devis abandonné : ${issue.equipmentName}`,
         body: `${q.repairer} · ${why}`,
         establishmentId: q.establishmentId,
+        stillAt: q.establishmentId,
         href: `/maintenance/pannes/${issue.id}`,
       });
     }
