@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { SpaceError } from "@/lib/services/team/employee-space";
+import { SpaceError } from "@/lib/services/team/employee-commun";
 import {
   PayslipBatchError,
   cancelPayslipBatch,

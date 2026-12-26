@@ -17,7 +17,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { myEmployee } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { drawFor, loadGuide, quizAudience, quizNotes } from "@/lib/services/administratif/administratif-ventes";
 import { parisDate, parisHHMM, serviceDay, stateAfter, type ClockKind } from "@/lib/team/clock";
 import { publishedForTeam } from "@/lib/team/planning";

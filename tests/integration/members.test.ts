@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { acceptInvite, inviteInfo } from "@/lib/services/team/employee-space";
+import { acceptInvite, inviteInfo } from "@/lib/services/team/employee-invitations";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
   accessAdmins,

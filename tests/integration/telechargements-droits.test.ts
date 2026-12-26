@@ -7,7 +7,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { saveEquipment } from "@/lib/services/haccp/haccp-materiel";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
-import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

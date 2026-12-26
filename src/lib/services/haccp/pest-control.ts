@@ -20,7 +20,7 @@ import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { motifSaisi } from "@/lib/format/motif";

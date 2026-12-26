@@ -6,7 +6,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { DpaeError, dpaeOverview, runDpaeReceipts, sendDpae } from "@/lib/services/team/dpae";
-import { listEmployeeFiles } from "@/lib/services/team/employee-space";
+import { listEmployeeFiles } from "@/lib/services/team/employee-fichiers";
 import { acceptDpaeMandate, getDpaeMandate, revokeDpaeMandate, testDpaeLink } from "@/lib/services/team/dpae-login";
 import { DPAE_API } from "@/lib/integrations/dpae";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";

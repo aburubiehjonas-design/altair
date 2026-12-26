@@ -1,0 +1,609 @@
+import { closeInvites } from "@/lib/services/account/close-invites";
+import { randomBytes } from "node:crypto";
+import { eq, and, isNull, desc, sql } from "drizzle-orm";
+import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
+import { userColumns } from "@/lib/db/user-columns";
+import {
+  type AccessContext,
+  assertPermission,
+  type Permission,
+  hasPermission,
+  effectivePermissions,
+  PermissionDeniedError,
+} from "@/lib/auth/permissions";
+import { isErasedEmail } from "@/lib/services/account/account-erasure";
+import { writeAudit } from "@/lib/services/core/audit";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
+import { validatePasswordPolicy, insertUser, hashPassword, hashToken } from "@/lib/services/core/auth";
+import { hasMembershipOutside, assertAttachable } from "@/lib/services/account/password-reset";
+import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { forgetPushAfterPassword } from "@/lib/services/core/notification-appareils";
+import { appInstallMail, invitationMail } from "@/lib/mail/messages";
+import { appsForPart, partLabel, addedParts } from "@/lib/team/app-install";
+import {
+  partsOfMembership,
+  type AccessPart,
+  partsOfKind,
+  normalizeParts,
+  accessForParts,
+  partsFingerprint,
+  describeParts,
+} from "@/lib/team/access-parts";
+import { loadEmployeeFor, SpaceError, INVITE_DAYS, isUuid } from "@/lib/services/team/employee-commun";
+
+/* ── Accès salarié (compte et invitation) ──────────────────────────────── */
+
+export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const e = await loadEmployeeFor(ctx, employeeId, dbx);
+  if (!e.userId) return { linked: false as const, email: e.email };
+  const [u0] = await dbx
+    .select({
+      email: schema.users.email,
+      lastLoginAt: schema.users.lastLoginAt,
+      disabledAt: schema.users.disabledAt,
+      createdBy: schema.users.createdByOrganizationId,
+    })
+    .from(schema.users)
+    .where(eq(schema.users.id, e.userId));
+  // Compte supprimé par le salarié lui-même (ADR-418) : un nouvel accès peut être ouvert.
+  if (u0 && isErasedEmail(u0.email)) return { linked: false as const, email: e.email };
+  // Compte partagé créé par une autre organisation : sa dernière connexion et son état ne regardent pas cette organisation.
+  const shared =
+    !!u0 && u0.createdBy !== ctx.organizationId && (await hasMembershipOutside(dbx, e.userId, ctx.organizationId));
+  const u = u0 && shared ? { ...u0, lastLoginAt: null, disabledAt: null } : u0;
+  const [m] = await dbx
+    .select({
+      role: schema.memberships.role,
+      permissionsAdded: schema.memberships.permissionsAdded,
+      permissionsRemoved: schema.memberships.permissionsRemoved,
+    })
+    .from(schema.memberships)
+    .where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, ctx.organizationId)));
+  const [inv] = await dbx
+    .select({ expiresAt: schema.accountInvites.expiresAt })
+    .from(schema.accountInvites)
+    .where(
+      and(
+        eq(schema.accountInvites.userId, e.userId),
+        eq(schema.accountInvites.organizationId, ctx.organizationId),
+        isNull(schema.accountInvites.usedAt),
+      ),
+    )
+    .orderBy(desc(schema.accountInvites.createdAt))
+    .limit(1);
+  return {
+    linked: true as const,
+    email: u?.email ?? e.email,
+    lastLoginAt: u?.lastLoginAt ?? null,
+    role: m?.role ?? null,
+    parts: m ? partsOfMembership(m) : null,
+    active: !!m && !u?.disabledAt,
+    /** Fin de la dernière invitation jamais ouverte, dépassée ou non : l'écran dit quand il faut la renvoyer (C07-069). */
+    inviteUntil: inv?.expiresAt ?? null,
+    shared,
+  };
+}
+
+/**
+ * Ouvre l'accès du salarié : compte (créé si besoin, rôle « Employé » limité à son établissement), lien avec la fiche,
+ * et lien d'invitation valable 7 jours pour choisir son mot de passe. Un compte existant qui s'est déjà connecté
+ * n'obtient jamais de lien (il garde son mot de passe) : impossible de prendre la main sur le compte d'un autre.
+ * Un compte d'une autre organisation n'est jamais rattaché (refus) : la personne n'a rien accepté.
+ */
+export const EMPLOYEE_ACCESS_KINDS = ["staff", "cuisine", "rh"] as const;
+export type EmployeeAccessKind = (typeof EMPLOYEE_ACCESS_KINDS)[number];
+const isAccessKind = (k: string): k is EmployeeAccessKind => (EMPLOYEE_ACCESS_KINDS as readonly string[]).includes(k);
+
+/** On ne donne pas plus de droits qu'on en a : un responsable sans données sensibles n'ouvre pas un accès RH. */
+function assertCanGive(ctx: AccessContext, perms: Iterable<Permission>) {
+  for (const p of perms)
+    if (!hasPermission(ctx, p))
+      throw new SpaceError(
+        "Cet accès donne des droits que vous n'avez pas vous-même : demandez au propriétaire ou à la direction.",
+      );
+}
+
+/** Cases d'accès demandées : liste de cases, ou ancien type unique (staff / cuisine / rh). */
+function resolveParts(input: EmployeeAccessKind | readonly string[]): AccessPart[] {
+  const parts = typeof input === "string" ? (isAccessKind(input) ? partsOfKind(input) : []) : normalizeParts(input);
+  if (!parts.length)
+    throw new SpaceError(
+      typeof input === "string"
+        ? "Type d'accès invalide."
+        : "Cochez au moins un module : HACCP, Mon planning, Pointeuse, Commande, Marketing ou RH et planning.",
+    );
+  return parts;
+}
+
+/**
+ * Un e-mail par accès ajouté (v0.256) : lien de l'application du module à installer sur le téléphone. Rien sans boîte
+ * d'envoi active. Renvoie le nombre d'e-mails mis en file.
+ */
+async function queueAppInstallMails(
+  tx: DB,
+  ctx: AccessContext,
+  to: { email: string; firstName: string },
+  parts: readonly AccessPart[],
+  password: "invitation" | "fixed" | "existing",
+): Promise<number> {
+  if (!parts.length) return 0;
+  const cfg = await teamMailConfig(ctx.organizationId, tx);
+  if (!cfg) return 0;
+  const [org] = await tx
+    .select({ name: schema.organizations.name })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, ctx.organizationId));
+  let n = 0;
+  for (const p of parts) {
+    const apps = appsForPart(p).map((a) => ({ name: a.name, link: `${cfg.appUrl}${a.path}` }));
+    if (
+      await enqueueMail(
+        tx,
+        ctx.organizationId,
+        {
+          kind: "app_install",
+          to: to.email,
+          ...appInstallMail({
+            firstName: to.firstName,
+            organization: org?.name ?? "",
+            access: partLabel(p),
+            apps,
+            password,
+            sender: cfg.senderName,
+          }),
+        },
+        cfg,
+      )
+    )
+      n++;
+  }
+  return n;
+}
+
+export async function grantEmployeeAccess(
+  ctx: AccessContext,
+  employeeId: string,
+  dbx: DB = defaultDb,
+  access: EmployeeAccessKind | readonly string[] = "staff",
+  password?: string | null,
+  shown?: string,
+): Promise<
+  | { token: string; expiresAt: Date; emailed: boolean; reason: null; passwordSet?: false }
+  | {
+      token: null;
+      expiresAt: null;
+      emailed: false;
+      reason: "existing" | "shared_pending" | "password";
+      passwordSet?: boolean;
+    }
+> {
+  assertNotAssistance((m) => new SpaceError(m));
+  assertPermission(ctx, "team.manage");
+  const parts = resolveParts(access);
+  // Mot de passe choisi par le responsable (v0.235) : le salarié se connecte tout de suite, sans lien d'invitation.
+  const pw = password?.trim() ? password : null;
+  if (pw) {
+    const policy = validatePasswordPolicy(pw);
+    if (policy) throw new SpaceError(policy);
+  }
+  const want = accessForParts(parts);
+  const kind = want.role;
+  assertCanGive(ctx, want.permissions);
+  return dbx.transaction(async (tx) => {
+    // Fiche verrouillée : accès donné et retiré, ou départ enregistré, au même instant (C13-130).
+    const e = await loadEmployeeFor(ctx, employeeId, tx, true);
+    if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
+    if (!e.email) throw new SpaceError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
+    const email = e.email.trim().toLowerCase();
+    // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
+    let [u] = await tx
+      .select(userColumns)
+      .from(schema.users)
+      .where(sql`lower(${schema.users.email}) = ${email}`)
+      .limit(1)
+      .for("no key update");
+    if (e.userId && u && e.userId !== u.id) {
+      const [old] = await tx
+        .select({ email: schema.users.email })
+        .from(schema.users)
+        .where(eq(schema.users.id, e.userId));
+      if (old && !isErasedEmail(old.email)) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
+    }
+    const created = !u;
+    if (!u) {
+      u = await insertUser(tx, {
+        email,
+        displayName: `${e.firstName} ${e.lastName}`,
+        createdByOrganizationId: ctx.organizationId,
+      });
+    }
+    const user = u!;
+    const [m] = await tx
+      .select()
+      .from(schema.memberships)
+      .where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)))
+      .for("update");
+    assertPartsShown(m, shown);
+    // Accès ajoutés (un e-mail d'installation chacun, v0.256) : tous pour un nouveau membre, les nouveaux pour un salarié déjà relié.
+    const newParts = !m ? parts : isAccessKind(m.role) ? addedParts(partsOfMembership(m) ?? [], parts) : [];
+    // Pas encore membre : compte d'une autre organisation refusé ; compte jamais utilisé repris par cette organisation.
+    if (!m && !created && (await assertAttachable(tx, user, ctx.organizationId, (msg) => new SpaceError(msg)))) {
+      await tx
+        .update(schema.users)
+        .set({ createdByOrganizationId: ctx.organizationId })
+        .where(eq(schema.users.id, user.id));
+    }
+    if (!m) {
+      const [nm] = await tx
+        .insert(schema.memberships)
+        .values({
+          userId: user.id,
+          organizationId: ctx.organizationId,
+          role: kind,
+          allEstablishments: false,
+          permissionsAdded: want.added,
+          permissionsRemoved: want.removed,
+        })
+        .returning({ id: schema.memberships.id });
+      await tx
+        .insert(schema.membershipEstablishments)
+        .values({ membershipId: nm!.id, establishmentId: e.establishmentId });
+    } else if (isAccessKind(m.role)) {
+      // Les droits actuels doivent aussi être à la portée de celui qui les change.
+      assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
+      await tx
+        .update(schema.memberships)
+        .set({ role: kind, permissionsAdded: want.added, permissionsRemoved: want.removed })
+        .where(eq(schema.memberships.id, m.id));
+    }
+    await tx
+      .update(schema.employees)
+      .set({ userId: user.id, updatedAt: new Date() })
+      .where(eq(schema.employees.id, e.id));
+    // Nouveau lien seulement pour un compte créé ici, ou pour un compte déjà invité (par n'importe quelle organisation) jamais connecté
+    // et sans accès à une autre organisation. Un compte jamais invité (ex. le propriétaire créé à l'installation) n'en reçoit pas.
+    const [prior] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.accountInvites)
+      .where(eq(schema.accountInvites.userId, user.id));
+    const foreign = !created && (await hasMembershipOutside(tx, user.id, ctx.organizationId));
+    const canInvite = created || (!user.lastLoginAt && (prior?.n ?? 0) > 0 && !foreign);
+    let token: string | null = null,
+      expiresAt: Date | null = null;
+    if (pw) {
+      // Jamais sur le compte d'un autre : seulement un compte créé ici (ou repris ici) qui n'a d'accès nulle part ailleurs.
+      if (!created && !canSetPassword(user, ctx.organizationId, foreign))
+        throw new SpaceError(
+          "Ce compte existe déjà et se connecte avec son propre mot de passe : laissez le champ « Mot de passe » vide.",
+        );
+      if (user.id === ctx.userId) throw new SpaceError("Changez votre propre mot de passe depuis votre profil.");
+      if (m && !isAccessKind(m.role))
+        throw new SpaceError("Ce compte a un rôle de responsable : il change son mot de passe lui-même.");
+      await tx
+        .update(schema.users)
+        .set({
+          passwordHash: await hashPassword(pw),
+          passwordChangedAt: new Date(),
+          passwordMustChange: true,
+          failedLoginCount: 0,
+          lockedUntil: null,
+        })
+        .where(eq(schema.users.id, user.id));
+      await closeInvites(tx, user.id);
+      const appMails = await queueAppInstallMails(tx, ctx, { email, firstName: e.firstName }, newParts, "fixed");
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "employee.access_grant",
+        entityType: "employee",
+        entityId: e.id,
+        after: { userId: user.id, created, invite: false, passwordSet: true, kind, parts, appMails },
+      });
+      return { token: null, expiresAt: null, emailed: false as const, reason: "password" as const, passwordSet: true };
+    }
+    if (canInvite) {
+      await tx
+        .update(schema.accountInvites)
+        .set({ usedAt: new Date() })
+        .where(
+          and(
+            eq(schema.accountInvites.userId, user.id),
+            eq(schema.accountInvites.organizationId, ctx.organizationId),
+            isNull(schema.accountInvites.usedAt),
+          ),
+        );
+      token = randomBytes(32).toString("base64url");
+      expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
+      await tx.insert(schema.accountInvites).values({
+        organizationId: ctx.organizationId,
+        userId: user.id,
+        tokenHash: hashToken(token),
+        expiresAt,
+        createdBy: ctx.userId,
+      });
+    }
+    let emailed = false;
+    if (token && expiresAt) {
+      const cfg = await teamMailConfig(ctx.organizationId, tx);
+      const [org] = await tx
+        .select({ name: schema.organizations.name })
+        .from(schema.organizations)
+        .where(eq(schema.organizations.id, ctx.organizationId));
+      if (cfg)
+        emailed = await enqueueMail(
+          tx,
+          ctx.organizationId,
+          {
+            kind: "invitation",
+            to: email,
+            ...invitationMail({
+              firstName: e.firstName,
+              organization: org?.name ?? "",
+              link: `${cfg.appUrl}/bienvenue#jeton=${token}`,
+              expiresAt,
+              sender: cfg.senderName,
+            }),
+          },
+          cfg,
+        );
+    }
+    // Sans lien : compte existant (il garde son mot de passe) ou compte partagé jamais activé (« mot de passe oublié »).
+    const reason = token ? null : !user.lastLoginAt && foreign ? ("shared_pending" as const) : ("existing" as const);
+    const appMails = await queueAppInstallMails(
+      tx,
+      ctx,
+      { email, firstName: e.firstName },
+      newParts,
+      token ? "invitation" : "existing",
+    );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "employee.access_grant",
+      entityType: "employee",
+      entityId: e.id,
+      after: { userId: user.id, created, invite: canInvite, emailed, kind, parts, reason, appMails },
+    });
+    return token && expiresAt
+      ? { token, expiresAt, emailed, reason: null }
+      : { token: null, expiresAt: null, emailed: false, reason: reason ?? "existing" };
+  });
+}
+
+/** Le responsable peut-il fixer le mot de passe de ce compte ? Compte créé par son organisation, sans accès ailleurs, ni administrateur ALTAIR. */
+function canSetPassword(
+  user: { createdByOrganizationId: string | null; platformAdmin: boolean; platformPurchasing: boolean },
+  organizationId: string,
+  foreign: boolean,
+) {
+  return user.createdByOrganizationId === organizationId && !foreign && !user.platformAdmin && !user.platformPurchasing;
+}
+
+/**
+ * Nouveau mot de passe choisi par le responsable pour un salarié (oubli, première connexion) : seulement pour un accès
+ * salarié créé par cette organisation et sans accès ailleurs. Les sessions ouvertes du salarié sont fermées.
+ */
+export async function setEmployeePassword(
+  ctx: AccessContext,
+  employeeId: string,
+  password: string,
+  dbx: DB = defaultDb,
+) {
+  assertNotAssistance((m) => new SpaceError(m));
+  assertPermission(ctx, "team.manage");
+  const policy = validatePasswordPolicy(password);
+  if (policy) throw new SpaceError(policy);
+  const e = await loadEmployeeFor(ctx, employeeId, dbx);
+  if (!e.userId) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
+  if (e.userId === ctx.userId) throw new SpaceError("Changez votre propre mot de passe depuis votre profil.");
+  await dbx.transaction(async (tx) => {
+    const [m] = await tx
+      .select()
+      .from(schema.memberships)
+      .where(and(eq(schema.memberships.userId, e.userId!), eq(schema.memberships.organizationId, ctx.organizationId)));
+    if (!m) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
+    if (!isAccessKind(m.role))
+      throw new SpaceError("Ce compte a un rôle de responsable : il change son mot de passe lui-même.");
+    assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
+    const [u] = await tx
+      .select(userColumns)
+      .from(schema.users)
+      .where(eq(schema.users.id, e.userId!))
+      .for("no key update");
+    const foreign = await hasMembershipOutside(tx, e.userId!, ctx.organizationId);
+    if (!u || !canSetPassword(u, ctx.organizationId, foreign))
+      throw new SpaceError(
+        "Ce compte a aussi un accès ailleurs : la personne change son mot de passe elle-même (« mot de passe oublié »).",
+      );
+    await tx
+      .update(schema.users)
+      .set({
+        passwordHash: await hashPassword(password),
+        passwordChangedAt: new Date(),
+        // RHP-05 (v0.597) : le responsable connaît ce mot de passe ; le salarié en choisit un à lui avant de signer.
+        passwordMustChange: true,
+        failedLoginCount: 0,
+        lockedUntil: null,
+      })
+      .where(eq(schema.users.id, u.id));
+    await closeInvites(tx, u.id);
+    await tx.delete(schema.sessions).where(eq(schema.sessions.userId, u.id));
+    await tx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, u.id));
+    await forgetPushAfterPassword(u.id, null, tx as unknown as DB);
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "employee.password_set",
+      entityType: "employee",
+      entityId: e.id,
+      after: { userId: u.id },
+    });
+  });
+}
+
+/** Page restée ouverte : l'enregistrer rendrait un module, ou l'accès entier, qu'un autre responsable vient de retirer. */
+function assertPartsShown(m: Parameters<typeof partsOfMembership>[0] | undefined, shown?: string) {
+  if (shown && shown !== partsFingerprint(m ? partsOfMembership(m) : null))
+    throw new SpaceError(
+      "L'accès de ce salarié vient de changer : rechargez la page avant de l'enregistrer. Rien n'a été modifié.",
+    );
+}
+
+/** Change les modules d'un salarié déjà relié (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), seuls ou cumulés. */
+export async function setEmployeeAccessParts(
+  ctx: AccessContext,
+  employeeId: string,
+  access: EmployeeAccessKind | readonly string[],
+  dbx: DB = defaultDb,
+  shown?: string,
+) {
+  assertNotAssistance((m) => new SpaceError(m));
+  assertPermission(ctx, "team.manage");
+  const parts = resolveParts(access);
+  const want = accessForParts(parts);
+  assertCanGive(ctx, want.permissions);
+  const e = await loadEmployeeFor(ctx, employeeId, dbx);
+  if (!e.userId) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
+  return dbx.transaction(async (tx) => {
+    // Verrou : la personne devenue responsable au même instant n'est pas ramenée à « Employé » (C07-072).
+    const [m] = await tx
+      .select()
+      .from(schema.memberships)
+      .where(and(eq(schema.memberships.userId, e.userId!), eq(schema.memberships.organizationId, ctx.organizationId)))
+      .for("update");
+    if (!m) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
+    if (!isAccessKind(m.role))
+      throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
+    assertPartsShown(m, shown);
+    // Retirer un accès RH demande aussi d'avoir ces droits.
+    assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
+    const before = partsOfMembership(m) ?? [];
+    if (m.role === want.role && same(m.permissionsAdded, want.added) && same(m.permissionsRemoved, want.removed))
+      return parts;
+    await tx
+      .update(schema.memberships)
+      .set({ role: want.role, permissionsAdded: want.added, permissionsRemoved: want.removed })
+      .where(eq(schema.memberships.id, m.id));
+    const [u] = await tx.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, e.userId!));
+    const appMails = u
+      ? await queueAppInstallMails(
+          tx,
+          ctx,
+          { email: u.email, firstName: e.firstName },
+          addedParts(before, parts),
+          "existing",
+        )
+      : 0;
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "employee.access_kind",
+      entityType: "employee",
+      entityId: e.id,
+      before: { role: m.role, parts: before },
+      after: { role: want.role, parts, added: want.added, removed: want.removed, appMails },
+    });
+    return parts;
+  });
+}
+const same = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
+
+/** Ancien nom (un seul type d'accès). */
+export const setEmployeeAccessKind = (
+  ctx: AccessContext,
+  employeeId: string,
+  kind: EmployeeAccessKind,
+  dbx: DB = defaultDb,
+) => setEmployeeAccessParts(ctx, employeeId, kind, dbx);
+
+/**
+ * Ouvre l'accès de plusieurs salariés d'un coup, avec les mêmes cases. Chaque salarié est traité séparément :
+ * un refus (pas d'e-mail, déjà parti, compte d'une autre organisation) n'empêche pas les autres.
+ */
+export async function grantEmployeeAccessBulk(
+  ctx: AccessContext,
+  employeeIds: readonly string[],
+  access: readonly string[],
+  dbx: DB = defaultDb,
+) {
+  assertNotAssistance((m) => new SpaceError(m));
+  assertPermission(ctx, "team.manage");
+  const parts = resolveParts(access);
+  assertCanGive(ctx, accessForParts(parts).permissions);
+  const ids = [...new Set(employeeIds)].filter(isUuid).slice(0, 200);
+  if (!ids.length) throw new SpaceError("Cochez au moins un salarié dans la liste.");
+  const results: {
+    employeeId: string;
+    name: string;
+    ok: boolean;
+    token: string | null;
+    emailed: boolean;
+    reason: string | null;
+    error: string | null;
+  }[] = [];
+  for (const id of ids) {
+    let name = "";
+    try {
+      const e = await loadEmployeeFor(ctx, id, dbx);
+      name = `${e.firstName} ${e.lastName}`.trim();
+      const r = await grantEmployeeAccess(ctx, id, dbx, parts);
+      results.push({
+        employeeId: id,
+        name,
+        ok: true,
+        token: r.token,
+        emailed: r.emailed,
+        reason: r.reason,
+        error: null,
+      });
+    } catch (err) {
+      if (!(err instanceof SpaceError) && !(err instanceof PermissionDeniedError)) throw err;
+      results.push({
+        employeeId: id,
+        name: name || "Salarié",
+        ok: false,
+        token: null,
+        emailed: false,
+        reason: null,
+        error: err.message,
+      });
+    }
+  }
+  return { parts, label: describeParts(parts), results };
+}
+
+/** Retire l'accès : membre « Employé » supprimé de l'organisation, sessions fermées. Un responsable garde son rôle (à gérer dans l'administration). */
+export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SpaceError(m));
+  assertPermission(ctx, "team.manage");
+  await dbx.transaction(async (tx) => {
+    // Fiche verrouillée : un accès donné au même instant est vu, donc bien retiré (C13-130).
+    const e = await loadEmployeeFor(ctx, employeeId, tx, true);
+    if (!e.userId) throw new SpaceError("Ce salarié n'a pas d'accès.");
+    if (e.userId === ctx.userId) throw new SpaceError("Vous ne pouvez pas retirer votre propre accès.");
+    const [m] = await tx
+      .select()
+      .from(schema.memberships)
+      .where(and(eq(schema.memberships.userId, e.userId!), eq(schema.memberships.organizationId, ctx.organizationId)))
+      .for("update");
+    if (m && !isAccessKind(m.role))
+      throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
+    if (m && isAccessKind(m.role))
+      assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
+    if (m) await tx.delete(schema.memberships).where(eq(schema.memberships.id, m.id));
+    await closeInvites(tx, e.userId!, ctx.organizationId);
+    await tx
+      .delete(schema.sessions)
+      .where(and(eq(schema.sessions.userId, e.userId!), eq(schema.sessions.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "employee.access_revoke",
+      entityType: "employee",
+      entityId: e.id,
+      after: { userId: e.userId },
+    });
+  });
+}

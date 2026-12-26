@@ -36,7 +36,7 @@ import { dpaeContractNature, trialDays, bornInFrance } from "@/lib/team/dpae";
 import { loadEmployer } from "@/lib/services/team/hr-documents";
 import { dpaeLinkFor, type DpaeVia } from "@/lib/services/team/dpae-login";
 import { recordDpae } from "@/lib/services/team/team-contrats";
-import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-space";
+import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-fichiers";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";

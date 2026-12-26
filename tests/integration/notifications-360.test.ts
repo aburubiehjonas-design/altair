@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { inviteMember, removeMember } from "@/lib/services/account/members";
-import { acceptInvite } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
 import { changePassword } from "@/lib/services/account/account";
 import { completePasswordReset, createResetToken } from "@/lib/services/account/password-reset";
 import { loadAccessContext } from "@/lib/services/core/access";

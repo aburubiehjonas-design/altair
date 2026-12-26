@@ -8,33 +8,28 @@ import { createShift, setWeekPublished } from "@/lib/services/team/planning";
 import { updateEmployer, generateOwnDocument } from "@/lib/services/team/hr-documents";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { login } from "@/lib/services/core/auth";
+import { SpaceError, sniffMime } from "@/lib/services/team/employee-commun";
+import { acceptInvite, inviteInfo, inviteLinkStatus } from "@/lib/services/team/employee-invitations";
 import {
-  SpaceError,
-  acceptInvite,
   cancelAbsenceRequest,
   decideAbsenceRequest,
-  deleteEmployeeFile,
-  directory,
-  employeeAccess,
-  grantEmployeeAccess,
-  inviteInfo,
-  inviteLinkStatus,
   listAbsenceRequests,
   myAbsenceRequests,
-  myFiles,
-  myProfile,
   pendingRequestCount,
-  publishedWeek,
-  readEmployeeFile,
   requestAbsence,
-  revokeEmployeeAccess,
-  sniffMime,
   requestProfileCorrection,
-  updateMyContact,
+} from "@/lib/services/team/employee-demandes";
+import {
+  deleteEmployeeFile,
+  myFiles,
+  readEmployeeFile,
   uploadEmployeeFile,
   uploadEmployeeFileDetailed,
   listEmployeeFilesDetailed,
-} from "@/lib/services/team/employee-space";
+} from "@/lib/services/team/employee-fichiers";
+import { directory, publishedWeek } from "@/lib/services/team/employee-mon-planning";
+import { employeeAccess, grantEmployeeAccess, revokeEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { myProfile, updateMyContact } from "@/lib/services/team/employee-space";
 import { CONTACT_FIELDS, readShownContact, shownContact, type ContactValues } from "@/lib/team/contact-shown";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { inviteMember, removeMember } from "@/lib/services/account/members";
@@ -636,7 +631,7 @@ describe("Retrait d'accès", () => {
 
 describe("compte Cuisine (HACCP seulement)", () => {
   it("accès limité à l'HACCP de son établissement, modifiable ensuite", async () => {
-    const { setEmployeeAccessKind } = await import("@/lib/services/team/employee-space");
+    const { setEmployeeAccessKind } = await import("@/lib/services/team/employee-acces");
     const chefDePartie = (
       await createEmployee(A.ctx, {
         establishmentId: est,

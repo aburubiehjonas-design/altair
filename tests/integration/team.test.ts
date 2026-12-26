@@ -10,7 +10,7 @@ import { createEmployee, updateEmployee } from "@/lib/services/team/team";
 import { getEmployee, listEmployees, personnelRegister, teamNames } from "@/lib/services/team/team-lecture";
 import { setEmployeeArchived } from "@/lib/services/team/team-depart";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { todayParis } from "@/lib/services/team/employee-space";
+import { todayParis } from "@/lib/services/team/employee-commun";
 import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 

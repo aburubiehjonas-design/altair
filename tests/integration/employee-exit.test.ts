@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { addContract, endContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
 import { setEmployeeArchived, shiftsLeftAfterExit } from "@/lib/services/team/team-depart";
-import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { punch } from "@/lib/services/team/clock";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { monthCloseView } from "@/lib/services/finance/month-close";

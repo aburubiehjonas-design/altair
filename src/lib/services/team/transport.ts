@@ -21,7 +21,7 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { sealFileData } from "@/lib/team/file-crypt";
-import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-space";
+import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-commun";
 import {
   PASS_KIND_CODES,
   TRANSPORT_STATUSES,

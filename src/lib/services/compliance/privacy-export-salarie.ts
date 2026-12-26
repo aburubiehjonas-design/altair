@@ -5,7 +5,7 @@ import { and, eq, asc, sql, or, desc } from "drizzle-orm";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, ROLE_LABEL } from "@/lib/auth/permissions";
 import { type ZipEntry, safeZipName } from "@/lib/files/zip";
-import { fileCategoryLabel } from "@/lib/services/team/employee-space";
+import { fileCategoryLabel } from "@/lib/services/team/employee-fichiers";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { MAX_ZIP_BYTES } from "@/lib/services/finance/business-docs";

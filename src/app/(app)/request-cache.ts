@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { getDashboardLayout } from "@/lib/services/steering/dashboard-layout";
-import { myEmployee } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/my-employee";
 
 /**
  * Lectures faites à la fois par la mise en page et par la page (menu, accueil, espace salarié) : une seule requête par
