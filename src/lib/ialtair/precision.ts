@@ -602,20 +602,31 @@ export function prixDeVenteDemande(texte: string): string | null {
   const nomme = suite && /^plats? du (?:jour|midi|soir)(?= |$)/.exec(suite)?.[0];
   return nomme || (suite ? nomDeProduit(suite) : null);
 }
-/** « Quel est le prix moyen de mes plats ? » : la famille dont on veut le prix de vente moyen ; vide pour toute la carte. */
-export function prixMoyenDemande(texte: string): string | null {
-  const m =
-    /(?<= |^)prix (?:de vente )?moyens?(?: de vente)?(?: (?:de |d |du |des |sur )(?:la |l |les |mes |ma |mon |nos |un |une )?(plats?|entrees?|desserts?|boissons?|vins?|bieres?|cocktails?|cafes?|menus?|formules?|pizzas?|burgers?|cartes?|produits?|articles?))?(?: .*)?$/.exec(
-      texte,
+const PRIX_MOYEN =
+  /(?<= |^)prix (?:de vente )?moyens?(?: de vente)?(?: (?:de |d |du |des |sur )(?:la |l |les |mes |ma |mon |nos |un |une )?(.+))?$/;
+const PAS_LA_VENTE =
+  /(?<= |^)(?:achats?|achete\w*|fournisseurs?|matieres?|revient|tickets?|couverts?|clients?|kilo|kg)(?= |$)/;
+/** Ce qui peut suivre une famille sans la préciser : une période, ou « chez moi ». */
+const SANS_PRECISER =
+  /^(?:chez (?:moi|nous)|a la carte|(?:de |sur )?(?:la |ma |notre )carte|(?:en|ce|cette|ces|hier|aujourd|avant hier|depuis|le|la|l|les|du (?:\d|mois)|d hier|de (?:la semaine|l annee|ce|cette|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))(?= |$).*)$/;
+/**
+ * « Quel est le prix moyen de mes plats ? » : la famille dont on veut le prix de vente moyen ; vide pour toute la carte.
+ * `produit` : un produit nommé (« du verre de vin »), dont le prix se lit seul (CA15-131).
+ */
+export function prixMoyenDemande(texte: string): { famille: string } | { produit: string } | null {
+  const m = PRIX_MOYEN.exec(texte);
+  if (!m || PAS_LA_VENTE.test(texte)) return null;
+  const quoi = m[1] ?? "";
+  if (!quoi || SANS_PRECISER.test(quoi)) return { famille: "" };
+  const f =
+    /^(plats?|entrees?|desserts?|boissons?|vins?|bieres?|cocktails?|cafes?|menus?|formules?|pizzas?|burgers?|cartes?|produits?|articles?)(?: (.+))?$/.exec(
+      quoi,
     );
-  if (
-    !m ||
-    /(?<= |^)(?:achats?|achete\w*|fournisseurs?|matieres?|revient|tickets?|couverts?|clients?|kilo|kg)(?= |$)/.test(
-      texte,
-    )
-  )
-    return null;
-  return m[1] && !/^(?:cartes?|produits?|articles?)$/.test(m[1]) ? m[1] : "";
+  if (f && (!f[2] || SANS_PRECISER.test(f[2])))
+    return { famille: /^(?:carte|produit|article)/.test(f[1]!) ? "" : f[1]! };
+  // « Le plat du soir » est un nom de la carte, et non un moment.
+  const produit = /^plats? du (?:jour|midi|soir)(?= |$)/.exec(quoi)?.[0] ?? nomDeProduit(quoi);
+  return produit ? { produit } : null;
 }
 /** « Prix de revient du café » : ce que coûte le plat, lu dans sa fiche technique. */
 export function prixDeRevientDemande(texte: string): string | null {

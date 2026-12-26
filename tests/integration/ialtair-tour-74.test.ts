@@ -238,6 +238,19 @@ describe("le prix de vente moyen", () => {
   });
   it("une famille sans vente : absente, et non zéro", async () =>
     expect((await seul("prix moyen des desserts en novembre")).certitude).toBe("absente"));
+  it.each(["prix de vente moyen de la formule midi", "prix moyen du plat du soir en novembre"])(
+    "%s : ce produit, et non toute la carte (CA15-131)",
+    async (q) => {
+      const b = await seul(q);
+      expect(b.titre).toMatch(/^Prix de vente : (?:formule midi|plat du soir)/);
+      expect(plat(b.texte)).toMatch(/TTC en moyenne/);
+    },
+  );
+  it("un produit inconnu : absent, et non la moyenne de la carte", async () => {
+    const b = await seul("prix de vente moyen du verre de vin");
+    expect(b.certitude).toBe("absente");
+    expect(b.texte).toContain("verre");
+  });
   it("le prix d'achat moyen n'est pas un prix de vente", async () =>
     expect((await dire("prix d'achat moyen du beurre")).titre).not.toContain("Prix de vente moyen"));
 });

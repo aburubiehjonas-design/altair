@@ -308,6 +308,10 @@ export const INTENTIONS: readonly Intention[] = [
       [15, "^(?:les |mes )?ventes (?:de |d )(?:cafes?|vins?|bieres?|desserts?|plats?|pizzas?|burgers?)(?= |$)"],
       [
         15,
+        "prix (?:de vente )?moyens?(?: de vente)? (?:de |d |du |des )(?:la |l |les |mes |ma |nos |un |une )?(?:plats?|entrees?|desserts?|boissons?|vins?|bieres?|cocktails?|menus?|formules?|pizzas?|burgers?|cartes?)(?= |$)",
+      ],
+      [
+        15,
         "^combien de (?:formules?|cafes?|thes?|vins?|bieres?|cocktails?|desserts?|entrees?|pizzas?|burgers?|salades?) vendue?s?(?= |$)",
       ],
       [15, "(?:ca|chiffre) moyen (?:le|du|des|les) (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s?"],

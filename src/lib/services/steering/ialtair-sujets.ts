@@ -171,7 +171,8 @@ async function repondreSujetBrut(id: IntentionId, d: DemandeVue): Promise<Bloc[]
   if (unService && !produitsVendus(d.texte).length && deuxSortesDeJours(d.texte))
     return [await REPONSEURS[id === "couverts" ? id : "ca"]!(d)].flat().map((b) => sansPrecision(b, [unService]));
   const moyen = id === "ca" || id === "prix_produit" || id === "plats" ? prixMoyenDemande(d.texte) : null;
-  if (moyen !== null && sujetOuvert(d, "ca")) return [await prixMoyen(d, moyen)];
+  if (moyen && sujetOuvert(d, "ca"))
+    return ["produit" in moyen ? await prixDeVente(d, moyen.produit) : await prixMoyen(d, moyen.famille)];
   if (VENTES_FILTRABLES.has(id)) {
     const produits = produitsVendus(d.texte),
       lieu = lieuDemande(d.texte),
