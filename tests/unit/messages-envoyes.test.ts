@@ -31,6 +31,14 @@ describe("le premier du mois s'écrit « 1er »", () => {
     expect(premierDuMois("21 déc.")).toBe("21 déc.");
     expect(premierDuMois("11 déc. 01:00")).toBe("11 déc. 01:00");
   });
+  it("un mois en lettres ne va jamais avec un jour sur deux chiffres (« mardi 01 déc. »)", () => {
+    const fautes = sources("src").flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(/\{[^{}]*day: "2-digit"[^{}]*\}/g)]
+        .filter((m) => /month: "(short|long)"/.test(m[0]))
+        .map((m) => `${f} : ${m[0].replace(/\s+/g, " ")}`),
+    );
+    expect(fautes).toEqual([]);
+  });
   it("aucune page n'écrit une date en lettres sans passer par dateFr ou premierDuMois", () => {
     const fautes = sources("src").flatMap((f) => {
       if (f === "src/lib/format/premier-du-mois.ts") return [];

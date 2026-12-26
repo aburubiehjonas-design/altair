@@ -20,7 +20,7 @@ export const longDay = (d: string | null | undefined) =>
   d
     ? dateFr({
         weekday: "long",
-        day: "2-digit",
+        day: "numeric",
         month: "short",
         year: "numeric",
         timeZone: "UTC",
