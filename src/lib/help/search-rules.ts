@@ -58,7 +58,7 @@ const fall = new RegExp(` ${FALL} `);
 const someone = new RegExp(` ${SOMEONE} `);
 /** Un client blessé n'est pas un accident du travail, et ces mots-là parlent d'autre chose. */
 const notWork = new RegExp(
-  ` ${oneOf("client, cliente, clients, risques, duerp, prévention, extincteur, extincteurs, numéro, numéros, téléphone, prix, vente, ventes, chiffre, alarme, revenu, revenue, reprend, reprise, corriger, combien, annuler, liste, visite, affiche, affichage, contrôle, commission, internet, courant, électricité, caisse s'est, veau, bœuf, porc, agneau, cochon, vendu, vendue, marge, menu, recette, CA")} `,
+  ` ${oneOf("accès, client, cliente, clients, risques, duerp, prévention, extincteur, extincteurs, numéro, numéros, téléphone, prix, vente, ventes, chiffre, alarme, revenu, revenue, reprend, reprise, corriger, combien, annuler, liste, visite, affiche, affichage, contrôle, commission, internet, courant, électricité, caisse s'est, veau, bœuf, porc, agneau, cochon, vendu, vendue, marge, menu, recette, CA")} `,
 );
 /** « Le frigo, il s'est coupé » : c'est l'appareil. */
 const thing = new RegExp(
@@ -103,6 +103,14 @@ export const NO_RETURN: Readonly<Record<string, RegExp>> = {
   "supprimer-un-restaurant":
     / (?:restaurant|resto|etablissement|societe|entreprise|brasserie|bistrot|bar|cafe|pizzeria|creperie|boutique|adresse|site|enseigne|affaire|fond) /,
   "effacer-les-donnees-dun-client": / (?:client|cliente|convive|habitue|rgpd|coordonnee|fiche|personnelle) /,
+};
+
+const ABOUT_ALTAIR =
+  / (?:altair|logiciel|application|appli|site|abonn\w*|desabonn\w*|mandat|sepa|acce|bloque\w*|gratuit\w*|essai|iban|rib|(?:ma|notre) carte bancaire|moyen de paiement|autorisation|prelevement (?:refuse|signe)\w*|impaye) /;
+/** Payer ALTAIR n'est pas payer l'URSSAF, ni encaisser un client : ces guides demandent un mot sur le logiciel. */
+export const ALTAIR_BILLING: Readonly<Record<string, RegExp>> = {
+  "gerer-son-abonnement": ABOUT_ALTAIR,
+  "regler-une-facture-altair": ABOUT_ALTAIR,
 };
 
 const HOME_THING =
