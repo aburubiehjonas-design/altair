@@ -270,3 +270,11 @@ export function contractToShow<C extends { id: string; startDate: string; endDat
   const version = current ?? (chain ? versionToday(chain.versions, today) : null);
   return { version, since: chain?.root.startDate ?? version?.startDate ?? null };
 }
+
+/**
+ * Durée hebdomadaire à comparer aux heures faites. Passé au forfait en jours, un contrat garde sa durée d'origine (elle sert à
+ * convertir le salaire), mais il n'a plus d'heures dues par semaine : null, comme une durée inconnue (C02-214).
+ */
+export const dueWeeklyHours = (
+  c: { weeklyHours: string | null; timeMeasure?: string | null } | null | undefined,
+): string | null => (!c || c.timeMeasure === "jours" ? null : c.weeklyHours);

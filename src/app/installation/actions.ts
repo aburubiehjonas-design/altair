@@ -4,6 +4,7 @@ import { z } from "zod";
 import { checkSetupToken, createFirstOwner } from "@/lib/services/account/setup";
 import { login } from "@/lib/services/core/auth";
 import { requestMeta, setSessionCookie } from "@/lib/auth/session";
+import { retenirAppareil } from "@/lib/web/retenir-appareil";
 import { asForm } from "@/lib/web/action-args";
 
 export type SetupState = { error: string | null; values: { orgName: string; email: string; displayName: string } };
@@ -36,6 +37,9 @@ export async function setupAction(_prev: SetupState, form: FormData): Promise<Se
   );
   if (!created.ok) return { error: created.message, values };
   const session = await login(d.email, d.password, meta);
-  if (session.ok === true) await setSessionCookie(session.token, session.expiresAt);
+  if (session.ok === true) {
+    await setSessionCookie(session.token, session.expiresAt);
+    await retenirAppareil(session.userId, session.token);
+  }
   redirect(session.ok === true ? "/administration" : "/login");
 }

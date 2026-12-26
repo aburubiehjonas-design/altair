@@ -24,3 +24,9 @@ it("les pages RH repartent aussi de zéro : le cadre commun porte la clé (C07-1
     "<Fragment key={est.id}>{children}</Fragment>",
   );
 });
+
+it("le bouton « Restaurant » de l'en-tête fait repartir toutes les pages de zéro (C07-130)", () => {
+  expect(readFileSync("src/app/(app)/layout.tsx", "utf8")).toContain(
+    "<Fragment key={`${s.org.id}:${chosenRestaurant}`}>{children}</Fragment>",
+  );
+});

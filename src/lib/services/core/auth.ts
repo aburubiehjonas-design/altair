@@ -116,7 +116,7 @@ export type LoginResult =
       delayMs?: number;
     };
 
-/** `deviceToken` : jeton du cookie « appareil » (appareil déjà utilisé par ce compte, S-02). */
+/** `deviceToken` : contenu du cookie « appareil » (appareil déjà utilisé par ce compte, S-02). */
 type Meta = { ip: string | null; userAgent: string | null; deviceToken?: string | null };
 
 /**
@@ -232,12 +232,26 @@ export async function accountLocks(
   return out;
 }
 
-async function isKnownDevice(userId: string, token: string | null | undefined, dbx: DB): Promise<boolean> {
-  if (!token || !/^[A-Za-z0-9_-]{20,100}$/.test(token)) return false;
+/** Personnes reconnues sur un même navigateur (ordinateur du bureau) : une de plus fait oublier la moins récente. */
+export const JETONS_PAR_NAVIGATEUR = 5;
+/** Jetons du cookie « appareil », un par personne, séparés par un point ; ce qui n'en est pas un est ignoré. */
+export const jetonsAppareil = (cookie: string | null | undefined): string[] =>
+  (cookie ?? "")
+    .slice(0, 1000)
+    .split(".")
+    .filter((j) => /^[A-Za-z0-9_-]{20,100}$/.test(j))
+    .slice(0, JETONS_PAR_NAVIGATEUR);
+/** Le jeton de la personne qui se connecte en tête, ceux des autres derrière. */
+export const cookieAppareil = (jeton: string, autres: readonly string[]): string =>
+  [jeton, ...autres.filter((j) => j !== jeton)].slice(0, JETONS_PAR_NAVIGATEUR).join(".");
+
+async function isKnownDevice(userId: string, cookie: string | null | undefined, dbx: DB): Promise<boolean> {
+  const jetons = jetonsAppareil(cookie);
+  if (!jetons.length) return false;
   const [d] = await dbx
     .select({ id: schema.knownDevices.id })
     .from(schema.knownDevices)
-    .where(and(eq(schema.knownDevices.userId, userId), eq(schema.knownDevices.tokenHash, hashToken(token))))
+    .where(and(eq(schema.knownDevices.userId, userId), inArray(schema.knownDevices.tokenHash, jetons.map(hashToken))))
     .limit(1);
   return !!d;
 }

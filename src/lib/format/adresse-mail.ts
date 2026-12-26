@@ -9,6 +9,10 @@ export const MAIL_MAX = 200;
 export const estAdresseMail = (v: string, max: number = MAIL_MAX): boolean =>
   v.length <= max && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
+/** Ce qui ouvre un compte : son adresse e-mail, ou son nom d'utilisateur (jamais d'arobase, 3 à 30 signes). */
+export const estIdentifiant = (v: string): boolean =>
+  v.includes("@") ? estAdresseMail(v) : /^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(v);
+
 /**
  * Adresses qu'ALTAIR se donne lui-même : comptes de tablette (`…@tablettes.altair.invalid`), comptes effacés
  * (`supprime-…@altair.invalid`), inscriptions expirées (`…@invalid.altair`). Personne ne peut prendre l'une d'elles comme
