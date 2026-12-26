@@ -4,7 +4,7 @@ import { Alert, Card, CardTitle, Input, Select, tableClass } from "@/components/
 import { ActionForm } from "@/components/ui/action-form";
 import { applyHistoryAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
-import { monthLabel, pctFr, eur, frDate, frDay, signed, HistRow } from "./budget-commun";
+import { monthLabel, pctFr, eur, frDate, frDay, signed, histRow } from "./budget-commun";
 import type { BudgetPageData } from "./budget-donnees";
 
 /** Budget proposé à partir de l'historique. */
@@ -92,7 +92,7 @@ export function BudgetHistoryCard({
             )}
           </p>
           <div className="overflow-x-auto">
-            <PhoneTable className={tableClass}>
+            <PhoneTable roomy className={tableClass}>
               <thead>
                 <tr>
                   <th>Indicateur</th>
@@ -101,51 +101,48 @@ export function BudgetHistoryCard({
                 </tr>
               </thead>
               <tbody>
-                <HistRow
-                  k="revenueHt"
-                  label="Chiffre d'affaires HT"
-                  base={preview.base.revenueHt && eur(preview.base.revenueHt)}
-                  target={preview.targets.revenueHt && eur(preview.targets.revenueHt)}
-                />
-                <HistRow
-                  k="covers"
-                  label="Couverts"
-                  base={preview.base.covers && Number(preview.base.covers).toLocaleString("fr-FR")}
-                  target={preview.targets.covers === null ? null : preview.targets.covers.toLocaleString("fr-FR")}
-                />
-                <HistRow
-                  k="chargesHt"
-                  label="Charges d'exploitation HT"
-                  base={preview.base.chargesHt && eur(preview.base.chargesHt)}
-                  target={preview.targets.chargesHt && eur(preview.targets.chargesHt)}
-                />
-                <HistRow
-                  k="foodCostPct"
-                  label="Coût nourriture"
-                  base={
+                {histRow({
+                  k: "revenueHt",
+                  label: "Chiffre d'affaires HT",
+                  base: preview.base.revenueHt && eur(preview.base.revenueHt),
+                  target: preview.targets.revenueHt && eur(preview.targets.revenueHt),
+                })}
+                {histRow({
+                  k: "covers",
+                  label: "Couverts",
+                  base: preview.base.covers && Number(preview.base.covers).toLocaleString("fr-FR"),
+                  target: preview.targets.covers === null ? null : preview.targets.covers.toLocaleString("fr-FR"),
+                })}
+                {histRow({
+                  k: "chargesHt",
+                  label: "Charges d'exploitation HT",
+                  base: preview.base.chargesHt && eur(preview.base.chargesHt),
+                  target: preview.targets.chargesHt && eur(preview.targets.chargesHt),
+                })}
+                {histRow({
+                  k: "foodCostPct",
+                  label: "Coût nourriture",
+                  base:
                     preview.base.food &&
-                    `${eur(preview.base.food)}${preview.targets.foodCostPct ? ` (${pctFr(preview.targets.foodCostPct)} du CA${preview.base.foodRevenueHt ? " nourriture" : ""})` : ""}`
-                  }
-                  target={preview.targets.foodCostPct && pctFr(preview.targets.foodCostPct)}
-                />
-                <HistRow
-                  k="beverageCostPct"
-                  label="Coût boissons"
-                  base={
+                    `${eur(preview.base.food)}${preview.targets.foodCostPct ? ` (${pctFr(preview.targets.foodCostPct)} du CA${preview.base.foodRevenueHt ? " nourriture" : ""})` : ""}`,
+                  target: preview.targets.foodCostPct && pctFr(preview.targets.foodCostPct),
+                })}
+                {histRow({
+                  k: "beverageCostPct",
+                  label: "Coût boissons",
+                  base:
                     preview.base.beverage &&
-                    `${eur(preview.base.beverage)}${preview.targets.beverageCostPct ? ` (${pctFr(preview.targets.beverageCostPct)} du CA${preview.base.drinksRevenueHt ? " boissons" : ""})` : ""}`
-                  }
-                  target={preview.targets.beverageCostPct && pctFr(preview.targets.beverageCostPct)}
-                />
-                <HistRow
-                  k="laborCostPct"
-                  label="Coût du personnel"
-                  base={
+                    `${eur(preview.base.beverage)}${preview.targets.beverageCostPct ? ` (${pctFr(preview.targets.beverageCostPct)} du CA${preview.base.drinksRevenueHt ? " boissons" : ""})` : ""}`,
+                  target: preview.targets.beverageCostPct && pctFr(preview.targets.beverageCostPct),
+                })}
+                {histRow({
+                  k: "laborCostPct",
+                  label: "Coût du personnel",
+                  base:
                     preview.base.payroll &&
-                    `${eur(preview.base.payroll)}${preview.targets.laborCostPct ? ` (${pctFr(preview.targets.laborCostPct)} du CA)` : ""}`
-                  }
-                  target={preview.targets.laborCostPct && pctFr(preview.targets.laborCostPct)}
-                />
+                    `${eur(preview.base.payroll)}${preview.targets.laborCostPct ? ` (${pctFr(preview.targets.laborCostPct)} du CA)` : ""}`,
+                  target: preview.targets.laborCostPct && pctFr(preview.targets.laborCostPct),
+                })}
               </tbody>
             </PhoneTable>
           </div>
