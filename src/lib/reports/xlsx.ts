@@ -61,6 +61,21 @@ const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="0.0%"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="9" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`;
 
+/** Styles communs, plus un format de nombre par mesure rencontrée. */
+const withFormats = (codes: string[]) =>
+  codes.length
+    ? STYLES.replace(
+        /<numFmts count="3">(.*?)<\/numFmts>/,
+        (_, own: string) =>
+          `<numFmts count="${3 + codes.length}">${own}${codes.map((c, i) => `<numFmt numFmtId="${167 + i}" formatCode="${esc(c)}"/>`).join("")}</numFmts>`,
+      )
+        .replace('<cellXfs count="8">', `<cellXfs count="${8 + codes.length}">`)
+        .replace(
+          "</cellXfs>",
+          `${codes.map((_, i) => `<xf numFmtId="${167 + i}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`).join("")}</cellXfs>`,
+        )
+    : STYLES;
+
 export function xlsxDoc(
   sheetName: string,
   head: string[],
@@ -98,13 +113,24 @@ export function xlsxDoc(
 }
 
 /** Case d'un classeur : texte, nombre (écriture décimale « 1234.56 ») ou date (numéro de série Excel). */
+/** `unit` : unité affichée après le nombre (« 1,4 °C »), qui reste un nombre pour les calculs. */
 /** `percent` : pourcentage affiché avec ce nombre de décimales (`number` vaut 0.055 pour « 5,5 % »). */
-export type BookCell = { text: string } | { number: string; euros?: boolean; percent?: number } | { date: number };
+export type BookCell =
+  { text: string } | { number: string; euros?: boolean; percent?: number; unit?: string } | { date: number };
 
 /** Classeur de plusieurs feuilles, sans ligne d'en-tête imposée (conversion d'un document en tableur). */
 export function xlsxBook(sheets: { name: string; rows: (BookCell | null)[][] }[]): Uint8Array {
+  // Un format par unité et par nombre de décimales, à la suite des styles communs.
+  const measures: string[] = [];
+  const measureStyle = (number: string, unit: string) => {
+    const decimals = /\.(\d+)$/.exec(number)?.[1]?.length ?? 0;
+    const code = `#,##0${decimals ? `.${"0".repeat(decimals)}` : ""}" ${unit.replace(/"/g, "")}"`;
+    if (!measures.includes(code)) measures.push(code);
+    return ` s="${8 + measures.indexOf(code)}"`;
+  };
   const cell = (v: BookCell | null, ref: string) => {
     if (!v) return "";
+    if ("number" in v && v.unit) return `<c r="${ref}"${measureStyle(v.number, v.unit)}><v>${v.number}</v></c>`;
     if ("number" in v) {
       const percent = v.percent === undefined ? "" : ` s="${5 + Math.min(2, v.percent)}"`;
       const style = percent || (v.euros ? ' s="2"' : /\.\d{2}$/.test(v.number) ? ' s="4"' : "");
@@ -132,7 +158,10 @@ export function xlsxBook(sheets: { name: string; rows: (BookCell | null)[][] }[]
         const v = r[j];
         // Une ligne d'une seule case (titre, phrase) déborde à droite : elle n'élargit pas la première colonne.
         if (!v || r.filter(Boolean).length === 1) return n;
-        return Math.max(n, "text" in v ? v.text.length : "number" in v ? v.number.length + 3 : 10);
+        return Math.max(
+          n,
+          "text" in v ? v.text.length : "number" in v ? v.number.length + 3 + (v.unit?.length ?? 0) : 10,
+        );
       }, 8);
     const widths = Array.from({ length: cols }, (_, j) => Math.min(60, width(j) + 2));
     const rows = s.rows
@@ -152,7 +181,7 @@ export function xlsxBook(sheets: { name: string; rows: (BookCell | null)[][] }[]
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((s, i) => `<sheet name="${esc(s)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`),
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
-    "xl/styles.xml": strToU8(STYLES),
+    "xl/styles.xml": strToU8(withFormats(measures)),
     ...files,
   });
 }
