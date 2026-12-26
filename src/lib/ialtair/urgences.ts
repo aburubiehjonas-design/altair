@@ -31,6 +31,14 @@ const PAS_LA_PEAU = mots(
   "combien|chemises?|uniformes?|vestes?|tabliers?|pantalons?|recoudre|cousu\\w*|couture|machines?|caisse|tablettes?|ecran|appareils?|appuy\\w*|clique\\w*|page|site|application|four|frigos?|lampe|voyant|interrupteur|boutons? (?:de|du|d) (?!la figure|partout)\\w+|plaques? (?:de|a|du|chauffante?s?|electriques?|vitro\\w*|induction|gaz|en (?:fonte|inox|metal|verre)|pour)|induction|nettoy\\w*|vins?|viandes?|steaks?|sauce (?:est|trop|devient|reste)|fruits? rouges|poivrons?|tomates|pos(?:e|ee|er|ent)|cass\\w*|achet\\w*|rang\\w*|perdu|dans le rouge|compte|tresorerie|chiffres?|en rouge|depuis (?:hier|toujours|longtemps|plusieurs|quelques|\\d+|une? (?:semaine|mois|jours?|ans?)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|la semaine)",
 );
 
+const PERSONNE_BLESSEE: Definition = {
+  titre: "Une personne blessée ou qui va mal",
+  texte:
+    "Appelez tout de suite le 15, le 18 ou le 112 si elle saigne beaucoup, respire mal, a très mal, ne peut plus bouger, a reçu un choc à la tête ou ne répond pas normalement. Dans le doute, appelez : c'est le médecin qui décide. En attendant, écartez le danger, ne la laissez pas seule, ne la déplacez pas après une chute et ne retirez pas un objet planté. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures. Pour un client, notez l'heure, le lieu et les témoins.",
+  page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
+  certitude: "partielle",
+};
+
 const URGENCES: readonly RegleDite[] = [
   // Une personne qui veut mourir : quelqu'un à qui parler, avant tout le reste (CA15-75).
   {
@@ -102,7 +110,7 @@ const URGENCES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "(?:coincee?s?|bloquee?s?|enfermee?s?)(?= ).*(?<= )(?:ascenseur|monte charge|chambre froide|congelateur|chambre negative)|(?:ascenseur|chambre froide)(?= ).*(?<= )(?:coincee?s?|enfermee?s?)",
+        "(?:coincee?s?|bloquee?s?|enfermee?s?)(?= ).*(?<= )(?:ascenseur|monte charge|chambre froide|congelateur|chambre negative)|(?:ascenseur|chambre froide)(?= ).*(?<= )(?:coincee?s?|enfermee?s?)|(?:ascenseur|monte charge|monte plats?|chambre (?:froide|negative)|congelateur|reserve|cave|toilettes)(?= ).*(?<= )(?:bloquee?|coincee?|en panne|ferme(?:e|r)?|s ouvre (?:plus|pas))(?= ).*(?<= )(?:quelqu un|personne|salariee?|serveu\\w+|cuisini\\w+|commis|client|cliente|enfant|collegue|livreur)|(?:quelqu un|salariee?|serveu\\w+|cuisini\\w+|commis|client|cliente|enfant|collegue|livreur) (?:est |a l interieur |reste )?dans (?:l |le |la )(?:ascenseur|monte charge|chambre (?:froide|negative)|congelateur|cave|reserve)(?= ).*(?<= )(?:s ouvre (?:plus|pas)|bloquee?|en panne)",
       ),
     ],
     sauf: mots("combien|produits?|marchandises?"),
@@ -420,6 +428,18 @@ const URGENCES: readonly RegleDite[] = [
       page: { href: "/administratif/pannes", label: "Signaler la panne" },
     },
   },
+  // « Un livreur est tombé sur le sol mouillé » (CA15-95) : la personne, et non sa livraison.
+  {
+    si: [
+      mots(
+        "(?:clients?|clientes?|livreurs?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|cheffe|salariee?s?|employee?s?|collegues?|enfants?|quelqu un|dame|monsieur|personne|apprentie?|stagiaire|barman|facteur|passante?|visiteur)(?: \\w+){0,3} (?:(?:est|sont|etait) tombee?s?|(?:vient|viennent) de tomber|a (?:glisse|chute|trebuche|fait une chute)|s est (?:etale|cogne|pris)\\w*)",
+      ),
+    ],
+    sauf: mots(
+      "combien|malade|enceinte|internet|informatique|en panne|d accord|amoureu\\w*|sur (?:un |une )?(?:cheveu|insecte|erreur|promo\\w*)|chiffre|ventes?|fievre|planning|clavier",
+    ),
+    dit: PERSONNE_BLESSEE,
+  },
 ];
 
 /** Un danger pour quelqu'un, et rien d'autre. */
@@ -457,13 +477,7 @@ const PAS_UNE_BLESSURE = mots(
 export function blessureDite(texte: string, nommee = false): Definition | null {
   if (PAS_UNE_BLESSURE.test(texte) || (!nommee && !PERSONNE.test(texte) && !ABIME.test(texte))) return null;
   if (!MAL.test(texte) && !CORPS.test(texte)) return null;
-  return {
-    titre: "Une personne blessée ou qui va mal",
-    texte:
-      "Appelez tout de suite le 15, le 18 ou le 112 si elle saigne beaucoup, respire mal, a très mal, ne peut plus bouger, a reçu un choc à la tête ou ne répond pas normalement. Dans le doute, appelez : c'est le médecin qui décide. En attendant, écartez le danger, ne la laissez pas seule, ne la déplacez pas après une chute et ne retirez pas un objet planté. Pour un salarié, déclarez ensuite l'accident du travail dans les 48 heures. Pour un client, notez l'heure, le lieu et les témoins.",
-    page: { href: "/administratif/securite", label: "Ouvrir le registre de sécurité" },
-    certitude: "partielle",
-  };
+  return PERSONNE_BLESSEE;
 }
 
 /** Dite quand la question n'est pas comprise : aucune liste ne couvre tous les dangers. */

@@ -47,6 +47,22 @@ const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
   {
     si: [
+      mots("fournisseurs?|livreurs?|boucher|boulanger|poissonnier|primeur|grossiste|brasseur|caviste"),
+      mots(
+        "(?:livre|livrent|vient|repond|travaille|fournit)(?:nt)? (?:plus|pas)|(?:a |est )?(?:ferme|en faillite|en liquidation|en greve|en rupture)|arrete (?:de livrer|son activite)",
+      ),
+    ],
+    sauf: mots("combien|quels?|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|jours? feries?|paye\\w*"),
+    dit: {
+      titre: "Un fournisseur qui ne livre plus",
+      texte:
+        "Appelez-le pour savoir si c'est pour un jour ou pour de bon, et demandez une réponse écrite. Pour ce service, passez chez un grossiste ou un autre fournisseur, en gardant tickets et étiquettes. Demandez à deux concurrents un prix sur vos dix produits les plus achetés. Annulez les commandes en attente par écrit, et réclamez avoirs et acomptes avant de changer. Vérifiez les allergènes des produits de remplacement, puis modifiez vos fiches techniques.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots(
         "(?:nom|contact) (?:de |du |de la |de l |d )(?:mon |ma |notre |mes )?(?:comptable|expert comptable|plombier|electricien|frigoriste|chauffagiste|assureur|banquier|avocat|depanneur|proprietaire|syndic|serrurier|medecin du travail)",
       ),
@@ -772,7 +788,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz",
+        "viandes?|poissons?|poulets?|volailles?|sauces?|produits?|plats?|creme|lait|oeufs?|fruits de mer|huitres?|moules?|jambon|pains?|baguettes?|brioches?|farine|fruits?|yaourts?|charcuterie|crevettes?|saumon|thon|steaks?|boeuf|porc|agneau|fromages?|beurre|legumes?|salades?|saucisses?|bouillon|riz",
       ),
       mots(
         "(?:sent|sentent|odeur|couleur|aspect) (?:\\w+ )?(?:mauvais\\w*|bizarres?|fort|drole|pas bon|le \\w+|suspecte?|anormale?|gris|verdatre|l ammoniaque)|(?:pas|plus) (?:l air )?frais|tourne|moisi\\w*|gonflee?s?|collante?s?|gluante?s?",
@@ -1168,7 +1184,7 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu|(?:sent|sentait|pue) (?:l |la |le )?(?:alcool|vin|biere)",
+        "ivres?|saoule?s?|soule?s?|bourree?s?|alcoolisee?s?|drogue\\w*|a bu|boit|boivent|buvait|(?:sent|sentait|pue) (?:l |la |le )?(?:alcool|vin|biere)",
       ),
       mots("salariee?s?|serveu\\w+|cuisiniere?s?|employee?s?|plongeu\\w+|chef|barman|commis|equipe|quelqu un"),
     ],
@@ -2354,11 +2370,8 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [
-      mots("pains?|baguettes?|brioches?|viennoiseries"),
-      mots("rassis|dur|secs?|d hier|de la veille|reste|restes|moisi\\w*"),
-    ],
-    sauf: mots("combien|commander|fournisseur|boulanger|stock"),
+    si: [mots("pains?|baguettes?|brioches?|viennoiseries"), mots("rassis|dur|secs?|d hier|de la veille|reste|restes")],
+    sauf: mots("combien|moisi\\w*|commander|fournisseur|boulanger|stock"),
     dit: {
       titre: "Du pain rassis",
       texte:

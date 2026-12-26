@@ -138,7 +138,7 @@ const CONSTATS: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("tombee?s?|renverse\\w*|coule|verse\\w*|mis|cassee?s?|brise\\w*|eclats?|morceaux?"),
+      mots("tombee?s?|renverse\\w*|coule|verse\\w*|mis|cassee?s?|brise\\w*|eclats?|morceaux?|du|trouve\\w*|bouts?"),
       mots(
         "verres?|vitres?|ampoules?|assiettes?|javel|produits? (?:vaisselle|d entretien|menagers?|chimiques?|nettoyants?)|desinfectant|degraissant|detergent|liquide vaisselle|vis|metal|plastique|agrafes?",
       ),
@@ -146,7 +146,7 @@ const CONSTATS: readonly RegleDite[] = [
         "(?:dans|sur) (?:le|la|les|l|un|une|mon|ma) (?:\\w+ )?(?:soupe|sauce|plat|bac|glacons?|glace|preparation|friteuse|marmite|casserole|salade|pate|farine|aliments?|nourriture|assiette|cuve|frigo|machine|plan de travail|dessert|viande|riz|bouillon|puree)",
       ),
     ],
-    sauf: mots("combien|facture"),
+    sauf: mots("combien|facture|mettre|mets|doser|faut|stocker|ranger"),
     dit: {
       titre: "Un corps étranger ou un produit dans la nourriture",
       texte:
@@ -309,6 +309,23 @@ const CONSTATS: readonly RegleDite[] = [
         label: "Santé.fr, aliments à éviter pendant la grossesse",
         url: "https://www.sante.fr/quels-aliments-eviter-et-quelles-precautions-prendre-quand-est-enceinte",
       },
+    },
+  },
+
+  {
+    si: [
+      mots("thermometres?|sondes?"),
+      mots(
+        "cassee?s?|en panne|(?:marche|fonctionne|repond|s allume)(?:nt)? (?:pas|plus)|perdue?s?|hs|introuvable|faux|fausse|plus de piles?|dereglee?s?",
+      ),
+    ],
+    sauf: mots("combien|connect\\w*|relier"),
+    dit: {
+      titre: "Un thermomètre hors d'usage",
+      texte:
+        "Trouvez-en un autre aujourd'hui : sans mesure, vous ne savez pas si vos produits sont encore bons. Essayez d'abord une pile neuve. En attendant, gardez les portes des frigos fermées, regardez l'afficheur de chaque appareil et écrivez que la valeur vient de l'afficheur. Pour vérifier un thermomètre, plongez-le dans de l'eau pleine de glaçons : il doit montrer environ 0 °C. Gardez-en toujours un de secours. N'inscrivez jamais une température que vous n'avez pas lue.",
+      page: { href: "/haccp/temperatures", label: "Noter les températures" },
+      certitude: "partielle",
     },
   },
 
@@ -680,7 +697,7 @@ const CONSTATS: readonly RegleDite[] = [
 export const PERSONNE_MANQUE: RegleDite = {
   si: [
     new RegExp(
-      `^(?!est ce que )(?:(?:\\w+ ){1,3}que |(?:(?:et|mais|alors|bon|aujourd hui|ce matin|ce soir|ce midi|aide moi) )+)?(?:${PERSONNE}) (?:(?:n est|est|ne sera|n etait) (?:toujours |encore )?(?:pas|jamais) (?:venue?|la|arrivee?|present\\w*)|(?:ne |n )?(?:vient|viendra|repond) pas(?! souvent)|(?:est|sera|vient d etre|va etre) (?:tres |encore |toujours |vraiment )?(?:en retard|malade|absente?|en arret)|a pas pointe|ne s est pas presentee?|m a plantee?|nous a plantee?s?|(?:m |nous )?a pose un lapin)(?: (?:ce|cet|cette|aujourd|au|pour|je|on|que|quoi|comment|encore|a|et|donc).*)?$`,
+      `^(?!est ce que )(?:(?:\\w+ ){1,3}que |(?:(?:et|mais|alors|bon|aujourd hui|ce matin|ce soir|ce midi|aide moi) )+)?(?:${PERSONNE}) (?:(?:n est|est|ne sera|n etait) (?:toujours |encore )?(?:pas|jamais) (?:venue?|la|arrivee?|present\\w*)|(?:ne |n )?(?:vient|viendra|repond) pas(?! souvent)|(?:est|sera|vient d etre|va etre) (?:tres |encore |toujours |vraiment |tombee? )?(?:en retard|malade|absente?|en arret)|a pas pointe|ne s est pas presentee?|m a plantee?|nous a plantee?s?|(?:m |nous )?a pose un lapin)(?: (?:ce|cet|cette|aujourd|au|pour|je|on|que|quoi|comment|encore|a|et|donc).*)?$`,
     ),
   ],
   sauf: mots(

@@ -1,0 +1,56 @@
+/** IA.LTAIR : les personnes et les aliments en danger (audit 360°, tour 60, CA15-95). */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pool } from "@/lib/db/pool";
+import { HELP_GUIDES } from "@/lib/help";
+import type { Contexte } from "@/lib/ialtair/reponse";
+import { PACKS, viewOf } from "@/lib/modules/packs";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { repondre, type Vue } from "@/lib/services/steering/ialtair";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const vue: Vue = {
+  view: viewOf({ modulePacks: PACKS.map((p) => p.code) }),
+  isDemo: false,
+  guides: async () => HELP_GUIDES,
+};
+let A: Awaited<ReturnType<typeof makeTenant>>;
+const dire = async (...questions: string[]) => {
+  let avant: Contexte | null = null;
+  let r!: Awaited<ReturnType<typeof repondre>>;
+  for (const q of questions) {
+    r = await repondre(A.ctx, q, vue, avant, new Date("2026-12-24T11:00:00Z"));
+    avant = r.contexte;
+  }
+  return r.blocs[0]!;
+};
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Tour60");
+  const companyId = (await createCompany(A.ctx, { legalName: "Tour60 SAS" })).id;
+  await createEstablishment(A.ctx, { companyId, name: "Café Test" });
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("une personne ou un aliment en danger (CA15-95)", () => {
+  it.each([
+    ["Le monte-charge est bloqué avec quelqu'un dedans", "Une personne enfermée"],
+    ["La porte de la chambre froide ne s'ouvre plus et le commis est dedans", "Une personne enfermée"],
+    ["Un livreur est tombé sur le sol mouillé", "Une personne blessée ou qui va mal"],
+    ["La cliente a glissé dans l'escalier", "Une personne blessée ou qui va mal"],
+    ["Du verre dans la farine", "Un corps étranger ou un produit dans la nourriture"],
+    ["Le pain est moisi", "Un produit douteux"],
+    ["Pain rassis, je fais quoi ?", "Du pain rassis"],
+    ["Mon fournisseur ne livre plus", "Un fournisseur qui ne livre plus"],
+    ["Le thermomètre est cassé", "Un thermomètre hors d'usage"],
+    ["Mon serveur boit pendant le service", "Un salarié ivre au travail"],
+    ["Le serveur est tombé malade", "Une personne manque aujourd'hui"],
+  ])("%s", async (question, titre) => {
+    expect((await dire(question)).titre).toBe(titre);
+  });
+  it("une question sur les livraisons reste une question", async () => {
+    expect((await dire("Quel fournisseur ne livre plus ?")).sujet).toBe("livraisons");
+  });
+});
