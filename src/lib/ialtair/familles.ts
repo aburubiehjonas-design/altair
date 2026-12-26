@@ -116,7 +116,7 @@ const AUTREMENT_DIT: readonly (readonly [RegExp, string])[] = [
     "qu est ce que j ai a faire",
   ],
   [
-    /^(?:est ce que )?(?:je suis|on est|nous sommes) (?:bien )?(?:dans (?:les clous|les temps|l objectif)|en (?:avance|retard) sur (?:l |mon )?objectif)(?= |$)/,
+    /^(?:est ce que )?(?:je suis|on est|nous sommes) (?:bien )?(?:dans (?:les clous|les temps|l objectif)|en (?:avance|retard) sur (?:l |mon )?objectif)(?= |$)(?! (?:sur|pour|cote) (?:le |la |les |mon |ma |mes )?(?:personnel|salaires|masse|equipe|loyer|matieres?|marchandises|food|energie))/,
     "ou j en suis de mon objectif",
   ],
   [
@@ -1304,6 +1304,51 @@ export function relireFamille(ecrit: string): string {
       .replace(
         /^(?:a partir de|a) quelle heure (?:est ce que )?(?:je suis|on est|je deviens|on devient) rentable(?: (?:le|la|dans la) (?:jour|journee))?$/,
         "seuil de rentabilite par jour",
+      )
+      // « CA de la fête nationale », « ventes d'halloween » : une date, et non le nom d'un produit.
+      .replace(
+        /(?<=^(?:mon |mes |le |les |quel (?:est|etait) le )?(?:ca|chiffre(?: d affaires)?|ventes?|recettes?|couverts) )(?:de |d |a |pour )?(?:la |l )?(fete nationale|fete du travail|fete de la musique|halloween)(?= |$)/,
+        (_, nom: string) =>
+          `du ${{ "fete nationale": "14 juillet", "fete du travail": "1er mai", "fete de la musique": "21 juin", halloween: "31 octobre" }[nom]}`,
+      )
+      // « Prévois-moi le chiffre du 31 » : une prévision, donc le 31 à venir et non le dernier passé.
+      .replace(
+        /^(?:prevois|prevoyez|anticipe|estime)(?: moi| nous)? (?:le |les |mon |mes |la |ma )?(?:chiffre(?: d affaires)?|ca|ventes|recettes?) (?!d hier|du mois dernier|de la semaine derniere)/,
+        "prevision du ca ",
+      )
+      // « Mon plat qui me coûte le plus cher à faire » : une recette, et non un salaire.
+      .replace(
+        /^(?:c est quoi |quel est |quels sont )?(?:le |mon |les |mes )?(plats?|recettes?|desserts?|entrees?) (?:qui )?(?:me |nous )?coute(?:nt)? le plus(?: cher)?(?: a (?:faire|produire|preparer))?$/,
+        "mon $1 le plus cher a faire",
+      )
+      // « Quand commence Camille ? » : la date de son contrat.
+      .replace(
+        /^quand (?:est ce que )?(?:commence|demarre|debute) (?!le |la |les |l |mon |ma |mes |un |une )([a-z]{3,})$/,
+        "quand $1 a commence",
+      )
+      // « Ça sert à quoi le prime cost ? » : ce que le mot veut dire, et non son montant.
+      .replace(
+        /^(?:(?:et )?(?:ca|il|elle) )?(?:sert|servent) a quoi (?:le |la |les |l |un |une )?(.+)$/,
+        "c est quoi $1",
+      )
+      // « Je suis dans les clous sur le personnel ? » : ce coût face au repère.
+      .replace(
+        /^(?:est ce que )?(?:je suis|on est|suis je|sommes nous) (?:dans les (?:clous|normes?)|bon|bien|au bon niveau) (?:sur|pour|cote) (?:le |la |les |mon |ma |mes )?(personnel|salaires|masse salariale|equipe|loyer|matieres?|marchandises|food cost|energie)$/,
+        "part de $1 dans le ca",
+      )
+      // « Pourquoi le bénéfice est si bas ? » : où part l'argent, et non la liste des anomalies.
+      .replace(
+        /^pourquoi (?:le |mon |ma |la |notre |est ce que je fais (?:si |aussi )peu de )?(?:benefices?|resultat|marge|rentabilite) (?:est |sont )?(?:si |aussi |trop |tres )?(?:bas|basse|faible|petite?|mauvaise?|nulle?)$/,
+        "comment ameliorer ma rentabilite",
+      )
+      .replace(
+        /^(?:fais |faire |fais moi )?(?:le |un )?(?:point|bilan|resume) (?:sur |de |des )(?:mes |les |nos )?fournisseurs$/,
+        "combien ai je achete ce mois ci et chez qui",
+      )
+      // « Qui remplace Camille si elle est malade ? » : la même recherche que « qui peut remplacer Camille ? ».
+      .replace(
+        /^qui (?:remplace|remplacerait|remplacera) (?!le |la |les |un |une )([a-z]{3,}) (?:si|quand) .+$/,
+        "qui peut remplacer $1",
       )
       // « Je n'arrive pas à me connecter à ma caisse » : la liaison de la caisse, et non le mot de passe.
       .replace(

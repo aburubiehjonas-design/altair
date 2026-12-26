@@ -1,6 +1,9 @@
 # Feuille de route
 
 **26/12/2026 (v0.3650.0)** : Aide, audit 360°, tour 58 : guides de l'abonnement, du remplaçant et du relevé faux, quatre remarques du contre-audit de la v0.2312.
+**26/12/2026 (v0.2313.0)** : lecture des PDF, audit 360°, chantier 13, tour 66 : chaque restaurant à son tour, durée maximale par lot (C13-163).
+**26/12/2026 (v0.2315)** : AltairPDF, audit 360°, tour 38 : montants oubliés relus sur une facture photographiée de côté ou dans l'ombre.
+
 **25/12/2026 (v0.2297.0)** : abonnement à ALTAIR, 249 € HT par mois et par restaurant, signé en ligne et prélevé par la banque de l'éditeur, sans prestataire de paiement (ADR-470, migration 0323).
 
 **25/12/2026 (v0.2295.0)** : Aide, audit 360°, tour 56. Guide des objectifs de coûts, installation d'une appli en un bouton, écran d'erreur et guide introuvable plus clairs.
@@ -536,6 +539,7 @@
 **25/12/2026 (v0.2249)** : site public (audit 360°, chantier 09, tour 40) : fonctions récentes ajoutées (bon de livraison en photo, publications automatiques, départ d'un salarié), neuf questions de plus pour IA.LTAIR.
 **25/12/2026 (v0.2290)** : site public (audit 360°, chantier 09, tour 41) : captures téléchargées à la taille exacte de l'écran, espacement régulier de la page Inscription.
 **25/12/2026 (v0.2291)** : site public (audit 360°, chantier 09, tour 42) : un fichier de moins avant l'affichage de chaque écran, grand titre de l'accueil aéré.
+**25/12/2026 (v0.2316)** : site public (audit 360°, chantier 09, tour 43) : après l'inscription, une adresse e-mail mal tapée se corrige sans tout retaper ; tour 44 : page Tarifs complète et offre plus claire à l'inscription.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

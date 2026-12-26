@@ -6,6 +6,7 @@
 - [x] v0.2306.0 (Administration ALTAIR, tour 51) : interrupteurs d'urgence oubliés signalés (C14-155), sauvegardes et test de restauration visibles (C14-156).
 - [x] Audit 360°, chantier 03, tours 39 et 40 (v0.2307) : mercuriales Excel lues en entier, produits courants reconnus, fiches fournisseur, prix et Stocks plus lisibles (C03-251 à C03-255).
 - [x] Audit 360°, chantier 13, tour 65 (v0.2309.0) : AltairPDF, un traitement annulé ou trop long s'arrête vraiment, espace disque plafonné (C13-161, C13-162).
+- [x] Audit 360°, chantier 13, tour 66 (v0.2313.0) : lecture des PDF, chaque restaurant à son tour (C13-163).
 - [x] v0.2297.0 : abonnement à 249 € HT (signature en ligne, factures, fichier SEPA, impayés, engagement d'un an), 6 tours d'audit. Reste au porteur : identifiant créancier et IBAN dans Admin › Abonnements › Réglages (K-3380).
 - [x] v0.2284.0 (Administration ALTAIR, tour 50) : santé de la base juste en ligne (C14-152), requêtes des restaurants visibles (C14-153), téléphone et impression (C14-154).
 - [x] v0.2292.0 : audit 360°, chantier 11, tours 47 à 49 : changer de restaurant ou de société garde la page regardée (C11-088) ; « Ajouter l'offre » se vide après l'enregistrement (C11-089) ; réponses de formulaire lues par un lecteur d'écran (C11-090).
@@ -400,12 +401,14 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 40 (v0.2249) : fonctions récentes ajoutées, neuf questions de plus pour IA.LTAIR.
 - [x] Audit 360°, chantier 09, site vitrine, tour 41 (v0.2290) : captures téléchargées à la taille exacte de l'écran, espacement régulier de la page Inscription.
 - [x] Audit 360°, chantier 09, site vitrine, tour 42 (v0.2291) : un fichier de moins avant l'affichage de chaque écran, grand titre de l'accueil aéré.
+- [x] Audit 360°, chantier 09, site vitrine, tour 43 (v0.2316) : après l'inscription, une adresse e-mail mal tapée se corrige sans tout retaper ; tour 44 : page Tarifs complète et offre plus claire à l'inscription.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
 - [x] AltairPDF, Word modifiable (v0.1110) : tableaux, paragraphes, titres et images, pages remises droites.
 - [x] AltairPDF, factures en tableau et comparaison (v0.1360) : lecture rangée par rangée, lignes décalées ignorées.
 - [x] Audit 360°, chantier 20, tour 34 (v0.2076) : photos en PowerPoint, images JPEG 2000 en PNG, commentaires restants annoncés par « Assainir » (CA20-51 à CA20-53).
+- [x] Audit 360°, chantier 20, tour 38 (v0.2315) : cases oubliées d'une facture photographiée relues ou signalées, meilleur choix de la version à lire (CA20-62, CA20-63).
 - [x] Audit 360°, chantier 20, tour 37 (v0.2278) : page de côté ou gondolée remise à plat avant lecture dans tous les outils OCR, passages non lus annoncés, barre de l'éditeur sous l'en-tête (CA20-59 à CA20-61).
 - [x] Audit 360°, chantier 20, tours 35 et 36 (v0.2245) : « PDF en Excel » comparé case par case, photos HEIC converties par le serveur, TIFF à fond transparent refusé, menu des outils de l'éditeur sur téléphone, nom manuscrit lu à une lettre près noirci (CA20-54 à CA20-58).
 - [x] Audit 360°, chantier 20, tour 32 (v0.1553) : scan posé de travers redressé avant lecture, dans « Rendre un scan cherchable », « Lire le texte », « Caviarder », Word et Excel ; mots au bord d'une ombre masqués et comptés (CA20-49, CA20-50).

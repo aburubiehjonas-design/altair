@@ -783,7 +783,7 @@ export const FAQ: { q: string; a: string }[] = frDeep([
   },
   {
     q: "Dois-je utiliser tous les modules ?",
-    a: "Non. À votre première connexion, vous choisissez les modules dont vous avez besoin. Vous pouvez n'utiliser que l'HACCP, ou seulement les commandes, et en ajouter d'autres plus tard.",
+    a: "Non. À votre première connexion, vous choisissez les modules dont vous avez besoin. Vous pouvez n'utiliser que l'HACCP, ou seulement les commandes, et en ajouter d'autres plus tard, sans changer de prix.",
   },
   {
     q: "Faut-il installer quelque chose ?",
