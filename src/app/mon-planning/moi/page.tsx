@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/settings-list";
 import { todayParis } from "@/lib/web/scope";
 import { noCurrentContractText } from "../documents/contract-text";
+import { mySubmit } from "@/components/team/my-space/styles";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Moi" };
@@ -102,7 +103,12 @@ export default async function MyProfilePage() {
         <p className="mb-3 text-sm text-muted">
           L&apos;essai arrive dans la cloche et, si vous les avez acceptées, sur ce téléphone dans la minute.
         </p>
-        <ActionForm action={testNotificationAction} submit="M'envoyer une notification d'essai" pending="Envoi…" />
+        <ActionForm
+          action={testNotificationAction}
+          submit="M'envoyer une notification d'essai"
+          pending="Envoi…"
+          buttonClass={mySubmit}
+        />
       </SettingsDisclosure>
     </SettingsGroup>
   );
@@ -156,7 +162,9 @@ export default async function MyProfilePage() {
           </p>
         </div>
       </header>
-      {missing.length > 0 && !e.archivedAt && <CompleteMyFile missing={missing} />}
+      {missing.length > 0 && !e.archivedAt && (
+        <CompleteMyFile missing={missing} known={{ postalCode: e.postalCode, city: e.city }} />
+      )}
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <div className="space-y-6">
           <SettingsGroup title="Mon travail">
@@ -238,6 +246,7 @@ export default async function MyProfilePage() {
                   uneFois
                   reset
                   className="mt-3 space-y-3"
+                  buttonClass={mySubmit}
                 >
                   <div>
                     <Label htmlFor="cor-field" required>
@@ -305,6 +314,7 @@ export default async function MyProfilePage() {
                   }}
                   submit="Enregistrer"
                   className="mt-3 space-y-3"
+                  buttonClass={mySubmit}
                 >
                   <div className="grid grid-cols-2 gap-3">
                     <div className="col-span-2">
