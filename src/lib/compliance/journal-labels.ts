@@ -486,6 +486,7 @@ const EXACT: Record<string, string> = {
   "platform.billing_settings": "Réglages des prélèvements modifiés",
   "platform.billing_batch": "Fichier de prélèvements créé",
   "platform.billing_batch_read": "Fichier de prélèvements consulté",
+  "platform.billing_invoices_export": "Factures d'ALTAIR téléchargées",
   "platform.billing_batch_paid": "Fichier de prélèvements encaissé",
   "platform.billing_batch_dropped": "Fichier de prélèvements abandonné",
   "platform.billing_refused": "Prélèvement refusé par la banque",

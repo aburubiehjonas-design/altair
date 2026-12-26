@@ -41,6 +41,8 @@ import {
 import { membersWithoutOffer, openOfferToMembers, runBilling } from "@/lib/services/billing/billing-run";
 import { issueDue } from "@/lib/services/billing/invoices";
 import { deleteClientNow } from "@/lib/services/platform/platform-admin";
+import { invoiceMonths, invoicesCsv } from "@/lib/services/billing/invoice-export";
+import { adminJournal } from "@/lib/services/platform/admin-journal";
 import { billingRevenue, revenueByMonth, revenueCsv } from "@/lib/services/billing/revenue";
 import { runEinvoices } from "@/lib/services/billing/einvoices";
 import { invoicePdf } from "@/lib/billing/documents";
@@ -934,6 +936,39 @@ describe("cas du fondateur", () => {
       { month: "2027-04", billedHt: 24900, receivedTtc: 0, places: 0, joined: 0, left: 0 },
       { month: "2027-05", billedHt: -24900, receivedTtc: 0, places: 0, joined: 0, left: 0 },
     ]);
+  });
+  it("factures du mois pour le comptable : avoir, paiement et total, client supprimé compris, tracé au journal (C14-165)", async () => {
+    const a = await member("Comptable", "2027-05-01");
+    await sign(a, "2027-04-05");
+    const b = await member("Annulée", "2027-05-01");
+    await sign(b, "2027-04-05");
+    await runBilling(at("2027-04-10"));
+    const [ko] = (await db.select().from(schema.billingInvoices)).filter((i) => i.organizationId === b.org.id);
+    await cancelInvoice(admin, ko!.id, meta, at("2027-04-11"));
+    await collect(admin, "2027-04-12", "2027-04-19");
+    await deleteClientNow(admin, { organizationId: a.org.id, confirmName: a.org.name }, meta);
+    expect(await invoiceMonths(admin)).toEqual(["2027-04"]);
+    const { fileName, body } = await invoicesCsv(admin, "2027-04", meta);
+    expect(fileName).toBe("altair-factures-2027-04.csv");
+    const lines = body.split("\r\n");
+    expect(lines).toHaveLength(5);
+    expect(lines.filter((l) => l.includes(";Avoir;"))).toHaveLength(1);
+    expect(body).toContain(";-249,00;-49,80;-298,80;Avoir émis;;");
+    expect(body).toMatch(/;249,00;49,80;298,80;Payée;19\/04\/2027;Prélèvement/);
+    expect(lines.at(-1)).toBe("Total du mois;;;;;;;;249,00;49,80;298,80");
+    await expect(invoicesCsv(admin, "2027-03", meta)).rejects.toThrow("Aucune facture");
+    await expect(invoicesCsv(admin, "2027-13", meta)).rejects.toThrow("Choisissez un mois");
+    await expect(invoicesCsv(b.userId, "2027-04", meta)).rejects.toThrow();
+    await expect(invoiceMonths(b.userId)).rejects.toThrow();
+    // Journal : les gestes d'un côté, avec la facture ou le fichier concerné ; les lectures de l'autre (C14-163).
+    const gestes = await adminJournal(admin, { kind: "abonnements" });
+    expect(gestes.lines.map((l) => l.label)).not.toContain("Fichier de prélèvements consulté");
+    expect(gestes.lines.find((l) => l.label.includes("avoir"))!.detail).toContain(`Facture ${ko!.number}`);
+    expect(gestes.lines.find((l) => l.label === "Fichier de prélèvements créé")!.detail).toMatch(
+      /, 1 prélèvement, 298,80/,
+    );
+    const lus = await adminJournal(admin, { kind: "consultations" });
+    expect(lus.lines[0]).toMatchObject({ label: "Factures d'ALTAIR téléchargées", detail: fileName });
   });
   it("une anomalie à vérifier passe en tête de la liste des membres", async () => {
     await member("Aaa calme", "2027-05-01");
