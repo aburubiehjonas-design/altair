@@ -279,7 +279,7 @@ describe("préparation des brouillons", () => {
       A.userId,
       5,
       "Marie Curie",
-      "Marie a adoré : accueil chaleureux et blanquette parfaite, merci Curie !",
+      "Accueil chaleureux et blanquette parfaite, un vrai régal, merci Marie Curie !",
     );
     expect(await generateGooglePostDrafts(T)).toBe(1);
     const [p] = await db.select().from(G).where(eq(G.establishmentId, est1));

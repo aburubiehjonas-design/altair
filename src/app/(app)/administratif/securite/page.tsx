@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { Printer } from "lucide-react";
 import { db, schema } from "@/lib/db/pool";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { TOPICS } from "@/lib/admin/registers";
+import { reportToDeposit } from "@/lib/administratif/piece-action";
 import {
   ACCIDENT_NOTE,
   deviceLabel,
@@ -173,9 +175,12 @@ function TodoCard({ points }: { points: SafetyReminder[] }) {
 function DueCard({
   due,
   est,
+  deposit,
   children,
 }: {
   due: SafetyRegister["due"];
+  /** Établissement quand la personne peut déposer un document, sinon null. */
+  deposit: string | null;
   /** Établissement quand la personne peut noter, sinon null. */
   est: string | null;
   children?: ReactNode;
@@ -199,6 +204,16 @@ function DueCard({
                     Fait le {fr(l.last.performedOn)}
                     {l.last.nextDueOn ? `, prochain le ${fr(l.last.nextDueOn)}` : ""}
                   </p>
+                )}
+                {deposit && reportToDeposit(l) && (
+                  <Link
+                    href={`/administratif/documents?e=${deposit}&piece=${reportToDeposit(l)}#deposer`}
+                    aria-label={`Déposer le rapport : ${l.label}`}
+                    className="inline-flex min-h-6 items-center text-xs font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                    data-deposit-report
+                  >
+                    Déposer le rapport
+                  </Link>
                 )}
                 {l.reworkOn && (
                   <p className="text-xs text-muted">
@@ -694,7 +709,11 @@ export default async function SafetyPage({
       <TodoCard points={points} />
       <div className="grid items-start gap-x-5 lg:grid-cols-2">
         <div className="min-w-0">
-          <DueCard due={r.due} est={manage ? est.id : null}>
+          <DueCard
+            due={r.due}
+            est={manage ? est.id : null}
+            deposit={hasPermission(s.ctx, "documents.manage") ? est.id : null}
+          >
             {manage && (
               <div id="noter" className="mt-3 scroll-mt-24 space-y-2" data-safety-add>
                 <AddFold label="Noter un contrôle ou une visite" open={isSafetyTopic(noter)}>

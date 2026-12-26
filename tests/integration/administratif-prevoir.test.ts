@@ -108,10 +108,13 @@ describe("échéances annoncées à l'avance", () => {
     expect((await adminBoard(A.ctx, est.id, { only: ["secu"] })).pieces[0]!.state).toBe("pret");
     // C06-178 : le dossier dit que le contrôle est noté, seul le rapport manque ; l'électricité, jamais notée, ne change pas.
     const [elec, ext] = (await adminBoard(A.ctx, est.id, { only: ["elec", "ext"] })).pieces;
+    expect(elec!.notedOn).toBeUndefined();
     expect(elec).toMatchObject({ code: "elec", state: "manquant", detail: "À déposer" });
     expect(ext).toMatchObject({
       code: "ext",
       state: "manquant",
+      // Date proposée au dépôt du rapport (C06-180).
+      notedOn: day(-5),
       detail: `Contrôle noté le ${day(-5).split("-").reverse().join("/")} au registre, rapport à déposer`,
     });
     expect(await runSafetyReminders(now, 11)).toBe(0);

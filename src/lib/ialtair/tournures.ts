@@ -87,6 +87,53 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:(?:fais|donne|prepare|sors)(?: moi)? )?(?:la |une |ma )?liste (?:de |des )courses(?: .*)?$/,
     "que faut il commander",
   ],
+  // « Qui a annulé samedi ? » : les réservations, et non la caisse.
+  [
+    /^(?:qui|quels clients|quelles tables) (?:a|ont) (?:annule|decommande)(?: (?:sa |leur |une )?(?:table|reservations?))?( .+)?$/,
+    (m) => `reservations annulees${m[1] ?? ""}`,
+  ],
+  // « Yanis a combien d'heures en trop ? »
+  [
+    /^(?:est ce que )?([a-z]{3,}) (?:a|a fait) (?:combien d |des )heures (?:en trop|en plus|sup)( .+)?$/,
+    (m) => `heures supplementaires de ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Combien de temps il me reste pour payer la TVA ? » : la date, et non la banque.
+  [
+    /^(?:combien de temps|combien de jours) (?:il )?(?:me |nous )?reste (?:t il )?(?:pour|avant de) (?:payer|declarer|regler) (?:la |l |les )?(tva|urssaf|impots?|cfe|salaires|paies?)$/,
+    (m) => `quand payer ${m[1] === "tva" || m[1] === "cfe" ? "la " : m[1] === "urssaf" ? "l " : "les "}${m[1]}`,
+  ],
+  // « Fais le point sur l'équipe » : les heures, et non tout le restaurant.
+  [
+    /^(?:fais|donne)(?: moi)? (?:le |un )(?:point|bilan|resume) (?:sur|de) (?:l |mon |notre )?equipe( .+)?$/,
+    (m) => `heures de l equipe${m[1] ?? " cette semaine"}`,
+  ],
+  // « Comment payer moins de charges ? » : les pistes tirées des vrais chiffres.
+  [
+    /^(?:comment|je veux|je voudrais|comment faire pour) (?:payer|avoir) moins de (?:charges|frais|depenses)$/,
+    "quelles charges puis je baisser",
+  ],
+  // « Combien on a fait de cafés hier ? » : ce produit, et non toutes les ventes (C15-522).
+  [
+    /^combien (?:est ce qu )?(?:j ai|on a|on|nous avons|t on) (?:fait|sorti|servi|envoye|passe) (?:de |d )(?!(?:plus|moins|mieux|mal|bien|couverts?|clients?|chiffres?|ca|ventes?|benefices?|marge|heures?|reservations?|argent|tickets?|tables?|jours?|pertes?|repas|services?|livraisons?|euros?|personnes?|commandes?|factures?|avis|controles?|releves?|achats?|offerts?|remises?|resultat|profit|gens|monde|nettoyages?|conges?|absences?|embauches?|contrats?|plannings?|plats?|produits?|temps|fois|tva|especes|cheques?|carte|cb|depenses?|charges?|marchandises?|entrees|sorties)(?= |$))([a-z]{3,}(?: (?:de |d |du |au |a la |a l )?(?!(?:hier|avant|ce|cette|en|le|la|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|semaine|mois|aujourd|depuis|du|au|dans|pour|sur|par|entre)(?= |$))[a-z]{3,})?)( .+)?$/,
+    (m) => `combien de ${m[1]} vendus${m[2] ?? ""}`,
+  ],
+  // « Kevin est arrivé à 9 » : son pointage, et non une livraison.
+  [
+    /^(?!(?:livraison|livreur|commande|client|facteur|depanneur|plombier|fournisseur|groupe|poisson|viande|pain|camion|colis|marchandise)(?= ))([a-z]{3,}) est arrivee? a \d{1,2}(?: ?h(?:eures?)?(?: ?\d{2})?)?$/,
+    (m) => `est ce que ${m[1]} a pointe aujourd hui`,
+  ],
+  [
+    /^(?:a quelle heure|quand) (?:est arrivee?|est ce que) ([a-z]{3,})(?: est arrivee?)?( .+)?$/,
+    (m) =>
+      /^(?:livraison|livreur|commande|la|le|les|ma|mon|mes|notre|on|je|tu|il|elle)$/.test(m[1]!) || !/arriv/.test(m[0])
+        ? m[0]
+        : `est ce que ${m[1]} a pointe${m[2] ?? " aujourd hui"}`,
+  ],
+  // « Je n'ai plus de temps » : par quoi commencer, et non le stock.
+  [
+    /^(?:je n ai|j ai|on n a|on a) (?:plus|pas|pas assez) (?:de|le) temps(?: .*)?$|^dis moi (?:un truc|quelque chose) (?:d )?utile$/,
+    "que dois je faire en priorite aujourd hui",
+  ],
   // « L'eau a augmenté de combien ? » : la dépense, et non le prix d'une bouteille.
   [
     /^(?:l |le |la )?(eau) (?:a )?(?:augmente|monte|baisse|pris) (?:de )?combien( .+)?$/,

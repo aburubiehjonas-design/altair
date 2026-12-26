@@ -18,6 +18,8 @@ type Piece = {
   many: boolean;
   /** Pièce à refaire régulièrement : sa date dit si elle est encore bonne. */
   ages?: boolean;
+  /** Contrôle noté au registre, rapport pas encore déposé (AAAA-MM-JJ). */
+  notedOn?: string;
   /** Document à remplacer, déjà choisi (venu par « Renouveler »). */
   replace?: string;
   /** `until` : échéance d'un fichier encore valable aujourd'hui (AAAA-MM-JJ). */
@@ -45,7 +47,9 @@ export function DepositForm({
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<string | null>(null);
   const [piece, setPiece] = useState(wanted);
-  const [dates, setDates] = useState(EMPTY);
+  // Contrôle déjà noté au registre : sa date est proposée, le papier lu la remplace, la personne la corrige (C06-180).
+  const notedOn = (code: string) => pieces.find((p) => p.code === code)?.notedOn ?? "";
+  const [dates, setDates] = useState({ ...EMPTY, issuedOn: notedOn(wanted) });
   const [over, setOver] = useState(false);
   const [found, setFound] = useState(false);
   const [warn, setWarn] = useState<string | null>(null);
@@ -64,6 +68,7 @@ export function DepositForm({
   const turn = useRef(0);
   const reading = lit && !skipped;
   const chosen = pieces.find((p) => p.code === piece);
+  const proposed = !!chosen?.notedOn && dates.issuedOn === chosen.notedOn;
   // Renouvelé en avance : remplacer l'attestation en cours laisserait au contrôleur un papier pas encore valable (C05-105).
   const early = stillValid(chosen?.docs ?? [], dates.expiresOn);
   const why = early.length > 0 && (
@@ -73,6 +78,7 @@ export function DepositForm({
     </p>
   );
   const pick = () => {
+    const kept = guessed.current ? "" : piece;
     if (guessed.current) setPiece("");
     guessed.current = false;
     startReading(async () => {
@@ -105,7 +111,10 @@ export function DepositForm({
         setPiece(known);
         guessed.current = true;
       }
-      setDates({ issuedOn: g?.issuedOn ?? "", expiresOn: g?.expiresOn ?? "" });
+      setDates({
+        issuedOn: g?.issuedOn ?? notedOn(known && !fixed.current ? known : kept),
+        expiresOn: g?.expiresOn ?? "",
+      });
       setFound(!!((known && !fixed.current) || g?.issuedOn || g?.expiresOn));
     });
   };
@@ -327,6 +336,7 @@ export function DepositForm({
                 onChange={(e) => {
                   guessed.current = false;
                   setPiece(e.target.value);
+                  if (!dates.issuedOn || proposed) setDates({ ...dates, issuedOn: notedOn(e.target.value) });
                 }}
               >
                 <option value="">Choisir…</option>
@@ -350,8 +360,15 @@ export function DepositForm({
                 name="issuedOn"
                 value={dates.issuedOn}
                 onChange={(e) => setDates({ ...dates, issuedOn: e.target.value })}
-                aria-describedby={chosen?.ages && !dates.issuedOn ? "d-issued-why" : undefined}
+                aria-describedby={
+                  proposed ? "d-issued-noted" : chosen?.ages && !dates.issuedOn ? "d-issued-why" : undefined
+                }
               />
+              {proposed && (
+                <p id="d-issued-noted" className="mt-1 text-xs text-muted" data-deposit-noted>
+                  Date du contrôle noté au registre. Corrigez-la si le rapport en porte une autre.
+                </p>
+              )}
               {chosen?.ages && !dates.issuedOn && (
                 <p id="d-issued-why" className="mt-1 text-xs text-muted">
                   Écrite sur le papier. Sans elle, il reste « À vérifier ».

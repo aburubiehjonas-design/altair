@@ -14,7 +14,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { settleNotifications } from "@/lib/services/core/notification-center";
 import { notify } from "@/lib/services/core/feedback";
@@ -193,6 +193,7 @@ export async function runPresenceAlerts(
         inArray(IC.provider, [GOOGLE_LISTING_PROVIDER, META_PROVIDER]),
         isNotNull(IC.establishmentId),
         eq(IC.status, "connected"),
+        organisationOuverte(IC.organizationId),
         eq(schema.organizations.isDemo, false),
       ),
     );
