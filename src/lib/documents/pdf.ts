@@ -36,6 +36,8 @@ export type Block =
       leftStampOffset?: Offset;
       rightStampOffset?: Offset;
     }
+  /** QR code PNG centré, à scanner sur une table. */
+  | { kind: "qr"; png: Uint8Array; side: number }
   /** Photos JPEG, deux par ligne, jamais coupées entre deux pages. */
   | { kind: "photos"; jpegs: Uint8Array[] }
   /** Cachet de vérification (v0.172) : QR code PNG à gauche, lignes de texte à droite, dans un cadre. */
@@ -268,6 +270,13 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           }
         }
         y -= 8;
+        break;
+      }
+      case "qr": {
+        ensure(b.side + 12);
+        const qr = await doc.embedPng(b.png);
+        page.drawImage(qr, { x: M.left + (width - b.side) / 2, y: y - b.side, width: b.side, height: b.side });
+        y -= b.side + 12;
         break;
       }
       case "photos": {

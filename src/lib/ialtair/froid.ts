@@ -71,11 +71,11 @@ const DEGRES =
   /(?<= )(?:a |de )?(moins |-|−)?(\d{1,2}(?:,\d)?) ?(?:°c?|degres?|c)(?= |$)|(?<= )(?:a |de )(moins )(\d{1,2}(?:,\d)?)(?= je | on | que | quoi |$)/;
 /** « Le poisson est arrivé à 5 degrés » : un fait annoncé, sans « que faire ? » (CA15-57). Une question demande le relevé. */
 const CONSTAT =
-  /^(?!(?:est ce|quel|quand|combien|ou|qui) )(?:.* )?(?:est|sont|etait|etaient|arrive\w*|livre\w*|livraisons?|recue?s?|reception|affiche|indique|monte\w*)(?= ).* (?:a |de )?(?:moins )?\d/;
+  /^(?!(?:est ce|quel|quand|combien|ou|qui) )(?:.* )?(?:est|sont|etait|etaient|arrive\w*|livre\w*|livraisons?|recue?s?|reception|affich\w*|indiqu\w*|monte\w*|(?:frigo|refrigerateur|congelateur|congelo|chambre froide|vitrine)(?= a \d))(?= ).* (?:a |de )?(?:moins )?\d/;
 
-/** « Le frigo est à 9 » : le mot « degrés » est sous-entendu. Les groupes sont ceux de `DEGRES`. */
+/** « Le frigo est à 9 », « il était à 9 hier soir » : le mot « degrés » est sous-entendu. Les groupes sont ceux de `DEGRES`. */
 const APPAREIL_A =
-  /^(?:le |la |mon |ma |notre )?(?:frigo|refrigerateur|congelateur|congelo|chambre froide|vitrine)(?: [a-z]+){0,3} (?:est|affiche|indique|monte)(?: monte)? (?:a )?(moins )?(\d{1,2}(?:,\d)?)$/;
+  /^(?:le |la |mon |ma |notre )?(?:frigo|refrigerateur|congelateur|congelo|chambre froide|vitrine)(?: [a-z]+){0,3}?(?: \d)?(?: (?:est|etait|affiche|affichait|indique|indiquait|monte|montait))?(?: monte)?(?: a| de)? (moins )?(\d{1,2}(?:,\d)?)(?: (?:hier|ce|cette|depuis|la nuit|aujourd hui|pendant|toute la)(?: \w+){0,3})?$/;
 
 /** « Le frigo du bar est à 9 degrés » : un appareil et sa place, et non le poisson de ce nom. */
 const PLACE =
@@ -85,7 +85,12 @@ function horsLimite(ecrit: string): Definition | null {
   // « Depuis ce matin » dit la durée, pas un relevé à lire.
   const texte = ecrit
     .replace(PLACE, "$1")
-    .replace(/ (?:depuis|des) (?:hier|ce matin|ce midi)(?: (?:soir|matin|midi))?(?= |$)/, "");
+    .replace(/ (?:depuis|des) (?:hier|ce matin|ce midi)(?: (?:soir|matin|midi))?(?= |$)/, "")
+    // « Il était à 9 hier soir » : le degré est donné, le moment ne demande pas le relevé.
+    .replace(
+      /(?<= )(a (?:moins )?\d{1,2}(?:,\d)?(?: ?(?:°c?|degres?|c))?) (?:hier|ce)(?: (?:soir|matin|midi|nuit))?$/,
+      "$1",
+    );
   const lu = DEGRES.exec(texte) ?? APPAREIL_A.exec(texte);
   if (!lu || !(QUE_FAIRE.test(texte) || CONSTAT.test(texte)) || MESURE.test(texte)) return null;
   const degres = `${(lu[1] ?? lu[3]) ? "-" : ""}${(lu[2] ?? lu[4]!).replace(",", ".")}`;

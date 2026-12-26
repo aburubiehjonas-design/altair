@@ -59,6 +59,18 @@ describe("lecture des PDF dans un processus borné (audit cyber 20/12, CX-08)", 
     expect(r.attachments).toEqual([]);
   }, 30_000);
 
+  it("rend entière la réponse d'un gros registre, bien plus longue qu'un envoi du processus (C13-184)", async () => {
+    const d = await PDFDocument.create();
+    const font = await d.embedFont(StandardFonts.Helvetica);
+    for (let p = 0; p < 100; p++) {
+      const page = d.addPage();
+      for (let i = 0; i < 60; i++) page.drawText(`Frigo ${p}-${i}`, { x: 50, y: 800 - i * 12, size: 9, font });
+    }
+    const r = await readPdfSandboxed(await d.save(), { items: true, maxPages: 200 });
+    expect(r.items).toHaveLength(100);
+    expect(r.items![99]!.some((i) => i.str === "Frigo 99-59")).toBe(true);
+  }, 60_000);
+
   it("une bombe de décompression est arrêtée sans faire grossir le serveur", async () => {
     const bomb = bombPdf(1_500_000_000);
     expect(bomb.length).toBeLessThan(2_000_000);
@@ -109,6 +121,12 @@ describe("lecture des PDF dans un processus borné (audit cyber 20/12, CX-08)", 
     expect(await lot).toEqual(Array(8).fill(null));
     expect(order).toEqual(["voisin", "lot"]);
   }, 150_000);
+
+  it("un lot dont les réponses dépassent leur place s'arrête, sans remplir la mémoire (C13-185)", async () => {
+    const files = Array(3).fill(await small()) as Uint8Array[];
+    expect(await readPdfsSandboxed(files, { merged: true }, { room: 20 })).toEqual([null, null, null]);
+    expect((await readPdfsSandboxed(files, { merged: true })).every(Boolean)).toBe(true);
+  }, 60_000);
 
   it("un lot dépasse son temps de lecture : la suite est illisible, le début est gardé", async () => {
     const [bomb, page] = [bombPdf(1_500_000_000), await small()];

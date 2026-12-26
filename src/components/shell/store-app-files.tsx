@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { appFileLinkAction } from "@/lib/web/app-file-actions";
-import { isAppFileRoute } from "@/lib/pwa/app-files";
+import { inPhoneBrowser, isAppFileRoute } from "@/lib/pwa/app-files";
 
 /** Dans une application des stores ? (identité « AltairApp/<code> » ajoutée par l'application native) */
 export const inStoreApp = () => typeof navigator !== "undefined" && /\bAltairApp\//.test(navigator.userAgent);
@@ -86,6 +86,17 @@ export async function openAppFile(href: string, opts: { newTab?: boolean } = {})
   return r.error;
 }
 
+/** Page publique (sans connexion) ouverte par le navigateur du téléphone : l'appli, elle, ne montre que son module. */
+async function openPublicPage(href: string) {
+  const url = inPhoneBrowser(new URL(href, window.location.href).href);
+  const browser = inAppBrowser();
+  if (!browser) window.location.href = url;
+  else
+    await browser.open({ url, presentationStyle: "fullscreen" }).catch(() => {
+      window.location.href = url;
+    });
+}
+
 /**
  * Applications des stores (v0.590, audit des applis AP-01/AP-02) : chaque lien ou formulaire vers un fichier ALTAIR
  * (PDF, export, document, fiche de paie) s'ouvre dans le navigateur du téléphone, qui sait l'afficher, l'enregistrer et
@@ -113,6 +124,12 @@ export function StoreAppFiles() {
       if (e.defaultPrevented || e.button !== 0) return;
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a) return;
+      // Page pour les clients (allergènes) : dans l'appli, elle tombait sur « Cette page appartient à un autre module ».
+      if (a.dataset.pagePublique !== undefined) {
+        e.preventDefault();
+        void openPublicPage(a.href);
+        return;
+      }
       const path = fileHref(a);
       if (!path) {
         // Page ALTAIR en « nouvel onglet » : dans l'application, elle partirait dans Safari sans la session ; elle s'ouvre

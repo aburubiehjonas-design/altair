@@ -69,6 +69,7 @@ import {
 import { TRAME_WEEKLY_HOURS, TrameError, trameBlocks, trameDocx, trameMissing } from "@/lib/team/contract-trames";
 import { writeAudit } from "@/lib/services/core/audit";
 import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
+import { withAgreedEnds } from "@/lib/services/team/contract-terms";
 import { trameForPosition } from "@/lib/services/team/contract-trames";
 import { sameSigner } from "@/lib/team/signataire";
 import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
@@ -972,6 +973,11 @@ async function generate(
     if (!chain) throw new HrDocumentError("Contrat introuvable.", { code: "introuvable" });
     if (NOT_GENERATED[chain.root.kind] && kind !== "certificat")
       throw new HrDocumentError(NOT_GENERATED[chain.root.kind]!);
+    // Contrat et avenant se relisent avec leur terme d'origine, pas la veille de l'avenant suivant (C02-198).
+    if (kind !== "certificat") {
+      chain.versions = await withAgreedEnds(ctx.organizationId, chain.versions, dbx);
+      chain.root = chain.versions.find((v) => v.id === chain.root.id)!;
+    }
     const target = chain.versions.find((v) => v.id === contractId)!;
     const trame =
       kind === "contrat" ? await trameFor(toData(chain.root), dbx, ctx.organizationId, e.establishmentId) : null;
