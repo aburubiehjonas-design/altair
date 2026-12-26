@@ -24,6 +24,7 @@ export function BillingCard({
   organizationId: string;
 }) {
   const a = b.account;
+  const now = new Date();
   const rows: [string, string][] = [
     ["Offre", `${OFFER_LABEL[a.offer]}, gratuite jusqu'au ${dayFr(parisDay(new Date(a.freeUntil.getTime() - 1)))}`],
     ...(b.live.length
@@ -89,7 +90,11 @@ export function BillingCard({
               <ActionForm action={stopNowAction} hidden={{ organizationId, id: s.id }} submit="Arrêter" pending="…">
                 <p className="text-meta text-muted">
                   À utiliser après un accord avec le membre (restaurant vendu, par exemple) : les mois suivants ne lui
-                  sont plus facturés. Une facture déjà émise s&apos;annule à part, dans Prélèvements ou Impayés.
+                  sont plus facturés.{" "}
+                  {b.live.length === 1 &&
+                    a.freeUntil <= now &&
+                    "C'est son seul abonnement : l'accès du compte se ferme aujourd'hui. "}{" "}
+                  Une facture déjà émise s&apos;annule à part, dans Prélèvements ou Impayés.
                 </p>
                 <AdminCodeField id={`code-arret-${s.id}`} />
               </ActionForm>
