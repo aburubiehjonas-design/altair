@@ -408,7 +408,7 @@ export async function fillPostingFields(
   }
   if (!byCode.size) throw new ComplianceError("Rien à enregistrer : remplissez au moins un champ.");
   const pre = await prefillValues(ctx, est.id, dbx, !scope.rh);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     // Un envoi à la fois par établissement (C12-053) : deux personnes qui complètent la même affiche ne s'effacent pas.
     await tx
       .select({ id: schema.establishments.id })
@@ -420,8 +420,17 @@ export async function fillPostingFields(
       .from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id)))
       .for("update");
-    for (const [code, added] of byCode) {
+    let saved = 0;
+    const kept: string[] = [];
+    for (const [code, asked] of byCode) {
       const r = rows.find((x) => x.code === code);
+      const model = postingByCode(code)!;
+      // Ces cases étaient vides à l'ouverture : une valeur déjà là vient d'un collègue. Elle était écrasée sans un mot (C05-115).
+      const taken = (key: string) => !!r?.values?.[key]?.trim() && r.values[key]!.trim() !== asked[key];
+      const added = Object.fromEntries(Object.entries(asked).filter(([key]) => !taken(key)));
+      for (const x of model.fields) if (asked[x.key] && taken(x.key)) kept.push(`${model.title} · ${x.label}`);
+      if (!Object.keys(added).length) continue;
+      saved++;
       await savePostingWith(
         ctx,
         est.id,
@@ -430,8 +439,8 @@ export async function fillPostingFields(
         tx as unknown as DB,
       );
     }
+    return { saved, kept };
   });
-  return byCode.size;
 }
 
 /**

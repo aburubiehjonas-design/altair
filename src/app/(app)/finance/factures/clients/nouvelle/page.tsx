@@ -1,6 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { requirePage } from "@/lib/auth/session";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -101,9 +101,9 @@ export default async function NewSalePage({
         {!est || customers === null ? (
           <p className="text-sm text-muted">
             Pennylane n'est pas relié pour ce restaurant.{" "}
-            <Link href="/banque/pennylane" className="text-accent hover:underline">
+            <LienIci href="/banque/pennylane" className="text-accent hover:underline">
               Relier Pennylane
-            </Link>
+            </LienIci>
           </p>
         ) : (
           <form action={newSaleAction} className="space-y-4" data-form="new-sale">

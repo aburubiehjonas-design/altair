@@ -1,0 +1,10 @@
+/*
+ * Feuille de l'application (audit 360°, chantier 10, tour 44) : globals.css, sans les classes qui ne servent qu'au site
+ * public. L'exclusion est ici et non dans globals.css, que la feuille du site (decouvrir/site-tailwind.css) importe aussi :
+ * elle y perdrait ses propres classes sans aucune erreur. Un écran de l'application n'utilise aucun composant du site.
+ */
+@import "./globals.css";
+@source not "../components/site";
+@source not "./decouvrir";
+@source not "../lib/site";
+@source not "../lib/releases/archive.ts";

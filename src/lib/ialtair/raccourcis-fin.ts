@@ -1,0 +1,203 @@
+/** Phrases réécrites avant lecture, dernière partie (voir `raccourcis.ts` pour l'ordre). */
+
+/** Mois par mois, meilleures journées, jour à ouvrir, objectif de coût et service par service. */
+export const raccourcisEvolutions = (texte: string): string =>
+  texte
+    // « Il reste combien samedi ? » : le résultat du jour, et non le stock.
+    .replace(
+      /^(?:il |ca )(?:me |nous )?(?:reste|laisse) combien (?=(?:hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce mois|cette semaine|le mois|la semaine|en \w+)(?= |$))/,
+      "resultat ",
+    )
+    // « Évolution du ticket moyen » : mois par mois, et non le seul mois en cours.
+    .replace(
+      /^(?:quelle est )?(?:l |la )?(?:evolution|courbe|progression) (?:de |du |des |de la |de ma |de mes |de mon )(ticket moyen|masse salariale|couverts|marge|charges)$/,
+      "$1 mois par mois sur les 12 derniers mois",
+    )
+    .replace(
+      /^(?:quelle est )?(?:l |la )?(?:evolution|courbe|progression) (?:de |du |des |de la |de ma |de mes |de mon )(couverts|charges) sur (?:les )?(\d{1,2}) (?:derniers )?mois$/,
+      "$1 mois par mois sur les $2 derniers mois",
+    )
+    .replace(
+      /^quelles? (?:categories?|familles?) (?:se |s )?(?:vend|marche|rapporte)(?:ent)?(?= |$).*$/,
+      "ventes par categorie",
+    )
+    .replace(/^(combien de jours) de fermeture(?= |$)/, "$1 ferme")
+    .replace(
+      /^(?:est ce qu |est ce que )?(?:on|je|nous) (?:a|ai|avons) progresse depuis (?=\w)/,
+      "ventes par mois depuis ",
+    )
+    .replace(
+      /^(?:quels? (?:sont |ont ete )?)?(?:les |mes |nos )?(?:\d{1,2} )?(meilleurs|pires) jours (?:de |d |en )(?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \d{4})?$)/,
+      (_, m: string) => `${m === "pires" ? "pire" : "meilleure"} journee de `,
+    )
+    .replace(
+      /^combien (?:me |nous )?rapporte le (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+      "ca vaut le coup d ouvrir le $1",
+    )
+    .replace(
+      /^(?:mon |le |quel (?:est |serait )?(?:mon |le )?)?(?:resultat|benefice) si (?:je |on |nous )?(?:ferme|fermais|fermait|fermons) (?=le )/,
+      "combien je perds si je ferme ",
+    )
+    .replace(
+      /^(?:combien (?:d |de )?heures (?:de |en )?(?:moins|trop) )(?:\w+ ){0,3}(?:au |le )?repere$/,
+      "ma masse salariale",
+    )
+    .replace(
+      /^(?:(?:mon |un )?objectif (?:de |d )?|viser |avoir )?(?:ma |mon |une |un |la |le )?(masse salariale|personnel|food cost|cout matieres?) (?:a |de |sous |inferieure? a |en dessous de |sous les )(\d{1,2}(?:,\d+)?) ?%(?: du ca)?$/,
+      (_, x: string, n: string) => `${/food|cout/.test(x) ? "achats" : "masse salariale"} pour rester a ${n} %`,
+    )
+    // « Combien j'ai en banque ce matin » : le solde connu, et non les ventes du matin.
+    .replace(
+      /^(.*(?<= |^)(?:banque|tresorerie|solde|sur (?:le|mon) compte)) (?:de )?(?:ce|du) (?:matin|midi|soir)$/,
+      "$1",
+    )
+    .replace(
+      /^(?:combien )?(?:me |ca me |ca )?coute(?:nt)? (?:un|une|le|les) ((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))s? (?:en |de )(?:personnel|salaires?|equipe|masse salariale)$/,
+      "cout du personnel le $1",
+    )
+    .replace(
+      /^(?:quel(?:le)? (?:est )?)?(?:le |mon |la )?(meilleure?|plus faible|pire|plus calme) (?:creneau|service) (?:du |le |de )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+      "$1 service par service le $2",
+    )
+    .replace(
+      /^quel service (?:marche|fonctionne|vend|tourne|rapporte) (?:le (mieux|plus|moins(?: bien)?))(?= |$)/,
+      "ventes par service $1",
+    );
+
+/** Face à l'an dernier, produit vendu, embauche à financer, congés et repos. */
+export const raccourcisComparaisonsEtSalaires = (texte: string): string =>
+  texte
+    .replace(
+      /^(si (?:je |on |nous )?(?:baisse|baissais|reduis|diminue|gagne)(?:s|ns)? )(?:mes |les |mon |le )?(?:achats?|marchandises?|cout d achat)(?= (?:de |d )?\d+(?:,\d+)? points?)/,
+      "$1mon cout matiere",
+    )
+    // « Face à la même semaine l'an dernier » : la comparaison à un an, sur les mêmes jours.
+    .replace(
+      /(?<= |^)(?:face a|contre|par rapport a|compare a) (?:la |le |aux? )?memes? (?:semaine|mois|periode|jours?|date) (?:de |d |il y a )?(?:l )?(?:an dernier|annee derniere|an passe|annee passee|un an)(?= |$)/,
+      "par rapport a l an dernier",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:on|je|nous) (?:fait|fais|faisons|a|ai) (plus|moins) de couverts (?=que |qu )/,
+      "couverts $1 ",
+    )
+    .replace(
+      /^(?:est ce que )?(?:je|on) (?:gagne|gagnais) (?:de l argent )?(?:plus|moins|mieux)(?: d argent)? (?:que|qu) /,
+      "resultat par rapport a ",
+    )
+    .replace(
+      /^combien (?:me )?(?:rapporte|fait gagner) une heure (?:de travail|travaillee|de salarie)$/,
+      "ca par heure travaillee",
+    )
+    .replace(
+      /^((?:le |la )?(?:\w+ )?(?:samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi)(?: dernier)?) (?:contre|par rapport a) /,
+      "ca de $1 par rapport a ",
+    )
+    // « Burgers vendus le midi » : ce produit-là, et non le classement de tous.
+    .replace(
+      /^(?:les |mes |des )?(?!(?:plus|moins|mieux|produits?|plats?|articles?|boissons|couverts|tickets?|menus?|formules?|ventes?|quoi|bien|jamais|pas|non|top|meilleure?s?|pires?|tout|tous|ont|est|sont|a|total)(?= |$))([a-z]{4,}s) vendue?s(?= |$)/,
+      "combien de $1 vendus",
+    )
+    // « Est-ce que mon CA baisse depuis l'été ? » : mois par mois, et non le total depuis cette date.
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:mon |mes |le |les |notre |nos )?(?:ca|chiffre(?: d affaires)?|ventes) (?:est |sont |il |elles |a |ont )?(?:en )?(?:baisse|baissent|monte|montent|augmente|augmentent|diminue|diminuent|recule|reculent|progresse|progressent|stagne|stagnent|chute|chutent|hausse) depuis (?=(?:l |le )?(?:ete|hiver|automne|printemps|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre))/,
+      "ventes par mois depuis ",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:je |on |nous )?(?:peux|peut|puis|pouvons)(?: je| on| nous)? (?:embaucher|recruter|prendre) ((?:\w+ ){0,5}?)(?:a |paye |payee )(\d{4})(?: net| brut)?(?: par mois)?$/,
+      "combien de ca pour financer un salaire de $2 euros",
+    )
+    .replace(
+      /^combien (?:me |ca |va me )?(?:coute|couterait|coutera) (?:l embauche (?:d |de )?|d embaucher |de recruter )(?:\w+ ){0,4}?a (\d{4})(?: ?(?:€|euros?))?(?: net| brut)?(?: par mois)?$/,
+      "combien de ca pour financer un salaire de $1 euros",
+    )
+    // « Est-ce que je peux embaucher à 2 000 € ? » : ce qu'il faudrait vendre en plus.
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:je |on |nous )?(?:peux|peut|puis|pouvons)(?: je| on| nous)? (?:embaucher|recruter|me payer|prendre) (?:\w+ ){0,5}?(?:a |paye |payee )?(\d{3,5}) ?(?:€|euros?)(?: .*)?$/,
+      "combien de ca pour financer un salaire de $1 euros",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:je |on )(?:paie|paye|achete) trop cher (?:le |la |les |l |mon |ma |mes )/,
+      "prix du ",
+    )
+    .replace(
+      /^(?:qui|quels? salaries?) (?:ne |n )?(?:a |ont |est |va )?(?:pas (?:du tout )?(?:travaille|bosse|venu)\w*|(?:travaille|bosse)\w* pas)(?= |$)/,
+      "qui est en repos",
+    )
+    .replace(
+      /^(?:qui|quels? salaries?) (?:a|ont) (?:encore |toujours )?des conges(?: payes)? (?:a (?:prendre|poser|solder)|en reste|restants?)$/,
+      "solde de conges",
+    )
+    .replace(
+      /^quand (?:est ce que |est ce qu )?(?:\w+ ){0,3}(?:atteint|atteins|atteindre|passe|depasse) (?:le |mon |notre )?(?:seuil(?: de rentabilite)?|point mort)(?= |$)/,
+      "seuil de rentabilite",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?((?:mes |les )?ventes (?:de |d |des )(?:\w+ ){1,3}?)(?:baissent|augmentent|montent|diminuent|progressent|chutent)(?= |$)/,
+      "$1",
+    );
+
+/** Une fois la phrase nettoyée : heures creuses, frigo, planning à compléter, caisse muette, heures faites. */
+export const raccourcisDerniers = (texte: string): string =>
+  texte
+    .trim()
+    // « Mes heures creuses en novembre » : celles des ventes, et non des heures de travail.
+    .replace(
+      /^(?:quelles? (?:sont |est )?)?(?:mes |les |mon |l |nos )?heures? creuses?(?= |$)/,
+      "l heure la plus calme",
+    )
+    // « Combien j'ai fait à la fête des mères ? » : les ventes de ce jour.
+    .replace(
+      /^(?:combien (?:est ce qu |est ce que )?(?:j ai|on a|nous avons|ai je|a t on) (?:fait|vendu|encaisse) (?:a |pour |le jour de )?|(?:(?:le |mon )?ca|(?:les |mes )?ventes) (?:de |pour |a )?)(?:la )?(?=fete des )/,
+      "ca ",
+    )
+    .replace(
+      /^(?:(?:le|mon|la|ma) )?((?:frigo|congelateur|chambre froide)(?: \w+){0,2}) (?:est |fait )?a (?:combien|quelle temperature)(?: de degres)?$/,
+      "temperature du $1",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:j ai|on a|ai je|a t on) (?:bien |deja )*(?:paye|regle)e? (?:la |les |ma |mes )(?:dernieres? )?factures? (?:du |de la |de l |de |des |chez )/,
+      "factures a payer chez ",
+    )
+    .replace(
+      /^(?:quels? |les |des |il y a des |combien de )?(?:shifts?|postes?|creneaux?|services?) (?:\w+ ){0,3}(?:pas|non|a) (?:pourvus?|pourvoir|couverts|remplis?)(?= |$)/,
+      "assez de monde au planning",
+    )
+    .replace(
+      /^(?:qu est ce qu |qu est ce que |que |quoi |qu )?(?:(?:il |on |je |reste t il |il reste )*(?:faut|doit|dois|reste|a) (?:il |on |je )?(?:a |encore )*)?(?:nettoyer|nettoyages? a faire)(?= |$)/,
+      "nettoyages a faire haccp",
+    )
+    .replace(
+      /^pourquoi (?:je (?:ne |n )?(?:vois|ai) pas|on (?:ne |n )?(?:voit|a) pas|il (?:n )?y a pas|j ai pas|je n ai pas) (?:encore )?(?:de |d |mes |les |le |mon )?(?:ventes?|ca|chiffres?)(?= |$).*$/,
+      "ma caisse est elle connectee",
+    )
+    .replace(
+      /^(?:quels? |les |mes )?(plats?|produits?|desserts?|entrees?|boissons?|vins?) (?:qui )?(?:ne |n )?se vend(?:ent)? jamais(?= |$)/,
+      "$1 les moins vendus",
+    )
+    .replace(
+      /^(?:est ce qu |est ce que )?(?:y a t il|il y a|j ai|ai je|on a|a t on) assez de (?:serveu\w*|cuisini\w*|monde|personnel|gens|salaries|personnes|bras)(?= |$)/,
+      "assez de monde au planning",
+    )
+    .replace(
+      /^(?:qu est ce qui|c est quoi qui|quoi) (?:me |nous )?coute le plus(?: cher)?(?= |$)(?! (?:en|chez|dans) )/,
+      "ma plus grosse charge",
+    )
+    .replace(
+      /(?<= |^)salaires? moyens?(?: (?:de|dans|pour) (?:l |mon |notre |toute l )?equipe)?(?= |$)(?! (?:de|d|en france|du secteur))/,
+      "cout moyen d un salarie",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:je |on )?(?:peux|peut|puis|ai le droit|a le droit)(?: je| on)? (?:de )?faire (?:travailler|bosser) (?:\w+ ){1,3}\d{1,2} ?h(?:eures?)?(?: (?:par|dans la|en une) (?:jour|journee))?$/,
+      "duree de travail legale par jour",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:mon |ma |mes |le |la |l )?(assurances?|bail|licences?|permis|kbis|contrat d entretien) (?:est|sont)(?: il| elle)? (?:encore |toujours |bien )*(?:valables?|valides?|perimee?s?|expiree?s?)$/,
+      "quand expire mon $1",
+    )
+    .replace(/(?<= |^)en fermant(?= |$)/, "si je ferme")
+    .replace(/^qui (?:est la|travaille ici) depuis (?:quand|combien de temps)$/, "anciennete de l equipe")
+    .replace(/^(?:les |mes )([a-z]+s(?: [a-z]+s)?) (?:me |nous )?rapportent combien(?= |$)/, "ventes de $1")
+    // « Qui fait trop d'heures ? » : les alertes du planning, et non le coût du personnel.
+    .replace(/^qui (?:fait|a|a fait|travaille) trop(?: d heures)?(?= |$)/, "quelqu un fait trop d heures")
+    // « Heures par semaine en novembre » : les heures faites, et non la durée légale.
+    .replace(/^(?:nombre d |combien d )?heures? par semaine (?=(?:en|de|depuis|ce|cette) )/, "heures travaillees ");

@@ -311,7 +311,13 @@ const attacks = (c: AccessContext, x: typeof id = id): Record<string, () => Prom
   "événement supprimé": () => deleteForecastEvent(c, x.event),
   "budget enregistré": () => saveBudget(c, { establishmentId: x.est, month: "2026-12", revenueHt: "1000" } as never),
   "budget depuis l'historique": () =>
-    applyBudgetFromHistory(c, { establishmentId: x.est, month: "2026-12", basis: "n1" as never, growthPct: "1" }),
+    applyBudgetFromHistory(c, {
+      establishmentId: x.est,
+      month: "2026-12",
+      basis: "n1" as never,
+      growthPct: "1",
+      today: "2026-11-29",
+    }),
   "paiement bloqué": () => setPayDecision(c, x.record, "hold", "pirate"),
   "facture liée": () => decidePennylaneMatch(c, { recordId: x.record, purchaseInvoiceId: x.invoice, decision: "same" }),
   "lien retiré": () => undoPennylaneMatch(c, x.record),

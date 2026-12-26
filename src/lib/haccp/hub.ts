@@ -8,7 +8,11 @@ import { LEVELS } from "./visite-blanche";
 import type { HaccpHubGroupCode, HaccpHubItem } from "./sections";
 
 export type HubTone = "danger" | "warning" | "neutral" | "success";
-export type HubStatus = { tone: HubTone; label: string };
+export type HubStatus = {
+  tone: HubTone;
+  label: string;
+  /** Vue « Tous » : restaurant en cause (le premier s'il y en a plusieurs). */ at?: string;
+};
 
 /** Contrôle de la visite blanche → entrée de « Tout le HACCP » qu'il concerne (les onglets de terrain n'y sont pas). */
 export const VISITE_CHECK_TO_HREF: Record<string, string> = {
@@ -70,16 +74,20 @@ const TONE_RANK: Record<HubTone, number> = { danger: 0, warning: 1, neutral: 2, 
  * avec le nom du site (ou le nombre de sites) en cause ; « À jour » seulement si chaque site évalué l'est. Les sites dont
  * la visite blanche n'a pas pu être calculée sont rendus à part, jamais comptés comme « à jour ».
  */
-export function mergeHubStatuses(sites: readonly { name: string; statuses: Record<string, HubStatus> | null }[]): {
+export function mergeHubStatuses(
+  sites: readonly { id: string; name: string; statuses: Record<string, HubStatus> | null }[],
+): {
   statuses: Record<string, HubStatus>;
   notEvaluated: string[];
 } {
   const notEvaluated = sites.filter((x) => !x.statuses).map((x) => x.name);
-  const evaluated = sites.filter((x): x is { name: string; statuses: Record<string, HubStatus> } => !!x.statuses);
+  const evaluated = sites.filter(
+    (x): x is { id: string; name: string; statuses: Record<string, HubStatus> } => !!x.statuses,
+  );
   const hrefs = new Set(evaluated.flatMap((x) => Object.keys(x.statuses)));
   const statuses: Record<string, HubStatus> = {};
   for (const href of hrefs) {
-    const per = evaluated.flatMap((x) => (x.statuses[href] ? [{ name: x.name, st: x.statuses[href]! }] : []));
+    const per = evaluated.flatMap((x) => (x.statuses[href] ? [{ id: x.id, name: x.name, st: x.statuses[href]! }] : []));
     const worst = Math.min(...per.map((p) => TONE_RANK[p.st.tone]));
     const bad = per.filter((p) => TONE_RANK[p.st.tone] === worst);
     const base = bad[0]!.st;
@@ -87,7 +95,11 @@ export function mergeHubStatuses(sites: readonly { name: string; statuses: Recor
     statuses[href] =
       base.tone === "success"
         ? base
-        : { tone: base.tone, label: `${base.label} · ${bad.length > 1 ? `${bad.length} sites` : bad[0]!.name}` };
+        : {
+            tone: base.tone,
+            label: `${base.label} · ${bad.length > 1 ? `${bad.length} sites` : bad[0]!.name}`,
+            at: bad[0]!.id,
+          };
   }
   return { statuses, notEvaluated };
 }

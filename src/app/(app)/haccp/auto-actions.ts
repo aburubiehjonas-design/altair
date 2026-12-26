@@ -20,6 +20,7 @@ import { closeFalseReadingGaps } from "@/lib/services/haccp/haccp-false-gaps";
 import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { str } from "@/app/(app)/haccp/champ";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -28,7 +29,6 @@ function toError(e: unknown): FormState {
   console.error("[haccp auto]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
-const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const TOKEN_LABEL =
   "Clé de la sonde, montrée une seule fois : à coller dans la passerelle de la sonde (en-tête Authorization: Bearer …).";
 

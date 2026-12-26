@@ -7,6 +7,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { startSupplierRecall, startTiacSuspicion } from "@/lib/services/haccp/haccp-alerts";
 import { asForm } from "@/lib/web/action-args";
+import { str } from "@/app/(app)/haccp/champ";
 
 export type AlertItem = { title: string; detail: string };
 export type AlertState = {
@@ -16,7 +17,6 @@ export type AlertState = {
   items: AlertItem[];
 };
 const idleState: AlertState = { status: "idle", message: null, steps: [], items: [] };
-const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 function fail(e: unknown): AlertState {

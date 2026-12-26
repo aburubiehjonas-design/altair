@@ -710,6 +710,35 @@ export async function getIssue(ctx: AccessContext, id: string, dbx: DB = default
   return r;
 }
 
+/**
+ * Qui s'occupe de chaque panne prise en charge, et depuis quand : lu dans le journal, où la prise en charge est déjà écrite.
+ * La fiche disait seulement « Prise en charge », deux responsables pouvaient appeler le même dépanneur (C06-182).
+ */
+export async function issuesTakenBy(
+  ctx: AccessContext,
+  issues: readonly { id: string; status: string }[],
+  dbx: DB = defaultDb,
+): Promise<Map<string, { by: string; at: Date }>> {
+  assertPermission(ctx, "maintenance.view");
+  const ids = issues.filter((i) => i.status === "en_cours").map((i) => i.id);
+  if (!ids.length) return new Map();
+  const G = schema.auditLog;
+  const rows = await dbx
+    .selectDistinctOn([G.entityId], { id: G.entityId, by: schema.users.displayName, at: G.createdAt })
+    .from(G)
+    .innerJoin(schema.users, eq(schema.users.id, G.userId))
+    .where(
+      and(
+        eq(G.organizationId, ctx.organizationId),
+        eq(G.entityType, "maintenance_issue"),
+        inArray(G.entityId, ids),
+        sql`${G.after}->>'status' = 'en_cours'`,
+      ),
+    )
+    .orderBy(G.entityId, desc(G.createdAt), desc(G.id));
+  return new Map(rows.map((r) => [r.id!, { by: r.by, at: r.at }]));
+}
+
 export async function readIssuePhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
   if (!isUuid(id)) throw new MaintenanceError("Photo introuvable.", { code: "introuvable" });

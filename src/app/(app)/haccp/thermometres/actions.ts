@@ -13,6 +13,7 @@ import {
 } from "@/lib/services/haccp/haccp-thermometers";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { str } from "@/app/(app)/haccp/champ";
 
 export type ThermoCheckState = FormState & { conform?: boolean; deviation?: string; measured?: string };
 
@@ -23,7 +24,6 @@ function toError(e: unknown): FormState {
   console.error("[thermometres]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
-const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const fmt = (v: string) => `${v.replace(".", ",").replace(/^-/, "−")} °C`;
 
 /** Vérification dans l'eau glacée. Sur la tablette partagée, la personne qui vérifie est obligatoire. */

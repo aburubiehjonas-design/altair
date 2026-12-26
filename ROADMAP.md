@@ -1,5 +1,10 @@
 # Feuille de route
 
+**26/12/2026 (v0.2456.0)** : le contrôle automatique refuse un filtre de lecture comparé à lui-même (audit 360°, chantier 13, tour 84).
+**26/12/2026 (v0.2457)** : Marketing, tour 42 : une année de campagnes clients simulée, cinq défauts corrigés.
+
+**26/12/2026 (v0.2467.0)** : HACCP, audit 360°, tour 46 : durées de conservation trop longues signalées, longs textes gardés entiers, anciennes corrections couvertes par un test (C01-284 à C01-286).
+**26/12/2026 (v0.2469.0)** : Achats, avoirs au montant exact et factures comparées à la bonne commande (audit 360°, chantier 03, tour 44).
 **26/12/2026 (v0.2424.0)** : Mon compte, alertes en attente envoyées à la nouvelle adresse, copie de ses données complétée (audit 360°, chantier 18, tour 12).
 **26/12/2026 (v0.2431.0)** : Aide, audit 360°, tour 61 : tous les guides rejoués au téléphone et à l'ordinateur, quatre corrigés, un guide de plus (borne de pointage), trois réponses franches. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 
@@ -114,6 +119,7 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 
 **25/12/2026 (v0.2505)** : Marketing, tour 34 : analyse des clients, page Facebook, Xiaohongshu, avis et WhatsApp plus lisibles.
 
+- v0.2463.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 60. Le nom de la personne qui s'occupe de chaque panne (C06-182, C06-183).
 - v0.2417.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 59. Du contrôle noté au dépôt de son rapport, en un geste (C06-180, C06-181).
 - v0.2380.0 (26/12/2026) : audit 360°, chantier 06 Sécurité, tour 58. Le registre, le dossier de contrôle et l'accueil disent la même chose (C06-178, C06-179).
 - v0.2274.0 (25/12/2026) : audit 360°, chantier 06 Sécurité, tour 57. Boutons et tuiles adaptés aux droits de chacun (C06-176, C06-177).
