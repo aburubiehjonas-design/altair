@@ -204,9 +204,9 @@ export async function cashPosition(
   const vat = await estimatedVat(scope, settings, { suppliers, customers, plTx }, synced, duplicated, due);
   const { salesFlows, salesNote, basis } = estimatedSales(today, horizon, sales, txs);
   // Ajoutées seulement avec les encaissements estimés, pour ne pas compter un côté sans l'autre (C19-001).
-  const { habitualWarnings, missingOutflows } = basis
+  const { habitualWarnings, missingOutflows, planNotes } = basis
     ? await addHabitualOutflows(scope, history, planItems, due)
-    : { habitualWarnings: [], missingOutflows: [] };
+    : { habitualWarnings: [], missingOutflows: [], planNotes: [] };
   due.sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
 
   /* Prévision */
@@ -269,6 +269,7 @@ export async function cashPosition(
     salesNote,
     missingOutflows,
     habitualWarnings,
+    planNotes,
     salesFlows,
     salesTotal: salesFlows.length ? sum(salesFlows) : null,
     warnings,

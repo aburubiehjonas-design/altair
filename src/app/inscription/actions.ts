@@ -13,9 +13,10 @@ import {
 import { DirectoryError } from "@/lib/structure/company-directory";
 import type { SiretLookupResult } from "@/app/(app)/administration/siret-actions";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { isValidSiret } from "@/lib/structure/identifiers";
 import { asForm, asText } from "@/lib/web/action-args";
 
-export type SignupState = { done: boolean; error: string | null; email?: string; stamp?: string };
+export type SignupState = { done: boolean; error: string | null; field?: string; email?: string; stamp?: string };
 const FIELDS = [
   "companyName",
   "establishmentName",
@@ -62,6 +63,7 @@ export async function signupAction(_p: SignupState, f: FormData): Promise<Signup
       return {
         done: false,
         error: r.error,
+        field: r.field,
         ...(r.outcome === "expired" ? { stamp: formStamp(Date.now(), (await requestMeta()).ip) } : {}),
       };
     if (r.sent && r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
@@ -75,6 +77,9 @@ export async function signupAction(_p: SignupState, f: FormData): Promise<Signup
 /** SIRET tapé sur la page d'inscription : fiche de l'annuaire public (lecture seule, limitée par adresse IP). */
 export async function signupSiretAction(raw: string): Promise<SiretLookupResult> {
   raw = asText(raw);
+  // La recherche accepte aussi un SIREN ailleurs ; ici seul le SIRET compte, son message ne doit pas parler d'autre chose.
+  if (raw && !isValidSiret(raw))
+    return { ok: false, error: "Ce numéro n'est pas un SIRET : comparez-le avec votre Kbis ou une facture." };
   try {
     return { ok: true, facts: await lookupSiretForSignup(String(raw ?? "").slice(0, 30), await requestMeta()) };
   } catch (e) {

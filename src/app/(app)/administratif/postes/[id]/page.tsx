@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -100,6 +101,7 @@ export default async function SheetPage({
         </>
       }
     >
+      <RestaurantFiche id={sheet.establishmentId} />
       {sp.ok === "1" && (
         <div className="mb-4">
           <Alert tone="success" title="Fiche enregistrée." />

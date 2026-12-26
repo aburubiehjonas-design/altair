@@ -27,7 +27,7 @@ export function parseTrialBalanceLine(o: Record<string, unknown>): TrialBalanceL
           : null;
   if (!num || !/^\d/.test(num.trim())) return null;
   // FIN-20 : un montant absent vaut 0 (aucun mouvement) ; un montant présent mais illisible n'est jamais lu comme 0 :
-  // la ligne est écartée (le contrôle « balance équilibrée » le signale).
+  // la lecture de la balance s'arrête alors avec le numéro du compte (C19-260).
   const amt = (v: unknown): string | null =>
     v === undefined || v === null
       ? "0"
@@ -89,6 +89,15 @@ export interface Sig {
   matieres: string;
   personnel: string;
   accounts: number;
+}
+
+/** Débits − crédits de toute la balance : 0 quand elle est entière. Sinon il manque un compte, ou une partie d'un compte. */
+export function balanceGap(lines: readonly TrialBalanceLine[]): string {
+  return lines
+    .reduce((a, l) => a.plus(toDecimal(l.debits)).minus(toDecimal(l.credits)), new D(0))
+    .toDecimalPlaces(2, D.ROUND_HALF_UP)
+    .abs()
+    .toFixed(2);
 }
 
 export function computeSig(lines: readonly TrialBalanceLine[]): Sig {

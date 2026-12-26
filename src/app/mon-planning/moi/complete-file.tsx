@@ -50,7 +50,15 @@ export function CompleteMyFile({
       >
         <div className="grid grid-cols-2 gap-3">
           {shown.map((k) => (
-            <div key={k} className={cn("min-w-0", !(pair && (k === "postalCode" || k === "city")) && "col-span-2")}>
+            <div
+              key={k}
+              className={cn(
+                "min-w-0",
+                // Tablette : deux champs par ligne, la rue garde toute la largeur.
+                !(pair && (k === "postalCode" || k === "city")) &&
+                  (k === "addressLine" ? "col-span-2" : "col-span-2 md:col-span-1"),
+              )}
+            >
               <Label htmlFor={`cf-${k}`}>{LABEL[k]}</Label>
               {k === "nationality" ? (
                 <CountryField id={`cf-${k}`} name={k} mode="nationality" defaultValue="" />

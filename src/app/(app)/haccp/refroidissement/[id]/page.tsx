@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -48,6 +49,7 @@ export default async function CoolingDetailPage({
   const ender = r.endBy ?? r.by;
   return (
     <>
+      <RestaurantFiche id={p.establishmentId} />
       <PageHeader
         eyebrow="ALTAIR HACCP · Refroidissement rapide"
         title={p.productLabel}
