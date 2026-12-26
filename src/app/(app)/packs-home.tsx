@@ -2,6 +2,7 @@ import { insecable } from "@/lib/format/espaces";
 import { cn } from "@/components/ui/cn";
 import { EcranAJour } from "@/components/haccp/ecran-a-jour";
 import Link from "next/link";
+import { avecLieu } from "@/lib/home/lieu";
 import { homeModules } from "@/lib/home/modules";
 import {
   Boxes,
@@ -67,7 +68,6 @@ const MODULE_ICON: Record<TodoModule, LucideIcon> = {
   finance: LineChart,
   administratif: FileText,
 };
-const timeHref = (m: number | null) => (m === null ? "/" : `/?temps=${m}`);
 
 /** Tuile de « Mes modules » : serrée au téléphone et dans la colonne de droite, pour ne jamais couper un nom au milieu. */
 const MODULE_TILE =
@@ -133,6 +133,7 @@ export function PacksHome({
   placeName = null,
   administratifHref = null,
   menuHref = {},
+  lieu = null,
 }: {
   firstName: string;
   packs: readonly PackCode[];
@@ -162,7 +163,10 @@ export function PacksHome({
   administratifHref?: string | null;
   /** Page ouverte par le menu pour chaque module, la même que dans l'accueil. */
   menuHref?: Partial<Record<string, string>>;
+  /** Restaurant (ou « all ») demandé par l'adresse, gardé par les liens de l'accueil vers lui-même. */
+  lieu?: string | null;
 }) {
+  const home = avecLieu("/", lieu);
   // Audit design D-01 (v0.751) : même ordre que les onglets du haut et le menu (HACCP, RH, Achats, Finance, Marketing).
   // Un module fermé à cette personne se dit en une ligne : ses tuiles grises sans effet prenaient la place (C08-158).
   const { open, closed } = homeModules(packs, NAV_ORDER, menuHref);
@@ -183,7 +187,7 @@ export function PacksHome({
             Bonjour{firstName ? ` ${firstName}` : ""}
           </h1>
           <Link
-            href={displayOpen ? "/" : "/?affichage=1#affichage"}
+            href={displayOpen ? home : avecLieu("/?affichage=1#affichage", lieu)}
             className="inline-flex min-h-11 items-center gap-1.5 text-meta font-semibold text-accent sm:min-h-8"
             data-home-display
           >
@@ -200,7 +204,7 @@ export function PacksHome({
             hint="Cochez les modules à afficher."
             action={
               <Link
-                href="/"
+                href={home}
                 className="inline-flex min-h-11 items-center text-meta font-semibold text-accent sm:min-h-8"
               >
                 Fermer
@@ -312,7 +316,7 @@ export function PacksHome({
                 {TIME_CHOICES.map((c) => (
                   <Link
                     key={c.label}
-                    href={timeHref(c.minutes)}
+                    href={c.minutes === null ? home : avecLieu(`/?temps=${c.minutes}`, lieu)}
                     aria-current={c.minutes === time ? "true" : undefined}
                     className={`rounded-full border px-3.5 py-1.5 font-medium touch-manipulation ${c.minutes === time ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface text-fg hover:border-accent"}`}
                   >
@@ -383,7 +387,7 @@ export function PacksHome({
               })}
               {later > 0 && (
                 <Link
-                  href="/"
+                  href={home}
                   className="block rounded-2xl bg-surface-2 p-3.5 text-center text-meta text-muted hover:text-fg"
                   data-home-todo-more
                 >
@@ -403,12 +407,12 @@ export function PacksHome({
                 <h2 className="text-lead font-semibold text-fg">Mes modules</h2>
                 {canManage &&
                   (manageOpen ? (
-                    <Link href="/" className="inline-flex min-h-8 items-center text-meta font-semibold text-accent">
+                    <Link href={home} className="inline-flex min-h-8 items-center text-meta font-semibold text-accent">
                       Fermer
                     </Link>
                   ) : (
                     <Link
-                      href="/?modules=1#gerer-modules"
+                      href={avecLieu("/?modules=1#gerer-modules", lieu)}
                       className="inline-flex min-h-8 items-center text-meta font-semibold text-accent"
                     >
                       Gérer mes modules

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { isDstWeekendDay, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
 import { parisCandidates, parisDate } from "@/lib/team/clock";
 import { todayParis } from "@/lib/web/scope";
-import { parisHHMM, parisHour, parisIsoWeekday } from "@/lib/scheduler";
+import { parisHHMM, parisHour } from "@/lib/scheduler-commun";
+import { parisIsoWeekday } from "@/lib/scheduler";
 
 // Changements d'heure en France : passage à l'heure d'été le dernier dimanche de mars (2 h → 3 h),
 // passage à l'heure d'hiver le dernier dimanche d'octobre (3 h → 2 h). Tout doit suivre sans réglage.

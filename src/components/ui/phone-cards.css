@@ -40,6 +40,12 @@
     .cartes-tablette td:first-child, .cartes-tablette td.case-pleine { grid-column: 1 / -1; }
     .cartes-tablette td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.125rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 400; color: var(--text-muted); }
   }
+  /* Longue liste en cartes (PHONE_CARDS_LONGUES) : le navigateur ne met en page que les cartes proches de l'écran. 900 lots
+     bloquaient un téléphone lent jusqu'à 0,4 s par paquet de lignes (C10-075). La hauteur attendue garde la barre de défilement
+     juste ; sans effet sur un vrai tableau ni à l'impression. La marge laisse voir le contour du bouton choisi au clavier. */
+  @media screen {
+    .cartes-longues tbody tr { content-visibility: auto; contain-intrinsic-size: auto var(--carte, 12rem); overflow-clip-margin: 6px; }
+  }
   /* `data-vide` : case à « — », utile dans un tableau à colonnes, à passer sur une carte de `PhoneTable` (plus de 7 colonnes).
      Même seuil que lui : la place du tableau, pas l'appareil. */
   @container not (min-width: 64rem) {

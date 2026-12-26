@@ -167,7 +167,7 @@ describe("HX-13 / HX-14 : textes officiels", () => {
       "src/app/(app)/haccp/refroidissement/page.tsx",
       "src/app/(app)/haccp/temperatures-produit/page.tsx",
       "src/app/(app)/haccp/equipements/page.tsx",
-      "src/lib/haccp/pms.ts",
+      "src/lib/haccp/pms-dangers.ts",
     ]) {
       const t = readFileSync(f, "utf8");
       expect(t, f).toMatch(/COOLING_RULE_SCOPE|restauration collective/);
