@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.9607.0)** : Aide, audit 360°, tour 66 : douze guides pour réparer une erreur ; plats archivés visibles au téléphone.
+**26/12/2026 (v0.2603.0)** : Aide, audit 360°, tour 66 : douze guides pour réparer une erreur ; plats archivés visibles au téléphone.
 
 **26/12/2026 (v0.2531.0)** : HACCP, audit 360°, tours 48 et 49 : plan de maîtrise et réponse à un écart relus avant validation s'ils viennent de changer, réponses des collègues gardées (C01-289 à C01-291).
 **26/12/2026 (v0.2534)** : Marketing, tour 44 : noms accordés dans les textes à marqueurs, horaires estimés jamais donnés pour vrais.
