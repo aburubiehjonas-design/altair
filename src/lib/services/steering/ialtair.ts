@@ -719,7 +719,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "Je lis et je calcule, mais je ne programme aucun rappel. ALTAIR affiche déjà ce qui est à payer et à faire : demandez « Qu'est-ce que j'ai à faire ? » ou « Quelles sont mes prochaines échéances ? ».",
   },
   {
-    mots: /(?<= |^)combien de temps (?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature|(?:jusqu a|pour) (?:demain|apres demain|ce soir|lundi))(?= |$)|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
+    mots: /(?<= |^)combien de temps (?:\w+ ){0,4}(?:garder|conserver|gardes?|conserves?|tient|se garde\w*|se conserve\w*)(?= |$)|(?<= |^)(?:garder|conserver|stocker) (?:\w+ ){0,4}(?:combien de temps|a quelle temperature|(?:jusqu a|pour) (?:demain|apres demain|ce soir|lundi))(?= |$)|(?<= |^)(?:a )?(?:quelle temperature|combien) (?:on |je |nous |il faut |faut il )?(?:garde\w*|conserve\w*|stocke\w*) (?:le |la |les |l |mes |nos |un |une )|(?<= |^)temperature (?:max\w*|min\w*|ideale|legale|reglementaire|obligatoire)(?= |$)|(?<= |^)quelle temperature (?:pour|faut il pour) (?:le |la |les |l |du |de la |des )/,
     titre: "Conserver un produit",
     texte:
       "Je ne donne pas de durée ni de température de conservation : l'étiquette du fabricant et votre plan de maîtrise sanitaire font foi. Les étiquettes d'ALTAIR suivent vos produits ouverts et leur date limite.",
@@ -1149,7 +1149,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/equipe", label: "Ouvrir l'équipe" },
   },
   {
-    mots: /(?<= |^)(?:documents?|papiers?|pieces?|demarches?|formalites?|faire|faut il) (?:\w+ ){0,3}(?:pour |avant d |a )(?:embaucher|recruter|l embauche|une embauche)(?= |$)/,
+    mots: /(?<= |^)(?:documents?|papiers?|pieces?|demarches?|formalites?|faire|faut il) (?:\w+ ){0,3}(?:pour |avant d |a )(?:embaucher|recruter|l embauche|une embauche)(?= |$)|(?<= |^)(?:embauch\w*|recrut\w*) .*(?:par (?:quoi|ou)|comment|quoi) (?:je |on |il faut )?(?:commence\w*|debut\w*|faire|m y prendre)(?= |$)/,
     titre: "Embaucher quelqu'un",
     texte:
       "Il faut une pièce d'identité (et un titre de travail pour une personne étrangère hors Union européenne), le numéro de sécurité sociale, un contrat signé et la déclaration d'embauche (DPAE) avant la première heure de travail. La fiche du nouveau salarié vous guide.",

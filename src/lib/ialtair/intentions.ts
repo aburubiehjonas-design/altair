@@ -1965,6 +1965,10 @@ function deuxSujets(texte: string): IntentionId[] | null {
   return [x[0]!, y[0]!].map((s) => (futur && s === "ca" ? "prevision_ca" : s));
 }
 
+/** Ce qui parle vraiment de l'équipe ou de sa paie, et non de la salle ou de la cuisine comme lieu. */
+const PARLE_DE_L_EQUIPE =
+  /(?<= |^)(?:combien|cout\w*|cher\w*|depens\w*|charges?|pay\w*|paie\w*|salaires?|salari\w*|masse|personnel|equipe|staff|monde|personnes?|gens|heures?|ratio|taux|serveu\w*|cuisinier\w*)(?= |$)|[€%]/;
+
 export function lireQuestion(brut: string): Lecture {
   const entier = corriger(normaliser(brut), VOCABULAIRE, COURANTS);
   // « Bonjour, on en est où ce mois-ci » : la politesse ne cache pas la question.
@@ -1982,7 +1986,13 @@ export function lireQuestion(brut: string): Lecture {
   const suite = /^(?:et|puis|ainsi que|meme chose|pareil|idem)(?= |$)/.test(texte);
   const lu = proche && !ordre && !ouComment ? trancher(texte, reconnus, proche, suite) : { precis: reconnus };
   const seul = "seul" in lu ? (lu.seul ?? null) : null;
-  const intentions = deuxSujets(texte) ?? (seul ? [seul] : lu.precis);
+  // « La salle est trop bruyante » : la salle est ici un lieu, et non la masse salariale.
+  const sansDemande =
+    seul === "personnel" &&
+    !reconnus.length &&
+    /(?<= |^)(?:salle|cuisine)(?= |$)/.test(texte) &&
+    !PARLE_DE_L_EQUIPE.test(texte);
+  const intentions = sansDemande ? [] : (deuxSujets(texte) ?? (seul ? [seul] : lu.precis));
   return {
     texte,
     intentions,
@@ -1993,7 +2003,7 @@ export function lireQuestion(brut: string): Lecture {
       ordre || ouComment || !proche || (!proche.sujet && proche.score >= 0.5 && !intentions.length)
         ? []
         : autresSujets(texte, proche).filter((x) => !intentions.includes(x)),
-    devine: !!seul && !lu.vague,
+    devine: !!seul && !lu.vague && !sansDemande,
     incertain: !lu.precis.length,
   };
 }

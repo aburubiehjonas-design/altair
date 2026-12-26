@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
 import { pool } from "@/lib/db/pool";
-import { COMMUNES_EN_LECTURE, ensureAppRole } from "../../scripts/db-roles";
+import { COMMUNES_EN_LECTURE, FERMEES_AUX_RESTAURANTS, ensureAppRole } from "../../scripts/db-roles";
 import { resetTestDatabase } from "./helpers";
 
 // SEC-006 : compte de connexion de l'application. Le contrôle des migrations de /api/health (garde-fou du déploiement)
@@ -22,6 +22,8 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await app.end();
+  // Ses droits ne restent pas dans la base partagée par les tests suivants (reprise sur un serveur neuf).
+  await pool.query(`DROP OWNED BY ${USER}`);
   await pool.end();
 });
 
@@ -79,5 +81,14 @@ describe("compte de base de l'application", () => {
     await app.query("RESET ROLE");
     // Le compte de l'application, hors isolation, écrit toujours : planificateur et espace Admin.
     expect(await fails("DELETE FROM platform_catalog_items WHERE false")).toBeNull();
+  });
+
+  it("les réglages et la comptabilité de l'éditeur restent fermés au rôle d'isolation (C13-166)", async () => {
+    await app.query("SET ROLE altair_tenant");
+    for (const t of FERMEES_AUX_RESTAURANTS)
+      for (const q of [`SELECT 1 FROM ${t}`, `DELETE FROM ${t}`])
+        expect(await fails(q), q).toMatch(/permission denied/);
+    await app.query("RESET ROLE");
+    for (const t of FERMEES_AUX_RESTAURANTS) expect(await fails(`DELETE FROM ${t} WHERE false`), t).toBeNull();
   });
 });
