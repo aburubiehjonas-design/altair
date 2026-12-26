@@ -133,7 +133,8 @@ const daysBetween = (a: string, b: string) => Math.abs(Date.parse(a) - Date.pars
 /**
  * Rapproche une transaction :
  * - facture au montant exact (sortie = fournisseur, entrée = client), datée au plus 5 jours après la transaction ;
- *   sûr si un seul candidat ET (numéro ou nom du tiers dans le libellé, ou échéance à 3 jours près), sinon probable si candidat unique ;
+ *   sûr si un seul candidat ET (numéro ou nom du tiers dans le libellé, ou échéance à 3 jours près), sinon probable si candidat unique,
+ *   ou si les candidats à égalité sont tous du même tiers (la plus proche en date) ;
  * - sinon, entrée classée « ventes » : journée de ventes 1 à 4 jours avant (carte) ou 0 à 7 jours (espèces) ;
  *   montant exact = sûr ; carte entre 97 % et 100 % du TTC (commission prélevée sur la remise) = probable.
  */
@@ -164,7 +165,16 @@ export function matchTransaction(
     const best = scored[0]!;
     const unique = scored.length === 1 || scored[1]!.s < best.s;
     if (unique) return { kind: "invoice", confidence: best.s > 0 ? "sure" : "probable", invoice: best.c };
-    return null;
+    // Plusieurs factures du même montant chez le même tiers (un loyer, un abonnement) : la plus proche de l'opération.
+    // Laissé sans facture, le loyer passait pour une habitude à prévoir en plus de sa prochaine facture (C19-251).
+    const tied = scored.filter((x) => x.s === best.s).map((x) => x.c);
+    const third = tied[0]!.thirdParty?.trim();
+    const target = (c: InvoiceCandidate) => c.dueDate ?? c.date;
+    if (!third || tied.some((c) => c.thirdParty?.trim() !== third || !target(c))) return null;
+    const closest = tied.reduce((a, c) =>
+      daysBetween(target(c)!, tx.date) < daysBetween(target(a)!, tx.date) ? c : a,
+    );
+    return { kind: "invoice", confidence: "probable", invoice: closest };
   }
   if (!inflow || !tx.category?.startsWith("ventes")) return null;
   const method: "card" | "cash" = tx.category === "ventes_especes" ? "cash" : "card";

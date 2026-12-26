@@ -4,7 +4,14 @@ import { z } from "zod";
 import { type DB, db as defaultDb, schema } from "@/lib/db/pool";
 import { type AccessContext, assertPermission } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
-import { type PastTx, readUntil, habitualOutflows, upcomingPurchases, ESSENTIAL_CATEGORIES } from "@/lib/bank/habitual";
+import {
+  type PastTx,
+  readUntil,
+  habitualOutflows,
+  plannedOver,
+  upcomingPurchases,
+  ESSENTIAL_CATEGORIES,
+} from "@/lib/bank/habitual";
 import { applySupplierCredits, creditSuffix, creditNotes } from "@/lib/bank/supplier-credits";
 import {
   isBankCategory,
@@ -310,7 +317,7 @@ export async function treasury(
   // Relevé en retard : la moyenne s'arrête au dernier jour lu (C19-120), sinon les jours pas encore importés comptent pour 0 €.
   const readTo = readUntil(lastOp ? [lastOp] : [], today);
   const histFrom = addDays(readTo, -56);
-  const hist = await dbx
+  const received = await dbx
     .select({ d: t.bookingDate, total: sql<string>`sum(${t.amount})::text` })
     .from(t)
     .where(
@@ -318,13 +325,16 @@ export async function treasury(
         eq(t.organizationId, ctx.organizationId),
         eq(t.establishmentId, establishmentId),
         gte(t.bookingDate, histFrom),
-        sql`${t.bookingDate} < ${readTo}`,
+        lte(t.bookingDate, today),
         inArray(t.category, ["ventes_cb", "ventes_especes", "ventes_autres"]),
         sql`${t.amount} > 0`,
         activeAccount(t.accountId),
       ),
     )
     .groupBy(t.bookingDate);
+  const hist = received.filter((h) => h.d < readTo);
+  // Encaissements du jour déjà lus : ils sont dans le solde (C19-253).
+  const todaySales = Money.of(received.find((h) => h.d === today)?.total ?? "0");
   const histDays = hist.length ? (Date.parse(readTo) - Date.parse(hist.map((h) => h.d).sort()[0]!)) / 86_400_000 : 0;
   const salesFlows: Flow[] = [];
   let salesNote: string | null = null;
@@ -338,8 +348,9 @@ export async function treasury(
     }
     for (let k = 0; k < days; k++) {
       const d = addDays(today, k);
-      const avg = (byWeekday.get(new Date(`${d}T12:00:00Z`).getUTCDay()) ?? Money.zero()).div(weeks).round();
-      if (!avg.isZero())
+      const mean = (byWeekday.get(new Date(`${d}T12:00:00Z`).getUTCDay()) ?? Money.zero()).div(weeks).round();
+      const avg = k === 0 ? mean.sub(todaySales) : mean;
+      if (!avg.isZero() && !avg.isNegative())
         salesFlows.push({ date: d, amount: avg.toFixed(), label: "Encaissements de ventes estimés", kind: "ventes" });
     }
     salesNote = `Moyenne par jour de la semaine des encaissements de ventes classés sur ${pluriel(weeks, "semaine")}.${readTo < today ? ` Dernière opération lue le ${lastOp!.split("-").reverse().join("/")}.` : ""}`;
@@ -352,12 +363,9 @@ export async function treasury(
   let missingOutflows: string[] = [];
   if (salesFlows.length) {
     const past = await statementHistory(ctx, establishmentId, addDays(today, -215), today, dbx);
-    const planned = new Set(
-      plans
-        .filter((p) => Money.of(p.amount).isNegative() && p.category && occurrences(p, today, end).length)
-        .map((p) => p.category!),
-    );
-    const habitual = habitualOutflows(past, today, end, planned);
+    const planned = plannedOver(plans, today, end);
+    const known = habitualOutflows(past, today, end, planned.replaced);
+    const habitual = planned.keep(known);
     const purchases = upcomingPurchases(
       past,
       [
@@ -372,9 +380,9 @@ export async function treasury(
     for (const f of [...habitual, ...(purchases?.flows ?? [])])
       habitualFlows.push({ date: f.date, amount: f.amount, label: f.label, kind: "prevu" });
     const seen = new Set<string>([
-      ...planned,
-      ...habitual.map((f) => f.category),
-      ...habitualOutflows(past, today, addDays(today, 100), planned).map((f) => f.category),
+      ...planned.categories,
+      ...known.map((f) => f.category),
+      ...habitualOutflows(past, today, addDays(today, 100), planned.replaced).map((f) => f.category),
     ]);
     missingOutflows = ESSENTIAL_CATEGORIES.filter((c) => !seen.has(c)).map((c) => bankCategoryLabel(c));
   }

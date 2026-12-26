@@ -243,7 +243,7 @@ const CONSTATS: readonly RegleDite[] = [
       mots(
         "faux|fausse?s?|remontent? (?:pas|plus)|(?:pas|plus) a jour|n arrivent? (?:pas|plus)|correspond(?:ent)? pas|bizarres?|manquent",
       ),
-      mots("caisse|cashpad|mes ventes|les ventes|remont\\w*"),
+      mots("caisse|cashpad|mes ventes|les ventes|mon chiffre|(?:le |mon )?(?:chiffre|ca) d hier|remont\\w*"),
     ],
     sauf: mots("billets?|banque|combien|produits?|fausse monnaie|tombe pas|especes|de \\d+|il manque|ecart"),
     dit: {
