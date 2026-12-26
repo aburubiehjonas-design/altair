@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.5030.0)** : audit 360°, chantier 21 (Google), tour 44 : actualités Google mieux écrites (C21-152 à C21-154).
+**26/12/2026 (v0.2413.0)** : audit 360°, chantier 21 (Google), tour 44 : actualités Google mieux écrites (C21-152 à C21-154).
 **26/12/2026 (v0.2371.0)** : HACCP, audit 360°, tour 43 : registres plus courts au téléphone, listes de contrôle alignées sur ordinateur (C01-276, C01-277).
 **26/12/2026 (v0.2372.0)** : Aide, audit 360°, tour 59 : 15 guides pour des gestes qui n'en avaient pas (mise en place, dates limites, prix et photo d'un plat, QR des allergènes, dépenses par fournisseur, qui travaille, données d'un salarié ou d'un client…), recherche corrigée. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 
