@@ -15,6 +15,7 @@ import {
   type interventionSchema,
 } from "@/lib/services/compliance/maintenance";
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const E = schema.equipment;
 
 /** Autres équipements en service du restaurant, à cocher depuis la fiche de l'un d'eux. */
@@ -39,14 +40,14 @@ export async function otherEquipment(ctx: AccessContext, establishmentId: string
  * Première périodicité des équipements qui n'en ont pas (C06-188). Sans elle, un entretien noté ne prévoyait jamais le suivant
  * et ne le disait pas. Une périodicité déjà choisie sur la fiche n'est jamais remplacée ici.
  */
-async function startRhythm(ctx: AccessContext, ids: readonly string[], months: number, dbx: DB) {
-  const rows = await dbx
+async function startRhythm(ctx: AccessContext, ids: readonly string[], months: number, tx: Tx) {
+  const rows = await tx
     .update(E)
     .set({ serviceEveryMonths: months })
     .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, [...ids]), isNull(E.serviceEveryMonths)))
     .returning({ id: E.id });
   for (const { id } of rows)
-    await writeAudit(dbx, {
+    await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "equipment.details",
@@ -77,7 +78,7 @@ export async function recordVisit(
     const t = tx as unknown as DB;
     // Avant la visite : elle calcule sa prochaine date avec. Si l'équipement est refusé, tout est annulé.
     const isId = z.string().uuid().safeParse(input.equipmentId).success;
-    if (months && isId) await startRhythm(ctx, [input.equipmentId], months, t);
+    if (months && isId) await startRhythm(ctx, [input.equipmentId], months, tx);
     const first = await recordIntervention(ctx, input, now, t);
     if (!others.length) return [first];
     const ids = others.filter((id) => z.string().uuid().safeParse(id).success);
@@ -96,7 +97,7 @@ export async function recordVisit(
       : [];
     if (known.length !== others.length)
       throw new MaintenanceError("Un des équipements cochés n'est plus en service : rechargez la page.");
-    if (months) await startRhythm(ctx, ids, months, t);
+    if (months) await startRhythm(ctx, ids, months, tx);
     const rows = [first];
     for (const equipmentId of others)
       rows.push(
