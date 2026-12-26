@@ -7,6 +7,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { signWithMySignatureAction } from "../actions";
 import { MySignatureForm } from "./my-signature-form";
 import { NotLinked } from "@/components/team/my-space/not-linked";
+import { mySubmit } from "@/components/team/my-space/styles";
 import { BackLink } from "@/components/team/my-space/back-link";
 
 export const metadata = { title: "Ma signature" };
@@ -65,7 +66,7 @@ export default async function MySignaturePage() {
                       submit="Je signe avec ma signature"
                       pending="Signature…"
                       confirm={`Signer « ${x.title} » avec votre signature enregistrée ?`}
-                      buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
+                      buttonClass={mySubmit}
                     />
                   ) : (
                     <p className="text-xs text-muted">

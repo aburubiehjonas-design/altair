@@ -193,7 +193,12 @@ export async function NotificationList({
                   return (
                     <NotificationLine key={n.id} ids={ids} title={n.title}>
                       {href ? (
-                        <Link href={href} prefetch={false} className="min-w-0 flex-1 hover:bg-surface-2/60">
+                        <Link
+                          href={href}
+                          prefetch={false}
+                          data-par-le-site
+                          className="min-w-0 flex-1 hover:bg-surface-2/60"
+                        >
                           {inner}
                         </Link>
                       ) : (

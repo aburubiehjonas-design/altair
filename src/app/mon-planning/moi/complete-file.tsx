@@ -1,8 +1,10 @@
+import { myDateField, mySubmit } from "@/components/team/my-space/styles";
+import { cn } from "@/components/ui/cn";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label } from "@/components/ui/primitives";
 import { CountryField } from "@/components/ui/country-field";
 import { AddressField } from "@/app/(app)/equipe/address-field";
-import type { SelfFillField } from "@/lib/services/account/onboarding";
+import { SELF_FILL_FIELDS, type SelfFillField } from "@/lib/services/account/onboarding";
 import { completeMyFileAction, lookupMyAddressAction } from "../espace-actions";
 
 const LABEL: Record<SelfFillField, string> = {
@@ -19,7 +21,19 @@ const LABEL: Record<SelfFillField, string> = {
 };
 
 /** Mon espace › Moi : ce qui manque sur la fiche, rempli par le salarié lui-même (audit RH R-13). */
-export function CompleteMyFile({ missing }: { missing: SelfFillField[] }) {
+export function CompleteMyFile({
+  missing,
+  known,
+}: {
+  missing: SelfFillField[];
+  /** Déjà sur la fiche : repris à côté de la rue quand c'est elle qui manque. */
+  known: { postalCode: string | null; city: string | null };
+}) {
+  // La rue manque : le code postal et la ville l'accompagnent toujours, une suggestion remplit les trois.
+  const street = missing.includes("addressLine");
+  const shown = SELF_FILL_FIELDS.filter((k) => missing.includes(k) || (street && (k === "postalCode" || k === "city")));
+  // Côte à côte seulement si les deux manquent : seule, « Ville » n'occupait que la moitié de la ligne.
+  const pair = shown.includes("postalCode") && shown.includes("city");
   return (
     <section className="mb-4 rounded-2xl border border-accent/30 bg-accent-soft/40 px-4 py-4" data-complete-file>
       <h2 className="text-body font-bold text-fg">Complétez votre fiche</h2>
@@ -27,10 +41,16 @@ export function CompleteMyFile({ missing }: { missing: SelfFillField[] }) {
         {missing.length} information{missing.length > 1 ? "s" : ""} manque{missing.length > 1 ? "nt" : ""} pour votre
         contrat et votre salaire. Votre responsable vérifie ensuite. Sécurité sociale et IBAN sont chiffrés.
       </p>
-      <ActionForm action={completeMyFileAction} submit="Enregistrer" className="space-y-3">
+      <ActionForm
+        action={completeMyFileAction}
+        hidden={{ "connu-postalCode": known.postalCode ?? "", "connu-city": known.city ?? "" }}
+        submit="Enregistrer"
+        className="space-y-3"
+        buttonClass={mySubmit}
+      >
         <div className="grid grid-cols-2 gap-3">
-          {missing.map((k) => (
-            <div key={k} className={k === "postalCode" || k === "city" || k === "birthDate" ? "" : "col-span-2"}>
+          {shown.map((k) => (
+            <div key={k} className={cn("min-w-0", !(pair && (k === "postalCode" || k === "city")) && "col-span-2")}>
               <Label htmlFor={`cf-${k}`}>{LABEL[k]}</Label>
               {k === "nationality" ? (
                 <CountryField id={`cf-${k}`} name={k} mode="nationality" defaultValue="" />
@@ -50,7 +70,10 @@ export function CompleteMyFile({ missing }: { missing: SelfFillField[] }) {
                 <Input
                   id={`cf-${k}`}
                   name={k}
+                  defaultValue={k === "postalCode" || k === "city" ? (known[k] ?? "") : undefined}
                   type={k === "birthDate" ? "date" : k === "emergencyPhone" ? "tel" : "text"}
+                  // Champ date d'iOS : largeur minimale native, il sortait de sa case.
+                  className={k === "birthDate" ? myDateField : undefined}
                   // Numéro de sécurité sociale au clavier complet : né en Corse, il contient « 2A » ou « 2B ».
                   inputMode={k === "postalCode" ? "numeric" : undefined}
                   // Jamais gardés dans le téléphone avec le reste de la saisie.

@@ -5,18 +5,17 @@ import { DEFAULT_PASS_KIND, PASS_KINDS, monthLast, monthName } from "@/lib/team/
 import { todayParis } from "@/lib/web/scope";
 import { FoldedList } from "@/components/team/my-space/folded-list";
 import { ActionForm } from "@/components/ui/action-form";
-import { Input, Label, Select } from "@/components/ui/primitives";
+import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { declareNoPassAction, submitMyPassAction, withdrawMyPassAction } from "../actions";
 import { NotLinked } from "@/components/team/my-space/not-linked";
+import { myDateField, myQuiet, mySubmit } from "@/components/team/my-space/styles";
 import { BackLink } from "@/components/team/my-space/back-link";
 
 export const metadata = { title: "Mon transport" };
 
 const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const euros = (v: string) => `${v.replace(".", ",")} €`;
-/** Sur iPhone, un champ date a une largeur minimale native : sans ceci, « Au » sort de l'écran. */
-const dateField = "w-full min-w-0 appearance-none text-left [&::-webkit-date-and-time-value]:text-left";
+const euros = (v: string) => `${v.replace(".", ",")}\u00a0€`;
 
 /**
  * Mon espace › Mon transport (audit RH 20/12, maquette validée) : ce que l'employeur rembourse, ce qui manque, et le dépôt
@@ -57,6 +56,7 @@ export default async function MyTransport() {
           uneFois
           reset
           className="space-y-3"
+          buttonClass={mySubmit}
         >
           <div>
             <Label htmlFor="p-file" required>
@@ -83,11 +83,11 @@ export default async function MyTransport() {
           <div className="grid grid-cols-2 gap-2">
             <div className="min-w-0">
               <Label htmlFor="p-start">Du</Label>
-              <Input id="p-start" name="coverStart" type="date" defaultValue={`${month}-01`} className={dateField} />
+              <Input id="p-start" name="coverStart" type="date" defaultValue={`${month}-01`} className={myDateField} />
             </div>
             <div className="min-w-0">
               <Label htmlFor="p-end">Au</Label>
-              <Input id="p-end" name="coverEnd" type="date" defaultValue={monthLast(month)} className={dateField} />
+              <Input id="p-end" name="coverEnd" type="date" defaultValue={monthLast(month)} className={myDateField} />
             </div>
           </div>
           <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
@@ -107,7 +107,7 @@ export default async function MyTransport() {
               confirmLabel: "Je n'ai plus d'abonnement",
             }}
             className="mt-2 space-y-0"
-            buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
+            buttonClass={myQuiet}
           />
         )}
       </section>
@@ -127,17 +127,9 @@ export default async function MyTransport() {
                   {p.refusalReason && <span className="block text-xs text-danger">Refusé : {p.refusalReason}</span>}
                 </span>
                 <span className="flex items-center gap-2">
-                  <span
-                    className={
-                      p.review === "valide"
-                        ? "font-semibold text-success"
-                        : p.review === "refuse"
-                          ? "font-semibold text-danger"
-                          : "text-warning"
-                    }
-                  >
+                  <Badge tone={p.review === "valide" ? "success" : p.review === "refuse" ? "danger" : "warning"}>
                     {p.review === "valide" ? "Validé" : p.review === "refuse" ? "Refusé" : "En vérification"}
-                  </span>
+                  </Badge>
                   {p.canWithdraw && (
                     <ActionForm
                       action={withdrawMyPassAction}
@@ -149,7 +141,7 @@ export default async function MyTransport() {
                         confirmLabel: "Retirer le justificatif",
                       }}
                       className="space-y-0"
-                      buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
+                      buttonClass={myQuiet}
                     />
                   )}
                 </span>

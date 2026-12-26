@@ -7,7 +7,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { supplierComparison } from "@/lib/services/purchasing/supplier-offers";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
-import { D, Money, formatEUR, formatUnitPrice } from "@/lib/finance";
+import { D, formatUnitPrice } from "@/lib/finance";
 import { FigureInline } from "@/components/finance/figure";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
@@ -24,6 +24,7 @@ import {
   tableClass,
 } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
+import { eurosCourts, feeText } from "@/lib/purchasing/delivery-fee-text";
 import { francoLabel, francoOf } from "@/lib/purchasing/franco";
 import { pluriel } from "@/lib/format/pluriel";
 import { trouveMots } from "@/lib/format/sans-accent";
@@ -34,7 +35,6 @@ const PAGE = 50;
 const DAYS = ["L", "M", "M", "J", "V", "S", "D"];
 const missing = <span className="text-xs text-muted">Donnée manquante</span>;
 const pct = (v: D) => `${v.gt(0) ? "+" : ""}${v.toString().replace(".", ",")} %`;
-const eur0 = (v: D) => formatEUR(Money.of(v)).replace(",00 €", " €");
 /** Prix ramené au kg, au L ou à la pièce : 2 décimales, 3 sous 1 € (0,225 € la pièce). */
 const unitPrice = (v: D) => formatUnitPrice(v.toDecimalPlaces(v.lt(1) ? 3 : 2, D.ROUND_HALF_UP));
 const day = (iso: string) => iso.split("-").reverse().join("/");
@@ -42,33 +42,6 @@ const ago = (iso: string, today: string) => {
   const n = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${iso}T00:00:00Z`)) / 86_400_000);
   return n <= 0 ? "aujourd'hui" : n === 1 ? "hier" : `il y a ${n} j`;
 };
-
-type FeeSupplier = {
-  deliveryFeeMode: string;
-  deliveryFeeFixed: string | null;
-  deliveryFeePercent: string | null;
-  deliveryFeeTiers: { from: string; fee: string }[] | null;
-};
-/** Frais de livraison en clair. Mode « none » : aucun frais renseigné sur la fiche (jamais présenté comme « offerts »). */
-function feeText(s: FeeSupplier) {
-  if (s.deliveryFeeMode === "fixed")
-    return s.deliveryFeeFixed
-      ? new D(s.deliveryFeeFixed).isZero()
-        ? "Offerts"
-        : `${formatEUR(Money.of(s.deliveryFeeFixed))} par livraison`
-      : null;
-  if (s.deliveryFeeMode === "percent")
-    return s.deliveryFeePercent
-      ? `${new D(s.deliveryFeePercent).times(100).toDecimalPlaces(2).toString().replace(".", ",")} % de la commande`
-      : null;
-  if (s.deliveryFeeMode === "tiers") {
-    const t = s.deliveryFeeTiers ?? [];
-    if (t.length === 2 && new D(t[0]!.from).isZero() && new D(t[0]!.fee).gt(0) && new D(t[1]!.fee).isZero())
-      return `${eur0(new D(t[0]!.fee))} sous ${eur0(new D(t[1]!.from))}, puis offerts`;
-    return t.length ? `${t.length} paliers` : null;
-  }
-  return "aucun renseigné";
-}
 
 export default async function OffersComparisonPage({
   searchParams,
@@ -147,7 +120,7 @@ export default async function OffersComparisonPage({
         <Kpi
           label="Économies possibles sur 12 mois"
           estimate
-          value={k.totalSaving.value === null ? null : eur0(new D(k.totalSaving.value))}
+          value={k.totalSaving.value === null ? null : eurosCourts(new D(k.totalSaving.value))}
           hint="en achetant chaque produit au meilleur prix"
           title={[k.totalSaving.formula, ...k.totalSaving.warnings].join(" · ")}
         />
@@ -264,7 +237,7 @@ export default async function OffersComparisonPage({
                           >
                             {/* Sans produit en concurrence, rien n'a été comparé : un « 0 € » vert disait qu'il est au meilleur prix (C03-224). */}
                             {r.saving.amount.gt(0) ? (
-                              eur0(r.saving.amount)
+                              eurosCourts(r.saving.amount)
                             ) : r.compared ? (
                               <span className="text-success">0 €</span>
                             ) : (
