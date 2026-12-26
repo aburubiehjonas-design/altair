@@ -4,7 +4,7 @@ import { auditEntryDetail } from "@/lib/services/compliance/audit-journal";
 
 /** Détail technique d'une ligne du journal, lu à l'ouverture (PERF-22). Droit « audit.view ». */
 export async function GET(req: Request) {
-  const s = await routeSession();
+  const s = await routeSession({ arret: true });
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   try {
     const d = await auditEntryDetail(s.ctx, new URL(req.url).searchParams.get("id") ?? "");

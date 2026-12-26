@@ -22,6 +22,8 @@ import { runWeeklyPurchasingDigest } from "@/lib/services/account/establishment-
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
 import { runClubSyncs } from "@/lib/services/marketing/group-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/account/signup";
+import { runBilling } from "@/lib/services/billing/billing-run";
+import { runEinvoices } from "@/lib/services/billing/einvoices";
 import { closeDueAccounts } from "@/lib/services/account/account-closure";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { runDpaeReceipts } from "@/lib/services/team/dpae";
@@ -804,6 +806,23 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`);
         const pn = await purgeOldNotifications(now);
         if (pn) info(`notifications de plus d'un an effacées : ${pn}`);
+      },
+    },
+    // Abonnements : factures du mois suivant, engagements, accès, rappels et avis de prélèvement.
+    {
+      name: "abonnements des membres",
+      run: async () => {
+        const b = await runBilling(now);
+        if (b.mails || b.invoices || b.failed)
+          info(`abonnements : ${b.mails} e-mail(s), ${b.invoices} facture(s), ${b.failed} en échec`);
+      },
+    },
+    // Factures d'abonnement transmises en facture électronique par le Pennylane d'AJM (rien sans sa clé).
+    {
+      name: "factures électroniques des membres",
+      run: async () => {
+        const e = await runEinvoices(now);
+        if (e.sent || e.failed) info(`factures électroniques : ${e.sent} transmise(s), ${e.failed} en échec`);
       },
     },
     // Comptes dont le propriétaire a demandé la fermeture il y a 30 jours (AUTONOMIE-004) : tout est effacé.

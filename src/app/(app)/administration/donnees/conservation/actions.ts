@@ -15,7 +15,7 @@ function fail(e: unknown): FormState {
 
 export async function holdRecordAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  const s = await requirePage("privacy.manage");
+  const s = await requirePage("privacy.manage", { arret: true });
   try {
     await holdRecord(s.ctx, {
       ruleKey: String(f.get("ruleKey") ?? ""),
@@ -31,7 +31,7 @@ export async function holdRecordAction(_p: FormState, f: FormData): Promise<Form
 
 export async function releaseHoldAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  const s = await requirePage("privacy.manage");
+  const s = await requirePage("privacy.manage", { arret: true });
   try {
     await releaseHold(s.ctx, String(f.get("holdId") ?? ""));
   } catch (e) {

@@ -39,12 +39,13 @@ export async function loadAccessContext(
 }
 
 /**
- * Condition SQL : la société de cette ligne est ouverte (ni suspendue par la plateforme, ni supprimée). À poser sur tout ce
+ * Condition SQL : la société de cette ligne est ouverte (ni suspendue par la plateforme, ni arrêtée faute de
+ * paiement, ni supprimée). À poser sur tout ce
  * qui travaille sans membre connecté : lien public qui enregistre une demande, tâche automatique qui lit un compte relié.
  */
 export function organisationOuverte(organizationId: Column): SQL {
   const O = schema.organizations;
-  return sql`EXISTS (SELECT 1 FROM ${O} WHERE ${O.id} = ${organizationId} AND ${O.suspendedAt} IS NULL AND ${O.deletedAt} IS NULL)`;
+  return sql`EXISTS (SELECT 1 FROM ${O} WHERE ${O.id} = ${organizationId} AND ${O.suspendedAt} IS NULL AND ${O.serviceStoppedAt} IS NULL AND ${O.deletedAt} IS NULL)`;
 }
 
 /** Organisations accessibles au compte (les organisations suspendues n'y figurent pas). */

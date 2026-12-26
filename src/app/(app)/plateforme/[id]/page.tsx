@@ -9,6 +9,8 @@ import { assistanceHistory, getPlatformClient } from "@/lib/services/platform/pl
 import { formatPhone } from "@/lib/contact";
 import { assistanceDuration, formatSiret } from "@/lib/platform/assistance";
 import { listOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
+import { clientBilling } from "@/lib/services/billing/billing-admin";
+import { BillingCard } from "./billing-card";
 import { SuppliersCard } from "./suppliers-card";
 import { CustomerRefsCard } from "./customer-refs-card";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
@@ -54,7 +56,11 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   const refs = BASE_ACHATS_ACTIVE && c.modulePacks.includes("achats") ? await listCustomerRefs(s.user.id, id) : null;
   const protectedOrg = c.isTest || c.members.some((m) => m.platformAdmin);
   // Historique des assistances (AD-12) : relu dans le journal du client.
-  const [visits, usage] = await Promise.all([assistanceHistory(s.user.id, id), clientUsage(s.user.id, id)]);
+  const [visits, usage, billing] = await Promise.all([
+    assistanceHistory(s.user.id, id),
+    clientUsage(s.user.id, id),
+    clientBilling(s.user.id, id),
+  ]);
   const packs = normalizePacks(c.modulePacks);
   // Qui appeler (AD-11) : le propriétaire (premier inscrit) et les coordonnées de chaque établissement.
   // Un propriétaire désactivé ne répond plus : le suivant d'abord (C14-052).
@@ -461,6 +467,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
         </div>
         <aside aria-label="Contact et gestes sensibles" className="grid gap-6">
           <div className="hidden lg:block">{contact}</div>
+          {billing && <BillingCard billing={billing} organizationId={c.id} />}
           <Card data-gestes-sensibles>
             <CardTitle
               hint={protectedOrg ? "Compte protégé : ni suspension ni suppression." : "Code de l'application demandé"}

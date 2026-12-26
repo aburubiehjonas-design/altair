@@ -221,7 +221,16 @@ export function moduleOfAction(action: string): DataRoomModule {
 }
 
 /** Familles qui ne disent rien de l'usage réel (connexions, plateforme, notifications) : hors activité. */
-export const NOT_ACTIVITY = ["auth", "session", "platform", "notification", "privacy", "user", "account"] as const;
+export const NOT_ACTIVITY = [
+  "auth",
+  "session",
+  "platform",
+  "notification",
+  "privacy",
+  "user",
+  "account",
+  "billing",
+] as const;
 
 /**
  * Écrites par l'inscription elle-même ou par le réglage du compte : ouvrir un compte n'est pas s'en servir. Sans cette liste,

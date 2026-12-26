@@ -178,6 +178,9 @@ describe("inscription : création et confirmation de l'adresse e-mail", () => {
     expect(await confirmSignupEmail(token, PW, META)).toEqual({ ok: false, reason: "invalid" });
     const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "camille@test.local"));
     expect(u!.emailVerificationPending).toBe(false);
+    // Adresse confirmée : la place de lancement est prise à cet instant, pas au simple envoi du formulaire.
+    const offers = await db.select().from(schema.billingAccounts);
+    expect(offers.map((o) => [o.organizationId, o.offer])).toEqual([[orgId, "lancement"]]);
     expect((await login("camille@test.local", PW, META)).ok).toBe(true);
   });
 
