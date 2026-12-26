@@ -269,7 +269,7 @@ const FERIE_OUVRIR = mots(
   `(?:dois|doit|devons|faut|oblige|obligatoire|droit|peut|peux|puis)(?: \\w+){0,5} (?:fermer|ouvrir|ferme|ouvert)(?: \\w+){0,2} ${FETE}`,
 );
 const FERIE_PAYE = mots(
-  `(?:pay\\w*|major\\w*|double|coute\\w*) (?:\\w+ ){0,7}(?:${FETE}|dimanches?)|${FETE} (?:\\w+ ){0,4}(?:payes?|double|major\\w*)`,
+  `(?:pay\\w*|major\\w*|double|coute\\w*) (?:\\w+ ){0,7}(?:${FETE}|dimanches?)|(?:${FETE}|dimanches?) (?:\\w+ ){0,4}(?:payee?s?|double|major\\w*)`,
 );
 /** « Je dois fermer le 1er janvier ? », « combien payer un extra le jour de Noël ? » : la règle, avec sa source. */
 export function jourFerie(texte: string): Definition | null {

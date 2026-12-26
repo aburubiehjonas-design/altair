@@ -18,3 +18,9 @@ it("une page qui change de restaurant par un lien repart de zéro pour chaque re
   expect(withLinks.length).toBeGreaterThanOrEqual(8);
   expect(withLinks.filter((p) => !readFileSync(p, "utf8").includes("<Fragment key={est.id}>"))).toEqual([]);
 });
+
+it("les pages RH repartent aussi de zéro : le cadre commun porte la clé (C07-129)", () => {
+  expect(readFileSync("src/app/(app)/rh/rh-shell.tsx", "utf8")).toContain(
+    "<Fragment key={est.id}>{children}</Fragment>",
+  );
+});

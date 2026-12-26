@@ -9,7 +9,7 @@
 import { toDecimal } from "@/lib/finance/decimal";
 import { deMois } from "@/lib/home/dates";
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -17,7 +17,8 @@ import { assertPermission, canAccessEstablishment, type AccessContext } from "@/
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { myEmployee } from "@/lib/services/team/my-employee";
+import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
+import { monthAfterContract } from "@/lib/team/hr";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
 import { assertPeriodOpen, closedMonthsIn, monthBounds, monthLabel } from "@/lib/services/finance/period-guard";
@@ -161,6 +162,12 @@ export async function requestAdvance(
   if ((await closedMonthsIn(dbx, ctx.organizationId, me.establishmentId, from, to)).length)
     throw new PayrollDeductionError(
       `La paie ${deMois(monthLabel(v.month).toLowerCase())} est déjà terminée : choisissez le mois suivant.`,
+    );
+  // Aucun salaire n'est versé pour un mois commencé après la fin du contrat : rien sur quoi retenir l'acompte.
+  const ended = monthAfterContract(await contractDates(ctx.organizationId, me.id, dbx), from, to);
+  if (ended)
+    throw new PayrollDeductionError(
+      `Votre contrat ${ended < jourParis() ? "s'est terminé" : "se termine"} le ${ended.split("-").reverse().join("/")} : pas d'acompte sur la paie ${deMois(monthLabel(v.month).toLowerCase())}.`,
     );
   return dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `retenue:${me.id}`);

@@ -5,6 +5,7 @@
  * recalculent, des phrases et des tableaux qui continuent. Sans cela, ajouter une ligne décalait le pied de page au milieu
  * du texte et laissait une page presque vide.
  */
+import { compteur, type Morceaux } from "@/lib/files/par-morceaux";
 import { PAGE_MARK, PAGES_MARK, type Item, type Para, type Table } from "./docx";
 import type { PlacedWord } from "./rows";
 import { ruledTables, type Rules } from "./ruled";
@@ -35,8 +36,10 @@ function piecesOf(page: WordPage): Piece[] {
     const y = (w.y0 + w.y1) / 2;
     if (last && y > last.y0 && y < last.y1 && w.y0 < (last.y0 + last.y1) / 2) {
       last.words.push(w);
-      Object.assign(last, { x0: Math.min(last.x0, w.x0), x1: Math.max(last.x1, w.x1) });
-      Object.assign(last, { y0: Math.min(last.y0, w.y0), y1: Math.max(last.y1, w.y1) });
+      last.x0 = Math.min(last.x0, w.x0);
+      last.x1 = Math.max(last.x1, w.x1);
+      last.y0 = Math.min(last.y0, w.y0);
+      last.y1 = Math.max(last.y1, w.y1);
     } else rows.push({ x0: w.x0, x1: w.x1, y0: w.y0, y1: w.y1, words: [w] });
   }
   for (const r of rows) r.words.sort((a, b) => a.x0 - b.x0);
@@ -44,6 +47,8 @@ function piecesOf(page: WordPage): Piece[] {
   return [...rows, ...images];
 }
 
+/** Travail d'une pause à l'autre, en signes lus : un mot en vaut une centaine, rangement compris. */
+const costOf = (pieces: Piece[]) => pieces.reduce((n, p) => n + 100 * p.words.length, 0);
 const shape = (p: Piece) => p.words.map((w) => w.text.replace(/\d+/g, "#")).join(" ");
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a === b || Buffer.compare(a, b) === 0;
 
@@ -85,22 +90,30 @@ function numbered(rows: Piece[], ranks: number[], total: number): { words: Place
 
 /**
  * En-tête (`top`) ou pied (`bottom`) commun aux pages, retiré de chacune ; null s'il n'y en a pas. La première page peut ne
- * pas l'avoir (couverture). `first` : rang de la première page dans le document, `total` : son nombre de pages.
+ * pas l'avoir (couverture). `first` : rang de la première page dans le document, `total` : son nombre de pages. Par
+ * morceaux : comparer mille pages prend plusieurs secondes.
  */
-export function takeBand(
+export function* takeBand(
   pages: WordPage[],
   rulesAt: (i: number) => Rules | undefined,
   edge: Edge,
   first: number,
   total: number,
-): (Band & { cover: boolean }) | null {
-  const all = pages.map(piecesOf);
+): Morceaux<(Band & { cover: boolean }) | null> {
+  const tired = compteur();
+  const all: Piece[][] = [];
+  for (const page of pages) {
+    const pieces = piecesOf(page);
+    all.push(pieces);
+    if (tired(costOf(pieces))) yield;
+  }
   for (const start of pages.length > 2 ? [0, 1] : [0]) {
     const used = pages.slice(start);
     if (used.length < 2) return null;
-    const band = bandOf(used, all.slice(start), rulesAt(start), edge, first + start, total);
+    const band = yield* bandOf(used, all.slice(start), rulesAt(start), edge, first + start, total);
     if (!band) continue;
-    band.taken.forEach((pieces, i) => {
+    for (const [i, pieces] of band.taken.entries()) {
+      if (tired(costOf(all[start + i]!))) yield;
       const page = used[i]!;
       const words = new Set(pieces.flatMap((p) => p.words));
       const images = new Set(pieces.map((p) => p.image));
@@ -109,20 +122,21 @@ export function takeBand(
         .map((b) => b.map((l) => l.filter((w) => !words.has(w))).filter((l) => l.length))
         .filter((b) => b.length);
       page.panels = page.panels?.filter((f) => (edge === "top" ? f.y0 >= band.y1 : f.y1 <= band.y0));
-    });
+    }
     return { page: band.page, from: start, y0: band.y0, y1: band.y1, shift: band.shift, cover: start > 0 };
   }
   return null;
 }
 
-function bandOf(
+function* bandOf(
   pages: WordPage[],
   all: Piece[][],
   rules: Rules | undefined,
   edge: Edge,
   first: number,
   total: number,
-): (Omit<Band, "from"> & { taken: Piece[][] }) | null {
+): Morceaux<(Omit<Band, "from"> & { taken: Piece[][] }) | null> {
+  const tired = compteur();
   const page = pages[0]!;
   const order = [...all[0]!].sort((a, b) => (edge === "top" ? a.y0 - b.y0 : b.y1 - a.y1));
   const ranks = pages.map((_, i) => first + i);
@@ -131,16 +145,22 @@ function bandOf(
   let shift: number | null = null;
   let chain: { rows: Piece[]; words: PlacedWord[] }[] = [];
   for (const p of order) {
-    const rows = all.map((others, i) => (i ? twin(p, others) : p));
-    if (rows.some((r) => !r)) break;
-    const read = numbered(rows as Piece[], ranks, total);
+    const rows = [p];
+    for (const others of all.slice(1)) {
+      if (tired(costOf([p]) + 1000 * others.length)) yield;
+      const same = twin(p, others);
+      if (!same) break;
+      rows.push(same);
+    }
+    if (rows.length < all.length) break;
+    const read = numbered(rows, ranks, total);
     // « Fiche 1 », « Fiche 2 » en gros : le titre de la page, pas un numéro de page.
     if (read && read.shift !== null && p.y1 - p.y0 > 1.25 * usual) break;
     if (!read || (shift !== null && read.shift !== null && read.shift !== shift)) break;
     shift ??= read.shift;
     // Pages identiques de haut en bas (un même formulaire en plusieurs exemplaires) : ce n'est pas un en-tête.
     if (chain.length === MOST_PIECES || reach(p) > EDGE_SHARE * page.h) return null;
-    chain.push({ rows: rows as Piece[], words: read.words });
+    chain.push({ rows, words: read.words });
   }
   if (!chain.length || chain.length === order.length) return null;
   // Première ligne d'un tableau répétée en haut de chaque page : elle reste avec son tableau.
@@ -177,33 +197,55 @@ function bandOf(
 }
 
 const textOf = (p: Para) => p.runs.map((r) => r.text).join("");
+/** Début ou fin d'un paragraphe : assez pour juger s'il continue, sans relire tout ce qui est déjà réuni. */
+const SAMPLE = 80;
+function headOf(p: Para): string {
+  let text = "";
+  for (let i = 0; i < p.runs.length && text.length < SAMPLE; i++) text += p.runs[i]!.text.slice(0, SAMPLE);
+  return text;
+}
+function tailOf(p: Para): string {
+  let text = "";
+  for (let i = p.runs.length - 1; i >= 0 && text.length < SAMPLE; i--) text = p.runs[i]!.text.slice(-SAMPLE) + text;
+  return text;
+}
+/** Ajoute à la suite, sans recopier ce qui y est. */
+function append<T>(list: T[], more: T[], from = 0) {
+  for (let i = from; i < more.length; i++) list.push(more[i]!);
+}
 const middling = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
-/** La phrase commencée en bas de page se termine en haut de la suivante. */
-function joinedPara(a: Para, b: Para): Para | null {
-  const [before, after] = [textOf(a), textOf(b)];
+/** La phrase commencée en bas de page se termine en haut de la suivante. `a`, déjà réuni (`own`), est complété sur place. */
+function joinedPara(a: Para, b: Para, own: boolean): Para | null {
+  const [before, after] = [tailOf(a), headOf(b)];
   const [last, next] = [a.runs.at(-1), b.runs[0]];
   if (!last || !next || a.title || b.title || a.shade !== b.shade || Math.abs(last.size - next.size) > 0.6) return null;
   const free = [a.align, b.align].some((x) => x === "center" || x === "right");
   if (free || before.length < 40 || /[.!?:;…]["»”)]?$/.test(before)) return null;
   if (!/^[\p{Ll}(«]/u.test(after) || startsList(after)) return null;
   const j = joinLines(last.text, next.text);
-  const runs = [...a.runs.slice(0, -1), { ...last, text: j.before + j.glue }, ...b.runs];
-  return { ...a, runs, align: a.align === "both" || b.align === "both" ? "both" : a.align };
+  const one = own ? a : { ...a, runs: [...a.runs] };
+  one.runs[one.runs.length - 1] = { ...last, text: j.before + j.glue };
+  append(one.runs, b.runs);
+  if (b.align === "both") one.align = "both";
+  return one;
 }
 
 const rowText = (t: Table, r: number) =>
   t.rows[r]?.cells.map((c) => c.content.map((x) => (x.kind === "para" ? textOf(x) : "image")).join("\n")).join("\t");
 
 /** Le tableau continue : mêmes colonnes. Ses titres, répétés en haut de la page suivante, le sont ensuite par Word. */
-function joinedTable(a: Table, b: Table): Table | null {
+function joinedTable(a: Table, b: Table, own: boolean): Table | null {
   if (!a.borders || !b.borders || a.cols.length !== b.cols.length || Math.abs(a.left - b.left) > 2) return null;
   if (a.cols.some((w, i) => Math.abs(w - b.cols[i]!) > 2)) return null;
   let head = 0;
   while (head < 3 && head < b.rows.length - 1 && rowText(a, head)?.trim() && rowText(a, head) === rowText(b, head))
     head++;
   if (a.head !== undefined && head && head !== a.head) return null;
-  return { ...a, head: head || a.head, rows: [...a.rows, ...b.rows.slice(head)] };
+  const one = own ? a : { ...a, rows: [...a.rows] };
+  one.head = head || a.head;
+  append(one.rows, b.rows, head);
+  return one;
 }
 
 const heightOf = (it: Item) => (it.kind === "para" ? it.line : it.kind === "image" ? it.h : (it.rows[0]?.height ?? 0));
@@ -222,6 +264,8 @@ export function flowPages(pages: Item[][], ends: number[], h: number): { pages: 
     );
   const usual = { text: gaps(false), title: gaps(true) };
   const out: Item[][] = [[...pages[0]!]];
+  /** Paragraphes et tableaux déjà réunis : ils nous appartiennent, la suite s'y ajoute. */
+  const grown = new Set<Item>();
   let joined = 0;
   for (let i = 1; i < pages.length; i++) {
     const [here, next] = [out.at(-1)!, pages[i]!];
@@ -235,14 +279,18 @@ export function flowPages(pages: Item[][], ends: number[], h: number): { pages: 
       room > 60
         ? null
         : a.kind === "para" && b.kind === "para"
-          ? joinedPara(a, b)
+          ? joinedPara(a, b, grown.has(a))
           : a.kind === "table" && b.kind === "table"
-            ? joinedTable(a, b)
+            ? joinedTable(a, b, grown.has(a))
             : null;
-    if (one) here.splice(-1, 1, one, ...next.slice(1));
-    else if (room < heightOf(b) * (b.kind !== "para" ? 1 : b.title ? 2.5 : 2)) {
+    if (one) {
+      grown.add(one);
+      here[here.length - 1] = one;
+      append(here, next, 1);
+    } else if (room < heightOf(b) * (b.kind !== "para" ? 1 : b.title ? 2.5 : 2)) {
       const before = b.kind === "para" ? Math.max(b.before, b.title ? usual.title : usual.text) : b.before;
-      here.push({ ...b, before }, ...next.slice(1));
+      here.push({ ...b, before });
+      append(here, next, 1);
     } else {
       out.push([...next]);
       continue;

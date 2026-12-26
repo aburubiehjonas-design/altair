@@ -230,7 +230,13 @@ async function computeFor(
     const st = settings.get(p.establishmentId) ?? DEFAULT_LEAVE_SETTINGS;
     const own = contracts
       .filter((c) => c.employeeId === p.id)
-      .map((c) => ({ kind: c.kind, startDate: c.startDate, endDate: c.endDate, weeklyHours: c.weeklyHours }));
+      .map((c) => ({
+        kind: c.kind,
+        startDate: c.startDate,
+        endDate: c.endDate,
+        weeklyHours: c.weeklyHours,
+        timeMeasure: c.timeMeasure,
+      }));
     const abs = absences
       .filter((a) => a.employeeId === p.id)
       .map((a) => ({ date: a.date, kind: a.kind, part: a.part }));

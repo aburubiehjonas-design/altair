@@ -1,6 +1,7 @@
 /** AltairPDF, « PDF en Excel » : les tableaux d'un PDF, ou d'un scan, dans un classeur (chantier 20). Serveur seulement. */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { strFromU8 } from "fflate";
 import { openZip } from "@/lib/files/unzip";
 import { pluriel } from "@/lib/format/pluriel";
@@ -11,6 +12,7 @@ import { readablePlaces } from "./right-to-left";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { assertLang, eraseImages, ocrImageFile, pageForOcr, stem, type Opts, type ToolRun } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
+import { pageByPage } from "./page-by-page";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import type { QcCheck } from "./qc";
 import { parseBbox } from "./redact";
@@ -18,7 +20,8 @@ import { renderPages, type Raster } from "./page-raster";
 import { unreadAfter, unreadCheck, type Box } from "./ocr-unread";
 import { RULES_DPI, pageRules, type Rules } from "./ruled";
 import { uprightText } from "./upright";
-import { pageGrid, readAmount, readPercent, type PlacedWord } from "./tables";
+import { oneSheet } from "./one-sheet";
+import { pageGrid, readAmount, readMeasure, readPercent, type PlacedWord } from "./tables";
 
 const toCell = (text: string): BookCell | null => {
   if (!text) return null;
@@ -26,6 +29,8 @@ const toCell = (text: string): BookCell | null => {
   if (date !== null) return { date };
   const percent = readPercent(text);
   if (percent) return percent;
+  const measure = readMeasure(text);
+  if (measure) return measure;
   const n = readAmount(isOddNegative(text) ? `-${text.replace(/[()\-−]/g, "").trim()}` : text);
   return n ? { number: n.value, euros: n.euros } : { text };
 };
@@ -71,7 +76,9 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     cwd: dir,
     maxOutputBytes: 256 * 1024 * 1024,
   });
-  const pages: PlacedWord[][] = parseBbox(bbox.stdout.toString("utf8")).map((x) => readablePlaces(x.words));
+  const pages: PlacedWord[][] = await pageByPage(bbox.stdout.toString("utf8"), (page) =>
+    parseBbox(page).map((x) => readablePlaces(x.words)),
+  );
   const scanned = pages.flatMap((w, i) => (w.length ? [] : [i + 1]));
   if (scanned.length > OCR_MAX_PAGES_PER_JOB)
     throw new PdfEngineError(
@@ -102,26 +109,32 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     reportStep(`Recherche des tableaux, page ${from} sur ${pages.length}`);
     const part = pages.slice(from - 1, from + 19);
     const seen = await renderPages(dir, p.viewPath, [[from, from + part.length - 1]], RULES_DPI, true);
-    for (const [i, words] of part.entries())
+    for (const [i, words] of part.entries()) {
+      // Les autres personnes sont servies entre deux pages (C13-198).
+      await setImmediate();
       grids.push(pageGrid(words, rulesFor(words, seen.get(from + i), scale.get(from + i), scanned.includes(from + i))));
+    }
   }
   reportStep("Écriture du classeur");
   if (!grids.some((g) => g.grid.length)) throw new PdfEngineError("Aucun texte lu dans ce document.");
-  const sheets =
-    o.feuilles === "une"
-      ? [{ name: "Document", rows: grids.flatMap((g, i) => (i && g.grid.length ? [[], ...g.grid] : g.grid)) }]
-      : grids.map((g, i) => ({ name: `Page ${i + 1}`, rows: g.grid }));
+  const whole = o.feuilles === "une" ? oneSheet(grids.map((g) => g.grid)) : null;
+  const sheets = whole
+    ? [{ name: "Document", rows: whole.rows }]
+    : grids.map((g, i) => ({ name: `Page ${i + 1}`, rows: g.grid }));
   const cells = sheets.map((s) => ({ name: s.name, rows: s.rows.map((r) => r.map(toCell)) }));
   const book = xlsxBook(cells);
+  await setImmediate();
   const out = join(dir, "classeur.xlsx");
   await writeFile(out, book);
   const lost = missingCells(
     book,
     cells.map((c) => c.rows),
   );
+  await setImmediate();
   const tables = grids.reduce((n, g) => n + g.tables, 0);
   const native = p.seenText.filter((_, i) => !scanned.includes(i + 1)).join("\n");
-  const written = sheets.flatMap((s) => s.rows.map((r) => r.join(" "))).join("\n");
+  // Texte lu page par page : ce qui se répète et n'est écrit qu'une fois n'est pas du texte perdu.
+  const written = grids.flatMap((g) => g.grid.map((r) => r.join(" "))).join("\n");
   const checks: QcCheck[] = [
     {
       label: "Classeur relu",
@@ -167,6 +180,11 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     ],
     notes: [
       "Les montants et les dates sont de vrais nombres et de vraies dates. Un numéro (téléphone, SIRET) ou une écriture ambiguë reste du texte.",
+      ...(whole?.dropped
+        ? [
+            `Un tableau de plusieurs pages se suit sans coupure : ${pluriel(whole.dropped, "ligne répétée", "lignes répétées")} d'une page à l'autre (en-tête, pied, titres de colonnes) n'${whole.dropped > 1 ? "ont été écrites" : "a été écrite"} qu'une fois.`,
+          ]
+        : []),
     ],
     engines: ["Poppler", ...(scanned.length ? ["Tesseract"] : [])],
   };
