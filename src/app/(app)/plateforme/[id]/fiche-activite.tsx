@@ -3,6 +3,8 @@ import Link from "next/link";
 import { History, Pencil } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
+import { LongList } from "@/components/ui/long-list";
+import { comptesRanges } from "@/lib/platform/comptes-ranges";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { PACK_CODES, PACK_LABEL } from "@/lib/modules/packs";
@@ -97,32 +99,42 @@ export function Comptes({ c, protectedOrg }: Pick<FicheClient, "c" | "protectedO
   return (
     <Card>
       <CardTitle hint={pluriel(c.members.length, "compte")}>Comptes</CardTitle>
-      <ul className="divide-y divide-border text-sm" data-comptes>
-        {c.members.map((m) => (
-          <li key={m.userId} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-            <span className="min-w-0">
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span className="font-medium">{m.displayName}</span>
-                <span className="text-xs text-muted">{ROLE_LABEL[m.role as Role] ?? m.role}</span>
-                {m.disabled && <Badge tone="neutral">Désactivé</Badge>}
-                {m.platformAdmin && <Badge tone="info">Admin ALTAIR</Badge>}
-              </span>
-              <span className="block truncate text-xs text-muted">{m.email}</span>
-              <span className="block text-xs text-muted">Dernière connexion : {dateTimeFr(m.lastLoginAt)}</span>
-            </span>
-            {!c.suspendedAt && !m.disabled && !m.platformAdmin && !protectedOrg && (
-              <AssistButton
-                organizationId={c.id}
-                clientName={c.name}
-                userId={m.userId}
-                accountName={m.displayName}
-                className={`${iconButton} shrink-0`}
-                iconOnly
-              />
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className="text-sm" data-comptes>
+        <LongList
+          placeholder="Chercher un compte"
+          empty="Aucun compte ne correspond."
+          filterClassName="mb-3"
+          itemClassName="py-2.5 first:pt-0"
+          rows={comptesRanges(c.members).map((m) => ({
+            id: m.userId,
+            search: `${m.displayName} ${m.email} ${ROLE_LABEL[m.role as Role] ?? m.role}`,
+            node: (
+              <div className="flex items-center justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium">{m.displayName}</span>
+                    <span className="text-xs text-muted">{ROLE_LABEL[m.role as Role] ?? m.role}</span>
+                    {m.disabled && <Badge tone="neutral">Désactivé</Badge>}
+                    {m.platformAdmin && <Badge tone="info">Admin ALTAIR</Badge>}
+                  </span>
+                  <span className="block break-all text-xs text-muted">{m.email}</span>
+                  <span className="block text-xs text-muted">Dernière connexion : {dateTimeFr(m.lastLoginAt)}</span>
+                </span>
+                {!c.suspendedAt && !m.disabled && !m.platformAdmin && !protectedOrg && (
+                  <AssistButton
+                    organizationId={c.id}
+                    clientName={c.name}
+                    userId={m.userId}
+                    accountName={m.displayName}
+                    className={`${iconButton} shrink-0`}
+                    iconOnly
+                  />
+                )}
+              </div>
+            ),
+          }))}
+        />
+      </div>
     </Card>
   );
 }

@@ -2,6 +2,7 @@
 import { useDeferredValue, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { estCoupureReseau, MESSAGE_COUPURE, selonPanne } from "@/lib/web/coupure-reseau";
 import { addLibraryProductAction, type LibraryManageState } from "./actions";
 import { photoMatchesSearch } from "@/lib/services/purchasing/product-photo-lot-rules";
 import { FIRST, FIRST_FOUND, type ManagedFolder, type ManagedPhoto, type Open } from "./commun";
@@ -40,14 +41,22 @@ export function usePhototheque(photos: ManagedPhoto[], folders: ManagedFolder[])
 
   const run = (action: (f: FormData) => Promise<LibraryManageState>, fd: FormData, after?: () => void) => {
     start(async () => {
-      const r = await action(fd).catch(() => ({ ok: false, message: "Serveur injoignable : réessayez." }));
+      let coupure = false;
+      const r = await action(fd).catch((err: unknown) => {
+        coupure = estCoupureReseau(err);
+        return {
+          ok: false,
+          message: coupure ? selonPanne(err, MESSAGE_COUPURE) : "Serveur injoignable : réessayez.",
+        };
+      });
       setMsg(r);
       if (r.ok) {
         setOpen(null);
         after?.();
       }
       // Après un refus aussi : ce qui a changé ailleurs (catégorie supprimée) apparaît tout de suite.
-      router.refresh();
+      // Sans réseau, jamais : la page entière laissait la place à l'écran d'erreur du navigateur, saisie perdue (C14-194).
+      if (!coupure) router.refresh();
     });
   };
   const toggle = (ids: string[], on: boolean) =>

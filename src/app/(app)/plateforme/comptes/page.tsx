@@ -88,7 +88,7 @@ export default async function PlatformAccountsPage({
             {r.items.map((a) => (
               <li
                 key={a.id}
-                className="flex flex-col gap-3 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between"
+                className="flex items-start justify-between gap-3 px-4 py-3.5 lg:items-center"
                 data-compte={a.id}
               >
                 <div className="grid min-w-0 flex-1 gap-x-6 lg:grid-cols-2 lg:items-center">
@@ -125,7 +125,7 @@ export default async function PlatformAccountsPage({
                   </div>
                 </div>
                 {!a.disabled && !a.platformAdmin && (
-                  <div className="flex flex-wrap items-start gap-2 lg:shrink-0">
+                  <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-start">
                     {a.lock && (
                       <ActionForm
                         action={unlockAccountAction}
@@ -149,7 +149,8 @@ export default async function PlatformAccountsPage({
                       trigger={
                         <>
                           <KeyRound className="h-3.5 w-3.5" aria-hidden />
-                          Lien de mot de passe
+                          {/* Une ligne entière par compte pour ce bouton : six écrans au téléphone pour 25 comptes. */}
+                          <span className="max-sm:sr-only">Lien de mot de passe</span>
                         </>
                       }
                     >

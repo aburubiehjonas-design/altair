@@ -38,6 +38,25 @@ describe("tableau de bord sécurité (CY-16)", () => {
     expect(o.nextVersion).toMatch(/^\d+\.\d+\.\d+/);
   });
 
+  it("compare la semaine à l'habitude des quatre semaines d'avant (C14-199)", async () => {
+    const jour = (n: number) => new Date(Date.now() - n * 86_400_000);
+    const ligne = (createdAt: Date) => ({
+      organizationId: R.org.id,
+      userId: R.userId,
+      action: "auth.new_device",
+      entityType: "user",
+      entityId: R.userId,
+      createdAt,
+    });
+    // 8 il y a dix jours (2 par semaine en moyenne), 1 trop ancienne pour compter, 3 cette semaine.
+    await db
+      .insert(schema.auditLog)
+      .values([...Array(8).fill(jour(10)), jour(60), ...Array(3).fill(jour(1))].map(ligne));
+    const o = await securityOverview(A.userId);
+    expect(o.events.find((e) => e.action === "auth.new_device")).toMatchObject({ count: 3, usual: 2, watch: false });
+    expect(o.assistances[0]!.organizationId).toBe(R.org.id);
+  });
+
   it("réservé au super-administrateur", async () => {
     await expect(securityOverview(R.userId)).rejects.toBeInstanceOf(PlatformAccessError);
   });
