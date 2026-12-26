@@ -850,3 +850,16 @@ export function parseAiSuggestion(raw: unknown): { summary: string; rationale: s
   if (summary.length < 10 || summary.length > SUMMARY_MAX) return null;
   return { summary, rationale: rationale || "Proposition de l'IA à partir des faits ci-dessus." };
 }
+
+/**
+ * Actualité annulée, expirée, retirée ou déjà parue reprise pour en écrire une nouvelle (appli MARKETING, tour 62) : une annulation
+ * faite par erreur obligeait à tout récrire. Les dates d'un événement ou d'une offre déjà finis sont à choisir de nouveau.
+ */
+export const REPRISES: readonly GooglePostStatus[] = ["annule", "retire", "publie", "expire"];
+export function contenuRepris<T extends { eventStartDate: string | null; eventEndDate: string | null }>(
+  p: T,
+  today: string,
+): T {
+  const end = p.eventEndDate ?? p.eventStartDate;
+  return end && end < today ? { ...p, eventStartDate: null, eventEndDate: null } : p;
+}
