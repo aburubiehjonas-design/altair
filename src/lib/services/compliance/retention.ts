@@ -5,7 +5,8 @@
  * 1. préavis : les fiches qui atteindront leur durée dans les 37 jours sont comptées ; s'il y en a, les membres qui ont
  *    « Données personnelles : gérer » sont prévenus (au plus une fois par semaine) ;
  * 2. effacement : seulement si le premier préavis de cette règle a 30 jours au moins ; une fiche gardée avec un motif
- *    (`retention_holds`) n'est jamais touchée ;
+ *    (`retention_holds`) n'est jamais touchée. Un préavis ne compte que si quelqu'un l'a reçu, et il est redonné après
+ *    plus de 37 jours sans rappel. Accès arrêté ou société suspendue : rien n'est annoncé ni effacé (C16-163) ;
  * 3. chaque passage qui efface est inscrit au journal (règle, nombre, identifiants), jamais les données elles-mêmes.
  * Les gardes « ajout seul » des pointages et des téléchargements ne sont levées que dans la transaction de la règle
  * (`altair.purge_organization`, comme la suppression d'un compte). Le journal d'audit n'est jamais effacé : seule son adresse IP part après 1 an (`altair_audit_erase_ips`, v0.498).
@@ -36,7 +37,8 @@ import { LINK_KEY_MASK, LINK_KEY_SQL } from "@/lib/mail/liens";
 import { STALE_DAYS } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { DomainError } from "@/lib/errors";
 import { ENVOI_GARDE_MS } from "@/lib/web/envoi-garde";
 import { forgetTabletPeople } from "@/lib/services/account/tablet-people";
@@ -331,6 +333,10 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
   const st = await stateOf(dbx, org, key);
   let notified = 0,
     applied = 0;
+  // Au-delà de la fenêtre sans rappel (accès arrêté, personne à prévenir), une fiche a pu arriver à échéance sans avoir
+  // jamais été annoncée : les 30 jours repartent (C16-163).
+  const followed = !!st.lastNoticeAt && now.getTime() - st.lastNoticeAt.getTime() <= NOTICE_WINDOW_DAYS * DAY;
+  const firstNoticeAt = followed ? st.firstNoticeAt : null;
   const upcoming = await dueIds(dbx, key, org, new Date(cutoff.getTime() + NOTICE_WINDOW_DAYS * DAY));
   if (
     upcoming.length &&
@@ -339,20 +345,23 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
       upcoming.length > st.lastNoticeCount)
   ) {
     const who = await membersWith(dbx, org, "privacy.manage");
-    await dispatchNotification(dbx, org, who, {
+    const told = await dispatchNotification(dbx, org, who, {
       category: "securite",
       kind: "conservation_preavis",
       title: `Données personnelles : ${pluriel(upcoming.length, "fiche arrive", "fiches arrivent")} au bout de leur durée de conservation`,
       body: `${rule.label} : ${rule.action === "effacer" ? "effacement" : "anonymisation"} après ${durationLabel(rule.months)} (${rule.start.toLowerCase()}), dans ${NOTICE_DAYS} jours au plus tôt. Gardez une fiche avec un motif si besoin.`,
       href: `/administration/donnees/conservation#${key}`,
     });
-    await dbx
-      .update(S)
-      .set({ firstNoticeAt: st.firstNoticeAt ?? now, lastNoticeAt: now, lastNoticeCount: upcoming.length })
-      .where(eq(S.id, st.id));
-    notified = upcoming.length;
+    if (reachedSomeone(told)) {
+      await dbx
+        .update(S)
+        .set({ firstNoticeAt: firstNoticeAt ?? now, lastNoticeAt: now, lastNoticeCount: upcoming.length })
+        .where(eq(S.id, st.id));
+      notified = upcoming.length;
+    }
   }
-  const noticeOld = st.firstNoticeAt && now.getTime() - st.firstNoticeAt.getTime() >= NOTICE_DAYS * DAY;
+  const elapsed = (d: Date | null) => !!d && now.getTime() - d.getTime() >= NOTICE_DAYS * DAY;
+  const noticeOld = elapsed(firstNoticeAt);
   if (noticeOld) {
     applied = await dbx.transaction(async (tx) => {
       const ids = await dueIds(tx, key, org, cutoff);
@@ -371,7 +380,7 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
   }
   await dbx
     .update(S)
-    .set({ lastRunAt: now, ...(noticeOld ? { lastApplied: applied } : {}) })
+    .set({ lastRunAt: now, ...(elapsed(st.firstNoticeAt) ? { lastApplied: applied } : {}) })
     .where(eq(S.id, st.id));
   return { notified, applied };
 }
@@ -399,6 +408,7 @@ export async function runRetention(
     .where(
       and(
         eq(schema.organizations.isDemo, false),
+        organisationOuverte(schema.organizations.id),
         sql`NOT EXISTS (SELECT 1 FROM ${S} s WHERE s.organization_id = ${schema.organizations.id} AND s.last_run_at > ${new Date(now.getTime() - 20 * 3600_000)})`,
       ),
     );

@@ -751,7 +751,7 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   & > :not(thead) > tr > [data-label]::before {
     content: attr(data-label);
     display: block;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     line-height: 1rem;
     font-weight: 400;
     color: var(--text-muted);

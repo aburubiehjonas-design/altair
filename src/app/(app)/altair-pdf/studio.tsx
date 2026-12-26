@@ -95,7 +95,8 @@ import {
   runPdfToolAction,
   saveToFilesAction,
 } from "./actions";
-import { PdfEditor, editLabel } from "./editor";
+import { PdfEditor } from "./editor";
+import { editLabel } from "./editor-commun";
 import { packImages, type EditorImage } from "./editor-items";
 import { useHistory } from "./history";
 import { useLeaving, type AtRisk } from "./leaving";

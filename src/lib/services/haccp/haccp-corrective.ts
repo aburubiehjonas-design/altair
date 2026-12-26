@@ -678,6 +678,7 @@ export type AutomationReport = {
 /**
  * Une passe de détection (toutes les organisations) : sondes muettes, relevés et nettoyages quotidiens non faits la veille,
  * lots à DLC dépassée encore ouverts. Idempotente : relancer la passe n'ouvre rien de plus.
+ * Accès arrêté ou société suspendue : personne ne peut rien noter, aucun écart n'est ouvert à sa charge (C16-166).
  */
 export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defaultDb): Promise<AutomationReport> {
   const today = parisDay(now),
@@ -706,6 +707,7 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       and(
         isNull(schema.temperatureSensors.archivedAt),
         isNull(schema.equipment.archivedAt),
+        organisationOuverte(schema.temperatureSensors.organizationId),
         // Frigo dont le suivi est coupé : ses mesures sont refusées, sa sonde n'est pas en panne (C01-224).
         eq(schema.equipment.tempTracked, true),
       ),
@@ -789,7 +791,14 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       n: sql<number>`(select count(*)::int from ${R} r where r.equipment_id = "equipment"."id" and r.cancelled_at is null and ${serviceDayIs(sql`r.read_at`, yesterday)} and ${countsAsRound("r")})`,
     })
     .from(E)
-    .where(and(isNull(E.archivedAt), eq(E.tempTracked, true), sql`${serviceDayOf(E.createdAt)} < ${yesterday}::date`));
+    .where(
+      and(
+        isNull(E.archivedAt),
+        eq(E.tempTracked, true),
+        organisationOuverte(E.organizationId),
+        sql`${serviceDayOf(E.createdAt)} < ${yesterday}::date`,
+      ),
+    );
   // C01-201 : un frigo passé à 2 relevés, ou réactivé, le matin même n'était pas en défaut la veille.
   const manque = eqs.filter((e) => Number(e.n) < e.per);
   const eqAt = await reglagesPasses(
@@ -855,6 +864,7 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       and(
         isNull(T.archivedAt),
         isNull(Z.archivedAt),
+        organisationOuverte(T.organizationId),
         inArray(T.frequency, ["jour", "service"]),
         sql`${serviceDayOf(T.createdAt)} < ${yesterday}::date`,
       ),
@@ -920,6 +930,7 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     .where(
       and(
         isNull(L.closedAt),
+        organisationOuverte(L.organizationId),
         eq(L.kind, "dlc"),
         lt(L.expiresOn, today),
         gte(

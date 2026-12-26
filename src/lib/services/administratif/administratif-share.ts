@@ -10,6 +10,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { FREE_CONTROL, cleanPieces, controlByCode, pieceByCode } from "@/lib/administratif/catalogue";
+import { pluriel } from "@/lib/format/pluriel";
 import { packInspectorLabel, monthEnd, monthStart, packMonths, periodLabel } from "@/lib/team/inspection-pack";
 import { INSPECTOR_LINK_KIND, enqueueMailId } from "@/lib/services/core/mail";
 import { hashToken } from "@/lib/services/core/auth";
@@ -23,7 +24,7 @@ import {
   shareState,
 } from "@/lib/services/compliance/compliance-share";
 import { todayParis } from "@/lib/web/scope";
-import { adminBoard, pickPieces, type MonthPeriod } from "./administratif-board";
+import { adminBoard, pickPieces, type MonthPeriod, type PieceView } from "./administratif-board";
 import { AdminDossierError, adminDossier, canGive } from "./administratif-dossier";
 
 const S = schema.inspectionShares;
@@ -282,6 +283,39 @@ async function recordAccess(share: typeof S.$inferSelect, kind: string, ip: stri
   });
 }
 
+/** Pièces d'un module dont la consigne interne (« un par embauche ») passerait pour une affirmation. */
+const MODULE_SAYS: Record<string, string> = { dpae: "accusés enregistrés", nuis: "documents du prestataire" };
+
+/**
+ * Ligne sous le nom d'une pièce, côté contrôleur. La consigne du catalogue dit ce qu'il FAUT déposer : montrée ici, elle
+ * affirmait « dernier rapport, réserves levées » ou « moins de 3 mois » sans que rien ne l'établisse (C05-112). Un papier
+ * déposé ne montre donc que ce qui est connu : le nombre de fichiers et la date du plus récent.
+ */
+export function pieceSays(
+  p: Pick<PieceView, "code" | "source" | "hint"> & {
+    docs: readonly { fileName: string | null; issuedOn: string | null }[];
+    payslips: readonly unknown[];
+    purchases: readonly unknown[];
+    withRegister?: boolean;
+  },
+): string {
+  if (p.source !== "document") return MODULE_SAYS[p.code] ?? p.hint;
+  const files = p.docs.filter((d) => d.fileName);
+  const last = files
+    .flatMap((d) => d.issuedOn ?? [])
+    .sort()
+    .at(-1);
+  const day = last?.slice(0, 10).split("-").reverse().join("/");
+  const said = [
+    ...(files.length === 1 ? [day ? `document du ${day}` : "document joint"] : []),
+    ...(files.length > 1 ? [`${files.length} documents${day ? `, le plus récent du ${day}` : ""}`] : []),
+    ...(p.payslips.length ? [pluriel(p.payslips.length, "bulletin")] : []),
+    ...(p.purchases.length ? ["liste des factures de la période"] : []),
+    ...(p.withRegister ? ["registre tenu dans ALTAIR"] : []),
+  ];
+  return said.join(" et ") || "document joint";
+}
+
 /** Ce que voit le contrôleur : pièces disponibles seulement, aucun état interne. Tracé. */
 export async function publicAdminShareView(token: string, ip: string | null, now = new Date(), dbx: DB = defaultDb) {
   const { share, ctx, control, period } = await resolve(token, now, dbx);
@@ -295,7 +329,7 @@ export async function publicAdminShareView(token: string, ip: string | null, now
     period: periodLabel(period.from, period.to),
     pieces: pickPieces(b, share.pieces)
       .filter((p) => p.available)
-      .map((p) => ({ code: p.code, label: p.label, hint: p.hint })),
+      .map((p) => ({ code: p.code, label: p.label, hint: pieceSays(p) })),
   };
 }
 

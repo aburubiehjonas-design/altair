@@ -1211,4 +1211,19 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     words: ["données d'un salarié", "demande RGPD d'un salarié", "droit d'accès", "copie de son dossier"],
     pages: ["/equipe/[id]"],
   },
+  {
+    slug: "voir-les-soldes-de-conges",
+    area: "rh",
+    title: "Voir les congés pris et ce qu'il reste à chacun",
+    steps: [
+      "Choisissez le mois en haut de la page.",
+      "« Solde total » dit combien de jours il reste à prendre, congés déjà posés retirés.",
+      "« Posés à venir » montre les jours déjà prévus.",
+    ],
+    tip: "Un solde paraît faux ? Il se corrige avec le motif, sur la fiche du salarié.",
+    href: "/rh/conges",
+    open: "Congés payés",
+    needs: ["team.view"],
+    words: ["solde de congés", "congés restants", "qui a pris ses congés", "jours de congé pris"],
+  },
 ];

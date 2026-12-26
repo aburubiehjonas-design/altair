@@ -484,6 +484,7 @@ export default async function DocumentsPage({
                   code: x.code,
                   label: x.label,
                   many: !!pieceByCode(x.code)?.many,
+                  notedOn: x.notedOn,
                   ages: !!pieceByCode(x.code)?.maxAgeDays,
                   replace: x.docs.some((d) => d.id === due?.id) ? due?.id : undefined,
                   docs: x.docs.map((d) => ({

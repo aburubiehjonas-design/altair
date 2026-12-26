@@ -32,7 +32,7 @@ import { listAlerts } from "@/lib/services/core/alerts";
 import { POST } from "@/app/api/haccp/sondes/route";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string, frigo: string, _frigo2: string, item: string;
@@ -276,6 +276,10 @@ describe("détection automatique (planificateur)", () => {
     // Dernière mesure de la sonde fixée à 13 h (Paris) : muette à 18 h (plus de 2 h sans mesure).
     await db.update(schema.temperatureSensors).set({ lastSeenAt: new Date("2026-11-30T12:00:00Z") });
     const now = new Date("2026-11-30T17:00:00Z");
+    // Accès arrêté : personne ne peut rien noter, aucun écart n'est mis à la charge du restaurant (C16-166).
+    await accesArrete(A.ctx.organizationId, true);
+    expect(await runHaccpAutomation(now)).toMatchObject({ opened: 0 });
+    await accesArrete(A.ctx.organizationId, false);
     const r = await runHaccpAutomation(now);
     expect(r).toMatchObject({ silent: 1, missingReadings: 2, missingCleaning: 1, expired: 1 });
     expect(await runHaccpAutomation(now)).toMatchObject({ opened: 0 });
