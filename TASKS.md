@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 18, tour 13 (v0.2448.0) : ancien mot de passe refusé par le lien (C18-065), personne prévenue quand ses droits changent (C18-066).
+- [x] Audit 360°, chantier 18, tour 13 (v0.2466.0) : ancien mot de passe refusé par le lien (C18-065), personne prévenue quand ses droits changent (C18-066).
 - [x] Audit 360°, chantier 18, tour 12 (v0.2424.0) : alertes vers la nouvelle adresse (C18-060), copie des données (C18-061), pages du compte (C18-062 à C18-064).
 - [x] v0.2431.0 : Aide, audit 360°, tour 61 : tous les guides rejoués au téléphone et à l'ordinateur, quatre corrigés, un guide de plus (borne de pointage), trois réponses franches. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2433.0 : audit 360°, chantier 11, tour 56 : écart de la Pointeuse juste entre midi et soir (C11-093), équipe du service de nuit visible sur l'accueil après minuit (C11-094).
@@ -200,6 +200,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 41 et 42 (v0.2282) : clé du numéro de TVA (C07-108), SIRET d'une autre société signalé (C07-109), URSSAF, santé au travail, secteur et caméras par restaurant (C07-110).
 - [x] Audit 360°, chantier 07, Réglages, tours 43 et 44 (v0.2375) : autorisation DPAE à redonner signalée dès la correction du SIRET (C07-111), mentions employeur effacées avec le restaurant (C07-112).
 - [x] Audit 360°, chantier 07, Réglages, tours 45 et 46 : adresse et e-mail des factures ALTAIR (C07-113), société renommée (C07-114), restaurant en trop supprimable quand l'accès est fermé (C07-115), société abonnée protégée (C07-116), refus annoncé dès l'ouverture (C07-117).
+- [x] Audit 360°, chantier 07, Réglages, tours 47 et 48 : autorisation de prélèvement close avec l'abonnement (C07-118), lien trop petit et titre manquant (C07-119).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

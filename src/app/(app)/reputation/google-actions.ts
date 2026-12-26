@@ -93,7 +93,10 @@ export async function cancelScheduledAction(_p: FormState, f: FormData): Promise
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Publication annulée : rien ne sera publié pour cet avis." };
+  return {
+    status: "success",
+    message: "Publication annulée : rien ne partira sur Google. Votre texte reste sur cette page.",
+  };
 }
 
 export async function publishNowAction(_p: FormState, f: FormData): Promise<FormState> {

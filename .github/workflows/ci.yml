@@ -49,7 +49,8 @@ jobs:
     needs: deja-teste
     if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 8 à 13 min selon la machine prêtée par GitHub : à 15, un passage lent échouait sans aucun test en échec (26/12/2026).
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

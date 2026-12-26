@@ -1,3 +1,4 @@
+import { CANCELLED_BY_PERSON } from "@/lib/reputation/reponse-annulee";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { type DB, db as defaultDb } from "@/lib/db/pool";
 import { type AccessContext, assertPermission, canAccessEstablishment } from "@/lib/auth/permissions";
@@ -230,7 +231,7 @@ export async function cancelScheduledReply(
       .set({
         status: "cancelled",
         nextAttemptAt: null,
-        lastError: "Annulée par une personne.",
+        lastError: CANCELLED_BY_PERSON,
         replaces: null,
         updatedAt: now,
       })
