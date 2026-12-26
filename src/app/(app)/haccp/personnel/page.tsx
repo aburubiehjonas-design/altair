@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { equipeDansHaccp } from "@/lib/haccp/hors-pack";
 import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
-import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
+import { personnelBoard, renfortsASigner } from "@/lib/services/haccp/haccp-personnel";
 import { HYGIENE_RULES, HYGIENE_TRAINING_SOURCE, newcomerSteps, trainingObligationMet } from "@/lib/haccp/personnel";
 import { frDate } from "@/lib/team/development";
 import { todayParis } from "@/lib/web/scope";
@@ -41,8 +41,13 @@ export default async function HaccpPersonnelPage({
   const board = est ? await personnelBoard(s.ctx, est.id, today) : null;
   const q = est ? `?e=${est.id}` : "";
   const signerId = typeof sp.signer === "string" ? sp.signer : null;
-  const signer = board?.rows.find((r) => r.employeeId === signerId) ?? null;
+  const renforts = est && canRecord ? await renfortsASigner(s.ctx, est.id, today) : [];
+  const signer = [...(board?.rows ?? []), ...renforts].find((r) => r.employeeId === signerId) ?? null;
   const st = board?.status;
+  const aSigner = [
+    ...(st?.toSign ?? []).map((p) => ({ ...p, etat: p.resign ? "Règles mises à jour" : "À signer" })),
+    ...renforts.map((p) => ({ ...p, etat: "En renfort, à signer" })),
+  ];
   // HACCP-004 : une seule personne formée suffit par établissement ; on le dit clairement.
   const met = st ? trainingObligationMet(st) : false;
   return (
@@ -150,11 +155,11 @@ export default async function HaccpPersonnelPage({
             </Alert>
           )}
 
-          {canRecord && st.toSign.length > 0 && !signer && (
+          {canRecord && aSigner.length > 0 && !signer && (
             <Card>
-              <CardTitle>{`Touchez votre nom pour signer (${st.toSign.length})`}</CardTitle>
+              <CardTitle>{`Touchez votre nom pour signer (${aSigner.length})`}</CardTitle>
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" data-to-sign>
-                {st.toSign.map((p) => (
+                {aSigner.map((p) => (
                   <li key={p.employeeId}>
                     <Link
                       href={`/haccp/personnel${q}${q ? "&" : "?"}signer=${p.employeeId}#signer`}
@@ -163,9 +168,7 @@ export default async function HaccpPersonnelPage({
                       <PenLine className="h-5 w-5 shrink-0 text-accent" aria-hidden />
                       <span className="min-w-0">
                         <span className="block font-semibold">{p.name}</span>
-                        <span className="block text-xs text-muted">
-                          {p.resign ? "Règles mises à jour" : "À signer"}
-                        </span>
+                        <span className="block text-xs text-muted">{p.etat}</span>
                       </span>
                     </Link>
                   </li>
