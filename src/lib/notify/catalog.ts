@@ -414,6 +414,7 @@ export const CATEGORIES: readonly Category[] = [
       "restaurant_supprime",
       "societe_supprimee",
       "direction_transferee",
+      "mandat_signe",
       "archive_telechargee",
       "acces_change",
       "acces_direction",

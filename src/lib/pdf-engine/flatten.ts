@@ -23,6 +23,12 @@ const REACH = 9;
 /** Largeur où la page est étudiée. */
 const STUDY_WIDTH = 900;
 
+/**
+ * Décalages concordants à réunir pour croire à une page déformée. Une facture très abîmée en donne 36 ; un mot et un logo
+ * sur une feuille plate, 25 : ils la faisaient passer pour courbe, et lire deux fois pour rien.
+ */
+const ENOUGH = 30;
+
 /** Un trait d'écriture est plus fin que cela, en points de l'image réduite ; une ombre ou le bord de la feuille, non. */
 const STROKE = 7;
 
@@ -31,7 +37,7 @@ function inkOf(gray: Uint8Array, w: number, h: number): Float32Array {
   const ink = new Float32Array(w * h);
   const drop = (v: number, a: number, b: number) => {
     const d = Math.min(a, b) - v;
-    return d > 0.15 * Math.min(a, b) ? Math.min(d, 120) : 0;
+    return d > 0.15 * Math.min(a, b) ? Math.min(d, 60) : 0;
   };
   for (let y = STROKE; y < h - STROKE; y++)
     for (let x = STROKE; x < w - STROKE; x++) {
@@ -45,10 +51,32 @@ function inkOf(gray: Uint8Array, w: number, h: number): Float32Array {
   return ink;
 }
 
+/** Passage d'une bande à sa voisine : décalage `u + v * y`, et poids des lignes qui le disent. */
+interface Link {
+  u: number;
+  v: number;
+  k: number;
+}
+
+/**
+ * Une feuille se courbe sans à-coup : chaque passage tient compte de ses voisins, et le blanc entre deux colonnes, où rien
+ * ne se mesure, prend la pente d'à côté.
+ */
+function smooth(links: Link[]): Link[] {
+  return links.map((_, i) => {
+    let [u, v, sum] = [0, 0, 1e-9];
+    for (const [j, l] of links.entries()) {
+      const w = l.k * Math.exp(-((i - j) ** 2) / 2);
+      [u, v, sum] = [u + w * l.u, v + w * l.v, sum + w];
+    }
+    return { u: u / sum, v: v / sum, k: links[i]!.k };
+  });
+}
+
 /** Droite `u + v * y` passant au mieux par les décalages mesurés ; ceux qui s'en écartent trop sont écartés. */
-function fit(points: { y: number; d: number; k: number }[], h: number): [number, number] {
+function fit(points: { y: number; d: number; k: number }[], h: number): Link {
   let kept = points;
-  let line: [number, number] = [0, 0];
+  let line: Link = { u: 0, v: 0, k: 0 };
   for (let turn = 0; turn < 4; turn++) {
     const n = kept.reduce((s, p) => s + p.k, 0);
     if (!kept.length || n <= 0) return line;
@@ -57,8 +85,8 @@ function fit(points: { y: number; d: number; k: number }[], h: number): [number,
     // Un rappel vers une pente nulle : quelques lignes voisines ne suffisent pas à étirer toute la page.
     const syy = kept.reduce((s, p) => s + p.k * (p.y - my) ** 2, 0) + 0.004 * n * h * h;
     const v = kept.reduce((s, p) => s + p.k * (p.y - my) * (p.d - md), 0) / syy;
-    line = [md - v * my, v];
-    const next = points.filter((p) => Math.abs(p.d - line[0] - line[1] * p.y) < 1.6);
+    line = { u: md - v * my, v, k: n };
+    const next = points.filter((p) => Math.abs(p.d - line.u - line.v * p.y) < 1.6);
     if (next.length === kept.length) break;
     kept = next;
   }
@@ -107,16 +135,21 @@ export function bendOf(gray: Uint8Array, w: number, h: number): Bend | null {
   const mid = STRIPS >> 1;
   const a = new Array<number>(STRIPS).fill(0);
   const b = new Array<number>(STRIPS).fill(1);
-  for (let i = mid + 1; i < STRIPS; i++) {
-    const [u, v] = between(profiles[i - 1]!, profiles[i]!);
-    a[i] = a[i - 1]! * (1 + v) + u;
-    b[i] = b[i - 1]! * (1 + v);
-  }
-  for (let i = mid - 1; i >= 0; i--) {
-    const [u, v] = between(profiles[i + 1]!, profiles[i]!);
-    a[i] = a[i + 1]! * (1 + v) + u;
-    b[i] = b[i + 1]! * (1 + v);
-  }
+  let proof = 0;
+  const walk = (from: number, step: 1 | -1) => {
+    const links: Link[] = [];
+    for (let i = from; i + step >= 0 && i + step < STRIPS; i += step)
+      links.push(between(profiles[i]!, profiles[i + step]!));
+    proof += links.reduce((s, l) => s + l.k, 0);
+    for (const [n, { u, v }] of smooth(links).entries()) {
+      const at = from + n * step;
+      a[at + step] = a[at]! * (1 + v) + u;
+      b[at + step] = b[at]! * (1 + v);
+    }
+  };
+  walk(mid, 1);
+  walk(mid, -1);
+  if (proof < ENOUGH) return null;
   const most = Math.max(...a.map((s, i) => Math.max(Math.abs(s), Math.abs(s + (b[i]! - 1) * h))));
   return most > 0.01 * h ? { w, h, a, b } : null;
 }
@@ -151,8 +184,8 @@ export function flattened(gray: Uint8Array, w: number, h: number, m: Bend): Uint
   return out;
 }
 
-/** Image de travail remise à plat dans `out`, et la forme trouvée ; `null` si la page est déjà plate. */
-export async function flattenFile(path: string, out: string): Promise<Bend | null> {
+/** Image de travail remise à plat dans `out` (rien d'écrit sans lui), et la forme trouvée ; `null` si la page est déjà plate. */
+export async function flattenFile(path: string, out: string | null): Promise<Bend | null> {
   const { createCanvas } = await import("@napi-rs/canvas");
   const png = await readFile(path);
   const img = await loadImageSafe(png);
@@ -171,7 +204,7 @@ export async function flattenFile(path: string, out: string): Promise<Bend | nul
   if (width < 600 || height < 400) return null;
   const small = Math.round((height * STUDY_WIDTH) / width);
   const bend = bendOf(grayOf(STUDY_WIDTH, small), STUDY_WIDTH, small);
-  if (!bend) return null;
+  if (!bend || !out) return bend;
   const flat = flattened(grayOf(width, height), width, height, bend);
   const c = createCanvas(width, height);
   const g = c.getContext("2d");

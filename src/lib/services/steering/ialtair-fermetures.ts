@@ -3,7 +3,7 @@ import { D, Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { publicHolidays } from "@/lib/forecast/calendar";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Mesure } from "@/lib/ialtair/mesures";
-import { nbJours, nomJour, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, nomJour, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";
 import { profitability } from "@/lib/services/finance/forecast";
@@ -13,41 +13,89 @@ import {
   douzeMois,
   lienPeriode,
   moisFini,
+  pct1,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
+import { partDuService } from "@/lib/services/steering/ialtair-precision";
 import { ventes } from "@/lib/services/steering/ialtair-finance";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
+const ACCENTS: Record<string, string> = {
+  etage: "étage",
+  veranda: "véranda",
+  "rez de chaussee": "rez-de-chaussée",
+};
 /** Les mêmes jours de la semaine, un an avant. */
 const UN_AN = 364;
+
+/** « Le 31 », sans mois : le prochain 31, dans ce mois ou les suivants. */
+function aVenir(jour: number, today: string): PeriodeLue | null {
+  for (let i = 0; i <= 62; i++) {
+    const date = addDaysIso(today, i);
+    if (Number(date.slice(8)) === jour) return lirePeriode(`le ${frDate(date)}`, today, true);
+  }
+  return null;
+}
 
 /** « Si je ferme une semaine en août, je perds combien ? » : les ventes de ces jours-là la dernière fois, moins les achats évités. */
 export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>): Promise<Bloc> {
   const titre = "Si vous fermez";
-  if (!d.periode)
+  if (c.partie)
+    return blocChiffres("resultat", d, null, {
+      titre: "Fermer une partie du restaurant",
+      texte: `Je ne connais pas les ventes de cette partie du restaurant (${ACCENTS[c.partie] ?? c.partie}) : ALTAIR lit les ventes de la caisse, sans savoir où elles sont faites. Regardez dans votre caisse les ventes de cette zone, si elle les sépare. Pour tout le restaurant, écrivez « si je ferme une semaine en août ».`,
+      chiffres: [],
+      certitude: "absente",
+    });
+  if (!d.periode && !c.jours && !c.service && !c.quantieme)
     return blocChiffres("resultat", d, null, {
       titre,
       texte: "Quels jours voulez-vous fermer ? Écrivez par exemple « si je ferme une semaine en août ».",
       chiffres: [],
       certitude: "absente",
     });
-  const { from, to } = d.periode.entiere;
+  // Aucune date : les quatre dernières semaines donnent la vente moyenne d'un jour.
+  const dite =
+    (c.quantieme ? aVenir(c.quantieme, d.today) : d.periode) ?? lirePeriode("4 dernieres semaines", d.today)!;
+  const from = dite.entiere.from;
+  // « 3 jours à Noël », « 8 jours à partir du 2 janvier » : la durée écrite passe avant la date, qui n'est que le début.
+  const allonge = !!c.jours && c.jours > nbJours(dite.entiere) && !(c.jours === 30 && nbJours(dite.entiere) >= 28);
+  const to = allonge ? addDaysIso(from, c.jours! - 1) : dite.entiere.to;
   // Des jours pas encore finis n'ont pas toutes leurs ventes : les mêmes, un an avant, servent de repère.
   const avant = to >= d.today;
   // Un jour férié se compare au même férié : Noël à Noël, et non au vendredi d'après.
   const ferie = from === to && publicHolidays(Number(from.slice(0, 4))).find((x) => x.date === from);
   const memeFerie = ferie && publicHolidays(Number(from.slice(0, 4)) - 1).find((x) => x.label === ferie.label)?.date;
+  // Les réveillons aussi : le 24 décembre se compare au 24, et non au jour de Noël.
+  const reveillon = from === to && /-12-(?:24|31)$/.test(from);
+  const memeDate = memeFerie ?? (reveillon ? `${Number(from.slice(0, 4)) - 1}${from.slice(4)}` : undefined);
   const lu: Period = !avant
     ? { from, to }
-    : memeFerie
-      ? { from: memeFerie, to: memeFerie }
+    : memeDate
+      ? { from: memeDate, to: memeDate }
       : { from: addDaysIso(from, -UN_AN), to: addDaysIso(to, -UN_AN) };
-  const p: PeriodeLue = { ...d.periode, period: lu, entiere: lu, enCours: false, parDefaut: false };
+  const p: PeriodeLue = { ...dite, period: lu, entiere: lu, enCours: false, parDefaut: false };
   const base = moisFini(d);
-  const [v, { breakEven }] = await Promise.all([ventes(d, lu), profitability(d.ctx, d.ids, base.period, {})]);
-  const total = absent(v.ca) ? null : Money.of(v.ca.value!);
-  const part = c.jours && c.jours < nbJours(lu) ? c.jours : null;
-  const perdu = total && part ? total.mul(part).div(nbJours(lu)).round() : total;
+  const [v, { breakEven }] = await Promise.all([
+    ventes(d, lu, c.semaine ?? null),
+    profitability(d.ctx, d.ids, base.period, {}),
+  ]);
+  // Le service n'est connu que pour une partie des ventes : sa part, appliquée à toutes les ventes de ces jours.
+  const du = c.service && !absent(v.ca) ? await partDuService(d, lu, c.service) : null;
+  const total =
+    absent(v.ca) || (c.service && !du) ? null : du ? Money.of(v.ca.value!).mul(du).round() : Money.of(v.ca.value!);
+  const n = Array.from({ length: nbJours(lu) }, (_, i) => rangJour(addDaysIso(lu.from, i))).filter(
+    (j) => !c.semaine || c.semaine.includes(j),
+  ).length;
+  // « 5 lundis », « 3 soirs », « 15 jours » : ce qui est compté.
+  const unJour = c.service ?? (c.semaine?.length === 1 ? nomJour(addDaysIso("2024-01-01", c.semaine[0]!)) : "jour");
+  const lesquels =
+    c.semaine && c.semaine.length > 1
+      ? ` (${c.semaine.map((j) => `${nomJour(addDaysIso("2024-01-01", j))}s`).join(" et ")})`
+      : "";
+  // « Un mois en août » vaut les 31 jours, et non 30.
+  const part = c.jours && c.jours < n && !(c.jours === 30 && n === 31) ? c.jours : null;
+  const perdu = total && part ? total.mul(part).div(n).round() : total;
   const taux = breakEven.contributionMarginRate;
   // Aucun achat connu : la marge vaudrait 100 % des ventes, ce qui n'est jamais vrai dans un restaurant.
   const achatsConnus = !absent(breakEven.variableCharges) && !toDecimal(breakEven.variableCharges.value!).isZero();
@@ -62,15 +110,17 @@ export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>
   return blocChiffres("resultat", d, p, {
     titre,
     texte: !perdu
-      ? `Aucune vente n'est importée pour ces jours-là (${dates}) : je ne peux pas chiffrer cette fermeture.`
-      : `Environ ${formatEUR(perdu)} HT de ventes en moins${part ? ` pour ${pluriel(part, "jour")}, d'après la moyenne de la période` : ""}. ${
+      ? c.service && !absent(v.ca)
+        ? `La caisse ne dit pas quelles ventes ont été faites le ${c.service} (${dates}) : je ne peux pas chiffrer cette fermeture.`
+        : `Aucune vente n'est importée pour ces jours-là (${dates}) : je ne peux pas chiffrer cette fermeture.`
+      : `${c.flou ? "Vous n'avez pas écrit combien de jours : voici pour toute la période. " : ""}Environ ${formatEUR(perdu)} HT de ventes en moins${part ? ` pour ${pluriel(part, unJour)}, d'après la moyenne de la période` : n > 1 || c.semaine || c.service ? ` pour ${pluriel(n, unJour)}${lesquels}` : ""}. ${
           reste
             ? `Une fois retirées les marchandises que vous n'achetez pas, il manquerait environ ${formatEUR(reste)} pour payer les salaires et les charges.`
             : "Je ne connais pas assez vos achats pour dire ce qu'il manquerait après les économies de marchandises."
         }`,
     points: perdu
       ? [
-          `Repère : ${formatEUR(total!)} HT vendus (${dates})${avant ? (memeFerie ? `, ${ferie.label} un an avant` : from === to ? ", le même jour de la semaine un an avant" : ", les mêmes jours de la semaine un an avant") : ""}.`,
+          `Repère : ${formatEUR(total!)} HT vendus (${dates})${avant ? (memeFerie ? `, ${ferie.label} un an avant` : reveillon ? ", la même date un an avant" : from === to ? ", le même jour de la semaine un an avant" : ", les mêmes jours de la semaine un an avant") : ""}.`,
           ...(reste
             ? [`Sur 100 € vendus en ${base.dit}, ${valeur(taux)} restaient après les marchandises et les commissions.`]
             : []),
@@ -81,6 +131,15 @@ export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>
     sources: [...new Set([...v.ca.sources, ...(reste ? taux.sources : [])])],
     aSavoir: perdu
       ? [
+          ...(du
+            ? [
+                `Part du ${c.service} : ${pct1(du.times(100))} des ventes dont le service est connu, appliquée à toute la journée.`,
+              ]
+            : []),
+          ...(allonge ? [`J'ai compté ${pluriel(n, unJour)} à partir du ${frDate(from)}.`] : []),
+          ...(d.periode || c.quantieme
+            ? []
+            : ["Pas de date dans votre question : j'ai pris la vente moyenne des 4 dernières semaines."]),
           "C'est un calcul, pas une prévision : des clients peuvent venir un autre jour, et des congés posés pendant la fermeture en réduisent le coût.",
         ]
       : [],

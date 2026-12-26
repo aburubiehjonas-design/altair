@@ -111,6 +111,10 @@ const nombresDits = (b: Bloc) =>
     .replace(/(\d)[\s\u202f\u00a0.](?=\d{3})/g, "$1");
 
 /** Mots de la question que la réponse ne reprend pas ; `noms` : personnes ou produits reconnus, à retrouver tels quels. */
+/** Ce qui se compte sans être un sujet : une durée, de l'argent, des gens. */
+const MESURES =
+  /^(?:habitude|jours?|jrs|temps|fois|semaines?|mois|annees?|heures?|minutes?|monde|gens|personnes?|clients?|clientes?|couverts?|euros?|sous|argent|fric|thunes?|ventes?|chiffre|chiffres|benefices?|marge|bouffe|tables?|services?|soirs?|midis?|dimanches?|samedis?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|plus|moins|pourcent|pourcentage|choses?|trucs?|salaries?|employes?|mecs?|tickets?|notes?|additions?|commandes?|produits?|plats?|cash|especes?|restaurants?|etablissements?|sites?)$/;
+
 export function motsOublies(question: string, blocs: readonly Bloc[], noms: readonly string[] = []): string[] {
   if (!blocs.length || blocs.some((b) => MUETS.has(b.sujet) || b.certitude === "absente")) return [];
   // « Couverts hors café » : ce que la personne écarte n'a pas à être dans la réponse.
@@ -134,6 +138,15 @@ export function motsOublies(question: string, blocs: readonly Bloc[], noms: read
   const montants = [...voulu.matchAll(/(?<= |^)(\d+(?:,\d+)?) ?(€|euros?|%)(?= |$)/g)]
     .filter((m) => !lus.has(net(m[1]!)))
     .map((m) => `${m[1]} ${m[2] === "%" ? "%" : "€"}`);
+  // « Le fournisseur de légumes livre quand ? » : la réponse donne toutes les livraisons, elle doit le dire.
+  const vend =
+    /(?<= |^)fournisseurs? (?:de |d |du |des )(?!(?:la|l|ce|cette|mon|ma|mes)(?= |$))([a-z]{4,})(?= |$)/.exec(voulu);
+  if (vend && !tout.includes(vend[1]!.replace(/s$/, ""))) notions.push(vend[1]!);
+  // « Combien de poubelles on sort ? » : ce que la personne compte doit être dans la réponse, ou dit absent.
+  const compte = /(?<= |^)combien (?:de |d )([a-z]{4,})(?= |$)/.exec(voulu)?.[1];
+  const total = blocs[0]!.sujet === "ca" && /^(?:chiffre d affaires|ventes par )/.test(normaliser(blocs[0]!.titre));
+  if (total && compte && !MESURES.test(compte) && !tout.includes(compte.replace(/(?:s|x)$/, "").slice(0, 7)))
+    notions.push(compte);
   return [
     ...new Set([...notions, ...montants, ...noms.filter((n) => !tout.includes(normaliser(n).replace(/s$/, "")))]),
   ];

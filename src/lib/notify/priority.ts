@@ -92,6 +92,7 @@ export const NIGHT_OK = new Set([
   "restaurant_supprime",
   "societe_supprimee",
   "direction_transferee",
+  "mandat_signe",
   "acces_direction",
   "archive_telechargee",
   "oubli_pointage",

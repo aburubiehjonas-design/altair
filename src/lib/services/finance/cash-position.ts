@@ -14,6 +14,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR, type Figure } from "@/lib/finance";
 import { awaitsProcessing } from "@/lib/pennylane/client";
@@ -211,6 +212,37 @@ const left = (r: Rec) => r.remaining ?? r.amount ?? "0";
 const isCard = (m: string) => /(cb|carte|card|visa|master|amex|tpe|contact)/i.test(m);
 const isCash = (m: string) => /(esp|cash|liquide)/i.test(m);
 
+/** Environ quatre-vingts restaurants par processus : une année de jours, quelques moyens de paiement. */
+const KEPT_DAILY_SALES = new LectureGardee<{ d: string; m: string | null; total: string }[]>((v) => v.length, 100_000);
+
+/**
+ * Ventes au format v1 par jour et moyen de paiement. L'accueil les additionnait à chaque ouverture, sa plus longue requête :
+ * gardées tant qu'aucune vente de la période n'a changé (C10-062).
+ */
+export function dailySales(org: string, establishmentId: string, from: string, to: string, dbx: DB = defaultDb) {
+  const e = schema.salesEntries;
+  const read = () =>
+    dbx
+      .select({ d: e.businessDate, m: e.paymentMethod, total: sql<string>`sum(${e.amountTtc})::text` })
+      .from(e)
+      .where(
+        and(
+          eq(e.organizationId, org),
+          eq(e.establishmentId, establishmentId),
+          gte(e.businessDate, from),
+          lte(e.businessDate, to),
+          eq(e.formatVersion, 1),
+        ),
+      )
+      .groupBy(e.businessDate, e.paymentMethod);
+  if (dbx !== defaultDb) return read();
+  return KEPT_DAILY_SALES.lire(
+    `${org}|${establishmentId}|${from}|${to}`,
+    () => empreinteDe(dbx, [{ suivie: "sales_entries", org, scopes: [establishmentId], jours: { from, to } }]),
+    read,
+  );
+}
+
 /** Encaissements de la caisse par jour (carte et espèces), depuis les paiements v2, sinon les lignes v1. */
 async function salesDays(
   ctx: AccessContext,
@@ -219,8 +251,7 @@ async function salesDays(
   to: string,
   dbx: DB,
 ): Promise<SalesDay[]> {
-  const p = schema.salesPayments,
-    e = schema.salesEntries;
+  const p = schema.salesPayments;
   const [pay, lines] = await Promise.all([
     dbx
       .select({ d: p.businessDate, m: p.method, total: sql<string>`sum(${p.amountTtc})::text` })
@@ -234,19 +265,7 @@ async function salesDays(
         ),
       )
       .groupBy(p.businessDate, p.method),
-    dbx
-      .select({ d: e.businessDate, m: e.paymentMethod, total: sql<string>`sum(${e.amountTtc})::text` })
-      .from(e)
-      .where(
-        and(
-          eq(e.organizationId, ctx.organizationId),
-          eq(e.establishmentId, establishmentId),
-          gte(e.businessDate, from),
-          lte(e.businessDate, to),
-          eq(e.formatVersion, 1),
-        ),
-      )
-      .groupBy(e.businessDate, e.paymentMethod),
+    dailySales(ctx.organizationId, establishmentId, from, to, dbx),
   ]);
   const days = new Map<string, { card: Money; cash: Money }>();
   const withPayments = new Set(pay.map((x) => x.d));

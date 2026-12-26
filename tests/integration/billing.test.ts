@@ -12,6 +12,7 @@ import { saveSettings, settingsView } from "@/lib/services/billing/settings";
 import {
   changeIban,
   declareTransfer,
+  MAX_SIGNATURES_A_DAY,
   memberBilling,
   memberInvoice,
   setStop,
@@ -40,6 +41,7 @@ import { runEinvoices } from "@/lib/services/billing/einvoices";
 import { invoicePdf } from "@/lib/billing/documents";
 import { pdfOfInvoice } from "@/lib/services/billing/invoice-pdf";
 import { requestAccountClosure } from "@/lib/services/account/account-closure";
+import { droitsDesRestaurants } from "../../scripts/db-roles";
 import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 type Tenant = Awaited<ReturnType<typeof makeTenant>>;
@@ -108,14 +110,16 @@ type Member = Awaited<ReturnType<typeof member>>;
 
 /** Signature telle que le formulaire l'envoie, avec les coordonnées déjà affichées. */
 async function sign(m: Pick<Member, "ctx">, day: string, over: Partial<Parameters<typeof subscribe>[2]> = {}) {
-  const page = (await memberBilling(m.ctx, "patron@exemple.fr", at(day)))!;
+  const page = (await withTenant(m.ctx.organizationId, () => memberBilling(m.ctx, "patron@exemple.fr", at(day))))!;
   const o = page.offer!;
-  return subscribe(
-    m.ctx,
-    "Le Patron",
-    { companyId: o.companyId, ...o.debtor, iban: IBANS[0]!, accepted: true, terms: page.contract!.terms, ...over },
-    meta,
-    at(day),
+  return withTenant(m.ctx.organizationId, () =>
+    subscribe(
+      m.ctx,
+      "Le Patron",
+      { companyId: o.companyId, ...o.debtor, iban: IBANS[0]!, accepted: true, terms: page.contract!.terms, ...over },
+      meta,
+      at(day),
+    ),
   );
 }
 const invoices = (m: Tenant) => db.select().from(I).where(eq(I.accountRef, m.org.id)).orderBy(I.number);
@@ -133,6 +137,12 @@ let P: Tenant;
 let admin = "";
 beforeAll(async () => {
   await resetTestDatabase();
+  // Droits du serveur en ligne : les tables de l'éditeur sont fermées aux restaurants (C13-166).
+  const c = await pool.connect();
+  await c.query("BEGIN");
+  await droitsDesRestaurants(c);
+  await c.query("COMMIT");
+  c.release();
   P = await makeTenant("Plateforme");
   admin = P.userId;
   await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, P.org.id));
@@ -291,6 +301,35 @@ describe("signer", () => {
       terms: old.contract!.terms,
     };
     await expect(subscribe(late.ctx, "P", after, meta, at("2027-05-02"))).rejects.toThrow(/Rechargez/);
+  });
+  it("chaque signature prévient le propriétaire, et un compte n'en fait pas partir des dizaines", async () => {
+    const m = await member("Avis", "2027-05-01");
+    await sign(m, "2027-04-05", { email: "quelqu.un@ailleurs.fr" });
+    const change = (n: number) =>
+      changeIban(
+        m.ctx,
+        "Le Patron",
+        { companyId: m.companyId, iban: IBANS[n % 2 ? 1 : 2]!, accepted: true },
+        meta,
+        at("2027-04-05"),
+      );
+    for (let n = 1; n < MAX_SIGNATURES_A_DAY; n++) await change(n);
+    await expect(change(MAX_SIGNATURES_A_DAY)).rejects.toThrow(/Trop de documents signés/);
+    const N = schema.notifications;
+    const told = await db
+      .select({ title: N.title, userId: N.userId })
+      .from(N)
+      .where(and(eq(N.organizationId, m.org.id), eq(N.kind, "mandat_signe")));
+    expect(told.filter((x) => x.title === "Abonnement à ALTAIR signé" && x.userId === m.userId)).toHaveLength(1);
+    expect(told.some((x) => x.title.startsWith("Compte bancaire des prélèvements"))).toBe(true);
+    // Le lendemain, un vrai changement passe.
+    await changeIban(
+      m.ctx,
+      "Le Patron",
+      { companyId: m.companyId, iban: IBANS[0]!, accepted: true },
+      meta,
+      at("2027-04-07"),
+    );
   });
   it("seul le propriétaire signe ; un compte ne voit ni ne télécharge rien d'un autre", async () => {
     const [a, b] = [await member("IsoA", "2027-02-01"), await member("IsoB", "2027-02-01")];
@@ -555,6 +594,25 @@ describe("plusieurs restaurants", () => {
     const july = (await invoices(m)).filter((x) => x.periodStart === "2027-07-01");
     expect(july.map((x) => [x.subscriptionId, x.htCents])).toEqual([[old!.id, 24900]]);
   });
+  it("un restaurant abonné sur deux pendant la période gratuite : ouvert jusqu'au bout, e-mails à la bonne date", async () => {
+    const m = await member("Avance", "2027-03-01");
+    await place(m, "Avance bis");
+    await sign(m, "2026-12-26");
+    await runBilling(at("2026-12-26"));
+    const end = parisMidnight("2027-03-01");
+    expect(await state(m, "2026-12-27")).toMatchObject({ kind: "impaye", why: "etablissement", until: end });
+    await runBilling(at("2027-01-10"));
+    const marks = async () => {
+      const B = schema.billingAccounts;
+      const [a] = await db.select({ r: B.reminders }).from(B).where(eq(B.organizationId, m.org.id));
+      return Object.keys(a!.r).filter((k) => k.startsWith("sans-abonnement"));
+    };
+    expect(await marks()).toEqual(["sans-abonnement:2026-12-26"]);
+    expect((await state(m, "2027-02-28"))?.kind).toBe("impaye");
+    await runBilling(at("2027-02-27"));
+    expect(await marks()).toContain("sans-abonnement-rappel:2026-12-26");
+    expect((await state(m, "2027-03-02"))?.kind).toBe("coupe");
+  });
   it("deux sociétés : un mandat et une facture au nom de chacune", async () => {
     const m = await member("Holding", "2027-05-01");
     await place(m, "Filiale");
@@ -640,7 +698,7 @@ describe("cas du fondateur", () => {
     const [c] = await db.select().from(schema.companies).where(eq(schema.companies.id, a.companyId));
     const b = await member("Nouveau", "2027-05-01");
     await db.update(schema.companies).set({ siren: c!.siren }).where(eq(schema.companies.id, b.companyId));
-    await expect(sign(b, "2027-05-03")).rejects.toThrow(/ancien compte/);
+    await expect(sign(b, "2027-05-03")).rejects.toThrow(/^Nous devons vérifier un point avant d'abonner cette société/);
     expect((await memberBilling(b.ctx, "x@y.fr", at("2027-05-03")))!.blockedByDebt).toBe(true);
     expect((await clientBilling(admin, b.org.id, db, at("2027-05-03")))!.formerDebt).toBe(true);
     await markTransfer(admin, toTransfer[0]!.id, meta, at("2027-05-04"));
