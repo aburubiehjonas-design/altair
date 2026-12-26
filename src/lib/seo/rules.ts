@@ -229,6 +229,38 @@ export function suggestKeywords(city: string | null, cuisines: readonly string[]
 const STYLE_END =
   /(?:ique|aire|erne|fusion|corse|basque|russe|belge|suisse|créole|arabe|tex-mex|thaï|vegan|halal|casher|bio|du monde|de saison|du marché)$/;
 
+/** Un type de lieu saisi comme cuisine : on EST une crêperie, on ne la met pas à la carte (CA04-15). */
+const PLACE_F =
+  /^(?!charcuterie)(?:\S+erie|pizzeria|trattoria|osteria|auberge|guinguette|taverne|cantine|cave)(?=\s|$)/;
+const PLACE_M =
+  /^(?:bars?|bistrots?|bistros?|bouchon|café|coffee[ -]shop|estaminet|fast[ -]?food|food[ -]truck|gastropub|glacier|grill|pub|restaurant|salon de thé|snack|steak[ -]?house|traiteur|wine bar|winstub)(?=\s|$)/;
+const placeOf = (c: string) => (PLACE_F.test(c) ? `une ${c}` : PLACE_M.test(c) ? `un ${c}` : null);
+
+const FEMININE = Object.fromEntries(Object.entries(MASCULINE).map(([f, m]) => [m, f]));
+const feminine = (w: string) =>
+  Object.hasOwn(FEMININE, w)
+    ? FEMININE[w]!
+    : w === "anchois"
+      ? w
+      : /(?:.{2}ien|éen)$/.test(w)
+        ? `${w}ne`
+        : (w.length >= 7 && /[ao]is$/.test(w)) || /.cain$/.test(w)
+          ? `${w}e`
+          : w;
+/** « Italien », « Libanais traditionnel » (le restaurant) → « italienne », « libanaise traditionnelle » (la cuisine). */
+const cuisineStyle = (c: string) => {
+  const words = c.split(" ");
+  return feminine(words[0]!) === words[0] ? c : words.map(feminine).join(" ");
+};
+/** Un régime se propose dans des plats : dire « une cuisine végétarienne » laisserait croire que toute la carte l'est. */
+const DIETS: Record<string, string> = {
+  végétarien: "végétariens",
+  végétariens: "végétariens",
+  végétalien: "végétaliens",
+  végétaliens: "végétaliens",
+  "sans gluten": "sans gluten",
+};
+
 /**
  * Description proposée à partir des seules données de la fiche (à relire et personnaliser) : jamais « fait maison »,
  * « produits frais », téléphone ou privatisation si la fiche ne le dit pas.
@@ -238,15 +270,21 @@ export function draftDescription(
 ): string {
   // « Italienne » se dit d'une cuisine, « Pizza » se sert : « une cuisine Italienne, Pizza » ne se dit pas (C04-244).
   const said = i.cuisines.slice(0, 3).map((c) => c.trim().toLocaleLowerCase("fr-FR"));
-  const named = said.find((c) => c.startsWith("restaurant "));
-  const kinds = said.filter((c) => c !== named && !c.startsWith("restaurant ")).map((c) => c.replace(/^cuisine /, ""));
+  const places = said.flatMap((c) => placeOf(c) ?? []);
+  const rest = said.filter((c) => !placeOf(c)).map((c) => c.replace(/^cuisine /, ""));
+  const diets = rest.flatMap((c) => (Object.hasOwn(DIETS, c) ? DIETS[c]! : []));
+  const kinds = rest.filter((c) => !Object.hasOwn(DIETS, c)).map(cuisineStyle);
   const isStyle = (c: string) => restaurantWord(c) !== c || STYLE_END.test(c);
   const styles = kinds.filter(isStyle),
     served = kinds.filter((c) => !isStyle(c));
   const and = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} et ${a[a.length - 1]}` : a.join(""));
   const where = i.city ? ` ${aLieu(i.city)}` : "";
+  const offers = [
+    ...(styles.length ? [`une cuisine ${and(styles)}`] : []),
+    ...(diets.length ? [`des plats ${and(diets)}`] : []),
+  ];
   return (
-    `${i.name} est un ${named ?? "restaurant"}${where}${styles.length ? ` qui propose une cuisine ${and(styles)}` : ""}. ` +
+    `${i.name} est ${and(places) || "un restaurant"}${where}${offers.length ? ` qui propose ${and(offers)}` : ""}. ` +
     (served.length ? `À la carte : ${and(served)}. ` : "") +
     "Une adresse pour déjeuner ou dîner, entre amis, en famille ou entre collègues. " +
     (i.bookingUrl ? "Réservez votre table en ligne en quelques secondes. " : "") +

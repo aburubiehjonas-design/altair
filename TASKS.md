@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 04 Marketing, tour 44 (v0.2506) : noms accordés dans les campagnes, SMS et réponses, horaires tirés des réservations (C04-247 à C04-249).
 - [x] v0.2494.0 : audit 360°, chantier 11, tour 60 : avec plusieurs restaurants, le retour et les onglets d'une fiche restent sur son restaurant (C11-101).
 - [x] v0.2503.0 : audit 360°, chantier 03, tour 45 : mercuriale exportée puis réimportée au bon prix (C03-274), carton gardé (C03-275), fournisseurs d'un même groupe (C03-272, C03-273).
 - [x] v0.2471.0 : audit 360°, chantier 11, tour 59 : avec plusieurs restaurants, onglets et fil d'Ariane restent sur le restaurant ouvert (C11-099) ; « Tout le HACCP » ouvre le restaurant en cause (C11-100).

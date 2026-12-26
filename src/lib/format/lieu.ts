@@ -28,6 +28,35 @@ export function chezLieu(nom: string): string {
   return OWN_PLACE.test(n) || /^les?\s+\S/i.test(n) ? aLieu(n) : `chez ${n}`;
 }
 
+/**
+ * Remplace un marqueur ({restaurant}, {etablissement}, {ville}) par un nom, accordé au petit mot qui le précède :
+ * « Ce soir chez {restaurant} » → « Ce soir au Bistrot du Port », « à {ville} » → « au Mans ». La majuscule de début de phrase est
+ * gardée ; « au {restaurant} » reste écrit ainsi quand le nom n'a pas d'article (« au Bistrot du Port »).
+ */
+export function placerNom(texte: string, marqueur: string, nom: string): string {
+  const n = nom.trim();
+  const article = /^les?\s+\S/i.test(n);
+  const m = marqueur.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return texte
+    .replace(
+      new RegExp(`(^|[\\s("«'’])(à|aux?|de|du|des|chez)([ \\t\\u00a0]+)${m}`, "giu"),
+      (_, avant: string, mot: string, espace: string) => {
+        const bas = mot.toLocaleLowerCase("fr-FR");
+        const mis =
+          bas === "chez"
+            ? chezLieu(n)
+            : bas === "à" || (bas.startsWith("au") && article)
+              ? aLieu(n)
+              : bas === "de" || (bas.startsWith("d") && article)
+                ? deLieu(n)
+                : `${bas}${espace}${n}`;
+        const majuscule = mot.charAt(0) !== bas.charAt(0);
+        return avant + (majuscule ? mis.charAt(0).toLocaleUpperCase("fr-FR") + mis.slice(1) : mis);
+      },
+    )
+    .replace(new RegExp(m, "giu"), () => n);
+}
+
 const LOWER_WORDS = new Set([
   "le",
   "la",

@@ -5,6 +5,8 @@
  * Aucune cause n'est inventée : si la lecture est complète, la baisse est dite réelle, sans en deviner la raison.
  */
 
+import { nombre } from "@/lib/format/nombre";
+
 export interface MonthCount {
   /** « AAAA-MM » */
   month: string;
@@ -94,14 +96,14 @@ export function explainReviewTrend(today: string, rows: readonly MonthCount[], r
     message =
       "Google n'a pas encore donné son nombre total d'avis : impossible de dire si tous les avis sont lus. Reliez la fiche Google puis attendez la prochaine lecture.";
   else if (!complete)
-    message = `ALTAIR a lu ${reading.inAltair} avis sur ${reading.googleTotal} annoncés par Google${
+    message = `ALTAIR a lu ${nombre(reading.inAltair)} avis sur ${nombre(reading.googleTotal ?? 0)} annoncés par Google${
       reading.backfillDone ? "" : " (lecture des avis anciens en cours, 1 000 de plus à chaque passage)"
     } : les mois anciens peuvent être incomplets, la comparaison n'est pas encore fiable.`;
   else if (change !== null && change <= -30)
-    message = `Tous les avis annoncés par Google (${reading.googleTotal}) sont lus : la baisse de ${-change} % entre ${monthLabel(
+    message = `Tous les avis annoncés par Google (${nombre(reading.googleTotal ?? 0)}) sont lus : la baisse de ${-change} % entre ${monthLabel(
       prev.month,
     )} et ${monthLabel(last.month)} est réelle, ce n'est pas un défaut de lecture. ALTAIR ne connaît pas sa cause (fréquentation, demandes d'avis, avis retirés par Google).`;
   else
-    message = `Tous les avis annoncés par Google (${reading.googleTotal}) sont lus : les chiffres par mois sont complets.`;
+    message = `Tous les avis annoncés par Google (${nombre(reading.googleTotal ?? 0)}) sont lus : les chiffres par mois sont complets.`;
   return { months, complete, change, message };
 }

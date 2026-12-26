@@ -1,4 +1,5 @@
 import { Money } from "@/lib/finance/money";
+import { placerNom } from "@/lib/format/lieu";
 import { leftoverMarkers } from "@/lib/reputation/reply-safety";
 
 /**
@@ -28,11 +29,8 @@ export function checkCampaignText(text: string, label: string): string {
 export function adaptCampaignText(text: string, site: { name: string; city: string | null }): string {
   if (text.includes("{ville}") && !site.city?.trim())
     throw new CampaignError(`Ville inconnue pour ${site.name} : renseignez-la ou retirez {ville}.`);
-  return text
-    .split("{etablissement}")
-    .join(site.name.trim())
-    .split("{ville}")
-    .join(site.city?.trim() ?? "");
+  // « Ce week-end chez {etablissement} à {ville} » : « au Bistrot », « au Mans », jamais « chez Le Bistrot à Le Mans ».
+  return placerNom(placerNom(text, "{etablissement}", site.name), "{ville}", site.city ?? "");
 }
 
 export type SitePostStatus = string | null;
