@@ -1,6 +1,6 @@
 /** Audit 360°, chantier 21 Google, tour 51 : recherches Google, horaires de réservation, adresses et fermetures. */
 import { describe, expect, it } from "vitest";
-import { claimsSupported, isPraise, otherCuisine, ownWords, searchCaution, writable } from "@/lib/seo/claims";
+import { claimsSupported, otherCuisine, ownWords, searchCaution, writable } from "@/lib/seo/claims";
 import { bookingConflicts, normAddress } from "@/lib/seo/consistency";
 import { cuisineKeywords, plainProfile, type SeoInput } from "@/lib/seo/rules";
 import { tokens } from "@/lib/seo/words";
@@ -33,8 +33,8 @@ describe("recherches Google", () => {
   it("un service non déclaré reste « seulement si vous le proposez », une étoile n'est jamais conseillée", () => {
     expect(claimsSupported("restaurant climatisé paris", own)).toBe(false);
     expect(claimsSupported("pizzeria napolitaine paris", own)).toBe(false);
-    expect(isPraise("restaurant étoilé paris")).toBe(true);
-    expect(isPraise("best pizza paris")).toBe(true);
+    expect(claimsSupported("restaurant étoilé paris", own)).toBe(false);
+    expect(claimsSupported("best pizza paris", own)).toBe(false);
   });
   it("une cuisine de région n'est pas étrangère à celle du pays ; une autre cuisine l'est", () => {
     expect(otherCuisine("restaurant sicilien paris", own)).toBe(false);
