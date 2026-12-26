@@ -59,6 +59,7 @@ import {
 import { apeField, siretField } from "@/lib/structure/identifiers-champs";
 import { departmentOf } from "@/lib/structure/company-facts";
 import { changerMentionsRestaurant, estChampRestaurant, mentionsRestaurant } from "@/lib/team/mentions-restaurant";
+import { mentionInvraisemblable } from "@/lib/team/mentions-controle";
 import {
   DrawnSignatureError,
   cleanInitials,
@@ -228,6 +229,8 @@ export async function updateEmployer(
           }
         : merged,
     );
+    const invraisemblable = mentionInvraisemblable(v, { ...employer });
+    if (invraisemblable) throw new HrDocumentError(invraisemblable);
     const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
     // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.
     const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, unknown>;
