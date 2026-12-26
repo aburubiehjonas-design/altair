@@ -1028,13 +1028,15 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
   };
   const queue = await photoQueue(org, est, PHOTO_LIBRARY_MAX, dbx);
   const drinks = await menuDrinks(org, dbx);
+  // Publications déjà préparées : le texte tourne d'une à l'autre (C04-227).
+  const told = await dbx.$count(P, and(eq(P.organizationId, org), eq(P.establishmentId, est), ne(P.source, "manuel")));
   // Photo d'un verre : jamais pour illustrer une fermeture ou un menu.
   const fallback = (queue.find((q) => !mentionsAlcohol(q.title, drinks)) ?? queue[0])?.id ?? null;
   let n = 0,
     held = 0;
   const add = async (source: string, key: string, subject: Subject, media: string[], day: string, time: string) => {
     if (!media.length) return false;
-    const t = propose(subject, facts);
+    const t = propose(subject, facts, told + n);
     // Un texte proposé qui ne passe pas le contrôle (adresse inhabituelle…) n'est pas préparé seul.
     const at = parisInstant(day, time);
     if (

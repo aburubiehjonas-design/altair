@@ -6,6 +6,7 @@
 - [x] v0.2382.0 (Administration ALTAIR, tour 53) : revenus d'ALTAIR dans les Chiffres clés et leur export (C14-021), tableaux entiers au téléphone (C14-162).
 - [x] Audit 360°, chantier 13, tour 80 (v0.2384.0) : exercice complet de sauvegarde et de reprise, scripts de sauvegarde et de mise en ligne renforcés (C13-190, C13-191).
 - [x] Audit 360°, chantier 18, tour 11 (v0.2386.0) : alertes en attente arrêtées après un départ (C18-058), e-mails d'alerte effacés avec le compte (C18-059), mots de passe faciles (CA18-05).
+- [x] Audit 360°, chantier 04 Marketing, tours 39 et 40 (v0.2387) : textes automatiques variés, photos du lieu et sans nom, fêtes et jours de repos (C04-226 à C04-231).
 - [x] Audit 360°, chantier 13, tour 75 (v0.2352.0) : gros PDF lus en entier, tableaux, contrats et factures démesurés plafonnés (C13-177 à C13-185).
 - [x] Audit 360°, chantier 13, tour 76 (v0.2356.0) : photo de profil et connexions faites ailleurs retirées des archives remises au responsable (C13-186, C13-187).
 - [x] Audit 360°, chantier 13, tour 77 (v0.2357.0) : promesses de confidentialité comparées au code, notes Google effacées avec le compte (C13-188, C13-189).
