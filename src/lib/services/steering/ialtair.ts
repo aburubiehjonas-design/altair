@@ -199,6 +199,7 @@ function avantLu(avant: Contexte, today: string): Avant {
     quand,
     unAnAvant: memesJoursAvant(quand, today),
     contre: avant.contre ? motsDePeriode(avant.contre, today) || null : null,
+    derniere: avant.derniere ?? "",
     question: !quand || sien === quand ? dit : sien ? dit.replace(sien, quand) : `${dit} ${quand}`.trim(),
     produit: avant.sujets[0] === "stock" ? stockDemande(dit) : produitVendu(dit),
     // « Hier » n'est pas un jeudi que l'on compare au jeudi d'avant ; « samedi dernier » l'est.

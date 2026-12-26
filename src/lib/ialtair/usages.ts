@@ -928,7 +928,10 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("manqu\\w*|pas tout recu"), mots("livraisons?|livreu\\w*|livre|livree?s?")],
+    si: [
+      mots("manqu\\w*|pas tout recu|(?:est|etait|encore|toujours) incomplete?s?"),
+      mots("livraisons?|livreu\\w*|livre|livree?s?"),
+    ],
     sauf: mots("combien|quelles?|liste|livreurs?|retards?|ce mois|cette semaine"),
     dit: {
       titre: "Il manque des produits dans une livraison",
@@ -1951,6 +1954,57 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Pendant une semaine, notez dans le stock ce qui part à la poubelle, avec la raison : trop préparé, périmé, reste d'assiette. Trop préparé : préparez d'après les couverts prévus. Périmé : rangez les dates courtes devant et commandez moins, plus souvent. Restes d'assiette : réduisez la portion ou la garniture. Demandez ensuite « Combien j'ai jeté ce mois-ci ? » pour voir si cela baisse.",
       page: { href: "/stocks", label: "Noter une perte" },
+    },
+  },
+  {
+    si: [
+      mots("allergiques?|allergies?|intolerante?s?"),
+      mots("reclamations?|plaintes?|se plaint|plaint|avocat|portee? plainte|rembourse\\w*|menace\\w*"),
+    ],
+    sauf: mots("combien|quels?|liste"),
+    dit: {
+      titre: "La plainte d'un client allergique",
+      texte:
+        "Si la personne va mal maintenant, appelez le 15 ou le 112. Sinon, notez la date, le plat, ce qu'elle avait dit à la commande et ce qu'on lui a répondu. Gardez la recette, les étiquettes et l'information sur les allergènes affichée ce jour-là. Répondez avec calme, sans reconnaître une faute par écrit, et prévenez votre assurance responsabilité civile le jour même. Ensuite, corrigez la fiche du plat si un allergène manquait.",
+      page: { href: "/haccp/allergenes", label: "Voir les allergènes" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "four|friteuse|plaque|hotte|lave vaisselle|machine|plonge|mixeur|robot|clim|chaudiere|ballon|appareil|trancheuse",
+      ),
+      mots("erreur|code erreur|bip\\w*|clignote\\w*|bruit|disjoncte\\w*|s arrete|s eteint|saute"),
+    ],
+    sauf: mots("combien|caisse|facture|tablette|imprimante|terminal|frigos?|congelateurs?|chambre froide|a carte"),
+    dit: {
+      titre: "Un appareil qui affiche une erreur",
+      texte:
+        "Prenez le code ou l'écran en photo. Éteignez l'appareil, attendez quelques minutes et rallumez-le une seule fois. Si l'erreur revient, ou s'il y a une odeur, de la fumée ou un disjoncteur qui saute, laissez-le débranché et appelez le réparateur avec la marque, le modèle et le code. Notez la panne dans ALTAIR pour garder l'historique.",
+      page: { href: "/administratif/pannes", label: "Signaler la panne" },
+    },
+  },
+  {
+    si: [
+      mots("amendes?|proces verbal|pv|contravention|sanction|avertissement"),
+      mots("controleu\\w*|inspect\\w*|controle|hygiene|ddpp|mairie|police|recu|recue|recevoir|mis|contester"),
+    ],
+    sauf: mots("combien|salariee?s?|serveu\\w+|cuisini\\w+|equipe|employee?s?|commis|chef|quels?|risque\\w*"),
+    dit: {
+      titre: "Une amende ou un procès-verbal reçu",
+      texte:
+        "Lisez la date limite : c'est elle qui compte, pour payer comme pour contester. Gardez l'enveloppe, le rapport et des photos. Corrigez tout de suite ce qui est reproché et gardez la preuve. Si vous n'êtes pas d'accord, contestez par écrit avant de payer, car payer vaut souvent accord. Pour un contrôle d'hygiène ou du travail, montrez le document à votre expert-comptable ou à un avocat.",
+      page: { href: "/administratif/controles", label: "Noter le contrôle" },
+    },
+  },
+  {
+    si: [mots("prelevements?|virements?|cheques?"), mots("refuse\\w*|rejet\\w*|impaye\\w*|sans provision|bloque\\w*")],
+    sauf: mots("combien|quels?|liste|un client|du client|d un client"),
+    dit: {
+      titre: "Un paiement refusé par la banque",
+      texte:
+        "Appelez la banque pour connaître la raison : pas assez d'argent, plafond, ou mandat non reconnu. Prévenez tout de suite celui qui devait être payé et proposez une date. Pour l'URSSAF ou les impôts, demandez un délai avant l'échéance suivante, pas après. Demandez aussi les frais de rejet. Vérifiez ensuite les paiements des prochains jours : demandez « Combien ai-je en banque ? ».",
+      page: { href: "/banque", label: "Voir la banque" },
     },
   },
 ];

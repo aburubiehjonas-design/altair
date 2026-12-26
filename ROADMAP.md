@@ -1,5 +1,7 @@
 # Feuille de route
 
+**26/12/2026 (v0.2347.0)** : fichiers Excel importés, un classeur trop chargé en textes ou en styles est refusé tout de suite (audit 360°, chantier 13, tour 74).
+
 **26/12/2026 (v0.2335)** : AltairPDF, audit 360°, tour 39 : quantités d'un seul chiffre retrouvées sur une facture photographiée.
 **26/12/2026 (v0.2338.0)** : tarifs reçus par e-mail, un fichier impossible à lire est signalé et ne bloque plus les suivants (audit 360°, chantier 13, tour 72).
 **26/12/2026 (v0.2343.0)** : AltairPDF, un très grand document ne ralentit plus ALTAIR (audit 360°, chantier 13, tour 73).
