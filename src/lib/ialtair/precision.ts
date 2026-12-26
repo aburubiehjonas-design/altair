@@ -636,6 +636,11 @@ export function joursHabituels(texte: string): { dit: string; rangs: readonly nu
     if (a < b)
       return { dit: `du ${deA[1]} au ${deA[2]}`, rangs: [0, 1, 2, 3, 4, 5, 6].filter((i) => i >= a && i <= b) };
   }
+  // « CA en semaine en novembre » : du lundi au vendredi de ce mois, et non tout le mois.
+  const enSemaine = ici(
+    "en semaine (?:(?:en|de|d|du|sur|pour) )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\\d\\d|ce mois|cette annee|le mois dernier|l annee derniere|l an dernier)",
+  );
+  if (enSemaine.test(texte)) return { dit: "en semaine (du lundi au vendredi)", rangs: [0, 1, 2, 3, 4] };
   // « Les samedis de novembre », « les trois derniers samedis » : ces jours-là, et non toute la période.
   const cesJours = CES_JOURS.exec(texte);
   if (cesJours) {

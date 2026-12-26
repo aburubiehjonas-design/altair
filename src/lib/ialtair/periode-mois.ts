@@ -211,11 +211,15 @@ export function debutOuFinDeMois({ today, futur, has, plage, moisNomme }: Lectur
 }
 
 /** Une saison. */
-export function saison({ today, futur, has, plage }: Lecture): PeriodeLue | null {
+export function saison({ texte, today, futur, has, plage }: Lecture): PeriodeLue | null {
   // Une saison : la plus récente déjà commencée, ou la prochaine pour une prévision.
-  const m = has(
-    "(?:l |cet |cette |au |le |ce |en |d |du |ca |ventes |couverts )(ete|hiver|printemps|automne)(?: (20\\d\\d))?(?! (?:prochain|meteo))",
-  );
+  // « Été 2026 contre été 2025 » : la saison écrite en premier, sans petit mot devant.
+  const seule = /^(ete|hiver|printemps|automne)(?: (20\d\d))?(?! (?:prochain|meteo))(?= |$)/.exec(texte);
+  const m =
+    seule ??
+    has(
+      "(?:l |cet |cette |au |le |ce |en |d |de |du |ca |ventes |couverts )(ete|hiver|printemps|automne)(?: (20\\d\\d))?(?! (?:prochain|meteo))",
+    );
   if (m && !has("(?:a|ont|avait|avoir|aurait) ete")) {
     const [de, a] = {
       printemps: ["03-20", "06-20"],

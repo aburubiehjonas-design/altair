@@ -31,6 +31,8 @@ type Suite = {
   apres?: readonly IntentionId[];
   /** La question d'avant doit aussi dire cela. */
   dite?: RegExp;
+  /** `dite` se lit aussi dans la question telle qu'elle vient d'être écrite. */
+  ecrite?: true;
   question: (a: Avant, m: RegExpExecArray) => string | null;
 };
 
@@ -89,6 +91,54 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
 };
 
 const SUITES: readonly Suite[] = [
+  // « Combien d'heures en tout la semaine dernière ? », puis « c'est plus que la semaine d'avant ? » : des heures encore.
+  {
+    mots: seule("(?:c est |on a fait )?(?:plus|moins|mieux|pareil|autant)(?: ou moins)? (?:que |qu )(.+)"),
+    apres: ["absences", "personnel"],
+    dite: /(?<= |^)heures?(?= |$)(?! (?:d ouverture|de fermeture))(?!.* sup)/,
+    ecrite: true,
+    question: (a, m) => (a.quand ? `combien d heures en tout ${a.quand} par rapport a ${m[1]}` : null),
+  },
+  // « J'ai assez de monde pour samedi ? », puis « et dimanche ? ».
+  {
+    mots: seule(`(?:pour |le )?(${JOURS.join("|")}|demain|ce soir|ce week end)(?: prochain)?`),
+    dite: /(?<= |^)assez (?:de |d )(?:monde|personnel|equipe|serveurs?|bras)(?= |$)/,
+    ecrite: true,
+    question: (_, m) => `est ce que j ai assez de monde pour ${m[1]}`,
+  },
+  // « Mon CA moyen par jour ce mois-ci », puis « et le mois dernier ? » : la moyenne encore.
+  {
+    mots: seule("(?:pour |en )?(.+)"),
+    apres: ["ca"],
+    dite: /(?<= |^)(?:ca|chiffre d affaires) (?:\w+ )?moyen (?:par|a la|de la) (?:jour|journee|semaine|mois)(?= |$)/,
+    question: (_, m) => (seulementPeriode(m[1]!) ? `ca moyen par jour ${m[1]}` : null),
+  },
+  // « Je gagne de l'argent le lundi ? », puis « je devrais fermer ce jour-là ? ».
+  {
+    mots: seule(
+      "(?:est ce que )?(?:je |on |il )?(?:devrais|dois|devrait|doit|faut|peux|vaut mieux)(?: je| t il| on)? (?:le )?fermer(?: ce jour(?: la)?| ce jour ci)?",
+    ),
+    dite: new RegExp(`(?<= |^)(?:le|du|les|des) (${JOURS.join("|")})s?(?= |$)`),
+    ecrite: true,
+    question: (a) =>
+      `est ce que je dois fermer le ${new RegExp(`(?:le|du|les|des) (${JOURS.join("|")})`).exec(`${a.derniere} ${a.question}`)![1]}`,
+  },
+  // « Qui n'a pas signé son contrat ? », puis « je risque quoi ? ».
+  {
+    mots: seule(
+      "(?:sinon )?(?:je |on |ca )?(?:risque|risques) quoi|(?:c est )?(?:grave|risque)|quel(?:le)? (?:est le |est la )?(?:risque|amende)",
+    ),
+    dite: /(?<= |^)sign\w+ (?:\w+ ){0,2}contrats?(?= |$)|(?<= |^)contrats? (?:\w+ ){0,4}(?:sign\w+|signature)(?= |$)/,
+    ecrite: true,
+    question: () => "un salarie travaille et son contrat n est pas signe",
+  },
+  // « Comment réduire ma masse salariale ? », puis « et sans virer personne ? ».
+  {
+    mots: seule("sans (?:virer|licencier|renvoyer)(?: personne| quelqu un)?"),
+    dite: /(?<= |^)(?:masse salariale|personnel|salaires?|equipe)(?= |$)/,
+    ecrite: true,
+    question: () => "reduire la masse salariale sans licencier",
+  },
   // « Et l'an dernier ? », puis « c'est mieux ? » : les deux périodes comparées, et non le chiffre du mois.
   {
     mots: seule(
@@ -1372,7 +1422,8 @@ export function relireSuite(texte: string, avant: Avant): string | null {
   if (avant.quand && CHIFFRE_SEUL.test(texte)) return `et ${texte}`;
   for (const s of SUITES) {
     if (s.apres && !s.apres.includes(avant.sujets[0]!)) continue;
-    if (s.dite && !s.dite.test(avant.question)) continue;
+    // La question gardée perd parfois des mots (« assez de monde ») : celle qui vient d'être écrite les a encore.
+    if (s.dite && !s.dite.test(avant.question) && !(s.ecrite && s.dite.test(avant.derniere ?? ""))) continue;
     const m = s.mots.exec(texte);
     const q = m && s.question(avant, m);
     if (q) return q;

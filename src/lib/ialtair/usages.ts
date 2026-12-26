@@ -63,7 +63,7 @@ const USAGES: readonly RegleDite[] = [
         "papiers?|documents?|contrats?|formalites?|demarches?|obligatoires?|en regle|il (?:me )?faut quoi|que faut il|declarer",
       ),
     ],
-    sauf: mots("combien|liste|signe\\w*|manqu\\w*|coute\\w*"),
+    sauf: mots("combien|liste|signe\\w*|manqu\\w*|coute\\w*|repas|indemnites?|(?:pas|sans|ses) (?:de )?papiers"),
     dit: {
       titre: "Les papiers d'un extra",
       texte:
@@ -1324,14 +1324,29 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("chauffage|chauffe|chaudiere|froid|temperature"),
+      mots("chauffage|chauffe|chaudiere|froide?|temperature"),
       mots("salle|resto|restaurant|clients?|cuisine|equipe"),
-      mots("panne|marche pas|marche plus|casse|coupe|froid|ouvrir|minimum|minimale|legale?"),
+      mots("panne|marche pas|marche plus|casse|coupe|froide?|ouvrir|minimum|minimale|legale?"),
     ],
     sauf: mots(
       "frigos?|chambres?|vitrines?|plats?|produits?|releves?|congelateurs?|parasols?|chauffants?|combien coute|facture|stock\\w*|viande|poisson|eau",
     ),
     dit: SANS_CHAUFFAGE,
+  },
+  {
+    // « Réduire ma masse salariale sans licencier » : des pistes, et non la règle du licenciement.
+    si: [
+      mots("masse salariale|personnel|salaires?|equipe|heures"),
+      mots("sans (?:virer|licencier|renvoyer|se separer|perdre)(?: personne| quelqu un)?"),
+    ],
+    sauf: mots("combien|qui"),
+    dit: {
+      titre: "Baisser la masse salariale sans licencier",
+      texte:
+        "Commencez par les heures, pas par les personnes. Comparez les heures posées aux ventes, service par service : retirez une heure d'arrivée trop tôt ou de fermeture trop longue les jours calmes. Limitez les heures supplémentaires, qui coûtent plus cher, en répartissant mieux les services. Ne remplacez pas tout de suite un départ, et prenez moins d'extras. Les heures d'un contrat ne baissent pas sans l'accord écrit du salarié. Demandez-moi « Qui a fait des heures sup ce mois-ci ? ».",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+      certitude: "partielle",
+    },
   },
   {
     // « Le chauffage est en panne » : quoi faire, et non la liste des pannes signalées.
