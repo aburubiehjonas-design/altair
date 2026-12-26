@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.9276.0 : audit 360°, chantier 18, tours 18 et 19 : alertes sur le code de connexion, consultations dans la copie des données (C18-078 à C18-081).
+- [x] v0.2613.0 : audit 360°, chantier 18, tours 18 et 19 : alertes sur le code de connexion, consultations dans la copie des données (C18-078 à C18-081).
 - [x] v0.8956.0 : audit 360°, chantier 18, tour 17 : adresse masquée dans le journal, anciens liens effacés au changement d'e-mail (C18-076, C18-077).
 - [x] v0.2545.0 : audit 360°, chantier 11, tour 63 : une période en perte se compare en euros, jamais en pourcentage (C11-104) ; même signe moins partout (C11-105).
 - [x] v0.2563.0 : audit 360°, chantier 18, tour 16 : appareil retenu dès l'invitation, ordinateur partagé, mot de passe oublié par identifiant (C18-073 à 075).
