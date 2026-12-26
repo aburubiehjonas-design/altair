@@ -9,6 +9,8 @@ import { GESTE_COUPURE } from "@/lib/web/coupure-reseau";
  * boutons d'envoi sont désactivés tant que l'action n'a pas répondu, pour qu'un deuxième appui ne l'exécute pas deux fois.
  * Sans réseau (v0.896, appli HACCP) : l'envoi s'arrête avec un message. Avant, toucher un prénom sur la tablette en chambre
  * froide remplaçait tout l'écran par « ALTAIR est momentanément indisponible ».
+ * Le bouton touché pâlit (appli HACCP, tour 97) : désactivé sans changer d'aspect, un prénom touché avec un réseau lent
+ * semblait n'avoir rien fait.
  */
 export function FormPending() {
   const { pending } = useFormStatus();
@@ -20,10 +22,16 @@ export function FormPending() {
       (b) => !b.disabled,
     );
     form.setAttribute("aria-busy", "true");
-    for (const b of buttons) b.disabled = true;
+    for (const b of buttons) {
+      b.disabled = true;
+      b.style.opacity = "0.5";
+    }
     return () => {
       form.removeAttribute("aria-busy");
-      for (const b of buttons) b.disabled = false;
+      for (const b of buttons) {
+        b.disabled = false;
+        b.style.opacity = "";
+      }
     };
   }, [pending]);
   useEffect(() => {
@@ -37,5 +45,25 @@ export function FormPending() {
     form.addEventListener("submit", stop);
     return () => form.removeEventListener("submit", stop);
   }, []);
+  return <span ref={ref} hidden />;
+}
+
+/**
+ * Liste qui s'applique dès le choix (restaurant, société) : elle pâlit tant que la page n'est pas arrivée. Avant, le nouveau
+ * nom s'affichait aussitôt au-dessus des chiffres de l'ancien restaurant, sans rien pour dire que la page changeait (tour 97).
+ */
+export function FormFade() {
+  const { pending } = useFormStatus();
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const form = ref.current?.closest("form");
+    if (!pending || !form) return;
+    form.setAttribute("aria-busy", "true");
+    form.style.opacity = "0.5";
+    return () => {
+      form.removeAttribute("aria-busy");
+      form.style.opacity = "";
+    };
+  }, [pending]);
   return <span ref={ref} hidden />;
 }
