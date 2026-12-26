@@ -390,7 +390,9 @@ const USAGES: readonly RegleDite[] = [
         "arriv\\w*|debarqu\\w*|vien(?:t|nent)|est (?:la|ici|passee?)|sont la|surprise|en cours|quoi|que faire|comment (?:faire|reagir|me preparer)",
       ),
     ],
-    sauf: mots("travail|urssaf|quand|dernier|derniere|combien|note|resultats?|montrer|presenter"),
+    sauf: mots(
+      "travail|urssaf|quand|dernier|derniere|combien|note|resultats?|montrer|presenter|sans (?:avertir|rdv|annoncer|le dire)|n importe quand",
+    ),
     dit: CONTROLE_HYGIENE,
   },
   {
@@ -411,10 +413,10 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "inspect(?:eur|rice|ion)s?|ddpp|services? (?:veterinaires?|d hygiene)|controles? (?:d |de l )?(?:hygiene|sanitaires?)",
+        "inspect(?:eur|rice|ion)s?|ddpp|services? (?:veterinaires?|d hygiene)|controles? (?:d |de l )?(?:hygiene|sanitaires?)|(?:l |^)hygiene (?:peut|peuvent|vient|passe|debarque|arrive|a le droit)",
       ),
       mots(
-        "sans prevenir|prevenu\\w*|previennent|prevenir|rendez vous|a l improviste|quand (?:elle|il|ils|elles) veu(?:t|lent)|le droit|droit de|regarde\\w*|verifie\\w*|controle\\w* quoi|a quoi",
+        "sans (?:prevenir|avertir|rdv|annoncer|le dire)|par surprise|n importe quand|prevenu\\w*|previennent|prevenir|rendez vous|a l improviste|quand (?:elle|il|ils|elles) veu(?:t|lent)|le droit|droit de|regarde\\w*|verifie\\w*|controle\\w* quoi|a quoi",
       ),
     ],
     sauf: mots("travail|urssaf|combien|note|resultats?|derniere?|prochaine?"),

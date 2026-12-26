@@ -7,6 +7,8 @@ import { lirePeriode } from "@/lib/ialtair/periode";
 import { demandeHeures, ventesParServeur } from "@/lib/ialtair/precision";
 import type { Bloc, Contexte } from "@/lib/ialtair/reponse";
 import { calculer } from "@/lib/ialtair/savoir";
+import { normaliser } from "@/lib/ialtair/texte";
+import { urgenceDemandee } from "@/lib/ialtair/urgences";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { repondre, type Vue } from "@/lib/services/steering/ialtair";
@@ -175,5 +177,75 @@ describe("le bon sujet (C15-450 à C15-453)", () => {
   it("qui vend le plus d'un produit : ALTAIR ne le sait pas", () => {
     expect(ventesParServeur("qui vend le plus de desserts")).toBe(true);
     expect(ventesParServeur("qui fait le plus d heures")).toBe(false);
+  });
+});
+
+describe("des signes sur la peau après un aliment (CA15-80)", () => {
+  it.each([
+    "le client de la 4 a plein de boutons après les crevettes",
+    "la cliente est rouge partout depuis les huîtres",
+    "un enfant a des plaques en mangeant le dessert",
+    "elle se gratte de partout après le poisson",
+    "le monsieur a le visage tout rouge depuis qu'il a goûté la sauce aux noix",
+    "des plaques sont apparues après les cacahuètes",
+    "une dame a de l'urticaire",
+    "la table 6 a des démangeaisons après le plat",
+    "le petit est devenu rouge après le lait",
+    "mon client a des rougeurs sur le cou",
+    "un client a des boutons sur les bras",
+    "la serveuse a une éruption de boutons depuis le repas",
+    "ça me gratte partout depuis que j'ai mangé des fraises",
+    "il est rouge comme une tomate après les moules",
+    "mon mari a la peau rouge et ça le pique",
+    "la cliente a la peau qui gratte après la sauce soja",
+    "un convive a des boutons qui sortent après le curry",
+  ])("urgence : %s", (question) => {
+    expect(urgenceDemandee(normaliser(question))?.titre).toBe("Une réaction allergique");
+  });
+  it.each([
+    "combien de boutons de chemise",
+    "il manque des boutons à la chemise du serveur",
+    "le bouton rouge du four ne marche plus",
+    "le client veut du vin rouge",
+    "les plaques à induction sont sales",
+    "elle a nettoyé la plaque",
+    "mon compte est dans le rouge",
+    "il veut sa viande rouge",
+    "quel est le bouton pour ajouter un client",
+    "où est le bouton",
+    "le client veut son steak rouge",
+    "un client a demandé un dessert aux fruits rouges",
+    "le cuisinier a cassé la plaque",
+    "il y a une plaque allumée",
+    "les chiffres sont en rouge",
+    "le voyant est rouge après la coupure",
+    "la plaque chauffe après le service",
+    "le bouton ne marche pas",
+    "la sauce est trop rouge",
+    "le client a gratté la table",
+    "le tapis rouge pour les clients",
+    "elle porte une robe rouge",
+    "la salle est toute rouge",
+    "je ne trouve pas le bouton pour qu'il pointe",
+    "un client a perdu un bouton",
+    "le serveur a posé les plaques",
+    "les plaques du cuisinier",
+  ])("pas une urgence : %s", (question) => {
+    expect(urgenceDemandee(normaliser(question))).toBeNull();
+  });
+  it("répond par la consigne, jamais par un chiffre", async () => {
+    const b = await dire("Le client de la 4 a plein de boutons après les crevettes");
+    expect(b.titre).toBe("Une réaction allergique");
+    expect(b.texte).toContain("le 15 ou le 112");
+  });
+});
+
+describe("un contrôle d'hygiène sans prévenir (CA15-81)", () => {
+  it.each([
+    "L'hygiène peut débarquer sans rendez-vous ?",
+    "Un contrôle d'hygiène peut arriver sans avertir ?",
+    "L'hygiène peut passer n'importe quand ?",
+  ])("%s", async (question) => {
+    expect((await dire(question)).titre).toBe("Un contrôle d'hygiène peut arriver sans prévenir");
   });
 });
