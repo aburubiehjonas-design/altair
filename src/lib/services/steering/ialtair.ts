@@ -1262,6 +1262,14 @@ export async function repondre(
     motsEcrits,
     direTendance(motsEcrits, direPaiement(motsEcrits, enBref(motsEcrits, blocs.flat()).map(sansRedite))),
   );
+  const lueIci = gardes[0] ? lire(textePeriode, gardes[0]) : null;
+  const inegales = !!contre && !!lueIci && lueIci.nature !== "jour" && lirePeriode(contre, today)?.nature === "jour";
+  if (inegales && lus[0])
+    lus[0] = {
+      ...lus[0],
+      texte: `Je ne compare pas toute une période à une seule journée. ${lus[0].texte}`,
+      certitude: lus[0].certitude === "sure" ? "partielle" : lus[0].certitude,
+    };
   return fin(signalerOublis(motsEcrits, lus, noms), suites, {
     sujets: gardes,
     periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,

@@ -41,6 +41,8 @@ export function reference(p: PeriodeLue, contre: string | null, today: string): 
   const r = contre ? lirePeriode(contre, today) : null;
   // « novembre par rapport à l'an dernier » : la comparaison à un an est déjà dans chaque réponse.
   if (!r || (r.nature !== p.nature && r.nature === "annee")) return null;
+  // « Le mois, c'est mieux que samedi ? » : un mois face à un seul jour ne dit rien.
+  if (p.nature !== "jour" && r.nature === "jour") return null;
   // « Hier par rapport à la semaine dernière » : le même jour de la semaine, et non un jour face à sept.
   if (p.nature === "jour" && r.nature !== "jour") {
     const jour =

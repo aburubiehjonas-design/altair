@@ -1227,6 +1227,62 @@ function relireQuotidien(texte: string): string | null {
     )
   )
     return "combien de couverts pour etre rentable";
+  // « Combien de couverts demain midi, à ton avis ? » : « avis » n'est pas un avis de client.
+  const sansAvis = texte
+    .replace(
+      /(?<= |^)(?:a (?:ton|votre) avis|(?:d apres|selon) (?:toi|vous)|tu (?:penses|crois) (?:qu(?:e|oi)?)?)(?= |$)/g,
+      " ",
+    )
+    .replace(/ +/g, " ")
+    .trim();
+  if (sansAvis && sansAvis !== texte) return sansAvis;
+  // « Montre-moi les heures sup de décembre » : les heures faites, et non la règle des majorations.
+  const sup =
+    /^(?:montre|donne|affiche|liste|je veux (?:voir)?|fais voir)(?: moi| nous)? (?:les |mes |nos |des )?(heures sup\w*)(.*)$/.exec(
+      texte,
+    );
+  if (sup) return `${sup[1]}${sup[2] || " ce mois ci"}`;
+  // « Mon chef veut une avance de 300 euros » : un acompte sur salaire.
+  if (
+    /(?<= |^)(?:veu[tx]|demande\w*|voudrait|reclame|besoin d)(?= ).*(?<= )(?:avance|acompte)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:chef|cuisini\w*|serveu\w*|commis|plongeu\w*|salariee?|employee?|equipier|quelqu un|apprentie?)(?= |$)/.test(
+      texte,
+    ) &&
+    !/(?<= |^)(?:fournisseur|client|clients)(?= |$)/.test(texte)
+  )
+    return "regle de l acompte sur salaire";
+  // « Je fais quoi du bon de livraison ? » : la réserve à écrire, et non les livraisons attendues.
+  if (
+    /^(?:et )?(?:je|on) (?:fais|fait|mets|met|ecris|ecrit|note) quoi (?:du|sur le|avec le|pour le) (?:bon(?: de livraison)?|bl)$/.test(
+      texte,
+    )
+  )
+    return "reserve sur le bon de livraison que faire";
+  // « Un contrôleur est là, je lui montre quoi ? »
+  if (
+    /(?<= |^)(?:controleu\w*|inspect\w*|services? veterinaires?|hygiene)(?= ).*(?<= )(?:montr\w*|donn\w*|present\w*|prepar\w*|fais quoi|faire quoi)(?= |$)/.test(
+      texte,
+    ) &&
+    /(?<= |^)(?:est la|arrive\w*|debarque|devant|vient|passe)(?= |$)/.test(texte)
+  )
+    return "l inspecteur est arrive que montrer";
+  // « Est-ce que je gagne assez pour embaucher un cuisinier ? »
+  if (
+    /(?<= |^)(?:gagne|ai|a|avons|rentre) (?:assez|les moyens)(?= ).*(?<= )(?:embauch\w*|recrut\w*|prendre quelqu un)(?= |$)/.test(
+      texte,
+    )
+  )
+    return "est ce que je peux embaucher quelqu un";
+  // « Combien d'heures de ménage par semaine ? » : une tâche, et non la durée légale du travail.
+  if (/^combien d heures de (?:menage|nettoyage|plonge|mise en place|preparation|vaisselle)(?= |$)/.test(texte))
+    return "heures passees par tache";
+  // « Quel pourcentage de TVA sur la bière ? » : le taux, et non la TVA encaissée.
+  const taux =
+    /^(?:c est quoi |quel(?:le)? (?:est |pourcentage de |pourcentage |taux de |taux )?|combien (?:de |en )?)(?:la |le )?(?:taux de )?tva (?:pour|sur) (?:la |le |les |l |un |une |du |des )?(\w+(?: \w+)?)$/.exec(
+      texte,
+    )?.[1];
+  if (taux && !/(?<= |^)(?:mois|semaine|ventes?|achats?|factures?|jour|annee|an)(?= |$)/.test(taux))
+    return `tva sur ${/^(?:bieres?|vins?|cocktails?|champagne|whisky|rhum|digestifs?|aperitifs?|spiritueux|alcools?)(?= |$)/.test(taux) ? "l alcool" : taux}`;
   // « Qui travaille le plus le week-end ? » : les heures faites, et non les horaires à venir.
   if (/^qui (?:travaille|bosse) le (plus|moins)(?= |$)/.test(texte))
     return `qui a fait le ${/^qui \w+ le (plus|moins)/.exec(texte)![1]} d heures ${texte.replace(/^qui \w+ le (?:plus|moins) ?/, "")}`.trim();
