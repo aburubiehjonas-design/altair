@@ -16,6 +16,8 @@ import {
   testMail,
 } from "@/lib/services/core/mail";
 import { nextMailRetryMs } from "@/lib/services/core/notification-envois";
+import { PAST_REASON } from "@/lib/services/core/mail-perimes";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { connectMailbox } from "@/lib/services/account/connect";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -360,5 +362,116 @@ describe("C13-079 : la boîte d'envoi change", () => {
     // Accès refusés : rien n'a changé, rien ne s'annonce.
     await expect(save("faux@refus-identification.invalid", "Voisin")).rejects.toThrow(MailError);
     expect(await avis()).toHaveLength(2);
+  });
+});
+
+describe("sujet passé pendant que l'e-mail attendait (C16-176 à C16-178)", () => {
+  const late = new Date("2027-03-10T17:00:00Z");
+  const wait = async (kind: string, to: string, written: string) => {
+    await enqueueMail(db, A.org.id, { kind, to, subject: `Objet ${kind}`, text: "123456" });
+    const { id } = await lastOf(to);
+    await db
+      .update(schema.emailOutbox)
+      .set({ createdAt: new Date(written) })
+      .where(eq(schema.emailOutbox.id, id));
+    return id;
+  };
+  const states = async (ids: string[]) => Promise.all(ids.map(async (id) => (await row(id)).status));
+  let est: string;
+  beforeAll(async () => {
+    const co = await createCompany(A.ctx, { legalName: "Retard SAS" });
+    est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Retard" })).id;
+    await db.delete(schema.emailOutbox);
+  });
+
+  it("bon de commande : ni après l'annulation, ni après le jour de livraison ; il part sinon", async () => {
+    const [s] = await db
+      .insert(schema.suppliers)
+      .values({ organizationId: A.org.id, name: "Primeur Retard", createdBy: A.userId })
+      .returning();
+    const ids: string[] = [];
+    // Dernier cas : bon saisi après coup, sa date était déjà passée quand l'e-mail a été écrit.
+    for (const [i, [status, expectedDate]] of (
+      [
+        ["cancelled", "2027-03-12"],
+        ["sent", "2027-03-09"],
+        ["sent", "2027-03-10"],
+        ["sent", "2027-03-01"],
+      ] as const
+    ).entries()) {
+      const id = await wait("commande_fournisseur", `cde${i}@primeur.example`, "2027-03-08T09:00:00Z");
+      ids.push(id);
+      await db.insert(schema.purchaseOrders).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        supplierId: s!.id,
+        number: `BC-${i}`,
+        status,
+        expectedDate,
+        emailOutboxIds: [id],
+        createdBy: A.userId,
+      });
+    }
+    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 2, failed: 2 });
+    expect(await states(ids)).toEqual(["echec", "echec", "envoye", "envoye"]);
+    expect((await row(ids[0]!)).lastError).toBe(PAST_REASON.order);
+  });
+
+  it("réservation et table proposée : rien après l'heure du client", async () => {
+    const book = (email: string, startsAt: string) =>
+      db.insert(schema.reservations).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        day: startsAt.slice(0, 10),
+        time: "12:30",
+        startsAt: new Date(startsAt),
+        endsAt: new Date(new Date(startsAt).getTime() + 7_200_000),
+        covers: 2,
+        name: "Client Retard",
+        email,
+        createdBy: A.userId,
+      });
+    await book("Hier@client.example", "2027-03-09T11:30:00Z");
+    await book("demain@client.example", "2027-03-09T11:30:00Z");
+    await book("demain@client.example", "2027-03-11T11:30:00Z");
+    await book("place@client.example", "2027-03-08T08:30:00Z");
+    for (const [email, offeredTime] of [
+      ["midi@client.example", "17:30"],
+      ["soir@client.example", "20:30"],
+    ])
+      await db.insert(schema.reservationWaitlist).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        day: "2027-03-10",
+        timeFrom: "12:00",
+        timeTo: "21:00",
+        covers: 2,
+        name: "Attente",
+        email,
+        status: "proposee",
+        offeredTime,
+        createdBy: A.userId,
+      });
+    const old = "2027-03-08T09:00:00Z";
+    const ids = [
+      await wait("reservation_confirmation", "hier@client.example", old),
+      await wait("reservation_annulation", "demain@client.example", old),
+      // Table notée après l'arrivée du client : sa confirmation part.
+      await wait("reservation_confirmation", "place@client.example", old),
+      await wait("reservation_liste_attente", "midi@client.example", old),
+      await wait("reservation_liste_attente", "soir@client.example", old),
+    ];
+    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 3, failed: 2 });
+    expect(await states(ids)).toEqual(["echec", "envoye", "envoye", "echec", "envoye"]);
+  });
+
+  it("code de signature : plus après 15 minutes, et il ne reste pas en base", async () => {
+    const [old, fresh] = [
+      await wait("signature_code", "vieux@salarie.example", "2027-03-10T16:44:00Z"),
+      await wait("signature_code", "neuf@salarie.example", "2027-03-10T16:50:00Z"),
+    ];
+    expect(await deliverOutbox(A.org.id, db, late)).toEqual({ sent: 1, failed: 1 });
+    expect(await states([old, fresh])).toEqual(["echec", "envoye"]);
+    expect((await row(old)).text).not.toContain("123456");
   });
 });

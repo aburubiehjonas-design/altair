@@ -54,6 +54,7 @@ function GroupesDuRestaurant({ e, free }: { e: Etablissement; free: Groupes }) {
           id={`groupe-${e.id}`}
           title={`Ajouter ${e.name} à un groupe`}
           triggerClass={iconButton}
+          triggerLabel={`Ajouter au groupe : ${e.name}`}
           trigger={
             <>
               <Network className="h-3.5 w-3.5" aria-hidden />

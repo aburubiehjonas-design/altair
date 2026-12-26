@@ -100,6 +100,23 @@ const CONSTATS: readonly RegleDite[] = [
   },
   {
     si: [
+      mots("fournisseurs?|livreurs?"),
+      mots("(?:livre\\w*|livraisons?|arrive\\w*|est|sont) (?:\\w+ ){0,2}(?:en )?retard"),
+      mots(
+        "toujours|souvent|encore|tout le temps|chaque fois|a chaque|(?:\\d+|deux|trois|plusieurs|quelques) fois|regulierement|jamais a l heure",
+      ),
+    ],
+    sauf: mots("quels?|quelles?|lesquels|qui|combien|liste|paiement|paye\\w*|factures?|salariee?s?"),
+    dit: {
+      titre: "Un fournisseur souvent en retard",
+      texte:
+        "Écrivez à votre contact avec les dates et les heures prévues et réelles, et demandez une heure fixe ou un autre jour de tournée. Pour tenir en attendant, commandez un jour plus tôt et gardez une petite réserve des produits indispensables. Notez chaque retard sur le bon de livraison : c'est votre preuve pour demander un geste. Si rien ne change, faites chiffrer un second fournisseur sur les mêmes produits.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("livraisons?|livreurs?|camions?|fournisseurs?|commandes?"),
       mots("(?:avec|a|eu|ont) (?:\\w+ ){0,2}(?:heures?|h|\\d+h|minutes?|min|jours?) de retard"),
     ],
@@ -828,7 +845,7 @@ const CONSTATS: readonly RegleDite[] = [
         "salariee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|extra|employee?s?|apprentie?|personne|equipe|il|elle|quelqu un|travaille|bosse",
       ),
       mots(
-        "sans contrat|(?:pas|jamais) (?:de|signe de|signe son|signe le|encore signe\\w*(?: \\w+)?) contrat|contrat (?:n est |est )?(?:pas|jamais) (?:encore )?signe|(?:pas|jamais) (?:ete )?declaree?s?|au noir|sans dpae",
+        "sans contrat|(?:pas|jamais) (?:de|signe de|signe son|signe le|encore signe\\w*(?: \\w+)?) contrat|contrat (?:n est |est )?(?:pas|jamais) (?:encore )?signe|risque\\w* (?:\\w+ ){0,4}(?:sans contrat|contrat (?:n est )?pas signe)|(?:pas|jamais) (?:ete )?declaree?s?|au noir|sans dpae",
       ),
     ],
     sauf: mots("combien|quels?|clients?|fournisseurs?|revenus?|ventes?|location|assurance|accident|bail"),

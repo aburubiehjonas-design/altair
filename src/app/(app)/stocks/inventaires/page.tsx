@@ -102,6 +102,13 @@ export default async function StocksPage({
                 establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
                 countDate: todayParis(),
               }}
+              drafts={inventories
+                .filter((i) => i.inv.status === "draft")
+                .map(({ inv }) => ({
+                  id: inv.id,
+                  establishmentId: inv.establishmentId,
+                  countDate: inv.countDate,
+                }))}
             />
             <p className="mt-4 border-t border-border pt-4 text-sm">
               Vous avez déjà compté sur papier ou dans un tableur ?{" "}

@@ -28,15 +28,18 @@ export function chercherPersonnes(r: Recherche) {
       listEmployees(ctx, ests, { status: "tous", q }, dbx).then((r) => ({
         key: "equipe",
         label: "Équipe",
-        items: r.slice(0, max).map((x) => ({
-          id: x.employee.id,
-          title: `${x.employee.firstName} ${x.employee.lastName || x.employee.birthName}`.trim(),
-          detail: [x.contract?.position, x.employee.team, x.employee.archivedAt ? "sorti(e) des effectifs" : ""]
-            .filter(Boolean)
-            .join(" · "),
-          href: `/equipe/${x.employee.id}`,
-          est: x.employee.establishmentId,
-        })),
+        // Les personnes présentes d'abord : des anciens du même nom cachaient celle qui travaille ici (C08-193).
+        items: [...r.filter((x) => !x.employee.archivedAt), ...r.filter((x) => x.employee.archivedAt)]
+          .slice(0, max)
+          .map((x) => ({
+            id: x.employee.id,
+            title: `${x.employee.firstName} ${x.employee.lastName || x.employee.birthName}`.trim(),
+            detail: [x.contract?.position, x.employee.team, x.employee.archivedAt ? "sorti(e) des effectifs" : ""]
+              .filter(Boolean)
+              .join(" · "),
+            href: `/equipe/${x.employee.id}`,
+            est: x.employee.establishmentId,
+          })),
       })),
     );
 }

@@ -497,7 +497,7 @@ export async function registerRestaurant(
     return { ok: false, error: faute?.message ?? "Saisie invalide.", field: faute?.path[0]?.toString() };
   }
   const v = parsed.data;
-  const policy = validatePasswordPolicy(v.password, v.email);
+  const policy = validatePasswordPolicy(v.password, { email: v.email, displayName: `${v.firstName} ${v.lastName}` });
   if (policy) return { ok: false, error: policy, field: "password" };
   if (!(await reserverPlace(meta.ip, "signup", 60, SIGNUP_LIMITS.perIpHour, dbx)))
     return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };

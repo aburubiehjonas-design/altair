@@ -514,10 +514,12 @@ export async function dispatchNotification(
                   href,
                   kind,
                   ...(quiet(p.id) ? { quiet: true } : {}),
-                  ...(quiet(p.id) && n.email ? { own: true } : {}),
+                  ...(n.email ? { own: true } : {}),
                   ...(wait && noticeId ? { night: true } : {}),
                 }
-              : null,
+              : n.email
+                ? { body: "", href, own: true }
+                : null,
           error: id ? null : validEmail(p.email) ? "Limite d'envoi d'e-mails atteinte pour les alertes." : BAD_ADDRESS,
         });
         if (id) res.email++;

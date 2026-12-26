@@ -4,6 +4,7 @@
  * Un objectif n'est jamais un chiffre réalisé ; le réalisé reste une estimation de gestion (Pennylane fait foi).
  * Mois en cours : l'objectif en montant est ramené au prorata des jours écoulés pour juger « à date ».
  */
+import { salesHolesNotice, type SalesHole } from "@/lib/home/late-sales";
 import { souffleur } from "@/lib/web/souffleur";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, gte, inArray, lte, min, sql } from "drizzle-orm";
@@ -570,6 +571,28 @@ async function firstSaleOf(ctx: AccessContext, establishmentId: string, dbx: DB)
   return r?.day ?? null;
 }
 
+/**
+ * Base d'un mois, arrêtée à la dernière vente reçue quand un jour d'ouverture au moins manque ensuite (C19-263) : 23 jours
+ * de ventes comptés comme 25 donnaient un objectif 8 % trop bas. Jour de repos, jour férié ou fermeture notée : rien ne manque.
+ */
+async function receivedBase(
+  ctx: AccessContext,
+  establishmentId: string,
+  whole: Period,
+  today: string,
+  firstSale: string | null,
+  dbx: DB,
+): Promise<{ period: Period | null; salesUntil: string | null; holes: SalesHole[] }> {
+  const p = knownBase(whole, today, firstSale);
+  if (!p) return { period: null, salesUntil: null, holes: [] };
+  const { late, holes } = await salesArrivals(ctx, [establishmentId], p, today, dbx);
+  const until = late[0]?.until ?? null;
+  // Aucune vente dans le mois : son chiffre d'affaires est manquant ou vient de l'historique importé.
+  if (!until || until < p.from) return { period: p, salesUntil: null, holes };
+  const cut = { from: p.from, to: until };
+  return { period: daysOf(cut) >= MIN_BASE_DAYS ? cut : null, salesUntil: until, holes };
+}
+
 type HistoryTotal = { revenueHt: string | null; covers: number | null } | undefined;
 
 /**
@@ -629,8 +652,10 @@ export type HistoryPreview = {
   basePeriod: Period;
   /** Vrai quand la base ne compte qu'une partie du mois (mois en cours, ouverture en cours de mois). */
   basePartial: boolean;
-  /** Dernière vente reçue quand il en manque avant la fin de la base : les objectifs calculés sont trop bas. */
+  /** Dernière vente reçue quand il en manque ensuite : la base s'arrête à ce jour. */
   baseSalesUntil: string | null;
+  /** Trous d'au moins trois jours d'ouverture dans la base : l'objectif calculé est trop bas (C19-264). */
+  baseHoles: string | null;
   /** Factures d'achat sans doute manquantes dans la base : ni charges ni coût nourriture ou boissons calculés. */
   basePurchasesGap: PurchasesGap | null;
   base: ReturnType<typeof baseFrom>;
@@ -657,15 +682,17 @@ export async function budgetFromHistory(
   const growthPct = checkGrowth(growthRaw);
   const target = monthOf(first(month));
   const whole = basisPeriod(month, basis);
-  const bp = knownBase(whole, today, await firstSaleOf(ctx, establishmentId, dbx));
+  const firstSale = await firstSaleOf(ctx, establishmentId, dbx);
+  const { period: bp, salesUntil, holes } = await receivedBase(ctx, establishmentId, whole, today, firstSale, dbx);
   if (!bp)
     throw new BudgetError(
-      `Le mois de base n'a pas encore ${MIN_BASE_DAYS} jours terminés : choisissez l'autre comparaison, ou revenez plus tard.`,
+      salesUntil
+        ? `Dernière vente reçue le ${salesUntil.split("-").reverse().join("/")} : il faut au moins ${MIN_BASE_DAYS} jours de ventes dans le mois de base. Importez la suite, ou choisissez l'autre comparaison.`
+        : `Le mois de base n'a pas encore ${MIN_BASE_DAYS} jours terminés : choisissez l'autre comparaison, ou revenez plus tard.`,
     );
   const dayWindow: Period = { from: addDaysIso(target.from, -364), to: addDaysIso(target.to, -364) };
   const [r, rd] = await resultsFor(ctx, establishmentId, [bp, dayWindow], dbx);
   const hist = await historyTotalsFor(ctx, establishmentId, [whole.from], dbx);
-  const { late } = await salesArrivals(ctx, [establishmentId], bp, today, dbx);
   const split = await revenueSplit(ctx, [establishmentId], bp, dbx);
   const gap = await basePurchasesGap(ctx, establishmentId, bp, r!, dbx);
   const base = withoutShortPurchases(baseFrom(r!, bp, hist.get(whole.from), split), gap);
@@ -686,7 +713,8 @@ export async function budgetFromHistory(
     growthPct,
     basePeriod: bp,
     basePartial: bp.from !== whole.from || bp.to !== whole.to,
-    baseSalesUntil: base.revenueFrom === "ventes" ? (late.find((l) => l.missing >= 2)?.until ?? null) : null,
+    baseSalesUntil: salesUntil,
+    baseHoles: salesHolesNotice(holes, new Map()),
     basePurchasesGap: gap,
     base,
     targets: targetsFromBase(base, daysOf(target), growthPct),
@@ -726,7 +754,9 @@ export async function applyBudgetFromHistory(
     : [input.month];
   const wholes = months.map((mo) => basisPeriod(mo, input.basis));
   const firstSale = await firstSaleOf(ctx, input.establishmentId, dbx);
-  const known = wholes.map((w) => knownBase(w, input.today, firstSale));
+  const known: (Period | null)[] = [];
+  for (const w of wholes)
+    known.push((await receivedBase(ctx, input.establishmentId, w, input.today, firstSale, dbx)).period);
   const bases = known.map((k, i) => k ?? wholes[i]!);
   const results = await resultsFor(ctx, input.establishmentId, bases, dbx);
   const hist = await historyTotalsFor(

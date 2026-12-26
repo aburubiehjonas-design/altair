@@ -461,6 +461,19 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
   };
 }
 
+/**
+ * Une demande faite pour des jours après le départ n'attend plus de réponse : l'accueil la réclamait encore, et l'accepter
+ * posait un congé à quelqu'un qui n'est plus là. Pour des jours d'avant le départ, elle compte dans la dernière paie (C08-196).
+ */
+const stillUseful = () => {
+  const R = schema.absenceRequests,
+    E = schema.employees,
+    C = schema.employeeContracts;
+  return sql`(${E.archivedAt} is null or ${R.startDate} <= coalesce(
+    (select max(${C.endDate}) from ${C} where ${C.employeeId} = ${E.id}),
+    (${E.archivedAt} at time zone 'Europe/Paris')::date))`;
+};
+
 /** Demandes d'absence à décider, pour l'accueil : le nom et les dates, jamais le motif. */
 export async function pendingAbsenceRequests(
   ctx: AccessContext,
@@ -484,7 +497,12 @@ export async function pendingAbsenceRequests(
     .from(R)
     .innerJoin(E, eq(E.id, R.employeeId))
     .where(
-      and(eq(R.organizationId, ctx.organizationId), eq(R.status, "en_attente"), inArray(E.establishmentId, allowed)),
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.status, "en_attente"),
+        inArray(E.establishmentId, allowed),
+        stillUseful(),
+      ),
     )
     .orderBy(asc(R.startDate), asc(R.createdAt));
 }
@@ -503,6 +521,7 @@ export async function pendingRequestCount(ctx: AccessContext, dbx: DB = defaultD
       and(
         eq(schema.absenceRequests.organizationId, ctx.organizationId),
         eq(schema.absenceRequests.status, "en_attente"),
+        stillUseful(),
       ),
     );
   return rows.filter((r) => canAccessEstablishment(ctx, r.est)).length;
