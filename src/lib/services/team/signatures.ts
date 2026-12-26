@@ -106,6 +106,10 @@ async function requireMail(organizationId: string, dbx: DB): Promise<MailConfig>
   throw new SignatureError("Activez d'abord l'envoi d'e-mails (Réglages › Connexions).");
 }
 
+/** Une demande de signature peut-elle partir ? Boîte pleine pour l'instant : oui, il suffira d'attendre (C05-127). */
+export const signatureMailReady = async (ctx: AccessContext, dbx: DB = defaultDb): Promise<boolean> =>
+  !!(await teamMailConfig(ctx.organizationId, dbx)) || (await mailLimitReached(ctx.organizationId, dbx));
+
 /** Pourquoi l'e-mail n'a pas été mis en file. */
 const refusal = async (organizationId: string, cfg: MailConfig, dbx: Parameters<typeof mailQuotaLeft>[2]) =>
   (await mailQuotaLeft(organizationId, cfg, dbx))

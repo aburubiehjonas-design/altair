@@ -11,6 +11,7 @@ import { loadScope } from "../../../scope-data";
 import { pickEstablishment } from "../../../rh/rh-shell";
 import { linkButton } from "../../link-button";
 import { sendNotesAction } from "../actions";
+import { MailOff } from "../../mail-off";
 import { VentesShell } from "../ventes-shell";
 import { Questions } from "./questions";
 import { SettingsForm } from "./settings-form";
@@ -113,7 +114,7 @@ export default async function QcmPage({
               ))}
             </ul>
           </Card>
-          <Card data-quiz-note>
+          <Card id="information" className="scroll-mt-20" data-quiz-note>
             <CardTitle>Avant le premier QCM</CardTitle>
             <p className="text-sm">
               La loi demande de prévenir chaque salarié qu&apos;il est évalué. ALTAIR a préparé la note : le QCM
@@ -141,7 +142,7 @@ export default async function QcmPage({
                 <FileText className="h-4 w-4" aria-hidden />
                 Lire la note
               </a>
-              {team && due > 0 && (
+              {team && due > 0 && b.mailReady && (
                 <ActionForm
                   action={sendNotesAction}
                   uneFois
@@ -152,6 +153,11 @@ export default async function QcmPage({
                 />
               )}
             </div>
+            {team && due > 0 && !b.mailReady && (
+              <div className="mt-3">
+                <MailOff>La note part par e-mail, avec un code pour la signer.</MailOff>
+              </div>
+            )}
             {!b.audience.length && (
               <p className="mt-3 text-sm text-muted">Choisissez les postes et activez le QCM pour l&apos;envoyer.</p>
             )}
