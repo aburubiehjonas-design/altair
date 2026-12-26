@@ -15,7 +15,7 @@ const LONGUEUR = 600;
 /** Fichiers dont le code refuse ou coupe le texte AVANT de le lire : l'expression est essayée à cette longueur, pas au-delà. */
 const COUPES: Record<string, number> = {
   "src/lib/format/nombre-saisi.ts": 60, // NOMBRE_MAX
-  "src/lib/imports/sales-csv-v2.ts": 60, // parseDateTime
+  "src/lib/imports/sales-csv-v2-commun.ts": 60, // parseDateTime
   "src/lib/team/planning.ts": 30, // parseTypedHours
 };
 const LIMITE_MS = 60;
