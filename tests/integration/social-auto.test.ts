@@ -126,7 +126,7 @@ describe("publications automatiques Instagram et Facebook, comme Google", () => 
     await generateAutoPosts(NOW);
     const [p] = await posts();
     expect(p).toMatchObject({ source: "fermeture", status: "planifie" });
-    expect(p!.caption).toContain("exceptionnellement fermé");
+    expect(p!.caption).toContain("fermeture exceptionnelle");
   });
 
   it("validation demandée ensuite : ce qui était prévu attend l'accord ; coupé : écarté", async () => {
