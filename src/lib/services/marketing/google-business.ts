@@ -34,7 +34,7 @@ import { fetchInsights, locationId } from "@/lib/google/insights";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automations";
 import { applyReviewRules } from "@/lib/services/marketing/reputation";
 import { publishDueReplies } from "@/lib/services/marketing/avis-auto-publication";
@@ -875,7 +875,8 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
         isNotNull(C.secretEnc),
         eq(C.status, "connected"),
         eq(schema.organizations.isDemo, false),
-        isNull(schema.organizations.suspendedAt),
+        // Accès arrêté : un avis lu sans personne à prévenir ne serait plus jamais signalé (C16-165).
+        organisationOuverte(C.organizationId),
       ),
     );
   // v0.638 (audit MKX-09) : les fiches de toutes les organisations partagent le quota Google ; elles sont choisies

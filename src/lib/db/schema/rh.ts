@@ -1444,6 +1444,11 @@ export const payrollParameters = pgTable(
     /** CA HT visé (v0.408) par semaine et par mois : avec la masse salariale max en %, remplit coût max, heures max et productivité. Null = non fixé. */
     targetWeeklySalesHt: numeric("target_weekly_sales_ht", { precision: 19, scale: 2 }),
     targetMonthlySalesHt: numeric("target_monthly_sales_ht", { precision: 19, scale: 2 }),
+    /** Objectifs retirés à cette date (noms des champs ci-dessus) : la valeur d'une version plus ancienne ne vaut plus (`objectifEnVigueur`). */
+    clearedObjectives: text("cleared_objectives")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id),

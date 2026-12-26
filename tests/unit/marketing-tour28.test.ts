@@ -19,9 +19,9 @@ describe("Avis montrés dans une actualité", () => {
     expect(isShowableReview({ rating, text })).toBe(true);
   });
   it("aucune adresse internet dans l'extrait", () => {
-    expect(anonymizeReviewExcerpt("Parfait, photos sur https://exemple.test/a?b=1 à voir", null)).toBe(
-      "Parfait, photos sur à voir",
-    );
+    expect(
+      anonymizeReviewExcerpt("Parfait du début à la fin. Photos sur https://exemple.test/a?b=1 à voir", null),
+    ).toBe("Parfait du début à la fin.");
   });
 });
 

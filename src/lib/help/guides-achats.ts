@@ -49,6 +49,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "Choisissez les jours, puis touchez « Enregistrer la commande récurrente ».",
       "Les jours choisis, ALTAIR prépare le brouillon : vous le relisez avant de l'envoyer.",
     ],
+    tip: "La date de la prochaine préparation est écrite sous chaque commande. « Modifier » change les produits ou les jours.",
     href: "/achats/commandes/recurrentes",
     open: "Commandes récurrentes",
     needs: ["purchases.view", "purchases.manage"],

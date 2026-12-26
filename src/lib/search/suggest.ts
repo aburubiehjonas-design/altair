@@ -22,16 +22,17 @@ function editDistance(a: string, b: string, max: number): number {
 
 /**
  * Mot connu le plus proche de celui qui est tapé : une faute jusqu'à six lettres, deux au-delà. Null si le mot est trop court,
- * déjà connu (seul ou au début d'un mot connu) ou trop éloigné.
+ * déjà connu (seul ou au début d'un mot connu) ou trop éloigné. `strict` : une seule faute, et la même première lettre.
  */
-export function closestWord(typed: string, words: readonly string[]): string | null {
+export function closestWord(typed: string, words: readonly string[], strict = false): string | null {
   const t = sansAccent(typed);
   if (t.length < 4) return null;
-  const max = t.length <= 6 ? 1 : 2;
+  const max = strict || t.length <= 6 ? 1 : 2;
   let best: { word: string; d: number } | null = null;
   for (const word of words) {
     const w = sansAccent(word);
     if (w.includes(t)) return null;
+    if (strict && w[0] !== t[0]) continue;
     const d = editDistance(t, w, max);
     if (d <= max && (!best || d < best.d)) best = { word, d };
   }

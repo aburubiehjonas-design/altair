@@ -8,7 +8,7 @@ import { mfaAvailableFor } from "@/lib/auth/permissions";
  * et est inscrite au journal d'audit.
  */
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { open, seal } from "@/lib/auth/secret-box";
@@ -187,6 +187,36 @@ async function changePasswordUnscoped(
 export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
 
 /**
+ * Alertes déjà écrites mais pas encore parties (nuit, nouvel essai, boîte d'envoi coupée) : elles suivent la nouvelle adresse
+ * (C18-060). Celles sur la sécurité du compte restent à l'ancienne, celle du vrai titulaire.
+ */
+async function redirectWaitingAlerts(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  userId: string,
+  email: string,
+) {
+  const D = schema.notificationDeliveries,
+    O = schema.emailOutbox;
+  await tx
+    .update(O)
+    .set({ toEmail: email })
+    .where(
+      and(
+        eq(O.status, "en_attente"),
+        inArray(
+          O.id,
+          tx
+            .select({ id: D.emailOutboxId })
+            .from(D)
+            .where(
+              and(eq(D.userId, userId), eq(D.channel, "email"), isNotNull(D.emailOutboxId), ne(D.category, "securite")),
+            ),
+        ),
+      ),
+    );
+}
+
+/**
  * Change l'e-mail et le nom d'utilisateur de connexion du compte (décision du porteur : aucun lien de validation).
  * Le mot de passe actuel est redemandé. Nom d'utilisateur vide = connexion par e-mail seulement.
  */
@@ -259,6 +289,7 @@ async function changeLoginUnscoped(
       .update(schema.users)
       .set({ email, username: username || null })
       .where(eq(schema.users.id, userId));
+    if (emailChanged) await redirectWaitingAlerts(tx, userId, email);
     await writeAudit(tx, {
       organizationId: null,
       userId,
