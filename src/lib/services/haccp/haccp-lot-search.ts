@@ -16,6 +16,7 @@ import { lotContient } from "@/lib/db/lot-contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { UNIDENTIFIED_TRACE_LABEL } from "@/lib/services/haccp/haccp-trace";
 
 const DAY = 86_400_000;
 /** Fenêtre de fabrication rattachée à un lot : de la veille de l'arrivée à la date limite (+1 j), 15 jours sans date. */
@@ -31,6 +32,33 @@ const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 const MAX_PER_REGISTER = 1000;
 /** Lots trouvés dont on cherche les préparations liées, en une seule requête. */
 const MAX_SOURCES = 200;
+
+/**
+ * C01-304 : photos d'étiquettes prises en rafale et jamais complétées. Leur lot n'est écrit nulle part : la recherche ne peut
+ * pas les trouver, la page le dit au lieu de laisser croire que tout a été regardé.
+ */
+export async function unidentifiedPhotos(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  if (!establishmentIds.length) return [];
+  const TL = schema.traceLabels,
+    E = schema.establishments;
+  return dbx
+    .select({ establishmentId: E.id, establishmentName: E.name, n: sql<number>`count(*)::int` })
+    .from(TL)
+    .innerJoin(E, eq(E.id, TL.establishmentId))
+    .where(
+      and(
+        eq(TL.organizationId, ctx.organizationId),
+        inArray(TL.establishmentId, establishmentIds),
+        isNull(TL.cancelledAt),
+        eq(TL.productLabel, UNIDENTIFIED_TRACE_LABEL),
+        sql`EXISTS (SELECT 1 FROM trace_label_photos p WHERE p.trace_label_id = ${TL.id} AND p.removed_at IS NULL)`,
+      ),
+    )
+    .groupBy(E.id, E.name)
+    .orderBy(E.name);
+}
 
 export async function searchLot(
   ctx: AccessContext,
@@ -110,7 +138,8 @@ export async function searchLot(
         dlc: TL.dlc,
         usage: TL.usage,
         supplierName: TL.supplierName,
-        hasPhoto: TL.photoSize,
+        // C01-303 : les photos ont leur table depuis la v0.249 ; l'ancienne colonne, toujours vide, cachait le lien « photo ».
+        hasPhoto: sql<boolean>`EXISTS (SELECT 1 FROM trace_label_photos p WHERE p.trace_label_id = ${TL.id} AND p.removed_at IS NULL)`,
         productionName: TL.productionName,
         establishmentId: TL.establishmentId,
         establishmentName: schema.establishments.name,

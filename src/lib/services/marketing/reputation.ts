@@ -258,7 +258,7 @@ export async function applyReviewRules(
       const one = alerted.length === 1 && mode === "single" ? alerted[0]! : null;
       const title = one
         ? `Avis ${one.rating} ★ reçu : ${estName}`
-        : `${alerted.length} avis ${label(alerted)} importés : ${estName}`;
+        : `${alerted.length} avis ${label(alerted)} ${alerted.length > 1 ? "importés" : "importé"} : ${estName}`;
       await notify(
         tx,
         ctx.organizationId,

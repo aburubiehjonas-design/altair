@@ -84,7 +84,9 @@ export const gardeSonChiffre = (sujets: readonly IntentionId[]) => !!sujets[0] &
 /** « Où je note une perte ? », « j'ai jeté 3 kg de poisson, je le note où ? » : une casse à écrire, et non un résultat négatif. */
 export const noterUnePerte = (texte: string): boolean =>
   /(?<= |^)(?:not\w+|declar\w+|saisi\w*|enregistr\w+|ecri\w+|inscri\w+|mets?|mettre|rentr\w+)(?= |$)/.test(texte) &&
-  /(?<= |^)(?:pertes?|casses?|gaspillages?|(?:ai|a|avons|ont) (?:jete|casse|perdu))(?= |$)/.test(texte) &&
+  /(?<= |^)(?:pertes?|casses?|gaspillages?|(?:ai|a|avons|ont|est|sont) (?:jete|casse|perdu|renverse|perime)e?s?)(?= |$)/.test(
+    texte,
+  ) &&
   !/(?<= |^)(?:combien|quel\w*|qui|total|hier|semaine|mois|declarees|notees|enregistrees)(?= |$)/.test(texte);
 
 /** Ces guides renvoient à IA.LTAIR ou à la recherche : ils tourneraient en rond ici. */

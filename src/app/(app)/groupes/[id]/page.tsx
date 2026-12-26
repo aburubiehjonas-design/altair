@@ -7,7 +7,7 @@ import { GroupBookingError, getGroupBooking } from "@/lib/services/marketing/gro
 import { changeText, paidPax, serviceLabel, stateLabel, totalMismatch, vatSummary } from "@/lib/groups/club";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
-import { premierDuMois } from "@/lib/format/premier-du-mois";
+import { dateFr, premierDuMois } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Groupe" };
 const longDay = (iso: string) =>
@@ -21,7 +21,7 @@ const longDay = (iso: string) =>
     }).format(new Date(`${iso}T12:00:00Z`)),
   );
 const stamp = (d: Date) =>
-  new Intl.DateTimeFormat("fr-FR", {
+  dateFr({
     timeZone: "Europe/Paris",
     day: "numeric",
     month: "short",

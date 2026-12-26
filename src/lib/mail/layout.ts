@@ -27,6 +27,16 @@ const trimUrl = (u: string) => {
   return m ? { url: u.slice(0, m.index), rest: m[0] } : { url: u, rest: "" };
 };
 
+/**
+ * Texte échappé qui ne se coupe pas au mauvais endroit : au téléphone, un guillemet ou « : » finissait seul au bout ou au début
+ * d'une ligne, et « e-mail » s'écrivait sur deux lignes (audit 360°, C11-113).
+ */
+const texte = (s: string) =>
+  esc(s.replace(/« /g, "«\u00a0").replace(/ (?=[»:;?!€%])/g, "\u00a0")).replace(
+    /(?<![\p{L}\d@.-])[Ee]-mails?(?![\p{L}\d-])/gu,
+    '<span style="white-space:nowrap">$&</span>',
+  );
+
 /** Une ligne de texte : échappée, liens rendus cliquables. */
 function inline(line: string): string {
   let out = "",
@@ -34,11 +44,11 @@ function inline(line: string): string {
   for (const m of line.matchAll(URL_RE)) {
     const { url, rest } = trimUrl(m[0]);
     out +=
-      esc(line.slice(last, m.index)) +
+      texte(line.slice(last, m.index)) +
       `<a href="${esc(url)}" style="color:${NAVY};text-decoration:underline;word-break:break-all">${esc(url)}</a>${esc(rest)}`;
     last = m.index! + m[0].length;
   }
-  return out + esc(line.slice(last));
+  return out + texte(line.slice(last));
 }
 
 /** Pages du compte : le bouton dit le geste, au lieu de « Ouvrir le lien » (audit 360°, chantier 18, tour 4). */
@@ -48,10 +58,27 @@ const BUTTONS: readonly (readonly [string, string])[] = [
   ["/bienvenue", "Créer mon accès"],
   ["/inscription/confirmer", "Confirmer mon adresse"],
   ["/profil", "Ouvrir Mon compte"],
+  ["/signer", "Lire et signer"],
+  ["/ma-reservation/*", "Voir ma réservation"],
+  ["/carte/*", "Voir ma carte"],
+  ["/controle", "Ouvrir le dossier"],
+  ["/mon-planning", "Voir mon planning"],
+  ["/mon-planning/absences", "Voir mes absences"],
+  ["/equipe/demandes", "Voir la demande"],
+  ["/idees/*", "Voir la demande"],
+  ["/plateforme/demandes/*", "Voir la demande"],
+  ["/reputation", "Voir les avis"],
+  ["/reputation/reponses", "Ouvrir le lien"],
+  ["/reputation/*", "Voir l'avis"],
+  ["/administration/abonnement", "Ouvrir mon abonnement"],
+  ["/administration/membres", "Voir les accès"],
+  ["/haccp/actions-correctives", "Voir les écarts"],
 ];
 function buttonLabel(url: string): string {
   const path = /^https?:\/\/[^/?#]+([^?#]*)/.exec(url)?.[1]?.replace(/\/$/, "");
-  return BUTTONS.find(([p]) => p === path)?.[1] ?? "Ouvrir le lien";
+  const exact = BUTTONS.find(([p]) => p === path);
+  // « /carte/* » : la page d'une seule fiche, son numéro à la fin.
+  return (exact ?? BUTTONS.find(([p]) => p === path?.replace(/\/[^/]+$/, "/*")))?.[1] ?? "Ouvrir le lien";
 }
 
 /** Lien seul sur sa ligne : bouton bien visible, avec l'adresse en petit dessous (on voit toujours où mène le lien). */
@@ -105,6 +132,10 @@ export function textToHtml(text: string): string {
           buf.push(
             `${inline(code[1]!)}<br><strong style="font-size:28px;line-height:1.5;letter-spacing:4px">${code[2]}</strong>`,
           );
+        } else if (/^— Envoyé avec ALTAIR\./.test(l)) {
+          // Le bas de page de l'e-mail le dit déjà : ne reste que « Pour répondre… », en petit sous la signature.
+          const reply = l.slice(l.indexOf(".") + 1).trim();
+          if (reply) buf.push(`<span style="font-size:12px;color:${MUTED}">${inline(reply)}</span>`);
         } else buf.push(inline(l));
       }
       flush();

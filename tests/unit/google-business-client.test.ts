@@ -79,6 +79,24 @@ describe("client Google Business Profile (aucun appel réel)", () => {
     expect(classifyError(400, "")).toMatchObject({ retryable: false });
   });
 
+  it("refus 400 : l'information à corriger est nommée, sans recopier Google (C04-266)", () => {
+    const said = (details: unknown) => classifyError(400, JSON.stringify({ error: { message: "x", details } })).message;
+    expect(said([{ errorDetails: [{ code: 3, field: "callToAction.url", message: "secret", value: "v" }] }])).toBe(
+      "Demande refusée par Google. Vérifiez le lien, puis réessayez.",
+    );
+    expect(
+      said([{ fieldViolations: [{ field: "phoneNumbers.primaryPhone" }, { field: "location.regularHours.periods" }] }]),
+    ).toMatch(/Vérifiez le téléphone et les horaires, puis/);
+    expect(said([{ reason: "PROFILE_DESCRIPTION_CONTAINS_URL", metadata: { field_mask: "profile" } }])).toMatch(
+      /Vérifiez la description,/,
+    );
+    expect(said([{ reason: "INVALID_VALUE", metadata: { field_mask: "special_hours" } }])).toMatch(
+      /les horaires exceptionnels/,
+    );
+    for (const odd of [undefined, "x", [null], [{ errorDetails: [null, { field: 4 }] }]])
+      expect(said(odd)).toMatch(/Vérifiez ce que vous avez écrit, puis réessayez\.$/);
+  });
+
   it("updateReply : refus local au-delà de 4096 octets, PUT …/reply sinon", async () => {
     const calls: string[] = [];
     const f: GoogleFetcher = async (url, init) => {

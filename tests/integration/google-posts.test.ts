@@ -5,7 +5,7 @@
  * Google n'est JAMAIS appelé : un faux Google (fetcher injecté) répond, et `fetch` lève une erreur s'il était utilisé.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { seal } from "@/lib/auth/secret-box";
@@ -316,6 +316,22 @@ describe("préparation des brouillons", () => {
     expect(await generateGooglePostDrafts(later(90))).toBe(0); // créneau déjà pris : jamais de doublon
     expect(await db.select().from(G).where(eq(G.establishmentId, est1))).toHaveLength(1);
     expect(await audits(A.ctx.organizationId, "google_post.generate")).toHaveLength(1);
+    // C16-206 : la semaine suivante, un seul message non lu, qui compte les deux.
+    expect(await generateGooglePostDrafts(later(7 * 24 * 60))).toBe(1);
+    const N = schema.notifications;
+    const unread = await db
+      .select({ title: N.title, href: N.href })
+      .from(N)
+      .where(
+        and(
+          eq(N.organizationId, A.ctx.organizationId),
+          eq(N.userId, A.userId),
+          eq(N.kind, "google_post_a_valider"),
+          isNull(N.readAt),
+        ),
+      );
+    expect(unread).toEqual([{ title: "2 actualités Google à valider", href: `/reputation/actualites?e=${est1}` }]);
+    await db.delete(G).where(and(eq(G.establishmentId, est1), ne(G.id, p!.id)));
     // Un brouillon n'est jamais publié sans validation.
     await connectGoogle(A.ctx.organizationId, A.userId, [
       [est1, LOC1],

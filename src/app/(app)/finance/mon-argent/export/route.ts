@@ -3,8 +3,8 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { isProfitGranularity } from "@/lib/finance";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { buildMoneyExport, MONEY_EXPORT_FORMATS, type MoneyExportFormat } from "@/lib/services/finance/money-export";
-import { lateSalesNotice, salesHolesNotice } from "@/lib/home/late-sales";
-import { salesArrivals } from "@/lib/services/finance/forecast";
+import { lateSalesNotice, lateStartsNotice, salesHolesNotice } from "@/lib/home/late-sales";
+import { salesArrivals, salesStarts } from "@/lib/services/finance/forecast";
 import { myMoney } from "@/lib/services/team/my-money";
 import { renderExportPdf } from "@/lib/purchasing/mercuriale-export";
 import { xlsxDoc } from "@/lib/reports/xlsx";
@@ -38,7 +38,11 @@ export async function GET(req: Request) {
     );
     const late = lateSalesNotice(arrivals.late, names);
     const holes = salesHolesNotice(arrivals.holes, names);
+    const y1 = data.years[1];
+    const started =
+      y1 && !y1.withBooks ? lateStartsNotice(await salesStarts(s.ctx, scope.establishmentIds, y1.period), names) : null;
     const table = buildMoneyExport(data, {
+      startNote: started,
       salesNote:
         [late && `Ventes pas toutes reçues : ${late}`, holes && `Aucune vente ${holes}`].filter(Boolean).join(" ") ||
         null,
@@ -52,7 +56,7 @@ export async function GET(req: Request) {
     const bytes =
       format === "pdf"
         ? await renderExportPdf(table)
-        : await xlsxDoc("Mon argent", table.head, table.rows, { moneyColumns: table.money });
+        : await xlsxDoc("Mon argent", table.head, table.rows, { moneyColumns: table.money, tail: table.tail });
     const fileName = `altair-${table.fileBase}.${format}`;
     await logGeneratedDownload(s.ctx, {
       permission: "finance.view",

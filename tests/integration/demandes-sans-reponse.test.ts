@@ -149,4 +149,27 @@ describe("demandes sans réponse", () => {
     await decideAdvance(A.ctx, r!.id, false);
     expect((await bell()).filter((n) => n.kind === "acompte_demande")).toHaveLength(0);
   });
+
+  it("sujet coupé par tous : rien n'est noté ni écrit, le rappel part quand il est rallumé (C16-200)", async () => {
+    const P = schema.notificationPreferences,
+      D = schema.notificationDeliveries;
+    const id = await ask(80, 20);
+    await db.insert(P).values(
+      (["in_app", "email", "push"] as const).map((channel) => ({
+        organizationId: A.ctx.organizationId,
+        userId: A.ctx.userId,
+        category: "absences",
+        channel,
+        enabled: false,
+      })),
+    );
+    const rows = async () => (await db.select({ id: D.id }).from(D)).length;
+    const before = await rows();
+    expect(await run()).toBe(0);
+    expect(await rows()).toBe(before);
+    await db.delete(P).where(eq(P.userId, A.ctx.userId));
+    expect(await run()).toBe(1);
+    expect(await run()).toBe(0);
+    await decideAbsenceRequest(A.ctx, id, false);
+  });
 });

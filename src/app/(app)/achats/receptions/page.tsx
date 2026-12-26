@@ -11,10 +11,11 @@ import { EmptyState, Select, buttonClass } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { loadScope } from "../../scope-data";
 import { ReceptionLists } from "./reception-lists";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Réceptions" };
 
-const SHORT_DAY = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const SHORT_DAY = dateFr({ day: "numeric", month: "long", timeZone: "UTC" });
 const shortDay = (iso: string) => SHORT_DAY.format(new Date(`${iso}T12:00:00Z`));
 const chipLabel = (st: ReceptionState, day: string, confirmed: boolean) =>
   st === "recue"
@@ -27,8 +28,8 @@ const chipLabel = (st: ReceptionState, day: string, confirmed: boolean) =>
 const longDay = (iso: string, today: string) =>
   iso === today
     ? "Aujourd'hui"
-    : new Date(`${iso}T12:00:00Z`)
-        .toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+    : dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+        .format(new Date(`${iso}T12:00:00Z`))
         .replace(/^./, (c) => c.toUpperCase());
 
 export default async function ReceptionsPage({

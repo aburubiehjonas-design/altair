@@ -796,6 +796,20 @@ export const LIMITES: readonly {
     lien: { href: "/finance/comptable/exports", label: "Ouvrir les exports" },
   },
   {
+    mots: /^(?:combien (?:est ce que )?)?(?:j ai|on a|nous avons|j) (?:economise|gagne) (?:combien )?(?:sur|avec) (?:mes |les |nos )?(?:achats|fournisseurs|commandes)(?= |$)/,
+    titre: "Économies sur les achats",
+    texte:
+      "Je ne calcule pas ce que vous avez économisé : il faudrait savoir ce que vous auriez payé ailleurs. La page Comparatif montre, produit par produit, le fournisseur le moins cher.",
+    lien: { href: "/achats/comparatif", label: "Ouvrir le comparatif" },
+  },
+  {
+    mots: /^comparatif des fournisseurs$/,
+    titre: "Comparer les prix des fournisseurs",
+    texte:
+      "La page Comparatif montre, produit par produit, le fournisseur le moins cher parmi vos tarifs. Pour un seul produit, demandez-moi par exemple « Prix du beurre ».",
+    lien: { href: "/achats/comparatif", label: "Ouvrir le comparatif" },
+  },
+  {
     // « Combien de plats j'ai à la carte ? » : un compte de fiches, et non un classement des ventes.
     mots: /^(?:j ai |on a )?combien (?:de |d )(?:plats?|desserts?|entrees?|boissons?|vins?|recettes?|fiches? techniques?|references?)(?: differentes?| differents?)? (?:(?:j ai|on a|ai je|a t on|il y a|y a t il|avons nous)(?: (?:a|sur|dans|en) (?:la |ma |notre )?(?:carte|menu|tout))?|(?:a|sur|dans) (?:la |ma |notre )?carte)$/,
     titre: "Taille de votre carte",
@@ -843,7 +857,7 @@ export const LIMITES: readonly {
     lien: { href: "/reseaux-sociaux", label: "Voir le calendrier" },
   },
   {
-    mots: /(?<= |^)(?:clients?|gens|tables?) (?:\w+ ){0,2}(?:restent|reste|restees?|tourne\w*)(?= |$)|(?<= |^)combien de temps (?:\w+ ){0,3}(?:reste\w*|passe\w*|dure\w*) (?:\w+ ){0,3}(?:clients?|gens|tables?|repas)(?= |$)|(?<= |^)rotations? (?:des |de |par )?(?:tables?|salle)(?= |$)/,
+    mots: /(?<!factures? (?:\w+ ){0,2})(?<= |^)(?:clients?|gens|tables?) (?:\w+ ){0,2}(?:restent|reste|restees?|tourne\w*)(?= |$)|(?<= |^)combien de temps (?:\w+ ){0,3}(?:reste\w*|passe\w*|dure\w*) (?:\w+ ){0,3}(?:clients?|gens|tables?|repas)(?= |$)|(?<= |^)rotations? (?:des |de |par )?(?:tables?|salle)(?= |$)/,
     titre: "Rotation des tables",
     texte:
       "Je ne connais pas l'heure d'arrivée et de départ des tables : je ne peux pas dire combien de temps les clients restent, ni combien de fois une table a tourné. Je sais donner les couverts par service.",
@@ -862,7 +876,7 @@ export const LIMITES: readonly {
       "Je ne sais pas séparer les clients venus sans réserver : la caisse compte les couverts servis, sans dire s'ils avaient réservé. Demandez « Combien de couverts hier ? » et « Combien de réservations hier ? » pour comparer.",
   },
   {
-    mots: /(?<= |^)formations?(?= |$)/,
+    mots: /^(?!.*(?<= |^)(?:hygiene|haccp)(?= |$).*(?<= )(?:obligatoires?|oblige))(?:.* )?formations?(?= |$)/,
     titre: "Formations de l'équipe",
     texte:
       "Je ne lis pas ici qui a suivi quelle formation. Les formations à l'hygiène et leurs attestations sont dans HACCP, à la page Personnel.",

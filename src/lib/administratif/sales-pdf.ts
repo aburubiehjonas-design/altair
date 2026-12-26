@@ -5,7 +5,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { cleaner, wrap } from "@/lib/compliance/posting-pdf";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { pluriel } from "@/lib/format/pluriel";
-import { fmtMark, noAnswerLabel, type SalesStep } from "./sales-steps";
+import { fmtMark, noAnswerLabel, type Unoffered, type SalesStep } from "./sales-steps";
 
 const W = 595.28,
   H = 841.89,
@@ -122,7 +122,7 @@ export async function quizResultsPdf(o: {
     position: string | null;
     mark: number | null;
     before: number | null;
-    waiting: "note" | "repos" | null;
+    waiting: Unoffered | null;
     review: string[];
   }[];
 }): Promise<Uint8Array> {

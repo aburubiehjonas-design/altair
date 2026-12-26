@@ -120,6 +120,18 @@ export function MoneyTableCard({
                       prev: b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line,
                       losses: undefined as string | null | undefined,
                     })),
+                    // Comme sur grand écran : sans elle, la somme des heures ne fait pas la journée (C19-293).
+                    ...(b.hourly.current.untimedRow
+                      ? [
+                          {
+                            key: "sans-heure",
+                            label: "Sans heure" as React.ReactNode,
+                            line: b.hourly.current.untimedRow,
+                            prev: b.hourly.previous?.untimedRow ?? undefined,
+                            losses: undefined,
+                          },
+                        ]
+                      : []),
                     {
                       key: "jour",
                       label: "Journée" as React.ReactNode,

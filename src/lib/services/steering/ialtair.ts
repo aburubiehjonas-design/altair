@@ -12,7 +12,7 @@ import { definir } from "@/lib/ialtair/savoir";
 import { deuxProduits, entreesEtSorties } from "@/lib/ialtair/familles";
 import { toDecimal } from "@/lib/finance";
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { majuscule, normaliser } from "@/lib/ialtair/texte";
+import { accentuer, majuscule, normaliser } from "@/lib/ialtair/texte";
 import { calculNomme } from "@/lib/ialtair/relance";
 import { type Contexte, type Reponse } from "@/lib/ialtair/reponse";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -31,6 +31,8 @@ import {
 import { repondreComptable } from "@/lib/services/steering/ialtair-comptable";
 import { lirePortee, repondreSansSujet } from "@/lib/services/steering/ialtair-portee";
 import { lecteurDePeriode, repondreAuxSujets } from "@/lib/services/steering/ialtair-reponse";
+import { repondrePlateforme } from "@/lib/services/steering/ialtair-plateformes";
+import { repondreClotures } from "@/lib/services/steering/ialtair-clotures";
 import { repondreClients } from "@/lib/services/steering/ialtair-clients";
 import { conclure } from "@/lib/services/steering/ialtair-conclusion";
 
@@ -67,14 +69,14 @@ export async function repondre(
     if (x!.sujet === "ca" && y!.sujet === "ca") {
       const [u, v] = [x!, y!].map((k) => k.chiffres?.find((c) => c.figure.unit === "EUR")?.figure.value ?? null);
       const ecart = u && v ? toDecimal(u).comparedTo(toDecimal(v)) : null;
-      const tete = ecart ? `Le plus vendu en euros : ${ecart > 0 ? a : b}. ` : "";
+      const tete = ecart ? `Le plus vendu en euros : ${accentuer(ecart > 0 ? a : b)}. ` : "";
       // Le plus vendu en nombre n'est pas toujours celui qui rapporte le plus : le dire quand les deux diffèrent.
       const [m, n] = [x!, y!].map((k) => nombreVendu(k.texte));
       const compte = m && n ? toDecimal(m).comparedTo(toDecimal(n)) : 0;
-      const autre = ecart && compte && ecart > 0 !== compte > 0 ? `En nombre : ${compte > 0 ? a : b}. ` : "";
+      const autre = ecart && compte && ecart > 0 !== compte > 0 ? `En nombre : ${accentuer(compte > 0 ? a : b)}. ` : "";
       return {
         ...lus[0]!,
-        blocs: [{ ...x!, texte: `${tete}${autre}${m ? `${majuscule(a)} : ` : ""}${x!.texte}` }, y!],
+        blocs: [{ ...x!, texte: `${tete}${autre}${m ? `${majuscule(accentuer(a))} : ` : ""}${x!.texte}` }, y!],
       };
     }
   }
@@ -96,8 +98,10 @@ export async function repondre(
   const sansChiffre =
     (await montrerPage(e, c, a)) ??
     (await repondreClients(e, c)) ??
+    (await repondreClotures(e, c)) ??
     repondreFeries(e, c) ??
     (await repondreComptable(e, c)) ??
+    (await repondrePlateforme(e, c)) ??
     (await repondreLimite(e, c, a)) ??
     (await refuserDonnee(e, c));
   if (sansChiffre) return sansChiffre;

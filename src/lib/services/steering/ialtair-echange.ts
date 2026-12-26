@@ -1,6 +1,6 @@
 /** Ce que se passent les étapes d'une réponse d'IA.LTAIR : la question lue, les réponses à rendre, la période et les sites. */
 
-import { normaliser } from "@/lib/ialtair/texte";
+import { accentuer, normaliser } from "@/lib/ialtair/texte";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { lireQuestion, sansFautes, INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
 import { moisAClasser } from "@/lib/ialtair/precision";
@@ -100,7 +100,7 @@ export function cloturer(e: Echange): Cloture {
   };
   const fin = (blocs: Bloc[], suites: readonly string[], contexte: Contexte | null = avant): Reponse => ({
     v: 1,
-    blocs: sansReleveTrompeur(blocs),
+    blocs: sansReleveTrompeur(blocs).map((b) => ({ ...b, titre: accentuer(b.titre), texte: accentuer(b.texte) })),
     suites: [...suites],
     contexte: { ...(contexte ?? { sujets: [], periode: null, etablissement: null }), derniere: posee },
   });

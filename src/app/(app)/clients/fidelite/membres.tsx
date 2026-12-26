@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, Input } from "@/components/ui/primitives";
 import { redeemRewardAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
+import { memberVisits } from "@/lib/loyalty/rules";
 import { Pager } from "@/components/ui/pager";
 import { btn, type Membres, type Programme } from "./commun";
 
@@ -112,12 +113,7 @@ function LigneMembre({
           {m.vip && <Star className="ml-1 inline h-3.5 w-3.5 text-accent" aria-label="VIP" />}
         </span>
         <span className="block text-xs text-muted">
-          {pluriel(m.visits, "visite")}
-          {m.adjustments > 0
-            ? ` · ${pluriel(m.adjustments, "tampon")}`
-            : m.adjustments < 0
-              ? ` · ${pluriel(-m.adjustments, "visite retirée", "visites retirées")}`
-              : ""}
+          {memberVisits(m.visits, m.adjustments)}
           {m.rewards ? ` · ${pluriel(m.rewards, "récompense déjà remise", "récompenses déjà remises")}` : ""}
         </span>
       </Link>

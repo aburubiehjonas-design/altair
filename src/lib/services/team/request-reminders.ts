@@ -14,7 +14,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { chacun } from "@/lib/ops/chacun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { absenceTitle } from "@/lib/services/team/employee-demandes";
 import { describeRequest } from "@/lib/services/team/employee-commun";
 import { advanceNotice } from "@/lib/services/team/payroll-deductions";
@@ -145,7 +145,7 @@ export async function runRequestReminders(
 }
 
 async function remind(w: Waiting, now: Date, dbx: DB): Promise<boolean> {
-  return dbx.transaction(async (tx) => {
+  return ifSomeoneTold(dbx, async (tx) => {
     // Une réponse arrivée entre-temps l'emporte ; une réponse en cours attend la fin de cet envoi, puis le règle.
     const table = w.kind === "absence_demande" ? R : P;
     const [still] = await tx
@@ -173,7 +173,7 @@ async function remind(w: Waiting, now: Date, dbx: DB): Promise<boolean> {
     // Le rappel remplace la demande encore non lue : une seule ligne à traiter dans la cloche.
     await settleNotifications(tx, w.org, { kinds: [w.kind], title: w.title, body: w.body, userIds: users });
     const days = Math.floor((now.getTime() - w.createdAt.getTime()) / DAY);
-    await dispatchNotification(tx, w.org, users, {
+    const told = await dispatchNotification(tx, w.org, users, {
       category: "absences",
       kind: w.kind,
       title: w.title,
@@ -182,6 +182,8 @@ async function remind(w: Waiting, now: Date, dbx: DB): Promise<boolean> {
       establishmentId: w.est,
       email: false,
     });
+    // Sujet coupé par tous, ou personne pour répondre : rien n'est noté, le rappel partira dès que quelqu'un le reçoit (C16-200).
+    mustReach(told);
     await writeAudit(tx, {
       organizationId: w.org,
       userId: null,
@@ -192,6 +194,6 @@ async function remind(w: Waiting, now: Date, dbx: DB): Promise<boolean> {
       after: { id: w.id },
       source: "planificateur",
     });
-    return users.length > 0;
+    return true;
   });
 }

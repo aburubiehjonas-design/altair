@@ -47,7 +47,9 @@ export default function SousTraitancePage() {
           <li>
             <strong>Données</strong> : identité, coordonnées, données de contrat et de temps de travail, numéro de
             sécurité sociale et IBAN (chiffrés), signatures et photos de pointage si activées, distance au restaurant
-            lors d&apos;un pointage au téléphone si une zone est fixée, avis clients.
+            lors d&apos;un pointage au téléphone si une zone est fixée, absences, réservations, accords pour la
+            newsletter, carte de fidélité et avis des clients ; allergies signalées par un client (donnée de santé,
+            utilisée seulement pour le service).
           </li>
           <li>
             <strong>Durée</strong> : celle de l&apos;utilisation d&apos;ALTAIR, puis 30 jours.
@@ -116,7 +118,7 @@ export default function SousTraitancePage() {
           </li>
           <li>
             Fournir les informations nécessaires pour démontrer le respect de ce contrat et permettre un audit
-            raisonnable, prévenu 30 jours avant.
+            raisonnable, annoncé 30 jours avant.
           </li>
         </ul>
       </section>

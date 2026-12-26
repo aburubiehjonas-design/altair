@@ -3,6 +3,7 @@
  * période écrite en toutes lettres à côté des champs date (dont l'affichage dépend du navigateur : 12/01/2026 pour le
  * 1er décembre dans un Chromium réglé en anglais). Dates ISO AAAA-MM-JJ, calcul sans fuseau (jours civils).
  */
+import { dateFr } from "@/lib/format/premier-du-mois";
 export interface PeriodChip {
   code: "mois" | "mois-dernier" | "30-jours" | "annee";
   label: string;
@@ -41,8 +42,8 @@ export function periodChips(today: string, closedDays = false): PeriodChip[] {
   ];
 }
 
-const DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-const DAY_Y = new Intl.DateTimeFormat("fr-FR", {
+const DAY = dateFr({ weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const DAY_Y = dateFr({
   weekday: "short",
   day: "numeric",
   month: "short",

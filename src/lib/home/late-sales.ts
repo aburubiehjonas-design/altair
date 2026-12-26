@@ -134,3 +134,33 @@ export function lateSalesNotice(late: readonly LateSales[], names: ReadonlyMap<s
     })
     .join(" ");
 }
+
+/** Première vente connue d'un restaurant, après le début d'une période de comparaison. */
+export interface SalesStart {
+  id: string;
+  from: string;
+}
+
+/** Une ouverture dans la première semaine ne change presque rien à la comparaison. */
+const START_DAYS = 7;
+/** En dessous d'un mois, une ouverture se voit d'elle-même et une semaine creuse passerait pour une ouverture. */
+const MONTH_DAYS = 28;
+
+/**
+ * Restaurants dont les ventes commencent en cours de période, ou après quand un autre vendait déjà (C19-295) : la période ne
+ * compte alors qu'une partie des ventes, et l'écart avec elle ne mesure que l'ouverture. Aucune vente du tout : le chiffre est
+ * manquant, il n'y a pas d'écart.
+ */
+export function lateStarts(firsts: readonly SalesStart[], period: Period): SalesStart[] {
+  if (addDaysIso(period.from, MONTH_DAYS - 1) > period.to || !firsts.some((f) => f.from <= period.to)) return [];
+  return firsts.filter((f) => f.from >= addDaysIso(period.from, START_DAYS));
+}
+
+export function lateStartsNotice(starts: readonly SalesStart[], names: ReadonlyMap<string, string>): string | null {
+  if (!starts.length) return null;
+  const dits = starts.map((x) => {
+    const name = names.size > 1 ? names.get(x.id) : null;
+    return name ? `${name} le ${fr(x.from)}` : `le ${fr(x.from)}`;
+  });
+  return `Premières ventes connues : ${dits.join(", ")}. La période comparée n'est pas complète : l'écart avec elle est trompeur.`;
+}

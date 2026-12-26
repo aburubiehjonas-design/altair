@@ -130,7 +130,11 @@ export default async function SemainePage({
                 >
                   <span className="block text-sm font-semibold">{rangeLabel(w.from, w.to)}</span>
                   <span className="num mt-1 block text-lg font-bold">
-                    {w.state === "a_venir" ? "À venir" : euros(w.done.sales)}
+                    {w.state === "a_venir"
+                      ? "À venir"
+                      : w.state === "en_cours" && w.done.sales === null
+                        ? "En cours"
+                        : euros(w.done.sales)}
                   </span>
                   <Meter pct={w.done.pct} />
                   <span className="mt-1.5 block text-sm text-muted">
@@ -138,7 +142,7 @@ export default async function SemainePage({
                       ? "Pas d'objectif"
                       : w.state === "finie" && w.done.pct
                         ? `${percent(w.done.pct)} de l'objectif`
-                        : `${w.state === "en_cours" ? `${openWeekLabel(w.to, today)}, objectif` : "Objectif"} ${euros(w.goal)}`}
+                        : `${w.state === "en_cours" && w.done.sales !== null ? `${openWeekLabel(w.to, today)}, objectif` : "Objectif"} ${euros(w.goal)}`}
                   </span>
                 </li>
               ))}

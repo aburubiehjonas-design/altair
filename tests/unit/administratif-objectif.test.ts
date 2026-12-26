@@ -1,6 +1,7 @@
 /** v0.805 : objectif du mois découpé, écarts expliqués, phrases du bilan. Chiffres inventés pour le test. */
 import { describe, expect, it } from "vitest";
 import {
+  weekState,
   amountInput,
   coversFor,
   datedNotes,
@@ -200,5 +201,15 @@ describe("notes d'une semaine du plan (C05-124)", () => {
       ]),
     ).toBe("Lun. 28 : Match · Mar. 29 : Salon · Jeu. 31 : Fermé");
     expect(text([["2026-12-28"]])).toBe("Rien de particulier");
+  });
+  it("une semaine passée sans vente reçue n'est jamais « à venir » (C05-131)", () => {
+    const w = { from: "2026-12-07", to: "2026-12-13" };
+    expect(weekState(w, null, "2026-12-26")).toBe("sans_ventes");
+    expect(weekState(w, "2026-12-05", "2026-12-26")).toBe("sans_ventes");
+    expect(weekState(w, null, "2026-12-13")).toBe("en_cours");
+    expect(weekState(w, "2026-12-06", "2026-12-07")).toBe("en_cours");
+    expect(weekState(w, "2026-12-10", "2026-12-26")).toBe("en_cours");
+    expect(weekState(w, "2026-12-13", "2026-12-14")).toBe("finie");
+    expect(weekState(w, null, "2026-12-06")).toBe("a_venir");
   });
 });

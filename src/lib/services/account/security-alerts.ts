@@ -20,13 +20,14 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { enqueueMail, platformMail, teamMailConfig } from "@/lib/services/core/mail";
 import { ibanChangeMail } from "@/lib/mail/messages";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { deviceLabel } from "@/lib/services/account/login-devices";
+import { depuisAppareil } from "@/lib/services/account/login-devices";
 import {
   ACCOUNT_GLOBAL_MAX_FAILURES,
   ACCOUNT_GLOBAL_WINDOW_MINUTES,
   PLATFORM_BURST_FAILURES,
   PLATFORM_BURST_MINUTES,
 } from "@/lib/services/core/auth";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 /** Alerte au titulaire d'un compte visé par des essais de mot de passe. Rend l'organisation dont la boîte doit envoyer. */
 async function alertAccountTargetedUnscoped(userId: string, dbx: DB = defaultDb): Promise<string | null> {
@@ -88,7 +89,7 @@ export async function noticeAccountChange(
 ): Promise<string | null> {
   const org = await societeDuCompte(userId, tx);
   if (!org) return null;
-  const when = new Intl.DateTimeFormat("fr-FR", {
+  const when = dateFr({
     timeZone: "Europe/Paris",
     dateStyle: "full",
     timeStyle: "short",
@@ -105,7 +106,7 @@ export async function noticeAccountChange(
   // Nouvelle adresse masquée : l'alerte part à l'ancienne boîte, qui n'est peut-être plus celle de la personne.
   const detail =
     change.kind === "email" ? ` Nouvelle adresse : ${change.newEmail.replace(/^(.).*(@.*)$/, "$1…$2")}.` : "";
-  const from = `depuis ${deviceLabel(meta.userAgent)}`;
+  const from = depuisAppareil(meta.userAgent);
   const r = await dispatchNotification(tx, org, [userId], {
     category: "securite",
     kind: `compte_${change.kind}`,
@@ -152,7 +153,7 @@ export async function noticeIbanChange(
       category: "securite",
       kind: "iban_modifie",
       title: what,
-      body: "Votre salaire est versé sur ce compte. Si vous ne l'avez pas demandé, prévenez tout de suite votre responsable.",
+      body: `${change === "retiré" ? "Votre salaire n'a plus de compte où être versé" : "Votre salaire est versé sur ce compte"}. Si vous ne l'avez pas demandé, prévenez tout de suite votre responsable.`,
       href: "/mon-planning/moi",
       // Comme pour le mot de passe : couper ce sujet ne doit pas suffire à détourner un salaire sans bruit (C18-049).
       emailToujours: true,
@@ -208,7 +209,7 @@ async function alertPlatformBurstUnscoped(dbx: DB = defaultDb, now = new Date())
     });
     const box = await platformMail(tx as unknown as DB);
     if (!box || !admins.length) return null;
-    const when = new Intl.DateTimeFormat("fr-FR", {
+    const when = dateFr({
       timeZone: "Europe/Paris",
       dateStyle: "full",
       timeStyle: "short",
@@ -227,7 +228,7 @@ async function alertPlatformBurstUnscoped(dbx: DB = defaultDb, now = new Date())
               "Bonjour,",
               "",
               `Plus de ${PLATFORM_BURST_FAILURES} connexions refusées en ${PLATFORM_BURST_MINUTES} minutes sur ALTAIR (${when}).`,
-              "Les blocages automatiques sont actifs (par adresse IP et par compte). Détail : Admin ALTAIR › Journal, actions « auth.failed » et « auth.protected ».",
+              "Les blocages automatiques sont actifs (par adresse IP et par compte). Détail : Admin ALTAIR › Journal, connexions refusées.",
               "",
               "Si cela continue, prévenez l'hébergeur ou demandez un filtrage au niveau du serveur.",
               "",

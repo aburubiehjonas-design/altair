@@ -11,9 +11,10 @@ import {
   issuesTakenBy,
   listInterventions,
 } from "@/lib/services/compliance/maintenance";
+import { issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
-import { skippedStages } from "@/lib/maintenance/rules";
+import { isPremises, skippedStages } from "@/lib/maintenance/rules";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
@@ -21,7 +22,7 @@ import { fmtDateTime } from "@/lib/format/date-heure";
 import { DevisPanne } from "./panne-devis";
 import { Stages } from "./panne-etapes";
 import { FacturePanne } from "./panne-facture";
-import { InterventionsPanne, QuiAppeler, SignalementPanne } from "./panne-fiche";
+import { DejaRepare, InterventionsPanne, QuiAppeler, SignalementPanne } from "./panne-fiche";
 
 export const metadata: Metadata = { title: "Panne" };
 
@@ -46,11 +47,14 @@ export default async function IssuePage({
   const canManage = hasPermission(s.ctx, "maintenance.manage"),
     canApprove = hasPermission(s.ctx, "maintenance.approve");
   const canCorrect = canCorrectIssue(s.ctx, issue);
-  const [interventions, others, callable, taken] = await Promise.all([
+  const [interventions, others, callable, taken, notes, past] = await Promise.all([
     listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id }),
     canCorrect ? equipmentForCorrection(s.ctx, issue.id) : [],
     issue.status !== "resolu" && !issue.retired ? whoToCall(s.ctx, issue, validated?.repairer ?? null) : [],
     issuesTakenBy(s.ctx, [issue]).then((m) => m.get(issue.id)),
+    issueNotes(s.ctx, [issue.id]).then((m) => m.get(issue.id) ?? []),
+    // Les locaux réunissent tout : une ampoule n'éclaire pas une fuite.
+    isPremises({ name: issue.equipmentName, kind: issue.equipmentKind }) ? [] : pastRepairs(s.ctx, issue),
   ]);
   const active = invoices.find((i) => !i.cancelledAt) ?? null;
   const today = todayParis();
@@ -109,11 +113,19 @@ export default async function IssuePage({
       )}
       <div className={costs ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-2" : "max-w-3xl"}>
         <div className="min-w-0 space-y-6">
-          <SignalementPanne issue={issue} taken={taken} canManage={canManage} canCorrect={canCorrect} others={others} />
+          <SignalementPanne
+            issue={issue}
+            taken={taken}
+            notes={notes}
+            canManage={canManage}
+            canCorrect={canCorrect}
+            others={others}
+          />
 
           {issue.status !== "resolu" && !issue.retired && (
             <QuiAppeler issue={issue} callable={callable} canManage={canManage} today={today} />
           )}
+          {past.length > 0 && <DejaRepare name={issue.equipmentName} past={past} />}
           <InterventionsPanne
             data={data}
             interventions={interventions}

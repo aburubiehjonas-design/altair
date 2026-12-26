@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { type DB, schema } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
-import { toDecimal } from "@/lib/finance";
+import { Money, formatEUR, toDecimal } from "@/lib/finance";
 import { DOCUMENT_MAX_BYTES, sniffDocumentMime, readRepairDocument } from "@/lib/maintenance/document-reader";
 import { type ReadDocument } from "@/lib/maintenance/invoice-text";
 import { MaintenanceError } from "@/lib/services/compliance/maintenance";
@@ -33,8 +33,7 @@ export const optDate = z
   .nullable()
   .transform((v) => v || null)
   .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
-export const eur = (v: string | null) =>
-  v === null ? null : `${toDecimal(v, "Montant").toFixed(2).replace(".", ",")} €`;
+export const eur = (v: string | null) => (v === null ? null : formatEUR(Money.of(toDecimal(v, "Montant").toFixed(2))));
 export const amountText = (ht: string | null, ttc: string | null) =>
   [ht && `${eur(ht)} HT`, ttc && `${eur(ttc)} TTC`].filter(Boolean).join(" · ");
 

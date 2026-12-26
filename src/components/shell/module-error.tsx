@@ -8,7 +8,7 @@ import { estErreurNouvelleVersion, rechargerSiNouvelleVersion } from "@/lib/web/
 import { showToast } from "@/components/ui/toast";
 import { ENVOI_COUPURE, ENVOI_MUET, estCoupureReseau, serveurMuet } from "@/lib/web/coupure-reseau";
 import { useReprisePanne } from "@/lib/web/reprise-panne";
-import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-gardee";
+import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-signaux";
 import { refusAcces } from "@/lib/web/refus-acces";
 import { signalerErreur } from "@/lib/web/signaler-erreur";
 

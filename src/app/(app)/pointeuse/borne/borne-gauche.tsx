@@ -10,13 +10,14 @@ import { agoText } from "@/lib/team/borne";
 import { pluriel } from "@/lib/format/pluriel";
 import { fmtTime, fmtDayTime } from "./borne-commun";
 import { type SynchroBorne } from "./borne-synchro";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 /** Heure de Paris, date et service en cours la nuit. */
 function Heure({ b, establishmentName }: { b: SynchroBorne; establishmentName: string }) {
   const { now } = b;
   const time = now ? fmtTime(now) : "--:--";
   const date = now
-    ? new Intl.DateTimeFormat("fr-FR", {
+    ? dateFr({
         timeZone: "Europe/Paris",
         weekday: "long",
         day: "numeric",

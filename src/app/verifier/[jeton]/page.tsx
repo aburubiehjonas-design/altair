@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AltairMark } from "@/components/brand/logo";
 import { publicSeal } from "@/lib/services/haccp/haccp-seal";
 import { FileCheck } from "./file-check";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Vérifier un dossier HACCP", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -40,11 +41,11 @@ export default async function VerifyPage({ params }: { params: Promise<{ jeton: 
             )}
             <dt className="text-muted">Édité le</dt>
             <dd>
-              {seal.createdAt.toLocaleString("fr-FR", {
+              {dateFr({
                 timeZone: "Europe/Paris",
                 dateStyle: "long",
                 timeStyle: "short",
-              })}
+              }).format(seal.createdAt)}
             </dd>
             <dt className="text-muted">Numéro</dt>
             <dd className="font-mono text-xs break-all">{jeton}</dd>

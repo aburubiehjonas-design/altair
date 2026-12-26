@@ -239,12 +239,27 @@ export interface LoyaltyMember {
   state: LoyaltyState;
 }
 
-/** Tableau du programme : membres (au moins une visite ou un mouvement), récompenses disponibles d'abord. */
+/** Tableau du programme : membres (une carte, une visite ou un mouvement), récompenses disponibles d'abord. */
 export async function loyaltyOverview(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.view");
   const program = await getProgram(ctx, establishmentId, dbx);
   if (!program) return { program: null, members: [] as LoyaltyMember[], totals: null };
   const m = await counts(ctx.organizationId, program, today, null, dbx);
+  const lc = schema.loyaltyCards;
+  const cards = await dbx
+    .select({ customerId: lc.customerId })
+    .from(lc)
+    .innerJoin(schema.customers, eq(schema.customers.id, lc.customerId))
+    .where(
+      and(
+        eq(lc.organizationId, ctx.organizationId),
+        eq(lc.establishmentId, establishmentId),
+        isNull(schema.customers.anonymizedAt),
+      ),
+    );
+  // Inscrit par le QR mais pas encore tamponné : il a sa carte, il est membre (C04-265).
+  for (const { customerId } of cards)
+    if (!m.has(customerId)) m.set(customerId, { visits: 0, adjustments: 0, consumed: 0, rewards: 0 });
   const ids = [...m.keys()];
   const people = ids.length
     ? await dbx

@@ -20,7 +20,7 @@ import {
   printKitchenLabel,
   saveShelfLife,
 } from "@/lib/services/haccp/kitchen-labels";
-import { cancelTrace, listTraces } from "@/lib/services/haccp/haccp-trace";
+import { cancelTrace, listTraces, tracePage } from "@/lib/services/haccp/haccp-trace";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import {
   cancelStaffMeal,
@@ -256,6 +256,11 @@ describe("étiquettes cuisine", () => {
     const traces = await listTraces(A.ctx, [est], all, { search: r.lotNumber });
     expect(traces.map((t) => [t.usage, t.dlc, t.allergens])).toEqual([["ouverture", "2026-12-03", ["lait"]]]);
     expect((await searchLot(A.ctx, [est], r.lotNumber)).labels.length).toBe(1);
+    // C01-305 : le lot du fournisseur, noté à l'ouverture, se retrouve aussi dans le registre de traçabilité.
+    for (const q of ["F-778", "f778"])
+      expect((await tracePage(A.ctx, est, all, { search: q, size: 20 })).rows.map((t) => t.id)).toEqual([
+        traces[0]!.id,
+      ]);
   });
 
   it("plat témoin : 5 jours fixes, service, pas de traçabilité ; PDF au format du rouleau", async () => {

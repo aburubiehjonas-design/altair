@@ -55,6 +55,8 @@ const day = (d: string) => d.split("-").reverse().join("/");
 const OFFERS_SHOWN = 20;
 const INVOICES_SHOWN = 20;
 
+const EXPORTS = { xlsx: "Excel", csv: "CSV", pdf: "PDF" };
+
 export default async function SupplierPage({
   params,
   searchParams,
@@ -264,6 +266,21 @@ export default async function SupplierPage({
             </EmptyState>
           ) : (
             <>
+              {/* Demande de Jonas du 26/12/2026 : la mercuriale s'exporte aussi depuis la fiche, sans passer par Mercuriales. */}
+              <p className="mb-3 flex flex-wrap items-center gap-2 text-meta text-muted" data-supplier-export>
+                Exporter
+                {(["xlsx", "csv", "pdf"] as const).map((f) => (
+                  <a
+                    key={f}
+                    href={`/achats/mercuriales/export?quoi=fournisseur&fournisseur=${sup.id}&format=${f}`}
+                    download
+                    aria-label={`Exporter la mercuriale ${deNom(sup.name)} en ${EXPORTS[f]}`}
+                    className={buttonClass("secondary", "sm")}
+                  >
+                    {EXPORTS[f]}
+                  </a>
+                ))}
+              </p>
               <OfferTable rows={offerRows} first={OFFERS_SHOWN} canDelete={canChangeShared} />
               {offers.length > OFFERS_SHOWN && (
                 <Link

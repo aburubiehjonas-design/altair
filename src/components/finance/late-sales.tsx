@@ -1,6 +1,13 @@
 import { LienIci } from "@/components/ui/lien-ici";
 import { Alert } from "@/components/ui/primitives";
-import { lateSalesNotice, salesHolesNotice, type LateSales, type SalesHole } from "@/lib/home/late-sales";
+import {
+  lateSalesNotice,
+  lateStartsNotice,
+  salesHolesNotice,
+  type LateSales,
+  type SalesHole,
+  type SalesStart,
+} from "@/lib/home/late-sales";
 
 /**
  * Ventes pas toutes reçues sur la période : en retard (C19-125) ou absentes plusieurs jours de suite au milieu des ventes
@@ -47,5 +54,26 @@ export function LateSalesAlert({
         </div>
       )}
     </>
+  );
+}
+
+/** Les ventes de l'année comparée ne commencent qu'en cours de période (C19-295) : l'écart affiché ne mesure que l'ouverture. */
+export function LateStartsAlert({
+  starts,
+  label,
+  names,
+}: {
+  starts: SalesStart[];
+  label: string | undefined;
+  names: ReadonlyMap<string, string>;
+}) {
+  const text = lateStartsNotice(starts, names);
+  if (!text) return null;
+  return (
+    <div className="mb-4" data-late-starts>
+      <Alert tone="info" title={`Comparaison incomplète avec ${label ?? "l'an dernier"}`}>
+        {text}
+      </Alert>
+    </div>
   );
 }

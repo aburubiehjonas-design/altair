@@ -1,30 +1,39 @@
 /** Fiche d'une panne : ce qui est signalé, qui appeler, les interventions. */
 import Link from "next/link";
 import { AddFold } from "@/components/ui/add-fold";
+import { ActionForm } from "@/components/ui/action-form";
 import { Img } from "@/components/ui/img";
 import { equipmentForCorrection, listInterventions } from "@/lib/services/compliance/maintenance";
 import { whoToCall } from "@/lib/services/compliance/maintenance-contacts";
+import type { issueNotes, pastRepairs } from "@/lib/services/compliance/maintenance-suivi";
 import { INTERVENTION_KINDS, ISSUE_SEVERITIES, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, CardTitle } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { CorrectIssueForm, InterventionForm, IssueStatusForm } from "../../forms";
+import { addIssueNoteAction } from "../../actions";
+import { LongList } from "../../../administratif/long-list";
 import { InterventionList } from "../../intervention-list";
 
-import { Phone } from "lucide-react";
+import { MessageSquare, Phone } from "lucide-react";
 import { telHref } from "@/lib/administratif/directory";
+import { CopyButton } from "@/components/ui/copy-button";
+import { callMessage, plateOf, smsHref } from "@/lib/maintenance/call";
+import { isPremises } from "@/lib/maintenance/rules";
 import { linkButton } from "../../../administratif/admin-shell";
 import { fr, type Panne } from "./panne-commun";
 
 export function SignalementPanne({
   issue,
   taken,
+  notes,
   canManage,
   canCorrect,
   others,
 }: {
   issue: Panne["issue"];
   taken: { by: string; at: Date } | undefined;
+  notes: NonNullable<ReturnType<Awaited<ReturnType<typeof issueNotes>>["get"]>>;
   canManage: boolean;
   canCorrect: boolean;
   others: Awaited<ReturnType<typeof equipmentForCorrection>>;
@@ -42,6 +51,18 @@ export function SignalementPanne({
         <p className="mb-3 text-sm" data-taken-by>
           Prise en charge par {taken.by} le {fmtDateTime(taken.at)}
         </p>
+      )}
+      {notes.length > 0 && (
+        <ul className="mb-3 space-y-1.5" data-issue-notes>
+          {notes.map((n) => (
+            <li key={n.id} className="break-words text-sm">
+              <span className="font-medium">{n.text}</span>{" "}
+              <span className="text-xs text-muted">
+                {n.by}, le {fmtDateTime(n.at)}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
       {issue.description && <p className="mb-3 whitespace-pre-line text-sm">{issue.description}</p>}
       {issue.hasPhoto && (
@@ -61,6 +82,25 @@ export function SignalementPanne({
       {canManage && (
         <div className="mt-4">
           <IssueStatusForm id={issue.id} status={issue.status} />
+        </div>
+      )}
+      {canManage && issue.status !== "resolu" && (
+        <div className="mt-3">
+          <AddFold label="Donner une nouvelle à l'équipe">
+            <ActionForm action={addIssueNoteAction} hidden={{ id: issue.id }} submit="Noter" reset>
+              <Label htmlFor="iss-n" required>
+                Nouvelle
+              </Label>
+              <Input
+                id="iss-n"
+                name="note"
+                required
+                minLength={3}
+                maxLength={300}
+                placeholder="Réparateur attendu jeudi à 14 h"
+              />
+            </ActionForm>
+          </AddFold>
         </div>
       )}
       {canCorrect && (
@@ -83,6 +123,9 @@ export function QuiAppeler({
   canManage: boolean;
   today: string;
 }) {
+  const premises = isPremises({ name: issue.equipmentName, kind: issue.equipmentKind });
+  const plate = premises ? null : plateOf(issue);
+  const message = callMessage(issue, premises);
   return (
     <Card className="min-w-0" data-who-to-call>
       <CardTitle>Qui appeler</CardTitle>
@@ -103,10 +146,22 @@ export function QuiAppeler({
                 <span className="block text-xs text-muted">{c.why}</span>
               </span>
               {c.phone ? (
-                <a href={telHref(c.phone)} className={linkButton()}>
-                  <Phone className="h-4 w-4" aria-hidden />
-                  Appeler le {c.phone}
-                </a>
+                <span className="flex flex-wrap gap-2">
+                  <a href={telHref(c.phone)} className={linkButton()}>
+                    <Phone className="h-4 w-4" aria-hidden />
+                    Appeler le {c.phone}
+                  </a>
+                  {smsHref(c.phone, message) && (
+                    <a
+                      href={smsHref(c.phone, message)!}
+                      className={linkButton("secondary")}
+                      aria-label={`Préparer un SMS pour ${c.name}`}
+                    >
+                      <MessageSquare className="h-4 w-4" aria-hidden />
+                      Écrire un SMS
+                    </a>
+                  )}
+                </span>
               ) : (
                 <span className="text-xs text-muted">Numéro : donnée manquante</span>
               )}
@@ -116,6 +171,11 @@ export function QuiAppeler({
       ) : (
         <p className="text-sm">Aucun dépanneur noté pour cet équipement.</p>
       )}
+      {!premises && (
+        <p className="mt-3 break-words text-sm" data-plate>
+          <span className="text-muted">À lui donner :</span> {plate ?? "marque et modèle, donnée manquante"}
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link
           href={`/administratif/pannes/${issue.equipmentId}`}
@@ -123,7 +183,29 @@ export function QuiAppeler({
         >
           {canManage && !issue.servicePartner ? "Noter le dépanneur" : "Fiche de l'équipement"}
         </Link>
+        <CopyButton text={message} label="Copier le message" />
       </div>
+    </Card>
+  );
+}
+
+export function DejaRepare({ name, past }: { name: string; past: Awaited<ReturnType<typeof pastRepairs>> }) {
+  return (
+    <Card className="min-w-0" data-past-repairs>
+      <CardTitle hint={name}>Déjà réparé ({past.length})</CardTitle>
+      <LongList
+        first={3}
+        rows={past.map((x) => (
+          <li key={x.id}>
+            <Link href={`/maintenance/pannes/${x.id}`} className="block py-2.5 text-sm hover:text-accent">
+              <span className="block break-words font-medium">{x.title}</span>
+              <span className="block break-words text-xs text-muted">
+                {fr(x.resolvedAt && todayParis(x.resolvedAt))} : {x.resolution ?? "Donnée manquante"}
+              </span>
+            </Link>
+          </li>
+        ))}
+      />
     </Card>
   );
 }
