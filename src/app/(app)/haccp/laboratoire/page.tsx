@@ -78,6 +78,11 @@ export default async function LabPage({
             {!c && (
               <Alert tone="warning" title="Aucun contrat enregistré">
                 {conseilContrat("absent", "laboratoire", canManage)}
+                {canManage && (
+                  <a href="#contrat" className="flex min-h-11 w-fit items-center font-semibold underline">
+                    Ajouter le contrat
+                  </a>
+                )}
               </Alert>
             )}
             {o.late && (
@@ -294,7 +299,7 @@ export default async function LabPage({
                 </ActionForm>
               </Card>
             )}
-            <Card>
+            <Card id="contrat" className="scroll-mt-20">
               <CardTitle>Contrat du laboratoire</CardTitle>
               {c && (
                 <ul className="mb-3 space-y-1 text-sm">

@@ -320,7 +320,7 @@ export default async function HaccpPersonnelPage({
             }
           >
             {canManage && board.rows.length > 0 && (
-              <Card>
+              <Card id="attestation" className="scroll-mt-20">
                 <CardTitle>
                   <span className="inline-flex items-center gap-2">
                     <GraduationCap className="h-5 w-5 text-accent" aria-hidden />

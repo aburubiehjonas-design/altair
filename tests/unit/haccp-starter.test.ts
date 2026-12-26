@@ -9,7 +9,7 @@ describe("HACCP-002 : Pour démarrer", () => {
     const s = starterSteps(none, "?e=x");
     expect(s.map((x) => x.key)).toEqual(["frigos", "nettoyage", "equipe", "formation", "tablette", "releve"]);
     expect(s.every((x) => x.label.split(" ").length <= 5)).toBe(true);
-    expect(s.every((x) => x.href.endsWith("?e=x"))).toBe(true);
+    expect(s.every((x) => x.href.split("#")[0]!.endsWith("?e=x"))).toBe(true);
   });
   it("affichée tant que frigos, nettoyage ou premier relevé manquent ; formation et tablette ne la bloquent pas", () => {
     expect(starterNeeded(none)).toBe(true);

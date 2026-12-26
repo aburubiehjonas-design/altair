@@ -1,18 +1,9 @@
 import { Check } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { buttonClass } from "@/components/ui/primitives";
-import { EQUIPMENT_KINDS } from "@/lib/haccp/rules";
+import { EQUIPMENT_KINDS, formatRange } from "@/lib/haccp/rules";
 import { STARTER_EQUIPMENT } from "@/lib/haccp/starter";
 import { addStarterEquipmentAction } from "../actions";
-
-const range = (min: string | null, max: string | null) =>
-  min !== null && max !== null
-    ? `${min} à ${max} °C`
-    : max !== null
-      ? `≤ ${max} °C`
-      : min !== null
-        ? `≥ ${min} °C`
-        : "";
 
 /**
  * Compte neuf (audit « nouveau membre autonome », 21/12/2026) : les équipements courants d'un restaurant, cochés et ajoutés
@@ -55,7 +46,7 @@ export function StarterEquipment({ establishmentId }: { establishmentId: string 
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{x.name}</span>
-                  <span className="block text-xs text-muted">{range(k.min, k.max)}</span>
+                  <span className="block text-xs text-muted">{formatRange(k.min, k.max)}</span>
                 </span>
               </label>
             );

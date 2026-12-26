@@ -47,9 +47,10 @@ export default async function EquipmentPage({
   }));
   const v = (x: string | null) => (x ?? "").replace(/\.0$/, "").replace(".", ",");
   const k0 = EQUIPMENT_KINDS[0]!;
-  // Tour 4 HACCP 100/100 (v0.785) : au téléphone, la liste d'abord et le formulaire d'ajout replié dessous ; il reste
-  // ouvert en premier pour une modification ou tant qu'aucun équipement n'existe.
-  const addFirst = Boolean(editing) || !list.length;
+  // Tour 4 HACCP 100/100 (v0.785) : au téléphone, la liste d'abord et le formulaire d'ajout replié dessous ; il n'est
+  // ouvert en premier que pour une modification. Appli HACCP, tour 86 : sur un compte neuf, il passait devant l'ajout « En un
+  // clic », caché plus bas ; et il changeait de place au premier ajout, donc se refermait sans dire que c'était enregistré.
+  const addFirst = Boolean(editing);
   return (
     <>
       <PageHeader
