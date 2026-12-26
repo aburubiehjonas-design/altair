@@ -31,13 +31,21 @@ async function brokenPhoto(bytes: Uint8Array): Promise<boolean> {
   );
 }
 
+/** Ce qui empêcherait un contrôleur d'ouvrir ce fichier ; `null` s'il s'ouvre, ou si on ne peut pas le dire. */
+export async function fileProblem(bytes: Uint8Array): Promise<"mot_de_passe" | "abime" | "format" | null> {
+  const mime = sniffMime(bytes);
+  if (!mime) return "format";
+  if (mime !== "application/pdf") return (await brokenPhoto(bytes)) ? "abime" : null;
+  const p = await pdfProblem(bytes);
+  return p === "illisible" ? "abime" : p;
+}
+
 export async function readDeposit(ctx: AccessContext, file: DocFile, dbx: DB = defaultDb): Promise<DepositReading> {
   assertPermission(ctx, "documents.manage");
   const mime = sniffMime(file.bytes);
   const dup = await findDuplicate(ctx, fileSha256(file.bytes), null, dbx);
-  const problem = mime === "application/pdf" ? await pdfProblem(file.bytes) : null;
+  const problem = await fileProblem(file.bytes);
   const locked = problem === "mot_de_passe";
-  const broken = problem === "illisible" || (!!mime?.startsWith("image/") && (await brokenPhoto(file.bytes)));
   let text = "";
   if (mime === "application/pdf") {
     try {
@@ -52,5 +60,5 @@ export async function readDeposit(ctx: AccessContext, file: DocFile, dbx: DB = d
     const read = await ocrDocument(file.bytes, mime as OcrMime).catch(logged("lecture-document", ""));
     if (read.trim()) guess = guessDocument(read, file.fileName);
   }
-  return { ...guess, duplicate: dup?.info ?? null, locked, unreadable: !mime ? "format" : broken ? "abime" : null };
+  return { ...guess, duplicate: dup?.info ?? null, locked, unreadable: problem === "mot_de_passe" ? null : problem };
 }

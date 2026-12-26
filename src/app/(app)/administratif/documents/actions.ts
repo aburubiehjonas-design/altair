@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { hasRegisterLine } from "@/lib/services/compliance/registers";
 import { MAX_DOC_BYTES, setDocumentArchived } from "@/lib/services/finance/business-docs";
-import { readDeposit, type DepositReading } from "@/lib/services/administratif/administratif-lecture";
+import { fileProblem, readDeposit, type DepositReading } from "@/lib/services/administratif/administratif-lecture";
 import { depositPiece, editDocument } from "@/lib/services/administratif/administratif-documents";
 import { octetsRecus } from "@/lib/services/core/fichiers-recus";
 import { DomainError } from "@/lib/errors";
@@ -40,6 +40,7 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
     if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez un fichier." };
     const mode = str(f, "mode");
     try {
+      const bytes = await octetsRecus(file);
       const r = await depositPiece(
         s.ctx,
         {
@@ -52,16 +53,22 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
           mode: (["ajouter", "remplacer", "suite"] as const).find((m) => mode.split(":")[0] === m) ?? null,
           replaceId: mode.split(":")[1] || null,
         },
-        { fileName: file.name, bytes: await octetsRecus(file) },
+        { fileName: file.name, bytes },
       );
       refresh();
+      // « Remplir sans attendre » saute la lecture : le dernier avertissement vient ici (C05-120).
+      const problem = r.duplicate ? null : await fileProblem(bytes);
       return {
         status: "success",
         message: r.noticeEnded
           ? "Document enregistré. L'ancienne date de préavis était passée, elle est retirée : indiquez la nouvelle avec « Modifier »."
           : r.duplicate
             ? "Document enregistré. Le même fichier était déjà dans ALTAIR."
-            : "Document enregistré.",
+            : problem === "abime"
+              ? "Document enregistré, mais le fichier semble abîmé : ALTAIR n'arrive pas à l'ouvrir. Déposez une autre copie."
+              : problem === "mot_de_passe"
+                ? "Document enregistré, mais ce PDF demande un mot de passe : un contrôleur ne pourra pas l'ouvrir."
+                : "Document enregistré.",
       };
     } catch (e) {
       return fail(e);
