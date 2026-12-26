@@ -20,6 +20,7 @@ import {
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { AlsoFold } from "@/components/ui/also-fold";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 
@@ -438,8 +439,11 @@ export function InterventionForm({
   defaultProvider,
   known = [],
   registerTopics = [],
+  others,
 }: {
   equipment: { id: string; name: string; kind?: string }[];
+  /** Autres équipements vus au même passage ; par défaut, ceux de la liste. */
+  others?: readonly { id: string; name: string }[];
   /** Pannes en cours : une réparation notée depuis la liste ou la fiche dit laquelle elle clôt. */
   known?: { id: string; equipmentId: string; title: string }[];
   /** Contrôles du registre de sécurité, pour qui le tient : vide, rien n'est proposé. */
@@ -461,6 +465,7 @@ export function InterventionForm({
   const open = issueId ? [] : known.filter((k) => k.equipmentId === eq);
   // Une panne réparée quitte la liste : elle n'est plus choisie.
   const issue = open.some((k) => k.id === picked) ? picked : "";
+  const seen = issueId ? [] : (others ?? equipment).filter((e) => e.id !== eq);
   const topics = kind === "hotte" || kind === "securite" ? registerTopics : [];
   useEffect(() => {
     if (s.status === "success") ref.current?.reset();
@@ -572,6 +577,14 @@ export function InterventionForm({
             ))}
           </Select>
         </div>
+      )}
+      {seen.length > 0 && (
+        <AlsoFold
+          name="alsoEquipment"
+          label="Ce passage concernait aussi un autre équipement"
+          hint="Même date, même prestataire et même travail. Le coût, la facture et la prochaine date restent sur l'équipement choisi plus haut."
+          choices={seen}
+        />
       )}
       {((issueId && !repaired) || issue) && (
         <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-8">

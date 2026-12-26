@@ -1000,6 +1000,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Dans « Entretien des équipements », touchez l'équipement. Sur un téléphone, ouvrez d'abord la liste.",
       "Touchez « Modifier la fiche », puis indiquez tous les combien de mois l'entretien revient et le dépanneur.",
       "Après chaque passage, touchez « Noter un entretien ou une réparation » : la date suivante se calcule seule.",
+      "Un passage pour plusieurs équipements ? Cochez-les sous « Ce passage concernait aussi un autre équipement ».",
       "Pour une hotte ou un équipement de sécurité, choisissez le contrôle dans « Noter aussi au registre de sécurité ».",
     ],
     tip: "Un entretien apparaît dans « À faire », à l'accueil, un mois avant sa date et jusqu'à ce que vous le notiez.",
