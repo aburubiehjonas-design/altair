@@ -126,8 +126,9 @@ describe("des jours de la semaine comparés sur une même période", () => {
   });
   it("un service qui n'est pas séparé est signalé", async () => {
     const b = await dire("CA du midi le samedi contre le dimanche en novembre");
-    expect(b.certitude).toBe("partielle");
-    expect(b.texte).toContain("midi");
+    // Ces ventes n'ont ni service ni heure : pas de chiffre du midi, et surtout pas celui de la journée à la place (tour 71).
+    expect(b.certitude).toBe("absente");
+    expect(b.texte).toContain("le samedi midi ni le dimanche midi");
   });
   it("un jour précis, une plage ou un départ n'en sont pas", () => {
     for (const q of [

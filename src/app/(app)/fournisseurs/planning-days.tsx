@@ -8,6 +8,7 @@
  * v0.429 (Jonas 13/12/2026) : le « Cas particulier » s'écrit directement dans la case (Entrée ou clic ailleurs enregistre,
  * Échap annule), sans passer par la fiche. Le franco se choisit en € HT, en bouteilles ou en litres.
  */
+import { deNom } from "@/lib/format/lieu";
 import { useState, useTransition } from "react";
 import { Check, Truck } from "lucide-react";
 import { WEEKDAYS, normalizeDays, orderWeekdays } from "@/lib/purchasing/order-day";
@@ -154,7 +155,7 @@ export function PlanningRowCells({
               className={cn(field, "w-26")}
               value={lead}
               disabled={termsPending}
-              aria-label={`Délai de livraison de ${supplierName}`}
+              aria-label={`Délai de livraison ${deNom(supplierName)}`}
               data-planning-lead
               title="Délai entre la commande et la livraison"
               onChange={(e) => {
@@ -212,7 +213,7 @@ export function PlanningRowCells({
               value={franco}
               placeholder="Sans"
               disabled={termsPending}
-              aria-label={`Franco de ${supplierName} en euros HT`}
+              aria-label={`Franco ${deNom(supplierName)} en euros HT`}
               data-planning-franco
               title="Minimum de commande HT (vide : sans franco)"
               onChange={(e) => setFranco(e.target.value)}
@@ -228,7 +229,7 @@ export function PlanningRowCells({
               className={cn(field, "w-34")}
               value={unit}
               disabled={termsPending}
-              aria-label={`Unité du franco de ${supplierName}`}
+              aria-label={`Unité du franco ${deNom(supplierName)}`}
               data-planning-franco-unit
               title="Franco en euros HT, en bouteilles ou en litres"
               onChange={(e) => {
@@ -264,7 +265,7 @@ export function PlanningRowCells({
             value={note}
             placeholder="Écrire un cas particulier…"
             disabled={termsPending}
-            aria-label={`Cas particulier de ${supplierName}`}
+            aria-label={`Cas particulier ${deNom(supplierName)}`}
             data-planning-note
             title="Ex. commande le dimanche pour le lundi. Entrée ou clic ailleurs : enregistré. Échap : annuler."
             onChange={(e) => setNote(e.target.value)}

@@ -1,5 +1,5 @@
 import { type BudgetLine } from "@/lib/services/finance/budget";
-import { Money, formatEUR } from "@/lib/finance";
+import { Money, formatEUR, nombreSigne } from "@/lib/finance";
 
 export const MONTHS = [
   "Janvier",
@@ -35,7 +35,7 @@ export const input = (v: string | number | null | undefined) =>
 const DAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 export const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 export const frDay = (iso: string) => `${DAYS[new Date(`${iso}T00:00:00Z`).getUTCDay()]} ${frDate(iso)}`;
-export const signed = (v: string) => `${v.startsWith("-") ? "" : "+"}${v.replace(/\.00$/, "").replace(".", ",")}`;
+export const signed = (v: string) => nombreSigne(v.replace(/\.00$/, ""));
 /** Une ligne du tableau. Une fonction, pas un composant : au téléphone, le tableau en cartes lit les vraies lignes. */
 export function histRow({
   k,

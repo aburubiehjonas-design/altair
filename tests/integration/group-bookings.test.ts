@@ -20,6 +20,7 @@ import {
   runClubSyncs,
   syncClub,
 } from "@/lib/services/marketing/group-bookings";
+import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { fictionalSheetPdf } from "../fixtures/club-sheet";
 
@@ -168,6 +169,36 @@ describe("compte du Club", () => {
       "annulation",
       "creation",
     ]);
+  });
+
+  it("C04-250 : première lecture silencieuse, puis chaque mouvement prévient les responsables, réglé une fois ouvert", async () => {
+    const N = schema.notifications;
+    const mine = () =>
+      db
+        .select({ title: N.title, href: N.href, readAt: N.readAt })
+        .from(N)
+        .where(and(eq(N.organizationId, A.org.id), eq(N.kind, "groupe_club")))
+        .orderBy(N.createdAt);
+    // Lectures lancées à la main par la seule personne de la société : elle a le résultat sous les yeux.
+    expect(await mine()).toEqual([]);
+    page.groups[1] = { ...g2, state: "annulee" };
+    await syncClub(A.ctx, est, new Date("2026-12-15T11:21:00Z"), db, reader, "auto");
+    page.groups[1] = g2;
+    const [row] = await db.select().from(schema.groupBookings).where(eq(schema.groupBookings.externalRef, "EX-2"));
+    const [a, ...rest] = await mine();
+    expect(rest).toEqual([]);
+    expect(a!.title.replace(/\s/g, " ")).toBe("Groupe annulé : jeu. 21 janv., 20 personnes");
+    expect(a!.href).toBe(`/groupes/${row!.id}`);
+    // Relire sans changement : pas de seconde alerte.
+    page.groups[1] = { ...g2, state: "annulee" };
+    await syncClub(A.ctx, est, new Date("2026-12-15T11:22:00Z"), db, reader, "auto");
+    page.groups[1] = g2;
+    expect(await mine()).toHaveLength(1);
+    await getGroupBooking(A.ctx, row!.id);
+    await settleSolvedAlerts();
+    expect((await mine())[0]!.readAt).not.toBeNull();
+    await syncClub(A.ctx, est, new Date("2026-12-15T11:23:00Z"), db, reader);
+    await getGroupBooking(A.ctx, row!.id);
   });
 
   it("le planificateur relit au plus toutes les 15 minutes", async () => {

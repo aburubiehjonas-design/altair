@@ -73,7 +73,12 @@ async function maConversation(ctx: AccessContext, id: string, dbx: DB) {
  * banque d'un compte rendu, sujets réunis dans « ce que je dois faire ». Enregistrés avec la réponse (C13-092).
  */
 const DROITS_LUS: readonly Permission[] = [
-  ...new Set<Permission>([...INTENTIONS.flatMap((i) => i.droits), "team.sensitive", "documents.view"]),
+  ...new Set<Permission>([
+    ...INTENTIONS.flatMap((i) => i.droits),
+    "team.sensitive",
+    "documents.view",
+    "accounting.view",
+  ]),
 ];
 const droitsDe = (ctx: AccessContext) => DROITS_LUS.filter((p) => hasPermission(ctx, p));
 /** Réponses d'avant la v0.1383, sans leurs droits : ces sujets pouvaient montrer plus que le droit de leur page. */

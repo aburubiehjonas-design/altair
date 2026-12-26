@@ -1,5 +1,6 @@
 "use client";
 /** Les ingrédients et préparations de la fiche, avec leur coût et la conversion des unités. */
+import { deNom } from "@/lib/format/lieu";
 import { unitCount } from "@/lib/format/quantite";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -215,7 +216,7 @@ function UnitNote({
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span>1 {item.unit} =</span>
           <Input
-            aria-label={`Volume ou poids d'une ${item.unit} de ${item.name}`}
+            aria-label={`Volume ou poids d'une ${item.unit} ${deNom(item.name)}`}
             inputMode="decimal"
             value={q}
             onChange={(e) => setQ(e.target.value)}

@@ -116,6 +116,7 @@ export async function AdminShell({
   ests,
   actions,
   menu = true,
+  detail = false,
   children,
 }: {
   path: string;
@@ -126,6 +127,8 @@ export async function AdminShell({
   actions?: ReactNode;
   /** Faux pour un compte qui n'ouvre que l'affichage (sans accès aux documents ni aux contrôles). */
   menu?: boolean;
+  /** Page de détail dont `path` est celui de la page parente (une fiche de poste, un équipement). */
+  detail?: boolean;
   children: ReactNode;
 }) {
   const s = menu ? await currentSession() : null;
@@ -136,7 +139,9 @@ export async function AdminShell({
     <>
       {/* Page de détail (un contrôle…) : au téléphone, « Contrôles ▾ » nomme déjà la page parente ; le lien « ‹ Contrôles »
           du fil d'Ariane la répétait juste au-dessus (audit du 23/12). Même signal que SubNav quand il inscrit ses pages. */}
-      {menu && PAGES.some((p) => !p.exact && path.startsWith(`${p.href}/`)) && <span hidden data-subnav-active />}
+      {menu && (detail || PAGES.some((p) => !p.exact && path.startsWith(`${p.href}/`))) && (
+        <span hidden data-subnav-active />
+      )}
       {menu && (
         <SubNav
           register={false}

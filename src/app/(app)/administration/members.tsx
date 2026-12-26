@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { EmailInput } from "@/components/ui/email-input";
 import "./roles.css";
 import { LienIci } from "@/components/ui/lien-ici";
@@ -384,7 +385,7 @@ export function MembersCard({
               >
                 {/* Au téléphone, toute la ligne s'ouvre : la flèche remplace le bouton, le texte prend la largeur. */}
                 <span className="max-sm:sr-only">Gérer l&apos;accès</span>
-                <span className="sr-only"> de {m.name}</span>
+                <span className="sr-only"> {deNom(m.name)}</span>
                 <ChevronRight aria-hidden className="h-4 w-4 sm:hidden" />
               </Link>
             )}

@@ -17,9 +17,9 @@ describe("mesures avec leur unité", () => {
   it.each(["12 A", "3 bis", "1.250 kg", "2h30", "kg", "06 12 34 56 78 m", "12 rue"])("%s reste du texte", (text) =>
     expect(readMeasure(text)).toBeNull(),
   );
-  it("Excel garde le nombre et affiche l'unité", () => {
+  it("Excel garde le nombre et affiche l'unité", async () => {
     const files = unzipSync(
-      xlsxBook([
+      await xlsxBook([
         {
           name: "a",
           rows: [

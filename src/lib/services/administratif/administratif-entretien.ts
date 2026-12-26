@@ -13,6 +13,7 @@ import { servicesToPlan } from "@/lib/services/compliance/maintenance";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, settleNotifications, unreadReminders } from "@/lib/services/core/notification-center";
 import { membersWith } from "@/lib/services/core/notification-commun";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { todayParis } from "@/lib/web/scope";
 
 const P = schema.maintenanceIssues,
@@ -272,7 +273,13 @@ export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB =
   const ests = await dbx
     .select({ id: T.id, org: T.organizationId, name: T.name })
     .from(T)
-    .where(sql`exists (select 1 from ${E} where ${and(eq(E.establishmentId, T.id), isNull(E.archivedAt))})`);
+    .where(
+      and(
+        // Accès arrêté : rien ne part, le rappel non lu ne doit donc pas être remplacé par rien (C16-190).
+        organisationOuverte(T.organizationId),
+        sql`exists (select 1 from ${E} where ${and(eq(E.establishmentId, T.id), isNull(E.archivedAt))})`,
+      ),
+    );
   let sent = 0;
   const suite = chacun("rappels d'entretien");
   const waiting = await unreadReminders(dbx, "entretien_a_suivre", now);
@@ -305,26 +312,25 @@ export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB =
         membersWith(dbx, e.org, "maintenance.manage", e.id),
         membersWith(dbx, e.org, "maintenance.approve", e.id),
       ]);
-      // La liste de cette semaine remplace celle d'avant, encore non lue (C16-141).
-      await settleNotifications(dbx, e.org, { kinds: ["entretien_a_suivre"], title });
       const both = follow.filter((u) => decide.includes(u));
-      let any = false;
-      for (const [who, list] of [
-        [both, all],
-        [follow.filter((u) => !both.includes(u)), all.filter((r) => r.key !== "devis")],
-        [decide.filter((u) => !both.includes(u)), all.filter((r) => r.key === "devis")],
-      ] as const) {
-        if (!who.length || !list.length) continue;
-        await dispatchNotification(dbx, e.org, who, {
-          category: "maintenance",
-          kind: "entretien_a_suivre",
-          title,
-          body: `${list.map((r) => `${r.title} (${r.detail})`).join(", ")}.`,
-          href: list.length === 1 ? list[0]!.href : `/administratif/pannes?e=${e.id}`,
-        });
-        any = true;
-      }
-      if (any) sent++;
+      const messages = [
+        { who: both, list: all },
+        { who: follow.filter((u) => !both.includes(u)), list: all.filter((r) => r.key !== "devis") },
+        { who: decide.filter((u) => !both.includes(u)), list: all.filter((r) => r.key === "devis") },
+      ].filter((m) => m.who.length && m.list.length);
+      // La liste de cette semaine remplace celle d'avant, encore non lue (C16-141) : d'un seul tenant, jamais l'une sans l'autre.
+      await dbx.transaction(async (tx) => {
+        await settleNotifications(tx, e.org, { kinds: ["entretien_a_suivre"], title });
+        for (const { who, list } of messages)
+          await dispatchNotification(tx, e.org, who, {
+            category: "maintenance",
+            kind: "entretien_a_suivre",
+            title,
+            body: `${list.map((r) => `${r.title} (${r.detail})`).join(", ")}.`,
+            href: list.length === 1 ? list[0]!.href : `/administratif/pannes?e=${e.id}`,
+          });
+      });
+      if (messages.length) sent++;
     } catch (err) {
       // Un restaurant en erreur ne prive pas les autres de leur rappel.
       suite.rater(`établissement ${e.id}`, err);

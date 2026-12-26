@@ -167,6 +167,8 @@ export function corrigerSelonNoms(
   // « Le café ou la brasserie, lequel marche le mieux ? » : leurs ventes.
   if (site.plusieurs && (!l.intentions.length || /(?<= |^)(?:lequel|laquelle|lesquels)(?= |$)/.test(l.texte)))
     l = { ...l, intentions: ["ca"], devine: false };
+  // « Si je monte l'entrecôte de 2 euros » : la simulation de ce prix, et non la carte ou la rentabilité.
+  if (simulationDemandee(l.texte)?.genre === "prix_plat") l = { ...l, intentions: ["ca"], devine: false };
   // « Si j'ai 10 couverts de plus par jour » : la simulation seule, sans les ventes par jour de la semaine.
   if (l.intentions.length > 1 && ["ca", "couverts"].includes(l.intentions[0]!) && simulationDemandee(l.texte))
     l = { ...l, intentions: l.intentions.slice(0, 1) };

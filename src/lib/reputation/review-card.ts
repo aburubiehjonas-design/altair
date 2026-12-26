@@ -524,6 +524,21 @@ const norm = (s: string) =>
 /** Couleurs reconnues (les plus longues d'abord : « bleu marine » avant « bleu »). */
 export const COLOR_WORDS: [string, string][] = [
   ["bleu marine", "#0c3974"],
+  // « Vert foncé » ne rend pas le vert moyen : une nuance dite est une nuance imprimée.
+  ["bleu fonce", "#123a73"],
+  ["bleu clair", "#a7cdec"],
+  ["bleu turquoise", "#1aa3a3"],
+  ["bleu canard", "#0f5c66"],
+  ["vert fonce", "#1f4a33"],
+  ["vert clair", "#a9d5b5"],
+  ["rouge fonce", "#8e1f24"],
+  ["rose pale", "#f8dbe3"],
+  ["rose clair", "#f8dbe3"],
+  ["gris clair", "#d5d9df"],
+  ["jaune pale", "#f9e9a9"],
+  ["jaune clair", "#f9e9a9"],
+  ["chocolat", "#4a2c1a"],
+  ["marine", "#0c3974"],
   ["bleu nuit", "#0b2147"],
   ["bleu ciel", "#8fc3ea"],
   ["bleu roi", "#1f4fbf"],
@@ -593,7 +608,7 @@ const TARGETS: [RegExp, "stars" | "logo" | "verso" | "phrase" | InfoField][] = [
   [/verso|dos\b/, "verso"],
 ];
 const REMOVE =
-  /\b(enleve|enlever|retire|retirer|supprime|supprimer|cache|cacher|efface|effacer|sans|plus de|pas de|vire)\b/;
+  /\b(enleve|enlever|retire|retirer|supprime|supprimer|cache|cacher|efface|effacer|sans|plus de|pas de|vire)\b|\bpas d'/;
 const ADD = /\b(ajoute|ajouter|affiche|afficher|remets|remettre|mets|mettre|avec|rajoute|montre)\b/;
 
 /** Champs dont la valeur se donne après « : » (« téléphone : 01 43 … »). */
@@ -601,7 +616,7 @@ const SETTERS: [RegExp, "titre" | "phrase" | InfoField][] = [
   [/^(titre|nom)$/, "titre"],
   [/^(ecris|ecrire|phrase|texte|slogan|message)$/, "phrase"],
   [/^adresse$/, "adresse"],
-  [/^(telephone|tel|numero)$/, "telephone"],
+  [/^(telephone|tel|numero( de telephone)?)$/, "telephone"],
   [/^horaires?$/, "horaires"],
   [/^site( web| internet)?$/, "site"],
   [/^(instagram|insta|reseau|reseaux)$/, "reseau"],
@@ -624,7 +639,8 @@ const tropLong = (n: number, max: number) =>
 
 /** Sans les deux-points : « téléphone 06 12 34 56 78 », « change le titre en … ». Seulement si la valeur est évidente. */
 const SANS_POINTS: RegExp[] = [
-  /^(?:(?:mon|notre|le)\s+)?(t[ée]l[ée]phone|tel|num[ée]ro)\s+(\+?\d[\d\s.]{7,})$/i,
+  /^(?:(?:mon|notre|le)\s+)?(t[ée]l[ée]phone|tel|num[ée]ro(?: de t[ée]l[ée]phone)?)\s+(?:est\s+(?:le\s+)?)?(\+?\d[\d\s.]{7,})$/i,
+  /^([ée]cris|[ée]crire)\s+(?!:|(?:en|plus|moins)\s|(?:le|la|les|l['’]|mon|notre)\s*(?:nom|titre|phrase|texte|slogan|lettres?|adresse|t[ée]l|num|horaires?|site)\b)([\s\S]+)$/i,
   /^(?:(?:nos|mes|les)\s+)?(horaires?)\s+((?:\d|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|du\s|tous\s)[\s\S]*)$/i,
   /^(?:(?:mon|notre|le)\s+)?(site(?: web| internet)?)\s+(\S+\.\S+)$/i,
   /^(?:(?:mon|notre)\s+)?(instagram|insta)\s+(@\S+)$/i,
@@ -658,6 +674,7 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
   const replies: string[] = [];
   let understood = false;
   const unknown: string[] = [];
+  if (/^tradui(?:s|re|t)\b/.test(norm(raw))) return { card: c, replies: [ASK_TRANSLATION], understood: true };
 
   // Consigne de texte sur tout le message : « mot : valeur » (la valeur peut contenir « et » ou des virgules).
   const whole = trySetter(c, raw);
@@ -665,10 +682,20 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
 
   const clauses = raw
     // « 8,5 x 5,5 cm » : la virgule d'un nombre ne sépare pas deux consignes. « Texte blanc sur fond noir » en fait deux.
-    .split(/\s+et\s+|\s*(?:[;\n]|,(?!\d))\s*|\s+puis\s+|\s+sur\s+(?:un\s+)?(?=fond\b)/i)
+    .split(
+      /\s+et\s+|\s*(?:[;\n]|,(?!\d))\s*|\s+puis\s+|\s+sur\s+(?:un\s+)?(?=fond\b)|\s+(?=(?:sans|avec)\s+(?:le |la |les |un )?(?:logo|verso|[ée]toiles?)(?=\s|$))/i,
+    )
     .map((s) => s.trim())
     .filter(Boolean);
-  for (const clause of clauses) {
+  let verb = "";
+  for (const said of clauses) {
+    // « Retire l'adresse et le téléphone » : le verbe vaut pour les deux.
+    const bare =
+      /^(?:le |la |les |l'|nos |notre |mon |mes )?(?:logo|verso|adresse|telephone|numero|horaires?|site|instagram|insta|etoiles?|phrase)$/;
+    const own = norm(said);
+    const v = own.match(REMOVE)?.[0] ?? own.match(ADD)?.[0];
+    if (v) verb = v;
+    const clause = !v && verb && bare.test(own) ? `${verb} ${said}` : said;
     const set = trySetter(c, clause);
     if (set) {
       replies.push(set);
@@ -682,7 +709,7 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
     if (r.reply) {
       replies.push(r.reply);
       understood = true;
-    } else if (JSON.stringify(c) === before) unknown.push(clause);
+    } else if (JSON.stringify(c) === before) unknown.push(said);
   }
   // Jugé une fois toutes les consignes lues : « texte blanc et fond noir » se lit très bien.
   if (JSON.stringify(c.colors) !== JSON.stringify(card.colors) && contrast(c.colors.texte, c.colors.fond) < 2)
@@ -696,6 +723,11 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
   return { card: c, replies, understood };
 }
 
+/** « Mets la phrase en anglais » : ALTAIR ne traduit pas, et n'imprime surtout pas le mot « anglais ». */
+const LANGUES = /^(?:anglais|espagnol|italien|allemand|portugais|chinois|japonais|arabe|neerlandais|russe|francais)$/;
+const ASK_TRANSLATION =
+  "Je ne traduis pas : donnez la phrase dans la langue voulue, par exemple « Écris : Your feedback matters! ».";
+
 /** « téléphone : 01 23 … », « écris : … » : modifie la carte et rend la réponse, ou null si ce n'est pas une consigne de texte. */
 function trySetter(c: ReviewCard, text: string): string | null {
   const libre = SANS_POINTS.map((re) => text.trim().match(re)).find(Boolean);
@@ -705,9 +737,16 @@ function trySetter(c: ReviewCard, text: string): string | null {
       ? libre
       : text.match(/^\s*([^:]{1,30}?)\s*:\s*([\s\S]*)$/);
   if (!colon) return null;
-  const hit = SETTERS.find(([re]) => re.test(norm(colon[1]!)));
+  // « Ajoute les horaires : 12 h – 14 h 30 et 19 h – 22 h 30 » : le verbe et l'article ne changent rien au champ.
+  const key = norm(colon[1]!).replace(
+    /^(?:(?:ajoute|ajouter|rajoute|affiche|afficher|mets|mettre|change|changer|remplace|remplacer)\s+)?(?:le |la |les |l'|nos |notre |mon |mes )?(?=\S)/,
+    "",
+  );
+  const hit = SETTERS.find(([re]) => re.test(key));
   if (!hit) return null;
   const field = hit[1];
+  const translate = libre && field === "phrase" && LANGUES.test(norm(libre[2]!));
+  if (translate) return ASK_TRANSLATION;
   const value = colon[2]!.trim().replace(/^[«"“]\s*|\s*[»"”]$/g, "");
   if (value.length > SETTER_MAX[field]) return tropLong(value.length, SETTER_MAX[field]);
   if (field === "titre") {
@@ -722,6 +761,17 @@ function trySetter(c: ReviewCard, text: string): string | null {
   if (value) c.verso = true;
   return value ? `${INFO_LABELS[field]} : ${value}.` : `${REMOVED[field]} du verso.`;
 }
+
+const TEXT_FULL =
+  "Les textes prennent déjà toute la place possible ; agrandissez le format ou raccourcissez la phrase.";
+/** Ce qui suit « ajoute le numéro… » est-il vraiment un numéro ? « de téléphone » ou « du restaurant » ne s'impriment pas. */
+const PLAUSIBLE: Record<InfoField, RegExp> = {
+  adresse: /^(?!(?:du|de|des|complète|en)\b)[\s\S]*\p{L}/iu,
+  telephone: /(?:\d[\s.-]*){6}/,
+  horaires: /\d|midi|soir|tous les|7j/i,
+  site: /\S\.\S/,
+  reseau: /^@?[\w.]+$|[/@]/,
+};
 
 function applyClause(
   card: ReviewCard,
@@ -758,7 +808,7 @@ function applyClause(
     c.format = "chevalet";
     return { card: c, reply: "Format chevalet de table A6 (105 × 148 mm)." };
   }
-  if (/autocollant|sticker|vitrine/.test(n)) {
+  if (/autocollant|sticker|vitrine|(?:format|carte) carree?\b/.test(n)) {
     c.format = "autocollant";
     return { card: c, reply: "Format autocollant 10 × 10 cm." };
   }
@@ -773,7 +823,7 @@ function applyClause(
     let next = c.qrMm;
     if (mm) next = Number(mm[1]!.replace(",", ".")) * (mm[2] === "cm" ? 10 : 1);
     else if (/plus grand|agrandi|grossi|plus gros|plus visible/.test(n)) next = c.qrMm + 4;
-    else if (/plus petit|reduis|reduire|diminue|moins grand/.test(n)) next = c.qrMm - 4;
+    else if (/plus petit|reduis|reduire|diminue|moins grand|retreci|rapetiss/.test(n)) next = c.qrMm - 4;
     else return { card: c, reply: null };
     next = Math.max(QR_MIN_MM, Math.min(80, Math.round(next)));
     const fitMax = (() => {
@@ -799,10 +849,13 @@ function applyClause(
     if (/plus grand|plus gros/.test(n))
       return {
         card: c,
-        reply: "Les textes prennent déjà toute la place possible ; agrandissez le format ou raccourcissez la phrase.",
+        reply: TEXT_FULL,
       };
     return { card: c, reply: null };
   }
+
+  const BIGGER = /(?:texte|lettre|nom|titre|phrase)s?\b.*\bplus (?:grand|gros)/;
+  if (BIGGER.test(n)) return { card: c, reply: TEXT_FULL };
 
   // Couleurs.
   const color = findColor(n);
@@ -818,11 +871,11 @@ function applyClause(
       c.stars = /etoile/.test(n) ? true : c.stars;
       return set("accent", /etoile/.test(n) ? "Étoiles" : "Couleur des détails");
     }
-    if (/texte|ecrit|lettre|nom|titre|police/.test(n)) return set("texte", "Textes du recto");
+    if (/texte|ecri[ts]|lettre|nom|titre|police/.test(n)) return set("texte", "Textes du recto");
     if (/fond|couleur|arriere|carte/.test(n) || (n === norm(original) && n.split(" ").length <= 3)) {
       c.colors.fond = color;
       // Garder le texte lisible : blanc sur fond foncé, encre foncée sur fond clair.
-      if (Math.abs(lum(c.colors.fond) - lum(c.colors.texte)) < 0.4)
+      if (Math.abs(lum(c.colors.fond) - lum(c.colors.texte)) < 0.4 || contrast(c.colors.texte, c.colors.fond) < 2)
         c.colors.texte = lum(color) < 0.5 ? "#ffffff" : "#1f2633";
       return { card: c, reply: `Fond : ${colorName(color)}.` };
     }
@@ -860,7 +913,7 @@ function applyClause(
       if (adding) {
         const after = original
           .replace(
-            /^.*?(adresse|t[ée]l[ée]phone|\btel\b|num[ée]ro|horaires?|site(?: web| internet)?|instagram|insta|r[ée]seaux?)\s*/i,
+            /^.*?(adresse|num[ée]ro(?: de t[ée]l[ée]phone)?|t[ée]l[ée]phone|\btel\b|horaires?|site(?: web| internet)?|instagram|insta|r[ée]seaux?)\s*/i,
             "",
           )
           .replace(/\s*\b(?:au|sur le) (?:verso|dos)\s*$/i, "")
@@ -871,7 +924,7 @@ function applyClause(
             : target === "telephone" || target === "site" || target === "reseau"
               ? (d[target] ?? "")
               : "";
-        const value = after && !original.trim().startsWith(after) ? after : fallback;
+        const value = after && !original.trim().startsWith(after) && PLAUSIBLE[target].test(after) ? after : fallback;
         if (value.length > SETTER_MAX[target]) return { card: c, reply: tropLong(value.length, SETTER_MAX[target]) };
         if (!value)
           return { card: c, reply: `Donnez la valeur, par exemple « ${INFO_LABELS[target].toLowerCase()} : … ».` };
@@ -896,6 +949,11 @@ const COLOR_LABELS: Record<string, string> = {
   "#3a3f47": "gris foncé",
   "#8fc3ea": "bleu ciel",
   "#1f3d2b": "vert sapin",
+  "#123a73": "bleu foncé",
+  "#1f4a33": "vert foncé",
+  "#8e1f24": "rouge foncé",
+  "#f8dbe3": "rose pâle",
+  "#f9e9a9": "jaune pâle",
 };
 const colorName = (h: string) => COLOR_LABELS[h] ?? COLOR_WORDS.find(([, c]) => c === h)?.[0] ?? h;
 

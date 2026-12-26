@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import { LienIci } from "@/components/ui/lien-ici";
@@ -111,7 +112,7 @@ export default async function GooglePostSettingsPage({
             </CardTitle>
             <label className={check}>
               <input type="checkbox" name="enabled" defaultChecked={st.enabled} className="h-5 w-5" /> Préparer
-              automatiquement les actualités de {est.name}
+              automatiquement les actualités {deLieu(est.name)}
             </label>
             {/* Seuls les réglages du choix coché sont montrés ; l'autre garde ses valeurs. */}
             <fieldset className="group/quand mt-3 min-w-0 space-y-2">

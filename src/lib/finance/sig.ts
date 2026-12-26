@@ -1,4 +1,5 @@
 import { D, toDecimal } from "./decimal";
+import type { Figure, Period } from "./data-status";
 
 /**
  * Soldes intermédiaires de gestion (Finance lot 4, v0.455) calculés depuis la balance comptable Pennylane
@@ -218,3 +219,32 @@ export const SIG_ROWS: { key: keyof Sig; label: string; hint: string; total?: bo
     total: true,
   },
 ];
+
+const SIG_SOURCE = "Balance comptable Pennylane (GET /trial_balance, lecture seule)";
+
+/** Un solde du comptable, avec sa source et sa formule : « Donnée manquante » sans écriture sur la période. */
+export function sigFigure(sig: Sig | null, key: keyof Sig, label: string, period: Period): Figure {
+  const v = sig ? String(sig[key]) : null;
+  return {
+    key: `sig_${key}`,
+    label,
+    value: v,
+    unit: "EUR",
+    status: v === null ? "missing" : "real_unvalidated",
+    reliability: v === null ? "none" : "high",
+    formula: SIG_ROWS.find((r) => r.key === key)?.hint ?? "",
+    sources: [SIG_SOURCE],
+    period,
+    lastSyncAt: null,
+    computedAt: new Date().toISOString(),
+    validation: "not_validated",
+    evidence: [],
+    isDemo: false,
+    warnings:
+      v === null
+        ? ["Aucune écriture dans Pennylane sur la période."]
+        : [
+            "Chiffres du comptable à date : écritures de fin de mois ou d'exercice (stock, amortissements, paie) parfois passées plus tard.",
+          ],
+  };
+}

@@ -12,7 +12,7 @@ import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { effectiveLines } from "@/lib/pennylane/invoice-file";
 import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { groupBy } from "@/lib/cache/memo";
+import { groupBy, memoize } from "@/lib/cache/memo";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
 import {
@@ -22,6 +22,7 @@ import {
   MATCH_THRESHOLD,
   labelMatcher,
   labelSimilarity,
+  lineMatcher,
   matchDocument,
   normalizeLabel,
   overchargedHt,
@@ -759,11 +760,15 @@ function nameSpellings(name: string): string[] {
     ...words.slice(1).map((w, i) => [...words.slice(0, i), `${words[i]}${w}`, ...words.slice(i + 2)].join(" ")),
   ];
 }
-const supplierNameSimilarity = (a: string, b: string) =>
-  Math.max(
+/** Gardée en mémoire : les mêmes noms reviennent pour chaque commande et chaque facture (C08-217). */
+const similarityByPair = memoize((pair: string) => {
+  const [a, b] = JSON.parse(pair) as [string, string];
+  return Math.max(
     ...nameSpellings(a).map((x) => labelSimilarity(x, b)),
     ...nameSpellings(b).map((x) => labelSimilarity(a, x)),
   );
+});
+const supplierNameSimilarity = (a: string, b: string) => similarityByPair(JSON.stringify([a, b]));
 
 /** Audit Finance F-22 (v0.460) : connexions, factures, numéros et fournisseurs lus en une fois pour tout un tableau de commandes. */
 export interface InvoicePrefetch {
@@ -916,11 +921,12 @@ async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB, 
       !!r.thirdParty && supplierNameSimilarity(sup.name, r.thirdParty) < (pre.closestSupplier(r.thirdParty) ?? 0);
     let best: { r: Rec; score: number; dist: number } | null = null;
     let own = 0;
+    const common = lineMatcher(expected);
     for (const r of candidates.toSorted((a, b) => Number(elsewhere(a)) - Number(elsewhere(b)))) {
-      const m = r.lines?.length ? matchDocument(expected, r.lines, expected.opts) : null;
-      const score = m ? m.lines.filter((l) => l.expected && l.doc).length : -1;
+      const m = r.lines?.length ? common(r.lines) : null;
+      const score = m ? m.matched : -1;
       if (!elsewhere(r)) own++;
-      else if (own > 0 || score < 1 || m!.lines.some((l) => !l.expected)) continue;
+      else if (own > 0 || score < 1 || m!.extra > 0) continue;
       const dist = Math.abs(Date.parse(r.date ?? ref) - Date.parse(ref));
       if (!best || score > best.score || (score === best.score && dist < best.dist)) best = { r, score, dist };
     }

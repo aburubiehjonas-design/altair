@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import Link from "next/link";
 import { Mail, Network, Phone, X } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
@@ -99,7 +100,7 @@ function TypeDeRestaurant({ e }: { e: Etablissement }) {
       className="flex max-w-full items-center gap-1.5 space-y-0"
     >
       <label htmlFor={`style-${e.id}`} className="sr-only">
-        Type de restaurant de {e.name}
+        Type de restaurant {deLieu(e.name)}
       </label>
       <Select
         id={`style-${e.id}`}

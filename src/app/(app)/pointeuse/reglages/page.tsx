@@ -61,8 +61,12 @@ export default async function KioskSettingsPage({
                   {m === "hasard" ? " (conseillé)" : ""}
                 </label>
               ))}
-              <label className="mb-2 mt-1 w-full text-sm">
-                <span className="text-muted">Motif, obligatoire pour « À chaque pointage » (gardé au journal)</span>
+              {/* Demandé seulement pour « À chaque pointage » : ailleurs, le motif écrit était ignoré sans le dire (C07-131). */}
+              <label
+                className="mb-2 mt-1 hidden w-full text-sm [form:has([value=toujours]:checked)_&]:block"
+                data-photo-motif
+              >
+                <span className="text-muted">Motif, obligatoire (gardé au journal)</span>
                 <input
                   name="photoReason"
                   maxLength={300}

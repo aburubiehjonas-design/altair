@@ -15,6 +15,8 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { writeAudit } from "@/lib/services/core/audit";
 import { auditChannel } from "@/lib/services/platform/data-room";
+import { cleanErrorMessage } from "@/lib/services/platform/client-measures";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import {
   DB_DOMAINS,
@@ -79,8 +81,35 @@ export type TableRow = {
   writes: number;
 };
 
-type RawTable = { t: string; rows: string; bytes: string; rls: boolean; tenant: boolean; writes: string };
+type RawTable = {
+  t: string;
+  rows: string;
+  bytes: string;
+  rls: boolean;
+  tenant: boolean;
+  writes: string;
+  uncounted: boolean;
+};
 type RawCol = { t: string; c: string; ty: string };
+
+/**
+ * PostgreSQL ne mesure pas une petite table (moins de 50 écritures) : son estimation reste à 0 ou au seul nombre
+ * d'écritures depuis le redémarrage. Ces tables tiennent dans quelques pages, on compte vraiment (C14-184).
+ */
+const UNCOUNTED = sql`(c.reltuples < 0 AND pg_relation_size(c.oid) BETWEEN 1 AND 8388608)`;
+async function countUnmeasured(tx: Conn, tables: RawTable[]) {
+  const todo = tables.filter((t) => t.uncounted);
+  if (!todo.length) return;
+  const counts = await rows<{ t: string; n: string }>(
+    tx,
+    sql.join(
+      todo.map((t) => sql`SELECT ${t.t}::text AS t, count(*)::bigint AS n FROM ${sql.identifier(t.t)}`),
+      sql` UNION ALL `,
+    ),
+  );
+  const byName = new Map(counts.map((c) => [c.t, c.n]));
+  for (const t of todo) t.rows = byName.get(t.t) ?? t.rows;
+}
 
 async function tablesAndColumns(tx: Conn) {
   const tables = await rows<RawTable>(
@@ -88,11 +117,13 @@ async function tablesAndColumns(tx: Conn) {
     sql`
     SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), c.reltuples::bigint, 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
       c.relrowsecurity AS rls, coalesce(s.n_tup_ins + s.n_tup_upd + s.n_tup_del, 0)::bigint AS writes,
-      EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped) AS tenant
+      EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped) AS tenant,
+      ${UNCOUNTED} AS uncounted
     FROM pg_class c LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname NOT LIKE '\\_\\_%'
     ORDER BY c.relname`,
   );
+  await countUnmeasured(tx, tables);
   const cols = await rows<RawCol>(
     tx,
     sql`SELECT table_name AS t, column_name AS c, data_type AS ty FROM information_schema.columns WHERE table_schema = 'public'`,
@@ -220,11 +251,13 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
       SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), c.reltuples::bigint, 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
         c.relrowsecurity AS rls, coalesce(s.n_tup_ins + s.n_tup_upd + s.n_tup_del, 0)::bigint AS writes,
         EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped) AS tenant,
-        EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'created_at' AND NOT a.attisdropped) AS "hasCreated"
+        EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'created_at' AND NOT a.attisdropped) AS "hasCreated",
+        ${UNCOUNTED} AS uncounted
       FROM pg_class c LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
       WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname = ${table}`,
     );
     if (!t) return null;
+    await countUnmeasured(tx, [t]);
     const columns = await rows<{
       c: string;
       ty: string;
@@ -294,6 +327,23 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
           sql`SELECT ${sql.join(pick, sql`, `)} FROM ${sql.identifier(table)}${order} LIMIT 20`,
         )
       : [];
+    // Le client de chaque ligne par son nom : un identifiant ne dit pas à qui est la ligne (C14-185).
+    const orgIds = [
+      ...new Set(preview.map((r) => r.organization_id).filter((v): v is string => typeof v === "string")),
+    ];
+    const orgNames = new Map(
+      orgIds.length
+        ? (
+            await rows<{ id: string; name: string }>(
+              tx,
+              sql`SELECT id::text AS id, name FROM organizations WHERE id IN (${sql.join(
+                orgIds.map((x) => sql`${x}::uuid`),
+                sql`, `,
+              )})`,
+            )
+          ).map((o) => [o.id, o.name])
+        : [],
+    );
     const types = auditTypesFor(table);
     const events = await rows<{
       action: string;
@@ -343,6 +393,7 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
       preview: preview.map((r) =>
         cls.map((c) => {
           const v = r[c.c];
+          if (c.c === "organization_id" && orgNames.has(String(v))) return orgNames.get(String(v))!;
           if (c.ty === "bytea") return v == null ? "—" : `[binaire ${v} o]`;
           if (c.cls === "secret") return v ? "[secret]" : "—";
           if (c.cls === "personnel") return v ? "••••" : "—";
@@ -393,6 +444,8 @@ export async function recordDbView(
   });
 }
 
+/** Connexions en erreur nommées sur la page Sources : au-delà, le total reste dans le tableau. */
+export const SOURCES_FAILING_MAX = 50;
 /** Sources : connecteurs par fournisseur, dernières lectures, canaux d'écriture des 30 derniers jours. */
 export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date = new Date()) {
   await assertDbAdmin(userId, dbx);
@@ -415,6 +468,23 @@ export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date =
       FROM integration_connections c JOIN organizations o ON o.id = c.organization_id
       WHERE c.status NOT IN ('disabled', 'not_configured') AND o.deleted_at IS NULL AND o.suspended_at IS NULL
       GROUP BY c.provider ORDER BY c.provider`,
+    );
+    // Quel client, quel logiciel et pourquoi : « 4 en erreur » ne disait pas qui aider (C14-190).
+    const failing = await rows<{
+      id: string;
+      orgId: string;
+      org: string;
+      provider: string;
+      error: string | null;
+      lastSync: Date | null;
+    }>(
+      tx,
+      sql`
+      SELECT c.id, o.id AS "orgId", o.name AS org, c.provider, c.last_error AS error, c.last_sync_at AS "lastSync"
+      FROM integration_connections c JOIN organizations o ON o.id = c.organization_id
+      WHERE c.status NOT IN ('disabled', 'not_configured') AND (c.status = 'error' OR c.last_error IS NOT NULL)
+        AND o.deleted_at IS NULL AND o.suspended_at IS NULL
+      ORDER BY c.last_sync_at ASC NULLS FIRST, o.name, c.provider LIMIT ${SOURCES_FAILING_MAX}`,
     );
     const runs = await rows<{ provider: string; outcome: string; finishedAt: Date }>(
       tx,
@@ -440,6 +510,7 @@ export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date =
     );
     return {
       connectors: connectors.map((c) => ({ ...c, last: runs.find((r) => r.provider === c.provider) ?? null })),
+      failing: failing.map((f) => ({ ...f, error: f.error ? cleanErrorMessage(f.error) : null })),
       channels,
       tablets: tablets[0]?.n ?? 0,
     };
@@ -450,7 +521,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Qui a fait quoi, toutes organisations (valeurs personnelles déjà masquées à l'écriture du journal). */
 export async function dbActivity(
   userId: string,
-  filter: { org?: string; q?: string; limit?: number; page?: number } = {},
+  filter: { org?: string; q?: string; until?: string; limit?: number; page?: number } = {},
   dbx: DB = defaultDb,
 ) {
   await assertDbAdmin(userId, dbx);
@@ -458,6 +529,9 @@ export async function dbActivity(
   const offset = (Math.max(1, Math.trunc(filter.page ?? 1) || 1) - 1) * limit;
   const conds: SQL[] = [];
   if (filter.org && UUID.test(filter.org)) conds.push(sql`l.organization_id = ${filter.org}::uuid`);
+  // « Jusqu'au » : la fin du jour choisi à Paris, pour remonter le journal sans tourner deux cents pages (C14-187).
+  if (filter.until && isCalendarDay(filter.until))
+    conds.push(sql`l.created_at < ((${filter.until}::date + 1)::timestamp AT TIME ZONE 'Europe/Paris')`);
   const q = (filter.q ?? "").trim().slice(0, 60);
   if (q) {
     // La page affiche les libellés français : la recherche les comprend, en plus des codes.
@@ -500,7 +574,7 @@ export async function dbActivity(
     );
     const orgs = await rows<{ id: string; name: string }>(
       tx,
-      sql`SELECT id, name FROM organizations WHERE is_demo = false AND name <> ${PURGED_SIGNUP_NAME} ORDER BY name LIMIT 500`,
+      sql`SELECT id, name FROM organizations WHERE is_demo = false AND name <> ${PURGED_SIGNUP_NAME} ORDER BY name LIMIT 5000`,
     );
     const chains = await rows<{ org: string | null; ok: boolean; at: Date }>(
       tx,

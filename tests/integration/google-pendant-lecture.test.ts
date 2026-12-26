@@ -259,7 +259,7 @@ describe("accès au compte Google", () => {
     await runGoogleReviews(T0, db, fake);
     await runGoogleReviews(later(1), db, fake);
     expect((await account()).status).toBe("error");
-    expect(await bell(/avis plus lus/)).toHaveLength(1);
+    expect(await bell(/avis ne sont plus lus/)).toHaveLength(1);
   });
 });
 

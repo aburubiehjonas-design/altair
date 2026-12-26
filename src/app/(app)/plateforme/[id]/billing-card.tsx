@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input } from "@/components/ui/primitives";
 import { dayFr, parisDay } from "@/lib/billing/calendar";
@@ -83,7 +84,7 @@ export function BillingCard({
             </p>
             <AdminDialog
               id={`arret-${s.id}`}
-              title={`Arrêter l'abonnement de ${s.place}`}
+              title={`Arrêter l'abonnement ${deLieu(s.place)}`}
               triggerClass={button}
               trigger="Arrêter tout de suite"
               triggerLabel={`Arrêter tout de suite : ${s.place}`}

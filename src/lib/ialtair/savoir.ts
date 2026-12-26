@@ -93,6 +93,14 @@ const DEFINITIONS: readonly Entree[] = [
     page: { href: "/finance/pre-bilan", label: "Pré-bilan" },
   },
   {
+    mots: mots("amortissements?"),
+    titre: "Amortissement",
+    texte:
+      "Le prix d'un gros achat, comme un four, étalé sur ses années d'utilisation. Votre comptable en compte une part chaque année, sans nouvelle sortie d'argent.",
+    formule: "prix d'achat HT ÷ durée d'utilisation",
+    page: { href: "/finance/comptable", label: "Chiffres du comptable" },
+  },
+  {
     mots: mots("couverts?"),
     titre: "Couvert",
     texte: "Une personne servie. Une table de quatre personnes compte quatre couverts et un seul ticket.",
