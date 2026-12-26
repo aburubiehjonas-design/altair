@@ -11,8 +11,6 @@ import { sansFichiers } from "@/lib/db/sans-fichiers";
  * page des nuisibles relisait le plan et toutes les signatures. Une lecture qui a besoin du fichier est déclarée ici.
  */
 const AVEC_FICHIER: Record<string, string> = {
-  "compliance/privacy-export-salarie.ts planningSignatures": "export RGPD d'une personne, rare",
-  "compliance/privacy-export-salarie.ts employeeReviews": "export RGPD d'une personne, rare",
   "finance/business-docs.ts businessDocuments": "remplacement : l'ancien fichier devient une version",
   "finance/business-docs.ts businessDocumentVersions": "téléchargement",
   "haccp/haccp-archive.ts haccpEstablishmentArchives": "téléchargement",

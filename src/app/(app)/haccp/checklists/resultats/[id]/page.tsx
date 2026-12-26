@@ -43,7 +43,7 @@ export default async function ChecklistResultPage({
         meta={`${row.establishmentName} · ${fmtDateTime(r.doneAt)} · par ${row.by}`}
         actions={
           <>
-            <PrintButton />
+            <PrintButton pdf={`/haccp/checklists/resultats/${r.id}/pdf`} />
             <Link
               href={`/haccp/checklists?e=${r.establishmentId}`}
               className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"

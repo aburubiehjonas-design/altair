@@ -20,13 +20,13 @@ import { raisonLisible } from "@/lib/errors";
 
 export const metadata: Metadata = { title: "Inventaires" };
 const day = (d: string) => d.split("-").reverse().join("/");
-const longDay = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const LONG_DAY = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const longDay = (iso: string) => LONG_DAY.format(new Date(`${iso}T12:00:00Z`));
 const initials = (name: string) =>
   name
     .split(/\s+/)

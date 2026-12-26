@@ -698,6 +698,22 @@ async function forgetNameInAlerts(tx: Tx, org: string, name: string) {
 }
 
 /**
+ * Lignes sans fiche liée (formulaire de groupe, liste d'attente) retrouvées par l'adresse ou le numéro du client. Partagé par
+ * l'effacement et par l'archive remise au client : ce qui serait effacé est aussi ce qui est remis (C12-136).
+ */
+export function memesCoordonnees(
+  { email, phone }: Pick<typeof schema.customers.$inferSelect, "email" | "phone">,
+  mail: SQLWrapper,
+  num: SQLWrapper,
+) {
+  const tel = (phone ?? "").replace(/\D/g, "").slice(-9);
+  return or(
+    email ? sql`lower(trim(${mail})) = ${email.trim().toLowerCase()}` : undefined,
+    tel.length === 9 ? sql`right(regexp_replace(${num}, '\\D', '', 'g'), 9) = ${tel}` : undefined,
+  );
+}
+
+/**
  * Le reste de ce qui porte le nom ou l'adresse d'un client effacé (audit du 23/12/2026) : adresse des newsletters reçues, copies
  * d'e-mails (ceux en attente ne partent plus), demandes commerciales et devis non acceptés. Un devis accepté est une pièce
  * comptable (10 ans) : il est gardé, la règle de conservation « Devis acceptés » le traite à son terme.
@@ -719,13 +735,7 @@ async function eraseCustomerTraces(
     .select({ id: r.id, name: r.name })
     .from(r)
     .where(and(eq(r.customerId, id), eq(r.organizationId, org)));
-  // Demandes sans fiche liée (formulaire de groupe, liste d'attente) : retrouvées par l'adresse ou le numéro.
-  const tel = (phone ?? "").replace(/\D/g, "").slice(-9);
-  const reachedBy = (mail: SQLWrapper, num: SQLWrapper) =>
-    or(
-      email ? sql`lower(trim(${mail})) = ${email.trim().toLowerCase()}` : undefined,
-      tel.length === 9 ? sql`right(regexp_replace(${num}, '\\D', '', 'g'), 9) = ${tel}` : undefined,
-    );
+  const reachedBy = (mail: SQLWrapper, num: SQLWrapper) => memesCoordonnees({ email, phone }, mail, num);
   const L = schema.leads,
     W = schema.reservationWaitlist;
   const loose = reachedBy(L.email, L.phone);
