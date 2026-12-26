@@ -152,6 +152,22 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
             </Alert>
           )}
 
+          {row.splitLeave && (
+            <div id="fractionnement" className="scroll-mt-24">
+              <Alert
+                tone="info"
+                title={`Fractionnement : ${pluriel(row.splitLeave.extra, "jour")} de congés en plus à vérifier`}
+              >
+                Au moins 12 jours de suite pris avant le 31 octobre, puis {fmtDays(row.splitLeave.winter)} ouvrables
+                posés entre le {fr(row.splitLeave.from)} et le {fr(row.splitLeave.to)}, 5e semaine non comprise (C.
+                trav. art. L3141-23). Ces jours ne sont pas dans le solde. Un accord d&apos;entreprise ou une
+                renonciation écrite du salarié peut les écarter.
+                {canManage &&
+                  " S'ils sont dus, ajoutez-les plus bas, dans Reprises et corrections, avec le motif « Fractionnement »."}
+              </Alert>
+            </div>
+          )}
+
           {row.sickReturn && (
             <div id="retour-arret" className="scroll-mt-24">
               <Alert

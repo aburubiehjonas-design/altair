@@ -219,6 +219,8 @@ export interface WatchEmployee {
   birthDate?: string | null;
   /** Embauche à venir d'un mineur sans visite enregistrée : son premier jour. */
   minorStartsOn?: string | null;
+  /** Visite de reprise encore à passer après une longue absence ou une maternité (R4624-31, C02-224). */
+  returnVisit?: { returnOn: string; before: string } | null;
   /** Dernier entretien professionnel réalisé. */
   lastProfessionalReview: string | null;
   /** Documents envoyés pour signature, en attente. */
@@ -233,6 +235,8 @@ export interface WatchEmployee {
   bankYearEnd: number | null;
   /** Reprise après un arrêt maladie ou accident depuis un mois au plus (loi 2024-364, RH-11). */
   sickReturn?: { to: string; informBy: string } | null;
+  /** Jours de fractionnement à vérifier (L3141-23, C02-225). */
+  splitDays?: number;
 }
 
 /**
@@ -391,6 +395,21 @@ export function watchItems(
           href: `${fiche(e.id)}#sante`,
           action: "Voir",
         });
+    for (const e of list)
+      if (e.contract && e.returnVisit) {
+        const { returnOn, before } = e.returnVisit;
+        const tooLate = before < today;
+        out.push({
+          key: `visite_reprise-${e.id}`,
+          severity: tooLate ? "rouge" : "orange",
+          title: tooLate ? "Visite de reprise en retard" : "Visite de reprise à demander",
+          date: before,
+          detail: `${e.name} · ${returnOn > today ? "retour prévu" : "de retour"} le ${frShort(returnOn)} : visite auprès du service de santé au travail avant le ${frShort(before)}, puis date à noter sur sa fiche`,
+          who: [{ id: e.id, name: e.name, since: returnOn }],
+          href: `${fiche(e.id)}#sante`,
+          action: "Voir",
+        });
+      }
     if (late.length)
       out.push({
         key: "visites-retard",
@@ -422,6 +441,17 @@ export function watchItems(
         action: "Congés",
         date: e.sickReturn.informBy,
       });
+  // Au mois de mai, la période où ces jours se gagnent vient de finir : le nombre ne bouge plus.
+  const split = today.slice(5, 7) === "05" ? list.filter((e) => e.contract && e.splitDays) : [];
+  if (split.length)
+    out.push({
+      key: "fractionnement",
+      severity: "bleu",
+      title: "Jours de fractionnement à vérifier",
+      detail: `${plural(split.length, "salarié")} (${names(split)}) : 1 ou 2 jours de congés en plus, sauf accord d'entreprise ou renonciation écrite`,
+      href: split.length === 1 ? `/equipe/conges/${split[0]!.id}#fractionnement` : `/equipe/conges${at}`,
+      action: "Congés",
+    });
   const doubtful = list.filter((e) => e.contract && e.cpToConfirm);
   if (doubtful.length)
     out.push({

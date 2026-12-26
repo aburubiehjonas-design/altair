@@ -26,6 +26,7 @@ import {
   type RcCounters,
   type RcWeek,
 } from "@/lib/team/leave";
+import { splitLeave, type SplitLeave } from "@/lib/team/leave-split";
 import { writeAudit } from "@/lib/services/core/audit";
 import { garder } from "@/lib/web/saisie-fusion";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
@@ -71,6 +72,8 @@ export interface LeaveRow {
   settings: LeaveSettings;
   /** Reprise après un arrêt maladie ou accident depuis un mois au plus : information due au salarié (RH-11). */
   sickReturn: SickReturn | null;
+  /** Jours de fractionnement à vérifier (C02-225) : signalés, jamais ajoutés au solde. */
+  splitLeave: SplitLeave | null;
 }
 
 async function settingsFor(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
@@ -279,6 +282,7 @@ async function computeFor(
         today,
       }),
       sickReturn: sickReturnOf(abs, today),
+      splitLeave: splitLeave({ absences: abs, adjustments: adj, unit: st.cpUnit, today }),
     };
   });
 }

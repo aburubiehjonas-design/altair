@@ -18,6 +18,8 @@ import { endAfterAmendments, isActiveOn } from "@/lib/team/hr";
 import { addDays, ageOn, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { sickReturnsTold } from "@/lib/services/team/sick-return";
 import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
+import { splitLeave } from "@/lib/team/leave-split";
+import { returnVisitDue } from "@/lib/team/return-visit";
 import {
   SICKNESS_KINDS,
   absenteeismRate,
@@ -360,6 +362,15 @@ export async function rhWatch(
       medicalVisitDate: sensitive ? e.medicalVisitDate : null,
       medicalVisitNextDue: sensitive ? e.medicalVisitNextDue : null,
       birthDate: sensitive ? e.birthDate : null,
+      returnVisit:
+        sensitive && !["stage", "dirigeant"].includes(cur.kind)
+          ? returnVisitDue(ownAbs, {
+              today,
+              since: root.startDate,
+              lastVisit: e.medicalVisitDate,
+              nextVisit: e.medicalVisitNextDue,
+            })
+          : null,
       lastProfessionalReview:
         reviews
           .filter((r) => r.employeeId === e.id && r.doneOn)
@@ -370,6 +381,7 @@ export async function rhWatch(
       trialBrokenOn: broken && (!end || (trialEnd && end > trialEnd)) ? broken : null,
       cpPrevBalance: cp.eligible ? cp.balancePrev : null,
       cpToConfirm: cp.eligible && cp.toConfirm,
+      splitDays: cp.eligible ? splitLeave({ absences: ownAbs, adjustments: adj, unit, today })?.extra : undefined,
       bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,
       // Information déjà donnée pour ce retour : plus rien à faire.
       sickReturn: back && told?.get(e.id)?.returnOn !== back.returnOn ? back : null,

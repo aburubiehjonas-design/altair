@@ -37,6 +37,10 @@ export function rhDeadlines(items: readonly WatchItem[], today: string): RhDeadl
             : out(i.severity, `Un titre de séjour expire le ${frShort(d)}`);
         case "autorisation":
           return out("attente", "Une autorisation de travail n'est pas encore reçue");
+        case "visite_reprise":
+          return i.severity === "rouge"
+            ? out("retard", "Une visite médicale de reprise est en retard")
+            : out("faire", "Une visite médicale de reprise est à demander");
         case "visites":
           return i.key === "visites-retard" ? out("retard", "Une visite médicale est en retard") : [];
         default:
