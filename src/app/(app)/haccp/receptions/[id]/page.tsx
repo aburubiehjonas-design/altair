@@ -62,7 +62,7 @@ export default async function ReceptionPage({
         }
         actions={
           <>
-            <PrintButton />
+            <PrintButton pdf={`/haccp/receptions/${c.id}/pdf`} />
             <Link
               href="/haccp/receptions"
               className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"
