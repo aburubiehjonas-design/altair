@@ -264,6 +264,10 @@ export async function fournisseurs(d: Demande): Promise<Bloc> {
   });
 }
 
+/** Sans heure limite connue, l'usage du métier, dit comme un usage (C15-539). */
+const USAGE_COMMANDE =
+  " En attendant, un usage courant : commandez le frais la veille avant l'heure limite du fournisseur, et l'épicerie et les boissons deux jours avant. Avant un week-end plein, faites livrer le vendredi matin.";
+
 /** « Quel fournisseur livre le samedi ? », « minimum de commande », « délai de paiement » : les conditions de chaque fiche. */
 export async function conditions(d: Demande): Promise<Bloc> {
   const quoi = conditionFournisseur(d.texte)!;
@@ -343,7 +347,7 @@ export async function conditions(d: Demande): Promise<Bloc> {
           ? `${seul.s.name} : ${minuscule(seul.dit!)}.`
           : connus.length
             ? `${pluriel(connus.length, "fournisseur")} avec cette information.`
-            : "Cette information n'est écrite dans aucune fiche fournisseur.",
+            : `Cette information n'est écrite dans aucune fiche fournisseur.${quoi === "limite" ? USAGE_COMMANDE : ""}`,
     chiffres: [],
     certitude: connus.length ? (manque ? "partielle" : "sure") : "absente",
     sources: ["Fournisseurs › conditions de commande"],

@@ -88,6 +88,21 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
 };
 
 const SUITES: readonly Suite[] = [
+  // « Combien je dois à Metro ? », puis « je paie quand ? » : ces factures, et non les salaires.
+  {
+    mots: seule("(?:je (?:les |la |le )?(?:paie|paye|regle)|c est a payer|il faut payer|a payer) (?:pour )?quand"),
+    apres: ["a_payer"],
+    question: () => "quand payer mes factures",
+  },
+  // « Combien de CDD ? », puis « ils finissent quand ? ».
+  {
+    mots: seule(
+      "(?:ils?|elles?|ca|leurs? contrats?) (?:finit|finissent|se terminent?|s arretent?|partent) quand|jusqu a quand",
+    ),
+    apres: ["equipe_jour", "personnel"],
+    dite: /(?<= |^)(?:cdd|contrats?|apprentis?|extras?|stagiaires?)(?= |$)/,
+    question: () => "quels contrats se terminent bientot",
+  },
   // « Je peux fermer une semaine en janvier ? », puis « ça me coûterait combien ? » : la même fermeture (C15-523).
   {
     mots: seule(
@@ -1010,7 +1025,17 @@ const CHIFFRE_SEUL =
 
 /** La question complète, ou `null` si la suite se comprend déjà ou si rien ne la relie à la réponse d'avant. */
 /** Après une règle du métier, sans chiffre : seule la question écrite dit de quoi on parle. */
-const APRES_UNE_REGLE: readonly { mots: RegExp; dite: RegExp; question: string }[] = [
+const APRES_UNE_REGLE: readonly {
+  mots: RegExp;
+  dite: RegExp;
+  question: string | ((m: RegExpExecArray) => string);
+}[] = [
+  // « Je peux embaucher mon fils ? », puis « il a 15 ans » : l'âge change la réponse.
+  {
+    mots: seule("(?:il|elle) (?:a|n a que|aura) (1[2-7]) ans"),
+    dite: /(?<= |^)(?:embauch\w*|recrut\w*|travailler|bosser)(?= |$)/,
+    question: (m) => `embaucher un jeune de ${m[1]} ans`,
+  },
   {
     mots: seule(
       "(?:ca fait |c est )?(?:depuis|pendant|il y a|environ|presque)(?: environ| presque)? (?:\\d{1,2}|une|deux|trois|quatre|cinq|six) ?(?:h|heures?|min|minutes?|jours?)",
@@ -1033,8 +1058,13 @@ const APRES_UNE_REGLE: readonly { mots: RegExp; dite: RegExp; question: string }
     question: "ma masse salariale",
   },
 ];
-export const relireApresUneRegle = (texte: string, derniere: string): string | null =>
-  APRES_UNE_REGLE.find((x) => x.mots.test(texte) && x.dite.test(derniere))?.question ?? null;
+export function relireApresUneRegle(texte: string, derniere: string): string | null {
+  for (const x of APRES_UNE_REGLE) {
+    const m = x.mots.exec(texte);
+    if (m && x.dite.test(derniere)) return typeof x.question === "string" ? x.question : x.question(m);
+  }
+  return null;
+}
 
 export function relireSuite(texte: string, avant: Avant): string | null {
   if (!avant.sujets.length) return null;

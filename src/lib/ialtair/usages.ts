@@ -57,6 +57,333 @@ const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
   {
     si: [
+      mots("ferme\\w*|chome\\w*|ferment"),
+      mots("feries?"),
+      mots("paye\\w*|payer|paie|salaires?|sans payer|recuper\\w*"),
+    ],
+    sauf: mots("combien|double|1er mai|travaille\\w*"),
+    dit: {
+      titre: "Fermer un jour férié et payer l'équipe",
+      texte:
+        "Vous pouvez fermer, mais un salarié présent depuis au moins 3 mois ne perd pas de salaire si ce jour férié tombe sur un jour où il travaille d'habitude. Vous ne pouvez pas lui demander de rattraper ces heures. Le 1er mai chômé est payé à tous, sans condition d'ancienneté. La convention des hôtels, cafés et restaurants ajoute des jours garantis : vérifiez avec votre gestionnaire de paie. Source : Service-Public.",
+      source: {
+        label: "Service-Public, jours fériés dans le secteur privé",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2405",
+      },
+    },
+  },
+  {
+    si: [
+      mots("cartes?(?: bancaires?| bleues?)?|cb|paiements?"),
+      mots("refusee?s?|refuse|passe (?:pas|plus)|rejetee?s?"),
+      mots("clients?|clientes?|table|tpe|terminal|carte|cb"),
+    ],
+    sauf: mots(
+      "combien|pas (?:la|les|de) cartes?|fournisseurs?|ma (?:carte|banque)|prelevement|cheques?|droit|resto|restaurant",
+    ),
+    dit: {
+      titre: "La carte d'un client est refusée",
+      texte:
+        "Restez discret. Demandez d'essayer avec le code et la carte insérée, puis une autre carte. Si toutes les cartes échouent, le souci vient du terminal : redémarrez-le et passez sur le réseau du téléphone. Sinon, proposez des espèces ou un virement immédiat, vérifié avant son départ. En dernier recours, notez son nom, son téléphone et le montant sur la note signée. Avant de recommencer, vérifiez que le premier essai n'a pas été accepté, pour ne pas le faire payer deux fois.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("(?:deux|trois|quatre|plusieurs|2|3|4) (?:serveu\\w+|cuisini\\w+|salariee?s?|personnes|employee?s?|commis)"),
+      mots("conges?|vacances"),
+      mots("meme (?:temps|semaine|jour|periode|moment|date)s?|ensemble"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Des congés demandés en même temps",
+      texte:
+        "C'est vous qui fixez les dates, avec des critères simples et connus : enfants à l'école, congés du conjoint, ancienneté, et qui a eu le choix la dernière fois. Répondez à chacun par écrit. Si les congés sont déjà acceptés, ne les changez pas à moins d'un mois du départ. Demandez-moi « Qui est absent la semaine prochaine ? », puis prévoyez un extra ou une carte plus courte.",
+      page: { href: "/equipe/conges", label: "Voir les congés" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|reservations?|monde"),
+      mots(
+        "(?:grace a|a cause de|par|depuis|via|venus? de|viennent de) (?:google|instagram|tiktok|facebook|internet|tripadvisor|la pub|le site)",
+      ),
+    ],
+    sauf: mots("avis|note|combien de reservations"),
+    dit: {
+      titre: "D'où viennent vos clients",
+      texte:
+        "Je ne peux pas le savoir : un client qui entre ne dit pas d'où il vient, et la caisse non plus. Demandez-le pendant deux semaines à la réservation ou à l'addition, et cochez la réponse sur une feuille. La fiche Google de votre restaurant montre aussi le nombre d'appels et de demandes d'itinéraire.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("renverse\\w*|tache\\w*|eclabouss\\w*|fait tomber"),
+      mots(
+        "(?:sur|chemise|robe|veste|pantalon|vetements?|manteau|sac)(?= ).*(?<= )(?:clients?|clientes?|dame|monsieur)",
+      ),
+    ],
+    sauf: mots("combien|table"),
+    dit: {
+      titre: "Un client taché pendant le service",
+      texte:
+        "Demandez d'abord s'il est blessé ou brûlé. Excusez-vous, donnez une serviette propre et de l'eau, et changez-le de place si besoin. Proposez de payer le pressing : notez son nom, son téléphone et le vêtement, et demandez-lui la facture. Pour un vêtement abîmé ou cher, prenez une photo et prévenez votre assurance responsabilité civile. Un geste sur l'addition aide, mais ne remplace pas le pressing.",
+      page: { href: "/administratif/documents", label: "Retrouver l'assurance" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("controles? (?:de l |de |d )?(?:hygiene|sanitaires?|ddpp|veterinaires?)|(?:ddpp|inspecteurs?|inspection)"),
+      mots(
+        "(?:demain|bientot|semaine prochaine|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi)(?: prochain)?|dans \\d+ jours?|prevue?|annoncee?)",
+      ),
+    ],
+    sauf: mots("combien|pret|prets|prete|travail|urssaf|fiscal|eu|passee?|derniere?|resultats?|note|quand|livraisons?"),
+    dit: CONTROLE_HYGIENE,
+  },
+  {
+    si: [
+      mots("trancheuses?|hachoirs?|petrins?|cutters?|laminoirs?"),
+      mots("apprentie?s?|stagiaires?|jeunes?"),
+      mots("peut|peuvent|droit|utiliser|utilise|servir|sert|nettoyer|toucher|autorise\\w*"),
+    ],
+    sauf: mots("combien|mineure?s?|1[2-7] ans|moins de 18 ans|clients?"),
+    dit: {
+      titre: "Un apprenti ou un stagiaire et une machine",
+      texte:
+        "Tout dépend de son âge. À 18 ans ou plus : oui, après une formation à la machine, avec ses protections en place et quelqu'un à côté au début. Avant 18 ans : non, sauf un jeune d'au moins 15 ans en formation professionnelle, avec une déclaration envoyée avant à l'inspection du travail, un avis médical et un encadrement. Un stage d'observation ne suffit jamais. Source : INRS.",
+      source: {
+        label: "INRS, jeunes travailleurs",
+        url: "https://www.inrs.fr/demarche/jeunes-travailleurs/reglementation.html",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("dollars?|livres sterling|francs suisses|(?:devises?|monnaies?) etrangeres?|billets? de (?:100|200|500)"),
+      mots("clients?|clientes?|touristes?|payer|paye|paie|accepter|accepte|refuser|refuse|droit|prendre|peux"),
+    ],
+    sauf: mots("combien|banque|depot|deposer"),
+    dit: {
+      titre: "Un paiement en espèces à refuser ou non",
+      texte:
+        "Vous pouvez refuser une monnaie étrangère, plus de 50 pièces, un billet abîmé ou un billet faux. Un billet en euros en bon état ne se refuse pas pour son seul montant, mais c'est au client de faire l'appoint si vous ne pouvez pas rendre la monnaie. Au-dessus de 1 000 €, un client qui habite en France ne peut pas payer en espèces. Proposez la carte. Source : Service-Public.",
+      source: {
+        label: "Service-Public, paiement en espèces",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F10999",
+      },
+    },
+  },
+  {
+    si: [
+      mots("restes|doggy ?bags?|gourmet bags?|(?:finir|reste de|fin de) (?:son|leur) (?:plat|repas|assiette)|boite"),
+      mots("emporter|emmener|ramener|partir avec|doggy ?bags?|gourmet bags?"),
+    ],
+    sauf: mots("combien|vente a emporter|commandes?|livraison"),
+    dit: {
+      titre: "Un client veut emporter ses restes",
+      texte:
+        "Vous devez lui donner un contenant réutilisable ou recyclable s'il le demande, depuis le 1er juillet 2021. Seule exception : les formules à volonté. Vous pouvez le faire payer. S'il apporte sa propre boîte, vous pouvez la refuser si elle est sale. Conseillez-lui de garder le plat au frais et de le manger vite. Source : GHR, d'après le Code de l'environnement, L541-15-7.",
+      source: {
+        label: "GHR, obligation de proposer un contenant pour les restes",
+        url: "https://www.ghr.fr/reglementation-fiscalite/les-obligations-dans-les-restaurants/obligation-de-mise-a-disposition-de-doggy-bags-a-compter-du-1er-juillet-2021",
+      },
+    },
+  },
+  {
+    si: [
+      mots(
+        "sans (?:papiers|titre de sejour)|(?:n a|n ont|a|ont) (?:pas|plus|aucun) (?:de |d |ses )?(?:papiers|titre de sejour)",
+      ),
+      mots(
+        "extras?|salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|candidate?s?|embauch\\w*|il|elle",
+      ),
+    ],
+    sauf: mots("combien|clients?|documents?"),
+    dit: {
+      titre: "Un salarié sans autorisation de travail",
+      texte:
+        "Ne le faites pas travailler avant d'avoir vu un titre de séjour qui autorise le travail, ou une autorisation de travail, s'il n'est pas européen. Vous risquez jusqu'à 30 000 € d'amende par personne, 150 000 € pour une société, et une fermeture de l'établissement. S'il a déjà travaillé, ses heures lui sont dues, avec ses indemnités : voyez vite un avocat ou votre expert-comptable. Source : ministère de la Justice.",
+      source: {
+        label: "Justice.fr, salarié étranger sans autorisation de travail",
+        url: "https://www.justice.fr/fiche/salarie-etranger-autorisation-travail-consequences",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("(?:tickets?|note|addition)(?: de caisse)?"),
+      mots("perdue?s?|duplicata|double|copie|reimprimer|reimpression|refaire|retrouver|redonner"),
+    ],
+    sauf: mots("combien|moyen|restos?|restaurants?|avis|google|doubler?|cuisine|commande"),
+    dit: {
+      titre: "Redonner un ticket à un client",
+      texte:
+        "Votre caisse le réimprime : cherchez-le par la date, l'heure, la table ou le montant, puis choisissez la réimpression. Le papier porte en général le mot « duplicata », et la vente n'est pas comptée deux fois. Ne refaites jamais une vente pour sortir un ticket. ALTAIR lit les ventes, mais ne crée ni ne réimprime aucun ticket.",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("associee?s?"),
+      mots(
+        "partir|part|quitte\\w*|vendre ses parts|racheter|rachat|disput\\w*|conflit|entend\\w*|desaccord|bloque\\w*|separer|fache\\w*",
+      ),
+    ],
+    sauf: mots("combien|resume|rapport|chiffres?"),
+    dit: {
+      titre: "Un associé qui part ou un désaccord",
+      texte:
+        "Commencez par relire les statuts et le pacte d'associés : ils disent qui décide, comment les parts se vendent et à quel prix. Écrivez les points d'accord et de désaccord, puis parlez-en avec une personne neutre, comme votre expert-comptable. Faites estimer les parts avant de parler d'argent. Ne signez rien et ne changez pas les accès à la banque sans un avocat. Je peux vous sortir les chiffres utiles : demandez « Bilan de l'année » et « Combien ai-je en banque ? ».",
+      page: { href: "/administratif/documents", label: "Retrouver les statuts" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("salariee?s?|employee?s?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|apprentie?s?|stagiaires?|equipe"),
+      mots("filme(?:nt)?|tiktok|(?:poste|publie|met)(?: \\w+)? (?:des |une |ses )?(?:videos?|photos?)"),
+    ],
+    sauf: mots("combien|camera|cameras|videosurveillance|peux|droit de les"),
+    dit: {
+      titre: "Un salarié filme au travail",
+      texte:
+        "Demandez-lui d'arrêter pendant le service : un téléphone en cuisine pose aussi un problème d'hygiène. Il ne peut pas publier l'image d'un collègue ou d'un client sans leur accord : demandez le retrait des vidéos déjà en ligne. Fixez ensuite une règle écrite pour tous, dans le règlement intérieur ou une note de service. En cas de refus répété, faites un avertissement écrit. Gardez une preuve avant tout retrait.",
+      page: { href: "/administratif/documents", label: "Classer la règle écrite" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("terrasses?"), mots("mairie|redevance|droits? (?:de voirie|de terrasse)|domaine public")],
+    sauf: mots("installer|ouvrir|autorisation|demander|chauff\\w*"),
+    dit: {
+      titre: "Le prix de la terrasse sur le trottoir",
+      texte:
+        "Chaque mairie fixe son tarif : il dépend de la surface, de la rue, de la durée et de la terrasse, ouverte ou fermée. Le montant est sur votre autorisation ou sur l'avis de paiement reçu chaque année. Je ne le connais pas à l'avance. S'il est déjà payé, demandez-moi « Quelles sont mes charges ? ». Vérifiez que la surface facturée est bien celle que vous occupez.",
+      page: { href: "/administratif/documents", label: "Ranger l'autorisation" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("embauch\\w*|recrut\\w*|faire (?:travailler|bosser)|travaille\\w* (?:chez|avec) (?:moi|nous)"),
+      mots("mineure?s?|1[2-7] ans|moins de 18 ans|ados?|adolescente?s?|lyceene?s?|collegiene?s?"),
+    ],
+    sauf: mots("combien|apprentissage|alcool|soirs?|soiree|nuits?|tard|heures?|minuit|\\d+ ?h"),
+    dit: {
+      titre: "Embaucher un mineur",
+      texte:
+        "À partir de 16 ans, oui, avec un contrat et des tâches sans danger : pas de trancheuse, pas d'alcool à servir, et des horaires limités le soir. À 14 et 15 ans, seulement pendant des vacances scolaires d'au moins 14 jours, pour un travail léger, avec l'accord de l'inspection du travail demandé avant, au plus 7 heures par jour et 35 heures par semaine, et la moitié des vacances en repos. Un apprentissage peut commencer à 15 ans si la classe de troisième est finie. Avant 14 ans, non. Source : ministère de la Justice.",
+      source: {
+        label: "Justice.fr, à partir de quel âge travailler",
+        url: "https://www.justice.fr/fiche/partir-age-on-travailler",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("embauch\\w*|recrut\\w*|faire (?:travailler|bosser)"),
+      mots(
+        "(?:mon|ma|mes) (?:fils|fille|enfants?|femme|mari|conjointe?|compagnon|compagne|frere|soeur|neveu|niece|cousine?|pere|mere|parents?|amie?|copain|copine)",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Embaucher un proche",
+      texte:
+        "Oui, comme n'importe quel salarié : déclaration d'embauche avant la première heure, contrat signé, vrai travail, vrais horaires au planning et salaire normal pour le poste. Un proche qui aide souvent sans contrat peut être vu comme du travail caché. Votre conjoint qui travaille régulièrement avec vous doit avoir un statut déclaré. Avant 18 ans, d'autres règles s'ajoutent : dites-moi son âge. Demandez à votre expert-comptable le statut le plus adapté.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    // Une hausse annoncée, sans pourcentage : avec un pourcentage, c'est une simulation.
+    si: [
+      mots("loyer|bail"),
+      mots("augmente\\w*|revision|revise\\w*|hausse|monte|indexation|indexe\\w*"),
+      mots("mon|ma|le|la|proprietaire|bailleur|revision|une|du"),
+    ],
+    sauf: mots("combien|%|pour ?cents?|si|a t il|est ce que|mois dernier|annee derniere|an dernier|depuis|evolution"),
+    dit: {
+      titre: "Le loyer du restaurant augmente",
+      texte:
+        "Vérifiez avant de payer. Lisez le bail : avec une clause d'indexation, le loyer suit un indice, souvent chaque année. Sinon, il se révise tous les trois ans au plus, sur demande écrite. Pour un commerce, l'indice est l'ILC : loyer actuel, multiplié par le nouvel indice, divisé par l'ancien. Pour un bail signé ou renouvelé depuis septembre 2014, la hausse ne dépasse pas 10 % par an. Pas d'accord : la commission de conciliation des baux commerciaux est gratuite. Pour voir l'effet, demandez-moi « Et si mon loyer augmente de 5 % ? ». Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, réviser le loyer",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F33302",
+      },
+      page: { href: "/administratif/documents", label: "Voir les documents" },
+    },
+  },
+  {
+    si: [
+      mots("chang\\w*|trouver|chercher?|quitter"),
+      mots(
+        "(?:de |un |mon |d )(?:autre |nouveau )?(?:fournisseur|boucher|poissonnier|primeur|grossiste|brasseur|caviste)",
+      ),
+    ],
+    sauf: mots("combien|coordonnees|numero|adresse|telephone|fiche"),
+    dit: {
+      titre: "Changer de fournisseur",
+      texte:
+        "Listez les dix produits que vous lui achetez le plus, avec le prix payé et la quantité par semaine. Demandez un prix écrit et un échantillon à deux autres, puis comparez aussi les jours de livraison, le minimum de commande et le délai de paiement. Vérifiez l'agrément sanitaire pour la viande et le poisson, et les allergènes des nouveaux produits. Relisez votre contrat actuel : durée, matériel prêté, préavis. Commencez par quelques produits pendant deux semaines avant de tout déplacer.",
+      page: { href: "/achats/commandes", label: "Voir les achats" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("inspect\\w+ du travail"), mots("passee?|venue?|visite|courrier|lettre|recu|rapport")],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Après une visite de l'inspection du travail",
+      texte:
+        "Notez son nom, la date et ce qui a été demandé. Attendez la lettre d'observations : elle dit ce qui ne va pas et le délai pour répondre. Corrigez d'abord ce qui touche la sécurité, puis les contrats, les horaires et les heures payées. Répondez par écrit dans le délai, avec les preuves, et gardez une copie. Avant de contester, voyez un avocat ou votre expert-comptable. Ne reprochez jamais à un salarié d'avoir parlé à l'inspecteur.",
+      page: { href: "/administratif/controles", label: "Noter le contrôle" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("manque\\w*|(?:plus|pas) assez|plus (?:de|d)"),
+      mots(
+        "couverts? (?:en salle|propres?)|verres?|assiettes?|fourchettes?|couteaux|cuilleres?|vaisselle|tasses?|serviettes?|nappes?",
+      ),
+    ],
+    sauf: mots("combien|reservations?|vin|vendu\\w*|sale|panne"),
+    dit: {
+      titre: "Il manque de la vaisselle",
+      texte:
+        "Maintenant : lancez une machine courte avec seulement ce qui manque, et demandez à une personne de débarrasser plus vite. Regardez dans la réserve et au bar. Pour la suite, comptez tout une fois par trimestre : un repère courant est deux à trois fois le nombre de places pour les couverts et les verres. Achetez toujours le même modèle, et notez la casse pour savoir ce qui part le plus vite.",
+      page: { href: "/stocks/pertes", label: "Noter la casse" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("baisser?|augmenter?|passer|mettre|monter?"),
+      mots(
+        "(?:prix (?:du |de la |de l |des |de )|(?:le |la |mon |ma |l ))[a-z]{3,}(?: \\w+){0,3} (?:a|de) \\d+(?:,\\d+)? ?(?:euros?|€|centimes?)",
+      ),
+    ],
+    sauf: mots(
+      "salaires?|paie|taux|heure|loyer|objectif|budget|ventes?|ca|chiffre|charges?|ticket|couverts?|prime|caisse|banque|compte|tresorerie|mes prix|degres?|si|tout le monde|equipe|personne",
+    ),
+    dit: {
+      titre: "Changer un prix de la carte",
+      texte:
+        "Avant de changer, calculez ce qu'il reste : prix sans la TVA, moins le coût des produits de la fiche technique. Une baisse de prix demande de vendre beaucoup plus : à 3 € hors taxe de moins sur un menu qui laisse 10 €, il en faut environ 43 % de plus pour gagner autant. Essayez plutôt une boisson ou un café compris. Je ne change aucun prix à votre place : modifiez-le dans la caisse, qui fait foi, puis sur la carte affichée. Pour toute la carte, demandez-moi « Si j'augmente mes prix de 5 % ? ».",
+      page: { href: "/menus", label: "Voir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("cuisini\\w*|commis|chef|second|plongeu\\w*|serveu\\w*|salariee?s?|employee?s?|equipier|apprentie?|extra"),
       mots("covid|corona\\w*|grippe|angine|bronchite"),
     ],
@@ -684,7 +1011,11 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("clients?|clientes?"), mots("allergiques?|allergies?"), mots("quoi|que faire|comment|dois|est|a")],
+    si: [
+      mots("clients?|clientes?"),
+      mots("allergiques?|allergies?"),
+      mots("quoi|que faire|comment|dois|est|a|arrive\\w*|vient|viennent|reserve\\w*|ce soir|ce midi|demain"),
+    ],
     sauf: mots("combien|quels?"),
     dit: {
       titre: "Un client allergique",
@@ -1158,7 +1489,7 @@ const USAGES: readonly RegleDite[] = [
     si: [
       mots("musique|playlist|spotify|deezer|sacem|radio|concert|dj"),
       mots(
-        "droit|peux|peut|mettre|passer|diffuser|obliges?|obligatoire|payer|declarer|autorisation|faut|dois|doit|sacem",
+        "droit|peux|peut|mettre|passer|diffuser|obliges?|obligatoire|payer|payante?|gratuite?|coute|declarer|autorisation|faut|dois|doit|sacem",
       ),
     ],
     sauf: mots("combien|bruit|plaint\\w*|voisins?|salariee?s?"),
@@ -1523,7 +1854,7 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("mineure?s?|1[67] ans"),
+      mots("mineure?s?|1[67] ans|apprentie?s?|stagiaires?"),
       mots("alcools?|vins?|bieres?|bar|cocktails?"),
       mots("peut|peuvent|droit|servir|serve|sert|autorise\\w*|interdit"),
     ],
@@ -1531,7 +1862,7 @@ const USAGES: readonly RegleDite[] = [
     dit: {
       titre: "Mineur et alcool",
       texte:
-        "Non : un salarié mineur ne sert pas d'alcool et n'est pas affecté au bar. Une exception existe à partir de 16 ans pour certaines formations, avec un agrément : demandez à votre école ou à l'inspection du travail. Source : Code du travail, L4153-6.",
+        "Non, pas avant 18 ans : un salarié mineur ne sert pas d'alcool et n'est pas affecté au bar. À 18 ans, un apprenti ou un stagiaire peut servir. Une exception existe à partir de 16 ans pour certaines formations, avec un agrément : demandez à votre école ou à l'inspection du travail. Source : Code du travail, L4153-6.",
       source: {
         label: "Code du travail, article L4153-6",
         url: "https://code.travail.gouv.fr/code-du-travail/l4153-6",
