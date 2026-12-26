@@ -350,6 +350,13 @@ export const prevision: Reponseur = async (d) => {
     return noms.length ? [{ date: j.date, noms, tous: noms.length === j.byEstablishment.length }] : [];
   });
   const tousFermes = f.days.length > 0 && fermes.filter((x) => x.tous).length === f.days.length;
+  // Un restaurant sans vente passée bloque le total de tous : il est nommé (C19-273).
+  const sansPasse = absent(total)
+    ? d.sites.filter((s) => {
+        const jours = f.days.flatMap((j) => j.byEstablishment.filter((x) => x.establishmentId === s.id && !x.closed));
+        return jours.length > 0 && jours.every((x) => x.central === null);
+      })
+    : [];
   // « Quel jour sera le plus fort ? » : le jour d'abord, le total ensuite.
   const classes = QUEL_JOUR_SERA.test(d.texte)
     ? f.days
@@ -379,7 +386,9 @@ export const prevision: Reponseur = async (d) => {
         : absent(total)
           ? partiel
             ? `Prévision incomplète : ${formatEUR(Money.of(f.knownTotal!))} HT sur ${pluriel(f.knownDays, "jour connu", "jours connus")} de la période. Les autres jours n'ont pas assez de ventes passées.`
-            : "Il n'y a pas assez de ventes passées pour prévoir cette période."
+            : sansPasse.length && sansPasse.length < d.sites.length
+              ? `Je ne peux pas prévoir le total : ${sansPasse.map((s) => s.name).join(", ")} n'${sansPasse.length > 1 ? "ont" : "a"} pas assez de ventes passées. Demandez la prévision d'un autre restaurant en le nommant.`
+              : "Il n'y a pas assez de ventes passées pour prévoir cette période."
           : `${notes}${rang}${rang ? "environ" : "Environ"} ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.`,
     chiffres: absent(total) ? [] : [{ figure: total }],
     certitude: absent(total) ? (partiel ? "partielle" : "absente") : "partielle",

@@ -749,6 +749,20 @@ export const LIMITES: readonly {
     lien: { href: "/finance/comptable", label: "Ouvrir Chiffres du comptable" },
   },
   {
+    mots: /(?<= |^)interets? (?:\w+ ){0,3}(?:emprunts?|credits?|prets?|bancaires?|banque)(?= |$)(?!.*\d{3})|^combien (?:est ce que )?(?:je |on |nous )?(?:paie |paye |payons |verse )?(?:de |d )interets(?= |$)(?!.*\d{3})/,
+    titre: "Intérêts d'emprunt",
+    texte:
+      "Je n'ai pas vos intérêts d'emprunt. Quand Pennylane est relié, ils sont dans Chiffres du comptable, à côté du capital qu'il reste à rembourser.",
+    lien: { href: "/finance/comptable", label: "Ouvrir Chiffres du comptable" },
+  },
+  {
+    mots: /(?<= |^)(?:dotations? aux )?amortissements?(?= |$)|^(?:(?:quel est |c est quoi )?(?:le |mon )?(?:montant|total) (?:de |des )(?:mes |nos )?|combien (?:de |d )|quels sont (?:mes |nos )|(?:mes|nos) )(?:investissements?|immobilisations?)(?= |$)/,
+    titre: "Investissements et amortissements",
+    texte:
+      "Je ne calcule pas vos investissements ni leurs amortissements : votre comptable les enregistre, souvent en fin d'année. Quand Pennylane est relié, les écritures passées se lisent dans Écritures.",
+    lien: { href: "/finance/comptable/ecritures", label: "Ouvrir les écritures" },
+  },
+  {
     mots: /(?<= |^)(?:imprim\w* (?:\w+ ){0,3}etiquettes?|etiquettes? (?:\w+ ){0,3}imprim\w*)(?= |$)/,
     titre: "Étiquettes",
     texte: "Je n'imprime rien d'ici. Les étiquettes de vos préparations se créent et s'impriment dans HACCP.",
