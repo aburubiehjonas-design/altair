@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.2536)** : Marketing, tours 45 et 46 : alerte quand un groupe du Club arrive, change ou s'annule, historique lisible, « 1er janvier » dans les e-mails de réservation, alertes éteintes une fois réglées.
+**26/12/2026 (v0.2574)** : Marketing, tours 45 et 46 : alerte quand un groupe du Club arrive, change ou s'annule, historique lisible, « 1er janvier » dans les e-mails de réservation, alertes éteintes une fois réglées.
 
 **26/12/2026 (v0.2531.0)** : HACCP, audit 360°, tours 48 et 49 : plan de maîtrise et réponse à un écart relus avant validation s'ils viennent de changer, réponses des collègues gardées (C01-289 à C01-291).
 **26/12/2026 (v0.2534)** : Marketing, tour 44 : noms accordés dans les textes à marqueurs, horaires estimés jamais donnés pour vrais.

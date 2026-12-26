@@ -6,7 +6,7 @@
 - [x] v0.2545.0 : audit 360°, chantier 11, tour 63 : une période en perte se compare en euros, jamais en pourcentage (C11-104) ; même signe moins partout (C11-105).
 - [x] v0.2563.0 : audit 360°, chantier 18, tour 16 : appareil retenu dès l'invitation, ordinateur partagé, mot de passe oublié par identifiant (C18-073 à 075).
 - [x] v0.2570.0 : audit 360°, chantier 13, tour 92 : gros classeurs Excel écrits par morceaux (C13-203).
-- [x] Audit 360°, chantier 04 Marketing, tours 45 et 46 (v0.2536) : alerte des groupes du Club, historique lisible, premier du mois, alertes éteintes une fois réglées (C04-250 à C04-256).
+- [x] Audit 360°, chantier 04 Marketing, tours 45 et 46 (v0.2574) : alerte des groupes du Club, historique lisible, premier du mois, alertes éteintes une fois réglées (C04-250 à C04-256).
 - [x] v0.2516.0 : audit 360°, chantier 11, tours 61 et 62 : avec plusieurs restaurants, les boutons des pages gardent le restaurant regardé (C11-102, CA11-10) ; huit pages disent quel restaurant elles montrent (C11-103).
 - [x] Audit 360°, chantier 04 Marketing, tour 44 (v0.2534) : noms accordés dans les campagnes, SMS et réponses, horaires tirés des réservations (C04-247 à C04-249).
 - [x] Audit 360°, chantier 18, tour 15 (v0.2535.0) : copie des données (C18-069), appareils (C18-070), menu et notifications (C18-071, C18-072).
@@ -562,9 +562,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 71 (v0.2521) : plus d'e-mail avec un lien mort (signature, invitation), relances de signature en attente pendant un arrêt d'accès.
 - [x] Audit 360°, chantier 16, notifications, tour 72 (v0.2536) : dossier de contrôle et carte de fidélité envoyés après une panne au lieu d'être abandonnés, alerte si le contrôleur ne reçoit rien, plus de double envoi.
 - [x] Audit 360°, chantier 16, notifications, tour 73 (v0.2566) : une longue panne de Gmail ne perd plus les e-mails, plus de notification qui sonne deux fois, rappel d'absence le lendemain.
-- [ ] Audit 360°, chantier 16, notifications, tour 72 : dossier de contrôle et carte de fidélité envoyés après une panne au lieu d'être abandonnés, alerte si le contrôleur ne reçoit rien, plus de double envoi.
-- [ ] Audit 360°, chantier 16, notifications, tour 73 : une longue panne de Gmail ne perd plus les e-mails, plus de notification qui sonne deux fois, rappel d'absence le lendemain.
-- [ ] Audit 360°, chantier 16, notifications, tour 74 : résumé du lundi, alertes de connexion, de livraison, de présence en ligne, de sécurité et relances de signature jamais perdus ni répétés.
+- [x] Audit 360°, chantier 16, notifications, tour 74 (v0.2569) : résumé du lundi, alertes de connexion, de livraison, de présence en ligne, de sécurité et relances de signature jamais perdus ni répétés.
 - [x] Audit 360°, chantier 16, notifications, tour 52 (v0.2485) : connexion Apple coupée reprise tout de suite, téléphones Android gardés si Firebase est mal réglé, alertes avant la newsletter, nouveaux essais à l'heure.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2158) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
 - [x] Audit 360°, chantier 16, notifications, tour 53 (v0.2575) : un seul rappel non lu à la fois pour les papiers, l'entretien, la sécurité et les thermomètres.
