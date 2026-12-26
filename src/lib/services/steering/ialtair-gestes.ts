@@ -16,6 +16,7 @@ import { coutEmbauche } from "@/lib/services/steering/ialtair-embauche";
 import * as presence from "@/lib/services/steering/ialtair-presence";
 import { uniques, motsUtiles, SALAIRE_DE } from "@/lib/services/steering/ialtair-periodes";
 import { bloc, sujetPermis, blocGuide } from "@/lib/services/steering/ialtair-exemples";
+import { ventesDesServeurs } from "@/lib/services/steering/ialtair-serveurs";
 import { LIMITES } from "@/lib/services/steering/ialtair-limites";
 import { type Echange, type Cloture } from "@/lib/services/steering/ialtair-echange";
 
@@ -197,9 +198,9 @@ export async function repondreLimite(e: Echange, c: Cloture, a: Aides): Promise<
 }
 
 /** Les données jamais données (coordonnées, salaire d'une personne) ou jamais reçues (ventes par serveur, pourboires). */
-export function refuserDonnee(e: Echange, c: Cloture): Reponse | null {
-  const { ctx, vue, today, avant, personnes, l } = e;
-  const { refuser } = c;
+export async function refuserDonnee(e: Echange, c: Cloture): Promise<Reponse | null> {
+  const { ctx, vue, today, tousSites, site, avant, personnes, l } = e;
+  const { fin, refuser } = c;
   if (donneePersonnelle(l.texte))
     return refuser(
       bloc({
@@ -248,15 +249,25 @@ export function refuserDonnee(e: Echange, c: Cloture): Reponse | null {
     ventesParServeur(l.texte) ||
     // « Combien Camille a vendu hier ? » : ses ventes, et non celles du restaurant.
     (personnes?.cites.length && l.intentions[0] === "ca" && /(?<= |^)(?:vend\w*|encaisse\w*)(?= |$)/.test(l.texte))
-  )
+  ) {
+    const vendu = await ventesDesServeurs(
+      e,
+      site.id ? tousSites.filter((x) => x.id === site.id) : tousSites,
+      l.texte,
+      personnes?.cites ?? [],
+    );
+    if (vendu && vendu.sujet !== "incompris") return fin([vendu], []);
     return refuser(
-      bloc({
-        sujet: "incompris",
-        titre: "Ventes par serveur",
-        texte: "ALTAIR ne sait pas qui a fait chaque vente : je ne peux pas donner de chiffre par serveur.",
-      }),
+      vendu ??
+        bloc({
+          sujet: "incompris",
+          titre: "Ventes par serveur",
+          texte:
+            "Vos ventes importées ne disent pas qui a servi : je ne peux pas donner de chiffre par serveur. Si votre caisse exporte le nom du serveur, ajoutez cette colonne au fichier importé.",
+        }),
       sujetPermis(ctx, vue.view, "ca") === "oui" ? [INTENTION.ca.exemples[0]!] : [],
     );
+  }
   if (/(?<= |^)pourboires?(?= |$)/.test(l.texte))
     return refuser(
       bloc({

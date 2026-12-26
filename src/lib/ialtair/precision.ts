@@ -316,7 +316,7 @@ export const ventesParServeur = (texte: string): boolean =>
   /^(?:est ce que )?(?:le |la |mon |ma |un |une )?(?:serveu\w+|plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?) (?:est (?:il |elle )?rentable|rapporte (?:combien|quoi|assez))$|^(?:combien |ce que )?rapporte (?:un |une |mon |ma |le |la )(?:serveu\w+|plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?)$/.test(
     texte,
   ) ||
-  (/(?<= |^)(?:(?:quels?|quelles?|meilleure?s?|chaque|par|mon|mes) serveu(?:r|se)s?|meilleure?s? vendeu(?:r|se)s?|^qui (?:est ce qui )?(?:vend|a vendu|fait) (?:le |la )?plus (?:de |d )(?!heures?|sup|retards?|absences?|pauses?|jours?|services?)\w+)(?= |$)/.test(
+  (/(?<= |^)(?:(?:quels?|quelles?|meilleure?s?|chaque|par|mon|mes) serveu(?:r|se)s?|meilleure?s? vendeu(?:r|se)s?|^qui (?:a |est ce qui )?(?:vend|vendu) le (?:plus|moins)(?= $|$| (?:hier|ce|cette|aujourd|en|la semaine|le mois|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi))|^qui (?:est ce qui )?(?:vend|a vendu|fait) (?:le |la )?plus (?:de |d )(?!heures?|sup|retards?|absences?|pauses?|jours?|services?)\w+)(?= |$)/.test(
     texte,
   ) &&
     /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte));

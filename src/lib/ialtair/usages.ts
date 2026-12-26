@@ -57,6 +57,134 @@ const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
   {
     si: [
+      mots("embauch\\w*|recrut\\w*|faire (?:travailler|bosser)|travaille\\w* (?:chez|avec) (?:moi|nous)"),
+      mots("mineure?s?|1[2-7] ans|moins de 18 ans|ados?|adolescente?s?|lyceene?s?|collegiene?s?"),
+    ],
+    sauf: mots("combien|apprentissage|alcool|soirs?|soiree|nuits?|tard|heures?|minuit|\\d+ ?h"),
+    dit: {
+      titre: "Embaucher un mineur",
+      texte:
+        "À partir de 16 ans, oui, avec un contrat et des tâches sans danger : pas de trancheuse, pas d'alcool à servir, et des horaires limités le soir. À 14 et 15 ans, seulement pendant des vacances scolaires d'au moins 14 jours, pour un travail léger, avec l'accord de l'inspection du travail demandé avant, au plus 7 heures par jour et 35 heures par semaine, et la moitié des vacances en repos. Un apprentissage peut commencer à 15 ans si la classe de troisième est finie. Avant 14 ans, non. Source : ministère de la Justice.",
+      source: {
+        label: "Justice.fr, à partir de quel âge travailler",
+        url: "https://www.justice.fr/fiche/partir-age-on-travailler",
+      },
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [
+      mots("embauch\\w*|recrut\\w*|faire (?:travailler|bosser)"),
+      mots(
+        "(?:mon|ma|mes) (?:fils|fille|enfants?|femme|mari|conjointe?|compagnon|compagne|frere|soeur|neveu|niece|cousine?|pere|mere|parents?|amie?|copain|copine)",
+      ),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Embaucher un proche",
+      texte:
+        "Oui, comme n'importe quel salarié : déclaration d'embauche avant la première heure, contrat signé, vrai travail, vrais horaires au planning et salaire normal pour le poste. Un proche qui aide souvent sans contrat peut être vu comme du travail caché. Votre conjoint qui travaille régulièrement avec vous doit avoir un statut déclaré. Avant 18 ans, d'autres règles s'ajoutent : dites-moi son âge. Demandez à votre expert-comptable le statut le plus adapté.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+      certitude: "partielle",
+    },
+  },
+  {
+    // Une hausse annoncée, sans pourcentage : avec un pourcentage, c'est une simulation.
+    si: [
+      mots("loyer|bail"),
+      mots("augmente\\w*|revision|revise\\w*|hausse|monte|indexation|indexe\\w*"),
+      mots("mon|ma|le|la|proprietaire|bailleur|revision|une|du"),
+    ],
+    sauf: mots("combien|%|pour ?cents?|si|a t il|est ce que|mois dernier|annee derniere|an dernier|depuis|evolution"),
+    dit: {
+      titre: "Le loyer du restaurant augmente",
+      texte:
+        "Vérifiez avant de payer. Lisez le bail : avec une clause d'indexation, le loyer suit un indice, souvent chaque année. Sinon, il se révise tous les trois ans au plus, sur demande écrite. Pour un commerce, l'indice est l'ILC : loyer actuel, multiplié par le nouvel indice, divisé par l'ancien. Pour un bail signé ou renouvelé depuis septembre 2014, la hausse ne dépasse pas 10 % par an. Pas d'accord : la commission de conciliation des baux commerciaux est gratuite. Pour voir l'effet, demandez-moi « Et si mon loyer augmente de 5 % ? ». Source : Service-Public Entreprendre.",
+      source: {
+        label: "Service-Public Entreprendre, réviser le loyer",
+        url: "https://entreprendre.service-public.gouv.fr/vosdroits/F33302",
+      },
+      page: { href: "/administratif/documents", label: "Voir les documents" },
+    },
+  },
+  {
+    si: [
+      mots("quels? jours?|quand|a quel moment"),
+      mots("(?:faire|envoyer) (?:mes |les |la |ma |une )?commandes?|commander"),
+      mots("dois|faut|vaut mieux|mieux|devrais|conseille\\w*"),
+    ],
+    sauf: mots("noel|reveillon|\\d+"),
+    dit: {
+      titre: "Quel jour commander",
+      texte:
+        "Partez du jour où vous manquez de produit, et retirez le délai du fournisseur : commandez la veille avant son heure limite pour le frais, deux jours avant pour l'épicerie et les boissons. Pour un restaurant plein le week-end, un usage courant est de commander le frais du lundi au jeudi et de recevoir une grosse livraison le vendredi matin. Écrivez l'heure limite de chaque fournisseur sur sa fiche, puis demandez-moi « Quand je dois passer commande ? ». « Que faut-il commander ? » montre ce qui est sous son minimum.",
+      page: { href: "/achats/commandes", label: "Voir les commandes" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("chang\\w*|trouver|chercher?|quitter"),
+      mots(
+        "(?:de |un |mon |d )(?:autre |nouveau )?(?:fournisseur|boucher|poissonnier|primeur|grossiste|brasseur|caviste)",
+      ),
+    ],
+    sauf: mots("combien|coordonnees|numero|adresse|telephone|fiche"),
+    dit: {
+      titre: "Changer de fournisseur",
+      texte:
+        "Listez les dix produits que vous lui achetez le plus, avec le prix payé et la quantité par semaine. Demandez un prix écrit et un échantillon à deux autres, puis comparez aussi les jours de livraison, le minimum de commande et le délai de paiement. Vérifiez l'agrément sanitaire pour la viande et le poisson, et les allergènes des nouveaux produits. Relisez votre contrat actuel : durée, matériel prêté, préavis. Commencez par quelques produits pendant deux semaines avant de tout déplacer.",
+      page: { href: "/achats/commandes", label: "Voir les achats" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("inspect\\w+ du travail"), mots("passee?|venue?|visite|courrier|lettre|recu|rapport")],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Après une visite de l'inspection du travail",
+      texte:
+        "Notez son nom, la date et ce qui a été demandé. Attendez la lettre d'observations : elle dit ce qui ne va pas et le délai pour répondre. Corrigez d'abord ce qui touche la sécurité, puis les contrats, les horaires et les heures payées. Répondez par écrit dans le délai, avec les preuves, et gardez une copie. Avant de contester, voyez un avocat ou votre expert-comptable. Ne reprochez jamais à un salarié d'avoir parlé à l'inspecteur.",
+      page: { href: "/administratif/controles", label: "Noter le contrôle" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("manque\\w*|(?:plus|pas) assez|plus (?:de|d)"),
+      mots(
+        "couverts? (?:en salle|propres?)|verres?|assiettes?|fourchettes?|couteaux|cuilleres?|vaisselle|tasses?|serviettes?|nappes?",
+      ),
+    ],
+    sauf: mots("combien|reservations?|vin|vendu\\w*|sale|panne"),
+    dit: {
+      titre: "Il manque de la vaisselle",
+      texte:
+        "Maintenant : lancez une machine courte avec seulement ce qui manque, et demandez à une personne de débarrasser plus vite. Regardez dans la réserve et au bar. Pour la suite, comptez tout une fois par trimestre : un repère courant est deux à trois fois le nombre de places pour les couverts et les verres. Achetez toujours le même modèle, et notez la casse pour savoir ce qui part le plus vite.",
+      page: { href: "/stocks/pertes", label: "Noter la casse" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("baisser?|augmenter?|passer|mettre|monter?"),
+      mots(
+        "(?:prix (?:du |de la |de l |des |de )|(?:le |la |mon |ma |l ))[a-z]{3,}(?: \\w+){0,3} (?:a|de) \\d+(?:,\\d+)? ?(?:euros?|€|centimes?)",
+      ),
+    ],
+    sauf: mots(
+      "salaires?|paie|taux|heure|loyer|objectif|budget|ventes?|ca|chiffre|charges?|ticket|couverts?|prime|caisse|banque|compte|tresorerie|mes prix|degres?|si|tout le monde|equipe|personne",
+    ),
+    dit: {
+      titre: "Changer un prix de la carte",
+      texte:
+        "Avant de changer, calculez ce qu'il reste : prix sans la TVA, moins le coût des produits de la fiche technique. Une baisse de prix demande de vendre beaucoup plus : à 3 € hors taxe de moins sur un menu qui laisse 10 €, il en faut environ 43 % de plus pour gagner autant. Essayez plutôt une boisson ou un café compris. Je ne change aucun prix à votre place : modifiez-le dans la caisse, qui fait foi, puis sur la carte affichée. Pour toute la carte, demandez-moi « Si j'augmente mes prix de 5 % ? ».",
+      page: { href: "/menus", label: "Voir les fiches techniques" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
       mots("cuisini\\w*|commis|chef|second|plongeu\\w*|serveu\\w*|salariee?s?|employee?s?|equipier|apprentie?|extra"),
       mots("covid|corona\\w*|grippe|angine|bronchite"),
     ],

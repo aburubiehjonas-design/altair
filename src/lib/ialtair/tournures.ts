@@ -134,6 +134,33 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:je n ai|j ai|on n a|on a) (?:plus|pas|pas assez) (?:de|le) temps(?: .*)?$|^dis moi (?:un truc|quelque chose) (?:d )?utile$/,
     "que dois je faire en priorite aujourd hui",
   ],
+  // « Combien de salariés sont en CDD ? » : les contrats, et non la masse salariale (C15-536).
+  [
+    /^(?:combien|(?:le )?nombre) (?:de |d )(?:mes )?(?:salaries?|personnes?|employes?|gens|serveurs?|cuisiniers?) (?:(?:sont|j ai|on a|travaillent) )?en (cdd|cdi|apprentissage|alternance|extra)(?: .*)?$/,
+    (m) =>
+      /^(?:app|alt)/.test(m[1]!) ? "combien de apprentis j ai" : `combien de ${m[1] === "extra" ? "extras" : m[1]}`,
+  ],
+  // « La facture la plus ancienne non payée » : les factures à payer, et non les charges.
+  [
+    /^(?:(?:quelle est|c est quoi|quelles sont) )?(?:la |ma |les |mes )?(?:plus (?:vieilles?|anciennes?) factures?|factures? (?:la |les )?plus (?:vieilles?|anciennes?))(?: (?:non|pas|im)? ?(?:encore )?(?:payees?|reglees?)| impayees?| a payer)$/,
+    "factures a payer en retard",
+  ],
+  // « Quel serveur fait le plus de chiffre ? » : ses ventes, et non ses heures.
+  [
+    /^(?:c est )?quel(?:le)? (?:serveu(?:r|se)|vendeu(?:r|se)) (?:qui )?(?:a )?(?:fait|encaisse|rapporte|vend|vendu) (?:le |la )?(plus|moins|mieux)(?: (?:de |d )(?:chiffres?(?: d affaires?)?|ca|ventes?|argent))?(?= |$)(?! (?:de|d) )(.*)$/,
+    (m) => `ventes par serveur${m[1] === "moins" ? " le moins" : ""}${m[2]}`,
+  ],
+  // « Nombre d'apprentis », « nombre de salariés en CDI » : l'effectif (CA15-98).
+  [
+    /^(?:(?:quel est |c est quoi )?(?:le |mon )?nombre|combien) (?:de |d )(?:mes )?(?:(?:salaries?|personnes?|employes?|contrats?) en )?(apprentis?|apprenties|apprentissage|alternances?|alternants?|stagiaires?|extras?|cdi|cdd)(?: (?:dans (?:l |mon )equipe|en tout|j ai|on a))?$/,
+    (m) => `combien de ${/^altern|^apprentissage/.test(m[1]!) ? "apprentis" : m[1]} j ai`,
+  ],
+  [/^(?:le |mon )?nombre (?:de |d )(salaries?|employes?|personnes dans l equipe)$/, "combien de salaries j ai"],
+  // « Combien de cafés et de thés le 18 décembre ? » : ce qui a été vendu, et non les couverts.
+  [
+    /^combien (?:de |d )((?:cafes?|expressos?|thes?|jus|sodas?|cocas?|bieres?|vins?|cocktails?|limonades?|desserts?|entrees|pizzas?|burgers?|salades?|tartares?|formules?|glaces?|tiramisus?|cremes brulees|bouteilles?|verres de vin)(?: (?:et|ou) (?:de |d )?[a-z]{3,})?) ((?:le \d|hier|avant hier|aujourd|ce |cette |en |samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|la semaine|le mois|le week).*)$/,
+    (m) => `combien de ${m[1]} vendus ${m[2]}`,
+  ],
   // « L'eau a augmenté de combien ? » : la dépense, et non le prix d'une bouteille.
   [
     /^(?:l |le |la )?(eau) (?:a )?(?:augmente|monte|baisse|pris) (?:de )?combien( .+)?$/,
