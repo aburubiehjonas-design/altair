@@ -650,7 +650,7 @@ export const LIMITES: readonly {
     lien: { href: "/rh", label: "Ouvrir RH" },
   },
   {
-    mots: /(?<= |^)(?<!combien de jours (?:\w+ ){0,3})(?:horaires? (?:d ouverture|de fermeture)|quelle heure (?:\w+ ){0,2}(?:ferme|ouvre)(?: t)? (?:on|nous|le restaurant|le resto)|quelle heure (?:on|nous) (?:ferme|ouvre|fermons|ouvrons)|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
+    mots: /(?<= |^)(?<!combien de jours (?:\w+ ){0,3})(?:horaires? (?:d ouverture|de fermeture)|quelle heure (?:\w+ ){0,2}(?:ferme|ouvre)(?: t)? (?:on|nous|le restaurant|le resto)|quelle heure (?:on|nous) (?:ferme|ouvre|fermons|ouvrons)|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?<!qui a )(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
     titre: "Ouvert ou fermé",
     texte: "Je ne lis pas vos jours et heures d'ouverture ici : je ne peux pas vous dire si vous êtes ouvert.",
   },

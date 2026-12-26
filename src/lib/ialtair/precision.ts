@@ -48,7 +48,8 @@ const FAMILLE_CLASSEE = ici(
 );
 
 /** « La formule midi », « le plat du jour » : un produit de la carte, et non un service ou une date. */
-const NOM_DE_CARTE = /(?<= |^)((?:formules?|menus?) (?:du |de |le )?(?:midi|soir|jour|enfants?)|plats? du jour)(?= |$)/;
+const NOM_DE_CARTE =
+  /(?<= |^)((?:formules?|menus?) (?:du |de |le )?(?:midi|soir|jour|enfants?)|plats? du jour|(?:plat|assiette|suggestion) du (?:midi|soir|jour))(?= |$)/;
 const DEVANT_CARTE = new RegExp(`(?<= |^)combien ${DE} ${NOM} (?:et|ou) (?:${DE} )?$`);
 /** « vin », « cote de boeuf » : le produit ou la famille demandés, ou `null` si la question porte sur tout. */
 export function produitVendu(texte: string): string | null {
@@ -107,7 +108,11 @@ export function correspond(nom: string | null, demande: string): boolean {
 
 /** « hier soir », « le midi » : le service demandé. Les deux ensemble demandent une comparaison, pas un filtre. */
 export function serviceDemande(texte: string): "midi" | "soir" | null {
-  const sans = texte.replace(/(?<= |^)(?:formules?|menus?) (?:du |de |le )?(?:midi|soir)(?= |$)/g, "");
+  // « Formule midi », « plat du soir » : le nom d'un produit, et non le service.
+  const sans = texte.replace(
+    /(?<= |^)(?:(?:formules?|menus?) (?:du |de |le )?|(?:plat|assiette|suggestion) du )(?:midi|soir)(?= |$)/g,
+    "",
+  );
   const midi = ici("(?<!apres )midis?|dejeuners?").test(sans),
     soir = ici("soirs?|soirees?|diners?").test(sans);
   return midi === soir ? null : midi ? "midi" : "soir";
@@ -418,6 +423,13 @@ export function motifAbsence(texte: string): { dit: string; codes: readonly stri
 }
 /** « Quand changer l'huile de friteuse ? » : les contrôles d'huile. */
 export const demandeHuile = (texte: string): boolean => ici("huiles?|friteuses?").test(texte);
+/** « Qui a pris le plus de congés ? », « qui n'a pas pris de vacances ? » : les congés pris, et non le solde. */
+export const demandeCongesPris = (texte: string): boolean =>
+  /^(?:et )?(?:qui|lesquels|quels? (?:salaries?|employes?|serveurs?|cuisiniers?)|personne) /.test(texte) &&
+  /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
+  /(?<= |^)(?:(?:pris|eu) le (?:plus|moins)|(?:pas|jamais) (?:encore )?(?:pris|eu)|a (?:deja )?pris)(?= |$)/.test(
+    texte,
+  );
 /** « Combien de jours de congés reste-t-il à Camille ? » : un solde, et non les absences posées. */
 export const demandeSoldeConges = (texte: string): boolean =>
   /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
