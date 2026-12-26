@@ -45,7 +45,9 @@ beforeAll(async () => {
           vatRate: "0",
           dataStatus: "real_unvalidated",
         });
-      const jours = Array.from({ length: 440 }, (_, i) => new Date(Date.UTC(2025, 9, 10 + i)).toISOString().slice(0, 10));
+      const jours = Array.from({ length: 440 }, (_, i) =>
+        new Date(Date.UTC(2025, 9, 10 + i)).toISOString().slice(0, 10),
+      );
       const content = [
         "type_ligne;date;heure;reference;categorie;montant_ttc;taux_tva;montant_ht",
         ...jours.map((j, i) => `vente;${j};12:00;T${i};Cuisine;1100,00;10;1000,00`),
