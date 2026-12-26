@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.8217.0)** : Aide, audit 360°, tour 65 : guides des durées de travail, de la conversion et de la protection d'un PDF.
+**26/12/2026 (v0.2565.0)** : Aide, audit 360°, tour 65 : guides des durées de travail, de la conversion et de la protection d'un PDF.
 
 **26/12/2026 (v0.8110.0)** : Aide, audit 360°, tour 64 : une phrase simple sous chaque chiffre, cinq guides de plus, questions du contre-audit corrigées.
 

@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.8217.0 : Aide, tour 65 (durées de travail, conversion et protection d'un PDF).
+- [x] v0.2565.0 : Aide, tour 65 (durées de travail, conversion et protection d'un PDF).
 - [x] v0.8110.0 : Aide, tour 64 (chiffres expliqués, cinq guides, contre-audit).
 - [x] v0.2516.0 : audit 360°, chantier 11, tours 61 et 62 : avec plusieurs restaurants, les boutons des pages gardent le restaurant regardé (C11-102, CA11-10) ; huit pages disent quel restaurant elles montrent (C11-103).
 - [x] v0.2494.0 : audit 360°, chantier 11, tour 60 : avec plusieurs restaurants, le retour et les onglets d'une fiche restent sur son restaurant (C11-101).
