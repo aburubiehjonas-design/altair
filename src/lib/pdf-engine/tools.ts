@@ -2223,10 +2223,10 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     }
   const [ta, tb] = [texts[0]!, texts[1]!];
   const scans = !tooMany && texts.some((t, i) => bare[i]!.some((n) => t[n - 1]!.trim()));
-  const diff: DiffLine[] = lineDiff(ta, tb);
+  const pairs = await pairPages(ta, tb);
+  const diff: DiffLine[] = await lineDiff(ta, tb, pairs);
   const changed = diff.filter((d) => d.op !== "same");
   // Différence visuelle, pages mises face à face (rendu basse définition, part de pixels qui changent).
-  const pairs = pairPages(ta, tb);
   const facing = pairs.flatMap((x) => (x.a !== null && x.b !== null ? [{ a: x.a, b: x.b }] : []));
   const seen = facing.slice(0, RENDER_MAX_PAGES);
   const added = pairs.flatMap((x) => (x.a === null ? [x.b!] : []));

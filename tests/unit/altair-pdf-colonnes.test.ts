@@ -49,14 +49,14 @@ it("coupe une plage de colonnes sans perdre son style", async () => {
 
 it("fichier illisible : rien à changer", async () => expect(await widenColumns(new Uint8Array([1, 2]), 14)).toBeNull());
 
-it("un tableau aux colonnes étroites sort avec un avertissement, une vraie perte reste un échec", () => {
+it("un tableau aux colonnes étroites sort avec un avertissement, une vraie perte reste un échec", async () => {
   const words = Array.from({ length: 10 }, (_, i) => `mot${"abcdefghij"[i]}`);
-  const some = sheetChecks(words.join(" "), words.slice(0, 7).join(" "));
+  const some = await sheetChecks(words.join(" "), words.slice(0, 7).join(" "));
   expect(some.map((c) => c.status)).not.toContain("echec");
   expect(some.at(-1)!.detail).toContain("du texte est coupé");
-  expect(sheetChecks("Total 12", "Total ### 12").at(-1)!.detail).toContain("###");
-  expect(sheetChecks(words.join(" "), "mota").map((c) => c.status)).toContain("echec");
-  expect(sheetChecks("Total 12", "Total 12").every((c) => c.status === "ok")).toBe(true);
+  expect((await sheetChecks("Total 12", "Total ### 12")).at(-1)!.detail).toContain("###");
+  expect((await sheetChecks(words.join(" "), "mota")).map((c) => c.status)).toContain("echec");
+  expect((await sheetChecks("Total 12", "Total 12")).every((c) => c.status === "ok")).toBe(true);
 });
 
 it("texte dont les lignes finissent par un seul retour chariot", () => {

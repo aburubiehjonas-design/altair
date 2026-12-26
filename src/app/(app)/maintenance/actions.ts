@@ -9,12 +9,12 @@ import {
   MaintenanceError,
   cancelIntervention,
   correctIssue,
-  recordIntervention,
   reportIssue,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
 import { addQuote, decideQuote, releaseQuote, withdrawQuote } from "@/lib/services/compliance/maintenance-devis";
 import { attachInvoice, detachInvoice } from "@/lib/services/compliance/maintenance-factures";
+import { recordVisit } from "@/lib/services/compliance/maintenance-visite";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
@@ -125,19 +125,25 @@ export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<
 export async function recordInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("maintenance.manage", async (ctx) => {
-    const r = await recordIntervention(ctx, {
-      equipmentId: str(f, "equipmentId"),
-      issueId: str(f, "issueId"),
-      performedOn: str(f, "performedOn"),
-      kind: str(f, "kind") as "preventive",
-      provider: str(f, "provider"),
-      description: str(f, "description"),
-      costHt: str(f, "costHt"),
-      invoiceRef: str(f, "invoiceRef"),
-      nextDueOn: str(f, "nextDueOn"),
-      resolveIssue: f.get("resolveIssue") === "on",
-      registerTopic: str(f, "registerTopic"),
-    });
+    const rows = await recordVisit(
+      ctx,
+      {
+        equipmentId: str(f, "equipmentId"),
+        issueId: str(f, "issueId"),
+        performedOn: str(f, "performedOn"),
+        kind: str(f, "kind") as "preventive",
+        provider: str(f, "provider"),
+        description: str(f, "description"),
+        costHt: str(f, "costHt"),
+        invoiceRef: str(f, "invoiceRef"),
+        nextDueOn: str(f, "nextDueOn"),
+        resolveIssue: f.get("resolveIssue") === "on",
+        registerTopic: str(f, "registerTopic"),
+      },
+      f.getAll("alsoEquipment").map(String),
+    );
+    if (rows.length > 1) return `Passage noté pour ${rows.length} équipements.`;
+    const r = rows[0]!;
     return r.nextDueOn
       ? `Intervention enregistrée. Prochain entretien le ${r.nextDueOn.split("-").reverse().join("/")}.`
       : "Intervention enregistrée.";

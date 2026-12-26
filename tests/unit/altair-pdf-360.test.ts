@@ -15,7 +15,7 @@ import {
   sweepJobs,
   type JobView,
 } from "@/lib/pdf-engine/jobs";
-import { wordRetention } from "@/lib/pdf-engine/parse";
+import { wordRetention } from "@/lib/pdf-engine/retention";
 import { pageRuns } from "@/lib/pdf-engine/qc";
 import { drawings, dropHiddenAppearances, layersOff } from "@/lib/pdf-engine/hidden";
 import { paperLevel, turnedSize, untilt } from "@/lib/pdf-engine/ocr-variants";
@@ -141,7 +141,7 @@ describe("AltairPDF, caviarder", () => {
       d.context.obj({ A: PDFString.of("Voir Dupontel"), B: [PDFString.of("Menu"), { C: PDFString.of("DUPONTEL") }] }),
     );
     d.catalog.set(PDFName.of("Essai"), ref);
-    expect(scrubStrings(d, ["Dupontel"])).toBe(2);
+    expect(await scrubStrings(d, ["Dupontel"])).toBe(2);
     expect(String(d.context.lookup(ref))).not.toMatch(/dupontel/i);
     expect(String(d.context.lookup(ref))).toMatch(/Menu/);
   });
@@ -167,10 +167,10 @@ describe("AltairPDF, contrôle qualité", () => {
       [3, 4],
     ]);
   });
-  it("un mot collé au numéro de page ajouté n'est pas compté comme perdu", () => {
-    expect(wordRetention("Restaurant Exemple", "Restaurant ExemplePage 1 sur 1")).toBe(1);
-    expect(wordRetention("Exemple Exemple", "ExemplePage")).toBe(0.5);
-    expect(wordRetention("Total net", "Total")).toBe(0.5);
+  it("un mot collé au numéro de page ajouté n'est pas compté comme perdu", async () => {
+    expect(await wordRetention("Restaurant Exemple", "Restaurant ExemplePage 1 sur 1")).toBe(1);
+    expect(await wordRetention("Exemple Exemple", "ExemplePage")).toBe(0.5);
+    expect(await wordRetention("Total net", "Total")).toBe(0.5);
   });
 });
 

@@ -11,8 +11,8 @@ import {
   type OperatingResult,
   costOnSide,
   Money,
-  addDays,
   comparisonPeriod,
+  wholeMonths,
   moneyCards,
   salesSide,
   yearLabel,
@@ -178,7 +178,7 @@ export async function moneyLinks(
 }
 
 /** Période faite de mois calendaires entiers : on compare à date (décembre face à décembre), sinon au même jour de semaine. */
-export const isWholeMonths = (p: Period) => p.from.endsWith("-01") && addDays(p.to, 1).endsWith("-01");
+export const isWholeMonths = (p: Period) => wholeMonths(p) > 0;
 export const yearCompareMode = (p: Period): ProfitCompareMode => (isWholeMonths(p) ? "same_date" : "same_weekday");
 
 async function lossRows(ctx: AccessContext, establishmentIds: string[], p: Period, dbx: DB) {

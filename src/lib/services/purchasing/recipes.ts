@@ -1034,6 +1034,11 @@ export async function productionPlan(
     .filter((g) => !g.recipe.archivedAt && g.recipe.sellingPriceTtc !== null && g.recipe.course !== "preparation")
     .map((g) => ({ id: g.recipe.id, name: g.recipe.name, course: g.recipe.course, portions: g.recipe.portions }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  // Plats sans prix de vente : absents de la liste, l'écran dit lesquels (appli Commande, tour 129).
+  const unpriced = graph
+    .filter((g) => !g.recipe.archivedAt && g.recipe.sellingPriceTtc === null && g.recipe.course !== "preparation")
+    .map((g) => ({ id: g.recipe.id, name: g.recipe.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
   const items = itemIds.length
     ? await dbx
@@ -1056,5 +1061,5 @@ export async function productionPlan(
     items,
     plan.filter((p) => sold.has(p.recipeId)).slice(0, 300),
   );
-  return { dishes, result };
+  return { dishes, unpriced, result };
 }

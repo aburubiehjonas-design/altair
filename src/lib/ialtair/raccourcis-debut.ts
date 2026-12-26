@@ -192,7 +192,7 @@ export const raccourcisJoursEtRayons = (texte: string): string =>
   texte
     // « CA des lundis de novembre », « combien je fais le lundi » : ces jours-là, et non tout le mois ni le dernier lundi.
     .replace(
-      /^(?:le |mon |les |mes )?(?:ca|chiffre(?: d affaires)?|ventes) (?:des|les|du|le|de tous les|tous les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s? (?=(?:de |d |en |au mois |cette annee|l an|depuis |ce mois|le mois))(?!(?:de |d )?(?:la semaine|cette semaine|avant|apres))/,
+      /^(?:le |mon |les |mes )?(?:ca|chiffre(?: d affaires)?|ventes) (?:des|les|du|le|de tous les|tous les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s? (?=(?:de |d |en |au mois |cette annee|l an|depuis |ce mois|(?:le |du )mois|(?:le |du )trimestre|ce trimestre))(?!(?:de |d )?(?:la semaine|cette semaine|avant|apres))/,
       "ca moyen des $1s ",
     )
     .replace(
@@ -201,8 +201,13 @@ export const raccourcisJoursEtRayons = (texte: string): string =>
     )
     // « Ticket moyen du samedi en novembre » : ces samedis-là.
     .replace(
-      /^(?:le |mon |les |mes |combien de |nombre de )?(ticket moyen|panier moyen|couverts|clients) (?:des|les|du|le|de tous les|tous les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s? (?=(?:de |d |en |au mois |cette annee|l an|depuis |ce mois|le mois))(?!(?:de |d )?(?:la semaine|cette semaine|avant|apres))/,
+      /^(?:le |mon |les |mes |combien de |nombre de )?(ticket moyen|panier moyen|couverts|clients) (?:des|les|du|le|de tous les|tous les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s? (?=(?:de |d |en |au mois |cette annee|l an|depuis |ce mois|(?:le |du )mois|(?:le |du )trimestre|ce trimestre))(?!(?:de |d )?(?:la semaine|cette semaine|avant|apres))/,
       "$1 moyen des $2s ",
+    )
+    // « Combien j'ai fait le week-end l'an dernier ? ».
+    .replace(
+      /^combien (?:est ce que )?(?:j ai|on a|nous avons|je|on) (?:fait|vendu|gagne|fais|vends?) (?:le|les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s? (?=(?:de |d |en |cette annee|l an|depuis |ce mois|(?:le |du )mois|(?:le |du )trimestre|ce trimestre))(?!(?:de |d )?(?:la semaine|cette semaine|avant|apres))/,
+      "ca moyen des $1s ",
     )
     .replace(/^(ticket|panier) moyen moyen /, "$1 moyen ")
     .replace(

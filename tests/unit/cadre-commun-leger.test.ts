@@ -11,7 +11,13 @@ const staticImports = (f: string) =>
 
 describe("cadre commun : pas de code inutile dans chaque page", () => {
   it("la mise en page ne charge pas d'office les écrans de tablette ni des applis", () => {
-    const files = staticImports("src/app/(app)/layout.tsx");
+    const files = [
+      "layout.tsx",
+      "cadre-tablette.tsx",
+      "cadre-compte.tsx",
+      "cadre-bandeaux.tsx",
+      "cadre-en-tete.tsx",
+    ].flatMap((f) => staticImports(`src/app/(app)/${f}`));
     for (const f of [
       "device-logout",
       "store-app-link-guard",

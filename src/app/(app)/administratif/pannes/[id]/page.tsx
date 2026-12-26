@@ -8,6 +8,7 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { formatPhone, telHref } from "@/lib/administratif/directory";
 import { MaintenanceError, equipmentSheet, listIssues } from "@/lib/services/compliance/maintenance";
 import { equipmentInvoices, seesRepairCosts } from "@/lib/services/compliance/maintenance-repairs";
+import { otherEquipment } from "@/lib/services/compliance/maintenance-visite";
 import { INTERVENTION_KINDS, issueStatusLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
 import { AddFold } from "@/components/ui/add-fold";
@@ -138,10 +139,11 @@ export default async function EquipmentPage({
   // Un frigo suivi en température se retire dans HACCP, avec ses relevés et sa sonde.
   const canRetire = hasPermission(s.ctx, "haccp.manage") && (!!retired || !e.tempTracked);
   const menu = hasPermission(s.ctx, "compliance.view");
-  const [scope, issues, invoices] = await Promise.all([
+  const [scope, issues, invoices, others] = await Promise.all([
     loadScope(s.ctx, { e: e.establishmentId }, { allowAll: false }),
     listIssues(s.ctx, e.establishmentId, { equipmentId: e.id }),
     costs ? equipmentInvoices(s.ctx, e.id) : [],
+    manage ? otherEquipment(s.ctx, e.establishmentId, e.id) : [],
   ]);
   const q = `?e=${e.establishmentId}`;
   const today = todayParis();
@@ -301,6 +303,7 @@ export default async function EquipmentPage({
                   <AddFold label="Noter un entretien ou une réparation" open={noting}>
                     <InterventionForm
                       equipment={[{ id: e.id, name: e.name, kind: e.kind }]}
+                      others={others}
                       kinds={INTERVENTION_KINDS}
                       known={issues
                         .filter((i) => i.status !== "resolu")
