@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.9500.0)** : audit 360°, chantier 13, tour 93 : très gros restaurant ouvert page par page ; exports, comparaison, mercuriales et clôtures n'arrêtent plus le site.
+**26/12/2026 (v0.9580.0)** : audit 360°, chantier 13, tour 93 : très gros restaurant ouvert page par page ; exports, comparaison, mercuriales et clôtures n'arrêtent plus le site.
 **26/12/2026 (v0.8790.0)** : AltairPDF, audit 360°, chantier 13, tour 92 : très gros classeurs Excel écrits et relus par morceaux.
 **26/12/2026 (v0.2531.0)** : HACCP, audit 360°, tours 48 et 49 : plan de maîtrise et réponse à un écart relus avant validation s'ils viennent de changer, réponses des collègues gardées (C01-289 à C01-291).
 **26/12/2026 (v0.2534)** : Marketing, tour 44 : noms accordés dans les textes à marqueurs, horaires estimés jamais donnés pour vrais.
