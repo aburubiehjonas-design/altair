@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { LogOut, X } from "lucide-react";
 import { oublierFichiers } from "@/lib/web/oublier-fichiers";
 import { unpairDeviceAction } from "@/app/tablette/actions";
+import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 
 /**
  * Bouton « Déconnexion » d'une tablette ou d'un téléphone appairé (HACCP, Achats, borne de pointage), v0.364.
@@ -77,7 +78,7 @@ export function DeviceLogout({
         onClick={() => {
           if (mode === "pointeuse") setWaiting(waitingPunches());
           if (mode === "haccp") setWaiting(waitingHaccp());
-          ref.current?.showModal();
+          ouvrirFenetre(ref.current);
         }}
         data-device-logout
         className="inline-flex h-10 min-w-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted touch-manipulation hover:text-fg"
@@ -87,10 +88,11 @@ export function DeviceLogout({
       </button>
       <dialog
         ref={ref}
+        onCancel={surAnnulation}
         aria-label="Déconnecter cet appareil"
         className="m-auto w-[min(420px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
         onClick={(e) => {
-          if (e.target === ref.current) ref.current?.close();
+          if (e.target === ref.current) fermerFenetre(ref.current);
         }}
       >
         <div className="flex items-start justify-between gap-3 px-6 pt-6">
@@ -102,7 +104,7 @@ export function DeviceLogout({
           </div>
           <button
             type="button"
-            onClick={() => ref.current?.close()}
+            onClick={() => fermerFenetre(ref.current)}
             aria-label="Fermer"
             className="-mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-surface-2"
           >
@@ -161,7 +163,7 @@ export function DeviceLogout({
           </button>
           <button
             type="button"
-            onClick={() => ref.current?.close()}
+            onClick={() => fermerFenetre(ref.current)}
             className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-border text-base font-semibold touch-manipulation"
           >
             Annuler

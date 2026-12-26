@@ -289,6 +289,9 @@ describe("PDF et envois", () => {
     expect(await runObjectiveSendings(TODAY, "10:00")).toEqual({ sent: 0, skipped: 0 });
     await sell(daysBetween("2026-12-22", "2026-12-27"));
     expect(await runObjectiveSendings("2026-12-28", "08:59")).toEqual({ sent: 0, skipped: 0 });
+    // Rattrapage du lendemain : ni la nuit ni le soir (C16-175).
+    for (const t of ["00:05", "08:59", "20:00", "23:30"])
+      expect(await runObjectiveSendings("2026-12-29", t)).toEqual({ sent: 0, skipped: 0 });
     // Deux passages en même temps : un seul envoi.
     const both = await Promise.all([
       runObjectiveSendings("2026-12-28", "09:00"),

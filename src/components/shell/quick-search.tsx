@@ -1,12 +1,13 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { useClientValue } from "@/lib/react/use-client-value";
 import { useLatest } from "@/lib/react/use-latest";
 import { parseStringList, readStored, writeStored } from "@/lib/react/use-stored";
 import type { NavCategory } from "@/lib/shell/categories";
 import { setSharedPages } from "./recent-pages";
+import { earlyKey } from "@/lib/shell/early-keys";
 import { NEW_LABEL, flattenPages, goTarget, pageForPath, pushRecent } from "@/lib/shell/quick";
 import type { QuickAsk, QuickSearchDialogs } from "./quick-search-dialogs";
 
@@ -54,13 +55,24 @@ export function QuickSearch({ categories, userId }: { categories: NavCategory[];
     if (p) writeStored(storageKey, JSON.stringify(pushRecent(parseStringList(readStored(storageKey)), p.href)));
   }, [path, pages, storageKey]);
 
+  /** Lettres tapées avant que la fenêtre de recherche soit ouverte. */
+  const early = useRef<string | null>(null);
+  const takeEarly = () => {
+    const typed = early.current;
+    early.current = null;
+    return typed;
+  };
   const open = (kind: QuickAsk["kind"]) => {
+    early.current = kind === "search" ? "" : null;
     setAsk((a) => ({ kind, n: (a?.n ?? 0) + 1 }));
     if (!Dialogs)
       loadDialogs().then(
         (d) => setDialogs(() => d),
         // Fichier introuvable (coupure) : la page de recherche complète prend le relais.
-        () => kind === "search" && router.push("/recherche"),
+        () => {
+          const typed = takeEarly();
+          if (kind === "search") router.push(typed ? `/recherche?q=${encodeURIComponent(typed)}` : "/recherche");
+        },
       );
   };
 
@@ -74,6 +86,14 @@ export function QuickSearch({ categories, userId }: { categories: NavCategory[];
         e.preventDefault();
         show("search");
         return;
+      }
+      if (early.current !== null && !e.ctrlKey && !e.metaKey && !e.isComposing) {
+        const { typed, taken } = earlyKey(early.current, e.key);
+        early.current = typed;
+        if (taken) {
+          e.preventDefault();
+          return;
+        }
       }
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || isTyping(e.target)) return;
       if (document.querySelector("dialog[open]")) return;
@@ -122,7 +142,14 @@ export function QuickSearch({ categories, userId }: { categories: NavCategory[];
         <Search className="h-[18px] w-[18px]" aria-hidden />
       </button>
       {Dialogs && ask && (
-        <Dialogs ask={ask} pages={pages} storageKey={storageKey} categories={categories} ctrl={ctrl} />
+        <Dialogs
+          ask={ask}
+          takeEarly={takeEarly}
+          pages={pages}
+          storageKey={storageKey}
+          categories={categories}
+          ctrl={ctrl}
+        />
       )}
     </>
   );

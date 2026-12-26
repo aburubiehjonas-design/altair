@@ -76,7 +76,7 @@ export function GroupRequests({ leads, manage, focus }: { leads: LeadItem[]; man
       ) : (
         <ul className="divide-y divide-border">
           <StagedRows
-            first={15}
+            first={8}
             rows={leads.map((l) => {
               const open = OPEN_STAGES.includes(l.stage);
               const source = LEAD_SOURCES.find((s) => s.code === l.source)?.label;
@@ -84,7 +84,8 @@ export function GroupRequests({ leads, manage, focus }: { leads: LeadItem[]; man
                 <li
                   key={l.id}
                   id={`demande-${l.id}`}
-                  className={`scroll-mt-24 space-y-2 px-5 py-4 text-sm ${focus === l.id ? "bg-accent-soft" : ""}`}
+                  // Demandes loin de l'écran : pas mises en page (chantier 10, tour 45).
+                  className={`scroll-mt-24 space-y-2 [contain-intrinsic-size:auto_15rem] [content-visibility:auto] px-5 py-4 text-sm ${focus === l.id ? "bg-accent-soft" : ""}`}
                   data-lead={l.id}
                 >
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

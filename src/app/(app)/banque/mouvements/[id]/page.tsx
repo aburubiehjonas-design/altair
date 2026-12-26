@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
@@ -62,6 +63,7 @@ export default async function OperationPage({
 
   return (
     <>
+      <RestaurantFiche id={t.establishmentId} />
       <PageHeader
         eyebrow="Finance › Opérations"
         title={t.label ?? "Opération"}

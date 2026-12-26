@@ -36,7 +36,8 @@ import { activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/c
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 const T = schema.objectiveSendings;
-const SEND_AT = "09:00";
+const SEND_AT = "09:00",
+  SEND_UNTIL = "20:00";
 export type ObjectivePdf = "semaine" | "bilan" | "plan";
 
 /** Sans accès aux chiffres de Finance, un compte ne reçoit que la version sans salaires. */
@@ -285,8 +286,8 @@ export async function runObjectiveSendings(
 ): Promise<{ sent: number; skipped: number }> {
   const monday = mondayOf(today),
     first = `${today.slice(0, 7)}-01`;
-  const open = (day: string) => today > day || hhmm >= SEND_AT;
-  if (!open(monday) && !open(first)) return { sent: 0, skipped: 0 };
+  // Ni avant 9 h ni le soir, le lendemain non plus : le rattrapage partait à minuit (C16-175).
+  if (hhmm < SEND_AT || hhmm >= SEND_UNTIL) return { sent: 0, skipped: 0 };
   const O = schema.organizations,
     S = schema.salesEntries;
   const rows = await dbx
@@ -308,8 +309,8 @@ export async function runObjectiveSendings(
   const suite = chacun("objectif et analyses");
   for (const { t, est, isDemo } of rows)
     await suite.essayer(`établissement ${t.establishmentId}`, async () => {
-      const week = t.weekOn && open(monday) && (t.lastWeek ?? "") < monday;
-      const month = (t.reviewOn || t.planOn) && open(first) && (t.lastMonth ?? "") < first;
+      const week = t.weekOn && (t.lastWeek ?? "") < monday;
+      const month = (t.reviewOn || t.planOn) && (t.lastMonth ?? "") < first;
       for (const p of [
         ...(week
           ? [{ from: addDays(monday, -7), start: monday, mark: { lastWeek: monday }, kinds: ["semaine"] as const }]
@@ -345,7 +346,7 @@ export async function runObjectiveSendings(
         while (expected > p.from && usual[isoWeekday(expected) - 1] === null) expected = addDays(expected, -1);
         // Les ventes du dernier jour manquent encore : on attend le lendemain matin, puis on envoie avec la date des ventes.
         const nextDay = addDays(p.start, 1);
-        const late = today > nextDay || (today === nextDay && hhmm >= SEND_AT);
+        const late = today >= nextDay;
         if ((!sold || sold < expected) && !late) continue;
         // Boîte d'envoi coupée (mot de passe changé, compte suspendu) : on réessaie pendant trois jours au lieu de perdre l'envoi.
         const cfg = isDemo ? null : await activeMailConfig(t.organizationId, dbx);

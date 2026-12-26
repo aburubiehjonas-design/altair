@@ -361,11 +361,14 @@ export async function treasury(
   // C19-019 : les encaissements estimés ne vont jamais sans les sorties habituelles, comme sur la page Trésorerie.
   const habitualFlows: Flow[] = [];
   let missingOutflows: string[] = [];
+  let planNotes: string[] = [];
   if (salesFlows.length) {
     const past = await statementHistory(ctx, establishmentId, addDays(today, -215), today, dbx);
     const planned = plannedOver(plans, today, end);
     const known = habitualOutflows(past, today, end, planned.replaced);
     const habitual = planned.keep(known);
+    const far = addDays(today, 230);
+    planNotes = [...planned.notes, ...planned.smaller(habitualOutflows(past, today, far, new Set()), far)];
     const purchases = upcomingPurchases(
       past,
       [
@@ -436,6 +439,7 @@ export async function treasury(
         isDemo,
         warnings: [
           ...(salesNote ? [salesNote] : []),
+          ...planNotes,
           ...(missingOutflows.length
             ? [
                 `Solde prévu trop optimiste : ces sorties ne sont ni reconnues dans les relevés ni saisies dans Flux prévus : ${missingOutflows.join(", ")}.`,
@@ -500,6 +504,7 @@ export async function treasury(
     salesTotal: salesFlows.length ? sum(salesFlows) : null,
     salesNote,
     missingOutflows,
+    planNotes,
     credits: credits.map((u) => ({
       id: u.id,
       supplier: u.supplier,

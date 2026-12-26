@@ -13,6 +13,7 @@ import {
   SERVICES,
   THAW_STORAGE,
   labelDateTitle,
+  joursSaisis,
   labelDlc,
   MAX_LABEL_DAYS,
   labelStartTitle,
@@ -28,6 +29,7 @@ import { PrinterPanel } from "./printer-panel";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { haccpWait, useEnvoiGarde } from "../offline-sync";
+import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 
 const idle: LabelPrintState = { status: "idle", message: null };
 const WEEKDAY = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
@@ -243,7 +245,7 @@ export function LabelForm({
   });
   const open = (c: Choice) => {
     setPicked(c);
-    dialog.current?.showModal();
+    ouvrirFenetre(dialog.current);
   };
   /** Base vide ou nom introuvable : l'étiquette se fait quand même, au nom tapé (préparation : allergènes à cocher). */
   const freeButton = (text: string) => (
@@ -259,7 +261,7 @@ export function LabelForm({
   const freeNoun = kind === "temoin" ? "plat" : kind === "production" ? "préparation" : "produit";
   const opensWithChoice = useRef(picked !== null);
   useEffect(() => {
-    if (opensWithChoice.current) dialog.current?.showModal();
+    if (opensWithChoice.current) ouvrirFenetre(dialog.current);
   }, []);
 
   // Après l'enregistrement : impression lancée, fenêtre fermée, produit remonté dans les récents.
@@ -420,11 +422,12 @@ export function LabelForm({
 
       <dialog
         ref={dialog}
+        onCancel={surAnnulation}
         aria-label="Vérifier et imprimer"
         onClose={() => setPicked(null)}
         className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
         onClick={(e) => {
-          if (e.target === dialog.current) dialog.current?.close();
+          if (e.target === dialog.current) fermerFenetre(dialog.current);
         }}
       >
         {picked && (
@@ -443,7 +446,7 @@ export function LabelForm({
             dispatch={dispatch}
             pending={pending}
             state={s}
-            onClose={() => dialog.current?.close()}
+            onClose={() => fermerFenetre(dialog.current)}
           />
         )}
       </dialog>
@@ -605,9 +608,11 @@ function CheckSheet({
             </p>
           ) : (
             <p className="mt-1 text-sm font-semibold text-warning" data-label-days-needed>
-              {tropLong
-                ? `${MAX_LABEL_DAYS} jours au plus : corrigez la durée ci-dessous.`
-                : "Indiquez la durée de conservation ci-dessous."}
+              {n !== null && !Number.isInteger(n)
+                ? "Nombre entier de jours, sans virgule : corrigez la durée ci-dessous."
+                : tropLong
+                  ? `${MAX_LABEL_DAYS} jours au plus : corrigez la durée ci-dessous.`
+                  : "Indiquez la durée de conservation ci-dessous."}
             </p>
           )}
           {kind !== "temoin" && (
@@ -625,7 +630,7 @@ function CheckSheet({
                 inputMode="numeric"
                 pattern="[0-9]*"
                 value={days}
-                onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                onChange={(e) => setDays(joursSaisis(e.target.value))}
                 placeholder="Ex. 3"
                 className="h-11 w-20 text-center text-base"
               />
@@ -927,9 +932,11 @@ function CheckSheet({
             : originPassed && dateKind === "dlc"
               ? "DLC passée"
               : !preview
-                ? tropLong
-                  ? `${MAX_LABEL_DAYS} jours au plus`
-                  : "Indiquez la durée"
+                ? n !== null && !Number.isInteger(n)
+                  ? "Jours sans virgule"
+                  : tropLong
+                    ? `${MAX_LABEL_DAYS} jours au plus`
+                    : "Indiquez la durée"
                 : needPreparer
                   ? "Touchez le préparateur"
                   : needAllergens

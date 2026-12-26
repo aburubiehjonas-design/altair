@@ -20,6 +20,7 @@ import { fileSensitivity, managerCanReadFile, signatureFileCategory } from "@/li
 import { sealSignedPdf, sha256 } from "@/lib/documents/sign";
 import { DrawnSignatureError, parseDrawnSignature, pngIntact } from "@/lib/documents/drawn-signature";
 import {
+  CODE_MINUTES,
   signatureCodeMail,
   signatureDoneMail,
   signatureRefusedMail,
@@ -70,8 +71,7 @@ export const SIGNATURE_STATUS_LABEL: Record<string, string> = {
   annule: "Annulé",
 };
 export const LINK_DAYS = 14;
-const CODE_MINUTES = 15,
-  MAX_CODES = 5,
+const MAX_CODES = 5,
   MAX_ATTEMPTS = 5;
 
 type Row = typeof schema.signatureRequests.$inferSelect;

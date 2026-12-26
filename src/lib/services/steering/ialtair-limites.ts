@@ -64,7 +64,7 @@ export const LIMITES: readonly {
     lien: { href: "/equipe", label: "Voir l'équipe" },
   },
   {
-    mots: /(?<= |^)coute(?:nt)? (?:\w+ ){0,3}heures? d ouverture(?= |$)/,
+    mots: /(?<= |^)coute(?:nt)? (?:\w+ ){0,3}heures? (?:d ouverture|de fermeture)(?= |$)|(?<= |^)heures? (?:d ouverture|de fermeture) (?:\w+ ){0,5}cout(?:e|ent|erait)(?= |$)/,
     titre: "Coût d'une heure d'ouverture",
     texte:
       "Je ne calcule pas ce coût : il faudrait répartir toutes vos charges sur vos heures d'ouverture. Demandez « Quelles sont mes charges fixes par jour ? » pour vous en approcher.",
@@ -231,13 +231,6 @@ export const LIMITES: readonly {
       "Je ne peux pas le vérifier : votre comptabilité officielle est dans Pennylane. Je peux dire si des achats manquent sans doute dans mes calculs : demandez « Y a-t-il des anomalies ? ».",
   },
   {
-    mots: /^(?:quand|a quel moment)(?: est ce que| est ce qu)? (?:.* )?(?:faire|compter|refaire) (?:l |mon |un |le )?(?:inventaire|stock)$/,
-    titre: "Quand faire l'inventaire",
-    texte:
-      "Le plus simple est le dernier soir du mois, après le service : le coût matière du mois est alors juste. Je ne tiens pas de calendrier d'inventaire.",
-    lien: { href: "/stocks", label: "Voir le stock" },
-  },
-  {
     mots: /(?<= |^)si (?:j |je |on |nous )?(?:ouvre|ouvrais|ouvrait|ouvrons|ferme|fermais|reste ouvert)(?: \w+){0,2} (?:une|deux|1|2) heures? (?:de plus|plus (?:tot|tard)|en plus)(?= |$)/,
     titre: "Changer vos horaires",
     texte:
@@ -250,7 +243,7 @@ export const LIMITES: readonly {
       "Je ne choisis pas vos dates. Pour repérer une période calme, demandez-moi « Quel mois est le plus faible ? » ou « Quel jour est le plus calme ? ».",
   },
   {
-    mots: /(?<= |^)(?:cotisations? (?:sociales?|patronales?|salariales?)|charges? (?:sociales?|patronales?))(?= |$)/,
+    mots: /(?<= |^)(?:cotisations?(?: (?:sociales?|patronales?|salariales?))?|charges? (?:sociales?|patronales?))(?= |$)/,
     titre: "Cotisations sociales",
     texte:
       "Je compte les salaires et les cotisations ensemble : je ne donne pas les cotisations seules. La page Masse salariale montre le total, vos bulletins de paie le détail.",
@@ -484,7 +477,7 @@ export const LIMITES: readonly {
       "Je ne sais pas quel membre de l'équipe a fait une remise, un offert ou une annulation. Cette information est dans votre caisse. Demandez « Combien de remises ce mois-ci ? » pour le montant.",
   },
   {
-    mots: /(?<= |^)(?:quand|quel jour|quels jours|combien d heures?|a quelle heure|mes heures) (?:\w+ ){0,3}(?:je|me|j) (?:travaille|bosse|commence|finis|termine|reste)(?= |$)(?! (?:a perte|plus|dans|de l|pour))|(?<= |^)combien de (?:jours|heures) (?:est ce que )?(?:j ai|je|ai je) (?:travaille|bosse|fait)(?= |$)|(?<= |^)mes (?:prochains? )?(?:shifts?|horaires?)(?= |$)(?! d ouverture)|(?<= |^)mon (?:conge|absence|arret) (?:\w+ ){0,3}(?:accepte\w*|valide\w*|refuse\w*)(?= |$)/,
+    mots: /(?<= |^)(?:quand|quel jour|quels jours|combien d heures?|a quelle heure|mes heures) (?:\w+ ){0,3}(?:je|me|j) (?:travaille|bosse|commence|finis|termine|reste)(?= |$)(?! (?:a perte|plus|dans|de l|pour))|(?<= |^)combien de (?:jours|heures) (?:est ce que )?(?:j ai|je|ai je) (?:travaille|bosse|fait)(?= |$)(?! a perte)|(?<= |^)mes (?:prochains? )?(?:shifts?|horaires?)(?= |$)(?! d ouverture)|(?<= |^)mon (?:conge|absence|arret) (?:\w+ ){0,3}(?:accepte\w*|valide\w*|refuse\w*)(?= |$)/,
     titre: "Mon planning",
     texte: "Vos propres horaires, vos heures et la réponse à vos demandes sont dans « Mon planning ».",
     lien: { href: "/mon-planning", label: "Ouvrir Mon planning" },
@@ -503,7 +496,7 @@ export const LIMITES: readonly {
     lien: { href: "/ventes/caisse", label: "Voir les clôtures" },
   },
   {
-    mots: /(?<= |^)factures? (?:\w+ ){0,3}(?:pas (?:encore )?|non |a )(?:valide\w*|valider|verifie\w*|verifier)(?= |$)/,
+    mots: /(?<= |^)factures? (?:\w+ ){0,3}(?:pas (?:encore )?|non |a )(?:valide\w*|valider|verifie\w*|verifier)(?= |$)|(?<= |^)factures? (?:\w+ ){0,3}(?:en )?attente (?:de |d )(?:validation|verification)(?= |$)/,
     titre: "Factures à valider",
     texte:
       "Une facture d'achat enregistrée compte tout de suite dans vos chiffres : je ne sais pas lesquelles vous avez relues.",

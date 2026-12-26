@@ -36,9 +36,25 @@ export function periodeEcrite(texte: string, p: PeriodeLue | null): string {
     : texte;
 }
 
+const PERIODE_D_AVANT = /(?<= |^)periode (?:d avant|precedente|passee)(?= |$)/;
 /** Période de comparaison écrite, ramenée à la même durée quand la première est en cours. */
 export function reference(p: PeriodeLue, contre: string | null, today: string): PeriodeLue | null {
-  const r = contre ? lirePeriode(contre, today) : null;
+  const r = contre && !PERIODE_D_AVANT.test(contre) ? lirePeriode(contre, today) : null;
+  // « Novembre par rapport au mois d'avant » en décembre : octobre, et non novembre comparé à lui-même.
+  if (
+    contre &&
+    (r ? r.entiere.from === p.entiere.from && r.entiere.to === p.entiere.to : PERIODE_D_AVANT.test(contre))
+  ) {
+    const { avant, avantDit } = comparaisons(p);
+    return {
+      ...p,
+      period: avant,
+      entiere: avant,
+      enCours: false,
+      arret: 0,
+      dit: avecDates(minuscule(avantDit), avant),
+    };
+  }
   // « novembre par rapport à l'an dernier » : la comparaison à un an est déjà dans chaque réponse.
   if (!r || (r.nature !== p.nature && r.nature === "annee")) return null;
   // « Le mois, c'est mieux que samedi ? » : un mois face à un seul jour ne dit rien.

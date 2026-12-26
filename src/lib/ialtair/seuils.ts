@@ -206,7 +206,7 @@ const COUT_PLANNING = ici(
   "(?:cout\\w*|coute\\w*|prix) (?:\\w+ ){0,3}plannings?|plannings? (?:\\w+ ){0,5}(?:coute\\w*|cout)|masse salariale (?:prevue|planifiee)",
 );
 const SE_VEND = ici(
-  "vend(?:ent|u|us|ue|ues)? (?:\\w+ )?le (?:plus|mieux|moins)|(?:top|flop|meilleures|pires) (?:\\w+ ){0,2}ventes|(?:plus|moins|mieux) vendu\\w*",
+  "vend(?:ent|u|us|ue|ues)? (?:\\w+ )?le (?:plus|mieux|moins)|(?:top|flop|meilleures|pires) (?:\\w+ ){0,2}ventes|(?:plus|moins|mieux) vendu\\w*|(?:plats?|produits?|formules?|menus?) (?:\\w+ ){0,2}(?:plus|moins) (?:commandee?s?|demandee?s?|consommee?s?|prise?s?)|(?:plats?|produits?) (?:qui |que |les |mes |clients? |on ){0,3}(?:commandent|commande|prennent|prend|part|partent|sort|sortent|marche|marchent) le (?:plus|moins|mieux)",
 );
 const LE_JOUR = ici("(?:le|les|du) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week ?end)s?");
 

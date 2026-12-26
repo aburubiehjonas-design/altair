@@ -20,7 +20,7 @@ describe("Achats au téléphone : pages plus courtes", () => {
     expect(s.match(/compact \? "" : "max-md:hidden"/g)).toHaveLength(2);
   });
   it("comparatif : un fournisseur jamais comparé n'affiche pas « 0 € » d'économies (C03-224)", () => {
-    const s = read("src/app/(app)/achats/comparatif/page.tsx");
+    const s = read("src/app/(app)/achats/comparatif/vue-fournisseurs.tsx");
     expect(s).toMatch(/: r\.compared \? \(\s*<span className="text-success">0 €<\/span>\s*\) : \(\s*"—"/);
   });
   it("formulaires repliés au téléphone seulement, le filtre reste ouvert quand il sert (C03-225)", () => {
@@ -62,7 +62,7 @@ it("téléphone et tablette : photo du produit à côté de ses boutons, command
 
 it("comparatif : le franco se lit comme dans Fournisseurs, bouteilles et litres compris (C03-248)", () => {
   // Un minimum en bouteilles s'affichait « donnée manquante », et « Sans franco » d'un côté valait un manque de l'autre.
-  const s = read("src/app/(app)/achats/comparatif/page.tsx");
+  const s = read("src/app/(app)/achats/comparatif/vue-fournisseurs.tsx");
   expect(s).toContain("francoOf(sup)");
   expect(s).not.toContain("sup.minOrderHt");
 });

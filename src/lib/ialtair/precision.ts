@@ -157,6 +157,11 @@ function choisi(choix: Choix, texte: string) {
   const xs = Object.entries(choix).filter(([, [demande]]) => ici(demande.source).test(texte));
   return xs.length === 1 ? { dit: xs[0]![0], libelle: xs[0]![1][1] } : null;
 }
+/** « Combien de CB et combien d'espèces ? » : les moyens nommés quand il y en a au moins deux. */
+export const paiementsDemandes = (texte: string) => {
+  const xs = Object.entries(PAIEMENTS).filter(([, [demande]]) => ici(demande.source).test(texte));
+  return xs.length > 1 ? xs.map(([dit, [, libelle]]) => ({ dit, libelle })) : [];
+};
 export const paiementDemande = (texte: string) => choisi(PAIEMENTS, texte);
 export const canalDemande = (texte: string) => choisi(CANAUX, texte);
 
@@ -222,7 +227,7 @@ const CHIFFRES = new Set<IntentionId>([
   "prime_cost",
 ]);
 const CONNUS_DES_CHIFFRES = new Set(
-  "ht ttc sa excel export exports variables fixes couvert ferme fermes economise economiser atteignable atteindre celui mediane pourcent pourcents croissance salaire semestre million millions glissant glissants cumul cumule cumulee gerant patron merci stp svp please bonjour bonsoir salut hello coucou quoi donc alors calcul rapide vite infos info resume point bilan stats statistique statistiques exercice comptable courant".split(
+  "tot simplement simple ht ttc sa excel export exports variables fixes couvert ferme fermes economise economiser atteignable atteindre celui mediane pourcent pourcents croissance salaire semestre million millions glissant glissants cumul cumule cumulee gerant patron merci stp svp please bonjour bonsoir salut hello coucou quoi donc alors calcul rapide vite infos info resume point bilan stats statistique statistiques exercice comptable courant".split(
     " ",
   ),
 );
@@ -312,12 +317,12 @@ export const motsPropres = (texte: string): string[] =>
       (w) => w.length > 2 && !NI_UN_NOM.has(w) && !PAS_UN_PRODUIT.has(w) && !SANS_PORTEE.has(w) && !VOCABULAIRE.has(w),
     );
 
-/** « Quel serveur vend le plus ? » : la caisse importée ne dit pas qui a fait chaque vente. */
 /** « Le plongeur est rentable ? » : une personne de la cuisine ne vend rien, le classement des serveurs n'y répond pas. */
 export const rapportDUnPoste = (texte: string): boolean =>
-  /(?<= |^)(?:plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?)(?= |$)/.test(texte) &&
+  /(?<= |^)(?:plongeu\w+|cuisinier\w*|chef)(?= |$)/.test(texte) &&
   /(?<= |^)(?:rentables?|rapporte\w*)(?= |$)/.test(texte) &&
   ventesParServeur(texte);
+/** « Quel serveur vend le plus ? » : une question sur les ventes de chaque personne. */
 export const ventesParServeur = (texte: string): boolean =>
   // « Le plongeur est rentable ? », « ce que rapporte un serveur » : aucune vente n'est liée à une personne.
   /^(?:est ce que )?(?:le |la |mon |ma |un |une )?(?:serveu\w+|plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?) (?:est (?:il |elle )?rentable|rapporte (?:combien|quoi|assez))$|^(?:combien |ce que )?rapporte (?:un |une |mon |ma |le |la )(?:serveu\w+|plongeu\w+|cuisinier\w*|barman|chef|salariee?|employee?)$/.test(
@@ -558,7 +563,9 @@ export function prixDeVenteDemande(texte: string): string | null {
     /(?<= |^)(?:prix (?:de |a la )?vente (?:du |de la |de l |des |d un |d une )|(?:a combien (?:je |on |nous )(?:vends?|vendons)|(?:je |on |nous )(?:vends?|vendons) combien) (?:le |la |les |l |mon |ma |mes ))(.+)$/.exec(
       texte,
     )?.[1] ?? /^(?:le |la |les |l )(.+?) (?:je |on )(?:le |la |les |l )?vends? combien$/.exec(texte)?.[1];
-  return suite ? nomDeProduit(suite) : null;
+  // « Le plat du jour » est un nom de la carte, et non une date.
+  const nomme = suite && /^plats? du (?:jour|midi|soir)(?= |$)/.exec(suite)?.[0];
+  return nomme || (suite ? nomDeProduit(suite) : null);
 }
 /** « Prix de revient du café » : ce que coûte le plat, lu dans sa fiche technique. */
 export function prixDeRevientDemande(texte: string): string | null {
@@ -629,6 +636,11 @@ export function joursHabituels(texte: string): { dit: string; rangs: readonly nu
     if (a < b)
       return { dit: `du ${deA[1]} au ${deA[2]}`, rangs: [0, 1, 2, 3, 4, 5, 6].filter((i) => i >= a && i <= b) };
   }
+  // « CA en semaine en novembre » : du lundi au vendredi de ce mois, et non tout le mois.
+  const enSemaine = ici(
+    "en semaine (?:(?:en|de|d|du|sur|pour) )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|20\\d\\d|ce mois|cette annee|le mois dernier|l annee derniere|l an dernier)",
+  );
+  if (enSemaine.test(texte)) return { dit: "en semaine (du lundi au vendredi)", rangs: [0, 1, 2, 3, 4] };
   // « Les samedis de novembre », « les trois derniers samedis » : ces jours-là, et non toute la période.
   const cesJours = CES_JOURS.exec(texte);
   if (cesJours) {

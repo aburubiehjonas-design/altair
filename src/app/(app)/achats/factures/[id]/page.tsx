@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
@@ -47,6 +48,7 @@ export default async function InvoicePage({
   const requests = credit ? [] : await creditRequestsFor(s.ctx, { invoiceId: inv.id });
   return (
     <>
+      <RestaurantFiche id={inv.establishmentId} />
       <PageHeader
         eyebrow={credit ? "Avoir fournisseur" : "Facture fournisseur"}
         title={`${data.supplierName} · n° ${inv.invoiceNumber}`}

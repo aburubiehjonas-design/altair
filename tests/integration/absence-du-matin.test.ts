@@ -3,7 +3,7 @@
  * attestation d'acompte (C02-079). Données fictives uniquement.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { extractText, getDocumentProxy } from "unpdf";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -14,7 +14,7 @@ import { emargementDay, kioskBoard } from "@/lib/services/team/emargement";
 import { latenessOfMonth } from "@/lib/services/team/lateness";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { createDeduction } from "@/lib/services/team/payroll-deductions";
-import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { createShift, setAbsence, updateShift } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { addContract, correctContract, recordDpae } from "@/lib/services/team/team-contrats";
@@ -195,4 +195,37 @@ it("attestation d'acompte : le motif écrit par la direction n'est pas attribué
     .set({ requestedByEmployee: true })
     .where(eq(schema.payrollDeductions.id, d.id));
   expect(await read()).toContain("Motif indiqué par le salarié : Avance de fêtes");
+});
+
+describe("service redonné après un oubli de pointage (C16-172)", () => {
+  it("collègue, autre jour ou heure plus tardive : le rappel repart ; une note changée ne le relance pas", async () => {
+    const day = "2026-12-16",
+      next = "2026-12-17";
+    const [cleo, milo] = [await hire("Cleo"), await hire("Milo")];
+    await db.insert(schema.planningWeeks).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      weekStart: "2026-12-14",
+      publishedAt: at("08:00", "2026-12-13"),
+    });
+    const sent = async (hhmm: string, d = day) => (await runMissedClockAlerts(at(hhmm, d))).sent;
+    const base = { establishmentId: est, employeeId: cleo, date: day, startTime: "10:00", endTime: "19:00" };
+    const { id } = await createShift(A.ctx, base);
+    expect(await sent("10:20")).toBe(1);
+    await updateShift(A.ctx, id, { ...base, note: "Terrasse" });
+    expect(await sent("10:40")).toBe(0);
+
+    await updateShift(A.ctx, id, { ...base, startTime: "12:00" });
+    expect(await sent("12:05")).toBe(0);
+    expect(await sent("12:20")).toBe(1);
+    await updateShift(A.ctx, id, { ...base, startTime: "12:00", employeeId: milo });
+    expect(await sent("12:40")).toBe(1);
+    const [last] = await db
+      .select({ title: schema.notifications.title })
+      .from(schema.notifications)
+      .where(like(schema.notifications.title, "%Milo %"));
+    expect(last!.title).toMatch(/^Oubli de pointage/);
+    await updateShift(A.ctx, id, { ...base, employeeId: milo, date: next });
+    expect(await sent("10:20", next)).toBe(1);
+  });
 });

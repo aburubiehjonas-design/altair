@@ -94,12 +94,14 @@ describe("urgences : le geste d'abord (CA15-69)", () => {
     expect(b.titre).toBe(titre);
     expect(b.texte).toMatch(attendu);
   });
-  it.each(["Ma facture de gaz a augmenté ?", "Combien d'extincteurs il me faut ?", "Mes charges m'étouffent"])(
-    "« %s » n'est pas une urgence",
-    async (q) => {
-      expect((await dire(q)).sujet).not.toBe("definition");
-    },
-  );
+  it.each(["Ma facture de gaz a augmenté ?", "Mes charges m'étouffent"])("« %s » n'est pas une urgence", async (q) => {
+    expect((await dire(q)).sujet).not.toBe("definition");
+  });
+  it("« Combien d'extincteurs il me faut ? » donne la règle, et non une urgence", async () => {
+    const b = await dire("Combien d'extincteurs il me faut ?");
+    expect(b.titre).toBe("Les extincteurs obligatoires");
+    expect(b.texte).not.toMatch(/112|appelez/i);
+  });
 });
 
 describe("autres retours du contre-audit", () => {

@@ -19,7 +19,7 @@ type Risk = Awaited<ReturnType<typeof getDuerp>>["units"][number]["risks"][numbe
 
 function RiskFields({ k, r }: { k: string; r?: Risk }) {
   return (
-    <div className="grid gap-2 md:grid-cols-2">
+    <div className="grid gap-2 md:grid-cols-2 md:items-end">
       <div>
         <Label htmlFor={`g-${k}`} aide="À quel point une personne peut se blesser si l'accident arrive.">
           Gravité (évaluée par l&apos;établissement)
@@ -46,7 +46,7 @@ function RiskFields({ k, r }: { k: string; r?: Risk }) {
           ))}
         </Select>
       </div>
-      <div>
+      <div className="xl:col-span-2">
         <Label htmlFor={`hz-${k}`} required>
           Famille de danger
         </Label>
@@ -58,7 +58,7 @@ function RiskFields({ k, r }: { k: string; r?: Risk }) {
           ))}
         </Select>
       </div>
-      <div>
+      <div className="xl:col-span-2">
         <Label htmlFor={`si-${k}`} required>
           Situation dangereuse
         </Label>
@@ -79,11 +79,11 @@ function RiskFields({ k, r }: { k: string; r?: Risk }) {
         <Label htmlFor={`a-${k}`}>Action de prévention prévue</Label>
         <Input id={`a-${k}`} name="plannedAction" maxLength={1000} defaultValue={r?.plannedAction ?? ""} />
       </div>
-      <div>
+      <div className="xl:col-span-2">
         <Label htmlFor={`o-${k}`}>Responsable</Label>
         <Input id={`o-${k}`} name="actionOwner" maxLength={120} defaultValue={r?.actionOwner ?? ""} />
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 xl:col-span-2">
         <div>
           <Label htmlFor={`d-${k}`}>Échéance</Label>
           <Input id={`d-${k}`} name="actionDue" type="date" defaultValue={r?.actionDue ?? ""} />
@@ -114,7 +114,7 @@ export function RiskEdit({ r, unitId }: { r: Risk; unitId: string }) {
       summaryClassName={opener}
     >
       {() => (
-        <div className="mt-2 grid gap-3 lg:grid-cols-[1fr_auto]">
+        <div className="mt-2 grid gap-3 lg:grid-cols-[1fr_auto] xl:grid-cols-1">
           <ActionForm action={saveRiskAction} hidden={{ id: r.id, unitId }} submit="Enregistrer" className={box}>
             <OpenedSince loadedAt={loadedAt} />
             <RiskFields k={r.id} r={r} />

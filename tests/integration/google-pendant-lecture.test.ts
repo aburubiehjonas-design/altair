@@ -312,6 +312,30 @@ describe("réponses aux avis", () => {
     expect(await bell(/^Avis passé de/)).toHaveLength(2);
   });
 
+  it("avis réécrit, même note, qui parle maintenant d'intoxication : responsables prévenus une fois (C16-173)", async () => {
+    const texte = "Toute la famille a eu une intoxication alimentaire après ce repas";
+    const [a, b, c, d] = [
+      add(L10, 3, "Repas correct, service un peu long", T0),
+      add(L10, 1, texte, T0),
+      add(L10, 2, "Décevant", T0),
+      add(L10, 5, "Parfait", T0),
+    ];
+    c.reviewReply = { comment: "Merci de votre passage", updateTime: later(1).toISOString() };
+    await syncGoogleReviews(A.ctx, est, later(6), db, fake);
+    const avant = (await bell(/^Avis sensible/)).length;
+    a.comment = texte;
+    b.comment = `${texte}, je maintiens`; // déjà signalé
+    c.comment = texte;
+    d.comment = "Parfait, aucune intoxication alimentaire en dix ans"; // 5 étoiles
+    for (const g of [a, b, c, d]) g.updateTime = later(20).toISOString();
+    await syncGoogleReviews(A.ctx, est, later(21), db, fake);
+    await syncGoogleReviews(A.ctx, est, later(60), db, fake);
+    const cloches = (await bell(/^Avis sensible/)).slice(avant);
+    expect(cloches).toHaveLength(2);
+    expect(cloches.filter((n) => /a changé son avis après votre réponse/.test(n.body!))).toHaveLength(1);
+    for (const n of cloches) expect(n.body).toMatch(/Sujet repéré dans le texte : .+\.$/);
+  });
+
   it("avis réécrit : la réponse relue par une personne reste", async () => {
     await auto5();
     const g = add(L10, 5, "Très bon repas", later(5));

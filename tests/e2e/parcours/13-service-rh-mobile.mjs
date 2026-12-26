@@ -109,11 +109,21 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       c10.montree && repas.montree ? 0 : 1,
       "colonne absente sans explication",
     );
+    // C02-207 : sur grand écran, DPAE à côté des mentions, trames sur toute la largeur.
+    await p.goto(BASE + "/equipe/employeur");
+    const [mentions, dpae, trames] = await Promise.all(
+      ["#mentions-employeur", "#dpae-urssaf", "#trames-contrat"].map((x) => p.locator(x).boundingBox()),
+    );
+    assert.ok(Math.abs(mentions.y - dpae.y) <= 1 && dpae.x > mentions.x + mentions.width, "DPAE sous les mentions");
+    assert.ok(trames.width > mentions.width * 1.5, "trames restées dans une demi-largeur");
     await p.goto(BASE + "/equipe/conges");
     if (avant) await p.setViewportSize(avant);
     const row = table.locator("tr[data-leave-row]").filter({ hasNotText: "Non concerné" }).first();
     await row.getByRole("link", { name: "Voir le détail" }).click();
     await p.locator("[data-leave-detail]").waitFor();
+    // C02-206 : un compteur de repos sans objet est dit en une phrase, jamais quatre zéros.
+    const zeros = await p.getByText("Reprises", { exact: true }).count();
+    assert.equal(await p.locator("[data-repos-sans-objet]").count(), zeros ? 0 : 1);
     await p.fill("#adj-a", "-40");
     await p.fill("#adj-r", "Régularisation e2e");
     await p.getByRole("button", { name: "Ajouter" }).click();

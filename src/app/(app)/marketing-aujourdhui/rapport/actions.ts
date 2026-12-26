@@ -31,7 +31,7 @@ export async function setMonthlyReportAction(_p: FormState, f: FormData): Promis
   return {
     status: "success",
     message: r.sendsNow
-      ? `C'est noté : le résumé ${deMois(monthTitle(r.sendsNow))} part dans quelques minutes, puis un nouveau le 1er de chaque mois.`
+      ? `C'est noté : le résumé ${deMois(monthTitle(r.sendsNow))} part ${r.wait ? `${r.wait} à partir de 8 h` : "dans quelques minutes"}, puis un nouveau le 1er de chaque mois.`
       : "C'est noté : vous recevrez ce résumé par e-mail le 1er de chaque mois, à partir de 8 h.",
   };
 }

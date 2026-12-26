@@ -8,6 +8,8 @@ import {
   previewEstablishmentDeletion,
   type DeletionPreview,
 } from "@/lib/services/account/establishment-deletion";
+import { cn } from "@/components/ui/cn";
+import { ponctuation } from "@/lib/format/ponctuation";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteEstablishmentForm } from "./form";
 import { TransferBlockerHelp } from "@/components/admin/transfer-blocker-help";
@@ -51,11 +53,12 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
     throw e;
   }
   const archivedAt = await recentExportAt(s.ctx.organizationId);
+  const blocked = !!p.subscription || p.blockers.length > 0;
   return (
     <>
       <PageHeader
         eyebrow="Réglages"
-        title={`Supprimer « ${p.establishment.name} »`}
+        title={ponctuation(`Supprimer « ${p.establishment.name} »`)}
         description="La suppression est définitive : rien ne pourra être récupéré ensuite."
       />
       <div className="grid gap-6 xl:grid-cols-2">
@@ -78,7 +81,8 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
             Le journal d&apos;audit est conservé.
           </p>
         </Card>
-        <div className="space-y-6">
+        {/* Suppression impossible : sur téléphone, la raison passe avant la liste de ce qui serait effacé (C07-121). */}
+        <div className={cn("space-y-6", blocked && "order-first xl:order-none")} data-deletion-steps>
           <Card data-archive-card>
             <CardTitle>1. Gardez une archive</CardTitle>
             <ArchiveStep archivedAt={fr(archivedAt)} />

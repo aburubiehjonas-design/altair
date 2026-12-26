@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition } from "reac
 import { ArrowRight, Clock3, FileText, Keyboard, Search, X } from "lucide-react";
 import { quickSearchAction } from "@/app/(app)/recherche/actions";
 import { loginUrlFor } from "@/lib/auth/return-path";
+import { useLatest } from "@/lib/react/use-latest";
 import { latestOnly } from "@/lib/react/latest-only";
 import { parseStringList, useStored } from "@/lib/react/use-stored";
 import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
@@ -26,12 +27,15 @@ export type QuickAsk = { kind: "search" | "help"; n: number };
 /** Fenêtres de recherche et d'aide des raccourcis, chargées à part par `QuickSearch` (quick-search.tsx) à leur première ouverture. */
 export function QuickSearchDialogs({
   ask,
+  takeEarly,
   pages,
   storageKey,
   categories,
   ctrl,
 }: {
   ask: QuickAsk;
+  /** Rend les lettres tapées pendant l'ouverture ; `null` si la personne a fait Échap entre-temps. */
+  takeEarly: () => string | null;
   pages: QuickPage[];
   storageKey: string;
   categories: NavCategory[];
@@ -175,15 +179,21 @@ export function QuickSearchDialogs({
     if (q.length < 2) return;
     timer.current = setTimeout(() => startTransition(() => search(q)), 200);
   };
+  const early = useLatest({ takeEarly, onQuery });
   useEffect(() => {
     if (ask.kind === "help") {
       ouvrirFenetre(help.current);
       return;
     }
     help.current?.close();
+    const typed = early.current.takeEarly();
+    if (typed === null) return;
+    // Écrit dans le champ avant de l'ouvrir : la lettre suivante s'ajoute, sans attendre le prochain affichage.
+    if (typed && input.current) input.current.value = typed;
     ouvrirFenetre(dialog.current);
-    input.current?.select();
-  }, [ask]);
+    if (typed) early.current.onQuery(typed);
+    else input.current?.select();
+  }, [ask, early]);
   const go = (href: string) => {
     fermerFenetre(dialog.current);
     router.push(href);

@@ -231,6 +231,10 @@ export interface PennylaneMe {
   companyId: string | null;
   companyName: string | null;
   userName: string | null;
+  /** SIREN ou SIRET de la société. */
+  regNo: string | null;
+  /** Droits de la clé ; vide si Pennylane ne les dit pas. */
+  scopes: string[];
 }
 
 export function parseMe(body: unknown): PennylaneMe {
@@ -239,7 +243,13 @@ export function parseMe(body: unknown): PennylaneMe {
   const user = b.user ?? {};
   const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : null);
   const name = [str(user.first_name), str(user.last_name)].filter(Boolean).join(" ");
-  return { companyId: str(company.id), companyName: str(company.name), userName: name || null };
+  return {
+    companyId: str(company.id),
+    companyName: str(company.name),
+    userName: name || null,
+    regNo: str(company.reg_no),
+    scopes: Array.isArray(b.scopes) ? b.scopes.filter((x) => typeof x === "string") : [],
+  };
 }
 
 /* ───────── Lecture tolérante d'une pièce ───────── */
@@ -880,7 +890,7 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
         debits: "0.00",
         credits: "13100.00",
       },
-      { number: "512000", formatted_number: "512000", label: "Banque", debits: "61200.00", credits: "48700.00" },
+      { number: "512000", formatted_number: "512000", label: "Banque", debits: "61200.00", credits: "48780.00" },
     ];
     return {
       status: 200,

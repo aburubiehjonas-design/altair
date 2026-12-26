@@ -1,0 +1,252 @@
+/** Vérification d'un document financier : lecture ligne par ligne. */
+import { toDecimal } from "@/lib/finance/decimal";
+import { parseFrenchAmount } from "@/lib/maintenance/invoice-text";
+import {
+  close,
+  fr,
+  confusableNumber,
+  numbersOf,
+  LABEL,
+  LESS,
+  MORE,
+  VAT_ALONE,
+  IDENTITY,
+  PHONE,
+  RATE,
+  lastAmount,
+  TIME,
+  DATE_RE,
+  matchBeforeVat,
+  AMOUNT_ALONE,
+  isTotalName,
+  amountCells,
+  stackedTotals,
+  MAX_LINE_NUMBERS,
+  type TriesLeft,
+  matchLine,
+  type Lu,
+} from "./finance-check-commun";
+
+/** Caractères confondus dans un nombre (« 1O,00 »). */
+function caracteresConfondus(lu: Lu, src: string, n: number) {
+  const { findings } = lu;
+  for (const tok of src.split(/\s+/)) {
+    const fix = confusableNumber(tok);
+    if (fix)
+      findings.push({
+        kind: "caractere",
+        status: "a_verifier",
+        line: n,
+        source: src,
+        message: `« ${tok} » ressemble à un nombre mal lu`,
+        suggestion: fix,
+      });
+  }
+}
+
+/** Total, TVA ou net à payer ; vrai si la ligne en était un. */
+function lireTotal(lu: Lu, src: string, n: number): boolean {
+  const { vat, vatAlone } = lu;
+  // Tableau de TVA : « 5,50 %   60,00   3,30 » sous un titre « Taux, base, montant ».
+  if (/\btaux\b/i.test(src) && LABEL.tva.test(src) && !/\d[.,]\d{2}(?!\d)/.test(src)) {
+    lu.vatTable = true;
+    return true;
+  }
+  const cells = lu.vatTable ? /^(\d{1,2}(?:[.,]\d{1,2})?)\s*%?\s+(.+)$/.exec(src) : null;
+  const amounts = cells && !/\p{L}/u.test(cells[2]!.replace(/EUR/g, "")) ? numbersOf(cells[2]!) : [];
+  if (cells && amounts.length >= 2) {
+    const rate = toDecimal(parseFrenchAmount(cells[1]!) ?? "0");
+    const [a, b] = [amounts[0]!.value, amounts[1]!.value];
+    const swapped = close(b.times(rate).dividedBy(100).toDecimalPlaces(2), a, toDecimal("0.02"));
+    vat.push({ rate, amount: swapped ? a : b, base: swapped ? b : a, line: n, source: src });
+    return true;
+  }
+  if (LABEL.du.test(src)) {
+    const v = lastAmount(src);
+    if (v) lu.due = { value: v, line: n };
+    return true;
+  }
+  if (LABEL.ttc.test(src)) {
+    const v = lastAmount(src);
+    if (v) {
+      lu.ttc = v;
+      lu.ttcLine = n;
+    }
+    return true;
+  }
+  if (LABEL.ht.test(src)) {
+    const v = lastAmount(src);
+    if (v) {
+      lu.ht = v;
+      lu.htLine = n;
+    }
+    return true;
+  }
+  if (LABEL.tva.test(src)) {
+    const rate = src.match(RATE);
+    // Le taux est retiré à sa place, pas d'après sa valeur : « TVA 20,00 % 20,00 » perdait aussi son montant (C19-195).
+    const nums = numbersOf(src).filter((x) => !rate || x.index !== rate.index);
+    const amount = nums.length ? nums[nums.length - 1]!.value : null;
+    if (rate && amount) {
+      const base = nums.length >= 2 ? nums[nums.length - 2]!.value : null;
+      vat.push({ rate: toDecimal(parseFrenchAmount(rate[1]!) ?? "0"), amount, base, line: n, source: src });
+    } else if (amount && /total/i.test(src)) lu.tvaTotal = amount;
+    else if (amount && VAT_ALONE.test(src)) vatAlone.push(amount);
+    return true;
+  }
+  return false;
+}
+
+/** Frais, remise, acompte ou consigne ; vrai si la ligne est entièrement comprise ainsi. */
+function lireSupplement(lu: Lu, src: string, n: number): boolean {
+  const { extras, left } = lu;
+  if (LESS.test(src) || MORE.test(src)) {
+    const less = LESS.test(src);
+    const plain = src.replace(DATE_RE, " ");
+    const known = matchLine(plain, numbersOf(plain), left);
+    const v = known ? null : lastAmount(plain);
+    if (v && /\d[.,]\d{2}(?!\d)/.test(plain)) {
+      extras.push({ value: less ? v.abs().negated() : v, line: n });
+      return true;
+    }
+    const pct = known || v ? null : RATE.exec(plain);
+    if (less && pct && lu.articles) {
+      const rate = toDecimal(parseFrenchAmount(pct[1]!) ?? "0");
+      extras.push({ value: lu.articleSum.times(rate).dividedBy(100).toDecimalPlaces(2).negated(), line: n });
+      return true;
+    }
+    // Consigne écrite comme un article : elle n'est pas toujours comprise dans le total HT.
+    if (known && /consigne|emballage/i.test(src)) {
+      const amount = numbersOf(plain).at(-1)!.value;
+      extras.push({ value: amount.negated(), line: n }, { value: amount, line: n });
+    }
+  }
+  return false;
+}
+
+/** Ligne d'article qui ne tombe pas juste : une lecture qui la rendrait juste est proposée, jamais appliquée. */
+function ligneFausse(lu: Lu, src: string, n: number, clean: string, nums: ReturnType<typeof numbersOf>) {
+  const { findings, left } = lu;
+  const amount = nums[nums.length - 1]!;
+  // Même ligne avec les caractères confondus remplacés : cohérente ? On le propose, sans rien changer.
+  const tokens = clean.split(/(\s+)/);
+  // Un scan perd aussi la virgule : « 235 » pour « 2,35 ». Un seul nombre à la fois.
+  // Chaque essai relit la ligne : au-delà d'une quarantaine de nombres, ce n'est plus une ligne de facture (C13-107).
+  const whole = tokens.flatMap((t, i) => (/^\d{3,7}$/.test(t) ? [i] : []));
+  const fixedLine = [
+    tokens.map((t) => confusableNumber(t) ?? t).join(""),
+    ...(Math.max(whole.length, nums.length) > MAX_LINE_NUMBERS ? [] : whole).map((i) =>
+      tokens.with(i, `${tokens[i]!.slice(0, -2)},${tokens[i]!.slice(-2)}`).join(""),
+    ),
+  ].find((l) => l !== clean && matchLine(l, numbersOf(l), left));
+  if (fixedLine) {
+    findings.push({
+      kind: "ligne",
+      status: "a_verifier",
+      line: n,
+      source: src,
+      message: `Cohérente seulement si la ligne se lit « ${fixedLine.trim().replace(/\s+/g, " ")} »`,
+      suggestion: fixedLine.trim().replace(/\s+/g, " "),
+    });
+    return;
+  }
+  const before = nums.slice(0, -1);
+  if (before.length >= 2) {
+    const q = before[before.length - 2]!.value,
+      pu = before[before.length - 1]!.value;
+    findings.push({
+      kind: "ligne",
+      status: "a_verifier",
+      line: n,
+      source: src,
+      message: `Aucune combinaison quantité × prix ne donne ${fr(amount.value)} (ex. ${String(q).replace(".", ",")} × ${fr(pu)} = ${fr(q.times(pu).toDecimalPlaces(2))})`,
+    });
+  }
+}
+
+/** Ligne d'article : quantité × prix (− remise) = montant. */
+function lireArticle(lu: Lu, src: string, n: number) {
+  const { findings, lines, left } = lu;
+  // Ligne d'article : du texte puis au moins trois nombres ; on cherche quantité × prix (− remise) = montant.
+  // Les dates sont retirées avant (« 12/12/2026 » n'est pas une quantité), les heures aussi.
+  const clean = src.replace(DATE_RE, " ").replace(TIME, " ").replace(PHONE, " ");
+  const nums = numbersOf(clean);
+  if (nums.length < 3 || !/\p{L}{3,}/u.test(clean)) return;
+  const amount = nums[nums.length - 1]!;
+  const matched = matchLine(clean, nums, left) ?? matchBeforeVat(clean, nums, left);
+  if (!matched && IDENTITY.test(src)) return;
+  lu.articles++;
+  lu.articleSum = lu.articleSum.plus(matched?.amount ?? amount.value);
+  if (matched) {
+    lines.push({
+      line: n,
+      quantity: matched.q.toString(),
+      unitPrice: matched.pu.toFixed(2),
+      amount: matched.amount.toFixed(2),
+      discountPct: matched.discount ? matched.discount.toString() : null,
+    });
+    findings.push({ kind: "ligne", status: "ok", line: n, source: src, message: "Quantité × prix = montant" });
+    return;
+  }
+  ligneFausse(lu, src, n, clean, nums);
+}
+
+/** Lit une ligne du document. */
+function lireLigne(lu: Lu, row: string, n: number): void {
+  const src = row.trim();
+  if (!src) return;
+  caracteresConfondus(lu, src, n);
+  if (lireTotal(lu, src, n) || lireSupplement(lu, src, n)) return;
+  lireArticle(lu, src, n);
+}
+
+/** Lit tout le document, y compris les totaux présentés en tableau ou en colonnes. */
+export function lireDocument(text: string, left: TriesLeft): Lu {
+  const rows = text.split(/\r?\n/);
+  const lu: Lu = {
+    rows,
+    left,
+    findings: [],
+    lines: [],
+    ht: null,
+    ttc: null,
+    tvaTotal: null,
+    vat: [],
+    htLine: 0,
+    ttcLine: 0,
+    articles: 0,
+    articleSum: toDecimal(0),
+    due: null,
+    extras: [],
+    vatAlone: [],
+    vatTable: false,
+  };
+  const taken = new Set<number>();
+  const pair = (name: string, amount: string, at: number) =>
+    lireLigne(lu, `${LABEL.tva.test(name) && !RATE.test(name) ? "Total TVA" : name} ${amount}`, at + 1);
+  /** Totaux l'un sous l'autre, puis leurs montants l'un sous l'autre (cadre lu colonne par colonne). */
+  const inColumns = (from: number): boolean => {
+    // Un cadre de totaux tient en quelques lignes : ne pas relire tout le document à chaque ligne.
+    const filled = rows.slice(from, from + 60).flatMap((x, j) => (x.trim() ? [from + j] : []));
+    const count = filled.findIndex((j) => /\d[.,]\d{2}(?!\d)/.test(rows[j]!) || !isTotalName(rows[j]!));
+    const amounts = filled.slice(count, 2 * count);
+    if (count < 2 || amounts.length < count || !amounts.every((j) => AMOUNT_ALONE.test(rows[j]!.trim()))) return false;
+    if (AMOUNT_ALONE.test(rows[filled[2 * count] ?? -1]?.trim() ?? "")) return false;
+    amounts.forEach((j, k) => {
+      taken.add(filled[k]!).add(j);
+      pair(rows[filled[k]!]!.trim(), rows[j]!.trim(), j);
+    });
+    return true;
+  };
+  rows.forEach((row, i) => {
+    if (taken.has(i) || (isTotalName(row) && inColumns(i))) return;
+    const names = stackedTotals(row);
+    let next = i + 1;
+    while (names && next < rows.length && !rows[next]!.trim()) next++;
+    const values = names && next < rows.length ? amountCells(rows[next]!) : null;
+    if (!names || !values || values.length !== names.length) return lireLigne(lu, row, i + 1);
+    taken.add(next);
+    names.forEach((name, k) => pair(name, values[k]!, next));
+  });
+  return lu;
+}

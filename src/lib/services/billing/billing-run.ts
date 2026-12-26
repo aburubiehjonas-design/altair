@@ -8,6 +8,7 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, notExists, sql, type 
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { open } from "@/lib/auth/secret-box";
+import { untilMorning } from "@/lib/notify/priority";
 import { writeAudit } from "@/lib/services/core/audit";
 import { enqueueMail, platformMail } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
@@ -171,11 +172,21 @@ export function dueNotices({ account: a, state, live, owed, received, iban }: Fa
 
 const linkOf = (box: Mailbox) => `${box.cfg.appUrl}/administration/abonnement`;
 
+/** Facture, rappel ou avis décidé la nuit (le mois change à minuit) : l'e-mail attend 7 h (C16-175). */
+const calm = (now: Date) => untilMorning(BILLING_MAIL_KIND, now);
+
 async function send(tx: Tx, box: Mailbox, a: { organizationId: string; organization: string }, n: Notice, now: Date) {
   const owner = await ownerOf(tx, a.organizationId);
   if (!owner) return false;
   const mail = n.mail({ name: owner.name, organization: a.organization, link: linkOf(box) });
-  if (!(await enqueueMail(tx, box.organizationId, { kind: BILLING_MAIL_KIND, to: owner.email, ...mail }, box.cfg)))
+  if (
+    !(await enqueueMail(
+      tx,
+      box.organizationId,
+      { kind: BILLING_MAIL_KIND, to: owner.email, notBefore: calm(now), ...mail },
+      box.cfg,
+    ))
+  )
     return false;
   await mark(tx, a.organizationId, n.key, now);
   return true;
@@ -211,6 +222,7 @@ async function sendDocuments(tx: Tx, box: Mailbox, id: string, organization: str
     const attachmentId = await attach(tx, box.organizationId, `ALTAIR-abonnement-${m.rum}.pdf`, pdf);
     const iban = !text.includes("# Conditions de l'abonnement");
     const mail = contractMail({ ...base, name: m.signerName, rum: m.rum, last4: m.ibanLast4, iban });
+    // Réponse à une signature qui vient d'être donnée : sans attendre le matin.
     const out = { kind: BILLING_MAIL_KIND, to: m.email, attachmentId, ...mail };
     if (!(await enqueueMail(tx, box.organizationId, out, box.cfg))) continue;
     await tx.update(M).set({ mailedAt: now }).where(eq(M.id, m.id));
@@ -243,9 +255,12 @@ async function mailInvoices(
         ? { last4: m.ibanLast4, rum: m.rum, creditorId: m.creditorId }
         : null;
     const mail = invoiceMail({ ...baseOf(i), invoice: { ...i, debit, iban: editor.iban } });
-    const out = { kind: BILLING_MAIL_KIND, to: i.buyer.email, attachmentId, ...mail };
+    const out = { kind: BILLING_MAIL_KIND, to: i.buyer.email, attachmentId, notBefore: calm(now), ...mail };
     if (!(await enqueueMail(tx, box.organizationId, out, box.cfg))) continue;
-    await tx.update(I).set({ mailedAt: now }).where(eq(I.id, i.id));
+    await tx
+      .update(I)
+      .set({ mailedAt: calm(now) ?? now })
+      .where(eq(I.id, i.id));
     mails++;
   }
   return mails;
@@ -371,6 +386,7 @@ async function mailAlert(tx: Tx, box: Mailbox, a: BillingAccount, organization: 
   const mail = {
     kind: BILLING_MAIL_KIND,
     to: box.cfg.address,
+    notBefore: calm(now),
     ...billingAlertMail({ organization, text: a.alert, link }),
   };
   if (await enqueueMail(tx, box.organizationId, mail, box.cfg)) await mark(tx, a.organizationId, key, now);
@@ -438,7 +454,13 @@ async function mailTodo(dbx: DB, box: Mailbox, now: Date) {
       ),
     )
     .limit(1);
-  if (!recent) await enqueueMail(dbx, box.organizationId, { kind: TODO_KIND, to: box.cfg.address, ...mail }, box.cfg);
+  if (!recent)
+    await enqueueMail(
+      dbx,
+      box.organizationId,
+      { kind: TODO_KIND, to: box.cfg.address, notBefore: calm(now), ...mail },
+      box.cfg,
+    );
 }
 
 /** Fin des durées de conservation, et mandats d'un compte supprimé. */

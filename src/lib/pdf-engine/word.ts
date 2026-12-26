@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { openPdf } from "./open-pdf";
 import { loadImageSafe } from "@/lib/images/safe-image";
-import { docx, type Section } from "./docx";
+import { docx, type Repeated, type Section } from "./docx";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { assertLang, eraseImages, ocrImageFile, pageForOcr, qpdfOk, type OcrWord } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
@@ -24,7 +24,16 @@ import type { PlacedWord } from "./rows";
 import { scanLayout } from "./scan-words";
 import { textFreeCopy } from "./text-edit";
 import { uprightText } from "./upright";
-import { pageItems, paperOf, parseStyles, type PlacedImage, type WordPage } from "./word-layout";
+import { flowPages, takeBand } from "./word-flow";
+import {
+  markedWords,
+  pageItems,
+  paperOf,
+  solidLine,
+  parseStyles,
+  type PlacedImage,
+  type WordPage,
+} from "./word-layout";
 
 const ZOOM = 3;
 const IMAGE_DPI = 200;
@@ -264,6 +273,22 @@ async function takeDrawings(
   return { rules, drawings, drawn: drawn.join(" "), vast };
 }
 
+/** Mots soulignés et barrés, confirmés sur la page rendue sans son texte. */
+async function markWords(dir: string, path: string, pages: WordPage[], rules: Map<number, Rules>) {
+  const maybe = pages.flatMap((page, i) =>
+    !page.scan && markedWords(page.blocks.flat(2), rules.get(i + 1), () => true).size ? [i + 1] : [],
+  );
+  if (!maybe.length) return;
+  reportStep("Recherche des mots soulignés et barrés");
+  const bare = join(dir, "word-traits.pdf");
+  await writeFile(bare, await textFreeCopy(dir, path));
+  for (const n of maybe) {
+    const image = (await renderPages(dir, bare, [[n, n]], RULES_DPI)).get(n);
+    const page = pages[n - 1]!;
+    if (image) page.marks = markedWords(page.blocks.flat(2), rules.get(n), (r) => solidLine(image, RULES_DPI / 72, r));
+  }
+}
+
 /** Marges communes aux pages d'une même taille : là où commence et finit vraiment le contenu. */
 function marginOf(pages: WordPage[]): Section["margin"] {
   const [{ w, h }] = pages as [WordPage];
@@ -346,6 +371,8 @@ export async function editableWord(
     new Set(scans.words.keys()),
   );
 
+  await markWords(dir, p.viewPath, pages, rules);
+
   const groups: { from: number; pages: WordPage[] }[] = [];
   pages.forEach((page, i) => {
     const last = groups.at(-1);
@@ -355,9 +382,35 @@ export async function editableWord(
   });
   let tables = 0;
   const sections: Section[] = [];
+  let shift = 0;
   for (const g of groups) {
-    const margin = marginOf(g.pages);
-    const section: Section = { w: g.pages[0]!.w, h: g.pages[0]!.h, margin, pages: [] };
+    const sides = marginOf(g.pages);
+    const { w, h } = g.pages[0]!;
+    const rulesAt = (i: number) => rules.get(g.from + i);
+    const top = takeBand(g.pages, rulesAt, "top", g.from, pages.length);
+    const bottom = takeBand(g.pages, rulesAt, "bottom", g.from, pages.length);
+    const margin = { ...marginOf(g.pages), left: sides.left, right: sides.right };
+    const section: Section = { w, h, margin, pages: [] };
+    const repeated = async (
+      band: ReturnType<typeof takeBand>,
+      edge: (b: { y0: number; y1: number }) => number,
+    ): Promise<Repeated | undefined> => {
+      if (!band) return undefined;
+      const n = g.from + band.from;
+      const image = (await renderPages(dir, p.viewPath, [[n, n]], RULES_DPI)).get(n);
+      const seen = image && { image, scale: RULES_DPI / 72, paper };
+      const items = pageItems(band.page, rules.get(n), seen, { ...margin, top: band.y0 });
+      return {
+        items: items.map((x) => (x.kind === "para" ? { ...x, title: 0 } : x)),
+        edge: edge(band),
+        cover: band.cover,
+      };
+    };
+    section.top = await repeated(top, (b) => b.y0);
+    section.bottom = await repeated(bottom, (b) => Math.max(0, h - b.y1));
+    const printed = bottom?.shift ?? top?.shift ?? shift;
+    if (printed !== shift) section.start = Math.max(0, g.from + printed);
+    shift = printed;
     for (let at = 0; at < g.pages.length; at += BATCH) {
       const part = g.pages.slice(at, at + BATCH);
       const first = g.from + at;
@@ -370,6 +423,13 @@ export async function editableWord(
         section.pages.push(items);
       }
     }
+    const ends = g.pages.map((page) =>
+      Math.max(0, ...page.blocks.flat(2).map((x) => x.y1), ...page.images.map((m) => m.y + m.h)),
+    );
+    const flow = flowPages(section.pages, ends, h);
+    section.pages = flow.pages;
+    // Le texte s'arrête où il s'arrêtait : les lignes ajoutées passent d'elles-mêmes à la page suivante.
+    if (flow.joined) section.margin = { ...margin, bottom: Math.max(8, h - Math.max(...ends) - 6) };
     sections.push(section);
   }
   const file = join(dir, "document.docx");

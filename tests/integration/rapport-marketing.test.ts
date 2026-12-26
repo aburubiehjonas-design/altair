@@ -75,7 +75,16 @@ describe("rapport marketing du mois", () => {
     expect(await setMonthlyReport(A.ctx, est, true, new Date("2026-12-15T10:00:00Z"))).toEqual({
       mailReady: true,
       sendsNow: "2026-11",
+      wait: null,
     });
+    // Le soir, il part le lendemain matin ; la veille du 1er, c'est l'envoi normal du 1er (C16-175).
+    const settle = async (at: string) => {
+      const r = await setMonthlyReport(A.ctx, est, true, new Date(at));
+      return [r.sendsNow, r.wait];
+    };
+    expect(await settle("2026-12-15T21:00:00Z")).toEqual(["2026-11", "demain matin"]);
+    expect(await settle("2026-12-15T05:00:00Z")).toEqual(["2026-11", "ce matin"]);
+    expect((await settle("2026-12-31T21:00:00Z"))[0]).toBeNull();
     expect(await setMonthlyReport(A.ctx, est, true, new Date("2026-12-01T06:00:00Z"))).toMatchObject({
       sendsNow: null,
     });
@@ -98,6 +107,9 @@ describe("rapport marketing du mois", () => {
     await db.update(M).set({ allEstablishments: false }).where(own);
     expect((await monthlyReportSetting(A.ctx, est)).receives).toBe(false);
     await db.update(M).set({ allEstablishments: true }).where(own);
+    // Rattrapage : ni la nuit ni le soir (C16-175).
+    for (const t of ["00:05", "07:59", "20:00", "23:30"])
+      expect((await runMonthlyMarketingReports("2026-12-02", t, null)).sent).toBe(0);
     // Le 1er avant 8 h : pas encore.
     expect((await runMonthlyMarketingReports("2026-12-01", "07:45", null)).sent).toBe(0);
     expect((await runMonthlyMarketingReports("2026-12-01", "08:00", "http://localhost:3000")).sent).toBe(1);

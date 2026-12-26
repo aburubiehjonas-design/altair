@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -68,6 +69,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
   const vat = d.prices ? vatSummary(g) : null;
   return (
     <>
+      <RestaurantFiche id={d.establishmentId} />
       <PageHeader
         eyebrow="Marketing › Groupes"
         title={[g.agency, g.groupName].filter(Boolean).join(" · ") || "Groupe"}

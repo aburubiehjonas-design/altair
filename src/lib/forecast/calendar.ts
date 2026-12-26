@@ -264,6 +264,9 @@ const holidayCache = new Map<string, Map<string, string>>();
 /** Jour férié d'une date ; `department` (« 67 »…) ajoute ceux d'Alsace-Moselle. */
 export function publicHolidayOn(date: string, department?: string | null): string | null {
   const y = Number(date.slice(0, 4));
+  // Année en cours de frappe au clavier (« 0002 », « 0020 », « 0202 ») : le calcul de Pâques n'existe pas avant le
+  // calendrier grégorien et faisait tomber la page entière (appli Commande, tour 127).
+  if (!(y > 1582)) return null;
   const key = `${y}|${department && ALSACE_MOSELLE.has(department) ? "am" : ""}`;
   if (!holidayCache.has(key))
     holidayCache.set(key, new Map(publicHolidays(y, department).map((h) => [h.date, h.label])));

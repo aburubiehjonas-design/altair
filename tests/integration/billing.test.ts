@@ -190,7 +190,7 @@ describe("ouverture des abonnements", () => {
     const good = { creditorId: ICS, iban: "", fileVersion: "02", pennylaneToken: "" };
     await expect(saveSettings(admin, { ...good, creditorId: "FR96ZZZ123456" }, meta)).rejects.toThrow(/identifiant/);
     await expect(saveSettings(m.userId, good, meta)).rejects.toThrow();
-    expect(await saveSettings(admin, good, meta)).toEqual({ opened: false });
+    expect(await saveSettings(admin, good, meta)).toEqual({ opened: false, pennylane: null });
     expect(await settingsView(admin)).toEqual({
       creditorId: ICS,
       ibanLast4: IBANS[3]!.slice(-4),
@@ -411,6 +411,26 @@ describe("signer", () => {
       city: "Lyon",
       email: "compta@exemple.fr",
     });
+  });
+
+  it("facture créée à minuit : l'e-mail attend 7 h, et le préavis compte depuis l'envoi (C16-175)", async () => {
+    const m = await member("Nuit", "2027-05-01");
+    await sign(m, "2027-03-05");
+    await db.delete(schema.emailOutbox);
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    try {
+      await runBilling(new Date("2027-04-09T22:15:00Z"));
+    } finally {
+      process.env.ALTAIR_PUSH_NIGHT = "off";
+    }
+    const seven = new Date("2027-04-10T05:00:00Z");
+    const out = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "abonnement"));
+    // Le contrat répond à la signature : lui seul n'attend pas.
+    const [contract, rest] = [/est signé$/, /^(?!.*est signé$)/].map((r) => out.filter((x) => r.test(x.subject)));
+    expect(contract!.map((x) => x.nextAttemptAt)).toEqual([null]);
+    expect(rest!.length).toBeGreaterThan(0);
+    for (const x of rest!) expect(x.nextAttemptAt, x.subject).toEqual(seven);
+    expect((await invoices(m))[0]!.mailedAt).toEqual(seven);
   });
 
   it("seul le propriétaire signe ; un compte ne voit ni ne télécharge rien d'un autre", async () => {
@@ -1028,12 +1048,46 @@ describe("cas du fondateur", () => {
   });
 });
 
+/** Réponse de GET /me ; `status` autre que 200 : clé refusée. */
+const me = (company: Record<string, unknown>, scopes: string[] = [], status = 200) => ({
+  pennylane: (async () =>
+    new Response(JSON.stringify({ company: { id: 1, name: "AJM", reg_no: "980376040", ...company }, scopes }), {
+      status,
+    })) as never,
+});
+
 describe("facture électronique", () => {
+  it("clé essayée avant d'être gardée : refusée, sans droits ou d'une autre société, rien ne change ; elle se retire (C14-174, C14-175)", async () => {
+    const base = { creditorId: ICS, iban: "", fileVersion: "08", pennylaneToken: "" };
+    const save = (token: string, io = {}) =>
+      saveSettings(admin, { ...base, pennylaneToken: token }, meta, db, new Date(), io);
+    const kept = async () => (await settingsView(admin))!.pennylane;
+    await saveSettings(admin, { ...base, removePennylane: true }, meta);
+    const key = "jeton-de-test-pennylane-0002";
+    const all = ["customers:all", "customer_invoices:all", "file_attachments:all"];
+    await expect(save(key, me({}, [], 401))).rejects.toThrow(/refusée par Pennylane/);
+    await expect(save(key, me({ name: "Restaurant fictif", reg_no: "123456789" }, all))).rejects.toThrow(
+      /celle de « Restaurant fictif »/,
+    );
+    await expect(save(key, me({}, ["customers:all", "customer_invoices:readonly"]))).rejects.toThrow(
+      /factures clients, fichiers/,
+    );
+    expect(await kept()).toBe(false);
+    expect(await save(key, me({ reg_no: "980 376 040 00012" }, all))).toEqual({ opened: false, pennylane: "AJM" });
+    expect(await kept()).toBe(true);
+    await save("");
+    expect(await kept()).toBe(true);
+    await saveSettings(admin, { ...base, removePennylane: true }, meta);
+    expect(await kept()).toBe(false);
+  });
   it("déposée une fois dans Pennylane, transmise, suivie ; une panne se rattrape sans doublon", async () => {
     await saveSettings(
       admin,
       { creditorId: ICS, iban: "", fileVersion: "08", pennylaneToken: "jeton-de-test-pennylane-0001" },
       meta,
+      db,
+      new Date(),
+      me({}),
     );
     const m = await member("Electronique", "2027-05-01");
     await sign(m, "2027-04-05");

@@ -6,7 +6,7 @@
  * (« Donnée manquante » à l'écran), jamais 0 inventé.
  */
 import { adsOverview } from "@/lib/services/marketing/ads";
-import { and, desc, eq, gt, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNotNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -21,6 +21,7 @@ import {
   orgConnection,
 } from "@/lib/services/marketing/google-connection";
 import { brokenPublishedReplies } from "@/lib/services/marketing/avis-auto-anciens";
+import { activeCtx } from "@/lib/services/marketing/google-posts-brouillons";
 import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
@@ -36,6 +37,52 @@ export interface TodayAlert {
   href: string;
   /** Dans l'appli MARKETING, quand `href` est une page gardée pour l'ordinateur et que le téléphone suffit. */
   appHref?: string;
+}
+
+/**
+ * Publications automatiques Google mises en pause par ALTAIR (tour 67), souvent parce que la personne qui les avait activées
+ * est partie : une seule notification le disait, puis les avis restaient sans réponse sans aucun rappel.
+ */
+async function pausedAutomatics(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<TodayAlert[]> {
+  const A = schema.reviewAutopublish,
+    S = schema.googlePostSettings;
+  const [[replies], [posts]] = await Promise.all([
+    dbx
+      .select({ levels: A.levels })
+      .from(A)
+      .where(
+        and(
+          eq(A.organizationId, ctx.organizationId),
+          eq(A.establishmentId, establishmentId),
+          isNotNull(A.pausedReason),
+        ),
+      ),
+    dbx
+      .select({ updatedBy: S.updatedBy, autopublish: S.autopublish, pausedReason: S.pausedReason })
+      .from(S)
+      .where(
+        and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, establishmentId), eq(S.enabled, true)),
+      ),
+  ]);
+  const out: TodayAlert[] = [];
+  // Tout décoché depuis : la personne répond elle-même, il n'y a rien à reprendre.
+  if (replies && Object.values(replies.levels).some((l) => l.enabled))
+    out.push({
+      tone: "warning",
+      text: "Réponses automatiques aux avis en pause : à réactiver.",
+      href: "/reputation/reponses",
+    });
+  // Compte parti ou supprimé : plus aucune actualité n'est préparée, même à valider (tour 68).
+  const stopped = posts && !(await activeCtx(posts.updatedBy, ctx.organizationId, establishmentId, dbx));
+  if (stopped || (posts?.autopublish && posts.pausedReason))
+    out.push({
+      tone: "warning",
+      text: stopped
+        ? "Actualités Google : plus rien ne se prépare. Réglages à enregistrer de nouveau."
+        : "Actualités Google automatiques en pause : à réactiver.",
+      href: "/reputation/actualites/reglages",
+    });
+  return out;
 }
 
 export async function marketingToday(
@@ -173,6 +220,7 @@ export async function marketingToday(
       // L'avis se corrige au téléphone : le premier dont la correction n'est pas déjà en route.
       appHref: `/reputation/${(rv.broken.find((b) => !b.pending) ?? rv.broken[0]!).reviewId}`,
     });
+  if (reviewsOk) alerts.push(...(await pausedAutomatics(ctx, est.id, dbx)));
   if (meta && meta.state === "error")
     alerts.push({
       tone: "danger",

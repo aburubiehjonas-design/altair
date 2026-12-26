@@ -19,7 +19,7 @@ const ORDER_STATE: Record<string, string> = {
 };
 /** Documents, tickets de caisse, factures d'achat et bons de commande. */
 export function chercherPieces(r: Recherche) {
-  const { ctx, dbx, q, like, can, org, estIn, memeCode, montant, chercher } = r;
+  const { ctx, today, dbx, q, like, can, org, estIn, memeCode, montant, chercher } = r;
   // La page Documents demande aussi « Voir la conformité » : sans ce droit, le résultat mènerait à un refus.
   if (can("documents.view") && can("compliance.view")) {
     const b = schema.businessDocuments;
@@ -52,7 +52,14 @@ export function chercherPieces(r: Recherche) {
             ),
           ),
         )
-        .orderBy(sql`coalesce(${fiche}, false) desc`, asc(b.title))
+        // Le document qui vaut encore avant ses anciennes versions, la plus récente d'abord (C08-197).
+        .orderBy(
+          sql`coalesce(${fiche}, false) desc`,
+          sql`coalesce(${b.expiresOn} < ${today}, false)`,
+          asc(b.title),
+          sql`${b.expiresOn} desc nulls last`,
+          desc(b.createdAt),
+        )
         .limit(max)
         .then((rows) => ({
           key: "documents",
@@ -62,12 +69,15 @@ export function chercherPieces(r: Recherche) {
             title: x.title,
             detail: [
               x.party,
-              x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : "",
+              x.expiresOn
+                ? `${x.expiresOn < today ? "échéance dépassée depuis le" : "échéance"} ${frDate(x.expiresOn)}`
+                : "",
               x.parFiche ? "" : "trouvé dans le texte du document",
             ]
               .filter(Boolean)
               .join(" · "),
             href: `/administratif/documents?e=${x.est}&doc=${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -98,6 +108,7 @@ export function chercherPieces(r: Recherche) {
             title: `Ticket ${x.ref}`,
             detail: `${frDate(x.day)} · ${pluriel(x.lines, "ligne")} · ${formatEUR(Money.of(x.ttc))} TTC`,
             href: `/ventes/tickets/detail?${new URLSearchParams({ e: x.est, d: x.day, ref: x.ref })}`,
+            est: x.est,
           })),
         })),
     );
@@ -109,7 +120,14 @@ export function chercherPieces(r: Recherche) {
       S = schema.suppliers;
     chercher("factures", (max) =>
       dbx
-        .select({ id: P.id, number: P.invoiceNumber, date: P.invoiceDate, ttc: P.totalTtc, supplier: S.name })
+        .select({
+          id: P.id,
+          est: P.establishmentId,
+          number: P.invoiceNumber,
+          date: P.invoiceDate,
+          ttc: P.totalTtc,
+          supplier: S.name,
+        })
         .from(P)
         .innerJoin(S, eq(S.id, P.supplierId))
         .where(
@@ -137,6 +155,7 @@ export function chercherPieces(r: Recherche) {
               .filter(Boolean)
               .join(" · "),
             href: `/achats/factures/${x.id}`,
+            est: x.est,
           })),
         })),
     );
@@ -150,6 +169,7 @@ export function chercherPieces(r: Recherche) {
       dbx
         .select({
           id: O.id,
+          est: O.establishmentId,
           number: O.number,
           expected: O.expectedDate,
           status: O.status,
@@ -187,6 +207,7 @@ export function chercherPieces(r: Recherche) {
               .filter(Boolean)
               .join(" · "),
             href: `/achats/commandes/${x.id}`,
+            est: x.est,
           })),
         })),
     );

@@ -114,7 +114,7 @@ describe("recherche globale", () => {
     expect(r.q).toBe("marinier");
     expect(r.groups.find((g) => g.key === "reservations")!.items[0]).toMatchObject({
       title: "Marinier",
-      detail: "05/12/2026 à 20:00 · 4 couverts",
+      detail: "05/12/2026 à 20:00 · 4 couverts · L'Annexe",
     });
     expect(r.groups.find((g) => g.key === "clients")!.items.map((i) => i.title)).toEqual(["Lou Marinier"]);
   });
@@ -301,7 +301,7 @@ describe("recherche globale", () => {
       (await globalSearch(ctx, q, TODAY)).groups.find((g) => g.key === "commandes")?.items ?? [];
     expect((await found(A.ctx, "bc-2026-0042"))[0]).toMatchObject({
       title: "Commande BC-2026-0042",
-      detail: expect.stringMatching(/^Marée Marinier · envoyée · livraison 03\/12\/2026 · 120,50\s€ HT$/),
+      detail: expect.stringMatching(/^Marée Marinier · envoyée · livraison 03\/12\/2026 · 120,50\s€ HT · L'Annexe$/),
     });
     expect(await found(A.ctx, "0042 marée")).toHaveLength(1);
     expect(await found({ ...A.ctx, role: "manager", establishmentIds: [est] }, "0042")).toEqual([]);
@@ -323,8 +323,67 @@ describe("recherche globale", () => {
     ]);
     const docs = (await globalSearch(A.ctx, "ramonage", TODAY)).groups.find((g) => g.key === "documents")!.items;
     expect(docs.map((d) => [d.title, d.detail])).toEqual([
-      ["Ramonage 2026", ""],
-      ["Attestation", "trouvé dans le texte du document"],
+      ["Ramonage 2026", "Le Phare"],
+      ["Attestation", "trouvé dans le texte du document · Le Phare"],
+    ]);
+  });
+
+  it("les anciens salariés ne cachent pas la personne présente ; ils passent après et le disent (C08-193)", async () => {
+    const add = (firstName: string) =>
+      createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Tamaris",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-05",
+          position: "Runner",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      });
+    const E = schema.employees;
+    for (const n of ["Abel", "Basile", "Côme", "Denis", "Élie", "Fabien"]) await add(n);
+    await db.update(E).set({ archivedAt: new Date() }).where(eq(E.birthName, "Tamaris"));
+    await add("Zacharie");
+    const team = (await globalSearch(A.ctx, "tamaris", TODAY)).groups.find((g) => g.key === "equipe")!;
+    expect(team.more).toBe(true);
+    expect(team.items[0]).toMatchObject({ title: "Zacharie Tamaris", detail: "Runner · Salle · Le Phare" });
+    expect(team.items[1]!.detail).toContain("sorti(e) des effectifs");
+    await db.update(E).set({ archivedAt: new Date() }).where(eq(E.birthName, "Tamaris"));
+  });
+
+  it("une demande close passe après et le dit ; une échéance dépassée aussi (C08-195)", async () => {
+    const lead = {
+      organizationId: A.org.id,
+      establishmentId: est,
+      contactName: "Agence Fictive",
+      createdBy: A.ctx.userId,
+    };
+    await db.insert(schema.leads).values([
+      { ...lead, title: "Banquet ouvert", createdAt: new Date("2026-01-01T10:00:00Z") },
+      { ...lead, title: "Banquet perdu", stage: "perdu", lostReason: "Trop cher" },
+    ]);
+    const items = async (q: string, key: string) =>
+      (await globalSearch(A.ctx, q, TODAY)).groups.find((g) => g.key === key)!.items.map((x) => [x.title, x.detail]);
+    expect(await items("banquet", "commercial")).toEqual([
+      ["Banquet ouvert", "Agence Fictive · Le Phare"],
+      ["Banquet perdu", "Agence Fictive · perdue · Le Phare"],
+    ]);
+    const doc = { organizationId: A.org.id, establishmentId: est, category: "autre", createdBy: A.ctx.userId };
+    await db.insert(schema.businessDocuments).values([
+      { ...doc, title: "Bail Verveine A", expiresOn: "2026-01-31" },
+      { ...doc, title: "Bail Verveine A", expiresOn: "2024-01-31" },
+      { ...doc, title: "Bail Verveine B", expiresOn: "2027-01-31" },
+      { ...doc, title: "Bail Verveine B", expiresOn: "2030-01-31" },
+    ]);
+    // Celui qui vaut encore d'abord, puis les anciennes versions, la plus récente en premier (C08-197).
+    expect(await items("verveine", "documents")).toEqual([
+      ["Bail Verveine B", "échéance 31/01/2030 · Le Phare"],
+      ["Bail Verveine B", "échéance 31/01/2027 · Le Phare"],
+      ["Bail Verveine A", "échéance dépassée depuis le 31/01/2026 · Le Phare"],
+      ["Bail Verveine A", "échéance dépassée depuis le 31/01/2024 · Le Phare"],
     ]);
   });
 
@@ -352,9 +411,23 @@ describe("recherche globale", () => {
     expect(r.groups.some((g) => g.key === "lots")).toBe(false);
     expect(await keys(A.ctx, "congélateurs")).toContain("haccp");
     expect((await globalSearch(A.ctx, "LOT-2412", TODAY)).groups.find((g) => g.key === "lots")!.items[0]!.href).toBe(
-      "/haccp/tracabilite/lot?q=LOT-2412",
+      "/haccp/tracabilite/lot?e=all&q=LOT-2412",
     );
     expect((await globalSearch(B.ctx, "grand froid", TODAY)).groups.some((g) => g.key === "haccp")).toBe(false);
+  });
+
+  it("chaque résultat nomme son restaurant et s'ouvre dessus ; un accès à un seul restaurant reste simple (C08-190)", async () => {
+    const team = async (ctx: typeof A.ctx) =>
+      (await globalSearch(ctx, "iris marinier", TODAY)).groups.find((g) => g.key === "equipe")!.items[0]!;
+    const all = await team(A.ctx);
+    expect(all).toMatchObject({ detail: "Serveuse · Salle · Le Phare", href: `/equipe/${all.id}?e=${est}` });
+    const one = await team({ ...A.ctx, role: "manager", establishmentIds: [est] });
+    expect(one).toMatchObject({ detail: "Serveuse · Salle", href: `/equipe/${one.id}` });
+    // Une fiche commune à tous les restaurants (client, fournisseur, produit) n'en nomme aucun.
+    const shared = (await globalSearch(A.ctx, "marinier", TODAY)).groups.filter((g) =>
+      ["clients", "fournisseurs"].includes(g.key),
+    );
+    expect(shared.flatMap((g) => g.items).filter((x) => x.href.includes("e="))).toEqual([]);
   });
 
   it("moins de 2 caractères : rien ; jokers SQL échappés", async () => {

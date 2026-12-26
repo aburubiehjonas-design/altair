@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -29,6 +30,7 @@ export default async function EditSheetPage({ params }: { params: Promise<{ id: 
       est={{ id: sheet.establishmentId }}
       ests={scope.establishments}
     >
+      <RestaurantFiche id={sheet.establishmentId} />
       <SheetForm
         draft={{
           id: sheet.id,

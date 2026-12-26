@@ -3,6 +3,8 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { formatEUR, Money, toDecimal } from "@/lib/finance";
 import { formatFigure } from "@/components/finance/figure";
 import { lirePeriode, periodeTexte } from "@/lib/ialtair/periode";
+import { motsPropres } from "@/lib/ialtair/precision";
+import { normaliser } from "@/lib/ialtair/texte";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { pathHidden } from "@/lib/modules/packs";
 import type { Demandeur } from "@/lib/services/steering/ialtair-echange";
@@ -21,7 +23,7 @@ export async function ventesDesServeurs(
   d: Demandeur,
   sites: readonly { id: string; name: string }[],
   texte: string,
-  personnes: readonly { id: string }[],
+  personnes: readonly { id: string; firstName: string }[],
   /** « Le chiffre de Rose » : le vin ou la personne ? Sans vente à ce nom, une autre réponse prend la suite. */
   nomSeul = false,
 ): Promise<Bloc | null> {
@@ -100,6 +102,12 @@ export async function ventesDesServeurs(
   // Sans cette phrase, « le plus de ventes » cacherait que la plus grande part n'est à aucun nom (CA15-99).
   if (sansNom.compare(Money.of("0")) > 0)
     dite.push(`Attention : ${part(sansNom)} des ventes de la période n'ont pas de nom de serveur.`);
+  const sansVente = personnes.filter((x) => !vus.some((r) => r.employeeId === x.id)).map((x) => x.firstName);
+  if (sansVente.length) dite.push(`Aucune vente à ce nom sur la période : ${sansVente.join(", ")}.`);
+  const connus = personnes.map((x) => normaliser(x.firstName));
+  const inconnu = personnes.length ? /(?<= )(?:et|ou) ([a-z]{3,})(?= |$)/.exec(texte)?.[1] : undefined;
+  if (inconnu && motsPropres(inconnu).length && !connus.includes(inconnu))
+    dite.push(`Je ne trouve pas « ${inconnu} » dans l'équipe.`);
   const unSeul = !personnes.length && new Set(tous.map(nom)).size === 1;
   const produit = /(?<= )(?:plus|moins|assez) (?:de |d )(?!tout|monde|clients?|couverts?)[a-z]{3,}/.test(texte);
   return bloc({

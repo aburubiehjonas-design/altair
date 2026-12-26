@@ -242,6 +242,46 @@ describe("Marketing › Aujourd'hui", () => {
     });
   });
 
+  it("publication automatique Google en pause : rappelée tant qu'elle n'est pas réactivée (tour 67)", async () => {
+    const R = schema.reviewAutopublish,
+      S = schema.googlePostSettings;
+    const paused = async (ctx = A.ctx) =>
+      (await marketingToday(ctx, est, TODAY, NOW)).alerts.filter((a) => a.text.includes("en pause")).map((a) => a.href);
+    const level = (enabled: boolean) => ({ enabled, delayMinutes: 60 });
+    const levels = (on: boolean) => ({
+      "5": level(on),
+      "4": level(false),
+      "3": level(false),
+      "2": level(false),
+      "1": level(false),
+    });
+    const ids = { organizationId: A.ctx.organizationId, establishmentId: est };
+    await db.insert(R).values({ ...ids, levels: levels(true) });
+    await db.insert(S).values({ ...ids, enabled: true, autopublish: true, confirmation: "oui", updatedBy: A.userId });
+    expect(await paused()).toEqual([]);
+    await db.update(R).set({ pausedReason: "Droits retirés." }).where(eq(R.establishmentId, est));
+    await db.update(S).set({ pausedReason: "Droits retirés." }).where(eq(S.establishmentId, est));
+    expect(await paused()).toEqual(["/reputation/reponses", "/reputation/actualites/reglages"]);
+    // Compte de la personne qui avait tout réglé supprimé : plus rien ne se prépare, et aucune notification ne le disait (tour 68).
+    await db.update(S).set({ pausedReason: null, updatedBy: null }).where(eq(S.establishmentId, est));
+    const texts = async () => (await marketingToday(A.ctx, est, TODAY, NOW)).alerts.map((a) => a.text);
+    expect((await texts()).filter((t) => t.startsWith("Actualités Google"))).toEqual([
+      "Actualités Google : plus rien ne se prépare. Réglages à enregistrer de nouveau.",
+    ]);
+    await db.update(S).set({ enabled: false }).where(eq(S.establishmentId, est));
+    expect((await texts()).some((t) => t.startsWith("Actualités Google"))).toBe(false);
+    await db.update(S).set({ enabled: true, updatedBy: A.userId }).where(eq(S.establishmentId, est));
+    // Automatique éteint depuis par une personne : plus rien à reprendre.
+    await db
+      .update(R)
+      .set({ levels: levels(false) })
+      .where(eq(R.establishmentId, est));
+    await db.update(S).set({ autopublish: false }).where(eq(S.establishmentId, est));
+    expect(await paused()).toEqual([]);
+    await db.delete(R).where(eq(R.establishmentId, est));
+    await db.delete(S).where(eq(S.establishmentId, est));
+  });
+
   it("accès Google coupé : une panne à réparer, pas une fiche jamais reliée (tour 31)", async () => {
     const IC = schema.integrationConnections;
     const rows = await db
