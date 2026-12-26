@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { foundText, guidesForPage, salarieHelp, searchHelp, type HelpGuide } from "@/lib/help";
+import { answerLang, foundText, guidesForPage, salarieHelp, searchHelp, type HelpGuide } from "@/lib/help";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { Fold } from "@/components/help/fold";
 import { mySpacePage } from "@/components/help/open";
@@ -67,6 +67,7 @@ export default async function MyHelpPage({
         <p
           className="rounded-2xl border border-border bg-surface px-4 py-4 text-body text-fg shadow-xs"
           data-help-missing
+          lang={answerLang(hits.missing)}
         >
           {hits.missing}
         </p>

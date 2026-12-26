@@ -7,6 +7,7 @@ import { inventoryExport } from "@/lib/purchasing/inventory-export";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createInventory, getInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const session = vi.hoisted(() => ({ ctx: null as unknown }));
@@ -15,7 +16,8 @@ vi.mock("@/lib/auth/session", () => ({
   routeSession: async () => (session.ctx ? { ctx: session.ctx, user: {}, org: {} } : null),
 }));
 
-const today = new Date().toISOString().slice(0, 10);
+// Jour de Paris : en jour UTC, le test échouait chaque nuit entre minuit et 1 h (2 h en été).
+const today = todayParis();
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let inv: string, draft: string, est2: string;
 const call = async (ctx: AccessContext | null, id: string, format = "xlsx") => {
