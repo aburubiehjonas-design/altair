@@ -141,9 +141,10 @@ export default function CguPage() {
           </li>
           <li>
             <strong>Restaurant ajouté</strong> : quand un compte est abonné, chaque restaurant ajouté doit l&apos;être
-            aussi. Le membre a {GRACE_DAYS} jours pour l&apos;abonner ou le supprimer, puis l&apos;accès du compte se
-            ferme. Supprimer puis recréer un restaurant ne fait pas repartir ce délai. Si le compte est à jour, le
-            premier virement de ce restaurant se règle dans les {ADDED_PLACE_DAYS} jours.
+            aussi. Le membre a {GRACE_DAYS} jours pour l&apos;abonner ou le supprimer, et toujours au moins jusqu&apos;à
+            la fin de sa période gratuite, puis l&apos;accès du compte se ferme. Supprimer puis recréer un restaurant ne
+            fait pas repartir ce délai. Si le compte est à jour, le premier virement de ce restaurant se règle dans les{" "}
+            {ADDED_PLACE_DAYS} jours.
           </li>
           <li>
             <strong>Factures</strong> : elles sont envoyées par e-mail sous forme électronique, et le membre accepte ce
