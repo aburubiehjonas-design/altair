@@ -36,6 +36,8 @@ describe("client Pennylane (lecture seule)", () => {
       companyId: "12",
       companyName: "SAS Test",
       userName: "Jo A",
+      regNo: null,
+      scopes: [],
     });
     const r = mapRecord("supplier_invoice", {
       id: 55,

@@ -53,6 +53,7 @@ const NO_PERMISSION: Record<string, string> = {
     "interne : suite d'un changement d'unité, updateProduct et convertItemToContentUnit ont déjà vérifié stock.manage",
   "notification-waiting.ts": "envois en attente arrêtés, appelée par le centre de notifications et le planificateur",
   "mail-retours.ts": "avis de non-remise de la boîte d'ALTAIR, lus par le planificateur sans utilisateur",
+  "mail-perimes.ts": "e-mails en file dont le sujet est passé, appelée par deliverOutbox (mail.ts) sans utilisateur",
   "night-mails.ts": "file d'envoi au matin, appelée par deliverOutbox (mail.ts) sans utilisateur",
   "ialtair-oubli.ts": "effacement d'une personne : droit vérifié par l'appelant (fiche client, durées de conservation)",
   "tablet-people.ts":

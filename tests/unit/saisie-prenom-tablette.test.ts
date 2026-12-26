@@ -29,6 +29,6 @@ describe("tablette HACCP : prénom expiré ou changé pendant une saisie", () =>
   it("un choix fait par bouton est refait avant les champs, et rien n'est rempli dans une autre fiche", () => {
     const s = lire("src/lib/web/saisie-gardee.ts");
     expect(s).toContain("appuis: appuisDe(form)");
-    expect(s).toContain("if (form.isConnected && idsDe(form) === saisie.ids) remplir(form, saisie.champs);");
+    expect(s).toContain("if (form.isConnected && idsDe(form) === saisie.ids) remplir(form, saisie.champs, corriges);");
   });
 });

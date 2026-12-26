@@ -1,3 +1,4 @@
+import { LienIci } from "@/components/ui/lien-ici";
 import Link from "next/link";
 
 /**
@@ -9,9 +10,9 @@ export function TransferBlockerHelp({ central }: { central: boolean }) {
     <p className="mt-2" data-transfer-help>
       {central ? (
         <>
-          <Link href="/stocks/transferts" className="font-semibold underline">
+          <LienIci href="/stocks/transferts" className="font-semibold underline">
             Annulez ces transferts
-          </Link>
+          </LienIci>
           , puis revenez ici.
         </>
       ) : (

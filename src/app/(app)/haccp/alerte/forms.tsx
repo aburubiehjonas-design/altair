@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { useActionState } from "react";
 import { Alert, CODE_INPUT } from "@/components/ui/primitives";
 import { supplierRecallAction, tiacAction, type AlertState } from "./actions";
@@ -52,9 +52,12 @@ function Result({ s, testId }: { s: AlertState; testId: string }) {
               <li key={x}>{x}</li>
             ))}
           </ol>
-          <Link href="/haccp/actions-correctives" className="inline-block text-sm font-semibold text-accent underline">
+          <LienIci
+            href="/haccp/actions-correctives"
+            className="inline-block text-sm font-semibold text-accent underline"
+          >
             Suivre l&apos;écart
-          </Link>
+          </LienIci>
           {s.items.length > 0 && (
             <ul className="space-y-1 rounded-xl border border-border p-3 text-sm">
               {s.items.map((i, n) => (
