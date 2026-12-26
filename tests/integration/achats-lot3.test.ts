@@ -16,6 +16,7 @@ import {
 import { getOrder } from "@/lib/services/purchasing/orders-lecture";
 import { receiveOrder } from "@/lib/services/purchasing/orders-reception";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
+import { setPreference } from "@/lib/services/core/notification-preferences";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
 import {
   ExpressCountError,
@@ -112,6 +113,20 @@ describe("Notifications de livraison", () => {
     await pause(new Date());
     expect(await runDeliveryAlerts(new Date("2026-12-22T07:00:00Z"))).toEqual({ due: 0, late: 0 });
     await pause(null);
+    expect(await runDeliveryAlerts(new Date("2026-12-22T08:00:00Z"))).toEqual({ due: 0, late: 1 });
+    await db.update(schema.purchaseOrders).set({ status: "received" }).where(eq(schema.purchaseOrders.id, id));
+  });
+
+  it("sujet coupé par tous : la livraison en retard reste à annoncer (C16-192)", async () => {
+    const id = await sent("2026-12-21");
+    const cut = async (enabled: boolean) => {
+      for (const c of [A.ctx, chef])
+        for (const channel of ["in_app", "email", "push"] as const)
+          await setPreference(c, { category: "achats", channel, enabled });
+    };
+    await cut(false);
+    expect(await runDeliveryAlerts(new Date("2026-12-22T07:00:00Z"))).toEqual({ due: 0, late: 0 });
+    await cut(true);
     expect(await runDeliveryAlerts(new Date("2026-12-22T08:00:00Z"))).toEqual({ due: 0, late: 1 });
     await db.update(schema.purchaseOrders).set({ status: "received" }).where(eq(schema.purchaseOrders.id, id));
   });
