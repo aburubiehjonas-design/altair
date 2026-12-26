@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.4220.0)** : AltairPDF, un très grand classeur Excel ne ralentit plus ALTAIR (audit 360°, chantier 13, tour 73).
+**26/12/2026 (v0.4220.0)** : AltairPDF, un très grand document ne ralentit plus ALTAIR (audit 360°, chantier 13, tour 73).
 
 **26/12/2026 (v0.4120.0)** : tarifs reçus par e-mail, un fichier impossible à lire est signalé et ne bloque plus les suivants (audit 360°, chantier 13, tour 72).
 

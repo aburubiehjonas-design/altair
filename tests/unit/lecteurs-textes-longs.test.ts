@@ -19,12 +19,21 @@ import { hasWordThenDigit } from "@/lib/ocr/tesseract";
 import { lineDiff } from "@/lib/pdf-engine/diff";
 import { checkFinancialText } from "@/lib/pdf-engine/finance-check";
 import { missingAmounts, wordRetention } from "@/lib/pdf-engine/parse";
-import { cleanHtml, cleanOpenDocumentXml, cleanRelationships } from "@/lib/pdf-engine/external-links";
+import {
+  cleanHtml as cleanHtmlSteps,
+  cleanOpenDocumentXml as cleanOpenDocumentXmlSteps,
+  cleanRelationships as cleanRelationshipsSteps,
+} from "@/lib/pdf-engine/external-links";
 import { linesFromText, parseFacturXLines } from "@/lib/pennylane/invoice-file";
 import { readPayslip } from "@/lib/team/payslip-check";
 import { detectPeriod, matchPages } from "@/lib/team/payslip-split";
 import { readPassText } from "@/lib/team/transport";
 import { parseReviewsCsv } from "@/lib/reputation/rules";
+import { dUneTraite } from "../aides/d-une-traite";
+
+const cleanHtml = (texte: string) => dUneTraite(cleanHtmlSteps(texte));
+const cleanOpenDocumentXml = (texte: string) => dUneTraite(cleanOpenDocumentXmlSteps(texte));
+const cleanRelationships = (texte: string) => dUneTraite(cleanRelationshipsSteps(texte));
 
 const LENGTH = 150_000;
 const LIMIT_MS = 2_500;

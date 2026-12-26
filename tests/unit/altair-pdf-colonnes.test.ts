@@ -64,16 +64,16 @@ it("texte dont les lignes finissent par un seul retour chariot", () => {
   expect(new TextDecoder().decode(out!)).toBe("un\ndeux\n");
 });
 
-it("texte masqué d'un document Word : retiré du texte à comparer, et lui seul", () => {
+it("texte masqué d'un document Word : retiré du texte à comparer, et lui seul", async () => {
   const word = (body: string) => zipSync({ "word/document.xml": strToU8(`<w:document>${body}</w:document>`) });
   const run = (t: string, props = "") => `<w:r><w:rPr>${props}</w:rPr><w:t>${t}</w:t></w:r>`;
-  const left = (body: string) => {
-    const out = withoutHiddenText(word(body));
+  const left = async (body: string) => {
+    const out = await withoutHiddenText(word(body));
     return out && strFromU8(unzipSync(out)["word/document.xml"]!).replace(/<[^>]*>/g, "");
   };
-  expect(left(run("Prix") + run("marge", "<w:vanish/>") + run("TTC", '<w:vanish w:val="0"/>'))).toBe("PrixTTC");
-  expect(left(run("Prix"))).toBeNull();
-  expect(withoutHiddenText(new Uint8Array([1, 2]))).toBeNull();
+  expect(await left(run("Prix") + run("marge", "<w:vanish/>") + run("TTC", '<w:vanish w:val="0"/>'))).toBe("PrixTTC");
+  expect(await left(run("Prix"))).toBeNull();
+  expect(await withoutHiddenText(new Uint8Array([1, 2]))).toBeNull();
 });
 
 it("texte de Poppler : codes lus une seule fois", () => {
