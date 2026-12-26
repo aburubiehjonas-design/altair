@@ -78,6 +78,11 @@ export default async function PestPage({
             {!c && (
               <Alert tone="warning" title="Aucun contrat enregistré">
                 {conseilContrat("absent", "prestataire", canManage)}
+                {canManage && (
+                  <a href="#contrat" className="flex min-h-11 w-fit items-center font-semibold underline">
+                    Ajouter le contrat
+                  </a>
+                )}
               </Alert>
             )}
             {o.late && (
@@ -349,7 +354,7 @@ export default async function PestPage({
                 </Card>
               </PhoneFold>
             )}
-            <Card>
+            <Card id="contrat" className="scroll-mt-20">
               <CardTitle>Contrat du prestataire</CardTitle>
               {c && (
                 <ul className="mb-3 space-y-1 text-sm">
