@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { avecLieu, busiestPlace } from "@/lib/home/lieu";
 import { dayTiles } from "@/components/home/service-briefing";
@@ -58,5 +59,12 @@ describe("accueil de tous les restaurants : la carte ouvre celui qui a un probl�
     expect(haccp).toMatchObject({ href: "/haccp?e=b", detail: "3 en retard, Restaurant b" });
     const [team] = dayTiles({ team: { midi: 2, soir: 2, open: 1, away: 1, at } }, undefined, null, "all");
     expect(team).toMatchObject({ href: "/planning?e=b", detail: "1 absent à remplacer · 1 à pourvoir, Restaurant b" });
+  });
+});
+
+describe("rappel d'un lot : la page lit tous les restaurants (C08-189)", () => {
+  it("le restaurant retenu dans l'en-tête ne limite pas la recherche, un restaurant demandé dans l'adresse oui", () => {
+    const page = readFileSync("src/app/(app)/haccp/tracabilite/lot/page.tsx", "utf8");
+    expect(page).toContain('loadScope(s.ctx, { ...sp, e: sp.e ?? "all" }, { allowAll: true })');
   });
 });

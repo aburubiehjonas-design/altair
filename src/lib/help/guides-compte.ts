@@ -1309,7 +1309,8 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     title: "Signer un contrat ou un document",
     steps: [
       "Dans « Document à signer », touchez le document et lisez-le.",
-      "Tracez votre signature au doigt, puis validez.",
+      "Tracez votre signature au doigt, puis touchez « Signer le document ».",
+      "Pas d'accord ? Touchez « Je ne souhaite pas signer » : votre responsable est prévenu.",
     ],
     tip: "Un code à 6 chiffres vous est demandé ? Il arrive par e-mail, de la part d'ALTAIR. Regardez aussi les indésirables.",
     href: "/mon-planning/signature",
@@ -1325,6 +1326,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "document à signer",
       "signature",
     ],
+    pages: ["/mon-planning/documents/signer/[id]"],
   },
   {
     slug: "etre-prevenu-sur-mon-telephone",

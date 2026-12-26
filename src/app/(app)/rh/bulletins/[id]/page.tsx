@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { deMois } from "@/lib/home/dates";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -43,6 +44,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
   const name = (id: string | null) => employees.find((e) => e.id === id)?.name ?? "";
   return (
     <>
+      <RestaurantFiche id={b.establishmentId} />
       <PageHeader
         eyebrow="RH & Planning"
         title={`Bulletins ${deMois(monthLabel(b.period))}`}

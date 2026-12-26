@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { fermerFenetre, ouvrirFenetre, surAnnulation } from "@/lib/web/fermer-fenetre";
 
 /**
  * Bouton qui ouvre une petite fenêtre de l'administration (refonte v0.660) : « Se connecter » avec son motif, « Suspendre »,
@@ -32,7 +33,7 @@ export function AdminDialog({
         type="button"
         onClick={() => {
           setOpened(true);
-          ref.current?.showModal();
+          ouvrirFenetre(ref.current);
         }}
         className={triggerClass}
         aria-label={triggerLabel}
@@ -43,18 +44,19 @@ export function AdminDialog({
       </button>
       <dialog
         ref={ref}
+        onCancel={surAnnulation}
         aria-label={title}
         id={id}
         className="m-auto w-[min(440px,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-0 text-left text-fg shadow-float backdrop:bg-fg/30"
         onClick={(e) => {
-          if (e.target === ref.current) ref.current?.close();
+          if (e.target === ref.current) fermerFenetre(ref.current);
         }}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
           <h2 className="text-lead font-semibold">{title}</h2>
           <button
             type="button"
-            onClick={() => ref.current?.close()}
+            onClick={() => fermerFenetre(ref.current)}
             aria-label="Fermer"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"
           >
