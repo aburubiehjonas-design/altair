@@ -1,6 +1,6 @@
 # Feuille de route
 
-**26/12/2026 (v0.2630)** : Marketing, tours 49 à 51 : équipe prévenue de ce qu'elle doit valider, actualités Google à valider sur l'accueil, état des envois dans la liste des newsletters, campagnes du groupe jamais validées à temps, membres de la fidélité dès leur carte, refus de Google expliqués.
+**26/12/2026 (v0.2640)** : Marketing, tours 49 à 51 : équipe prévenue de ce qu'elle doit valider, actualités Google à valider sur l'accueil, état des envois dans la liste des newsletters, campagnes du groupe jamais validées à temps, membres de la fidélité dès leur carte, refus de Google expliqués.
 
 **26/12/2026 (v0.2574)** : Marketing, tours 45 et 46 : alerte quand un groupe du Club arrive, change ou s'annule, historique lisible, « 1er janvier » dans les e-mails de réservation, alertes éteintes une fois réglées.
 
