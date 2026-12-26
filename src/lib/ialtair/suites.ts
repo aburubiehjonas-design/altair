@@ -156,6 +156,15 @@ const SUITES: readonly Suite[] = [
       return m[1] ? service.replace(JOURS_DE_CE_SERVICE, m[1] === "semaine" ? "en semaine" : `le ${m[1]}`) : service;
     },
   },
+  // « Combien de cafés par jour ? », puis « et en semaine ? », « et le samedi ? » : le même produit, ces jours-là.
+  {
+    mots: seule(`(?:pour |sur )?(?:(?:le|les) (${JOURS.join("|")}|week end)s?|en semaine)`),
+    apres: ["ca", "meilleures_ventes"],
+    question: (a, m) =>
+      a.produit
+        ? `combien de ${a.produit} je vends ${m[1] ? `le ${m[1]}` : "en semaine"} ${UN_MOIS_OU_PLUS.test(a.quand) ? a.quand : ""}`.trim()
+        : null,
+  },
   // « CA du jeudi soir en novembre », puis « et combien de couverts ? », « et le ticket moyen ? » : les mêmes soirs.
   {
     mots: seule("(?:ca fait )?(?:combien de |le |les |mon |ma )?(couverts|clients|ticket moyen|panier moyen|ca)"),

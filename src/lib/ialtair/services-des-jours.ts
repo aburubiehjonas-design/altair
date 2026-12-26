@@ -60,3 +60,29 @@ export function servicesDesJours(texte: string, longue: boolean): ServicesDesJou
 /** « le vendredi soir », « le midi du lundi au vendredi ». */
 export const ditDuService = (jours: string, service: NomDuService): string =>
   new RegExp(`^le (?:${NOMS.join("|")})$`).test(jours) ? `${jours} ${service}` : `le ${service} ${jours}`;
+
+/** « Combien de cafés en semaine ? », « le vin du vendredi soir en novembre » : un produit, ces jours ou ce service. */
+export type JoursDuProduit = {
+  service: NomDuService | null;
+  jours: { dit: string; rangs: readonly number[] } | null;
+};
+export function joursDuProduit(texte: string, longue: boolean): JoursDuProduit | null {
+  if (A_VENIR.test(texte) || /(?<= |^)(?:quels?|quelles?|meilleure?s?|pires?|apres midi)(?= |$)/.test(texte))
+    return null;
+  const service = serviceDemande(texte);
+  const sans = texte.replace(UN_SERVICE, " ").replace(/ +/g, " ").trim();
+  if (
+    deuxSortesDeJours(sans) ||
+    new Set(sans.match(new RegExp(`(?<= |^)(?:${NOMS.join("|")})(?=s? |s?$)`, "g"))).size > 1
+  )
+    return null;
+  const nomme = longue ? jourNonSepare(sans) : null;
+  const rang = nomme ? NOMS.indexOf(nomme) : -1;
+  const habituels =
+    joursPresents(sans) ??
+    plageDeJours(sans) ??
+    (nomme ? (rang < 0 ? { dit: "le week-end", rangs: [5, 6] } : { dit: `le ${nomme}`, rangs: [rang] }) : null);
+  const jours = habituels && { ...habituels, dit: habituels.dit.replace(/^en semaine .*/, "du lundi au vendredi") };
+  // « Du vin samedi soir » : un seul soir, que la période dit déjà.
+  return jours || (service && longue) ? { service, jours } : null;
+}

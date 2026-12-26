@@ -1,12 +1,26 @@
 /** Réponses d'IA.LTAIR sur un service, certains jours seulement (« le vendredi soir en novembre »). Lecture seule. */
 import { D, Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
-import { lirePeriode, nbJours, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { minuscule, type Bloc } from "@/lib/ialtair/reponse";
-import { ditDuService, type NomDuService, type ServicesDesJours } from "@/lib/ialtair/services-des-jours";
-import { majuscule } from "@/lib/ialtair/texte";
+import {
+  ditDuService,
+  type JoursDuProduit,
+  type NomDuService,
+  type ServicesDesJours,
+} from "@/lib/ialtair/services-des-jours";
+import { correspond } from "@/lib/ialtair/precision";
+import { majuscule, normaliser } from "@/lib/ialtair/texte";
+import { salesGroupedByDay, salesProductsByService } from "@/lib/services/finance/sales";
+import { listServicePeriods } from "@/lib/services/finance/sales-settings";
 import { blocChiffres, periodeDe, references, type Demande } from "@/lib/services/steering/ialtair-commun";
-import { SOURCE_VENTES, lienVentes, lireServices } from "@/lib/services/steering/ialtair-seuils";
+import {
+  DU_SERVICE,
+  SOURCE_VENTES,
+  lecteurDeService,
+  lienVentes,
+  lireServices,
+} from "@/lib/services/steering/ialtair-seuils";
 
 const MANQUE = "Donnée manquante";
 const entier = (x: D) => x.toDecimalPlaces(0, D.ROUND_HALF_UP).toString();
@@ -129,6 +143,69 @@ export async function ventesDesServices(d: Demande, q: ServicesDesJours, id: "ca
           ]
         : []),
       "Les jours sans vente de ce service ne comptent pas dans la moyenne.",
+    ],
+    liens: lienVentes(d, p),
+  });
+}
+
+/**
+ * « Mes ventes de vin le vendredi soir en novembre », « combien de cafés en semaine » : ce produit, ces jours-là. `null` : la
+ * caisse ne permet pas de le séparer, l'appelant donne la réponse d'ensemble et le dit.
+ */
+export async function produitCesJours(d: Demande, mot: string, q: JoursDuProduit): Promise<Bloc | null> {
+  const dite = d.periode && nbJours(d.periode.entiere) > 7 ? periodeDe(d, "ca") : null;
+  const p = dite ?? lirePeriode("8 dernieres semaines", d.today)!;
+  const garde = (rang: number) => !q.jours || q.jours.rangs.includes(rang);
+  const parJour = (await salesGroupedByDay(d.ctx, d.ids, p.period)).filter((x) => garde(rangJour(x.jour)));
+  const ouverts = new Set(parJour.map((x) => x.jour)).size;
+  const duProduit = (nom: string | null, groupe: string | null) => correspond(nom, mot) || correspond(groupe, mot);
+  const noms = new Set(parJour.flatMap((x) => (x.nom && duProduit(x.nom, x.groupe) ? [x.nom] : [])));
+  let lignes: { quantity: string | null; amountHt: string }[] = parJour.filter((x) => duProduit(x.nom, x.groupe));
+  let flou = Money.zero();
+  if (q.service) {
+    const service = q.service;
+    const [produits, horaires] = await Promise.all([
+      salesProductsByService(d.ctx, d.ids, p.period),
+      listServicePeriods(d.ctx, d.ids),
+    ]);
+    const nomDuService = lecteurDeService(horaires);
+    const lues = produits
+      .filter((x) => garde(x.isoDay - 1) && x.product !== null && noms.has(x.product))
+      .map((x) => ({ ...x, nom: nomDuService(x) }));
+    lignes = lues.filter((x) => x.nom !== null && DU_SERVICE[service].test(normaliser(x.nom)));
+    flou = Money.sum(lues.filter((x) => x.nom === null).map((x) => Money.of(x.amountHt)));
+  }
+  if (!lignes.length || !ouverts) return null;
+  const sansNom = Money.sum(
+    parJour.filter((x) => !x.nom && !duProduit(x.nom, x.groupe)).map((x) => Money.of(x.amountHt)),
+  );
+  const n = lignes.every((x) => x.quantity !== null)
+    ? lignes.reduce((s, x) => s.plus(toDecimal(x.quantity!)), toDecimal("0"))
+    : null;
+  const ht = Money.sum(lignes.map((x) => Money.of(x.amountHt)));
+  const quand = !q.jours ? `le ${q.service}` : q.service ? ditDuService(q.jours.dit, q.service) : q.jours.dit;
+  const un = (x: D) => x.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",");
+  return blocChiffres("ca", d, p, {
+    titre: `Ventes : ${mot}, ${quand}`,
+    texte: n
+      ? `${un(n.div(ouverts))} par jour en moyenne ${quand}. En tout : ${un(n)} vendus en ${pluriel(ouverts, "jour")}, ${formatEUR(ht)} HT.`
+      : `${formatEUR(ht.div(ouverts).round())} HT par jour en moyenne ${quand}. En tout : ${formatEUR(ht)} HT en ${pluriel(ouverts, "jour")}.`,
+    points: [
+      ...(noms.size > 1 ? [`Compté ensemble : ${[...noms].slice(0, 5).join(", ")}${noms.size > 5 ? "…" : ""}.`] : []),
+      ...(flou.isZero()
+        ? []
+        : [`${formatEUR(flou)} HT de ce produit n'ont ni service ni heure : ils ne sont pas comptés.`]),
+    ],
+    chiffres: [],
+    certitude: flou.isZero() && sansNom.isZero() ? "sure" : "partielle",
+    sources: SOURCE_VENTES,
+    aSavoir: [
+      ...(dite ? [] : ["Calculé sur les 8 dernières semaines entières."]),
+      ...(sansNom.isZero()
+        ? []
+        : [
+            `${formatEUR(sansNom)} HT de ventes de ces jours n'ont pas de nom de produit : ce produit y est peut-être aussi.`,
+          ]),
     ],
     liens: lienVentes(d, p),
   });

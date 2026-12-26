@@ -788,7 +788,7 @@ export const LIMITES: readonly {
       "ALTAIR ne connaît ni l'âge, ni le pays, ni le profil de vos clients : la caisse compte des couverts, pas des personnes. Je peux donner les couverts, le ticket moyen et les clients qui ont une fiche de réservation.",
   },
   {
-    mots: /(?<= |^)(?:combien|quelle quantite) (?:de |d )(?!tables?|places?|chaises?|couverts?|clients?|personnes?)[a-z]+ (?:\w+ ){0,3}par table(?= |$)|(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:tourne\w*|rotations?) (?:\w+ ){0,2}(?:tables?|salle)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)|(?<= |^)capacite (?:d accueil|de (?:ma |la |notre )?salle|du (?:restaurant|resto))(?= |$)/,
+    mots: /(?<= |^)(?:combien|quelle quantite) (?:de |d )(?!tables?|places?|chaises?|couverts?|clients?|personnes?)[a-z]+ (?:\w+ ){0,3}par table(?= |$)|(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:tourne\w*|rotations?) (?:\w+ ){0,2}(?:tables?|salle)(?= |$)|(?<= |^)rapporte (?:une |chaque |la )table(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)|^combien j ai de (?:tables?|places?|chaises?)(?: .*)?$|(?<= |^)capacite (?:d accueil|de (?:ma |la |notre )?salle|du (?:restaurant|resto))(?= |$)/,
     titre: "Tables de la salle",
     texte:
       "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation ni ce que rapporte une table. Je sais donner les couverts et le ticket moyen.",
@@ -832,6 +832,12 @@ export const LIMITES: readonly {
     texte:
       "Je ne sors pas ici la liste des livraisons refusées ou non conformes. Le détail est sur chaque réception, avec ses photos.",
     lien: { href: "/achats/receptions", label: "Voir les réceptions" },
+  },
+  {
+    mots: /(?<= |^)(?:clients?|couverts?|gens|personnes?|monde) (?:\w+ ){0,4}(?:sans (?:reserver|reservations?|resa)|a l improviste|de passage)(?= |$)/,
+    titre: "Clients sans réservation",
+    texte:
+      "Je ne sais pas séparer les clients venus sans réserver : la caisse compte les couverts servis, sans dire s'ils avaient réservé. Demandez « Combien de couverts hier ? » et « Combien de réservations hier ? » pour comparer.",
   },
   {
     mots: /(?<= |^)formations?(?= |$)/,
