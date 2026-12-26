@@ -319,7 +319,17 @@ export async function runSocialPublisher(
         else
           external[n] =
             n === "instagram"
-              ? await publishInstagram(conn, imageUrls, p.caption, kind, fetcher, publishWait)
+              ? await publishInstagram(
+                  conn,
+                  // Le fil refuse les photos trop hautes ou trop larges ; Facebook et les stories prennent tout.
+                  kind === "story"
+                    ? imageUrls
+                    : imageUrls.map((u) => `${u}${u.includes("?") ? "&" : "?"}cadre=instagram`),
+                  p.caption,
+                  kind,
+                  fetcher,
+                  publishWait,
+                )
               : await publishFacebook(conn, imageUrls, p.caption, kind, fetcher);
         // Gardé tout de suite : si le serveur s'arrête pendant le réseau suivant, celui-ci n'est pas publié une 2e fois.
         if (external[n]) await dbx.update(P).set({ external }).where(eq(P.id, p.id));

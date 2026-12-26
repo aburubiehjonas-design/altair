@@ -74,6 +74,11 @@ describe("légendes", () => {
     const tags = Array.from({ length: 31 }, (_, i) => `#t${i}`).join(" ");
     expect(captionProblems(tags, ["facebook"])).toEqual([]);
     expect(captionProblems(tags, ["instagram"])[0]).toMatch(/30 hashtags/);
+    // 20 comptes cités au plus chez Instagram ; une adresse e-mail n'en est pas un (tour 73).
+    const cited = (n: number) => Array.from({ length: n }, (_, i) => `@ami.${i}`).join(" ");
+    expect(captionProblems(`${cited(20)} contact@resto.fr`, ["instagram"])).toEqual([]);
+    expect(captionProblems(cited(21), ["instagram"])[0]).toMatch(/20 comptes cités/);
+    expect(captionProblems(cited(21), ["facebook"])).toEqual([]);
   });
 });
 
