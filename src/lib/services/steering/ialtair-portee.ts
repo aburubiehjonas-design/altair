@@ -110,6 +110,29 @@ export function separerPeriodes(e: Echange): Pick<Portee, "principal" | "contre"
   let contre = deuxChoses ? null : comparee.contre;
   // « La première semaine de décembre contre la dernière de novembre » : le mot « semaine » vaut pour les deux.
   const unite = /(?<= |^)(semaine|quinzaine|week end|moitie)(?= |$)/.exec(principal)?.[1];
+  // « La première quinzaine de novembre contre la deuxième », « le premier semestre contre le second ».
+  const nue = /^(?:(?:a|la|le|au) )*(premiere?|1ere?|deuxieme|2e|seconde?|troisieme|3e|quatrieme|4e|derniere?)$/.exec(
+    contre ?? "",
+  )?.[1];
+  const suiteDite = /(?<= |^)(?:semaine|quinzaine|trimestre|semestre)(?= |$).*$/.exec(principal)?.[0];
+  if (nue && suiteDite) contre = `la ${nue} ${suiteDite}`;
+  // « Le printemps contre l'hiver » : l'hiver fini, et non les trois premiers jours de celui qui commence.
+  const SAISON_NUE = /(?<= |^)(ete|hiver|printemps|automne)(?= |$)(?! (?:20|dernier|passe|prochain|precedent))/;
+  if (contre && [principal, contre].every((x) => SAISON_NUE.test(x))) {
+    const finie = (x: string) => (lirePeriode(x, today)?.enCours ? x.replace(SAISON_NUE, "$1 dernier") : x);
+    principal = finie(principal);
+    contre = finie(contre);
+  }
+  // « Le printemps par rapport au printemps dernier » : celui d'un an plus tôt, et non lui-même.
+  const memeSaison = /(?<= |^)(ete|hiver|printemps|automne) (?:dernier|passe|precedent|d avant)$/.exec(
+    contre ?? "",
+  )?.[1];
+  const saisonDite = memeSaison && principal.includes(memeSaison) ? lirePeriode(principal, today) : null;
+  if (
+    saisonDite &&
+    (/ (?:d avant|precedent)$/.test(contre!) || lirePeriode(contre!, today)?.entiere.from === saisonDite.entiere.from)
+  )
+    contre = `${memeSaison} ${Number(saisonDite.entiere.from.slice(0, 4)) - 1}`;
   // « Par rapport à celle de novembre » : la première aussi.
   const rang =
     /(?<= |^)(premiere?|1ere?|deuxieme|2e|seconde?|troisieme|3e|quatrieme|4e|derniere?) (?:semaine|quinzaine|week end|moitie)(?= |$)/.exec(

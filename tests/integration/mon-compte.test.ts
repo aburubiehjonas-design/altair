@@ -66,6 +66,20 @@ afterAll(async () => {
 });
 
 describe("Mot de passe et identifiant", () => {
+  it("l'identifiant choisi ne reprend pas le mot de passe en cours, et l'inverse non plus (C18-068)", async () => {
+    const t = await makeTenant("Reprise");
+    const { email } = await userRow(t.userId);
+    const change = (login: { email?: string; username?: string }) =>
+      changeLogin(t.userId, { current: PW, email, username: "", ...login }, meta);
+    await expect(change({ username: "motdepassetest" })).rejects.toThrow(/contient votre nom d'utilisateur/);
+    await expect(change({ email: "motdepassetest@exemple.test" })).rejects.toThrow(/contient votre adresse e-mail/);
+    expect(await userRow(t.userId)).toMatchObject({ email, username: null });
+    await change({ username: "marmite.bleue" });
+    await expect(
+      changePassword(t.userId, { current: PW, next: "Marmite.Bleue-2026", keepSessionId: t.userId }, meta),
+    ).rejects.toThrow(/ne doit pas contenir votre nom d'utilisateur/);
+  });
+
   it("limite les essais du mot de passe actuel, même envoyés ensemble, puis une réinitialisation lève le blocage", async () => {
     const t = await makeTenant("Essais");
     const tries = await Promise.allSettled(
@@ -217,6 +231,45 @@ describe("Mes données", () => {
     expect(text).not.toContain((await userRow(t.userId)).passwordHash);
   });
 
+  it("parle comme les pages : sujets, canaux, restaurant et avis en français, aucun code (C18-069)", async () => {
+    const t = await makeTenant("Lisible");
+    const pref = (category: string, channel: "in_app" | "email" | "push", enabled: boolean) =>
+      db
+        .insert(schema.notificationPreferences)
+        .values({ organizationId: t.org.id, userId: t.userId, category, channel, enabled });
+    await pref("hausses_prix", "email", true);
+    await pref("planning", "in_app", false);
+    await pref("nuit", "push", false);
+    await pref("sujet_disparu", "push", true);
+    await db.insert(schema.feedbackPulses).values([
+      {
+        organizationId: t.org.id,
+        userId: t.userId,
+        module: "finance",
+        answer: "oui",
+        comment: "Clair",
+        appVersion: "1",
+      },
+      { organizationId: t.org.id, userId: t.userId, module: "module_disparu", answer: "non", appVersion: "1" },
+    ]);
+    const { rows } = await withTenant(t.org.id, () => exportMyAccount(t.userId, meta));
+    const de = (rubrique: string) =>
+      rows
+        .filter((r) => r[0] === rubrique)
+        .map((r) => [r[1], r[2]])
+        .sort();
+    expect(de("Choix de notification")).toEqual([
+      ["Hausses de prix, e-mail", `Oui (${t.org.name})`],
+      ["La nuit, seulement les urgences", `Non (${t.org.name})`],
+      ["Planning, dans ALTAIR", `Non (${t.org.name})`],
+      ["Sujet retiré, téléphone / ordinateur", `Oui (${t.org.name})`],
+    ]);
+    expect(de("Avis sur ALTAIR")).toEqual([
+      ["Module retiré", "Non"],
+      ["Résultat", "Oui : Clair"],
+    ]);
+  });
+
   it("reprend ce que la personne a écrit à l'équipe ALTAIR, pas les réponses ni les demandes des autres (C18-061)", async () => {
     const t = await makeTenant("Demande"),
       other = await makeTenant("Collegue");
@@ -295,6 +348,18 @@ describe("Supprimer mon compte", () => {
     await alertMail(boss, staff.userId, email);
     await alertMail(second, staff.userId, email);
     await alertMail(boss, boss.userId, "collegue@exemple.test");
+    // C18-067 : ses liens de connexion partent aussi, même en attente ; un document de travail reste à l'employeur.
+    await db.insert(schema.emailOutbox).values(
+      (["invitation", "app_install", "mot_de_passe_plateforme", "document_travail"] as const).flatMap((kind) =>
+        [email.toUpperCase(), "collegue2@exemple.test"].map((toEmail) => ({
+          organizationId: boss.org.id,
+          kind,
+          toEmail,
+          subject: "Lien",
+          text: "Bonjour Partante",
+        })),
+      ),
+    );
     await sessionOf(staff, IPHONE);
     await withTenant(boss.org.id, () => deleteMyAccount(staff.userId, { password: PW, confirm: " supprimer " }, meta));
     const u = await userRow(staff.userId);
@@ -306,6 +371,9 @@ describe("Supprimer mon compte", () => {
     const OB = schema.emailOutbox;
     expect(await db.select().from(OB).where(eq(OB.toEmail, email))).toEqual([]);
     expect(await db.select().from(OB).where(eq(OB.toEmail, "collegue@exemple.test"))).toHaveLength(1);
+    const siens = await db.select().from(OB).where(eq(OB.toEmail, email.toUpperCase()));
+    expect(siens.map((m) => m.kind)).toEqual(["document_travail"]);
+    expect(await db.select().from(OB).where(eq(OB.toEmail, "collegue2@exemple.test"))).toHaveLength(4);
     expect((await login(email, PW, meta)).ok).toBe(false);
     for (const o of [boss, second]) {
       expect((await alerts(o.userId))[0]!.title).toBe("Partante a supprimé son compte ALTAIR");

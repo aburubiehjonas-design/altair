@@ -256,7 +256,9 @@ export default async function ProfilePage({
             href="/notifications/preferences"
             icon={Bell}
             label="Mes notifications"
-            hint="Ce que je reçois, pour tous mes restaurants"
+            hint={
+              otherOrgs.length ? `Ce que je reçois pour ${s.org.name}` : "Ce que je reçois, pour tous mes restaurants"
+            }
           />
         </SettingsGroup>
 
