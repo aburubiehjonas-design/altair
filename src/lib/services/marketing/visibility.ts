@@ -170,6 +170,7 @@ export async function getVisibility(
     name: i.name,
     city: i.city,
     description: i.description,
+    own: [...i.cuisines, ...i.keywords, ...(insights?.info?.categories ?? [])],
     keywords: insights?.keywords ?? [],
     hours: reference.hours,
     googlePostsLast7Days: posts?.n ?? 0,
