@@ -202,7 +202,7 @@ export async function addSafetyTraining(
   });
 }
 
-/** Salariés dont la même formation, à la même date, était déjà notée (C05-125) : prévenir, sans rien refuser. */
+/** Salariés dont la même formation, à la même date, était déjà notée (C05-126) : prévenir, sans rien refuser. */
 export async function alreadyTrained(
   ctx: AccessContext,
   establishmentId: string,

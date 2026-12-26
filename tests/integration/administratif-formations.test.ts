@@ -188,7 +188,7 @@ describe("formations à la sécurité (C06-153)", () => {
   });
 });
 
-describe("deux personnes notent la même formation (C05-125)", () => {
+describe("deux personnes notent la même formation (C05-126)", () => {
   it("prévient en nommant le salarié, sans rien refuser", async () => {
     const person = async (firstName: string) =>
       (

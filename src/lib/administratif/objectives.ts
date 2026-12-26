@@ -410,3 +410,22 @@ export const payrollGap = (pct: string | null, max: string | null): { text: stri
     : { text: "Tenue", good: true };
 };
 export const byGap = (a: { totals: Totals }, b: { totals: Totals }) => new D(b.totals.gap!).cmp(a.totals.gap!);
+
+/** Libellé d'un jour de fermeture noté au calendrier. */
+export const CLOSED = "Fermé";
+/** Note d'une semaine : un jour (`to` égal à `date`), des jours de suite, ou toute la semaine (`date` nulle : vacances). */
+export type WeekNote = { date: string | null; to: string | null; label: string };
+/**
+ * Notes datées d'une semaine. Le même libellé sur des jours de suite tient en une note « du … au … ». Un libellé n'était écrit
+ * que pour son premier jour : deux jours fermés se lisaient comme un seul (C05-124).
+ */
+export function datedNotes(days: readonly { date: string; labels: readonly string[] }[]): WeekNote[] {
+  const out: (WeekNote & { to: string })[] = [];
+  for (const d of days)
+    for (const label of new Set(d.labels)) {
+      const run = out.find((x) => x.label === label && addDays(x.to, 1) === d.date);
+      if (run) run.to = d.date;
+      else out.push({ date: d.date, to: d.date, label });
+    }
+  return out;
+}

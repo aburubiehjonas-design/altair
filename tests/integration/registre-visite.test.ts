@@ -86,7 +86,7 @@ describe("une visite, plusieurs contrôles (C06-185)", () => {
   });
 });
 
-describe("deux personnes notent le même passage (C05-125)", () => {
+describe("deux personnes notent le même passage (C05-126)", () => {
   const visit = (topic: string, also: string[] = [], title?: string) =>
     addControlVisit(A.ctx, { establishmentId, topic, title, performedOn: "2026-11-12" }, also, T);
 

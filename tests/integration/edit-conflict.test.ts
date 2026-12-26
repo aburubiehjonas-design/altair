@@ -163,7 +163,7 @@ describe("fiche modifiée par deux personnes en même temps", () => {
     await saveJobSheet(deMarie, { ...sheet, mission: "Aider partout" }, j.id);
     for (const w of cases) expect(await changedByOther(A.ctx, w, form(60_000)), w.action).toMatch(/^Marie Fictive a/);
   });
-  it("un équipement renommé dans HACCP prévient aussi sa fiche d'entretien, et l'inverse (C05-124)", async () => {
+  it("un équipement renommé dans HACCP prévient aussi sa fiche d'entretien, et l'inverse (C05-125)", async () => {
     const values = {
       establishmentId: est,
       name: "Frigo fictif",

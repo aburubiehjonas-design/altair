@@ -236,7 +236,7 @@ export async function addControlVisit(
 
 /**
  * Contrôles ou exercices qui viennent d'être notés et qui étaient déjà au registre le même jour, souvent écrits par un collègue
- * (C05-125). Deux passages le même jour restent possibles : rien n'est refusé, la personne est seulement prévenue.
+ * (C05-126). Deux passages le même jour restent possibles : rien n'est refusé, la personne est seulement prévenue.
  */
 export async function alreadyThatDay(
   ctx: AccessContext,
