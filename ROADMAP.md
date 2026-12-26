@@ -1,5 +1,6 @@
 # Feuille de route
 
+**26/12/2026 (v0.7660.0)** : audit 360°, chantier 21 (Google), tours 47 et 48 : les avis étrangers graves attendent une personne (C21-158, C21-159, CA21-10).
 **26/12/2026 (v0.2456.0)** : le contrôle automatique refuse un filtre de lecture comparé à lui-même (audit 360°, chantier 13, tour 84).
 **26/12/2026 (v0.2457)** : Marketing, tour 42 : une année de campagnes clients simulée, cinq défauts corrigés.
 
