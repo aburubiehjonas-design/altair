@@ -49,6 +49,8 @@ export default async function LabPage({
     canManage = hasPermission(s.ctx, "haccp.manage");
   const o = est ? await labOverview(s.ctx, est.id) : null;
   const c = o?.contract ?? null;
+  // Venu de l'accueil pour noter un résultat (C08-212) : le passage est visé, son formulaire ouvert, la liste dépliée s'il est plus bas.
+  const vise = typeof sp.resultat === "string" ? (o?.visits.findIndex((v) => v.id === sp.resultat) ?? -1) : -1;
   return (
     <>
       <PageHeader
@@ -142,10 +144,10 @@ export default async function LabPage({
               </EmptyState>
             ) : (
               // C01-282 : trois ans de passages faisaient plus de 13 000 px ; dix, puis un bouton. Tout sort à l'impression.
-              <PhoneMore count={o.visits.length} step={10} partout>
+              <PhoneMore count={vise >= 10 ? 0 : o.visits.length} step={10} partout>
                 <ul className="space-y-4">
                   {o.visits.map((v) => (
-                    <li key={v.id}>
+                    <li key={v.id} id={`passage-${v.id}`} className="scroll-mt-20">
                       <Card className={v.cancelledAt ? "ligne-annulee" : ""}>
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -187,7 +189,7 @@ export default async function LabPage({
                         {!v.cancelledAt && (canRecord || canManage) && (
                           <div className="mt-3 flex flex-wrap items-start gap-3">
                             {(v.result === "en_attente" ? canRecord : canManage) && (
-                              <details>
+                              <details open={v.id === sp.resultat || undefined}>
                                 <summary className="cursor-pointer text-meta font-medium text-accent">
                                   {v.result === "en_attente" ? "Noter le résultat" : "Corriger le résultat"}
                                 </summary>

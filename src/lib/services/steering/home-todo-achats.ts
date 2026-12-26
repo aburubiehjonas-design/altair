@@ -1,17 +1,19 @@
 /** Accueil « À faire » : achats (réceptions, avoirs, hausses, commandes à valider, brouillons, mercuriales). */
-import { Money, formatEUR } from "@/lib/finance";
+import { Money, addDays, formatEUR } from "@/lib/finance";
 import { fromDeliveries } from "@/lib/home/todo";
 import { fromPriceLists, fromRecurringDrafts } from "@/lib/home/todo-waiting";
+import { fromAllergens, fromCredits, fromOrderGaps } from "@/lib/home/todo-suivi";
+import { allergenMatrix } from "@/lib/services/haccp/allergen-matrix";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { pendingApprovals } from "@/lib/services/purchasing/purchase-budgets";
-import { pendingCredits } from "@/lib/services/purchasing/order-control";
+import { orderControlBoard, pendingCredits } from "@/lib/services/purchasing/order-control";
 import { alertingPriceRises } from "@/lib/services/purchasing/price-rise-alerts";
 import { recurringDrafts } from "@/lib/services/purchasing/order-templates";
 import { receivedPriceLists } from "@/lib/services/purchasing/price-list-inbox";
 import type { LectureAccueil } from "@/lib/services/steering/home-todo-lecture";
 
-/** Réceptions attendues, avoirs à relancer et hausses de prix. */
-export function suiviAchats({ ctx, packs, now, today, ids, where, can, jobs, safe }: LectureAccueil): void {
+/** Réceptions attendues, avoirs, écarts à réclamer et hausses de prix. */
+export function suiviAchats({ ctx, packs, now, today, ids, where, whereId, can, jobs, safe }: LectureAccueil): void {
   if (packs.includes("achats") && can("purchases.manage")) {
     // Plus de rappel « Commander <fournisseur> » (Jonas 15/12/2026 : « on sait ce qu'on doit commander et quand »).
     jobs.push(
@@ -23,47 +25,17 @@ export function suiviAchats({ ctx, packs, now, today, ids, where, can, jobs, saf
       ),
     );
     jobs.push(
-      safe("achats", "avoirs", async () => {
-        const list = await pendingCredits(ctx, ids, today);
-        if (!list.length) return [];
-        if (list.length > 3) {
-          const total = Money.sum(list.map((p) => p.totalHt));
-          return [
-            {
-              key: "achats-avoirs",
-              module: "achats" as const,
-              level: "semaine" as const,
-              title: `${list.length} avoirs à relancer`,
-              detail: `${formatEUR(total)} HT en attente`,
-              date: null,
-              amount: total.amount.toString(),
-              minutes: list.length,
-              href: "/achats/controle",
-              action: "Relancer",
-            },
-          ];
-        }
-        return list.map((p) => ({
-          key: `achats-avoir-${p.id}`,
-          module: "achats" as const,
-          level: "semaine" as const,
-          title: "Avoir à relancer",
-          detail: [
-            p.supplierName,
-            `${formatEUR(p.totalHt)} HT`,
-            `attendu depuis ${p.days} j`,
-            where(p.establishmentName),
-          ]
-            .filter(Boolean)
-            .join(" · "),
-          date: null,
-          amount: p.totalHt.amount.toString(),
-          minutes: 1,
-          href: "/achats/controle",
-          action: "Relancer",
-        }));
-      }),
+      safe("achats", "avoirs", async () =>
+        fromCredits((await pendingCredits(ctx, ids, today)).map((p) => ({ ...p, place: where(p.establishmentName) }))),
+      ),
     );
+    // Même période que la page Contrôle des commandes, pour les mêmes montants.
+    if (can("purchases.view"))
+      jobs.push(
+        safe("achats", "ecarts-fournisseurs", async () =>
+          fromOrderGaps((await orderControlBoard(ctx, ids, { from: addDays(today, -30), to: today })).rows, whereId),
+        ),
+      );
     jobs.push(
       safe("achats", "hausses", async () => {
         const { rising: alerts } = await alertingPriceRises(ctx, today);
@@ -120,7 +92,7 @@ export function commandesAValider({ ctx, packs, today, ids, can, jobs, safe }: L
   }
 }
 
-/** Commandes récurrentes préparées et mercuriales reçues. */
+/** Commandes récurrentes préparées, mercuriales reçues et allergènes à compléter. */
 export function achatsPrepares({ ctx, packs, today, ids, whereId, can, jobs, safe }: LectureAccueil): void {
   if (packs.includes("achats") && can("purchases.view") && can("purchases.manage") && can("stock.manage"))
     jobs.push(
@@ -133,4 +105,6 @@ export function achatsPrepares({ ctx, packs, today, ids, whereId, can, jobs, saf
     );
   if (packs.includes("achats") && can("stock.view") && can("stock.manage"))
     jobs.push(safe("achats", "mercuriales", async () => fromPriceLists(await receivedPriceLists(ctx))));
+  if (packs.includes("achats") && can("recipes.view") && can("recipes.manage"))
+    jobs.push(safe("achats", "allergenes", async () => fromAllergens((await allergenMatrix(ctx)).dishes)));
 }
