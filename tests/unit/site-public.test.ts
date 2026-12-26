@@ -2,6 +2,7 @@ import { SHIFTS, STAFF, WEEK } from "@/lib/site/demo-semaine";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { lirePage } from "../lire-page";
 import {
   APPS,
   COMING_SOON,
@@ -309,7 +310,7 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
       ).toContain(p.label);
     expect(SITE_TEXT).not.toMatch(/en attendant le module Finance|arrivent avec le module Finance/);
     // Refonte du 20/12/2026 : la phrase qui listait les modules sous le bouton d'inscription est retirée (choix à la première connexion).
-    expect(readFileSync("src/app/inscription/signup-form.tsx", "utf8")).not.toMatch(/Finance arrive|bientôt/);
+    expect(lirePage("src/app/inscription/signup-form.tsx")).not.toMatch(/Finance arrive|bientôt/);
   });
   it("SV-02 : la durée de conservation des sauvegardes annoncée est celle du script du serveur", () => {
     const backup = readFileSync("deploy/backup.sh", "utf8");
@@ -322,7 +323,7 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     expect(readFileSync("src/app/inscription/page.tsx", "utf8")).toMatch(
       /<SignupForm[\s\S]*offre=\{[\s\S]*data-signup-offer/,
     );
-    const form = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    const form = lirePage("src/app/inscription/signup-form.tsx");
     expect(form.indexOf("{offre}")).toBeGreaterThan(form.indexOf("data-signup-form"));
   });
   it("sécurité : le texte se lit sans connaître l'informatique, le terme exact reste à côté (tour 50)", () => {
@@ -812,7 +813,7 @@ describe("site public : audit 360° (chantier 09)", () => {
   });
 
   it("création de compte : deux cases par ligne au téléphone, aide du mot de passe à part, retour au site", () => {
-    const f = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    const f = lirePage("src/app/inscription/signup-form.tsx");
     // La règle du mot de passe dans l'intitulé passait à la ligne et décalait les deux cases (tour 5 du chantier 09).
     expect(f).not.toContain("Mot de passe (12");
     expect(f).toContain('aria-describedby="password-aide"');
@@ -967,7 +968,7 @@ describe("site : questions fréquentes par thème", () => {
   });
   it("le choix des modules est annoncé au bon moment, comme sur l'inscription", () => {
     expect(FAQ.find((f) => f.q.startsWith("Dois-je utiliser"))!.a).toContain("À votre première connexion");
-    expect(readFileSync("src/app/inscription/signup-form.tsx", "utf8")).toContain("à la première connexion");
+    expect(lirePage("src/app/inscription/signup-form.tsx")).toContain("à la première connexion");
   });
 });
 
@@ -979,13 +980,20 @@ describe("inscription et mentions légales : l'étape suivante se voit", () => {
     expect(box).toContain("<PasswordInput");
   });
   it("lien parti : une adresse mal tapée se corrige, saisie gardée sauf le mot de passe (tour 43)", () => {
-    const f = readFileSync("src/app/inscription/signup-form.tsx", "utf8");
+    const f = lirePage("src/app/inscription/signup-form.tsx");
     expect(f).toContain("Corriger mon adresse e-mail");
     expect(f).toContain('!["password", "confirm"].includes(nom)');
+<<<<<<< HEAD
     for (const page of ["signup-form", "renvoyer/resend-form", "confirmer/confirm-box"])
       expect(readFileSync(`src/app/inscription/${page}.tsx`, "utf8"), page).toContain("<AuthResult");
     // « Si un compte existe… » ne dit pas que l'adresse est fausse : la faute de frappe se voit avant l'envoi (tour 53).
     expect(readFileSync("src/app/mot-de-passe-oublie/forgot-form.tsx", "utf8")).toContain("<EmailInput");
+=======
+    // La saisie se remet par identifiant : sans lui, les conditions acceptées étaient à recocher (C12-153).
+    expect(f).toMatch(/type="checkbox"\s+id="acceptTerms"\s+name="acceptTerms"/);
+    for (const page of ["signup-form", "renvoyer/resend-form"])
+      expect(lirePage(`src/app/inscription/${page}.tsx`), page).toContain("<AuthResult");
+>>>>>>> t/2128
   });
   it("mentions légales : téléphone et e-mail se touchent, les montants ne se coupent pas", () => {
     const page = readFileSync("src/app/mentions-legales/page.tsx", "utf8");

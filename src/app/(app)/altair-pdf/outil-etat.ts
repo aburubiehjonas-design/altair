@@ -1,36 +1,18 @@
 /** AltaïrPDF : état et gestes de l'écran d'un outil (fichiers, envoi, pages, traitement). */
-import { useCallback, useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
-import { pluriel } from "@/lib/format/pluriel";
+import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
 import { useClientValue } from "@/lib/react/use-client-value";
 import { optionShown, type ToolDef } from "@/lib/pdf-engine/catalog";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
-import { frBytes } from "@/lib/pdf-engine/limits";
-import {
-  previewPdfPagesAction,
-  previewPdfPhotoAction,
-  renderPdfPageAction,
-  checkTextEditAction,
-  previewTextEditsAction,
-  runPdfToolAction,
-} from "./actions";
-import { packImages, type EditorImage } from "./editor-items";
+import { previewPdfPagesAction } from "./actions";
+import { type EditorImage } from "./editor-items";
 import { useHistory } from "./history";
 import { type AtRisk } from "./leaving";
-import { STOPPED, sendFile } from "./sending";
-import { wrongFile } from "./wrong-file";
 import type { Edit } from "@/lib/pdf-engine/annotate";
-import {
-  AUTO_BYTES,
-  type Picked,
-  onIphone,
-  readablePhoto,
-  defaults,
-  UPLOAD_CUT,
-  expired,
-  readImage,
-  followJob,
-  ACCEPTS_LABEL,
-} from "./outil-commun";
+import { AUTO_BYTES, type Picked, onIphone, readablePhoto, defaults, ACCEPTS_LABEL } from "./outil-commun";
+import { envoyerImage, trierFichiers } from "./outil-ajouts";
+import { useApercus } from "./outil-apercus";
+import { useEnvoi } from "./outil-envoi";
+import { lancerTraitement } from "./outil-traitement";
 
 export interface ReglagesPanneau {
   tool: ToolDef;
@@ -104,20 +86,8 @@ export function usePanneau(props: ReglagesPanneau) {
     if (busy) return;
     const arr: File[] = [];
     for (const f of [...list]) arr.push(tool.accepts === "pdf" ? f : await readablePhoto(f));
-    const room = tool.maxFiles - files.length;
-    const wrong = arr.map((f) => wrongFile(f.name, tool)).find((m) => m !== null);
-    const fit = arr.filter((f) => wrongFile(f.name, tool) === null);
-    const tooBig = fit.filter((f) => f.size > maxFileBytes);
-    setError(
-      wrong
-        ? wrong
-        : tooBig.length
-          ? `${tooBig.map((f) => f.name).join(", ")} : ${frBytes(maxFileBytes)} au plus.`
-          : fit.length > room
-            ? `${pluriel(tool.maxFiles, "fichier")} au plus pour cet outil.`
-            : null,
-    );
-    const ok = fit.filter((f) => f.size <= maxFileBytes).slice(0, Math.max(0, room));
+    const { ok, message } = trierFichiers(arr, tool, files.length, maxFileBytes);
+    setError(message);
     // Rien de gardé : le travail en cours sur les fichiers déjà là n'a pas à être effacé.
     if (!ok.length) return;
     setFiles((cur) => [
@@ -135,52 +105,8 @@ export function usePanneau(props: ReglagesPanneau) {
     if (e.dataTransfer.files.length) void addFiles(e.dataTransfer.files);
   };
 
-  const stop = useRef(false);
-  /** Envoie chaque fichier en morceaux (une seule fois : il est gardé pour relancer). Progression réelle. */
-  const upload = useCallback(
-    async (again = false): Promise<string[] | null> => {
-      const ids: string[] = [];
-      const todo = files.filter((f) => again || !f.uploadId);
-      const total = todo.reduce((s, f) => s + f.file.size, 0) || 1;
-      let sent = 0;
-      const next = [...files];
-      stop.current = false;
-      const failed = (message: string) => {
-        // Les fichiers déjà arrivés ne sont pas renvoyés au prochain essai.
-        setFiles(next);
-        setError(message);
-        return null;
-      };
-      for (const [n, p] of next.entries()) {
-        if (p.uploadId && !again) {
-          ids.push(p.uploadId);
-          continue;
-        }
-        const got = await sendFile(
-          p.file,
-          (bytes) => {
-            sent += bytes;
-            setStep(`Envoi ${Math.round((sent / total) * 100)} %`);
-          },
-          { stopped: () => stop.current, onWait: () => setStep("Envoi : réseau coupé, nouvel essai…") },
-        ).catch(() => ({ error: stop.current ? STOPPED : UPLOAD_CUT }));
-        if ("error" in got) return failed(got.error === STOPPED ? STOPPED : `${p.file.name} : ${got.error}`);
-        next[n] = { ...p, uploadId: got.uploadId };
-        ids.push(got.uploadId);
-      }
-      setFiles(next);
-      return ids;
-    },
-    [files],
-  );
-
-  // Un envoi est effacé du serveur après une heure : le navigateur a encore le fichier, il le renvoie sans rien demander
-  // (sinon les ajouts en cours seraient perdus). Un seul renvoi à la fois.
-  const resending = useRef<Promise<string[] | null> | null>(null);
-  const resend = useCallback(
-    () => (resending.current ??= upload(true).finally(() => (resending.current = null))),
-    [upload],
-  );
+  const envoi = useEnvoi({ files, setFiles, setStep, setError });
+  const { upload, resend, arreterEnvoi } = envoi;
 
   /** `quiet` : ouverture automatique ; seul un mot de passe manquant est dit, les numéros peuvent toujours être écrits. */
   const loadThumbs = async (quiet = false) => {
@@ -207,81 +133,16 @@ export function usePanneau(props: ReglagesPanneau) {
   };
 
   const firstUpload = files[0]?.uploadId ?? null;
-  const askPage = useCallback(
-    async (page: number, reading: boolean) => {
-      if (!firstUpload) return "Rechargez le fichier.";
-      const ask = (uploadId: string) =>
-        renderPdfPageAction({ uploadId, page, password: opts.password, ...(reading ? { reading } : {}) });
-      try {
-        let r = await ask(firstUpload);
-        const ids = expired(r) ? await resend() : null;
-        if (ids) {
-          setStep(null);
-          r = await ask(ids[0]!);
-        }
-        return r.ok ? r.render : r.message;
-      } catch {
-        return "La page n'a pas pu être chargée : vérifiez votre connexion.";
-      }
-    },
-    [firstUpload, opts.password, resend],
-  );
-  const loadPage = useCallback((page: number) => askPage(page, false), [askPage]);
-  const readPage = useCallback((page: number) => askPage(page, true), [askPage]);
-  const checkFont = useCallback(
-    async (line: { font: string; text: string }, text: string) => {
-      if (!firstUpload) return "Rechargez le fichier.";
-      try {
-        const r = await checkTextEditAction({
-          uploadId: firstUpload,
-          password: opts.password,
-          font: line.font,
-          original: line.text,
-          text,
-        });
-        return r.ok ? r.verdict : r.message;
-      } catch {
-        return "Police non vérifiée : vérifiez votre connexion.";
-      }
-    },
-    [firstUpload, opts.password],
-  );
-  const previewEdits = useCallback(
-    async (page: number, list: Edit[]) => {
-      if (!firstUpload) return { error: "Rechargez le fichier." };
-      const packed = packImages(list, images);
-      try {
-        const r = await previewTextEditsAction({
-          uploadId: firstUpload,
-          password: opts.password,
-          page,
-          modifs: JSON.stringify(packed.edits),
-          imageIds: packed.images.map((m) => m.uploadId),
-        });
-        return r.ok ? { image: r.image } : { error: r.message };
-      } catch {
-        return { error: "Aperçu interrompu : vérifiez votre connexion." };
-      }
-    },
-    [firstUpload, opts.password, images],
-  );
+  const { loadPage, readPage, checkFont, previewEdits } = useApercus({
+    firstUpload,
+    password: opts.password,
+    images,
+    resend,
+    setStep,
+  });
   const addImage = async (picked: File) => {
-    const file = await readablePhoto(picked);
-    const max = tool.extraImages ?? 0;
-    if (images.length >= max) return `${pluriel(max, "image")} au plus par document.`;
-    if (file.size > maxFileBytes) return `${file.name} : ${frBytes(maxFileBytes)} au plus.`;
-    let read = await readImage(file);
-    const sent = await sendFile(file).catch(() => ({ error: "envoi interrompu, vérifiez votre connexion." }));
-    if ("error" in sent) {
-      if (read) URL.revokeObjectURL(read.url);
-      return `${file.name} : ${sent.error}`;
-    }
-    if (!read) {
-      const seen = await previewPdfPhotoAction(sent.uploadId);
-      if (!seen.ok) return seen.message;
-      read = { file, url: seen.photo.image, w: seen.photo.w, h: seen.photo.h };
-    }
-    const image = { ...read, uploadId: sent.uploadId };
+    const image = await envoyerImage(picked, tool, images.length, maxFileBytes);
+    if (typeof image === "string") return image;
     setImages((c) => [...c, image]);
     return { i: images.length, image };
   };
@@ -305,54 +166,25 @@ export function usePanneau(props: ReglagesPanneau) {
     setError(null);
     setResult(null);
     setStep("Envoi…");
-    try {
-      const ids = await upload();
-      if (!ids) return;
-      setStep("Traitement en cours…");
-      const options = { ...opts };
-      if (tool.pageOrder && order) options.ordre = order.join(",");
-      const packed = packImages(edits, images);
-      if (tool.editor) options.modifs = JSON.stringify(packed.edits);
-      const send = (uploadIds: string[]) => runPdfToolAction({ tool: tool.id, uploadIds, options });
-      let r = await send([...ids, ...packed.images.map((m) => m.uploadId)]);
-      if (expired(r)) {
-        const again = await resend();
-        if (!again) return;
-        for (const m of packed.images) {
-          const got = await sendFile(m.file);
-          if ("error" in got) return setError(`${m.file.name} : ${got.error}`);
-          again.push(got.uploadId);
-          setImages((c) => c.map((x) => (x.url === m.url ? { ...x, uploadId: got.uploadId } : x)));
-        }
-        setStep("Traitement en cours…");
-        r = await send(again);
-      }
-      if (!r.ok) {
-        if (r.reason === "mot_de_passe") setNeedPassword(true);
-        setError(r.message);
-        return;
-      }
-      const done = (result: PdfToolResult) => {
+    await lancerTraitement({
+      tool,
+      opts,
+      order,
+      edits,
+      images,
+      envoi,
+      setStep,
+      setSeconds,
+      setJobId,
+      setError,
+      setNeedPassword,
+      renommer: (url, uploadId) => setImages((c) => c.map((x) => (x.url === url ? { ...x, uploadId } : x))),
+      done: (result) => {
         setResult(result);
         setMade(asked);
         if (result.files.length) setSaved({ edits, order });
-      };
-      if ("result" in r) return done(r.result);
-      setJobId(r.jobId);
-      const end = await followJob(r.jobId, (s, n) => {
-        setStep(s);
-        setSeconds(n);
-      });
-      if (end.ok) return done(end.result);
-      if (end.reason === "mot_de_passe") setNeedPassword(true);
-      setError(end.message);
-    } catch {
-      setError("Le traitement a été interrompu : vérifiez votre connexion et réessayez.");
-    } finally {
-      setStep(null);
-      setJobId(null);
-      setSeconds(0);
-    }
+      },
+    });
   };
 
   const move = (i: number, d: -1 | 1) =>
@@ -376,10 +208,6 @@ export function usePanneau(props: ReglagesPanneau) {
     onDrop,
   };
   const kindLabel = ACCEPTS_LABEL[tool.accepts];
-  const arreterEnvoi = () => {
-    stop.current = true;
-    setStep("Annulation");
-  };
 
   return {
     ...props,
