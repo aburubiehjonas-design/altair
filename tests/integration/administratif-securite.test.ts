@@ -18,7 +18,7 @@ import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { createUser } from "@/lib/services/core/auth";
 import { todayParis } from "@/lib/web/scope";
 import { homeTodo } from "@/lib/services/steering/home-todo";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 const now = new Date("2026-12-23T10:00:00Z");
 const T = "2026-12-23";
@@ -151,6 +151,18 @@ describe("rappels de sécurité", () => {
     expect(bell!.href).toBe(`/administratif/securite?e=${est.id}#a-faire`);
     expect(await runSafetyReminders(now, 12)).toBe(0);
     expect(await sent()).toHaveLength(first.length);
+    // Semaine suivante, accès arrêté : le rappel non lu reste, puisque rien ne le remplace (C16-190).
+    const D = schema.notificationDeliveries;
+    await db
+      .update(D)
+      .set({ createdAt: new Date(now.getTime() - 8 * 86_400_000) })
+      .where(eq(D.category, "securite_restaurant"));
+    await accesArrete(A.ctx.organizationId, true);
+    expect(await runSafetyReminders(now, 12)).toBe(0);
+    await accesArrete(A.ctx.organizationId, false);
+    const [still] = await db.select().from(schema.notifications).where(eq(schema.notifications.id, bell!.id));
+    expect(still!.readAt).toBeNull();
+    await db.update(D).set({ createdAt: now }).where(eq(D.category, "securite_restaurant"));
   });
 
   it("beaucoup de rappels : ce qui est urgent est nommé d'abord, à l'accueil et dans la cloche (C06-104)", async () => {

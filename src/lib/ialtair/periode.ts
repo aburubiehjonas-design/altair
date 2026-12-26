@@ -199,6 +199,13 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   // « Du premier au quinze novembre » : les nombres écrits en lettres.
   const chiffres = enChiffres(texte);
   if (chiffres !== texte) return lirePeriode(chiffres, today, futur);
+  // « Samedi soir prochain » : samedi prochain. « Décembre dernier », en décembre : celui de l'an dernier.
+  const remis = texte
+    .replace(new RegExp(`(?<= |^)(${J}) (midi|soir) (prochain|dernier)(?= |$)`), "$1 $3 $2")
+    .replace(new RegExp(`(?<= |^)(${M}) (?:dernier|passe)(?= |$)`), (tout, mois: string) =>
+      monthOf(today).from === ouvrir(mois, today, false).moisNomme(mois).from ? `${mois} ${annee(today) - 1}` : tout,
+    );
+  if (remis !== texte) return lirePeriode(remis, today, futur);
   // « En semaine » dit quels jours compter, du lundi au vendredi, et jamais la semaine en cours.
   const sansJours = texte.replace(EN_SEMAINE_SEUL, " ").replace(/ +/g, " ").trim();
   if (sansJours !== texte.trim()) return lirePeriode(sansJours, today, futur);

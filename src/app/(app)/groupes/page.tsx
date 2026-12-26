@@ -41,6 +41,7 @@ function StateBadge({ g }: { g: GroupListItem }) {
   if (g.state === "annulee") return <Badge tone="danger">Annulé</Badge>;
   if (g.unseen && g.lastChange === "modification") return <Badge tone="warning">Modifié</Badge>;
   if (g.unseen && g.lastChange === "creation") return <Badge tone="accent">Nouveau</Badge>;
+  if (g.unseen && g.lastChange === "reprise") return <Badge tone="warning">Remis</Badge>;
   return g.state === "option" ? <Badge tone="info">Option</Badge> : <Badge tone="success">Réservé</Badge>;
 }
 

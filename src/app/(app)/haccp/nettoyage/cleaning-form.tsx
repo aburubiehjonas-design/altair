@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { heure } from "@/lib/haccp/now";
 import { Img } from "@/components/ui/img";
@@ -202,7 +203,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                           <button
                             type="button"
                             onClick={() => dropShot(t.id)}
-                            aria-label={`Retirer la photo de ${t.name}`}
+                            aria-label={`Retirer la photo ${deNom(t.name)}`}
                             className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation"
                           >
                             <span

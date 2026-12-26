@@ -1,4 +1,5 @@
 /** E-mails de l'abonnement (texte brut) : période gratuite, factures, paiements, reprise de l'engagement, et suivi du fondateur. */
+import { deLieu } from "@/lib/format/lieu";
 import {
   COMMITMENT_MONTHS,
   GROUP_DISCOUNT_PERCENT,
@@ -29,12 +30,12 @@ const REUSED =
 
 export const freeEndingMail = (o: Base & { offer: BillingOffer; until: Date; reused: boolean }): Mail => ({
   subject: `ALTAIR : votre accès devient payant le ${day(o.until)}`,
-  text: `Bonjour ${o.name},\n\n${OFFER_LABEL[o.offer]} de ${o.organization} : votre accès est gratuit jusqu'à la veille du ${day(o.until)}.${o.reused ? ` ${REUSED}` : ""}\n\nPour continuer sans interruption, abonnez-vous dans Réglages, Abonnement. Il suffit de votre IBAN, et rien n'est prélevé pour la période gratuite. Chaque mois se paie d'avance.\n${o.link}\n\nPrix : ${PRICE}.\n\nSi vous ne faites rien, aucun paiement n'est demandé : l'accès s'arrête à cette date. Vos données sont conservées et vous pouvez les télécharger.${SIGN}`,
+  text: `Bonjour ${o.name},\n\n${OFFER_LABEL[o.offer]} ${deLieu(o.organization)} : votre accès est gratuit jusqu'à la veille du ${day(o.until)}.${o.reused ? ` ${REUSED}` : ""}\n\nPour continuer sans interruption, abonnez-vous dans Réglages, Abonnement. Il suffit de votre IBAN, et rien n'est prélevé pour la période gratuite. Chaque mois se paie d'avance.\n${o.link}\n\nPrix : ${PRICE}.\n\nSi vous ne faites rien, aucun paiement n'est demandé : l'accès s'arrête à cette date. Vos données sont conservées et vous pouvez les télécharger.${SIGN}`,
 });
 
 export const freeEndedMail = (o: Base & { reused: boolean }): Mail => ({
   subject: "ALTAIR : votre période gratuite est terminée",
-  text: `Bonjour ${o.name},\n\nLa période gratuite de ${o.organization} est terminée et l'accès à ALTAIR est fermé pour votre équipe. Aucun paiement n'a été demandé et rien n'est effacé.${o.reused ? `\n\n${REUSED}` : ""}\n\nPour rouvrir l'accès, abonnez-vous dans Réglages, Abonnement. Au même endroit, vous pouvez télécharger toutes vos données :\n${o.link}${SIGN}`,
+  text: `Bonjour ${o.name},\n\nLa période gratuite ${deLieu(o.organization)} est terminée et l'accès à ALTAIR est fermé pour votre équipe. Aucun paiement n'a été demandé et rien n'est effacé.${o.reused ? `\n\n${REUSED}` : ""}\n\nPour rouvrir l'accès, abonnez-vous dans Réglages, Abonnement. Au même endroit, vous pouvez télécharger toutes vos données :\n${o.link}${SIGN}`,
 });
 
 export type InvoiceMail = {
@@ -83,8 +84,8 @@ export const contractMail = (o: Base & { rum: string; last4: string; iban: boole
   subject: o.iban ? "ALTAIR : votre nouveau compte bancaire est enregistré" : "ALTAIR : votre abonnement est signé",
   text: `Bonjour ${o.name},\n\n${
     o.iban
-      ? `Les prochains prélèvements de ${o.organization} se feront sur le compte qui se termine par ${o.last4}.`
-      : `Merci ! L'abonnement de ${o.organization} est signé, avec un prélèvement sur le compte qui se termine par ${o.last4}.`
+      ? `Les prochains prélèvements ${deLieu(o.organization)} se feront sur le compte qui se termine par ${o.last4}.`
+      : `Merci ! L'abonnement ${deLieu(o.organization)} est signé, avec un prélèvement sur le compte qui se termine par ${o.last4}.`
   }\n\nLe document signé est joint : gardez-le. Référence du mandat : ${o.rum}.\n\nSi vous n'êtes pas à l'origine de cette signature, répondez tout de suite à cet e-mail.\n${o.link}${SIGN}`,
 });
 
@@ -106,7 +107,7 @@ export const dueSoonMail = (o: Owed & { until: Date }): Mail => ({
 
 export const paymentCutMail = (o: Owed): Mail => ({
   subject: "ALTAIR : votre accès est fermé",
-  text: `Bonjour ${o.name},\n\nLa facture ${o.number} de ${centsLabel(o.ttcCents)} pour ${o.place} n'est pas réglée : l'accès de ${o.organization} à ALTAIR est fermé pour votre équipe. Rien n'est effacé, et vous pouvez toujours télécharger vos données.\n\nL'accès rouvre dès que le virement est reçu :\n${transfer(o)}\n${o.link}${SIGN}`,
+  text: `Bonjour ${o.name},\n\nLa facture ${o.number} de ${centsLabel(o.ttcCents)} pour ${o.place} n'est pas réglée : l'accès ${deLieu(o.organization)} à ALTAIR est fermé pour votre équipe. Rien n'est effacé, et vous pouvez toujours télécharger vos données.\n\nL'accès rouvre dès que le virement est reçu :\n${transfer(o)}\n${o.link}${SIGN}`,
 });
 
 export const receivedMail = (o: Base & { number: string; ttcCents: number; open: boolean }): Mail => ({
@@ -117,7 +118,7 @@ export const receivedMail = (o: Base & { number: string; ttcCents: number; open:
 /** Un restaurant ajouté n'a pas encore d'abonnement. */
 export const missingPlaceMail = (o: Base & { until: Date; cut: boolean }): Mail => ({
   subject: o.cut ? "ALTAIR : votre accès est fermé" : "ALTAIR : un restaurant n'a pas encore d'abonnement",
-  text: `Bonjour ${o.name},\n\nUn restaurant de ${o.organization} n'a pas d'abonnement ALTAIR. ${
+  text: `Bonjour ${o.name},\n\nUn restaurant ${deLieu(o.organization)} n'a pas d'abonnement ALTAIR. ${
     o.cut
       ? "L'accès est fermé pour votre équipe. Rien n'est effacé."
       : `Votre accès reste ouvert jusqu'au ${day(o.until)}.`
@@ -129,7 +130,7 @@ export const renewalMail = (
   o: Base & { place: string; engagedUntil: string; limit: string; priceCents: number },
 ): Mail => ({
   subject: `ALTAIR : votre abonnement reprend pour un an après le ${dayFr(o.engagedUntil)}`,
-  text: `Bonjour ${o.name},\n\nL'engagement de ${o.place} se termine le ${dayFr(o.engagedUntil)}. Il reprend ensuite pour ${COMMITMENT_MONTHS} mois, au même prix : ${centsLabel(o.priceCents)} HT par mois avant remise.\n\nVous voulez continuer ? Vous n'avez rien à faire.\n\nVous voulez arrêter ? Demandez-le en un bouton, sans motif ni frais, au plus tard le ${dayFr(o.limit)}, dans Réglages, Abonnement :\n${o.link}${SIGN}`,
+  text: `Bonjour ${o.name},\n\nL'engagement ${deLieu(o.place)} se termine le ${dayFr(o.engagedUntil)}. Il reprend ensuite pour ${COMMITMENT_MONTHS} mois, au même prix : ${centsLabel(o.priceCents)} HT par mois avant remise.\n\nVous voulez continuer ? Vous n'avez rien à faire.\n\nVous voulez arrêter ? Demandez-le en un bouton, sans motif ni frais, au plus tard le ${dayFr(o.limit)}, dans Réglages, Abonnement :\n${o.link}${SIGN}`,
 });
 
 export const stopMail = (o: Base & { place: string; endsOn: string }): Mail => ({

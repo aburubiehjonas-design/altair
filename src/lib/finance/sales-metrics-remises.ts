@@ -1,6 +1,6 @@
 /** Ventes : remises et offerts (FIN-SALES-004). */
 
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { ExactSum } from "./exact-sum";
 import { Money } from "./money";
@@ -121,7 +121,9 @@ export function discountFigures(scope: SalesScope) {
               partial ? "low" : "high",
               formula,
               partial
-                ? [`${pluriel(s.length - both.length, "ligne")} sans remise ou offert renseigné : exclues du taux.`]
+                ? [
+                    `${pluriel(s.length - both.length, "ligne")} sans remise ou offert renseigné : ${accord(s.length - both.length, "exclue")} du taux.`,
+                  ]
                 : [],
             );
     }

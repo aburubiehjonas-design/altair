@@ -6,10 +6,10 @@
 import { plural, tallyTitle, type TodoTask } from "@/lib/home/todo";
 import { addDays } from "@/lib/team/planning";
 
-type Place = { id: string; name: string | null };
-type Words = { one: string; many: string; end: string };
+export type Place = { id: string; name: string | null };
+export type Words = { one: string; many: string; end: string };
 
-const line = (
+export const line = (
   key: string,
   n: number,
   words: Words,
@@ -28,7 +28,7 @@ const line = (
     ...(place.name ? { place: place.name } : {}),
   };
 };
-const names = (list: readonly string[]) => list.slice(0, 3).join(", ") + (list.length > 3 ? "…" : "");
+export const names = (list: readonly string[]) => list.slice(0, 3).join(", ") + (list.length > 3 ? "…" : "");
 
 /**
  * Thermomètres à vérifier (un mois passé, ou jamais) et thermomètres qui mesurent faux. Un thermomètre ajouté depuis moins

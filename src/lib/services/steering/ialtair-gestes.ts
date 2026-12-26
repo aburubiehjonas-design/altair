@@ -11,6 +11,7 @@ import {
   rapportDUnPoste,
   salaireDUnePersonne,
   ventesParServeur,
+  simulationDemandee,
 } from "@/lib/ialtair/precision";
 import { gardeSonChiffre, gesteDemande, guidesPour } from "@/lib/ialtair/gestes";
 import { embaucheDemandee } from "@/lib/ialtair/embauche";
@@ -188,7 +189,7 @@ export async function repondreLimite(e: Echange, c: Cloture, a: Aides): Promise<
     );
   // Lue aussi telle qu'elle est écrite : « exporter les ventes » a pu être corrigé en « emporter ».
   const limite =
-    compte || l.texte.startsWith("prevision fermeture")
+    compte || l.texte.startsWith("prevision fermeture") || simulationDemandee(l.texte)?.genre === "prix_plat"
       ? undefined
       : LIMITES.find((x) => x.mots.test(l.texte) || x.mots.test(normaliser(brut)));
   if (limite) {

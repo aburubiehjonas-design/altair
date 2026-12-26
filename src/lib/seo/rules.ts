@@ -322,6 +322,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
   const desc = (i.description?.trim() || g?.description?.trim()) ?? "";
   const online = a.listings.filter((l) => l.status === "en_ligne");
   const lc = desc.toLocaleLowerCase("fr-FR");
+  // Cuisine « Italienne », description « restaurant italien » : c'est bien cité.
   // Sans accents ni pluriel, comme la page Mots-clés : « Crêperie » cite bien « creperie ».
   const cites = (w: string) => lc.includes(w.toLocaleLowerCase("fr-FR")) || textCovers(desc, w);
   return [
@@ -357,7 +358,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
     {
       code: "local_words",
       label: "La description cite la ville et la cuisine",
-      ok: !!desc && !!i.city && cites(i.city) && i.cuisines.some(cites),
+      ok: !!desc && !!i.city && cites(i.city) && i.cuisines.some((c) => cites(c) || cites(restaurantWord(c))),
       weight: 2,
       advice: "Les recherches sont locales (« restaurant italien Lyon ») : citez la ville et le type de cuisine.",
     },

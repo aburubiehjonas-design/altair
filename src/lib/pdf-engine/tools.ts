@@ -12,6 +12,7 @@
  *
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
+import { deNom } from "@/lib/format/lieu";
 import { toRows } from "./rows";
 import { shrinkImages } from "./shrink-images";
 import { carryGuide, emptyGuide, guideOf, tagLayers, type Guide, type Part } from "./bookmarks";
@@ -2221,7 +2222,7 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const texts = [a.seenText, b.seenText].map((t) => [...t]);
   for (const [i, p] of [a, b].entries())
     for (const n of tooMany ? [] : bare[i]!) {
-      reportStep(`Lecture de la page scannée ${n} de ${p.name}`);
+      reportStep(`Lecture de la page scannée ${n} ${deNom(p.name)}`);
       texts[i]![n - 1] = (await ocrImageFile(dir, (await pageForOcr(dir, p, n)).path, "fra+eng", n)).text;
       await eraseImages(dir, `ocr-${n}`);
     }

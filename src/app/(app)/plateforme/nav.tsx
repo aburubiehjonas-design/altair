@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -218,7 +219,7 @@ export function AdminNav({ baseAchats, requests }: { baseAchats: boolean; reques
       </nav>
       {subPages.length > 1 && (
         <nav
-          aria-label={`Pages de ${section.label}`}
+          aria-label={`Pages ${deNom(section.label)}`}
           className="print:hidden -mx-4 mt-3 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
           data-platform-subtabs
         >

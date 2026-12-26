@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { useState } from "react";
 import { typedQuantity } from "@/lib/purchasing/cart-sync";
 
@@ -18,7 +19,7 @@ export function CartQuantity({
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <input
-      aria-label={`Quantité de ${name}`}
+      aria-label={`Quantité ${deNom(name)}`}
       value={draft ?? amount.replace(".", ",")}
       inputMode="decimal"
       enterKeyHint="done"

@@ -1,5 +1,5 @@
 import { memoize } from "@/lib/cache/memo";
-import { pluriel } from "@/lib/format/pluriel";
+import { accord, pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { ExactSum } from "./exact-sum";
 import { Money } from "./money";
@@ -990,7 +990,9 @@ function productsOf(
   const cov = new D(withProduct).div(ls.length);
   const rel = coverageReliability(cov);
   const covWarn = cov.lt(1)
-    ? [`${pluriel(ls.length - withProduct, "ligne")} sans produit : exclues du classement.`]
+    ? [
+        `${pluriel(ls.length - withProduct, "ligne")} sans produit : ${accord(ls.length - withProduct, "exclue")} du classement.`,
+      ]
     : [];
   const entries = [...cur.entries()].sort(
     (a, b) => b[1].ht.compare(a[1].ht) || a[1].label.localeCompare(b[1].label, "fr"),

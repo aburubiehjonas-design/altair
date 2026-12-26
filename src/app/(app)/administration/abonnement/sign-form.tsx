@@ -1,4 +1,5 @@
 "use client";
+import { deNom } from "@/lib/format/lieu";
 import { useEffect, useRef, useState } from "react";
 import type { Section } from "@/lib/billing/contract";
 import type { Offer } from "@/lib/services/billing/subscription";
@@ -113,7 +114,7 @@ export function SignForm({ offer: o, sections, terms }: { offer: Offer; sections
       buttonClass="inline-flex min-h-12 w-full items-center justify-center rounded-btn bg-accent px-6 text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
     >
       <div>
-        <Label htmlFor="abo-iban">IBAN du compte de {d.name}</Label>
+        <Label htmlFor="abo-iban">IBAN du compte {deNom(d.name)}</Label>
         <IbanField
           id="abo-iban"
           required={!o.knownIban}
@@ -154,7 +155,7 @@ export function IbanForm({ companyId, name }: { companyId: string; name: string 
       reset
     >
       <div>
-        <Label htmlFor={`iban-${companyId}`}>Nouvel IBAN de {name}</Label>
+        <Label htmlFor={`iban-${companyId}`}>Nouvel IBAN {deNom(name)}</Label>
         <IbanField id={`iban-${companyId}`} required />
       </div>
       <Tick>

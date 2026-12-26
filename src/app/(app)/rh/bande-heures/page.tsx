@@ -1,3 +1,4 @@
+import { deNom } from "@/lib/format/lieu";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -194,7 +195,7 @@ export default async function RhHourBankPage({
               >
                 {mode === "reporter" ? (
                   <>
-                    <p className="mb-2 font-semibold">Reporter le solde de {sel.name}</p>
+                    <p className="mb-2 font-semibold">Reporter le solde {deNom(sel.name)}</p>
                     <div className="mb-3 flex flex-wrap gap-2 text-sm">
                       <span className="rounded-btn border-2 border-accent px-3 py-1.5 font-semibold">
                         Reporter {signed(yearEnd)} sur {year + 1}
@@ -228,7 +229,7 @@ export default async function RhHourBankPage({
                   </>
                 ) : (
                   <>
-                    <p className="mb-2 font-semibold">Corriger le compteur de {sel.name}</p>
+                    <p className="mb-2 font-semibold">Corriger le compteur {deNom(sel.name)}</p>
                     <ActionForm
                       action={correctBankAction}
                       hidden={{ establishmentId: est.id, employeeId: sel.id }}

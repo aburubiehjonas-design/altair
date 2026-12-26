@@ -3,6 +3,7 @@
  * Fonctions pures et testées. Les modèles s'appuient sur le Code du travail et la convention HCR (IDCC 1979) ;
  * ils doivent être relus une fois par l'expert-comptable ou le conseil de l'employeur avant usage.
  */
+import { deNom } from "@/lib/format/lieu";
 import { MENTION_ADRESSE, MENTION_SIRET, MENTION_URSSAF } from "./contract-mentions";
 import { horsAlphabetLatin } from "@/lib/format/sans-accent";
 import { D, Money, formatEUR } from "@/lib/finance";
@@ -323,7 +324,7 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
   art("Engagement");
   b.push({
     kind: "para",
-    text: `${Salarie(p)} est ${e(p, "engagé", "engagée")} à compter du ${frDate(c.startDate)} en qualité de ${c.position}, ${classification(c)} selon la grille de la convention collective HCR. La relation de travail est régie par le Code du travail et par cette convention collective, consultable sur le lieu de travail.`,
+    text: `${Salarie(p)} est ${e(p, "engagé", "engagée")} à compter du ${frDate(c.startDate)} en qualité ${deNom(c.position)}, ${classification(c)} selon la grille de la convention collective HCR. La relation de travail est régie par le Code du travail et par cette convention collective, consultable sur le lieu de travail.`,
   });
   if (fixed) {
     art("Motif et durée");
@@ -336,7 +337,7 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
     else if (reason)
       b.push({
         kind: "para",
-        text: `Le présent contrat est conclu pour le motif suivant (article L. 1242-2 du Code du travail) : ${reason.toLowerCase()}${c.replacedPerson ? `, en remplacement de ${c.replacedPerson}` : ""}.`,
+        text: `Le présent contrat est conclu pour le motif suivant (article L. 1242-2 du Code du travail) : ${reason.toLowerCase()}${c.replacedPerson ? `, en remplacement ${deNom(c.replacedPerson)}` : ""}.`,
       });
     b.push({
       kind: "para",
@@ -458,7 +459,7 @@ export function amendmentChanges(prev: ContractData, next: ContractData): string
   const out: string[] = [];
   const pp = monthlyPay(prev),
     np = monthlyPay(next);
-  if (prev.position !== next.position) out.push(`Emploi : ${next.position} (au lieu de ${prev.position}).`);
+  if (prev.position !== next.position) out.push(`Emploi : ${next.position} (au lieu ${deNom(prev.position)}).`);
   if (classification(prev) !== classification(next))
     out.push(`Classification : ${classification(next)} (au lieu de ${classification(prev)}).`);
   if ((prev.weeklyHours ?? "") !== (next.weeklyHours ?? "") && next.weeklyHours)
@@ -546,8 +547,8 @@ export function attestationDoc(
       ? "un contrat à durée indéterminée"
       : `un ${contractKindLabel(info.kind)}${info.endDate ? ` se terminant le ${frDate(info.endDate)}` : ""}`;
   const body = info.left
-    ? `a été ${e(p, "employé", "employée")} par notre société du ${frDate(info.hiredOn)} au ${frDate(info.endDate)}, en dernier lieu en qualité de ${info.position}.`
-    : `est ${e(p, "employé", "employée")} par notre société depuis le ${frDate(info.hiredOn)} en qualité de ${info.position}, dans le cadre d'${contract}, et fait toujours partie de nos effectifs à ce jour.`;
+    ? `a été ${e(p, "employé", "employée")} par notre société du ${frDate(info.hiredOn)} au ${frDate(info.endDate)}, en dernier lieu en qualité ${deNom(info.position)}.`
+    : `est ${e(p, "employé", "employée")} par notre société depuis le ${frDate(info.hiredOn)} en qualité ${deNom(info.position)}, dans le cadre d'${contract}, et fait toujours partie de nos effectifs à ce jour.`;
   return [
     {
       kind: "para",

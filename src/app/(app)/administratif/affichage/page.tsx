@@ -185,7 +185,9 @@ export default async function RhAffichagesPage({
       </Card>
       {manage && toFill.length > 0 && (
         <Card className="mb-5 border-warning/40" data-affichages-fill>
-          <h2 className="text-lead font-semibold">À compléter ({toFill.length})</h2>
+          <h2 className="text-lead font-semibold">
+            {toFill.length} information{toFill.length > 1 ? "s" : ""} à compléter
+          </h2>
           <p className="mb-3 text-xs text-muted">Introuvable automatiquement. Le reste est rempli tout seul.</p>
           <PhoneFold label="Remplir les informations à compléter">
             {(["salaries", "clients"] as const).map((audience) => {
@@ -193,7 +195,8 @@ export default async function RhAffichagesPage({
               return rows.length ? (
                 <details key={audience} className="group rounded-xl border border-border" open={toFill.length <= 8}>
                   <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-semibold">
-                    {audience === "salaries" ? "Affiches du personnel" : "Affiches pour les clients"} ({rows.length})
+                    {audience === "salaries" ? "Sur les affiches du personnel" : "Sur les affiches pour les clients"} (
+                    {rows.length})
                     <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
                       ▾
                     </span>
@@ -285,55 +288,55 @@ export default async function RhAffichagesPage({
                           />
                         )}
                       </div>
+                      {p.applies && (legal || (editable(p) && p.model.fields.length > 0)) && (
+                        <details className="sm:-mt-2 sm:basis-full max-sm:open:basis-full">
+                          <summary className="-mb-1 cursor-pointer py-2 text-xs max-sm:mb-0 max-sm:py-3.5 font-semibold text-accent">
+                            {editable(p) && p.model.fields.length ? "Sources et modifier" : "Sources"}
+                          </summary>
+                          {legal && (
+                            <p className="mt-1 text-xs text-muted" data-sources>
+                              {LEGAL_LEVEL_LABEL[legal.level]} ·{" "}
+                              {legal.refs.map((r, i) => (
+                                <span key={r.url + i}>
+                                  {i > 0 && " · "}
+                                  <a href={r.url} target="_blank" rel="noopener" className="underline">
+                                    {r.label}
+                                  </a>
+                                </span>
+                              ))}
+                            </p>
+                          )}
+                          {editable(p) && p.model.fields.length > 0 && (
+                            <ActionForm
+                              action={saveRhPostingAction}
+                              hidden={{ establishmentId: est.id, code: p.model.code }}
+                              submit="Enregistrer"
+                              className="mt-2 space-y-2 rounded-xl border border-border bg-surface-2/60 p-4"
+                              buttonClass={small}
+                            >
+                              <OpenedSince />
+                              {p.model.officialModelWarning && (
+                                <p className="text-xs text-warning">{OFFICIAL_MODEL_NOTE}</p>
+                              )}
+                              <p className="text-xs text-muted">Un champ vide reprend la valeur trouvée par ALTAIR.</p>
+                              {p.model.fields.map((f) => (
+                                <FieldInput key={f.key} code={p.model.code} f={f} value={p.values[f.key] ?? ""} />
+                              ))}
+                              <div>
+                                <Label htmlFor={`${p.model.code}-loc`}>Emplacement</Label>
+                                <Input
+                                  id={`${p.model.code}-loc`}
+                                  name="location"
+                                  maxLength={200}
+                                  defaultValue={p.record?.location ?? ""}
+                                  placeholder="Vestiaire, salle de pause…"
+                                />
+                              </div>
+                            </ActionForm>
+                          )}
+                        </details>
+                      )}
                     </div>
-                    {p.applies && (legal || (editable(p) && p.model.fields.length > 0)) && (
-                      <details>
-                        <summary className="-mb-1 cursor-pointer py-2 text-xs font-semibold text-accent">
-                          {editable(p) && p.model.fields.length ? "Sources et modifier" : "Sources"}
-                        </summary>
-                        {legal && (
-                          <p className="mt-1 text-xs text-muted" data-sources>
-                            {LEGAL_LEVEL_LABEL[legal.level]} ·{" "}
-                            {legal.refs.map((r, i) => (
-                              <span key={r.url + i}>
-                                {i > 0 && " · "}
-                                <a href={r.url} target="_blank" rel="noopener" className="underline">
-                                  {r.label}
-                                </a>
-                              </span>
-                            ))}
-                          </p>
-                        )}
-                        {editable(p) && p.model.fields.length > 0 && (
-                          <ActionForm
-                            action={saveRhPostingAction}
-                            hidden={{ establishmentId: est.id, code: p.model.code }}
-                            submit="Enregistrer"
-                            className="mt-2 space-y-2 rounded-xl border border-border bg-surface-2/60 p-4"
-                            buttonClass={small}
-                          >
-                            <OpenedSince />
-                            {p.model.officialModelWarning && (
-                              <p className="text-xs text-warning">{OFFICIAL_MODEL_NOTE}</p>
-                            )}
-                            <p className="text-xs text-muted">Un champ vide reprend la valeur trouvée par ALTAIR.</p>
-                            {p.model.fields.map((f) => (
-                              <FieldInput key={f.key} code={p.model.code} f={f} value={p.values[f.key] ?? ""} />
-                            ))}
-                            <div>
-                              <Label htmlFor={`${p.model.code}-loc`}>Emplacement</Label>
-                              <Input
-                                id={`${p.model.code}-loc`}
-                                name="location"
-                                maxLength={200}
-                                defaultValue={p.record?.location ?? ""}
-                                placeholder="Vestiaire, salle de pause…"
-                              />
-                            </div>
-                          </ActionForm>
-                        )}
-                      </details>
-                    )}
                   </li>
                 );
               })}

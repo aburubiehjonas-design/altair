@@ -9,7 +9,7 @@ import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane-commun";
 import { MAIL_PROVIDER, PANNE_SIGNALEE } from "@/lib/services/core/mail";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { membersWith, reachedSomeone } from "@/lib/services/core/notification-commun";
 
 /**
  * Connexion coupée (audit 360°, C07-048) : boîte d'envoi refusée par Gmail, caisse ou comptabilité dont la lecture automatique
@@ -94,14 +94,19 @@ export async function signalerConnexionsCoupees(dbx: DB = defaultDb): Promise<nu
           .returning({ org: C.organizationId, establishmentId: C.establishmentId, provider: C.provider });
         if (!c) return;
         const who = await membersWith(tx, c.org, "connect.manage", c.establishmentId);
-        if (!who.length) return;
-        await dispatchNotification(tx, c.org, who, {
+        const told = await dispatchNotification(tx, c.org, who, {
           category: "connexions",
           kind: "connexion_coupee",
           establishmentId: c.establishmentId,
           ...TEXTE[c.provider]!,
         });
-        n++;
+        if (reachedSomeone(told)) n++;
+        // Personne n'a été prévenu (aucun responsable, ou sujet coupé par tous) : la panne reste à dire (C16-192).
+        else
+          await tx
+            .update(C)
+            .set({ publicConfig: sql`${C.publicConfig} - ${PANNE_SIGNALEE}::text` })
+            .where(eq(C.id, id));
       });
     } catch (e) {
       console.error("[connexions coupées]", id, e);

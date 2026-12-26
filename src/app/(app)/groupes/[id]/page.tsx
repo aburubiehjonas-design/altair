@@ -4,19 +4,22 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { GroupBookingError, getGroupBooking } from "@/lib/services/marketing/group-bookings";
-import { paidPax, serviceLabel, stateLabel, totalMismatch, vatSummary } from "@/lib/groups/club";
+import { changeText, paidPax, serviceLabel, stateLabel, totalMismatch, vatSummary } from "@/lib/groups/club";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { premierDuMois } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Groupe" };
 const longDay = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "UTC",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${iso}T12:00:00Z`));
+  premierDuMois(
+    new Intl.DateTimeFormat("fr-FR", {
+      timeZone: "UTC",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(new Date(`${iso}T12:00:00Z`)),
+  );
 const stamp = (d: Date) =>
   new Intl.DateTimeFormat("fr-FR", {
     timeZone: "Europe/Paris",
@@ -251,7 +254,8 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
                     <ul className="mt-1 text-xs text-muted">
                       {c.changes.map((x) => (
                         <li key={x.field}>
-                          {x.label} : <s>{x.before ?? "—"}</s> → <b className="text-fg">{x.after ?? "—"}</b>
+                          {x.label} : <s>{changeText(x.field, x.before)}</s> →{" "}
+                          <b className="text-fg">{changeText(x.field, x.after)}</b>
                         </li>
                       ))}
                     </ul>
