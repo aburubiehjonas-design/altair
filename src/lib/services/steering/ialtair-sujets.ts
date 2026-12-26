@@ -309,6 +309,8 @@ const FACETTES = [
   // « Quel jour de la semaine marche le moins ? », puis « et chez Café Démo ? ».
   (t: string) => /(?<= |^)jours? de la semaine(?= |$)/.test(t),
   (t: string) => priseDemandee(t) !== null || produitsQuiBougentDans(t) !== null,
+  // « Quel plat marche le moins ? », puis « et en novembre ? ».
+  (t: string) => /(?<= |^)(?:vend\w*|march\w*|part\w*|sort\w*|plai\w*) le moins(?= |$)/.test(t),
   // « Ce qui va sortir la semaine prochaine », puis « et la semaine d'après ? ».
   (t: string) => finance.SORTIES_PREVUES.test(t) || finance.RENTREES_PREVUES.test(t),
   (t: string) => finance.QUEL_JOUR_SERA.test(t),
@@ -353,5 +355,5 @@ const motsInconnus = (b: Bloc, mots: readonly string[]): Bloc =>
       };
 
 export const AVENIR =
-  /(?<= |^)(?:(?:vais|va|allons|vont) (?:\w+ ){0,2}\w+(?:er|ir|re|oir)|devrai|devrons|paierai|paierons|sera|seront|aurai|aurons)(?= |$)/;
+  /(?<= |^)(?:(?:vais|va|allons|vont) (?:\w+ ){0,2}\w+(?:er|ir|re|oir)|devrai|devrons|paierai|paierons|sera|seront|aurai|aurons|(?:je|j|on|nous) (?:\w{1,3} )?(?!vrai)\w{2,}(?:rai|ra|rons))(?= |$)/;
 export const SANS_SUITE = new Set<IntentionId>(["capacites", "politesse", "definition", "calcul", "page", "action"]);

@@ -11,6 +11,108 @@ const MOIS_DIT =
   "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?";
 const JOUR_NOMME = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Que m'a vendu la cave ce mois-ci ? » : les achats chez elle, et non les ventes du restaurant (CA15-137).
+  [
+    /^(?:qu est ce que |que |combien )(?:est ce que )?(?:m |nous )(?:a|ont) (?:vendu|livre|facture) (?:le |la |les |l |mon |ma )?(?!(?:serveu|equipe|personnel|salarie|client|cuisin|restaurant|caisse))([a-z]{3,})( (?:en |ce |cette |le mois |la semaine |l an |hier|depuis |au ).+)?$/,
+    (m) => `combien j ai achete chez ${m[1]}${m[2] ?? ""}`,
+  ],
+  [
+    /^(?:qu est ce que |que |combien )(?:est ce que )?(?:le |la |les |l |mon |ma )(?!(?:serveu|equipe|personnel|salarie|client|cuisin|restaurant|caisse))([a-z]{3,}(?: [a-z]{3,})?) (?:m |nous )(?:a|ont) (?:vendu|livre)( .+)?$/,
+    (m) => `combien j ai achete chez ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Combien nous a coûté le boucher ? » : un métier qui fournit le restaurant, donc ses achats.
+  [
+    /^combien (?:est ce que )?(?:m |nous )(?:a|ont) (?:coute|pris) (?:le |la |l |mon |ma |les )(bouch(?:er|erie)|cremi?er(?:e|ie)?|cave|caviste|primeur|poissonn(?:ier|erie)|boulang(?:er|erie)|fromag(?:er|erie)|grossiste|brasseur|maraicher)( .+)?$/,
+    (m) => `combien j ai achete chez ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Mes fournisseurs livrent quel jour ? », « quels jours livre la cave ? » : leurs jours de livraison.
+  [/^(?:mes |les )?fournisseurs? (?:me |nous )?livre(?:nt)? (?:quels? jours?|quand)$/, "jours de livraison"],
+  [/^(?:quels? jours?|quand) (?:me |nous )?livre(?:nt)? (?:mes |les )fournisseurs?$/, "jours de livraison"],
+  [
+    /^quels? jours? (?:est ce que )?(?:me |nous )?livre(?:nt)? (?:le |la |l |mon |ma )(?!fournisseur)([a-z]{3,}(?: [a-z]{3,})?)$/,
+    (m) => `jours de livraison chez ${m[1]}`,
+  ],
+  // « Mon stock de farine tient combien de jours ? » : ce produit, et non « farine tient ».
+  [
+    /^(?:mon |le )?stock (?:de |d )([a-z]{3,}(?: [a-z]{3,})?) (?:tient|dure|suffit pour|me fait) combien de (jours|temps)$/,
+    (m) => `combien de jours de stock de ${m[1]}`,
+  ],
+  // « Est-ce que le poulet est plus cher qu'avant ? » : le prix de ce produit.
+  [
+    /^(?:est ce que )?(?:le |la |les |l )([a-z]{3,}(?: [a-z]{3,})?) (?:est|sont|coute|coutent) (?:plus|moins) chere?s? (?:qu avant|que d habitude|maintenant)$/,
+    (m) => `le ${m[1]} a pris combien`,
+  ],
+  // « Ça fait combien de temps que Yanis travaille ici ? » : son ancienneté.
+  [
+    /^(?:ca fait|cela fait|il y a|depuis) combien de temps (?:que |qu )?(?:est ce que )?([a-z]{2,}(?: [a-z]{2,})?) (?:est |travaille |bosse )(?:la|ici|chez moi|chez nous|avec (?:moi|nous)|dans (?:l|mon) equipe)$/,
+    (m) => `depuis quand ${m[1]} travaille ici`,
+  ],
+  // « Combien de salariés sont partis cette année ? » : les départs, et non un planning.
+  [
+    /^combien de (?:salaries?|personnes?|employee?s?|gens) (?:sont |ont )?(?:partie?s?|quittes?(?: (?:l entreprise|l equipe|le restaurant))?)( .+)?$/,
+    (m) => `combien de departs${m[1] ?? ""}`,
+  ],
+  // « Qui n'est pas venu hier parmi les réservations ? » : les tables notées non venues.
+  [
+    /^qui (?:n est|est) pas venue?s?( .+?)? (?:parmi|dans|sur) (?:les |mes )reservations?$/,
+    (m) => `reservations no show${m[1] ?? ""}`,
+  ],
+  [/^(?:les )?reservations? (?:non|pas) (?:venue?s?|honoree?s?)( .+)?$/, (m) => `reservations no show${m[1] ?? ""}`],
+  // « Est-ce que les gens prennent un dessert ? » : combien il s'en vend.
+  [
+    /^(?:est ce que )?(?:les |mes )(?:gens|clients) (?:prennent|commandent|achetent|mangent) (?:souvent |beaucoup )?(?:de |des |un |une |d )?(desserts?|entrees?|cafes?|vins?|aperitifs?|fromages?)$/,
+    (m) => `combien de ${m[1]!.replace(/s$/, "")}s vendus`,
+  ],
+  // « Ventes de l'après-midi » : de 14 h à 18 h.
+  [
+    /^(?:les |mes |le |mon )?(?:ventes?|ca|chiffre) (?:de |d |dans )?(?:l )?apres midi( .+)?$/,
+    (m) => `ventes entre 14h et 18h${m[1] ?? ""}`,
+  ],
+  // « Table de 8 ce soir, c'est possible ? », « il reste de la place ce soir pour 8 ? ».
+  [
+    /^(?:une )?tables? (?:de|pour) (\d{1,2})(?: personnes?)? (.+?) (?:c est |est ce |ce serait )?(?:possible|libre|disponible|ok)$/,
+    (m) => `une table de ${m[1]} est possible ${m[2]}`,
+  ],
+  [
+    /^(?:est ce qu )?il (?:me |nous )?reste (?:de la |une |des )?(?:places?|tables?)( .+?)? pour (\d{1,2})(?: personnes?)?$/,
+    (m) => `une table de ${m[2]} est possible${m[1] ?? ""}`,
+  ],
+  // « Qui a le moins de congés à prendre ? » : les compteurs.
+  [
+    /^(?:a )?qui (?:a|il reste|reste)(?: t il)? le (plus|moins) de (?:jours? de )?(?:conges?|cp|vacances) ?(?:a prendre|restants?|en reserve|de cote|a poser)?$/,
+    (m) => `qui a le ${m[1]} de conges restants`,
+  ],
+  // « Qui est serveur ce soir ? » : l'équipe de salle de ce moment.
+  [
+    /^qui (?:est|sera) (?:serveu(?:r|se)s?|(cuisini(?:er|ere)s?)) (.+)$/,
+    (m) => `qui travaille en ${m[1] ? "cuisine" : "salle"} ${m[2]}`,
+  ],
+  // « Combien de couverts pour payer les salaires ? ».
+  [
+    /^combien de (?:couverts|clients|repas) (?:il (?:me )?faut )?pour (?:payer|couvrir) (?:les |mes )(salaires|charges|fournisseurs)$/,
+    (m) =>
+      m[1] === "salaires" ? "combien je dois vendre pour payer mes salaires" : "combien de couverts pour etre rentable",
+  ],
+  // « Je dois racheter de l'huile ? » : ce qu'il en reste.
+  [
+    /^(?:est ce que )?(?:je dois|dois je|il faut|faut il) (?:racheter|reprendre|recommander) (?:de l |de la |du |des |d )([a-z]{3,}(?: [a-z]{3,})?)$/,
+    (m) => `il me reste combien de ${m[1]} en stock`,
+  ],
+  // « Est-ce que je dois augmenter le prix du café ? » : le prix de vente, et non le dernier achat.
+  [
+    /^(?:est ce que )?(?:je dois|dois je|je peux|puis je|il faut|faut il) (?:augmenter|baisser|monter|changer) (?:le |mon )prix (?:de vente )?(?:du |de la |de l |des )([a-z]{3,}(?: [a-z]{3,})?)$/,
+    (m) => `prix de vente du ${m[1]}`,
+  ],
+  // « Combien de kilos de farine j'ai achetés ? » : ses achats, et non le stock.
+  [
+    /^combien de (?:kilos?|kg|litres?|bouteilles?|caisses?|cartons?) (?:de |d )([a-z]{3,}(?: [a-z]{3,})?) (?:j ai|on a|ai je|a t on) achetee?s?( .+)?$/,
+    (m) => `combien de ${m[1]} j ai achete${m[2] ?? ""}`,
+  ],
+  // « Combien de tables on fait le soir ? » : la caisse compte des couverts, pas des tables.
+  [
+    /^combien de tables (?:on fait|je fais|on a|j ai|nous faisons)( (?:le|ce|au) (?:midi|soir))?( .+)?$/,
+    (m) => `combien de couverts${m[1] ?? ""}${m[2] ?? ""}`,
+  ],
   // « Qu'est-ce qui a changé par rapport à la semaine dernière ? » : les ventes comparées, avec d'où vient l'écart.
   [
     /^(?:qu est ce qui|quoi|qu est ce qu il y a de) (?:a |est )?(?:change|different|nouveau) (?:par rapport a|depuis) (?:la semaine derniere|la semaine d avant|la semaine passee)$/,

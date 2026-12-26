@@ -200,6 +200,12 @@ export const LIMITES: readonly {
       "Je ne calcule pas le coût d'un arrêt ou d'une absence : il dépend de l'ancienneté, du contrat et de la prise en charge. Votre cabinet de paie peut vous le donner. Je sais compter les jours d'absence.",
   },
   {
+    mots: /^(?:a quelle heure|quand)(?: est ce qu(?:e|il))? (?:part|partent|s en vont?|quittent?) (?:le |les )derniers? clients?$|^(?:le |les )derniers? clients? (?:part|partent|s en vont?) (?:quand|a quelle heure)$/,
+    titre: "Départ du dernier client",
+    texte:
+      "Je ne sais pas à quelle heure partent les clients : la caisse me donne les ventes, pas les départs. Je peux donner les ventes heure par heure, quand votre caisse envoie l'heure.",
+  },
+  {
     mots: /(?<= |^)(?:metres? carres?|m2|rotation des tables|(?:ca|chiffre|ventes) par (?:places?|chaises?|sieges?)(?: assises?)?|temps (?:\w+ ){0,3}(?:un |les |mes )?clients? (?:\w+ )?restent?|duree (?:moyenne )?(?:d un repas|des repas))(?= |$)/,
     titre: "Surface et durée des repas",
     texte:

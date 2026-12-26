@@ -1771,6 +1771,35 @@ const USAGES: readonly RegleDite[] = [
       page: { href: "/achats/commandes", label: "Voir les commandes" },
     },
   },
+  // « Un employé peut refuser de travailler dimanche ? » (CA15-138).
+  {
+    si: [
+      mots("refus\\w*|obliger?|imposer|forcer|veu(?:t|lent) (?:pas|plus)|droit"),
+      mots("dimanches?"),
+      mots("travaill\\w*|venir|bosser"),
+    ],
+    sauf: mots("combien|majore\\w*|payee?s?|payer|feries?|fermer|ouvrir|clients?|repos hebdomadaire"),
+    dit: {
+      titre: "Travailler le dimanche",
+      texte:
+        "Tout dépend du contrat. S'il fixe les jours de travail sans le dimanche, vous ne pouvez pas l'imposer : il faut l'accord du salarié. Sinon, un restaurant fait partie des établissements qui peuvent faire travailler le dimanche, avec le repos pris un autre jour (Code du travail, L3132-12), et un refus peut être une faute. Relisez le contrat et demandez conseil avant toute sanction.",
+      certitude: "partielle",
+      source: {
+        label: "Cabinet Penel, refus du travail dominical",
+        url: "https://www.avocat-penel.fr/le-travail-dominical-un-employeur-peut-il-sanctionner-le-refus-du-salarie",
+      },
+    },
+  },
+  // « Un salarié a perdu son badge » : on pointe sans badge.
+  {
+    si: [mots("badges?"), mots("perdu\\w*|egare\\w*|vole\\w*|oublie\\w*|casse\\w*")],
+    sauf: mots("qui|combien|badger|pointer|pointage|cles?|trousseau|hier|j ai oublie"),
+    dit: {
+      titre: "Un badge perdu",
+      texte:
+        "Pour pointer dans ALTAIR, personne n'a besoin de badge. Si ce badge ouvre une porte ou coupe l'alarme, faites-le désactiver tout de suite, et notez qui l'avait et depuis quand. En cas de vol, portez plainte et prévenez votre assurance.",
+    },
+  },
   {
     si: [
       mots(

@@ -22,6 +22,8 @@ export type Avant = {
   nommeUnJour?: boolean;
   /** La période à laquelle la réponse d'avant était comparée : « octobre ». */
   contre?: string | null;
+  /** La période de la réponse encore d'avant : « novembre », puis « et octobre ? ». */
+  avantCelle?: string | null;
   /** Les mêmes jours, un an plus tôt : « du 01/01/2025 au 23/12/2025 ». */
   unAnAvant?: string | null;
 };
@@ -213,6 +215,21 @@ const SUITES: readonly Suite[] = [
     ),
     apres: Object.keys(NOMS_COMPARES) as IntentionId[],
     question: (a, m) => (a.quand ? `${NOMS_COMPARES[a.sujets[0]!]} de ${m[1]} par rapport a ${a.quand}` : null),
+  },
+  // « Les ventes du 24 décembre l'an dernier », puis « et du 31 ? » : le même mois de la même année.
+  {
+    mots: seule("(?:le |du |au |celles? du |celui du )(\\d{1,2}|1er)"),
+    question: (a, m) => {
+      const date = /^le \d{2}(\/\d{2}\/\d{4})$/.exec(a.quand)?.[1];
+      const jour = parseInt(m[1]!, 10);
+      return date && jour >= 1 && jour <= 31 ? `et le ${String(jour).padStart(2, "0")}${date}` : null;
+    },
+  },
+  // « Chez qui j'achète le plus ? », puis « combien par mois ? » : ces achats, et non le résultat.
+  {
+    mots: seule("(?:ca fait )?combien par mois|par mois(?: c est combien| ca fait combien)?"),
+    apres: ["achats"],
+    question: () => "achats des 12 derniers mois",
   },
   // « Ventes du 1er au 15 novembre », puis « et du 16 au 30 ? » : toujours novembre.
   {
@@ -459,9 +476,11 @@ const SUITES: readonly Suite[] = [
     apres: ["ca", "resultat"],
     question: (a) => {
       const quoi = a.sujets[0] === "ca" ? "ca" : "resultat";
-      return /an dernier|annee derniere|annee 20\d\d/.test(a.quand)
-        ? `${quoi} de cette annee par rapport a l an dernier`
-        : `${quoi} ${a.quand} par rapport a la periode d avant`;
+      // « CA de novembre », « et octobre ? », puis « donc c'est mieux ? » : ces deux mois.
+      const anPasse = /an dernier|annee derniere|^(?:en |l )?(?:annee )?20\d\d$/.test(a.quand);
+      if (anPasse) return `${quoi} de cette annee par rapport a l an dernier`;
+      const autre = a.contre ? null : a.avantCelle?.replace(/^(?:de |du |en )(?!\d)/, "");
+      return `${quoi} ${a.quand} par rapport a ${autre && autre !== a.quand ? autre : "la periode d avant"}`;
     },
   },
   // « On est en avance sur l'objectif ? », puis « il faut faire combien par jour ? ».
@@ -641,6 +660,19 @@ const SUITES: readonly Suite[] = [
     // « La plus grosse facture ? » nomme déjà son fournisseur, et « mes achats de viande » gardent leur produit.
     dite: /^(?!.*(?<= |^)(?:gros\w*|petite?s?|derniere?s?|chere?s?)(?= |$)).*(?<= |^)factures?(?= |$)/,
     question: avec("achats par fournisseur"),
+  },
+  // « Le CA du midi et du soir en novembre », puis « lequel progresse ? » : chacun face au mois d'avant.
+  {
+    mots: seule("(?:lequel|laquelle|qui)(?: des deux)? (?:progresse|augmente|monte|baisse|recule)(?: le plus)?"),
+    apres: VENTES,
+    dite: /(?<= |^)(?:midi et (?:du |le )?soir|soir et (?:du |le )?midi)(?= |$)/,
+    question: (a) => `ventes du midi et du soir ${a.quand} par rapport a la periode d avant`.replace(/ {2,}/g, " "),
+  },
+  // « Combien je dois à Metro ? », puis « et aux autres ? » : toutes les factures à payer.
+  {
+    mots: seule("(?:a |aux |les )?(?:tous )?(?:les )?autres(?: fournisseurs?)?"),
+    apres: ["a_payer"],
+    question: () => "factures a payer",
   },
   // « Combien hier midi », « et hier soir », puis « lequel des deux est le mieux ? ».
   {

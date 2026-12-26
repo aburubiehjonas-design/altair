@@ -75,7 +75,7 @@ const RYTHME = new RegExp(
   "(?<= |^)(?:combien|nombre|ventes?) (?:de |d |des )((?!(?:ca|ventes?|euros?|fois|chiffres?|kilos?|litres?|argent|semaines?|mois|produits?|plats? vendus|articles?|services?|recettes?)(?= |$))[a-z]{3,}(?: (?:de |du |des |d |au |aux |a la )?(?!par |vendu|je |on |nous |en |se )[a-z]+)?) (?:(?:vendue?s?|je|on|nous|vends?|vendons|en moyenne) )*par (semaine|mois)(?= |$)",
 );
 const COUVRIR = ici(
-  "(?:payer|couvrir|rembourser|financer) (?:mon |le |la |l |mes |les |ma )?(loyers?|electricite|energie|gaz|eau|assurances?|telephone|internet|credit|emprunt|comptable|honoraires|publicite)",
+  "(?:payer|couvrir|rembourser|financer) (?:mon |le |la |l |mes |les |ma )?(loyers?|electricite|energie|gaz|eau|assurances?|telephone|internet|credit|emprunt|comptable|honoraires|publicite|salaires)",
 );
 
 /** « Combien de tables à plus de 200 € » : une table servie, c'est un ticket. */

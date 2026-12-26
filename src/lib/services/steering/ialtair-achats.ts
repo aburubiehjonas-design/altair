@@ -176,7 +176,8 @@ export async function factures(d: Demande): Promise<Bloc> {
   const avoirs = lues.filter(estAvoir).length;
   const montantDe = (x: (typeof lues)[number], cle: "totalHt" | "totalTtc") => signed(x.inv.kind, x.inv[cle]);
   if (grosse || petite)
-    lues.sort((a, b) => Money.of(b.inv.totalTtc).compare(Money.of(a.inv.totalTtc)) * (petite ? -1 : 1));
+    // Le HT est annoncé en premier : c'est lui qui classe (CA15-139).
+    lues.sort((a, b) => Money.of(b.inv.totalHt).compare(Money.of(a.inv.totalHt)) * (petite ? -1 : 1));
   const une = lues[0];
   const decrire = (x: (typeof lues)[number]) =>
     `${x.supplierName}, le ${frDate(x.inv.invoiceDate)}, ${formatEUR(Money.of(x.inv.totalHt))} HT (${formatEUR(Money.of(x.inv.totalTtc))} TTC)`;

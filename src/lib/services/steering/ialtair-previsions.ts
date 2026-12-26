@@ -3,11 +3,14 @@ import { pluriel } from "@/lib/format/pluriel";
 import { monthOf, addDaysIso } from "@/lib/reports/period";
 import { type PeriodeLue, periodeParDefaut, nbJours } from "@/lib/ialtair/periode";
 import { monthPace } from "@/lib/ialtair/regles";
-import { valeur } from "@/lib/ialtair/reponse";
+import { type Bloc, valeur } from "@/lib/ialtair/reponse";
 import { profitability } from "@/lib/services/finance/forecast";
+import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { budgetVsActual } from "@/lib/services/finance/budget";
 import {
+  type Demande,
   type Reponseur,
+  moisFini,
   periodeDe,
   blocChiffres,
   absent,
@@ -154,3 +157,48 @@ export const seuil: Reponseur = async (d) => {
     liens: [lienPeriode(d, "/finance/previsions", "Voir le calcul", p)],
   });
 };
+
+/** « Est-ce que je serai dans le rouge en février ? » : les ventes prévues face au seuil du dernier mois fini. */
+export async function resultatAVenir(d: Demande): Promise<Bloc | null> {
+  const p = d.periode;
+  if (!p || p.entiere.from <= d.today || /(?<= |^)impots?(?= |$)/.test(d.texte)) return null;
+  const titre = "Résultat d'une période à venir";
+  const liens = [lienSite(d, "/finance/previsions", "Voir les prévisions")];
+  const dernier = moisFini(d);
+  const loin = p.entiere.to > addDaysIso(d.today, 366);
+  const mois = p.nature === "mois";
+  const [prevu, avant] =
+    loin || !mois
+      ? [null, null]
+      : await Promise.all([
+          calendarForecast(d.ctx, d.ids, p.entiere),
+          profitability(d.ctx, d.ids, dernier.period, {}, undefined, d.today),
+        ]);
+  const faut =
+    avant && !absent(avant.breakEven.breakEvenRevenue) ? Money.of(avant.breakEven.breakEvenRevenue.value!) : null;
+  if (!prevu || absent(prevu.total) || !faut || !avant)
+    return blocChiffres("resultat", d, p, {
+      titre,
+      texte: loin
+        ? "C'est trop loin : je ne prévois pas vos ventes jusque-là, donc je ne peux pas dire si vous gagnerez de l'argent."
+        : "Je ne peux pas dire d'avance si vous gagnerez de l'argent : demandez les ventes prévues d'un mois précis, puis votre seuil de rentabilité.",
+      chiffres: [],
+      certitude: "absente",
+      liens,
+    });
+  const ventesPrevues = Money.of(prevu.total.value!);
+  const ecart = ventesPrevues.sub(faut).round();
+  const basse = prevu.totalLow ? Money.of(prevu.totalLow) : null;
+  const serre = basse && !ecart.isNegative() && basse.compare(faut) < 0;
+  return blocChiffres("resultat", d, p, {
+    titre,
+    texte: `${ecart.isNegative() ? "Sans doute une perte" : serre ? "Sans doute pas de perte, mais ce sera serré" : "Sans doute pas de perte"}. Ventes prévues : environ ${formatEUR(ventesPrevues)} HT. Il faudrait environ ${formatEUR(faut)} HT pour ne rien perdre, avec les charges de ${dernier.dit}.`,
+    chiffres: [{ figure: prevu.total }, { figure: avant.breakEven.breakEvenRevenue }],
+    certitude: "partielle",
+    aSavoir: [
+      ...manque(avant.result),
+      "C'est une estimation : elle suppose les mêmes charges fixes et les mêmes prix d'achat que le dernier mois fini.",
+    ],
+    liens,
+  });
+}

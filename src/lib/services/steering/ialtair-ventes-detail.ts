@@ -5,7 +5,7 @@ import { addDaysIso } from "@/lib/reports/period";
 import { nomJour, lirePeriode, rangJour, nbJours, JOURS_FR } from "@/lib/ialtair/periode";
 import { demandeRecord, demandeParDate, deuxJours, joursPresents, canalDemande } from "@/lib/ialtair/precision";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
-import { type Bloc, valeur } from "@/lib/ialtair/reponse";
+import { type Bloc, evolution, minuscule, valeur } from "@/lib/ialtair/reponse";
 import { salesGrouped } from "@/lib/services/finance/sales";
 import { moinsVendus } from "@/lib/services/steering/ialtair-produits";
 import {
@@ -360,6 +360,14 @@ export const ventesDetail: Reponseur = async (d) => {
       : plusDuMidi.isNegative()
         ? ` Le soir fait ${formatEUR(plusDuMidi.negate())} de plus.`
         : ` Le midi fait ${formatEUR(plusDuMidi)} de plus.`;
+  // « Lequel progresse ? » : chaque service face à la période comparée, si elle est aussi bien connue.
+  const autre = deux && d.contre ? (await metriques(d, d.contre.period)).byService : null;
+  const avant = autre?.rows.filter((r) => r.ht.value !== null) ?? [];
+  const face = (nom: "midi" | "soir") => {
+    const x = avant.find((r) => normaliser(r.label) === nom);
+    return x && !Money.of(x.ht.value!).isZero() ? evolution(deux![nom].ht, x.ht, minuscule(d.contre!.dit)) : null;
+  };
+  const evolutions = autre ? (["midi", "soir"] as const).flatMap((n) => (face(n) ? [`le ${n}, ${face(n)}`] : [])) : [];
   const couvre = choix.b.coverage.value === null ? new D(0) : toDecimal(choix.b.coverage.value);
   return blocChiffres("ventes_detail", d, p, {
     titre: `Ventes par ${choix.nom}`,
@@ -368,7 +376,7 @@ export const ventesDetail: Reponseur = async (d) => {
         ? `${duCanal.label} : ${valeur(duCanal.ht)} HT, soit ${valeur(duCanal.sharePct)} du CA.`
         : `Aucune vente « ${canal.dit} » n'est connue sur cette période.`
       : deux
-        ? `Midi : ${valeur(deux.midi.ht)} HT. Soir : ${valeur(deux.soir.ht)} HT.${ecartDesDeux}${couvre.gte(90) ? "" : " Une partie des ventes n'a pas cette information."}`
+        ? `Midi : ${valeur(deux.midi.ht)} HT. Soir : ${valeur(deux.soir.ht)} HT.${ecartDesDeux}${evolutions.length ? ` Évolution : ${evolutions.join(" ; ")}.` : autre ? ` Je ne connais pas ces services pour ${minuscule(d.contre!.dit)}.` : ""}${couvre.gte(90) ? "" : " Une partie des ventes n'a pas cette information."}`
         : tete
           ? couvre.gte(90)
             ? `Le plus ${rang} : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`

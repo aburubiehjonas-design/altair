@@ -1007,7 +1007,9 @@ async function pourGagner(d: Demande, c: De<"gagner">): Promise<Bloc> {
 /** « Combien je dois vendre pour payer mon loyer ? » : cette charge, lue dans le dernier mois fini. */
 async function couvrir(d: Demande, c: De<"couvrir">): Promise<Bloc> {
   const p = moisFini(d);
-  const dite = chargeDite(c.charge);
+  // Les salaires ne sont pas une facture : leur ligne se lit à part.
+  const dite =
+    chargeDite(c.charge) ?? (/^salaires$/.test(c.charge) ? ([/salaires/, /salaire/, "salaires"] as const) : null);
   const { chargesByCategory } = await getOperatingResult(d.ctx, d.ids, p.period);
   const ligne = dite && chargesByCategory.find((x) => dite[1].test(normaliser(x.label)));
   if (!ligne || !Money.of(ligne.amountHt).amount.gt(0))

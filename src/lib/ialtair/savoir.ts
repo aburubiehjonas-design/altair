@@ -442,7 +442,7 @@ export function regleDuTravail(texte: string, sujets = 0): Definition | null {
   if (
     /(?<= |^)apprentie?s?(?= |$)/.test(texte) &&
     /(?<= |^)(?:peut|peuvent|droit|autorise\w*|legal|jusqu)(?= |$)/.test(texte) &&
-    /(?<= |^)(?:soirs?|nuits?|tard|22 ?h|23 ?h)(?= |$)/.test(texte)
+    /(?<= |^)(?:soirs?|nuits?|tard|quelle heure|22 ?h|23 ?h)(?= |$)/.test(texte)
   )
     return {
       ...MINEURS,
@@ -511,6 +511,9 @@ export function memeCalcul(ecrit: string, dite: string): string | null {
     const autre = new RegExp(`^(?:et |mais )*(?:a |avec )?(?:une tva (?:de |a ))?${NOMBRE} ?%$`).exec(suite);
     if (autre) return avant.replace(new RegExp(` a ${NOMBRE} ?%`), ` a ${autre[1]} %`);
   }
+  // « Je veux 70 % de marge… », puis « et avec 75 ? » : le même pourcentage, dit sans son signe.
+  const nu = tauxDeMarge(avant) && !marge ? /^(?:et |mais )*(?:avec |a |pour )(\d{2}(?:,\d+)?)$/.exec(suite) : null;
+  if (nu) return memeCalcul(ecrit, `${nu[1]} %`);
   const taux = new RegExp(
     `^(?:et |mais )*(?:avec |a |pour |si je (?:veux|vise|fais|garde) )?(?:une? (marge|cout matiere|food cost) (?:de |a ))?${NOMBRE} ?%(?: de (marge|cout matiere|food cost))?$`,
   ).exec(suite);

@@ -219,6 +219,11 @@ export const INTENTIONS: readonly Intention[] = [
         12,
         "(?:ca|chiffre|ventes) (?:qu |que )?(?:on |je |nous )?(?:va|vais|allons|fera|ferai|ferons)(?: faire| realiser| avoir)?",
       ],
+      // « Combien je ferai de CA en mars ? » : le mois qui vient, et non celui de cette année.
+      [
+        16,
+        "combien (?:je |on |nous )?(?:ferai|fera|ferons|vais faire|va faire|allons faire)(?: je| t on| on| nous)? (?:de |comme )(?:ca|chiffre|ventes)",
+      ],
       [11, "(?:estime|previens|anticipe) (?:moi )?(?:le |la |les |mon |ma )?(?:ca|chiffre|ventes|semaine|mois)"],
       [
         12,
