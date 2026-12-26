@@ -6,7 +6,7 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type
 import { useChanged } from "@/lib/react/use-changed";
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { Search } from "lucide-react";
-import { saveCountsAction, type StockState } from "../../actions";
+import { saveCountsAction, teamCountsAction, type StockState } from "../../actions";
 import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
 import { Alert, Button } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
@@ -30,6 +30,8 @@ import { isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 import { garderPage } from "@/lib/pwa/garder-page";
+import { enFond } from "@/lib/web/coupure-reseau";
+import { teamEntries } from "@/lib/stock/team-counts";
 
 export type CountRow = {
   itemId: string;
@@ -55,6 +57,9 @@ export type CountRow = {
 };
 
 const idle: StockState = { status: "idle", message: null };
+/** Relecture du comptage des collègues (tour 100), et attente la plus longue d'une réponse. */
+const TEAM_MS = 20_000;
+const TEAM_WAIT_MS = 10_000;
 const storageKey = (id: string) => `altair.inventaire.${id}`;
 
 /** Met à jour les saisies gardées sur l'appareil (stockage indisponible : ignoré, la sauvegarde est un confort). */
@@ -170,6 +175,36 @@ export function CountForm({
     return () => clearTimeout(t);
   }, [id, saved, sentLater]);
 
+  // Tour 100 : à deux sur le même inventaire, chacun voit avancer le comptage de l'autre. Avant, l'écran gardait les
+  // quantités de l'ouverture : « 12 produits pas encore comptés » s'affichait avant de valider, alors qu'ils l'étaient.
+  // Une quantité tapée ici et pas encore enregistrée n'est jamais remplacée.
+  const [validatedElsewhere, setValidatedElsewhere] = useState(false);
+  const live = useRef({ touched, validated: s.status === "success" });
+  useEffect(() => {
+    live.current = { touched, validated: s.status === "success" };
+  });
+  useEffect(() => {
+    const pull = async () => {
+      if (document.visibilityState !== "visible" || navigator.onLine === false) return;
+      const before = live.current.touched;
+      const r = await enFond(() => teamCountsAction(id), TEAM_WAIT_MS).catch(() => null);
+      // Un geste ou un enregistrement pendant la lecture : la réponse est déjà ancienne, la suivante sera juste.
+      if (!r || live.current.touched !== before) return;
+      if (r.status !== "draft") {
+        if (!live.current.validated) setValidatedElsewhere(true);
+        return;
+      }
+      setEntries((v) => teamEntries(rows, v, r.lines, before));
+    };
+    const t = window.setInterval(() => void pull(), TEAM_MS);
+    const back = () => void pull();
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [id, rows]);
+
   // Fonction stable : une ligne mémorisée (CountLine) ne se redessine que si SA saisie change. Avec 1 000 produits,
   // redessiner toute la liste à chaque chiffre tapé prenait jusqu'à 0,9 s par touche sur un téléphone moyen (audit 23/12).
   const set = useCallback(
@@ -268,6 +303,14 @@ export function CountForm({
       <input type="hidden" name="id" value={id} />
       {here && <input type="hidden" name="zone" value={here} />}
       <OfflineNotice queue={offline} what="le comptage" />
+      {validatedElsewhere && (
+        <Alert tone="warning" title="Cet inventaire vient d'être validé sur un autre appareil">
+          Il ne peut plus être modifié.{" "}
+          <a href={`/stocks/inventaires/${id}`} className="font-semibold underline underline-offset-2">
+            Voir le résultat
+          </a>
+        </Alert>
+      )}
       {rows
         .filter((r) => touched.has(r.itemId))
         .map((r) => {

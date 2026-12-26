@@ -6,7 +6,7 @@ import { type ClockKind, OFFLINE_MAX_AGE_HOURS } from "@/lib/team/clock";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { kindSchema, ClockError, punchDay, loadPuncher } from "@/lib/services/team/clock-commun";
-import { punchSignature } from "@/lib/services/team/clock-preuves";
+import { offlinePunchSignature } from "@/lib/services/team/clock-preuves";
 
 const offlineSchema = z.object({
   establishmentId: z.string().uuid(),
@@ -112,7 +112,7 @@ export async function punchOffline(
 ) {
   assertPermission(ctx, "clock.kiosk");
   const v = offlineSchema.parse(input);
-  const sign = punchSignature(signature);
+  const { sign, abimee } = offlinePunchSignature(signature);
   const at = new Date(v.at);
   // Salarié prêté : le shift du jour du geste, pas du jour où la tablette retrouve le réseau.
   const e = await loadPuncher(ctx, v.employeeId, v.establishmentId, at, dbx);
@@ -125,7 +125,7 @@ export async function punchOffline(
     now,
     dbx,
     sign,
-    {},
+    abimee ? { signatureAbimee: true } : {},
     v.mealTaken ?? null,
   );
 }

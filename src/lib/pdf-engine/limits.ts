@@ -25,6 +25,8 @@ export const IMAGES_MAX_TOTAL_BYTES = 300 * 1024 * 1024;
 export const TOOL_TIMEOUT_MS = 5 * 60 * 1000;
 /** Mémoire virtuelle maximale d'un outil externe (3 Go). */
 export const TOOL_MAX_MEMORY_BYTES = 3 * 1024 * 1024 * 1024;
+/** Fichiers de travail d'un traitement, tous ensemble (4 Go) : la base de données partage le disque du serveur (C13-161). */
+export const WORK_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 /** Temps processeur maximal d'un outil externe (secondes). */
 export const TOOL_MAX_CPU_SECONDS = 300;
 /** Traitements en attente au plus par file, pour une entreprise puis pour toutes ; au-delà, refus « réessayez dans une minute ». */

@@ -94,7 +94,7 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
           <div className="mb-4">
             <Alert tone="warning" title={`Commande ${o.number} validée, mais pas envoyée.`}>
               {mailResult === "sans_boite"
-                ? "Aucune boîte d'envoi n'est reliée (Réglages › E-mails)."
+                ? "Aucune boîte d'envoi n'est reliée. À relier sur le site ALTAIR : Connexions, Boîte Gmail d'envoi."
                 : mailResult === "limite_envoi"
                   ? "Limite d'envoi d'e-mails du jour atteinte."
                   : mailResult === "sans_adresse" || mailResult === "adresse_invalide"
@@ -123,7 +123,7 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
         <div className="mb-4">
           <Alert
             tone="success"
-            title={`Réception enregistrée : ${formatEUR(Money.of(o.receivedHt))} HT livrés.${countedOn ? "" : " Le stock est à jour."}`}
+            title={`Réception enregistrée : ${formatEUR(Money.of(o.receivedHt))} HT livrés.${countedOn === "jamais" ? " Votre stock s'affichera après votre premier inventaire." : countedOn ? "" : " Le stock est à jour."}`}
           />
         </div>
       )}

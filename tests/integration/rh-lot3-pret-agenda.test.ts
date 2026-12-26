@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { testPng } from "../fixtures/png";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, deleteShift, setWeekPublished } from "@/lib/services/team/planning";
@@ -33,7 +34,7 @@ const MON = (() => {
 const TUE = addDays(MON, 1),
   WED = addDays(MON, 2),
   MONTH = MON.slice(0, 7);
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+const PNG = testPng();
 const contract = {
   kind: "cdi" as const,
   startDate: "2026-01-01",
