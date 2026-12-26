@@ -25,7 +25,6 @@ import {
   addSplits,
   paidLeaveThresholdMinutes,
   splitWeek,
-  splitWeekAcross,
   subSplits,
   type WeekSplit,
 } from "@/lib/team/payroll";
@@ -223,6 +222,15 @@ function splitPremiumPct(w: WeekSplit): D {
     .plus(new D(w.ot50).times(50));
 }
 
+/** Part d'un établissement dans les tranches d'un jour (minutes entières, pour l'affichage). */
+const shareOfSplit = (w: WeekSplit, minutes: number, all: number): WeekSplit => {
+  if (minutes === all) return w;
+  const part = (m: number) => Math.round((m * minutes) / all);
+  const comp10 = part(w.comp10),
+    comp25 = part(w.comp25);
+  return { complementary: comp10 + comp25, comp10, comp25, ot10: part(w.ot10), ot20: part(w.ot20), ot50: part(w.ot50) };
+};
+
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const pctLabel = (p: string) => `${new D(p).toString().replace(".", ",")} %`;
 const mondayKey = memoize((iso: string): string => {
@@ -337,16 +345,8 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       valued = 0,
       monthlyConverted = 0,
       noCoefMinutes = 0;
-    const weeks = new Map<
-      string,
-      {
-        contract: number | null;
-        gross: D;
-        valued: number;
-        lastDay: string;
-        parts: { date: string; establishmentId: string; minutes: number }[];
-      }
-    >();
+    /** Journées de chaque salarié dans cet établissement, par semaine (lundi → dimanche), jours hors période compris. */
+    const weeks = new Map<string, PayrollDayInput[]>();
     const perEmployee = new Map<string, { minutes: number; missing: number; gross: D; method: RateMethod | null }>();
     for (const d of counted) {
       hours[d.method] += d.minutes;
@@ -375,66 +375,63 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       loaded = loaded.plus(l);
       loadedByDay.set(d.date, (loadedByDay.get(d.date) ?? new D(0)).plus(l));
     }
-    // FIN-011 : majorations des heures supplémentaires et complémentaires, au taux moyen de la semaine, rattachées au dernier
-    // jour travaillé. La semaine est lue en entier (jours de la période, jours hors période fournis) : une semaine coupée par
-    // la fin du mois n'est majorée qu'une fois, dans le mois qui contient son dernier jour travaillé. Durée du contrat :
-    // celle de ce dernier jour.
-    const weekPool = [...input.days, ...(input.contextDays ?? [])].filter(
-      (d) => d.establishmentId === est && d.minutes > 0 && d.date >= poolFrom && d.date <= poolTo,
-    );
+    // FIN-011 : majorations des heures supplémentaires et complémentaires, le jour où elles sont faites (C19-246). La semaine
+    // est lue en entier pour situer chaque heure, jours hors période compris : une semaine coupée par la fin du mois est
+    // partagée entre les deux mois, sans rien compter deux fois. Même règle que le suivi prévu / réel (FIN-PAYROLL-013).
+    // Avant, toute la majoration allait au dernier jour travaillé : Masse salariale et Mon argent différaient pour un même mois.
     const seen = new Set<string>();
-    for (const d of weekPool) {
+    for (const d of [...input.days, ...(input.contextDays ?? [])]) {
+      if (d.establishmentId !== est || d.minutes <= 0 || d.date < poolFrom || d.date > poolTo) continue;
       const id = `${d.employeeId}|${d.date}|${d.method}|${d.minutes}`;
       if (seen.has(id)) continue;
       seen.add(id);
       const wk = `${d.employeeId}|${mondayKey(d.date)}`;
-      const w = weeks.get(wk) ?? {
-        contract: null,
-        gross: new D(0),
-        valued: 0,
-        lastDay: "",
-        parts: [],
-      };
-      w.parts.push({ date: d.date, establishmentId: est, minutes: d.minutes });
-      if (d.date >= w.lastDay) {
-        w.lastDay = d.date;
-        w.contract = d.contractWeeklyMinutes;
-      }
-      if (d.rate !== null) {
-        w.gross = w.gross.plus(dayGross(d.rate, d.minutes));
-        w.valued += d.minutes;
-      }
-      weeks.set(wk, w);
+      const w = weeks.get(wk);
+      if (w) w.push(d);
+      else weeks.set(wk, [d]);
     }
-    for (const [k, w] of weeks) if (!inWindow(w.lastDay) || replaced.has(w.lastDay)) weeks.delete(k);
     const company = input.companyOf?.[est];
-    /** Tranches de la semaine dues à cet établissement, seuil compté sur toutes les heures de la société (C19-021). */
-    const splits = new Map<string, WeekSplit>();
-    for (const [key, w] of weeks) {
-      const parts = [...w.parts];
+    let overtime = EMPTY_SPLIT,
+      premium = new D(0);
+    for (const [key, own] of weeks) {
+      if (!own.some((d) => inWindow(d.date) && !replaced.has(d.date))) continue;
+      own.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+      // Heures de la même société faites ailleurs, jour par jour : elles avancent le seuil sans être chiffrées ici (C19-021).
+      const total = new Map<string, number>();
+      for (const d of own) total.set(d.date, (total.get(d.date) ?? 0) + d.minutes);
       if (company)
         for (const d of realByWeek.get(key)?.values() ?? [])
-          if (d.establishmentId !== est && input.companyOf?.[d.establishmentId] === company) parts.push(d);
-      const leaveMin = paidLeaveThresholdMinutes(
-        w.contract,
-        leaveByWeek.get(key) ?? [],
-        new Set(parts.map((x) => x.date)),
-      );
-      splits.set(key, splitWeekAcross(parts, w.contract, splitWeek, leaveMin).get(est) ?? EMPTY_SPLIT);
-    }
-    let premium = new D(0);
-    for (const [key, w] of weeks) {
-      if (!w.valued) continue;
-      const pct = splitPremiumPct(splits.get(key)!);
-      if (pct.isZero()) continue;
-      const amount = w.gross.div(w.valued).times(pct).div(100);
-      premium = premium.plus(amount);
-      gross = gross.plus(amount);
-      const v = chargeRateAt(input.versions, est, w.lastDay);
-      if (v && v.employerChargePct !== null) {
-        const l = amount.times(chargeFactor(v.employerChargePct));
-        loaded = loaded.plus(l);
-        loadedByDay.set(w.lastDay, (loadedByDay.get(w.lastDay) ?? new D(0)).plus(l));
+          if (d.establishmentId !== est && input.companyOf?.[d.establishmentId] === company)
+            total.set(d.date, (total.get(d.date) ?? 0) + d.minutes);
+      const dates = [...total.keys()].sort();
+      let before = paidLeaveThresholdMinutes(own.at(-1)!.contractWeeklyMinutes, leaveByWeek.get(key) ?? [], dates);
+      const start = new Map<string, number>();
+      for (const date of dates) {
+        start.set(date, before);
+        before += total.get(date)!;
+      }
+      for (const d of own) {
+        if (!inWindow(d.date) || replaced.has(d.date)) continue;
+        const from = start.get(d.date)!,
+          all = total.get(d.date)!;
+        const split = subSplits(
+          splitWeek(from + all, d.contractWeeklyMinutes),
+          splitWeek(from, d.contractWeeklyMinutes),
+        );
+        const pct = splitPremiumPct(split);
+        if (pct.isZero()) continue;
+        // Même jour dans deux établissements : la majoration du jour est partagée au prorata des minutes.
+        overtime = addSplits(overtime, shareOfSplit(split, d.minutes, all));
+        if (d.rate === null) continue;
+        const amount = toDecimal(d.rate, "taux horaire").times(pct).times(d.minutes).div(all).div(6000);
+        premium = premium.plus(amount);
+        gross = gross.plus(amount);
+        const v = chargeRateAt(input.versions, est, d.date);
+        if (v && v.employerChargePct !== null) {
+          const l = amount.times(chargeFactor(v.employerChargePct));
+          loaded = loaded.plus(l);
+          loadedByDay.set(d.date, (loadedByDay.get(d.date) ?? new D(0)).plus(l));
+        }
       }
     }
     // Primes saisies (hors jours remplacés par une charge « salaires » saisie).
@@ -442,6 +439,8 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       mealTotal = new D(0),
       mealCharges = new D(0);
     const mealChargesByDay = new Map<string, D>();
+    const rewarded = new Set<string>();
+    let bonusWithoutCoef = false;
     for (const b of (input.bonuses ?? []).filter(
       (x) => x.establishmentId === est && inWindow(x.date) && !replaced.has(x.date),
     )) {
@@ -459,8 +458,13 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       }
       bonusTotal = bonusTotal.plus(amount);
       gross = gross.plus(amount);
+      rewarded.add(b.employeeId);
       const v = chargeRateAt(input.versions, est, b.date);
-      if (!v || v.employerChargePct === null) continue;
+      if (!v || v.employerChargePct === null) {
+        bonusWithoutCoef = true;
+        continue;
+      }
+      usedVersions.set(v.effectiveFrom, v);
       const l = amount.times(chargeFactor(v.employerChargePct));
       loaded = loaded.plus(l);
       loadedByDay.set(b.date, (loadedByDay.get(b.date) ?? new D(0)).plus(l));
@@ -473,15 +477,16 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     for (const [d, v] of loadedByDay) loadedByDay.set(d, v.times(new D(1).plus(cp)));
     loaded = loaded.plus(mealCharges);
     for (const [d, v] of mealChargesByDay) loadedByDay.set(d, (loadedByDay.get(d) ?? new D(0)).plus(v));
-    const overtime = [...splits.values()].reduce((s, w) => addSplits(s, w), EMPTY_SPLIT);
     const missingRate = [...missing.entries()]
       .map(([employeeId, minutes]) => ({ employeeId, minutes }))
       .sort((a, b) => b.minutes - a.minutes);
     const draftMinutes = note?.draftMinutes ?? 0,
       pendingClock = note?.pendingClock ?? 0,
       superseded = note?.supersededMinutes ?? 0;
-    const hasGross = valued > 0;
-    const loadedOk = hasGross && noCoefMinutes === 0;
+    // C19-247 : une prime versée un jour sans aucune heure est une dépense de ce jour ; elle manquait à sa ligne et comptait
+    // seulement dans le total de la période.
+    const hasGross = valued > 0 || bonusTotal.gt(0);
+    const loadedOk = hasGross && noCoefMinutes === 0 && !bonusWithoutCoef;
     const anyOvertime = overtime.complementary + overtime.ot10 + overtime.ot20 + overtime.ot50 > 0;
 
     const grossRel: Reliability = !hasGross
@@ -507,6 +512,10 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
         noCoefMinutes === valued
           ? COEFFICIENT_MISSING
           : `${fmtPayrollHours(noCoefMinutes)} travaillées avant toute version du coefficient de charges patronales : ${COEFFICIENT_MISSING}`,
+      );
+    else if (bonusWithoutCoef)
+      coefWarnings.push(
+        `Prime versée avant toute version du coefficient de charges patronales : ${COEFFICIENT_MISSING}`,
       );
     const coefficient: Figure = {
       ...base,
@@ -660,7 +669,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     }
     // K-109 : sans « team.view », un seul salarié valorisé → montants et heures masqués (les charges synthétiques restent).
     const valuedEmployees = [...perEmployee.values()].filter((pe) => pe.minutes > pe.missing).length;
-    const confidential = !!input.confidential && valuedEmployees === 1;
+    const confidential = !!input.confidential && (valuedEmployees || rewarded.size) === 1;
     if (confidential) {
       const masked = [
         PAYROLL_NOT_DISCLOSED,

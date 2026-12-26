@@ -48,6 +48,10 @@ describe("coûts d'ALTAIR", () => {
     await expect(deletePlatformCost(R.userId, crypto.randomUUID())).rejects.toBeInstanceOf(PlatformAccessError);
   });
 
+  it("C19-248 : « 1.250 » est refusé, jamais enregistré à 1,25 €", async () => {
+    await expect(addPlatformCost(A.userId, cost({ amount: "1.250" }))).rejects.toThrow("Montant invalide");
+  });
+
   it("rien d'enregistré : montants manquants, jamais 0", async () => {
     const c = await platformCosts(A.userId, TODAY);
     expect(c).toMatchObject({ lines: [], total: null, perRestaurant: null, restaurants: 2 });
