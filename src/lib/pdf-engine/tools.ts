@@ -21,7 +21,6 @@ import { createHash, randomBytes } from "node:crypto";
 import { open, readFile, writeFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
-import fontkit from "@pdf-lib/fontkit";
 import {
   LineCapStyle,
   PDFDocument,
@@ -52,25 +51,16 @@ import {
   type PDFObject,
 } from "pdf-lib";
 import { settleLayer, type Found } from "./ocr-layer";
-import { openPdf } from "./open-pdf";
+import { openFile, openPdf } from "./open-pdf";
 import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
-import {
-  alignShift,
-  docFonts,
-  encodeWith,
-  fontVerdict,
-  keptSpacing,
-  lineSize,
-  spacedText,
-  textFreeCopy,
-  textWidth,
-  type FontVerdict,
-} from "./text-edit";
+import { alignShift, spacedText, textFreeCopy, type FontVerdict } from "./text-edit";
 import { checkFinancialText, financeTries, INVOICE_MAX_TEXT, type FinanceReport } from "./finance-check";
 import { PdfEngineError, oneJobAtATime, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
 import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
-import { canWrite, plainFonts } from "./plain-font";
+import { exactFontkit } from "@/lib/documents/pdf-scripts";
+import { plainFonts, type Written } from "./plain-font";
+import { linePen, sentences, type Rewrite } from "./text-flow";
 import { withFoundTable } from "./xref-rescue";
 import {
   PDF_MIME,
@@ -138,7 +128,7 @@ import { logged } from "@/lib/fallback";
 import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { unreadAfter, unreadCheck, type Box } from "./ocr-unread";
 import { type RealFormat } from "./sniff";
-import { removeLines } from "./text-remove";
+import { pushLines, removeLines } from "./text-remove";
 import { flattenFile, type Bend } from "./flatten";
 
 const optBool = (o: Opts, k: string, d: boolean) => (o[k] === undefined ? d : o[k] === "1" || o[k] === "true");
@@ -570,8 +560,8 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
   const opacity = optNum(o, "opacite", 15, 5, 60, "Opacité") / 100;
   const chosen = [...new Set(pagesOrThrow(o.pages, p.info.pages))];
   const out = await withPdfLib(dir, p, async (doc) => {
-    const font = await plainFonts(doc, true)(text);
-    if (!font)
+    const line = await plainFonts(doc, true)(text);
+    if (!line)
       throw new PdfEngineError("Ce texte contient des caractères que la police du filigrane ne sait pas écrire.");
     for (const n of chosen) {
       const page = doc.getPage(n - 1);
@@ -580,21 +570,22 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
       const size = Math.min(
         96 * planScale(v.shown, 595),
         (Math.hypot(width, height) * 0.7) / Math.max(4, text.length * 0.6),
+        // Un signe chinois est deux fois plus large qu'une lettre.
+        (Math.hypot(width, height) * 0.8) / line.width(1),
       );
-      const w = font.widthOfTextAtSize(text, size);
+      const w = line.width(size);
       const ang = Math.atan2(height, width);
       const at = v.at(
         width / 2 - (w / 2) * Math.cos(ang) + (size / 3) * Math.sin(ang),
         height / 2 - (w / 2) * Math.sin(ang) - (size / 3) * Math.cos(ang),
       );
-      page.drawText(text, {
+      line.draw(page, {
         x: at.x,
         y: at.y,
         size,
-        font,
         color: rgb(0.55, 0.1, 0.12),
         opacity,
-        rotate: degrees((ang * 180) / Math.PI + v.rot),
+        angle: (ang * 180) / Math.PI + v.rot,
       });
     }
   });
@@ -609,12 +600,12 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
 
 /** Police des champs remplis, si Helvetica ne sait pas écrire leur texte. */
 async function fieldFont(doc: PDFDocument, fields: { v: string }[]): Promise<PDFFont | undefined> {
-  const font = await plainFonts(doc)(fields.map((f) => f.v).join("\n"));
+  const font = (await plainFonts(doc)(fields.map((f) => f.v).join("\n")))?.font;
   return font && !Object.values<string>(StandardFonts).includes(font.name) ? font : undefined;
 }
 
 /** Première ligne qu'aucune police ne sait écrire. */
-async function firstUnwritable(rows: string[], fontFor: (t: string) => Promise<PDFFont | null>): Promise<string> {
+async function firstUnwritable(rows: string[], fontFor: (t: string) => Promise<Written | null>): Promise<string> {
   for (const row of rows) if (!(await fontFor(row))) return row;
   return rows[0]!;
 }
@@ -742,6 +733,38 @@ async function applyContentEdits(
   return { p: { ...p, path, viewPath: path }, tight, kept };
 }
 
+/** Cadre en points d'une zone donnée en fractions de la page affichée. */
+const rectOn =
+  (box: Parameters<typeof toPdfPoint>[2], rot: number) => (b: { x: number; y: number; w: number; h: number }) => {
+    const [a, c] = [toPdfPoint(b.x, b.y, box, rot), toPdfPoint(b.x + b.w, b.y + b.h, box, rot)];
+    return {
+      x: Math.min(a.x, c.x),
+      y: Math.min(a.y, c.y),
+      width: Math.abs(c.x - a.x),
+      height: Math.abs(c.y - a.y),
+    };
+  };
+
+/** Suite d'une phrase dont un morceau change de largeur : à reposer, avec la nouvelle place de chaque morceau. */
+async function placesOf(
+  dir: string,
+  p: PreparedPdf,
+  replaced: Rewrite[],
+): Promise<Awaited<ReturnType<typeof sentences>>> {
+  if (!replaced.some((e) => e.v && e.v !== e.o)) return { pushes: [], places: new Map() };
+  // Document que l'éditeur n'ouvre pas : la suite le dira avec les bons mots.
+  const doc = await openFile(dir, p.path).catch(logged("altair-pdf.phrases", null));
+  if (!doc) return { pushes: [], places: new Map() };
+  const measure = linePen(dir, doc);
+  const pageOf = (n: number) => {
+    const { box, rot } = pageView(doc.getPage(n - 1));
+    return shownSize(box, rot);
+  };
+  return sentences(dir, p.path, replaced, pageOf, async (e) => {
+    return (await measure(e, pageOf(e.p))).width;
+  });
+}
+
 /**
  * Pose les ajouts dans une copie du PDF (commun à l'outil et à l'aperçu exact) ; renvoie le fichier, les polices de
  * remplacement, les champs trop pleins (`tight`) et le nombre d'images retirées qui restent dans le fichier (`kept`).
@@ -762,7 +785,12 @@ export async function applyEdits(
   const { tight, kept } = content;
   p = content.p;
   const replaced = edits.filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer");
-  const { path, removed } = await removeLines(dir, p, replaced);
+  const { pushes, places } = await placesOf(dir, p, replaced);
+  const { path: cut, removed } = await removeLines(dir, p, replaced);
+  // Une ligne seulement recouverte cacherait la suite de la phrase, si elle venait vers elle.
+  const free = pushes.filter((l) => l.dx > 0 || replaced.every((e) => e.p !== l.p || removed.has(e)));
+  const { path, done: pushed } = await pushLines(dir, p, cut, free);
+  for (const e of replaced) if (pushes.some((l) => l.p === e.p) && !pushed.has(e.p)) places.delete(e);
   p = { ...p, path };
   const covered = replaced.length - removed.size;
   // Fond exact des pages, sans aucun texte : posé sous chaque ligne qui n'a pas pu être retirée (du blanc seulement où la
@@ -770,113 +798,66 @@ export async function applyEdits(
   const background = covered ? await openPdf(await textFreeCopy(dir, p.path)) : null;
   const fontNotes: string[] = [];
   const out = await withPdfLib(dir, p, async (doc) => {
-    doc.registerFontkit(fontkit);
+    doc.registerFontkit(exactFontkit);
     const fontFor = plainFonts(doc);
     const pages = doc.getPages();
-    const fonts = replaced.length ? docFonts(doc) : [];
-    const fallbacks = new Map<string, Awaited<ReturnType<typeof doc.embedFont>>>();
+    const measure = replaced.length ? linePen(dir, doc) : null;
     const bgPages = new Map<number, Awaited<ReturnType<typeof doc.embedPage>>>();
     let fontKey = 0;
+    // Les anciennes lignes restées dans la page sont toutes recouvertes d'abord : le fond d'une ligne cacherait sinon la fin
+    // de la ligne voisine, déjà réécrite.
+    for (const e of replaced) {
+      if (removed.has(e)) continue;
+      const page = pages[e.p - 1]!;
+      const { box, rot } = pageView(page);
+      const rect = rectOn(box, rot);
+      // Par le fond exact de la page (copie sans texte), découpé au cadre de la ligne.
+      let bg = bgPages.get(e.p);
+      if (!bg) {
+        const src = background!.getPage(e.p - 1);
+        bg = await doc.embedPage(src);
+        bgPages.set(e.p, bg);
+      }
+      const mb = page.getMediaBox();
+      const pad = 0.6 / Math.max(shownSize(box, rot).h, 1);
+      const r = rect({ x: e.x, y: Math.max(0, e.y - pad), w: e.w, h: Math.min(1, e.h + 2 * pad) });
+      page.pushOperators(pushGraphicsState(), rectangle(r.x - 0.6, r.y, r.width + 1.2, r.height), clip(), endPath());
+      // La plupart des PDF ne peignent pas leur fond : le papier, blanc, est alors transparent et ne couvrirait rien.
+      page.drawRectangle({ x: r.x - 0.6, y: r.y, width: r.width + 1.2, height: r.height, color: rgb(1, 1, 1) });
+      // Ghostscript peut ranger la page tournée « à plat » : on la pose alors avec la même rotation que la page.
+      const turn = (((rot - background!.getPage(e.p - 1).getRotation().angle) % 360) + 360) % 360;
+      const flat = turn === 90 || turn === 270 ? { w: mb.height, h: mb.width } : { w: mb.width, h: mb.height };
+      const anchor = {
+        0: { x: mb.x, y: mb.y },
+        90: { x: mb.x + mb.width, y: mb.y },
+        180: { x: mb.x + mb.width, y: mb.y + mb.height },
+        270: { x: mb.x, y: mb.y + mb.height },
+      }[turn as 0 | 90 | 180 | 270];
+      page.drawPage(bg, { ...anchor, width: flat.w, height: flat.h, rotate: degrees(turn) });
+      page.pushOperators(popGraphicsState());
+    }
     for (const e of edits) {
       const page = pages[e.p - 1]!;
       const { box, rot } = pageView(page);
       const at = (fx: number, fy: number) => toPdfPoint(fx, fy, box, rot);
-      const rect = (b: { x: number; y: number; w: number; h: number }) => {
-        const a = at(b.x, b.y);
-        const c = at(b.x + b.w, b.y + b.h);
-        return {
-          x: Math.min(a.x, c.x),
-          y: Math.min(a.y, c.y),
-          width: Math.abs(c.x - a.x),
-          height: Math.abs(c.y - a.y),
-        };
-      };
+      const rect = rectOn(box, rot);
       if (e.t === "remplacer") {
-        if (!removed.has(e)) {
-          // 1. L'ancienne ligne est recouverte par le fond exact de la page (copie sans texte), découpé au cadre de la ligne.
-          let bg = bgPages.get(e.p);
-          if (!bg) {
-            const src = background!.getPage(e.p - 1);
-            bg = await doc.embedPage(src);
-            bgPages.set(e.p, bg);
-          }
-          const mb = page.getMediaBox();
-          const pad = 0.6 / Math.max(shownSize(box, rot).h, 1);
-          const r = rect({ x: e.x, y: Math.max(0, e.y - pad), w: e.w, h: Math.min(1, e.h + 2 * pad) });
-          page.pushOperators(
-            pushGraphicsState(),
-            rectangle(r.x - 0.6, r.y, r.width + 1.2, r.height),
-            clip(),
-            endPath(),
-          );
-          // La plupart des PDF ne peignent pas leur fond : le papier, blanc, est alors transparent et ne couvrirait rien.
-          page.drawRectangle({ x: r.x - 0.6, y: r.y, width: r.width + 1.2, height: r.height, color: rgb(1, 1, 1) });
-          // Ghostscript peut ranger la page tournée « à plat » : on la pose alors avec la même rotation que la page.
-          const turn = (((rot - background!.getPage(e.p - 1).getRotation().angle) % 360) + 360) % 360;
-          const flat = turn === 90 || turn === 270 ? { w: mb.height, h: mb.width } : { w: mb.width, h: mb.height };
-          const anchor = {
-            0: { x: mb.x, y: mb.y },
-            90: { x: mb.x + mb.width, y: mb.y },
-            180: { x: mb.x + mb.width, y: mb.y + mb.height },
-            270: { x: mb.x, y: mb.y + mb.height },
-          }[turn as 0 | 90 | 180 | 270];
-          page.drawPage(bg, { ...anchor, width: flat.w, height: flat.h, rotate: degrees(turn) });
-          page.pushOperators(popGraphicsState());
-        }
         if (!e.v) continue;
-        // 2. La nouvelle ligne, sur la même ligne de base, dans la police du PDF si toutes ses lettres y sont.
-        const { verdict, font: docFont, fallback } = await fontVerdict(dir, fonts, e.f, e.o, e.v);
-        // Taille et ligne de base tirées du cadre exact lu par Poppler (hauteur = ascendante + descendante de la police).
+        // La nouvelle ligne, sur la même ligne de base, dans la police du PDF si toutes ses lettres y sont.
         const shown = shownSize(box, rot);
-        const span = docFont ? docFont.ascent + docFont.descent : 0;
-        const size = lineSize(e.h * shown.h, span, e.s);
-        const coded = verdict.mode === "meme" && docFont ? encodeWith(docFont.codes, e.v) : null;
-        const same = coded?.hex ?? null;
-        let ff: Awaited<ReturnType<typeof doc.embedFont>> | null = null;
-        if (same === null) {
-          ff = fallbacks.get(fallback!.file) ?? null;
-          if (!ff) {
-            ff = await doc.embedFont(await readFile(fallback!.file), { subset: true });
-            fallbacks.set(fallback!.file, ff);
-          }
-          if (!canWrite(ff, e.v)) {
-            // Lettres d'une autre écriture : mieux vaut une police voisine complète qu'un carré vide.
-            ff = await fontFor(e.v);
-            if (!ff)
-              throw new PdfEngineError(
-                `« ${e.v.slice(0, 30)} » contient un caractère que la police ne sait pas écrire.`,
-              );
-          }
-        }
-        // Largeur exacte de la nouvelle ligne (chasses de la police) : une ligne centrée ou à droite garde son axe.
+        const { verdict, docFont, size, span, coded, line, kept, squeeze, width: newW } = await measure!(e, shown);
         const oldW = e.w * shown.w;
-        const em = coded ? textWidth(docFont!, coded.hex, coded.blanks) : null;
-        const oldHex = same !== null ? encodeWith(docFont!.codes, e.o) : null;
-        const oldEm = oldHex && !oldHex.missing.length ? textWidth(docFont!, oldHex.hex, oldHex.blanks) : null;
-        // Ligne justifiée ou titre espacé : la nouvelle ligne garde cet espacement.
-        const kept =
-          em !== null && oldEm !== null
-            ? keptSpacing({ text: e.o, width: oldW, natural: oldEm * size }, { text: e.v, natural: em * size }, size)
-            : { word: 0, letter: 0 };
-        const spaced = kept.word * (e.v.split(" ").length - 1) + kept.letter * (e.v.length - 1);
-        // Police voisine plus large que celle du PDF : resserrée comme l'était l'ancienne ligne, sinon elle déborderait.
-        const wide = ff && canWrite(ff, e.o) ? ff.widthOfTextAtSize(e.o, size) : 0;
-        const squeeze = wide > 0 ? Math.min(1, Math.max(0.7, oldW / wide)) : 1;
-        const newW = ff
-          ? ff.widthOfTextAtSize(e.v, size) * squeeze
-          : em !== null
-            ? em * size + spaced
-            : (oldW * e.v.length) / Math.max(1, e.o.length);
+        const place = places.get(e);
         const left = Math.min(
-          Math.max(0, e.x + alignShift(e.a, oldW, newW) / shown.w),
+          Math.max(0, place !== undefined ? place / shown.w : e.x + alignShift(e.a, oldW, newW) / shown.w),
           Math.max(0, 1 - newW / shown.w),
         );
         const base = at(
-          e.a === "g" ? e.x : left,
+          e.a === "g" && place === undefined ? e.x : left,
           Math.min(1, docFont && span > 0.5 ? e.y + (e.h * docFont.ascent) / span : e.y + (e.s * 0.8) / shown.h),
         );
         const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(e.k.slice(i, i + 2), 16) / 255) as [number, number, number];
-        if (same !== null && docFont) {
+        if (coded && docFont) {
           const key = `AltT${fontKey++}`;
           page.node.setFontDictionary(PDFName.of(key), docFont.ref);
           const a = (rot * Math.PI) / 180;
@@ -894,23 +875,23 @@ export async function applyEdits(
           );
         } else {
           page.pushOperators(pushGraphicsState(), setCharacterSqueeze(squeeze * 100));
-          page.drawText(e.v, { x: base.x, y: base.y, size, font: ff!, color: rgb(cr, cg, cb), rotate: degrees(rot) });
+          line!.draw(page, { x: base.x, y: base.y, size, color: rgb(cr, cg, cb), angle: rot });
           page.pushOperators(popGraphicsState());
           fontNotes.push(fontNote(e.v, verdict));
         }
       } else if (e.t === "texte") {
         const color = rgb(...EDIT_COLORS[e.c]);
         const shown = shownSize(box, rot);
-        const font = await fontFor(e.v);
         const rows = e.v.split("\n");
-        if (!font) {
+        const lines = await Promise.all(rows.map(fontFor));
+        if (lines.some((l) => !l)) {
           const first = await firstUnwritable(rows, fontFor);
           throw new PdfEngineError(`« ${first.slice(0, 30)} » contient un caractère que la police ne sait pas écrire.`);
         }
-        rows.forEach((line, i) => {
-          if (!line) return;
+        lines.forEach((line, i) => {
+          if (!rows[i]) return;
           const base = at(e.x, Math.min(1, e.y + (e.s * 0.8 + i * e.s * 1.2) / shown.h));
-          page.drawText(line, { x: base.x, y: base.y, size: e.s, font, color, rotate: degrees(rot) });
+          line!.draw(page, { x: base.x, y: base.y, size: e.s, color, angle: rot });
         });
       } else if (e.t === "note") {
         addNote(page, e, EDIT_COLORS[e.c], e.v);
@@ -1995,8 +1976,19 @@ async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   };
 }
 
-/** Réécriture par Ghostscript. Sans « None », il tourne chaque page dans le sens de la plupart de ses lettres. */
-const PDFWRITE = ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", "-dAutoRotatePages=/None"];
+/**
+ * Réécriture par Ghostscript. Sans « None », il tourne chaque page dans le sens de la plupart de ses lettres ; sans « Printed »
+ * à faux, il jette ce qui se voit à l’écran sans être marqué pour l’impression (cachet, logo posé en annotation).
+ */
+const PDFWRITE = [
+  "-q",
+  "-dSAFER",
+  "-dNOPAUSE",
+  "-dBATCH",
+  "-sDEVICE=pdfwrite",
+  "-dAutoRotatePages=/None",
+  "-dPrinted=false",
+];
 
 // ───────────────────────────── Réparer et alléger ─────────────────────────────
 
@@ -2112,6 +2104,8 @@ async function gsCompress(dir: string, src: string, out: string, dpi: number, se
       ...PDFWRITE,
       "-dCompatibilityLevel=1.6",
       `-dPDFSETTINGS=${settings}`,
+      // Couleurs d'imprimeur (CMJN) laissées telles quelles, sauf au réglage le plus fort : les convertir les change à l'œil.
+      ...(settings === "/ebook" ? ["-dColorConversionStrategy=/LeaveColorUnchanged"] : []),
       "-dDetectDuplicateImages=true",
       "-dCompressFonts=true",
       "-dSubsetFonts=true",
