@@ -174,10 +174,15 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
     const x = M.x + i * cw;
     text(label, x, y, 7.5, bold, NAVY);
     page.drawLine({ start: { x, y: y - 5 }, end: { x: x + cw - 14, y: y - 5 }, thickness: 1, color: NAVY });
-    text(fit(p.name, bold, 9.5, cw - 14), x, y - 19, 9.5, bold);
-    let yy = y - 32;
-    for (const l of p.lines.slice(0, 6)) {
-      text(fit(l, reg, 8.5, cw - 14), x, yy, 8.5, reg, MUTED);
+    // Raison sociale et adresse entières : coupées, le livreur ne lisait ni la rue ni la fin du nom (tour 129).
+    let yy = y - 19;
+    for (const l of wrap(clean(p.name), bold, 9.5, cw - 14)) {
+      text(l, x, yy, 9.5, bold);
+      yy -= 12;
+    }
+    yy -= 1;
+    for (const l of p.lines.slice(0, 6).flatMap((t) => wrap(clean(t), reg, 8.5, cw - 14))) {
+      text(l, x, yy, 8.5, reg, MUTED);
       yy -= 11.5;
     }
     yMin = Math.min(yMin, yy);
@@ -209,7 +214,8 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
   d.lines.forEach((l, i) => {
     // Nom entier : coupé à 38 lettres, « Huile d'olive vierge extra bio… » ne disait plus quel bidon livrer (C03-215).
     const name = wrap(clean(l.name), bold, 9, c.qty - M.x - 34);
-    const h = (l.ref ? 30 : 22) + (name.length - 1) * 11;
+    const pack = wrap(clean(l.packaging ?? "-"), reg, 8, c.billed - c.pack - 40);
+    const h = Math.max((l.ref ? 30 : 22) + (name.length - 1) * 11, (l.ref ? 27 : 22) + (pack.length - 1) * 10);
     if (y - h < M.bottom + 30) {
       newPage();
       header();
@@ -220,7 +226,7 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
       text(fit(`Réf. ${l.ref}`, reg, 7.5, c.qty - M.x - 40), M.x + 8, y - 12 - (name.length - 1) * 11, 7.5, reg, MUTED);
     const ym = l.ref ? y - 5 : y;
     right(qty(l.quantity), c.qty, ym, 9, bold);
-    text(fit(l.packaging ?? "-", reg, 7.5, c.billed - c.pack - 40), c.pack, ym, 8, reg, MUTED);
+    pack.forEach((t, k) => text(t, c.pack, ym - k * 10, 8, reg, MUTED));
     right(qty(l.billedQuantity), c.billed, ym, 8.5);
     text(fit(l.billedUnit, reg, 8, c.price - c.unit - 50), c.unit, ym, 8, reg, MUTED);
     right(unitEuros(l.unitPriceHt), c.price, ym, 8.5);
@@ -233,6 +239,7 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
   const totalRow = (label: string, v: string, strong: boolean) => {
     if (y < M.bottom + 30) newPage();
     if (strong) {
+      y -= 5; // le bandeau touchait la ligne du dessus
       page.drawRectangle({ x: c.unit - 6, y: y - 8, width: c.total - c.unit + 6, height: 22, color: NAVY });
       text(label, c.unit + 2, y, 9.5, bold, WHITE);
       right(euros(v), c.total - 8, y, 10.5, bold, WHITE);

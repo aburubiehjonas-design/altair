@@ -72,17 +72,18 @@ export interface MonthPace {
 }
 
 /**
- * Reste à réaliser pour atteindre l'objectif de CA HT du mois, réparti sur les jours calendaires restants
- * (aujourd'hui compris dans le réalisé à date). null si l'objectif est atteint, le mois terminé ou une donnée absente.
+ * Reste à réaliser pour atteindre l'objectif de CA HT du mois, réparti sur les jours d'ouverture restants, à défaut
+ * sur les jours calendaires. null si l'objectif est atteint, le mois terminé ou une donnée absente.
  */
 export function monthPace(input: {
   target: DecimalInput | null;
   actualToDate: DecimalInput | null;
   elapsed: number;
   daysInMonth: number;
+  openDaysLeft?: number | null;
 }): MonthPace | null {
   if (input.target === null || input.actualToDate === null) return null;
-  const daysLeft = input.daysInMonth - input.elapsed;
+  const daysLeft = input.openDaysLeft ?? input.daysInMonth - input.elapsed;
   if (daysLeft <= 0) return null;
   const remaining = Money.of(input.target).sub(Money.of(input.actualToDate));
   if (!remaining.amount.gt(0)) return null;

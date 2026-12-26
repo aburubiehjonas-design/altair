@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { D } from "@/lib/finance";
 import { kitchenQty } from "@/lib/recipes/kitchen-quantity";
 import { productionPlan } from "@/lib/services/purchasing/recipes";
+import { pluriel } from "@/lib/format/pluriel";
 import { planFrom, planQuery } from "@/lib/recipes/last-plan";
 import { KeepAwake } from "@/components/pwa/keep-awake";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -24,7 +26,7 @@ export default async function ProductionPage({
   const s = await requirePage("recipes.view");
   const sp = await searchParams;
   const plan = planFrom(Object.entries(sp));
-  const { dishes, result } = await productionPlan(s.ctx, plan);
+  const { dishes, unpriced, result } = await productionPlan(s.ctx, plan);
   const planned = new Map(plan.map((p) => [p.recipeId, p.servings]));
   const asked = plan.length > 0;
   // Cases gardées par liste : d'autres couverts font d'autres quantités, donc une autre liste.
@@ -56,6 +58,23 @@ export default async function ProductionPage({
                 // Les plats prévus d'abord : on relit sa saisie sans parcourir toute la carte.
                 .sort((a, b) => Number(b.servings !== null) - Number(a.servings !== null))}
             />
+            {unpriced.length > 0 && (
+              <details className="mt-4 text-sm text-muted" data-unpriced-dishes>
+                <summary className="cursor-pointer py-2 font-medium text-accent">
+                  {pluriel(unpriced.length, "plat")} sans prix de vente, absent{unpriced.length > 1 ? "s" : ""} de cette
+                  liste
+                </summary>
+                <ul className="divide-y divide-border">
+                  {unpriced.map((d) => (
+                    <li key={d.id}>
+                      <Link href={`/menus/${d.id}`} className="flex min-h-11 items-center text-accent underline">
+                        {d.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </Card>
           <div id="a-preparer" className="scroll-mt-24 space-y-6" data-mise-en-place-result>
             {!asked ? (

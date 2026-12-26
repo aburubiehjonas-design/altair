@@ -115,5 +115,5 @@ export default async function DatabaseSourcesPage() {
 function share(n: number, total: number): string {
   if (!total) return "0 %";
   const pct = Math.round((n / total) * 100);
-  return pct === 0 && n > 0 ? "Moins de 1 %" : `${pct} %`;
+  return pct === 0 && n > 0 ? "Moins de 1\u00a0%" : `${pct}\u00a0%`;
 }

@@ -169,7 +169,10 @@ describe("ressources du serveur", () => {
   const GB = 1024 ** 3;
   it("prévient avant la panne ; une mesure impossible est « inconnue », jamais 0", () => {
     const disk = (used: number) => usageCheck("disque", "Disque", { used: used * GB, total: 100 * GB }, [80, 92]);
-    expect(disk(40)).toMatchObject({ status: "ok", detail: "40 % utilisés (40,0 Go sur 100,0 Go, alerte à 80 %)." });
+    expect(disk(40)).toMatchObject({
+      status: "ok",
+      detail: "40\u00a0% utilisés (40,0 Go sur 100,0 Go, alerte à 80\u00a0%).",
+    });
     expect(disk(80).status).toBe("attention");
     expect(disk(95).status).toBe("panne");
     expect(usageCheck("disque", "Disque", null, [80, 92]).status).toBe("inconnu");

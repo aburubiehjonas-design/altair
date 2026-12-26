@@ -15,4 +15,12 @@ describe("un toucher se voit même quand le réseau est lent (applis, tour 93)",
     expect(barre.match(/removeAttribute\(OUVERTURE\)/g)).toHaveLength(2);
     expect(css).toContain("nav.fixed a[data-ouverture]");
   });
+  it("une recherche ou un filtre montre aussi la barre, sauf quand le formulaire rend un fichier", () => {
+    expect(barre).toContain('document.addEventListener("submit", onSubmit)');
+    expect(barre).toContain('f.method !== "get"');
+    const fichier = new RegExp(barre.match(/const FICHIER = \/(.+)\/;/)![1]!);
+    expect(fichier.test("/haccp/dossier/pdf")).toBe(true);
+    expect(fichier.test("/haccp/historique")).toBe(false);
+    expect(barre).toMatch(/e\.persisted && setFrom\(null\)/);
+  });
 });

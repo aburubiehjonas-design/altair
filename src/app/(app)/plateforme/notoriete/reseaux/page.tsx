@@ -86,7 +86,7 @@ export default async function NotorieteReseauxPage() {
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                     </a>
                   </div>
-                  <div className="flex flex-1 items-start gap-2 rounded-lg bg-surface-2 p-3">
+                  <div className="flex flex-1 flex-col items-start gap-2 rounded-lg bg-surface-2 p-3 sm:flex-row">
                     <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-fg">{n.bio}</p>
                     <CopyButton text={n.bio} label="Copier la bio" />
                   </div>
