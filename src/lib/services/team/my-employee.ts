@@ -23,3 +23,12 @@ export async function myEmployee(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "self.view");
   return dbx === defaultDb ? readOnce(ctx.organizationId, ctx.userId) : read(ctx.organizationId, ctx.userId, dbx);
 }
+
+/** Dates des contrats d'un salarié, pour savoir si un jour demandé tombe après la fin (`contractEndedBefore`). */
+export function contractDates(organizationId: string, employeeId: string, dbx: Pick<DB, "select"> = defaultDb) {
+  const C = schema.employeeContracts;
+  return dbx
+    .select({ startDate: C.startDate, endDate: C.endDate, endReason: C.endReason })
+    .from(C)
+    .where(and(eq(C.organizationId, organizationId), eq(C.employeeId, employeeId)));
+}

@@ -614,6 +614,8 @@
 - [x] Chantier appli Planning, tours 70 et 71 (v0.2403) : mêmes boutons, champs date et états dans tout Mon espace ; « Complétez votre fiche », rue, code postal et ville ensemble.
 - [x] Chantier appli Planning, tour 72 (v0.2445) : absence déjà acceptée jamais redemandée, recherche d'un collègue sans correction automatique, boutons de signature plus grands.
 - [x] Chantier appli Planning, tour 73 (v0.2485) : adresse inconnue de Mon espace avec le menu du salarié, fiche à compléter sur deux colonnes sur tablette.
+- [x] Chantier appli Planning, tour 75 (v0.8010) : après la fin du contrat, absence et acompte expliqués au lieu de formulaires sans issue ; passage de l'année simulé sans défaut.
+- [x] Chantier appli Planning, tour 74 (v0.8010) : absence demandée après la fin du contrat refusée avec la date, même règle que les shifts.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
 - [x] Chantier appli Planning, tours 7 et 8 (v0.988) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées, retrait d'une demande confirmé.

@@ -9,7 +9,7 @@ import { z } from "zod";
 import { schema, type DB, db as defaultDb } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { type AccessContext, assertPermission, hasPermission } from "@/lib/auth/permissions";
-import { isActiveOn } from "@/lib/team/hr";
+import { contractEndedBefore, isActiveOn } from "@/lib/team/hr";
 import {
   isShiftColor,
   span,
@@ -209,12 +209,8 @@ export async function resolveShift(ctx: AccessContext, input: ShiftInput, dbx: D
           eq(schema.employeeContracts.employeeId, data.employeeId),
         ),
       );
-    const ended = own
-      .filter((c) => c.endDate && c.endDate < data.date && c.endReason !== "avenant")
-      .map((c) => c.endDate!)
-      .sort()
-      .pop();
-    if (ended && !own.some((c) => isActiveOn(c, data.date))) {
+    const ended = contractEndedBefore(own, data.date);
+    if (ended) {
       throw new PlanningError(
         `Contrat terminé le ${ended.split("-").reverse().join("/")} : pas de shift après cette date. Saisissez d'abord un nouveau contrat sur la fiche.`,
       );

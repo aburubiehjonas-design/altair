@@ -619,6 +619,28 @@ describe("Demandes d'absence", () => {
     expect(list.pending).toHaveLength(0);
     expect(list.decided).toHaveLength(6);
   });
+
+  it("après la fin du contrat : refusée avec la date, acceptée jusqu'au dernier jour ou si un contrat suit", async () => {
+    const C = schema.employeeContracts;
+    const [c] = await db.select().from(C).where(eq(C.employeeId, cook));
+    await db
+      .update(C)
+      .set({ endDate: future(60) })
+      .where(eq(C.id, c!.id));
+    const fr = future(60).split("-").reverse().join("/");
+    await expect(
+      requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(59), endDate: future(61) }),
+    ).rejects.toThrow(`Votre contrat se termine le ${fr}`);
+    await cancelAbsenceRequest(cookCtx, await requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(60) }));
+    const { id: _id, ...copy } = c!;
+    const [next] = await db
+      .insert(C)
+      .values({ ...copy, startDate: future(61), endDate: null })
+      .returning({ id: C.id });
+    await cancelAbsenceRequest(cookCtx, await requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(61) }));
+    await db.delete(C).where(eq(C.id, next!.id));
+    await db.update(C).set({ endDate: c!.endDate }).where(eq(C.id, c!.id));
+  });
 });
 
 describe("Retrait d'accès", () => {

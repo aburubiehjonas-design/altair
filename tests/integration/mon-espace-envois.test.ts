@@ -226,6 +226,26 @@ describe("Mon espace : saisies refusées avec un message clair", () => {
     expect(await declareNoPassAction(null as never, form({ month: "2026-12" }))).toHaveProperty("status");
   });
 
+  it("contrat terminé : pas d'acompte sur un mois sans paie, ni d'absence (appli Planning, tour 75)", async () => {
+    const C = schema.employeeContracts;
+    const before = await db.select().from(C).where(eq(C.employeeId, me));
+    expect(before.length).toBeGreaterThan(0);
+    const last = future(-40);
+    await db
+      .update(C)
+      .set({ startDate: future(-200), endDate: last })
+      .where(eq(C.employeeId, me));
+    const fr = last.split("-").reverse().join("/");
+    expect(
+      await requestAdvanceAction(null as never, form({ month: future(32).slice(0, 7), amount: "100" })),
+    ).toMatchObject({ status: "error", message: expect.stringContaining(`Votre contrat s'est terminé le ${fr}`) });
+    expect(
+      await requestMyAbsenceAction(null as never, form({ kind: "conge_paye", startDate: future(3) })),
+    ).toMatchObject({ status: "error", message: expect.stringContaining(`Votre contrat s'est terminé le ${fr}`) });
+    for (const c of before)
+      await db.update(C).set({ startDate: c.startDate, endDate: c.endDate }).where(eq(C.id, c.id));
+  });
+
   it("un compte sans fiche salarié ne peut pas demander d'acompte", async () => {
     const mine = session.ctx;
     session.ctx = A.ctx;

@@ -5,7 +5,9 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { NotLinked } from "@/components/team/my-space/not-linked";
 import { myQuiet, mySubmit } from "@/components/team/my-space/styles";
-import { myEmployee } from "@/lib/services/team/my-employee";
+import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
+import { monthAfterContract } from "@/lib/team/hr";
+import { monthBounds } from "@/lib/services/finance/period-guard";
 import { cancelMyAdvanceAction, requestAdvanceAction } from "../actions";
 import { BackLink } from "@/components/team/my-space/back-link";
 
@@ -36,52 +38,68 @@ const STATUS: Record<string, { label: string; tone: "warning" | "success" | "dan
 export default async function MyAdvance() {
   const s = await requirePage("self.view");
   // Sans fiche salarié, le formulaire ne pouvait mener nulle part : même explication que les autres pages.
-  if (!(await myEmployee(s.ctx))) return <NotLinked title="Demander un acompte" />;
-  const list = await myAdvances(s.ctx);
+  const me = await myEmployee(s.ctx);
+  if (!me) return <NotLinked title="Demander un acompte" />;
+  const [list, contracts] = await Promise.all([myAdvances(s.ctx), contractDates(s.ctx.organizationId, me.id)]);
   const now = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }).slice(0, 7);
   const next = (() => {
     const [y, m] = now.split("-").map(Number) as [number, number];
     return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
   })();
+  // Un mois entièrement après la fin du contrat n'a pas de paie sur laquelle retenir l'acompte.
+  const endFor = (m: string) => {
+    const { from, to } = monthBounds(m);
+    return monthAfterContract(contracts, from, to);
+  };
+  const months = [now, next].filter((m) => !endFor(m));
   return (
     <>
       <BackLink href="/mon-planning/absences">Absences</BackLink>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Demander un acompte</h1>
       <section className="mb-4 rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs">
-        <ActionForm
-          action={requestAdvanceAction}
-          submit="Envoyer la demande"
-          uneFois
-          reset
-          className="space-y-3"
-          buttonClass={mySubmit}
-        >
-          <div>
-            <Label htmlFor="adv-amount" required>
-              Montant (€)
-            </Label>
-            <Input id="adv-amount" name="amount" inputMode="decimal" placeholder="Ex. 300" required />
-          </div>
-          <div>
-            <Label htmlFor="adv-month" required>
-              Mois
-            </Label>
-            <Select id="adv-month" name="month" defaultValue={now}>
-              {[now, next].map((m) => (
-                <option key={m} value={m}>
-                  {monthLabel(m)}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div>
-            <Label htmlFor="adv-note">Motif (facultatif)</Label>
-            <Input id="adv-note" name="note" maxLength={500} />
-          </div>
-        </ActionForm>
-        <p className="mt-2 text-xs text-muted">
-          L&apos;acompte correspond à un salaire déjà travaillé ; votre responsable accepte ou refuse la demande.
-        </p>
+        {months.length ? (
+          <>
+            <ActionForm
+              action={requestAdvanceAction}
+              submit="Envoyer la demande"
+              uneFois
+              reset
+              className="space-y-3"
+              buttonClass={mySubmit}
+            >
+              <div>
+                <Label htmlFor="adv-amount" required>
+                  Montant (€)
+                </Label>
+                <Input id="adv-amount" name="amount" inputMode="decimal" placeholder="Ex. 300" required />
+              </div>
+              <div>
+                <Label htmlFor="adv-month" required>
+                  Mois
+                </Label>
+                <Select id="adv-month" name="month" defaultValue={months[0]}>
+                  {months.map((m) => (
+                    <option key={m} value={m}>
+                      {monthLabel(m)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="adv-note">Motif (facultatif)</Label>
+                <Input id="adv-note" name="note" maxLength={500} />
+              </div>
+            </ActionForm>
+            <p className="mt-2 text-xs text-muted">
+              L&apos;acompte correspond à un salaire déjà travaillé ; votre responsable accepte ou refuse la demande.
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted" data-contract-ended>
+            Votre contrat s&apos;est terminé le {endFor(now)!.split("-").reverse().join("/")} : il n&apos;y a plus de
+            paie à venir pour un acompte. Pour toute question, parlez-en à votre responsable.
+          </p>
+        )}
       </section>
       <section className="rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs" data-my-advances>
         <h2 className="text-body font-bold text-fg">Mes demandes</h2>
