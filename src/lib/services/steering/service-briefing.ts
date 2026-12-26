@@ -7,7 +7,7 @@ import { orderMailStates } from "@/lib/services/purchasing/order-mail";
 import { STALE_DAYS } from "@/lib/services/purchasing/order-catalog";
 import { needsTransmission } from "@/lib/purchasing/order-mail-state";
 import { parisHHMM, serviceDay } from "@/lib/team/clock";
-import { splitServices } from "@/lib/home/briefing";
+import { busiest, splitServices } from "@/lib/home/briefing";
 import { busiestPlace, type TilePlace } from "@/lib/home/lieu";
 import { todayParis } from "@/lib/web/scope";
 import { addDaysIso } from "@/lib/reports/period";
@@ -23,8 +23,11 @@ export type ServiceBriefing = {
     soir: number;
     open: number;
     /** Prévus mais absents. */ away: number;
-    /** Restaurant à ouvrir. */ at?: TilePlace;
     /** Service d'hier encore en cours après minuit. */ eve?: true;
+    /** « En bref », plusieurs restaurants : celui qui a le plus de shifts à pourvoir, et celui qui a le plus d'absents (C11-096). */
+    openAt?: string;
+    awayAt?: string;
+    /** Restaurant que la tuile ouvre. */ at?: TilePlace;
   } | null;
   deliveries?: {
     today: string[];
@@ -94,14 +97,21 @@ export async function serviceBriefing(
                   ),
                 )
             : [];
-          const at = busiestPlace(
-            places.map((e) => {
-              const mine = rows.filter((r) => r.establishmentId === e.id);
-              const { open, away } = splitServices(mine, off);
-              return { ...e, problems: open + away, activity: mine.length };
-            }),
-          );
-          return { ...splitServices(rows, off), ...(eve ? { eve } : {}), ...(at && { at }) };
+          const each = places.map((e) => {
+            const mine = rows.filter((r) => r.establishmentId === e.id);
+            const { open, away } = splitServices(mine, off);
+            return { ...e, open, away, problems: open + away, activity: mine.length };
+          });
+          const openAt = each.length > 1 ? busiest(each, (x) => x.open) : undefined,
+            awayAt = each.length > 1 ? busiest(each, (x) => x.away) : undefined,
+            at = busiestPlace(each);
+          return {
+            ...splitServices(rows, off),
+            ...(eve && { eve }),
+            ...(openAt && { openAt }),
+            ...(awayAt && { awayAt }),
+            ...(at && { at }),
+          };
         })
         .then(
           (team) => void (out.team = team),

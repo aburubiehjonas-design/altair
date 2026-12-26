@@ -2,6 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.2454.0 : audit 360°, chantier 11, tours 57 et 58 : dossier de contrôle, « Voir » seulement s'il y a un fichier (C11-095) ; accueil, les tuiles ouvrent le restaurant concerné (C11-096) ; Administratif, nombres des tuiles comme dans les pages (C11-097, C11-098).
+- [x] Audit 360°, chantier 13, tour 84 (v0.2456.0) : contrôle des sous-requêtes comparées à elles-mêmes, nom de table compris (C13-196).
+- [x] Audit 360°, chantier 04 Marketing, tour 42 (v0.2457) : une année de campagnes clients simulée, relances, prénoms, SMS et rapport du mois (C04-237 à C04-241).
 - [x] Audit 360°, chantier 18, tour 12 (v0.2424.0) : alertes vers la nouvelle adresse (C18-060), copie des données (C18-061), pages du compte (C18-062 à C18-064).
 - [x] Audit 360°, chantier 08, tour 55 (v0.6250.0) : restaurant nommé dans chaque résultat de recherche, lot cherché partout, lettres gardées à l'ouverture de Ctrl K (C08-189 à C08-191).
 - [x] v0.2431.0 : Aide, audit 360°, tour 61 : tous les guides rejoués au téléphone et à l'ordinateur, quatre corrigés, un guide de plus (borne de pointage), trois réponses franches. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
@@ -10,7 +13,7 @@
 - [x] Audit 360°, chantier 03, tour 43 (v0.2442.0) : demande d'avoir lisible sous l'ordinateur, produits aux allergènes non vérifiés ouverts d'un clic, catégories compactes (C03-265 à C03-268).
 - [x] v0.2444.0 (Administration ALTAIR, tour 55) : explications des cartes sur toute la largeur au téléphone, recherche des demandes, liens dans Impayés et Sécurité (C14-166 à C14-169).
 - [x] Audit 360°, chantier 13, tour 82 (v0.2397.0) : accès Google retiré à l'effacement d'un compte, message exact après avoir délié Facebook (C13-192, C13-193).
-- [x] Audit 360°, chantier 08, tour 54 (v0.5950.0) : l'accueil garde le restaurant affiché dans tous ses liens, avis et papiers comptés comme la page ouverte (C08-185 à C08-188).
+- [x] Audit 360°, chantier 08, tour 54 (v0.2455.0) : l'accueil garde le restaurant affiché dans tous ses liens, avis et papiers comptés comme la page ouverte (C08-185 à C08-188).
 - [x] v0.2401.0 : audit 360°, chantier 11, tour 54 : une page sans donnée ne dit plus « tout va bien » (borne, retards, transports, fin de mois, anciens avis, présence, avoirs, heures HACCP, proposition de planning) (C11-092).
 - [x] v0.2408.0 : Achats, tour 42 de l'audit 360° (C03-260 à C03-264).
 - [x] v0.2410.0 (Administration ALTAIR, tour 54) : journal des abonnements lisible, liste des membres avec recherche et filtres, factures du mois pour le comptable (C14-163 à C14-165).
@@ -201,6 +204,7 @@
 - [x] Audit 360°, chantier 07, Réglages, tours 41 et 42 (v0.2282) : clé du numéro de TVA (C07-108), SIRET d'une autre société signalé (C07-109), URSSAF, santé au travail, secteur et caméras par restaurant (C07-110).
 - [x] Audit 360°, chantier 07, Réglages, tours 43 et 44 (v0.2375) : autorisation DPAE à redonner signalée dès la correction du SIRET (C07-111), mentions employeur effacées avec le restaurant (C07-112).
 - [x] Audit 360°, chantier 07, Réglages, tours 45 et 46 : adresse et e-mail des factures ALTAIR (C07-113), société renommée (C07-114), restaurant en trop supprimable quand l'accès est fermé (C07-115), société abonnée protégée (C07-116), refus annoncé dès l'ouverture (C07-117).
+- [x] Audit 360°, chantier 07, Réglages, tours 47 et 48 : autorisation de prélèvement close avec l'abonnement (C07-118), lien trop petit et titre manquant (C07-119).
 - [x] **25/12/2026 (v0.1437)** : Aide, audit 360°, tour 30 : 250 guides ouverts sur téléphone et ordinateur, 17 corrigés.
 - [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1388) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).

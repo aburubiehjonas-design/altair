@@ -1,6 +1,6 @@
 /** IA.LTAIR : une question redite autrement, et les mots de la question que la réponse n'utilise pas (CA15-35 à CA15-41). */
 import { describe, expect, it } from "vitest";
-import { relireRaccourci } from "@/lib/ialtair/calculs";
+import { relireRaccourci } from "@/lib/ialtair/raccourcis";
 import { direPaiement, motsOublies, signalerOublis } from "@/lib/ialtair/mots-oublies";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { relireSuite } from "@/lib/ialtair/suites";

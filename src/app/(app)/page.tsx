@@ -93,6 +93,8 @@ export default async function Dashboard({
     urgent: { count: urgent.length, first: urgent[0]?.title ?? null },
     openShifts: briefing.team?.open ?? 0,
     away: briefing.team?.away ?? 0,
+    openAt: briefing.team?.openAt ?? place ?? undefined,
+    awayAt: briefing.team?.awayAt ?? place ?? undefined,
     lateDeliveries: briefing.deliveries?.late ?? 0,
   };
   const bookingsHref =
@@ -168,7 +170,7 @@ async function FiguresBlock({
 }: {
   figures: Promise<HomeFigures | null | "error">;
   hidden: ReadonlySet<HomeItemKey>;
-  brief: Pick<BriefInput, "urgent" | "openShifts" | "away" | "lateDeliveries">;
+  brief: Pick<BriefInput, "urgent" | "openShifts" | "away" | "openAt" | "awayAt" | "lateDeliveries">;
   connectHref: string | null;
 }) {
   const f = await figures;

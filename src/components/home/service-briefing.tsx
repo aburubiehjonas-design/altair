@@ -41,7 +41,7 @@ export function dayTiles(
     out.push({
       key: "team",
       label: t?.eve ? "Équipe, service d'hier" : "Équipe",
-      href: avecLieu("/planning", t?.at?.id ?? lieu),
+      href: avecLieu("/planning", t?.at?.id ?? t?.openAt ?? t?.awayAt ?? lieu),
       icon: CalendarRange,
       tone: "rh",
       value: t === null ? MISSING : none ? "Personne" : `${t.midi} midi · ${t.soir} soir`,

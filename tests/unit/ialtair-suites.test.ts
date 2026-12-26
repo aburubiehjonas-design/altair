@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { relireRaccourci } from "@/lib/ialtair/calculs";
+import { relireRaccourci } from "@/lib/ialtair/raccourcis";
 import type { IntentionId } from "@/lib/ialtair/intentions";
 import { heuresDuSmic, smicDuJour, vacancesScolaires } from "@/lib/ialtair/savoir";
 import { demandeJoursDeCouverts, simulationDemandee } from "@/lib/ialtair/precision";
