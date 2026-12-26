@@ -6,12 +6,12 @@
  * Droits : voir = finance.view ; régler = expenses.create. Filtrage organization_id, établissement vérifié, audit.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, type Period } from "@/lib/finance";
-import { estimateFees, saleMatchesRule, type FeeRule } from "@/lib/finance/fee-estimates";
+import { estimateFees, paymentMatches, saleMatchesRule, type FeeRule, type FeeSale } from "@/lib/finance/fee-estimates";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -125,6 +125,87 @@ export async function feeRulesUnchecked(
     validTo: r.validTo,
   }));
 }
+
+/**
+ * Tickets réglés par des lignes de paiement (fichier de caisse détaillé) : leurs articles ne portent aucun moyen de paiement,
+ * et une commission réglée sur « Uber Eats » restait à 0 € (C19-308). Rend, pour les moyens de paiement voulus, la part de
+ * chaque ticket qu'ils ont réglée, puis la même part en négatif sans moyen de paiement : ajoutées aux ventes, ces lignes
+ * déplacent un montant d'un moyen à l'autre sans changer le total. Ventes et paiements sont lus ensemble, ticket par ticket :
+ * une jointure prenait plus d'une minute après un gros import. Ne vérifie aucun droit : l'appelant l'a fait.
+ */
+export async function platformPaidSales(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  wanted: readonly string[],
+  dbx: DB = defaultDb,
+): Promise<(FeeSale & { n: number })[]> {
+  if (!establishmentIds.length || !wanted.length) return [];
+  const P = schema.salesPayments;
+  const inScope = and(
+    eq(P.organizationId, ctx.organizationId),
+    inArray(P.establishmentId, establishmentIds),
+    gte(P.businessDate, period.from),
+    lte(P.businessDate, period.to),
+  );
+  const methods = (await dbx.selectDistinct({ method: P.method }).from(P).where(inScope))
+    .map((x) => x.method)
+    .filter((m) => wanted.some((w) => paymentMatches(w, m)));
+  if (!methods.length) return [];
+  const { rows } = await dbx.execute<{
+    establishment_id: string;
+    business_date: string;
+    channel: string | null;
+    method: string;
+    ht: string;
+    ttc: string;
+    n: number;
+    whole: number;
+  }>(sql`
+    WITH pieces AS (
+      SELECT establishment_id, business_date, ticket_ref, channel, amount_ht AS ht, amount_ttc AS ttc,
+        NULL::text AS method, NULL::numeric AS paid
+      FROM sales_entries
+      WHERE organization_id = ${ctx.organizationId} AND establishment_id IN ${establishmentIds}
+        AND business_date BETWEEN ${period.from} AND ${period.to} AND payment_method IS NULL
+      UNION ALL
+      SELECT establishment_id, business_date, ticket_ref, NULL, NULL, NULL, method, amount_ttc
+      FROM sales_payments
+      WHERE ${inScope}
+    ), tickets AS (
+      SELECT establishment_id, business_date, channel, ht, ttc, sum(paid) OVER ticket AS total,
+        ARRAY[${sql.join(
+          methods.map((m) => sql`sum(paid) FILTER (WHERE method = ${m}) OVER ticket`),
+          sql`, `,
+        )}] AS amounts
+      FROM pieces
+      WINDOW ticket AS (PARTITION BY establishment_id, business_date, ticket_ref)
+    )
+    SELECT t.establishment_id, t.business_date::text, t.channel, p.method,
+      sum(CASE WHEN p.amount = t.total THEN t.ht ELSE round(t.ht * p.amount / t.total, 8) END)::text AS ht,
+      sum(CASE WHEN p.amount = t.total THEN t.ttc ELSE round(t.ttc * p.amount / t.total, 8) END)::text AS ttc,
+      count(*)::int AS n, (count(*) FILTER (WHERE p.amount = t.total))::int AS whole
+    FROM tickets t
+    CROSS JOIN LATERAL unnest(ARRAY[${sql.join(
+      methods.map((m) => sql`${m}`),
+      sql`, `,
+    )}]::text[], t.amounts) AS p(method, amount)
+    WHERE t.ht IS NOT NULL AND t.total <> 0 AND p.amount IS NOT NULL
+    GROUP BY t.establishment_id, t.business_date, t.channel, p.method`);
+  return rows.flatMap((r) => {
+    const sale = { establishmentId: r.establishment_id, businessDate: r.business_date, channel: r.channel };
+    const minus = (v: string) => Money.zero().sub(Money.of(v)).amount.toFixed();
+    return [
+      { ...sale, paymentMethod: r.method, amountHt: r.ht, amountTtc: r.ttc, n: r.n },
+      { ...sale, paymentMethod: null, amountHt: minus(r.ht), amountTtc: minus(r.ttc), n: -r.whole },
+    ];
+  });
+}
+
+/** Moyens de paiement visés par des règles : ceux à chercher dans les lignes de paiement. */
+export const paymentsOfRules = (rules: readonly FeeRule[]) => [
+  ...new Set(rules.flatMap((r) => (r.matchPayment ? [r.matchPayment] : []))),
+];
 
 export async function listFeeRules(
   ctx: AccessContext,
@@ -330,6 +411,32 @@ export async function setFeeRuleArchived(ctx: AccessContext, id: string, archive
   });
 }
 
+interface SeenSale {
+  establishmentId: string;
+  channel: string | null;
+  paymentMethod: string | null;
+  n: number;
+  ttc: string;
+}
+/** Ventes additionnées par établissement, canal et moyen de paiement ; un groupe vidé par ses paiements disparaît. */
+function seenSales(rows: readonly SeenSale[]): SeenSale[] {
+  const out = new Map<string, SeenSale>();
+  for (const { establishmentId, channel, paymentMethod, n, ttc } of rows) {
+    const k = JSON.stringify([establishmentId, channel, paymentMethod]);
+    const x = out.get(k);
+    out.set(k, {
+      establishmentId,
+      channel,
+      paymentMethod,
+      n: (x?.n ?? 0) + n,
+      ttc: Money.of(x?.ttc ?? "0")
+        .add(Money.of(ttc))
+        .amount.toFixed(),
+    });
+  }
+  return [...out.values()].filter((x) => x.n > 0);
+}
+
 /**
  * Aperçu d'une période : assiette et charge estimée par règle (avant remplacement par une charge réelle), et plateformes
  * détectées dans les ventes des 90 derniers jours sans règle (moyen de paiement reconnu, ou canal livraison / à emporter).
@@ -366,10 +473,11 @@ export async function feeOverview(
       ),
     )
     .groupBy(S.establishmentId, S.businessDate, S.channel, S.paymentMethod);
-  const { detail } = estimateFees({ rules, sales, real: [], period });
+  const byTicket = await platformPaidSales(ctx, establishmentIds, period, paymentsOfRules(rules), dbx);
+  const { detail } = estimateFees({ rules, sales: [...sales, ...byTicket], real: [], period });
 
   const since = addDays(today, -90);
-  const seen = await dbx
+  const lines = await dbx
     .select({
       establishmentId: S.establishmentId,
       channel: S.channel,
@@ -386,8 +494,19 @@ export async function feeOverview(
         lte(S.businessDate, today),
       ),
     )
-    .groupBy(S.establishmentId, S.channel, S.paymentMethod)
-    .orderBy(desc(sql`sum(${S.amountTtc})`));
+    .groupBy(S.establishmentId, S.channel, S.paymentMethod);
+  const seen = seenSales([
+    ...lines.map((x) => ({ ...x, ttc: x.ttc ?? "0" })),
+    ...(
+      await platformPaidSales(
+        ctx,
+        establishmentIds,
+        { from: since, to: today },
+        KNOWN_PLATFORMS.map((p) => p.key),
+        dbx,
+      )
+    ).map((x) => ({ ...x, ttc: x.amountTtc })),
+  ]);
   const detected: {
     establishmentId: string;
     label: string;

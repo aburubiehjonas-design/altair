@@ -57,8 +57,8 @@ import {
   type UninvoicedDelivery,
 } from "@/lib/services/purchasing/uninvoiced-deliveries";
 import { AUCUN_SALAIRE, payrollCostInputs } from "@/lib/services/team/payroll-cost";
-import { estimateFees, type FeeRule, type RealCharge } from "@/lib/finance/fee-estimates";
-import { feeRulesUnchecked } from "@/lib/services/purchasing/fee-rules";
+import { estimateFees, type FeeRule, type FeeSale, type RealCharge } from "@/lib/finance/fee-estimates";
+import { feeRulesUnchecked, paymentsOfRules, platformPaidSales } from "@/lib/services/purchasing/fee-rules";
 import { depreciationExpenses } from "@/lib/finance/depreciation";
 import { closedDaysPeriod } from "@/lib/web/scope";
 
@@ -357,11 +357,20 @@ async function operatingInputsUncached(
             : [],
         ),
     ]);
+  const platformPaid = await platformPaidSales(
+    ctx,
+    establishmentIds,
+    period,
+    paymentsOfRules(feeRules as FeeRule[]),
+    dbx,
+  );
   return {
     isDemo: org?.isDemo ?? false,
     inventories,
     expenses,
     sales,
+    /** Tickets réglés à une plateforme par une ligne de paiement (C19-308) : pour les commissions seulement. */
+    platformPaid: platformPaid as FeeSale[] | undefined,
     purchases,
     transfers,
     method,
@@ -989,7 +998,7 @@ export function operatingResultFromInputs(
     );
   const fees = estimateFees({
     rules: (inp.feeRules ?? []).filter((r) => ests.has(r.establishmentId)),
-    sales,
+    sales: inp.platformPaid?.length ? [...sales, ...inp.platformPaid] : sales,
     real,
     period,
   });
@@ -1023,6 +1032,7 @@ export function operatingResultFromInputs(
         amountHt: s.amountHt,
         amountTtc: s.amountTtc,
         covers: s.covers,
+        seatedTtc: s.seatedTtc,
         status: s.dataStatus as DataStatus,
         batchId: s.batchId,
         lines: s.lines,

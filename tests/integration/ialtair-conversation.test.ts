@@ -115,7 +115,7 @@ describe("la relance porte sur la réponse d'avant", () => {
   it("« d'où vient ce chiffre ? » donne le calcul et les sources", async () => {
     const b = await suite(["quel est mon ticket moyen hier", "d'où vient ce chiffre ?"]);
     expect(b.titre).toContain("D'où vient ce chiffre");
-    expect([b.texte, ...b.points!].join(" ")).toMatch(/CA TTC ÷ couverts/i);
+    expect([b.texte, ...b.points!].join(" ")).toMatch(/CA TTC des tickets avec couverts ÷ couverts/i);
     expect(b.sources!.length).toBeGreaterThan(0);
   });
   it("une seconde relance garde toujours la première question", async () => {

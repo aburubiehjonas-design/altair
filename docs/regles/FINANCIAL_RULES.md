@@ -47,7 +47,7 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Coût des marchandises (food + beverage) = consommation entre inventaires validés (FIN-RESULT-001) ou, à défaut, achats nets à la date de facture (FIN-PURCH-001) ; la méthode et son motif sont affichés.
 - Résultat = CA HT − charges. **Statut toujours « estimé »** (ou « manquant » s'il n'y a aucune vente). Sa fiabilité (et celle de la marge opérationnelle) est plafonnée par celle du coût des marchandises, et sa formule nomme la méthode du coût des marchandises.
 - Ratios : food, beverage, labor = charge de la catégorie ÷ CA HT ; prime cost = (food + beverage + payroll) ÷ CA HT. Ratio « manquant » si la catégorie n'a aucune charge. Depuis v0.82, labor cost = (charges « payroll » retenues après FIN-PAYROLL-003 + masse salariale chargée estimée, FIN-PAYROLL-002) ÷ CA HT × 100 ; la formule nomme la méthode (heures validées, sinon pointées, sinon planning publié × taux du contrat × (1 + coefficient à valider par l'expert-comptable)) ; la fiabilité du labor cost, du prime cost, des charges et du résultat est plafonnée par celle de l'estimation (§16). La formule des ratios food et beverage nomme la méthode (consommation ou achats à la date de facture) ; les justificatifs citent les inventaires utilisés.
-- Panier moyen = CA TTC ÷ couverts, calculé seulement si toutes les lignes portent des couverts.
+- Panier moyen = CA TTC des tickets avec couverts ÷ couverts, comme Ventes détaillées (FIN-SALES-007) : les tickets sans couverts, ou à 0 couvert, sont écartés et leur montant est dit (C19-307). Même règle dans IA.LTAIR, la clientèle et le retour des campagnes.
 - Fiabilité : aucune (pas de ventes) / faible (≥ 3 catégories essentielles manquantes) / moyenne (manques ou jours sans ventes) / élevée.
 - Catégories essentielles : achats alimentaires, boissons, salaires, loyer, énergie.
 - Statut d'un agrégat = statut le moins fiable de ses composants.
@@ -138,7 +138,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 ### FIN-SALES-010 — serveurs reliés aux salariés et CA par heure travaillée (v0.102, `src/lib/finance/server-productivity.ts`)
 - Clé d'un serveur : établissement + nom de caisse normalisé (casse, accents et espaces ignorés).
 - Association : celle enregistrée par la direction prime (y compris « pas un salarié ») ; sinon automatique quand **un seul** salarié de l'établissement correspond, au premier niveau non vide parmi : prénom + nom (dans les deux ordres), « Prénom N. », prénom seul. Plusieurs candidats : « à choisir », jamais deviné. Les associations automatiques ne sont pas stockées.
-- Heures : minutes retenues par jour pour ce salarié **dans le même établissement** sur la période (validées, sinon pointées, sinon planning publié ; même règle que FIN-PAYROLL-001).
+- Heures : minutes retenues par jour pour ce salarié **dans le même établissement** sur la période (validées, sinon pointées, sinon planning publié ; même règle que FIN-PAYROLL-001), les seuls jours où cet établissement a une vente au nom d'un serveur, quel qu'il soit : planning à venir et fichier de caisse pas encore reçu restent dehors, et c'est dit (C19-306).
 - CA HT par heure = CA HT du serveur × 60 ÷ minutes, arrondi au centime ; tickets par heure = tickets × 60 ÷ minutes, deux décimales. Statut « estimé ». Fiabilité haute si aucune minute ne vient du planning, moyenne si une partie, basse si toutes.
 - Sans association ou sans heures : « Donnée manquante » avec la raison, jamais 0. Classement par CA HT par heure ; les serveurs sans heures sont listés sans rang.
 
@@ -534,6 +534,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 ### FIN-FEES-001 — commissions et redevances estimées
 - Règle × ventes concernées de chaque jour. Une charge réelle du même poste remplace l'estimation des jours qu'elle couvre : si son fournisseur ou son libellé nomme une plateforme (« Uber »), elle ne remplace que la règle de cette plateforme, ou à défaut les règles qui n'en nomment aucune (« Livraison ») ; sans nom connu, elle remplace toutes les règles du poste, pour ne jamais compter deux fois (`estimateFees`, C19-103 et C19-106).
 - Une vente ne paie qu'une commission de plateforme : celle de la règle la plus précise du jour (moyen de paiement et canal, puis moyen de paiement, puis canal ; à égalité, toutes). Les redevances de franchise s'y ajoutent (C19-139).
+- Ticket réglé par des lignes de paiement (format v2) : ses articles n'ont pas de moyen de paiement, il est donc lu dans ces lignes. Un ticket réglé à plusieurs moyens est partagé au prorata de chaque paiement (`platformPaidSales`, C19-308).
 - Deux règles de même nom, mêmes ventes et mêmes dates sont refusées (C19-141). Créer, modifier, archiver ou rétablir une règle est refusé si un jour dont le montant change est dans un mois clôturé (FIN-004, C19-140).
 
 ### FIN-PROFIT-004 — comparaisons
