@@ -28,11 +28,23 @@ export interface PapersRow {
   first: Pick<PieceView, "label" | "detail"> | null;
 }
 
+/** Jamais déposé : ni présent, ni expiré. */
+const isToDeposit = (p: PieceView) => p.state === "manquant" && !(p.days !== null && p.days < 0);
+
+/**
+ * Les papiers que l'accueil annonce « à déposer » (C08-188) : jamais déposés, et à déposer ici. Ceux qu'un module ouvert
+ * ou Affichage tient à jour restent dans « À traiter ».
+ */
+export async function papersToDeposit(ctx: AccessContext, pieces: readonly PieceView[], dbx: DB = defaultDb) {
+  const here = new Set(depositedCodes(await openPacks(ctx, dbx)));
+  return toHandle(pieces).filter((p) => isToDeposit(p) && here.has(p.code));
+}
+
 /** Compte d'un restaurant : une pièce n'est comptée qu'une fois, « expiré » passe avant « manquant ». */
 export function papersCount(pieces: readonly PieceView[]): Omit<PapersRow, "id" | "name"> {
   const todo = toHandle(pieces);
   const expired = todo.filter((p) => p.days !== null && p.days < 0 && p.state === "manquant").length;
-  const missing = todo.filter((p) => p.state === "manquant").length - expired;
+  const missing = todo.filter(isToDeposit).length;
   return { expired, missing, soon: todo.length - expired - missing, first: todo[0] ?? null };
 }
 

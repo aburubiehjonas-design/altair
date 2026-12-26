@@ -463,7 +463,7 @@ export function fromMissingPapers(
         date: null,
         amount: null,
         minutes: Math.min(2 * r.missing, 30),
-        href: `/administratif/documents?e=${r.id}&voir=traiter`,
+        href: `/administratif/documents?e=${r.id}&voir=deposer`,
         action: "Déposer",
         ...(multi ? { place: r.name } : {}),
       };
