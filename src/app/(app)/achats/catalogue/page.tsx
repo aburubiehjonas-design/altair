@@ -10,7 +10,7 @@ import { suppliersWithCustomerRef } from "@/lib/services/purchasing/supplier-cus
 import { EmptyState, Select, buttonClass } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { FirstProducts } from "@/components/purchasing/first-products";
-import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
 import { loadScope } from "../../scope-data";
 import { listFamilyIcons } from "@/lib/services/platform/platform-family-icons";
 import { listFamilySettings } from "@/lib/services/purchasing/purchase-families";
