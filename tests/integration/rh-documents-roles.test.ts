@@ -9,7 +9,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { getEmployee } from "@/lib/services/team/team-lecture";
-import { listEmployeeFiles, readEmployeeFile, uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { listEmployeeFiles, readEmployeeFile, uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { testPng } from "../fixtures/png";
 

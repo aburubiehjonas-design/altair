@@ -10,7 +10,9 @@ import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
 import { moveEmployee } from "@/lib/services/team/employee-move";
 import { createShift } from "@/lib/services/team/planning";
-import { acceptInvite, grantEmployeeAccess, uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance/compliance-share";
 import {

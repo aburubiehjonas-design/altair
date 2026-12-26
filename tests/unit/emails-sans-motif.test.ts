@@ -7,7 +7,7 @@ import {
   signatureReminderMail,
   signatureRequestMail,
 } from "@/lib/mail/messages";
-import { describeRequest } from "@/lib/services/team/employee-space";
+import { describeRequest } from "@/lib/services/team/employee-commun";
 import { HR_DOC_LABELS } from "@/lib/team/documents";
 import { ABSENCE_KINDS } from "@/lib/team/planning";
 

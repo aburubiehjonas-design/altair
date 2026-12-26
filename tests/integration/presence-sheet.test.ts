@@ -9,7 +9,8 @@ import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { moveEmployee } from "@/lib/services/team/employee-move";
 import { punch } from "@/lib/services/team/clock";
-import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { sendForSignature, signMyPeriod, weekSignatures } from "@/lib/services/team/planning-signatures";
 import {

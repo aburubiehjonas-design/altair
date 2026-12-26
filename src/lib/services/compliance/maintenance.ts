@@ -22,7 +22,7 @@ import {
   type IssueStatus,
 } from "@/lib/ops/rules";
 import { toDecimal } from "@/lib/finance";
-import { sniffMime } from "@/lib/services/team/employee-space";
+import { sniffMime } from "@/lib/services/team/employee-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PREMISES, PREMISES_NAME } from "@/lib/maintenance/rules";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";

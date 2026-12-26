@@ -10,14 +10,10 @@ import { rectifyContract } from "@/lib/services/team/employee-file";
 import { createShift, setWeekPublished, updateShift } from "@/lib/services/team/planning";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { loadAccessContext } from "@/lib/services/core/access";
-import {
-  acceptInvite,
-  decideAbsenceRequest,
-  grantEmployeeAccess,
-  myFiles,
-  requestAbsence,
-  setEmployeeAccessParts,
-} from "@/lib/services/team/employee-space";
+import { acceptInvite } from "@/lib/services/team/employee-invitations";
+import { decideAbsenceRequest, requestAbsence } from "@/lib/services/team/employee-demandes";
+import { grantEmployeeAccess, setEmployeeAccessParts } from "@/lib/services/team/employee-acces";
+import { myFiles } from "@/lib/services/team/employee-fichiers";
 import {
   MailError,
   activeMailConfig,

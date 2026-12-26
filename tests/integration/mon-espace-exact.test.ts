@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setWeekPublished } from "@/lib/services/team/planning";
-import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-acces";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { loadAccessContext } from "@/lib/services/core/access";
 import type { AccessContext } from "@/lib/auth/permissions";

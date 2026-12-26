@@ -1,12 +1,8 @@
 import Link from "next/link";
 import { ChevronRight, Wallet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import {
-  REQUESTABLE_KINDS,
-  REQUEST_STATUS_LABEL,
-  myAbsenceRequests,
-  myEmployee,
-} from "@/lib/services/team/employee-space";
+import { REQUESTABLE_KINDS, REQUEST_STATUS_LABEL, myAbsenceRequests } from "@/lib/services/team/employee-demandes";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { myLeaveBalance } from "@/lib/services/team/leave";
 import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
 import { LEAVE_UNITS, SICK_CARRY_MONTHS, cpDaysBetween, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";

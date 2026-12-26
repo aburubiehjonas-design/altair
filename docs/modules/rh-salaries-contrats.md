@@ -11,7 +11,7 @@ Fiche relevée dans le code le 19/12/2026 (v0.622, audit d'architecture ARC-05).
 
 ## Services
 
-`src/lib/services/team/dpae.ts`, `src/lib/services/team/employee-space.ts`, `src/lib/services/team/hr-documents.ts`, `src/lib/services/team/team-development.ts`, `src/lib/services/team/team.ts`, `src/lib/services/team/team-commun.ts`, `src/lib/services/team/team-contrats.ts`, `src/lib/services/team/team-depart.ts`, `src/lib/services/team/team-lecture.ts`
+`src/lib/services/team/dpae.ts`, `src/lib/services/team/employee-space.ts` (fiche), `employee-mon-planning.ts`, `employee-fichiers.ts`, `employee-demandes.ts`, `employee-acces.ts`, `employee-invitations.ts`, `src/lib/services/team/hr-documents.ts`, `src/lib/services/team/team-development.ts`, `src/lib/services/team/team.ts`, `src/lib/services/team/team-commun.ts`, `src/lib/services/team/team-contrats.ts`, `src/lib/services/team/team-depart.ts`, `src/lib/services/team/team-lecture.ts`
 
 ## Tables
 

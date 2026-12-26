@@ -14,7 +14,7 @@ import {
   monthFollowUp,
   monthVariables,
 } from "@/lib/services/finance/month-close";
-import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-fichiers";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { lockRhMonth } from "@/lib/services/team/rh-lock";
 import { createUser } from "@/lib/services/core/auth";

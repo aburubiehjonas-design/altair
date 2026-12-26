@@ -7,7 +7,7 @@ import {
   grantEmployeeAccess,
   grantEmployeeAccessBulk,
   setEmployeeAccessParts,
-} from "@/lib/services/team/employee-space";
+} from "@/lib/services/team/employee-acces";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
