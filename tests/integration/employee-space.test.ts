@@ -553,6 +553,24 @@ describe("Demandes d'absence", () => {
     await expect(cancelAbsenceRequest(waiterCtx, r1)).rejects.toThrow(SpaceError);
     await decideAbsenceRequest(A.ctx, r1, true);
     await expect(decideAbsenceRequest(A.ctx, r1, false)).rejects.toThrow(/déjà/);
+    // Congé accepté et au planning : la même demande n'a plus rien à obtenir. Des jours de plus restent demandables.
+    await expect(
+      requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(10), endDate: future(12) }),
+    ).rejects.toThrow(/déjà acceptés/);
+    await expect(requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(11) })).rejects.toThrow(
+      /déjà acceptés/,
+    );
+    const longer = await requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(12), endDate: future(13) });
+    await cancelAbsenceRequest(cookCtx, longer);
+    // Retiré du planning après l'accord : le planning fait foi, la demande peut repartir.
+    const P = schema.planningAbsences;
+    const [gone] = await db
+      .delete(P)
+      .where(and(eq(P.date, future(11)), eq(P.kind, "conge_paye")))
+      .returning();
+    const again = await requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(11) });
+    await cancelAbsenceRequest(cookCtx, again);
+    await db.insert(P).values(gone!);
     await decideAbsenceRequest(A.ctx, r2, false, "Service complet ce jour-là");
     // Demandes annulée, acceptée et refusée : plus « non lues » chez les deux responsables.
     expect([before, await unread()]).toEqual([6, 0]);
@@ -593,11 +611,13 @@ describe("Demandes d'absence", () => {
       [r2]: "refusee",
       [r3]: "annulee",
       [r4]: "annulee",
+      [longer]: "annulee",
+      [again]: "annulee",
     });
     expect(mine.find((m) => m.id === r2)!.decisionNote).toBe("Service complet ce jour-là");
     const list = await listAbsenceRequests(A.ctx, [est]);
     expect(list.pending).toHaveLength(0);
-    expect(list.decided).toHaveLength(4);
+    expect(list.decided).toHaveLength(6);
   });
 });
 

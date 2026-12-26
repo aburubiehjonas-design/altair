@@ -615,6 +615,7 @@
 - [x] Chantier appli Planning, tours 64 à 66 (v0.2271) : document annulé ou déjà signé retiré de l'écran, raison d'un refus toujours affichée, e-mail annoncé seulement s'il part.
 - [x] Chantier appli Planning, tours 67 à 69 (v0.2374) : service de nuit retiré de l'accueil dès le départ pointé, panne du serveur pendant un envoi vérifiée.
 - [x] Chantier appli Planning, tours 70 et 71 (v0.2403) : mêmes boutons, champs date et états dans tout Mon espace ; « Complétez votre fiche », rue, code postal et ville ensemble.
+- [x] Chantier appli Planning, tour 72 (v0.2445) : absence déjà acceptée jamais redemandée, recherche d'un collègue sans correction automatique, boutons de signature plus grands.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
 - [x] Chantier appli Planning, tours 7 et 8 (v0.988) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées, retrait d'une demande confirmé.
