@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360°, chantier 13, tour 82 (v0.2397.0) : accès Google retiré à l'effacement d'un compte, message exact après avoir délié Facebook (C13-192, C13-193).
+- [x] Audit 360°, chantier 08, tour 53 (v0.5500.0) : fautes dans les noms de clients, équipements, prestataires et restaurants, proposition jamais cachée par une page voisine (C08-182 à C08-184).
 - [x] v0.2372.0 : Aide, audit 360°, tour 59 : 15 guides pour des gestes qui n'en avaient pas (mise en place, dates limites, prix et photo d'un plat, QR des allergènes, dépenses par fournisseur, qui travaille, données d'un salarié ou d'un client…), recherche corrigée. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2382.0 (Administration ALTAIR, tour 53) : revenus d'ALTAIR dans les Chiffres clés et leur export (C14-021), tableaux entiers au téléphone (C14-162).
 - [x] Audit 360°, chantier 13, tour 80 (v0.2384.0) : exercice complet de sauvegarde et de reprise, scripts de sauvegarde et de mise en ligne renforcés (C13-190, C13-191).
