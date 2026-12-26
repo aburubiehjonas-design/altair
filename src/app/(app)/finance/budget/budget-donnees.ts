@@ -25,15 +25,17 @@ export async function budgetPageData(
   // Un budget se saisit de 2000 à 2100 : une autre année dans l'adresse ouvre le mois en cours, pas une page d'erreur.
   const month = isMonthKey(rawM) && /^(20|2100)/.test(rawM) ? rawM : today.slice(0, 7);
   const canEdit = hasPermission(s.ctx, "budget.manage");
-  const b = await budgetVsActual(s.ctx, scope.establishmentIds, month, today);
   const single =
     scope.selection !== "all"
       ? scope.establishments.find((e) => e.id === scope.selection)
       : scope.establishments.length === 1
         ? scope.establishments[0]
         : undefined;
-  const year = single ? await budgetYear(s.ctx, single.id, Number(month.slice(0, 4))) : null;
-  const goal = await budgetYearGoal(s.ctx, scope.establishmentIds, Number(month.slice(0, 4)), today);
+  const [b, year, goal] = await Promise.all([
+    budgetVsActual(s.ctx, scope.establishmentIds, month, today),
+    single ? budgetYear(s.ctx, single.id, Number(month.slice(0, 4))) : null,
+    budgetYearGoal(s.ctx, scope.establishmentIds, Number(month.slice(0, 4)), today),
+  ]);
   const hb: BudgetBasis = isBudgetBasis(sp.hb) ? sp.hb : "last_year";
   // « Calculer » sans pourcentage : garder les mêmes chiffres, au lieu de ne rien répondre (Aide, tour 56).
   const hg = typeof sp.hg === "string" ? sp.hg.trim() || "0" : "";

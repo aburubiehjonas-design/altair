@@ -3,10 +3,9 @@
  * 1. Cohérence : fiche de référence (établissement + fiche Référencement + horaires) comparée toute seule à la fiche Google
  *    (API Business Profile, relue en direct) ; autres sites vérifiés d'un geste (« Identique » ou ce qui diffère).
  * 2. Page publique du restaurant /restaurant/[adresse], indexée par Google une fois mise en ligne.
- * 3. À faire de la semaine, tiré des recherches Google qui ont mené à la fiche.
  * Rien n'est lu sur les autres sites (pas d'aspiration) ; rien n'est publié sans geste de l'équipe.
  */
-import { and, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -22,13 +21,11 @@ import {
   type FieldCompare,
   type NapRecord,
 } from "@/lib/seo/consistency";
-import { weeklyTasks, isoWeek, type WeeklyTask } from "@/lib/seo/weekly";
 import { closedStatus, upcomingSpecialDays } from "@/lib/seo/opening-ld";
 import { todayParis } from "@/lib/web/scope";
 import { restaurantSlug, SLUG_RE } from "@/lib/seo/public-page";
 import { isDirectory, openingHours } from "@/lib/seo/rules";
 import type { WeekHours } from "@/lib/google/fiche-edit";
-import type { GoogleInsights } from "@/lib/google/insights";
 import { siteUrl } from "@/lib/site/url";
 import { withoutTenant } from "@/lib/db/tenant";
 import { contactShown, getSeo, googleListingInfo } from "@/lib/services/marketing/seo";
@@ -41,8 +38,6 @@ import { DomainError } from "@/lib/errors";
 
 export class VisibilityError extends DomainError {}
 
-const addDays = (iso: string, n: number) =>
-  new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const publicRestaurantUrl = (slug: string) => `${siteUrl()}/restaurant/${slug}`;
 
 export type SiteCheck = "ok" | "a_corriger" | "a_verifier";
@@ -138,57 +133,6 @@ export async function getVisibility(
   // Page publique.
   const pub = { slug: seo.profile?.publicSlug ?? null, enabled: !!seo.profile?.publicEnabled };
 
-  // À faire de la semaine.
-  const week = isoWeek(today);
-  const G = schema.googlePosts,
-    R = schema.reviews;
-  const [[posts], [unreplied]] = await Promise.all([
-    dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(G)
-      .where(
-        and(
-          eq(G.organizationId, ctx.organizationId),
-          eq(G.establishmentId, establishmentId),
-          gte(G.scheduledFor, new Date(`${addDays(today, -6)}T00:00:00Z`)),
-          // Une actualité prévue dans un mois ne dispense pas d'en publier une cette semaine.
-          lt(G.scheduledFor, new Date(`${addDays(today, 8)}T00:00:00Z`)),
-          inArray(G.status, ["planifie", "publishing", "publie"]),
-          // Publiée puis retirée de Google : elle n'est plus sur la fiche.
-          sql`${G.googleState} IS DISTINCT FROM 'DELETED'`,
-        ),
-      ),
-    dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(R)
-      .where(
-        and(
-          eq(R.organizationId, ctx.organizationId),
-          eq(R.establishmentId, establishmentId),
-          gte(R.reviewedOn, addDays(today, -30)),
-          isNull(R.repliedAt),
-        ),
-      ),
-  ]);
-  const insights: GoogleInsights | null = seo.insights;
-  const googleMismatch = google.fields?.some((f) => f.state === "different") ? 1 : 0;
-  const tasks: WeeklyTask[] = weeklyTasks({
-    name: i.name,
-    city: i.city,
-    description: i.description,
-    own: [...i.cuisines, ...i.keywords, ...(insights?.info?.categories ?? [])],
-    keywords: insights?.keywords ?? [],
-    hours: reference.hours,
-    googlePostsLast7Days: posts?.n ?? 0,
-    unrepliedReviews: unreplied?.n ?? 0,
-    mismatchSites: sites.filter((s) => s.check === "a_corriger").length + googleMismatch,
-    publicPage: pub.enabled,
-    missingMain: seo.directories
-      .filter((x) => x.def.main && x.def.code !== "google" && x.state === "a_faire")
-      .map((x) => ({ code: x.def.code, label: x.def.label, url: x.def.url })),
-  });
-  const wd = seo.profile?.weeklyDone ?? {};
-  const done = wd.week === week ? (wd.done ?? []) : [];
   return {
     establishment: seo.establishment,
     reference,
@@ -197,10 +141,6 @@ export async function getVisibility(
     google,
     sites,
     publicPage: { ...pub, url: pub.slug ? publicRestaurantUrl(pub.slug) : null },
-    week,
-    tasks: tasks.map((t) => ({ ...t, done: done.includes(t.code) })),
-    keywordsMonth: insights?.keywordsMonth ?? null,
-    hasKeywords: !!insights?.keywords.length,
     /** Description et nombre de catégories de la fiche Google lue en direct (v0.697, page Présence). */
     googleFiche: gf ? { description: gf.description || null, categories: gf.categories.length } : null,
   };
@@ -329,37 +269,6 @@ async function writePublicPage(
     after: { slug },
   });
   return row!;
-}
-
-/** « Fait » / « À refaire » sur une tâche de la semaine. */
-export async function markWeeklyTask(
-  ctx: AccessContext,
-  input: { establishmentId: string; code: string; done: boolean },
-  today: string,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "marketing.manage");
-  const v = z
-    .object({ establishmentId: z.string().uuid(), code: z.string().trim().min(1).max(120), done: z.boolean() })
-    .parse(input);
-  await requireEstablishment(ctx, v.establishmentId, dbx);
-  return dbx.transaction(async (tx) => {
-    // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).
-    await unSeulGeste(tx, `fiche-seo:${v.establishmentId}`);
-    const cur = await profileRow(ctx, v.establishmentId, tx);
-    const week = isoWeek(today);
-    const prev = cur.weeklyDone.week === week ? (cur.weeklyDone.done ?? []) : [];
-    const done = v.done ? [...new Set([...prev, v.code])].slice(-30) : prev.filter((c) => c !== v.code);
-    await tx.update(schema.seoProfiles).set({ weeklyDone: { week, done } }).where(eq(schema.seoProfiles.id, cur.id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "seo.weekly.mark",
-      entityType: "seo_profile",
-      entityId: cur.id,
-      after: { week, code: v.code, done: v.done },
-    });
-  });
 }
 
 /** Organisation visible du public : ni démonstration, ni test, ni suspendue, ni supprimée. */

@@ -27,6 +27,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { pickEstablishment } from "../rh/rh-shell";
+import { ActivityAsk } from "./activity-ask";
 import { AdminShell, ControlIcon, IconTile, StateBadge, linkButton } from "./admin-shell";
 
 export const metadata: Metadata = { title: "Administratif" };
@@ -208,6 +209,9 @@ export default async function AdministratifPage({
 
       <Card className="mb-5" data-admin-todo>
         <CardTitle>À faire ({todo.length})</CardTitle>
+        {todo.length > 0 && (
+          <ActivityAsk activity={b.activity} est={est.id} editable={hasPermission(s.ctx, "compliance.manage")} />
+        )}
         {!todo.length ? (
           <p className="text-sm text-muted">Tout est à jour.</p>
         ) : (

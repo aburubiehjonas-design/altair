@@ -7,6 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
+  NO_SLOTS,
   SLOTS,
   WEEKDAYS,
   WEEKDAYS_SHORT,
@@ -56,13 +57,7 @@ const HEAT = [
 ];
 
 function Slots({ o }: { o: ObjectiveMonth }) {
-  if (!o.slots)
-    return (
-      <p className="text-sm text-muted">
-        Donnée manquante : les ventes importées n&apos;ont pas l&apos;heure du ticket. Le détail par créneau apparaît
-        dès que la caisse la donne.
-      </p>
-    );
+  if (!o.slots) return <p className="text-sm text-muted">{NO_SLOTS}</p>;
   const top = Math.max(1, ...o.slots.flatMap((c) => (c ?? []).map(Number)));
   return (
     <div className="grid grid-cols-[4.5rem_repeat(7,minmax(0,1fr))] items-center gap-1 text-center" data-slots>
@@ -368,7 +363,7 @@ export default async function ObjectifPage({
                   <span className="num text-right">
                     {w.done.sales === null ? (
                       <span className="text-sm text-muted">
-                        {w.state === "a_venir" ? "À venir" : "Donnée manquante"}
+                        {w.state === "a_venir" ? "À venir" : w.state === "en_cours" ? "En cours" : "Donnée manquante"}
                       </span>
                     ) : (
                       <>

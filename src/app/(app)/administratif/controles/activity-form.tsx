@@ -17,12 +17,15 @@ export function ActivityForm({
   activity,
   editable,
   kindEditable,
+  open,
 }: {
   establishmentId: string;
   kind: string;
   activity: Activity;
   editable: boolean;
   kindEditable: boolean;
+  /** Arrivée depuis « réponses à donner » : les questions sont déjà ouvertes. */
+  open?: boolean;
 }) {
   const [s, action, pending] = useActionState(sansCoupure(saveActivityAction), IDLE);
   const known = ACTIVITY_KINDS.find((k) => k.code === kind);
@@ -35,7 +38,11 @@ export function ActivityForm({
       </p>
     );
   return (
-    <details className="group mb-4 rounded-[var(--radius-card)] border border-border bg-surface" data-activity>
+    <details
+      className="group mb-4 rounded-[var(--radius-card)] border border-border bg-surface"
+      data-activity
+      open={open}
+    >
       <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-2 px-4 py-2 text-sm">
         <span className="font-semibold">Mon activité</span>
         <span className="min-w-0 flex-1 text-muted max-sm:order-last max-sm:basis-full">{line}</span>

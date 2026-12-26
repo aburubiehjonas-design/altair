@@ -7,7 +7,7 @@
 import { parAffichage } from "@/lib/cache/par-affichage";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { allFor } from "@/lib/db/concurrency";
-import { and, eq, gte, inArray, isNotNull, isNull, lte, max, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, max, min, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -26,10 +26,17 @@ import {
   type SimulationLevers,
 } from "@/lib/finance";
 import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
-import { missingSales, salesHoles, type LateSales, type SalesHole } from "@/lib/home/late-sales";
+import {
+  lateStarts,
+  missingSales,
+  salesHoles,
+  type LateSales,
+  type SalesHole,
+  type SalesStart,
+} from "@/lib/home/late-sales";
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { yearCompareMode } from "@/lib/services/team/my-money";
-import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { getOperatingResult, goodsAndRevenue } from "@/lib/services/steering/reporting";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { getOrganization } from "@/lib/services/account/structure";
 import { addDays } from "@/lib/reservations/rules";
@@ -216,6 +223,29 @@ export async function salesArrivals(
   };
 }
 
+/** Restaurants dont les ventes connues commencent au milieu d'une période de comparaison (C19-295). */
+export async function salesStarts(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  compared: Period | null | undefined,
+  dbx: DB = defaultDb,
+): Promise<SalesStart[]> {
+  if (!compared || !establishmentIds.length) return [];
+  // Une date de première vente : le droit « Ventes » suffit, comme pour les ventes elles-mêmes.
+  assertPermission(ctx, "sales.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const rows = await dbx
+    .select({ id: e.establishmentId, from: min(e.businessDate) })
+    .from(e)
+    .where(and(eq(e.organizationId, ctx.organizationId), inArray(e.establishmentId, establishmentIds)))
+    .groupBy(e.establishmentId);
+  return lateStarts(
+    rows.flatMap((r) => (r.from ? [{ id: r.id, from: r.from }] : [])),
+    compared,
+  );
+}
+
 /**
  * Jours de fermeture notés dans ALTAIR, jour par jour : fermetures d'une journée entière des Réservations et fermetures
  * exceptionnelles de HACCP › Heures et jours (congés, travaux, jour férié). « On est ouvert » touché ce jour-là l'emporte.
@@ -374,7 +404,7 @@ export async function profitability(
   const [org, r, lastYear, arrivals] = await Promise.all([
     getOrganization(ctx, dbx),
     getOperatingResult(ctx, establishmentIds, period, dbx),
-    getOperatingResult(ctx, establishmentIds, comparisonPeriod(period, yearCompareMode(period))!, dbx),
+    goodsAndRevenue(ctx, establishmentIds, comparisonPeriod(period, yearCompareMode(period))!, dbx),
     today ? salesArrivals(ctx, establishmentIds, period, today, dbx) : { late: [], holes: [] },
   ]);
   const isDemo = org?.isDemo ?? false;

@@ -19,7 +19,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { pushToHaccpTablets } from "@/lib/services/core/notification-envois";
 import { silentSensorIds } from "@/lib/services/haccp/sensor-watch";
 import { DomainError } from "@/lib/errors";
@@ -252,25 +252,30 @@ async function warnStillOutTx(
   }
   const A = schema.haccpLateAlerts;
   const title = `${q.name} : toujours hors plage depuis plus d'une heure (${formatTemperature(o.t)})`.slice(0, 200);
-  const [mark] = await tx
-    .insert(A)
-    .values({
-      organizationId: s.organizationId,
-      establishmentId: s.establishmentId,
-      day: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(o.detectedAt),
-      taskKey: `ca:${o.caId}:toujours`,
+  // Ni responsable ni tablette pour la recevoir (C16-207) : rien n'est noté, la mesure suivante réessaie.
+  await ifSomeoneTold(tx as unknown as DB, async (tx) => {
+    const [mark] = await tx
+      .insert(A)
+      .values({
+        organizationId: s.organizationId,
+        establishmentId: s.establishmentId,
+        day: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(o.detectedAt),
+        taskKey: `ca:${o.caId}:toujours`,
+        title,
+      })
+      .onConflictDoNothing()
+      .returning({ id: A.id });
+    if (!mark) return false;
+    const alert = {
+      kind: "temperature_hors_plage",
       title,
-    })
-    .onConflictDoNothing()
-    .returning({ id: A.id });
-  if (!mark) return;
-  const alert = {
-    kind: "temperature_hors_plage",
-    title,
-    body: `Aucune action n'est encore notée (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid, puis mettre les produits à l'abri.`,
-  };
-  await dispatchNotification(tx, s.organizationId, who, { category: "hygiene", href, ...alert });
-  await pushToHaccpTablets(tx, s.organizationId, s.establishmentId, { ...alert, href: "/haccp" });
+      body: `Aucune action n'est encore notée (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid, puis mettre les produits à l'abri.`,
+    };
+    const told = await dispatchNotification(tx, s.organizationId, who, { category: "hygiene", href, ...alert });
+    const tablets = await pushToHaccpTablets(tx, s.organizationId, s.establishmentId, { ...alert, href: "/haccp" });
+    if (!tablets) mustReach(told);
+    return true;
+  });
 }
 
 /**

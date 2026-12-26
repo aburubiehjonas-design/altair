@@ -24,7 +24,7 @@ import { assertPermission, canAccessEstablishment, hasPermission, type AccessCon
 import { correctiveTextProblem, immediateActionLabel, isImmediateAction } from "@/lib/haccp/corrective-text";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { dispatchNotification, settleNotifications } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { cleaningDue, SERVICE_SPLIT } from "@/lib/haccp/rules";
 import { silentSensorIds } from "@/lib/services/haccp/sensor-watch";
 import { previousDay, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
@@ -1036,8 +1036,9 @@ export async function runCorrectiveReminders(
       await suite.essayer(`établissement ${est}`, async () => {
         const due = rows.map((r) => ({ r, step: reminderStep(new Date(r.detectedAt), now)! })).filter((x) => x.step);
         if (!due.length) return;
-        // Marque et message ensemble (C12-027) : une coupure entre les deux perdait la relance pour toujours.
-        await dbx.transaction(async (tx) => {
+        let told = 0;
+        // Marque et message ensemble (C12-027), et rien si personne ne le reçoit (C16-207) : la relance repart à la passe suivante.
+        const reached = await ifSomeoneTold(dbx, async (tx) => {
           // Par paquets (règle 23) : au-delà de 13 000 écarts, une seule écriture dépassait la limite de la base (C12-116).
           const keys = new Set<string>();
           for (let k = 0; k < due.length; k += 500) {
@@ -1057,8 +1058,7 @@ export async function runCorrectiveReminders(
             for (const x of inserted) keys.add(x.k);
           }
           const fresh = due.filter(({ r, step }) => keys.has(`ca:${r.id}:${step.key}`));
-          if (!fresh.length) return;
-          touched++;
+          if (!fresh.length) return false;
           const org = fresh[0]!.r.org,
             name = fresh[0]!.r.estName;
           const managers = await membersWith(tx, org, "haccp.manage", est);
@@ -1071,7 +1071,7 @@ export async function runCorrectiveReminders(
           const age = `depuis plus de ${Math.max(...all.map((x) => x.step.hours))} h`;
           const href = `/haccp/actions-correctives?e=${est}`;
           await settleNotifications(tx, org, { kinds: ["ecart_en_retard"], href, userIds: who });
-          await dispatchNotification(tx, org, who, {
+          const r = await dispatchNotification(tx, org, who, {
             category: "hygiene",
             kind: "ecart_en_retard",
             title:
@@ -1087,8 +1087,13 @@ export async function runCorrectiveReminders(
             ].join(" · "),
             href,
           });
-          sent += fresh.length;
+          mustReach(r);
+          told = fresh.length;
+          return true;
         });
+        if (!reached) return;
+        touched++;
+        sent += told;
       });
     }
   }

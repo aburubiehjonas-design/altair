@@ -271,11 +271,19 @@ describe("Marketing › Aujourd'hui", () => {
         .returning({ id: schema.googlePosts.id });
       return r!.id;
     };
-    const alert = async () =>
-      (await marketingToday(A.ctx, est, TODAY, NOW)).alerts.find((a) => a.text.includes("actualité"));
+    const alert = async (word = "non partie") =>
+      (await marketingToday(A.ctx, est, TODAY, NOW)).alerts.find(
+        (a) => a.text.includes("actualité") && a.text.includes(word),
+      );
     await actualite("echec", new Date(NOW.getTime() + 3_600_000));
-    await actualite("brouillon");
+    expect(await alert("à valider")).toBeUndefined();
+    const draft = await actualite("brouillon");
     expect(await alert()).toBeUndefined();
+    // À valider avant son heure, sinon elle expire (C04-261).
+    expect(await alert("à valider")).toMatchObject({
+      text: "1 actualité Google à valider avant l'heure prévue.",
+      href: `/reputation/actualites/${draft}`,
+    });
     const stopped = await actualite("echec");
     expect(await alert()).toMatchObject({
       text: "1 actualité Google non partie : corriger ou relancer.",

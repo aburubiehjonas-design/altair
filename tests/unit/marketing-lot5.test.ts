@@ -29,9 +29,11 @@ describe("campagnes de groupe", () => {
     expect(campaignSiteState("brouillon", null)).toBe("a_valider");
     expect(campaignSiteState("planifie", "a_valider")).toBe("a_valider");
     expect(campaignSiteState("publie", "planifie")).toBe("valide");
-    expect(campaignSiteState("publie", "partiel")).toBe("publie");
+    expect(campaignSiteState("publie", "partiel")).toBe("partiel");
     expect(campaignSiteState("echec", "publie")).toBe("echec");
-    expect(campaignSiteState("expire", null)).toBe("annule");
+    expect(campaignSiteState("expire", null)).toBe("expire");
+    expect(campaignSiteState("expire", "publie")).toBe("expire");
+    expect(campaignSiteState("retire", "annule")).toBe("annule");
     expect(campaignSiteState(null, null)).toBe("annule");
   });
 

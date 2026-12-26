@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { trouve, trouveMots } from "@/lib/format/sans-accent";
 import { closeNames, searchRank } from "@/lib/purchasing/product-search";
 
 describe("recherche de produits au fil de la frappe (v0.420)", () => {
@@ -50,5 +51,27 @@ describe("noms les plus proches quand rien n'est trouvé (C03-301)", () => {
     const t = performance.now();
     closeNames(many, "mozarella rapee");
     expect(performance.now() - t).toBeLessThan(500);
+  });
+});
+
+describe("recherche fabriquée très longue (C13-213)", () => {
+  const mots = ["tomate", "mozzarella", "farine", "saumon", "courgette", "parmesan", "vinaigre", "champignon"];
+  const catalogue = Array.from({ length: 10_000 }, (_, i) => `${mots[i % 8]} ${mots[(i * 7) % 8]} bio ${i}`);
+  const longue = "mozarelo parmezon champognin courjette ".repeat(300);
+  it("ne bloque pas le serveur sur un gros catalogue", () => {
+    const debut = performance.now();
+    closeNames(catalogue, longue);
+    for (const nom of catalogue) {
+      searchRank(nom, "frais", longue);
+      trouveMots(nom, longue);
+      trouve(nom, longue);
+    }
+    // Près d'une minute avant la limite, moins de 0,2 s après.
+    expect(performance.now() - debut).toBeLessThan(3_000);
+  });
+  it("huit mots tapés trouvent toujours leur produit", () => {
+    const nom = "Filet de saumon fumé Écosse tranché main sous vide";
+    expect(searchRank(nom, null, "filet saumon fume ecosse tranche main sous vide")).toBe(1);
+    expect(trouveMots(nom, "vide sous main tranché Écosse fumé saumon filet")).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { joindreToast } from "@/components/ui/toast";
 import { REPONSE_FORMULAIRE } from "@/lib/web/coupure-reseau";
-import { SAISIE_A_GARDER } from "@/lib/web/saisie-gardee";
+import { SAISIE_A_GARDER } from "@/lib/web/saisie-signaux";
 
 /**
  * Premier enregistrement après une mise en ligne : Next voit que la page vient de l'ancienne version et la recharge dès la

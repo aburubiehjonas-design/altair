@@ -2,6 +2,7 @@ import { deuxSortesDeJours, type SortesDeJours } from "@/lib/ialtair/sortes-de-j
 import {
   type OperatingResult,
   type Figure,
+  type Period,
   D,
   toDecimal,
   daysInPeriod,
@@ -9,12 +10,14 @@ import {
   formatEUR,
   BENCHMARKS,
 } from "@/lib/finance";
+import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { type PeriodeLue, lirePeriode, nbJours, JOURS_FR, rangJour, nomJour } from "@/lib/ialtair/periode";
 import { joursPresents } from "@/lib/ialtair/precision";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { minuscule, type Chiffre, evolution, valeur, avertissements, type Bloc } from "@/lib/ialtair/reponse";
+import { lastSalesDays } from "@/lib/services/finance/sales";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { withSideRatios } from "@/lib/services/team/my-money";
@@ -26,6 +29,7 @@ import {
   pct1,
   aVenir,
   blocChiffres,
+  LIGNES_MAX,
   lienPeriode,
   type Reponseur,
   moisEntierDe,
@@ -39,6 +43,7 @@ import {
 import {
   PAR_RAPPORT_A_L_AN,
   comparable,
+  comparaisonPartielle,
   manque,
   moisDe,
   nomMois,
@@ -118,7 +123,10 @@ async function personnelHabituel(d: Demande, { dit, rangs }: { dit: string; rang
     chiffres: [],
     certitude: "partielle",
     sources: lus.sources,
-    aSavoir: ["Seuls les jours avec des ventes comptent. Un salaire mensuel est réparti sur les jours du mois."],
+    aSavoir: [
+      ...lus.ecartes,
+      "Seuls les jours avec des ventes comptent. Un salaire mensuel est réparti sur les jours du mois.",
+    ],
     liens: [lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p)],
   });
 }
@@ -144,7 +152,10 @@ async function personnelParJour(d: Demande) {
       colonnes: ["Jour", "Personnel moyen", "Part du CA HT"],
       lignes: jours.map((x) => [x.nom, formatEUR(x.equipe), pct1(x.part)]),
     },
-    aSavoir: ["Seuls les jours avec des ventes comptent. Un salaire mensuel est réparti sur les jours du mois."],
+    aSavoir: [
+      ...lus.ecartes,
+      "Seuls les jours avec des ventes comptent. Un salaire mensuel est réparti sur les jours du mois.",
+    ],
     liens: [lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p)],
   });
 }
@@ -386,12 +397,30 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
 }
 
 /**
+ * Les restaurants qui ont des ventes jour par jour. Un restaurant dont le chiffre d'affaires vient du comptable, au mois, n'apporte
+ * que ses charges à chaque journée : tous les jours semblaient en perte (C19-284).
+ */
+async function avecVentesParJour(d: Demande, p: PeriodeLue): Promise<{ d: Demande; ecartes: string[] }> {
+  if (d.sites.length < 2) return { d, ecartes: [] };
+  const vendus = await lastSalesDays(d.ctx, d.ids, p.period);
+  const sites = d.sites.filter((s) => vendus.has(s.id));
+  if (!sites.length || sites.length === d.sites.length) return { d, ecartes: [] };
+  return {
+    d: { ...d, sites, ids: sites.map((s) => s.id) },
+    ecartes: d.sites.filter((s) => !sites.includes(s)).map((s) => s.name),
+  };
+}
+const direEcartes = (noms: readonly string[]) =>
+  noms.length ? [`Sans ventes jour par jour, non compris : ${noms.join(", ")}.`] : [];
+
+/**
  * Ce que coûte et rapporte chaque jour de la semaine, en moyenne sur la période (jours avec des ventes seulement). Les
  * marchandises suivent le taux de toute la période : comptées à la date des factures, elles pèseraient sur le jour de
  * livraison. Null : droits, achats ou salaires manquants.
  */
-export async function joursTypes(d: Demande, p: PeriodeLue) {
-  if (!hasPermission(d.ctx, "finance.view")) return null;
+export async function joursTypes(tous: Demande, p: PeriodeLue) {
+  if (!hasPermission(tous.ctx, "finance.view")) return null;
+  const { d, ecartes } = await avecVentesParJour(tous, p);
   const { rows, total } = await getProfitBreakdown(d.ctx, d.ids, p.period, { granularity: "day", compare: "none" });
   const { revenueHt, costOfGoods } = total.line;
   if (absent(revenueHt) || absent(costOfGoods) || !toDecimal(revenueHt.value!).gt(0)) return null;
@@ -418,7 +447,12 @@ export async function joursTypes(d: Demande, p: PeriodeLue) {
       resultat: reste.sub(moyenne("otherCharges")).round(),
     };
   }).filter((x) => x !== null);
-  return { jours, incomplet: achatsIncomplets(total.line), sources: total.line.profitBeforeTax.sources };
+  return {
+    jours,
+    ecartes: direEcartes(ecartes),
+    incomplet: achatsIncomplets(total.line),
+    sources: total.line.profitBeforeTax.sources,
+  };
 }
 
 /** « Est-ce que je suis rentable le lundi ? » : le résultat moyen de ces jours, et non celui du dernier lundi (C19-185). */
@@ -445,6 +479,7 @@ async function resultatHabituel(d: Demande, { dit, rangs }: { dit: string; rangs
     certitude: n ? "partielle" : "absente",
     sources: lus?.sources ?? [],
     aSavoir: [
+      ...(lus?.ecartes ?? []),
       ...(longue ? [] : ["Moyenne des huit dernières semaines."]),
       "Le loyer et les autres charges fixes sont répartis sur tous les jours, et les marchandises suivent les ventes de chaque jour.",
       "Estimation de gestion d'ALTAIR, avant impôt sur les bénéfices. Votre comptabilité officielle reste Pennylane.",
@@ -501,6 +536,7 @@ async function coutsCompares(
       lignes: mesures.map((x) => [majuscule(x.dit), formatEUR(x.moyenne!), x.part, String(x.n)]),
     },
     aSavoir: [
+      ...lus.ecartes,
       ...(longue ? [] : ["Moyenne des huit dernières semaines."]),
       "Seuls les jours avec des ventes comptent. Un salaire mensuel est réparti sur les jours du mois.",
     ],
@@ -539,6 +575,7 @@ async function resultatParJour(d: Demande): Promise<Bloc> {
         }
       : {}),
     aSavoir: [
+      ...(lus?.ecartes ?? []),
       "Moyenne des huit dernières semaines. Le loyer et les autres charges fixes sont répartis sur tous les jours, et les marchandises suivent les ventes de chaque jour.",
       "Estimation de gestion d'ALTAIR, avant impôt sur les bénéfices. Votre comptabilité officielle reste Pennylane.",
     ],
@@ -546,7 +583,85 @@ async function resultatParJour(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Combien de jours j'ai perdu de l'argent en novembre ? » : les jours de vente en perte, comptés et nommés (C19-282). */
+async function joursEnPerte(tous: Demande): Promise<Bloc> {
+  const p = periodeDe(tous, "resultat");
+  const { d, ecartes } = await avecVentesParJour(tous, p);
+  // Mois par mois : la part des marchandises est celle du mois, et une année entière se lit aussi.
+  const mois: Period[] = [];
+  for (let m = monthOf(p.period.from); m.from <= p.period.to; m = monthOf(addDaysIso(m.to, 1)))
+    mois.push({
+      from: m.from < p.period.from ? p.period.from : m.from,
+      to: m.to > p.period.to ? p.period.to : m.to,
+    });
+  const lectures = await Promise.all(
+    mois.map((m) => getProfitBreakdown(d.ctx, d.ids, m, { granularity: "day", compare: "none" })),
+  );
+  let ouverts = 0;
+  const lus = lectures.flatMap(({ rows, total }) => {
+    const { revenueHt, costOfGoods } = total.line;
+    const jours = rows.filter((x) => !absent(x.line.revenueHt) && !Money.of(x.line.revenueHt.value!).isZero());
+    ouverts += jours.length;
+    if (absent(revenueHt) || absent(costOfGoods) || !toDecimal(revenueHt.value!).gt(0)) return [];
+    const taux = toDecimal(costOfGoods.value!).div(toDecimal(revenueHt.value!));
+    return jours.flatMap((x) => {
+      const { payroll, otherCharges } = x.line;
+      if (absent(payroll) || absent(otherCharges)) return [];
+      const ca = Money.of(x.line.revenueHt.value!);
+      const reste = ca.sub(ca.mul(taux)).sub(Money.of(payroll.value!)).sub(Money.of(otherCharges.value!)).round();
+      return [{ jour: x.period.from, ca, reste }];
+    });
+  });
+  const connu = lus.length > 0;
+  const pertes = lus.filter((x) => x.reste.isNegative()).sort((a, b) => a.reste.compare(b.reste));
+  const beau = connu && lectures.some((x) => achatsIncomplets(x.total.line));
+  return blocChiffres("resultat", d, p, {
+    titre: "Jours en perte",
+    texte: !connu
+      ? "Je ne peux pas estimer le résultat de chaque jour : il manque les ventes, les achats ou les salaires de cette période."
+      : `${beau ? `${TROP_BEAU} ` : ""}${
+          pertes.length
+            ? `${pluriel(pertes.length, "jour")} en perte sur ${pluriel(lus.length, "jour")} de vente, pour ${formatEUR(Money.sum(pertes.map((x) => x.reste)).negate())} en tout.`
+            : `Aucun jour en perte sur ${pluriel(lus.length, "jour")} de vente.`
+        }`,
+    points: beau ? [ACHATS_INCOMPLETS] : [],
+    chiffres: [],
+    certitude: connu ? "partielle" : "absente",
+    sources: lectures[0]?.total.line.profitBeforeTax.sources ?? [],
+    ...(pertes.length && connu
+      ? {
+          tableau: {
+            colonnes: ["Jour", "Ventes HT", "Résultat estimé"],
+            nombres: [1, 2],
+            lignes: pertes
+              .slice(0, LIGNES_MAX)
+              .map((x) => [
+                `${majuscule(JOURS_FR[rangJour(x.jour)]!)} ${x.jour.split("-").reverse().join("/")}`,
+                formatEUR(x.ca),
+                formatEUR(x.reste),
+              ]),
+            ...(pertes.length > LIGNES_MAX
+              ? { reste: `${pluriel(pertes.length - LIGNES_MAX, "autre jour", "autres jours")}.` }
+              : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...direEcartes(ecartes),
+      ...(connu && lus.length < ouverts
+        ? [
+            `${pluriel(ouverts - lus.length, "jour")} de vente sans résultat estimé : il manque les achats ou les salaires.`,
+          ]
+        : []),
+      "Les jours sans vente ne sont pas comptés. Le loyer et les autres charges fixes sont répartis sur tous les jours, et les marchandises suivent les ventes de chaque jour.",
+      "Estimation de gestion d'ALTAIR, avant impôt sur les bénéfices. Votre comptabilité officielle reste Pennylane.",
+    ],
+    liens: [lienPeriode(d, "/finance/benefice", "Bénéfice par jour", p)],
+  });
+}
+
 export const resultat: Reponseur = async (d) => {
+  if (/(?<= |^)combien de jours (?:\w+ ){0,4}(?:pertes?|perdu|perds|perd)(?= |$)/.test(d.texte)) return joursEnPerte(d);
   if (/(?<= |^)impots?(?= |$)/.test(d.texte)) return impot(d, periodeDe(d, "resultat"));
   if (
     /(?<= |^)(?:quels? mois|par mois|mois par mois|chaque mois|(?:meilleur|pire) mois)(?= |$)/.test(d.texte) ||
@@ -565,7 +680,11 @@ export const resultat: Reponseur = async (d) => {
   const { r, avant, c, k } = await resultats(d, p);
   const connu = !absent(r.operatingResult) && !absent(r.revenueHt);
   const perte = connu && r.operatingResult.value!.startsWith("-");
-  const e = comparable(r, avant) ? evolution(r.operatingResult, avant.operatingResult, minuscule(c.avantDit)) : null;
+  const partielle = connu && !absent(avant.revenueHt) ? await comparaisonPartielle(d, c.avant, avant) : null;
+  const e =
+    comparable(r, avant) && !partielle
+      ? evolution(r.operatingResult, avant.operatingResult, minuscule(c.avantDit))
+      : null;
   // « Combien je gagne par client ? » : le même résultat, réparti sur les couverts servis.
   const servis = r.covers.value === null ? null : toDecimal(r.covers.value);
   const parCouvert =
@@ -610,6 +729,7 @@ export const resultat: Reponseur = async (d) => {
           ...(d.contre && !comparable(r, avant)
             ? [`Je ne compare pas à ${minuscule(d.contre.dit)} : des achats manquent, l'écart serait faux.`]
             : []),
+          ...(partielle ? [partielle] : []),
         ]
       : [],
     chiffres: connu ? [k("operatingResult"), k("revenueHt"), k("chargesHt", true)] : [],

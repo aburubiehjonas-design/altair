@@ -92,6 +92,51 @@ export async function alertingPriceRises(ctx: AccessContext, today: string, dbx:
   };
 }
 
+/**
+ * Fiches touchées par une hausse : coût calculé deux fois, au prix actuel puis avec le seul produit en hausse remis à son
+ * prix de référence. null sans le droit « recipes.view ».
+ */
+async function riseRecipes(ctx: AccessContext, dbx: DB): Promise<((row: PriceRiseRow) => RiseRecipe[]) | null> {
+  if (!hasPermission(ctx, "recipes.view")) return null;
+  const graph = await loadRecipeGraphUnchecked(ctx, dbx);
+  const around = recipesAround(graph.map((g) => ({ ...g.recipe, lines: g.lines })));
+  const items: Map<string, GraphItem> = graph.length ? await recipeCostItemsUnchecked(ctx, dbx) : new Map();
+  const active = graph.filter((g) => !g.recipe.archivedAt);
+  // Une seule copie des prix, où seul le produit en hausse change le temps du calcul (il y en avait deux par produit).
+  const trial = new Map(items);
+
+  return (row) => {
+    const m = row.measure;
+    const recipes: RiseRecipe[] = [];
+    const near = active.length ? around(row.item.id) : [];
+    const it = items.get(row.item.id);
+    if (!near.length || !it) return recipes;
+    const after = costRecipeGraph(near, trial.set(row.item.id, { ...it, price: m.current!.price }));
+    const before = costRecipeGraph(near, trial.set(row.item.id, { ...it, price: m.reference!.price }));
+    trial.set(row.item.id, it);
+    for (const g of active) {
+      const a = after.get(g.recipe.id),
+        b = before.get(g.recipe.id);
+      const impact = a && b ? recipeRiseImpact(b, a) : null;
+      if (impact)
+        recipes.push({ id: g.recipe.id, name: g.recipe.name, isDish: g.recipe.sellingPriceTtc !== null, impact });
+    }
+    return recipes.sort(
+      (x, y) =>
+        Number(y.isDish) - Number(x.isDish) ||
+        y.impact.extraPerPortion.compare(x.impact.extraPerPortion) ||
+        x.name.localeCompare(y.name, "fr"),
+    );
+  };
+}
+
+/** Produits en hausse et fiches touchées, sans offres concurrentes ni brouillons d'e-mail : assez pour Mon argent (C10-081). */
+export async function priceRiseRecipes(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
+  const { rising } = await alertingPriceRises(ctx, today, dbx);
+  const recipesOf = rising.length ? await riseRecipes(ctx, dbx) : null;
+  return rising.map((row) => ({ row, recipes: recipesOf ? recipesOf(row) : null }));
+}
+
 export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
   const { rising, control } = await alertingPriceRises(ctx, today, dbx);
   const [org] = await dbx
@@ -122,42 +167,11 @@ export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB
     dbx,
   );
 
-  // Fiches techniques : coût calculé deux fois, au prix actuel puis avec le seul produit en hausse remis à son prix de référence.
-  const canRecipes = hasPermission(ctx, "recipes.view");
-  const graph = canRecipes ? await loadRecipeGraphUnchecked(ctx, dbx) : [];
-  const around = recipesAround(graph.map((g) => ({ ...g.recipe, lines: g.lines })));
-  const items: Map<string, GraphItem> =
-    canRecipes && graph.length ? await recipeCostItemsUnchecked(ctx, dbx) : new Map();
-  const active = graph.filter((g) => !g.recipe.archivedAt);
-  // Une seule copie des prix, où seul le produit en hausse change le temps du calcul (il y en avait deux par produit).
-  const trial = new Map(items);
+  const recipesOf = await riseRecipes(ctx, dbx);
 
   const alerts = rising.map((row): PriceRiseAlert => {
     const m = row.measure;
-    let recipes: RiseRecipe[] | null = null;
-    if (canRecipes) {
-      recipes = [];
-      const near = active.length ? around(row.item.id) : [];
-      const it = items.get(row.item.id);
-      if (near.length && it) {
-        const after = costRecipeGraph(near, trial.set(row.item.id, { ...it, price: m.current!.price }));
-        const before = costRecipeGraph(near, trial.set(row.item.id, { ...it, price: m.reference!.price }));
-        trial.set(row.item.id, it);
-        for (const g of active) {
-          const a = after.get(g.recipe.id),
-            b = before.get(g.recipe.id);
-          const impact = a && b ? recipeRiseImpact(b, a) : null;
-          if (impact)
-            recipes.push({ id: g.recipe.id, name: g.recipe.name, isDish: g.recipe.sellingPriceTtc !== null, impact });
-        }
-        recipes.sort(
-          (x, y) =>
-            Number(y.isDish) - Number(x.isDish) ||
-            y.impact.extraPerPortion.compare(x.impact.extraPerPortion) ||
-            x.name.localeCompare(y.name, "fr"),
-        );
-      }
-    }
+    const recipes = recipesOf ? recipesOf(row) : null;
 
     const supplier = supplierByName.get((m.current!.supplier ?? "").trim().toLowerCase()) ?? null;
     let cheaper: RiseCheaper | null = null;

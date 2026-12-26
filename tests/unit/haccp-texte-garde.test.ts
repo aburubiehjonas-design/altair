@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { gardeSiQuittee, rechercheUtile, suitLeRestaurant } from "@/lib/web/saisie-gardee";
 
-const composant = readFileSync("src/components/shell/keep-input.tsx", "utf8");
+const composant = readFileSync("src/components/shell/garde-saisie.tsx", "utf8");
 
 describe("appli HACCP : un texte commencé survit à un onglet touché par erreur (tour 103)", () => {
   it("garde les écrans où l'on rédige", () => {

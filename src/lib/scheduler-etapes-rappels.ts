@@ -1,4 +1,5 @@
 import { runPriceRiseNotices } from "@/lib/services/purchasing/price-rise-notices";
+import { runImportRechecks } from "@/lib/services/haccp/haccp-import-relecture";
 import { runHygieneTrainingReminders } from "@/lib/services/haccp/hygiene-training-reminders";
 import { runTreasuryReminders } from "@/lib/services/finance/treasury-reminders";
 import { runRetention } from "@/lib/services/compliance/retention";
@@ -69,6 +70,14 @@ export const etapesRappels = (now: Date): SchedulerStep[] => [
     run: async () => {
       const n = await runHygieneTrainingReminders(now, { hour: parisHour(now) });
       if (n) info(`formation hygiène : ${n} établissement(s) prévenu(s)`);
+    },
+  },
+  // Historiques HACCP importés avant une correction de lecture (C01-319) : relus une fois, le restaurant est prévenu si besoin.
+  {
+    name: "historiques HACCP importés",
+    run: async () => {
+      const r = await runImportRechecks();
+      if (r.checked) info(`historiques HACCP importés : ${r.checked} fichier(s) relu(s), ${r.wrong} à reprendre`);
     },
   },
   // Contenu des documents cherchable (C05-016) : quelques fichiers par passage.

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REPONSE_FORMULAIRE, sansCoupure } from "@/lib/web/coupure-reseau";
 import { SUITE_MS, garderReponse, lireReponse } from "@/lib/web/reponse-rechargee";
-import { SAISIE_A_GARDER } from "@/lib/web/saisie-gardee";
+import { SAISIE_A_GARDER } from "@/lib/web/saisie-signaux";
 import { joindreToast } from "@/components/ui/toast";
 
 vi.mock("@/components/ui/toast", () => ({ joindreToast: vi.fn() }));

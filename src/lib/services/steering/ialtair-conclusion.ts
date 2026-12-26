@@ -75,6 +75,8 @@ export function conclure(
           (!garde && classe !== null) ||
           // « Heures sup ce mois-ci », puis « et le mois dernier ? » : encore les heures sup, et non la masse salariale.
           (!garde && gardes.includes("personnel") && demandeHeuresSup(l.texte, true)) ||
+          // « Mes charges fixes », puis « et en octobre ? » : encore les charges fixes (C19-286).
+          (!garde && gardes.includes("charges") && /(?<= |^)(?:fixes?|variables?)(?= |$)/.test(l.texte)) ||
           (gardes.includes("prix_produit") && !garde) ||
           (!garde && blocs.flat().some((b) => /^Horaires : /.test(b.titre)))
         ? l.texte

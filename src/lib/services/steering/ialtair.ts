@@ -31,6 +31,8 @@ import {
 import { repondreComptable } from "@/lib/services/steering/ialtair-comptable";
 import { lirePortee, repondreSansSujet } from "@/lib/services/steering/ialtair-portee";
 import { lecteurDePeriode, repondreAuxSujets } from "@/lib/services/steering/ialtair-reponse";
+import { repondrePlateforme } from "@/lib/services/steering/ialtair-plateformes";
+import { repondreClotures } from "@/lib/services/steering/ialtair-clotures";
 import { repondreClients } from "@/lib/services/steering/ialtair-clients";
 import { conclure } from "@/lib/services/steering/ialtair-conclusion";
 
@@ -96,8 +98,10 @@ export async function repondre(
   const sansChiffre =
     (await montrerPage(e, c, a)) ??
     (await repondreClients(e, c)) ??
+    (await repondreClotures(e, c)) ??
     repondreFeries(e, c) ??
     (await repondreComptable(e, c)) ??
+    (await repondrePlateforme(e, c)) ??
     (await repondreLimite(e, c, a)) ??
     (await refuserDonnee(e, c));
   if (sansChiffre) return sansChiffre;

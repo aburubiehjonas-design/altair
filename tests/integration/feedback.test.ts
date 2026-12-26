@@ -314,6 +314,26 @@ describe("Idées et demandes à ALTAIR", () => {
     await as(staff, () => withdrawFeedback(staff, r.id));
   });
 
+  it("demande retirée : le téléphone de l'équipe ALTAIR ne sonne plus le matin (C16-211)", async () => {
+    const r = await submitFeedback(staff, { kind: "idee", title: "Écrite le soir" }, null);
+    const D = schema.notificationDeliveries;
+    const [d] = await db
+      .insert(D)
+      .values({
+        organizationId: altair.org.id,
+        userId: altair.userId,
+        category: "entraide",
+        title: "Nouvelle demande",
+        channel: "push",
+        status: "en_attente",
+        payload: { body: "", href: `/plateforme/demandes/${r.id}`, kind: "feedback_nouveau" },
+      })
+      .returning({ id: D.id });
+    await as(staff, () => withdrawFeedback(staff, r.id));
+    const [after] = await db.select().from(D).where(eq(D.id, d!.id));
+    expect(after).toMatchObject({ status: "desactive", error: "Demande retirée avant l'envoi." });
+  });
+
   it("auteur parti : la réponse est gardée, et l'administrateur sait que personne n'est prévenu", async () => {
     const gone = await member(A.org.id, "Paul", "staff");
     const r = await submitFeedback(gone, { kind: "probleme", title: "Écran blanc au relevé" }, null);

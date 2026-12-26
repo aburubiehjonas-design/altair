@@ -34,6 +34,7 @@ const NOT_URGENT = new Set([
   "thermometre_a_verifier",
   "sonde_muette",
   "suivi_a_terminer",
+  "import_a_reprendre",
   "releve_saisi_en_retard",
   "ecart_ouvert",
   "ecart_a_valider",

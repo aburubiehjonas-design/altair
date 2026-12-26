@@ -91,6 +91,8 @@ export function fromMarketingWaiting(
     broken: number;
     /** Actualités Google arrêtées : personne ne les relancera, et elles expirent. */
     stuckNews: readonly { id: string }[];
+    /** Actualités Google à valider : elles expirent à leur heure (C04-261). */
+    newsToApprove?: readonly { id: string }[];
     /** Clients sans réponse (C04-259) : réservations à confirmer, `href` au premier jour, et demandes de groupe jamais rappelées. */
     waiting?: { bookings: number; href: string; requests: readonly { id: string }[] } | null;
     /** Publications Xiaohongshu préparées, dont l'heure n'est pas passée. */
@@ -191,6 +193,24 @@ export function fromMarketingWaiting(
               ? `/reputation/actualites/${w.stuckNews[0]!.id}`
               : `/reputation/actualites?e=${place.id}#en-echec`,
           action: "Corriger",
+        },
+      ),
+    );
+  const news = w.newsToApprove ?? [];
+  if (news.length)
+    out.push(
+      line(
+        "marketing-actualites-a-valider",
+        news.length,
+        { one: "Actualité Google", many: "Actualités Google", end: " à valider" },
+        place,
+        {
+          ...own,
+          level: "semaine",
+          minutes: 2 * news.length,
+          detail: "sans votre accord avant l'heure prévue, rien n'est publié",
+          href: news.length === 1 ? `/reputation/actualites/${news[0]!.id}` : `/reputation/actualites?e=${place.id}`,
+          action: "Valider",
         },
       ),
     );

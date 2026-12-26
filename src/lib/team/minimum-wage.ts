@@ -110,6 +110,35 @@ export function minimumHourlyOn(
 /** Contrats sans contrôle : rémunération en pourcentage du SMIC (apprentissage, professionnalisation), gratification de stage, non-salarié. */
 const NOT_CHECKED = new Set(["apprentissage", "professionnalisation", "stage", "dirigeant"]);
 
+/** Taux « 12.5100 » écrit comme on le saisit : « 12,51 ». */
+export const tauxSaisi = (v: string): string =>
+  (v.split(".")[1]?.length === 4 ? v.replace(/0+$/, "").replace(/\.$/, "") : v).replace(".", ",");
+
+/**
+ * Taux minimum à préremplir dans un formulaire quand le poste, la date de début ou le type de contrat change ; null = ne
+ * toucher à rien. Un taux ou un salaire saisi n'est jamais remplacé, y compris un salaire mensuel sans taux horaire
+ * (C12-158) ; seul le minimum déjà proposé suit les autres champs (C02-135, C12-156). Vide pour un stage ou une alternance,
+ * dont la rémunération suit une autre règle (C12-157).
+ */
+export function tauxAPreremplir(c: {
+  kind: string;
+  level: string;
+  step: string;
+  start: string;
+  today: string;
+  /** Valeurs affichées, telles que saisies. */
+  hourly: string;
+  monthly: string;
+  /** Dernier taux proposé par ALTAIR, vide sinon. */
+  proposed: string;
+}): string | null {
+  const vierge = !c.hourly.trim() && !c.monthly.trim();
+  if (!vierge && (!c.proposed || c.hourly !== c.proposed)) return null;
+  if (NOT_CHECKED.has(c.kind)) return "";
+  const m = minimumHourlyOn(c.level, c.step, /^\d{4}-\d{2}-\d{2}$/.test(c.start) ? c.start : c.today);
+  return m ? tauxSaisi(m.hourlyGross) : null;
+}
+
 export type WageContract = {
   kind: string;
   weeklyHours: string | null;
