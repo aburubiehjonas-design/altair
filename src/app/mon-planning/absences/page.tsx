@@ -2,10 +2,11 @@ import Link from "next/link";
 import { ChevronRight, Wallet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { REQUESTABLE_KINDS, REQUEST_STATUS_LABEL, myAbsenceRequests } from "@/lib/services/team/employee-demandes";
-import { myEmployee } from "@/lib/services/team/my-employee";
+import { contractDates, myEmployee } from "@/lib/services/team/my-employee";
 import { myLeaveBalance } from "@/lib/services/team/leave";
 import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
 import { LEAVE_UNITS, SICK_CARRY_MONTHS, cpDaysBetween, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { leftOn } from "@/lib/team/hr";
 import { toDecimal } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { FoldedList } from "@/components/team/my-space/folded-list";
@@ -31,7 +32,13 @@ export default async function MyAbsences() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
   if (!me) return <NotLinked title="Absences" />;
-  const [requests, leave] = await Promise.all([myAbsenceRequests(s.ctx), myLeaveBalance(s.ctx)]);
+  const [requests, leave, contracts] = await Promise.all([
+    myAbsenceRequests(s.ctx),
+    myLeaveBalance(s.ctx),
+    contractDates(s.ctx.organizationId, me.id),
+  ]);
+  // Contrat terminé et aucun autre à venir : toute demande serait refusée, autant le dire à la place du formulaire.
+  const left = leftOn(contracts, todayParis());
   const showLeave = !!leave && (leave.cp.eligible || leave.rc.shown);
   return (
     <>
@@ -110,71 +117,85 @@ export default async function MyAbsences() {
 
         <section className={card}>
           <h2 className="mb-3 text-body font-bold text-fg">Demander une absence</h2>
-          <ActionForm
-            action={requestMyAbsenceAction}
-            submit="Envoyer la demande"
-            uneFois
-            pending="Envoi…"
-            reset
-            className="space-y-3"
-            buttonClass={mySubmit}
-          >
-            <div className="grid grid-cols-2 gap-3">
-              {/* R2-03 (v0.776) : type et durée sur toute la largeur du téléphone (« Toute la journée » était coupé). */}
-              <div className="col-span-2 sm:col-span-1">
-                <Label htmlFor="ab-kind" required>
-                  Type
-                </Label>
-                <Select id="ab-kind" name="kind" defaultValue="conge_paye">
-                  {REQUESTABLE_KINDS.map((k) => (
-                    <option key={k.code} value={k.code}>
-                      {k.label}
-                    </option>
-                  ))}
-                </Select>
+          {left ? (
+            <p className="text-sm text-muted" data-contract-ended>
+              Votre contrat s&apos;est terminé le {day(left)} : il n&apos;y a plus d&apos;absence à demander. Pour toute
+              question, parlez-en à votre responsable.
+            </p>
+          ) : (
+            <ActionForm
+              action={requestMyAbsenceAction}
+              submit="Envoyer la demande"
+              uneFois
+              pending="Envoi…"
+              reset
+              className="space-y-3"
+              buttonClass={mySubmit}
+            >
+              <div className="grid grid-cols-2 gap-3">
+                {/* R2-03 (v0.776) : type et durée sur toute la largeur du téléphone (« Toute la journée » était coupé). */}
+                <div className="col-span-2 sm:col-span-1">
+                  <Label htmlFor="ab-kind" required>
+                    Type
+                  </Label>
+                  <Select id="ab-kind" name="kind" defaultValue="conge_paye">
+                    {REQUESTABLE_KINDS.map((k) => (
+                      <option key={k.code} value={k.code}>
+                        {k.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <Label htmlFor="ab-part">Durée</Label>
+                  <Select id="ab-part" name="part" defaultValue="journee">
+                    {ABSENCE_PARTS.map((k) => (
+                      <option key={k.code} value={k.code}>
+                        {k.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                {/* v0.679 : min-w-0, sinon le champ date d'iOS sort de l'écran. */}
+                <div className="min-w-0">
+                  <Label htmlFor="ab-start" required>
+                    Du
+                  </Label>
+                  <Input
+                    id="ab-start"
+                    name="startDate"
+                    type="date"
+                    min={todayParis()}
+                    required
+                    className={myDateField}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <Label htmlFor="ab-end">Au (inclus)</Label>
+                  <Input id="ab-end" name="endDate" type="date" min={todayParis()} className={myDateField} />
+                </div>
               </div>
-              <div className="col-span-2 sm:col-span-1">
-                <Label htmlFor="ab-part">Durée</Label>
-                <Select id="ab-part" name="part" defaultValue="journee">
-                  {ABSENCE_PARTS.map((k) => (
-                    <option key={k.code} value={k.code}>
-                      {k.label}
-                    </option>
-                  ))}
-                </Select>
+              {leave?.cp.eligible && (
+                <LeaveCount
+                  unit={leave.settings.cpUnit}
+                  department={leave.department}
+                  left={
+                    // Solde à confirmer avec le responsable : pas de comparaison sur un chiffre incertain.
+                    leave.cp.toConfirm
+                      ? null
+                      : {
+                          half: toDecimal(leave.cp.projected).times(2).floor().toNumber(),
+                          text: fmtDays(leave.cp.projected),
+                        }
+                  }
+                />
+              )}
+              <div>
+                <Label htmlFor="ab-comment">Message</Label>
+                <Input id="ab-comment" name="comment" maxLength={500} placeholder="Facultatif" />
               </div>
-              {/* v0.679 : min-w-0, sinon le champ date d'iOS sort de l'écran. */}
-              <div className="min-w-0">
-                <Label htmlFor="ab-start" required>
-                  Du
-                </Label>
-                <Input id="ab-start" name="startDate" type="date" min={todayParis()} required className={myDateField} />
-              </div>
-              <div className="min-w-0">
-                <Label htmlFor="ab-end">Au (inclus)</Label>
-                <Input id="ab-end" name="endDate" type="date" min={todayParis()} className={myDateField} />
-              </div>
-            </div>
-            {leave?.cp.eligible && (
-              <LeaveCount
-                unit={leave.settings.cpUnit}
-                department={leave.department}
-                left={
-                  // Solde à confirmer avec le responsable : pas de comparaison sur un chiffre incertain.
-                  leave.cp.toConfirm
-                    ? null
-                    : {
-                        half: toDecimal(leave.cp.projected).times(2).floor().toNumber(),
-                        text: fmtDays(leave.cp.projected),
-                      }
-                }
-              />
-            )}
-            <div>
-              <Label htmlFor="ab-comment">Message</Label>
-              <Input id="ab-comment" name="comment" maxLength={500} placeholder="Facultatif" />
-            </div>
-          </ActionForm>
+            </ActionForm>
+          )}
           <h3 className="mb-1 mt-5 text-sm font-bold text-fg">Mes demandes</h3>
           {requests.length ? (
             <FoldedList>

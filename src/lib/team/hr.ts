@@ -130,6 +130,36 @@ export function isActiveOn(c: { startDate: string; endDate: string | null }, day
 }
 
 /**
+ * Dernier jour du contrat quand `day` tombe après lui et qu'aucun autre contrat ne court ce jour-là ; sinon null. Même règle
+ * pour un shift saisi par le responsable et pour une absence demandée par le salarié.
+ */
+export function contractEndedBefore(
+  contracts: readonly { startDate: string; endDate: string | null; endReason: string | null }[],
+  day: string,
+): string | null {
+  if (contracts.some((c) => isActiveOn(c, day))) return null;
+  return (
+    contracts
+      .filter((c) => c.endDate && c.endDate < day && c.endReason !== "avenant")
+      .map((c) => c.endDate!)
+      .sort()
+      .pop() ?? null
+  );
+}
+
+/** Fin du contrat quand le mois entier tombe après elle, sans autre contrat qui y commence ; sinon null. */
+export const monthAfterContract = (
+  contracts: Parameters<typeof contractEndedBefore>[0],
+  from: string,
+  to: string,
+): string | null =>
+  contracts.some((c) => c.startDate > from && c.startDate <= to) ? null : contractEndedBefore(contracts, from);
+
+/** Fin du dernier contrat quand plus aucun ne court aujourd'hui ni ne commence plus tard ; sinon null. */
+export const leftOn = (contracts: Parameters<typeof contractEndedBefore>[0], today: string): string | null =>
+  contracts.some((c) => c.startDate > today) ? null : contractEndedBefore(contracts, today);
+
+/**
  * Regroupe contrats et avenants par embauche : un avenant pointe vers la version qu'il modifie (qui peut elle-même être un avenant).
  * Retourne, pour chaque contrat initial, ses versions dans l'ordre chronologique.
  */
