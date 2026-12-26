@@ -27,6 +27,7 @@ import {
   transferOwnershipAction,
   updateMemberAction,
 } from "../../member-actions";
+import { lieux } from "@/lib/format/lieux";
 import { devicesAddedBy } from "@/lib/services/account/tablets";
 import { LinkedRights } from "./linked-rights";
 import { InviteBadge, RoleScope } from "../../members";
@@ -80,7 +81,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
       <PageHeader
         eyebrow="Équipe et accès"
         title={m.name}
-        meta={`${m.email} · ${m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}`}
+        meta={`${m.email} · ${m.all ? "Tous les établissements" : lieux(m.establishments.map((e) => e.name)) || "Aucun établissement"}`}
       />
       <div className="mb-4 flex flex-wrap gap-1.5" data-member-summary>
         {roles ? (
@@ -152,7 +153,6 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
           >
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
               <span className="text-body font-semibold text-fg">Réglage fin</span>
-              <span className="text-meta text-muted">droit par droit, dès sa prochaine page</span>
               {diff > 0 ? (
                 <Badge tone="warning">
                   {diff === 1 ? "1 différence avec le rôle" : `${diff} différences avec le rôle`}
@@ -160,6 +160,9 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
               ) : (
                 <Badge tone="neutral">identique au rôle</Badge>
               )}
+              <span className="w-full text-meta text-muted">
+                Droit par droit, pris en compte dès sa prochaine page.
+              </span>
             </span>
             <ChevronDown
               aria-hidden
@@ -249,7 +252,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
 
       {(m.editable || (isOwner && m.customizable && !!m.lastLoginAt && !m.hidden)) && (
         <Card className="border-danger/25" data-member-danger>
-          <CardTitle hint="Actions importantes, à part">Transférer ou supprimer</CardTitle>
+          <CardTitle hint="Un mot de passe ou une confirmation est demandé avant.">Transférer ou supprimer</CardTitle>
           <div className="flex flex-wrap gap-3">
             {/* UX-002 (v0.413) : transférer la direction en un clic à un membre déjà connecté ; mot de passe redemandé (C18-048). */}
             {isOwner && m.customizable && !!m.lastLoginAt && !m.hidden && (
