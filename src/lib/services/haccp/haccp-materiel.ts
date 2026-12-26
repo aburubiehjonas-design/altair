@@ -169,7 +169,8 @@ export async function addStarterEquipment(
           name: x.name,
           kind: x.kind as EquipmentInput["kind"],
           location: x.location,
-          tempTracked: true,
+          // Une hotte ou un four n'a pas de plage : aucun relevé ne lui est demandé.
+          tempTracked: !!(k?.min || k?.max),
           tempMin: k?.min ?? "",
           tempMax: k?.max ?? "",
           readingsPerDay: "2",

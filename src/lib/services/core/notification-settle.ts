@@ -1,5 +1,6 @@
 import { inArray, sql, type SQL } from "drizzle-orm";
 import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
+import { META_PROVIDER } from "@/lib/services/marketing/social-commun";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import type { CorrectiveSource } from "@/lib/haccp/automation";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -143,9 +144,14 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
   },
   {
     // C16-109 : republiée, annulée ou supprimée depuis. Un lien vers la liste des échecs compte toutes les publications.
+    // Accès retiré par Facebook (tour 72) : réglé quand la page de ce restaurant est de nouveau reliée, ou déliée exprès.
     kinds: ["social_echec"],
-    open: sql`select 1 from ${schema.socialPosts} x where x.organization_id = ${N}.organization_id
-      and x.status in ('echec', 'partiel') and (${HREF} not like '/reseaux-sociaux/%' or ${HREF} like '/reseaux-sociaux/' || x.id::text || '%')`,
+    open: sql`select 1 where case
+      when ${HREF} like '/administration/connexions%' then exists (
+        select 1 from ${schema.integrationConnections} x where x.provider = ${META_PROVIDER} and x.status = 'error' and ${sameScope(sql`x`)})
+      else exists (
+        select 1 from ${schema.socialPosts} x where x.organization_id = ${N}.organization_id
+          and x.status in ('echec', 'partiel') and (${HREF} not like '/reseaux-sociaux/%' or ${HREF} like '/reseaux-sociaux/' || x.id::text || '%')) end`,
   },
   {
     // « C'est l'heure de publier » : fait, ou publication annulée.

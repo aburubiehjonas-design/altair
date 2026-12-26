@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   amountInput,
   coversFor,
+  datedNotes,
   daysBetween,
   explainGap,
   growth,
@@ -23,7 +24,7 @@ import {
   shareOf,
   percent,
 } from "@/lib/administratif/objectives";
-import { heatLevel, priorities } from "@/lib/administratif/objective-pdf";
+import { heatLevel, notesText, priorities } from "@/lib/administratif/objective-pdf";
 import type { MonthReview, ObjectiveMonth } from "@/lib/services/administratif/administratif-objectifs";
 import { D } from "@/lib/finance";
 
@@ -172,5 +173,32 @@ describe("parts arrondies une seule fois (C05-108)", () => {
     expect(percent(shareOf("55620", "131000"), 0)).toBe("42\u00a0%");
     expect(percent(shareOf("55620", "131000"))).toBe("42,5\u00a0%");
     expect(shareOf("1", "0")).toBeNull();
+  });
+});
+
+describe("notes d'une semaine du plan (C05-124)", () => {
+  const text = (days: [string, ...string[]][]) =>
+    notesText(datedNotes(days.map(([date, ...labels]) => ({ date, labels }))));
+
+  it("deux jours fermés de suite sont écrits tous les deux", () => {
+    expect(text([["2026-12-29"], ["2026-12-30", "Fermé"], ["2026-12-31", "Fermé", "Réveillon"]])).toBe(
+      "Mer. 30 au jeu. 31 : Fermé · Jeu. 31 : Réveillon",
+    );
+    // Deux fermetures séparées par un jour ouvert restent deux notes.
+    expect(text([["2026-12-28", "Fermé"], ["2026-12-29"], ["2026-12-30", "Fermé"]])).toBe(
+      "Lun. 28 : Fermé · Mer. 30 : Fermé",
+    );
+  });
+
+  it("une fermeture ne disparaît pas derrière trois autres notes", () => {
+    expect(
+      text([
+        ["2026-12-28", "Match"],
+        ["2026-12-29", "Salon"],
+        ["2026-12-30", "Concert"],
+        ["2026-12-31", "Fermé"],
+      ]),
+    ).toBe("Lun. 28 : Match · Mar. 29 : Salon · Jeu. 31 : Fermé");
+    expect(text([["2026-12-28"]])).toBe("Rien de particulier");
   });
 });

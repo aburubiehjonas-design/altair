@@ -4,6 +4,7 @@
  * Composant client : la page n'envoie qu'une fois les données (déjà mises en forme côté serveur) au lieu de deux arbres
  * complets dans la charge utile React ; le rendu HTML initial reste identique.
  */
+import { Ensuite } from "@/components/ui/ensuite";
 import Link from "next/link";
 import { Check, ChevronRight, Clock, Mail, Truck } from "lucide-react";
 import type { ReceptionState } from "@/lib/services/purchasing/order-catalog";
@@ -147,83 +148,85 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
       className="hidden overflow-hidden rounded-3xl border border-border bg-surface shadow-xs xl:block"
       data-reception-table
     >
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted">
-            <th className="px-5 py-3">Fournisseur et commande</th>
-            <th className="hidden px-3 py-3 xl:table-cell">Commandée le</th>
-            <th className="px-3 py-3">Livraison prévue</th>
-            <th className="px-3 py-3">Statut</th>
-            <th className="px-3 py-3 text-right">Montant HT</th>
-            <th className="w-10" />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ o }) => (
-            <tr
-              key={o.id}
-              className="group border-b border-border last:border-0 hover:bg-surface-2/50"
-              data-reception={o.state}
-            >
-              {/* La ligne entière ouvre la commande. Le cadre est la cellule, jamais la ligne : Safari ignore ce cadre sur
-                  un <tr>, et le lien couvrait alors toute la page (iPad, Mac). Le tableau coupe ce qui dépasse. */}
-              <td className="relative w-2/5 max-w-0 px-5 py-4">
-                <Link
-                  href={`/achats/commandes/${o.id}`}
-                  className="flex items-center gap-3 after:absolute after:inset-y-0 after:left-0 after:w-[200vw]"
-                >
-                  <SupplierAvatar id={o.supplierId} name={o.supplierName} logo={o.logo} />
-                  <span className="min-w-0">
-                    <span className="line-clamp-2 text-body font-bold">{o.supplierName}</span>
-                    <span className="line-clamp-2 text-xs text-muted">
-                      {[
-                        o.number ?? "Sans numéro",
-                        `${o.lines} référence${o.lines > 1 ? "s" : ""}`,
-                        multi ? o.establishmentName : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                    {/* iPad en paysage : pas la place d'une colonne de plus, le nom du fournisseur passe avant. */}
-                    <span className="block text-xs text-muted xl:hidden">
-                      {o.ordered === "Non datée" ? "Commande non datée" : `Commandée le ${o.ordered}`}
-                    </span>
-                  </span>
-                </Link>
-              </td>
-              <td className="hidden px-3 py-4 text-muted xl:table-cell">{o.ordered}</td>
-              <td className="px-3 py-4">
-                <span
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${CHIP[o.state]}`}
-                >
-                  <Clock className="h-3.5 w-3.5" aria-hidden />
-                  {o.planned}
-                </span>
-              </td>
-              <td className="px-3 py-4">
-                <span
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS[o.state].cls}`}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
-                  {o.confirmed && o.state !== "recue" ? "Confirmée" : STATUS[o.state].label}
-                </span>
-                {o.toTransmit && (
-                  <span className="mt-1 block text-xs font-semibold text-warning" data-reception-to-transmit>
-                    À transmettre au fournisseur
-                  </span>
-                )}
-              </td>
-              <td className="num px-3 py-4 text-right">
-                <span className="text-base font-bold">{o.total}</span>
-                <span className="block text-xs text-muted">HT</span>
-              </td>
-              <td className="pr-4 text-muted">
-                <ChevronRight className="h-5 w-5" aria-hidden />
-              </td>
+      <Ensuite telephone>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+              <th className="px-5 py-3">Fournisseur et commande</th>
+              <th className="hidden px-3 py-3 xl:table-cell">Commandée le</th>
+              <th className="px-3 py-3">Livraison prévue</th>
+              <th className="px-3 py-3">Statut</th>
+              <th className="px-3 py-3 text-right">Montant HT</th>
+              <th className="w-10" />
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(({ o }) => (
+              <tr
+                key={o.id}
+                className="group border-b border-border last:border-0 hover:bg-surface-2/50"
+                data-reception={o.state}
+              >
+                {/* La ligne entière ouvre la commande. Le cadre est la cellule, jamais la ligne : Safari ignore ce cadre sur
+                  un <tr>, et le lien couvrait alors toute la page (iPad, Mac). Le tableau coupe ce qui dépasse. */}
+                <td className="relative w-2/5 max-w-0 px-5 py-4">
+                  <Link
+                    href={`/achats/commandes/${o.id}`}
+                    className="flex items-center gap-3 after:absolute after:inset-y-0 after:left-0 after:w-[200vw]"
+                  >
+                    <SupplierAvatar id={o.supplierId} name={o.supplierName} logo={o.logo} />
+                    <span className="min-w-0">
+                      <span className="line-clamp-2 text-body font-bold">{o.supplierName}</span>
+                      <span className="line-clamp-2 text-xs text-muted">
+                        {[
+                          o.number ?? "Sans numéro",
+                          `${o.lines} référence${o.lines > 1 ? "s" : ""}`,
+                          multi ? o.establishmentName : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                      {/* iPad en paysage : pas la place d'une colonne de plus, le nom du fournisseur passe avant. */}
+                      <span className="block text-xs text-muted xl:hidden">
+                        {o.ordered === "Non datée" ? "Commande non datée" : `Commandée le ${o.ordered}`}
+                      </span>
+                    </span>
+                  </Link>
+                </td>
+                <td className="hidden px-3 py-4 text-muted xl:table-cell">{o.ordered}</td>
+                <td className="px-3 py-4">
+                  <span
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${CHIP[o.state]}`}
+                  >
+                    <Clock className="h-3.5 w-3.5" aria-hidden />
+                    {o.planned}
+                  </span>
+                </td>
+                <td className="px-3 py-4">
+                  <span
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS[o.state].cls}`}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+                    {o.confirmed && o.state !== "recue" ? "Confirmée" : STATUS[o.state].label}
+                  </span>
+                  {o.toTransmit && (
+                    <span className="mt-1 block text-xs font-semibold text-warning" data-reception-to-transmit>
+                      À transmettre au fournisseur
+                    </span>
+                  )}
+                </td>
+                <td className="num px-3 py-4 text-right">
+                  <span className="text-base font-bold">{o.total}</span>
+                  <span className="block text-xs text-muted">HT</span>
+                </td>
+                <td className="pr-4 text-muted">
+                  <ChevronRight className="h-5 w-5" aria-hidden />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Ensuite>
     </div>
   );
 }

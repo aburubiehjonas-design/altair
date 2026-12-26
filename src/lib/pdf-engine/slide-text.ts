@@ -9,6 +9,7 @@ import { strFromU8, strToU8 } from "fflate";
 import { balises } from "@/lib/files/balises";
 import { type Morceaux, parMorceaux, zipParMorceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
+import { raisedLines } from "./office-place";
 import { plainXml } from "./parse";
 import type { GridCell, PlacedWord } from "./rows";
 import { ruledTables, type Rule } from "./ruled";
@@ -356,16 +357,19 @@ export const editableSlides = (file: Uint8Array) => parMorceaux(everySlide(file)
 
 function* everySlide(file: Uint8Array): Morceaux<{ file: Uint8Array; tables: number; left: number } | null> {
   const files = openZip(file);
-  let [tables, merged, work, left] = [0, 0, 0, 0];
+  let [tables, merged, work, left, moved] = [0, 0, 0, 0, 0];
   for (const name of Object.keys(files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))) {
     yield;
-    const slide = editableSlide(strFromU8(files[name]!), MOST_WORK - work);
+    const given = strFromU8(files[name]!);
+    const placed = raisedLines(given);
+    if (placed !== given) moved++;
+    const slide = editableSlide(placed, MOST_WORK - work);
     if (slide.left) left++;
-    if (!slide.tables && !slide.merged) continue;
+    if (!slide.tables && !slide.merged && placed === given) continue;
     tables += slide.tables;
     merged += slide.merged;
     work += slide.work;
     files[name] = strToU8(slide.xml);
   }
-  return tables || merged ? { file: yield* zipParMorceaux(files), tables, left } : null;
+  return tables || merged || moved ? { file: yield* zipParMorceaux(files), tables, left } : null;
 }
