@@ -8,7 +8,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { Money } from "@/lib/finance";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
-import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { getOperatingResult, revenueReader } from "@/lib/services/steering/reporting";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -62,6 +62,17 @@ describe("CA du comptable sans caisse", () => {
   it("un établissement avec caisse garde sa caisse seule", async () => {
     const r = await getOperatingResult(A.ctx, [withTill], NOV);
     expect(Money.of(r.revenueHt.value!).equals(Money.of("1000"))).toBe(true);
+  });
+  it("lecture du chiffre d'affaires seul : même valeur, même source, mêmes avertissements (C10-083)", async () => {
+    const year = { from: "2026-01-01", to: "2026-12-17" },
+      october = { from: "2026-10-01", to: "2026-10-31" };
+    for (const ids of [[withTill], [withoutTill], [withTill, withoutTill]]) {
+      const revenueOf = await revenueReader(A.ctx, ids, year);
+      for (const p of [year, NOV, october]) {
+        const full = (await getOperatingResult(A.ctx, ids, p)).revenueHt;
+        expect({ ...revenueOf(p), computedAt: "" }).toEqual({ ...full, computedAt: "" });
+      }
+    }
   });
 });
 

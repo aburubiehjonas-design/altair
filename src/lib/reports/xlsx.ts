@@ -89,14 +89,14 @@ export const xlsxDoc = async (
   sheetName: string,
   head: string[],
   rows: DocRow[],
-  opts: { moneyColumns?: readonly string[] } = {},
+  opts: { moneyColumns?: readonly string[]; tail?: number } = {},
 ): Promise<Uint8Array> => zipHorsDuFil(await parMorceaux(docFiles(sheetName, head, rows, opts)));
 
 function* docFiles(
   sheetName: string,
   head: string[],
   rows: DocRow[],
-  opts: { moneyColumns?: readonly string[] },
+  opts: { moneyColumns?: readonly string[]; tail?: number },
 ): Morceaux<Record<string, Uint8Array>> {
   const money = new Set(head.flatMap((h, j) => (opts.moneyColumns?.includes(h) ? [j] : [])));
   const cell = (v: string | number | null, ref: string, bold = false, col = -1) => {
@@ -122,12 +122,17 @@ function* docFiles(
     written.push(Buffer.from(part, "utf8"));
     part = "";
   }
+  const body = rows.length - (opts.tail ?? 0);
+  // Une remarque sous le tableau déborde à droite : elle n'élargit pas la première colonne.
+  const sized = rows.slice(0, 500).filter((r, i) => i < body || r.filter((v) => v !== null && v !== "").length > 1);
   const widths = head.map((h, j) =>
-    Math.min(60, Math.max(h.length, ...rows.slice(0, 500).map((r) => String(r[j] ?? "").length)) + 2),
+    Math.min(60, Math.max(h.length, ...sized.map((r) => String(r[j] ?? "").length)) + 2),
   );
+  // Le total et les remarques restent sous le tableau quand on trie ou filtre.
+  const last = Math.max(1, body + 1);
   const before = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>`;
-  const after = `${part}</sheetData>${head.length ? `<autoFilter ref="A1:${colName(head.length - 1)}${rows.length + 1}"/>` : ""}</worksheet>`;
+  const after = `${part}</sheetData>${head.length ? `<autoFilter ref="A1:${colName(head.length - 1)}${last}"/>` : ""}</worksheet>`;
   const name = esc(sheetName.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Export");
   return {
     "[Content_Types].xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

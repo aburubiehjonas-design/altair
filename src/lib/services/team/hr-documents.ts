@@ -11,6 +11,7 @@ import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { absenceWhileEmployed, expectedShift } from "@/lib/services/team/expected-shifts";
+import { addDays } from "@/lib/team/planning";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dossierCompletion, dossierItems } from "@/lib/team/dossier";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
@@ -58,6 +59,7 @@ import {
 import { apeField, siretField } from "@/lib/structure/identifiers-champs";
 import { departmentOf } from "@/lib/structure/company-facts";
 import { changerMentionsRestaurant, estChampRestaurant, mentionsRestaurant } from "@/lib/team/mentions-restaurant";
+import { mentionInvraisemblable } from "@/lib/team/mentions-controle";
 import {
   DrawnSignatureError,
   cleanInitials,
@@ -76,7 +78,7 @@ import { renewedTrialEnds } from "@/lib/services/team/trial-renewals";
 import { DomainError } from "@/lib/errors";
 
 export class HrDocumentError extends DomainError {}
-const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const todayParis = (at = new Date()) => at.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 
 /** Mentions employeur d'un établissement et de sa société, déjà lus. */
@@ -227,6 +229,8 @@ export async function updateEmployer(
           }
         : merged,
     );
+    const invraisemblable = mentionInvraisemblable(v, { ...employer });
+    if (invraisemblable) throw new HrDocumentError(invraisemblable);
     const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
     // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.
     const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, unknown>;
@@ -1170,13 +1174,22 @@ export async function generateContractDocx(
 
 /* ── Dossier salarié numérique (v0.101) ─────────────────────────────────── */
 
+/** Pièces propres à une embauche ; les autres (identité, santé) suivent la personne. */
+const HIRE_FILES: ReadonlySet<string> = new Set(["contrat", "dpae", "dpae_preparee", "fin_contrat"]);
+/** Un contrat ou une DPAE se préparent un peu avant le premier jour. */
+const PAPERS_BEFORE_HIRE_DAYS = 30;
+
 /** Pièces du dossier, calculées sans saisie depuis la fiche, les fichiers et les signatures. Santé : seulement avec team.sensitive. */
 export async function employeeDossier(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   const { e, chains } = await load(ctx, employeeId, dbx);
   const sensitive = hasPermission(ctx, "team.sensitive");
   const files = await dbx
-    .selectDistinct({ category: schema.employeeFiles.category })
+    .select({
+      id: schema.employeeFiles.id,
+      category: schema.employeeFiles.category,
+      createdAt: schema.employeeFiles.createdAt,
+    })
     .from(schema.employeeFiles)
     .where(and(eq(schema.employeeFiles.organizationId, ctx.organizationId), eq(schema.employeeFiles.employeeId, e.id)));
   const sigs = await dbx
@@ -1184,6 +1197,8 @@ export async function employeeDossier(ctx: AccessContext, employeeId: string, db
       kind: schema.signatureRequests.kind,
       status: schema.signatureRequests.status,
       contractId: schema.signatureRequests.contractId,
+      fileId: schema.signatureRequests.fileId,
+      createdAt: schema.signatureRequests.createdAt,
     })
     .from(schema.signatureRequests)
     .where(
@@ -1195,7 +1210,18 @@ export async function employeeDossier(ctx: AccessContext, employeeId: string, db
   const chain = chains[0];
   const last = chain?.versions[chain.versions.length - 1];
   // Contrat : seule la signature du contrat en cours (dernière embauche) compte.
-  const forCurrent = sigs.filter((x) => x.kind !== "contrat" || x.contractId === chain?.root.id);
+  // Réembauche : le contrat, la DPAE et le solde de tout compte de l'emploi d'avant ne valent pas pour celui-ci (C02-227).
+  const hiredFrom = chain && chains.length > 1 ? addDays(chain.root.startDate, -PAPERS_BEFORE_HIRE_DAYS) : null;
+  const ofThisHire = (at: Date) => !hiredFrom || todayParis(at) >= hiredFrom;
+  const forCurrent = sigs.filter((x) =>
+    x.kind === "contrat" ? x.contractId === chain?.root.id : x.kind !== "solde_tout_compte" || ofThisHire(x.createdAt),
+  );
+  const signedForOther = new Set(
+    sigs.filter((x) => x.kind === "contrat" && x.contractId !== chain?.root.id).map((x) => x.fileId),
+  );
+  const categories = files
+    .filter((f) => !HIRE_FILES.has(f.category) || (ofThisHire(f.createdAt) && !signedForOther.has(f.id)))
+    .map((f) => f.category);
   const items = dossierItems({
     today: todayParis(),
     hasEmail: !!e.email,
@@ -1208,7 +1234,7 @@ export async function employeeDossier(ctx: AccessContext, employeeId: string, db
     workPermitType: sensitive ? e.workPermitType : null,
     workPermitExpiry: sensitive ? e.workPermitExpiry : null,
     medicalVisitDate: sensitive ? e.medicalVisitDate : undefined,
-    fileCategories: files.map((f) => f.category).filter((c) => c !== "sante" || sensitive),
+    fileCategories: [...new Set(categories)].filter((c) => c !== "sante" || sensitive),
     signedKinds: forCurrent.filter((x) => x.status === "signe").map((x) => x.kind),
     pendingKinds: forCurrent.filter((x) => x.status === "en_attente").map((x) => x.kind),
     hasContract: !!chain && !NOT_GENERATED[chain.root.kind],

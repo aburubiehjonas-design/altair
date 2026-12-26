@@ -109,7 +109,7 @@ export function PriceCards({ signupOpen, steps = false }: { signupOpen: boolean;
         <div className="grid content-start gap-6 text-sm">
           <div>
             <p className="text-meta font-semibold text-muted">Les modules</p>
-            <ul className="mt-2 space-y-1.5">
+            <ul className="mt-2 space-y-1.5 st-prix-modules">
               {[...MODULES.map((m) => m.name), "IA.LTAIR"].map((x) => (
                 <Tick key={x}>{x}</Tick>
               ))}

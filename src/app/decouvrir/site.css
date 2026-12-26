@@ -359,3 +359,8 @@ a.st-store:hover { transform: translateY(-2px); }
 @media (max-width: 39.99rem) {
   .st-applis > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+/* Tour 54 : au téléphone, les noms de modules de la carte de prix tiennent sur deux colonnes. */
+@media (min-width: 360px) and (max-width: 639px) {
+  .st-prix-modules { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .st-prix-modules > * { margin: 0; }
+}

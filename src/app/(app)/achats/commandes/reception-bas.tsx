@@ -23,7 +23,7 @@ export function ReceptionTemperatureNotice({ r }: { r: Reception }) {
           className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-sm"
           data-reception-haccp
         >
-          <p className="min-w-60 flex-1 text-muted">
+          <p className="min-w-[min(15rem,100%)] flex-1 text-muted">
             <span className="font-medium text-fg">Températures HACCP</span> :{" "}
             {cold.length > 0 &&
               `relevez ${cold.length > 1 ? `celles des ${cold.length} produits frais ou surgelés` : "celle du produit frais ou surgelé"}. `}

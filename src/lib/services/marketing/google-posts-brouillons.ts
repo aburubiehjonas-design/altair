@@ -26,6 +26,7 @@ import { findForbiddenWords } from "@/lib/reputation/rules";
 import { parisDay, parisInstant, addDaysIso } from "@/lib/social/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
+import { settleNotifications } from "@/lib/services/core/notification-center";
 import { loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automations";
 import { aiConnection, type AiBudgetConfig, aiMonthSpend } from "@/lib/services/steering/ai-budget";
@@ -614,12 +615,26 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
         const to = (await membersWithAccess(dbx, st.organizationId, st.establishmentId))
           .filter((m) => m.access && hasPermission(m.subject, "reviews.manage"))
           .map((m) => m.id);
-        await notify(dbx, st.organizationId, to, {
-          kind: "google_post_a_valider",
-          establishmentId: st.establishmentId,
-          title: `${toApprove} actualité${toApprove > 1 ? "s" : ""} Google à valider`,
-          body: `${toApprove > 1 ? "Préparées" : "Préparée"} par ALTAIR : relisez, modifiez si besoin, puis validez ou écartez.`,
-          href: "/reputation/actualites",
+        const href = `/reputation/actualites?e=${st.establishmentId}`;
+        // Le nouveau message compte tout ce qui attend et remplace le précédent, encore non lu (C16-206).
+        await dbx.transaction(async (tx) => {
+          const n = await tx.$count(
+            P,
+            and(
+              eq(P.organizationId, st.organizationId),
+              eq(P.establishmentId, st.establishmentId),
+              eq(P.status, "brouillon"),
+            ),
+          );
+          if (!n) return;
+          await settleNotifications(tx, st.organizationId, { kinds: ["google_post_a_valider"], href, userIds: to });
+          await notify(tx, st.organizationId, to, {
+            kind: "google_post_a_valider",
+            establishmentId: st.establishmentId,
+            title: `${n} actualité${n > 1 ? "s" : ""} Google à valider`,
+            body: `${n > 1 ? "Préparées" : "Préparée"} par ALTAIR : relisez, modifiez si besoin, puis validez ou écartez.`,
+            href,
+          });
         });
       } catch (e) {
         console.error("[actualités Google] notification", e);

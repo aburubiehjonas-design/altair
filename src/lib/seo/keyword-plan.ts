@@ -7,12 +7,12 @@
  * `searchkeywords/impressions/monthly`). Rien n'est une position dans Google : le suivi montre seulement combien de fois la
  * fiche est apparue sur chaque recherche, mois par mois, tel que Google l'annonce (valeur exacte, ou « moins de N »).
  */
+import { nombre } from "@/lib/format/nombre";
 import { placeName } from "@/lib/google-posts/rules";
 import { otherCuisine, ownWords, searchCaution } from "./claims";
 import { cuisineKeywords } from "./rules";
-import { isBranded } from "./weekly";
+import { isBranded } from "./branded";
 import { THEMES, plainText, textCovers, themesCited, tokens } from "./words";
-import { nombre } from "@/lib/format/nombre";
 
 export type KeywordSource = "quartier" | "cuisine" | "categorie" | "plat" | "avis" | "google";
 export const SOURCE_LABELS: Record<KeywordSource, string> = {

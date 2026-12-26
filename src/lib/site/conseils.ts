@@ -878,5 +878,5 @@ const MONTHS = [
 /** « 21 décembre 2026 », la date de relecture des sources. */
 export const dayFr = (iso: string) => {
   const [y, mo, d] = iso.split("-").map(Number);
-  return `${d} ${MONTHS[(mo ?? 1) - 1]} ${y}`;
+  return `${d === 1 ? "1er" : d} ${MONTHS[(mo ?? 1) - 1]} ${y}`;
 };

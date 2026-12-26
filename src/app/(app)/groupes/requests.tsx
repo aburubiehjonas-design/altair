@@ -9,12 +9,12 @@ import { eventKindLabel } from "@/lib/quotes/rules";
 import { formatPhone } from "@/lib/reservations/rules";
 import type { LeadItem } from "@/lib/services/marketing/commercial";
 import { leadStageAction } from "./actions";
-import { premierDuMois } from "@/lib/format/premier-du-mois";
+import { dateFr, premierDuMois } from "@/lib/format/premier-du-mois";
 
 const small =
   "inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:min-h-9";
 /** Formats préparés une fois : un par ligne coûtait 50 ms sur 500 demandes (C10-066). */
-const DAY = new Intl.DateTimeFormat("fr-FR", {
+const DAY = dateFr({
   timeZone: "UTC",
   weekday: "short",
   day: "numeric",

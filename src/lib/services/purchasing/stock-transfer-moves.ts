@@ -4,7 +4,7 @@
  * Ne vérifie aucun droit : chaque appelant a déjà vérifié la permission et le périmètre. Transferts annulés exclus.
  */
 import { anyUuid } from "@/lib/db/uuid-list";
-import { and, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -92,6 +92,7 @@ export async function lastTransferPricesUnchecked(
         eq(t.organizationId, ctx.organizationId),
         isNull(t.cancelledAt),
         inArray(t.toEstablishmentId, establishmentIds),
+        gt(l.unitCost, "0"),
         asOf ? lte(t.transferDate, asOf) : undefined,
         itemIds ? anyUuid(l.itemId, itemIds) : undefined,
       ),

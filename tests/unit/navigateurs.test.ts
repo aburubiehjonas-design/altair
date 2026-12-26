@@ -348,3 +348,14 @@ it("une liste déroulante au texte très long n'élargit pas la page dans Safari
   const css = readFileSync("src/app/globals.css", "utf8");
   expect(/^select:not\(\[multiple\], \[size\]\) \{[^}]*\}/m.exec(css)?.[0]).toContain("overflow: clip");
 });
+
+/** À 320 px, un bloc d'au moins 256 px dépassait de sa carte (motif de réouverture d'un mois, tour 68). */
+it("une largeur minimale de 240 px ou plus ne dépasse jamais son cadre", () => {
+  const fautes = tsx.flatMap(({ f, code }) =>
+    [...code.matchAll(/(?<=["'`])[^"'`\n]*(?<=["'` ])min-w-(?:6\d|7\d|8\d|9\d)(?=["'` ])[^"'`\n]*/g)]
+      .map((m) => m[0])
+      .filter((c) => !/\b(absolute|fixed)\b/.test(c))
+      .map((c) => `${f} : ${c}`),
+  );
+  expect(fautes, "écrire « min-w-[min(16rem,100%)] »").toEqual([]);
+});

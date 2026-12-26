@@ -18,6 +18,25 @@ const PRODUCT_HOURS = 2;
 const P = schema.productTemperatures,
   PT = schema.productTemperaturePoints;
 
+/** Suivi encore ouvert dont la mesure de fin est en retard. Une seule règle pour l'accueil et l'alerte de la cloche. */
+export function suiviEnRetard(now: Date) {
+  const limit = sql`make_interval(mins => coalesce(${P.maxMinutes}, ${COOLING_LIMIT.maxMinutes}))`;
+  // Requête imbriquée dans une autre : seule sur sa table, Drizzle écrirait « id » tout court et la compterait fausse (C01-058).
+  const sousCible = sql`exists (select 1 from ${PT} where ${PT.productTemperatureId} = ${P.id} and ${PT.cancelledAt} is null and ${PT.temperature} < coalesce(${P.targetTemp}, ${COOLING_LIMIT.targetTemp}) and ${PT.measuredAt} <= ${P.startAt} + ${limit})`;
+  return {
+    enRetard: and(
+      eq(P.status, "en_cours"),
+      isNull(P.cancelledAt),
+      or(
+        and(eq(P.kind, "refroidissement"), sql`${P.startAt} < ${now.toISOString()}::timestamptz - ${limit}`),
+        and(ne(P.kind, "refroidissement"), lt(P.startAt, new Date(now.getTime() - PRODUCT_HOURS * 3_600_000))),
+      ),
+    ),
+    /** Même règle que la page HACCP (HACCP-15) : passé sous la cible à temps, il ne manque que la mesure de fin. */
+    sousCibleATemps: sql<boolean>`(${sousCible})`,
+  };
+}
+
 /** Refroidissements dont le délai est passé et contrôles de produit commencés il y a plus de deux heures, encore ouverts. */
 export async function runningPastDue(
   ctx: AccessContext,
@@ -28,10 +47,7 @@ export async function runningPastDue(
   assertPermission(ctx, "haccp.view");
   const ids = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
   if (!ids.length) return [];
-  const at = sql`${now.toISOString()}::timestamptz`;
-  const limit = sql`make_interval(mins => coalesce(${P.maxMinutes}, ${COOLING_LIMIT.maxMinutes}))`;
-  // Même règle que la page HACCP (HACCP-15) : passé sous la cible à temps, il ne manque que la mesure de fin.
-  const inTime = sql<boolean>`exists (select 1 from ${PT} where ${PT.productTemperatureId} = ${P.id} and ${PT.cancelledAt} is null and ${PT.temperature} < coalesce(${P.targetTemp}, 10) and ${PT.measuredAt} <= ${P.startAt} + ${limit})`;
+  const { enRetard, sousCibleATemps } = suiviEnRetard(now);
   const rows = await dbx
     .select({
       id: P.id,
@@ -39,21 +55,10 @@ export async function runningPastDue(
       kind: P.kind,
       label: P.productLabel,
       startAt: P.startAt,
-      inTime: sql<boolean>`(${inTime})`,
+      inTime: sousCibleATemps,
     })
     .from(P)
-    .where(
-      and(
-        eq(P.organizationId, ctx.organizationId),
-        inArray(P.establishmentId, ids),
-        eq(P.status, "en_cours"),
-        isNull(P.cancelledAt),
-        or(
-          and(eq(P.kind, "refroidissement"), sql`${P.startAt} < ${at} - ${limit}`),
-          and(ne(P.kind, "refroidissement"), lt(P.startAt, new Date(now.getTime() - PRODUCT_HOURS * 3_600_000))),
-        ),
-      ),
-    )
+    .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, ids), enRetard))
     .orderBy(asc(P.startAt));
   const forgotten = new Set(
     suivisOublies(

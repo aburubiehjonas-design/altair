@@ -664,7 +664,9 @@ export function fromWeekToPublish(
     title: `${w.empty ? "Préparer" : "Publier"} le planning du ${dayMonth(w.weekStart)}`,
     detail: [
       started
-        ? "semaine commencée, l'équipe ne voit pas ses horaires"
+        ? w.empty
+          ? "semaine commencée, aucun horaire posé"
+          : "semaine commencée, l'équipe ne voit pas ses horaires"
         : w.empty
           ? "aucun horaire posé"
           : "l'équipe ne voit pas encore ses horaires",

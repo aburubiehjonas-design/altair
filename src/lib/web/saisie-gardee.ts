@@ -5,15 +5,13 @@
  * ni fichier n'est gardé.
  */
 import { CLE_SAISIE, OUVERTE_LE, oublierSaisie } from "@/lib/web/cle-saisie";
+import { boutonDe } from "@/lib/web/premiers-gestes";
 import { CHAMPS_LUS } from "@/lib/web/saisie-fusion";
 
 /** Au-delà, la saisie est oubliée. */
 export const DUREE_SAISIE_MS = 30 * 60_000;
 /** Un envoi suivi de la page de connexion dans ce délai : c'est lui qui a été refusé. */
 export const DELAI_REFUS_MS = 60_000;
-
-/** Envoi coupé par le réseau : l'écran d'erreur s'efface et demande à `KeepInput` de remettre la saisie. */
-export const SAISIE_A_REMETTRE = "altair:saisie-a-remettre";
 
 /** Écrans où l'on rédige au téléphone : l'appareil photo ou une autre appli peut faire fermer la page par le système. */
 const GARDE_SI_CACHEE = /^\/(haccp|achats|fournisseurs|stocks|menus|instagram|facebook|reputation|mon-planning)(\/|$)/;
@@ -52,14 +50,6 @@ export function rechercheUtile(path: string, search: string): string {
   }
   const q = garde.toString();
   return q && `?${q}`;
-}
-
-/** La page va se recharger : `KeepInput` garde d'abord la saisie commencée, et la remet ensuite. */
-export const SAISIE_A_GARDER = "altair:saisie-a-garder";
-
-export function rechargerEnGardant(): void {
-  window.dispatchEvent(new Event(SAISIE_A_GARDER));
-  window.location.reload();
 }
 
 export type Champ = { name: string; type: string; value: string; checked?: boolean; perime?: boolean };
@@ -128,9 +118,6 @@ function idsDe(form: HTMLFormElement): string {
     .sort()
     .join("&");
 }
-
-const boutonDe = (form: HTMLFormElement) =>
-  form.querySelector('button[type="submit"], button:not([type])')?.textContent?.trim() ?? "";
 
 /** Empreinte jointe au formulaire (24 signes) ; les autres champs « vue » du logiciel sont des noms d'écran. */
 const estEmpreinte = (v: string) => /^[0-9a-f]{24}$/.test(v);

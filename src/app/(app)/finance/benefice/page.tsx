@@ -8,7 +8,7 @@ import { Money, PROFIT_COMPARE_MODES, PROFIT_DISCLAIMER, PROFIT_GRANULARITIES, f
 import { Alert, Card, CardTitle, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
-import { LateSalesAlert } from "@/components/finance/late-sales";
+import { LateSalesAlert, LateStartsAlert } from "@/components/finance/late-sales";
 import { findUninvoicedWarning } from "@/lib/services/purchasing/uninvoiced-deliveries";
 import { UninvoicedAlert } from "@/components/finance/uninvoiced-alert";
 import { Ensuite } from "@/components/ui/ensuite";
@@ -28,6 +28,7 @@ export default async function ProfitPage({
   const s = await requirePage("finance.view");
   const {
     arrivals,
+    starts,
     cmpLabel,
     compare,
     context,
@@ -129,6 +130,15 @@ export default async function ProfitPage({
           <LateSalesAlert
             {...arrivals}
             fromBooks={data.revenueFromBooks}
+            names={
+              new Map(
+                scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]),
+              )
+            }
+          />
+          <LateStartsAlert
+            starts={starts}
+            label={n1Label}
             names={
               new Map(
                 scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]),

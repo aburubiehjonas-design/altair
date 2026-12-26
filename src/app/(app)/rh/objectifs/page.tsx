@@ -15,6 +15,7 @@ import { objectifsAffiches, type CaseObjectif } from "@/lib/finance/planning-obj
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { saveObjectivesFormAction } from "../../planning/strip-actions";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "RH · Objectifs du planning" };
 
@@ -22,12 +23,12 @@ const num = (v: string | null) => (v ? v.replace(/\.00$/, "").replace(".", ",") 
 /** Case sans valeur de l'historique : objectif retiré à cette date, ou inchangé. */
 const vide = (h: { retires: readonly CaseObjectif[] }, k: CaseObjectif) => (h.retires.includes(k) ? "Retiré" : "—");
 const frDay = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
+  dateFr({
     day: "numeric",
     month: "long",
     year: "numeric",
     timeZone: "UTC",
-  });
+  }).format(new Date(`${iso}T12:00:00Z`));
 
 /**
  * RH › Objectifs du planning (v0.375, demande du porteur du 12/12) : les objectifs de la semaine fixés une fois

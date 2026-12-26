@@ -31,6 +31,7 @@ import {
   totalsOf,
   weekInsights,
   weekdayProfile,
+  weekState,
   weeksOfMonth,
   type DayGoal,
   type DaySales,
@@ -310,7 +311,7 @@ export async function objectiveMonth(
         goal,
         cumulated: goal === null ? null : cumulated.toFixed(2),
         done: totalsOf(upTo(days, through)),
-        state: through === null || w.from > through ? "a_venir" : w.to > through ? "en_cours" : "finie",
+        state: weekState(w, through, today),
         notes: weekNotes(days, est),
       };
     }),
@@ -408,8 +409,9 @@ export async function weekReview(
       return {
         ...w,
         goal: totalsOf(days).goal,
-        done: totalsOf(days.filter((d) => through !== null && d.date <= until)),
-        state: through === null || w.from > until ? "a_venir" : w.to > until ? "en_cours" : "finie",
+        // Semaine ancienne ouverte : celles d'après sont finies aussi, avec leurs vraies ventes (C05-131).
+        done: totalsOf(upTo(days, through)),
+        state: weekState(w, through, today),
         shown: w.from <= to && w.to >= from,
       };
     }),

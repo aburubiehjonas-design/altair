@@ -15,18 +15,17 @@ import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { GroupRequests } from "./requests";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { pluriel } from "@/lib/format/pluriel";
+import { dateFr } from "@/lib/format/premier-du-mois";
 
 export const metadata: Metadata = { title: "Groupes" };
 const dayTitle = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
+  dateFr({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${iso}T12:00:00Z`));
 const monthTitle = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", month: "long", year: "numeric" }).format(
     new Date(`${iso.slice(0, 7)}-15T12:00:00Z`),
   );
 const stamp = (d: Date) =>
-  new Intl.DateTimeFormat("fr-FR", {
+  dateFr({
     timeZone: "Europe/Paris",
     day: "numeric",
     month: "short",

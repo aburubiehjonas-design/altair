@@ -1,7 +1,6 @@
 /** Cadre des pages sur une tablette ou un téléphone appairé (voir `layout.tsx`). */
 import { serviceDay } from "@/lib/haccp/service-time";
 import { requestPathAndSearch, type requirePage } from "@/lib/auth/session";
-import { TabBar } from "@/components/shell/tab-bar";
 import { AltairMark } from "@/components/brand/logo";
 import { OperatorBar } from "../tablette/operator-bar";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
@@ -31,6 +30,7 @@ import {
   DeviceLogout,
   PullToRefresh,
   StoreAppFiles,
+  TabBar,
   TabletTabs,
 } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";

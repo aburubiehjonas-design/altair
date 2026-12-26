@@ -193,8 +193,8 @@ const proofSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de l'attestation obligatoire")
     .refine(isCalendarDay, "Date de l'attestation obligatoire"),
-  /** Rappel de recyclage en années (0 = aucun) ou date choisie. */
-  renewYears: z.coerce.number().int().min(0).max(10).default(0),
+  /** Rappel de recyclage en années (0 = aucun) ou « date » : la date est alors dans `renewOn` (C01-313, toujours refusé avant). */
+  renewYears: z.preprocess((v) => (v === "date" ? 0 : v), z.coerce.number().int().min(0).max(10).default(0)),
   renewOn: z
     .string()
     .optional()
@@ -221,6 +221,7 @@ export async function addHygieneProof(
   await requireEstablishment(ctx, d.establishmentId, dbx);
   const e = await staffMember(ctx, d.establishmentId, d.employeeId, dbx);
   if (d.doneOn > todayParis()) throw new HaccpError("La date de l'attestation est dans le futur.");
+  if (input.renewYears === "date" && !d.renewOn) throw new HaccpError("Choisissez la date du rappel de recyclage.");
   const validUntil = d.renewOn ?? renewalDate(d.doneOn, d.renewYears);
   if (validUntil && validUntil <= d.doneOn)
     throw new HaccpError("Le rappel doit tomber après la date de l'attestation.");
