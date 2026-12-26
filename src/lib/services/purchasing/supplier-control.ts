@@ -20,6 +20,7 @@ import {
   Money,
   addDays,
   MATCH_THRESHOLD,
+  labelMatcher,
   labelSimilarity,
   matchDocument,
   normalizeLabel,
@@ -767,6 +768,8 @@ export interface InvoicePrefetch {
   }[];
   numbers: Map<string, string[]>;
   suppliers: Map<string, string>;
+  /** Meilleure ressemblance entre un nom lu sur une facture et les fournisseurs actifs du carnet (0 à 1). */
+  closestSupplier: (thirdParty: string) => number | null;
   /** Lignes attendues de toutes les commandes du tableau (test de charge 20 restaurants, v0.468). */
   expected: ExpectedPrefetch;
 }
@@ -781,6 +784,7 @@ export async function prefetchPennylaneInvoices(
     records: [],
     numbers: new Map(),
     suppliers: new Map(),
+    closestSupplier: () => null,
     expected: noExpected(),
   };
   if (!orders.length) return empty;
@@ -789,7 +793,7 @@ export async function prefetchPennylaneInvoices(
     P = schema.purchaseInvoices;
   const ests = [...new Set(orders.map((o) => o.establishmentId))];
   const refs = orders.map((o) => o.receivedDate ?? o.expectedDate).sort();
-  const [conns, records, nums, sups, expected] = await Promise.all([
+  const [conns, records, nums, sups, expected, book] = await Promise.all([
     dbx
       .select({ est: C.establishmentId })
       .from(C)
@@ -840,7 +844,13 @@ export async function prefetchPennylaneInvoices(
       .from(schema.suppliers)
       .where(inArray(schema.suppliers.id, [...new Set(orders.map((o) => o.supplierId))])),
     prefetchExpected(ctx, orders, dbx),
+    dbx
+      .select({ name: schema.suppliers.name })
+      .from(schema.suppliers)
+      .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.archivedAt))),
   ]);
+  const closest = labelMatcher(book);
+  const seen = new Map<string, number>();
   const numbers = new Map<string, string[]>();
   for (const x of nums)
     if (x.orderId)
@@ -853,87 +863,30 @@ export async function prefetchPennylaneInvoices(
     records,
     numbers,
     suppliers: new Map(sups.map((x) => [x.id, x.name])),
+    closestSupplier: (name) => {
+      if (!seen.has(name)) seen.set(name, closest(name)?.score ?? 0);
+      return seen.get(name)!;
+    },
     expected,
   };
 }
 
-export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB, pre?: InvoicePrefetch) {
-  const R = schema.pennylaneRecords;
+async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB, pre: InvoicePrefetch) {
   const ref = o.receivedDate ?? o.expectedDate;
   const from = addDays(ref, -INVOICE_WINDOW.before),
     to = addDays(ref, INVOICE_WINDOW.after);
-  let connected: boolean, raw: InvoicePrefetch["records"], numbers: string[], supName: string | null;
-  if (pre) {
-    connected = pre.connected.has(o.establishmentId);
-    raw = pre.records.filter(
-      (r) => r.establishmentId === o.establishmentId && r.date !== null && r.date >= from && r.date <= to,
-    );
-    numbers = pre.numbers.get(o.id) ?? [];
-    supName = pre.suppliers.get(o.supplierId) ?? null;
-  } else {
-    const [conn] = await dbx
-      .select({ id: schema.integrationConnections.id })
-      .from(schema.integrationConnections)
-      .where(
-        and(
-          eq(schema.integrationConnections.organizationId, ctx.organizationId),
-          eq(schema.integrationConnections.provider, "pennylane"),
-          eq(schema.integrationConnections.establishmentId, o.establishmentId),
-        ),
-      );
-    connected = !!conn;
-    raw = await dbx
-      .select({
-        id: R.id,
-        establishmentId: R.establishmentId,
-        number: R.number,
-        thirdParty: R.thirdParty,
-        date: R.date,
-        amount: R.amount,
-        lines: R.lines,
-        fileLines: R.fileLines,
-        deliveryFeeHt: R.deliveryFeeHt,
-        label: R.label,
-      })
-      .from(R)
-      .where(
-        and(
-          eq(R.organizationId, ctx.organizationId),
-          eq(R.establishmentId, o.establishmentId),
-          eq(R.kind, "supplier_invoice"),
-          gte(R.date, from),
-          lte(R.date, to),
-          // Un avoir (montant négatif) n'est jamais la facture d'une commande (C03-027).
-          sql`coalesce(${R.amount}, 0) >= 0`,
-          sql`${R.raw}->>'archived_at' IS NULL`,
-        ),
-      );
-    numbers = (
-      await dbx
-        .select({ n: schema.purchaseInvoices.invoiceNumber })
-        .from(schema.purchaseInvoices)
-        .where(
-          and(
-            eq(schema.purchaseInvoices.organizationId, ctx.organizationId),
-            eq(schema.purchaseInvoices.purchaseOrderId, o.id),
-            isNull(schema.purchaseInvoices.cancelledAt),
-          ),
-        )
-    )
-      .map((x) => normalizeLabel(x.n ?? "").replace(/ /g, ""))
-      .filter(Boolean);
-    const [sup] = await dbx
-      .select({ name: schema.suppliers.name })
-      .from(schema.suppliers)
-      .where(eq(schema.suppliers.id, o.supplierId));
-    supName = sup?.name ?? null;
-  }
+  const connected = pre.connected.has(o.establishmentId);
+  const raw = pre.records.filter(
+    (r) => r.establishmentId === o.establishmentId && r.date !== null && r.date >= from && r.date <= to,
+  );
+  const numbers = pre.numbers.get(o.id) ?? [];
+  const supName = pre.suppliers.get(o.supplierId) ?? null;
   // Finance lot 1 (v0.451) : lignes de Pennylane si elles ont les quantités, sinon celles lues dans la facture (Factur-X ou PDF).
   const records = raw.map((r) => ({ ...r, lines: effectiveLines(r as Parameters<typeof effectiveLines>[0]) }));
   if (!connected && !records.length)
     return { state: "non_connecte" as PennylaneInvoiceState, invoice: null, match: null, how: null };
   const sup = supName ? { name: supName } : null;
-  const expected = await expectedLines(ctx, o, "facture", dbx, pre?.expected);
+  const expected = await expectedLines(ctx, o, "facture", dbx, pre.expected);
   const byNumber = records.find((r) => r.number && numbers.includes(normalizeLabel(r.number).replace(/ /g, "")));
   type Rec = (typeof records)[number];
   let chosen: { r: Rec; how: string } | null = byNumber ? { r: byNumber, how: "numéro de facture" } : null;
@@ -943,15 +896,22 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
         (r.thirdParty && labelSimilarity(sup.name, r.thirdParty) >= 0.6) ||
         (!r.thirdParty && r.label && normalizeLabel(r.label).includes(normalizeLabel(sup.name))),
     );
+    // « Metro » et « Metro Boissons » se ressemblent : la facture qui porte mieux le nom d'un autre fournisseur du carnet n'est
+    // retenue que si toutes ses lignes sont dans la commande (même fournisseur enregistré deux fois) (C03-271).
+    const elsewhere = (r: Rec) =>
+      !!r.thirdParty && labelSimilarity(sup.name, r.thirdParty) < (pre.closestSupplier(r.thirdParty) ?? 0);
     let best: { r: Rec; score: number; dist: number } | null = null;
-    for (const r of candidates) {
+    let own = 0;
+    for (const r of candidates.toSorted((a, b) => Number(elsewhere(a)) - Number(elsewhere(b)))) {
       const m = r.lines?.length ? matchDocument(expected, r.lines, expected.opts) : null;
       const score = m ? m.lines.filter((l) => l.expected && l.doc).length : -1;
+      if (!elsewhere(r)) own++;
+      else if (own > 0 || score < 1 || m!.lines.some((l) => !l.expected)) continue;
       const dist = Math.abs(Date.parse(r.date ?? ref) - Date.parse(ref));
       if (!best || score > best.score || (score === best.score && dist < best.dist)) best = { r, score, dist };
     }
     // Sans aucune ligne en commun, une facture du même fournisseur n'est retenue que si elle est la seule de la fenêtre.
-    if (best && (best.score > 0 || candidates.length === 1)) chosen = { r: best.r, how: "fournisseur et date" };
+    if (best && (best.score > 0 || own === 1)) chosen = { r: best.r, how: "fournisseur et date" };
   }
   if (!chosen) return { state: "aucune_facture" as PennylaneInvoiceState, invoice: null, match: null, how: null };
   const invoice = {
