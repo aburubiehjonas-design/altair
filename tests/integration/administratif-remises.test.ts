@@ -13,7 +13,12 @@ import {
   workGearPdf,
 } from "@/lib/services/administratif/administratif-remises";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
-import { addRegisterEntry, cancelRegisterEntry, correctRegisterEntry } from "@/lib/services/compliance/registers";
+import {
+  addHandover,
+  addRegisterEntry,
+  cancelRegisterEntry,
+  correctRegisterEntry,
+} from "@/lib/services/compliance/registers";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -180,5 +185,27 @@ describe("attestations de vigilance", () => {
   it("une attestation dépassée depuis plus de six mois n'est plus rappelée", async () => {
     await attest(await supplier("Ancien Prestataire Fictif"), ago(14));
     expect((await handoversDue(A.ctx.organizationId, est, T, db)).vigilance).toEqual([]);
+  });
+});
+
+describe("équipements remis ensemble", () => {
+  it("C06-189 : tout l'équipement d'une arrivée en une saisie, toutes les lignes ou aucune", async () => {
+    const employeeId = (
+      await createEmployee(A.ctx, { establishmentId: est, team: "salle", firstName: "Max", birthName: "Fictif" })
+    ).id;
+    const mine = async () => (await workGear(A.ctx, est, T)).filter((g) => g.employeeId === employeeId);
+    const o = { establishmentId: est, employeeId, topic: "chaussures", performedOn: T, size: "41", nextDueOn: null };
+    await expect(addHandover(A.ctx, o, ["tenue", "inconnu"], T)).rejects.toThrow(/Type inconnu/);
+    await expect(addHandover(A.ctx, o, ["autre"], T)).rejects.toThrow(/à part/);
+    await expect(addHandover(viewer(), o, ["tenue"], T)).rejects.toThrow(PermissionDeniedError);
+    await expect(addHandover(B.ctx, o, ["tenue"], T)).rejects.toThrow();
+    expect(await mine()).toEqual([]);
+    const rows = await addHandover(A.ctx, o, ["tenue", "chaussures", "tablier"], T);
+    // La taille reste sur les chaussures.
+    expect(rows.map((r) => [r.topic, r.size])).toEqual([
+      ["chaussures", "41"],
+      ["tenue", null],
+      ["tablier", null],
+    ]);
   });
 });

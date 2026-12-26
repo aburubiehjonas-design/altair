@@ -76,6 +76,62 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^combien (?:me |nous |ca |va |vont )*(?:coute|coutent|couter|coutera) (?:l |mon |ma |notre |le )?(?:equipe|personnel|planning) (?:de |d |du |prevue? )?((?:demain|aujourd hui|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: (?:prochain|dernier))?)$/,
     (m) => `masse salariale ${m[1]}`,
   ],
+  // « Le frigo 2 était à combien ce matin ? » : son relevé, et non des ventes.
+  [
+    /^(?:mon |ma |le |la |les )?((?:frigo|frigidaire|refrigerateur|congelateur|congel|chambre (?:froide|positive|negative)|vitrine|armoire froide|cave a vin)s?(?: \w+)?) (?:est|etait|sont|etaient|a ete|affiche|affichait) (?:a )?(?:combien|quelle temperature|quel degre)(?: de degres)?( .+)?$/,
+    (m) => `temperature du ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Mon beurre a pris combien depuis septembre ? » : la hausse de son prix.
+  [
+    /^(?:mon |ma |mes |le |la |les |l )([a-z]{3,}(?: [a-z]{3,})?) (?:a|ont) pris combien( (?:depuis|cette|en|ce) .+)?$/,
+    (m) => `le prix du ${m[1]} a augmente${m[2] ?? ""}`,
+  ],
+  // « Compare mes deux derniers mois » : les deux derniers mois finis, l'un contre l'autre.
+  [
+    /^(?:compare[rz]? |comparaison (?:de |des )?)(?:moi )?(?:mes |les |entre les )?(?:deux|2) derniers mois$/,
+    "ca du mois dernier par rapport au mois d avant",
+  ],
+  // « On était combien en cuisine samedi dernier ? » : l'équipe de ce jour, et non les couverts.
+  [
+    /^(?:on |nous )(?:est|etait|sera|etions|sommes|serons) (?:a )?combien (en (?:cuisine|salle))( .+)?$/,
+    (m) => (m[2] ? `qui travaille ${m[1]}${m[2]}` : `combien de personnes ${m[1]} dans l equipe`),
+  ],
+  // « Qui a ouvert ce matin ? », « qui commence en premier demain ? ».
+  [
+    /^qui (?:a ouvert|a fait l ouverture)(?: le (?:resto|restaurant))?( .+)?$/,
+    (m) => `qui ouvre${m[1] ?? " aujourd hui"}`,
+  ],
+  [/^qui (?:commence|arrive|demarre) (?:en |le )?premiere?( .+)?$/, (m) => `qui ouvre${m[1] ?? " aujourd hui"}`],
+  [
+    /^(?:l |mon |notre )?effectifs?(?: actuel)?(?: de (?:l |mon |notre )?equipe)?$/,
+    "combien de salaries dans l equipe",
+  ],
+  // « Combien de salariés à temps partiel ? » : les contrats, et non la masse salariale.
+  [
+    /^(?:combien (?:de |d |j ai de |ai je de )|qui sont (?:les |mes )|quels )(?:salaries?|employes?|personnes?|gens) (?:sont )?(?:a|en) temps (partiels?|pleins?|complets?)(?: .*)?$/,
+    (m) => `combien de temps ${m[1]!.startsWith("pa") ? "partiels" : "pleins"} dans l equipe`,
+  ],
+  // « Ma masse salariale est trop haute, je fais quoi ? » : les pistes chiffrées, et non le réglage d'une limite.
+  [
+    /^(?:ma |la )?(?:masse salariale|cout du personnel) (?:est |reste )?(?:trop )(?:haute?|elevee?|lourde?|chere?|forte?)(?: .*(?:quoi|comment|solution|faire).*)$/,
+    "comment reduire ma masse salariale",
+  ],
+  // « Donne-moi trois idées pour vendre plus le lundi » : remplir un jour calme.
+  [
+    /^(?:donne(?:z)? moi |il me faut |je veux |tu as )?(?:une?|des|deux|trois|\d) (?:idees?|pistes?|conseils?|astuces?) pour (?:vendre plus|faire plus(?: de (?:ca|chiffre|monde))?|avoir (?:plus de |du )monde|attirer (?:du |plus de )monde|remplir) (?:le |les |un )?((?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|midi|soir)s?)$/,
+    (m) => `que faire pour remplir le ${m[1]}`,
+  ],
+  // « Plus de couverts le midi ou le soir ? », « combien de couverts par service ? » : les couverts, et non les euros.
+  [
+    /^(?=.*(?<= |^)(?:couverts?|clients?|monde)(?= |$))(?=.*(?<= )(?:midi(?: .*)? soir|soir(?: .*)? midi|par service)(?= |$))(?!.*(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaine|week|demain|hier|aujourd|prevu\w*|prevoir|reserv\w*|ticket|part|ferm\w*|ouvr\w*)s?(?= |$))(.*)$/,
+    (m) =>
+      `couverts du midi contre couverts du soir${/ (?:en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\d\d| dernier)?|cette annee|ce mois(?: ci)?|le mois dernier)(?= |$)/.exec(m[1]!)?.[0] ?? ""}`,
+  ],
+  // « Plat du soir vendu combien de fois le week-end ? » : la quantité de ce produit.
+  [
+    /^(?:le |la |les |l |mon |ma |mes )?([a-z]{3,}(?: [a-z]+){0,3}?) (?:a ete |est |sont |ont ete |s est )?vendue?s? combien(?: de fois)?( .+)?$/,
+    (m) => `combien de ${m[1]} vendus${m[2] ?? ""}`,
+  ],
   // « Le SMIC augmente en janvier ? » : son montant et sa date.
   [
     /^(?:est ce que )?(?:le )?(?:nouveau )?smic (?:a |va |il )*(?:augmente|augmenter|change|changer|monte|monter|bouge|bouger|passe)(?: .*)?$/,

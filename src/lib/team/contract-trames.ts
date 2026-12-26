@@ -6,6 +6,7 @@
  * Une zone qu'ALTAIR ne sait pas remplir bloque la génération : jamais de contrat avec un trou ou une valeur inventée.
  * Fonctions pures, testées.
  */
+import { deNom } from "@/lib/format/lieu";
 import { balisesEntieres, contenuDe, remplacerBalises } from "@/lib/files/balises";
 import { strFromU8, strToU8, zipSync } from "fflate";
 import { openZip } from "@/lib/files/unzip";
@@ -349,7 +350,7 @@ function fillParagraph(p: TrameParagraph, ctx: FillContext): string[] {
 
 function fillRuns(p: TrameParagraph, ctx: FillContext): string[] {
   const paraText = plain(p);
-  return p.runs.map((r, i) => {
+  const parts = p.runs.map((r, i) => {
     if (r.red) return fillRed(r.text, ctx, paraText);
     // « représentée par Monsieur [gérant] » : civilité du représentant.
     if (
@@ -361,6 +362,12 @@ function fillRuns(p: TrameParagraph, ctx: FillContext): string[] {
       return fillBlack(r.text.replace(/Monsieur(\s*)$/, "Madame$1"), ctx);
     return fillBlack(r.text, ctx);
   });
+  // « en qualité de » suivi du poste rempli : « d'Assistant manager », comme dans les contrats écrits par ALTAIR.
+  return parts.map((t, i) =>
+    p.runs[i + 1]?.red && /(^|\s)de\s$/.test(t) && deNom(parts[i + 1]!).startsWith("d'")
+      ? t.replace(/de\s$/, paraText.includes("’") ? "d’" : "d'")
+      : t,
+  );
 }
 
 export interface TrameFillInput {

@@ -4,7 +4,7 @@
  * v0.409 : texte long sur plusieurs pages (rien n'est coupé), références légales, QR codes vers le texte officiel à jour et
  * ligne « Date et signature » quand la loi la demande.
  */
-import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import { fittingLength, canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
@@ -45,8 +45,7 @@ export function wrap(text: string, font: PDFFont, size: number, width: number) {
       line = word;
       // Mot plus large que la ligne (adresse de site) : coupé, sinon il sortait de la feuille (C05-070).
       while (textWidth(font, line, size) > width && line.length > 1) {
-        let n = line.length - 1;
-        while (n > 1 && textWidth(font, line.slice(0, n), size) > width) n -= 1;
+        const n = fittingLength(font, line, size, width);
         out.push(line.slice(0, n));
         line = line.slice(n);
       }

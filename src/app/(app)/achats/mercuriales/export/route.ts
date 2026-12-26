@@ -33,7 +33,7 @@ export async function GET(req: Request) {
         ? await renderExportPdf(table)
         : r.format === "csv"
           ? csvTable(table.head, table.rows)
-          : xlsxDoc(r.detail === "produits" ? "Produits" : "Mercuriale", table.head, table.rows, {
+          : await xlsxDoc(r.detail === "produits" ? "Produits" : "Mercuriale", table.head, table.rows, {
               moneyColumns: table.money,
             });
     const fileName = `altair-${table.fileBase}.${r.format}`;

@@ -1,6 +1,6 @@
 /** Prix d'un article : offres des fournisseurs, comparées à la même unité. */
 import { unitCount } from "@/lib/format/quantite";
-import { PHONE_CARDS, vide } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { offerPriceHistory, PRICE_KIND_LABELS, type PriceKind } from "@/lib/services/purchasing/supplier-offers";
 import { D, formatUnitPrice } from "@/lib/finance";
 import { Badge, tableClass } from "@/components/ui/primitives";
@@ -25,7 +25,7 @@ export function Offres({
 }) {
   return (
     <div className="mb-4 overflow-x-auto">
-      <table className={`${tableClass} ${PHONE_CARDS}`} data-offers>
+      <table className={`${tableClass} ${PHONE_CARDS_TROIS}`} data-offers>
         <thead>
           <tr>
             <th>Fournisseur</th>
@@ -45,8 +45,8 @@ export function Offres({
         <tbody>
           {cmp.rows.map((r) => (
             <tr key={r.offer.offer.id}>
-              <td>
-                {r.offer.supplierName}
+              <td className="case-large -order-2 max-md:font-medium">
+                {r.offer.supplierName} {r.best && <Badge tone="success">meilleure offre</Badge>}
                 {r.offer.excluded && (
                   <Badge tone="neutral" className="ml-1" title="Non commandable : ne compte pas comme meilleure offre">
                     {r.offer.excluded}
@@ -63,11 +63,12 @@ export function Offres({
               <td className="num text-right whitespace-nowrap" data-label="Contenu">
                 {unitCount(r.offer.offer.contentQuantity, r.offer.offer.contentUnit)}
               </td>
-              <td className="num text-right" data-label={`Prix ${cmp.base.label}`}>
+              <td
+                className={`num text-right ${vide(!!r.normalized?.eq(r.offer.offer.priceHt))}`}
+                data-label={`Prix ${cmp.base.label}`}
+              >
                 {r.normalized ? (
-                  <>
-                    {formatUnitPrice(r.normalized)} {r.best && <Badge tone="success">meilleure offre</Badge>}
-                  </>
+                  formatUnitPrice(r.normalized)
                 ) : (
                   <span className="text-xs text-warning" title={r.reason ?? undefined}>
                     Donnée manquante ({r.reason})
@@ -81,14 +82,14 @@ export function Offres({
                     ? "0 %"
                     : `${r.gapPct.gt(0) ? "+" : ""}${r.gapPct.toString().replace(".", ",").replace(/^-/, "−")} %`}
               </td>
-              <td className="num text-xs" data-label="Date">
+              <td className="case-large num text-xs" data-label="Date">
                 {r.offer.offer.priceDate ? day(r.offer.offer.priceDate) : "—"}
                 {(history.get(r.offer.offer.id)?.length ?? 0) > 1 && (
                   <HistoriqueOffre points={history.get(r.offer.offer.id)!} />
                 )}
               </td>
               {canDelete && (
-                <td>
+                <td className="-order-1 text-right">
                   <ActionForm
                     action={archiveOfferAction}
                     submit="Archiver"

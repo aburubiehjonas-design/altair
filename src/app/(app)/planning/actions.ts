@@ -35,6 +35,7 @@ import { suggestReplacements } from "@/lib/services/team/planning-remplacant";
 import { restoreShifts } from "@/lib/services/team/planning-retablir";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
+import { missedNames } from "@/lib/services/team/planning-notices";
 import type { ReplacementSuggestion } from "@/lib/team/replacement";
 import { asForm, asText, asTexts } from "@/lib/web/action-args";
 import { postedAbsencesText } from "@/lib/team/planning";
@@ -165,20 +166,24 @@ export async function publishWeekAction(_p: ActionState, f: FormData): Promise<A
   const s = await requirePage("team.manage");
   const publish = str(f, "publish") === "1";
   const team = str(f, "team") || null;
-  let emailed = 0;
+  let r: Awaited<ReturnType<typeof setWeekPublished>>;
   try {
-    ({ emailed } = await setWeekPublished(s.ctx, str(f, "establishmentId"), str(f, "week"), publish, { team }));
+    r = await setWeekPublished(s.ctx, str(f, "establishmentId"), str(f, "week"), publish, { team });
   } catch (e) {
     return toError(e);
   }
+  const { emailed, missed } = r;
   if (emailed) deliverAfterResponse(s.ctx.organizationId);
   revalidatePath("/planning");
+  const missing = missed.length
+    ? ` Pas d'e-mail pour ${missedNames(missed)} (${r.limit ? "limite d'envoi atteinte" : "envoi impossible"}) : prévenez-${missed.length > 1 ? "les" : "le"} vous-même.`
+    : "";
   const what = team ? `Planning ${team}` : "Planning";
   return {
     status: "success",
     message: publish
-      ? `${what} publié.${emailed ? ` ${pluriel(emailed, "salarié prévenu")} par e-mail.` : " Aucun e-mail envoyé (boîte d'envoi non configurée ou salariés sans e-mail)."}`
-      : `${what} dépublié : il n'est plus visible des salariés${team ? " de cette équipe" : ""}.${emailed ? ` ${pluriel(emailed, "salarié prévenu")} par e-mail.` : ""}`,
+      ? `${what} publié.${emailed ? ` ${pluriel(emailed, "salarié prévenu")} par e-mail.` : missing ? "" : " Aucun e-mail envoyé (salariés sans e-mail ou qui l'ont coupé)."}${missing}`
+      : `${what} dépublié : il n'est plus visible des salariés${team ? " de cette équipe" : ""}.${emailed ? ` ${pluriel(emailed, "salarié prévenu")} par e-mail.` : ""}${missing}`,
     fieldErrors: {},
   };
 }

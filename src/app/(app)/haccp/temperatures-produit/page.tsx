@@ -89,7 +89,11 @@ export default async function ProductTempPage({
                 <CardTitle hint="à terminer">En cours ({running.length})</CardTitle>
                 <ul className="space-y-4">
                   {running.map(({ row: p, by }) => (
-                    <li key={p.id} className="rounded-xl border border-border bg-surface-2/60 p-4">
+                    <li
+                      key={p.id}
+                      id={`suivi-${p.id}`}
+                      className="scroll-mt-24 rounded-xl border border-border bg-surface-2/60 p-4"
+                    >
                       <p className="font-medium">
                         {p.productLabel}{" "}
                         <span className="text-xs font-normal text-muted">· {productTempKindLabel(p.kind)}</span>

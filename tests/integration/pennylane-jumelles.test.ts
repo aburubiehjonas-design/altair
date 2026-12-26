@@ -292,6 +292,8 @@ describe("Pennylane et achats ALTAIR : chaque pièce comptée une fois", () => {
       (d) => d.recordId === rec.id,
     )!;
     expect(decided).toMatchObject({ coveredCount: 3, stale: false });
+    const revue = await pennylaneMatchReview(A.ctx, [est], "2026-10-31");
+    expect(revue.decidedCount).toBe(revue.decided.length);
     // Une livraison couverte annulée dans ALTAIR : décision caduque, le relevé revient « à confirmer », jamais compté en entier.
     await cancelInvoice(A.ctx, { id: d3.id, reason: "Saisie en double" });
     const after = await pennylaneMatchReview(A.ctx, [est], "2026-10-31");

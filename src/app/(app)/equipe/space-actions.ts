@@ -54,8 +54,11 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
     if (r.reason === "password")
       return {
         status: "success",
-        message:
-          "Accès ouvert avec le mot de passe choisi. Donnez au salarié son e-mail et ce mot de passe. Il reçoit par e-mail, pour chaque accès, le lien de l'application à installer sur son téléphone.",
+        message: `Accès ouvert avec le mot de passe choisi. Donnez au salarié son e-mail et ce mot de passe.${
+          "appMails" in r && r.appMails
+            ? " Il reçoit par e-mail, pour chaque accès, le lien de l'application à installer sur son téléphone."
+            : ""
+        }`,
       };
     if (!r.token)
       return {

@@ -3,7 +3,7 @@
  * chaque shift coloré comme à l'écran. Sert à l'impression (affichage en cuisine ou en salle) et à l'archive de publication.
  * Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
-import { canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
+import { fitText, canDraw, drawText, pdfPen, textWidth } from "@/lib/documents/pdf-scripts";
 import "@/lib/documents/pdf-rapide";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
@@ -51,12 +51,7 @@ function cleaner(font: PDFFont) {
       .join("");
 }
 
-function fit(text: string, font: PDFFont, size: number, width: number) {
-  if (textWidth(font, text, size) <= width) return text;
-  let t = text;
-  while (t.length > 1 && textWidth(font, `${t}…`.replace("…", "..."), size) > width) t = t.slice(0, -1);
-  return `${t}...`;
-}
+const fit = (text: string, font: PDFFont, size: number, width: number) => fitText(font, text, size, width);
 
 /** Découpe un texte en lignes qui tiennent dans la largeur. */
 function wrap(text: string, font: PDFFont, size: number, width: number) {

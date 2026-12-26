@@ -302,7 +302,14 @@ export async function grantEmployeeAccess(
         entityId: e.id,
         after: { userId: user.id, created, invite: false, passwordSet: true, kind, parts, appMails },
       });
-      return { token: null, expiresAt: null, emailed: false as const, reason: "password" as const, passwordSet: true };
+      return {
+        token: null,
+        expiresAt: null,
+        emailed: false as const,
+        reason: "password" as const,
+        passwordSet: true,
+        appMails,
+      };
     }
     if (canInvite) {
       await tx

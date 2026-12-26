@@ -59,6 +59,8 @@ const EXEMPT: Record<string, string> = {
   "mail-perimes.ts": "résultat d'un envoi déjà décidé, écrit dans la file d'envoi elle-même",
   "night-mails.ts":
     "e-mails d'alerte gardés la nuit, regroupés ou retirés par la file d'envoi avant 7 h : aucune action d'une personne, et l'historique des envois en garde la trace",
+  "haccp-suivis-retard.ts":
+    "marque « alerte envoyée » pour un refroidissement en retard, pour ne pas prévenir deux fois ; le registre n'est pas modifié",
   "missed-clock.ts": "marque « rappel envoyé » sur le shift, pour ne pas renvoyer deux fois",
   "establishment-comparison.ts": "marque « résumé de la semaine envoyé », pour ne pas renvoyer deux fois",
   "audit-chain.ts": "résultat du contrôle de la nuit (audit_chain_checks), lui-même une trace du journal",

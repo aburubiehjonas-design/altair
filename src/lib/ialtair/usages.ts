@@ -55,6 +55,26 @@ const CONTROLE_HYGIENE: Definition = {
 
 const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
+  // Tour 73. « Puis-je payer 1 500 € en liquide à un fournisseur ? » : au-dessus de la limite, la réponse commence par « Non ».
+  {
+    si: [
+      mots("especes?|liquide|cash"),
+      mots("fournisseurs?|livreurs?|artisans?|factures?|prestataires?|achats?"),
+      mots("payer|regler|paye|regle|paiement|droit"),
+      /(?<= |^)(?!1000(?:[.,]0+)? ?(?:€|euros?))(?:[1-9]\d{3,}(?:[.,]\d+)? ?(?:€|euros?)|(?:plus de|au dessus de|depasse) (?:1000|mille))(?= |$)/,
+    ],
+    sauf: mots("combien|hier|mois|semaine|encaiss\\w*|recu\\w*|clients?"),
+    dit: {
+      titre: "Payer un fournisseur en espèces",
+      texte:
+        "Non : entre professionnels, la limite est de 1 000 € en espèces. Au-dessus, il faut un virement, une carte ou un chèque. L'amende va jusqu'à 5 % de la somme payée en espèces à tort, la moitié pour vous et l'autre pour le fournisseur.",
+      certitude: "sure",
+      source: {
+        label: "Service-Public, paiement en espèces",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F10999",
+      },
+    },
+  },
   // Tour 72.
   {
     si: [

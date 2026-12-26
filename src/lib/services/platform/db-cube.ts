@@ -357,7 +357,9 @@ export async function exportCube(userId: string, q: CubeQuery, dbx: DB = default
   const head = [`${c.rowDim.label} \\ ${c.colDim.label}`, ...c.cols.map((x) => x.label), "Total"];
   const body = c.rows.map((r) => [r.label, ...c.cols.map((x) => unit(c.cell(r.key, x.key))), unit(r.total)]);
   body.push(["Total", ...c.cols.map((x) => unit(x.total)), unit(c.total)]);
-  const file = xlsxDoc(c.subject.label, head, body, { moneyColumns: c.measure.kind === "euros" ? head.slice(1) : [] });
+  const file = await xlsxDoc(c.subject.label, head, body, {
+    moneyColumns: c.measure.kind === "euros" ? head.slice(1) : [],
+  });
   await writeAudit(dbx, {
     organizationId: null,
     userId,
