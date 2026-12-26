@@ -36,6 +36,8 @@ import {
   valuationLabel,
   type CogsPurchaseInput,
   type DataStatus,
+  type Figure,
+  type OperatingResult,
   type InventorySnapshot,
   type Period,
   type SaleInput,
@@ -209,7 +211,47 @@ export async function getOperatingResult(
       : loaded;
   // Lectures finies ensemble : sans cette pause, chaque gros calcul s'enchaîne et le serveur ne répond à personne (C12-115).
   await auTourSuivant();
-  return operatingResultFromInputs(inputs, period, establishmentIds, canSeePayByPerson(ctx));
+  return operatingResultKept(inputs, period, establishmentIds, canSeePayByPerson(ctx));
+}
+
+/** Le même résultat sans salaires, commissions ni livraisons sans facture : achats et ventes n'en dépendent pas. */
+export const inputsForGoods = (inputs: OperatingInputs): OperatingInputs => ({
+  ...inputs,
+  payrollInputs: AUCUN_SALAIRE,
+  feeRules: [],
+  deliveries: [],
+});
+
+/** Ce que les achats et les ventes suffisent à dire d'une période. */
+export type GoodsResult = Pick<
+  OperatingResult,
+  "chargesByCategory" | "revenueHt" | "revenueFromBooks" | "foodCostRatio" | "beverageCostRatio" | "cogsMethod"
+>;
+
+/**
+ * Chiffre d'affaires, achats nourriture et boissons, et leur part d'une période : les mêmes que `getOperatingResult`,
+ * sans lire ni chiffrer les heures de l'équipe (C10-084). Pour les comparaisons « achats bien plus bas que d'habitude ».
+ */
+export async function goodsAndRevenue(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+): Promise<GoodsResult> {
+  assertPermission(ctx, "finance.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx, { sansSalaires: true });
+  await auTourSuivant();
+  const r = operatingResultFromInputs(inputsForGoods(inputs), period, establishmentIds, false);
+  return {
+    // Les autres postes seraient incomplets : jamais rendus.
+    chargesByCategory: r.chargesByCategory.filter((c) => c.category === "food" || c.category === "beverage"),
+    revenueHt: r.revenueHt,
+    revenueFromBooks: r.revenueFromBooks,
+    foodCostRatio: r.foodCostRatio,
+    beverageCostRatio: r.beverageCostRatio,
+    cogsMethod: r.cogsMethod,
+  };
 }
 
 export type OperatingInputs = Awaited<ReturnType<typeof loadOperatingInputs>>;
@@ -268,13 +310,7 @@ async function operatingInputsUncached(
     to: dedupWin.to > wide.to ? dedupWin.to : wide.to,
   };
   const A = schema.fixedAssets;
-  const {
-    revenue: books,
-    payroll: booksPayroll,
-    payrollShared,
-  } = await parAffichage(dbx, ["comptable", ctx.organizationId, ...establishmentIds], () =>
-    booksRevenueInputs(ctx, establishmentIds, dbx),
-  );
+  const { revenue: books, payroll: booksPayroll, payrollShared } = await booksOf(ctx, establishmentIds, dbx);
   const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules, deliveries, assets] =
     await allFor(dbx, [
       () => getOrganization(ctx, dbx),
@@ -341,6 +377,50 @@ async function operatingInputsUncached(
     /** Jour de Paris de la lecture : un mois du comptable pas encore fini est « provisoire » (FI-06). */
     today: parisToday() as string | undefined,
   };
+}
+
+const booksOf = (ctx: AccessContext, establishmentIds: string[], dbx: DB) =>
+  parAffichage(dbx, ["comptable", ctx.organizationId, ...establishmentIds], () =>
+    booksRevenueInputs(ctx, establishmentIds, dbx),
+  );
+
+/**
+ * Chiffre d'affaires HT seul d'une fenêtre et de ses sous-périodes : la même `Figure` que le résultat estimé, sans lire
+ * ni calculer achats, charges, stocks et salaires, dont elle ne dépend pas (C10-083, objectif annuel du Budget).
+ * Interne : l'appelant a vérifié « finance.view » et chaque établissement.
+ */
+export async function revenueReader(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  window: Period,
+  dbx: DB = defaultDb,
+): Promise<(p: Period) => Figure> {
+  const [org, sales, lastSyncAt, { revenue: books }] = await allFor(dbx, [
+    () => getOrganization(ctx, dbx),
+    () => listSalesTotals(ctx, establishmentIds, window, dbx),
+    () => lastSalesImport(ctx, establishmentIds, dbx),
+    () => booksOf(ctx, establishmentIds, dbx),
+  ]);
+  const inputs: OperatingInputs = {
+    isDemo: org?.isDemo ?? false,
+    inventories: [],
+    expenses: [],
+    sales,
+    purchases: [],
+    transfers: [],
+    method: "dernier_prix",
+    lastSyncAt,
+    payrollInputs: AUCUN_SALAIRE,
+    pennylane: { invoices: [], mapping: new Map(), spreads: new Map(), decisions: new Map(), altairDocs: [] },
+    feeRules: [],
+    deliveries: [],
+    assets: [],
+    books,
+    booksPayroll: [],
+    booksPayrollShared: [],
+    today: parisToday(),
+  };
+  return (p) => operatingResultFromInputs(inputs, p, establishmentIds, false).revenueHt;
 }
 
 /**
@@ -660,6 +740,27 @@ function prepareInputs(inp: OperatingInputs, ests: ReadonlySet<string>) {
       notes: pi.notes.filter((n) => ests.has(n.establishmentId)),
     },
   };
+}
+
+const KEPT_RESULTS = new WeakMap<OperatingInputs, Map<string, ReturnType<typeof operatingResultFromInputs>>>();
+
+/**
+ * Le même calcul, fait une seule fois tant que les données lues servent (C10-082). Mon argent demande le résultat de la même
+ * période pour ses cartes, puis pour le total du tableau. Réservé à une période entière : les tranches (jusqu'à un an de
+ * jours) ne sont pas gardées en mémoire. Résultat partagé : ne pas le modifier.
+ */
+export function operatingResultKept(
+  inp: OperatingInputs,
+  period: Period,
+  establishmentIds: string[],
+  withDetail: boolean,
+) {
+  let kept = KEPT_RESULTS.get(inp);
+  if (!kept) KEPT_RESULTS.set(inp, (kept = new Map()));
+  const key = `${period.from}|${period.to}|${withDetail ? 1 : 0}|${establishmentIds.join(",")}`;
+  let r = kept.get(key);
+  if (!r) kept.set(key, (r = operatingResultFromInputs(inp, period, establishmentIds, withDetail)));
+  return r;
 }
 
 /**

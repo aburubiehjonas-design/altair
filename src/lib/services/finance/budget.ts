@@ -29,7 +29,13 @@ import {
   type Period,
 } from "@/lib/finance";
 import { addDaysIso, monthOf, sameYearsBack } from "@/lib/reports/period";
-import { getOperatingResult, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
+import {
+  goodsAndRevenue,
+  getOperatingResult,
+  loadOperatingInputs,
+  operatingResultFromInputs,
+  revenueReader,
+} from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
 import { historyTotalsFor } from "@/lib/services/finance/sales-history";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -176,8 +182,8 @@ export async function budgetYearGoal(
       unknownMonths: [] as string[],
     };
   const period = { from, to: yesterday < end ? yesterday : end };
-  const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
-  const actual = operatingResultFromInputs(inputs, period, establishmentIds, false).revenueHt;
+  const revenueOf = await revenueReader(ctx, establishmentIds, period, dbx);
+  const actual = revenueOf(period);
   // C19-095 : un mois écoulé avec un objectif mais sans ventes connues (caisse branchée depuis) fausserait le pourcentage.
   const unknownMonths = [
     ...new Set(rows.filter((r) => toDecimal(r.revenueHt ?? "0", "Objectif").gt(0)).map((r) => r.month.slice(0, 7))),
@@ -185,7 +191,7 @@ export async function budgetYearGoal(
     .filter((m) => m < period.to.slice(0, 7))
     .sort()
     .filter((m) => {
-      const v = operatingResultFromInputs(inputs, monthOf(first(m)), establishmentIds, false).revenueHt.value;
+      const v = revenueOf(monthOf(first(m))).value;
       return v === null || toDecimal(v, "CA").isZero();
     });
   return {
@@ -439,8 +445,8 @@ export async function budgetVsActual(
   const [r, split, lastYear, untilToday, arrivals, pace] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, actualPeriod, dbx),
     revenueSplit(ctx, establishmentIds, actualPeriod, dbx),
-    getOperatingResult(ctx, establishmentIds, comparisonPeriod(gapPeriod, yearCompareMode(gapPeriod))!, dbx),
-    gapPeriod.to === actualPeriod.to ? null : getOperatingResult(ctx, establishmentIds, gapPeriod, dbx),
+    goodsAndRevenue(ctx, establishmentIds, comparisonPeriod(gapPeriod, yearCompareMode(gapPeriod))!, dbx),
+    gapPeriod.to === actualPeriod.to ? null : goodsAndRevenue(ctx, establishmentIds, gapPeriod, dbx),
     salesArrivals(ctx, establishmentIds, period, today, dbx),
     current ? goalPace(ctx, establishmentIds, month, addDaysIso(today, -1), today, dbx) : null,
   ]);

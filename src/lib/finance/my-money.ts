@@ -157,7 +157,11 @@ const STOP_WORDS = new Set(["le", "la", "les", "l", "de", "du", "des", "d", "et"
  * Coût nourriture ou boissons en % de son propre CA quand la caisse distingue les deux (C-03), sinon en % du CA total.
  * Une seule règle pour Mon argent, Budget, les objectifs calculés et l'alerte de coût nourriture (C19-094).
  */
-export function costOnSide(r: OperatingResult, split: RevenueSplit | null, side: "food" | "beverage"): Figure {
+export function costOnSide(
+  r: Pick<OperatingResult, "chargesByCategory" | "foodCostRatio" | "beverageCostRatio">,
+  split: RevenueSplit | null,
+  side: "food" | "beverage",
+): Figure {
   const f = side === "food" ? r.foodCostRatio : r.beverageCostRatio;
   const base = side === "food" ? "CA nourriture" : "CA boissons";
   const sideHt = side === "food" ? split?.foodHt : split?.drinksHt;

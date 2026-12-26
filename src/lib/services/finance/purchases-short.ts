@@ -7,8 +7,12 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { addDays, addMonthsClamped, type Period } from "@/lib/finance";
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { goodsHt, purchasesGap, type PurchasesGap } from "@/lib/finance/purchases-check";
-import { getOperatingResult, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
-import { AUCUN_SALAIRE } from "@/lib/services/team/payroll-cost";
+import {
+  goodsAndRevenue,
+  inputsForGoods,
+  operatingResultFromInputs,
+  type OperatingInputs,
+} from "@/lib/services/steering/reporting";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 
 type Result = {
@@ -28,7 +32,7 @@ export async function yearPurchasesGap(
   const now = goodsOf(current);
   const before = comparisonPeriod(period, yearCompareMode(period));
   if (!before || !now.purchasesHt || !now.revenueHt) return null;
-  return purchasesGap(now, goodsOf(await getOperatingResult(ctx, establishmentIds, before, dbx)));
+  return purchasesGap(now, goodsOf(await goodsAndRevenue(ctx, establishmentIds, before, dbx)));
 }
 
 /**
@@ -51,7 +55,7 @@ export async function basePurchasesGap(
   ];
   for (const r of references) {
     if (!r) continue;
-    const usual = goodsOf(await getOperatingResult(ctx, [establishmentId], r, dbx));
+    const usual = goodsOf(await goodsAndRevenue(ctx, [establishmentId], r, dbx));
     if (usual.purchasesHt && usual.revenueHt)
       return purchasesGap({ ...now, purchasesHt: now.purchasesHt ?? "0" }, usual);
   }
@@ -60,7 +64,7 @@ export async function basePurchasesGap(
 
 /** Mois où la part des achats tombe sous la moitié de celle de tous les mois donnés réunis ; aucun achat compte pour 0. */
 export function monthsShortOfPurchases(
-  inputs: Awaited<ReturnType<typeof loadOperatingInputs>>,
+  inputs: OperatingInputs,
   establishmentIds: string[],
   months: Period[],
 ): string[] {
@@ -72,7 +76,7 @@ export function monthsShortOfPurchases(
   if (!from || !to) return [];
   // Achats et ventes seulement : salaires, commissions et livraisons sans facture n'y entrent pas, et leur calcul prenait
   // plus de la moitié du temps, treize fois de suite (audit 360°, chantier 10, tour 46).
-  const utiles = { ...inputs, payrollInputs: AUCUN_SALAIRE, feeRules: [], deliveries: [] };
+  const utiles = inputsForGoods(inputs);
   const total = goodsOf(operatingResultFromInputs(utiles, { from, to }, establishmentIds, false));
   return months
     .filter((m) => {

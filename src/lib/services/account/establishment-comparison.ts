@@ -3,7 +3,7 @@
  * établissements classés par ratio matière, pertes et écarts de stock, et résumé Achats du lundi envoyé par e-mail aux
  * membres qui l'ont demandé.
  * Chaque chiffre vient du moteur de son module, jamais recalculé ici :
- *  - CA HT et ratio matière : résultat estimé (`getOperatingResult`, droit « finance.view ») ;
+ *  - CA HT et ratio matière : résultat estimé (`goodsAndRevenue`, droit « finance.view ») ;
  *  - achats : factures d'achat nettes des avoirs (`queryPurchaseLines`), à défaut les réceptions des commandes ;
  *  - pertes : pertes déclarées valorisées (hors retours au fournisseur, qui passent par une demande d'avoir) ;
  *  - écart de stock : écart inexpliqué entre les deux derniers inventaires validés (`theoreticalGap`) ;
@@ -37,7 +37,7 @@ import { todayParis } from "@/lib/web/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { withSideRatios } from "@/lib/services/team/my-money";
 import { lateSalesOn } from "@/lib/services/finance/forecast";
-import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { goodsAndRevenue, type GoodsResult } from "@/lib/services/steering/reporting";
 import { queryPurchaseLines } from "@/lib/services/finance/expenses";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
 import { supplierGaps } from "@/lib/services/purchasing/supplier-control";
@@ -162,7 +162,7 @@ async function purchasesByEstablishment(
  * matière les comptait déjà pendant que la colonne « Achats HT » disait « Donnée manquante ». Une consommation entre deux
  * inventaires n'est pas un achat : elle ne remplace rien.
  */
-function purchasesOr(known: Figure, op: Awaited<ReturnType<typeof getOperatingResult>> | null): Figure {
+function purchasesOr(known: Figure, op: GoodsResult | null): Figure {
   if (known.value !== null || !op || op.cogsMethod.method !== "purchases") return known;
   const amount = goodsHt(op.chargesByCategory);
   if (amount === null) return known;
@@ -297,7 +297,7 @@ async function foodInvoicesIncomplete(
     [
       { from: lastYear(period.from), to: lastYear(period.to) },
       { from: addDaysIso(period.from, -USUAL_DAYS), to: addDaysIso(period.from, -1) },
-    ].map((p) => getOperatingResult(ctx, [establishmentId], p, dbx)),
+    ].map((p) => goodsAndRevenue(ctx, [establishmentId], p, dbx)),
   );
   // Un ratio est déjà une part du CA : comparé tel quel, sur 100 € de ventes.
   const share = (v: string | null) => ({ purchasesHt: v, revenueHt: "100" });
@@ -348,7 +348,7 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
     Promise.all(
       ests.map(async (e) => {
         const [op, gap] = await Promise.all([
-          canFinance ? getOperatingResult(ctx, [e.id], period, dbx) : null,
+          canFinance ? goodsAndRevenue(ctx, [e.id], period, dbx) : null,
           canStock ? lastStockGap(ctx, e.id, asOf, isDemo, dbx) : null,
         ]);
         const shown = op ? await withSideRatios(ctx, [e.id], period, op, dbx) : null;
@@ -475,7 +475,7 @@ export async function weeklyDigestFor(
   ]);
   const establishments: DigestEstablishment[] = [];
   for (const e of ests) {
-    const op = canFinance ? await getOperatingResult(ctx, [e.id], week, dbx) : null;
+    const op = canFinance ? await goodsAndRevenue(ctx, [e.id], week, dbx) : null;
     const gap = canStock ? await lastStockGap(ctx, e.id, week.to, isDemo, dbx) : null;
     // L'écart de stock n'apparaît que s'il porte sur un inventaire compté pendant la semaine (sinon il a déjà été signalé).
     const fresh = gap?.period && gap.period.to >= week.from ? gap : null;
