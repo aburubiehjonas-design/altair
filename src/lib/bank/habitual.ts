@@ -7,7 +7,7 @@
  */
 import { Money } from "@/lib/finance";
 import { addDays } from "@/lib/reservations/rules";
-import { addMonths, bankCategoryLabel, type BankCategory } from "./rules";
+import { addMonths, bankCategoryLabel, occurrences, type BankCategory } from "./rules";
 
 export interface PastTx {
   date: string;
@@ -67,6 +67,16 @@ type Payment = { on: string; amount: Money };
 const biggest = (xs: Payment[]) => xs.reduce((a, x) => (x.amount.compare(a.amount) > 0 ? x : a));
 
 /**
+ * Jour habituel d'un paiement. Payé le dernier jour d'un mois court (30 novembre, 28 février), il se lit sur le paiement
+ * d'avant : le 31 octobre dit « fin de mois », et décembre était prévu le 30 au lieu du 31 (C19-254).
+ */
+function usualDay(on: string, before: Payment[]): number {
+  const day = Number(on.slice(8, 10));
+  if (addDays(on, 1).slice(8, 10) !== "01") return day;
+  return Math.max(day, ...before.map((p) => Number(p.on.slice(8, 10))));
+}
+
+/**
  * Échéances d'un mois, dans l'ordre des dates : `amount` réparti comme les paiements du dernier mois (acompte le 15, solde
  * le 3). Un paiement sous 15 % du mois rejoint la plus grosse échéance, pour ne pas découper en petites lignes.
  */
@@ -86,7 +96,8 @@ function slotsOf(payments: Payment[], total: Money, amount: Money): Payment[] {
  * Sorties mensuelles et trimestrielles à venir entre `today` et `end`.
  * - mensuelle : présente dans chacun des deux derniers mois complets couverts par l'historique ; montant moyen de ces mois,
  *   aux jours des paiements du dernier mois (acompte et solde restent deux échéances) ;
- * - trimestrielle (loyer, cotisations, emprunt, frais) : deux paiements à trois mois d'écart, rien entre les deux ;
+ * - trimestrielle (loyer, cotisations, emprunt, frais) : deux paiements à trois mois d'écart, rien entre les deux ; arrêtée
+ *   si la banque est lue un mois après l'échéance sans la voir ;
  * - dernier mois pas entièrement lu (relevé en retard) : les deux mois d'avant servent de repère (C19-120) ;
  * - mois en cours : seul le reste à payer compte ; payé à 80 % ou plus, le mois est considéré comme réglé.
  */
@@ -147,8 +158,8 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
     }
     const last = byMonth.get(m1);
     /** Même jour dans le mois `key` (ou le suivant, salaire payé début de mois) ; le 31 devient le 30 ou le 28. */
-    const dateIn = (key: string, on: string) =>
-      addMonths(key, monthStart(on) === keyOf(on) ? 0 : 1, Number(on.slice(8, 10)));
+    const dateIn = (key: string, on: string, before: Payment[]) =>
+      addMonths(key, monthStart(on) === keyOf(on) ? 0 : 1, usualDay(on, before));
     if (last && covered(m1) && covered(m2) && byMonth.has(m2)) {
       const amount = mean([last.total, byMonth.get(m2)!.total]);
       const slots = slotsOf(last.payments, last.total, amount);
@@ -170,7 +181,7 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
           else open.push({ on: slot.on, due });
         }
         for (const o of open) {
-          let date = dateIn(key, o.on);
+          let date = dateIn(key, o.on, byMonth.get(m2)!.payments);
           if (key <= current && date < today) date = today;
           if (date > end) continue;
           out.push({ date, amount: o.due.round().negate().toFixed(), category, label: `${label} (habituel)` });
@@ -185,8 +196,10 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
     if (!a || addMonths(a, 3, 1) !== b) continue;
     const ref = byMonth.get(b)!;
     for (let key = addMonths(b, 3, 1), i = 0; i < 5; key = addMonths(key, 3, 1), i++) {
-      const date = dateIn(key, biggest(ref.payments).on);
+      const date = dateIn(key, biggest(ref.payments).on, byMonth.get(a)!.payments);
       if (date > end) break;
+      // La banque est lue un mois au-delà de l'échéance et rien n'est passé : la sortie s'est arrêtée (C19-250).
+      if (lastRead >= addDays(date, 31)) break;
       out.push({
         date: date < today ? today : date,
         amount: ref.total.round().negate().toFixed(),
@@ -196,6 +209,62 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
     }
   }
   return out.sort((x, y) => x.date.localeCompare(y.date) || x.label.localeCompare(y.label));
+}
+
+/** Sortie saisie dans Flux prévus. */
+export interface PlannedOutflow {
+  category: string | null;
+  /** Montant signé (sortie négative). */
+  amount: string;
+  startDate: string;
+  recurrence: string;
+  endDate: string | null;
+}
+/**
+ * Flux prévus et sorties habituelles de la même catégorie (C19-249). Un flux qui revient remplace l'habitude à partir de
+ * son premier mois. Un flux « une seule fois » ne la remplace que ce mois-là, et seulement s'il en a à peu près le montant :
+ * une prime de 500 € rangée dans « Salaires » effaçait tous les salaires de la prévision.
+ */
+export function plannedOver(plans: readonly PlannedOutflow[], today: string, end: string) {
+  const live = plans.filter((p) => p.category && Money.of(p.amount).isNegative() && occurrences(p, today, end).length);
+  const keyOf = (category: string, date: string) => monthStart(addDays(date, -shiftOf(category as BankCategory)));
+  /** Premier mois couvert par un flux qui revient, par catégorie. */
+  const since = new Map<string, string>();
+  for (const p of live.filter((x) => x.recurrence !== "once")) {
+    const key = keyOf(p.category!, p.startDate);
+    if (!since.has(p.category!) || key < since.get(p.category!)!) since.set(p.category!, key);
+  }
+  const once = live.filter((p) => p.recurrence === "once");
+  return {
+    /** Toutes les catégories saisies, même une seule fois. */
+    categories: new Set(live.map((p) => p.category!)),
+    /** Catégories déjà entièrement remplacées par un flux qui revient. */
+    replaced: new Set([...since].filter(([c, key]) => key <= keyOf(c, today)).map(([c]) => c)),
+    /** Sorties habituelles que les flux prévus ne contiennent pas déjà. */
+    keep(flows: readonly HabitualFlow[]): HabitualFlow[] {
+      const kept = new Set(flows.filter((f) => !(keyOf(f.category, f.date) >= (since.get(f.category) ?? "9999"))));
+      const months = new Set(once.map((p) => `${p.category}|${keyOf(p.category!, p.startDate)}`));
+      for (const month of months) {
+        const same = [...kept].filter((f) => `${f.category}|${keyOf(f.category, f.date)}` === month);
+        const typed = once.filter((p) => `${p.category}|${keyOf(p.category!, p.startDate)}` === month);
+        const total = (xs: readonly { amount: string }[]) => Money.sum(xs.map((x) => Money.of(x.amount).negate()));
+        if (total(typed).compare(total(same).mul("0.8")) >= 0) {
+          same.forEach((f) => kept.delete(f));
+          continue;
+        }
+        // Acompte et solde sont deux échéances : un flux du montant de l'une ne remplace que celle-là.
+        for (const p of typed) {
+          const v = Money.of(p.amount).negate();
+          const twin = same.find((f) => {
+            const due = Money.of(f.amount).negate();
+            return kept.has(f) && v.compare(due.mul("0.8")) >= 0 && v.compare(due.mul("1.2")) <= 0;
+          });
+          if (twin) kept.delete(twin);
+        }
+      }
+      return flows.filter((f) => kept.has(f));
+    },
+  };
 }
 
 /**
