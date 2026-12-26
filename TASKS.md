@@ -474,6 +474,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 48 (v0.2438) : la démonstration mène à la création du compte.
 - [x] Audit 360°, chantier 09, site vitrine, tour 49 (v0.2488) : à l'inscription, une faute de frappe est dite sur sa case, avant l'envoi.
 - [x] Audit 360°, chantier 09, site vitrine, tour 50 (v0.2527) : la sécurité expliquée simplement, fin d'inscription plus claire.
+- [x] Audit 360°, chantier 09, site vitrine, tour 51 (v0.2571) : questions d'urgence et de décision à IA.LTAIR, images de l'application à jour.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
