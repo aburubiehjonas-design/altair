@@ -13,7 +13,8 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { runEngine, qpdfArgFile } from "./exec";
 import { fittingRuns, takePnm } from "./page-raster";
-import { missingAmounts, splitPages, wordRetention } from "./parse";
+import { splitPages } from "./parse";
+import { missingAmounts, wordRetention } from "./retention";
 import { checkStructure } from "./structure";
 import { sniffFormat, type RealFormat } from "./sniff";
 

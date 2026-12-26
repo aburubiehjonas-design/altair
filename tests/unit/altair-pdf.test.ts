@@ -13,16 +13,14 @@ import { TOOLS, TOOL_CATEGORIES, searchTools, toolById } from "@/lib/pdf-engine/
 import { lineDiff } from "@/lib/pdf-engine/diff";
 import { checkFinancialText, confusableNumber } from "@/lib/pdf-engine/finance-check";
 import {
-  amountsIn,
-  missingAmounts,
   parseCheckOutput,
   parsePageRanges,
   parsePdfFonts,
   scanActiveContent,
   hasActiveContent,
   splitPages,
-  wordRetention,
 } from "@/lib/pdf-engine/parse";
+import { amountsIn, missingAmounts, wordRetention } from "@/lib/pdf-engine/retention";
 import { inkRatio, qcVerdict, samplePages } from "@/lib/pdf-engine/qc";
 import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signature-verdict";
 import { isImageFormat, sniffFormat } from "@/lib/pdf-engine/sniff";

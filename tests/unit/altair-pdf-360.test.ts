@@ -15,7 +15,7 @@ import {
   sweepJobs,
   type JobView,
 } from "@/lib/pdf-engine/jobs";
-import { wordRetention } from "@/lib/pdf-engine/parse";
+import { wordRetention } from "@/lib/pdf-engine/retention";
 import { pageRuns } from "@/lib/pdf-engine/qc";
 import { drawings, dropHiddenAppearances, layersOff } from "@/lib/pdf-engine/hidden";
 import { paperLevel, turnedSize, untilt } from "@/lib/pdf-engine/ocr-variants";

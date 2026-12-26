@@ -18,7 +18,7 @@ import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
 import { hasWordThenDigit } from "@/lib/ocr/tesseract";
 import { lineDiff } from "@/lib/pdf-engine/diff";
 import { checkFinancialText } from "@/lib/pdf-engine/finance-check";
-import { missingAmounts, wordRetention } from "@/lib/pdf-engine/parse";
+import { missingAmounts, wordRetention } from "@/lib/pdf-engine/retention";
 import {
   cleanHtml as cleanHtmlSteps,
   cleanOpenDocumentXml as cleanOpenDocumentXmlSteps,

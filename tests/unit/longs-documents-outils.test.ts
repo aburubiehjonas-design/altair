@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { lineDiff } from "@/lib/pdf-engine/diff";
 import { refuseTooManyWords } from "@/lib/pdf-engine/helpers";
-import { hasWords, missingAmounts, wordRetention } from "@/lib/pdf-engine/parse";
+import { hasWords, missingAmounts, wordRetention } from "@/lib/pdf-engine/retention";
 import { leftoverInAll, loneParts } from "@/lib/pdf-engine/redact";
 
 /**
