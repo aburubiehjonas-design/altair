@@ -276,7 +276,7 @@ export default async function TeamPage({
                   const name = `${e.firstName} ${e.lastName}`;
                   return (
                     <tr key={e.id} className="[&>td]:border-b [&>td]:border-border">
-                      <td className="py-3.5 pl-6 pr-3">
+                      <td className="min-w-40 py-3.5 pl-6 pr-3">
                         <div className="flex items-center gap-3">
                           <span
                             aria-hidden
@@ -284,7 +284,7 @@ export default async function TeamPage({
                           >
                             {initials(e.firstName, e.lastName)}
                           </span>
-                          <span className="min-w-0">
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
                             <Link
                               href={`/equipe/${e.id}`}
                               className="font-medium text-fg underline-offset-2 hover:text-accent hover:underline"
