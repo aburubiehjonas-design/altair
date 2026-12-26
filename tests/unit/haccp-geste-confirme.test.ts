@@ -27,7 +27,7 @@ describe("les autres gestes qui font disparaître leur formulaire (tour 107)", (
   it.each([
     ["pms/forms.tsx", "savePmsSettingsAction, undefined, vu"],
     ["temperatures-produit/product-temp-forms.tsx", "finishProductTempAction"],
-    ["refroidissement/method-forms.tsx", "archiveCoolingMethodAction"],
+    ["refroidissement/method-forms.tsx", "archiveCoolingMethodAction, undefined, vu"],
     ["thermometres/thermo-forms.tsx", "retireThermometerAction"],
     ["controleur/share-form.tsx", "revokeHaccpShareAction"],
   ])("%s garde la réponse", (f, action) => {
