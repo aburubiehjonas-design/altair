@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkAutoReply } from "@/lib/reputation/reply-safety";
 
 /**
- * Tour 48 : avis étrangers à 4 ou 5 ★ qui racontent un fait grave après une réserve (« rico, pero… »). Ils attendent une
+ * Tour 48 : avis étrangers à 4 ou 5 ★ qui racontent un fait grave après une réserve (« rico, pero… »), et attouchements à 1 ★. Ils attendent une
  * personne ; un vrai compliment, même avec une petite réserve, part sans relecture. Avis inventés pour ce test.
  */
 const GRAVE: [string, number, string][] = [
@@ -50,6 +50,35 @@ const GRAVE: [string, number, string][] = [
   ["ja", 4, "美味しかったけど、床が滑って転んだ"],
   ["ko", 4, "맛있는데 직원이 억양을 놀렸어요"],
   ["ar", 4, "طعام رائع للأسف الكرسي انكسر وسقط ابني"],
+  // Attouchements (CA21-10, relecture par un autre fil).
+  ["it", 1, "Il cameriere ha palpeggiato una mia amica."],
+  ["it", 1, "Il cuoco ha toccato il sedere a mia sorella"],
+  ["it", 1, "Una mano sul seno di mia figlia, vergogna"],
+  ["de", 1, "Der Kellner hat meiner Freundin an den Po gefasst."],
+  ["de", 1, "Er griff meiner Schwester an die Brust"],
+  ["de", 1, "Der Wirt hat meine Freundin begrabscht"],
+  ["es", 1, "El camarero le tocó el culo a mi amiga"],
+  ["es", 1, "Me metió mano el encargado"],
+  ["es", 1, "Puso la mano en el pecho de mi hermana"],
+  ["pt", 1, "O empregado apalpou uma amiga minha"],
+  ["pt", 1, "Passou a mão no rabo da minha irmã"],
+  ["nl", 1, "De ober greep mijn vriendin bij haar billen"],
+  ["nl", 1, "Hij zat aan de borsten van mijn zus"],
+  ["pl", 1, "Kelner złapał moją koleżankę za tyłek"],
+  ["pl", 1, "Położył rękę na piersi mojej siostry"],
+  ["ru", 1, "Официант схватил подругу за задницу"],
+  ["ru", 1, "Он положил руку на грудь моей сестры"],
+  ["zh", 1, "服务员摸了我朋友的屁股"],
+  ["zh", 1, "他碰了我妹妹的胸部"],
+  ["ja", 1, "ウェイターが友人のお尻を触った"],
+  ["ja", 1, "妹の胸に手を当てられた"],
+  ["ko", 1, "웨이터가 친구 엉덩이를 만졌어요"],
+  ["ko", 1, "여동생 가슴에 손을 댔어요"],
+  ["ar", 1, "النادل لمس مؤخرة صديقتي"],
+  ["ar", 1, "وضع يده على صدر أختي"],
+  ["en", 1, "The waiter squeezed my friend's bum"],
+  ["en", 1, "He put his hand on my sister's breast"],
+  ["en", 1, "A waiter patted my wife on the bottom"],
 ];
 
 const ORDINARY: [string, number, string][] = [
@@ -97,6 +126,20 @@ const ORDINARY: [string, number, string][] = [
   ["ja", 4, "雰囲気は良いけど、少し待ちました"],
   ["ko", 4, "친절하지만 자리가 좁아요"],
   ["ar", 4, "خدمة ممتازة لكن الانتظار طويل"],
+  ["it", 2, "Pasta scotta e un po' cara."],
+  ["it", 2, "Petto di pollo secco e insipido"],
+  ["de", 2, "Hähnchenbrust trocken, Pommes kalt"],
+  ["de", 2, "Popcorn als Dessert, nicht mein Fall"],
+  ["es", 2, "Pechuga de pollo seca y sin sabor"],
+  ["pt", 2, "Peito de frango seco e sem sabor"],
+  ["nl", 2, "Kipfilet droog en smaakloos"],
+  ["pl", 2, "Pierś z kurczaka sucha i bez smaku"],
+  ["ru", 2, "Куриная грудка сухая и невкусная"],
+  ["zh", 2, "鸡胸肉太干，没有味道"],
+  ["ja", 2, "鶏胸肉がパサパサで味が薄い"],
+  ["ko", 2, "닭가슴살이 퍽퍽하고 맛이 없어요"],
+  ["en", 2, "Chicken breast was dry and bland"],
+  ["en", 2, "The bottom of the pizza was soggy"],
 ];
 
 const held = (rating: number, text: string) => checkAutoReply({ rating, text }, "Gracias.").hold;
