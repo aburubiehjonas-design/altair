@@ -21,6 +21,8 @@ const FAINT = 170;
 const NEAR = 3;
 /** Traits au plus par sens : un tableau de plusieurs centaines de lignes en a moins, une trame de tirets bien davantage. */
 const MOST_RULES = 1500;
+/** Cases d'un tableau tracé au plus : un papier millimétré en compte davantage, ses mots se lisent sans lui (C13-183). */
+const MOST_CELLS = 60_000;
 /** Une affiche A0 à `RULES_DPI`. */
 const MOST_PIXELS = 16_000_000;
 /** Page trop grande pour y chercher traits et dessins point par point : son texte se lit quand même. */
@@ -167,7 +169,7 @@ export function ruledTables(words: PlacedWord[], rules: Rules): Grid[] {
     const xs = cluster([...g.down.map((r) => r.at), ...ends(g.across)], near);
     const ys = cluster([...g.across.map((r) => r.at), ...ends(g.down)], near);
     const [cols, rows] = [xs.length - 1, ys.length - 1];
-    if (cols < 2 || rows < 1) continue;
+    if (cols < 2 || rows < 1 || cols * rows > MOST_CELLS) continue;
     const inside = words.filter((w) => {
       const m = middle(w);
       return !taken.has(w) && m.x > xs[0]! && m.x < xs[cols]! && m.y > ys[0]! && m.y < ys[rows]!;

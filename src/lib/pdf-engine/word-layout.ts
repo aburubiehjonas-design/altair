@@ -585,6 +585,9 @@ function runs(group: Row[]): Row[][] {
   return out;
 }
 
+/** Cases d'un tableau sans trait au plus : au-delà, la page est fabriquée et reste du texte (C13-183). */
+const MOST_CELLS = 100_000;
+
 /** Tableaux sans trait : lignes dont les cases s'alignent, à textes courts. Deux colonnes de journal n'en sont pas un. */
 export function looseTables(words: PlacedWord[], right: number): Grid[] {
   const out: Grid[] = [];
@@ -592,7 +595,8 @@ export function looseTables(words: PlacedWord[], right: number): Grid[] {
   for (const g of rowGroups(words).flatMap(runs)) {
     const { cols, clash } = columnsOf(g);
     const cells = g.flatMap((r) => r.cells);
-    if (cols.length < 2 || clash || g.filter(multi).length < 0.6 * g.length) continue;
+    if (cols.length < 2 || clash || cols.length * g.length > MOST_CELLS || g.filter(multi).length < 0.6 * g.length)
+      continue;
     if (median(cells.map((c) => c.text.length)) > 28) continue;
     if (g.length === 1 && g[0]!.cells.some((c, i, all) => i && c.x0 - all[i - 1]!.x1 < 2 * (g[0]!.y1 - g[0]!.y0)))
       continue;

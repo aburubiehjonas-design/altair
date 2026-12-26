@@ -8,6 +8,7 @@
  */
 import { and, asc, eq } from "drizzle-orm";
 import { openZip } from "@/lib/files/unzip";
+import { souffleur } from "@/lib/web/souffleur";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { HCR_POSITIONS } from "@/lib/team/hr";
 import { TrameError, parseTrame } from "@/lib/team/contract-trames";
@@ -72,7 +73,10 @@ export async function uploadTrames(
   await requireEstablishment(ctx, establishmentId, dbx);
   const result: TrameUploadResult = { saved: [], rejected: [] };
   const seen = new Set<string>();
+  const souffle = souffleur();
   for (const f of docxFiles(files).sort((a, b) => a.name.localeCompare(b.name))) {
+    // Soixante contrats se lisent l'un après l'autre : les pages des autres personnes passent entre deux.
+    await souffle();
     try {
       const t = parseTrame(f.bytes);
       if (!t.position) throw new TrameError(`poste « ${t.trameTitle} » absent de la liste des postes ALTAIR`);
