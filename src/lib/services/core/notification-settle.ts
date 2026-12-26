@@ -122,6 +122,13 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
       and x.status = 'en_cours' and x.cancelled_at is null and ${HREF} like '%#suivi-' || x.id::text`,
   },
   {
+    // C01-319 : plus aucun fichier importé à reprendre dans ce restaurant (repris ou annulé).
+    kinds: ["import_a_reprendre"],
+    open: sql`select 1 from ${schema.haccpImportBatches} x join ${schema.auditLog} l on l.organization_id = x.organization_id
+        and l.entity_type = 'haccp_import_batch' and l.entity_id = x.id::text and l.action = 'haccp.import_recheck'
+      where x.cancelled_at is null and (l.after->>'wrong')::int > 0 and ${sameScope(sql`x`)}`,
+  },
+  {
     kinds: ["ecart_ouvert", "ecart_en_retard"],
     open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null and ${sameScope(sql`x`)}`,
   },

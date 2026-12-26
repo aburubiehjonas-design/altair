@@ -77,4 +77,19 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
     expect(list).toContain('name="clientRef"');
     expect(readFileSync(`${ROOT}/offline-sync.tsx`, "utf8")).not.toContain("useActionState(");
   });
+  it("C01-311 : une création faite en cuisine n'attend pas plusieurs minutes un Wi-Fi sans Internet", () => {
+    for (const [f, a] of [
+      ["alerte/forms.tsx", "supplierRecallAction"],
+      ["alerte/forms.tsx", "tiacAction"],
+      ["thermometres/thermo-forms.tsx", "checkThermometerAction"],
+      ["refroidissement/cooling-forms.tsx", "startCoolingAction"],
+      ["temperatures-produit/product-temp-forms.tsx", "startProductTempAction"],
+      ["tracabilite/photo-picker.tsx", "addTracePhotosAction"],
+    ])
+      expect(readFileSync(`${ROOT}/${f}`, "utf8"), a).toMatch(
+        new RegExp(
+          String.raw`useEnvoiGarde\(\s*sansCoupure\(${a}, \{ uneFois: true, attente: haccpWait \}\),\s*idle,?\s*\)`,
+        ),
+      );
+  });
 });
