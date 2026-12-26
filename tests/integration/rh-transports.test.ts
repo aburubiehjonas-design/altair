@@ -78,8 +78,14 @@ describe("Navigo et transports", () => {
     // Décembre : finit dans moins de 30 jours → demande ciblée, une seule fois.
     const dec = await transportBoard(A.ctx, est, "2026-12", "2026-12-10");
     expect(dec.rows.find((r) => r.employeeId === tom)!.status).toBe("expire_bientot");
-    expect((await sendTransportRequests(A.ctx, est, "2026-12", "2026-12-10")).sent).toBe(1);
-    expect(await sendTransportRequests(A.ctx, est, "2026-12", "2026-12-10")).toEqual({ sent: 0, skipped: 1 });
+    // C16-215 : Tom n'a pas l'appli, rien n'est noté comme demandé. Avec son accès, la demande part.
+    const ask = () => sendTransportRequests(A.ctx, est, "2026-12", "2026-12-10");
+    expect(await ask()).toEqual({ sent: 0, skipped: 0, noAccess: 1 });
+    expect(await db.$count(schema.employeeTransportRequests)).toBe(0);
+    const g = await grantEmployeeAccess(A.ctx, tom);
+    await acceptInvite(g.token!, "MotDePasse-Essai-1", { ip: "203.0.113.10", userAgent: "vitest" });
+    expect(await ask()).toEqual({ sent: 1, skipped: 0, noAccess: 0 });
+    expect(await ask()).toEqual({ sent: 0, skipped: 1, noAccess: 0 });
   });
 
   it("le salarié dépose son Navigo mois : à vérifier, rien sur la paie avant validation", async () => {
@@ -186,6 +192,8 @@ describe("Navigo et transports", () => {
   });
 
   it("relance automatique : seulement les titres utiles, une fois par mois, jamais la nuit", async () => {
+    const g = await grantEmployeeAccess(A.ctx, sam);
+    await acceptInvite(g.token!, "MotDePasse-Essai-1", { ip: "203.0.113.11", userAgent: "vitest" });
     // 3 janvier : un mensuel manquant n'est pas encore dû ; l'annuel de Tom est terminé mais attend aussi le 5.
     expect(await runTransportReminders(new Date("2027-01-03T09:00:00Z"), 10, db, { force: true })).toEqual({
       sent: 0,

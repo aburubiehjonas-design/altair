@@ -578,8 +578,18 @@ export async function sendTransportRequests(
       (!employeeIds || employeeIds.includes(r.employeeId)),
   );
   let sent = 0,
-    skipped = 0;
+    skipped = 0,
+    noAccess = 0;
+  const reachable = await withAccess(
+    ctx.organizationId,
+    targets.map((t) => t.employeeId),
+    dbx,
+  );
   for (const t of targets) {
+    if (!reachable.has(t.employeeId)) {
+      noAccess++;
+      continue;
+    }
     const done = await dbx.transaction(async (tx) => {
       const inserted = await tx
         .insert(R)
@@ -624,7 +634,24 @@ export async function sendTransportRequests(
     if (done) sent++;
     else skipped++;
   }
-  return { sent, skipped };
+  return { sent, skipped, noAccess };
+}
+
+/**
+ * Salariés qui ouvrent Mon espace. Pour les autres, rien n'est noté comme demandé (C16-215) : la page disait « Demande envoyée »
+ * alors que personne n'avait rien reçu, et la demande ne repartait plus du mois.
+ */
+async function withAccess(organizationId: string, employeeIds: string[], dbx: DB): Promise<Set<string>> {
+  if (!employeeIds.length) return new Set();
+  const E = schema.employees,
+    M = schema.memberships;
+  const rows = await dbx
+    .select({ id: E.id })
+    .from(E)
+    .innerJoin(M, and(eq(M.userId, E.userId), eq(M.organizationId, E.organizationId)))
+    .innerJoin(schema.users, and(eq(schema.users.id, M.userId), isNull(schema.users.disabledAt)))
+    .where(and(eq(E.organizationId, organizationId), inArray(E.id, employeeIds)));
+  return new Set(rows.map((r) => r.id));
 }
 
 /** Délai avant la seconde relance automatique d'une demande restée sans réponse (audit RH du 21/12, RH-15). */
@@ -683,8 +710,13 @@ export async function sendTransportSecondReminders(
       .map((a) => a.entityId),
   );
   let sent = 0;
+  const reachable = await withAccess(
+    ctx.organizationId,
+    old.map((o) => o.employeeId),
+    dbx,
+  );
   for (const o of old) {
-    if (already.has(o.employeeId)) continue;
+    if (already.has(o.employeeId) || !reachable.has(o.employeeId)) continue;
     await dbx.transaction(async (tx) => {
       const [e] = await tx
         .select({ userId: schema.employees.userId })

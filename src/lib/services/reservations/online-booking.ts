@@ -31,7 +31,7 @@ import { createReservation } from "@/lib/services/reservations/reservations";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { notify } from "@/lib/services/core/feedback";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
-import { membersWith } from "@/lib/services/core/notification-commun";
+import { ifSomeoneTold, membersWith, mustReach } from "@/lib/services/core/notification-commun";
 import { writeAudit } from "@/lib/services/core/audit";
 import { sousLimite } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -269,10 +269,9 @@ export async function signalerPagesCoupees(dbx: DB = defaultDb): Promise<number>
   for (const r of rows)
     try {
       if (await isPublicBookingOpen(r.token!, dbx)) continue;
-      await dbx.transaction(async (tx) => {
+      const told = await ifSomeoneTold(dbx, async (tx) => {
         const who = await membersWith(tx, r.org, "reservations.settings", r.est);
-        if (!who.length) return;
-        await dispatchNotification(tx, r.org, who, {
+        const reached = await dispatchNotification(tx, r.org, who, {
           category: "reservations",
           kind: "page_reservation_coupee",
           establishmentId: r.est,
@@ -280,6 +279,8 @@ export async function signalerPagesCoupees(dbx: DB = defaultDb): Promise<number>
           body: "La personne qui l'avait ouverte n'a plus l'accès nécessaire : vos clients ne peuvent plus réserver en ligne. Enregistrez de nouveau les réglages pour la rouvrir.",
           href: `/reservations-google?e=${r.est}`,
         });
+        // Personne ne l'a reçue (C16-217) : elle repart à la passe suivante.
+        mustReach(reached);
         await writeAudit(tx, {
           organizationId: r.org,
           userId: null,
@@ -287,8 +288,9 @@ export async function signalerPagesCoupees(dbx: DB = defaultDb): Promise<number>
           entityType: "establishment",
           entityId: r.est,
         });
-        n++;
+        return true;
       });
+      if (told) n++;
     } catch (e) {
       console.error("[page de réservation coupée]", r.est, e);
     }
@@ -547,7 +549,7 @@ async function enregistrerReservation(
     );
     const again = await twinBooking(p, d, tx as unknown as DB);
     if (again) return { again };
-    return createReservation(
+    const made = await createReservation(
       p.ctx,
       {
         establishmentId: p.e.id,
@@ -570,6 +572,17 @@ async function enregistrerReservation(
       },
       tx as unknown as DB,
     );
+    // L'équipe est prévenue avec l'enregistrement (C16-213) : une coupure entre les deux gardait la réservation sans que personne
+    // ne le sache, et le client qui recommençait retrouvait la sienne, toujours sans prévenir.
+    const ids = await managersOf(p.s.organizationId, p.e.id, "reservations.manage", tx as unknown as DB);
+    const frDay = d.day.split("-").reverse().join("/");
+    await notify(tx, p.s.organizationId, ids, {
+      kind: "reservation_en_ligne",
+      title: `Réservation en ligne${status === "en_attente" ? " à confirmer" : ""} : ${made.reservation.name}, ${d.covers} pers.`,
+      body: `${frDay} à ${d.time.replace(":", " h ")} · ${p.e.name}`,
+      href: reservationNoticeHref(p.e.id, d.day),
+    });
+    return made;
   });
   if ("again" in made) {
     await rendre();
@@ -649,15 +662,6 @@ async function enregistrerReservation(
         cfg,
       );
   }
-  // Prévenir dans la cloche les personnes qui gèrent les réservations de cet établissement.
-  const ids = await managersOf(p.s.organizationId, p.e.id, "reservations.manage", dbx);
-  const frDay = d.day.split("-").reverse().join("/");
-  await notify(dbx, p.s.organizationId, ids, {
-    kind: "reservation_en_ligne",
-    title: `Réservation en ligne${status === "en_attente" ? " à confirmer" : ""} : ${reservation.name}, ${d.covers} pers.`,
-    body: `${frDay} à ${d.time.replace(":", " h ")} · ${p.e.name}`,
-    href: reservationNoticeHref(p.e.id, d.day),
-  });
   return { status, organizationId: p.s.organizationId, manageToken: reservation.manageToken, emailed };
 }
 
@@ -863,26 +867,37 @@ async function enregistrerDemandeGroupe(
     await rendre();
     return { leadId: twin.id, organizationId: p.s.organizationId };
   }
-  const lead = await createLead(
-    p.ctx,
-    {
-      establishmentId: p.e.id,
-      title,
-      eventKind: d.eventKind,
-      eventDate: d.eventDate,
-      guests: d.guests,
-      contactName: d.contactName,
-      company: d.company,
-      email: d.email,
-      phone: d.phone,
-      source: "site",
-      nextActionOn: today,
-      nextAction: menu ? "Envoyer le devis du menu choisi" : "Répondre à la demande en ligne",
-      notes,
-    },
-    dbx,
-  );
-  if (menu) await dbx.update(schema.leads).set({ setMenuId: menu.id }).where(eq(schema.leads.id, lead.id));
+  // Demande et alerte d'un seul tenant (C16-213).
+  const lead = await dbx.transaction(async (tx) => {
+    const lead = await createLead(
+      p.ctx,
+      {
+        establishmentId: p.e.id,
+        title,
+        eventKind: d.eventKind,
+        eventDate: d.eventDate,
+        guests: d.guests,
+        contactName: d.contactName,
+        company: d.company,
+        email: d.email,
+        phone: d.phone,
+        source: "site",
+        nextActionOn: today,
+        nextAction: menu ? "Envoyer le devis du menu choisi" : "Répondre à la demande en ligne",
+        notes,
+      },
+      tx as unknown as DB,
+    );
+    if (menu) await tx.update(schema.leads).set({ setMenuId: menu.id }).where(eq(schema.leads.id, lead.id));
+    const ids = await managersOf(p.s.organizationId, p.e.id, "quotes.manage", tx as unknown as DB);
+    await notify(tx, p.s.organizationId, ids, {
+      kind: "groupe_en_ligne",
+      title: `Demande en ligne : ${kind.toLowerCase()}, ${d.guests} pers.`,
+      body: `${d.contactName}${d.company ? ` · ${d.company}` : ""}${d.eventDate ? ` · ${d.eventDate.split("-").reverse().join("/")}` : ""} · ${p.e.name}`,
+      href: leadHref(p.e.id, lead.id),
+    });
+    return lead;
+  });
   if (d.email) {
     const cfg = await activeMailConfig(p.s.organizationId, dbx);
     if (cfg)
@@ -904,12 +919,5 @@ async function enregistrerDemandeGroupe(
         cfg,
       );
   }
-  const ids = await managersOf(p.s.organizationId, p.e.id, "quotes.manage", dbx);
-  await notify(dbx, p.s.organizationId, ids, {
-    kind: "groupe_en_ligne",
-    title: `Demande en ligne : ${kind.toLowerCase()}, ${d.guests} pers.`,
-    body: `${d.contactName}${d.company ? ` · ${d.company}` : ""}${d.eventDate ? ` · ${d.eventDate.split("-").reverse().join("/")}` : ""} · ${p.e.name}`,
-    href: leadHref(p.e.id, lead.id),
-  });
   return { leadId: lead.id, organizationId: p.s.organizationId };
 }
