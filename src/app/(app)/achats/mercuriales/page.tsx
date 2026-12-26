@@ -204,7 +204,7 @@ export default async function MercurialesPage({
       )}
       {(families.length > 1 || canEditCategories) && (
         <nav
-          aria-label="Catégories"
+          aria-label="Catégories de produits"
           className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1"
           data-mercuriale-families
         >
