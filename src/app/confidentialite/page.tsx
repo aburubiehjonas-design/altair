@@ -190,8 +190,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Conservation</strong> : les jetons d&apos;accès Google sont chiffrés. En cliquant sur « Déconnecter
-            Google », l&apos;accès est retiré chez Google et les données reçues de Google sont supprimées d&apos;ALTAIR.
-            Vous pouvez aussi retirer l&apos;accès depuis votre compte Google (myaccount.google.com/permissions).
+            Google », ou quand le compte ALTAIR du restaurant est effacé, l&apos;accès est retiré chez Google et les
+            données reçues de Google sont supprimées d&apos;ALTAIR. Vous pouvez aussi retirer l&apos;accès depuis votre
+            compte Google (myaccount.google.com/permissions).
           </li>
         </ul>
         <p lang="en">
