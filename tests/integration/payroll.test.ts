@@ -5,6 +5,8 @@ import { addContract } from "@/lib/services/team/team-contrats";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { validateShift } from "@/lib/services/team/planning-validation";
+import { hourBankBalances } from "@/lib/services/team/hour-bank";
+import { fullWeek } from "@/lib/services/team/planning-semaine";
 import { addManualEvent } from "@/lib/services/team/clock-corrections";
 import { monthCloseView } from "@/lib/services/finance/month-close";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
@@ -432,5 +434,27 @@ describe("préparation de la paie : changements en cours de mois", () => {
     expect(view.checks.find((c) => c.key === "durees-legales")?.detail).toContain(
       "Heures Essai : 55h la semaine du 07/09",
     );
+    // Partout ailleurs : ni majoration dans le coût, ni écart au contrat (C02-214, C02-215).
+    const { days } = await payrollCostInputs(A.ctx, [est], { from: "2026-09-07", to: "2026-09-13" });
+    const flat = (id: string) => [...new Set(days.filter((d) => d.employeeId === id).map((d) => d.flatRate))];
+    expect([flat(heures), flat(jours)]).toEqual([[false], [true]]);
+    const week = await fullWeek(A.ctx, est, "2026-09-07", db);
+    const line = (id: string) => week.rows.find((r) => r.employee.id === id)!;
+    expect(line(heures).contractMinutes).toBe(39 * 60);
+    expect(line(jours)).toMatchObject({ contractMinutes: null, diffMinutes: null });
+    const bank = (await hourBankBalances(A.ctx, est, "2026-09-12")).map((x) => x.id);
+    expect([bank.includes(heures), bank.includes(jours)]).toEqual([true, false]);
+    // Dimanche 6 septembre fini à 1 h, compté en août : le repos avant le lundi 7 est court (C02-216).
+    const sunday = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: heures,
+      date: "2026-09-06",
+      startTime: "18:00",
+      endTime: "01:00",
+    });
+    await validateShift(A.ctx, sunday.id, {});
+    const again = (await payrollMonth(A.ctx, est, "2026-09")).rows.find((r) => r.employee.id === heures)!;
+    expect(again.workedMin).toBe(55 * 60);
+    expect(again.legalOvers).toContainEqual({ kind: "repos", date: "2026-09-07", minutes: 9 * 60, limit: 11 * 60 });
   });
 });

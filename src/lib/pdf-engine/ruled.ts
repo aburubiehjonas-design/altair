@@ -168,6 +168,17 @@ export function ruledTables(words: PlacedWord[], rules: Rules): Grid[] {
     // Un tableau ouvert sur les côtés s'arrête au bout de ses traits.
     const xs = cluster([...g.down.map((r) => r.at), ...ends(g.across)], near);
     const ys = cluster([...g.across.map((r) => r.at), ...ends(g.down)], near);
+    // Un trait qui déborde un peu du cadre passe au milieu des mots écrits à côté : ce n'est pas une colonne de plus.
+    const cuts = (x: number) => {
+      const beside = words.filter((w) => {
+        const y = middle(w).y;
+        return y > ys[0]! && y < ys.at(-1)! && w.x0 < x && w.x1 > x;
+      });
+      return beside.length > 1 && beside.filter((w) => x - w.x0 > near && w.x1 - x > near).length > beside.length / 2;
+    };
+    const framed = (x: number) => g.down.some((r) => Math.abs(r.at - x) <= 2 * near);
+    if (xs.length > 2 && !framed(xs[0]!) && cuts(xs[0]!)) xs.shift();
+    if (xs.length > 2 && !framed(xs.at(-1)!) && cuts(xs.at(-1)!)) xs.pop();
     const [cols, rows] = [xs.length - 1, ys.length - 1];
     if (cols < 2 || rows < 1 || cols * rows > MOST_CELLS) continue;
     const inside = words.filter((w) => {

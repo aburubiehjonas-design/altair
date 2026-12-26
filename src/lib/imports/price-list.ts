@@ -413,20 +413,23 @@ function classify(header: string): { col: Col; score: number } | null {
       .replace(/\bp u\b/g, "pu")
       .replace(/\bh t\b/g, "ht")
       .replace(/\bt t c\b/g, "ttc")
-      .replace(/\bt v a\b/g, "tva"),
+      .replace(/\bt v a\b/g, "tva")
+      .replace(/\bp a\b/g, "pa")
+      // « PUHT », « PRIXHT » : écrits d'un seul tenant (C03-300).
+      .replace(/\b(prix|tarif|pu|pa)(ht|ttc)\b/g, "$1 $2"),
     w = h.split(" ");
   if (!h) return null;
   // « Unité de prix » dit l'unité, « Date tarif » et « Évolution prix » ne sont pas des prix (audit 24/12).
   if (/^unites? (de |du )?(prix|tarif)\b/.test(h)) return { col: "unit", score: 1 };
   if (/\b(date|evolution|variation|hausse|baisse|ecart)\b|^remise\b/.test(h)) return null;
-  if (/\b(prix|tarif|pu|cout|price)\b/.test(h) || h === "ht") {
+  if (/\b(prix|tarif|pu|pa|cout|price)\b/.test(h) || h === "ht") {
     let score = 1;
     if (/\bht\b/.test(h)) score += 2;
     if (/\bttc\b/.test(h)) score -= 3;
     if (/\b(nouveau|new|actuel)\b/.test(h)) score += 2;
     if (/\b(ancien|old|precedent)\b/.test(h)) score -= 2;
     // Le prix payé, jamais le prix public ni le prix de vente conseillé quand les deux sont dans le fichier (audit 24/12).
-    if (/\b(net|nets|remise|achat|facture)\b/.test(h)) score += 2;
+    if (/\b(net|nets|remise|achat|pa|facture)\b/.test(h)) score += 2;
     if (/\b(public|publics|conseille|vente|pvc|brut|catalogue)\b/.test(h)) score -= 4;
     return { col: "price", score };
   }
@@ -454,13 +457,31 @@ export function scientificCell(raw: string | null | undefined): string | null {
   return /^\d(\.\d{1,20})?E[+-]?\d{1,2}$/i.test(v) ? new D(v).toFixed() : null;
 }
 
-/** Prix texte (« 1 234,50 € », « 2.5 », « 1,2E-2 ») → décimal normalisé ≥ 0, ou null. */
+const FRACTIONS: Record<string, string> = { "½": "1/2", "¼": "1/4", "¾": "3/4", "⅓": "1/3", "⅔": "2/3", "⅛": "1/8" };
+/** « 1/2 kg », « 1 1/2 », « ½ » → « 0,5 kg », « 1,5 », « 0,5 » (C03-300) ; une date ou un calibre (« 5/6 ») reste tel quel. */
+export function fractionCell(raw: string): string {
+  const s = raw.trim().replace(/^(\d{0,4})\s*([½¼¾⅓⅔⅛])/, (_, n: string, f: string) => `${n} ${FRACTIONS[f]!}`.trim());
+  const m = /^(?:(\d{1,4})\s+)?([1-7])\s?\/\s?([2348])(?![\d/.,-])/.exec(s);
+  if (!m || Number(m[2]) >= Number(m[3])) return raw;
+  const value = new D(m[2]!)
+    .div(m[3]!)
+    .plus(m[1] ?? 0)
+    .toDecimalPlaces(4);
+  return value.toFixed().replace(".", ",") + s.slice(m[0].length);
+}
+
+/** Prix texte (« 1 234,50 € », « 2.5 », « 1,2E-2 », « 12,50 € H.T.* ») → décimal normalisé ≥ 0, ou null. */
 export function parsePriceCell(raw: string): string | null {
   if (raw.length > 60) return null;
-  let s = euroCents(raw)
+  // Renvoi « * », remarque sans chiffre « (promo) », « 12,- » et milliers à la suisse « 1'234,50 » (C03-300).
+  let s = euroCents(raw.replace(/\([^()\d]*\)\s*$/, "").replace(/[\s*]+$/, ""))
     .trim()
+    .replace(/(\d)['’](?=\d{3}(?!\d))/g, "$1")
+    .replace(/(\d)[.,]\s?[-–—]{1,2}(?=\D*$)/, "$1")
+    .replace(/\bH\.\s?T\.?$/i, "HT")
     .replace(/[\s  €]/g, "")
-    .replace(/(HT|EUR)$/i, "");
+    .replace(/HT$/i, "")
+    .replace(/(EUR|EUROS?)$/i, "");
   if (!s) return null;
   if (s.includes(",") && s.includes("."))
     s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
@@ -476,7 +497,12 @@ export function parsePriceCell(raw: string): string | null {
  * quand la case ne nomme qu'un contenant qu'elle détaille (« 24 €/carton », « Carton 6 x 75 cl »).
  */
 function priceWithUnit(raw: string, column: string | null): { price: string | null; unit: string | null } {
-  const m = raw.length <= 60 ? /^(.*\d.*?)\s*(?:\/|par)\s*((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})\.?$/i.exec(raw.trim()) : null;
+  const m =
+    raw.length <= 60
+      ? /^(.*\d.*?)\s*(?:\/|par\b|\b(?:le|la)\b)\s*((?:\d{1,4}\s?)?[a-zà-ÿ]{1,12})\.?(?:\s(?:net|ht))?$/i.exec(
+          raw.trim(),
+        )
+      : null;
   const own = m && readFileUnit(m[2]!);
   if (!m || !own) return { price: parsePriceCell(raw), unit: column };
   const detail = isMeasureUnit(own.unit) || own.unit === "pièce" ? null : readFileUnit(column);
@@ -506,16 +532,35 @@ export function headerPriceUnit(header: string): "kg" | "L" | "pièce" | null {
   return units.length === 1 ? units[0]! : null;
 }
 
+/**
+ * « Prix colis », « Tarif carton HT » : le prix d'un contenant (C03-300). Sans unité écrite, ou à côté d'une simple « kg », il était
+ * pris pour le prix du kilo ou de la pièce. Une colonne qui détaille le contenant (« Sac 25 kg ») garde la main.
+ */
+function headerContainer(header: string): string | null {
+  const m = /\b(colis|cartons?|caisses?)\b/.exec(normalizeLabel(header));
+  return m && !/\d|\b(ou|kg|kilos?|litres?|l|pieces?|unites?|unitaire|uv|uc)\b/.test(normalizeLabel(header))
+    ? m[1]!.replace(/^(carton|caisse)s$/, "$1")
+    : null;
+}
+const isPlainUnit = (unit: string | null) => {
+  const u = readFileUnit(unit);
+  return !unit || (!!u && !u.count && !u.each && u.quantity === "1" && (isMeasureUnit(u.unit) || u.unit === "pièce"));
+};
+
 /** « Total », « Sous-total HT » en bas de tableau : une addition, pas un produit (C03-250). */
-const isTotalRow = (r: PriceListRow) =>
+export const isTotalRow = (r: Pick<PriceListRow, "ref" | "name">) =>
   !r.ref && /^(sous )?total( (general|ht|ttc|tva|page|rayon))*$/.test(normalizeLabel(r.name ?? ""));
 
+const yearOf = (header: string) => Number(/\b20\d{2}\b/.exec(header)?.[0] ?? 0);
 type Found = Partial<Record<Col, { idx: number; score: number }>>;
 function findColumns(cells: string[]): Found {
   const found: Found = {};
   cells.forEach((c, idx) => {
     const k = classify(c);
-    if (k && (!found[k.col] || k.score > found[k.col]!.score)) found[k.col] = { idx, score: k.score };
+    const kept = k && found[k.col];
+    // « Tarif 2025 | Tarif 2026 » : à égalité, l'année la plus récente (C03-300) ; la première, donc l'ancienne, était lue.
+    const newer = kept && k.col === "price" && k.score === kept.score && yearOf(c) > yearOf(cells[kept.idx]!);
+    if (k && (!kept || k.score > kept.score || newer)) found[k.col] = { idx, score: k.score };
   });
   return found;
 }
@@ -619,7 +664,12 @@ function readPriceTable(table: string[][], left = rowReads()): PriceList | "sans
       mine = mine.filter((r) => !isTotalRow(r));
       const said = headerPriceUnit(cells[found.price!.idx] ?? "");
       // Une unité écrite dans la case du prix (« 12 €/pièce ») reste plus précise que le titre.
-      if (said) for (const r of mine) if (!/\/|\bpar\b/i.test(r.rawPrice)) r.unit = said;
+      const box = ours ? null : headerContainer(cells[found.price!.idx] ?? "");
+      for (const r of mine) {
+        if (/\/|\b(par|le|la)\b/i.test(r.rawPrice)) continue;
+        if (said) r.unit = said;
+        else if (box && isPlainUnit(r.unit)) r.unit = box;
+      }
       if (found.vat) {
         const rates = fileVatColumn(mine.map((r) => at(table[r.at]!, "vat")));
         mine.forEach((r, k) => (r.vat = rates[k]!));
