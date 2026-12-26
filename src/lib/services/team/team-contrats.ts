@@ -650,6 +650,9 @@ export const END_REASONS = [
   { code: "demission", label: "Démission" },
   { code: "rupture_conventionnelle", label: "Rupture conventionnelle" },
   { code: "licenciement", label: "Licenciement" },
+  { code: "faute_grave", label: "Licenciement pour faute grave" },
+  // Seul motif qui retire le maintien de la mutuelle et de la prévoyance (L911-8 du Code de la sécurité sociale, C02-220).
+  { code: "faute_lourde", label: "Licenciement pour faute lourde" },
   { code: "fin_periode_essai", label: "Rupture de la période d'essai" },
   { code: "retraite", label: "Départ à la retraite" },
   { code: "mutation_groupe", label: "Mutation dans le groupe" },

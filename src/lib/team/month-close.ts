@@ -6,8 +6,7 @@
  * n'empêche l'envoi ni la modification du planning après l'envoi : une modification est seulement tracée et montrée.
  */
 import { pluriel } from "@/lib/format/pluriel";
-import type { LegalOver } from "@/lib/team/heures-legales";
-import { fmtHours } from "@/lib/team/planning";
+import { overText, type LegalOver } from "@/lib/team/heures-legales";
 
 /** Colonnes d'une ligne de variables, dans l'ordre du tableau et du fichier Excel. `sensitive` : montants réservés (team.sensitive). */
 export const VARIABLE_FIELDS = [
@@ -162,14 +161,6 @@ const names = (l: { name: string }[]) =>
     .slice(0, 6)
     .map((x) => x.name)
     .join(", ") + (l.length > 6 ? ` et ${pluriel(l.length - 6, "autre")}` : "");
-
-/** Une limite dépassée, en mots courts. */
-const overText = (o: LegalOver) =>
-  o.kind === "semaine"
-    ? `${fmtHours(o.minutes)} la semaine du ${fr(o.date)} (${fmtHours(o.limit)} au plus)`
-    : o.kind === "jour"
-      ? `${fmtHours(o.minutes)} le ${fr(o.date)} (${fmtHours(o.limit)} au plus)`
-      : `${fmtHours(o.minutes)} de repos avant le ${fr(o.date)} (${fmtHours(o.limit)} au moins)`;
 
 /**
  * Contrôle avant l'envoi : ce qui rend les variables incomplètes ou à confirmer. Rouge : à corriger avant d'envoyer ;

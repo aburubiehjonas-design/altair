@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { proposePlanning } from "@/lib/team/auto-planning";
-import { doneBounds, legalOvers, mergeBounds, workRegime, type DoneDay } from "@/lib/team/heures-legales";
+import {
+  averageOvers,
+  doneBounds,
+  legalOvers,
+  mayExceedAverage,
+  mergeBounds,
+  overText,
+  workRegime,
+  type DoneDay,
+} from "@/lib/team/heures-legales";
 import { computeShiftCostStrip } from "@/lib/finance/shift-cost";
 import { weekDue } from "@/lib/services/team/planning-commun";
 import { dueWeeklyHours } from "@/lib/team/hr";
@@ -71,6 +80,68 @@ describe("durées maximales et repos sur les heures faites (C02-210)", () => {
     expect(legalOvers("Salle", null, [first], eve)).toEqual([{ kind: "repos", date: MON, minutes: 480, limit: 660 }]);
     expect(legalOvers("Salle", null, [first], { ...eve, minutes: 0 })).toEqual([]);
     expect(legalOvers("Salle", null, [], { ...eve, minutes: 900 })).toEqual([]);
+  });
+
+  it("temps partiel : au-delà du tiers en plus, ou 35 h atteintes (C02-217)", () => {
+    const week = (total: number) => [0, 1, 2, 3].map((i) => done(addDays(MON, i), "10:00", "18:00", total / 4));
+    const of = (total: number, contract = 24 * 60) =>
+      legalOvers("Salle", null, week(total), null, new Map([[MON, contract]]));
+    expect(of(32 * 60)).toEqual([]);
+    expect(of(33 * 60)).toEqual([{ kind: "partiel", date: MON, minutes: 1980, limit: 1920 }]);
+    expect(of(35 * 60, 30 * 60)).toEqual([{ kind: "partiel", date: MON, minutes: 2100, limit: 2100 }]);
+    expect(of(34 * 60, 30 * 60)).toEqual([]);
+    expect(legalOvers("Salle", null, week(33 * 60))).toEqual([]);
+    expect(overText(of(33 * 60)[0]!)).toBe("33h la semaine du 02/11 (32h au plus pour ce temps partiel)");
+    expect(overText(of(35 * 60, 30 * 60)[0]!)).toBe("35h la semaine du 02/11 (un temps partiel reste sous 35h)");
+  });
+
+  it("repos de la semaine : 35 h d'affilée sur les horaires faits, jamais affirmé sans tout savoir (C02-218)", () => {
+    const at = (i: number, start = "10:00", end = "18:00") => done(addDays(MON, i), start, end, 300);
+    const rest = (days: DoneDay[], eve: DoneDay | null = null) =>
+      legalOvers("Salle", null, days, eve).filter((o) => o.kind === "repos_hebdo");
+    // Sept jours de suite : 16 h au plus entre deux services, même avec un lundi suivant libre.
+    expect(rest([0, 1, 2, 3, 4, 5, 6].map((i) => at(i)))).toEqual([
+      { kind: "repos_hebdo", date: MON, minutes: 960, limit: 2100 },
+    ]);
+    // Mercredi libre, fermeture à 1 h le mardi, reprise jeudi à 10 h : 33 h.
+    const midweek = [at(0), at(1, "18:00", "01:00"), at(3), at(4), at(5), at(6)];
+    expect(rest(midweek)).toEqual([{ kind: "repos_hebdo", date: MON, minutes: 1980, limit: 2100 }]);
+    expect(rest([at(0), at(1), at(3), at(4), at(5), at(6)])).toEqual([]);
+    // Dimanche libre : la reprise du lundi suivant décide ; sans elle, rien n'est affirmé.
+    const six = [0, 1, 2, 3, 4].map((i) => at(i)).concat(at(5, "18:00", "01:00"));
+    expect(rest(six)).toEqual([]);
+    expect(rest([...six, at(7)])).toEqual([{ kind: "repos_hebdo", date: MON, minutes: 1980, limit: 2100 }]);
+    expect(rest([...six, at(7, "14:00", "20:00")])).toEqual([]);
+    // Lundi libre : le repos part de la veille, connue ou non.
+    const fromTuesday = [1, 2, 3, 4, 5, 6].map((i) => at(i));
+    expect(rest(fromTuesday)).toEqual([]);
+    expect(rest(fromTuesday, at(-1, "18:00", "01:00"))).toHaveLength(1);
+    expect(overText(rest(midweek)[0]!)).toBe("plus long repos de 33h la semaine du 02/11 (35h d'affilée au moins)");
+    // Départ inconnu un jour : le repos ne se mesure pas.
+    expect(rest([0, 1, 2, 3, 4, 5, 6].map((i) => ({ ...at(i), bounds: i === 3 ? null : at(i).bounds })))).toEqual([]);
+  });
+
+  it("moyenne de 12 semaines : 46 h, 44 h pour un travailleur de nuit (C02-219)", () => {
+    const past = (minutes: number) =>
+      new Map(Array.from({ length: 11 }, (_, i) => [addDays(MON, -7 * (i + 1)), minutes]));
+    const week = (minutes: number, nightMin = 0) =>
+      [0, 1, 2, 3, 4].map((i) => done(addDays(MON, i), "10:00", "20:00", minutes / 5, { nightMin }));
+    const h = 60;
+    expect(averageOvers(null, week(46 * h), past(46 * h))).toEqual([]);
+    expect(averageOvers(null, week(48 * h), past(46 * h))).toEqual([
+      { kind: "moyenne", date: MON, minutes: 2770, limit: 2760 },
+    ]);
+    expect(averageOvers(null, week(45 * h), past(45 * h))).toEqual([]);
+    expect(averageOvers(null, week(45 * h, 180), past(45 * h)).map((o) => [o.minutes, o.limit])).toEqual([
+      [2700, 2640],
+    ]);
+    // Embauche récente : les semaines d'avant comptent zéro.
+    expect(averageOvers(null, week(48 * h), new Map())).toEqual([]);
+    expect(averageOvers("2009-06-01", week(48 * h), past(46 * h))).toEqual([]);
+    expect([mayExceedAverage(week(44 * h)), mayExceedAverage(week(44 * h + 5))]).toEqual([false, true]);
+    expect(overText({ kind: "moyenne", date: MON, minutes: 2770, limit: 2760 })).toBe(
+      "46h10 en moyenne sur 12 semaines jusqu'à celle du 02/11 (46h au plus)",
+    );
   });
 
   it("nuit du changement d'heure, arrivée après minuit et départ inconnu", () => {

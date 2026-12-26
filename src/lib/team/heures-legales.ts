@@ -6,7 +6,17 @@
  */
 import { buildSessions, type ClockKind } from "./clock";
 import { startsNextDay, type DayClockEvent, type DayHours, type DayShift } from "./day-hours";
-import { addDays, legalLimits, mondayOf, shiftInstants } from "./planning";
+import {
+  HCR_12_WEEKS_AVG_MIN,
+  HCR_NIGHT_12_WEEKS_AVG_MIN,
+  addDays,
+  ageOn,
+  fmtHours,
+  legalLimits,
+  mondayOf,
+  shiftInstants,
+} from "./planning";
+import { LEGAL_WEEK_MIN } from "./payroll";
 
 export interface DoneDay {
   date: string;
@@ -15,6 +25,8 @@ export interface DoneDay {
   bounds: { start: Date; end: Date } | null;
   /** Statut ce jour-là : un dirigeant n'est pas salarié, un forfait en jours n'a que les repos (L3121-62). */
   regime: WorkRegime;
+  /** Minutes faites entre 22 h et 7 h : deux jours à 3 h ou plus font un travailleur de nuit (HCR art. 12). */
+  nightMin?: number;
 }
 export type WorkRegime = "heures" | "jours" | "dirigeant";
 
@@ -23,8 +35,9 @@ export const workRegime = (c: { kind: string; timeMeasure?: string | null } | nu
   c?.kind === "dirigeant" ? "dirigeant" : c?.timeMeasure === "jours" ? "jours" : "heures";
 
 export interface LegalOver {
-  kind: "jour" | "semaine" | "repos";
-  /** Jour concerné ; lundi pour une semaine ; jour de la reprise pour un repos. */
+  /** `partiel` : temps partiel trop dépassé ; `repos_hebdo` : repos d'affilée de la semaine ; `moyenne` : sur 12 semaines. */
+  kind: "jour" | "semaine" | "repos" | "partiel" | "repos_hebdo" | "moyenne";
+  /** Jour concerné ; lundi pour une semaine et pour la dernière d'une moyenne ; jour de la reprise pour un repos. */
   date: string;
   minutes: number;
   limit: number;
@@ -63,15 +76,98 @@ export function mergeBounds(ranges: readonly { start: Date; end: Date | null }[]
   return ranges.length ? { start: new Date(start), end: new Date(end) } : null;
 }
 
+/** Repos hebdomadaire d'affilée : 24 h et les 11 h du repos quotidien (L3132-2). */
+const WEEKLY_REST_MIN = 35 * 60;
+
+/**
+ * Plus long repos d'affilée d'une semaine faite (C02-218) ; null quand il ne peut pas être affirmé. Le repos qui précède une
+ * semaine commencée le lundi appartient à la semaine d'avant ; un dimanche libre sans reprise connue suffit.
+ */
+function weeklyRest(monday: string, days: readonly DoneDay[], before: DoneDay | null, after: DoneDay | null) {
+  const list = [
+    ...(days[0]!.date > monday ? [before] : []),
+    ...days,
+    ...(days.at(-1)!.date < addDays(monday, 6) ? [after] : []),
+  ];
+  let longest = 0;
+  for (let i = 1; i < list.length; i++) {
+    const a = list[i - 1]?.bounds,
+      b = list[i]?.bounds;
+    if (!a || !b) return null;
+    longest = Math.max(longest, Math.floor((b.start.getTime() - a.end.getTime()) / 60_000));
+  }
+  return longest;
+}
+
+/**
+ * Moyenne de 12 semaines qui finit à chacune des semaines faites (C02-219) : 46 h au plus, 44 h pour un travailleur de nuit
+ * (avenant 19 art. 4, HCR art. 12). `past` : minutes faites par semaine (lundi) avant la période.
+ */
+export function averageOvers(
+  birthDate: string | null,
+  days: readonly DoneDay[],
+  past: ReadonlyMap<string, number>,
+): LegalOver[] {
+  const weeks = new Map(past);
+  const nights = new Map<string, number>();
+  const mine = days.filter((d) => d.regime === "heures" && d.minutes > 0);
+  for (const d of mine) {
+    const monday = mondayOf(d.date);
+    weeks.set(monday, (weeks.get(monday) ?? 0) + d.minutes);
+    if ((d.nightMin ?? 0) >= 180) nights.set(monday, (nights.get(monday) ?? 0) + 1);
+  }
+  return [...new Set(mine.map((d) => mondayOf(d.date)))].sort().flatMap((monday) => {
+    if (birthDate && ageOn(birthDate, monday) < 18) return [];
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += weeks.get(addDays(monday, -7 * i)) ?? 0;
+    const limit = (nights.get(monday) ?? 0) >= 2 ? HCR_NIGHT_12_WEEKS_AVG_MIN : HCR_12_WEEKS_AVG_MIN;
+    return sum > limit * 12 ? [{ kind: "moyenne" as const, date: monday, minutes: Math.ceil(sum / 12), limit }] : [];
+  });
+}
+
+/** Une semaine sous ce seuil ne peut pas faire dépasser une moyenne qui était encore bonne la semaine d'avant. */
+export const mayExceedAverage = (days: readonly DoneDay[]): boolean => {
+  const weeks = new Map<string, number>();
+  for (const d of days)
+    if (d.regime === "heures") weeks.set(mondayOf(d.date), (weeks.get(mondayOf(d.date)) ?? 0) + d.minutes);
+  return [...weeks.values()].some((m) => m > HCR_NIGHT_12_WEEKS_AVG_MIN);
+};
+
+/** Une limite dépassée, en mots courts. */
+export function overText(o: LegalOver): string {
+  const day = `${o.date.slice(8, 10)}/${o.date.slice(5, 7)}`,
+    done = fmtHours(o.minutes),
+    max = fmtHours(o.limit);
+  switch (o.kind) {
+    case "jour":
+      return `${done} le ${day} (${max} au plus)`;
+    case "semaine":
+      return `${done} la semaine du ${day} (${max} au plus)`;
+    case "partiel":
+      return o.limit >= LEGAL_WEEK_MIN
+        ? `${done} la semaine du ${day} (un temps partiel reste sous ${max})`
+        : `${done} la semaine du ${day} (${max} au plus pour ce temps partiel)`;
+    case "repos":
+      return `${done} de repos avant le ${day} (${max} au moins)`;
+    case "repos_hebdo":
+      return `plus long repos de ${done} la semaine du ${day} (${max} d'affilée au moins)`;
+    case "moyenne":
+      return `${done} en moyenne sur 12 semaines jusqu'à celle du ${day} (${max} au plus)`;
+  }
+}
+
 /**
  * Journées, semaines et repos hors limites. Une semaine en partie faite compte ses seules heures faites. `eve` : la veille du
  * premier jour, déjà comptée le mois d'avant ; elle sert seulement au repos avant la première reprise (C02-216).
+ * `partTime` : durée du contrat des semaines à temps partiel, par lundi ; les heures faites en plus y restent sous le tiers
+ * du contrat et sous 35 h (L3123-28, L3123-9 ; C02-217).
  */
 export function legalOvers(
   team: string,
   birthDate: string | null,
   days: readonly DoneDay[],
   eve: DoneDay | null = null,
+  partTime: ReadonlyMap<string, number> = new Map(),
 ): LegalOver[] {
   const done = days
     .filter((d) => d.minutes > 0 && d.regime !== "dirigeant")
@@ -93,6 +189,19 @@ export function legalOvers(
   for (const [monday, minutes] of weeks) {
     const limit = legalLimits(team, birthDate, monday).week;
     if (minutes > limit) out.push({ kind: "semaine", date: monday, minutes, limit });
+    const contract = partTime.get(monday);
+    if (minutes > limit || contract === undefined) continue;
+    if (minutes >= LEGAL_WEEK_MIN) out.push({ kind: "partiel", date: monday, minutes, limit: LEGAL_WEEK_MIN });
+    else if ((minutes - contract) * 3 > contract)
+      out.push({ kind: "partiel", date: monday, minutes, limit: Math.floor((contract * 4) / 3) });
+  }
+  for (const monday of new Set(done.map((d) => mondayOf(d.date)))) {
+    const first = done.findIndex((d) => mondayOf(d.date) === monday);
+    const week = done.filter((d) => mondayOf(d.date) === monday);
+    const before = done[first - 1] ?? (eve && eve.minutes > 0 ? eve : null);
+    const rest = weeklyRest(monday, week, before, done[first + week.length] ?? null);
+    if (rest !== null && rest < WEEKLY_REST_MIN)
+      out.push({ kind: "repos_hebdo", date: monday, minutes: rest, limit: WEEKLY_REST_MIN });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
 }
