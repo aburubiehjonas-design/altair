@@ -1,7 +1,8 @@
 const FOCUSABLE = "a[href],button,input,select,textarea,summary,[tabindex]:not([tabindex='-1'])";
 
-/** Nom lisible d'une zone qui défile : son libellé, la légende ou l'en-tête de son tableau, sinon le titre de section le plus proche. */
+/** Nom lisible d'une zone qui défile : « Texte » pour un bloc de texte, sinon la légende du tableau ou le titre de section le plus proche. */
 function regionName(el: HTMLElement): string {
+  if (el.tagName === "PRE") return "Texte (défilement)";
   const caption = el.querySelector("caption")?.textContent?.trim();
   if (caption) return `${caption} (défilement horizontal)`;
   const section = el.closest("section, [data-section], .rounded-card, article");
@@ -24,14 +25,15 @@ export function markScrollRegions() {
         el.tabIndex = 0;
         // Un tableau qui défile lui-même (tableClass au téléphone) garde son rôle de tableau : seul le focus est ajouté.
         if (el.tagName !== "TABLE") {
-          if (!el.getAttribute("role")) el.setAttribute("role", "region");
+          // Un bloc de texte se répète souvent dans une page (journal) : un simple groupe, pas un repère de plus.
+          if (!el.getAttribute("role")) el.setAttribute("role", el.tagName === "PRE" ? "group" : "region");
           if (!el.getAttribute("aria-label")) el.setAttribute("aria-label", regionName(el));
         }
       }
     } else if (el.dataset.scrollRegion !== undefined) {
       el.removeAttribute("tabindex");
       if (el.tagName !== "TABLE") {
-        if (el.getAttribute("role") === "region") el.removeAttribute("role");
+        if (/^(region|group)$/.test(el.getAttribute("role") ?? "")) el.removeAttribute("role");
         el.removeAttribute("aria-label");
       }
       delete el.dataset.scrollRegion;

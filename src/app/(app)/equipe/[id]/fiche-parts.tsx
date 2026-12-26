@@ -178,7 +178,7 @@ export function Drawer({ title, closeHref, children }: { title: string; closeHre
         className="absolute inset-0 cursor-default"
         tabIndex={-1}
       />
-      <aside
+      <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="fiche-drawer-title"
@@ -199,7 +199,7 @@ export function Drawer({ title, closeHref, children }: { title: string; closeHre
           </Link>
         </div>
         {children}
-      </aside>
+      </div>
     </div>
   );
 }

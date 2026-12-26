@@ -1,0 +1,36 @@
+import { globSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { GRID_CODES } from "@/lib/team/planning-month-grille";
+
+/** Audit 360°, chantier 11, tour 73 : ce qu'un lecteur d'écran annonce, contrôlé sur 786 pages. */
+const files = globSync("src/**/*.tsx").map((f) => ({ f, source: readFileSync(f, "utf8") }));
+const where = (re: RegExp) =>
+  files.flatMap(({ f, source }) =>
+    [...source.matchAll(re)].map((m) => `${f}:${source.slice(0, m.index).split("\n").length} ${m[0].slice(0, 80)}`),
+  );
+
+function luminance(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+describe("structure lue par un lecteur d'écran", () => {
+  it("chaque colonne a un nom, même caché à l'œil (« Actions »)", () => {
+    expect(where(/<th(?=[\s/>])(?![^>]*aria-hidden)[^>]*(?:\/>|>\s*<\/th>)/g)).toEqual([]);
+  });
+
+  it("une fenêtre n'est ni un formulaire ni un encart : le rôle est sur un <div>", () => {
+    expect(where(/<(?:aside|form|section|nav|main|ul|li)\b(?:(?!=>)[^>])*role="dialog"/g)).toEqual([]);
+  });
+
+  it("les couleurs d'absence restent lisibles (contraste d'au moins 4,5)", () => {
+    const faibles = Object.entries(GRID_CODES).filter(([, { bg, fg }]) => {
+      const [clair, fonce] = [luminance(bg), luminance(fg)].sort((a, b) => b - a);
+      return (clair! + 0.05) / (fonce! + 0.05) < 4.5;
+    });
+    expect(faibles.map(([k]) => k)).toEqual([]);
+  });
+});
