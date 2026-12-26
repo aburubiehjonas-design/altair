@@ -6,6 +6,13 @@ type Choice = { id: string; name: string; location: string | null };
 
 const plain = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr");
 
+/** Le texte contient chaque mot cherché, sans tenir compte des accents ni des majuscules. */
+export const matchesWords = (text: string, query: string) =>
+  plain(query)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => plain(text).includes(w));
+
 /** « Frigo 2 » avant « Frigo 10 ». */
 export const byNaturalName = (a: { name: string }, b: { name: string }) =>
   a.name.localeCompare(b.name, "fr", { numeric: true });
@@ -18,12 +25,8 @@ export function equipmentChoices<T extends Choice>(
   all: T[],
   opts: { query: string; showAll: boolean; chosen: string },
 ) {
-  const words = plain(opts.query).split(/\s+/).filter(Boolean);
-  if (words.length)
-    return {
-      shown: all.filter((e) => words.every((w) => plain(`${e.name} ${e.location ?? ""}`).includes(w))),
-      cut: false,
-    };
+  if (opts.query.trim())
+    return { shown: all.filter((e) => matchesWords(`${e.name} ${e.location ?? ""}`, opts.query)), cut: false };
   const cut = all.length > CHOICE_MANY && !opts.showAll;
   return { shown: cut ? all.filter((e, i) => i < FIRST || e.id === opts.chosen) : all, cut };
 }

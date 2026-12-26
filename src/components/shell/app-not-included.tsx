@@ -1,6 +1,7 @@
 import { ClearOfflineCopy } from "@/components/pwa/offline-planning";
 import { LogOut } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
+import { FormPending } from "@/components/ui/form-pending";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { STORES } from "@/lib/site/stores";
 import type { StoreAppDef } from "@/lib/pwa/store-apps";
@@ -74,6 +75,7 @@ export function AppNotIncluded({
       )}
       {account && (
         <form action={logoutAction} className="mt-5">
+          <FormPending />
           <InstalledAppField />
           <button type="submit" data-acces-deconnexion className={buttonClass("primary") + " w-full min-h-12 gap-2"}>
             <LogOut className="h-4 w-4" aria-hidden />

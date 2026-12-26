@@ -1,9 +1,12 @@
 /** Tours 25 et 27 : photo prise avec une ombre, ligne trop floue pour être lue, comparaison de deux scans, dos vierges d'un scan recto verso. */
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { PDFDocument } from "pdf-lib";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { readResult } from "@/lib/pdf-engine/results";
 import { runPdfTool } from "@/lib/pdf-engine/run";
+
+// Plusieurs lectures OCR de suite : 20 à 30 s sur une machine de CI chargée, la limite commune (30 s) tombait au hasard.
+vi.setConfig({ testTimeout: 90_000 });
 
 const owner = { organizationId: "org-a", userId: "u1" };
 const [W, H] = [1240, 1754];

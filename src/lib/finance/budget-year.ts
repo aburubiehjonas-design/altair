@@ -7,7 +7,7 @@ import { D, toDecimal } from "./decimal";
 export interface YearGoal {
   /** Objectif des 12 mois, tous établissements ; null s'il manque un mois. */
   target: string | null;
-  /** Objectif du 1er janvier à aujourd'hui (mois en cours au prorata des jours) ; null s'il manque un mois écoulé. */
+  /** Objectif du 1er janvier à aujourd'hui (mois en cours : part attendue à ce jour) ; null s'il manque un mois écoulé. */
   targetToDate: string | null;
   /** Mois (AAAA-MM) où au moins un établissement n'a pas d'objectif. */
   missingMonths: string[];
@@ -18,6 +18,8 @@ export function yearGoal(
   establishmentIds: readonly string[],
   year: number,
   today: string,
+  /** Part de l'objectif du mois en cours attendue à ce jour, par établissement (C19-267) ; sinon au prorata des jours. */
+  shares?: ReadonlyMap<string, D>,
 ): YearGoal {
   const byKey = new Map(rows.map((r) => [`${r.month.slice(0, 7)}|${r.establishmentId}`, r.revenueHt]));
   const missingMonths: string[] = [];
@@ -25,10 +27,12 @@ export function yearGoal(
     toDate: D | null = new D(0);
   for (let m = 1; m <= 12; m++) {
     const month = `${year}-${String(m).padStart(2, "0")}`;
-    let total: D | null = establishmentIds.length ? new D(0) : null;
+    let total: D | null = establishmentIds.length ? new D(0) : null,
+      expected = new D(0);
     for (const id of establishmentIds) {
       const v = byKey.get(`${month}|${id}`);
       total = total && v !== null && v !== undefined ? total.plus(toDecimal(v, "Objectif")) : null;
+      expected = expected.plus(new D(v ?? 0).times(shares?.get(id) ?? 0));
     }
     if (total === null) missingMonths.push(month);
     target = target && total ? target.plus(total) : null;
@@ -36,7 +40,8 @@ export function yearGoal(
     if (month > current) continue;
     const days = new Date(Date.UTC(year, m, 0)).getUTCDate();
     // Multiplier avant de diviser : aucun arrondi intermédiaire.
-    const part: D | null = total && month === current ? total.times(Number(today.slice(8, 10))).div(days) : total;
+    const part: D | null =
+      total && month === current ? (shares ? expected : total.times(Number(today.slice(8, 10))).div(days)) : total;
     toDate = toDate && part ? toDate.plus(part) : null;
   }
   const started = today >= `${year}-01-01`;

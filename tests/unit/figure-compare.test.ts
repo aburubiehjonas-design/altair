@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { figureChange, type Figure } from "@/lib/finance";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { amountChange, figureChange, type Figure } from "@/lib/finance";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { sameLastYear, sameYearsBack } from "@/lib/reports/period";
@@ -26,12 +28,30 @@ const f = (value: string | null, unit: Figure["unit"] = "EUR"): Figure => ({
 describe("comparaison N-1", () => {
   it("évolution en pourcentage, exacte", () => {
     expect(figureChange(f("1100.00"), f("1000.00"))).toEqual({ text: "+10,0 %", direction: "up" });
-    expect(figureChange(f("900.00"), f("1000.00"))).toEqual({ text: "-10,0 %", direction: "down" });
-    expect(figureChange(f("1000.10"), f("3000.30"))).toEqual({ text: "-66,7 %", direction: "down" });
+    expect(figureChange(f("900.00"), f("1000.00"))).toEqual({ text: "−10,0 %", direction: "down" });
+    expect(figureChange(f("1000.10"), f("3000.30"))).toEqual({ text: "−66,7 %", direction: "down" });
     expect(figureChange(f("500"), f("500"))).toEqual({ text: "0,0 %", direction: "flat" });
   });
-  it("résultat négatif l'an dernier : sens donné par la différence", () => {
-    expect(figureChange(f("200.00"), f("-100.00"))).toEqual({ text: "+300,0 %", direction: "up" });
+  it("perte l'an dernier : l'écart en euros, jamais un pourcentage", () => {
+    const hausse = figureChange(f("121801.63"), f("-21800.24"));
+    expect(hausse.direction).toBe("up");
+    expect(hausse.text).toMatch(/^\+143\s601,87\s€$/);
+    expect(figureChange(f("-300.00"), f("-100.00")).text).toMatch(/^−200,00\s€$/);
+    expect(figureChange(f("-100.00"), f("-100.00"))).toMatchObject({ direction: "flat" });
+    expect(figureChange(f("3", "count"), f("-1", "count")).text).toBeNull();
+  });
+  it("amountChange : même règle pour le pré-bilan et l'espace comptable", () => {
+    expect(amountChange("1100", "1000")).toBe("+10,0 %");
+    expect(amountChange("900", "1000")).toBe("−10,0 %");
+    expect(amountChange("1000", "1000")).toBe("0,0 %");
+    expect(amountChange("5000", "1000")).toBe("× 5,0");
+    expect(amountChange("100", "0")).toBeNull();
+  });
+  it("aucune page ne recalcule un pourcentage sur une base en perte (div par la valeur absolue)", () => {
+    const fautes = ["src/app", "src/components"]
+      .flatMap((d) => readdirSync(d, { recursive: true, encoding: "utf8" }).map((p) => join(d, p)))
+      .filter((p) => /\.tsx?$/.test(p) && /\.div\([^)]*\.abs\(\)\)/.test(readFileSync(p, "utf8")));
+    expect(fautes).toEqual([]);
   });
   it("ratios en points", () => {
     expect(figureChange(f("31.5", "percent"), f("29.25", "percent"))).toEqual({ text: "+2,3 pt", direction: "up" });
