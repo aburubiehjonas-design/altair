@@ -77,6 +77,23 @@ export type JoursDuProduit = {
   service: NomDuService | null;
   jours: { dit: string; rangs: readonly number[] } | null;
 };
+/** « Plus de cafés le midi ou le soir ? », « plus de formules le mardi ou le jeudi ? » : un cas par service ou par jour. */
+export function casDuProduit(texte: string, longue: boolean, sansPeriode: boolean): JoursDuProduit[] {
+  if (A_VENIR.test(texte) || /(?<= |^)(?:quels?|quelles?|meilleure?s?|pires?|apres midi|matin)(?= |$)/.test(texte))
+    return [];
+  if (!longue && !sansPeriode && !joursPresents(texte)) return [];
+  const sans = texte.replace(UN_SERVICE, " ").replace(/ +/g, " ").trim();
+  const service = serviceDemande(texte);
+  // « Plus de café le midi ? » : le midi se compare au soir.
+  const compare = /(?<= |^)(?<!(?:le|la|les) )(?:plus|moins|mieux|autant)(?= |$)/.test(texte);
+  const lesDeux = !service && /(?<= |^)midis?(?= |$)/.test(texte) && /(?<= |^)soirs?(?= |$)/.test(texte);
+  const nommes = [...new Set(sans.match(new RegExp(`(?<= |^)(?:${NOMS.join("|")})(?=s? |s?$)`, "g")))];
+  if (nommes.length > 1 && !plageDeJours(sans))
+    return nommes.map((n) => ({ service, jours: { dit: `le ${n}`, rangs: [NOMS.indexOf(n)] } }));
+  if (!lesDeux && !(service && compare)) return [];
+  const jours = joursDuProduit(sans, longue)?.jours ?? null;
+  return nommes.length && !jours ? [] : (["midi", "soir"] as const).map((x) => ({ service: x, jours }));
+}
 export function joursDuProduit(texte: string, longue: boolean): JoursDuProduit | null {
   if (A_VENIR.test(texte) || /(?<= |^)(?:quels?|quelles?|meilleure?s?|pires?|apres midi)(?= |$)/.test(texte))
     return null;

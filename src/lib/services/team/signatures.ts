@@ -821,6 +821,7 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
       {
         kind: "signature_code",
         to: r.signerEmail,
+        security: true,
         ...signatureCodeMail({ code, title: r.title, sender: cfg.senderName }),
         signatureRequestId: r.id,
       },

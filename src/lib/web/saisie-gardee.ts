@@ -22,6 +22,17 @@ const GARDE_SI_QUITTEE = /^\/(instagram|facebook|reputation)(\/|$)/;
 export const gardeSiCachee = (path: string) => GARDE_SI_CACHEE.test(path);
 export const gardeSiQuittee = (path: string) => GARDE_SI_QUITTEE.test(path);
 
+/** Réglages : un autre menu touché avant « Enregistrer » effaçait la saisie sans un mot (C07-132). */
+const REGLAGES_DU_COMPTE = /^\/(administration|profil)$/;
+const REGLAGES_DU_RESTAURANT =
+  /^\/(administration\/etablissements\/[^/]+|(achats|ventes|pointeuse)\/reglages|haccp\/heures|planning\/modeles|stocks\/seuils|finance\/benefice)$/;
+/**
+ * Le texte d'un restaurant ne revient jamais dans la page d'un autre : le formulaire doit nommer sa fiche. Accès des membres,
+ * abonnement, fermeture et suppressions n'y sont pas : on y repart toujours de l'état enregistré.
+ */
+export const gardeReglage = (path: string, ids: string) =>
+  REGLAGES_DU_COMPTE.test(path) || (REGLAGES_DU_RESTAURANT.test(path) && ids !== "");
+
 /** Ce qui, dans l'adresse, change le formulaire affiché (jamais « ok=1 » ni une recherche). */
 export function rechercheUtile(path: string, search: string): string {
   if (!gardeSiQuittee(path)) return "";

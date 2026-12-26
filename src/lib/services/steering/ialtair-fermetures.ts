@@ -4,7 +4,7 @@ import { publicHolidays } from "@/lib/forecast/calendar";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Mesure } from "@/lib/ialtair/mesures";
 import { lirePeriode, nbJours, nomJour, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
-import { valeur, type Bloc } from "@/lib/ialtair/reponse";
+import { type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";
 import { profitability } from "@/lib/services/finance/forecast";
 import {
@@ -122,7 +122,9 @@ export async function fermer(d: Demande, c: Extract<Mesure, { genre: "fermer" }>
       ? [
           `Repère : ${formatEUR(total!)} HT vendus (${dates})${avant ? (memeFerie ? `, ${ferie.label} un an avant` : reveillon ? ", la même date un an avant" : from === to ? ", le même jour de la semaine un an avant" : ", les mêmes jours de la semaine un an avant") : ""}.`,
           ...(reste
-            ? [`Sur 100 € vendus en ${base.dit}, ${valeur(taux)} restaient après les marchandises et les commissions.`]
+            ? [
+                `Sur 100 € vendus en ${base.dit}, ${formatEUR(Money.of(taux.value!))} restaient après les marchandises et les commissions.`,
+              ]
             : []),
         ]
       : [],

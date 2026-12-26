@@ -69,7 +69,10 @@ async function alertAccountTargetedUnscoped(userId: string, dbx: DB = defaultDb)
 }
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-export type AccountChange = { kind: "mot_de_passe" } | { kind: "identifiant" } | { kind: "email"; newEmail: string };
+/** Codes de l'application d'authentification (compte ALTAIR seulement) : les retirer en silence ouvrait la voie à un intrus (C18-078). */
+type ChangementDeCode = "code_active" | "code_retire" | "codes_secours" | "secours_utilise";
+export type AccountChange =
+  { kind: "mot_de_passe" | "identifiant" | ChangementDeCode } | { kind: "email"; newEmail: string };
 
 /**
  * Prévient le titulaire que son compte vient de changer (cloche, e-mail et téléphone selon ses préférences). Dans la
@@ -94,6 +97,10 @@ export async function noticeAccountChange(
     mot_de_passe: "Votre mot de passe a été changé",
     identifiant: "Votre nom d'utilisateur a été changé",
     email: "Votre e-mail de connexion a été changé",
+    code_active: "La double authentification a été activée sur votre compte",
+    code_retire: "La double authentification a été désactivée sur votre compte",
+    codes_secours: "Vos codes de secours ont été remplacés",
+    secours_utilise: "Un code de secours a servi à ouvrir votre compte",
   }[change.kind];
   // Nouvelle adresse masquée : l'alerte part à l'ancienne boîte, qui n'est peut-être plus celle de la personne.
   const detail =
@@ -153,7 +160,7 @@ export async function noticeIbanChange(
     });
     if (r.inApp) return;
   }
-  const cfg = employee.email ? await teamMailConfig(employee.organizationId, tx) : null;
+  const cfg = employee.email ? await teamMailConfig(employee.organizationId, tx, "securite") : null;
   if (cfg)
     await enqueueMail(
       tx,
@@ -161,6 +168,7 @@ export async function noticeIbanChange(
       {
         kind: "alerte_securite",
         to: employee.email!,
+        security: true,
         ...ibanChangeMail({ firstName: employee.firstName, what, sender: cfg.senderName }),
       },
       cfg,

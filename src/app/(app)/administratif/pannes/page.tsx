@@ -22,6 +22,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { COMMON_EQUIPMENT, missingCommon } from "@/lib/maintenance/starter";
 import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
@@ -29,7 +30,7 @@ import { pickEstablishment } from "../../rh/rh-shell";
 import { InterventionForm } from "../../maintenance/forms";
 import { AdminShell, linkButton } from "../admin-shell";
 import { LongList, opener } from "../long-list";
-import { addEquipmentAction } from "./actions";
+import { addCommonEquipmentAction, addEquipmentAction } from "./actions";
 
 export const metadata: Metadata = { title: "Administratif · Pannes et entretien" };
 const fr = (iso: string) => iso.split("-").reverse().join("/");
@@ -94,6 +95,9 @@ export default async function IssuesPage({
   const planned = [...equipment].sort(
     (a, b) => (a.nextDue ?? "9999").localeCompare(b.nextDue ?? "9999") || byNaturalName(a.equipment, b.equipment),
   );
+  // Proposés tant qu'il en manque plusieurs : ensuite, le formulaire simple suffit.
+  const missing = missingCommon(equipment.map((r) => r.equipment));
+  const common = missing.length >= COMMON_EQUIPMENT.length / 2 ? missing : [];
   return (
     <AdminShell
       path="/administratif/pannes"
@@ -208,7 +212,8 @@ export default async function IssuesPage({
             </PhoneFold>
           ) : (
             <p className="text-sm text-muted">
-              Aucun équipement. Ajoutez le premier pour pouvoir signaler une panne ou prévoir un entretien.
+              Aucun équipement. Une panne des locaux se signale déjà. Ajoutez vos équipements pour suivre leurs pannes
+              et leur entretien.
             </p>
           )}
           {retired.length > 0 && (
@@ -247,9 +252,36 @@ export default async function IssuesPage({
               </AddFold>
             </div>
           )}
+          {manage && can("haccp.manage") && common.length > 0 && (
+            <div className="mt-3" data-common-equipment>
+              <AddFold label="Ajouter les équipements courants" open={!equipment.length}>
+                <ActionForm
+                  action={addCommonEquipmentAction}
+                  hidden={{ establishmentId: est.id }}
+                  submit="Ajouter les équipements cochés"
+                  reset
+                  uneFois
+                >
+                  <fieldset className="min-w-0">
+                    <legend className="mb-1 text-xs text-muted">
+                      Cochez ce que vous avez. Le nom et l&apos;emplacement se changent ensuite sur chaque fiche.
+                    </legend>
+                    <div className="grid gap-x-4 sm:grid-cols-2">
+                      {common.map((c) => (
+                        <label key={c.code} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-8">
+                          <input type="checkbox" name="common" value={c.code} className="h-5 w-5 shrink-0" />
+                          {c.name}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                </ActionForm>
+              </AddFold>
+            </div>
+          )}
           {manage && can("haccp.manage") && (
             <div className="mt-2">
-              <AddFold label="Ajouter un équipement" open={!equipment.length}>
+              <AddFold label="Ajouter un équipement">
                 <ActionForm
                   action={addEquipmentAction}
                   hidden={{ establishmentId: est.id }}

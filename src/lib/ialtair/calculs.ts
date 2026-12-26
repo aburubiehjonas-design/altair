@@ -241,6 +241,10 @@ export function calculDemande(
     ).exec(texte) ??
     ici(
       `si (?:j |on |je |nous )?(?:embauche\\w*|recrute\\w*|achete\\w*|investi\\w*|loue\\w*) (?:\\w+ ){0,5}${NOMBRE} (?:\\w+ ){0,5}combien de (?:ca|chiffre|ventes)`,
+    ).exec(texte) ??
+    // « Combien je dois vendre pour payer un salaire de 2 000 € ? » (C19-276).
+    ici(
+      `combien (?:il |je |on |me |nous )*(?:faut|faudrait|dois|doit|devons) (?:de |d )?(?:vendre|faire) (?:\\w+ ){0,3}?(?:financer|payer|couvrir|amortir|rembourser) (?:\\w+ ){0,5}?${NOMBRE}`,
     ).exec(texte);
   if (financer && montant(financer[1]!, financer[2]).split(".")[0]!.length >= 3)
     return {

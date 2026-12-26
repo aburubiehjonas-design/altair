@@ -154,7 +154,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
               <span className="text-body font-semibold text-fg">Réglage fin</span>
               {diff > 0 ? (
-                <Badge tone="warning">
+                <Badge tone="warning" className="max-sm:whitespace-normal">
                   {diff === 1 ? "1 différence avec le rôle" : `${diff} différences avec le rôle`}
                 </Badge>
               ) : (

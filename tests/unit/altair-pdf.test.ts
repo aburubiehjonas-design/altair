@@ -519,7 +519,11 @@ ${mid}
 2 beginbfrange <0010> <0012> <0041> <0020> <0021> [<0031> <0032>] endbfrange
 1 beginbfchar <0030> <00660069> endbfchar`);
     expect(codes.bytes).toBe(2);
-    expect(encodeWith(codes, "AB C é12")).toEqual({ hex: "0010001100030012000300240020" + "0021", missing: [] });
+    expect(encodeWith(codes, "AB C é12")).toEqual({
+      hex: "0010001100030012000300240020" + "0021",
+      missing: [],
+      blanks: 0,
+    });
     expect(encodeWith(codes, "fi3").missing).toEqual(["f", "i", "3"]);
   });
   it("noms de glyphes et familles de police", () => {

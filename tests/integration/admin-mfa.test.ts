@@ -8,6 +8,7 @@ import { hashPassword, login } from "@/lib/services/core/auth";
 import {
   beginTotpEnrollment,
   completeMfaLogin,
+  confirmAdminCode,
   confirmTotpEnrollment,
   disableTotp,
 } from "@/lib/services/account/account";
@@ -59,7 +60,13 @@ describe("Compte administrateur ALTAIR : code obligatoire à chaque connexion", 
     // Avant activation : mot de passe seul, puis activation imposée (garde de page).
     expect((await login(adminEmail, PW, meta)).ok).toBe(true);
     const { secret } = await beginTotpEnrollment(ADMIN.userId, PW);
-    const codes = await confirmTotpEnrollment(ADMIN.userId, totpAt(secret, Date.now() - 30_000), meta);
+    // C18-080 : deux envois du même code, une seule activation ; les codes affichés sont ceux qui marchent.
+    const essais = await Promise.allSettled(
+      [0, 1].map(() => confirmTotpEnrollment(ADMIN.userId, totpAt(secret, Date.now() - 30_000), meta)),
+    );
+    const faits = essais.flatMap((e) => (e.status === "fulfilled" ? [e.value] : []));
+    expect(faits).toHaveLength(1);
+    const { codes } = faits[0]!;
     expect(codes).toHaveLength(10);
 
     const r = await login(adminEmail, PW, meta);
@@ -93,6 +100,11 @@ describe("Compte administrateur ALTAIR : code obligatoire à chaque connexion", 
     if (r3.ok !== "mfa") throw new Error("code attendu");
     expect(await completeMfaLogin(r3.challengeToken, codes[0]!, meta)).toMatchObject({ ok: false });
 
+    // C18-081 : code collé avec un tiret, accepté aussi avant un geste grave de l'administration.
+    await db.update(schema.users).set({ totpLastStep: null }).where(eq(schema.users.id, ADMIN.userId));
+    const colle = totpAt(secret);
+    await confirmAdminCode(ADMIN.userId, `${colle.slice(0, 3)}-${colle.slice(3)}`, meta);
+
     // Changement de téléphone : désactiver remet l'activation obligatoire, rien n'est contourné.
     await disableTotp(ADMIN.userId, PW, meta);
     expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "owner", false, true)).toBe(true);
@@ -101,6 +113,14 @@ describe("Compte administrateur ALTAIR : code obligatoire à chaque connexion", 
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.userId, ADMIN.userId), eq(schema.auditLog.action, "account.mfa_enabled")));
     expect(audit).toHaveLength(1);
+    // C18-078 : le titulaire apprend chaque changement de son code, et l'usage d'un code de secours.
+    const N = schema.notifications;
+    const alertes = (await db.select().from(N).where(eq(N.userId, ADMIN.userId))).map((n) => n.kind);
+    expect(alertes.filter((k) => /code|secours/.test(k)).sort()).toEqual([
+      "compte_code_active",
+      "compte_code_retire",
+      "compte_secours_utilise",
+    ]);
   });
 
   it("migration : remet à zéro un ancien secret des seuls administrateurs (pas de blocage au premier déploiement)", async () => {

@@ -11,7 +11,7 @@
  * Jamais supprimé : une ligne erronée est annulée avec un motif (audit conservé).
  */
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lte, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -263,6 +263,47 @@ export async function addControlVisit(
       );
     return rows;
   });
+}
+
+/**
+ * Contrôles ou exercices qui viennent d'être notés et qui étaient déjà au registre le même jour, souvent écrits par un collègue
+ * (C05-126). Deux passages le même jour restent possibles : rien n'est refusé, la personne est seulement prévenue.
+ */
+export async function alreadyThatDay(
+  ctx: AccessContext,
+  written: readonly {
+    id: string;
+    establishmentId: string;
+    kind: string;
+    topic: string;
+    title: string;
+    performedOn: string;
+  }[],
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "compliance.view");
+  const [first] = written;
+  if (!first) return [];
+  await requireEstablishment(ctx, first.establishmentId, dbx);
+  const r = schema.registerEntries;
+  const there = await dbx
+    .select({ topic: r.topic, title: r.title })
+    .from(r)
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        eq(r.establishmentId, first.establishmentId),
+        eq(r.kind, first.kind),
+        eq(r.performedOn, first.performedOn),
+        isNull(r.cancelledAt),
+        notInArray(
+          r.id,
+          written.map((x) => x.id),
+        ),
+      ),
+    );
+  const known = new Set(there.map(topicKey));
+  return written.filter((x) => known.has(topicKey(x))).map((x) => x.title);
 }
 
 /**

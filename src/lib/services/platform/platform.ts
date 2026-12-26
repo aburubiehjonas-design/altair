@@ -450,7 +450,7 @@ async function suspendOrganizationUnscoped(
     // E-mail au propriétaire préparé AVANT la suspension (après, la boîte du compte n'envoie plus rien).
     let emailed = 0;
     if (meta.notify) {
-      const cfg = await teamMailConfig(org.id, tx);
+      const cfg = await teamMailConfig(org.id, tx, "securite");
       const owners = cfg
         ? await tx
             .select({ name: schema.users.displayName, email: schema.users.email })
@@ -473,6 +473,7 @@ async function suspendOrganizationUnscoped(
             {
               kind: SUSPENSION_KIND,
               to: o.email,
+              security: true,
               ...suspensionMail({ name: o.name, organization: org.name, reason, sender: cfg!.senderName }),
             },
             cfg,
