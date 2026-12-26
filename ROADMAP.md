@@ -5,6 +5,7 @@
 
 **26/12/2026 (v0.2436.0)** : réponses affichées et factures Pennylane mieux protégées (audit 360°, chantier 13, tour 83).
 **26/12/2026 (v0.2439.0)** : audit 360°, chantier 21 (Google), tour 45 : réponses plus sûres aux avis en anglais (C21-155, C21-156).
+**26/12/2026 (v0.2441.0)** : HACCP, audit 360°, tour 45 : un salarié en renfort signe les règles d'hygiène sur place, passages du laboratoire et des nuisibles repliés (C01-281 à C01-283).
 **26/12/2026 (v0.2397.0)** : compte ALTAIR effacé, son accès Google est aussi retiré chez Google (audit 360°, chantier 13, tour 82).
 **26/12/2026 (v0.2408.0)** : Achats, frais de livraison en clair et écrans plus courts (audit 360°, chantier 03, tour 42).
 
