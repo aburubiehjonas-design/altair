@@ -1,3 +1,4 @@
+import { Ensuite } from "@/components/ui/ensuite";
 import { StagedRows } from "@/components/ui/staged-rows";
 import type { Metadata } from "next";
 import { insecable } from "@/lib/format/espaces";
@@ -203,84 +204,86 @@ export default async function TemperaturesPage({
                 />
               </ul>
               <div className="hidden overflow-x-auto sm:block">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Date et heure</th>
-                      <th>Équipement</th>
-                      <th className="text-right">Température</th>
-                      <th>Plage</th>
-                      <th>Conformité</th>
-                      <th>Fait par</th>
-                      <th>
-                        <span className="sr-only">Actions</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <StagedRows
-                      first={20}
-                      rows={shown.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => (
-                        <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
-                          <td className="num whitespace-nowrap">
-                            {fmtDateTime(r.readAt)}
-                            {scope.establishments.length > 1 && (
-                              <p className="text-xs text-muted">{establishmentName}</p>
-                            )}
-                          </td>
-                          <td>
-                            {equipmentName}
-                            <p className="text-xs text-muted">{equipmentKindLabel(equipmentKind)}</p>
-                          </td>
-                          <td
-                            className={`num whitespace-nowrap text-right font-medium ${r.conform ? "" : "text-danger"}`}
-                          >
-                            {formatTemperature(r.temperature)}
-                          </td>
-                          <td className="whitespace-nowrap text-xs text-muted">
-                            {insecable(formatRange(r.tempMin, r.tempMax))}
-                          </td>
-                          <td>
-                            {r.conform ? (
-                              <Badge tone="success">Conforme</Badge>
-                            ) : (
-                              <Badge tone="danger">Hors plage</Badge>
-                            )}
-                            {r.correctiveAction && (
-                              <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.correctiveAction}</p>
-                            )}
-                            {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
-                            {lateEntryText(r.readAt, r.createdAt) ? (
-                              <p className="mt-1 text-xs text-warning">
-                                {r.enteredOffline ? "Saisi hors ligne (heure de l'appareil), " : ""}
-                                {lateEntryText(r.readAt, r.createdAt)}
-                              </p>
-                            ) : (
-                              r.enteredOffline && (
-                                <p className="mt-1 text-xs text-muted">Saisi hors ligne (heure de l&apos;appareil)</p>
-                              )
-                            )}
-                            {r.cancelledAt && (
-                              <p className="mt-1 text-xs">
-                                <Badge>Annulé</Badge> {r.cancelReason}
-                              </p>
-                            )}
-                          </td>
-                          <td className="text-xs">{by}</td>
-                          <td className="text-right">
-                            {canManage && !r.cancelledAt && (
-                              <CancelForm
-                                id={r.id}
-                                action={cancelReadingAction}
-                                quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
-                              />
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    />
-                  </tbody>
-                </table>
+                <Ensuite telephone>
+                  <table className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Date et heure</th>
+                        <th>Équipement</th>
+                        <th className="text-right">Température</th>
+                        <th>Plage</th>
+                        <th>Conformité</th>
+                        <th>Fait par</th>
+                        <th>
+                          <span className="sr-only">Actions</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <StagedRows
+                        first={20}
+                        rows={shown.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => (
+                          <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
+                            <td className="num whitespace-nowrap">
+                              {fmtDateTime(r.readAt)}
+                              {scope.establishments.length > 1 && (
+                                <p className="text-xs text-muted">{establishmentName}</p>
+                              )}
+                            </td>
+                            <td>
+                              {equipmentName}
+                              <p className="text-xs text-muted">{equipmentKindLabel(equipmentKind)}</p>
+                            </td>
+                            <td
+                              className={`num whitespace-nowrap text-right font-medium ${r.conform ? "" : "text-danger"}`}
+                            >
+                              {formatTemperature(r.temperature)}
+                            </td>
+                            <td className="whitespace-nowrap text-xs text-muted">
+                              {insecable(formatRange(r.tempMin, r.tempMax))}
+                            </td>
+                            <td>
+                              {r.conform ? (
+                                <Badge tone="success">Conforme</Badge>
+                              ) : (
+                                <Badge tone="danger">Hors plage</Badge>
+                              )}
+                              {r.correctiveAction && (
+                                <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.correctiveAction}</p>
+                              )}
+                              {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
+                              {lateEntryText(r.readAt, r.createdAt) ? (
+                                <p className="mt-1 text-xs text-warning">
+                                  {r.enteredOffline ? "Saisi hors ligne (heure de l'appareil), " : ""}
+                                  {lateEntryText(r.readAt, r.createdAt)}
+                                </p>
+                              ) : (
+                                r.enteredOffline && (
+                                  <p className="mt-1 text-xs text-muted">Saisi hors ligne (heure de l&apos;appareil)</p>
+                                )
+                              )}
+                              {r.cancelledAt && (
+                                <p className="mt-1 text-xs">
+                                  <Badge>Annulé</Badge> {r.cancelReason}
+                                </p>
+                              )}
+                            </td>
+                            <td className="text-xs">{by}</td>
+                            <td className="text-right">
+                              {canManage && !r.cancelledAt && (
+                                <CancelForm
+                                  id={r.id}
+                                  action={cancelReadingAction}
+                                  quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
+                                />
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      />
+                    </tbody>
+                  </table>
+                </Ensuite>
               </div>
             </PhoneMore>
           </>

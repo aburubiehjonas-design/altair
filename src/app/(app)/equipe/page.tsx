@@ -1,3 +1,4 @@
+import { Ensuite } from "@/components/ui/ensuite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Plus, Search, Upload } from "lucide-react";
@@ -253,116 +254,118 @@ export default async function TeamPage({
             })}
           </ul>
           <div className="overflow-x-auto max-md:hidden" data-team-list>
-            {/* Audit design D-17 (v0.754) : sur tablette, l'e-mail et le mobile partagent une colonne « Contact » ; le tableau
+            <Ensuite telephone>
+              {/* Audit design D-17 (v0.754) : sur tablette, l'e-mail et le mobile partagent une colonne « Contact » ; le tableau
                 tient dans l'écran sans défiler de côté, et rien n'est retiré. */}
-            <table className="w-full min-w-[700px] border-separate border-spacing-0 text-sm xl:min-w-[860px]">
-              <thead>
-                <tr className="text-left text-meta font-semibold text-fg">
-                  <th className="rounded-l-full bg-surface-2 py-3.5 pl-6 pr-3">Collaborateur</th>
-                  <th className="bg-surface-2 px-3 py-3.5">Rôle</th>
-                  <th className="bg-surface-2 px-3 py-3.5">
-                    <span className="xl:hidden">Contact</span>
-                    <span className="max-xl:hidden">Email</span>
-                  </th>
-                  <th className="bg-surface-2 px-3 py-3.5 max-xl:hidden">Mobile</th>
-                  <th className="bg-surface-2 px-3 py-3.5">Rattachement</th>
-                  <th className="rounded-r-full bg-surface-2 py-3.5 pl-3 pr-6">Invitation</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ employee: e, establishmentName }) => {
-                  const r = roleOf(e.userId);
-                  const account = e.userId ? accounts.get(e.userId) : undefined;
-                  const name = `${e.firstName} ${e.lastName}`;
-                  return (
-                    <tr key={e.id} className="[&>td]:border-b [&>td]:border-border">
-                      <td className="min-w-40 py-3.5 pl-6 pr-3">
-                        <div className="flex items-center gap-3">
-                          <span
-                            aria-hidden
-                            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-meta font-bold text-accent"
-                          >
-                            {initials(e.firstName, e.lastName)}
-                          </span>
-                          <span className="min-w-0 [overflow-wrap:anywhere]">
-                            <Link
-                              href={`/equipe/${e.id}`}
-                              className="font-medium text-fg underline-offset-2 hover:text-accent hover:underline"
+              <table className="w-full min-w-[700px] border-separate border-spacing-0 text-sm xl:min-w-[860px]">
+                <thead>
+                  <tr className="text-left text-meta font-semibold text-fg">
+                    <th className="rounded-l-full bg-surface-2 py-3.5 pl-6 pr-3">Collaborateur</th>
+                    <th className="bg-surface-2 px-3 py-3.5">Rôle</th>
+                    <th className="bg-surface-2 px-3 py-3.5">
+                      <span className="xl:hidden">Contact</span>
+                      <span className="max-xl:hidden">Email</span>
+                    </th>
+                    <th className="bg-surface-2 px-3 py-3.5 max-xl:hidden">Mobile</th>
+                    <th className="bg-surface-2 px-3 py-3.5">Rattachement</th>
+                    <th className="rounded-r-full bg-surface-2 py-3.5 pl-3 pr-6">Invitation</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(({ employee: e, establishmentName }) => {
+                    const r = roleOf(e.userId);
+                    const account = e.userId ? accounts.get(e.userId) : undefined;
+                    const name = `${e.firstName} ${e.lastName}`;
+                    return (
+                      <tr key={e.id} className="[&>td]:border-b [&>td]:border-border">
+                        <td className="min-w-40 py-3.5 pl-6 pr-3">
+                          <div className="flex items-center gap-3">
+                            <span
+                              aria-hidden
+                              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-meta font-bold text-accent"
                             >
-                              {e.firstName} {e.lastName.toUpperCase()}
-                            </Link>
-                            {e.archivedAt && <Badge className="ml-2">Sorti</Badge>}
+                              {initials(e.firstName, e.lastName)}
+                            </span>
+                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                              <Link
+                                href={`/equipe/${e.id}`}
+                                className="font-medium text-fg underline-offset-2 hover:text-accent hover:underline"
+                              >
+                                {e.firstName} {e.lastName.toUpperCase()}
+                              </Link>
+                              {e.archivedAt && <Badge className="ml-2">Sorti</Badge>}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3.5">
+                          {r ? (
+                            <Badge
+                              tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"}
+                              className="rounded-2xl text-xs font-medium max-xl:whitespace-normal"
+                            >
+                              {ROLE_LABEL[r]}
+                            </Badge>
+                          ) : (
+                            <span className="text-muted">Sans accès</span>
+                          )}
+                        </td>
+                        <td className="min-w-40 px-3 py-3.5 [overflow-wrap:anywhere]">
+                          {e.email ? (
+                            <a href={`mailto:${e.email}`} className="hover:text-accent">
+                              {/* Audit total v0.700 AX-22 (v0.702) : coupure après l'arobase plutôt qu'en plein mot. */}
+                              {e.email.split("@")[0]}
+                              <wbr />@{e.email.split("@").slice(1).join("@")}
+                            </a>
+                          ) : (
+                            <span className="text-muted">Non renseigné</span>
+                          )}
+                          <span className="num mt-0.5 block whitespace-nowrap text-muted xl:hidden">
+                            {e.phone ? (
+                              <a href={`tel:${e.phone}`} className="hover:text-accent">
+                                {formatPhone(e.phone)}
+                              </a>
+                            ) : (
+                              "Mobile non renseigné"
+                            )}
                           </span>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3.5">
-                        {r ? (
-                          <Badge
-                            tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"}
-                            className="rounded-2xl text-xs font-medium max-xl:whitespace-normal"
-                          >
-                            {ROLE_LABEL[r]}
-                          </Badge>
-                        ) : (
-                          <span className="text-muted">Sans accès</span>
-                        )}
-                      </td>
-                      <td className="min-w-40 px-3 py-3.5 [overflow-wrap:anywhere]">
-                        {e.email ? (
-                          <a href={`mailto:${e.email}`} className="hover:text-accent">
-                            {/* Audit total v0.700 AX-22 (v0.702) : coupure après l'arobase plutôt qu'en plein mot. */}
-                            {e.email.split("@")[0]}
-                            <wbr />@{e.email.split("@").slice(1).join("@")}
-                          </a>
-                        ) : (
-                          <span className="text-muted">Non renseigné</span>
-                        )}
-                        <span className="num mt-0.5 block whitespace-nowrap text-muted xl:hidden">
+                        </td>
+                        <td className="num whitespace-nowrap px-3 py-3.5 max-xl:hidden">
                           {e.phone ? (
                             <a href={`tel:${e.phone}`} className="hover:text-accent">
                               {formatPhone(e.phone)}
                             </a>
                           ) : (
-                            "Mobile non renseigné"
+                            <span className="text-muted">Non renseigné</span>
                           )}
-                        </span>
-                      </td>
-                      <td className="num whitespace-nowrap px-3 py-3.5 max-xl:hidden">
-                        {e.phone ? (
-                          <a href={`tel:${e.phone}`} className="hover:text-accent">
-                            {formatPhone(e.phone)}
-                          </a>
-                        ) : (
-                          <span className="text-muted">Non renseigné</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3.5">
-                        {establishmentName}
-                        {e.team ? ` / ${e.team}` : ""}
-                      </td>
-                      <td className="py-3.5 pl-3 pr-6">
-                        {account ? (
-                          account.accepted ? (
-                            <Badge tone="success" className="text-xs font-medium">
-                              Acceptée
-                            </Badge>
+                        </td>
+                        <td className="px-3 py-3.5">
+                          {establishmentName}
+                          {e.team ? ` / ${e.team}` : ""}
+                        </td>
+                        <td className="py-3.5 pl-3 pr-6">
+                          {account ? (
+                            account.accepted ? (
+                              <Badge tone="success" className="text-xs font-medium">
+                                Acceptée
+                              </Badge>
+                            ) : (
+                              <Badge tone="info" className="text-xs font-medium">
+                                Envoyée
+                              </Badge>
+                            )
                           ) : (
-                            <Badge tone="info" className="text-xs font-medium">
-                              Envoyée
-                            </Badge>
-                          )
-                        ) : (
-                          <span className="inline-flex items-center gap-1">
-                            <Badge className="text-xs font-medium">Non envoyée</Badge>
-                            {canManage && !e.archivedAt && e.email && <InviteButton employeeId={e.id} name={name} />}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            <span className="inline-flex items-center gap-1">
+                              <Badge className="text-xs font-medium">Non envoyée</Badge>
+                              {canManage && !e.archivedAt && e.email && <InviteButton employeeId={e.id} name={name} />}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Ensuite>
           </div>
         </>
       )}

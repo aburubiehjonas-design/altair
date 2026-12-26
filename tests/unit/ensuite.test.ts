@@ -51,6 +51,21 @@ describe("Ensuite réservé au téléphone", () => {
   });
 });
 
+/** Tour 49 : le tableau d'ordinateur, caché au téléphone, n'y retarde plus le haut de la page. */
+it.each([
+  ["src/app/(app)/achats/receptions/reception-lists.tsx", "data-reception-table"],
+  ["src/app/(app)/equipe/page.tsx", "data-team-list"],
+  ["src/app/(app)/haccp/temperatures/page.tsx", 'className="hidden overflow-x-auto sm:block"'],
+  ["src/app/(app)/menus/page.tsx", 'className="hidden lg:block"'],
+])("%s : le tableau caché est dessiné ensuite, à l'intérieur de la partie cachée", (fichier, cadre) => {
+  const page = lis(fichier);
+  const debut = page.indexOf(cadre);
+  expect(debut).toBeGreaterThan(-1);
+  const ensuite = page.indexOf("<Ensuite telephone>", debut);
+  expect(ensuite).toBeGreaterThan(debut);
+  expect(page.indexOf("<table", debut) === -1 || page.indexOf("<table", debut) > ensuite).toBe(true);
+});
+
 describe("retour en arrière", () => {
   beforeEach(() => {
     oublieLeRetour();
