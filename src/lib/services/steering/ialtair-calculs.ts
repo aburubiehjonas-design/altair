@@ -660,7 +660,9 @@ async function gain(d: Demande, c: De<"gain">): Promise<Bloc> {
         )} de résultat ${plus}, avant impôt.`
       : `Je ne peux pas le calculer : il manque les ventes ou les achats de ${p.dit}.`,
     points: connu
-      ? [`Sur 100 € vendus en ${p.dit}, ${valeur(taux)} restaient après les marchandises et les commissions.`]
+      ? [
+          `Sur 100 € vendus en ${p.dit}, ${formatEUR(Money.of(taux.value!))} restaient après les marchandises et les commissions.`,
+        ]
       : [],
     chiffres: connu ? [{ figure: taux }] : [],
     certitude: connu ? "partielle" : "absente",
@@ -951,7 +953,9 @@ async function financer(d: Demande, c: Omit<De<"financer">, "genre">, dont?: str
       ? `${dont ?? ""}Il faut environ ${formatEUR(ca)} HT de ventes${dont ? "" : " en plus"}${couverts ? `, soit environ ${couverts} couverts,` : ""} pour couvrir ${formatEUR(m)}${dont ? "" : " de dépense"}.`
       : `Je ne peux pas le calculer : il manque les ventes ou les achats de ${p.dit}.`,
     points: part
-      ? [`Sur 100 € vendus en ${p.dit}, ${valeur(taux)} restaient après les marchandises et les commissions.`]
+      ? [
+          `Sur 100 € vendus en ${p.dit}, ${formatEUR(Money.of(taux.value!))} restaient après les marchandises et les commissions.`,
+        ]
       : [],
     chiffres: part ? [{ figure: taux }] : [],
     certitude: part ? "partielle" : "absente",

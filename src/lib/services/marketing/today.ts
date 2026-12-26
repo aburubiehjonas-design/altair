@@ -11,6 +11,10 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { addDaysIso } from "@/lib/reputation/fiche";
+import { leadHref } from "@/lib/commercial/rules";
+import { pluriel } from "@/lib/format/pluriel";
+import { reservationNoticeHref } from "@/lib/reservations/links";
+import { waitingCustomers } from "@/lib/services/reservations/reservations-google";
 import { explainReviewTrend } from "@/lib/reputation/trend";
 import { bookingAttribution } from "@/lib/services/marketing/attribution";
 import type { GoogleEstConfig } from "@/lib/services/marketing/google-connection";
@@ -88,7 +92,8 @@ async function pausedAutomatics(ctx: AccessContext, establishmentId: string, dbx
 
 /**
  * Xiaohongshu (tour 69) : la personne publie elle-même. Un seul rappel partait à l'heure prévue ; manqué, la publication
- * restait prête sans que rien ne le redise. Les propositions à valider suivent la condition de l'accueil (heure à venir).
+ * restait prête sans que rien ne le redise. De même (tour 71) pour celle restée à valider ou retenue après son heure, et
+ * pour celle programmée sur le site officiel : tant que personne ne confirme sa parution, ses chiffres ne peuvent pas être notés.
  */
 async function xhsWaiting(ctx: AccessContext, establishmentId: string, now: Date, dbx: DB): Promise<TodayAlert[]> {
   const X = schema.xiaohongshuPosts,
@@ -105,12 +110,14 @@ async function xhsWaiting(ctx: AccessContext, establishmentId: string, now: Date
       and(
         eq(X.organizationId, ctx.organizationId),
         eq(X.establishmentId, establishmentId),
-        inArray(X.status, ["prete", "a_valider"]),
+        inArray(X.status, ["prete", "a_valider", "programmee"]),
       ),
     )
     .orderBy(asc(X.scheduledAt));
   const due = rows.filter((r) => r.status === "prete" && r.at <= now);
   const toApprove = rows.filter((r) => r.status === "a_valider" && r.at >= now).length;
+  const held = rows.filter((r) => r.status === "a_valider" && r.at < now).length;
+  const toConfirm = rows.filter((r) => r.status === "programmee" && r.at <= now);
   const out: TodayAlert[] = [];
   if (due.length)
     out.push({
@@ -126,6 +133,24 @@ async function xhsWaiting(ctx: AccessContext, establishmentId: string, now: Date
       tone: "warning",
       text: `Xiaohongshu : ${toApprove} publication${toApprove > 1 ? "s" : ""} à valider.`,
       href: "/xiaohongshu",
+    });
+  if (held)
+    out.push({
+      tone: "warning",
+      text:
+        held === 1
+          ? "Xiaohongshu : une publication non validée, son heure est passée. À modifier ou annuler."
+          : `Xiaohongshu : ${held} publications non validées, leur heure est passée. À modifier ou annuler.`,
+      href: "/xiaohongshu",
+    });
+  if (toConfirm.length)
+    out.push({
+      tone: "warning",
+      text:
+        toConfirm.length === 1
+          ? "Xiaohongshu : une publication programmée a dû paraître, à confirmer."
+          : `Xiaohongshu : ${toConfirm.length} publications programmées ont dû paraître, à confirmer.`,
+      href: toConfirm.length === 1 ? `/xiaohongshu/publier/${toConfirm[0]!.id}` : "/xiaohongshu",
     });
   return out;
 }
@@ -245,6 +270,19 @@ export async function marketingToday(
     text: `${text}${canConnect ? fix : " Prévenez la direction."}`,
     href: "/administration/connexions",
   });
+  const waiting = await waitingCustomers(ctx, est.id, today, dbx);
+  if (waiting.firstDay)
+    alerts.push({
+      tone: waiting.firstDay === today ? "danger" : "warning",
+      text: `${pluriel(waiting.bookings, "réservation")} à confirmer${waiting.firstDay === today ? " dès aujourd'hui" : ""} : ${waiting.bookings > 1 ? "les clients attendent" : "le client attend"} votre réponse.`,
+      href: reservationNoticeHref(est.id, waiting.firstDay),
+    });
+  if (waiting.requests.length)
+    alerts.push({
+      tone: "warning",
+      text: `${pluriel(waiting.requests.length, "demande")} de groupe à rappeler.`,
+      href: waiting.requests.length === 1 ? leadHref(est.id, waiting.requests[0]!.id) : `/groupes?e=${est.id}`,
+    });
   if (groups?.toValidate)
     alerts.push({
       tone: "warning",

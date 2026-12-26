@@ -99,7 +99,7 @@ const RULES: [Field, RegExp][] = [
     /^(actions?|photos?|images?|id|n|date de creation|cree le|created at|signature|voir|details? des points.*)$/,
   ],
   ["comment", /\bmotifs?\b|\binformations? (additionnelles?|complementaires?)\b/],
-  ["conform", /\b(conforme|conformite|conformity|compliant|non conforme)\b/],
+  ["conform", /\b(conformes?|conformites?|conformity|compliant)\b|^(nc|ecarts?|anomalies?)$/],
   ["action", /\b(action corrective|actions correctives|mesure corrective|correction|corrective action)\b/],
   ["dlc", /\b(dlc|ddm|dluo|date limite|peremption|expiration|a consommer)\b/],
   ["yes", /^(oui|yes)$/],
@@ -233,14 +233,58 @@ export function temperatureText(raw: string): string {
   return /^[+-]?\d{1,3}(\.\d+)?$/.test(n) ? formatTemperature(new D(n.replace(/^\+/, "")).toFixed()) : v;
 }
 
+type Sens = "direct" | "inverse" | "ambigu";
+
+/**
+ * Sens d'un titre de colonne. « Non conforme », « Produit non conforme ? », « NC », « Écart », « Refusé » : un « Oui » y annonce
+ * un écart. « Non-conformité corrigée » ne dit pas si le relevé est conforme : ambigu, la case est gardée sans être jugée.
+ */
+export function sensDuTitre(label: string): Sens {
+  const n = normalizeLabel(label);
+  const non = /\b(non|pas) conform(es?|ites?)\b/;
+  if (!non.test(n) && !/^(nc|ecarts?|anomalies?|refus(e|ee|es|ees)?)$/.test(n)) return "direct";
+  // « Sans non-conformité », « Conforme / Non conforme » : « Oui » y veut dire conforme.
+  if (/^(sans|aucune?|absence)\b/.test(n) || /\bconform(es?|ites?)\b/.test(n.replace(non, " "))) return "direct";
+  return /\b(corrige|traite|leve|resolu|clos|cloture|signale|transmis|repare)(e|es|ee|ees|s)?\b/.test(n)
+    ? "ambigu"
+    : "inverse";
+}
+const titreInverse = (label: string) => sensDuTitre(label) !== "direct";
+
+/**
+ * Conformité d'une case, d'après le titre de sa colonne. `parPaire` : « Conforme » et « Non conforme » côte à côte, où une
+ * croix est une case cochée. Sans elle, une croix seule reste ambiguë.
+ */
+export function conformeSelonTitre(label: string, raw: string, parPaire = false): boolean | null {
+  const v = raw.trim();
+  const sens = sensDuTitre(label);
+  if (sens === "direct") return parPaire && /^([x✓✔✅☑✗✘❌✕×☒])$/iu.test(v) ? true : parseConform(v);
+  const n = normalizeLabel(v);
+  // Le mot entier est écrit dans la case (« Conforme », « NC ») : il dit la même chose sous tous les titres.
+  if (/^(non )?conforme$|^(c|nc|refuse|refusee|accepte|acceptee)$/.test(n)) return parseConform(v);
+  if (sens === "ambigu") return null;
+  if (/^[✓✔✅☑☒x]$/iu.test(v) || (parPaire && /^[✗✘❌✕×]$/u.test(v))) return false;
+  if (/^(oui|yes|true|vrai)$/.test(n)) return false;
+  if (/^(non|no|false|faux|aucune?|neant|ras)$/.test(n)) return true;
+  // Un nombre compte des écarts ; sous « Écart », il peut aussi être une différence de température.
+  if (/^\d+$/.test(v) && !/^ecart/.test(normalizeLabel(label))) return Number(v) === 0;
+  return null;
+}
+
 /** Conformité écrite dans le fichier ; null si vide ou non comprise. */
 export function parseConform(raw: string): boolean | null {
   const v = raw.trim();
   if (/^[✓✔✅☑]/u.test(v)) return true;
   if (/^[✗✘❌✕×☒]/u.test(v)) return false;
   const n = normalizeLabel(v);
-  if (/^(non|no|nok|ko|false|faux|0|nc|refuse|refusee|rejete|hors plage)\b|\bnon conforme\b/.test(n)) return false;
-  if (/^(oui|yes|ok|true|vrai|1|c|v|conforme|accepte|acceptee|valide)\b/.test(n)) return true;
+  // « Non renseigné » n'est pas un écart : personne n'a répondu.
+  if (/^non (evalue|renseigne|applicable|controle|verifie|concerne|mesure|precise|indique|communique)/.test(n))
+    return null;
+  // Un chiffre ou une lettre ne vaut réponse que seul dans sa case : « 1 Oui 1 Non » n'est pas « oui ».
+  if (/^(0|nc)$/.test(n)) return false;
+  if (/^(1|c|v)$/.test(n)) return true;
+  if (/^(non|no|nok|ko|false|faux|refuse|refusee|rejete|hors plage)\b|\b(non|pas) conforme\b/.test(n)) return false;
+  if (/^(oui|yes|ok|true|vrai|([a-z0-9] )?conforme|accepte|acceptee|valide)\b/.test(n)) return true;
   return null;
 }
 
@@ -278,7 +322,20 @@ function readRow(kind: ImportKind, c: Cols, cells: string[]): Omit<ImportedRow, 
   let item = "",
     value = "";
   const detail: string[] = [];
-  const conforms = all("conform").map(parseConform);
+  // Chaque case de conformité avec son titre : « Oui » sous « Non conforme » est un écart.
+  const verdicts = (f: Field) => {
+    const cols = c.byField[f] ?? [];
+    const paire = new Set(cols.map((i) => titreInverse(c.labels[i]!))).size > 1;
+    return cols
+      .filter((i) => at(i))
+      .map((i) => ({ label: c.labels[i]!, raw: at(i), ok: conformeSelonTitre(c.labels[i]!, at(i), paire) }));
+  };
+  const conforms = verdicts("conform").map((x) => x.ok);
+  const status = () => {
+    const i = (c.byField.status ?? []).find((k) => at(k));
+    if (i === undefined) return "";
+    return titreInverse(c.labels[i]!) ? `${c.labels[i]} : ${at(i)}` : at(i);
+  };
   let conform = conforms.includes(false) ? false : conforms.includes(true) ? true : null;
   switch (kind) {
     case "temperatures":
@@ -298,9 +355,12 @@ function readRow(kind: ImportKind, c: Cols, cells: string[]): Omit<ImportedRow, 
       take("supplier", "product", "note", "lot", "dlc", "temperature", "temperature2", "status", "type");
       item = one("supplier") || one("product");
       if (one("supplier")) detail.push(all("product").join(", "));
-      detail.push(one("note") ? `BL ${one("note")}` : "", lot, dlc, one("type"), temps.length ? one("status") : "");
-      value = temps.join(" · ") || one("status");
-      conform ??= parseConform(one("status"));
+      detail.push(one("note") ? `BL ${one("note")}` : "", lot, dlc, one("type"), temps.length ? status() : "");
+      value = temps.join(" · ") || status();
+      if (conform === null) {
+        const etats = verdicts("status").map((x) => x.ok);
+        conform = etats.includes(false) ? false : etats.includes(true) ? true : null;
+      }
       break;
     case "tracabilite":
       take("product", "item", "production", "usage", "lot", "brand", "supplier", "weight", "dlc");
@@ -345,7 +405,8 @@ function readRow(kind: ImportKind, c: Cols, cells: string[]): Omit<ImportedRow, 
       break;
   }
   // Conformité écrite mais pas comprise : gardée telle quelle, sans décider à la place du fichier.
-  for (const raw of all("conform")) if (parseConform(raw) === null) detail.push(`Conformité : ${raw}`);
+  for (const x of verdicts("conform"))
+    if (x.ok === null) detail.push(`${titreInverse(x.label) ? x.label : "Conformité"} : ${x.raw}`);
   c.labels.forEach((label, i) => {
     const f = (Object.keys(c.byField) as Field[]).find((k) => c.byField[k]!.includes(i));
     if ((f && used.has(f)) || !label || !at(i)) return;

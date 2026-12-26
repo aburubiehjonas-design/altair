@@ -16,7 +16,7 @@ const PHRASES: Record<string, string> = {
   "changer-son-mot-de-passe":
     "un salarié a perdu son mot de passe | mot de passe oublié | je n'arrive plus à me connecter | mon code ne passe pas | choisir un nouveau mot de passe | je veux un autre code | quelqu'un connaît mon mot de passe | modifier mon code secret | mot de passe refusé | j'ai oublié mon mot de passe | réinitialiser le mot de passe | mdp oublié | mdp perdu | je ne me souviens plus de mon code pour entrer | je ne me rappelle plus mon mot de passe | je n'arrive plus à entrer | j'ai oublié comment me connecter",
   "changer-son-e-mail-de-connexion":
-    "changer mon email | j'ai changé d'adresse mail | me connecter avec un autre e-mail | modifier mon adresse de connexion | mon mail n'existe plus | je veux utiliser une autre boîte mail | changer d'adresse e-mail | mon adresse mail est mal écrite | je n'ai plus accès à ma boîte mail",
+    "je me connecte avec quel nom | choisir un nom d'utilisateur | me connecter sans mon e-mail | changer mon email | j'ai changé d'adresse mail | me connecter avec un autre e-mail | modifier mon adresse de connexion | mon mail n'existe plus | je veux utiliser une autre boîte mail | changer d'adresse e-mail | mon adresse mail est mal écrite | je n'ai plus accès à ma boîte mail",
   "changer-la-fiche-du-restaurant":
     "le nom du restaurant est faux sur google | le restaurant a déménagé | changer le nom du restaurant | nouveau siret | modifier l'adresse et le téléphone du restaurant | changement de société | on a changé d'adresse | corriger le téléphone du restaurant | changer d'enseigne | le nom est mal écrit sur les documents | nouvelle raison sociale | modifier le siret | mettre à jour les coordonnées de l'établissement | le restaurant change de nom | on ne s'appelle plus comme avant",
   "changer-la-signature-du-gerant":
@@ -160,7 +160,7 @@ const PHRASES: Record<string, string> = {
   "faire-signer-le-planning":
     "que chacun signe ses horaires | signature des heures de la semaine | signature des heures | feuille d'heures signée | émargement de l'équipe | preuve que le salarié est d'accord avec ses heures | valider les heures avec le salarié",
   "ajouter-un-salarie":
-    "contrat d'un saisonnier en cdd | contrat apprenti | prendre un apprenti | j'embauche quelqu'un | un nouveau commence lundi | recruter un serveur | créer la fiche d'un extra | nouvelle recrue | j'embauche un cuisinier | nouveau serveur | prendre un extra pour samedi | créer la fiche d'un employé | recruter un apprenti | engager quelqu'un | faire un contrat de travail | un saisonnier arrive | premier jour d'un employé | quelqu'un commence demain | un stagiaire arrive | je prends un apprenti | deux extras pour ce week-end | j'ai trouvé un plongeur | entrer une nouvelle personne dans l'équipe | embaucher un cousin | embaucher quelqu'un de la famille | carte vitale d'un nouveau salarié | carte vitale | j'ai pris quelqu'un pour les fêtes | un renfort pour l'été | quelqu'un arrive en septembre | une nouvelle recrue commence demain | j'embauche pour les week-ends | on accueille un jeune en alternance | j'ai trouvé un nouveau cuisinier | je prends du monde pour la saison | quelqu'un remplace la personne en congé maternité | ma nièce vient aider dimanche | un ami vient donner un coup de main | mon fils travaille avec moi cet été | quelqu'un vient aider en cuisine | est-ce que je dois déclarer un membre de ma famille",
+    "ajouter un salarié | contrat d'un saisonnier en cdd | contrat apprenti | prendre un apprenti | j'embauche quelqu'un | un nouveau commence lundi | recruter un serveur | créer la fiche d'un extra | nouvelle recrue | j'embauche un cuisinier | nouveau serveur | prendre un extra pour samedi | créer la fiche d'un employé | recruter un apprenti | engager quelqu'un | faire un contrat de travail | un saisonnier arrive | premier jour d'un employé | quelqu'un commence demain | un stagiaire arrive | je prends un apprenti | deux extras pour ce week-end | j'ai trouvé un plongeur | entrer une nouvelle personne dans l'équipe | embaucher un cousin | embaucher quelqu'un de la famille | carte vitale d'un nouveau salarié | carte vitale | j'ai pris quelqu'un pour les fêtes | un renfort pour l'été | quelqu'un arrive en septembre | une nouvelle recrue commence demain | j'embauche pour les week-ends | on accueille un jeune en alternance | j'ai trouvé un nouveau cuisinier | je prends du monde pour la saison | quelqu'un remplace la personne en congé maternité | ma nièce vient aider dimanche | un ami vient donner un coup de main | mon fils travaille avec moi cet été | quelqu'un vient aider en cuisine | est-ce que je dois déclarer un membre de ma famille",
   "changer-un-salarie-de-restaurant":
     "il part travailler dans l'autre restaurant | muter un cuisinier | prêter un serveur à l'autre établissement | muter un serveur | il va travailler dans l'autre établissement | prêter un cuisinier à mon autre restaurant | transférer un employé | il travaille dans les deux restaurants",
   "envoyer-la-dpae":
@@ -257,6 +257,30 @@ const PHRASES: Record<string, string> = {
     "protéger un pdf avec un code | verrouiller un document pdf | que personne n'ouvre mon pdf | enlever le mot de passe d'un pdf",
   "verifier-les-durees-de-travail":
     "quelqu'un a fait plus de 48 heures cette semaine | le repos entre deux services est trop court | mon cuisinier a trop travaillé | qui a dépassé les heures autorisées | pas assez de repos entre deux journées | est-ce que je respecte le temps de travail | plus de onze heures dans la journée | il a fait trop d'heures | il finit à minuit et reprend à 8 h | combien d'heures maximum par semaine | fini tard et reprend tôt le lendemain",
+  "depublier-le-planning":
+    "annuler le planning envoyé | j'ai publié le planning trop tôt | annuler la publication du planning | le planning est parti avant que je finisse | cacher le planning à l'équipe | je veux reprendre le planning publié",
+  "supprimer-des-shifts-en-masse":
+    "vider toute la semaine au planning | effacer tous les horaires de la semaine | enlever les horaires de tout le monde | on ferme une semaine il faut enlever les horaires",
+  "annuler-des-heures-validees":
+    "j'ai validé de mauvaises heures | je me suis trompé en validant les heures | revenir sur des heures validées | modifier un pointage déjà validé",
+  "corriger-un-contrat":
+    "je me suis trompé dans le contrat | mauvais salaire dans le contrat | corriger la date d'embauche | faute dans le contrat",
+  "supprimer-une-fiche-salarie":
+    "effacer un employé créé par erreur | j'ai créé deux fois le même salarié | supprimer une fiche en double de l'équipe | enlever quelqu'un que je n'ai jamais embauché",
+  "noter-les-disponibilites-dun-salarie":
+    "mon étudiant a cours le mardi | elle ne peut pas travailler le mercredi | un extra disponible seulement le week-end | jours où il n'est pas libre",
+  "annuler-une-facture-dachat":
+    "j'ai saisi une facture par erreur | je me suis trompé dans une facture fournisseur | supprimer une facture d'achat | facture enregistrée deux fois à la main",
+  "retirer-un-plat-de-la-carte":
+    "ce plat n'est plus à la carte | enlever un plat | supprimer une recette | on ne fait plus ce dessert | changer de carte pour l'hiver",
+  "supprimer-les-prix-dun-fournisseur":
+    "effacer tous les tarifs d'un fournisseur | j'ai importé le mauvais fichier de prix | vider la mercuriale",
+  "mettre-une-facture-en-attente":
+    "je ne veux pas payer cette facture tout de suite | bloquer le paiement d'une facture | je conteste une facture | attendre avant de payer le fournisseur",
+  "corriger-les-visites-dun-client":
+    "j'ai oublié de tamponner la carte | j'ai mis un tampon de trop | ajouter une visite à un client | corriger les points de fidélité",
+  "passer-un-cadre-au-forfait-jours":
+    "un cadre au forfait jours | passer un cadre au forfait en jours | mon directeur ne compte pas ses heures | cadre sans heures supplémentaires",
   "importer-une-mercuriale":
     "les prix du saumon | charger la liste de prix du fournisseur | nouveau tarif en pdf | catalogue du grossiste | liste de prix du fournisseur | nouveaux tarifs | tarif en pdf | mettre à jour les prix du grossiste | catalogue fournisseur | fichier excel de prix | j'ai reçu les nouveaux tarifs | le fournisseur m'a donné sa grille de prix | prix du poisson chez mon fournisseur | prix du saumon au kilo | le tarif du poissonnier",
   "ajouter-un-fournisseur":
@@ -388,7 +412,7 @@ const PHRASES: Record<string, string> = {
   "suivre-une-panne":
     "qui s'occupe de la panne | qui gère la panne du four | est-ce que la panne est prise en charge | où en est la réparation | le réparateur est venu | le technicien passe quand | le réparateur est passé | devis de réparation | où en est la réparation du four | pièce commandée pour le lave-vaisselle | facture du dépanneur | le technicien vient demain | le dépanneur ne vient pas | quand vient le réparateur | combien veut le réparateur | la panne est-elle réparée",
   "prevoir-lentretien-dun-equipement":
-    "faire réviser la chaudière | entretien annuel de la clim | contrat de maintenance | révision de la chaudière | ramonage | entretien de la hotte | vidange du bac à graisse | prochain passage du technicien | rappel d'entretien | quand passe le ramoneur | faire réviser le four tous les ans | nettoyage professionnel de la hotte | contrat d'entretien de l'ascenseur | quand passe le prestataire du gaz | quand vient le ramoneur",
+    "le frigoriste a vérifié tous les frigos aujourd'hui | le technicien est passé pour l'entretien | faire réviser la chaudière | entretien annuel de la clim | contrat de maintenance | révision de la chaudière | ramonage | entretien de la hotte | vidange du bac à graisse | prochain passage du technicien | rappel d'entretien | quand passe le ramoneur | faire réviser le four tous les ans | nettoyage professionnel de la hotte | contrat d'entretien de l'ascenseur | quand passe le prestataire du gaz | quand vient le ramoneur",
   "voir-ce-que-coutent-les-reparations":
     "combien j'ai dépensé en dépannage | cette machine me coûte trop cher | le four coûte trop cher à réparer | faut-il le changer ou le réparer | budget maintenance | dépenses de réparation cette année",
   "imprimer-laffichage-obligatoire":

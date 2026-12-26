@@ -1,4 +1,5 @@
 /** Page Équipe : une carte par salarié au téléphone, un tableau à l'ordinateur. */
+import { Ensuite } from "@/components/ui/ensuite";
 import Link from "next/link";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { listEmployees, teamAccounts } from "@/lib/services/team/team-lecture";
@@ -30,28 +31,30 @@ export function ListeEquipe({ lignes, canManage }: { lignes: LigneEquipe[]; canM
         ))}
       </ul>
       <div className="overflow-x-auto max-md:hidden" data-team-list>
-        {/* Audit design D-17 (v0.754) : sur tablette, l'e-mail et le mobile partagent une colonne « Contact » ; le tableau
+        <Ensuite telephone>
+          {/* Audit design D-17 (v0.754) : sur tablette, l'e-mail et le mobile partagent une colonne « Contact » ; le tableau
                 tient dans l'écran sans défiler de côté, et rien n'est retiré. */}
-        <table className="w-full min-w-[700px] border-separate border-spacing-0 text-sm xl:min-w-[860px]">
-          <thead>
-            <tr className="text-left text-meta font-semibold text-fg">
-              <th className="rounded-l-full bg-surface-2 py-3.5 pl-6 pr-3">Collaborateur</th>
-              <th className="bg-surface-2 px-3 py-3.5">Rôle</th>
-              <th className="bg-surface-2 px-3 py-3.5">
-                <span className="xl:hidden">Contact</span>
-                <span className="max-xl:hidden">Email</span>
-              </th>
-              <th className="bg-surface-2 px-3 py-3.5 max-xl:hidden">Mobile</th>
-              <th className="bg-surface-2 px-3 py-3.5">Rattachement</th>
-              <th className="rounded-r-full bg-surface-2 py-3.5 pl-3 pr-6">Invitation</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lignes.map((x) => (
-              <RangeeSalarie key={x.employee.id} {...x} canManage={canManage} />
-            ))}
-          </tbody>
-        </table>
+          <table className="w-full min-w-[700px] border-separate border-spacing-0 text-sm xl:min-w-[860px]">
+            <thead>
+              <tr className="text-left text-meta font-semibold text-fg">
+                <th className="rounded-l-full bg-surface-2 py-3.5 pl-6 pr-3">Collaborateur</th>
+                <th className="bg-surface-2 px-3 py-3.5">Rôle</th>
+                <th className="bg-surface-2 px-3 py-3.5">
+                  <span className="xl:hidden">Contact</span>
+                  <span className="max-xl:hidden">Email</span>
+                </th>
+                <th className="bg-surface-2 px-3 py-3.5 max-xl:hidden">Mobile</th>
+                <th className="bg-surface-2 px-3 py-3.5">Rattachement</th>
+                <th className="rounded-r-full bg-surface-2 py-3.5 pl-3 pr-6">Invitation</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lignes.map((x) => (
+                <RangeeSalarie key={x.employee.id} {...x} canManage={canManage} />
+              ))}
+            </tbody>
+          </table>
+        </Ensuite>
       </div>
     </>
   );

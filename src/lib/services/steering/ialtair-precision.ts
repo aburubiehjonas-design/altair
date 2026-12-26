@@ -257,6 +257,46 @@ export async function rythmeDeVente(d: Demande, mot: string, par: "semaine" | "m
 }
 
 /** Ventes d'un produit, d'une famille ou d'un endroit, nommés comme dans la caisse. */
+/** « Le prix moyen de mes plats » : le montant TTC vendu, divisé par le nombre vendu. */
+export async function prixMoyen(d: Demande, famille: string): Promise<Bloc> {
+  const p = periodeDe(d, "ca");
+  const tout = (await salesGrouped(d.ctx, d.ids, p.period, "article")).filter((x) => x.nom);
+  const lignes = famille ? tout.filter((x) => correspond(x.groupe, famille) || correspond(x.nom, famille)) : tout;
+  const comptees = lignes.filter(
+    (x) => x.quantity !== null && toDecimal(x.quantity).greaterThan(0) && toDecimal(x.amountTtc).greaterThan(0),
+  );
+  const n = comptees.reduce((s, x) => s.plus(toDecimal(x.quantity!)), toDecimal("0"));
+  const base = {
+    titre: `Prix de vente moyen : ${famille || "toute la carte"}`,
+    chiffres: [],
+    sources: SOURCES,
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  };
+  if (n.isZero())
+    return blocChiffres("ca", d, p, {
+      ...base,
+      texte: famille
+        ? `Je ne peux pas le calculer : aucune vente de la période n'est rangée dans « ${famille} » avec sa quantité.`
+        : "Je ne peux pas le calculer : les ventes de la période n'ont pas de quantité par produit.",
+      certitude: "absente",
+    });
+  const oubliees = lignes.length - comptees.length;
+  return blocChiffres("ca", d, p, {
+    ...base,
+    texte: `${formatEUR(somme(comptees, "amountTtc").div(n))} TTC par article vendu, en moyenne.`,
+    certitude: oubliees ? "partielle" : "sure",
+    aSavoir: [
+      "Calcul : ventes TTC divisées par le nombre d'articles vendus, remises comprises. Un produit qui se vend beaucoup pèse plus que les autres : ce n'est pas la moyenne des prix écrits sur la carte.",
+      ...(famille ? [] : ["Boissons et desserts compris."]),
+      ...(oubliees
+        ? [
+            `${pluriel(oubliees, "produit offert ou sans quantité n'est pas compté", "produits offerts ou sans quantité ne sont pas comptés")}.`,
+          ]
+        : []),
+    ],
+  });
+}
+
 export async function prixDeVente(d: Demande, mot: string): Promise<Bloc> {
   const p = periodeDe(d, "ca");
   const tout = await salesGrouped(d.ctx, d.ids, p.period, "article");

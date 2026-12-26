@@ -2,6 +2,7 @@
  * ALTAÏR PDF : lecture des sorties des moteurs (qpdf, Poppler). Règles pures, testées sans moteur installé.
  */
 import { PDF_MAX_PAGES } from "./limits";
+import type { Morceaux } from "@/lib/files/par-morceaux";
 import { valeurDe } from "@/lib/format/dictionnaire";
 
 export interface FontInfo {
@@ -88,6 +89,24 @@ export function scanActiveContent(objectsJson: string): ActiveContent {
     submitForm: has("/SubmitForm") || has("/ImportData"),
     signatures: sig,
   };
+}
+
+/** Lignes lues d'une traite : quelques centièmes de seconde. */
+const LINES_LENGTH = 4_000_000;
+
+/** `scanActiveContent` d'une très longue description, en rendant la main au serveur : qpdf écrit une entrée par ligne. */
+export function* scanByPieces(objectsJson: string): Morceaux<ActiveContent> {
+  const all = scanActiveContent("");
+  for (let from = 0; from < objectsJson.length;) {
+    const stop = objectsJson.indexOf("\n", from + LINES_LENGTH);
+    const end = stop < 0 ? objectsJson.length : stop;
+    const { signatures, ...found } = scanActiveContent(objectsJson.slice(from, end));
+    all.signatures += signatures;
+    for (const k of Object.keys(found) as (keyof typeof found)[]) all[k] ||= found[k];
+    from = end + 1;
+    yield;
+  }
+  return all;
 }
 
 export const hasActiveContent = (a: ActiveContent) =>

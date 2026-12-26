@@ -215,6 +215,12 @@ export function ListeDocuments({ v }: { v: DonneesDocuments }) {
           {pluriel(fileList.hiddenCount, "document confidentiel réservé")} à la direction et aux RH.
         </p>
       )}
+      {canManage && mail === "limite" && (
+        <p className="mt-3 text-xs text-muted">
+          Limite d&apos;envoi d&apos;e-mails atteinte pour le moment : la signature par e-mail revient dans
+          l&apos;heure, au plus tard demain.
+        </p>
+      )}
       {canManage && !mail && (
         <p className="mt-3 text-xs text-muted">
           Pour faire signer par e-mail,{" "}

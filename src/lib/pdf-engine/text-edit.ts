@@ -443,23 +443,33 @@ function simpleCodes(font: PDFDict, reads: Reads): FontCodes {
 
 const numOf = (v: PDFObject | undefined): number | null => (v instanceof PDFNumber ? v.asNumber() : null);
 
-/** Code un texte avec une police ; renvoie les lettres absentes (rien n'est jamais remplacé en silence). */
-export function encodeWith(codes: FontCodes, text: string): { hex: string; missing: string[] } {
+/** Largeur d'une espace dans une police qui n'en a pas, en fraction de la taille. */
+const BLANK = 0.28;
+/** Beaucoup de PDF (articles et livres faits avec LaTeX) n'ont pas d'espace dans leur police : ils avancent sans rien écrire. */
+const noBlank = (codes: FontCodes) => !codes.map.has(" ");
+
+/**
+ * Code un texte avec une police ; renvoie les lettres absentes (rien n'est jamais remplacé en silence). `blanks` : espaces à
+ * rendre par une avance, faute de signe dans la police.
+ */
+export function encodeWith(codes: FontCodes, text: string): { hex: string; missing: string[]; blanks: number } {
   let hex = "";
+  let blanks = 0;
   const missing: string[] = [];
   for (const ch of text.normalize("NFC")) {
     const c = codes.map.get(ch) ?? (ch === "\u00a0" ? codes.map.get(" ") : undefined);
-    if (c === undefined) {
-      if (!missing.includes(ch)) missing.push(ch);
-    } else hex += c;
+    if (c !== undefined) hex += c;
+    else if (ch === " " || ch === "\u00a0") blanks++;
+    else if (!missing.includes(ch)) missing.push(ch);
   }
-  return { hex, missing };
+  return { hex, missing, blanks };
 }
 
 /** Texte codé pour l'instruction TJ, avec `word` (en fraction de la taille) ajouté après chaque espace. Règle pure. */
 export function spacedText(codes: FontCodes, text: string, word: number): string {
-  const kern = word ? ` ${Math.round(-word * 1000)} ` : "";
-  const parts = text.split(/(?<= )/).map((t) => `<${encodeWith(codes, t).hex}>`);
+  const [after, cut] = noBlank(codes) ? [word + BLANK, /(?<=[ \u00a0])/] : [word, /(?<= )/];
+  const kern = after ? ` ${Math.round(-after * 1000)} ` : "";
+  const parts = text.split(cut).map((t) => `<${encodeWith(codes, t).hex}>`);
   return `[${parts.join(kern)}]`;
 }
 
@@ -482,10 +492,10 @@ export interface DocFont {
 }
 
 /** Largeur d'un texte déjà codé (hexadécimal), en fraction de la taille ; null si la police ne donne pas ses chasses. */
-export function textWidth(f: DocFont, hex: string): number | null {
+export function textWidth(f: DocFont, hex: string, blanks = 0): number | null {
   if (!f.widths) return null;
   const step = f.codes.bytes * 2;
-  let w = 0;
+  let w = blanks * BLANK * 1000;
   for (let i = 0; i + step <= hex.length; i += step)
     w += f.widths.map.get(parseInt(hex.slice(i, i + step), 16)) ?? f.widths.dflt;
   return w / 1000;
@@ -638,7 +648,11 @@ function describeFont(f: PDFDict, ref: PDFRef, reads: Reads): DocFont | null {
       codes = null;
     }
   }
-  if (!codes && !(sub instanceof PDFName && sub.asString() === "/Type0")) codes = simpleCodes(f, reads);
+  const simple = !(sub instanceof PDFName && sub.asString() === "/Type0");
+  if (!codes && simple) codes = simpleCodes(f, reads);
+  // Police simple : un octet par lettre, même quand sa table Unicode en annonce deux (documents faits avec InDesign).
+  if (codes && simple && codes.bytes !== 1)
+    codes = { bytes: 1, map: new Map([...codes.map].map(([ch, code]) => [ch, code.slice(-2)])) };
   if (!codes || !codes.map.size) return null;
   const d = desc instanceof PDFDict ? desc : null;
   const flags = numOf(d?.lookup(PDFName.of("Flags"))) ?? 0;

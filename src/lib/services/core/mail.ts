@@ -280,12 +280,24 @@ export function senderLabel(name: string): string {
  * empêchait d'envoyer une invitation ou un planning. Le reste est gardé pour eux ; l'alerte reste dans la cloche et sur le téléphone.
  */
 export const PLATFORM_FALLBACK_ALERT_SHARE = 2 / 3;
+/**
+ * Réserve au-delà du quota de secours pour les e-mails qui protègent une personne (mot de passe, e-mail ou IBAN changé, compte
+ * visé, code de signature) : 10 de plus par heure pour un restaurant installé. Une heure d'envois chargée, ou remplie exprès,
+ * suffisait à changer l'IBAN d'un salarié sans qu'il l'apprenne (C16-197). Le plafond reste, la boîte n'est jamais ouverte sans limite.
+ */
+export const PLATFORM_FALLBACK_SECURITY_SHARE = 5 / 4;
+type QuotaPart = "alerte" | "equipe" | "securite";
+const QUOTA_SHARE: Record<QuotaPart, number> = {
+  alerte: PLATFORM_FALLBACK_ALERT_SHARE,
+  equipe: 1,
+  securite: PLATFORM_FALLBACK_SECURITY_SHARE,
+};
 
 async function fallbackQuotaLeft(
   organizationId: string,
   dbx: DB | Tx,
   now = new Date(),
-  alert = false,
+  part: QuotaPart = "equipe",
 ): Promise<boolean> {
   const [org] = await dbx
     .select({ createdAt: schema.organizations.createdAt })
@@ -307,7 +319,7 @@ async function fallbackQuotaLeft(
         gt(o.createdAt, new Date(now.getTime() - 86_400_000)),
       ),
     );
-  const share = alert ? PLATFORM_FALLBACK_ALERT_SHARE : 1;
+  const share = QUOTA_SHARE[part];
   return (r?.hour ?? 0) < Math.floor(limit.hour * share) && (r?.day ?? 0) < Math.floor(limit.day * share);
 }
 
@@ -333,6 +345,19 @@ export async function mailLimitReached(organizationId: string, dbx: DB | Tx = de
   const p = await platformMail();
   if (!p || !p.isTest || p.organizationId === organizationId) return false;
   return !(await fallbackQuotaLeft(organizationId, dbx));
+}
+
+/**
+ * Boîte qui porte les e-mails de l'équipe, pour le dire à l'écran : celle du restaurant, celle d'ALTAIR, celle d'ALTAIR arrivée à
+ * sa limite (« limite » : tout repart dans l'heure ou le lendemain, il n'y a rien à activer), ou null.
+ */
+export async function teamMailState(
+  organizationId: string,
+  dbx: DB | Tx = defaultDb,
+): Promise<"restaurant" | "plateforme" | "limite" | null> {
+  const cfg = await teamMailConfig(organizationId, dbx);
+  if (cfg) return cfg.via === "plateforme" ? "plateforme" : "restaurant";
+  return (await mailLimitReached(organizationId, dbx)) ? "limite" : null;
 }
 
 /** Boîte de la plateforme utilisable en secours (avec son mot de passe chiffré), ou null. */
@@ -363,8 +388,12 @@ export async function platformInboxBox(): Promise<{ user: string; pass: string }
  * Boîte d'envoi des e-mails d'équipe : celle du restaurant si elle est active, sinon la boîte ALTAIR en secours (via « plateforme »),
  * sinon null. À ne pas utiliser pour un e-mail adressé à la boîte du restaurant elle-même (cfg.address) : utiliser activeMailConfig.
  */
-export async function teamMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
-  return (await activeMailConfig(organizationId, dbx)) ?? altairMailConfig(organizationId, dbx);
+export async function teamMailConfig(
+  organizationId: string,
+  dbx: DB | Tx = defaultDb,
+  part: QuotaPart = "equipe",
+): Promise<MailConfig | null> {
+  return (await activeMailConfig(organizationId, dbx)) ?? altairMailConfig(organizationId, dbx, part);
 }
 
 /**
@@ -372,11 +401,15 @@ export async function teamMailConfig(organizationId: string, dbx: DB | Tx = defa
  * limite. Un code qui prouve l'identité d'une personne ne laisse pas de copie dans une boîte partagée.
  */
 export async function personalMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
-  return (await altairMailConfig(organizationId, dbx)) ?? activeMailConfig(organizationId, dbx);
+  return (await altairMailConfig(organizationId, dbx, "securite")) ?? activeMailConfig(organizationId, dbx);
 }
 
 /** Boîte ALTAIR au nom du restaurant, ou null (absente, restaurant de démonstration ou suspendu, limite atteinte). */
-async function altairMailConfig(organizationId: string, dbx: DB | Tx): Promise<MailConfig | null> {
+async function altairMailConfig(
+  organizationId: string,
+  dbx: DB | Tx,
+  part: QuotaPart = "equipe",
+): Promise<MailConfig | null> {
   const [org] = await dbx
     .select({
       name: schema.organizations.name,
@@ -389,7 +422,7 @@ async function altairMailConfig(organizationId: string, dbx: DB | Tx): Promise<M
   if (!org || org.isDemo || org.suspendedAt) return null;
   const p = await platformMail();
   if (!p || !p.isTest || p.organizationId === organizationId) return null;
-  if (!(await fallbackQuotaLeft(organizationId, dbx))) return null;
+  if (!(await fallbackQuotaLeft(organizationId, dbx, new Date(), part))) return null;
   return {
     address: p.cfg.address,
     senderName: `${senderLabel(org.name)} via ALTAIR`,
@@ -582,6 +615,8 @@ export interface OutgoingMail {
     string | null;
   /** Alerte du centre de notifications : ne prend pas la part du quota gardée aux invitations et aux documents. */
   alert?: boolean;
+  /** Protège une personne (compte, IBAN, code de signature) : peut prendre la réserve gardée au-delà du quota de secours. */
+  security?: boolean;
   /** Pas avant cette heure (alerte de la nuit gardée pour le matin). */
   notBefore?: Date | null;
 }
@@ -609,8 +644,8 @@ export async function enqueueMailId(
   const active = cfg === undefined ? await activeMailConfig(organizationId, dbx) : cfg;
   if (!active) return null;
   // Boîte ALTAIR en secours : limite par heure et par jour vérifiée à chaque e-mail (un envoi groupé ne la dépasse pas).
-  if (active.via === "plateforme" && !(await fallbackQuotaLeft(organizationId, dbx, new Date(), mail.alert)))
-    return null;
+  const part = mail.security ? "securite" : mail.alert ? "alerte" : "equipe";
+  if (active.via === "plateforme" && !(await fallbackQuotaLeft(organizationId, dbx, new Date(), part))) return null;
   const to = mail.to.trim().toLowerCase();
   if (!z.string().email().safeParse(to).success) return null;
   const [row] = await dbx
