@@ -5,6 +5,7 @@ import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Download } from "lucide-react";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -12,7 +13,17 @@ import { getInventory, lastPricesUnchecked, listItems } from "@/lib/services/pur
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { lateOrders } from "@/lib/services/purchasing/orders-lecture";
 import { EXPENSE_CATEGORIES, Money, formatEUR, formatUnitPrice } from "@/lib/finance";
-import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  EmptyState,
+  PageHeader,
+  buttonClass,
+  tableClass,
+} from "@/components/ui/primitives";
 import type { CountRow } from "./comptage-commun";
 import { CountForm } from "./count-form";
 import { KeptSendLeft } from "@/components/purchasing/kept-sends";
@@ -226,7 +237,18 @@ export default async function InventoryPage({
                       </div>
                     ) : null;
                   })()}
-                  <div className="mb-4 text-sm">
+                  <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                    {!draft &&
+                      (["xlsx", "pdf"] as const).map((format) => (
+                        <a
+                          key={format}
+                          href={`/stocks/inventaires/${inv.id}/export?format=${format}`}
+                          className={buttonClass("secondary", "sm")}
+                          data-inventory-export={format}
+                        >
+                          <Download className="h-4 w-4" aria-hidden /> {format === "pdf" ? "PDF" : "Excel"}
+                        </a>
+                      ))}
                     <Link
                       href={`/stocks/ratio-matiere?e=${inv.establishmentId}&fin=${inv.id}`}
                       className="font-medium text-accent hover:underline"

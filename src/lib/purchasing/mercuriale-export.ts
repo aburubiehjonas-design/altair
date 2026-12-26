@@ -301,7 +301,7 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
   const cols = t.widths.map((w) => (w / sum) * W);
   const xs = cols.map((_, i) => MX + cols.slice(0, i).reduce((a, b) => a + b, 0));
   const right = new Set(
-    t.head.flatMap((h, i) => (t.money.includes(h) || ["Contenu", "Offres"].includes(h) ? [i] : [])),
+    t.head.flatMap((h, i) => (t.money.includes(h) || ["Contenu", "Offres", "Quantité"].includes(h) ? [i] : [])),
   );
   const money = new Set(t.head.flatMap((h, i) => (t.money.includes(h) ? [i] : [])));
   const pages: PDFPage[] = [];
