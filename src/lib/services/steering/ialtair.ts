@@ -83,7 +83,7 @@ import { remplacer, phraseLue } from "@/lib/ialtair/noms";
 import { normaliser, majuscule } from "@/lib/ialtair/texte";
 import { relance, calculNomme, relire } from "@/lib/ialtair/relance";
 import { type Lien, type Contexte, type Bloc, type Reponse } from "@/lib/ialtair/reponse";
-import { type Avant, relireSuite } from "@/lib/ialtair/suites";
+import { type Avant, relireApresUneRegle, relireSuite } from "@/lib/ialtair/suites";
 import { classerSites } from "@/lib/ialtair/classement-sites";
 import { type ModuleView, pathHidden } from "@/lib/modules/packs";
 import { addMonths } from "@/lib/ops/rules";
@@ -315,7 +315,10 @@ export async function repondre(
   )
     brut = `${/argent|rentable|gagne|perd/.test(normaliser(brut)) ? "resultat" : "ca"} par restaurant ${motsDePeriode(avant.periode ?? "", today)}`;
   // « Charges du café », puis « sans les salaires ? » : réécrite, la question reste sur la même adresse.
-  const suiteLue = avant?.sujets.length ? relireSuite(normaliser(brut), avantLu(avant, today)) : null;
+  const suiteLue = avant
+    ? (relireApresUneRegle(normaliser(brut), avant.derniere ?? "") ??
+      (avant.sujets.length ? relireSuite(normaliser(brut), avantLu(avant, today)) : null))
+    : null;
   if (suiteLue) brut = suiteLue;
   if (avant?.sujets.length) brut = avecEt(normaliser(brut), avant, tousSites) ?? brut;
   const site = trouverSite(normaliser(brut), tousSites, avant !== null);
