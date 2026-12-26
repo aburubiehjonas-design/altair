@@ -5,9 +5,9 @@ import { xlsxDoc } from "@/lib/reports/xlsx";
 import { matchInventoryRows } from "@/lib/services/purchasing/inventory-import";
 
 describe("Fichiers exportés (C03-303)", () => {
-  it("Excel : un prix à quatre décimales s'affiche en entier, un prix au centime reste à deux", () => {
+  it("Excel : un prix à quatre décimales s'affiche en entier, un prix au centime reste à deux", async () => {
     const z = unzipSync(
-      xlsxDoc(
+      await xlsxDoc(
         "Mercuriale",
         ["Produit", "Prix HT"],
         [
