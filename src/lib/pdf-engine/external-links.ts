@@ -6,7 +6,8 @@
  *
  * Un document sans lien de ce genre n'est jamais réécrit. Règles pures.
  */
-import { strFromU8, strToU8, zipSync, type Zippable } from "fflate";
+import { strFromU8, strToU8 } from "fflate";
+import { compteur, type Morceaux, parMorceaux, remplacerMotif, zipParMorceaux } from "@/lib/files/par-morceaux";
 import { openZip } from "@/lib/files/unzip";
 import { PdfEngineError } from "./exec";
 import { valeurDe } from "@/lib/format/dictionnaire";
@@ -48,19 +49,21 @@ const inert = (n: number) => `lien-retire-${n}`;
 type Rewrite = { text: string; removed: number; quiet: number };
 
 /** OpenDocument : attributs « href » des balises. Un « < » n'existe pas dans une valeur XML : la dernière balise ouverte est la bonne. */
-export function cleanOpenDocumentXml(xml: string): Rewrite {
+export function* cleanOpenDocumentXml(xml: string): Morceaux<Rewrite> {
   let removed = 0;
   let quiet = 0;
   let tag = "";
-  const text = xml.replace(
+  const text = yield* remplacerMotif(
+    xml,
     /<([\w:.-]+)|(\bhref\s*=\s*)("[^"]*"|'[^']*')/g,
-    (m, open: string | undefined, name: string, value: string) => {
+    compteur(),
+    ([m, open, name, value]) => {
       if (open !== undefined) {
         tag = open;
         return m;
       }
       const click = /(^|:)a$/.test(tag);
-      if (!leavesDocument(value.slice(1, -1), { click, packaged: false })) return m;
+      if (!leavesDocument(value!.slice(1, -1), { click, packaged: false })) return m;
       if (/(^|:)template$/.test(tag)) quiet++;
       else removed++;
       // Adresse vide : une adresse introuvable dans le document le ferait refuser en entier par LibreOffice.
@@ -71,10 +74,11 @@ export function cleanOpenDocumentXml(xml: string): Rewrite {
 }
 
 /** Word, Excel, PowerPoint : fichiers « .rels », seul endroit où une adresse extérieure est écrite. */
-export function cleanRelationships(xml: string, start = 0): Rewrite {
+export function* cleanRelationships(xml: string, start = 0): Morceaux<Rewrite> {
   let removed = 0;
   let quiet = 0;
-  const text = xml.replace(/(<(?:[\w.-]+:)?Relationship\b)([^<]*)/g, (m, open: string, attrs: string) => {
+  const text = yield* remplacerMotif(xml, /(<(?:[\w.-]+:)?Relationship\b)([^<]*)/g, compteur(), ([m, open, rest]) => {
+    const attrs = rest!;
     const of = (k: string) => new RegExp(`\\b${k}\\s*=\\s*("[^"]*"|'[^']*')`).exec(attrs)?.[1]?.slice(1, -1) ?? "";
     const target = of("Target");
     const type = decoded(of("Type")) ?? "";
@@ -86,39 +90,43 @@ export function cleanRelationships(xml: string, start = 0): Rewrite {
     // Classeur lié : ses valeurs sont recopiées dans le fichier Excel. Modèle et lien cliquable : rien à voir sur la page.
     if (click || /\/(attachedTemplate|externalLinkPath)$/.test(type)) quiet++;
     else removed++;
-    return open + attrs.replace(/(\bTarget\s*=\s*)("[^"]*"|'[^']*')/, `$1"${inert(start + removed + quiet)}"`);
+    return open! + attrs.replace(/(\bTarget\s*=\s*)("[^"]*"|'[^']*')/, `$1"${inert(start + removed + quiet)}"`);
   });
   return { text, removed, quiet };
 }
 
 /** Page web : tout ce qu'un navigateur irait chercher seul (images, cadres, objets, feuilles de style). Les liens <a> restent. */
-export function cleanHtml(html: string): Rewrite {
+export function* cleanHtml(html: string): Morceaux<Rewrite> {
   let removed = 0;
   const cut = (by: string) => () => {
     removed++;
     return by;
   };
-  const text = html
-    .replace(/<(link|base)\b[^<>]*>?/gi, cut(""))
-    .replace(/@import\b/gi, cut("@retire"))
-    .replace(/\burl\(\s*(?!["']?\s*(?:data:|#))[^()]*\)?/gi, cut("none"))
-    .replace(
-      /\b(src|srcset|data|background|poster|codebase|classid|longdesc|xlink:href)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'<>]+)/gi,
-      (m, name: string, _eq: string, value: string) => {
-        if (/^["']?\s*(data:|#)/i.test(value)) return m;
-        removed++;
-        return `${name}=""`;
-      },
-    );
+  const fatigue = compteur();
+  let text = yield* remplacerMotif(html, /<(link|base)\b[^<>]*>?/gi, fatigue, cut(""));
+  text = yield* remplacerMotif(text, /@import\b/gi, fatigue, cut("@retire"));
+  text = yield* remplacerMotif(text, /\burl\(\s*(?!["']?\s*(?:data:|#))[^()]*\)?/gi, fatigue, cut("none"));
+  text = yield* remplacerMotif(
+    text,
+    /\b(src|srcset|data|background|poster|codebase|classid|longdesc|xlink:href)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'<>]+)/gi,
+    fatigue,
+    ([m, name, , value]) => {
+      if (/^["']?\s*(data:|#)/i.test(value!)) return m;
+      removed++;
+      return `${name}=""`;
+    },
+  );
   return { text, removed, quiet: 0 };
 }
 
 const TOO_BIG = "Ce document est trop lourd pour être converti en une fois : divisez-le.";
 
 /** Le document sans ses liens extérieurs, et le nombre de contenus qui manqueront. `ext` : format réel (detectOffice). */
-export function withoutExternalLinks(ext: string, bytes: Uint8Array): { bytes: Uint8Array; removed: number } {
+export const withoutExternalLinks = (ext: string, bytes: Uint8Array) => parMorceaux(selfContained(ext, bytes));
+
+function* selfContained(ext: string, bytes: Uint8Array): Morceaux<{ bytes: Uint8Array; removed: number }> {
   if (ext === "html") {
-    const r = cleanHtml(new TextDecoder().decode(bytes));
+    const r = yield* cleanHtml(new TextDecoder().decode(bytes));
     return r.removed ? { bytes: new TextEncoder().encode(r.text), removed: r.removed } : { bytes, removed: 0 };
   }
   const open = /^od[tsp]$/.test(ext);
@@ -143,16 +151,16 @@ export function withoutExternalLinks(ext: string, bytes: Uint8Array): { bytes: U
     const head = strFromU8(data.subarray(0, 200), true);
     if (head.includes("\0") || /encoding\s*=\s*["'](?!utf-?8|us-ascii)/i.test(head))
       throw new PdfEngineError("Ce document a un codage inhabituel : ouvrez-le et enregistrez-le à nouveau.");
-    const r = open ? cleanOpenDocumentXml(strFromU8(data)) : cleanRelationships(strFromU8(data), done);
+    yield;
+    const r = yield* open ? cleanOpenDocumentXml(strFromU8(data)) : cleanRelationships(strFromU8(data), done);
     if (!r.removed && !r.quiet) continue;
     removed += r.removed;
     done += r.removed + r.quiet;
     changed.set(name, strToU8(r.text));
   }
   if (!done) return { bytes, removed: 0 };
-  const out: Zippable = {};
   // « mimetype » d'abord et sans compression : la règle d'OpenDocument.
-  for (const [name, data] of Object.entries(read(() => true)))
-    out[name] = [changed.get(name) ?? data, { level: name === "mimetype" ? 0 : 1 }];
-  return { bytes: zipSync(out), removed };
+  const all = read(() => true);
+  for (const [name, data] of changed) all[name] = data;
+  return { bytes: yield* zipParMorceaux(all, ["mimetype"]), removed };
 }

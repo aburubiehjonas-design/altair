@@ -5,7 +5,7 @@ import { compteDeCaisse } from "@/lib/ialtair/precision";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { salesGrouped } from "@/lib/services/finance/sales";
 import { getSalesDetail } from "@/lib/services/finance/sales-detail";
-import { ventes } from "@/lib/services/steering/ialtair-finance";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import { blocChiffres, lienPeriode, periodeDe, references, type Demande } from "@/lib/services/steering/ialtair-commun";
 
 /** « Combien d'articles vendus hier ? » : la somme des quantités, ou rien si la caisse ne les envoie pas toutes. */

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, type SQL } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addCoolingPoint, finishCooling, startCooling } from "@/lib/services/haccp/haccp-cooling";
@@ -46,5 +46,34 @@ describe("même mesure envoyée deux fois ensemble", () => {
         /terminé entre-temps avec une autre mesure/,
       );
     }
+  });
+
+  it("fin sans réseau : le premier envoi passe entre les deux lectures du second, le second réussit aussi", async () => {
+    const s = await startCooling(A.ctx, { establishmentId: est, productLabel: "Velouté", temperature: "75" });
+    const envoi = {
+      id: s.id,
+      temperature: "3",
+      offline: { at: new Date(Date.now() + 1000).toISOString(), clientRef: randomUUID() },
+    };
+    const now = new Date(Date.now() + 2000);
+    let lectures = 0;
+    // Deuxième lecture du second envoi : le premier se termine juste avant.
+    const base = new Proxy(db, {
+      get(cible, nom) {
+        const valeur = Reflect.get(cible, nom);
+        if (nom !== "select" || lectures >= 2) return typeof valeur === "function" ? valeur.bind(cible) : valeur;
+        return () => ({
+          from: (table: typeof schema.productTemperatures) => ({
+            where: async (filtre: SQL) => {
+              if (++lectures === 2) await finishCooling(A.ctx, envoi, now);
+              return db.select().from(table).where(filtre);
+            },
+          }),
+        });
+      },
+    });
+    const fin = await finishCooling(A.ctx, envoi, now, base);
+    expect(lectures).toBeGreaterThanOrEqual(2);
+    expect(fin.status).toBe("termine");
   });
 });

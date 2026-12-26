@@ -10,7 +10,7 @@ import {
 } from "@/lib/ialtair/filtres";
 import { lirePeriode, periodeRelative, seulementPeriode } from "@/lib/ialtair/periode";
 import { evolution } from "@/lib/ialtair/reponse";
-import { separerComparaison } from "@/lib/services/steering/ialtair";
+import { separerComparaison } from "@/lib/services/steering/ialtair-sites";
 import { normaliser } from "@/lib/ialtair/texte";
 
 const TODAY = "2026-12-23";

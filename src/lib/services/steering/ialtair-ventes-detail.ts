@@ -1,0 +1,386 @@
+import { formatEUR, Money, NOT_PROVIDED, UNCLASSIFIED, toDecimal, D } from "@/lib/finance";
+import { pluriel } from "@/lib/format/pluriel";
+import { addDaysIso } from "@/lib/reports/period";
+import { nomJour, lirePeriode, rangJour, nbJours, JOURS_FR } from "@/lib/ialtair/periode";
+import { demandeRecord, demandeParDate, deuxJours, joursPresents, canalDemande } from "@/lib/ialtair/precision";
+import { majuscule, normaliser } from "@/lib/ialtair/texte";
+import { type Bloc, valeur } from "@/lib/ialtair/reponse";
+import { salesGrouped } from "@/lib/services/finance/sales";
+import { moinsVendus } from "@/lib/services/steering/ialtair-produits";
+import {
+  type Demande,
+  periodeDe,
+  blocChiffres,
+  lienPeriode,
+  pct1,
+  type Reponseur,
+  nombreFr,
+} from "@/lib/services/steering/ialtair-commun";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
+import { nomMois, frDate, metriques } from "@/lib/services/steering/ialtair-finance-commun";
+import { joursTypes } from "@/lib/services/steering/ialtair-resultat";
+
+/** « Les ventes de décembre jour par jour » : une ligne par date de vente. */
+async function ventesParDate(d: Demande): Promise<Bloc> {
+  const p = periodeDe(d, "ventes_detail");
+  const v = await ventes(d, p.period);
+  const jours = [...v.parJour].sort(([a], [b]) => a.localeCompare(b));
+  return blocChiffres("ventes_detail", d, p, {
+    titre: "Ventes jour par jour",
+    texte: jours.length
+      ? `${jours.length > 1 ? `${jours.length} jours` : "1 jour"} de vente, ${valeur(v.ca)} HT en tout.`
+      : "Aucune vente sur cette période.",
+    chiffres: [],
+    certitude: jours.length ? "sure" : "absente",
+    sources: v.ca.sources,
+    ...(jours.length
+      ? {
+          tableau: {
+            colonnes: ["Jour", "CA HT"],
+            nombres: [1],
+            lignes: jours
+              .slice(0, 62)
+              .map(([j, m]) => [`${nomJour(j)} ${j.split("-").reverse().join("/")}`, formatEUR(m)]),
+            ...(jours.length > 62 ? { reste: `${jours.length - 62} autres jours.` } : {}),
+          },
+        }
+      : {}),
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
+/** « Quel est mon meilleur mois ? » : chaque mois de l'année demandée, le mois en cours à part car il n'est pas fini. */
+async function ventesParMois(d: Demande): Promise<Bloc> {
+  const annee = d.periode && d.periode.nature === "annee" ? d.periode : lirePeriode("cette annee", d.today)!;
+  const v = await ventes(d, annee.period);
+  const par = new Map<string, Money[]>();
+  for (const [j, m] of v.parJour) par.set(j.slice(0, 7), [...(par.get(j.slice(0, 7)) ?? []), m]);
+  const enCours = d.today.slice(0, 7);
+  const mois = [...par].map(([m, xs]) => ({ m, total: Money.sum(xs) })).sort((a, b) => a.m.localeCompare(b.m));
+  const nom = (m: string) => nomMois(`${m}-01`);
+  // Caisse reliée en cours de mois : ce mois-là n'a que quelques jours, il n'est pas « le plus faible » (C19-107).
+  const premierJour = [...v.parJour.keys()].sort()[0];
+  const debut =
+    premierJour && Number(premierJour.slice(8)) > 7
+      ? (await ventes(d, { from: addDaysIso(premierJour, -60), to: addDaysIso(premierJour, -1) })).jours
+        ? null
+        : premierJour
+      : null;
+  // « Le CA moyen par mois » : la moyenne des mois terminés est la réponse, le classement vient après.
+  const complets = mois.filter((x) => x.m !== enCours && x.m !== debut?.slice(0, 7));
+  const moyenne =
+    /moyen|mensuel/.test(d.texte) && complets.length > 1
+      ? `${formatEUR(
+          Money.sum(complets.map((x) => x.total))
+            .div(complets.length)
+            .round(),
+        )} HT en moyenne par mois, sur ${complets.length} mois terminés. `
+      : "";
+  const finis = [...complets].sort((a, b) => b.total.compare(a.total));
+  const premier = finis[0],
+    dernier = finis.at(-1);
+  return blocChiffres("ventes_detail", d, annee, {
+    titre: "Ventes par mois",
+    texte:
+      premier && dernier && finis.length > 1
+        ? `${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
+        : "Il n'y a pas assez de mois terminés pour les comparer.",
+    chiffres: [],
+    certitude: finis.length > 1 ? "sure" : "absente",
+    sources: v.ca.sources,
+    ...(mois.length
+      ? {
+          tableau: {
+            colonnes: ["Mois", "CA HT"],
+            nombres: [1],
+            lignes: mois.map((x) => [`${nom(x.m)}${x.m === enCours ? " (en cours)" : ""}`, formatEUR(x.total)]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(par.has(enCours) ? ["Le mois en cours n'est pas fini : il n'est pas classé."] : []),
+      ...(debut && debut.slice(0, 7) !== enCours
+        ? [`Vos ventes commencent le ${frDate(debut)} : ce premier mois incomplet n'est pas classé.`]
+        : []),
+    ],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", annee)],
+  });
+}
+
+/** « Ma meilleure journée de l'année » : les dates de vente classées. */
+async function record(d: Demande): Promise<Bloc> {
+  const p = d.periode ?? lirePeriode("cette annee", d.today)!;
+  const v = await ventes(d, p.period);
+  const pire = /(?<= |^)(?:pire|faible|basse?|mauvaise?|moins bonne?)(?= |$)/.test(d.texte);
+  const jours = [...v.parJour].sort(
+    (a, b) => (pire ? a[1].compare(b[1]) : b[1].compare(a[1])) || a[0].localeCompare(b[0]),
+  );
+  const jour = (j: string) => `${nomJour(j)} ${frDate(j)}`;
+  return blocChiffres("ventes_detail", d, p, {
+    titre: pire ? "Journées les plus faibles" : "Meilleures journées",
+    texte: jours[0]
+      ? `Votre ${pire ? "journée la plus faible" : "meilleure journée"} : ${jour(jours[0][0])}, ${formatEUR(jours[0][1])} HT.`
+      : "Aucune vente sur cette période.",
+    chiffres: [],
+    certitude: jours.length ? "sure" : "absente",
+    sources: v.ca.sources,
+    ...(jours.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Jour", "CA HT"],
+            nombres: [1],
+            lignes: jours.slice(0, 5).map(([j, m]) => [jour(j), formatEUR(m)]),
+          },
+        }
+      : {}),
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
+/** « Quel est le meilleur créneau du samedi ? » : les 8 derniers samedis, et non le dernier seul. */
+async function servicesDuJour(d: Demande, { dit, rang }: { dit: string; rang: number }): Promise<Bloc> {
+  const p = lirePeriode("8 dernieres semaines", d.today)!;
+  const nom = /heure|pointe/.test(d.texte) ? "heure" : "service";
+  const v = await ventes(d, p.period);
+  const dates = [...v.parJour.keys()].filter((j) => rangJour(j) === rang);
+  const lus = await Promise.all(dates.map((j) => metriques(d, { from: j, to: j })));
+  const par = new Map<string, Money>();
+  for (const m of lus)
+    for (const r of (nom === "heure" ? m.byHour : m.byService).rows)
+      if (r.ht.value !== null) par.set(r.label, (par.get(r.label) ?? Money.zero()).add(Money.of(r.ht.value)));
+  const total = Money.sum([...par.values()]);
+  const connus = [...par].filter(([l]) => l !== NOT_PROVIDED && l !== UNCLASSIFIED);
+  const creux = /(?<= |^)(?:creu(?:x|se)s?|calmes?|faibles?|pires?|moins)(?= |$)/.test(d.texte);
+  const rangees = connus
+    .filter(([, m]) => m.amount.gt(0))
+    .sort((a, b) => (creux ? a[1].compare(b[1]) : b[1].compare(a[1])));
+  const tete = rangees[0];
+  const complet =
+    !total.isZero() &&
+    Money.sum(connus.map(([, m]) => m))
+      .amount.div(total.amount)
+      .gte("0.9");
+  const moyenne = (m: Money) => formatEUR(m.div(dates.length).round());
+  return blocChiffres("ventes_detail", d, p, {
+    titre: `Ventes par ${nom} ${dit}`,
+    texte: tete
+      ? `${complet ? "Le" : "Parmi les ventes dont ce détail est connu, le"} plus ${creux ? "faible" : "fort"} ${dit} est « ${tete[0]} » : ${moyenne(tete[1])} HT en moyenne, sur ${pluriel(dates.length, "jour")}.`
+      : `Vos ventes importées ne donnent pas le détail par ${nom} ${dit}.`,
+    chiffres: [],
+    certitude: tete ? (complet ? "sure" : "partielle") : "absente",
+    sources: v.ca.sources,
+    ...(rangees.length
+      ? {
+          tableau: {
+            colonnes: [nom === "heure" ? "Heure" : "Service", "CA HT moyen", "Part"],
+            nombres: [1, 2],
+            lignes: [...par]
+              .sort((a, b) => b[1].compare(a[1]))
+              .slice(0, 12)
+              .map(([l, m]) => [l, moyenne(m), pct1(m.amount.div(total.amount).times(100))]),
+          },
+        }
+      : {}),
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
+export const ventesDetail: Reponseur = async (d) => {
+  if (demandeRecord(d.texte)) return record(d);
+  if (demandeParDate(d.texte)) return ventesParDate(d);
+  if (/(?<= |^)combien de jours (?:\w+ ){0,4}(?:ouverte?s?|fermee?s?|travaille|vendu)(?= |$)/.test(d.texte)) {
+    const p = periodeDe(d, "ca");
+    const v = await ventes(d, p.period);
+    return blocChiffres("ventes_detail", d, p, {
+      titre: "Jours avec des ventes",
+      texte: v.parJour.size
+        ? `${pluriel(v.parJour.size, "jour")} avec des ventes, sur ${pluriel(nbJours(p.period), "jour")}.`
+        : "Aucune vente n'est connue sur cette période.",
+      chiffres: [],
+      certitude: v.parJour.size ? "sure" : "absente",
+      sources: ["Ventes importées dans ALTAIR (la caisse reste la référence)"],
+      aSavoir: ["Un jour ouvert sans vente importée n'est pas compté."],
+      liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+    });
+  }
+  // « Le meilleur jour de la semaine » parle d'un jour type, pas de la semaine en cours : 8 semaines entières.
+  const parJour =
+    /(?<!tou)jours?|(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte) && !/(?:hier|aujourd|heure)/.test(d.texte);
+  if (parJour || deuxJours(d.texte)) {
+    const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?la semaine/g, "jour");
+    // « Le lundi vaut-il le coup d'ouvrir ? » : tous les lundis, et non celui de cette semaine.
+    const ouvrir = /(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte);
+    const nomme = ouvrir ? JOURS_FR.find((j) => new RegExp(`(?<= |^)${j}s?(?= |$)`).test(d.texte)) : undefined;
+    const p =
+      (nomme || deuxJours(d.texte) ? null : lirePeriode(texte, d.today)) ??
+      lirePeriode("8 dernieres semaines", d.today)!;
+    const v = await ventes(d, p.period);
+    const sommes = JOURS_FR.map((nom, i) => {
+      const xs = [...v.parJour].filter(([j]) => rangJour(j) === i).map(([, m]) => m);
+      return { nom, n: xs.length, moyenne: xs.length ? Money.sum(xs).div(xs.length).round() : null };
+    });
+    const connus = sommes.filter((s) => s.moyenne).sort((a, b) => b.moyenne!.compare(a.moyenne!));
+    const dit = nomme ? connus.findIndex((s) => s.nom === nomme) : -1;
+    const types = nomme && dit >= 0 ? await joursTypes(d, p) : null;
+    const jour = types?.jours.find((x) => x.nom === nomme) ?? null;
+    const premier = connus[0],
+      dernier = connus.at(-1);
+    // « Le samedi mieux que le vendredi ? » : ces deux jours-là, le plus fort d'abord.
+    const cites = deuxJours(d.texte)
+      ? connus.filter((s) => new RegExp(`(?<= |^)${s.nom}s?(?= |$)`).test(d.texte)).slice(0, 2)
+      : [];
+    return blocChiffres("ventes_detail", d, p, {
+      titre: "Ventes par jour de la semaine",
+      texte:
+        cites.length === 2
+          ? `Le ${cites[0]!.nom} fait mieux : ${formatEUR(cites[0]!.moyenne!)} HT en moyenne, contre ${formatEUR(cites[1]!.moyenne!)} HT le ${cites[1]!.nom}.`
+          : nomme
+            ? dit < 0
+              ? `Aucune vente le ${nomme} sur ces semaines : je ne peux pas juger ce jour.`
+              : `Le ${nomme}, vous faites ${formatEUR(connus[dit]!.moyenne!)} HT en moyenne : c'est votre jour n° ${dit + 1} sur ${connus.length}.${
+                  !jour
+                    ? ""
+                    : jour.reste.isNegative()
+                      ? ` Les marchandises (${formatEUR(jour.marchandises)}) et l'équipe (${formatEUR(jour.equipe)}) coûtent ${formatEUR(jour.reste.negate())} de plus que les ventes : ce jour vous fait perdre de l'argent.`
+                      : ` Une fois payées les marchandises (${formatEUR(jour.marchandises)}) et l'équipe (${formatEUR(jour.equipe)}), il reste ${formatEUR(jour.reste)} pour le loyer et les autres charges, que vous payez même fermé.${types!.incomplet ? " Attention : des achats manquent sans doute, le vrai reste est plus bas." : ""}`
+                }`
+            : premier && dernier && connus.length > 1
+              ? `Votre meilleur jour est le ${premier.nom} (${formatEUR(premier.moyenne!)} HT en moyenne), le plus calme le ${dernier.nom} (${formatEUR(dernier.moyenne!)} HT).`
+              : "Il n'y a pas assez de jours de vente pour comparer les jours de la semaine.",
+      chiffres: [],
+      certitude: nomme && dit < 0 ? "absente" : connus.length > 1 ? (ouvrir ? "partielle" : "sure") : "absente",
+      sources: jour ? types!.sources : v.ca.sources,
+      ...(ouvrir
+        ? {
+            aSavoir: [
+              jour
+                ? "Un salarié payé au mois reste payé si vous fermez : son coût ne disparaît que si ses heures sont déplacées."
+                : "Ce sont les ventes, pas le bénéfice. Fermer un jour enlève ses achats et ses heures, mais pas le loyer ni les charges fixes.",
+            ],
+          }
+        : {}),
+      tableau: {
+        colonnes: ["Jour", "CA HT moyen", "Jours comptés"],
+        nombres: [1, 2],
+        lignes: sommes.map((s) => [majuscule(s.nom), s.moyenne ? formatEUR(s.moyenne) : "Aucune vente", String(s.n)]),
+      },
+      liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+    });
+  }
+  if (
+    /(?<= |^)(?:(?:quel|meilleur|pire|par|chaque) mois|mensuel(?:le)?|(?:toujours|souvent|d habitude|un mois) (?:\w+ )?(?:calme|creux|faible|mort|bon|fort|charge))(?= |$)/.test(
+      d.texte,
+    )
+  )
+    return ventesParMois(d);
+  // « On a le plus de monde » est un présent : « a » n'y dit pas le passé.
+  const habituels = /heure|pointe|service|midi .*soir|soir .*midi/.test(d.texte)
+    ? joursPresents(d.texte.replace(/(?<= |^)(?:on a|y a|j ai|a quelles?)(?= |$)/g, ""))
+    : null;
+  if (habituels?.rangs.length === 1) return servicesDuJour(d, { dit: habituels.dit, rang: habituels.rangs[0]! });
+  const p = periodeDe(d, "ventes_detail");
+  const m = await metriques(d, p.period);
+  const choix = /heure|pointe/.test(d.texte)
+    ? { b: m.byHour, nom: "heure" }
+    : /canal|canaux|emporter|sur place|livraison|uber|deliveroo/.test(d.texte)
+      ? { b: m.byChannel, nom: "canal" }
+      : /categorie/.test(d.texte)
+        ? { b: m.byCategory, nom: "catégorie" }
+        : /famille/.test(d.texte)
+          ? { b: m.byFamily, nom: "famille" }
+          : { b: m.byService, nom: "service" };
+  const rows = choix.b.rows.filter((r) => r.ht.value !== null);
+  // « Non renseigné » n'est pas un service : il ne peut pas être « le plus fort ».
+  const connues = rows.filter((r) => r.label !== NOT_PROVIDED && r.label !== UNCLASSIFIED);
+  // « Mes heures creuses » : la plus faible, et non la plus forte.
+  const creux =
+    (choix.nom === "heure" || choix.nom === "service") &&
+    /(?<= |^)(?:creu(?:x|se)s?|calmes?|faibles?|mortes?|vides?|pires?|moins)(?= |$)/.test(d.texte);
+  const classees = [...connues].sort((a, b) => toDecimal(b.ht.value!).comparedTo(toDecimal(a.ht.value!)));
+  const tete = creux ? classees.findLast((r) => toDecimal(r.ht.value!).gt(0)) : classees[0];
+  const rang = creux ? "faible" : "fort";
+  // Un canal nommé (« à emporter ») reçoit son montant, pas celui du canal le plus fort.
+  const canal = choix.nom === "canal" ? canalDemande(d.texte) : null;
+  const duCanal = canal ? connues.find((r) => canal.libelle.test(normaliser(r.label))) : undefined;
+  // « Le soir par rapport au midi » : les deux montants, et non le plus fort.
+  const [midi, soir] = ["midi", "soir"].map((n) => connues.find((r) => normaliser(r.label) === n));
+  const deux =
+    choix.nom === "service" && /midi/.test(d.texte) && /soir/.test(d.texte) && midi && soir ? { midi, soir } : null;
+  const couvre = choix.b.coverage.value === null ? new D(0) : toDecimal(choix.b.coverage.value);
+  return blocChiffres("ventes_detail", d, p, {
+    titre: `Ventes par ${choix.nom}`,
+    texte: canal
+      ? duCanal
+        ? `${duCanal.label} : ${valeur(duCanal.ht)} HT, soit ${valeur(duCanal.sharePct)} du CA.`
+        : `Aucune vente « ${canal.dit} » n'est connue sur cette période.`
+      : deux
+        ? `Midi : ${valeur(deux.midi.ht)} HT. Soir : ${valeur(deux.soir.ht)} HT.${couvre.gte(90) ? "" : " Une partie des ventes n'a pas cette information."}`
+        : tete
+          ? couvre.gte(90)
+            ? `Le plus ${rang} : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
+            : `Parmi les ventes dont ce détail est connu, le plus ${rang} est « ${tete.label} » : ${valeur(tete.ht)} HT. Les autres ventes n'ont pas cette information.`
+          : `Vos ventes importées ne donnent pas le détail par ${choix.nom}.`,
+    chiffres: [],
+    certitude: canal && !duCanal ? "absente" : tete ? (couvre.gte(90) ? "sure" : "partielle") : "absente",
+    sources: tete ? tete.ht.sources : [],
+    ...(rows.length
+      ? {
+          tableau: {
+            colonnes: [choix.nom.charAt(0).toUpperCase() + choix.nom.slice(1), "CA HT", "Part"],
+            nombres: [1, 2],
+            lignes: rows.slice(0, 12).map((r) => [r.label, valeur(r.ht), valeur(r.sharePct)]),
+          },
+        }
+      : {}),
+    aSavoir: choix.b.coverage.warnings.slice(0, 2),
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+};
+
+export const meilleuresVentes: Reponseur = async (d) => {
+  const p = periodeDe(d, "meilleures_ventes");
+  const m = await metriques(d, p.period);
+  const moins =
+    /le moins|moins vendu|(?:vend|march|part|sort|plai|plais)(?:e|t|ent)? (?:pas|plus(?= |$)(?! vendu)|mal|peu)|flop|pires?/.test(
+      d.texte,
+    );
+  const n = Math.min(20, Math.max(3, Number(/(?:top|flop) (\d+)/.exec(d.texte)?.[1] ?? 5)));
+  const enQuantite = !moins && /(?<= |^)(?:quantites?|nombre|unites?|volume)(?= |$)/.test(d.texte);
+  // Des ventes sans nom de produit manquent au classement : la part et le restaurant sont dits (CA15-31).
+  const nomme = m.topProducts.coverage.value;
+  const incomplet = nomme !== null && toDecimal(nomme).lt(90);
+  const sansNom = incomplet
+    ? (
+        await Promise.all(
+          d.sites.map(async (s) => {
+            const xs = await salesGrouped(d.ctx, [s.id], p.period, "article");
+            return xs.length && xs.every((x) => !x.nom) ? [s.name] : [];
+          }),
+        )
+      ).flat()
+    : [];
+  // La fin de la liste se lit sur tous les produits : la page Ventes n'en garde que les vingt premiers.
+  const liste = moins
+    ? (await moinsVendus(d, p.period, n)).map((x) => [x.nom, x.quantite, x.ht, x.part])
+    : m.topProducts.rows
+        .filter((r) => r.ht.value !== null)
+        .sort((a, b) =>
+          enQuantite ? toDecimal(b.quantity?.value ?? "0").comparedTo(toDecimal(a.quantity?.value ?? "0")) : 0,
+        )
+        .slice(0, n)
+        .map((r) => [r.label, r.quantity ? valeur(r.quantity) : "—", valeur(r.ht), valeur(r.sharePct)]);
+  return blocChiffres("meilleures_ventes", d, p, {
+    titre: moins ? "Produits les moins vendus" : "Produits les plus vendus",
+    texte: liste.length
+      ? `${moins ? "En bas de la liste" : "En tête"} : ${liste[0]![0]}, ${enQuantite ? `${liste[0]![1]} vendus` : `${liste[0]![2]} HT`}.${incomplet ? ` Attention : ${nombreFr(toDecimal("100").minus(nomme))} % des ventes n'ont pas de nom de produit${sansNom.length ? ` (${sansNom.join(", ")})` : ""}.` : ""}`
+      : "Aucun produit vendu n'est connu sur cette période.",
+    chiffres: [],
+    certitude: !liste.length ? "absente" : incomplet ? "partielle" : "sure",
+    sources: m.topProducts.rows[0]?.ht.sources ?? [],
+    ...(liste.length
+      ? { tableau: { colonnes: ["Produit", "Quantité", "CA HT", "Part"], nombres: [1, 2, 3], lignes: liste } }
+      : {}),
+    aSavoir: [enQuantite ? "Classement par quantité vendue." : "Classement par chiffre d'affaires HT."],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+};

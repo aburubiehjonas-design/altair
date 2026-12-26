@@ -14,7 +14,7 @@ import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, heures, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { COUNTED_STATUSES, statusLabel } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { ventes } from "@/lib/services/steering/ialtair-finance";
+import { ventes } from "@/lib/services/steering/ialtair-ventes";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { latenessOfMonth } from "@/lib/services/team/lateness";
 import { weekSignatures } from "@/lib/services/team/planning-signatures";

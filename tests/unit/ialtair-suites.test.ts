@@ -5,12 +5,9 @@ import { heuresDuSmic, smicDuJour, vacancesScolaires } from "@/lib/ialtair/savoi
 import { demandeJoursDeCouverts, simulationDemandee } from "@/lib/ialtair/precision";
 import { relireSuite } from "@/lib/ialtair/suites";
 import { normaliser } from "@/lib/ialtair/texte";
-import {
-  posteRetire,
-  QUEL_JOUR_SERA,
-  RENTREES_PREVUES,
-  resultatSansPoste,
-} from "@/lib/services/steering/ialtair-finance";
+import { posteRetire, resultatSansPoste } from "@/lib/services/steering/ialtair-postes";
+import { QUEL_JOUR_SERA } from "@/lib/services/steering/ialtair-ventes";
+import { RENTREES_PREVUES } from "@/lib/services/steering/ialtair-tresorerie";
 
 const apres =
   (sujet: IntentionId, question: string, quand = "novembre", produit: string | null = null) =>
