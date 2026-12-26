@@ -1,5 +1,5 @@
-import { Laptop, Smartphone, Tablet } from "lucide-react";
-import { listDevices, type ConnectedDevice } from "@/lib/services/account/connected-devices";
+import { ChevronDown, Laptop, Smartphone, Tablet } from "lucide-react";
+import { listDevices, type ConnectedDevice, type PastDevice } from "@/lib/services/account/connected-devices";
 import { AdminDialog } from "@/app/(app)/plateforme/admin-dialog";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge } from "@/components/ui/primitives";
@@ -71,6 +71,26 @@ function Details({ d }: { d: ConnectedDevice }) {
   );
 }
 
+/** Au-delà, les appareils les plus anciens se déplient : la page faisait quatre écrans de téléphone (C18-070). */
+const PASSES_MONTRES = 5;
+
+function PastRows({ devices }: { devices: PastDevice[] }) {
+  return devices.map((d) => (
+    <li key={d.id} className={row} data-past-device>
+      <DeviceName label={d.label} line={`Dernière connexion le ${dateTime(d.lastSeenAt)}`} muted />
+      <ActionForm
+        action={forgetDeviceAction}
+        hidden={{ id: d.id }}
+        submit="Oublier"
+        quoi={`${d.label}, ${dateTime(d.lastSeenAt)}`}
+        className="space-y-0"
+        pending="…"
+        buttonClass="min-h-11 px-1 text-meta font-medium text-muted hover:text-fg"
+      />
+    </li>
+  ));
+}
+
 /**
  * Liste des appareils d'un compte, commune à Mon compte (/profil/appareils) et au compte d'un salarié
  * (/mon-planning/compte/appareils). Réservée à l'administrateur ALTAIR de la v0.796 à l'audit 360° du 23/12/2026.
@@ -83,6 +103,10 @@ export async function DeviceList({
   if (s.assistance)
     return <Alert tone="info" title="Les appareils du client ne sont pas montrés pendant une assistance ALTAIR." />;
   const { connected, past } = await listDevices(s.user.id, s.sessionId);
+  // Un seul de trop : autant le montrer que d'ajouter une ligne pour le déplier.
+  const montres = past.length === PASSES_MONTRES + 1 ? past.length : PASSES_MONTRES;
+  const recents = past.slice(0, montres),
+    anciens = past.slice(montres);
   const others = connected.filter((d) => !d.current);
   // Téléphone perdu : le bouton passe avant une longue liste, sinon il se cache plusieurs écrans plus bas (C18-056).
   const longue = others.length > 4;
@@ -148,19 +172,19 @@ export async function DeviceList({
         <section>
           <h2 className="mb-2 px-1 text-lead font-semibold text-fg">Déjà utilisés, déconnectés</h2>
           <ul className={box}>
-            {past.map((d) => (
-              <li key={d.id} className={row} data-past-device>
-                <DeviceName label={d.label} line={`Dernière connexion le ${dateTime(d.lastSeenAt)}`} muted />
-                <ActionForm
-                  action={forgetDeviceAction}
-                  hidden={{ id: d.id }}
-                  submit="Oublier"
-                  pending="…"
-                  buttonClass="min-h-11 px-1 text-meta font-medium text-muted hover:text-fg"
-                />
-              </li>
-            ))}
+            <PastRows devices={recents} />
           </ul>
+          {anciens.length > 0 && (
+            <details className="group mt-3" data-older-devices>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden">
+                {anciens.length > 1 ? `Voir les ${anciens.length} plus anciens` : "Voir le plus ancien"}
+                <ChevronDown aria-hidden className="h-4 w-4 transition-transform group-open:rotate-180" />
+              </summary>
+              <ul className={`${box} mt-1`}>
+                <PastRows devices={anciens} />
+              </ul>
+            </details>
+          )}
           <p className="mt-2 px-1 text-xs text-muted">
             Un appareil oublié déclenche une alerte s&apos;il se reconnecte.
           </p>

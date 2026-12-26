@@ -231,6 +231,45 @@ describe("Mes données", () => {
     expect(text).not.toContain((await userRow(t.userId)).passwordHash);
   });
 
+  it("parle comme les pages : sujets, canaux, restaurant et avis en français, aucun code (C18-069)", async () => {
+    const t = await makeTenant("Lisible");
+    const pref = (category: string, channel: "in_app" | "email" | "push", enabled: boolean) =>
+      db
+        .insert(schema.notificationPreferences)
+        .values({ organizationId: t.org.id, userId: t.userId, category, channel, enabled });
+    await pref("hausses_prix", "email", true);
+    await pref("planning", "in_app", false);
+    await pref("nuit", "push", false);
+    await pref("sujet_disparu", "push", true);
+    await db.insert(schema.feedbackPulses).values([
+      {
+        organizationId: t.org.id,
+        userId: t.userId,
+        module: "finance",
+        answer: "oui",
+        comment: "Clair",
+        appVersion: "1",
+      },
+      { organizationId: t.org.id, userId: t.userId, module: "module_disparu", answer: "non", appVersion: "1" },
+    ]);
+    const { rows } = await withTenant(t.org.id, () => exportMyAccount(t.userId, meta));
+    const de = (rubrique: string) =>
+      rows
+        .filter((r) => r[0] === rubrique)
+        .map((r) => [r[1], r[2]])
+        .sort();
+    expect(de("Choix de notification")).toEqual([
+      ["Hausses de prix, e-mail", `Oui (${t.org.name})`],
+      ["La nuit, seulement les urgences", `Non (${t.org.name})`],
+      ["Planning, dans ALTAIR", `Non (${t.org.name})`],
+      ["Sujet retiré, téléphone / ordinateur", `Oui (${t.org.name})`],
+    ]);
+    expect(de("Avis sur ALTAIR")).toEqual([
+      ["Module retiré", "Non"],
+      ["Résultat", "Oui : Clair"],
+    ]);
+  });
+
   it("reprend ce que la personne a écrit à l'équipe ALTAIR, pas les réponses ni les demandes des autres (C18-061)", async () => {
     const t = await makeTenant("Demande"),
       other = await makeTenant("Collegue");

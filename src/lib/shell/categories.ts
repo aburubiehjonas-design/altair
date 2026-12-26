@@ -271,7 +271,12 @@ export type ReglagesAccess = { members: boolean; journal: boolean; console?: boo
 export function reglagesEntries(a: ReglagesAccess): NavEntry[] {
   return [
     // Notifications rangées dans Mon compte (demande du porteur, 18/12/2026) : réglées par chaque utilisateur, pour tous ses restaurants.
-    { href: "/profil", label: "Mon compte", icon: "UserRound", also: ["/notifications/preferences"] },
+    {
+      href: "/profil",
+      label: "Mon compte",
+      icon: "UserRound",
+      also: ["/notifications/preferences", "/administration/fermer"],
+    },
     ...(a.console ? [] : [{ href: "/administration", label: "Mes restaurants", icon: "Store", also: [] }]),
     ...(a.members ? [{ href: "/administration/membres", label: "Équipe et accès", icon: "Users", also: [] }] : []),
     // Offre payante (21/12/2026) : seulement pour la direction d'un compte concerné.
@@ -289,7 +294,7 @@ export function reglagesEntries(a: ReglagesAccess): NavEntry[] {
             href: "/administration/journal",
             label: "Journal et données",
             icon: "History",
-            also: ["/administration/donnees", "/administration/fermer"],
+            also: ["/administration/donnees"],
           },
         ]
       : []),
