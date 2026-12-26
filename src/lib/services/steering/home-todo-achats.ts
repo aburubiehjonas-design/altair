@@ -32,9 +32,10 @@ export function suiviAchats({ ctx, packs, now, today, ids, where, whereId, can, 
     // Même période que la page Contrôle des commandes, pour les mêmes montants.
     if (can("purchases.view"))
       jobs.push(
-        safe("achats", "ecarts-fournisseurs", async () =>
-          fromOrderGaps((await orderControlBoard(ctx, ids, { from: addDays(today, -30), to: today })).rows, whereId),
-        ),
+        safe("achats", "ecarts-fournisseurs", async () => {
+          const board = await orderControlBoard(ctx, ids, { from: addDays(today, -30), to: today });
+          return fromOrderGaps(board.rows, whereId, board.truncated);
+        }),
       );
     jobs.push(
       safe("achats", "hausses", async () => {

@@ -90,6 +90,9 @@ describe("accueil « À faire » : commencé ou attendu (tour 61)", () => {
       "/achats/controle?e=all&statut=ecart",
     ]);
     expect(fromOrderGaps([row("Cave", null)], nowhere)).toEqual([]);
+    // Plus de 300 commandes dans le mois : le montant dit sur combien de commandes il porte (C08-219).
+    const [cut] = fromOrderGaps([row("Marée", "10"), row("Cave", "0")], () => null, true);
+    expect(nb(cut!.detail)).toContain("10,00 € HT payés en trop sur vos 2 dernières commandes");
   });
 
   it("demande d'avoir jamais envoyée : « à envoyer », pas « à relancer »", () => {

@@ -193,6 +193,8 @@ export function fromOrderGaps(
     gapHt: Money | null;
   }[],
   place: (establishmentId: string) => string | null,
+  /** Plus de commandes que le contrôle n'en compare : le montant ne vaut que pour les plus récentes (C08-219). */
+  truncated = false,
 ): TodoTask[] {
   const list = rows.filter((r) => r.status === "ecart" && r.gapHt && !r.gapHt.isZero());
   if (!list.length) return [];
@@ -206,7 +208,7 @@ export function fromOrderGaps(
       level: "semaine",
       title: one ? `Écart à réclamer : ${one.supplierName}` : `${list.length} écarts à réclamer aux fournisseurs`,
       detail: [
-        `${formatEUR(total)} HT payés en trop`,
+        `${formatEUR(total)} HT payés en trop${truncated ? ` sur vos ${rows.length} dernières commandes` : ""}`,
         one ? one.orderNumber : names([...new Set(list.map((r) => r.supplierName))]),
         ests.length === 1 ? place(ests[0]!) : null,
       ]
