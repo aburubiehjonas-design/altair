@@ -129,6 +129,18 @@ const EXPIRY =
 const ISSUED =
   "fait a [a-z' -]{2,30},? ?le|fait le|delivre[e]? le|date d'emission|emis le|en date du|a jour au|signe[e]? le";
 
+/**
+ * Faute de mieux : « Date : 24/12/2026 » en tête d'une facture ou d'un contrat (C05-110). La date suit tout de suite : un champ
+ * laissé vide ne prend jamais celle de la ligne d'après.
+ */
+const LABELLED = new RegExp(
+  String.raw`\bdate(?: ?:| (?:(?:de (?:la )?)?facture|de facturation|du (?:document|contrat)) ?:?) ?(?:le )?${DATE}`,
+);
+function labelledDate(text: string): string | null {
+  const m = text.match(LABELLED);
+  return m && dateOf(m, 1);
+}
+
 /** Ce que le document dit être : le reste du texte cite souvent d'autres pièces (C06-135). */
 const TITLE =
   /\b(?:rapport|certificat|attestation|proces.?verbal|registre (?!du commerce)|compte.?rendu|bon d'|document unique|contrat|bail commercial|statuts|facture|extrait|bulletin)/;
@@ -176,7 +188,8 @@ export function guessDocument(text: string, fileName: string): DocumentGuess {
     if (score && (!best || score > best.score)) best = { piece, score };
   }
   const expiresOn = dateAfter(body, EXPIRY) ?? endOfPeriod(body);
-  const issuedOn = best && CONTROLS.has(best.piece) ? controlDate(body) : dateAfter(body, ISSUED);
+  const issuedOn =
+    best && CONTROLS.has(best.piece) ? controlDate(body) : (dateAfter(body, ISSUED) ?? labelledDate(body));
   return {
     piece: best?.piece ?? null,
     expiresOn,
