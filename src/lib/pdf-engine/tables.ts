@@ -10,20 +10,34 @@ import { gridText, ruledTables, type Rules } from "./ruled";
 
 export type { PlacedWord };
 
-/** Colonnes d'un groupe de lignes : zones séparées par un couloir que `crossing` lignes au plus traversent. */
-function bands(rows: Row[], crossing: number): [number, number][] {
-  const events = rows
+/**
+ * Bornes de temps et de place (C13-183). Une page fabriquée compte des dizaines de milliers de lignes ou de colonnes : elle
+ * bloquait le serveur. Les plus grandes pages réelles (affiche, relevé dense) restent loin en dessous.
+ */
+const MOST_TRIES = 2_000_000;
+const MOST_AIRY_ROWS = 120;
+const MOST_CELLS = 400_000;
+/** Excel n'a pas davantage de colonnes. */
+const MOST_COLUMNS = 16_384;
+
+type Edge = [x: number, step: number];
+/** Bords gauches (+1) et droits (-1) des cases, de gauche à droite. */
+const edges = (rows: Row[]): Edge[] =>
+  rows
     .flatMap((r) =>
-      r.cells.flatMap((c) => [
+      r.cells.flatMap((c): Edge[] => [
         [c.x0, 1],
         [c.x1, -1],
       ]),
     )
-    .sort((a, b) => a[0]! - b[0]! || b[1]! - a[1]!);
+    .sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+
+/** Colonnes d'un groupe de lignes : zones séparées par un couloir que `crossing` lignes au plus traversent. */
+function bands(events: Edge[], crossing: number): [number, number][] {
   const out: [number, number][] = [];
   let depth = 0;
   let from = 0;
-  for (const [x, d] of events as [number, number][]) {
+  for (const [x, d] of events) {
     const before = depth;
     depth += d;
     if (before <= crossing && depth > crossing) from = x;
@@ -32,16 +46,29 @@ function bands(rows: Row[], crossing: number): [number, number][] {
   return out;
 }
 
+/** Première colonne (rangées de gauche à droite) dont `edge` dépasse `x`, cherchée par moitiés. */
+function firstPast(cols: [number, number][], x: number, edge: (col: [number, number]) => number): number {
+  let [low, high] = [0, cols.length];
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (edge(cols[mid]!) > x) high = mid;
+    else low = mid + 1;
+  }
+  return low;
+}
+
+/** Colonne d'une case : la première qu'elle recouvre, sinon la plus proche. `cols` vient de `columnsOf`, donc rangées. */
 export const columnOf = (c: Pick<Cell, "x0" | "x1">, cols: [number, number][]) => {
-  const first = cols.findIndex(([a, b]) => Math.min(b, c.x1) - Math.max(a, c.x0) > 0);
-  if (first >= 0) return first;
+  for (let i = firstPast(cols, c.x0, ([, b]) => b); i < cols.length && cols[i]![0] < c.x1; i++) {
+    const [a, b] = cols[i]!;
+    if (Math.min(b, c.x1) - Math.max(a, c.x0) > 0) return i;
+  }
+  if (cols.length < 2) return 0;
   const mid = (c.x0 + c.x1) / 2;
-  let best = 0;
-  cols.forEach(([a, b], i) => {
-    const [ba, bb] = cols[best]!;
-    if (Math.abs((a + b) / 2 - mid) < Math.abs((ba + bb) / 2 - mid)) best = i;
-  });
-  return best;
+  const center = ([a, b]: [number, number]) => (a + b) / 2;
+  const next = Math.min(cols.length - 1, firstPast(cols, mid, center));
+  const before = Math.max(0, next - 1);
+  return Math.abs(center(cols[next]!) - mid) < Math.abs(center(cols[before]!) - mid) ? next : before;
 };
 
 /** Cases d'une même ligne qui tomberaient dans la même colonne : à éviter, l'utilisateur devrait les séparer. */
@@ -55,8 +82,10 @@ export function columnsOf(g: Row[]): { cols: [number, number][]; clash: number }
   if (!multi.length) return { cols, clash: 0 };
   // Une ligne d'en-tête ou de total peut enjamber un couloir : on tolère quelques traversées si cela sépare mieux.
   let clash = Infinity;
-  for (let k = 0; k <= Math.floor(multi.length * 0.2); k++) {
-    const b = bands(multi, k);
+  const events = edges(multi);
+  const tries = Math.min(Math.floor(multi.length * 0.2), Math.floor(MOST_TRIES / events.length));
+  for (let k = 0; k <= tries && clash > 0; k++) {
+    const b = bands(events, k);
     const n = b.length ? clashes(multi, b) : Infinity;
     if (n < clash) [clash, cols] = [n, b];
   }
@@ -94,7 +123,14 @@ function joinAiry(groups: Row[][]): Row[][] {
     const prev = out.at(-1);
     const last = prev?.at(-1);
     const alone = g.length <= 2 && g[0]!.cells.length > 1;
-    if (prev && last && alone && prev.some((r) => r.cells.length > 1) && (pitch || prev.length <= 2)) {
+    if (
+      prev &&
+      last &&
+      alone &&
+      prev.length < MOST_AIRY_ROWS &&
+      prev.some((r) => r.cells.length > 1) &&
+      (pitch || prev.length <= 2)
+    ) {
       const gap = g[0]!.y0 - last.y1;
       const merged = [...prev, ...g];
       const [a, b, m] = [prev, g, merged].map(columnsOf);
@@ -127,6 +163,9 @@ export function rowGroups(words: PlacedWord[]): Row[][] {
 function freeGrids(words: PlacedWord[]): { grid: string[][]; table: boolean }[] {
   return rowGroups(words).map((g) => {
     const { cols } = columnsOf(g);
+    // Trop de colonnes pour une feuille : chaque ligne garde ses mots, les uns après les autres.
+    if (cols.length > MOST_COLUMNS || cols.length * g.length > MOST_CELLS)
+      return { grid: g.map((r) => [r.cells.map((c) => c.text).join(" ")]), table: false };
     const grid = g.map((r) => {
       const line: string[] = [];
       for (const c of r.cells) {

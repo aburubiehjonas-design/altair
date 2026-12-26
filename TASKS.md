@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 13, tour 75 (v0.4340.0) : gros PDF lus en entier, tableaux, contrats et factures démesurés plafonnés (C13-177 à C13-185).
 - [x] Audit 360°, chantier 13, tour 74 (v0.2347.0) : textes, styles et liens d'un classeur comptés pendant la lecture (C13-176).
 - [x] Audit 360°, chantier 20, tour 39 (v0.2335) : AltairPDF, quantité seule dans sa case relue à part (CA20-64).
 - [x] Audit 360°, chantier 13, tour 72 (v0.2338.0) : lecture des tarifs par e-mail comptée (C13-172), classeurs immenses en PDF (C13-173).
