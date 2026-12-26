@@ -82,7 +82,7 @@ export default async function NotorieteGooglePage() {
                         rel="noopener"
                         className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent hover:underline lg:min-h-0"
                       >
-                        Ouvrir
+                        Ouvrir <span className="sr-only">: {a.title}</span>
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                       </a>
                     )}
@@ -93,6 +93,7 @@ export default async function NotorieteGooglePage() {
                       action={setActionDoneAction}
                       hidden={{ id: a.id, done: promo.done[a.id] ? "0" : "1" }}
                       submit={promo.done[a.id] ? "Remettre à faire" : "Marquer fait"}
+                      quoi={a.title}
                       pending="Enregistrement…"
                     />
                   )}

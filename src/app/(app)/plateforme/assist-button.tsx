@@ -35,7 +35,7 @@ export function AssistButton({
       id={`assist-${key}`}
       title={`Se connecter · ${who}`}
       triggerClass={className}
-      triggerLabel={iconOnly ? `Se connecter en tant que ${who}` : undefined}
+      triggerLabel={`Se connecter en tant que ${who}`}
       trigger={
         <>
           <LogIn className="h-4 w-4 shrink-0" aria-hidden />

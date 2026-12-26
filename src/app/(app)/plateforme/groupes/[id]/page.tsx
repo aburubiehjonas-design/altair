@@ -211,6 +211,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                       action={removeGroupManagerAction}
                       hidden={{ groupId: g.id, userId: m.userId }}
                       submit="Retirer"
+                      quoi={m.displayName}
                       pending="…"
                       buttonClass={iconButton}
                       confirm={`Retirer ${m.displayName} du groupe ? Ses accès venus de ce groupe sont fermés.`}

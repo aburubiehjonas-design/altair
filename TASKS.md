@@ -19,6 +19,7 @@
 - [x] v0.2431.0 : Aide, audit 360°, tour 61 : tous les guides rejoués au téléphone et à l'ordinateur, quatre corrigés, un guide de plus (borne de pointage), trois réponses franches. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 - [x] v0.2433.0 : audit 360°, chantier 11, tour 56 : écart de la Pointeuse juste entre midi et soir (C11-093), équipe du service de nuit visible sur l'accueil après minuit (C11-094).
 - [x] Audit 360°, chantier 13, tour 83 (v0.2436.0) : les encadrés ne montrent que des réponses d'ALTAIR, pièces Pennylane lues sur le serveur contrôlé (C13-194, C13-195).
+- [x] v0.2510.0 (Administration ALTAIR, tour 57) : clé Pennylane des abonnements essayée et retirable (C14-174, C14-175), boutons nommés au lecteur d'écran (C14-173, C14-176).
 - [x] Audit 360°, chantier 03, tour 43 (v0.2442.0) : demande d'avoir lisible sous l'ordinateur, produits aux allergènes non vérifiés ouverts d'un clic, catégories compactes (C03-265 à C03-268).
 - [x] v0.2444.0 (Administration ALTAIR, tour 55) : explications des cartes sur toute la largeur au téléphone, recherche des demandes, liens dans Impayés et Sécurité (C14-166 à C14-169).
 - [x] Audit 360°, chantier 13, tour 82 (v0.2397.0) : accès Google retiré à l'effacement d'un compte, message exact après avoir délié Facebook (C13-192, C13-193).
