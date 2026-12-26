@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { useResteIci } from "@/components/ui/lien-ici";
+import { pageAt } from "@/lib/home/briefing";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { LucideIcon } from "lucide-react";
@@ -145,6 +147,9 @@ export function HaccpHub({
       ? stored
       : "tout";
   const choose = (v: HubView) => writeStore(VIEW_KEY, v);
+  const resteIci = useResteIci();
+  // Vue « Tous » : l'entrée à reprendre s'ouvre sur le restaurant en cause (C11-099).
+  const adresse = (href: string) => resteIci(pageAt(href, statuses?.[href]?.at));
   const remember = (href: string) => writeStore(LAST_KEY, href);
 
   const groups: HubGroup[] = useMemo(
@@ -199,7 +204,7 @@ export function HaccpHub({
               if (e.key === "Enter" && first) {
                 e.preventDefault();
                 remember(first.href);
-                router.push(first.href);
+                router.push(adresse(first.href));
               }
               if (e.key === "Escape") setQuery("");
             }}
@@ -296,7 +301,7 @@ export function HaccpHub({
                   return (
                     <li key={i.href}>
                       <Link
-                        href={i.href}
+                        href={adresse(i.href)}
                         onClick={() => remember(i.href)}
                         data-hub-item={i.href}
                         title={i.hint}

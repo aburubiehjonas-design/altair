@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LienIci } from "@/components/ui/lien-ici";
 import { Alert } from "@/components/ui/primitives";
 
 /** Factures ou opérations inconnues faute de Pennylane (C19-092) : jamais « 0 € » ni « toutes payées ». */
@@ -27,9 +27,9 @@ export function NeverReadAlert({
         }
       >
         {canConnect && (
-          <Link href="/banque/pennylane" className="font-medium text-accent hover:underline">
+          <LienIci href="/banque/pennylane" className="font-medium text-accent hover:underline">
             Relier Pennylane
-          </Link>
+          </LienIci>
         )}
       </Alert>
     </div>
