@@ -163,6 +163,26 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:combien (?:coute|vaut|est)|(?:c est |quel est )?(?:le )?prix (?:du|de la|des|de)|a combien est) (?:le |la |mon |ma )?((?:menus?|formules?|plat du (?:jour|midi|soir))(?: (?!moyen|de vente|cout)[a-z]+){0,2})$/,
     (m) => `prix de vente ${m[1]!.startsWith("formule") ? "de la" : "du"} ${m[1]}`,
   ],
+  // « Je peux refuser un congé ? » : la règle, et non les absences.
+  [
+    /^(?:est ce que )?(?:je |on )?(?:peux|peut|dois|doit|ai le droit de|a le droit de)(?: je| on)? (?:refuser|accepter) (?:un |une |des |ses |son |sa |les |le |la )?(?:demande de |demandes de )?(?:conges?|vacances)(?= |$)(?!.*(?<= )(?:qui|combien)(?= |$)).*$/,
+    () => "un salarie demande un conge",
+  ],
+  // « Quel produit me rapporte le plus ? » : le classement des ventes, et non les services.
+  [
+    /^(?:(?:quels?|les?|mes|mon) )?(?:sont |est )?(?:les |le |mes |mon )?produits? (?:qui )?(?:me |nous )?(?:rapporte(?:nt)?|font|fait) le (plus|moins)(?: (?:d argent|de chiffre|de ca))?(?= |$)(.*)$/,
+    (m) => `produits les ${m[1]} vendus${m[2]}`,
+  ],
+  // « Faut-il fermer entre midi et deux ? » : ce que ce service rapporte et ce qu'il manquerait.
+  [
+    /^(?:est ce que )?(?:il |je |on )?(?:faut|dois|devrais|devrait|doit)(?: il| je| on)? fermer (?:entre midi et (?:deux|2|14 ?h)|le midi)$/,
+    () => "si je ferme le midi je perds combien",
+  ],
+  // « Un client demande un plat sans porc » : un régime, comme végétarien ou halal.
+  [
+    /^(?!.*(?<= )(?:vend\w*|combien|achat\w*)(?= |$)).*(?<= )(?:sans|mange pas de|pas de) (?:porc|viande)$/,
+    () => "plats halal ou vegetariens",
+  ],
   // « J'ai deux extras samedi, je les déclare quand ? » : la déclaration d'embauche, et non le planning.
   [
     /^(?=.*(?<= )extras?(?= |$)).*(?<= )(?:je |on |faut |doit |dois )(?:(?:les? |l |la )?(?:declare|declarer)) (?:les? |l )?(?:quand|avant quand|a quel moment)$/,

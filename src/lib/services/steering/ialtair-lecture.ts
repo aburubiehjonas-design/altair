@@ -138,6 +138,14 @@ export async function completerQuestion(
     /^(?:et )?(?:du |le |la |au |de la |pour le |pour la )?((?:premier|second|deuxieme|troisieme|quatrieme|dernier)e?)$/.exec(
       normaliser(brut),
     )?.[1];
+  // « Chiffre du café », puis « et l'autre ? » : l'autre adresse, quand il y en a deux.
+  const autre =
+    avant?.etablissement &&
+    tousSites.length === 2 &&
+    /^(?:et )?(?:pour |de |sur )?l autre(?: restaurant| adresse)?$/.test(normaliser(brut))
+      ? tousSites.find((x) => ![x.id, x.name].includes(avant.etablissement!))
+      : null;
+  if (autre) brut = `et ${normaliser(autre.name)}`;
   if (decoupage && ordinal) brut = `et le ${ordinal} ${decoupage}`;
   if (avant?.calcul) brut = memeCalcul(avant.calcul, normaliser(brut)) ?? brut;
   const personnes = await presence.personnesDites(
