@@ -1,12 +1,6 @@
 /** La question courte d'un calcul doit se relire à l'identique : c'est elle qui suit la conversation. */
 import { describe, expect, it } from "vitest";
-import {
-  calculDemande,
-  phraseDuCalcul,
-  relireEcart,
-  suiteDuCalcul,
-  type Calcul,
-} from "@/lib/ialtair/calculs";
+import { calculDemande, phraseDuCalcul, relireEcart, suiteDuCalcul, type Calcul } from "@/lib/ialtair/calculs";
 import { relireRaccourci } from "@/lib/ialtair/raccourcis";
 import { lirePeriode } from "@/lib/ialtair/periode";
 
