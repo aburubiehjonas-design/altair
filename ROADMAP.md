@@ -7,6 +7,7 @@
 **26/12/2026 (v0.2504.0)** : HACCP, audit 360°, tour 47 : « 3,5 » jours refusé au lieu d'être lu 35 sur une étiquette, refus en français pour les sondes (C01-287, C01-288).
 **26/12/2026 (v0.2513.0)** : audit 360°, chantier 21 (Google), tours 47 et 48 : les avis étrangers graves attendent une personne (C21-158, C21-159, CA21-10).
 **26/12/2026 (v0.2515.0)** : mots de passe sans nom ni identifiant, e-mails de connexion effacés avec le compte (audit 360°, chantier 18, tour 14).
+**26/12/2026 (v0.2520.0)** : AltairPDF, un très long PDF converti en Word ou en Excel ne ralentit plus les autres personnes (audit 360°, chantier 13, tour 88).
 **26/12/2026 (v0.2456.0)** : le contrôle automatique refuse un filtre de lecture comparé à lui-même (audit 360°, chantier 13, tour 84).
 **26/12/2026 (v0.2457)** : Marketing, tour 42 : une année de campagnes clients simulée, cinq défauts corrigés.
 
