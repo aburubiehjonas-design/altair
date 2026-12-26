@@ -39,12 +39,14 @@ describe("coordonnées dans une actualité", () => {
       expect(contactInPost(t), t).toBe("un numéro de téléphone");
     expect(contactInPost("Écrivez à contact@exemple.fr")).toBe("une adresse e-mail");
     expect(contactInPost("Suivez-nous @monresto")).toBe("un compte @");
+    expect(contactInPost("@monresto pour nos photos")).toBe("un compte @");
   });
   it("laisse les prix, les dates et les horaires", () => {
     for (const t of [
       "Menu à 19,90 € du 01/02 au 03/04/2027",
       "De 12 h à 14 h 30, 10 % le 24.12.2026",
       "Rendez-vous @ 19 h",
+      "Référence 90142687900",
     ])
       expect(contactInPost(t), t).toBeNull();
   });
