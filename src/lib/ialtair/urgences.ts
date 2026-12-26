@@ -2,15 +2,9 @@
  * Les urgences dites à IA.LTAIR (audit 360°, CA15-69 à CA15-75) : un geste et un numéro, avant toute autre lecture de la
  * phrase. Le danger est reconnu, et non une tournure précise. Règles pures ; les sources ont été lues le 25/12/2026.
  */
+import { constatDit } from "./constats";
+import { mots, type RegleDite } from "./regles-dites";
 import type { Definition } from "./savoir";
-
-export const mots = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
-
-export interface RegleDite {
-  si: readonly RegExp[];
-  sauf?: RegExp;
-  dit: Definition;
-}
 
 const ALLERGIE: Definition = {
   titre: "Une réaction allergique",
@@ -428,8 +422,14 @@ const URGENCES: readonly RegleDite[] = [
   },
 ];
 
-export function urgenceDemandee(texte: string): Definition | null {
+/** Un danger pour quelqu'un, et rien d'autre. */
+export function dangerDit(texte: string): Definition | null {
   return URGENCES.find((u) => u.si.every((re) => re.test(texte)) && !u.sauf?.test(texte))?.dit ?? null;
+}
+
+/** Un danger d'abord, puis un problème annoncé : les deux passent avant tout chiffre enregistré. */
+export function urgenceDemandee(texte: string): Definition | null {
+  return dangerDit(texte) ?? constatDit(texte);
 }
 
 const PERSONNE = mots(

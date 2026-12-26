@@ -15,7 +15,7 @@ import {
 import { createProduct, setProductArchived, updateProduct } from "@/lib/services/purchasing/products";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases-fournisseurs";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { accesArrete, makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° Achats, tour 6 : budget de la semaine et commandes récurrentes. Données fictives.
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -109,6 +109,10 @@ describe("Commandes récurrentes", () => {
         .select({ id: schema.purchaseOrders.id, day: schema.purchaseOrders.expectedDate })
         .from(schema.purchaseOrders)
         .where(eq(schema.purchaseOrders.templateId, t.id));
+    // Accès arrêté : aucun brouillon ne s'empile, il se prépare à la reprise (C16-161).
+    await accesArrete(A.org.id, true);
+    expect((await runOrderTemplates(new Date("2027-02-01T07:00:00Z"))).prepared).toBe(0);
+    await accesArrete(A.org.id, false);
     expect((await runOrderTemplates(new Date("2027-02-01T07:00:00Z"))).prepared).toBe(1); // lundi
     const [first] = await orders();
     expect(first!.day).toBe("2027-02-04");

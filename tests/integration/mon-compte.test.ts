@@ -211,6 +211,25 @@ describe("Supprimer mon compte", () => {
     const email = (await userRow(staff.userId)).email;
     for (const o of [boss, second])
       await db.insert(schema.memberships).values({ userId: staff.userId, organizationId: o.org.id, role: "manager" });
+    // C18-059 : l'e-mail d'alerte envoyé à cette personne part avec son compte, celui d'une collègue reste.
+    const alertMail = async (o: typeof boss, userId: string, toEmail: string) => {
+      const [m] = await db
+        .insert(schema.emailOutbox)
+        .values({ organizationId: o.org.id, kind: "notification", toEmail, subject: "Alerte", text: "Texte" })
+        .returning();
+      await db.insert(schema.notificationDeliveries).values({
+        organizationId: o.org.id,
+        userId,
+        category: "hygiene",
+        channel: "email",
+        status: "envoye",
+        title: "Alerte",
+        emailOutboxId: m!.id,
+      });
+    };
+    await alertMail(boss, staff.userId, email);
+    await alertMail(second, staff.userId, email);
+    await alertMail(boss, boss.userId, "collegue@exemple.test");
     await sessionOf(staff, IPHONE);
     await withTenant(boss.org.id, () => deleteMyAccount(staff.userId, { password: PW, confirm: " supprimer " }, meta));
     const u = await userRow(staff.userId);
@@ -219,6 +238,9 @@ describe("Supprimer mon compte", () => {
     expect(u.disabledAt).not.toBeNull();
     expect(await db.select().from(schema.memberships).where(eq(schema.memberships.userId, staff.userId))).toEqual([]);
     expect(await db.select().from(schema.sessions).where(eq(schema.sessions.userId, staff.userId))).toEqual([]);
+    const OB = schema.emailOutbox;
+    expect(await db.select().from(OB).where(eq(OB.toEmail, email))).toEqual([]);
+    expect(await db.select().from(OB).where(eq(OB.toEmail, "collegue@exemple.test"))).toHaveLength(1);
     expect((await login(email, PW, meta)).ok).toBe(false);
     for (const o of [boss, second]) {
       expect((await alerts(o.userId))[0]!.title).toBe("Partante a supprimé son compte ALTAIR");

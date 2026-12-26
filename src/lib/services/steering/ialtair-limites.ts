@@ -591,6 +591,13 @@ export const LIMITES: readonly {
     lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
   },
   {
+    mots: /(?<= |^)anniversaires?(?= ).*(?<= )(?:ce soir|ce midi|demain|table|reserv\w*|salle)(?= |$)|(?<= |^)(?:reserv\w*|tables?)(?= ).*(?<= )anniversaires?(?= |$)/,
+    titre: "Un anniversaire en salle",
+    texte:
+      "Je ne lis pas les notes des réservations. Si le client l'a dit en réservant, c'est écrit dans la note de sa table : ouvrez les réservations du jour.",
+    lien: { href: "/reservations-google", label: "Voir les réservations" },
+  },
+  {
     mots: /(?<= |^)(?:anniversaires?|dates? de naissance)(?= |$)/,
     titre: "Anniversaires",
     texte:

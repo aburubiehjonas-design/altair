@@ -20,6 +20,7 @@
 import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isUuid, requireAllEstablishments } from "@/lib/services/core/scope";
 import { Money, addDays, formatEUR } from "@/lib/finance";
@@ -754,7 +755,14 @@ export async function runSupplierPaymentNotices(
     .select({ id: T.organizationId })
     .from(T)
     .innerJoin(schema.organizations, eq(schema.organizations.id, T.organizationId))
-    .where(and(eq(T.enabled, true), eq(schema.organizations.isDemo, false), isNull(schema.organizations.suspendedAt)));
+    .where(
+      and(
+        eq(T.enabled, true),
+        eq(schema.organizations.isDemo, false),
+        // Accès arrêté ou société suspendue : personne ne serait prévenu, et ce serait pourtant noté comme fait (C16-161).
+        organisationOuverte(T.organizationId),
+      ),
+    );
   let emails = 0,
     invoices = 0;
   const suite = chacun("avis de paiement");

@@ -8,7 +8,7 @@ import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { houseDrinks, mentionsAlcohol } from "@/lib/marketing/alcohol";
-import { anonymizeReviewExcerpt, seasonalMoments } from "@/lib/google-posts/rules";
+import { anonymizeReviewExcerpt, isPeriod, momentOnRestDay, seasonalMoments } from "@/lib/google-posts/rules";
 import { addDaysIso, parisDay, parisInstant, parisTime } from "@/lib/social/rules";
 import {
   bestPostingTimes,
@@ -20,6 +20,7 @@ import {
   type PlannedPost,
 } from "@/lib/social/insights";
 import { recipePhotos } from "@/lib/services/marketing/media";
+import { closedDays, usualOpening } from "@/lib/services/marketing/post-facts";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -225,14 +226,18 @@ export async function socialInsights(
   const program = (key?: string) =>
     `/instagram/programmer?${new URLSearchParams({ e: e.id, ...(key ? { idee: key } : {}) })}`;
 
-  // Moments de l'année à venir.
+  // Moments de l'année à venir. Fermé ce jour-là : l'idée reste (une ouverture spéciale se décide), mais elle le dit.
+  const [usual, shut] = await Promise.all([
+    usualOpening(ctx.organizationId, e.id, dbx),
+    closedDays(ctx.organizationId, e.id, today, addDaysIso(today, 60), dbx),
+  ]);
   for (const m of seasonalMoments(today)) {
     if (alreadyTold(m.label)) continue;
     ideas.push({
       key: `moment:${m.code}`,
       kind: "moment",
       title: `Annoncer ${m.label}`,
-      detail: `${m.hint}${m.day >= today ? ` Le ${m.day.split("-").reverse().join("/")}.` : ""}`,
+      detail: `${m.hint}${m.day >= today ? ` Le ${m.day.split("-").reverse().join("/")}.` : ""}${(shut.includes(m.day) && !isPeriod(m.code)) || momentOnRestDay(m, usual) ? " Vous êtes fermé ce jour-là d'après vos horaires." : ""}`,
       href: program(`moment:${m.code}`),
       caption: ideaCaption({ kind: "moment", hint: m.hint }, e.name),
       mediaId: null,
