@@ -600,7 +600,9 @@ export function compteDeCaisse(texte: string): CompteCaisse | null {
 /** « Combien je gagne le lundi ? », au présent : tous les lundis, et non le dernier seul (C19-185). */
 export function joursPresents(texte: string): { dit: string; rangs: readonly number[] } | null {
   const habituel = joursHabituels(texte);
-  if (habituel || ici("(?:ai|a|ont|avons|avait|avais|etait|etais|dernier|derniere|passe)").test(texte)) return habituel;
+  // « Le samedi le mois dernier » : « dernier » y dit le mois, et non le jour.
+  const jours = texte.replace(ici("(?:mois|an|annee|trimestre|semestre) (?:derniere?|passee?)"), "");
+  if (habituel || ici("(?:ai|a|ont|avons|avait|avais|etait|etais|dernier|derniere|passe)").test(jours)) return habituel;
   const m =
     /(?<= |^)(?:le|les|chaque|tous les) (week end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?= |$)(?! \d)/.exec(
       texte,
@@ -618,6 +620,9 @@ const EN_SEMAINE = ici(
 /** Des jours nommés sur une période écrite : leur total compte autant que leur moyenne. */
 export const cesJoursLa = (texte: string): boolean => CES_JOURS.test(texte) || EN_SEMAINE.test(texte);
 
+/** « Le midi en semaine » : du lundi au vendredi. « En semaine 47 » et « en semaine du 7 décembre » nomment une semaine. */
+export const enSemaine = (texte: string): boolean =>
+  ici("(?:en|(?:les |des )jours? de) semaine(?! (?:\\d|du \\d))").test(texte);
 const JOURS_NOMMES = "lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche";
 /**
  * « Le résultat du samedi en novembre » : le jour de la semaine que la réponse sur tout le mois ne sépare pas. Une date
@@ -641,7 +646,8 @@ export function joursHabituels(texte: string): { dit: string; rangs: readonly nu
       return { dit: `du ${deA[1]} au ${deA[2]}`, rangs: [0, 1, 2, 3, 4, 5, 6].filter((i) => i >= a && i <= b) };
   }
   // « CA en semaine en novembre » : du lundi au vendredi de ce mois, et non tout le mois.
-  if (EN_SEMAINE.test(texte)) return { dit: "en semaine (du lundi au vendredi)", rangs: [0, 1, 2, 3, 4] };
+  if (EN_SEMAINE.test(texte) || enSemaine(texte))
+    return { dit: "en semaine (du lundi au vendredi)", rangs: [0, 1, 2, 3, 4] };
   // « Les samedis de novembre », « les trois derniers samedis » : ces jours-là, et non toute la période.
   const cesJours = CES_JOURS.exec(texte);
   if (cesJours) {

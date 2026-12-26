@@ -4,6 +4,7 @@
  * ouverture : avec 100 lignes, 30 accidents et 40 salariés, la page pesait 2,6 Mo de formulaires jamais ouverts (C06-114).
  */
 import { createContext, useContext, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { AddLabel, addBox, addSummary } from "@/components/ui/add-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { AlsoFold } from "@/components/ui/also-fold";
@@ -63,6 +64,39 @@ function Field({
       </Label>
       {children}
     </div>
+  );
+}
+
+/** Cases repliées : la même saisie vaut aussi pour d'autres contrôles ou d'autres salariés (C06-185, C06-186). */
+function AlsoFold({
+  name,
+  label,
+  hint,
+  choices,
+}: {
+  name: string;
+  label: string;
+  hint: string;
+  choices: readonly { id: string; name: string }[];
+}) {
+  return (
+    <details className="group sm:col-span-2" data-also={name}>
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-fg lg:min-h-8">
+        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+        {label}
+      </summary>
+      <fieldset className="mt-1 min-w-0">
+        <legend className="mb-1 text-xs text-muted">{hint}</legend>
+        <div className="grid gap-x-4 sm:grid-cols-2">
+          {choices.map((c) => (
+            <label key={c.id} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-8">
+              <input type="checkbox" name={name} value={c.id} className="h-5 w-5 shrink-0" />
+              <span className="min-w-0 break-words">{c.name}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </details>
   );
 }
 

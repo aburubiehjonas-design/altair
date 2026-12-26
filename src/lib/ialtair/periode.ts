@@ -174,6 +174,8 @@ const VOISINE_DE = new RegExp(
   `(?<= |^)(semaine|mois|annee|trimestre|jour) (d avant|avant|precedant|qui precede|d apres|apres|suivant|qui suit) (?:(?:celle|celui|la semaine|le mois|le trimestre|l annee|le jour) (?:du |de la |de l |de |d )?|(?=(?:${M})(?: |$)))(.+)$`,
 );
 
+const EN_SEMAINE_SEUL =
+  /(?<= |^)(?:en|(?:les |des )?jours de) semaine(?= |$)(?! (?:\d|du \d|derniere|passee|precedente|prochaine|suivante|d avant|d apres|un|deux|trois))/;
 const EN_LETTRES =
   "deux,trois,quatre,cinq,six,sept,huit,neuf,dix,onze,douze,treize,quatorze,quinze,seize,dix sept,dix huit,dix neuf,vingt,vingt et un,vingt deux,vingt trois,vingt quatre,vingt cinq,vingt six,vingt sept,vingt huit,vingt neuf,trente,trente et un".split(
     ",",
@@ -197,6 +199,9 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   // « Du premier au quinze novembre » : les nombres écrits en lettres.
   const chiffres = enChiffres(texte);
   if (chiffres !== texte) return lirePeriode(chiffres, today, futur);
+  // « En semaine » dit quels jours compter, du lundi au vendredi, et jamais la semaine en cours.
+  const sansJours = texte.replace(EN_SEMAINE_SEUL, " ").replace(/ +/g, " ").trim();
+  if (sansJours !== texte.trim()) return lirePeriode(sansJours, today, futur);
   // « Du premier trimestre au deuxième trimestre », « du premier au troisième trimestre » : toute la durée.
   const de =
     /(?<= |^)(?:du|de) (\w+)(?: (?:trimestre|semestre))?( 20\d\d)? (?:au|a) (\w+) (trimestre|semestre)( 20\d\d)?(?= |$)/.exec(

@@ -55,6 +55,25 @@ const CONTROLE_HYGIENE: Definition = {
 
 const USAGES: readonly RegleDite[] = [
   PERSONNE_MANQUE,
+  // Tour 70.
+  {
+    si: [
+      mots("primes?|13e mois|treizieme mois|13eme mois"),
+      mots("fin d annee|noel|13e mois|treizieme mois|13eme mois|annuelles?"),
+      mots("obligatoire|obligee?|dois|doit|faut|droit"),
+    ],
+    sauf: mots("combien|noter|saisir|ajouter"),
+    dit: {
+      titre: "La prime de fin d'année",
+      texte:
+        "La loi n'en impose pas. Vous la devez seulement si le contrat, la convention ou un accord la prévoit, ou si c'est devenu un usage : la même prime, versée plusieurs années de suite, à tous, avec la même règle de calcul. Pour arrêter un usage, prévenez chaque salarié par lettre, assez longtemps avant. En cas de doute, demandez à votre cabinet de paie.",
+      certitude: "partielle",
+      source: {
+        label: "Ministère de la Justice, l'usage d'entreprise",
+        url: "https://www.justice.fr/fiche/usage-entreprise",
+      },
+    },
+  },
   // Tour 69.
   {
     si: [mots("stagiaires?|stage"), mots("repas|manger|nourri\\w*|titres? restaurants?|tickets? restaurants?")],
