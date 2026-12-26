@@ -49,6 +49,22 @@ const pareil = (a: Avant) => a.question;
 const memeContre = (a: Avant) => (a.contre ? ` par rapport a ${a.contre}` : "");
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const sujetDesJours = (a: Avant) =>
+  a.sujets[0] === "couverts"
+    ? /ticket|panier|addition/.test(a.question)
+      ? "ticket moyen"
+      : "couverts"
+    : a.sujets[0] === "personnel"
+      ? "masse salariale"
+      : a.sujets[0] === "resultat"
+        ? "benefice"
+        : "ca";
+/** Des jours au-dessus d'un montant ou une fermeture à chiffrer : « et les samedis ? » continue ce calcul-là. */
+const AUTRE_COMPTE =
+  /(?<= |^)(?:ferm\w*|depasse\w*|entre|au dessus|en dessous|(?:plus|moins) de(?! monde)|(?!20\d\d)\d{3,})(?= |$)/;
+/** Une période assez longue pour y compter plusieurs samedis. */
+const UN_MOIS_OU_PLUS =
+  /(?<= |^)(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|annee|an dernier|trimestre|semestre|20\d\d)$/;
 /** « le 19/12/2026 » : samedi. */
 const jourDeLaDate = (quand: string) => {
   const m = /^le (\d{2})\/(\d{2})\/(\d{4})$/.exec(quand);
@@ -113,6 +129,44 @@ const SUITES: readonly Suite[] = [
     dite: /(?<= |^)assez (?:de |d )(?:monde|personnel|equipe|serveurs?|bras)(?= |$)/,
     ecrite: true,
     question: (_, m) => `est ce que j ai assez de monde pour ${m[1]}`,
+  },
+  // « Et les samedis ? », puis « contre le dimanche ? » : les deux jours sur la même période.
+  {
+    mots: seule(`(?:contre|et contre|par rapport a|par rapport au|face a|face au) (?:le |les )?(${JOURS.join("|")})s?`),
+    apres: ["ca", "couverts", "personnel", "resultat", "ventes_detail"],
+    question: (a, m) => {
+      const jour = new RegExp(`(?<= |^)(?:le|les|du|des|un) (${JOURS.join("|")})s?(?= |$)`).exec(
+        `${a.derniere ?? ""} ${a.question}`,
+      )?.[1];
+      return jour && jour !== m[1] ? `${sujetDesJours(a)} le ${jour} contre le ${m[1]} ${a.quand}`.trim() : null;
+    },
+  },
+  // « CA de novembre », puis « et les samedis ? », puis « et le week-end ? » : toujours novembre.
+  {
+    mots: seule(`(?:pour |sur )?(?:le|les) (${JOURS.join("|")}|week end)s?`),
+    apres: ["ca", "couverts", "personnel", "resultat"],
+    question: (a, m) =>
+      UN_MOIS_OU_PLUS.test(a.quand) && !AUTRE_COMPTE.test(`${a.question} ${a.derniere ?? ""}`)
+        ? `${sujetDesJours(a)} moyen le ${m[1]} ${a.quand}`
+        : null,
+  },
+  // « Combien d'heures sup ? », puis « qui en fait le plus ? » : les heures sup, et non toutes les heures.
+  {
+    mots: seule("(?:c est )?qui (?:en )?(?:a |fait )?(?:en )?(?:fait )?le (plus|moins)"),
+    dite: /(?<= |^)heures? sup/,
+    ecrite: true,
+    question: (a, m) => `qui fait le ${m[1]} d heures sup ${a.quand}`.trim(),
+  },
+  // « Mes charges fixes », puis « et sans le loyer ? » : encore les charges fixes.
+  {
+    mots: seule("(?:sans|hors) (?:compter )?(?:le |la |les |l )?(.+)"),
+    apres: ["charges"],
+    dite: /(?<= |^)(?:charges?|couts?|frais) fixes?(?= |$)/,
+    question: (a, m) =>
+      `mes charges fixes ${a.quand || (/par mois/.test(`${a.question} ${a.derniere ?? ""}`) ? "par mois" : "")} hors ${m[1]}`.replace(
+        / +/g,
+        " ",
+      ),
   },
   // « Mon CA moyen par jour ce mois-ci », puis « et le mois dernier ? » : la moyenne encore.
   {

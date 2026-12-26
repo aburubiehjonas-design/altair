@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { HELP_GUIDES } from "@/lib/help";
 import type { Contexte } from "@/lib/ialtair/reponse";
 import { lirePeriode } from "@/lib/ialtair/periode";
-import { semaineOuWeekEnd } from "@/lib/ialtair/precision";
+import { deuxSortesDeJours } from "@/lib/ialtair/sortes-de-jours";
 import { relireApresUneRegle, relireSuite } from "@/lib/ialtair/suites";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -99,7 +99,7 @@ describe("la semaine face au week-end", () => {
   ])("%s", async (question, sujet, periode) => {
     const b = await dire(question);
     expect(b.sujet).toBe(sujet);
-    expect(b.titre).toBe("En semaine et le week-end");
+    expect(b.titre).toBe("La semaine et le week-end");
     expect(plat(JSON.stringify(b))).toContain(periode);
   });
   it("les moyennes par jour sont celles de ces jours-là", async () => {
@@ -108,9 +108,9 @@ describe("la semaine face au week-end", () => {
     expect(texte.match(/111,00 € HT/g)).toHaveLength(2);
   });
   it("une semaine ou un week-end précis reste une période", () => {
-    expect(semaineOuWeekEnd("ca cette semaine contre le week end dernier")).toBeNull();
-    expect(semaineOuWeekEnd("ca de la semaine derniere et du week end")).toBeNull();
-    expect(semaineOuWeekEnd("couverts en semaine contre le week end en novembre")).toContain("en novembre");
+    expect(deuxSortesDeJours("ca cette semaine contre le week end dernier")).toBeNull();
+    expect(deuxSortesDeJours("ca de la semaine derniere et du week end")).toBeNull();
+    expect(deuxSortesDeJours("couverts en semaine contre le week end en novembre")?.reste).toContain("en novembre");
   });
 });
 
