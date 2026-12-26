@@ -199,7 +199,7 @@ function BlocReponse({ b, appli }: { b: Bloc; appli: Appli }) {
 }
 
 /** Une réponse d'IA.LTAIR : ses blocs, puis copier et imprimer. */
-export function ReponseVue({ r, appli = null }: { r: Reponse; appli?: Appli }) {
+export function ReponseVue({ r, pdf, appli = null }: { r: Reponse; pdf: string; appli?: Appli }) {
   const utile = r.blocs.some(
     (b) => b.certitude !== "absente" && !!(b.chiffres?.length || b.tableau || b.constats?.length),
   );
@@ -219,7 +219,7 @@ export function ReponseVue({ r, appli = null }: { r: Reponse; appli?: Appli }) {
       {utile && (
         <div className="flex flex-wrap gap-2 print:hidden">
           <CopyButton text={enTexte(r)} label="Copier la réponse" />
-          {r.blocs.length > 2 && <PrintButton />}
+          {(appli || r.blocs.length > 2) && <PrintButton pdf={pdf} />}
         </div>
       )}
     </div>
