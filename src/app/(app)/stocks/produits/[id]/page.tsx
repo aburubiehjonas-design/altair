@@ -236,9 +236,13 @@ export default async function ProductPage({
             >
               Fiche produit
             </CardTitle>
-            <PhoneFold label="Voir et modifier la fiche" open={!item.catalogPriceHt && !r?.price}>
+            <PhoneFold
+              label="Voir et modifier la fiche"
+              open={sp.allergenes === "1" || (!item.catalogPriceHt && !r?.price)}
+            >
               <ProductForm
                 unitLocked={p.used}
+                openAllergens={sp.allergenes === "1"}
                 units={PURCHASE_UNITS}
                 categories={productCategories(item.category)}
                 suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))}

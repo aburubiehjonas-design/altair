@@ -33,7 +33,13 @@ export type MatrixDish = {
 export async function allergenDishesUnchecked(
   organizationId: string,
   dbx: DB = defaultDb,
-): Promise<{ dishes: MatrixDish[]; unpriced: string[]; updatedAt: Date | null }> {
+): Promise<{
+  dishes: MatrixDish[];
+  unpriced: string[];
+  updatedAt: Date | null;
+  /** Produits aux allergènes non vérifiés utilisés par la carte, pour les ouvrir d'un clic (C03-266). */
+  toVerify: { id: string; name: string }[];
+}> {
   const ctx = { organizationId } as AccessContext;
   const graph = await loadRecipeGraphUnchecked(ctx, dbx);
   const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
@@ -116,10 +122,15 @@ export async function allergenDishesUnchecked(
       };
     })
     .sort((a, b) => (order.get(a.course) ?? 99) - (order.get(b.course) ?? 99) || a.name.localeCompare(b.name, "fr"));
+  const waiting = new Set(dishes.flatMap((d) => d.undeclared));
+  const toVerify = items
+    .filter((i) => !i.verifiedAt && waiting.has(i.name))
+    .map((i) => ({ id: i.id, name: i.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   const stamps = [...graph.map((g) => g.recipe.updatedAt), ...items.map((i) => i.updatedAt)]
     .filter((d): d is Date => !!d)
     .map((d) => new Date(d).getTime());
-  return { dishes, unpriced, updatedAt: stamps.length ? new Date(Math.max(...stamps)) : null };
+  return { dishes, unpriced, updatedAt: stamps.length ? new Date(Math.max(...stamps)) : null, toVerify };
 }
 
 export async function allergenMatrix(ctx: AccessContext, dbx: DB = defaultDb) {
