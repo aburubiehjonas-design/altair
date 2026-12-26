@@ -4,6 +4,7 @@
  * moments de l'année (calendrier fixe), extrait d'avis anonymisé, lecture prudente d'une suggestion de l'IA.
  * Aucune valeur inventée : une source sans donnée est simplement ignorée.
  */
+import { aLieu, chezLieu, displayName } from "@/lib/format/lieu";
 import { ALCOHOL_WARNING } from "@/lib/marketing/alcohol";
 import {
   LOCAL_POST_ACTIONS,
@@ -74,6 +75,8 @@ export const isCta = (v: unknown): v is LocalPostAction =>
   typeof v === "string" && (CTA_TYPES as readonly string[]).includes(v);
 export const isTopic = (v: unknown): v is LocalPostTopic =>
   typeof v === "string" && (TOPICS as readonly string[]).includes(v);
+
+export { displayName };
 
 /* ──────────────── Créneaux ──────────────── */
 
@@ -304,44 +307,6 @@ export function factLines(f: PostFacts, e: EstablishmentInfo): string[] {
 
 /* ──────────────── Texte : nom, lieu, mots-clés, émojis (v0.374) ──────────────── */
 
-const LOWER_WORDS = new Set([
-  "le",
-  "la",
-  "les",
-  "de",
-  "du",
-  "des",
-  "et",
-  "à",
-  "au",
-  "aux",
-  "en",
-  "sur",
-  "sous",
-  "chez",
-  "par",
-  "pour",
-  "un",
-  "une",
-]);
-/**
- * Nom affiché : une raison sociale en capitales (« LE LION D'ARGENT ») devient « Le Lion d'Argent » ; un nom déjà écrit avec des
- * minuscules est gardé tel quel.
- */
-export function displayName(name: string): string {
-  const n = name.replace(/\s+/g, " ").trim();
-  if (!n || /\p{Ll}/u.test(n) || !/\p{Lu}.*\p{Lu}/u.test(n)) return n;
-  let first = true;
-  return n.toLowerCase().replace(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu, (w) => {
-    const isFirst = first;
-    first = false;
-    const ap = w.match(/^([dlj])(['’])(.+)$/u);
-    if (ap) return `${isFirst ? ap[1]!.toUpperCase() : ap[1]}${ap[2]}${ap[3]!.replace(/^./u, (c) => c.toUpperCase())}`;
-    if (!isFirst && LOWER_WORDS.has(w)) return w;
-    return w.replace(/^./u, (c) => c.toUpperCase());
-  });
-}
-
 /** Ville et arrondissement : « Paris 11e », « Lyon 3e », « Marseille 8e » d'après le code postal ; sinon la ville seule. */
 export function placeName(city: string | null | undefined, postalCode: string | null | undefined): string | null {
   const c = city ? displayName(city) : null;
@@ -526,7 +491,7 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
   const place = placeName(e.city, e.postalCode);
   const k = kindOf(e.style);
   /** « Le Lion d'Argent, votre brasserie à Paris 11e » */
-  const where = place ? `${name}, votre ${k.word} à ${place}` : `${name}, votre ${k.word}`;
+  const where = place ? `${name}, votre ${k.word} ${aLieu(place)}` : `${name}, votre ${k.word}`;
   const kw = cleanKeywords(e.keywords, name);
   const tags = hashtags(e, kw);
   const end = (s: string) => `${s}${tags ? `\n\n${tags}` : ""}`;
@@ -536,31 +501,31 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       const when = f.day === e.today ? "aujourd'hui" : `${frLongDay(f.day, e.today)}`;
       const lines = f.dishes.map((d) => `${foodEmoji(d) ?? "▪️"} ${cap(d)}`).join("\n");
       summary = end(
-        `🍽️ Au menu ${when === "aujourd'hui" ? "aujourd'hui" : `du ${when}`} chez ${where} :\n${lines}${f.offers.length ? `\n\n💶 Formules : ${list(f.offers)}.` : ""}\n\n${variant(f.key, ["Venez en profiter, nous vous attendons ! 😊", "Réservez votre table, on vous attend ! 😊", "Bon appétit à tous, à tout à l'heure ! 😋"])}`,
+        `🍽️ Au menu ${when === "aujourd'hui" ? "aujourd'hui" : `du ${when}`} ${chezLieu(where)} :\n${lines}${f.offers.length ? `\n\n💶 ${f.offers.length > 1 ? "Formules" : "Formule"} : ${list(f.offers)}.` : ""}\n\n${variant(f.key, ["Venez en profiter, nous vous attendons ! 😊", "Réservez votre table, on vous attend ! 😊", "Bon appétit à tous, à tout à l'heure ! 😋"])}`,
       );
       rationale = "Menu du jour enregistré dans ALTAIR.";
       break;
     }
     case "evenement":
       summary = end(
-        `🎉 ${cap(f.title)}${f.when ? ` : ${f.when}` : ""} chez ${where} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${variant(f.key, ["Réservez votre table dès maintenant !", "Pensez à réserver votre table pour l'occasion !"])}`,
+        `🎉 ${cap(f.when ? f.title.trim().replace(/\s*[.!…]+$/u, "") : f.title.trim())}${f.when ? ` : ${f.when}` : ""} ${chezLieu(where)} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${variant(f.key, ["Réservez votre table dès maintenant !", "Pensez à réserver votre table pour l'occasion !"])}`,
       );
       rationale = "Nouvel événement créé dans ALTAIR.";
       break;
     case "horaires":
       summary = f.closed
         ? end(
-            `📢 Information : ${name} sera exceptionnellement fermé ${closedWhen(f, e.today)}.\n\nMerci de votre compréhension, on se retrouve très vite ! 🙏`,
+            `📢 Information : fermeture exceptionnelle ${closedWhen(f, e.today)} ${chezLieu(name)}.\n\nMerci de votre compréhension, on se retrouve très vite ! 🙏`,
           )
         : end(
-            `⏰ Information : ${f.service ? `le service « ${f.service} » sera exceptionnellement fermé` : "nos horaires changent"} ${closedWhen(f, e.today)}.\n\n📞 Pensez à réserver votre table chez ${where}.`,
+            `⏰ Information : ${f.service ? `le service « ${f.service} » sera exceptionnellement fermé` : "nos horaires changent"} ${closedWhen(f, e.today)}.\n\n📞 Pensez à réserver votre table ${chezLieu(where)}.`,
           );
       rationale = "Fermeture ou service modifié dans le calendrier des réservations.";
       break;
     case "meilleures_ventes": {
       const lines = f.items.map((d) => `${foodEmoji(d) ?? "⭐"} ${cap(d)}`).join("\n");
       summary = end(
-        `❤️ Vos coups de cœur du moment chez ${where} :\n${lines}\n\n${variant(f.key, ["Venez (re)découvrir les plats préférés de nos clients ! 😋", "Les plats que vous commandez le plus, à savourer sans attendre ! 😋"])}`,
+        `❤️ Vos coups de cœur du moment ${chezLieu(where)} :\n${lines}\n\n${variant(f.key, ["Venez (re)découvrir les plats préférés de nos clients ! 😋", "Les plats que vous commandez le plus, à savourer sans attendre ! 😋"])}`,
       );
       rationale = "Plats les plus vendus ces 4 dernières semaines (ventes importées).";
       break;
@@ -577,7 +542,7 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
               ? "approchent"
               : "approche";
       summary = end(
-        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${isPeriod(f.moment.code) ? "" : `${name} vous accueille pour l'occasion. `}${f.moment.hint}\n\n📅 Réservez dès maintenant votre table chez ${where}.`,
+        `${emoji} ${cap(f.moment.label)}${arrive.startsWith("c'est") ? "," : ""} ${arrive} ! ${isPeriod(f.moment.code) ? "" : `${name} vous accueille pour l'occasion. `}${f.moment.hint}\n\n📅 Réservez dès maintenant votre table ${chezLieu(where)}.`,
       );
       rationale = `Calendrier fixe des moments de l'année (${f.moment.label}).`;
       break;
@@ -593,11 +558,11 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       summary = subject
         ? end(
             isPlacePhoto(subject)
-              ? `📸 ${cap(subject)}, chez ${where}.\n\n${variant(f.key, ["Une bonne raison de passer nous voir ! 😊", "Venez partager un bon moment avec nous ! 😊", "Réservez votre table, nous vous attendons ! 😊"])}`
-              : `${foodEmoji(subject) ?? "📸"} ${cap(subject)}${variant(`${f.key}:debut`, [" : à découvrir dès maintenant chez", ", à savourer chez", ", à partager ou à garder pour vous, chez"])} ${where} !\n\n${variant(f.key, ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋", "Alors, on vous garde une table ? 😋", "Et vous, avec qui viendrez-vous y goûter ? 😋"])}`,
+              ? `📸 ${cap(subject)}, ${chezLieu(where)}.\n\n${variant(f.key, ["Une bonne raison de passer nous voir ! 😊", "Venez partager un bon moment avec nous ! 😊", "Réservez votre table, nous vous attendons ! 😊"])}`
+              : `${foodEmoji(subject) ?? "📸"} ${cap(subject)}${variant(`${f.key}:debut`, [" : à découvrir dès maintenant", ", à savourer", ", à partager ou à garder pour vous,"])} ${chezLieu(where)} !\n\n${variant(f.key, ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋", "Alors, on vous garde une table ? 😋", "Et vous, avec qui viendrez-vous y goûter ? 😋"])}`,
           )
         : end(
-            `📸 ${variant(f.key, ["Un petit aperçu de ce qui vous attend", "Une envie de bonne table ? Voici ce qui vous attend", "Petit avant-goût de votre prochaine visite"])} chez ${where} !\n\n🍽️ Venez découvrir notre carte et partager un bon moment à table.\n📅 Réservez votre table dès maintenant, nous vous attendons ! 😊`,
+            `📸 ${variant(f.key, ["Un petit aperçu de ce qui vous attend", "Une envie de bonne table ? Voici ce qui vous attend", "Petit avant-goût de votre prochaine visite"])} ${chezLieu(where)} !\n\n🍽️ Venez découvrir notre carte et partager un bon moment à table.\n📅 Réservez votre table dès maintenant, nous vous attendons ! 😊`,
           );
       rationale = subject
         ? "Photo de votre photothèque, jamais encore publiée sur Google."
@@ -680,6 +645,11 @@ export function photoSubject(title: string | null | undefined): string | null {
     .replace(/[_]+/g, " ")
     .replace(/\s*[(\[]\d+[)\]]\s*$/, "")
     .replace(/^(copie de|copy of)\s+/i, "")
+    // « IMG 2034 burger », « 20270105 terrasse », « burger-maison-final2 » : le nom du fichier autour du vrai sujet.
+    .replace(/^(?:img|dsc|dscn|dscf|pxl|mvimg)[\s-]*\d*[\s-]+(?=\p{L}{3})/iu, "")
+    .replace(/^\d{6,}[\s-]+(?=\p{L}{3})/u, "")
+    .replace(/[\s-]+(?:final|def|v|version|hd|retouch[ée]e?|modifi[ée]e?)[\s-]*\d*$/iu, "")
+    .replace(/^\S+$/u, (w) => (/^\p{Ll}+(?:-\p{Ll}+){2,}$/u.test(w) ? w.replace(/-/g, " ") : w))
     .replace(/\s+(-\s*)?(copie|copy)(\s*\d+)?$/i, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -761,7 +731,7 @@ export function seasonalMoments(day: string): SeasonalMoment[] {
         code: `epiphanie-${yy}`,
         label: "l'Épiphanie",
         day: fixed("01-06", yy),
-        hint: "L'occasion de se retrouver autour d'une bonne table.",
+        hint: "Un bon moment à partager autour d'une bonne table.",
         window: 7,
       },
       {

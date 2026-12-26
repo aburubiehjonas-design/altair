@@ -82,7 +82,9 @@ export default async function CreditRequestsPage({
         <Card>
           <p className="text-meta font-medium text-muted">Demandes en cours</p>
           <p className="num mt-2.5 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">{all.length}</p>
-          <p className="mt-2 text-xs text-muted">{toSend ? `dont ${toSend} à envoyer` : "toutes envoyées"}</p>
+          <p className="mt-2 text-xs text-muted">
+            {toSend ? `dont ${toSend} à envoyer` : all.length ? "toutes envoyées" : "aucune pour l'instant"}
+          </p>
         </Card>
       </div>
       <Card>

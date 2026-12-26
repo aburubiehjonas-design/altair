@@ -3,6 +3,7 @@ import { WEEKDAY_LABELS, getMyAvailability } from "@/lib/services/team/employee-
 import { EmptyState } from "@/components/ui/primitives";
 import { AvailabilityForm } from "@/app/(app)/equipe/[id]/fiche-forms";
 import { saveMyAvailabilityAction } from "../espace-actions";
+import { mySubmit } from "@/components/team/my-space/styles";
 import { BackLink } from "@/components/team/my-space/back-link";
 
 export const metadata = { title: "Mes disponibilités" };
@@ -24,6 +25,7 @@ export default async function MyAvailabilityPage() {
           <AvailabilityForm
             days={days.map((d) => ({ ...d, label: WEEKDAY_LABELS[d.weekday - 1]! }))}
             action={saveMyAvailabilityAction}
+            buttonClass={mySubmit}
             note="Pour une absence précise (congé, rendez-vous), faites plutôt une demande dans l'onglet Absences."
           />
         </div>

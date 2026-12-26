@@ -80,24 +80,26 @@ export default async function RotationPage({
   return (
     <>
       {header}
-      <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
-        <div>
-          <label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg">
-            Établissement
-          </label>
-          <Select id="r-e" name="e" defaultValue={est} className="h-10 text-sm">
-            {scope.establishments.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <SubmitOnChange />
-        <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-10"}>
-          Afficher
-        </button>
-      </form>
+      {scope.establishments.length > 1 && (
+        <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
+          <div>
+            <label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg">
+              Établissement
+            </label>
+            <Select id="r-e" name="e" defaultValue={est} className="h-10 text-sm">
+              {scope.establishments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <SubmitOnChange />
+          <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-10"}>
+            Afficher
+          </button>
+        </form>
+      )}
       <div className="space-y-3">
         {r.warnings.map((w) => (
           <Alert key={w} tone="info" title={w} />

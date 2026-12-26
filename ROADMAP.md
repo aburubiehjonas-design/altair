@@ -1,6 +1,9 @@
 # Feuille de route
 
 **26/12/2026 (v0.2397.0)** : compte ALTAIR effacé, son accès Google est aussi retiré chez Google (audit 360°, chantier 13, tour 82).
+**26/12/2026 (v0.2408.0)** : Achats, frais de livraison en clair et écrans plus courts (audit 360°, chantier 03, tour 42).
+
+**26/12/2026 (v0.2413.0)** : audit 360°, chantier 21 (Google), tour 44 : actualités Google mieux écrites (C21-152 à C21-154).
 **26/12/2026 (v0.2371.0)** : HACCP, audit 360°, tour 43 : registres plus courts au téléphone, listes de contrôle alignées sur ordinateur (C01-276, C01-277).
 **26/12/2026 (v0.2372.0)** : Aide, audit 360°, tour 59 : 15 guides pour des gestes qui n'en avaient pas (mise en place, dates limites, prix et photo d'un plat, QR des allergènes, dépenses par fournisseur, qui travaille, données d'un salarié ou d'un client…), recherche corrigée. Reste : essais avec de vrais restaurateurs, un lecteur d'écran et de vrais appareils.
 
@@ -566,6 +569,8 @@ v0.2327.0 : tarifs fournisseurs, un document trop chargé ne ralentit plus ALTAI
 **26/12/2026 (v0.2332)** : site public (audit 360°, chantier 09, tour 45) : réponses sur le prix alignées sur les conditions générales.
 
 **26/12/2026 (v0.2378)** : site public (audit 360°, chantier 09, tour 46) : texte agrandi à 200 % jamais coupé au téléphone.
+
+**26/12/2026 (v0.2405)** : site public (audit 360°, chantier 09, tour 47) : cases facultatives de l'inscription plus claires, aperçu de partage du lien.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
