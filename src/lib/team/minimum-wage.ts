@@ -27,6 +27,18 @@ export const SMIC_REFERENCE = {
     "service-public.gouv.fr, info.gouv.fr, DREETS et Code du travail numérique (montant en métropole, salarié majeur)",
 } as const;
 
+/**
+ * Annonce officielle pour le 1er janvier suivant : le montant ne change pas, la hausse du 1er décembre 2026 couvrait déjà
+ * celle de janvier (compte rendu du Conseil des ministres du 17/12/2026, lu le 26/12/2026). Seul Mayotte passe à 10,03 €
+ * (décret n° 2026-1196 du 17/12/2026).
+ */
+export const SMIC_ANNOUNCED = {
+  on: "2027-01-01",
+  hourlyGross: "12.51",
+  announcedOn: "2026-12-17",
+  url: "https://www.vie-publique.fr/discours/305830-relevement-du-salaire-minimum-de-croissance-mayotte-conseil-17122026",
+} as const;
+
 /** SMIC horaire brut en vigueur à une date (AAAA-MM-JJ) ; null avant le premier montant connu. */
 export function smicOn(on: string): string | null {
   let v: string | null = null;

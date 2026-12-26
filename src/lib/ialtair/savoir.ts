@@ -8,7 +8,7 @@ import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import { SCHOOL_CALENDAR_CHECKED_ON, SCHOOL_HOLIDAYS } from "@/lib/forecast/calendar";
 import { RULE_HELP } from "@/lib/help/rules";
-import { SMIC_HISTORY, SMIC_REFERENCE } from "@/lib/team/minimum-wage";
+import { HCR_GRID_HISTORY, SMIC_ANNOUNCED, SMIC_HISTORY, SMIC_REFERENCE } from "@/lib/team/minimum-wage";
 
 export interface Definition {
   titre: string;
@@ -249,6 +249,38 @@ const SMIC_MENSUEL =
 export const heuresDuSmic = (texte: string): number | null =>
   SMIC_MENSUEL.test(texte) ? 35 : Number(SMIC_HEURES.exec(texte)?.[1] ?? 0) || null;
 
+/**
+ * « Grille des salaires HCR », « salaire minimum niveau 2 échelon 1 » : la grille datée, jamais sous le SMIC. « Niveau 4 en
+ * stock » ou « mon niveau de vente » n'en parlent pas.
+ */
+export function minimumHcr(texte: string, today: string): Definition | null {
+  if (
+    !/^(?:(?:quel(?:le)?s? (?:est|sont)|c est quoi|donne moi|combien (?:gagne|vaut|est)|montre moi) )?(?:la |le |les |un |une )?(?:grilles? (?:des |de |du )?(?:salaires? )?(?:hcr|conventionnelle?|(?:de )?(?:la |ma )?convention)|(?:salaires? )?minim(?:um|al|aux|a) (?:hcr|conventionnels?|(?:pour )?(?:un |le |au )?niveau \w+)(?: .*)?|(?:salaire )?(?:au )?niveau (?:[1-5]|i|ii|iii|iv|v) echelon [1-3](?: .*)?)$/.test(
+      texte,
+    )
+  )
+    return null;
+  const grille = HCR_GRID_HISTORY.filter((g) => g.from <= today).at(-1);
+  const smic = SMIC_HISTORY.filter((s) => s.from <= today).at(-1);
+  if (!grille || !smic) return null;
+  const fr = (d: string) => d.split("-").reverse().join("/");
+  const euros = (x: string) => `${(D(x).lt(smic.hourlyGross) ? smic.hourlyGross : x).replace(".", ",")} €`;
+  const lu = /niveau (\w+)(?: echelon (\d))?/.exec(texte);
+  const niveau = lu ? (["I", "II", "III", "IV", "V"][Number(lu[1]) - 1] ?? lu[1]!.toUpperCase()) : null;
+  const lignes = Object.entries(grille.grid)
+    .filter(([n]) => !niveau || !grille.grid[niveau] || n === niveau)
+    .map(([n, e]) => {
+      const choisi = lu?.[2] && e[lu[2]] ? { [lu[2]]: e[lu[2]]! } : e;
+      return `niveau ${n} : ${Object.entries(choisi)
+        .map(([k, v]) => `échelon ${k}, ${euros(v)}`)
+        .join(" ; ")}`;
+    });
+  return {
+    titre: "Salaires minimum de la convention",
+    texte: `Brut par heure, ${lignes.join(". ")}. Grille des hôtels, cafés et restaurants depuis le ${fr(grille.from)}, relevée au SMIC (${smic.hourlyGross.replace(".", ",")} €) quand elle est en dessous. Vérifiée le ${fr(SMIC_REFERENCE.verifiedOn)} : faites confirmer le niveau du poste par votre cabinet de paie.`,
+  };
+}
+
 /** SMIC horaire en vigueur aujourd'hui, avec la date de départ du montant et celle de sa vérification. */
 export function smicDuJour(today: string, heures: number | null = null): Definition | null {
   const smic = SMIC_HISTORY.filter((s) => s.from <= today).at(-1);
@@ -263,6 +295,49 @@ export function smicDuJour(today: string, heures: number | null = null): Definit
   return {
     titre: "SMIC",
     texte: `${mensuel}${smic.hourlyGross.replace(".", ",")} € brut par heure depuis le ${fr(smic.from)}, pour un salarié majeur en métropole. Montant vérifié le ${fr(SMIC_REFERENCE.verifiedOn)}. Votre convention HCR peut prévoir plus selon le niveau du poste.`,
+  };
+}
+/** « Le SMIC en 2027 », « le SMIC va augmenter en janvier ? », « le SMIC en 2025 » : une autre date que celle d'aujourd'hui (CA15-134). */
+export function smicAutreDate(texte: string, today: string): Definition | null {
+  if (!/^(?!.*(?<= |^)(?:combien de|salariee?s?|qui|si)(?= |$)).*(?<= |^)smic(?= |$)/.test(texte)) return null;
+  const fr = (d: string) => d.split("-").reverse().join("/");
+  const euros = (x: string) => `${x.replace(".", ",")} €`;
+  if (/(?<= )mayotte(?= |$)/.test(texte))
+    return {
+      titre: "Le SMIC à Mayotte",
+      texte: `10,03 € brut par heure à partir du ${fr(SMIC_ANNOUNCED.on)}, contre 9,71 € avant.`,
+      source: {
+        label: `Conseil des ministres du ${fr(SMIC_ANNOUNCED.announcedOn)}, vie-publique.fr`,
+        url: SMIC_ANNOUNCED.url,
+      },
+    };
+  const annonce = Number(SMIC_ANNOUNCED.on.slice(0, 4));
+  const ecrite = Number(/(?<= |^)(20\d\d)(?= |$)/.exec(texte)?.[1] ?? 0);
+  const bientot = /(?<= )(?:va|vas|janvier|l an prochain|l annee prochaine|prochaine?)(?= |$)/.test(texte);
+  if (!ecrite && !bientot) return null;
+  const annee = ecrite || annonce;
+  if (annee === annonce)
+    return {
+      titre: `Le SMIC au ${fr(SMIC_ANNOUNCED.on)}`,
+      texte: `Pas de hausse au ${fr(SMIC_ANNOUNCED.on)} : il reste à ${euros(SMIC_ANNOUNCED.hourlyGross)} brut par heure. La hausse du 01/12/2026 comptait déjà pour janvier. Seul Mayotte change, avec 10,03 €. Une autre hausse reste possible plus tard dans l'année.`,
+      source: {
+        label: `Conseil des ministres du ${fr(SMIC_ANNOUNCED.announcedOn)}, vie-publique.fr`,
+        url: SMIC_ANNOUNCED.url,
+      },
+    };
+  const connus = SMIC_HISTORY.filter(
+    (s, i) => s.from <= `${annee}-12-31` && (SMIC_HISTORY[i + 1]?.from ?? "9999") > `${annee}-01-01`,
+  );
+  // Le premier montant connu commence en cours d'année : le début de cette année manque.
+  if (annee > Number(today.slice(0, 4)) || !connus.length || SMIC_HISTORY[0]!.from > `${annee}-01-01`)
+    return {
+      titre: `Le SMIC en ${annee}`,
+      texte: `Je ne connais pas le montant de ${annee}. Je connais ceux depuis le ${fr(SMIC_HISTORY[0]!.from)}. Demandez « SMIC » pour celui d'aujourd'hui.`,
+      certitude: "partielle",
+    };
+  return {
+    titre: `Le SMIC en ${annee}`,
+    texte: `Brut par heure, en métropole : ${connus.map((s) => `${euros(s.hourlyGross)} depuis le ${fr(s.from)}`).join(", puis ")}.`,
   };
 }
 const MINEURS: Definition = {

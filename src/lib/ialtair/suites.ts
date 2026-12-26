@@ -116,6 +116,33 @@ const surAchat = (dire: (x: string, reste: string) => string) => (a: Avant, m: R
 };
 
 const SUITES: readonly Suite[] = [
+  // « Mes charges », « mon résultat », puis « et par rapport à novembre ? » : la même chose, comparée.
+  {
+    mots: seule("(?:compare\\w* (?:a|au|avec)|par rapport (?:a|au|aux)|contre) (.+)"),
+    apres: ["charges", "resultat"],
+    question: (a, m) =>
+      `${a.sujets[0] === "charges" ? "charges" : "resultat"} ${duMois(a.quand || "ce mois")} par rapport ${/^(?:mois|meme mois)/.test(m[1]!) ? "au" : "a"} ${m[1]}`,
+  },
+  // « Combien d'heures sup ce mois-ci ? », puis « ça coûte combien ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:ca |elles? |cela )?(?:me |nous )?(?:coute(?:nt)?|a coute|fait) combien(?: d argent| en euros)?|combien (?:ca |elles? )?(?:me |nous )?coute(?:nt)?",
+    ),
+    apres: ["absences", "personnel"],
+    dite: /(?<= |^)(?:heures? sup\w*|supplementaires?)(?= |$)/,
+    ecrite: true,
+    question: (a) => `combien coutent mes heures sup ${a.quand}`.trim(),
+  },
+  // « Combien de salariés j'ai ? », puis « combien en CDI ? ».
+  {
+    mots: seule(
+      "(?:et )?(?:combien )?(?:sont |en |au |a |de |d )*(cdi|cdd|extras?|apprentis?|temps partiel|temps plein)",
+    ),
+    apres: ["equipe_jour"],
+    dite: /^combien .*(?<= )(?:salaries|employes|personnes|gens|monde)(?= |$)|effectif/,
+    ecrite: true,
+    question: (_, m) => `combien de salaries en ${m[1]}`,
+  },
   // « Montre-moi mes ventes jour par jour », puis « quelle est la meilleure ? » : la meilleure de ces journées.
   {
     mots: seule(
@@ -124,6 +151,30 @@ const SUITES: readonly Suite[] = [
     apres: ["ventes_detail"],
     dite: /(?<= |^)(?:jour par jour|chaque jour|par jour)(?= |$)/,
     question: (a, m) => `${/pire|faible|calme/.test(m[1]!) ? "pire" : "meilleure"} journee ${a.quand}`.trim(),
+  },
+  // « L'évolution du chiffre sur 6 mois », puis « quel est le pire ? » : le plus faible de ces mois.
+  {
+    mots: seule(
+      "(?:quel(?:le)? est |c est quoi |c est lequel |lequel est )?(?:le |la )?(?:mois (?:le )?)?(meilleure?|pire|plus (?:forte?|faible|calme|mauvais))(?: mois)?",
+    ),
+    apres: ["ca", "ventes_detail"],
+    dite: /(?<= |^)(?:mois par mois|par mois|(?:sur |des |les )(?:\d+ )?(?:derniers )?mois|\d+ (?:derniers )?mois)(?= |$)/,
+    question: (a, m) =>
+      a.quand ? `quel mois a ete le ${/meilleur|fort/.test(m[1]!) ? "meilleur" : "plus calme"} ${a.quand}` : null,
+  },
+  // « Décembre est meilleur que novembre ? », puis « de combien en pourcentage ? » : la comparaison, et non le chiffre seul.
+  {
+    mots: seule("(?:de )?combien(?: (?:en )?(?:pourcentage|pour cent|%|euros))?|(?:en )?pourcentage"),
+    apres: ["ca"],
+    question: (a) => (a.quand && a.contre ? `ca ${a.quand} par rapport a ${a.contre}` : null),
+  },
+  // « Combien samedi soir ? », puis « c'était mieux que le samedi d'avant ? » : samedi soir, déjà comparé au précédent.
+  {
+    mots: seule(
+      "(?:c est |c etait |est ce que c etait |on a fait )?(?:mieux|plus|moins bien|moins|pire) (?:que|qu) (?:le |la |l )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaine|mois) (?:d avant|precedente?)",
+    ),
+    apres: ["ca", "couverts"],
+    question: (a, m) => (new RegExp(`(?<= |^)${m[1]!}(?= |$)`).test(a.derniere ?? a.question) ? a.question : null),
   },
   // « Combien d'heures a fait le chef ? », puis « et le second ? » : le même compte, pour cet autre poste.
   {
@@ -1452,6 +1503,12 @@ const APRES_UNE_REGLE: readonly {
     dite: /^(?:quel |qui |quelle )(?:.*(?<= ))?(?:serveu\w+|vendeu\w+|ticket moyen)(?= |$).*(?<= )(?:plus|meilleure?)(?= |$)/,
     question: (_, derniere) =>
       derniere.replace(/(?<= )(?:(?:plus|meilleure?)(?: (?:gros|grand|haut|eleve|bon)e?)?)(?= |$)/, "moins bon"),
+  },
+  // « Quel serveur vend le plus ? », puis « et le moins ? ».
+  {
+    mots: seule("(?:qui |lequel |celui qui )?(?:vend )?(?:le )?moins(?: bien)?"),
+    dite: /^(?:quel |qui |quelle )(?:.*(?<= ))?(?:serveu\w+|vendeu\w+)(?= |$).*(?<= )(?:plus|mieux)(?= |$)/,
+    question: (_, derniere) => derniere.replace(/(?<= )(?:plus|mieux)(?= |$)/, "moins"),
   },
   // « Combien de tables ce soir ? », puis « et combien de personnes ? » : les réservations du même moment.
   {

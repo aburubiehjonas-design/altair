@@ -11,6 +11,76 @@ const MOIS_DIT =
   "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: 20\\d\\d)?";
 const JOUR_NOMME = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)";
 const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] = [
+  // « Qu'est-ce qui a changé par rapport à la semaine dernière ? » : les ventes comparées, avec d'où vient l'écart.
+  [
+    /^(?:qu est ce qui|quoi|qu est ce qu il y a de) (?:a |est )?(?:change|different|nouveau) (?:par rapport a|depuis) (?:la semaine derniere|la semaine d avant|la semaine passee)$/,
+    "ca de cette semaine par rapport a la semaine derniere",
+  ],
+  [
+    /^(?:qu est ce qui|quoi|qu est ce qu il y a de) (?:a |est )?(?:change|different|nouveau) (?:par rapport au|depuis le) (?:mois dernier|mois d avant|mois passe)$/,
+    "ca de ce mois par rapport au mois dernier",
+  ],
+  // « Combien je peux sortir de l'entreprise sans risque ? » : votre rémunération, et non les anomalies.
+  [
+    /^combien (?:est ce que )?(?:je |on )(?:peux|peut|pourrais) (?:me )?(?:sortir|retirer|prelever|prendre|verser)(?: d argent)?(?: (?:de l entreprise|de la societe|du restaurant|du compte|de la caisse de la societe|pour moi))+(?: sans (?:risque|danger|probleme))?$/,
+    "je peux me verser un salaire",
+  ],
+  // « Je peux faire travailler quelqu'un le 1er mai ? » : la règle, et non la prévision de ce jour.
+  [
+    /^(?:est ce que |ai je le droit de |j ai le droit de )?(?:je |on )?(?:(?:peux|peut|puis je|dois|doit) )?(?:faire )?(?:travaill\w+|bosser)(?: (?:quelqu un|un salarie|mes salaries|mon equipe|l equipe|des gens))? le (?:1er|premier) mai$/,
+    "1er mai paye double",
+  ],
+  // « La boucherie m'a facturé combien ce mois-ci ? » : les achats chez elle, et non toutes les charges.
+  [
+    /^(?:le |la |les |l |mon |ma )?([a-z]{3,}(?: [a-z]{3,})?) (?:m |nous )a(?:ont)? (?:facture|coute|pris|compte) combien( .+)?$/,
+    (m) => `combien j ai achete chez ${m[1]}${m[2] ?? ""}`,
+  ],
+  [
+    /^combien (?:est ce que )?(?:le |la |les |l |mon |ma )([a-z]{3,}(?: [a-z]{3,})?) (?:m |nous )(?:a|ont) (?:facture|pris|compte)( .+)?$/,
+    (m) => `combien j ai achete chez ${m[1]}${m[2] ?? ""}`,
+  ],
+  // « Dernière livraison de la crèmerie » : ce fournisseur, et non la dernière de tous.
+  [
+    /^(?:quand est |quand etait |c est quand |quelle est )?(?:la |ma )?derniere (livraison|commande) (?:du |de la |de l |des )(?!(?:semaine|mois|jour|matin|soir|annee|hier|viandes?|poissons?|legumes?|fruits?|pain|vins?|boissons?|bieres?|cafe|fromages?|lait|oeufs?|farine|huile|marchandises?)(?= |$))([a-z]{3,})$/,
+    (m) => `derniere ${m[1]} chez ${m[2]}`,
+  ],
+  // « Une bouteille est cassée, je la note où ? » : la perte à noter, et non la note des avis.
+  [
+    /^(?:.+ )?(?:casse|cassee|casses|cassees|perime|perimee|perimes|perimees|renverse|renversee|jete|jetee|jetes|jetees) (?:et )?(?:je |on )(?:le |la |les |l )?(?:note|declare|saisis|mets|marque|ecris|rentre)(?: ca)? ou$/,
+    "ou noter une perte",
+  ],
+  // « Quand est prévue la prochaine visite de la hotte ? » : l'échéance, et non une prévision de ventes.
+  [
+    /^(?:quand|a quelle date|quel jour) (?:est ce que )?(?:est |sera )?(?:prevue?|programmee?|planifiee?)?(?: ?(?:la |le |l |ma |mon ))?(?:prochaine? )?(?:visite|passage|entretien|controle|nettoyage|verification|revision) (?:de |d |du |des )(?:la |le |l |les |ma |mon |mes )?(hotte|extincteurs?|gaz|chaudiere|clim|climatisation|ascenseur|electricite|chambres? froides?|bac a graisse)$/,
+    (m) => `prochain entretien de la ${m[1]}`,
+  ],
+  // « Quand est-ce que j'ai été rentable ce mois-ci ? » : le jour où le seuil a été passé.
+  [
+    /^(?:quand|depuis quand|a partir de quand|quel jour) (?:est ce que )?(?:j ai|on a|nous avons|je suis|on est|je|on) (?:ete |devenue? |deviens |devient |commence a etre |suis |est )?(?:rentable|dans le vert)( .+)?$/,
+    (m) => `seuil de rentabilite atteint quand${m[1] ?? ""}`,
+  ],
+  // « Quel est le salaire minimum d'un chef de rang ? » : le minimum légal, et non la masse salariale.
+  [
+    /^(?:quel est |combien est |c est quoi )?(?:le |mon )?salaire (?:minimum|minimal)(?: legal)? (?:pour |d |de |du )(?:un |une |le |la )?(chef de rang|chef de partie|chef|second|runner|maitre d hotel|sommelier|patissier|pizzaiolo|receptionniste)$/,
+    "salaire minimum",
+  ],
+  // « Est-ce que je dois une facture à un client ? », « quelles factures client restent impayées ? ».
+  [
+    /^(?:quelles? |mes |les )?factures? (?:de |des |a |aux )?(?:mes |nos |un )?clients? (?:qui )?(?:restent |sont |encore |pas |non )*(?:impayees?|a encaisser|en attente|en retard|payees?)$/,
+    "factures de mes clients",
+  ],
+  // « Qui de Lou ou Alex a fait le plus d'heures ? », « entre Lou et Alex, qui a le plus travaillé ? » : leurs heures.
+  [
+    /^(?:qui (?:de |entre |d )|entre )([a-z]{3,}) (?:et|ou) ([a-z]{3,}) (?:qui |lequel |laquelle )?(?:a |est ce qui a )?(?:fait |travaille |bosse )?(?:le )?(plus|moins) (?:d heures?|travaille|bosse)( .+)?$/,
+    (m) => `heures de ${m[1]} et ${m[2]} qui a le ${m[3]}${m[4] ?? ""}`,
+  ],
+  // « Combien de mousse au chocolat je prépare pour samedi ? » : ce qui se vend ce jour-là, et non le planning.
+  [
+    /^combien (?:de |d )(?!(?:tables?|places?|couverts?|personnes?|monde|serveu\w+|cuisini\w+|plannings?|kilos?|litres?)(?= |$))(.+?) (?:est ce que )?(?:je |on |faut il |il faut )(?:dois |doit |faut )?(?:en )?(?:prepar\w+|prevoi\w+|prevoy\w+|fais|fait|faire|cuisin\w+) (?:pour )?(?:le |ce )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/,
+    (m) => `combien de ${m[1]} on vend le ${m[2]}`,
+  ],
+  // « Répare la machine à café » : un ordre, et non un prix.
+  [/^(?:repare|depanne|reparez|depannez)(?: moi)? (?:le |la |les |l |mon |ma |mes ).+$/, "supprime la commande"],
   // « Les samedis de novembre contre ceux d'octobre » : les mêmes jours de deux périodes.
   [
     new RegExp(
@@ -182,6 +252,98 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?=.*(?<= |^)combien(?= |$))(?!.*(?<= |^)si(?= |$))(?=.*(?<= |^)(?:ferai[st]?|gagnerai[st]?|rapport\w+)(?= |$))(?:.* )?(\d{1,4}) (couverts?|clients?|personnes?) (?:de|en) plus( (?:par|chaque) (?:jour|semaine|mois))?(?: .*)?$/,
     (m) => `si je fais ${m[1]} couverts de plus${m[3] ?? ""}`,
   ],
+  // « Combien j'ai payé le beurre la dernière fois ? » : le dernier prix d'achat.
+  [
+    /^combien (?:est ce que )?(?:j ai|on a|nous avons) (?:paye|achete) (?:le |la |les |l |du |de la |mon |mes )(.+?) la derniere fois$|^(?:le |la |les |l )(.+?) (?:je l |on l |je les |on les )(?:ai|a) (?:payee?s?|achetee?s?) combien(?: la derniere fois)?$/,
+    (m) => `dernier prix du ${m[1] ?? m[2]}`,
+  ],
+  // « On a dépassé notre record ? » : les meilleures journées de l'année.
+  [
+    /^(?:est ce que |est ce qu )?(?:je |j |on |nous )(?:ai |a |avons )?(?:depasse\w*|battu|bats|bat|fait) (?:mon|notre|le|un)(?: nouveau)? record(?: (?:de )?(?:ca|chiffre|ventes?))?$/,
+    "record de chiffre",
+  ],
+  // « Combien ont rapporté les menus enfant ? » : leurs ventes.
+  [
+    /^combien (?:m |nous )?(?:ont|a) rapporte (?:les |le |la |l |mes |mon |ma )((?:menus?|formules?|desserts?|cafes?|vins?|boissons?|cocktails?|bieres?|plats?|entrees?)(?: [a-z]+)?)(?= |$)(.*)$/,
+    (m) => `ventes de ${m[1]}${m[2]}`,
+  ],
+  // « Combien de temps Camille travaille demain ? » : ses heures.
+  [
+    /^combien de temps ([a-z]{3,}) (?:va travailler|travaille|bosse|a travaille)(?= |$)(.*)$/,
+    (m) => `combien d heures travaille ${m[1]}${m[2]}`,
+  ],
+  // « Est-ce que Camille a trop travaillé ? » : ses heures supplémentaires.
+  [
+    /^(?:est ce que |est ce qu )?(?!(?:on|je|tu|il|elle|qui|equipe|le|la|les|un|une|mon|ma|mes)(?= ))([a-z]{3,}) (?:a |fait |travaille |bosse )*(?:trop)(?: (?:travaille|bosse|d heures))?(?: (cette semaine|la semaine derniere|ce mois(?: ci)?|le mois dernier))?$/,
+    (m) => `heures supplementaires de ${m[1]} ${m[2] ?? "ce mois ci"}`,
+  ],
+  // « Combien de dimanches a travaillé Lou ? » : ces jours comptés dans ses heures, depuis janvier sans autre période.
+  [
+    /^combien de (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s (?:a |ont )?(?:travaille|travaillent|bosse|fait)(?: par)? (?!le |la |les |un |mon |ma )([a-z]{3,})(?= |$)(.*)$|^([a-z]{3,}) (?:a |a t (?:il|elle) )?(?:travaille|bosse|fait) combien de (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s(?= |$)(.*)$/,
+    (m) => `combien d heures a fait ${m[1] ?? m[3]}${m[2] || m[4] || " cette annee"}`,
+  ],
+  // « Est-ce que je dois déclarer Maël ? » : la déclaration d'embauche.
+  [
+    /^(?:est ce que )?(?:je |on |il )?(?:dois|doit|faut|ai|a)(?: je| on| il)? (?:bien )?declaree?r? (?!(?:la|le|les|un|une|mes|mon|ma|des|tva|impots?|urssaf|vol|accident|sinistre)(?= |$))[a-z]{3,}$/,
+    "declaration d embauche",
+  ],
+  // « Où acheter moins cher ? » : les tarifs comparés, dans leur page.
+  [
+    /^(?:ou|chez qui|comment) (?:est ce que )?(?:je |on )?(?:peux |peut |puis je )?(?:acheter|achete|commander|payer) (?:mes produits |mes marchandises )?moins cher$|^(?:compare\w*|comparatif|comparaison) (?:de |des )?(?:les )?(?:prix|tarifs) (?:de |des |entre )?(?:mes |les )?fournisseurs$/,
+    "comparatif des fournisseurs",
+  ],
+  // « Mes salariés mangent gratuitement ? » : la règle des repas.
+  [
+    /^(?:est ce que )?(?:mes |les |mon |ma |l |un )?(?:salariee?s?|employee?s?|equipe|personnel|serveurs?|cuisiniers?) (?:mange(?:nt)?|dejeune(?:nt)?|dine(?:nt)?|(?:peut|peuvent|doit|doivent) manger)(?: (?:gratuitement|gratuit|a l oeil|gratis))$/,
+    "repas du personnel obligatoire",
+  ],
+  // « Le taux horaire minimum » : le SMIC, avec sa date.
+  [
+    /^(?:quel est |c est quoi |combien est )?(?:le |mon )?(?:taux|salaire|tarif) (?:horaire )?minimum(?: legal)?(?: horaire)?$|^taux horaire du smic$/,
+    "le smic horaire",
+  ],
+  // « J'ai un plat à jeter aujourd'hui ? » : les dates limites.
+  [
+    /^(?:est ce que |est ce qu )?(?:j ai |on a |il y a |y a t il )?(?:un |des |quelque chose |quoi )(?:plats?|produits?|aliments?|choses?)? ?(?:a|que je dois) jeter(?: aujourd hui| ce soir| demain)?$/,
+    "quels produits periment bientot",
+  ],
+  // « Que ferais-tu à ma place ? » : des pistes chiffrées.
+  [/^(?:que|qu est ce que) (?:tu )?ferais(?: tu)? a ma place$/, "que me conseilles tu"],
+  // « Je paie combien pour les produits d'entretien ? » : la charge la plus proche.
+  [
+    /^(?:combien )?(?:je |on )?(?:paie|paye|depense|coutent?)(?: combien)? (?:pour |en |de )?(?:les |mes |des )?produits? (?:d entretien|menagers?|de nettoyage)(?= |$)(.*)$/,
+    (m) => `charges produits d entretien${m[1]}`,
+  ],
+  // « Quel jour il me manque du monde ? » : le planning, et non une absence d'aujourd'hui.
+  [
+    /^(?:quels? jours?|quand)(?: est ce qu)? (?:il )?(?:me |nous )?(?:manque|va manquer)(?: t il)? (?:du monde|quelqu un|du personnel|des gens)(.*)$/,
+    (m) => `manque t il du monde${m[1] || " la semaine prochaine"}`,
+  ],
+  // « Combien de couverts en plus pour payer un salarié ? » : il faut son salaire.
+  [
+    /^combien (?:de |d )(?:couverts?|clients?|ventes?|ca|chiffre)(?: (?:de|en) plus)?(?: (?:il )?faut(?: il)?)? pour (?:payer|financer|embaucher|couvrir) (?:un |une )(?:nouveau |nouvelle )?(?:salariee?|serveu\w+|cuisini\w+|employee?|commis|personne)(?: de plus| en plus)?$|^si (?:je |on )(?:prends?|embauche|recrute|rajoute|ajoute) (?:un |une )(?:salariee?|serveu\w+|cuisini\w+|employee?|commis|personne)(?: (?:de|en) plus)?(?: (?:ca |cela )?(?:me |nous )?(?:coute|couterait|coutera) combien)?$/,
+    "si j embauche un serveur ca me coute combien",
+  ],
+  // « Est-ce que le réveillon va bien marcher ? » : la prévision de ce jour.
+  [
+    /^(?:est ce que )?(?:le )?reveillon (?:du nouvel an |du jour de l an |de la saint sylvestre )?(?:va |sera |devrait )(?:\w+ ){0,3}(?:marcher|bon|calme|rempli|plein|cartonner)$/,
+    "prevision du 31 decembre",
+  ],
+  // « Combien je perds avec les invendus ? » : les pertes notées.
+  [
+    /^combien (?:je |on |nous )?(?:perds?|perdons|ai perdu|a perdu|jette|coutent?|me coutent) (?:avec |a cause de |de |d |en )?(?:les |mes |des )?invendus(?= |$)(.*)$/,
+    (m) => `pertes et gaspillage${m[1]}`,
+  ],
+  // « Combien me rapporte un couvert ? » : le ticket moyen.
+  [
+    /^combien (?:me |nous )?(?:rapporte|depense|laisse) (?:un |chaque )(?:couvert|client)(?= |$)(?!.*(?<= )(?:en moyenne|boissons?|vins?|cafes?|desserts?|alcools?|nourriture)(?= |$))(.*)$/,
+    (m) => `ticket moyen${m[1]}`,
+  ],
+  // « Il reste combien de jours pour faire l'inventaire ? » : ALTAIR ne connaît que le dernier.
+  [
+    /^(?:il )?(?:me |nous )?reste (?:t il )?combien de (?:jours?|temps) (?:pour (?:faire )?|avant )(?:l |mon |le prochain )inventaire$/,
+    "dernier inventaire",
+  ],
   // « Quel est le dernier fournisseur livré ? » : la dernière livraison reçue.
   [
     /^(?:quel est |c est quoi |c est qui |qui est )?(?:le |mon )?dernier fournisseur (?:qui (?:a|m a|nous a) livre|livre|venu|passe)$/,
@@ -237,10 +399,17 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:est ce que )?(?:le mois de )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:est|c est)(?: il)? (?:un (?:bon |mauvais )?mois )?(?:plutot |tres )?(?:calme|creux|faible|fort|bon|mauvais|charge)?(?: (?:d habitude|en general|normalement|chaque annee))$/,
     "quel mois a ete le plus calme",
   ],
-  // « Le SMIC augmente en janvier ? » : son montant et sa date.
+  // « Le SMIC augmente en janvier ? » : ce qui est annoncé ; « le SMIC a augmenté ? » : son montant et sa date.
   [
-    /^(?:est ce que )?(?:le )?(?:nouveau )?smic (?:a |va |il )*(?:augmente|augmenter|change|changer|monte|monter|bouge|bouger|passe)(?: .*)?$/,
-    "smic",
+    /^(?:est ce que |quand (?:est ce que )?|de combien )?(?:le )?(?:nouveau )?smic (?:a |va |il |t il )*(?:augmente|augmenter|change|changer|monte|monter|bouge|bouger|passe)( .*)?$/,
+    (m) =>
+      / va | (?:janvier|prochaine?|20\d\d)(?= |$)/.test(m[0])
+        ? `le smic va augmenter${/ 20\d\d/.exec(m[0])?.[0] ?? ""}`
+        : "smic",
+  ],
+  [
+    /^(?:quel (?:est|sera) |combien (?:est|sera) )?(?:le )?(?:montant du )?smic (?:au|a partir du|en) (?:1er |premier )?janvier(?: prochain)?$/,
+    "le smic va augmenter",
   ],
   // « Qui offre le plus de cafés ? » : les offerts par personne.
   [/^qui (?:offre|a offert|fait offrir) (?:le plus|trop)(?: .+)?$/, "qui fait le plus d offerts"],
