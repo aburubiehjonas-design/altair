@@ -390,7 +390,9 @@ const USAGES: readonly RegleDite[] = [
         "arriv\\w*|debarqu\\w*|vien(?:t|nent)|est (?:la|ici|passee?)|sont la|surprise|en cours|quoi|que faire|comment (?:faire|reagir|me preparer)",
       ),
     ],
-    sauf: mots("travail|urssaf|quand|dernier|derniere|combien|note|resultats?|montrer|presenter"),
+    sauf: mots(
+      "travail|urssaf|quand|dernier|derniere|combien|note|resultats?|montrer|presenter|sans (?:avertir|rdv|annoncer|le dire)|n importe quand",
+    ),
     dit: CONTROLE_HYGIENE,
   },
   {
@@ -411,10 +413,10 @@ const USAGES: readonly RegleDite[] = [
   {
     si: [
       mots(
-        "inspect(?:eur|rice|ion)s?|ddpp|services? (?:veterinaires?|d hygiene)|controles? (?:d |de l )?(?:hygiene|sanitaires?)",
+        "inspect(?:eur|rice|ion)s?|ddpp|services? (?:veterinaires?|d hygiene)|controles? (?:d |de l )?(?:hygiene|sanitaires?)|(?:l |^)hygiene (?:peut|peuvent|vient|passe|debarque|arrive|a le droit)",
       ),
       mots(
-        "sans prevenir|prevenu\\w*|previennent|prevenir|rendez vous|a l improviste|quand (?:elle|il|ils|elles) veu(?:t|lent)|le droit|droit de|regarde\\w*|verifie\\w*|controle\\w* quoi|a quoi",
+        "sans (?:prevenir|avertir|rdv|annoncer|le dire)|par surprise|n importe quand|prevenu\\w*|previennent|prevenir|rendez vous|a l improviste|quand (?:elle|il|ils|elles) veu(?:t|lent)|le droit|droit de|regarde\\w*|verifie\\w*|controle\\w* quoi|a quoi",
       ),
     ],
     sauf: mots("travail|urssaf|combien|note|resultats?|derniere?|prochaine?"),
@@ -1784,6 +1786,171 @@ const USAGES: readonly RegleDite[] = [
       texte:
         "Excusez-vous, reprenez l'assiette et proposez un autre plat ou un geste. Gardez ce qui a été trouvé si c'est du verre, du plastique ou un insecte, avec l'étiquette du produit. Cherchez d'où cela vient (coiffe, bac, livraison), retirez le lot si besoin et notez ce que vous avez corrigé.",
       page: { href: "/haccp", label: "Ouvrir HACCP" },
+    },
+  },
+  {
+    si: [
+      mots("appel\\w*|contact\\w*|joindre|numero|telephone\\w*"),
+      mots("repar\\w*|depann\\w*|pannes?|marche (?:pas|plus)|chauffe (?:pas|plus)|fuite"),
+    ],
+    sauf: mots("combien|gaz|feu|fumee|electrocut\\w*|blesse\\w*|client\\w*"),
+    dit: {
+      titre: "Qui appeler pour une panne",
+      texte:
+        "Regardez d'abord si l'appareil est sous garantie ou sous contrat d'entretien : appelez alors le numéro écrit sur le contrat ou sur la plaque. Sinon, appelez le vendeur ou votre dépanneur habituel. Vos contacts notés sont dans l'annuaire. Notez la marque, le modèle et ce qui ne va pas avant d'appeler, puis signalez la panne dans ALTAIR.",
+      page: { href: "/administratif/annuaire", label: "Ouvrir l'annuaire" },
+    },
+  },
+  {
+    si: [
+      mots("personne (?:ne|n|de)|aucun\\w*|sans"),
+      mots("remplac\\w*"),
+      mots("peut|veut|dispo\\w*|libre|trouve\\w*|accepte|possible|remplacant\\w*"),
+    ],
+    sauf: mots("combien|materiel|appareils?|pieces?|produits?|frigo|four"),
+    dit: {
+      titre: "Personne pour remplacer",
+      texte:
+        "Trois solutions. Un extra : déclarez l'embauche (DPAE) et faites signer le contrat avant qu'il commence. Un horaire décalé d'un collègue, avec son accord et en gardant 11 h de repos entre deux journées. Ou un service allégé : carte courte, une partie de la salle fermée, réservations limitées. Si l'absence dure, prévenez tôt les clients qui ont réservé.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?|table"),
+      mots("(?:en|payer) (?:deux|trois|2|3|plusieurs) fois|plus tard|a credit|echelonn\\w*"),
+    ],
+    sauf: mots("combien|fournisseurs?|factures?|venue?s?|reserv\\w*"),
+    dit: {
+      titre: "Un client veut payer plus tard ou en plusieurs fois",
+      texte:
+        "Vous pouvez refuser : une addition se règle à la fin du repas. Pour un groupe ou un événement, prévoyez plutôt un acompte écrit sur le devis, puis le solde le jour même. Si vous acceptez un délai, notez le nom, le montant et la date promise, et faites signer. ALTAIR ne gère pas de crédit client.",
+    },
+  },
+  {
+    si: [
+      mots("livreurs?|livreuses?|livraison|camion|fournisseurs?"),
+      mots("abim\\w*|casse\\w*|endommag\\w*|raye\\w*|defonc\\w*"),
+      mots("portes?|vitrines?|murs?|sols?|terrasse|vitres?|comptoir|enseigne|rideau"),
+    ],
+    sauf: mots("combien"),
+    dit: {
+      titre: "Un livreur a abîmé vos locaux",
+      texte:
+        "Prenez des photos tout de suite, notez l'heure, le nom de l'entreprise et la plaque du camion. Écrivez le dégât sur le bon de livraison et faites-le signer. Prévenez l'entreprise par écrit le jour même, puis votre assureur : c'est en général l'assurance du livreur qui paie. Gardez le devis de réparation.",
+      page: { href: "/administratif/pannes", label: "Noter le dégât" },
+    },
+  },
+  {
+    si: [
+      mots("chef|cuisinier\\w*|serveu\\w+|salariee?|employee?|plongeu\\w+|barman|second"),
+      mots("(?:veut|voudrait|va|souhaite|pense) (?:partir|quitter|demissionner|arreter|me quitter|nous quitter)"),
+    ],
+    sauf: mots("combien|conges?|vacances|plus tot|tot|pause|preavis|indemnites?|\\d+"),
+    dit: {
+      titre: "Un salarié veut partir",
+      texte:
+        "Demandez-lui d'abord pourquoi : un horaire, un salaire ou une fatigue se règlent parfois. S'il part, demandez une démission écrite et datée, puis convenez du dernier jour : le préavis dépend de son poste et de son ancienneté, il est dans la convention. Commencez à recruter tout de suite, et faites écrire les recettes et les habitudes qu'il est seul à connaître.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
+    si: [mots("ferm\\w*"), mots("sans (?:prevenir|avertir|le dire)|prevenir (?:qui|les clients|mes clients)|preavis")],
+    sauf: mots("caisse|porte|frigo|combien|compte"),
+    dit: {
+      titre: "Prévenir d'une fermeture",
+      texte:
+        "Prévenez toujours, même tard. Vos clients : appelez ceux qui ont réservé, changez vos horaires sur Google et mettez un mot sur la porte. Votre équipe : une journée prévue au planning et annulée par vous reste en principe due, voyez votre cabinet de paie avant d'enlever des heures ou de poser des congés. Notez la fermeture dans ALTAIR pour que les prévisions en tiennent compte.",
+      page: { href: "/planning", label: "Ouvrir le planning" },
+    },
+  },
+  {
+    si: [mots("promos?|promotions?|happy hour"), mots("comment|idees?|faire|lancer|organiser|monter")],
+    sauf: mots(
+      "\\d+(?:,\\d+)? ?%|combien|hier|dernier|derniere|fournisseurs?|e mails?|mails?|sms|publier|instagram|facebook",
+    ),
+    dit: {
+      titre: "Lancer une promotion",
+      texte:
+        "Choisissez un service calme et un plat ou une boisson qui coûte peu à faire. Offrez plutôt un petit plus qu'une baisse de prix : le client garde le vrai prix en tête. Annoncez les jours et la date de fin, et affichez-la en salle et en ligne. Notez vos ventes avant, puis comparez après quatre semaines. C'est un usage du métier, pas une règle.",
+      page: { href: "/marketing", label: "Ouvrir Marketing" },
+    },
+  },
+  {
+    si: [
+      mots("ruptures?|manque\\w*|plus de|livre pas|introuvable"),
+      mots("a la place|remplac\\w*|autre chose|je mets quoi|je propose quoi|substitu\\w*"),
+    ],
+    sauf: mots("serveu\\w*|cuisinier\\w*|salarie\\w*|personnel|personne|equipe|combien|chef|plongeu\\w*|barman"),
+    dit: {
+      titre: "Remplacer un produit qui manque",
+      texte:
+        "Prenez un produit de la même famille, qui se cuit pareil et coûte à peu près le même prix. Avant de servir, vérifiez les allergènes : ils changent avec le produit. Changez le nom du plat sur la carte et prévenez la salle, car on ne vend pas un produit sous le nom d'un autre. Si rien ne convient, retirez le plat pour le service.",
+      page: { href: "/stocks", label: "Voir le stock" },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?"),
+      mots("souvent|plus fideles|plus reguliers"),
+      mots("quels?|quelles?|qui|liste|combien"),
+    ],
+    sauf: mots("carte de fidelite|cartes?|avis|reviennent|heures?|jours?|midi|soir|commandent|commande|prennent"),
+    dit: {
+      titre: "Vos clients les plus fidèles",
+      texte:
+        "La caisse ne donne pas le nom des clients : je ne peux pas dire qui vient le plus souvent. Seules les personnes notées dans la clientèle, avec leurs réservations ou leur carte de fidélité, ont un historique de visites.",
+      page: { href: "/clients", label: "Ouvrir la clientèle" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:temps|minutes?) (?:\\w+ ){0,3}attend\\w*|temps d attente|attend\\w* (?:\\w+ ){0,2}(?:combien|longtemps)",
+      ),
+      mots("clients?|clientes?|tables?|plats?|service|cuisine"),
+    ],
+    sauf: mots("avis|livraison|fournisseurs?|uber|deliveroo"),
+    dit: {
+      titre: "L'attente des clients",
+      texte:
+        "Je ne mesure pas l'attente : la caisse ne me donne pas l'heure de la commande ni celle du service. Pour la connaître, notez l'heure sur dix tables pendant un service. Vos avis clients parlent parfois de l'attente : demandez « De quoi parlent mes avis ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("oublie\\w*"), mots("pointer|pointage|badger|badge"), mots("j ai|je|comment|corriger|que faire")],
+    sauf: mots("qui|combien|quels?|liste"),
+    dit: {
+      titre: "Un pointage oublié",
+      texte:
+        "Prévenez votre responsable avec l'heure d'arrivée et l'heure de départ. Il corrige la journée dans l'émargement, et la correction reste écrite. Faites-le le jour même : les heures partent ensuite avec la paie.",
+      page: { href: "/pointeuse/emargement", label: "Ouvrir l'émargement" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fournisseurs?|livreur|grossiste"),
+      mots("d avance|avant (?:la livraison|de livrer)|a la commande|comptant|cash"),
+    ],
+    sauf: mots("combien|quels?|liste"),
+    dit: {
+      titre: "Un fournisseur veut être payé d'avance",
+      texte:
+        "Demandez-lui pourquoi : une première commande, un retard de paiement ou un changement chez lui. Proposez un petit acompte, le reste à la livraison. Demandez une facture ou un reçu avant de payer, et vérifiez son compte bancaire par téléphone, sur un numéro que vous connaissez déjà : c'est une arnaque fréquente. Comparez avec un autre fournisseur avant une grosse avance.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+    },
+  },
+  {
+    si: [mots("gaspillage|gaspiller|gachis|pertes"), mots("comment|reduire|eviter|limiter|diminuer|baisser|moins de")],
+    sauf: mots("combien|electricite|eau|energie|gaz"),
+    dit: {
+      titre: "Réduire le gaspillage",
+      texte:
+        "Pendant une semaine, notez dans le stock ce qui part à la poubelle, avec la raison : trop préparé, périmé, reste d'assiette. Trop préparé : préparez d'après les couverts prévus. Périmé : rangez les dates courtes devant et commandez moins, plus souvent. Restes d'assiette : réduisez la portion ou la garniture. Demandez ensuite « Combien j'ai jeté ce mois-ci ? » pour voir si cela baisse.",
+      page: { href: "/stocks", label: "Noter une perte" },
     },
   },
 ];

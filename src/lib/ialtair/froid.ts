@@ -235,7 +235,12 @@ function cuissonDemandee(texte: string, viande: boolean): Definition | null {
     !/(?<= |^)(?:cordons?|sauces?|fromages?|vins?|bouteilles?|au bleu|du bleu|vend\w*|ventes?|combien|recettes?|fiches?|stocks?)(?= |$)/.test(
       texte,
     );
-  if (!saignant && !MONTER.test(texte)) return null;
+  // « Le temps de cuisson d'un poulet » : c'est le cœur du produit qui compte, et non les contrôles du jour.
+  const duree =
+    /(?<= |^)(?:(?:temps|duree) de cuisson|combien de (?:temps|minutes) (?:\w+ ){0,4}cui(?:re|t|s|sson))(?= |$)/.test(
+      texte,
+    );
+  if (!saignant && !duree && !MONTER.test(texte)) return null;
   if (hache) return HACHE_CUIT;
   if (saignant && ENTIERE.test(texte) && !BLANCHE.test(texte))
     return {
@@ -246,8 +251,8 @@ function cuissonDemandee(texte: string, viande: boolean): Definition | null {
       source: SOURCE_HACHE,
     };
   return {
-    titre: "Température de cuisson",
-    texte: `Je ne donne pas de température de cuisson pour ce produit : suivez votre plan de maîtrise sanitaire et le guide de bonnes pratiques du restaurateur. Deux repères : une fois cuit, le plat se garde à ${HAUT} °C au moins jusqu'au service, et 70 °C à cœur est conseillé pour la viande hachée des personnes fragiles.`,
+    titre: duree ? "Temps de cuisson" : "Température de cuisson",
+    texte: `Je ne donne pas ${duree ? "de temps ni " : ""}de température de cuisson pour ce produit : suivez votre plan de maîtrise sanitaire et le guide de bonnes pratiques du restaurateur. Deux repères : une fois cuit, le plat se garde à ${HAUT} °C au moins jusqu'au service, et 70 °C à cœur est conseillé pour la viande hachée des personnes fragiles.`,
     page: PAGE_PRODUIT,
     certitude: "partielle",
   };

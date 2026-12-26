@@ -11,7 +11,14 @@ import { evolution, minuscule, type Bloc } from "./reponse";
  * - `formule` : le calcul et les sources du chiffre.
  */
 export type Relance =
-  { genre: "meme" | "pourquoi" | "juger" | "formule" } | { genre: "autre"; question: string; sujets?: IntentionId[] };
+  | { genre: "meme" | "pourquoi" | "juger" | "formule" }
+  | {
+      genre: "autre";
+      question: string;
+      sujets?: IntentionId[];
+      /** La question d'avant portait sur une période, celle-ci non : « que dit-il ? » lit le dernier avis, même ancien. */
+      sansPeriode?: true;
+    };
 
 const toute = (re: string) => new RegExp(`^(?:(?:et|mais|ok|oui|ah|bon|alors|donc) )*(?:${re})$`);
 const POURQUOI = toute(
