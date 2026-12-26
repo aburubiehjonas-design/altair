@@ -850,7 +850,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Regardez la carte « À faire » : chaque point a son bouton, comme « Noter » pour un contrôle à refaire.",
       "Pour un autre, touchez « Noter un contrôle ou une visite » ou « Noter un exercice d'évacuation ».",
-      "Remplissez la date et l'organisme, puis touchez « Ajouter au registre ».",
+      "Remplissez la date et l'organisme, puis touchez « Ajouter au registre ». Une visite de plusieurs contrôles ? Cochez-les sous « Cette visite couvrait aussi un autre contrôle ».",
       "Inscrivez vos extincteurs, alarmes, trousse de secours et défibrillateur avec « Ajouter un moyen de secours ».",
       "Une petite blessure sans arrêt de travail se note dans « Noter un accident bénin ».",
     ],
@@ -938,7 +938,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     title: "Noter un secouriste ou une formation à la sécurité",
     steps: [
       "Dans « Formations à la sécurité », touchez « Noter une formation ».",
-      "Choisissez le salarié et la formation : secouriste, incendie, habilitation électrique ou une autre.",
+      "Choisissez le salarié et la formation : secouriste, incendie, habilitation électrique ou une autre. Pour un groupe, cochez les autres sous « D'autres salariés ont suivi cette formation ».",
       "Écrivez la date. Pour un secouriste, ALTAIR propose deux ans ; pour les autres, choisissez la date de renouvellement.",
       "Touchez « Noter la formation » : l'accueil et la cloche vous préviennent avant la date.",
       "Une erreur ? Touchez « Corriger » sous la formation : l'attestation déjà rangée reste.",

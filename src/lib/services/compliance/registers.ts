@@ -197,6 +197,44 @@ export async function addRegisterEntry(
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /**
+ * Une visite qui couvre plusieurs contrôles : une ligne chacun, toutes ou aucune, au lieu de ressaisir la même date et le même
+ * organisme (C06-185). Chaque ligne a sa propre échéance. Des réserves, une prochaine date ou une observation écrites dans le
+ * formulaire ne concernent que le premier contrôle : elles ne sont jamais recopiées sur les autres.
+ */
+export async function addControlVisit(
+  ctx: AccessContext,
+  input: Omit<RegisterEntryInput, "kind">,
+  also: readonly string[],
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  const others = [...new Set(also)].filter((t) => t && t !== input.topic);
+  if (others.includes("autre")) throw new RegisterError("Un autre contrôle se note à part, avec son nom.");
+  return dbx.transaction(async (tx) => {
+    const t = tx as unknown as DB;
+    const rows = [await addRegisterEntry(ctx, { ...input, kind: "controle" }, today, t)];
+    for (const topic of others)
+      rows.push(
+        await addRegisterEntry(
+          ctx,
+          {
+            establishmentId: input.establishmentId,
+            kind: "controle",
+            topic,
+            performedOn: input.performedOn,
+            organism: input.organism,
+            result: input.result === "conforme" ? "conforme" : null,
+          },
+          today,
+          t,
+        ),
+      );
+    return rows;
+  });
+}
+
+/**
  * Le rapport de ce contrôle, à la même date, est déjà au registre sans résultat : ce qui est noté complète sa ligne au lieu
  * d'en ajouter une seconde pour le même passage (C06-054). Rend null s'il n'y a rien à compléter.
  */
