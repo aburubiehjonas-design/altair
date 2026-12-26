@@ -71,6 +71,8 @@ export function gesteDemande(dit: string): Geste | null {
   if (/^(?:mes |les |nos |mon |le |ma |la )?(?:ventes|ca|chiffre|marge|benefice) baiss/.test(dit)) return null;
   if (COMMENT.test(dit) || POURQUOI.test(dit)) return "comment";
   if (COMPTE.test(dit)) return null;
+  // « Imprime le planning » : ALTAIR n'imprime pas à votre place, il montre comment faire.
+  if (/^(?:imprime\w*|sors|sort) (?:moi )?(?:le |mon |les )?plannings?(?= |$)/.test(dit)) return "comment";
   if (EVENEMENTS.some((re) => re.test(dit))) return "evenement";
   return ENVIE.test(dit) ? "envie" : null;
 }

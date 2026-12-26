@@ -583,7 +583,7 @@ function relireQuotidien(texte: string): string | null {
 
   // « C'est férié quand ? », « on est rentable depuis quand ? », « explique-moi ce que veut dire la marge »
   if (
-    /^(?:c est |il y a )?(?:un )?(?:jour )?ferie (?:c est )?quand$|^quand est ce (?:que c est |qu il y a un jour )?ferie$/.test(
+    /^(?:c est |il y a )?(?:un )?(?:jour )?ferie (?:c est )?quand(?: la prochaine fois| le prochain)?$|^quand (?:est|sera) le prochain ferie$|^quand est ce (?:que c est |qu il y a un jour )?ferie$/.test(
       texte,
     )
   )
@@ -939,6 +939,12 @@ function relireQuotidien(texte: string): string | null {
     );
   if (moyen) return `combien en ${moyen[1]}${moyen[2]}`;
 
+  // « Un groupe de 20 veut venir samedi », « j'ai un groupe de 40, que prévoir ? » : comment le recevoir.
+  if (
+    /(?<= |^)groupe de \d+(?= )/.test(texte) &&
+    /(?<= |^)(?:veut|veulent|voudrait|vient|arrive|prevoir|je prevois|je fais quoi|comment)(?= |$)/.test(texte)
+  )
+    return `j ai une demande pour ${/groupe de (\d+)/.exec(texte)![1]} personnes`;
   // « Il y a des gros groupes ce week-end ? », « des groupes de plus de 10 samedi » : les grandes tables réservées (CA15-49).
   const groupe =
     /^(?:est ce qu )?(?:il y a |y a t il |j ai |on a )?(?:des |de |un |une |combien de |les )?(?:(?:tres )?(?:gros|grands?|grosses|grandes) )?(?:groupes?|tables?(?= de plus de))(?: reservee?s?)?(?: de (plus de \d{1,3})(?: personnes?| couverts?)?)?(?: (?:de )?(?:prevus?|reservee?s?|attendus?))?((?: .*)?)$/.exec(
@@ -1074,6 +1080,38 @@ function relireQuotidien(texte: string): string | null {
     )?.[1];
   if (lequel) return `quel restaurant ${lequel}`;
 
+  // « Un serveur peut travailler combien d'heures d'affilée ? » : la pause due, et non les heures d'une personne.
+  if (
+    /(?<= |^)(?:combien|quand)(?= |$)/.test(texte) &&
+    /(?<= |^)heures? (?:d affilee|de suite|d un coup|sans pause)(?= |$)/.test(texte)
+  )
+    return "pause obligatoire au bout de combien d heures";
+  // « Imprime le planning » : ALTAIR n'imprime pas à votre place, il montre comment faire.
+  if (/^(?:imprime\w*|sors|sort) (?:moi )?(?:le |mon |les )?plannings?(?= |$)/.test(texte))
+    return "comment imprimer le planning";
+  // « Un avis négatif est arrivé cette semaine ? » : des avis, et non des livraisons.
+  if (/(?<= |^)(?:avis|commentaires?) (?:\w+ ){0,2}?(?:est|sont) (?:arrivee?s?|tombee?s?)(?= |$)/.test(texte))
+    return texte.replace(/(?<= |^)(?:est|sont) (?:arrivee?s?|tombee?s?)(?= |$)/, "recu");
+  // « Combien de cafés j'ai offerts ? », « on perd combien avec les gratuits ? » : les offerts de la caisse.
+  if (
+    /(?<= |^)(?:offerts?|offertes?|gratuits?|gratuites?|on offre|j offre)(?= |$)/.test(texte) &&
+    /(?<= |^)(?:combien|les produits|les plats|perd|coute\w*)(?= |$)/.test(texte) &&
+    !/(?<= |^)(?:livraison|altair|abonnement|clients?|remise)(?= |$)/.test(texte)
+  )
+    return `combien d offerts ${quand(texte)}`.trim();
+  // « Y a-t-il des shifts sans personne la semaine prochaine ? »
+  const vacant =
+    /(?<= |^)(?:shifts?|horaires?|services?|postes?|creneaux?) (?:(?:sont|encore) )?(?:sans personne|non attribuee?s?|pas attribuee?s?|vides?|libres?)(?: (.+))?$/.exec(
+      texte,
+    );
+  if (vacant) return `shifts a pourvoir ${vacant[1] ?? ""}`.trim();
+  // « Qui peut faire l'ouverture samedi ? » : ceux qui commencent ce jour-là, et non la liste des tâches.
+  const ouverture =
+    /^qui (?:est ce qui )?(?:peut |va |doit )?(?:faire|fait|assure|assurer|s occupe de|prend) (?:l |la )(ouverture|fermeture)(?: (.+))?$/.exec(
+      texte,
+    );
+  if (ouverture)
+    return `qui ${ouverture[1] === "ouverture" ? "commence en premier" : "finit en dernier"} ${ouverture[2] ?? "aujourd hui"}`;
   // « Le resto est plein vendredi ? » : les tables réservées ce jour-là, et non les couverts du vendredi passé.
   const plein =
     /^(?:est ce que |est ce qu )?(?:le |mon |notre )?(?:resto|restaurant|service|on|la salle)(?: du (?:midi|soir))? est (?:deja |presque )?(?:pleine?|complete?|remplie?) (?:pour |ce )?(?!(?:de|d|a|en|le|comme|quand|chaque|tous) )(\w+(?: (?:prochain|soir|midi|matin|prochaine)){0,2})$/.exec(

@@ -1862,6 +1862,95 @@ const USAGES: readonly RegleDite[] = [
       page: { href: "/planning", label: "Ouvrir le planning" },
     },
   },
+  {
+    si: [mots("promos?|promotions?|happy hour"), mots("comment|idees?|faire|lancer|organiser|monter")],
+    sauf: mots(
+      "\\d+(?:,\\d+)? ?%|combien|hier|dernier|derniere|fournisseurs?|e mails?|mails?|sms|publier|instagram|facebook",
+    ),
+    dit: {
+      titre: "Lancer une promotion",
+      texte:
+        "Choisissez un service calme et un plat ou une boisson qui coûte peu à faire. Offrez plutôt un petit plus qu'une baisse de prix : le client garde le vrai prix en tête. Annoncez les jours et la date de fin, et affichez-la en salle et en ligne. Notez vos ventes avant, puis comparez après quatre semaines. C'est un usage du métier, pas une règle.",
+      page: { href: "/marketing", label: "Ouvrir Marketing" },
+    },
+  },
+  {
+    si: [
+      mots("ruptures?|manque\\w*|plus de|livre pas|introuvable"),
+      mots("a la place|remplac\\w*|autre chose|je mets quoi|je propose quoi|substitu\\w*"),
+    ],
+    sauf: mots("serveu\\w*|cuisinier\\w*|salarie\\w*|personnel|personne|equipe|combien|chef|plongeu\\w*|barman"),
+    dit: {
+      titre: "Remplacer un produit qui manque",
+      texte:
+        "Prenez un produit de la même famille, qui se cuit pareil et coûte à peu près le même prix. Avant de servir, vérifiez les allergènes : ils changent avec le produit. Changez le nom du plat sur la carte et prévenez la salle, car on ne vend pas un produit sous le nom d'un autre. Si rien ne convient, retirez le plat pour le service.",
+      page: { href: "/stocks", label: "Voir le stock" },
+    },
+  },
+  {
+    si: [
+      mots("clients?|clientes?"),
+      mots("souvent|plus fideles|plus reguliers"),
+      mots("quels?|quelles?|qui|liste|combien"),
+    ],
+    sauf: mots("carte de fidelite|cartes?|avis|reviennent|heures?|jours?|midi|soir|commandent|commande|prennent"),
+    dit: {
+      titre: "Vos clients les plus fidèles",
+      texte:
+        "La caisse ne donne pas le nom des clients : je ne peux pas dire qui vient le plus souvent. Seules les personnes notées dans la clientèle, avec leurs réservations ou leur carte de fidélité, ont un historique de visites.",
+      page: { href: "/clients", label: "Ouvrir la clientèle" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots(
+        "(?:temps|minutes?) (?:\\w+ ){0,3}attend\\w*|temps d attente|attend\\w* (?:\\w+ ){0,2}(?:combien|longtemps)",
+      ),
+      mots("clients?|clientes?|tables?|plats?|service|cuisine"),
+    ],
+    sauf: mots("avis|livraison|fournisseurs?|uber|deliveroo"),
+    dit: {
+      titre: "L'attente des clients",
+      texte:
+        "Je ne mesure pas l'attente : la caisse ne me donne pas l'heure de la commande ni celle du service. Pour la connaître, notez l'heure sur dix tables pendant un service. Vos avis clients parlent parfois de l'attente : demandez « De quoi parlent mes avis ? ».",
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [mots("oublie\\w*"), mots("pointer|pointage|badger|badge"), mots("j ai|je|comment|corriger|que faire")],
+    sauf: mots("qui|combien|quels?|liste"),
+    dit: {
+      titre: "Un pointage oublié",
+      texte:
+        "Prévenez votre responsable avec l'heure d'arrivée et l'heure de départ. Il corrige la journée dans l'émargement, et la correction reste écrite. Faites-le le jour même : les heures partent ensuite avec la paie.",
+      page: { href: "/pointeuse/emargement", label: "Ouvrir l'émargement" },
+      certitude: "partielle",
+    },
+  },
+  {
+    si: [
+      mots("fournisseurs?|livreur|grossiste"),
+      mots("d avance|avant (?:la livraison|de livrer)|a la commande|comptant|cash"),
+    ],
+    sauf: mots("combien|quels?|liste"),
+    dit: {
+      titre: "Un fournisseur veut être payé d'avance",
+      texte:
+        "Demandez-lui pourquoi : une première commande, un retard de paiement ou un changement chez lui. Proposez un petit acompte, le reste à la livraison. Demandez une facture ou un reçu avant de payer, et vérifiez son compte bancaire par téléphone, sur un numéro que vous connaissez déjà : c'est une arnaque fréquente. Comparez avec un autre fournisseur avant une grosse avance.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+    },
+  },
+  {
+    si: [mots("gaspillage|gaspiller|gachis|pertes"), mots("comment|reduire|eviter|limiter|diminuer|baisser|moins de")],
+    sauf: mots("combien|electricite|eau|energie|gaz"),
+    dit: {
+      titre: "Réduire le gaspillage",
+      texte:
+        "Pendant une semaine, notez dans le stock ce qui part à la poubelle, avec la raison : trop préparé, périmé, reste d'assiette. Trop préparé : préparez d'après les couverts prévus. Périmé : rangez les dates courtes devant et commandez moins, plus souvent. Restes d'assiette : réduisez la portion ou la garniture. Demandez ensuite « Combien j'ai jeté ce mois-ci ? » pour voir si cela baisse.",
+      page: { href: "/stocks", label: "Noter une perte" },
+    },
+  },
 ];
 
 /** La règle demandée, ou rien : la question porte alors sur les données du restaurant. */

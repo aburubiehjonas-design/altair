@@ -686,6 +686,13 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
       "Je ne classe pas les personnes par salaire : c'est une donnée personnelle. Demandez « Quel est mon plus gros fournisseur ? » ou « Quelle est ma plus grosse charge ? ».",
   },
   {
+    mots: /^(?:c est )?qui (?:a )?(?:fait|fais|font|ferme|ouvre|fermait|ouvrait)(?: \w+){0,2} (?:le )?(?:plus|moins)(?: souvent| d| de)?(?: (?:ouvertures?|fermetures?))?(?= |$)(?<=souvent|ouvertures?|fermetures?)|^combien (?:de |d )(?:ouvertures?|fermetures?) (?:a |ont )?(?:fait|faites|fais|font)(?= |$)/,
+    titre: "Ouvertures et fermetures par personne",
+    texte:
+      "Je ne compte pas encore les ouvertures et les fermetures de chaque personne. Les heures de début et de fin de chacun sont dans le planning, semaine par semaine. Demandez « Qui finit en dernier ce soir ? » pour un jour précis.",
+    lien: { href: "/planning", label: "Ouvrir le planning" },
+  },
+  {
     mots: /^(?!.*(?<= |^)(?:sign\w*|garder|conserver)(?= |$))(?:.* )?(?:documents?|pieces?|papiers?|dossiers?) (?:\w+ ){0,4}(?:salaries?|employes?|personnel|equipe)(?: (?:incomplete?s?|manquante?s?|complete?s?|a jour|en regle|sont \w+))?$/,
     titre: "Dossiers des salariés",
     texte:
@@ -1943,6 +1950,27 @@ function suiteDe(ecrit: string, avant: Contexte, today: string): Relance | null 
     /(?<= |^)(?:partir|quitter|demission\w*|part|arreter)(?= |$)/.test(derniere)
   )
     return { genre: "autre", question: "embaucher par quoi commencer", sujets: [] };
+  // « Un avis négatif cette semaine ? », puis « que dit-il ? » : le dernier de ce genre.
+  if (
+    a("avis") &&
+    /^(?:et )?(?:que dit(?: il| elle)?|il dit quoi|ca dit quoi|qu est ce qu (?:il|elle|on) dit|montre(?: le| la)?(?: moi)?|qui l a (?:ecrit|laisse))$/.test(
+      ecrit,
+    )
+  )
+    return {
+      genre: "autre",
+      question: /(?<= |^)(?:negatifs?|mauvais|pires?|1 etoile|2 etoiles)(?= |$)/.test(derniere)
+        ? "le dernier mauvais avis"
+        : "le dernier avis",
+      sujets: ["avis"],
+      sansPeriode: true,
+    };
+  // « Quel est mon meilleur mois ? », puis « et mon pire ? » : le même classement, dans l'autre sens.
+  if (
+    /^(?:et )?(?:le |la |mon |ma |les |mes )?(?:pires?|moins bons?|moins bonnes?|plus mauvais\w*)$/.test(ecrit) &&
+    /(?<= |^)meilleure?s?(?= |$)/.test(dit)
+  )
+    return { genre: "autre", question: dit.replace(/(?<= |^)meilleur(e?s?)(?= |$)/, "pire") };
   // « Que faire pour gagner plus ? », puis « et sans augmenter les prix ? » : les mêmes pistes, aucune ne touche aux prix.
   if (
     a("rentabilite") &&
@@ -2247,6 +2275,7 @@ export async function repondre(
       suiteDe(normaliser(site.texte || brut), avant, today) ??
       relance(normaliser(site.texte || brut), avant.sujets))
     : null;
+  if (avant && rel?.genre === "autre" && rel.sansPeriode) avant = { ...avant, periode: null };
   const rang =
     rel?.genre === "autre" && rel.question.startsWith("et par rapport a ")
       ? rangDemande(normaliser(site.texte || brut))
