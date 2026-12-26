@@ -30,6 +30,7 @@ import {
 } from "./actions";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { PendingDays } from "./pending-days";
+import { StaffSearch, nomCherche, parNom } from "./staff-search";
 
 export const metadata: Metadata = { title: "Pointeuse" };
 
@@ -66,6 +67,10 @@ export default async function ClockDayPage({
   // La borne se pose sur la tablette : le comptable la voyait et tombait sur « Accès refusé ».
   const canKiosk = hasPermission(s.ctx, "clock.kiosk");
   const b = est ? await dayBoard(s.ctx, est.id, day) : null;
+  const cherche = nomCherche(sp.q);
+  // « À regarder » : seulement les lignes avec une remarque, sinon il fallait les repérer une à une dans toute l'équipe.
+  const aRegarder = sp.voir === "regarder";
+  const rows = parNom(b?.rows ?? [], cherche).filter((r) => !aRegarder || r.issues.length > 0);
   const waiting = b?.rows.reduce((t, r) => t + r.pending, 0) ?? 0;
   const label = new Intl.DateTimeFormat("fr-FR", {
     timeZone: "UTC",
@@ -215,7 +220,24 @@ export default async function ClockDayPage({
               même sans pointage.
             </EmptyState>
           ) : (
-            <div className="@container">
+            <div className="@container space-y-3">
+              <StaffSearch
+                action="/pointeuse"
+                keep={{ e: est.id, d: day, ...(aRegarder ? { voir: "regarder" } : {}) }}
+                q={cherche}
+                total={aRegarder ? b.withIssues : b.rows.length}
+                found={rows.length}
+              />
+              {(aRegarder || (b.withIssues > 0 && b.rows.length > b.withIssues)) && (
+                <Link
+                  href={`${q(day)}${cherche ? `&q=${encodeURIComponent(cherche)}` : ""}${aRegarder ? "" : "&voir=regarder"}`}
+                  className="inline-flex min-h-10 items-center text-sm font-medium text-accent hover:underline pointer-coarse:min-h-12"
+                  data-a-regarder
+                >
+                  {aRegarder ? "Voir toute la journée" : `Voir seulement les lignes à regarder (${b.withIssues})`}
+                </Link>
+              )}
+              {aRegarder && !b.withIssues && <p className="text-sm text-muted">Plus rien à regarder ce jour-là.</p>}
               <Card className="hidden min-w-0 overflow-x-auto p-0 @4xl:block">
                 <table className={tableClass}>
                   <thead>
@@ -229,7 +251,7 @@ export default async function ClockDayPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {b.rows.map((r) => (
+                    {rows.map((r) => (
                       <tr key={r.employee.id} className="align-top">
                         <td>
                           <p className="font-medium">{r.employee.name}</p>
@@ -281,7 +303,7 @@ export default async function ClockDayPage({
               </Card>
               {/* Téléphone (v0.365) et tablette (v0.894) : une carte par salarié, sans tableau qui déborde. */}
               <ul className="grid items-start gap-2 @2xl:grid-cols-2 @2xl:gap-3 @4xl:hidden">
-                {b.rows.map((r) => (
+                {rows.map((r) => (
                   <li key={r.employee.id}>
                     <Card className="p-3.5" data-clock-card>
                       <div className="flex items-start justify-between gap-2">

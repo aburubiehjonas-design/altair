@@ -16,6 +16,7 @@ import { loadScope } from "../../scope-data";
 import { hasPermission } from "@/lib/auth/permissions";
 import { DeductionsCard } from "./deductions-card";
 import { pluriel } from "@/lib/format/pluriel";
+import { StaffSearch, nomCherche, parNom } from "../staff-search";
 
 export const metadata: Metadata = { title: "Préparation de la paie" };
 const MONTHS = [
@@ -54,6 +55,8 @@ export default async function PayrollPage({
   const month = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultMonth;
   const p = est ? await payrollMonth(s.ctx, est.id, month) : null;
   const label = `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+  const cherche = nomCherche(sp.q);
+  const rows = parNom(p?.rows ?? [], cherche);
   const planned = p?.rows.reduce((t, r) => t + r.days.planned, 0) ?? 0;
   const pending = p?.rows.reduce((t, r) => t + r.pendingClock, 0) ?? 0;
   const absentClocked = p?.rows.flatMap((r) => r.absentClocked).sort() ?? [];
@@ -208,6 +211,15 @@ export default async function PayrollPage({
                   </a>
                 </div>
               </div>
+              <div className="mb-3">
+                <StaffSearch
+                  action="/pointeuse/paie"
+                  keep={{ e: est.id, m: month }}
+                  q={cherche}
+                  total={p.rows.length}
+                  found={rows.length}
+                />
+              </div>
               <div className="overflow-x-auto">
                 <PhoneTable className={tableClass}>
                   <thead>
@@ -232,7 +244,7 @@ export default async function PayrollPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {p.rows.map((r) => (
+                    {rows.map((r) => (
                       <tr key={r.employee.id} data-payroll-row={r.employee.name}>
                         <td className="whitespace-nowrap">
                           <span className="font-medium">{r.employee.name}</span>

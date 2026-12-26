@@ -13,6 +13,7 @@ import { Ensuite } from "@/components/ui/ensuite";
 import { PeriodNav } from "@/components/ui/period-nav";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { StaffSearch, nomCherche, parNom, suiteNom } from "../staff-search";
 
 export const metadata: Metadata = { title: "Pointeuse : semaine" };
 
@@ -54,7 +55,10 @@ export default async function ClockWeekPage({
   const ref = typeof sp.d === "string" && isCalendarDay(sp.d) ? sp.d : today;
   const monday = mondayOf(ref);
   const w = est ? await weekBoard(s.ctx, est.id, monday) : null;
-  const q = (d: string) => `/pointeuse/semaine?e=${est?.id ?? ""}&d=${d}`;
+  const cherche = nomCherche(sp.q);
+  const rows = parNom(w?.rows ?? [], cherche);
+  const q = (d: string) =>
+    `/pointeuse/semaine?e=${est?.id ?? ""}&d=${d}${cherche ? `&q=${encodeURIComponent(cherche)}` : ""}`;
   const totalWorked =
     w && w.rows.every((r) => r.worked !== null) ? w.rows.reduce((t, r) => t + (r.worked ?? 0), 0) : null;
   type Row = NonNullable<typeof w>["rows"][number];
@@ -115,10 +119,17 @@ export default async function ClockWeekPage({
               Regardez une autre semaine avec les flèches, ou préparez celle-ci dans le planning.
             </EmptyState>
           ) : (
-            <div className="@container">
+            <div className="@container space-y-3">
+              <StaffSearch
+                action="/pointeuse/semaine"
+                keep={{ e: est.id, d: monday }}
+                q={cherche}
+                total={w.rows.length}
+                found={rows.length}
+              />
               {/* Téléphone et tablette (v0.894) : le total d'abord, puis les sept jours, sans tableau à faire glisser. */}
               <ul className="grid items-start gap-2 @3xl:grid-cols-2 @3xl:gap-3 @5xl:hidden">
-                {suite(w.rows, false, (r) => {
+                {suite(rows, false, (r) => {
                   const gap = gapOf(r);
                   const missing = r.cells.filter((c) => c.worked === null && !c.running && !c.pending);
                   return (
@@ -144,7 +155,7 @@ export default async function ClockWeekPage({
                           {r.cells.map((c) => (
                             <li key={c.day} className="min-w-0">
                               <Link
-                                href={`/pointeuse?e=${est.id}&d=${c.day}`}
+                                href={`/pointeuse?e=${est.id}&d=${c.day}${suiteNom(r.employee.name, w.rows.length)}`}
                                 className="flex min-h-11 flex-col items-center justify-center rounded-lg hover:bg-surface-2"
                               >
                                 <span className="text-muted">{dayLabel(c.day).split(" ")[0]}</span>
@@ -189,7 +200,7 @@ export default async function ClockWeekPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {suite(w.rows, true, (r) => {
+                    {suite(rows, true, (r) => {
                       return (
                         <tr key={r.employee.id}>
                           <td>
@@ -198,7 +209,10 @@ export default async function ClockWeekPage({
                           </td>
                           {r.cells.map((c) => (
                             <td key={c.day} className="whitespace-nowrap text-right text-xs">
-                              <Link href={`/pointeuse?e=${est.id}&d=${c.day}`} className="hover:underline">
+                              <Link
+                                href={`/pointeuse?e=${est.id}&d=${c.day}${suiteNom(r.employee.name, w.rows.length)}`}
+                                className="hover:underline"
+                              >
                                 {cellText(c)}
                               </Link>
                               {c.planned > 0 && (
@@ -215,7 +229,7 @@ export default async function ClockWeekPage({
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td className="font-semibold">Total</td>
+                      <td className="font-semibold">{cherche ? "Total de l'équipe" : "Total"}</td>
                       {w.days.map((d) => (
                         <td key={d} />
                       ))}
