@@ -409,6 +409,99 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
+    si: [
+      mots(
+        "inspect(?:eur|rice|ion)s?|ddpp|services? (?:veterinaires?|d hygiene)|controles? (?:d |de l )?(?:hygiene|sanitaires?)",
+      ),
+      mots(
+        "sans prevenir|prevenu\\w*|previennent|prevenir|rendez vous|a l improviste|quand (?:elle|il|ils|elles) veu(?:t|lent)|le droit|droit de|regarde\\w*|verifie\\w*|controle\\w* quoi|a quoi",
+      ),
+    ],
+    sauf: mots("travail|urssaf|combien|note|resultats?|derniere?|prochaine?"),
+    dit: {
+      titre: "Un contrôle d'hygiène peut arriver sans prévenir",
+      texte:
+        "Oui, il se fait le plus souvent sans rendez-vous. Demandez la carte de l'agent, laissez-le entrer dans les cuisines et les réserves, et restez avec lui. Il regarde la propreté, les températures, les dates, l'étiquetage, le lavage des mains, la traçabilité et les documents : plan de maîtrise sanitaire, relevés, nettoyage, formation à l'hygiène, allergènes. ALTAIR réunit ces documents dans un seul dossier.",
+      page: { href: "/administratif/controles", label: "Préparer le contrôle" },
+    },
+  },
+  {
+    si: [mots("mise en demeure|lettre d huissier|commissaire de justice|huissier")],
+    sauf: mots("envoyer|combien|un client me doit|impaye\\w*"),
+    dit: {
+      titre: "Une mise en demeure reçue",
+      texte:
+        "Ne la laissez pas sans réponse. Notez la date de réception et le délai écrit dans la lettre, gardez l'enveloppe, et rassemblez les factures et les échanges sur ce sujet. Répondez par écrit, en recommandé : payez, demandez un délai, ou expliquez ce que vous contestez. Si elle vient de l'administration, ou si la somme est importante, montrez-la vite à votre comptable ou à un avocat.",
+      page: { href: "/administratif/documents", label: "Classer le document" },
+    },
+  },
+  {
+    si: [
+      mots("expert comptable|comptable|cabinet(?: comptable)?"),
+      mots(
+        "besoin de quoi|a besoin de|quoi (?:lui )?(?:envoyer|donner|transmettre|preparer)|(?:envoyer|donner|transmettre|preparer) quoi|quels? documents?",
+      ),
+    ],
+    sauf: mots("combien|cout\\w*|coute|paye\\w*|chang\\w*"),
+    dit: {
+      titre: "Ce que demande un comptable",
+      texte:
+        "Le plus souvent : les factures d'achat et de vente, les relevés de banque, les clôtures de caisse, les fiches de paie, les contrats (bail, prêts, assurances), et l'inventaire en fin d'année. Demandez-lui sa liste et ses dates : elles changent d'un cabinet à l'autre. Pennylane reste votre comptabilité officielle.",
+    },
+  },
+  {
+    // « Les factures de novembre sont toutes là ? » : ALTAIR ne sait pas ce qui n'est pas arrivé, il ne donne pas un total.
+    si: [
+      mots("factures?"),
+      mots(
+        "toutes (?:la|recues?|arrivees?|rentrees?|enregistrees?)|il (?:en )?manque(?: des| une)?|manquantes?|au complet|completes?",
+      ),
+    ],
+    sauf: mots("combien|de caisse|clients?"),
+    dit: {
+      titre: "Factures qui manquent",
+      texte:
+        "Je ne peux pas savoir qu'une facture jamais reçue existe. Pour vérifier un mois : comparez les livraisons reçues avec les factures, puis regardez les prélèvements de la banque sans facture. Un mois où les achats paraissent très bas par rapport aux ventes est un bon signe d'oubli.",
+      page: { href: "/achats/factures", label: "Voir les factures" },
+    },
+  },
+  {
+    si: [
+      mots(
+        "viandes?|poissons?|poulets?|volailles?|saumons?|steaks?|sauces?|plats?|riz|restes?|legumes?|cremes?|desserts?|soupes?|oeufs?",
+      ),
+      mots("d hier|d avant hier|de la veille|du week end|de lundi|de mardi"),
+      mots(
+        "encore (?:bonn?e?s?|utilisables?|consommables?|servir)|(?:peux|peut|puis) (?:je |on )?(?:l |la |le |les )?(?:encore )?(?:utiliser|servir|garder|cuisiner|manger|rechauffer)|bonn?e?s? (?:a|pour)",
+      ),
+    ],
+    dit: {
+      titre: "Un produit de la veille",
+      texte:
+        "Je ne peux pas dire s'il est bon : je ne le vois pas. Regardez l'étiquette (date d'ouverture ou de préparation, date limite), et vérifiez qu'il est resté au froid. Sans étiquette, avec une date dépassée, ou si le froid a été coupé : jetez-le et notez la perte. Une bonne odeur ne prouve rien.",
+      page: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+    },
+  },
+  {
+    // « Mon plongeur arrive en retard tous les jours » : quoi faire, et non les livraisons en retard.
+    si: [
+      mots(
+        "salariee?s?|employee?s?|serveu\\w*|cuisinier\\w*|plongeu\\w*|commis|chefs?|barm\\w*|apprentie?s?|extras?|runners?",
+      ),
+      mots("en retard|retards?|absente?s?|absences?"),
+      mots(
+        "tous les (?:jours|matins|soirs)|tout le temps|toujours|souvent|sans arret|encore et encore|chaque (?:jour|matin|soir)|a repetition|repetes?|chaque fois|regulierement",
+      ),
+    ],
+    sauf: mots("combien|qui|quels?|liste|livraison\\w*|fournisseurs?"),
+    dit: {
+      titre: "Des retards ou absences qui se répètent",
+      texte:
+        "Parlez-en d'abord seul à seul : un problème de transport ou de santé se règle parfois avec l'horaire. Notez les dates, les heures et les justificatifs. Si cela continue, un avertissement écrit est possible. Attention : une absence pour maladie justifiée n'est pas une faute. Les heures non faites peuvent ne pas être payées, mais une amende sur le salaire est interdite.",
+      page: { href: "/equipe", label: "Ouvrir l'équipe" },
+    },
+  },
+  {
     si: [mots("inspect\\w*|ddpp|controle"), mots("montrer|presenter")],
     dit: CONTROLE_HYGIENE,
   },
@@ -984,7 +1077,12 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("rembourser|geste commercial|dedommager|offrir un avoir"), mots("clients?|clientes?|table|repas|plat")],
+    si: [
+      mots(
+        "rembourse\\w*|gestes? commercia\\w*|dedommag\\w*|(?:offrir|donner|faire|demande\\w*|veut|voudrait|reclame\\w*) un avoir",
+      ),
+      mots("clients?|clientes?|table|repas|plat"),
+    ],
     sauf: mots("combien|hier|mois|semaine|salariee?s?|fournisseurs?"),
     dit: {
       titre: "Rembourser un client",
@@ -1349,7 +1447,11 @@ const USAGES: readonly RegleDite[] = [
     },
   },
   {
-    si: [mots("(?:ai|a|avons) (?:une reservation|un groupe|une table|une demande) (?:de |d |pour )\\d+(?: \\w+)?")],
+    si: [
+      mots(
+        "(?:ai|a|avons) (?:une reservation|un groupe|une table|une demande) (?:de |d |pour )\\d+(?: \\w+)?|(?:veut|veulent|voudrait|souhaite|demande) (?:reserver|une table|une reservation) (?:pour |a )?(?:[1-9]\\d) ?(?:personnes?|couverts?)?",
+      ),
+    ],
     sauf: mots("combien|qui|liste|quand"),
     dit: {
       titre: "Un groupe à recevoir",

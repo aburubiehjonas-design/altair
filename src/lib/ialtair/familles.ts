@@ -1305,6 +1305,31 @@ export function relireFamille(ecrit: string): string {
         /^(?:a partir de|a) quelle heure (?:est ce que )?(?:je suis|on est|je deviens|on devient) rentable(?: (?:le|la|dans la) (?:jour|journee))?$/,
         "seuil de rentabilite par jour",
       )
+      // « Coût des réparations » : la charge d'entretien, et non le coût des marchandises.
+      .replace(
+        /^(?:le |mon |mes |quel est le )?(?:cout|depenses?|montant|budget) (?:des |de |de la |d |en )(?:mes |nos )?(?:reparations?|depannages?)(?= |$)|^combien (?:j ai |on a )?(?:depense|paye|mis) (?:en|pour|dans) (?:les |des |mes )?(?:reparations?|depannages?)(?= |$)/,
+        "combien m ont coute les reparations",
+      )
+      // « On a fermé trois jours en août, on a perdu combien ? » : la même estimation, pour une fermeture passée.
+      .replace(
+        /^(?:on a|j ai|nous avons) ferme (.*(?:jours?|semaines?|mois)(?: .+)?) (?:on a|j ai|nous avons|ca (?:m |nous )?a) (?:perdu|coute) combien$/,
+        "si je ferme $1 je perds combien",
+      )
+      // « Le midi en semaine, ça tourne comment ? » : les ventes de chaque midi, et non le compte rendu.
+      .replace(
+        /^(?:et )?(?:le |les |ce )?(midi|soir)s? (?:en semaine |de (?:la )?semaine )(?:ca )?(?:tourne|marche|donne|se passe|fait)(?:nt)? (?:comment|combien|quoi|bien)$|^comment (?:ca )?(?:tourne|marche|se passe) (?:le |les )?(midi|soir)s? (?:en|de la|la) semaine$/,
+        (_, a?: string, b?: string) => `quel ${a ?? b} marche le mieux`,
+      )
+      // « J'ai combien de sous de côté ? » : le solde en banque.
+      .replace(
+        /^(?:j ai |on a |il (?:me |nous )?reste |il y a )?combien (?:de sous|de tresorerie|de cash|d argent)(?: (?:j ai|on a|il (?:me |nous )?reste))?(?: (?:de cote|en reserve|d avance|devant (?:moi|nous)))?$/,
+        "combien j ai en banque",
+      )
+      // « Le beurre a augmenté depuis quand ? » : le suivi de son prix.
+      .replace(
+        /^(?:depuis quand )(?:le |la |les |l )([a-z]{3,}) (?:coute|a augmente|est|a pris)(?: .+)?$|^(?:le |la |les |l )([a-z]{3,}) (?:coute(?:nt)? plus cher|a augmente|ont augmente) depuis quand$/,
+        (_, a?: string, b?: string) => `prix du ${a ?? b}`,
+      )
       // « CA de la fête nationale », « ventes d'halloween » : une date, et non le nom d'un produit.
       .replace(
         /(?<=^(?:mon |mes |le |les |quel (?:est|etait) le )?(?:ca|chiffre(?: d affaires)?|ventes?|recettes?|couverts) )(?:de |d |a |pour )?(?:la |l )?(fete nationale|fete du travail|fete de la musique|halloween)(?= |$)/,
