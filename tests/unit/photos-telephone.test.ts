@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
-import { isCameraPhoto, preparePhotos } from "@/lib/web/shrink-photo";
+import { readFileSync } from "node:fs";
+import { decodePhoto, isCameraPhoto, preparePhotos } from "@/lib/web/shrink-photo";
 
 /** Champ fichier et canevas réduits à ce que `preparePhotos` utilise (les tests unitaires n'ont pas de navigateur). */
 function navigateur(lisible: boolean) {
@@ -62,5 +63,33 @@ describe("photos prises au téléphone", () => {
     expect(isCameraPhoto({ name: "x.heic", type: "" })).toBe(true);
     expect(isCameraPhoto({ name: "logo.png", type: "image/png" })).toBe(false);
     expect(isCameraPhoto({ name: "x.pdf", type: "application/pdf" })).toBe(false);
+  });
+
+  it("mémoire pleine : la balise image prend le relais, pour les icônes de catégorie et la retouche aussi", async () => {
+    vi.stubGlobal("createImageBitmap", async () => {
+      throw new Error("mémoire");
+    });
+    vi.stubGlobal(
+      "Image",
+      class {
+        src = "";
+        naturalWidth = 8064;
+        naturalHeight = 6048;
+        async decode() {}
+      },
+    );
+    const lue = await decodePhoto(new Blob(["photo"], { type: "image/jpeg" }));
+    expect([lue.width, lue.height]).toEqual([8064, 6048]);
+    lue.free();
+    for (const file of [
+      "src/app/(app)/achats/mercuriales/categories/categories-editor.tsx",
+      "src/lib/web/retouche-photo.ts",
+    ])
+      expect(readFileSync(file, "utf8")).not.toContain("createImageBitmap(");
+  });
+
+  it("logo d'un fournisseur : la photo est réduite avant l'envoi, sous la limite du serveur", () => {
+    const code = readFileSync("src/app/(app)/fournisseurs/[id]/logo-form.tsx", "utf8");
+    expect(code).toMatch(/await shrinkInputPhoto\(input, \{ maxSide: 512 \}\);\s*\}?\s*input\.form\?\.requestSubmit/);
   });
 });
