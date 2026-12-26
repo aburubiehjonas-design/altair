@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { EnregistrerDabord } from "@/components/ui/enregistrer-dabord";
 import { versionActualite } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
@@ -74,6 +75,7 @@ export default async function GooglePostPage({
   const info = { name: p.establishmentName, city: null, today };
   return (
     <>
+      <RestaurantFiche id={p.establishmentId} />
       <PageHeader
         eyebrow={`Actualités Google · ${p.establishmentName} · ${sourceLabel(p.source)}`}
         title={`Actualité du ${frLongDay(p.day, today)} à ${p.time}`}

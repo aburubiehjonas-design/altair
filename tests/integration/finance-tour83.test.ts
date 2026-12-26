@@ -65,6 +65,11 @@ describe("trésorerie : rien d'oublié, rien compté deux fois (tour 83)", () =>
     const p = await cashPosition(A.ctx, e, today, 30);
     expect(habitual(p)).toEqual([["2026-12-28", "-3000.00"]]);
     expect(p.figures.end.value).toBe("21500.00"); // 10 000 + 15 000 − 3 000 − 500
+    // Un 13e mois le 20 s'ajoute au salaire du 28, et l'écran le dit (C19-258).
+    await savePlanItem(A.ctx, null, { ...item, amount: "3000", startDate: "2026-12-20", recurrence: "once" });
+    const q = await cashPosition(A.ctx, e, today, 30);
+    expect(q.figures.end.value).toBe("18500.00");
+    expect(q.planNotes.join()).toContain("s'ajoutent aux");
   });
 
   it("loyer trimestriel payé sur facture : seule la prochaine facture compte (C19-251)", async () => {

@@ -3,6 +3,7 @@
  * service payant : un seul ton, poli et chaleureux, dans chaque langue. La réponse ne répète rien de précis : elle remercie,
  * s'excuse ou invite à revenir. `retour` : avis mitigé (3 ★).
  */
+import { GRAVE_ABROAD } from "./grave-abroad";
 import { detectReviewLanguage, REPLY_LANGUAGES, type ReplyLanguage } from "./review-language";
 
 export type ForeignLanguage = Exclude<ReplyLanguage, "fr" | "en">;
@@ -199,9 +200,9 @@ export const isForeign = (l: ReplyLanguage): l is ForeignLanguage => l !== "fr" 
 export const FOREIGN_GRAVE: Record<ForeignLanguage, RegExp> = {
   es: /\b(?:intoxic|vomit|diarrea|enferm|cucaracha|raton|ratas?\b|gusano|insecto|moho|caducad|podrid|alergi|celiac|hospital(?!it|id|ier)|ambulancia|urgencias|desmay|quemadura|herid|robaron|robad|robo\b|ladron|racis|discrimin|acos(?:o|a)|insult|amenaz|agred|golpe(?:o|aron)|polic|denunci|abogad|estafa|fraude|timo\b|reembols|cobraron (?:dos veces|el doble|de mas)|doble cargo|pollo crudo|pelos? en|(?:cristal|vidrio|plastico) en|borrach|drog)/,
   it: /\b(?:intossic|vomit|diarrea|stat[oi] male|malat[oi]|scarafagg|top[oi]\b|ratt[oi]\b|verm[ei]\b|insett|muffa|scadut|marci[oa]\b|allergi|celiac|ospedale|ambulanza|pronto soccorso|svenut|ferit|bruciat[oa] (?:la|il|una)|rubat|furto|ladr[oi]\b|razzis|discrimin|molest|insult|minacc|aggred|polizia|carabinieri|denunci|avvocat|truff|frode|rimbors|addebitat[oi] due volte|doppio addebito|pollo crudo|capell[oi] n|(?:vetro|plastica) n|ubriac)/,
-  de: /(?:vergift|\berbroch|\bubergeb|durchfall|\bkrank|kakerlak|\bmause?\b|\bratten?\b|\bwurm|\bmaden?\b|insekt|schimm?el|abgelaufen|verdorben|allergi|zoliakie|notarzt|krankenwagen|notaufnahme|ohnmacht|verletz|verbrannt|gestohlen|\bdieb|diskriminier|rassis|belastig|beleidig|bedroh|angegriffen|\bgeschlagen|polizei|anwalt|\banzeige|betrug|betrog|abzocke|erstatt|doppelt (?:abgebucht|berechnet)|rohes (?:huhn|hahnchen|fleisch)|\bhaare? (?:im|in)|(?:glas|plastik)(?:splitter|stuck)|betrunken)/,
+  de: /(?:vergift|\berbroch|\bubergeb|durchfall|\bkrank|kakerlak|\bmause?\b|\bratten?\b|\bwurm|\bmaden?\b|insekt|schimm?el|abgelaufen|verdorben|allergi|zoliakie|notarzt|krankenwagen|notaufnahme|ohnmacht|verletz|\b(?:mich|sich|hand|finger|mund|zunge|sohn|tochter) (?:\w+ )?verbrannt|gestohlen|\bdieb|diskriminier|rassis|belastig|beleidig|bedroh|angegriffen|\bgeschlagen|polizei|anwalt|\banzeige|betrug|betrog|abzocke|erstatt|doppelt (?:abgebucht|berechnet)|rohes (?:huhn|hahnchen|fleisch)|\bhaare? (?:im|in)|(?:glas|plastik)(?:splitter|stuck)|betrunken)/,
   pt: /\b(?:intoxic|vomit|diarreia|doente|baratas? (?:n[oa]s?|a andar|morta)\b|uma barata\b|ratos?\b|ratazana|larva|inseto|bolor|mofo|estragad|alergi|celiac|hospital(?!it|id|ier)|ambulancia|urgencia|desmai|queimadura|ferid|roubad|roubaram|roubo|furto|ladrao|racis|discrimin|assedi|insult|ameac|agredi|policia|queixa crime|advogad|burla|golpe\b|fraude|reembols|cobraram (?:duas vezes|a mais|em dobro)|frango cru|cabelos? n|(?:vidro|plastico) n|bebad)/,
-  nl: /(?:voedselvergift|\bbraken|overgegeven|diarree|\bziek|kakkerlak|\bmuis|\bmuizen|\brat(?:ten)?\b|\bmaden|insect|schimmel|bedorven|allergi|coeliakie|ambulance|spoedeisend|flauwgevallen|\bgewond|verbrand|gestolen|\bdief|diefstal|discrimin|racis|geintimideerd|beledig|bedreig|aangevallen|geslagen|politie|advocaat|aangifte|oplicht|fraude|terugbetal|dubbel (?:afgeschreven|betaald|gerekend)|rauwe kip|\bhaar in|(?:glas|plastic) in|dronken)/,
+  nl: /(?:voedselvergift|\bbraken|overgegeven|diarree|\bziek|kakkerlak|\bmuis|\bmuizen|\brat(?:ten)?\b|\bmaden|insect|schimmel|bedorven|allergi|coeliakie|ambulance|spoedeisend|flauwgevallen|\bgewond|\b(?:me|zich|hand|vinger|mond|tong|zoon|dochter) (?:\w+ )?verbrand|gestolen|\bdief|diefstal|discrimin|racis|geintimideerd|beledig|bedreig|aangevallen|geslagen|politie|advocaat|aangifte|oplicht|fraude|terugbetal|dubbel (?:afgeschreven|betaald|gerekend)|rauwe kip|\bhaar in|(?:glas|plastic) in|dronken)/,
   pl: /(?:zatru|wymiot|biegunk|\bchor(?:y|a|zy|ob)|karaluch|\bmysz|szczur|robak|\bmuch[ay] w|insekt|plesn|przeterminowan|zepsut|alergi|celiaki|szpital|karetk|zemdla|oparzen|\branny|ukrad|kradziez|zlodziej|rasis|dyskrymin|molest|obrazi|grozi|pobi|policj|prawnik|oszust|oszuka|zwrot pieniedzy|dwa razy (?:zaplac|pobra)|surowy kurczak|wlos(?:y|ow|em)?\b|(?:szklo|plastik) w|pijan)/,
   ru: /(?:отрав|рвот|тошн|понос|заболе|таракан|мыш[ьи]|крыс|черв|насеком|плесен|просроч|тухл|аллерг|целиак|больниц|скорую|скорая помощь|обморок|ожог|травм|украл|кража|воры|расис|дискримин|домога|оскорб|угрож|напал|ударил|полици|адвокат|обман|мошен|верн(?:уть|ите) деньги|дважды спис|сыр(?:ая|ую) куриц|волос|стекло в|пьян)/i,
   zh: /食物中毒|中毒|呕吐|吐了|腹泻|拉肚子|生病|蟑螂|老鼠|虫子|苍蝇|发霉|过期|变质|过敏|医院|救护车|晕倒|受伤|烫伤|被偷|偷了|小偷|歧视|种族|骚扰|辱骂|侮辱|威胁|打人|报警|警察|律师|诈骗|欺诈|骗|退款|多收|重复扣款|没熟|头发|玻璃/,
@@ -223,11 +224,17 @@ const latin = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/
  * Vrai si l'avis raconte un fait grave, dans une des langues connues. Toutes sont lues, pas seulement celle qui a été
  * reconnue : « Me cobraron dos veces » ressemble au portugais, et un avis de deux mots n'est reconnu dans aucune langue.
  */
-export function foreignGrave(text: string, rating: number): boolean {
+export function foreignGrave(text: string, rating: number, language: ReplyLanguage | null = null): boolean {
   const low = rating > 3 ? text.toLowerCase().replace(ALLERGY, " ") : text.toLowerCase();
   const raw = low.normalize("NFC").replace(/[\u064B-\u0652]/g, "");
   const plain = latin(low);
   const read = rating > 3 ? plain.replace(ALLERGY, " ") : plain;
+  if (
+    rating <= 3 &&
+    language &&
+    GRAVE_ABROAD[language]?.test(OTHER_SCRIPT.has(language as ForeignLanguage) ? raw : plain)
+  )
+    return true;
   return (Object.keys(FOREIGN_GRAVE) as ForeignLanguage[]).some((l) =>
     FOREIGN_GRAVE[l].test(OTHER_SCRIPT.has(l) ? raw : read),
   );

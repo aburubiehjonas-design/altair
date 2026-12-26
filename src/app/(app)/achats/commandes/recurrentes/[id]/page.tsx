@@ -1,3 +1,4 @@
+import { RestaurantFiche } from "@/components/ui/lien-ici";
 import { listDraftKey } from "@/lib/purchasing/form-drafts";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -43,6 +44,7 @@ export default async function OrderTemplatePage({
     .map((x) => ({ id: x.id, name: x.archivedAt ? `${x.name} (archivé)` : x.name }));
   return (
     <>
+      <RestaurantFiche id={t.establishmentId} />
       <PageHeader
         eyebrow="ALTAIR Achats"
         title={t.name}

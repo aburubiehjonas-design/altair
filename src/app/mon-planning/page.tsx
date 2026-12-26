@@ -393,6 +393,7 @@ export default async function MyPlanningApp({
           </p>
           {/* v0.632 (audit RH, lot 3) : la semaine en cours et les 4 suivantes dans l'agenda du téléphone, rappel 1 h avant. */}
           <p className="text-center text-sm">
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- fichier .ics servi par une route, pas une page */}
             <a
               href="/mon-planning/agenda"
               className="inline-flex min-h-11 items-center gap-1.5 px-3 font-medium text-accent"

@@ -5,7 +5,7 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { parseScope } from "@/lib/web/scope";
 import { cookies } from "next/headers";
-import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
+import { ESTABLISHMENT_COOKIE, choixDepuisFiche, rememberedEstablishment } from "@/lib/web/establishment-choice";
 
 export async function loadScope(
   ctx: AccessContext,
@@ -30,13 +30,19 @@ export async function loadScope(
         (await cookies()).get(ESTABLISHMENT_COOKIE)?.value,
         ests.map((e) => e.id),
       );
+  // Venu d'une fiche (« ?ici= ») : on reste sur le restaurant de cette fiche (C11-101).
+  const fiche = choixDepuisFiche(
+    sp.e ? undefined : sp.ici,
+    remembered,
+    ests.map((e) => e.id),
+  );
   const parsed = parseScope(
-    remembered ? { ...sp, e: remembered } : sp,
+    fiche.choix ? { ...sp, e: fiche.choix } : sp,
     ests.map((e) => e.id),
     { closedDays: opts.closedDays, today: opts.today },
   );
   let selection = parsed.selection;
-  if (opts.allowAll === false && selection === "all") selection = ests[0]?.id ?? "all";
+  if (opts.allowAll === false && selection === "all") selection = fiche.defaut ?? ests[0]?.id ?? "all";
   const establishmentIds = ests.length ? await resolveEstablishmentScope(ctx, selection) : [];
   return {
     establishments: ests,

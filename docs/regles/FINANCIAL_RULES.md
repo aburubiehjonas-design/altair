@@ -444,6 +444,8 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Loyer jamais vu en banque ni dans les achats lus : loyer HT du dernier mois complet, au 1er du mois, avec le droit « finance.view ». Salaires : même secours, en fin de mois.
 - Avoirs fournisseurs (v0.932) : un avoir non utilisé diminue les factures à payer du même fournisseur, de la plus proche échéance à la plus lointaine. Il n'est jamais une entrée d'argent ; la part sans facture à diminuer est signalée et non comptée.
 - Flux prévus et habitudes (C19-249) : un flux qui revient remplace l'habitude de sa catégorie à partir de son premier mois. Un flux « une seule fois » la remplace ce mois-là seulement, s'il atteint 80 % de son montant (ou, pour un acompte ou un solde, s'il est à 20 % près de cette échéance). Sinon il s'ajoute.
+- Même échéance (C19-258) : un flux « une seule fois » ne remplace que s'il tombe à 7 jours au plus de la date habituelle ; un 13e mois le 20 s'ajoute au salaire du 28. Sans limite de date pour un loyer, un emprunt (une seule échéance) ou une sortie en retard. L'écran dit ce qui a été remplacé, et ce qui s'ajoute quand le montant ressemble à une échéance.
+- Flux qui revient, plus petit que l'habitude (C19-259) : si trois mois entiers de flux font moins de 80 % de l'habitude remplacée, l'écran donne les deux montants par mois.
 - Sortie trimestrielle (C19-250) : plus prévue quand la banque est lue 31 jours après l'échéance sans la voir. Fin de mois (C19-254) : payée le dernier jour d'un mois court, elle garde le jour du paiement d'avant (31 octobre, 30 novembre, 31 décembre).
 - Paiements rapprochés d'une facture sur tout l'historique lu, pas seulement 90 jours ; à montant égal chez le même tiers, la facture la plus proche en date (C19-251).
 - TVA estimée non recomptée si un prélèvement portant « TVA » est lu dans les 12 jours avant l'échéance (C19-252), ou si un flux prévu portant « TVA » tombe à 12 jours près (C19-255). Encaissements du jour déjà lus : retirés de l'estimation du jour (C19-253).
@@ -600,3 +602,10 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements autres que linéaires (FIN-008 : linéaire seulement ; valeur nette restante à la sortie d'un bien non comptée), provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), majorations, congés payés (10 %), primes et cotisations sur les repas valorisés depuis v0.187 (section 16), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).
+
+## FIN-BOOKS-001 — Balance du comptable lue dans Pennylane
+
+- Un montant illisible arrête la lecture de la société, avec le numéro du compte : aucun solde n'est calculé (C19-260). Une balance trop longue aussi.
+- Débits et crédits de la période différents : la page le dit avec l'écart, les chiffres restent affichés.
+- Comparaisons : un an et deux ans avant ; des mois entiers face à des mois entiers, 29 février compris (C19-261).
+- Export FEC ou grand livre : du premier jour de l'exercice de la société (mois de clôture, décembre s'il est inconnu) à aujourd'hui, dates modifiables (C19-262).
