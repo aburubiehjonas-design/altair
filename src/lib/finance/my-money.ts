@@ -214,7 +214,7 @@ export function moneyCards(r: OperatingResult, losses: LossTotal, split: Revenue
     "food",
     "Coût nourriture",
     food ? Money.of(food.amountHt).round().toFixed() : null,
-    "Achats alimentaires consommés (inventaires encadrant la période, sinon achats datés), proratisés",
+    "Achats alimentaires consommés (entre deux inventaires, sinon achats datés), proratisés",
     r.foodCostRatio,
     r.foodCostRatio.warnings,
   );
@@ -222,7 +222,7 @@ export function moneyCards(r: OperatingResult, losses: LossTotal, split: Revenue
     "drinks",
     "Boissons (coût)",
     drinks ? Money.of(drinks.amountHt).round().toFixed() : null,
-    "Boissons consommées (inventaires encadrant la période, sinon achats datés), proratisées",
+    "Boissons consommées (entre deux inventaires, sinon achats datés), proratisées",
     r.beverageCostRatio,
     r.beverageCostRatio.warnings,
   );
