@@ -131,7 +131,7 @@ export async function withPdfLib(
 export async function decodeImage(bytes: Uint8Array, name: string, format: RealFormat) {
   if (format === "heic" || format === "tiff")
     throw new PdfEngineError(
-      `${name} : une image ${format.toUpperCase()} ne se lit pas ici. Passez-la d'abord dans « Images vers PDF ».`,
+      `${name} : une image ${format.toUpperCase()} ne se lit pas ici. Passez-la d'abord dans « Images en PDF ».`,
     );
   // En-tête lu avant décodage (audit cyber CX-05) : une image « bombe » est refusée sans être ouverte.
   const head = readImageHeader(bytes);

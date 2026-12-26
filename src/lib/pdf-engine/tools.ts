@@ -978,7 +978,7 @@ async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   return {
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-recadre.pdf`, p, { pages: p.info.pages, minRetention: 0.6 })],
     notes: [
-      `${String(mm).replace(".", ",")} mm rognés de chaque côté sur ${pluriel(pages.size, "page")}. Le contenu hors cadre reste dans le fichier (masqué) : pour l'effacer vraiment, passez par « PDF vers images » puis « Images vers PDF ».`,
+      `${String(mm).replace(".", ",")} mm rognés de chaque côté sur ${pluriel(pages.size, "page")}. Le contenu hors cadre reste dans le fichier (masqué) : pour l'effacer vraiment, passez par « PDF en images » puis « Images en PDF ».`,
     ],
     engines: ["pdf-lib"],
   };
@@ -1882,7 +1882,7 @@ async function assainir(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
         ? "Un champ calculé garde sa valeur, mais ne se recalcule plus tout seul."
         : "",
       layers || p.viewPath !== p.path
-        ? `Attention : ${[layers ? "un calque masqué" : "", p.viewPath !== p.path ? "ce qui a été rogné" : ""].filter(Boolean).join(" et ")} reste dans le fichier sans se voir. Pour l'effacer vraiment, passez par « PDF vers images » puis « Images vers PDF ».`
+        ? `Attention : ${[layers ? "un calque masqué" : "", p.viewPath !== p.path ? "ce qui a été rogné" : ""].filter(Boolean).join(" et ")} reste dans le fichier sans se voir. Pour l'effacer vraiment, passez par « PDF en images » puis « Images en PDF ».`
         : "",
       comments,
     ].filter(Boolean),
