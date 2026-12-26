@@ -113,7 +113,7 @@ describe("photos des actualités Google", () => {
     // PNG à points transparents possibles : posé sur fond blanc, donc en JPEG.
     expect(p[0]).toMatchObject({ photoMediaId: ids.burger, sourceKey: ids.burger, imageMime: "image/jpeg" });
     expect(p[0]!.summary).toMatch(
-      /^🍔 Burger maison(?: : à découvrir dès maintenant|, à savourer|, à partager ou à garder pour vous,) chez Le Patio/,
+      /^🍔 Burger maison(?: : à découvrir dès maintenant|, à savourer|, à partager ou à garder pour vous,) au Patio/,
     );
     expect(p[2]!.summary).toMatch(/^📸 /); // photo au nom de fichier : texte général, jamais « IMG_… »
     expect(p.map((x) => x.summary).join(" ")).not.toMatch(/IMG|unnamed/i);
