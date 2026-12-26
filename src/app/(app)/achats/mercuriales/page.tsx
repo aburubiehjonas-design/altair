@@ -17,6 +17,7 @@ import { familyOf } from "@/lib/purchasing/mercuriale-export";
 import { FillVat } from "./fill-vat";
 import { mercurialesData } from "./mercuriales-donnees";
 import { MercurialesTable } from "./mercuriales-tableau";
+import { closeNote } from "@/lib/purchasing/product-search";
 
 export const metadata: Metadata = { title: "Mercuriales" };
 
@@ -48,6 +49,7 @@ export default async function MercurialesPage({
     link,
     logos,
     matching,
+    close,
     noVat,
     offers,
     own,
@@ -254,6 +256,11 @@ export default async function MercurialesPage({
             </Link>
           ))}
         </nav>
+      )}
+      {close && rows.length > 0 && (
+        <p role="status" className="mb-3 text-sm text-warning" data-close-names>
+          {closeNote(sp.q ?? "")}
+        </p>
       )}
       {!rows.length ? (
         <EmptyState title={offers.length ? "Rien ne correspond" : "Aucune mercuriale pour l'instant"}>

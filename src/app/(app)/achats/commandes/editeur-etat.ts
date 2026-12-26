@@ -1,5 +1,6 @@
 "use client";
 import { trouveMots } from "@/lib/format/sans-accent";
+import { closeNames } from "@/lib/purchasing/product-search";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { francoStatus, type Franco } from "@/lib/purchasing/franco";
 import { useActionState, useMemo, useState } from "react";
@@ -127,9 +128,16 @@ export function useOrderEditor({ catalog, others, initial, supplier, group, draf
         shown: { unit: r.unit, packSize: r.packSize },
       })),
   });
+  const matches = (r: (typeof rows)[number]) => trouveMots(`${r.name} ${r.supplierRef ?? ""}`, q);
+  const close =
+    q && !rows.some(matches)
+      ? closeNames(
+          rows.map((r) => r.name),
+          q,
+        )
+      : null;
   const shown = rows.filter(
-    (r) =>
-      (!q || trouveMots(`${r.name} ${r.supplierRef ?? ""}`, q)) && (!onlyFilled || lineHt(r) || faulty.includes(r)),
+    (r) => (!q || (close ? close.has(r.name) : matches(r))) && (!onlyFilled || lineHt(r) || faulty.includes(r)),
   );
   // Liste ouverte par pas (appli Commande) : 40 produits, les autres à la demande ; une ligne remplie reste toujours visible.
   const drawn = shown.filter((r, i) => i < limit || !!values[r.itemId]?.amount);
@@ -218,6 +226,7 @@ export function useOrderEditor({ catalog, others, initial, supplier, group, draf
     invalid,
     payload,
     shown,
+    close,
     drawn,
     loadSuggestions,
     addOther,

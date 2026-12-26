@@ -1,4 +1,4 @@
-import { searchRank } from "@/lib/purchasing/product-search";
+import { closeNames, searchRank } from "@/lib/purchasing/product-search";
 import { familyKey } from "@/lib/purchasing/product-images";
 import { listFamilyIcons } from "@/lib/services/platform/platform-family-icons";
 import { listFamilySettings } from "@/lib/services/purchasing/purchase-families";
@@ -51,17 +51,25 @@ export async function mercurialesData(
   const chosen = sp.fournisseur ? suppliers.find((x) => x.id === sp.fournisseur) : undefined;
   const chosenCount = chosen ? offers.filter((o) => o.offer.supplierId === chosen.id).length : 0;
   const blankOnly = sp.tva === "aucune";
+  const found = (o: (typeof offers)[number]) =>
+    searchRank(
+      o.itemName,
+      `${o.supplierName} ${o.offer.supplierRef ?? ""} ${o.offer.label ?? ""} ${o.family ?? ""}`,
+      q,
+    ) !== null;
+  const close =
+    q && !offers.some(found)
+      ? closeNames(
+          offers.map((o) => o.itemName),
+          q,
+        )
+      : null;
   const matching = offers
     .filter(
       (o) =>
         (!blankOnly || o.vatRate === null) &&
         (!sp.fournisseur || o.offer.supplierId === sp.fournisseur) &&
-        (!q ||
-          searchRank(
-            o.itemName,
-            `${o.supplierName} ${o.offer.supplierRef ?? ""} ${o.offer.label ?? ""} ${o.family ?? ""}`,
-            q,
-          ) !== null),
+        (!q || (close ? close.has(o.itemName) : found(o))),
     )
     // Recherche par début de mot, comme Commander ; les produits dont le nom commence par la saisie d'abord.
     .sort(
@@ -154,6 +162,7 @@ export async function mercurialesData(
     link,
     logos,
     matching,
+    close,
     noVat,
     offers,
     own,

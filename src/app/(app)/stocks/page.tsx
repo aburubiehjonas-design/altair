@@ -1,4 +1,5 @@
 import { trouveMots } from "@/lib/format/sans-accent";
+import { closeNames, closeNote } from "@/lib/purchasing/product-search";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import { LienIci } from "@/components/ui/lien-ici";
@@ -53,11 +54,18 @@ export default async function StockPage({
     fam = one("famille"),
     zone = one("zone"),
     view = one("vue") || "tous";
+  const matches = (r: (typeof all)[number]) =>
+    trouveMots(`${r.item.name} ${r.item.supplierRef ?? ""}`, q) || (r.item.barcode ?? "") === q.replace(/\s/g, "");
+  const close =
+    q && !all.some(matches)
+      ? closeNames(
+          all.map((r) => r.item.name),
+          q,
+        )
+      : null;
   const rows = all.filter(
     (r) =>
-      (!q ||
-        trouveMots(`${r.item.name} ${r.item.supplierRef ?? ""}`, q) ||
-        (r.item.barcode ?? "") === q.replace(/\s/g, "")) &&
+      (!q || (close ? close.has(r.item.name) : matches(r))) &&
       (!fam || r.item.family === fam) &&
       (!zone || r.item.storageZone === zone) &&
       (view === "tous" ||
@@ -121,6 +129,11 @@ export default async function StockPage({
             <LienIci href="/stocks/inventaires" className="underline">
               Faire un inventaire
             </LienIci>
+          </p>
+        )}
+        {close && rows.length > 0 && (
+          <p role="status" className="mb-3 text-sm text-warning" data-close-names>
+            {closeNote(one("q"))}
           </p>
         )}
         {!all.length ? (
