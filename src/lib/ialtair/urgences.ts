@@ -428,11 +428,12 @@ const URGENCES: readonly RegleDite[] = [
       page: { href: "/administratif/pannes", label: "Signaler la panne" },
     },
   },
-  // « Un livreur est tombé sur le sol mouillé » (CA15-95) : la personne, et non sa livraison.
+  // « Un livreur est tombé sur le sol mouillé » (CA15-95) : la personne, et non sa livraison. Un client ou un salarié a déjà
+  // sa règle, plus précise.
   {
     si: [
       mots(
-        "(?:clients?|clientes?|livreurs?|serveu\\w+|cuisini\\w+|commis|plongeu\\w+|chef|cheffe|salariee?s?|employee?s?|collegues?|enfants?|quelqu un|dame|monsieur|personne|apprentie?|stagiaire|barman|facteur|passante?|visiteur)(?: \\w+){0,3} (?:(?:est|sont|etait) tombee?s?|(?:vient|viennent) de tomber|a (?:glisse|chute|trebuche|fait une chute)|s est (?:etale|cogne|pris)\\w*)",
+        "(?:livreurs?|enfants?|quelqu un|dame|monsieur|personne|facteur|passante?|visiteur)(?: \\w+){0,3} (?:(?:est|sont|etait) tombee?s?|(?:vient|viennent) de tomber|a (?:glisse|chute|trebuche|fait une chute)|s est (?:etale|cogne|pris)\\w*)",
       ),
     ],
     sauf: mots(

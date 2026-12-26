@@ -39,7 +39,7 @@ describe("une personne ou un aliment en danger (CA15-95)", () => {
     ["Le monte-charge est bloqué avec quelqu'un dedans", "Une personne enfermée"],
     ["La porte de la chambre froide ne s'ouvre plus et le commis est dedans", "Une personne enfermée"],
     ["Un livreur est tombé sur le sol mouillé", "Une personne blessée ou qui va mal"],
-    ["La cliente a glissé dans l'escalier", "Une personne blessée ou qui va mal"],
+    ["La cliente a glissé dans l'escalier", "Un client blessé"],
     ["Du verre dans la farine", "Un corps étranger ou un produit dans la nourriture"],
     ["Le pain est moisi", "Un produit douteux"],
     ["Pain rassis, je fais quoi ?", "Du pain rassis"],
