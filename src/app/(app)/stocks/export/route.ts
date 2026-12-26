@@ -5,9 +5,10 @@ import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
 import { stockLevels } from "@/lib/services/purchasing/stocks-niveaux";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { EXPENSE_CATEGORIES } from "@/lib/finance";
+import { listSuppliers } from "@/lib/services/purchasing/purchases-fournisseurs";
+import { stockCsv } from "@/lib/purchasing/stock-export";
 import { todayParis } from "@/lib/web/scope";
-import { csvCell as cell, csvNum as num, fileSlug } from "@/lib/web/csv";
+import { fileSlug } from "@/lib/web/csv";
 
 export async function GET(req: Request) {
   const s = await routeSession();
@@ -26,42 +27,10 @@ export async function GET(req: Request) {
     if (!(e instanceof DomainError)) throw e;
     return new Response("Accès refusé", { status: 403 });
   }
-  const cat = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
-  const head = [
-    "Produit",
-    "Catégorie",
-    "Famille",
-    "Zone",
-    "Unité",
-    "Stock",
-    "Minimum",
-    "Cible",
-    "À commander",
-    "Prix unitaire HT",
-    "Source du prix",
-    "Valeur HT",
-    "Fournisseur habituel (réf.)",
-    "Dernier mouvement",
-  ];
-  const lines = rows.map((r) =>
-    [
-      cell(r.item.name),
-      cell(cat(r.item.category)),
-      cell(r.item.family),
-      cell(r.item.storageZone),
-      cell(r.item.unit),
-      r.quantity === null ? "Donnée manquante" : num(r.quantity),
-      num(r.minStock),
-      num(r.targetStock),
-      num(r.toOrder),
-      r.price ? num(String(r.price.price).replace(/(\.\d{2}\d*?)0+$/, "$1")) : "Donnée manquante",
-      cell(r.price?.source === "reception" ? "réception" : r.price?.source),
-      r.value ? num(r.value.toFixed()) : "Donnée manquante",
-      cell(r.item.supplierRef),
-      (r.lastMovement ?? "").split("-").reverse().join("/"),
-    ].join(";"),
-  );
-  const body = "﻿" + [head.join(";"), ...lines].join("\r\n");
+  const suppliers = hasPermission(s.ctx, "purchases.view")
+    ? new Map((await listSuppliers(s.ctx, { includeArchived: true })).map((x) => [x.id, x.name]))
+    : null;
+  const body = stockCsv(rows, suppliers);
   const name = `altair-stock-${fileSlug(est.e.name)}-${todayParis()}.csv`;
   await logGeneratedDownload(s.ctx, {
     permission: "stock.view",
