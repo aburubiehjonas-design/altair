@@ -10,7 +10,7 @@
  *   les destinataires ne sont prévenus qu'après sa validation, chacun avec ses propres droits. Refus : motif obligatoire.
  *   Valable pour les règles « prévenir » ; une règle « préparer un brouillon » a déjà sa propre validation humaine.
  */
-import { normalizeLabelKey } from "@/lib/finance/sales-metrics";
+import { normalizeLabelKey } from "@/lib/finance/sales-metrics-commun";
 
 export interface RuleConditions {
   weekdays?: number[];
