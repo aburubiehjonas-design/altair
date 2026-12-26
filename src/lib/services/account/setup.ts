@@ -53,7 +53,7 @@ export async function createFirstOwner(
   dbx: DB = defaultDb,
   opts: { ip?: string | null; allowExisting?: boolean } = {},
 ): Promise<FirstOwnerResult> {
-  const policy = validatePasswordPolicy(input.password);
+  const policy = validatePasswordPolicy(input.password, input);
   if (policy) return { ok: false, reason: "policy", message: policy };
   const passwordHash = await hashPassword(input.password);
   return dbx.transaction(async (tx) => {
