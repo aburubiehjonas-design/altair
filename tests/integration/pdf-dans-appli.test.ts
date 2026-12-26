@@ -9,11 +9,13 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import { createSupplier } from "@/lib/services/purchasing/purchases-fournisseurs";
 import {
   allergenMatrixPdf,
+  allergenPosterPdf,
   planFrom,
   productionPlanPdf,
   productionSheetPdf,
   recipePdf,
 } from "@/lib/services/purchasing/recipe-prints";
+import { setAllergenPage } from "@/lib/services/haccp/allergen-matrix";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -80,6 +82,15 @@ describe("documents ouverts depuis l'appli", () => {
   it("allergènes : un produit non vérifié est écrit « À vérifier »", async () => {
     const t = await read(await allergenMatrixPdf(A.ctx, est));
     for (const x of ["Bistrot fictif", "Purée maison", "À vérifier", "Beurre doux"]) expect(t).toContain(x);
+  });
+
+  it("affichette du QR : seulement quand la page des clients est ouverte, avec sa vraie adresse", async () => {
+    expect(await allergenPosterPdf(A.ctx, est, "https://altair.paris")).toBeNull();
+    const page = await setAllergenPage(A.ctx, est, "activer");
+    const t = await read(await allergenPosterPdf(A.ctx, est, "https://altair.paris"));
+    expect(t).toContain("Bistrot fictif");
+    expect(t.replace(/ /g, "")).toContain(`https://altair.paris/allergenes/${page!.token}`);
+    await expect(allergenPosterPdf(B.ctx, est, "https://altair.paris")).rejects.toThrow();
   });
 
   it("mise en place : couverts lus dans l'adresse, valeurs impossibles écartées", async () => {

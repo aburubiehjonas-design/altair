@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useClientValue } from "@/lib/react/use-client-value";
-import { ScanBarcode, X } from "lucide-react";
+import { Flashlight, ScanBarcode, X } from "lucide-react";
 import { BarcodeError, expandUpcE, normalizeBarcode } from "@/lib/stock/barcode";
 
 type Detector = { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string; format?: string }[]> };
@@ -40,10 +40,15 @@ export function BarcodeScan({
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [cameraState, setCamera] = useState<"off" | "on" | "unsupported" | "denied">("off");
+  const [cameraState, setCamera] = useState<"off" | "on" | "unsupported" | "denied" | "busy">("off");
   const hasCamera = useClientValue(() => !!navigator.mediaDevices?.getUserMedia, true);
   const camera = open && !hasCamera ? "unsupported" : cameraState;
+  /** Appli passée derrière une autre : le téléphone coupe l'image, elle restait figée au retour. */
+  const [visible, setVisible] = useState(true);
+  /** Lampe du téléphone, pour une réserve sombre ; null quand l'appareil ne la prête pas (iPhone). */
+  const [lamp, setLamp] = useState<{ track: MediaStreamTrack; on: boolean } | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const cb = useRef(onCode);
   useEffect(() => {
@@ -68,6 +73,13 @@ export function BarcodeScan({
 
   useEffect(() => {
     if (!open) return;
+    const seen = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !visible) return;
     if (!hasCamera) {
       input.current?.focus();
       return;
@@ -86,10 +98,18 @@ export function BarcodeScan({
       const detector = new Ctor({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "itf"] });
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-        if (stopped || !video.current) return;
+        // Fermé pendant la demande d'autorisation : la caméra s'allumait quand même, et restait allumée.
+        if (stopped || !video.current) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
         video.current.srcObject = stream;
         await video.current.play();
+        if (stopped) return;
         setCamera("on");
+        const track = stream.getVideoTracks()[0];
+        const can = track?.getCapabilities?.() as { torch?: boolean } | undefined;
+        if (track && can?.torch) setLamp({ track, on: false });
         const tick = async () => {
           if (stopped || !video.current) return;
           try {
@@ -115,8 +135,9 @@ export function BarcodeScan({
           timer = setTimeout(tick, 250);
         };
         void tick();
-      } catch {
-        setCamera("denied");
+      } catch (e) {
+        if (stopped) return;
+        setCamera(e instanceof DOMException && e.name === "NotAllowedError" ? "denied" : "busy");
         input.current?.focus();
       }
     })();
@@ -125,8 +146,25 @@ export function BarcodeScan({
       if (timer) clearTimeout(timer);
       stream?.getTracks().forEach((t) => t.stop());
       setCamera("off");
+      setLamp(null);
     };
-  }, [open, hasCamera]);
+  }, [open, visible, hasCamera]);
+
+  // L'image s'ouvrait en partie sous la barre du bas : le cadre à viser doit se voir en entier.
+  useEffect(() => {
+    if (cameraState === "on") panel.current?.scrollIntoView({ block: "center" });
+  }, [cameraState]);
+
+  const switchLamp = async () => {
+    if (!lamp) return;
+    const on = !lamp.on;
+    try {
+      await lamp.track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
+      setLamp({ track: lamp.track, on });
+    } catch {
+      setLamp(null);
+    }
+  };
 
   if (!open)
     return (
@@ -134,6 +172,7 @@ export function BarcodeScan({
         type="button"
         onClick={() => {
           setError(null);
+          setVisible(true);
           setOpen(true);
         }}
         data-barcode-open
@@ -143,7 +182,11 @@ export function BarcodeScan({
       </button>
     );
   return (
-    <div className="space-y-3 rounded-2xl border border-accent/40 bg-surface-2/60 p-4" data-barcode-panel>
+    <div
+      ref={panel}
+      className="w-full min-w-0 max-w-lg space-y-3 rounded-2xl border border-accent/40 bg-surface-2/60 p-4"
+      data-barcode-panel
+    >
       <div className="flex items-center justify-between gap-2">
         <p className="text-body font-semibold text-fg">{label}</p>
         <button
@@ -162,7 +205,20 @@ export function BarcodeScan({
         className={camera === "on" ? "aspect-video w-full rounded-xl bg-coal object-cover" : "hidden"}
       />
       {camera === "on" && (
-        <p className="text-xs text-muted">Placez le code-barres dans le cadre : il est lu tout seul.</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-muted">Placez le code-barres dans le cadre : il est lu tout seul.</p>
+          {lamp && (
+            <button
+              type="button"
+              onClick={() => void switchLamp()}
+              aria-pressed={lamp.on}
+              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs"
+              data-barcode-lamp
+            >
+              <Flashlight className="h-4 w-4" aria-hidden /> {lamp.on ? "Éteindre" : "Lampe"}
+            </button>
+          )}
+        </div>
       )}
       {camera === "unsupported" && (
         <p className="text-xs text-muted">
@@ -171,7 +227,16 @@ export function BarcodeScan({
         </p>
       )}
       {camera === "denied" && (
-        <p className="text-xs text-warning">Caméra indisponible ou refusée : tapez les chiffres sous le code-barres.</p>
+        <p className="text-xs text-warning">
+          Caméra refusée : autorisez-la pour ALTAIR dans les réglages du téléphone, ou tapez les chiffres sous le
+          code-barres.
+        </p>
+      )}
+      {camera === "busy" && (
+        <p className="text-xs text-warning">
+          La caméra ne répond pas (une autre appli l&apos;utilise peut-être) : fermez puis rouvrez le lecteur, ou tapez
+          les chiffres sous le code-barres.
+        </p>
       )}
       <div className="flex gap-2">
         <input
