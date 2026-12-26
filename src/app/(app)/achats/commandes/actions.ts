@@ -355,7 +355,7 @@ export async function approveOrderAction(_p: OrderState, f: FormData): Promise<O
     // Demandée il y a quelques jours : sa date a pu passer, ou l'heure limite du fournisseur (C03-307).
     const o = await getOrder(s.ctx, id);
     if (o?.order.approvalRequestedAt) await assertDeliveryDate(s.ctx, o.order.supplierId, o.order.expectedDate);
-    number = await approveOrder(s.ctx, id);
+    number = await approveOrder(s.ctx, id, undefined, str(f, "total") || undefined);
     mailed = (
       await emailOrderToSupplier(s.ctx, id, s.org.name).catch((e) => {
         console.error("[validation] e-mail", e);

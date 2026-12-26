@@ -56,7 +56,7 @@ export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedO
           </p>
           {hasPermission(s.ctx, "purchases.approve") ? (
             <div className="mt-3 max-w-md">
-              <ApprovalActions orderId={id} />
+              <ApprovalActions orderId={id} totalHt={o.totalHt} />
             </div>
           ) : (
             <p className="text-meta text-muted">

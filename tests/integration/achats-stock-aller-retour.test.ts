@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { todayParis } from "@/lib/web/scope";
 import { pool } from "@/lib/db/pool";
 import { readInventoryFile } from "@/lib/imports/inventory-file";
 import { stockCsv } from "@/lib/purchasing/stock-export";
@@ -20,7 +21,7 @@ vi.mock("@/lib/auth/session", async (original) => ({
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, sup: string;
 const ids: string[] = [];
-const today = new Date().toISOString().slice(0, 10);
+const today = todayParis();
 
 beforeAll(async () => {
   await resetTestDatabase();

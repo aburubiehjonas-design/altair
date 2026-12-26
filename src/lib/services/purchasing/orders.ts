@@ -193,7 +193,16 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
   const data = orderLinesSchema.parse(input);
   const kept = data.lines.filter((l) => new D(l.amount).gt(0));
   if (new Set(kept.map((l) => l.itemId)).size !== kept.length) throw new OrderError("Un produit apparaît deux fois.");
-  return dbx.transaction((tx) => writeDraftLines(ctx, o, data, kept, tx));
+  const saved = await dbx.transaction((tx) => writeDraftLines(ctx, o, data, kept, tx));
+  // Commande à valider changée entre-temps : l'alerte des responsables annonçait encore l'ancien montant (C03-309).
+  const totalHt = saved.linesHt.add(saved.fee);
+  if (o.approvalRequestedAt && !totalHt.sub(Money.of(o.totalHt)).isZero()) {
+    await settleNotifications(dbx, ctx.organizationId, { kinds: ["commande_a_valider"], href: orderHref(id) });
+    const approvers = await membersWith(dbx, ctx.organizationId, "purchases.approve", o.establishmentId, ctx.userId);
+    const detail = `Montant modifié : ${formatEUR(Money.of(o.totalHt))} avant.`;
+    await notifyApproval(ctx, { ...o, totalHt: totalHt.toFixed() }, "commande_a_valider", approvers, detail, dbx);
+  }
+  return saved;
 }
 
 /**
@@ -488,7 +497,7 @@ export async function sendOrder(
   ctx: AccessContext,
   id: string,
   dbx: DB = defaultDb,
-  opts: { fromGroup?: boolean; approved?: boolean } = {},
+  opts: { fromGroup?: boolean; approved?: boolean; seenTotalHt?: string } = {},
 ) {
   assertPermission(ctx, "purchases.manage");
   const o = await mustLoad(ctx, id, dbx, ["draft"]);
@@ -542,6 +551,7 @@ export async function sendOrder(
     try {
       await dbx.transaction(async (tx) => {
         await lockOrder(tx, ctx, id, ["draft"]);
+        if (opts.seenTotalHt) await assertSeenTotalUnchecked(tx, id, opts.seenTotalHt);
         if (!opts.fromGroup) await refreshDraftFeesUnchecked(tx, ctx.organizationId, o.supplierId, id);
         if (!opts.fromGroup && !opts.approved) await assertBudgetUnchecked(tx, ctx, id);
         const [{ k }] = (await tx
@@ -569,7 +579,11 @@ export async function sendOrder(
           before: { status: o.status },
           after: { status: "sent", number, customerRef: customerRef || null },
         });
+        await settleNotifications(tx, ctx.organizationId, { kinds: ["commande_a_valider"], href: orderHref(id) });
       });
+      // Envoyée depuis le bon par un responsable, sans passer par « Valider » : la personne qui attendait l'apprend aussi.
+      if (o.approvalRequestedAt && o.approvalRequestedBy)
+        await notifyApproval(ctx, o, "commande_validee", [o.approvalRequestedBy], `Bon ${number}.`, dbx);
       return number;
     } catch (e) {
       if (!/purchase_orders_number_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
@@ -617,6 +631,21 @@ async function assignCostCenterUnchecked(ctx: AccessContext, id: string, dbx: DB
  * Notifications de validation (lot 3 de l'audit Achats, A-19) : « commande à valider » aux personnes qui peuvent valider dans
  * l'établissement, puis « commande validée / refusée » à la personne qui l'a passée. Cloche et téléphone selon les préférences.
  */
+/** Lien d'un bon dans ses alertes : sert à les envoyer et à les retirer. */
+export const orderHref = (id: string) => `/achats/commandes/${id}`;
+
+async function assertSeenTotalUnchecked(tx: Tx, id: string, seen: string) {
+  const [o] = await tx
+    .select({ totalHt: schema.purchaseOrders.totalHt })
+    .from(schema.purchaseOrders)
+    .where(eq(schema.purchaseOrders.id, id));
+  if (/^\d+(\.\d+)?$/.test(seen) && Money.of(o!.totalHt).sub(Money.of(seen)).isZero()) return;
+  throw new OrderError(
+    `Cette commande vient d'être modifiée : elle est maintenant à ${formatEUR(Money.of(o!.totalHt))} HT. Relisez-la avant de la valider.`,
+    { code: "conflit" },
+  );
+}
+
 async function notifyApproval(
   ctx: AccessContext,
   o: typeof schema.purchaseOrders.$inferSelect,
@@ -632,7 +661,7 @@ async function notifyApproval(
     .from(schema.suppliers)
     .where(eq(schema.suppliers.id, o.supplierId));
   const name = sup?.name ?? "fournisseur";
-  const total = `${Money.of(o.totalHt).toFixed().replace(".", ",")} € HT`;
+  const total = `${formatEUR(Money.of(o.totalHt))} HT`;
   const title =
     kind === "commande_a_valider"
       ? `Commande à valider : ${name} (${total})`
@@ -645,7 +674,7 @@ async function notifyApproval(
     title,
     body: detail,
     establishmentId: o.establishmentId,
-    href: `/achats/commandes/${o.id}`,
+    href: orderHref(o.id),
   });
 }
 
@@ -699,11 +728,17 @@ export async function sendOrRequestApproval(
 }
 
 /** Validation en un clic (v0.401) : la commande à valider part chez le fournisseur, comme un envoi normal. */
-export async function approveOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+export async function approveOrder(
+  ctx: AccessContext,
+  id: string,
+  dbx: DB = defaultDb,
+  /** Montant affiché au responsable : modifiée depuis, la commande est à relire avant de partir (C03-309). */
+  seenTotalHt?: string,
+) {
   assertPermission(ctx, "purchases.approve");
   const o = await mustLoad(ctx, id, dbx, ["draft"]);
   if (!o.approvalRequestedAt) throw new OrderError("Cette commande n'attend pas de validation.");
-  const number = await sendOrder(ctx, id, dbx, { approved: true });
+  const number = await sendOrder(ctx, id, dbx, { approved: true, seenTotalHt });
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.purchaseOrders)
@@ -717,13 +752,7 @@ export async function approveOrder(ctx: AccessContext, id: string, dbx: DB = def
       entityId: id,
       after: { number, totalHt: o.totalHt, costCenter: o.costCenter },
     });
-    await settleNotifications(tx, ctx.organizationId, {
-      kinds: ["commande_a_valider"],
-      href: `/achats/commandes/${id}`,
-    });
   });
-  if (o.approvalRequestedBy)
-    await notifyApproval(ctx, o, "commande_validee", [o.approvalRequestedBy], `Bon ${number}.`, dbx);
   return number;
 }
 
@@ -757,7 +786,7 @@ export async function rejectOrder(ctx: AccessContext, id: string, reason: string
     });
     await settleNotifications(tx, ctx.organizationId, {
       kinds: ["commande_a_valider"],
-      href: `/achats/commandes/${id}`,
+      href: orderHref(id),
     });
   });
   if (o.approvalRequestedBy)
@@ -805,7 +834,7 @@ export async function cancelOrder(ctx: AccessContext, id: string, reason: string
     });
     await settleNotifications(tx, ctx.organizationId, {
       kinds: ["commande_a_valider"],
-      href: `/achats/commandes/${id}`,
+      href: orderHref(id),
     });
   });
 }
