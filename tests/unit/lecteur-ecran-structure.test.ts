@@ -29,6 +29,8 @@ describe("structure lue par un lecteur d'écran", () => {
   it("une zone qui défile dans un repli ouvert après coup se parcourt au clavier", () => {
     const source = readFileSync("src/components/shell/scroll-regions.tsx", "utf8");
     expect(source).toContain('document.addEventListener("toggle", onResize, true)');
+    // Un bloc de texte arrivé après l'ouverture (journal) porte lui-même son focus et son nom.
+    expect(where(/<pre\b(?=[^>]*overflow-)(?![^>]*tabIndex)[^>]*>/g)).toEqual([]);
   });
 
   it("les couleurs d'absence restent lisibles (contraste d'au moins 4,5)", () => {

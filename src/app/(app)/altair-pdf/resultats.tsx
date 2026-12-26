@@ -427,7 +427,12 @@ function OcrView({ data }: { data: { text: string; doubtful: { text: string; con
   return (
     <Card className="p-3" data-pdf-ocr>
       <p className="mb-2 text-xs text-muted">Mots surlignés : lecture incertaine, à relire ({data.doubtful.length}).</p>
-      <pre tabIndex={0} aria-label="Texte lu" className="max-h-96 overflow-auto whitespace-pre-wrap text-sm">
+      <pre
+        tabIndex={0}
+        role="group"
+        aria-label="Texte lu"
+        className="max-h-96 overflow-auto whitespace-pre-wrap text-sm"
+      >
         {parts.slice(0, 20000).map((p, i) =>
           doubt.has(p) ? (
             <mark key={i} className="rounded bg-warning/20 px-0.5">

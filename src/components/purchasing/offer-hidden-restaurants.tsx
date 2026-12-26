@@ -34,7 +34,7 @@ export function OfferHiddenRestaurants({
         ? { "data-supplier-hidden-restaurants": label }
         : { "data-offer-hidden-restaurants": "" })}
     >
-      <summary className="min-h-6 cursor-pointer list-none content-center text-xs font-medium text-muted hover:text-fg hover:underline">
+      <summary className="min-h-7 cursor-pointer list-none content-center text-xs font-medium text-muted hover:text-fg hover:underline">
         {n ? `Masqué pour ${n}/${clients.length}` : "Masquer…"}
       </summary>
       <div

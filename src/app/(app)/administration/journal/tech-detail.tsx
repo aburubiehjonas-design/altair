@@ -6,7 +6,12 @@ import type { AuditEntryDetail } from "@/lib/services/compliance/audit-journal";
 function Json({ v }: { v: unknown }) {
   if (v === null || v === undefined) return <span className="text-muted">—</span>;
   return (
-    <pre className="max-h-48 max-w-md overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-2/70 p-2 text-xs leading-snug">
+    <pre
+      tabIndex={0}
+      role="group"
+      aria-label="Détail technique"
+      className="max-h-48 max-w-md overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-2/70 p-2 text-xs leading-snug"
+    >
       {JSON.stringify(v, null, 1)}
     </pre>
   );
