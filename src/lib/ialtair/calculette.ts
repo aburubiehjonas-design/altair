@@ -2,6 +2,7 @@
  * Les calculs du quotidien dont tous les nombres sont dans la question : « 80 plats à 15 € », « 7 h 30 fois 5 jours »,
  * « prix au kilo si 250 g coûtent 4 € ». Aucune donnée lue, aucun flottant : `Money` et `D`.
  */
+import { enChiffres } from "./nombres";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { BENCHMARKS } from "@/lib/finance/explain";
 import type { Calcul } from "./savoir";
@@ -131,7 +132,7 @@ const REGLES: readonly Regle[] = [
   // « Mon loyer est de 4 500 €, c'est trop ? » : les ventes qu'il faut pour que ce loyer reste au repère.
   [
     new RegExp(
-      `^(?=.*(?<= |^)(?:trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup)(?= |$))(?:je (?:paie|paye) |j ai )?(?:un |mon |le )?(?:loyer (?:est |a )?(?:de |a )?${N} ?(?:€|euros?)|${N} ?(?:€|euros?) (?:de |d )loyer)(?: par mois| mensuel| ht)*(?: (?:c est|est ce que c est|est ce|trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup|un peu))*$`,
+      `^(?=.*(?<= |^)(?:trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup|vende|vendre|faire)(?= |$))(?:je (?:paie|paye) |j ai )?(?:un |mon |le )?(?:loyer (?:est |a )?(?:de |a )?${N} ?(?:€|euros?)|${N} ?(?:€|euros?) (?:de |d )loyer)(?: par mois| mensuel| ht)*(?: (?:c est|est ce que c est|est ce|trop|normal|cher|eleve|bien|correct|raisonnable|beaucoup|un peu|(?:(?:il )?(?:faut|faudrait) (?:que )?(?:je |on )?|(?:je|on) (?:dois|doit) )?(?:vende?|vendre|faire|fasse) combien(?: (?:par mois|de (?:ventes|ca)))?|combien (?:je dois|il faut|faut il|dois je) (?:vendre|faire)))*$`,
     ),
     (m) => {
       const loyer = lire((m[1] ?? m[2])!);
@@ -847,7 +848,17 @@ const REGLES: readonly Regle[] = [
 
 /** Un calcul dont la question donne tous les nombres ; `null` : la question demande autre chose. */
 export function calculette(texte: string): Calcul | null {
-  const q = texte.replace(/\s+/g, " ").trim();
+  const q = enChiffres(texte.replace(/\s+/g, " ").trim())
+    // « 5 kilos à 180 g, ça fait combien de portions ? » : le même calcul, dit dans l'autre sens.
+    .replace(
+      /^(?:avec |j ai )?(\d+(?:,\d+)? ?(?:kg|kilos?)(?: (?:de |d )[a-z]+)?) (?:a|de|en portions de) (\d+ ?g(?:rammes?)?)(?: (?:ca fait|ca donne|font|donnent|je fais|on fait))? combien (?:de )?(?:portions?|parts?|assiettes?)$/,
+      "combien de portions dans $1 a $2",
+    )
+    // « Combien de portions de 180 g dans 5 kilos ? »
+    .replace(
+      /^(combien (?:de |d )(?:portions?|parts?|assiettes?|steaks?|paves?)(?: de [a-z]+)?) de (\d+(?:,\d+)? ?g(?:rammes?)?) ((?:dans|avec|pour|sur) \d+(?:,\d+)? ?(?:kg|kilos?|g|grammes?)(?: (?:de |d )[a-z]+)?)$/,
+      "$1 $3 a $2",
+    );
   for (const [re, faire] of REGLES) {
     const m = re.exec(q);
     const c = m && faire(m);

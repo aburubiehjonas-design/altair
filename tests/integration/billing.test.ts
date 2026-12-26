@@ -1,6 +1,6 @@
 /** Abonnement de bout en bout : signature, factures, fichier de la banque, refus, virement, fermeture, reprise, arrêt. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -12,6 +12,7 @@ import { saveSettings, settingsView } from "@/lib/services/billing/settings";
 import {
   changeIban,
   declareTransfer,
+  MAX_SIGNATURES_A_DAY,
   memberBilling,
   memberInvoice,
   setStop,
@@ -29,6 +30,7 @@ import {
 } from "@/lib/services/billing/collections";
 import {
   allowDespiteDebt,
+  billingBeforeDeletion,
   billingOverview,
   clientBilling,
   debitsView,
@@ -36,10 +38,13 @@ import {
   stopNow,
 } from "@/lib/services/billing/billing-admin";
 import { membersWithoutOffer, openOfferToMembers, runBilling } from "@/lib/services/billing/billing-run";
+import { issueDue } from "@/lib/services/billing/invoices";
+import { deleteClientNow } from "@/lib/services/platform/platform-admin";
 import { runEinvoices } from "@/lib/services/billing/einvoices";
 import { invoicePdf } from "@/lib/billing/documents";
 import { pdfOfInvoice } from "@/lib/services/billing/invoice-pdf";
 import { requestAccountClosure } from "@/lib/services/account/account-closure";
+import { droitsDesRestaurants } from "../../scripts/db-roles";
 import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 type Tenant = Awaited<ReturnType<typeof makeTenant>>;
@@ -108,14 +113,16 @@ type Member = Awaited<ReturnType<typeof member>>;
 
 /** Signature telle que le formulaire l'envoie, avec les coordonnées déjà affichées. */
 async function sign(m: Pick<Member, "ctx">, day: string, over: Partial<Parameters<typeof subscribe>[2]> = {}) {
-  const page = (await memberBilling(m.ctx, "patron@exemple.fr", at(day)))!;
+  const page = (await withTenant(m.ctx.organizationId, () => memberBilling(m.ctx, "patron@exemple.fr", at(day))))!;
   const o = page.offer!;
-  return subscribe(
-    m.ctx,
-    "Le Patron",
-    { companyId: o.companyId, ...o.debtor, iban: IBANS[0]!, accepted: true, terms: page.contract!.terms, ...over },
-    meta,
-    at(day),
+  return withTenant(m.ctx.organizationId, () =>
+    subscribe(
+      m.ctx,
+      "Le Patron",
+      { companyId: o.companyId, ...o.debtor, iban: IBANS[0]!, accepted: true, terms: page.contract!.terms, ...over },
+      meta,
+      at(day),
+    ),
   );
 }
 const invoices = (m: Tenant) => db.select().from(I).where(eq(I.accountRef, m.org.id)).orderBy(I.number);
@@ -133,6 +140,12 @@ let P: Tenant;
 let admin = "";
 beforeAll(async () => {
   await resetTestDatabase();
+  // Droits du serveur en ligne : les tables de l'éditeur sont fermées aux restaurants (C13-166).
+  const c = await pool.connect();
+  await c.query("BEGIN");
+  await droitsDesRestaurants(c);
+  await c.query("COMMIT");
+  c.release();
   P = await makeTenant("Plateforme");
   admin = P.userId;
   await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, P.org.id));
@@ -291,6 +304,35 @@ describe("signer", () => {
       terms: old.contract!.terms,
     };
     await expect(subscribe(late.ctx, "P", after, meta, at("2027-05-02"))).rejects.toThrow(/Rechargez/);
+  });
+  it("chaque signature prévient le propriétaire, et un compte n'en fait pas partir des dizaines", async () => {
+    const m = await member("Avis", "2027-05-01");
+    await sign(m, "2027-04-05", { email: "quelqu.un@ailleurs.fr" });
+    const change = (n: number) =>
+      changeIban(
+        m.ctx,
+        "Le Patron",
+        { companyId: m.companyId, iban: IBANS[n % 2 ? 1 : 2]!, accepted: true },
+        meta,
+        at("2027-04-05"),
+      );
+    for (let n = 1; n < MAX_SIGNATURES_A_DAY; n++) await change(n);
+    await expect(change(MAX_SIGNATURES_A_DAY)).rejects.toThrow(/Trop de documents signés/);
+    const N = schema.notifications;
+    const told = await db
+      .select({ title: N.title, userId: N.userId })
+      .from(N)
+      .where(and(eq(N.organizationId, m.org.id), eq(N.kind, "mandat_signe")));
+    expect(told.filter((x) => x.title === "Abonnement à ALTAIR signé" && x.userId === m.userId)).toHaveLength(1);
+    expect(told.some((x) => x.title.startsWith("Compte bancaire des prélèvements"))).toBe(true);
+    // Le lendemain, un vrai changement passe.
+    await changeIban(
+      m.ctx,
+      "Le Patron",
+      { companyId: m.companyId, iban: IBANS[0]!, accepted: true },
+      meta,
+      at("2027-04-07"),
+    );
   });
   it("seul le propriétaire signe ; un compte ne voit ni ne télécharge rien d'un autre", async () => {
     const [a, b] = [await member("IsoA", "2027-02-01"), await member("IsoB", "2027-02-01")];
@@ -555,6 +597,25 @@ describe("plusieurs restaurants", () => {
     const july = (await invoices(m)).filter((x) => x.periodStart === "2027-07-01");
     expect(july.map((x) => [x.subscriptionId, x.htCents])).toEqual([[old!.id, 24900]]);
   });
+  it("un restaurant abonné sur deux pendant la période gratuite : ouvert jusqu'au bout, e-mails à la bonne date", async () => {
+    const m = await member("Avance", "2027-03-01");
+    await place(m, "Avance bis");
+    await sign(m, "2026-12-26");
+    await runBilling(at("2026-12-26"));
+    const end = parisMidnight("2027-03-01");
+    expect(await state(m, "2026-12-27")).toMatchObject({ kind: "impaye", why: "etablissement", until: end });
+    await runBilling(at("2027-01-10"));
+    const marks = async () => {
+      const B = schema.billingAccounts;
+      const [a] = await db.select({ r: B.reminders }).from(B).where(eq(B.organizationId, m.org.id));
+      return Object.keys(a!.r).filter((k) => k.startsWith("sans-abonnement"));
+    };
+    expect(await marks()).toEqual(["sans-abonnement:2026-12-26"]);
+    expect((await state(m, "2027-02-28"))?.kind).toBe("impaye");
+    await runBilling(at("2027-02-27"));
+    expect(await marks()).toContain("sans-abonnement-rappel:2026-12-26");
+    expect((await state(m, "2027-03-02"))?.kind).toBe("coupe");
+  });
   it("deux sociétés : un mandat et une facture au nom de chacune", async () => {
     const m = await member("Holding", "2027-05-01");
     await place(m, "Filiale");
@@ -640,7 +701,7 @@ describe("cas du fondateur", () => {
     const [c] = await db.select().from(schema.companies).where(eq(schema.companies.id, a.companyId));
     const b = await member("Nouveau", "2027-05-01");
     await db.update(schema.companies).set({ siren: c!.siren }).where(eq(schema.companies.id, b.companyId));
-    await expect(sign(b, "2027-05-03")).rejects.toThrow(/ancien compte/);
+    await expect(sign(b, "2027-05-03")).rejects.toThrow(/^Nous devons vérifier un point avant d'abonner cette société/);
     expect((await memberBilling(b.ctx, "x@y.fr", at("2027-05-03")))!.blockedByDebt).toBe(true);
     expect((await clientBilling(admin, b.org.id, db, at("2027-05-03")))!.formerDebt).toBe(true);
     await markTransfer(admin, toTransfer[0]!.id, meta, at("2027-05-04"));
@@ -648,6 +709,62 @@ describe("cas du fondateur", () => {
     await undoTransfer(admin, toTransfer[0]!.id, meta, at("2027-05-04"));
     await allowDespiteDebt(admin, b.org.id, meta, db, at("2027-05-05"));
     expect((await sign(b, "2027-05-05")).toTransfer).toHaveLength(1);
+  });
+  it("compte supprimé : facture et mandat détachés, avis et avoir envoyés quand même, somme due toujours comptée", async () => {
+    const m = await member("Parti", "2027-05-01");
+    await sign(m, "2027-04-05");
+    const signed = await db
+      .select()
+      .from(schema.billingMandates)
+      .where(
+        eq(schema.billingMandates.rum, (await clientBilling(admin, m.org.id, db, at("2027-04-05")))!.mandates[0]!.rum),
+      );
+    await db.transaction((tx) => issueDue(tx, m.org.id, at("2027-04-10")));
+    const [unsent] = await invoices(m);
+    expect(unsent!.mailedAt).toBeNull();
+    expect(await billingBeforeDeletion(admin, m.org.id, db, at("2027-04-10"))).toEqual({
+      live: 1,
+      invoices: 1,
+      ttcCents: unsent!.ttcCents,
+    });
+    await deleteClientNow(admin, { organizationId: m.org.id, confirmName: m.org.name }, meta);
+    const [kept] = await invoices(m);
+    expect(kept).toMatchObject({ organizationId: null, accountRef: m.org.id, status: "a-prelever" });
+
+    expect((await runBilling(at("2027-04-11"))).failed).toBe(0);
+    const [mandate] = await db
+      .select()
+      .from(schema.billingMandates)
+      .where(eq(schema.billingMandates.id, signed[0]!.id));
+    expect(mandate!.organizationId).toBeNull();
+    expect(mandate!.endedAt).not.toBeNull();
+    const sent = await db
+      .select()
+      .from(schema.emailOutbox)
+      .where(like(schema.emailOutbox.subject, `%${kept!.number}%`));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).not.toContain("/administration/abonnement");
+    expect((await debitsView(admin)).unsent).toBe(0);
+
+    // Le mandat fermé sert encore à la dernière facture, puis le refus se voit dans l'Admin.
+    const b = await createBatch(admin, meta, at("2027-04-12"));
+    expect((await batchXml(admin, b.id, meta)).xml).toContain(mandate!.rum);
+    await reportRefusal(admin, kept!.id, "provision", meta, at("2027-04-19"));
+    const o = await billingOverview(admin, at("2027-04-19"));
+    expect(o.members.some((x) => x.id === m.org.id)).toBe(false);
+    expect(o.owedTtc).toBe(kept!.ttcCents);
+    await cancelInvoice(admin, kept!.id, meta, at("2027-04-20"));
+    await runBilling(at("2027-04-20"));
+    expect(await mails()).toEqual(expect.arrayContaining([expect.stringContaining("avoir")]));
+  });
+  it("une anomalie à vérifier passe en tête de la liste des membres", async () => {
+    await member("Aaa calme", "2027-05-01");
+    const z = await member("Zzz anomalie", "2027-05-01");
+    await db
+      .update(schema.billingAccounts)
+      .set({ alert: "Une facture manque." })
+      .where(eq(schema.billingAccounts.organizationId, z.org.id));
+    expect((await billingOverview(admin, at("2027-04-05"))).members[0]!.id).toBe(z.org.id);
   });
   it("compte suspendu : ses mois ne sont jamais facturés ; période gratuite prolongée d'un geste", async () => {
     const m = await member("Suspendu", "2027-05-01");

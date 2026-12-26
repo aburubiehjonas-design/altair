@@ -13,7 +13,7 @@ const FIN =
   "ai|as|a|ont|avons|on|je|j|nous|vous|il|ils|est|sont|vend|vends|vendons|vendu|vendus|vendue|vendues|fait|faites|faits|encaisse|servi|servis|achete|achetes|depense|hier|avant|aujourd|demain|en|dans|au|aux|par|pour|sur|depuis|entre|du|ce|cet|cette|ces|la|le|les|l|chez|qui|que|qu|et|ou|avec|pendant|cumule|total|svp|stp|merci|contre|vs|combien|represente|rapporte|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|dernier|derniere|derniers|dernieres|prochain|prochaine|moyen|moyenne|ht|ttc";
 /** Mots qui suivent « ventes de » sans désigner un produit. */
 const PAS_UN_PRODUIT = new Set(
-  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel toussaint paques ete hiver printemps automne ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes cash liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix douze quinze vingt trente pont premier premiere premiers premieres deuxieme troisieme quatrieme cinquieme seconde second eme quinzaine quinzaines meme memes epoque date dates`.split(
+  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel toussaint assomption armistice ascension pentecote paques ete hiver printemps automne ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes cash liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix douze quinze vingt trente pont premier premiere premiers premieres deuxieme troisieme quatrieme cinquieme seconde second eme quinzaine quinzaines meme memes epoque date dates`.split(
     " ",
   ),
 );
@@ -127,7 +127,10 @@ export function lieuDemande(texte: string): string | null {
   return (
     ici(
       "(?:en|a la|au|a l|de la|du|de l|la|le|l) (terrasse|salle|bar|comptoir|etage|jardin|rooftop|patio|cuisine|plonge)",
-    ).exec(texte)?.[1] ?? null
+    ).exec(texte)?.[1] ??
+    // « L'équipe de salle », « le personnel en cuisine » : une partie de l'équipe.
+    ici("(?:equipe|personnel|brigade|salaires?|employes?) (?:de |en )(salle|cuisine|plonge)").exec(texte)?.[1] ??
+    null
   );
 }
 

@@ -8,6 +8,7 @@ const box = vi.hoisted(() => ({
 }));
 vi.mock("imapflow", () => ({
   ImapFlow: class {
+    on = () => undefined;
     connect = async () => undefined;
     logout = async () => undefined;
     getMailboxLock = async () => ({ release: () => undefined });

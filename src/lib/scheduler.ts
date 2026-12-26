@@ -815,6 +815,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         const b = await runBilling(now);
         if (b.mails || b.invoices || b.failed)
           info(`abonnements : ${b.mails} e-mail(s), ${b.invoices} facture(s), ${b.failed} en échec`);
+        // Facture, fermeture ou avis de prélèvement manqué : la supervision doit le dire (C14-157).
+        if (b.failed) throw new Error(`abonnements : ${b.failed} traitement(s) en échec, repris à la passe suivante`);
       },
     },
     // Factures d'abonnement transmises en facture électronique par le Pennylane d'AJM (rien sans sa clé).

@@ -4,7 +4,7 @@
  * plateforme, une seule fois chacun.
  */
 import { createHash } from "node:crypto";
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { open } from "@/lib/auth/secret-box";
@@ -40,7 +40,7 @@ import {
 } from "@/lib/billing/calendar";
 import { contractPdf } from "@/lib/billing/documents";
 import { centsLabel } from "@/lib/billing/pricing";
-import { GRACE_DAYS, MARK, dueFreeReminder, warnedOfEnd, type BillingState } from "@/lib/billing/state";
+import { MARK, dueFreeReminder, missingUntil, warnedOfEnd, type BillingState } from "@/lib/billing/state";
 import { pluriel } from "@/lib/format/pluriel";
 import {
   accountWithState,
@@ -138,7 +138,7 @@ export function dueNotices({ account: a, state, live, owed, received, iban }: Fa
       receivedMail({ ...b, number: i.number, ttcCents: i.ttcCents, open: state.kind !== "coupe" }),
     );
   if (live.length && a.missingSince && !owed.length) {
-    const until = new Date(a.missingSince.getTime() + GRACE_DAYS * DAY);
+    const until = missingUntil(a.missingSince, a.freeUntil);
     const cut = now >= until;
     const step = cut ? "-ferme" : until.getTime() - now.getTime() <= LAST_CALL_DAYS * DAY ? "-rappel" : "";
     add(`sans-abonnement${step}:${parisDay(a.missingSince)}`, (b) => missingPlaceMail({ ...b, until, cut }));
@@ -216,11 +216,24 @@ async function sendDocuments(tx: Tx, box: Mailbox, id: string, organization: str
     await tx.update(M).set({ mailedAt: now }).where(eq(M.id, m.id));
     mails++;
   }
+  return mails + (await mailInvoices(tx, box, eq(I.organizationId, id), () => base, editor, now));
+}
+
+/** Factures et avoirs pas encore envoyés, avec leur PDF, à l'adresse écrite sur la facture. */
+async function mailInvoices(
+  tx: Tx,
+  box: Mailbox,
+  whose: SQL,
+  baseOf: (i: Invoice) => Base,
+  editor: Creditor,
+  now: Date,
+) {
+  let mails = 0;
   const invoices = await tx
     .select({ i: I, m: M })
     .from(I)
     .innerJoin(M, eq(M.id, I.mandateId))
-    .where(and(eq(I.organizationId, id), isNull(I.mailedAt)))
+    .where(and(whose, isNull(I.mailedAt)))
     .orderBy(asc(I.number));
   for (const { i, m } of invoices) {
     const pdf = await pdfOfInvoice(i, m, editor);
@@ -229,7 +242,7 @@ async function sendDocuments(tx: Tx, box: Mailbox, id: string, organization: str
       i.status === "a-prelever" || i.status === "en-banque"
         ? { last4: m.ibanLast4, rum: m.rum, creditorId: m.creditorId }
         : null;
-    const mail = invoiceMail({ ...base, invoice: { ...i, debit, iban: editor.iban } });
+    const mail = invoiceMail({ ...baseOf(i), invoice: { ...i, debit, iban: editor.iban } });
     const out = { kind: BILLING_MAIL_KIND, to: i.buyer.email, attachmentId, ...mail };
     if (!(await enqueueMail(tx, box.organizationId, out, box.cfg))) continue;
     await tx.update(I).set({ mailedAt: now }).where(eq(I.id, i.id));
@@ -512,6 +525,12 @@ export async function runBilling(now = new Date(), dbx: DB = defaultDb) {
           for (const n of dueNotices(facts, now))
             if (await send(tx, box, { organizationId: id, organization }, n, now)) r.mails++;
         });
+      });
+    // Compte supprimé avant l'envoi : sans cet avis, sa facture ne serait jamais prélevable, et son avoir jamais reçu (C14-158).
+    if (box)
+      await attempt("factures des anciens comptes", async () => {
+        const base = (i: Invoice) => ({ name: "", organization: i.buyer.name, link: "" });
+        r.mails += await dbx.transaction((tx) => mailInvoices(tx, box, isNull(I.organizationId), base, editor, now));
       });
     await attempt("contrôle des factures", () => checkInvoices(dbx, now));
     if (box) await attempt("rappel au fondateur", () => mailTodo(dbx, box, now));

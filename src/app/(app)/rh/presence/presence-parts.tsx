@@ -24,6 +24,7 @@ export const PROOF_DOT: Record<PresenceProof, string> = {
   pointe: "bg-accent",
   valide: "bg-accent",
   absent: "bg-ko-bright",
+  a_trancher: "bg-rust",
   a_valider: "bg-rust",
   manquant: "bg-ko-bright",
   a_venir: "bg-stone",
@@ -153,6 +154,7 @@ export function DayContent({ d, proof }: { d: PresenceDay; proof: boolean }) {
       {(d.proof === "manquant" || d.proof === "absent") && (
         <p className="font-semibold text-ko-bright">{PROOF_LABELS[d.proof]}</p>
       )}
+      {d.proof === "a_trancher" && <p className="font-semibold text-rust">{PROOF_LABELS[d.proof]}</p>}
       <PendingPunches d={d} />
     </>
   );
@@ -210,7 +212,7 @@ export function ProofBadge({ d }: { d: PresenceDay }) {
             ? "text-ok"
             : d.proof === "manquant" || d.proof === "absent"
               ? "text-ko-bright"
-              : d.proof === "a_valider"
+              : d.proof === "a_valider" || d.proof === "a_trancher"
                 ? "text-rust"
                 : "text-fg",
         )}

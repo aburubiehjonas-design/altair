@@ -12,3 +12,6 @@ if ! psql -h localhost -U altair -d postgres -tAc "select 1 from pg_database whe
 else
   psql -h localhost -U altair -d postgres -c "drop database if exists altair_dev" -c "create database altair_dev template altair_tpl"
 fi
+# Comme la vraie base (deploy/docker-compose.prod.yml) : la compilation à la volée donnait 9 % de réponses au-dessus de 2 s au
+# lieu de 0 (C10-063). Une copie faite par `createdb -T` ne garde pas ce réglage : le remettre sur la copie.
+psql -h localhost -U altair -d postgres -c "alter database altair_dev set jit = off" -c "alter database altair_dev set work_mem = '8MB'"

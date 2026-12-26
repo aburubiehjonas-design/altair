@@ -2,8 +2,11 @@
 import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
 import { useActionState } from "react";
+import { MailCheck } from "lucide-react";
 import { resendAction, type ResendState } from "../actions";
-import { Button, Input, Label } from "@/components/ui/primitives";
+import { EmailInput } from "@/components/ui/email-input";
+import { Button, Label, buttonClass } from "@/components/ui/primitives";
+import { AuthResult } from "../auth-result";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export function ResendForm() {
@@ -14,19 +17,23 @@ export function ResendForm() {
   const submit = useKeptSubmit(state, action);
   if (state.done)
     return (
-      <div role="status" className="space-y-3 text-sm" data-resend-done>
+      <AuthResult
+        icon={MailCheck}
+        tone="accent"
+        title="Regardez vos e-mails"
+        data-resend-done
+        actions={
+          <Link href="/login" className={buttonClass("primary")}>
+            Aller à la connexion
+          </Link>
+        }
+      >
         <p>
           Si un compte attend la confirmation de cette adresse, un nouveau lien vient de partir (valable 24 heures). Les
           liens précédents ne fonctionnent plus.
         </p>
-        <p className="text-muted">Pour éviter les abus, 3 liens au plus sont envoyés par heure.</p>
-        <Link
-          href="/login"
-          className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
-        >
-          Aller à la connexion
-        </Link>
-      </div>
+        <p>Pour éviter les abus, 3 liens au plus sont envoyés par heure.</p>
+      </AuthResult>
     );
   return (
     <form action={action} onSubmit={submit} className="space-y-4">
@@ -35,7 +42,7 @@ export function ResendForm() {
         <Label htmlFor="email" required>
           Adresse e-mail
         </Label>
-        <Input id="email" name="email" type="email" autoComplete="email" required maxLength={200} />
+        <EmailInput id="email" name="email" autoComplete="email" required maxLength={200} />
       </div>
       {state.error && (
         <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">

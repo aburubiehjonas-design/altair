@@ -16,7 +16,17 @@ import { embedPngSafe } from "@/lib/images/safe-image";
 import { logged } from "@/lib/fallback";
 
 type Proof =
-  "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "repos" | "aucun";
+  | "emarge"
+  | "pointe"
+  | "valide"
+  | "absent"
+  | "a_trancher"
+  | "a_valider"
+  | "manquant"
+  | "a_venir"
+  | "absence"
+  | "repos"
+  | "aucun";
 export interface PresencePdfDay {
   date: string;
   planned: { start: string; end: string; breakMinutes: number }[];
@@ -61,6 +71,7 @@ const TONE: Record<Proof, string> = {
   pointe: "#0C3974",
   valide: "#0C3974",
   absent: "#A3242A",
+  a_trancher: "#8A5A12",
   a_valider: "#8A5A12",
   manquant: "#A3242A",
   a_venir: "#73737A",
@@ -73,6 +84,7 @@ const PROOF_TEXT: Record<Proof, string> = {
   pointe: "Pointé",
   valide: "Validé par le responsable",
   absent: "Pas venu",
+  a_trancher: "Pointé, noté « pas venu »",
   a_valider: "Pointage à valider",
   manquant: "Aucun pointage",
   a_venir: "À venir",
@@ -251,12 +263,18 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
       });
       const sig = d.arrival?.signature ? images.get(d.arrival.id) : undefined;
       const proofW = cols[6]!.w - 8 - (sig ? 58 : 0);
-      put(page, `${PROOF_TEXT[d.proof]}${d.validated && d.proof !== "valide" ? " · validé" : ""}`, xs[6]! + 4, ty, {
-        size: 7.5,
-        font: bold,
-        color: hex(TONE[d.proof]),
-        width: proofW,
-      });
+      put(
+        page,
+        `${PROOF_TEXT[d.proof]}${d.validated && d.proof !== "valide" && d.proof !== "a_trancher" ? " · validé" : ""}`,
+        xs[6]! + 4,
+        ty,
+        {
+          size: 7.5,
+          font: bold,
+          color: hex(TONE[d.proof]),
+          width: proofW,
+        },
+      );
       if (sig) {
         const s = sig.scaleToFit(54, rowH - 4);
         page.drawImage(sig, { x: W - M - 4 - s.width, y: y - rowH + 2, width: s.width, height: s.height });

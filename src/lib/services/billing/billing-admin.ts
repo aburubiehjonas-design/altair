@@ -1,5 +1,5 @@
 /** Abonnements vus par le fondateur (Admin ALTAIR) : qui paie, qui doit, et les gestes réservés à la plateforme. */
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { addDays, freeEnd, parisDay, parisMidnight } from "@/lib/billing/calendar";
@@ -46,7 +46,7 @@ export type MemberRow = {
   alert: string | null;
 };
 
-/** Tous les comptes concernés par l'offre, ceux à regarder d'abord. */
+/** Tous les comptes concernés par l'offre : une anomalie à vérifier d'abord, puis ceux qui ont un paiement en retard. */
 export async function billingMembers(dbx: DB, now: Date): Promise<MemberRow[]> {
   const today = parisDay(now);
   const accounts = await dbx
@@ -92,17 +92,27 @@ export async function billingMembers(dbx: DB, now: Date): Promise<MemberRow[]> {
         alert: a.alert,
       };
     })
-    .sort((x, y) => rank[x.state.kind] - rank[y.state.kind] || x.name.localeCompare(y.name, "fr"));
+    .sort(
+      (x, y) =>
+        Number(!!y.alert) - Number(!!x.alert) ||
+        rank[x.state.kind] - rank[y.state.kind] ||
+        x.name.localeCompare(y.name, "fr"),
+    );
 }
 
 /** Page Abonnements : membres, choses à faire, total du mois. */
 export async function billingOverview(adminUserId: string, now = new Date(), dbx: DB = defaultDb) {
   return withoutTenant(async () => {
     await assertPlatformAdmin(adminUserId, dbx);
-    const [members, open, todo] = await Promise.all([
+    const [members, open, todo, [owed]] = await Promise.all([
       billingMembers(dbx, now),
       billingOpen(dbx),
       founderTodo(dbx, now),
+      // Anciens comptes compris, comme la page Impayés (C14-159).
+      dbx
+        .select({ ttc: sql<number>`coalesce(sum(${I.ttcCents}), 0)::float8` })
+        .from(I)
+        .where(eq(I.status, "a-regler")),
     ]);
     return {
       open,
@@ -110,8 +120,7 @@ export async function billingOverview(adminUserId: string, now = new Date(), dbx
       members,
       places: members.reduce((n, m) => n + m.live.length, 0),
       monthlyHt: members.reduce((n, m) => n + m.monthlyHt, 0),
-      owedTtc: members.reduce((n, m) => n + m.owedTtc, 0),
-      toCheck: members.filter((m) => m.alert || m.owedTtc || (m.live.length && m.state.kind === "coupe")),
+      owedTtc: owed!.ttc,
     };
   });
 }
@@ -154,6 +163,27 @@ export async function unpaidView(adminUserId: string, dbx: DB = defaultDb) {
         .limit(20),
     ]);
     return { owed, received };
+  });
+}
+
+/** Ce que la suppression d'un compte change pour son abonnement ; null : ni abonnement, ni facture en cours. */
+export async function billingBeforeDeletion(
+  adminUserId: string,
+  organizationId: string,
+  dbx: DB = defaultDb,
+  now = new Date(),
+) {
+  return withoutTenant(async () => {
+    await assertPlatformAdmin(adminUserId, dbx);
+    const [live, open] = await Promise.all([
+      liveSubscriptions(dbx, organizationId, now),
+      dbx
+        .select({ n: count(), ttc: sql<number>`coalesce(sum(${I.ttcCents}), 0)::float8` })
+        .from(I)
+        .where(and(eq(I.organizationId, organizationId), inArray(I.status, ["a-prelever", "en-banque", "a-regler"]))),
+    ]);
+    const { n, ttc } = open[0]!;
+    return live.length || n ? { live: live.length, invoices: n, ttcCents: ttc } : null;
   });
 }
 

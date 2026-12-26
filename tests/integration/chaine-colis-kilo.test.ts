@@ -147,7 +147,7 @@ describe("Colis → unité → kilo, de bout en bout (ACHATS-003)", () => {
       A.ctx,
       sup,
       csv(
-        "Réf;Désignation;Prix HT\nB05;Beurre doux 5kg;41,00\n;Tomates grappe 5kg;12,50\n;Pavé de saumon 150g;24,90\n",
+        "Réf;Désignation;Prix HT\nB05;Beurre doux 5kg;41,00\n;Tomates grappe 5 kg;12,50\n;Pavé de saumon 150g;24,90\n",
       ),
       "unit",
     );

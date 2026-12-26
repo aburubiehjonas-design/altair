@@ -32,6 +32,7 @@ import {
   nomMois,
   nombreFr,
   periodeDe,
+  references,
   semaineCourte,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
@@ -563,8 +564,8 @@ export async function points(d: Demande, c: De<"points">): Promise<Bloc> {
 /** « Mon panier moyen le midi » : les midis et les soirs côte à côte. */
 export async function ticketDuService(d: Demande, c: De<"ticket_service">): Promise<Bloc> {
   const p = periodeDe(d, "couverts");
-  const lire = async (service: "midi" | "soir") => {
-    const xs = await lireServices(d, p, service);
+  const lire = async (service: "midi" | "soir", quand: PeriodeLue = p) => {
+    const xs = await lireServices(d, quand, service);
     const n = xs.reduce((s, x) => s + x.couverts, 0);
     const complets = xs.every((x) => !x.sansCouverts);
     const ttc = Money.sum(xs.map((x) => x.ttc));
@@ -585,12 +586,21 @@ export async function ticketDuService(d: Demande, c: De<"ticket_service">): Prom
   const voulu = deux.find((x) => x.service === c.service)!,
     autre = deux.find((x) => x.service !== c.service)!;
   const de = (s: "midi" | "soir") => `le ${s}`;
+  // « Le ticket moyen du soir a baissé ? » : le même service, sur la période d'avant.
+  const ref = references(d, p);
+  const passe = c.couverts || !voulu.ticket ? null : (await lire(c.service, { ...p, period: ref.avant })).ticket;
+  const ecart = passe && !passe.isZero() ? voulu.ticket!.sub(passe).amount.div(passe.amount).times(100) : null;
+  const evolue = ecart
+    ? ecart.abs().lessThan("0.05")
+      ? ` Stable par rapport à la période d'avant (${periodeTexte(ref.avant)}).`
+      : ` C'est ${ecart.isNegative() ? "en baisse" : "en hausse"} de ${pct(ecart.abs())} par rapport à la période d'avant (${formatEUR(passe!)}, ${periodeTexte(ref.avant)}).`
+    : "";
   return blocChiffres("couverts", d, p, {
     titre: `${c.couverts ? "Couverts" : "Ticket moyen"} ${de(c.service)}`,
     texte: voulu.ticket
       ? c.couverts
         ? `${voulu.flou ? "Au moins " : ""}${pluriel(voulu.n, "couvert")} ${de(c.service)}, ${formatEUR(voulu.ticket)} TTC par couvert. ${majuscule(de(autre.service))} : ${pluriel(autre.n, "couvert")}.${voulu.sansHeure ? ` ${pluriel(voulu.sansHeure, "autre couvert", "autres couverts")} de la caisse ${voulu.sansHeure > 1 ? "n'ont" : "n'a"} ni service ni heure : je ne sais pas où les ranger.` : ""}`
-        : `${formatEUR(voulu.ticket)} TTC par couvert ${de(c.service)}${autre.ticket ? `, contre ${formatEUR(autre.ticket)} ${de(autre.service)}` : ""}.`
+        : `${formatEUR(voulu.ticket)} TTC par couvert ${de(c.service)}${autre.ticket ? `, contre ${formatEUR(autre.ticket)} ${de(autre.service)}` : ""}.${evolue}`
       : voulu.flou
         ? `Je ne peux pas le calculer : des ventes ne sont rangées ni le midi ni le soir. Vérifiez que l'heure est dans l'import de la caisse et que vos services ont leurs horaires.`
         : `Je ne peux pas le calculer : les ventes ou les couverts du ${c.service} ne sont pas connus sur cette période.`,
