@@ -164,7 +164,6 @@ describe("règles du métier", () => {
   it.each([
     ["Je peux embaucher un mineur ?", "Embaucher un mineur"],
     ["Mon loyer augmente en janvier", "Le loyer du restaurant augmente"],
-    ["Quel jour je dois faire les commandes ?", "Quel jour commander"],
     ["Je veux changer de fournisseur de viande", "Changer de fournisseur"],
     ["Un inspecteur du travail est passé", "Après une visite de l'inspection du travail"],
     ["On manque de couverts en salle", "Il manque de la vaisselle"],
@@ -172,6 +171,9 @@ describe("règles du métier", () => {
     ["Mon chiffre d'hier est bizarre", "Des ventes fausses ou absentes"],
   ])("%s", async (question, titre) => {
     expect((await dire(question)).titre).toBe(titre);
+  });
+  it("sans fournisseur, ne cache pas que l'heure limite manque", async () => {
+    expect((await dire("Quel jour je dois faire les commandes ?")).certitude).toBe("absente");
   });
   it("garde le sujet quand l'âge arrive ensuite", async () => {
     expect((await dire("Je peux embaucher mon fils ?", "il a 15 ans")).titre).toBe("Embaucher un mineur");

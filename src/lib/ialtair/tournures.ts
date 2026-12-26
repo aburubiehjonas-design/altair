@@ -145,6 +145,11 @@ const TOURNURES: readonly [RegExp, string | ((m: RegExpExecArray) => string)][] 
     /^(?:(?:quelle est|c est quoi|quelles sont) )?(?:la |ma |les |mes )?(?:plus (?:vieilles?|anciennes?) factures?|factures? (?:la |les )?plus (?:vieilles?|anciennes?))(?: (?:non|pas|im)? ?(?:encore )?(?:payees?|reglees?)| impayees?| a payer)$/,
     "factures a payer en retard",
   ],
+  // « Quel jour je dois faire les commandes ? » : l'heure limite des fiches fournisseurs.
+  [
+    /^(quels? jours?|quand|a quel moment) (?:est ce que )?(?:(?:je |on |nous )?(?:dois|doit|devons|devrais|faut il|il faut|vaut il mieux)(?: je| on)?) (?:faire|envoyer) (?:mes |les |la |ma |une )?commandes?(?= |$)(?! (?:de noel|du reveillon))/,
+    "quand je dois passer commande",
+  ],
   // « Quel serveur fait le plus de chiffre ? » : ses ventes, et non ses heures.
   [
     /^(?:c est )?quel(?:le)? (?:serveu(?:r|se)|vendeu(?:r|se)) (?:qui )?(?:a )?(?:fait|encaisse|rapporte|vend|vendu) (?:le |la )?(plus|moins|mieux)(?: (?:de |d )(?:chiffres?(?: d affaires?)?|ca|ventes?|argent))?(?= |$)(?! (?:de|d) )(.*)$/,

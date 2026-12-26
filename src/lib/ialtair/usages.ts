@@ -109,21 +109,6 @@ const USAGES: readonly RegleDite[] = [
   },
   {
     si: [
-      mots("quels? jours?|quand|a quel moment"),
-      mots("(?:faire|envoyer) (?:mes |les |la |ma |une )?commandes?|commander"),
-      mots("dois|faut|vaut mieux|mieux|devrais|conseille\\w*"),
-    ],
-    sauf: mots("noel|reveillon|\\d+"),
-    dit: {
-      titre: "Quel jour commander",
-      texte:
-        "Partez du jour où vous manquez de produit, et retirez le délai du fournisseur : commandez la veille avant son heure limite pour le frais, deux jours avant pour l'épicerie et les boissons. Pour un restaurant plein le week-end, un usage courant est de commander le frais du lundi au jeudi et de recevoir une grosse livraison le vendredi matin. Écrivez l'heure limite de chaque fournisseur sur sa fiche, puis demandez-moi « Quand je dois passer commande ? ». « Que faut-il commander ? » montre ce qui est sous son minimum.",
-      page: { href: "/achats/commandes", label: "Voir les commandes" },
-      certitude: "partielle",
-    },
-  },
-  {
-    si: [
       mots("chang\\w*|trouver|chercher?|quitter"),
       mots(
         "(?:de |un |mon |d )(?:autre |nouveau )?(?:fournisseur|boucher|poissonnier|primeur|grossiste|brasseur|caviste)",
